@@ -1,5 +1,24 @@
 [
   {
+    "version": "0.9.18", "date": "2026-12-01",
+    "summary": "Toutes les options de téléchargement pour un profil autorisé, une trace de chaque plantage ou gel.",
+    "en": { "summary": "Every download option for a profile allowed to download, a trace of every crash or freeze." },
+    "changes": [
+      { "category": "Famille", "text": "Un profil qui peut télécharger a aussi les épisodes manquants, « Suivre… » et « Trouver une meilleure version ».", "en": { "category": "Family", "text": "A profile that can download also gets missing episodes, “Follow…” and “Find a better version”." } },
+      { "category": "Famille", "text": "Il peut aussi garder ses sous-titres sur Jellyfin et chercher ceux d’une saison.", "en": { "category": "Family", "text": "It can also keep its subtitles on Jellyfin and search a season’s." } },
+      { "category": "Fiabilité", "text": "Un plantage laisse une trace dans errors.log, sans rien de personnel.", "en": { "category": "Reliability", "text": "A crash leaves a trace in errors.log, with nothing personal in it." } },
+      { "category": "Fiabilité", "text": "Un gel de Mira est noté, et le démarrage suivant propose « Exporter un rapport ».", "en": { "category": "Reliability", "text": "A freeze of Mira is written down, and the next start offers “Export a report”." } },
+      { "category": "Extras", "text": "Chaque bonus a son image, même ceux que Jellyfin avait laissés sans.", "en": { "category": "Extras", "text": "Every bonus video gets its picture, even those Jellyfin left without one." } },
+      { "category": "Extension", "text": "Sur le PC de Jellyfin, Mira remet son extension à jour même si Jellyfin démarre après lui.", "en": { "category": "Extension", "text": "On Jellyfin’s PC, Mira updates its extension even when Jellyfin starts after it." } },
+      { "category": "Famille", "text": "Les textes du foyer disent vrai sur les administrateurs et leur verrou d’une heure.", "en": { "category": "Family", "text": "The home’s texts tell the truth about administrators and their one-hour lock." } }
+    ],
+    "items": [
+      { "icon": "download", "title": "Toutes les options de téléchargement", "text": "Un profil qui peut télécharger, sans être administrateur, a maintenant les épisodes manquants, le suivi des séries, la meilleure version et les sous-titres.", "en": { "title": "Every download option", "text": "A profile allowed to download, without being an administrator, now gets missing episodes, followed shows, better versions and subtitles." } },
+      { "icon": "shield", "title": "Une trace de chaque plantage", "text": "Un plantage ou un gel est noté avec l’endroit où Mira s’est arrêtée, et le démarrage suivant propose d’exporter le rapport.", "en": { "title": "A trace of every crash", "text": "A crash or a freeze is written down with where Mira stopped, and the next start offers to export the report." } },
+      { "icon": "film", "title": "Chaque bonus a son image", "text": "Les bonus que Jellyfin avait laissés sans image en reçoivent une après chaque analyse de la bibliothèque.", "en": { "title": "Every bonus gets its picture", "text": "Extras Jellyfin left without a still get one after each library scan." } }
+    ]
+  },
+  {
     "version": "0.9.17", "date": "2026-11-21",
     "summary": "Les sous-titres d’une saison d’un coup, gardés sur Jellyfin, un « Annuler » pour tout le groupe.",
     "en": { "summary": "A season’s subtitles at once, kept on Jellyfin, one Cancel for the whole group." },

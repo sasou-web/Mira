@@ -1,4 +1,5 @@
 {
+  "0.9.18": { "film": "your-name", "point": 1, "shot": "windows-downloads", "at": [100, 222], "size": [1300, 630], "scale": 0.489, "say": "Not only administrators: a profile allowed to download now gets every option, followed shows included." },
   "0.9.17": { "film": "arcane", "point": 1, "shot": "windows-season-subtitles", "at": [560, 92], "size": [840, 548], "scale": 0.757 },
   "0.9.16": { "film": "klaus", "point": 2, "title": "Security", "shot": "windows-security", "at": [392, 56], "size": [916, 330], "scale": 0.69, "say": "Mira tells you when Jellyfin is open to the whole Internet, and closes it in one click." },
   "0.9.15": { "film": "coco", "point": 1, "shot": "windows-family", "at": [270, 230], "size": [900, 460], "scale": 0.7, "say": "One password for the family, then everyone picks their profile, with a PIN if they like." },
