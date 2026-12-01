@@ -81,9 +81,9 @@ public partial class MainWindow
             parked = false;
             if (anchor.IsVisible && WindowState != WindowState.Minimized) popup.IsOpen = true; else Ended();
         }
+        MouseButtonEventHandler pressed = Outside;
         void Minimized(object? s, EventArgs e) { if (WindowState == WindowState.Minimized) Left(s, e); }
         void Ended() { SizeChanged -= Refit; RemoveHandler(ScrollViewer.ScrollChangedEvent, scrolled); PreviewMouseDown -= pressed; Deactivated -= Left; Activated -= Back; StateChanged -= Minimized; if (ReferenceEquals(_packPopup, popup)) _packPopup = null; }
-        MouseButtonEventHandler pressed = Outside;
         PreviewMouseDown += pressed; Deactivated += Left; Activated += Back; StateChanged += Minimized;
         popup.Closed += (_, _) => { if (!parked) Ended(); };
         body.KeyDown += (_, e) => { if (e.Key == Key.Escape && !sending) { popup.IsOpen = false; e.Handled = true; anchor.Focus(); } };
