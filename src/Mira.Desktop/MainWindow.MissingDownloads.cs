@@ -16,7 +16,7 @@ namespace Mira.Desktop;
 // of the episodes the library lacks, « Get season 2 » on the card of a season it has none of. A click searches on the PC of
 // Jellyfin (the relay's searches, as the Downloads page), a menu beside the button puts forward a release for each episode
 // (or a season pack), and what goes shows its progress in the tile and the season's pill until the episodes take their place.
-// For an administrator, when the relay's agent places what a series' page asks (RelayAgent.Seasons).
+// For an administrator or an account let download (« Can download »), when the relay's agent places what a series' page asks (RelayAgent.Seasons).
 public partial class MainWindow
 {
     private RelayStatus? _missingStatus;
@@ -34,7 +34,7 @@ public partial class MainWindow
     private DateTimeOffset? _missingWaitingSince;
     private DateTime _missingScannedAt;
 
-    /// <summary>Whether this series' page offers the buttons: an administrator, and a Mira on the PC of Jellyfin that places them.</summary>
+    /// <summary>Whether this series' page offers the buttons: an administrator or « Can download », and a Mira on the PC of Jellyfin that places them.</summary>
     private async Task ShowMissingDownloadsAsync(MediaItem item)
     {
         if (_missingFor != item.Id) { _missingFor = item.Id; _missingOffered = false; _missingStatus = null; _missingPlaced.Clear(); _missingWaitingSince = null; StopMissingTimer(); }
@@ -42,7 +42,7 @@ public partial class MainWindow
         RelayStatus status;
         try
         {
-            if (!await IsAdministratorAsync(client)) return;
+            if (!await MayDownloadAsync(client)) return;
             status = await client.TorLinkStatusAsync(_connectionLifetime.Token);
         }
         catch (Exception ex) when (IsExpected(ex)) { return; }

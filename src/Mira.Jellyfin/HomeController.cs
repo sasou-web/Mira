@@ -456,30 +456,9 @@ public sealed class HomeController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>
-    /// Jellyfin's « Manage subtitles » of an account given with « Can download » (once), or taken back with it when the
-    /// extension gave it; its whole policy read and sent back, as Jellyfin's dashboard does.
-    /// </summary>
-    private async Task SubtitlesWithDownloadAsync(HttpClient client, string userId, JsonObject user, bool download, CancellationToken cancellationToken)
-    {
-        if (user["Policy"] is not JsonObject policy || (!download && !Home.SubtitlesGiven(userId)) || (download && Home.SubtitlesGiven(userId)))
-        {
-            return;
-        }
-
-        var on = policy["EnableSubtitleManagement"] is JsonValue v && v.TryGetValue<bool>(out var flag) && flag;
-        if (on != download)
-        {
-            policy["EnableSubtitleManagement"] = download;
-            var (status, _) = await JellyfinLoopback.CallAsync(client, Roots(), HttpMethod.Post, $"Users/{userId}/Policy", Admin(), policy.ToJsonString(), cancellationToken).ConfigureAwait(false);
-            if (status is not ((int)HttpStatusCode.OK or (int)HttpStatusCode.NoContent))
-            {
-                return;
-            }
-        }
-
-        Home.SetSubtitlesGiven(userId, download);
-    }
+    /// <summary>« Manage subtitles » given or taken back with « Can download », with the administrator's session (<see cref="DownloadRights"/>).</summary>
+    private Task SubtitlesWithDownloadAsync(HttpClient client, string userId, JsonObject user, bool download, CancellationToken cancellationToken) =>
+        DownloadRights.SubtitlesAsync(client, Roots(), Admin(), userId, user, download, cancellationToken);
 
     /// <summary>A profile's PIN set or taken off by the administrator, without the current one.</summary>
     [HttpPut("profiles/{user}/pin")]

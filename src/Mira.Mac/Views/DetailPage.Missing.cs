@@ -51,7 +51,7 @@ public sealed partial class DetailPage
             .Select(x => (x.IsChecked == true, !string.IsNullOrEmpty(AutomationProperties.GetName(x)))).ToList()
         : [];
 
-    /// <summary>Whether this page offers the buttons: an administrator, and a Mira on the PC of Jellyfin that places them.</summary>
+    /// <summary>Whether this page offers the buttons: an administrator or « Can download », and a Mira on the PC of Jellyfin that places them.</summary>
     private async Task LoadMissingAsync(Session session)
     {
         if (!_missingWatching)
@@ -63,7 +63,7 @@ public sealed partial class DetailPage
         RelayStatus status;
         try
         {
-            if (await session.Client.IsAdministratorAsync(session.Lifetime) != true) return;
+            if (await session.Client.CanDownloadAsync(session.Lifetime) != true) return;
             status = await session.Client.TorLinkStatusAsync(session.Lifetime);
         }
         // An extension without the relay, or a hiccup: the page is complete without the buttons.

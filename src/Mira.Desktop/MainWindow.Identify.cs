@@ -35,6 +35,16 @@ public partial class MainWindow
         if (ReferenceEquals(client, _client)) _adminOf = (client, admin);
         return admin;
     }
+    /// <summary>Whether the account of a client has the download options, once Jellyfin said: an administrator, or « Can download ».</summary>
+    private (JellyfinClient Client, bool Allowed)? _downloaderOf;
+    private async Task<bool> MayDownloadAsync(JellyfinClient client)
+    {
+        if (await IsAdministratorAsync(client)) return true;
+        if (_downloaderOf is { } known && ReferenceEquals(known.Client, client)) return known.Allowed;
+        if (await client.CanUseRelayAsync(_connectionLifetime.Token) is not { } allowed) return false;
+        if (ReferenceEquals(client, _client)) _downloaderOf = (client, allowed);
+        return allowed;
+    }
 
     /// <summary>The « … » menu's entries of an administrator, above the files'.</summary>
     private void AddIdentifyActions(ContextMenu menu, MediaItem item)
