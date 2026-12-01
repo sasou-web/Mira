@@ -705,7 +705,7 @@ internal static class PlayerTests
         await Test("Sous-titres gardés sur Jellyfin : envoi, dossier du film en lecture seule, droit refusé et recherche", async () =>
         {
             // Jellyfin 12.1 with a media folder it only reads: 500, then the film library keeps them in its own data.
-            var calls = new List<string>(); JsonObject? options = null; var sent = new List<JsonObject>(); var uploads = 0; var policy = "IsAdministrator";
+            var calls = new List<string>(); JsonObject? options = null; var sent = new List<JsonObject>(); var uploads = 0; var policy = "IsAdministrator"; var relayGives = false;
             HttpResponseMessage Answer(HttpRequestMessage request)
             {
                 var path = request.RequestUri!.PathAndQuery; calls.Add(request.Method + " " + path);
@@ -715,6 +715,8 @@ internal static class PlayerTests
                 if (path == "/Library/VirtualFolders") return JsonResponse(new object[] { new { Name = "Séries", ItemId = "lib-series", LibraryOptions = new { SaveSubtitlesWithMedia = true } }, new { Name = "Films", ItemId = "lib-films", LibraryOptions = new { SaveSubtitlesWithMedia = true, EnableRealtimeMonitor = true } } });
                 if (path == "/Library/VirtualFolders/LibraryOptions") { options = JsonNode.Parse(body!)!.AsObject(); return new(HttpStatusCode.NoContent); }
                 if (path == "/Providers/Subtitles/Subtitles/os%2F1") return new(HttpStatusCode.OK) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes("1\n00:00:01,000 --> 00:00:02,000\nÇa va ?\n")) };
+                // « Can download »: the extension gives « Manage subtitles » before its relay answers.
+                if (path == "/Mira/torlink") { if (relayGives) policy = "EnableSubtitleManagement"; return new(relayGives ? HttpStatusCode.OK : HttpStatusCode.Forbidden); }
                 if (path == "/Users/Me") return JsonResponse(new { Policy = new Dictionary<string, bool> { [policy] = true } });
                 if (path == "/Libraries/AvailableOptions?libraryContentType=movies") return JsonResponse(new { SubtitleFetchers = new[] { new { Name = "Open Subtitles", DefaultEnabled = true } } });
                 if (path == "/Items/film/RemoteSearch/Subtitles/fre") return JsonResponse(new object[] { new { Id = "os/2", Name = "Vieux", ProviderName = "Open Subtitles", Format = "srt", DownloadCount = 900 }, new { Id = "os/1", Name = "Exact", ProviderName = "Open Subtitles", Format = "SRT", ThreeLetterISOLanguageName = "fre", IsHashMatch = true, DownloadCount = 3 } });
@@ -743,6 +745,7 @@ internal static class PlayerTests
             Assert(await refused.KeepSubtitleAsync("film", upload) == SubtitleKept.Refused, "Refused");
             policy = "EnableSubtitleManagement"; Assert(await client.CanManageSubtitlesAsync() == true, "Allowed to manage subtitles");
             policy = "EnableMediaPlayback"; Assert(await client.CanManageSubtitlesAsync() == false && (await client.SubtitleProvidersAsync()).Count == 0, "No search without the right");
+            relayGives = true; Assert(await client.CanManageSubtitlesAsync() == true && calls[^2] == "GET /Mira/torlink", "Given by the relay before it answers");
             // The file just kept, once Jellyfin lists it (by its path: it moved the index of the other one), and the
             // address mpv reads it from; nothing when Jellyfin never lists it.
             var looks = 0;

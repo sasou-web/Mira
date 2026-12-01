@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **A season's subtitles show for a profile that can download on its first start (Windows, Mac)**: Mira could ask whether the profile may manage subtitles before its own first call to the extension, which is what gives that right, and kept the “no” until it was restarted. It now asks the extension once when Jellyfin says no, then reads the answer again.
+
 ## 0.9.18 — 2026-12-01
 
 - **A crash leaves a trace (Windows, Mac)**: errors.log only named the error and the method that failed, and an error on another thread than the window's closed Mira without writing anything, so a crash on someone's PC could not be found afterwards. Each line now also gives the way to the failure through Mira's own methods and the error it carried, still without any message, path or file of yours, and an error that ends Mira is written first (“Fatal:”); so is a background task that failed with nobody waiting for it. Help → “Export a report” carries them.

@@ -599,8 +599,20 @@ public sealed partial class JellyfinClient : IDisposable
             ? await response.Content.ReadAsByteArrayAsync(ct) : null;
     }
     // —— Subtitles kept on Jellyfin (JellyfinSubtitles) ——
-    /// <summary>Whether this account may add subtitles to Jellyfin: an administrator, or allowed to manage them. Null when Jellyfin does not say.</summary>
+    /// <summary>
+    /// Whether this account may add subtitles to Jellyfin: an administrator, or allowed to manage them. Null when Jellyfin
+    /// does not say. Without the right, Mira's relay is asked once (GET Mira/torlink): for a « Can download » profile the
+    /// extension gives « Manage subtitles » before it answers, so the policy is read again (a season's subtitles asked
+    /// before the start's own call to the relay hid the button, 2026-12-01).
+    /// </summary>
     public async Task<bool?> CanManageSubtitlesAsync(CancellationToken ct = default)
+    {
+        var known = await SubtitlePolicyAsync(ct);
+        if (known != false) return known;
+        using (var relay = await _http.GetAsync("Mira/torlink", ct)) { if (!relay.IsSuccessStatusCode) return false; }
+        return await SubtitlePolicyAsync(ct);
+    }
+    private async Task<bool?> SubtitlePolicyAsync(CancellationToken ct)
     {
         using var response = await _http.GetAsync("Users/Me", ct);
         if (!response.IsSuccessStatusCode) return null;
