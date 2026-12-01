@@ -214,10 +214,11 @@ public partial class MainWindow
                 await SaveGuestAddressAsync(address);
                 return;
             }
+            var readable = page is null && await Task.Run(() => TailscaleCli.Read().Readable);
             GuestStatus.Text = page is not null
                 ? L("Tailscale demande d’abord d’autoriser Funnel : touche « Autoriser Funnel sur Tailscale », accepte sur sa page, puis « Ouvrir Mira à Internet » de nouveau.",
                     "Tailscale first asks to allow Funnel: press “Allow Funnel on Tailscale”, accept on its page, then “Open Mira to the Internet” again.")
-                : TailscaleCli.Read().Readable
+                : readable
                     ? L("Tailscale n’a pas ouvert Funnel. Lance la commande ci-dessous dans PowerShell pour voir ce qu’il répond.", "Tailscale didn’t open Funnel. Run the command below in PowerShell to see what it says.")
                     : L("Tailscale ne répond pas sur ce PC : ouvre-le et connecte-toi, puis réessaie.", "Tailscale isn’t answering on this PC: open it and sign in, then try again.");
         }
@@ -256,7 +257,8 @@ public partial class MainWindow
             var port = Uri.TryCreate(client.Connection.Server, UriKind.Absolute, out var server) && server.Scheme == Uri.UriSchemeHttp ? server.Port : 8096;
             var (serves, address) = await Task.Run(TailscaleCli.Funnel, ct);
             string? page = null;
-            if (!serves && TailscaleCli.Read().Readable) (serves, address, page) = await Task.Run(() => TailscaleCli.OpenFunnel(port), ct);
+            // Read away from the window: `tailscale status` may take its 10 s, twice, when Tailscale is stuck (this runs at every start).
+            if (!serves && await Task.Run(() => TailscaleCli.Read().Readable, ct)) (serves, address, page) = await Task.Run(() => TailscaleCli.OpenFunnel(port), ct);
             if (!ReferenceEquals(client, _client)) return false;
             if (serves && address is not null)
             {

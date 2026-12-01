@@ -137,7 +137,7 @@ public partial class MainWindow : Window
         _initializing = false;
     }
     /// <summary>Validation runs set their own sizes, off screen: nothing is remembered from them.</summary>
-    private bool ValidationRun => _args.Any(x => x is "--visual-check" or "--player-check" or "--public-gallery" or "--windows-check" or "--torlink-check" or "--server-check" or "--tailnet-check" or "--smooth-check" or "--ui-audit" or "--offscreen");
+    private bool ValidationRun => _args.Any(x => x is "--visual-check" or "--player-check" or "--public-gallery" or "--windows-check" or "--torlink-check" or "--server-check" or "--tailnet-check" or "--smooth-check" or "--start-check" or "--ui-audit" or "--offscreen");
     /// <summary>
     /// The size the window had when Mira last closed, or the default one (1480 × 930), kept within the screen it opens
     /// on, with that screen's scale: a 1080p screen at 125 % has about 1536 × 826 usable, at 150 % about 1280 × 688 (see
@@ -187,13 +187,19 @@ public partial class MainWindow : Window
         // Signed in to « Tailscale intégré » before: its node starts first, Jellyfin may be reached through it.
         await StartTailnetWithMiraAsync();
         if (!ValidationRun) WatchNetwork();
-        if (_args.Contains("--demo")) await ShowDemoAsync();
-        // In a home: « Who's watching? » before anything of an account (the profile chosen opens its session).
-        else if (await OpenHomeAtStartAsync()) { }
-        // A friend's invite waiting to be let in, or a friend's session: its node first.
-        else if (await OpenFriendAtStartAsync()) { }
-        else if (_profile.LoadConnection() is { } connection) await ActivateConnectionAsync(connection);
-        else { LoginOverlay.Visibility = Visibility.Visible; _ = RefreshTorLinkLibrariesAsync(); if (_invite is not null) _ = OfferInviteAsync(); else FindServer(); }
+        async Task OpenAccountAsync()
+        {
+            if (_args.Contains("--demo")) await ShowDemoAsync();
+            // In a home: « Who's watching? » before anything of an account (the profile chosen opens its session).
+            else if (await OpenHomeAtStartAsync()) { }
+            // A friend's invite waiting to be let in, or a friend's session: its node first.
+            else if (await OpenFriendAtStartAsync()) { }
+            else if (_profile.LoadConnection() is { } connection) await ActivateConnectionAsync(connection);
+            else { LoginOverlay.Visibility = Visibility.Visible; _ = RefreshTorLinkLibrariesAsync(); if (_invite is not null) _ = OfferInviteAsync(); else FindServer(); }
+        }
+        // The checks wait for the whole opening, as they always did; a person never waits on the network for the window.
+        var opening = OpenAccountAsync();
+        if (ValidationRun) await opening; else await ShownWithinAsync(opening);
         RenderTailnet(); _ = ReadTailscaleAppAsync();
         await RevealStartupAsync();
         StartCouch();
@@ -214,6 +220,25 @@ public partial class MainWindow : Window
         if (!ValidationRun && !_args.Contains(SignInStart.Flag)) { NoteSlowStart(); SayLastTrouble(); }
         if (_profile.SettingsUnreadable) AddNotice(L("Tes réglages étaient illisibles : Mira est reparti des réglages par défaut.", "Your settings couldn’t be read: Mira started over from the default settings.") + (_profile.SettingsCopy is { } copy ? L($" L’ancien fichier est gardé sous le nom {Path.GetFileName(copy)}.", $" The old file is kept as {Path.GetFileName(copy)}.") : ""));
         if (_testMedia is not null && _args.Contains("--autoplay")) await PlayAsync(DemoLibrary.Items()[0]);
+    }
+    /// <summary>
+    /// How long the black of the start waits for the account's first screen. Its Jellyfin, a friend's node or a home's
+    /// were awaited before the window showed anything: a Jellyfin that did not answer held the black for its 12 s limit,
+    /// a friend's node off the tailnet for up to 45 s more (« Mira takes ages to start », 2026-12-01).
+    /// </summary>
+    internal static readonly TimeSpan StartupWait = TimeSpan.FromSeconds(3);
+    /// <summary>
+    /// Waits for <paramref name="opening"/> at most <see cref="StartupWait"/>: past it, the window shows its library
+    /// loading and the opening goes on behind it. True when it was done in time.
+    /// </summary>
+    private async Task<bool> ShownWithinAsync(Task opening)
+    {
+        if (await Task.WhenAny(opening, Task.Delay(StartupWait)) == opening) { await opening; return true; }
+        // Nothing of an account on screen yet (a friend's node still joining): the library's loading state, never an empty page.
+        if (_client is null && LoginOverlay.Visibility != Visibility.Visible && FamilyOverlay.Visibility != Visibility.Visible) { _catalog.Loading = true; RenderLibrary(); }
+        // Its errors are its own: an unexpected one is written to errors.log, as any task's (App.xaml.cs).
+        _ = opening.ContinueWith(done => ErrorLog.Append(AppFiles.ProfileDirectory, done.Exception!.GetBaseException()), CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        return false;
     }
     private Task? _startupRevealTask;
     private Task RevealStartupAsync() => _startupRevealTask ??= RevealStartupCoreAsync();

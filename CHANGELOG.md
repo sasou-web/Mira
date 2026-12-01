@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **Mira's window no longer waits on Jellyfin to show (Windows)**: at the start, the black screen waited for Jellyfin's first answer, up to 12 s when it did not answer and up to a minute for a friend's server reached through Tailscale. It now lifts within 3 s on the library, which goes on loading. Opening Mira on the PC that shares guest links no longer freezes the window while Tailscale is slow to answer.
+- **A season's subtitles window stays with Mira (Windows)**: while it was sending, it stayed on top of every other app once Mira went behind them or was minimized. It now hides with Mira and comes back with it, the sending going on.
 - **A season's subtitles show for a profile that can download on its first start (Windows, Mac)**: Mira could ask whether the profile may manage subtitles before its own first call to the extension, which is what gives that right, and kept the “no” until it was restarted. It now asks the extension once when Jellyfin says no, then reads the answer again.
 
 ## 0.9.18 — 2026-12-01
