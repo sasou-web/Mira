@@ -1,139 +1,148 @@
-# Mira
+# Mira user guide
 
-Windows app to browse a Jellyfin library and watch its videos with **built-in mpv**. Development version: **0.9.15**.
+Mira plays the films and series of your [Jellyfin](https://jellyfin.org) server: **Mira for Windows** (the reference app), **Mira for Mac** (Apple silicon, macOS 15 or later) and **Mira for iPhone** (installed with AltStore). Mira's extension for Jellyfin adds what Jellyfin alone does not have: your party link, the home and its profiles, friends invited by a link, automatic subtitles. There is no Android app, and Mira in the browser was retired on 2026-11-05.
+
+This page walks through Mira from the start, one task at a time. Each topic has a longer page on the wiki, [wiki.miracinema.app](https://wiki.miracinema.app/), with every option; the words in **bold** are the ones you see in the app.
+
+## The two pieces: Jellyfin and Mira
+
+- **Jellyfin** is the server: it keeps your videos on one computer (often a PC that stays on) and serves them to your devices.
+- **Mira** is the player: it shows the library and plays the videos, on that PC and on your other devices.
+
+You need one Jellyfin, 10.9 or later. If you have none, Mira for Windows installs it for you.
 
 ## Getting started
 
-Open **`dist/Mira/Mira.exe`**. Mira looks for Jellyfin on this PC, on your home network and on Tailscale, and suggests its address (`http://127.0.0.1:8096` for Jellyfin on this PC). Sign in with your Jellyfin account.
+### On Windows
 
-On the very first launch, a welcome screen explains what Jellyfin (the server that keeps your videos) and Mira (the player) do, then offers to install Jellyfin on this PC or to connect to a server.
+1. Download `Mira-x.y.z-win-x64-setup.exe` from the [latest release](https://github.com/sasou-web/Mira/releases/latest) and run it. Windows may warn about an unknown publisher (Mira's files are not signed yet): **More info → Run anyway**. [How to verify the file](https://wiki.miracinema.app/verify/).
+2. The welcome screen explains Jellyfin and Mira, then offers two ways:
+   - **No server yet: Mira installs Jellyfin on this PC**. Mira installs Jellyfin, creates `Movies`, `Shows` and `Anime` in `Videos\Jellyfin` (or a folder you pick), sets Jellyfin up with your account and signs you in. Windows asks for permission once.
+   - **Connect to a server**. Mira looks for Jellyfin on this PC, on your home network and on Tailscale and offers what it finds. You can also type an address: `192.168.1.42`, `nas:8096` or the address of Jellyfin's web page all work.
+3. Put your videos in the library folders. **Where do my videos go?** (Help, the **?** on the left bar, or **F1**) shows each folder with **Open**, and examples of names Jellyfin recognises: `Movies\Title (Year)\Title (Year).mkv`, `Shows\Show\Season 01\Show - S01E02.mkv`.
+4. The first time you play something, Mira offers to install its video engine, mpv (31 MB, checked before use). An mpv already installed with mpv.net or Jellyfin MPV Shim is reused.
 
-**Getting started**: the **?** button on the left bar, the **F1** key, **Settings → Jellyfin & sync**, or **Where do my videos go?** when the library is empty. It shows each Jellyfin library’s folders (**Open** button) with examples of names that are recognized. It also opens Jellyfin’s admin page in the browser, to add a library, create an account or open access from the Internet. It also gives the address to enter in the Jellyfin app of a TV or a console: this PC’s address on your home network, when Jellyfin runs on it. The guide opens once after the first sign-in.
+Mira then updates itself: it checks at startup and every 6 hours, and installs the new version when you close it (**Restart** installs it at once).
 
-**Mira on your iPhone**: the guide’s card ticks what’s ready and numbers what’s left: Mira’s extension on Jellyfin, Windows’ firewall, Tailscale to watch away from home (optional, free, on this PC; on the iPhone, the Tailscale built into Mira is enough), Jellyfin starting with Windows. **Set everything up** does everything Mira can do, with a single Windows permission (Jellyfin administrator account), then the card gives the address to type into Mira on the iPhone. With Tailscale, this address works at home and away; Jellyfin only accepts your Tailscale devices, the rest of the Internet stays blocked. Once everything is ready, the button is called **Install Mira on iPhone** and opens [its guide](INSTALLATION-IOS.md). **Close Jellyfin to the network** removes Mira’s rule from Windows’ firewall; **Set everything up** puts it back. See [Mira’s extension on Jellyfin](INSTALLATION-WEB.md).
+### On the Mac
 
-After an update, a **What’s new** screen sums up the version’s highlights; **View on GitHub** opens its page on GitHub.
+Open `Mira-x.y.z-mac-arm64.dmg`, drag Mira to Applications, and allow it once (it is not signed by Apple). Or with Homebrew: `brew install --cask sasou-web/mira/mira`. The Mac app follows the Windows one screen by screen; what only Windows does (installing Jellyfin, managing Jellyfin's PC, downloads) is said below. [Mac guide](https://wiki.miracinema.app/mac/).
 
-With no server, **No server yet: Mira installs Jellyfin on this PC** installs Jellyfin and creates `Movies`, `Shows` and `Anime` in `Videos\Jellyfin`, or in another folder you choose. It also sets up Jellyfin in Mira’s language with your account, then signs you in. Windows asks for permission during the installation. Details in [INSTALLATION.md](INSTALLATION.md#install-jellyfin-from-mira).
+### On the iPhone
 
-The mpv video engine installs from the installer (box ticked by default), from **Settings → Playback → Install the mpv engine**, or in one click the first time you play something: Mira downloads a specific Windows build of mpv (31 MB), checks its hashes and puts it in `data\mpv`. An engine already installed with Jellyfin MPV Shim or mpv.net is detected and reused; another 64-bit `mpv-2.dll` or `libmpv-2.dll` can be selected in **Settings**. Mira loads the video library directly. The published version includes the .NET runtime.
+Mira for iPhone is installed with AltStore Classic and your free Apple ID; the PC that runs Jellyfin refreshes it each week. Its own player has Picture in Picture and AirPlay. Away from home, its **Built-in Tailscale** replaces the Tailscale app. Step by step: [iPhone guide](https://wiki.miracinema.app/iphone/).
 
-## Available
+From Mira for Windows on Jellyfin's PC, **Help → Mira on your phone** ticks what is ready and numbers what is left (Mira's extension, the firewall, Tailscale, Jellyfin starting with Windows). **Set everything up** does all of it with one Windows permission, then gives the address to type on the iPhone, or a QR code.
 
-- Unified Windows identity: multi-resolution Mira logo in the window, Alt + Tab, shortcuts and the Start menu. The Start shortcut is created the first time the main profile starts.
-- When hovering over Mira in the taskbar during playback: back 10 s, play/pause, forward 10 s and next episode (if available). These controls drive the same mpv player.
-- Windows media overlay: title, episode, poster, playback state and progress. System controls and media keys control Mira even in the background; stopping removes the active session.
-- Mira icon in the notification area near the clock (possibly among the hidden icons). Left-click to open; right-click (or the Menu key, Shift+F10 on the icon): during playback, a card with the picture, title, progress and the stop, −10 s, play/pause, +10 s and next episode buttons, then “Open Mira”, “Minimize to the notification area” (absent when Mira is already there) and “Quit Mira”. The menu closes with Esc or a click elsewhere. Closing with × always quits Mira. Opening the shortcut again brings back the window that’s already open and its playback.
-- Home with resume, title pages, movies, shows/anime, libraries and favorites.
-- Native Windows 11 frame: rounded corners, thin outline and system shadow, with Windows’ open, close, minimize and restore animations (if “Animation effects” is on in Windows).
-- Window: Mira reopens centered, at the size you left it, maximized if it was. The first time, or on a screen that’s too small (1080p at 125 or 150%), it takes up at most 90% of the screen. Maximized, everything stays within the visible part of the screen, on Windows 10 as on 11; full-screen playback stays edge to edge.
-- The left bar looks the same on every page: on Home, the banner slides under it; elsewhere, it sits on the open page’s background.
-- Cinema interface: built-in Nunito typeface (rounded corners), white controls, transparent rail and Jellyfin panoramic backdrops. The banner’s accents follow each image’s dominant color. Mira monogram and a family of vector icons with rounded curves; navigation buttons as softened squares.
-- Automatic carousel: crossfade between titles every 6.5 seconds, rounded indicators that progress between pixels, manual selection. The rotation pauses during interactions, on other screens and when the window is inactive.
-- Smooth scrolling, including over “Continue watching”. Shift + mouse wheel and the arrow keys move the row horizontally.
-- Hover built into posters: glowing ring and 2.5% zoom animated together, with no delay. Hover also follows cards scrolling under a still mouse; a quick enter or leave picks up from the current visual position, without a jump.
-- “Continue watching” puts the most recently watched movies and shows on the left, keeping one card per show. The row goes back to the start after playback or after switching to the mini player. Recent activity is saved locally to keep this order after a restart and during a delayed sync.
-- Centered, compact sign-in screen in Mira’s colors; from the account, the background discreetly picks up the library’s artwork.
-- Forgiving server address: `192.168.1.20`, `nas:8096`, a domain name or the address copied from Jellyfin’s web page. Without `http://`, Mira tries HTTPS, port 8096 then HTTP, and shows the address it kept; if the HTTPS certificate isn’t recognized, Mira doesn’t switch to HTTP instead (the password would travel in clear text) and gives the `http://` address to type for a server at your home. An address that isn’t a Jellyfin server, an unrecognized certificate or a Jellyfin older than 10.9 are clearly reported, before the password is sent. A server on the Internet over `http://` is reported too: the password only goes after **Sign in anyway**. At home (home network, this PC) and with Tailscale, nothing is asked.
-- **Built-in Tailscale**, on a PC without the Tailscale app: Mira joins your Tailscale network itself, as one more device, to reach your Jellyfin away from home. It’s offered on the sign-in screen for a Tailscale address (`100.x.y.z`, name in Tailscale) or when no server is found; **Sign in to Tailscale** opens Tailscale’s page in the browser. After that it starts with Mira and stops with it; **Settings → Away from home** shows its state and which way Mira goes, and **Sign out of Tailscale** erases its keys from this PC. Never for a Jellyfin on this PC, the home network, or on a PC where the Tailscale app is connected. See [Away from home, without the Tailscale app](INSTALLATION.md#away-from-home-without-the-tailscale-app).
-- Animated page transitions, buttons and switches: hover background fading in, slight enlargement of icon buttons, focus outline only with the keyboard; a setting to reduce animations. A title page’s title appears before the detail requests, with preloading on hover.
-- **Favorites**: a catalog filter, combinable with the view (movies, shows, library, search). On, it only shows favorites; a second click or **Reset** shows everything again. A title you remove leaves the list right away.
-- **Refresh**: Jellyfin scans all the library’s folders, which is what it takes for an added file to appear. The button shows progress, then the list reloads and Mira announces the new titles. The scan needs a Jellyfin administrator account: with another account, the list is only reloaded, and Mira says so.
-- Right-click (or Shift + F10) on a poster, a resume card or an episode: play (or **Play from the beginning** when the title is in progress), see the title page or the show, mark as watched / unwatched, add to or remove from favorites. On a “Continue watching” card: **Remove from Continue watching**, until the title is played again. A title in progress also loses its resume point, on Jellyfin too; **Undo** puts everything back. The title page also offers “Mark as watched”.
-- At startup, a plain background with the logo hides the page being built and waits for the first images (900 ms at most once the data is available). No cascade of empty boxes. Images and backdrops fade in; a refresh keeps the pages already loaded and the scroll position.
-- Fitting empty states (search, filters, favorites) with a button to reset the filters. “Continue watching” cards show the time left.
-- The poster of a show you’ve started carries the number of episodes left to watch (“3”): a new episode of an anime you follow shows in the library. A show never started has none; a show watched in full keeps its check mark. Same on Mac.
-- Filters by genre, year, progress and library; sort by date added, title, year, rating or last played across the whole catalog. On Mac, the library choice appears when you have several of the same kind (“Shows” and “Anime”): next to the filters on Mac.
-- Title pages: under the title, the picture quality of the file **Watch** opens (“4K · HDR10”, “1080p”, “SD”) and the end time if you start it now (“Ends at 11:12 PM”), from the resume point; on a show, those of the suggested episode. Same on Mac.
-- Title pages: an “Extras” row when the movie or show has videos in an `extras`, `behind the scenes`, `deleted scenes`, `featurettes`… folder (making-of, deleted scenes, textless credits), with their kind and length; a click plays them. Same on Mac.
-- Title pages with season selection and episode thumbnails. The title page and the Home favorite target the show; the play button shows the episode Jellyfin chose (“Resume · S01 E07”), marked “Up next” in the list. A title or episode in progress also has **From the beginning**, as on Mac. After playback started from a title page, you come back to that page, with progress and “✓ Watched” up to date.
-- Title pages: cast and directors under the genres. A click on a name shows their titles in the library, with a “With …” or “Directed by …” pill that removes that filter; the other filters and sorting add to it. Back (Esc, Alt + ← or the mouse’s back button) returns to the title page; a “More like this” row suggested by Jellyfin, on one line the width of the window, with the same right-clicks as the library.
-- A natural end, stopping past 90% or moving to the next episode from the end credits marks the title as watched and clears its resume point. The stop and the mark are saved together, then delivered to Jellyfin in order; the status stays visible offline. Moving to the next one mid-episode keeps the progress.
-- Settings split between playback, audio/subtitles, appearance, server, TorLink and updates, with a subtitle preview and density preferences. They’re saved automatically when you leave the screen.
-- Your choices kept on your Jellyfin: preferred languages, **Skip intros and recaps**, the audio and subtitles chosen for each show and the titles removed from “Continue watching” follow your account to your other devices (Mac, iPhone, another PC), and come back from them. They’re kept in your account’s display preferences on Jellyfin; the most recent choice wins. Text size, appearance and density stay specific to this PC.
-- Automatic updates: Mira looks for a new version when it opens and then every 6 hours, downloads and checks it (Mira’s signature, size, SHA-256), then installs it when it closes; **Restart** installs it right away. **Settings → Updates** shows the status, starts a check and turns off the automatic check. The `data` folder is never changed.
-- Keyboard and mouse navigation: **Ctrl + K** or **Ctrl + F** to search, **Ctrl + 1** to **Ctrl + 5** for the rail’s pages, the **arrow keys** from one poster to the next, **Esc** clears the search then goes back, **Alt + ←** and the mouse’s “back” button close the title page, the settings or the account screen. Focus enters the open title page and returns to the poster when it closes. **Enter** confirms the sign-in.
-- Accessibility: every button has a name for Narrator and other screen readers, important messages are read aloud and stay on screen while they wait for you, secondary text has a contrast of at least 4.5:1, keyboard focus is outlined. Mira follows Windows’ settings: “Animation effects” (off, Mira turns off its transitions, its smooth scrolling and the Home rotation, as with “Reduce animations”), “Text size” (pages get bigger as far as the window allows) and high contrast (lighter secondary text, focus in Windows’ color).
-- Offline: a badge in the title bar says so as long as Jellyfin doesn’t answer, with “Retry”; Mira lets you know once when it answers again.
-- Search delayed by 250 ms, old requests canceled, paging by 60 titles. From 2 letters, a **People** row shows, above the titles, the actors and directors whose name matches, with their photo; a click shows their titles, and the × pill (or Esc) goes back to the search. Under the titles, **Episodes** (an episode found by its name opens its show at its season) and **Collections** (a click shows its titles in release order, with the same pill to go back). Same on Mac.
-- SQLite library cache and image cache on disk, separate for each server and account. Images take up at most 1 GB on disk (brought back down to 768 MB, least recently seen first) and 512 MB in memory; catalog pages unused for 30 days are forgotten.
-- mpv playback with controls and cursor hidden after 2.6 s without interaction (4 s when paused), then shown again when the mouse moves.
-- Playback bar: title and episode line (“Episode 3 / 12 · name”, with the season if the show has several) on the left, current chapter and time on the right. Below: play / pause, next episode and volume on the left; **⋮** (quality, sleep timer, subtitle and audio offsets, information), audio and subtitles, mini player and full screen on the right. The volume slider comes out of the speaker on hover, or for a moment after ↑ / ↓ or the mouse wheel, with the level next to it. It goes up to 200% for content recorded too low: past the middle mark (100%), sound is amplified then limited, without clipping.
-- Audio and subtitles menu in two columns, the current track checked, with its language, codec and channels; “Off” and “Load a file…” for subtitles, then “Keep on Jellyfin” to find that file again on your other devices; “Search for subtitles…” when Jellyfin has a subtitles plugin (Open Subtitles…), which first says what goes to that service. The menu stays open to choose the other track; Esc closes it. The choice carries over to the show’s next episodes, based on the tracks’ language and name (“Full” rather than “Signs”, French audio, subtitles off), as on Mac; an episode without a similar track follows the languages in the settings.
-- Screenshots and sharing: the player’s controls appear in screenshots (Win + Shift + S, Print Screen, Game Bar) and in screen or window sharing (Discord, OBS) when they’re shown; they leave by themselves after 2.6 s without movement (4 s when paused) for a clean picture.
-- Clicks without surprises: a click on the picture pauses or resumes, a double-click goes full screen. A click in the strip of the top or bottom bar (next to the subtitles, the volume, the progress line) only shows the controls, even hidden, and so does the click that brings Mira to the front: never a pause you didn’t mean. Same on Mac.
-- Smooth progress bar: position interpolated on every frame, its full height is clickable, a press jumps to the point aimed at and carries on as a drag, with the picture following. Hovering shows the time and chapter aimed at.
-- Chapters from the file (or from Jellyfin): the bar is split into segments, the one under the pointer gets thicker, and the current chapter is named above the time. “Skip intro”, “Skip credits”, recap and preview skips at the bottom right, from Jellyfin’s segments (10.10+: server or a plugin such as Intro Skipper) or chapter titles. With **Skip intros and recaps** (Settings → Playback), the intro and the recap are skipped without pressing S, once each: going back into them plays them again. “Next episode” appears during the end credits, or in the last 20 seconds.
-- Resume a little before where you stopped, 5 seconds by default, to pick up the thread (**Settings → Playback → Resume a little earlier**: no, 5, 10 or 15 s, as on Mac); a title watched for less than 30 s resumes at its exact position.
-- With “Play episodes back to back”, the button shows a 10-second countdown (in playback time, so paused when playback is paused); “Cancel” stays on the episode and turns off back-to-back play for this ending.
-- Opening a video is shown right away (busy cursor, indicator until the first frame). Controls react immediately: the play / pause icon changes on click, hovering over buttons is a single movement.
-- Next episode button right after play / pause, for episodes. The enlarged player has no “stop” button: the arrow at the top left takes you back to the library without cutting the video.
-- Mini player in the library without restarting the video: rounded corners, shadow, controls on hover. It moves with the mouse and settles in the nearest corner; pushed past the right edge, it folds behind a tab that a click or a drag brings back. Full-screen or mini mode is kept when moving to the next title.
-- External subtitles, preferred languages, subtitle size and style (dark background, white or yellow, bold, height on screen; Settings → Audio & subtitles, with the preview), hardware decoding and next episode.
-- Progress saved locally then sent to Jellyfin every 3 seconds and on playback changes. A slow answer doesn’t block this save, and writing to disk happens away from the interface so playback doesn’t stutter.
-- **Your collections** (Windows, Mac; administrator account, or an account Jellyfin allows to manage collections): the menu of a movie or show (right-click, long press) has **Add to collection…**: the collections that hold it are checked, a click removes it from one, and a name creates a new collection with it (“Movie nights”, “To show Léa”). In a collection, a title’s menu has **Remove from collection**; the collection can be **renamed** (administrator) and **deleted** from its menu or its page: its titles stay in your library, no file moves. A name already used by another collection is refused, whatever the case: Jellyfin would put the new one in place of the old one, which would lose its titles. Home has a **Collections** row (including sagas), to hide or move like the others .
-- **Settings → Library care → Group my movies into collections** (Jellyfin administrator account): ticks Jellyfin’s “Automatically add to collection” option in your movie libraries, then starts the scan. Jellyfin then groups the movies of the same saga together based on TMDb, as soon as there are two, and a movie’s title page shows the others. A server installed by Mira has it ticked from the start.
-- Persistent queue for failed uploads, retries every 3 seconds, status and error visible in Settings → Account. A report refused for good (deleted title) no longer blocks the following ones; on closing, Mira gives the last report up to 2 seconds to go out.
-- Listens to Jellyfin’s changes over WebSocket, with a fallback refresh every 45 seconds while the app is active.
+## Watching
 
-The **Favorites** commands and playback update the signed-in account.
+- **Home** shows the featured titles, **Continue watching** (the latest first, one card per show), and your library's rows. **Films**, **Series** and **Search** are on the left bar (**Ctrl + K** to search).
+- A title's page shows the picture quality (“4K · HDR10”), when it ends if you start now, the cast (a name shows their titles), extras (making-of, openings and endings), and for a series its seasons and episodes. A series' poster shows how many episodes you have left.
+- **Play** resumes a few seconds before where you stopped (5 s by default). With **Play episodes back to back**, the next episode starts after a 10-second countdown; **Cancel** stays on the episode.
+- **Skip intros and recaps** (Settings → Playback) skips them without a key; otherwise **S** or the **Skip intro** button. They come from Jellyfin's segments (10.10 and later) or the file's chapters.
+- Right-click (or long press on the iPhone) a poster: mark as watched, add to favorites, **Add to collection…**, remove from **Continue watching** (with **Undo**).
+- Your audio and subtitle languages, the tracks you chose for each show and **Skip intros and recaps** follow your account to your other devices.
 
-## TorLink
+### The player (Windows and Mac)
 
-The rail’s **Downloads** button (arrow) opens the list of downloaders. Turning on **TorLink** installs it if it isn’t already on the PC (Node.js and TorLink, checked, in Mira’s `data` folder), then opens it; turning it off closes it. TorLink’s interface runs there as is: search, queue, pause, resume, sharing and settings stay TorLink’s own. Mira uses its own TorLink, or the one already on the PC (folder given in the settings, global npm install, shortcut), and starts it only once. A TorLink found on the PC without having been chosen only runs after you confirm, with its folder and version shown. If TorLink is already open in another window, the page says so instead of starting a second one. Without the WebView2 engine, **Open in a window** runs TorLink separately, like its shortcut, with the same check.
+The controls hide after a few seconds without movement. **⋮** holds quality, the sleep timer, audio and subtitle offsets and information. The volume goes up to 200% for quiet files. **I** shrinks the video into a mini player that you drag to a corner, and the library stays usable.
 
-- In the terminal, keys go to TorLink, including Esc and the arrow keys; **Alt + ←** goes back to Mira. The mouse wheel scrolls the lists. **Ctrl + C** copies the selected text; with no selection, it’s passed to TorLink, which closes as it would in a terminal. **Ctrl + V** pastes.
-- The **To Jellyfin** panel follows each finished download: waiting for the files, sorted, available, already there, skipped or failed. Depending on the state: **View** opens the Mira title page, **Folder** shows the file in File Explorer, **Retry** sorts it again and **File as** moves it to Movies, Shows or Anime.
-- Movies: `Title (Year)\Title (Year).mkv`, subtitles `Title (Year).fr.srt` and extras in `Extras`. Shows and anime: `Show\Season 01\Show - S01E02.mkv`, textless credits in `Extras`. An existing folder for the same title is reused, with its named season. Samples, notes and side files stay in TorLink; games and downloads with no video are skipped.
-- Anime is recognized by its TorLink source (Nyaa, SubsPlease), an existing folder in Anime, or a fansub release name. Without an Anime folder, it joins the shows.
-- An existing file is never replaced, except by **Find a better version**. Mira only creates files in the library folders, and only videos and subtitles. An identical file that was already there is counted as present, but **File as** never moves it.
-- **Find a better version** (Jellyfin administrator; the **…** menu on a movie’s or an episode’s title page, also on Mac) opens Downloads with the search done and only shows versions better than the current file (higher resolution from a barely worse source, or the same resolution from a better source; never a version filmed in a theater). Jellyfin’s PC downloads it, then checks it: a single video file, readable by Jellyfin’s `ffprobe`, and the same length as the old one within 2% (otherwise it’s another cut, or another title). Then the old file goes to the Recycle Bin and the new one takes its place, in its folder and under its name. Never two versions of a title: only one request at a time per title. Nothing happens while someone is watching that title or the file is open; Mira tries again every 2 min. What was watched, the resume point, favorites, ratings and collections move over to Jellyfin’s new title. If a check fails, the old file stays and so does the download, in TorLink, with the reason under **To Jellyfin**.
-- Jellyfin is told about new folders; a badge on the Downloads button and a notification announce the sorting, then availability in the library, when Jellyfin sees the files at the same path as Mira.
-- TorLink is still a BitTorrent client: while it runs, it exchanges with peers, listens on a port and may ask the router to open it (UPnP, NAT-PMP). Mira adds no port or network service.
-- Closing Mira asks TorLink to quit, like Ctrl + C, then ends it after 3 seconds if it’s still running. Its downloads resume the next time the page opens. Minimizing Mira to the notification area leaves TorLink running.
+Shortcuts: **Space** or **K** play / pause · **← / →** −10 / +10 s · **↑ / ↓** volume · **F** or double-click full screen · **I** mini player · **M** mute · **N** / **P** next / previous episode · **E** the season's episodes · **S** skip intro or credits · **Esc** closes a menu, leaves full screen, then shrinks the video. More on the [player page](https://wiki.miracinema.app/player/).
 
-**Settings → Downloads**: automatic sorting; “Keep sharing in TorLink”, off by default (the download is moved into the library, without a copy, and TorLink stops sharing it; on, a hard link on the same drive, with no extra space); TorLink’s location and the Movies, Shows and Anime folders. Left empty, these folders are those of the Jellyfin libraries, read with an administrator account, if they exist on this PC. Only downloads finished after the first activation, or after automatic sorting is turned back on, are sorted by themselves; the five most recent from before are still offered with **Import**. A re-filing is remembered: **Retry** keeps the chosen library.
+### Couch mode (Windows and Mac)
 
-Mira neither chooses nor checks content. The sources built into TorLink mostly index copies whose distribution isn’t authorized: only download what you have the right to get.
+For a PC or Mac plugged into the TV: **Settings → General → Couch mode**. Mira goes full screen, draws everything larger and always shows where you are. The arrow keys move, **Enter** opens, **Esc** or **Backspace** goes back. With a game controller: **A** opens, **B** goes back, **Y** searches, **LB** and **RB** change page. A TV remote works too through an HDMI-CEC adapter. When a controller is plugged in, Mira offers couch mode once.
 
-## Player shortcuts
+## Subtitles
 
-**Space** or **K**: play / pause · **← / →**: −10 / +10 seconds · **↑ / ↓**: volume · **F** or double-click on the video: full screen · **I**: mini player / enlarge · **M**: mute / unmute · **N** / **P**: next / previous episode · **E**: the season’s episodes · **S**: skip the intro, the credits, or start the next episode when the button is shown. These shortcuts stay active after a click on a button or on the bar. **Esc** closes the open menu, leaves full screen, then shrinks playback into the library. A click on the video pauses or resumes; a double-click on the mini player enlarges it. The mini player’s **×** stops playback.
+- In the player, the audio and subtitles menu lists the file's tracks, **Off**, and **Load a file…**. With **Keep on Jellyfin** (on by default, just under it), a file you load is sent to Jellyfin, so your other devices offer it too.
+- **Search for subtitles…** asks the subtitle sources set on Jellyfin and says first what goes to that service.
+- **A whole season at once** (Windows, Mac): on a series' page, the subtitles button beside “x of y watched” takes a `.zip` or several files. Mira puts each file on its episode from its name (`S01E03`, `E03`, `- 03`); a file it cannot place shows in orange with a list to choose its episode. **Keep 12 on Jellyfin** sends them one by one.
+- **Automatic subtitles** (Jellyfin administrator, **Settings → Library care**): Mira's extension looks for subtitles in your languages for each new film or episode, by itself, once a minute and never while someone is watching. It uses OpenSubtitles.com and SubDL, takes only a subtitle that fits the file, and can realign one made for another release. **Settings → Privacy** lists what goes to these services.
+- Size, colour and background of subtitles: **Settings → Audio & subtitles**, with a preview.
 
-## Local data
+The [subtitles page](https://wiki.miracinema.app/subtitles/) has the details.
 
-If an account’s cache becomes unreadable (power cut, failing drive), Mira sets it aside as `library-….db.bad-<date>`, creates a new one and says so; progress uploads that hadn’t gone out yet are lost. The `data` folder next to the executable holds the preferences, the cache, the sync queue and the session. It also holds `torlink-imports.json`, the log of TorLink sorting (names, paths and states, no magnet link), `webview2`, the built-in terminal’s profile, and, once Built-in Tailscale is connected, `tailscale` (its encrypted state and its log, with no sign-in page) and `tailscale.protected` (its key, protected by DPAPI). Mira reads TorLink’s state without changing it. On an unexpected error, `errors.log` notes the date, the type of error and the method involved, with no message or address; it’s capped at 256 KB. The password isn’t saved. The session token is protected with **Windows DPAPI**, tied to the current Windows account. **Sign out of this account** (account screen) also closes the session on Jellyfin, which forgets its token; if Jellyfin doesn’t answer within 3 seconds, the sign-out still happens on this PC and Mira tells you to remove the device in Jellyfin’s **Dashboard → Devices**. With **Also erase this account’s data on this PC**, this account’s cache and posters are deleted; other accounts and the settings stay. Playback URLs use an authentication header; they don’t contain the token. Jellyfin’s WebSocket protocol requires a token in its URL, which isn’t logged.
+## Your people
 
-For a remote server, use HTTPS. To move the app, copy its whole folder. A protected session on another Windows account needs a new sign-in.
+Settings starts with them. Three ways to share your Jellyfin, from the closest to the furthest:
 
-## Development
+### Family & profiles: one password for the home
 
-Requirements: Windows 10 2004 or later, x64, .NET 10 SDK, an x64 libmpv library. The solution uses C# / WPF for the native interface, SQLite for storage and `HttpClient` for Jellyfin. The Windows SDK is referenced by the target framework; Windows Forms is only used for the notification icon and its menu.
+For the people who live with you. **Settings → Family & profiles**: turn the home on and choose its password. Each person you add is a profile, a Jellyfin account of its own (with its own progress), with an optional 4-digit PIN.
 
-```powershell
-dotnet restore src/Mira.Desktop/Mira.Desktop.csproj --configfile NuGet.Config
-dotnet run --project src/Mira.Desktop/Mira.Desktop.csproj -- --demo --data .artifacts/dev-profile
-dotnet run --project tests/Mira.Tests/Mira.Tests.csproj -c Release
-```
+On a new device, Mira asks for the home's password once, then shows **Who’s watching?**: each person taps their profile. A home link (**Add a device**) brings a device in from anywhere, without typing an address; it works once and ends after 48 hours.
 
-To build the distribution:
+- **Can download**: a profile allowed to download gets every download option (missing episodes, **Follow…**, **Find a better version**) and may keep subtitles on Jellyfin, without administering Jellyfin.
+- **An administrator** can be a profile too, but only with a PIN, so that the home's password alone never opens your server. Five wrong PINs lock a profile for 5 minutes, an administrator's for an hour.
+- The home's devices are listed in the same place, with a way to remove each one.
 
-```powershell
-./tools/publish.ps1
-```
+### Friends & guests
 
-The test commands are in [TESTS.md](TESTS.md), the tries on real devices in [RECETTE.md](RECETTE.md); the old validation record is archived in [archive/VALIDATION.md](archive/VALIDATION.md). How the code is organized and the design choices are described in [ARCHITECTURE.md](ARCHITECTURE.md).
+**Settings → Friends & guests**:
 
-## Limits of this first version
+- **Invite a friend…** gives a friend an account of their own that sees only the libraries you choose.
+- **Invite a friend with a link** makes a short link (`miracinema.app/join#…`). Your friend opens it on a device with Mira: no address, no password, no Tailscale account. Their device then waits until you **Let in** (or **Refuse**) it in Mira. The link works once and ends after 48 hours.
+- **Your party** is a link that stays the same: whoever opens it lands in your **Watch together** group, even without an account. Guests are listed under the link; **Take back** removes one at once.
 
-Native playback and HTTP exchanges were tested with synthetic media and an isolated stand-in server. The interface, images and search were also checked read-only with the personal library on Jellyfin **12.1.0**, at several window sizes.
+### Watch together
 
-Jellyfin 10.9 or later is required: an older server is refused at sign-in. HDR, complex ASS subtitles, multichannel audio outputs, multi-screen setups and very large libraries need dedicated tests. Choosing between multiple versions of the same movie and advanced mpv rendering profiles are also still to come.
+On a title's page, **Watch together → Create a group and invite…**. Pause, seek, next episode: everyone follows, on Windows, Mac and iPhone. A **Cancel** of the next-episode countdown holds the whole group on the episode. [Watch together page](https://wiki.miracinema.app/together/).
 
-The distribution doesn’t contain libmpv: it’s downloaded from its distributor when needed. The notices of the included components are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). Signing the executable is still to be planned.
+## Away from home
 
-TorLink was checked with its version 1.1.1 and synthetic finished downloads, in an isolated state and library; no real download was sorted during the tests. Library folders are read on Jellyfin 12.1.0; notifying Jellyfin and the “View” button were checked with a simulated server. With Jellyfin in Docker or on another PC, folders are chosen by hand and the addition may wait for the next library scan.
+At home, Mira reaches Jellyfin on your network. Away, it goes through **Tailscale**, a free private network between your devices: Jellyfin then accepts your Tailscale devices, and the rest of the Internet sees nothing.
 
-The current logo and icons are drawn in `Views/Icon.cs`, with no external dependency. The Phosphor SVGs of the old interface remain archived under the MIT license in `Assets/Phosphor`.
+- On a computer without the Tailscale app, **Built-in Tailscale** joins your Tailscale network as one more device: **Sign in to Tailscale** at sign-in, then **Settings → Away from home** shows its state. **Sign out of Tailscale** erases its keys.
+- For the home and friends' links, the administrator sets up **Away from home** once with a guide: one step per screen, each with the button that opens the right Tailscale page. Mira then checks that the home's devices reach Jellyfin and nothing else.
+- Your party link goes through Tailscale Funnel, which opens only Mira's page to the Internet, never the rest of Jellyfin.
 
-The [Nunito](https://github.com/googlefonts/nunito) typeface is embedded under the SIL Open Font License 1.1: four weights taken from its Google Fonts variable version by `tools/fonts.py`, which also writes those for the iPhone and the extension’s pages. License and source in `Assets/Fonts`.
+[Away from home page](https://wiki.miracinema.app/away/).
+
+## Security
+
+**Settings → Security** (Jellyfin administrator, Windows and Mac) says in one banner whether something needs fixing:
+
+- the accounts that open **without a password**, and your own password if it is short;
+- **Your server**: whether Jellyfin is open to the whole Internet, with the devices that came from outside lately, and a plan (**Make these 2 changes**) that closes it to everything but your home network and Tailscale;
+- for an account without a password, Mira can set a long one nobody has to remember: that person then gets in with a code from a device already signed in, or through the home.
+
+Jellyfin's firewall rule on Windows is limited to private networks; **Make it private** fixes a network Windows thinks is public.
+
+## Downloads (Windows, on Jellyfin's PC)
+
+The **Downloads** button on the left bar lists the downloaders:
+
+- **TorLink**, turned on in one click (Mira installs Node.js and TorLink, checked, in its own folder). Its interface runs inside Mira.
+- **qBittorrent**, for private trackers, which only accept known clients: Mira installs it when asked (official installer, checked), runs it with a profile of its own, and hands it the magnet links and `.torrent` files you paste.
+
+Finished downloads are sorted into the library by themselves: films as `Title (Year)\Title (Year).mkv`, episodes into their show and season, anime into `Anime`. Jellyfin is told, and a notice says when the title is in the library. Seeding stops as soon as a public torrent is done, and after 72 hours for a private one.
+
+From a title's page, **Get E6–9** or **Get season 2** fetches missing episodes, **Follow…** fetches a series' new episodes as they air, and **Find a better version** replaces a file with a better one (checked: same length, readable). From another device (Mac, iPhone, another PC), an administrator or a profile that **Can download** starts these on Jellyfin's PC through the extension.
+
+Mira neither chooses nor checks content: only download what you have the right to get. TorLink and qBittorrent are independent projects.
+
+## Discord
+
+**Settings → Discord** (Windows and Mac): while you watch, your Discord profile can show what plays, with its poster, as Discord does for games. It is on by default and talks only to the Discord app on this computer, never to a Discord server. The left side shows the card your friends would see; you choose what it carries; **Hide on Discord** in a title's **…** keeps that title off it, and the player's **⋮** hides your status for now. Without the Discord app, Mira stays silent.
+
+## Privacy
+
+Mira has no account, no ads and collects nothing. **Settings → Privacy** lists every connection Mira makes besides your Jellyfin (the update check on GitHub, Tailscale if you sign in, subtitle sources, Discord on this computer…), each with its switch. The full list: [SECURITY.md](../SECURITY.md) and the [privacy page](https://wiki.miracinema.app/privacy/).
+
+## When something goes wrong
+
+- **Jellyfin isn’t answering**: a badge in the title bar says so, with **Retry**; Mira tells you once it answers again. If the router gave Jellyfin's PC another address, Mira finds it again by itself.
+- **Can't play this**: the message says why when Jellyfin's log tells it.
+- **Help → Export a report** makes a file to send with a bug report: Windows version, graphics card, the last playbacks (what kind of file, never its name or path), errors and freezes. After a crash or a long freeze, Mira offers it at the next start.
+- [Troubleshooting](https://wiki.miracinema.app/troubleshooting/), [FAQ](https://wiki.miracinema.app/faq/), and help on [Discord](https://discord.miracinema.app).
+
+## Where Mira keeps its files
+
+- **Windows**: the `data` folder beside `Mira.exe` holds the settings, the library cache, the progress waiting to be sent, the session (protected for this Windows account), and Built-in Tailscale's encrypted state. To move a portable Mira, copy its whole folder.
+- If an account's cache is damaged (power cut), Mira sets it aside as `library-….db.bad-<date>` and builds a new one; progress not yet sent is lost.
+- Images take at most 1 GB on disk.
+
+## For developers
+
+Building, tests and the code's layout are in the [README](../README.md#build), [TESTS.md](TESTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md); the checks on real devices in [RECETTE.md](RECETTE.md).
