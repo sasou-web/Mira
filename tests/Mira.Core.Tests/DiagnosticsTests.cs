@@ -83,6 +83,36 @@ internal static class DiagnosticsTests
             ErrorLog.AppendFatal(profile, caught);
             var written = File.ReadAllLines(Path.Combine(profile, "errors.log"));
             Assert(written.Length == 1 && written[0].Contains(" Fatal: InvalidOperationException", StringComparison.Ordinal), string.Join("\n", written));
+            Assert(ErrorLog.TakeTrouble(profile) == ErrorLog.Trouble.Closed && ErrorLog.TakeTrouble(profile) == ErrorLog.Trouble.None, "An end remembered once for the next start");
+        });
+
+        await Test("Fenêtre figée : écrite dans errors.log avec l'appel à mpv qui la tient, retenue pour le démarrage suivant", async () =>
+        {
+            var profile = Path.Combine(run.Root, "freeze");
+            var queue = new System.Collections.Concurrent.ConcurrentQueue<Action>();
+            string? call = null;
+            async Task Answer(int ms)
+            {
+                var until = DateTime.UtcNow.AddMilliseconds(ms);
+                while (DateTime.UtcNow < until) { while (queue.TryDequeue(out var action)) action(); await Task.Delay(10); }
+            }
+            using (new InterfaceWatchdog(profile, queue.Enqueue, () => call, () => "playing", TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(400), TimeSpan.FromMilliseconds(900)))
+            {
+                await Answer(300);
+                // A short pause (under the threshold): nothing.
+                await Task.Delay(200); await Answer(300);
+                Assert(!File.Exists(Path.Combine(profile, "errors.log")), "A short pause is no freeze");
+                call = "get track-list";
+                await Task.Delay(1300);
+                call = null;
+                await Answer(400);
+            }
+            var lines = File.ReadAllLines(Path.Combine(profile, "errors.log"));
+            Assert(lines.Length == 2 && lines[0].Contains("Freeze: the window still not answering after", StringComparison.Ordinal)
+                && lines[1].Contains("Freeze: the window did not answer for", StringComparison.Ordinal) && lines.All(x => x.EndsWith(", playing, in mpv get track-list", StringComparison.Ordinal)), string.Join("\n", lines));
+            Assert(ErrorLog.TakeTrouble(profile) == ErrorLog.Trouble.Froze, "A long freeze remembered");
+            ErrorLog.Remember(profile, ErrorLog.Trouble.Closed); ErrorLog.Remember(profile, ErrorLog.Trouble.Froze);
+            Assert(ErrorLog.TakeTrouble(profile) == ErrorLog.Trouble.Closed, "An end wins over a freeze");
         });
     }
 }

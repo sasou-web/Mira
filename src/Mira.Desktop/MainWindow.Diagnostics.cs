@@ -14,6 +14,42 @@ namespace Mira.Desktop;
 /// </summary>
 public partial class MainWindow
 {
+    /// <summary>What went wrong last time (App, ErrorLog.TakeTrouble), said once the start is done.</summary>
+    internal ErrorLog.Trouble LastTrouble { get; init; }
+
+    /// <summary>For the watchdog's lines, read from its thread: what Mira is about, in a plain word (never a title).</summary>
+    internal string? WatchdogDoing => _mpv is null ? null : _miniPlayer ? "playing, mini player" : "playing";
+
+    /// <summary>
+    /// Mira froze or ended on an error last time: said with « Export a report » at hand. A friend who saw « Not responding »
+    /// would never find the report in Help, and errors.log now says where it got stuck.
+    /// </summary>
+    private void SayLastTrouble()
+    {
+        var said = LastTrouble switch
+        {
+            ErrorLog.Trouble.Froze => L("La dernière fois, Mira s’est figé (« Ne répond pas »).", "Last time, Mira froze (“Not responding”)."),
+            ErrorLog.Trouble.Closed => L("La dernière fois, Mira s’est fermé sur une erreur.", "Last time, Mira closed on an error."),
+            _ => null,
+        };
+        if (said is null) return;
+        SetNotice(said + L(" Un rapport dit où ça a coincé, sans rien de privé : exporte-le et envoie-le à qui t’aide.", " A report says where it got stuck, with nothing private: export it and send it to whoever helps you."),
+            L("Exporter un rapport", "Export a report"), () => ExportReport_Click(ExportReportButton, new RoutedEventArgs()));
+    }
+
+    /// <summary>A start that took long to show (on screen, not at sign-in): written, a slow PC is a thing to know when it hangs later.</summary>
+    private void NoteSlowStart()
+    {
+        try
+        {
+            using var process = Process.GetCurrentProcess();
+            var took = DateTime.Now - process.StartTime;
+            if (took > SlowStart) ErrorLog.Note(AppFiles.ProfileDirectory, $"Slow start: the window was ready {took.TotalSeconds:0} s after Mira started");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { }
+    }
+    private static readonly TimeSpan SlowStart = TimeSpan.FromSeconds(15);
+
     private async void ExportReport_Click(object sender, RoutedEventArgs e)
     {
         var now = DateTimeOffset.Now;
@@ -68,6 +104,9 @@ public partial class MainWindow
             ("mpv engine", engine),
             ("Built-in Tailscale", _settings.Tailnet ? _tailnet?.State ?? "on, not running" : "off"),
             ("Updates", _settings.AutoUpdate ? "automatic" : "by hand"),
+            ("Windows", Environment.OSVersion.Version.ToString()),
+            ("Graphics", string.Join(", ", await Task.Run(GraphicsCards.Drivers)) is { Length: > 0 } cards ? cards : null),
+            ("Interface drawing", System.Windows.Media.RenderCapability.Tier >> 16 == 2 ? "graphics card" : "software or partly"),
         ];
         return DiagnosticReport.Build("Mira for Windows", _client?.Connection.Server, jellyfin, facts, RecentPlaybacks.All,
             DiagnosticReport.ReadErrors(AppFiles.ProfileDirectory), now, [_client?.Connection.UserName, .. DiagnosticReport.ComputerNames()]);

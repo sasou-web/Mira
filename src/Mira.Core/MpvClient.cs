@@ -146,18 +146,34 @@ public abstract unsafe class MpvClient : IDisposable
         if (Get("audio-device") != device) Set("audio-device", device);
         return device == settings.AudioDevice || settings.AudioDevice is "" or AudioOutput.Default;
     }
-    protected void Initialize(string failure) { if (_initialize(_handle) < 0) throw new IOException(failure); }
+    /// <summary>
+    /// The call into mpv under way, if any (« get track-list », « command loadfile », « destroy »): each of them waits for
+    /// mpv's own thread, so a window that stops answering while one is set is held by mpv. Read by the watchdog of the
+    /// interface's thread (UiWatchdog on Windows), from its own thread: two plain fields, a torn pair costs only a word.
+    /// </summary>
+    public static string? NativeCall => s_callKind is { } kind ? kind + (s_callName is { } name ? " " + name : "") : null;
+    private static volatile string? s_callKind, s_callName;
+    private static void Calling(string? kind, string? name = null) { s_callName = name; s_callKind = kind; }
+    protected void Initialize(string failure)
+    {
+        Calling("initialize");
+        try { if (_initialize(_handle) < 0) throw new IOException(failure); } finally { Calling(null); }
+    }
     public bool Set(string name, string value)
     {
         if (_handle == IntPtr.Zero) return false;
         using var n = new Utf8(name); using var v = new Utf8(value);
-        return _setProperty(_handle, n, v) >= 0;
+        Calling("set", name);
+        try { return _setProperty(_handle, n, v) >= 0; } finally { Calling(null); }
     }
     public string? Get(string name)
     {
         if (_handle == IntPtr.Zero) return null;
         using var n = new Utf8(name);
-        var result = _get(_handle, n); if (result == IntPtr.Zero) return null;
+        Calling("get", name);
+        IntPtr result;
+        try { result = _get(_handle, n); } finally { Calling(null); }
+        if (result == IntPtr.Zero) return null;
         try { return Marshal.PtrToStringUTF8(result); } finally { _free(result); }
     }
     public double Number(string name, double fallback = 0) => double.TryParse(Get(name), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : fallback;
@@ -177,7 +193,8 @@ public abstract unsafe class MpvClient : IDisposable
         {
             for (var i = 0; i < pointers.Length; i++) Marshal.WriteIntPtr(array, i * IntPtr.Size, pointers[i]);
             Marshal.WriteIntPtr(array, pointers.Length * IntPtr.Size, IntPtr.Zero);
-            return _command(_handle, array) >= 0;
+            Calling("command", arguments.Length > 0 ? arguments[0] : null);
+            try { return _command(_handle, array) >= 0; } finally { Calling(null); }
         }
         finally { foreach (var p in pointers) Marshal.FreeCoTaskMem(p); Marshal.FreeHGlobal(array); }
     }
@@ -325,7 +342,7 @@ public abstract unsafe class MpvClient : IDisposable
     /// <summary>Destroys mpv (on Mac, after the view's render context: VideoView.Release).</summary>
     public void Dispose()
     {
-        if (_handle != IntPtr.Zero) { var handle = _handle; _handle = IntPtr.Zero; if (_destroy != null) _destroy(handle); }
+        if (_handle != IntPtr.Zero) { var handle = _handle; _handle = IntPtr.Zero; if (_destroy != null) { Calling("destroy"); try { _destroy(handle); } finally { Calling(null); } } }
         if (_unload && _library != IntPtr.Zero) { NativeLibrary.Free(_library); _library = IntPtr.Zero; }
         GC.SuppressFinalize(this);
     }

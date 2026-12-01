@@ -15,7 +15,39 @@ public static class ErrorLog
     public static void Append(string directory, Exception exception) => Write(directory, Line(exception));
 
     /// <summary>An error nothing could catch (another thread): written before the process ends, so that the next start can tell.</summary>
-    public static void AppendFatal(string directory, Exception exception) => Write(directory, "Fatal: " + Line(exception));
+    public static void AppendFatal(string directory, Exception exception) { Write(directory, "Fatal: " + Line(exception)); Remember(directory, Trouble.Closed); }
+
+    /// <summary>What went wrong last time, said at the next start with a way to export a report (<see cref="Trouble"/>).</summary>
+    public enum Trouble { None, Froze, Closed }
+
+    /// <summary>
+    /// Remembers that Mira froze or ended on an error, for the next start (<see cref="TakeTrouble"/>): the person who saw it
+    /// is told where the report is, which a friend would never find in Help by themselves. An end wins over a freeze.
+    /// </summary>
+    public static void Remember(string directory, Trouble trouble)
+    {
+        try
+        {
+            var file = Path.Combine(directory, TroubleFile);
+            if (trouble == Trouble.Froze && File.Exists(file)) return;
+            Directory.CreateDirectory(directory); File.WriteAllText(file, trouble.ToString());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>What <see cref="Remember"/> kept, once: the file goes as it is read.</summary>
+    public static Trouble TakeTrouble(string directory)
+    {
+        var file = Path.Combine(directory, TroubleFile);
+        try
+        {
+            if (!File.Exists(file)) return Trouble.None;
+            var text = File.ReadAllText(file).Trim(); File.Delete(file);
+            return Enum.TryParse<Trouble>(text, out var trouble) && trouble != Trouble.None ? trouble : Trouble.None;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return Trouble.None; }
+    }
+    private const string TroubleFile = "last-trouble";
 
     /// <summary>Something Mira put right by itself, worth knowing when it comes back: names of types, never anything of the person's.</summary>
     public static void Note(string directory, string note) => Write(directory, note);

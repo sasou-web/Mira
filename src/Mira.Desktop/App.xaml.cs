@@ -13,6 +13,7 @@ public partial class App : Application
     private Mutex? _instance;
     private InstanceActivation? _activation;
     private MainWindow? _window;
+    private InterfaceWatchdog? _watchdog;
     // Also read by the activation pipe's thread.
     private volatile bool _shown, _activationPending;
     /// <summary>A mira:// link given to a launch while this one was starting: opened once the window is there.</summary>
@@ -126,9 +127,12 @@ public partial class App : Application
             // In Mira's own message, at most once a minute, with the log at hand (a system box, the same each time, was).
             try { window.ReportUnexpected(); } catch (Exception ex) { ErrorLog.Append(AppFiles.ProfileDirectory, ex); }
         };
+        // What went wrong last time (a freeze, an end on an error), said once the window is there: taken before the watchdog
+        // starts, which could otherwise say this start's own freeze as last time's. A start at sign-in shows nothing: kept.
+        var trouble = ShellValidation || atSignIn ? ErrorLog.Trouble.None : ErrorLog.TakeTrouble(AppFiles.ProfileDirectory);
         try
         {
-            var window = _window = new MainWindow(args);
+            var window = _window = new MainWindow(args) { LastTrouble = trouble };
             // --ui-audit: on screen (WPF keeps a menu on the screen, not in the window: only there is it placed for real), never
             // activated, out of the taskbar, under every other window once shown.
             if (args.Contains("--ui-audit")) { window.ShowActivated = false; window.WindowStartupLocation = WindowStartupLocation.Manual; window.Left = 0; window.Top = 0; window.ShowInTaskbar = false; }
@@ -141,6 +145,11 @@ public partial class App : Application
             if (args.Contains("--ui-audit")) window.KeepUnderEverything();
 #endif
             window.Show(); _shown = true;
+            // « Ne répond pas »: written with what held the window (errors.log, InterfaceWatchdog). Not under a debugger, which
+            // stops the window at each breakpoint.
+            if (!System.Diagnostics.Debugger.IsAttached)
+                _watchdog = new InterfaceWatchdog(AppFiles.ProfileDirectory, action => Dispatcher.BeginInvoke(action, System.Windows.Threading.DispatcherPriority.Send),
+                    () => MpvClient.NativeCall, () => window.WatchdogDoing);
             // Started at sign-in: put away by the clock once shown (MainWindow.SignIn.cs).
             window.PutAwayAtSignIn();
 #if MIRA_VALIDATION
@@ -255,6 +264,6 @@ public partial class App : Application
     }
     protected override void OnExit(ExitEventArgs e)
     {
-        _activation?.Dispose(); _instance?.ReleaseMutex(); _instance?.Dispose(); base.OnExit(e);
+        _watchdog?.Dispose(); _activation?.Dispose(); _instance?.ReleaseMutex(); _instance?.Dispose(); base.OnExit(e);
     }
 }
