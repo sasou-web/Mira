@@ -211,6 +211,7 @@ public partial class MainWindow : Window
         _ = KeepMiraWebCurrentAsync();
         // Once, after the first refresh, which would otherwise hide it at once, and beside what the start already said
         // (a cache recreated, an update that failed, Jellyfin offline) rather than in its place.
+        if (!ValidationRun && !_args.Contains(SignInStart.Flag)) { NoteSlowStart(); SayLastTrouble(); }
         if (_profile.SettingsUnreadable) AddNotice(L("Tes réglages étaient illisibles : Mira est reparti des réglages par défaut.", "Your settings couldn’t be read: Mira started over from the default settings.") + (_profile.SettingsCopy is { } copy ? L($" L’ancien fichier est gardé sous le nom {Path.GetFileName(copy)}.", $" The old file is kept as {Path.GetFileName(copy)}.") : ""));
         if (_testMedia is not null && _args.Contains("--autoplay")) await PlayAsync(DemoLibrary.Items()[0]);
     }
