@@ -69,10 +69,23 @@ public partial class MainWindow
         // Closed by hand, not by StaysOpen = false: a file's episode list is a popup of its own, and closing it (or a click on
         // « Keep » while it was open) closed the whole window, the sending then going on unseen (seen on the Dell, 2026-11-21).
         // A click in the window or leaving it closes it, never while sending.
+        // A popup that stays open is a topmost window of its own: left open while sending when Mira went behind another
+        // app (or into the taskbar), it stayed alone over Discord, still (Dafty, 0.9.18). So leaving Mira while sending
+        // hides it (parked), the sending going on, and coming back shows it again, with the result once done.
+        var parked = false;
         void Outside(object? s, EventArgs e) { if (!sending) popup.IsOpen = false; }
+        void Left(object? s, EventArgs e) { if (!sending) { popup.IsOpen = false; return; } if (!popup.IsOpen) return; parked = true; popup.IsOpen = false; }
+        void Back(object? s, EventArgs e)
+        {
+            if (!parked) return;
+            parked = false;
+            if (anchor.IsVisible && WindowState != WindowState.Minimized) popup.IsOpen = true; else Ended();
+        }
+        void Minimized(object? s, EventArgs e) { if (WindowState == WindowState.Minimized) Left(s, e); }
+        void Ended() { SizeChanged -= Refit; RemoveHandler(ScrollViewer.ScrollChangedEvent, scrolled); PreviewMouseDown -= pressed; Deactivated -= Left; Activated -= Back; StateChanged -= Minimized; if (ReferenceEquals(_packPopup, popup)) _packPopup = null; }
         MouseButtonEventHandler pressed = Outside;
-        PreviewMouseDown += pressed; Deactivated += Outside;
-        popup.Closed += (_, _) => { SizeChanged -= Refit; RemoveHandler(ScrollViewer.ScrollChangedEvent, scrolled); PreviewMouseDown -= pressed; Deactivated -= Outside; if (ReferenceEquals(_packPopup, popup)) _packPopup = null; };
+        PreviewMouseDown += pressed; Deactivated += Left; Activated += Back; StateChanged += Minimized;
+        popup.Closed += (_, _) => { if (!parked) Ended(); };
         body.KeyDown += (_, e) => { if (e.Key == Key.Escape && !sending) { popup.IsOpen = false; e.Handled = true; anchor.Focus(); } };
 
         // Each file and its episode, as chosen now: a file without one goes once one is chosen in its list.
