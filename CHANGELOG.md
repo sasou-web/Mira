@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- **A season's subtitles no longer stay frozen above other apps (Windows)**: while “Keep 25 on Jellyfin” was sending, the window stayed open on purpose, but it is a window of its own above every other one, so switching to Discord or minimising Mira left it frozen in the middle of the screen until the sending ended. Leaving Mira now puts it away, the sending going on, and it comes back with Mira, its result shown. Seen at a friend's; checked by the build only, never on a real PC.
 - **A season's subtitles show for a profile that can download on its first start (Windows, Mac)**: Mira could ask whether the profile may manage subtitles before its own first call to the extension, which is what gives that right, and kept the “no” until it was restarted. It now asks the extension once when Jellyfin says no, then reads the answer again.
 
 ## 0.9.18 — 2026-12-01
