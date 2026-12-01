@@ -105,6 +105,16 @@ public partial class App : Application
         }
         // The only Mira of this profile, before any engine is loaded: a newer engine prepared last time replaces Mira's own.
         MpvInstaller.ActivatePrepared(AppFiles.ProfileDirectory);
+        // Another thread's error ends the process whatever is done here (a TorLink pipe, a timer, the video's pace): written
+        // first, otherwise Mira just disappears and nothing on the PC says why. An exception of a task nobody awaited ends
+        // nothing: written too (not a cancel or the network failing), it is a fault all the same.
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        { if (args.ExceptionObject is Exception ex && !CheckFailed(ex)) ErrorLog.AppendFatal(AppFiles.ProfileDirectory, ex); };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            if (args.Exception.InnerExceptions.All(x => x is OperationCanceledException or System.Net.Http.HttpRequestException)) return;
+            ErrorLog.Append(AppFiles.ProfileDirectory, args.Exception); args.SetObserved();
+        };
         DispatcherUnhandledException += (_, args) =>
         {
             if (CheckFailed(args.Exception)) { args.Handled = true; Shutdown(1); return; }
