@@ -69,10 +69,20 @@ public partial class MainWindow
         // Closed by hand, not by StaysOpen = false: a file's episode list is a popup of its own, and closing it (or a click on
         // « Keep » while it was open) closed the whole window, the sending then going on unseen (seen on the Dell, 2026-11-21).
         // A click in the window or leaving it closes it, never while sending.
+        // A popup is a topmost window of its own: left open while sending, it stayed over every other app once Mira was
+        // behind them or minimized (seen over Discord, 2026-12-01). Put away while Mira is not the active window, back when it is.
+        var parked = false;
         void Outside(object? s, EventArgs e) { if (!sending) popup.IsOpen = false; }
+        void Left(object? s, EventArgs e) { if (!sending) { popup.IsOpen = false; return; } parked = true; popup.IsOpen = false; }
+        void Back(object? s, EventArgs e) { if (!parked) return; parked = false; popup.IsOpen = true; }
         MouseButtonEventHandler pressed = Outside;
-        PreviewMouseDown += pressed; Deactivated += Outside;
-        popup.Closed += (_, _) => { SizeChanged -= Refit; RemoveHandler(ScrollViewer.ScrollChangedEvent, scrolled); PreviewMouseDown -= pressed; Deactivated -= Outside; if (ReferenceEquals(_packPopup, popup)) _packPopup = null; };
+        PreviewMouseDown += pressed; Deactivated += Left; Activated += Back;
+        popup.Closed += (_, _) =>
+        {
+            if (parked) return;
+            SizeChanged -= Refit; RemoveHandler(ScrollViewer.ScrollChangedEvent, scrolled); PreviewMouseDown -= pressed; Deactivated -= Left; Activated -= Back;
+            if (ReferenceEquals(_packPopup, popup)) _packPopup = null;
+        };
         body.KeyDown += (_, e) => { if (e.Key == Key.Escape && !sending) { popup.IsOpen = false; e.Handled = true; anchor.Focus(); } };
 
         // Each file and its episode, as chosen now: a file without one goes once one is chosen in its list.

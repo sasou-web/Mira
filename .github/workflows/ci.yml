@@ -481,6 +481,11 @@ jobs:
         run: |
           dotnet restore src/Mira.Desktop/Mira.Desktop.csproj --configfile NuGet.Config
           dotnet build src/Mira.Desktop/Mira.Desktop.csproj -c Release --no-restore
+      # An account opening while its Jellyfin is slow, its extension silent, stopped, out of reach or never answering
+      # (tools/start-check.ps1): the window shows within a few seconds and its thread is never held.
+      - name: Opening an account in trouble
+        shell: pwsh
+        run: ./tools/start-check.ps1 -Output .artifacts/start
       - name: Smoothness of the pages
         shell: pwsh
         run: |
@@ -514,4 +519,5 @@ jobs:
             .artifacts/smooth/*/report.*
             .artifacts/smooth/*/summary.md
             .artifacts/smooth/*/*.jpg
+            .artifacts/start/report.txt
           retention-days: 14
