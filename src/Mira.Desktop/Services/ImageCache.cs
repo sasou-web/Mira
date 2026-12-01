@@ -176,7 +176,9 @@ public sealed class ImageCache
             // A damaged file is removed so the next request downloads it again.
             catch (Exception ex) when (ex is NotSupportedException or FileFormatException or InvalidOperationException) { TryDelete(path); throw new IOException("Image illisible.", ex); }
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or NotSupportedException or TaskCanceledException or UnauthorizedAccessException) { return null; }
+        // ObjectDisposedException: the account changed (or Mira signed out) while the picture was on its way; its client is
+        // gone, and so is the page that asked. Left out, each such picture was a failed task nobody waited for (--start-check).
+        catch (Exception ex) when (ex is HttpRequestException or IOException or NotSupportedException or TaskCanceledException or UnauthorizedAccessException or ObjectDisposedException) { return null; }
         finally { lane.Release(); }
     }
     /// <summary>Written beside, then moved: an interrupted write can never leave a truncated image behind. At best: false when it could not be kept.</summary>
