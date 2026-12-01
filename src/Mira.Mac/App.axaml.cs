@@ -46,6 +46,13 @@ public partial class App : Application
                     else if (e.Kind == ActivationKind.Reopen) Dispatcher.UIThread.Post(window.Reopen);
                 };
             Dispatcher.UIThread.UnhandledException += (_, e) => Unhandled(desktop, e);
+            // As on Windows: another thread's error ends Mira whatever is done here, written first; a task nobody awaited, written.
+            AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception ex) ErrorLog.AppendFatal(window.Profile.DirectoryPath, ex); };
+            TaskScheduler.UnobservedTaskException += (_, e) =>
+            {
+                if (e.Exception.InnerExceptions.All(x => x is OperationCanceledException or System.Net.Http.HttpRequestException)) return;
+                ErrorLog.Append(window.Profile.DirectoryPath, e.Exception); e.SetObserved();
+            };
         }
         base.OnFrameworkInitializationCompleted();
     }

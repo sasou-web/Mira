@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using Mira.Core;
 using static TestSupport;
+using Mira.Tests.Trail;
 
 /// <summary>Réglages → « Exporter un rapport » (DiagnosticReport, RecentPlaybacks).</summary>
 internal static class DiagnosticsTests
@@ -60,5 +61,41 @@ internal static class DiagnosticsTests
             RecentPlaybacks.Clear();
             return Task.CompletedTask;
         });
+
+        await Test("errors.log : le chemin dans le code de Mira sur la même ligne, sans message ni fichier", async () =>
+        {
+            Exception caught;
+            try { await ErrorTrail.FailAsync(@"C:\Users\ogsas\Videos\secret.mkv"); throw new Exception("not thrown"); }
+            catch (InvalidOperationException ex) { caught = ex; }
+            var line = ErrorLog.Line(caught);
+            Assert(line.StartsWith("InvalidOperationException ", StringComparison.Ordinal), line);
+            Assert(line.Contains("ErrorTrail.ThrowDeep < ErrorTrail.FailAsync", StringComparison.Ordinal), "Mira's way, async methods by their name: " + line);
+            Assert(!line.Contains("secret", StringComparison.Ordinal) && !line.Contains("ogsas", StringComparison.Ordinal) && !line.Contains(".cs", StringComparison.Ordinal) && !line.Contains('\n'), "Nothing private, one line: " + line);
+
+            var wrapped = new AggregateException(new TypeInitializationException("Mira.X", caught));
+            var outer = ErrorLog.Line(wrapped);
+            Assert(outer.StartsWith("AggregateException", StringComparison.Ordinal) && outer.Contains(" · inner TypeInitializationException", StringComparison.Ordinal)
+                && outer.Contains(" · inner InvalidOperationException", StringComparison.Ordinal), "Inner errors followed: " + outer);
+
+            try { ErrorTrail.Lambda(); } catch (FormatException ex) { Assert(ErrorLog.Line(ex).Contains("ErrorTrail.Lambda (lambda) < ErrorTrail.Lambda", StringComparison.Ordinal), "A lambda named by its method: " + ErrorLog.Line(ex)); }
+
+            var profile = Path.Combine(run.Root, "errors-trail");
+            ErrorLog.AppendFatal(profile, caught);
+            var written = File.ReadAllLines(Path.Combine(profile, "errors.log"));
+            Assert(written.Length == 1 && written[0].Contains(" Fatal: InvalidOperationException", StringComparison.Ordinal), string.Join("\n", written));
+        });
+    }
+}
+
+namespace Mira.Tests.Trail
+{
+    /// <summary>Failures in Mira's code (ErrorLog keeps only the namespaces of Mira): two methods deep, the outer one async; a lambda.</summary>
+    internal static class ErrorTrail
+    {
+        public static async Task FailAsync(string path) { await Task.Yield(); ThrowDeep(path); }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void ThrowDeep(string path) => throw new InvalidOperationException("Can't open " + path);
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        public static void Lambda() { Action fail = () => throw new FormatException(); fail(); }
     }
 }
