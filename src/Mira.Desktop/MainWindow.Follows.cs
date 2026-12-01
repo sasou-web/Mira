@@ -139,7 +139,7 @@ public partial class MainWindow
 
     // ---- The page of a series ------------------------------------------------------------------------------
 
-    /// <summary>« Nouveaux épisodes », for an administrator, on a series' page, when the extension knows how to follow it.</summary>
+    /// <summary>« Nouveaux épisodes », for an administrator or « Can download », on a series' page, when the extension knows how to follow it.</summary>
     private async Task ShowFollowButtonAsync(MediaItem item)
     {
         // Drawn again for the same series (after « Vu »), the button stays while Mira asks again: the row does not jump.
@@ -150,7 +150,7 @@ public partial class MainWindow
         List<RelayFollow> follows;
         try
         {
-            if (await client.IsAdministratorAsync(ct) != true) { Hide(); return; }
+            if (!await MayDownloadAsync(client)) { Hide(); return; }
             follows = await client.TorLinkFollowsAsync(ct);
         }
         catch (Exception ex) when (IsExpected(ex)) { Hide(); return; }

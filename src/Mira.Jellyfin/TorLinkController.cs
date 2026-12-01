@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MediaBrowser.Controller;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -26,8 +27,27 @@ public sealed class TorLinkController : ControllerBase
     /// <summary>Whether this request asks for French (see <see cref="RelayText"/>).</summary>
     private bool French => RelayText.French(Request);
 
+    private readonly IHttpClientFactory _clients;
+    private readonly IServerApplicationHost _host;
+
+    public TorLinkController(IHttpClientFactory clients, IServerApplicationHost host)
+    {
+        _clients = clients;
+        _host = host;
+    }
+
     [HttpGet("")]
-    public IActionResult Status() => Answer(RelayText.For(Relay.Status(), French));
+    public async Task<IActionResult> Status(CancellationToken cancellationToken)
+    {
+        // « Can download » carries « Manage subtitles »: given here to an account let download before it came with it.
+        if (!User.HasClaim(System.Security.Claims.ClaimTypes.Role, "Administrator"))
+        {
+            using var client = _clients.CreateClient();
+            await DownloadRights.TopUpAsync(client, JellyfinLoopback.Roots(_host, Request.PathBase), User.FindFirst("Jellyfin-UserId")?.Value, cancellationToken).ConfigureAwait(false);
+        }
+
+        return Answer(RelayText.For(Relay.Status(), French));
+    }
 
     [HttpPost("search")]
     [RequestSizeLimit(16_384)]

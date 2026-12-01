@@ -214,7 +214,7 @@ public sealed partial class DetailPage : Page
         _ = LoadSizeAsync(session);
         _ = LoadSimilarAsync(session);
         if (_item.Type == "Series") { _ = LoadFollowAsync(session); _ = LoadCalendarAsync(session); _ = LoadMissingAsync(session); }
-        if (!_admin) _ = CheckAdministratorAsync(session);
+        if (!_admin && !_downloader) _ = CheckAdministratorAsync(session);
         if (_item.Type == "Series" && SeriesTarget is { } target && _targetFile?.Id != target.Id) await LoadTargetFileAsync(session, target);
     }
     private static string FavoriteLabel(bool on) => on ? L("Favori", "Favorite") : L("Ajouter aux favoris", "Add to favorites");
@@ -592,7 +592,7 @@ public sealed partial class DetailPage : Page
         var trailer = _trailer!;
         trailer.IsVisible = Trailers.Source(_item) != TrailerSource.None;
         if (trailer.IsVisible) { ToolTip.SetTip(trailer, Trailers.Tip(_item)); Avalonia.Automation.AutomationProperties.SetName(trailer, Trailers.Tip(_item)); }
-        _fix!.IsVisible = _admin && _item.Type is "Movie" or "Series" || Shell.DiscordHideable(_item);
+        _fix!.IsVisible = _admin && _item.Type is "Movie" or "Series" || OffersBetter || Shell.DiscordHideable(_item);
     }
     /// <summary>For the self-check: Lecture.</summary>
     public Button? PlayButton => _play;
@@ -705,12 +705,12 @@ public sealed partial class DetailPage : Page
         }
     }
 
-    /// <summary>« Nouveaux épisodes »: for an administrator, when the extension follows series.</summary>
+    /// <summary>« Nouveaux épisodes »: for an administrator or « Can download », when the extension follows series.</summary>
     private async Task LoadFollowAsync(Session session)
     {
         try
         {
-            if (await session.Client.IsAdministratorAsync(session.Lifetime) != true) return;
+            if (await session.Client.CanDownloadAsync(session.Lifetime) != true) return;
             var follows = await session.Client.TorLinkFollowsAsync(session.Lifetime);
             if (!ReferenceEquals(session, Shell.Session)) return;
             _follow = follows.FirstOrDefault(x => string.Equals(x.SeriesId, _item.Id, StringComparison.OrdinalIgnoreCase));
@@ -761,15 +761,25 @@ public sealed partial class DetailPage : Page
             await Run(() => session.Client.TorLinkUnfollowAsync(follow.Id, session.Lifetime), null);
         }
     }
-    /// <summary>An administrator of Jellyfin: « ⋮ » offers « Identifier… », « Actualiser les métadonnées » and, for a film, « Chercher une meilleure version ».</summary>
-    private bool _admin;
+    /// <summary>
+    /// An administrator of Jellyfin: « ⋮ » offers « Identifier… », « Actualiser les métadonnées » and, for a film, « Chercher
+    /// une meilleure version », which an account let download (« Can download », <see cref="_downloader"/>) has too.
+    /// </summary>
+    private bool _admin, _downloader;
     private async Task CheckAdministratorAsync(Session session)
     {
-        try { if (await session.Client.IsAdministratorAsync(session.Lifetime) != true) return; }
+        bool admin, downloader;
+        try
+        {
+            admin = await session.Client.IsAdministratorAsync(session.Lifetime) == true;
+            downloader = admin || await session.Client.CanUseRelayAsync(session.Lifetime) == true;
+        }
         catch (Exception ex) when (Errors.Expected(ex)) { return; }
-        if (!ReferenceEquals(session, Shell.Session) || _admin) return;
-        _admin = true; RenderTop();
+        if (!ReferenceEquals(session, Shell.Session) || !downloader || _admin || (_downloader && !admin)) return;
+        _admin = admin; _downloader = true; RenderTop();
     }
+    /// <summary>« Chercher une meilleure version » of a film: an administrator or « Can download », where Téléchargements is offered.</summary>
+    private bool OffersBetter => _downloader && _item.Type == "Movie" && Shell.Offers("downloads");
     private void FixMenu(Button button)
     {
         if (Shell.Session is not { } session) return;
@@ -799,9 +809,9 @@ public sealed partial class DetailPage : Page
         {
             menu.Items.Add(Ui.Entry(L("Identifier…", "Identify…"), "search", () => _ = IdentifyAsync()));
             menu.Items.Add(Ui.Entry(L("Actualiser les métadonnées", "Refresh metadata"), "refresh", () => _ = RefreshMetadataAsync()));
-            if (_item.Type == "Movie" && Shell.Offers("downloads"))
-                menu.Items.Add(Ui.Entry(L("Chercher une meilleure version", "Find a better version"), "sparkle", () => Shell.FindBetter(_item)));
         }
+        if (OffersBetter)
+            menu.Items.Add(Ui.Entry(L("Chercher une meilleure version", "Find a better version"), "sparkle", () => Shell.FindBetter(_item)));
         // « Hide on Discord » (MainWindow.Discord.cs): a film or a series never on the card.
         if (Shell.DiscordHideable(_item))
         {

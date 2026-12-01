@@ -27,6 +27,8 @@ public partial class MainWindow
 
     /// <summary>The account administers Jellyfin, as last asked (<see cref="IsAdministratorAsync"/>).</summary>
     private bool Administers => _adminOf is { } known && ReferenceEquals(known.Client, _client) && known.Admin;
+    /// <summary>The account has the download options, as last asked (<see cref="MayDownloadAsync"/>): an administrator, or « Can download ».</summary>
+    private bool MayDownload => Administers || _downloaderOf is { } known && ReferenceEquals(known.Client, _client) && known.Allowed;
 
     // —— On the PC of Jellyfin ——
 

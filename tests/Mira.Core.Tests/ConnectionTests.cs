@@ -553,6 +553,25 @@ internal static class ConnectionTests
                 Assert(await client.IsAdministratorAsync() == expected, $"Administrator read from {user}");
             }
         });
+        await Test("Téléchargement : un administrateur, ou un compte que le relais de TorLink laisse entrer (« Can download »), a toutes les options", async () =>
+        {
+            foreach (var (admin, relay, expected) in new (bool?, HttpStatusCode, bool?)[]
+            {
+                (true, HttpStatusCode.NotFound, true), (false, HttpStatusCode.OK, true), (false, HttpStatusCode.Forbidden, false),
+                (false, HttpStatusCode.NotFound, false), (false, HttpStatusCode.BadGateway, null), (null, HttpStatusCode.OK, null),
+            })
+            {
+                var asked = false;
+                using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request =>
+                {
+                    if (request.RequestUri!.AbsolutePath.EndsWith("/Mira/torlink", StringComparison.Ordinal)) { asked = true; return Task.FromResult(new HttpResponseMessage(relay)); }
+                    var policy = admin is { } a ? "{\"Policy\":{\"IsAdministrator\":" + (a ? "true" : "false") + "}}" : "{}";
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(policy, Encoding.UTF8, "application/json") });
+                }));
+                Assert(await client.CanDownloadAsync() == expected, $"Download options for admin={admin}, relay {(int)relay}: expected {expected}");
+                Assert(asked == (admin == false), $"Relay asked for admin={admin}: {asked}");
+            }
+        });
         await Test("Serveur muet : le délai de Jellyfin (12 s) lève une annulation qui laisse intact le jeton de Mira", async () =>
         {
             // The premise of the window's filters, which only skip a cancellation when (ct.IsCancellationRequested): those

@@ -1468,6 +1468,16 @@ public sealed partial class JellyfinClient : IDisposable
         using var response = await _http.GetAsync("Mira/torlink", ct);
         return response.IsSuccessStatusCode ? true : response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound ? false : null;
     }
+    /// <summary>
+    /// Whether this account has the download options (ogsas, 2026-12-01: « Can download » gives every one of them): an
+    /// administrator, or an account TorLink's relay answers. Null when Jellyfin does not say.
+    /// </summary>
+    public async Task<bool?> CanDownloadAsync(CancellationToken ct = default) => await IsAdministratorAsync(ct) switch
+    {
+        true => true,
+        false => await CanUseRelayAsync(ct),
+        null => null,
+    };
     /// <summary>A 404 of a request is the request gone, not the relay missing, when the relay itself answers.</summary>
     private async Task<bool> HasRelayAsync(CancellationToken ct)
     {

@@ -17,8 +17,8 @@ namespace Mira.Desktop;
 /// </summary>
 public partial class MainWindow
 {
-    /// <summary>What the « … » of the page holds: the title's files, on the PC of Jellyfin; « Identifier… », for an administrator.</summary>
-    private (string Id, bool Files, bool Admin) _titleMore;
+    /// <summary>What the « … » of the page holds: the title's files, on the PC of Jellyfin; « Identifier… », for an administrator; « Chercher une meilleure version », for « Can download » too.</summary>
+    private (string Id, bool Files, bool Admin, bool Download) _titleMore;
     /// <summary>
     /// The button beside the others of the page, once its title's place is known: for its files when Jellyfin is on
     /// this PC, for « Identifier… » and « Actualiser les métadonnées » when this account administers Jellyfin.
@@ -26,16 +26,19 @@ public partial class MainWindow
     private async Task ShowFilesButtonAsync(MediaItem item)
     {
         // Drawn again for the same title (after « Vu »), « … » stays while Mira asks again: the row does not jump.
-        if (_titleMore.Id != item.Id) { FilesButton.Visibility = DiscordHideable(item) ? Visibility.Visible : Visibility.Collapsed; _titleMore = (item.Id, false, false); }
+        if (_titleMore.Id != item.Id) { FilesButton.Visibility = DiscordHideable(item) ? Visibility.Visible : Visibility.Collapsed; _titleMore = (item.Id, false, false, false); }
         if (_demo || _client is not { } client) { FilesButton.Visibility = Visibility.Collapsed; return; }
-        bool files = false, admin = false;
+        bool files = false, admin = false, download = false;
         try { files = TitleFiles.Location(item) is not null && await JellyfinOnThisPcAsync(client); }
         catch (Exception ex) when (IsExpected(ex)) { }
         try { admin = item.Type is "Movie" or "Series" && await IsAdministratorAsync(client); }
         catch (Exception ex) when (IsExpected(ex)) { }
+        // « Chercher une meilleure version » of a film: « Can download » too.
+        try { download = UpgradeMenuItem(item) is not null && await MayDownloadAsync(client); }
+        catch (Exception ex) when (IsExpected(ex)) { }
         if (_detail?.Id != item.Id) return;
-        _titleMore = (item.Id, files, admin);
-        FilesButton.Visibility = files || admin || DiscordHideable(item) ? Visibility.Visible : Visibility.Collapsed;
+        _titleMore = (item.Id, files, admin, download);
+        FilesButton.Visibility = files || admin || download || DiscordHideable(item) ? Visibility.Visible : Visibility.Collapsed;
         ShowSeasonMore((SeasonSelector.SelectedItem as ComboBoxItem)?.Tag as EpisodePage);
     }
 
@@ -43,7 +46,8 @@ public partial class MainWindow
     {
         if (_detail is not { } item || _titleMore.Id != item.Id && !DiscordHideable(item)) return;
         var menu = new ContextMenu { PlacementTarget = FilesButton, Placement = PlacementMode.Bottom };
-        if (_titleMore.Admin) { AddIdentifyActions(menu, item); if (UpgradeMenuItem(item) is { } upgrade) menu.Items.Add(upgrade); }
+        if (_titleMore.Admin) AddIdentifyActions(menu, item);
+        if ((_titleMore.Admin || _titleMore.Download) && UpgradeMenuItem(item) is { } upgrade) menu.Items.Add(upgrade);
         if (_titleMore.Files && TitleFiles.Location(item) is { } location)
         {
             if (menu.Items.Count > 0) menu.Items.Add(new Separator());

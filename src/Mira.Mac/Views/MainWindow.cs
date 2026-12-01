@@ -538,7 +538,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Mira's extension just installed from the settings: what it brings (Téléchargements) is offered at once.</summary>
     public void ExtensionInstalled() { if (Session is { } session) _ = OfferDownloadsAsync(session); }
     /// <summary>
-    /// « Chercher une meilleure version » of a film or an episode (an administrator): Téléchargements, its search made, only
+    /// « Chercher une meilleure version » of a film or an episode (an administrator or « Can download »): Téléchargements, its search made, only
     /// the versions better than its file; the one chosen replaces it on the PC of Jellyfin, never kept beside it.
     /// </summary>
     public void FindBetter(MediaItem item)
