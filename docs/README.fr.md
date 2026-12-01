@@ -99,7 +99,7 @@ Le runtime .NET est inclus. Le moteur vidéo mpv (31 Mo) est téléchargé à la
 Mira est une préversion : elle sert tous les jours, mais certaines choses manquent encore (signature des fichiers Windows et Mac) et le HDR, le multicanal et le multi-écrans n’ont pas été essayés partout. L’interface est en anglais et en français.
 
 - [Le wiki : chaque app, ses fonctions et l’aide](https://wiki.miracinema.app/fr/)
-- [Toutes les fonctions et les raccourcis](USER_GUIDE.md)
+- [Guide d’utilisation : chaque fonction pas à pas, en anglais](USER_GUIDE.md)
 - [Historique des versions](../CHANGELOG.md)
 - [Signaler un bug](https://github.com/sasou-web/Mira/issues/new/choose) ou [une faille de sécurité](SECURITY.fr.md)
 - [Discuter de Mira sur Discord](https://discord.miracinema.app) : aide, idées, nouvelles versions

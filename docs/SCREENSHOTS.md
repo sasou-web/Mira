@@ -1,55 +1,37 @@
-# Mira 0.7.5 gallery
+# Screenshots
 
-These **14 screenshots** are rendered by the real WPF app from its built-in made-up catalog. They contain no personal account, no real history and no media served by Jellyfin. The vector illustrations belong to the demo; with a connected server, posters and backdrops come from your library.
+Two sets of screenshots live in the repository. Neither shows a personal account or a personal library.
 
-The screenshots show the browsing and settings views. They don’t show mpv’s native video or Windows’ system panels. How these components behave is documented in [TESTS.md](TESTS.md) and, until October 2026, in the archived [VALIDATION.md](archive/VALIDATION.md).
+## The README's captures (current)
 
-## Home and library
+`docs/screenshots/readme/` holds the captures at the top of the [README](../README.md): Mira for Windows (the real window) and Mira for iPhone (the simulator), each signed in to a real Jellyfin 12.1 whose library is a demonstration one (black placeholder videos with their TMDb artwork, `tools/banner/media.sh`). The Mac captures come from the Mac app's own gallery check (`src/Mira.Mac/Checks/Gallery.cs`), against the same kind of server.
 
-![Home, banner and resume](screenshots/01-home.png)
-
-*Panoramic banner, duration indicators and resume playback.*
-
-![Library and filters](screenshots/02-library.png)
-
-*Search, genres, year, progress and sorting.*
-
-| Movies | Shows |
+| Mira for Windows | |
 | --- | --- |
-| ![Movies](screenshots/03-films.png) | ![Shows](screenshots/04-series.png) |
+| ![Home](screenshots/readme/windows-home.jpg) | ![All films, with filters](screenshots/readme/windows-films.jpg) |
+| ![A film's page](screenshots/readme/windows-film.jpg) | ![A series and its episodes](screenshots/readme/windows-series.jpg) |
+| ![The player](screenshots/readme/windows-player.jpg) | ![Subtitles](screenshots/readme/windows-subtitles.jpg) |
 
-## Choose what to watch
-
-| Favorites | A movie’s title page |
+| Mira for Mac | |
 | --- | --- |
-| ![Favorites](screenshots/05-favorites.png) | ![Title page](screenshots/06-film-details.png) |
+| ![A film's page](screenshots/readme/mac-film.jpg) | ![Films filtered by picture, rating and language](screenshots/readme/mac-filters.jpg) |
 
-| Built-in hover | Search |
-| --- | --- |
-| ![Hover](screenshots/11-hover.png) | ![Search](screenshots/12-search.png) |
+| Mira for iPhone | | | | |
+| --- | --- | --- | --- | --- |
+| ![Home](screenshots/readme/iphone-home.jpg) | ![A film](screenshots/readme/iphone-film.jpg) | ![A series](screenshots/readme/iphone-series.jpg) | ![Films](screenshots/readme/iphone-movies.jpg) | ![Watch together](screenshots/readme/iphone-together.jpg) |
 
-## Settings
+They are made by the [`gallery.yml`](../.github/workflows/gallery.yml) workflow (**Run workflow**, `en` or `fr`), from a branch other than `main`: the captures are committed to that branch and reach `main` through its pull request. `header.jpg` and `header-fr.jpg` are the README's banner (`tools/readme/header.mjs`). `web-film.jpg` is Mira web's and no longer used: Mira web was retired on 2026-11-05.
 
-![Playback settings](screenshots/07-playback-settings.png)
+Not captured yet: Settings (Family & profiles, Friends & guests, Security, Discord, Privacy), couch mode, Downloads, a season's subtitles. Add them through `gallery.yml`; never draw or edit a capture by hand.
 
-![Audio and subtitles](screenshots/08-subtitles-settings.png)
+## The offline demo gallery (0.7.5)
 
-| Appearance | Jellyfin and sync |
-| --- | --- |
-| ![Appearance](screenshots/09-appearance-settings.png) | ![Server](screenshots/10-server-settings.png) |
+`docs/screenshots/01-home.png` to `14-login.png` are older: Mira for Windows 0.7.5 rendered from its built-in made-up catalog (`--demo`), with no server. They show the interface of that version, not today's; they stay as the record of the demo and are no longer linked from the README.
 
-## Compact window and sign-in
-
-| 1024 × 720 window | Sign-in |
-| --- | --- |
-| ![Compact window](screenshots/13-compact-window.png) | ![Sign-in](screenshots/14-login.png) |
-
-Regular screenshots use a window of 1440 × 960 WPF units. The export follows Windows’ DPI: the PNG resolution can be higher than these logical dimensions.
-
-To reproduce them on Windows with the .NET 10 SDK:
+To make them again on Windows with the .NET 10 SDK:
 
 ```powershell
 ./tools/capture-gallery.ps1
 ```
 
-The script creates a new profile under `.artifacts`, uses `--demo` and contacts no server. It only copies the numbered screenshots to `docs/screenshots`.
+The script creates a new profile under `.artifacts`, starts Mira with `--demo --public-gallery` and contacts no server. It copies the numbered captures to `docs/screenshots`, couch mode's (`25-couch*`) included ([TESTS.md](TESTS.md)).
