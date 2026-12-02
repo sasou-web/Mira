@@ -146,8 +146,9 @@ public static class Ui
     /// <summary>A fact over the banner (year, episode, length, genre), rounded as the buttons beside it.</summary>
     public static Border Tag(string text) => new()
     {
-        Background = Brush("#CC1C1C1C"), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6),
-        Child = new TextBlock { Text = text, FontSize = 13, Foreground = Ink }
+        // As Windows' (MainWindow.AddPill): a grey wash over the picture, the buttons' radius, 11 SemiBold in TextBody.
+        Background = Brush("#3D555555"), CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 6),
+        Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = TextBody }
     };
 
     /// <summary>
@@ -325,18 +326,20 @@ public static class Cards
         if (item.UserData.Played && !item.Resumable) frame.Children.Add(Watched());
         else if (item.EpisodesToWatchBadge is { } count && number is null) frame.Children.Add(ToWatch(count));
         if (upNext) { frame.Children.Add(UpNextLabel()); frame.Children.Add(PlayDisc()); }
-        var ring = Ring(10); frame.Children.Add(ring);
-        var art = new Border { CornerRadius = new CornerRadius(10), ClipToBounds = true, Child = frame, Background = Ui.Raised };
-        var aspect = new AspectBox(2.0 / 3) { Child = art };
+        var ring = Ring(11); frame.Children.Add(ring);
+        var art = new Border { CornerRadius = new CornerRadius(11), ClipToBounds = true, Child = frame, Background = Ui.Raised };
+        // Windows' poster: 1 : 1.48, RadiusCard.
+        var aspect = new AspectBox(1 / 1.48) { Child = art };
         // A collection grouped in the library: its poster on two edges of the ones behind it, a pile.
         Control picture = aspect;
         if (item.Shelf is not null) picture = new Grid { Children = { PileEdge(2), PileEdge(1), aspect } };
         var caption = Ui.Column(2,
             // Two lines at most, the year and kind right under them; the box keeps two lines' room, so the cards of a grid
             // stay in line without leaving a one-line title's details a line below (as on Windows, 2026-11-14).
-            new TextBlock { Text = number is null ? item.DisplayTitle : $"{number}  {item.DisplayTitle}", FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 2, LineHeight = 19, MaxHeight = 38 },
-            new TextBlock { Text = line ?? (item.Shelf is { } shelf ? CollectionShelf.CardLine(shelf.Count) : Caption(item)), FontSize = 12.5, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 });
-        caption.Height = 38 + 2 + 18;
+            new TextBlock { Text = number is null ? item.DisplayTitle : $"{number}  {item.DisplayTitle}", FontSize = 15, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 2, LineHeight = 21, MaxHeight = 42 },
+            new TextBlock { Text = line ?? (item.Shelf is { } shelf ? CollectionShelf.CardLine(shelf.Count) : Caption(item)), FontSize = 12, Margin = new Thickness(0, 5, 0, 0), Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 });
+        // Windows' card (MediaCard): the title in 15 ExtraBold on two lines of 21, the details in 12, 7 below it.
+        caption.Height = 42 + 2 + 5 + 17;
         var body = new StackPanel { Spacing = 10 };
         body.Children.Add(picture); body.Children.Add(caption);
         var button = new Button { Content = body, Classes = { "card" } };
@@ -351,7 +354,7 @@ public static class Cards
     /// <summary>An edge of the posters under a collection's own, drawn higher and narrower the further back.</summary>
     private static Border PileEdge(int depth) => new()
     {
-        Background = depth == 1 ? Ui.Raised2 : Ui.Raised, BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10),
+        Background = depth == 1 ? Ui.Raised2 : Ui.Raised, BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11),
         Margin = new Thickness(7 * depth, 0, 7 * depth, 0), RenderTransform = new TranslateTransform(0, -5 * depth), IsHitTestVisible = false,
     };
     /// <summary>« UP NEXT » over the poster's corner, as on Windows: white, ink letters.</summary>
@@ -359,7 +362,7 @@ public static class Cards
     {
         Background = Ui.Accent, CornerRadius = new CornerRadius(6), BoxShadow = BadgeShadow, Padding = new Thickness(8, 4), Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
-        Child = new TextBlock { Text = L("À SUIVRE", "UP NEXT"), FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.OnAccent }
+        Child = new TextBlock { Text = L("À SUIVRE", "UP NEXT"), FontSize = 10.5, FontWeight = FontWeight.ExtraBold, Foreground = Ui.OnAccent }
     };
     private static Control PlayDisc() => new Border
     {
@@ -376,8 +379,8 @@ public static class Cards
         frame.Children.Add(image);
         frame.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0.55, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new GradientStop(Color.Parse("#00000000"), 0), new GradientStop(Color.Parse("#A0000000"), 1) } } });
         if (item.Resumable) frame.Children.Add(Progress(item.Progress));
-        var ring = Ring(10); frame.Children.Add(ring);
-        var art = new Border { CornerRadius = new CornerRadius(10), ClipToBounds = true, Child = frame, Background = Ui.Raised };
+        var ring = Ring(11); frame.Children.Add(ring);
+        var art = new Border { CornerRadius = new CornerRadius(11), ClipToBounds = true, Child = frame, Background = Ui.Raised };
         var line = item.Type == "Episode" ? $"{EpisodeCode(item)} — {item.Name}" : item.Resumable ? Ui.Remaining(item) : Caption(item);
         var caption = Ui.Column(2,
             new TextBlock { Text = item.DisplayTitle, FontSize = 14.5, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 },
@@ -579,7 +582,7 @@ public sealed class SkeletonCard : StackPanel
     public SkeletonCard()
     {
         IsHitTestVisible = false; Focusable = false;
-        Children.Add(new AspectBox(2.0 / 3) { Child = new Border { CornerRadius = new CornerRadius(10), Background = Surface } });
+        Children.Add(new AspectBox(1 / 1.48) { Child = new Border { CornerRadius = new CornerRadius(11), Background = Surface } });
         Children.Add(Bar(12, 72, Ui.Raised, new Thickness(0, 16, 0, 0)));
         Children.Add(Bar(9, 42, Surface, new Thickness(0, 12, 0, 20)));
         // Only while its page shows: one kept behind another (MainWindow.Host) would keep the animations' clock going.
