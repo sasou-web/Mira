@@ -48,6 +48,8 @@ public sealed class BrowsePage : Page
     /// <summary>The search, as on Windows: 760 wide at most, its magnifier at the left, × to clear it at the right.</summary>
     private readonly TextBox _search = new() { Watermark = L("Un film, une série, un acteur, un studio…", "A movie, a show, an actor, a studio…"), FontSize = 16, Height = 52, Padding = new Thickness(44, 14, 44, 14), VerticalContentAlignment = VerticalAlignment.Center };
     private readonly ComboBox _genre = new(), _year = new(), _state = new(), _sort = new(), _library = new();
+    /// <summary>The sort of each line of <see cref="_sort"/> (« » = the page's default).</summary>
+    private List<string> _sorts = [];
     /// <summary>Picture, rating, audio and subtitles (<see cref="LibraryFilters"/>): their choices, in the order of their lists.</summary>
     private readonly ComboBox _quality = new(), _rating = new(), _audio = new(), _subtitles = new();
     private readonly Dictionary<ComboBox, IReadOnlyList<FilterChoice>> _choices = [];
@@ -128,7 +130,11 @@ public sealed class BrowsePage : Page
         ToolTip.SetTip(refresh, L("Jellyfin cherche les nouveaux fichiers dans tes dossiers, puis la liste se recharge", "Jellyfin looks for new files in your folders, then the list reloads"));
         Avalonia.Automation.AutomationProperties.SetName(refresh, L("Actualiser la bibliothèque", "Refresh the library"));
         Fill(_state, L("Tout", "All"), L("Non vus", "Unwatched"), L("Déjà vus", "Watched"));
-        Fill(_sort, saga is not null ? L("Ordre de sortie", "Release order") : studio is not null ? L("Plus récents", "Newest") : L("Ajout récent", "Recently added"), L("Titre A → Z", "Title A → Z"), L("Année", "Year"), L("Note", "Rating"), L("Dernière lecture", "Last played"), L("Plus courts d’abord", "Shortest first"));
+        // « Dernière lecture » only on Movies or Shows (CatalogQuery.Offered): the choices by their key, never by position.
+        (string Key, string Label)[] sorts = [("", saga is not null ? L("Ordre de sortie", "Release order") : studio is not null ? L("Plus récents", "Newest") : L("Ajout récent", "Recently added")),
+            ("title", L("Titre A → Z", "Title A → Z")), ("year", L("Année", "Year")), ("rating", L("Note", "Rating")), ("played", L("Dernière lecture", "Last played")), ("runtime", L("Plus courts d’abord", "Shortest first"))];
+        _sorts = [.. sorts.Where(x => CatalogQuery.Offered(x.Key, Types)).Select(x => x.Key)];
+        Fill(_sort, [.. sorts.Where(x => CatalogQuery.Offered(x.Key, Types)).Select(x => x.Label)]);
         _sort.Width = 190;
         FillChoices(languages: false);
         foreach (var (box, name) in new[] { (_library, L("Bibliothèque", "Library")), (_genre, L("Genre", "Genre")), (_year, L("Année", "Year")), (_state, L("Progression", "Progress")), (_sort, L("Trier par", "Sort by")),
@@ -271,7 +277,7 @@ public sealed class BrowsePage : Page
         Genre: _genre.SelectedIndex > 0 ? _genre.SelectedItem as string : null,
         Year: _year.SelectedIndex > 0 && int.TryParse(_year.SelectedItem as string, out var year) ? year : null,
         Played: _state.SelectedIndex switch { 1 => false, 2 => true, _ => null },
-        Sort: _sort.SelectedIndex switch { 1 => "title", 2 => "year", 3 => "rating", 4 => "played", 5 => "runtime", _ => _saga is not null ? "saga" : _studio is not null ? "year" : "recent" },
+        Sort: _sort.SelectedIndex > 0 && _sort.SelectedIndex < _sorts.Count ? _sorts[_sort.SelectedIndex] : _saga is not null ? "saga" : _studio is not null ? "year" : "recent",
         PersonId: _person?.Id, StudioId: _studio?.Id,
         Quality: Chosen(_quality), Audio: Chosen(_audio), Subtitles: Chosen(_subtitles), MinRating: int.TryParse(Chosen(_rating), out var rating) ? rating : null);
     private string? Library => _saga?.Id ?? (_library.SelectedIndex > 0 && _library.SelectedIndex <= _libraries.Count ? _libraries[_library.SelectedIndex - 1].Id : null);

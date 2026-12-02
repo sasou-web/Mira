@@ -302,6 +302,13 @@ public partial class MainWindow
         CatalogFilters.Visibility = browsing && _filtersOpen ? Visibility.Visible : Visibility.Collapsed;
         FiltersSummary.Text = ItemCount.Text;
         if (browsing) _ = ShowFilterChoicesAsync();
+        // « Dernière lecture » only on Films or Séries (CatalogQuery.Offered); a page that had it goes back to the default.
+        if (SortFilter.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == "played") is { } played)
+        {
+            var offered = CatalogQuery.Offered("played", _catalog.Types);
+            played.Visibility = offered ? Visibility.Visible : Visibility.Collapsed;
+            if (!offered && SortFilter.SelectedItem == played) { _filterBusy = true; SortFilter.SelectedIndex = 0; _filterBusy = false; }
+        }
         var count = _catalog.FilterCount(CurrentQuery());
         FiltersText.Text = Catalog.FiltersLabel(count);
         // As wide as « Filtres · 8 » from the start: a filter chosen no longer widens the button and pushes « Trier par ».

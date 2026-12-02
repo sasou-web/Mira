@@ -80,6 +80,13 @@ struct LibraryFilterTests {
         }
     }
 
+    @Test("« Recently watched » seulement pour les films ou les séries, comme CatalogQuery.Offered")
+    func playedOffered() {
+        #expect(BrowseQuery.offered(.played, types: "Movie") && BrowseQuery.offered(.played, types: "Series"))
+        #expect(!BrowseQuery.offered(.played, types: "Movie,Series"))
+        #expect(BrowseQuery.Sort.allCases.filter { $0 != .played }.allSatisfy { BrowseQuery.offered($0, types: "Movie,Series") })
+    }
+
     @Test("Langues seulement avec Jellyfin 12 ou plus")
     func languages() throws {
         let rows = try #require(try fixture()["languages"] as? [[Any]])

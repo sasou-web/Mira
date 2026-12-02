@@ -209,6 +209,13 @@ public sealed record CatalogQuery(string? Genre = null, int? Year = null, bool? 
     public int MoreFilters => (Quality is null ? 0 : 1) + (Audio is null ? 0 : 1) + (Subtitles is null ? 0 : 1) + (MinRating is null ? 0 : 1);
     public string Parameters => For("Movie,Series");
     /// <summary>
+    /// Whether <paramref name="sort"/> is offered for a list of <paramref name="types"/>. « Dernière lecture » only on a
+    /// page of films or of series: a series has no play date of its own, and on a page that mixes them Jellyfin puts
+    /// every series among the titles never played, below a film watched years ago (checked on Jellyfin 12.1, 2026-12-02:
+    /// DatePlayed, SeriesDatePlayed or both, a series watched today never comes first). Same rule on the iPhone (Browse.swift).
+    /// </summary>
+    public static bool Offered(string sort, string types) => sort != "played" || types is "Movie" or "Series";
+    /// <summary>
     /// The Items parameters of these filters and of the sort, for a list of <paramref name="types"/> (Jellyfin's
     /// includeItemTypes). A descending sort gives each key its own order (one order only would be given to the title
     /// too: titles of a same year Z → A); « Dernière lecture » of series sorts them by their last episode played, a series

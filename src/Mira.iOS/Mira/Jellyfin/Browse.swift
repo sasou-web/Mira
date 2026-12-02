@@ -25,6 +25,11 @@ struct BrowseQuery: Sendable, Hashable {
     /// The community rating at least, out of 10.
     var minRating: Int?
 
+    /// Whether a sort is offered for a list of `types`, as Core's CatalogQuery.Offered: « Recently watched » only for
+    /// Movies or Shows, a series having no play date of its own (on a page mixing them, Jellyfin puts every series among
+    /// the titles never played; checked on Jellyfin 12.1).
+    static func offered(_ sort: Sort, types: String) -> Bool { sort != .played || types == "Movie" || types == "Series" }
+
     var filtered: Bool { genre != nil || year != nil || unplayed || favorite || quality != nil || audio != nil || subtitles != nil || minRating != nil }
 
     var parameters: [String: String?] {
