@@ -63,6 +63,8 @@ public sealed class MediaCard : Button
     private readonly bool _wide;
     /// <summary>A landscape card (Continuer à regarder, episodes) rather than a poster.</summary>
     internal bool Wide => _wide;
+    /// <summary>How far the progress capsule floats from the picture's edges.</summary>
+    private double Inset => _wide ? 10 : 8;
     /// <summary>Made for the results of a search: its click opens the episode's series or the saga's titles.</summary>
     internal bool Found { get; init; }
     /// <summary>Counts the times the card was put away: an image that arrives for an earlier time is not kept.</summary>
@@ -163,8 +165,10 @@ public sealed class MediaCard : Button
         // Always, since « Progression sur les affiches » left the settings (2026-11-14).
         if (item.Resumable || _share is not null)
         {
-            _visual.Children.Add(new Border { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, Background = Palette.Get("ProgressTrack") });
-            _progress = new Border { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, Background = Palette.Get("Accent") }; _visual.Children.Add(_progress);
+            // A 4 px capsule floating 10 px from the edges (8 on a poster), as on the Mac and the iPhone (point 19 C, 2026-12-02).
+            var inset = new Thickness(Inset, 0, Inset, Inset);
+            _visual.Children.Add(new Border { Height = 4, CornerRadius = new CornerRadius(2), Margin = inset, VerticalAlignment = VerticalAlignment.Bottom, Background = Palette.Get("ProgressTrack") });
+            _progress = new Border { Height = 4, CornerRadius = new CornerRadius(2), Margin = inset, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, Background = Palette.Get("Accent") }; _visual.Children.Add(_progress);
         }
         _artwork = new Decorator { Child = _visual, CacheMode = RenderCache.Picture };
         if (item.Shelf is not null)
@@ -217,7 +221,7 @@ public sealed class MediaCard : Button
         if (Math.Abs(Width - width) < .01 && _visual.Clip is not null) return;
         Width = width; _visual.Width = width; _visual.Height = _wide ? width * 9 / 16 : width * 1.48;
         _visual.Clip = Squircle.Geometry(new Rect(0, 0, width, _visual.Height), PosterRadius);
-        if (_progress is not null) _progress.Width = Math.Max(2, width * (_share ?? Item.Progress));
+        if (_progress is not null) _progress.Width = Math.Max(4, (width - 2 * Inset) * (_share ?? Item.Progress));
         for (var i = 0; i < _pile.Length; i++) { var inset = 7 * (_pile.Length - i); _pile[i].Margin = new Thickness(inset, 0, inset, 0); _pile[i].Height = _visual.Height; }
     }
     /// <summary>Its artwork was asked for (posters of the grid wait until they come near the visible part of the page).</summary>
@@ -277,6 +281,15 @@ public sealed class MediaCard : Button
         return Blur(hash, wide ? 16 / 9d : 1 / 1.48);
     }
     /// <summary>A BlurHash decoded for a picture of this aspect (width over height), kept with the cards': also the hidden still of an episode (<see cref="Spoilers"/>).</summary>
+    /// <summary>The progress of an episode's or an extra's picture: a 4 px capsule <paramref name="inset"/> px from the edges, a dark track, at least 4 px of white.</summary>
+    internal static FrameworkElement ProgressCapsule(double share, double inset)
+    {
+        var bar = new Grid { Height = 4, Margin = new Thickness(inset, 0, inset, inset), VerticalAlignment = VerticalAlignment.Bottom };
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(share, GridUnitType.Star) }); bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - share, GridUnitType.Star) });
+        var track = new Border { CornerRadius = new CornerRadius(2), Background = Palette.Get("ProgressTrack") }; Grid.SetColumnSpan(track, 2); bar.Children.Add(track);
+        bar.Children.Add(new Border { CornerRadius = new CornerRadius(2), MinWidth = 4, Background = Palette.Get("Accent") });
+        return bar;
+    }
     public static BitmapSource? Blur(string hash, double aspect)
     {
         var (width, height) = BlurHash.Size(aspect);

@@ -323,8 +323,8 @@ public static class Cards
         var placeholder = Placeholder(item, false);
         frame.Children.Add(placeholder);
         frame.Children.Add(image);
-        if (share is > 0 and < 1) frame.Children.Add(Progress(share.Value));
-        else if (share is null && item.Resumable) frame.Children.Add(Progress(item.Progress));
+        if (share is > 0 and < 1) frame.Children.Add(Progress(share.Value, 8));
+        else if (share is null && item.Resumable) frame.Children.Add(Progress(item.Progress, 8));
         // Watched and begun again: the bar says where it is, not a check beside it (as on Windows).
         if (item.UserData.Played && !item.Resumable) frame.Children.Add(Watched());
         else if (item.EpisodesToWatchBadge is { } count && number is null) frame.Children.Add(ToWatch(count));
@@ -508,7 +508,8 @@ public static class Cards
     }
     /// <summary>The cards under <paramref name="root"/> showing Jellyfin's BlurHash: for the self-check.</summary>
     public static int Blurred(Visual root) => root.GetVisualDescendants().OfType<Image>().Count(x => x.Classes.Contains("blur") && x.IsEffectivelyVisible);
-    private static Control Progress(double share) => new ProgressLine { Value = share, VerticalAlignment = VerticalAlignment.Bottom, Height = 4, Margin = new Thickness(10, 0, 10, 10) };
+    /// <summary>A 4 px capsule floating 10 px from a picture's edges, 8 on a poster (point 19 C), as on Windows and the iPhone.</summary>
+    private static Control Progress(double share, double inset = 10) => new ProgressLine { Value = share, VerticalAlignment = VerticalAlignment.Bottom, Height = 4, Margin = new Thickness(inset, 0, inset, inset) };
     /// <summary>A soft shadow under the corner badges: they stay legible on a light poster.</summary>
     private static readonly BoxShadows BadgeShadow = BoxShadows.Parse("0 0 0 1 #2E000000, 0 2 8 0 #73000000");
     private static Control Watched() => new Border
@@ -629,7 +630,7 @@ public sealed class ProgressLine : Control
     {
         var size = Bounds.Size; var radius = size.Height / 2;
         context.DrawRectangle(Track, null, new Rect(size), radius, radius);
-        context.DrawRectangle(Fill, null, new Rect(0, 0, size.Width * Math.Clamp(Value, 0.03, 1), size.Height), radius, radius);
+        context.DrawRectangle(Fill, null, new Rect(0, 0, Math.Min(size.Width, Math.Max(4, size.Width * Math.Clamp(Value, 0, 1))), size.Height), radius, radius);
     }
 }
 

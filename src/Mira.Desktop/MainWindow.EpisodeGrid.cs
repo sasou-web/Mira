@@ -88,10 +88,7 @@ public partial class MainWindow
         var progress = episode.UserData.Played ? 1 : episode.Resumable ? episode.Progress : 0;
         if (progress > 0)
         {
-            var bar = new Grid { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, Background = Palette.Get("ProgressTrack") };
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(progress, GridUnitType.Star) }); bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - progress, GridUnitType.Star) });
-            bar.Children.Add(new Border { Background = Palette.Get("Text") });
-            picture.Children.Add(bar);
+            picture.Children.Add(MediaCard.ProgressCapsule(progress, 10));
         }
         if (episode.UserData.Played)
             picture.Children.Add(new Border { Width = 22, Height = 22, CornerRadius = Palette.Card, Background = Brush("#A0000000"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 8, 0), Child = new Icon { Kind = "check", Width = 13, Height = 13, Foreground = Brushes.White } });
