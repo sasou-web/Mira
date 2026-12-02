@@ -63,7 +63,7 @@ struct ShelfView: View {
                     }
                     grid
                 } else if loading {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
+                    LoadingGrid(count: columns.count, width: columns.width).padding(.top, 8)
                 } else if let failure {
                     EmptyState(symbol: "wifi.exclamationmark", title: Text(verbatim: words("Jellyfin ne répond pas", "Jellyfin isn’t answering")), text: Text(Messages.text(failure))) {
                         Button {
@@ -379,7 +379,7 @@ struct NumberedPoster: View {
                 .overlay(alignment: .topLeading) {
                     if upNext {
                         Text(verbatim: CollectionShelf.words("À SUIVRE", "UP NEXT"))
-                            .font(.caption2.weight(.bold))
+                            .font(MiraFont.extraBold(11, .caption2))
                             .foregroundStyle(Palette.onAccent)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 4)

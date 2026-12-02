@@ -115,7 +115,7 @@ struct SearchView: View {
     @ViewBuilder private func results(_ client: JellyfinClient) -> some View {
         if titles.isEmpty && episodes.isEmpty && people.isEmpty {
             if searching || searched != term {
-                ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                LoadingGrid(count: poster.count, width: poster.width, rows: 2).padding(.top, 8)
             } else if let failure {
                 EmptyState(symbol: "wifi.exclamationmark", title: Text("Jellyfin isn’t answering"), text: Text(Messages.text(failure))) {
                     Button { Task { await search(term) } } label: { Text("Try again").font(MiraFont.headline).padding(.horizontal, 8) }

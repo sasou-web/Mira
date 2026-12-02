@@ -15,6 +15,8 @@ struct KeepButton: View {
 
     var body: some View {
         let state = app.keeper.state(item.id)
+        // In a row the glyph stays small, the finger gets 44 pt all the same (Apple's least target), without moving the row.
+        let reach = compact ? max(0, (44 - small) / 2) : 0
         Button {
             if state == .notKept { app.keeper.keep([item]) } else { asking = true }
         } label: {
@@ -22,7 +24,9 @@ struct KeepButton: View {
                 .font(compact ? .body.weight(.semibold) : .title3.weight(.semibold))
                 .foregroundStyle(compact ? Palette.muted : Palette.ink)
                 .frame(width: compact ? small : side, height: compact ? small : side)
+                .padding(reach)
                 .contentShape(.circle)
+                .padding(-reach)
         }
         .buttonStyle(.plain)
         .modifier(KeepGlass(on: !compact))

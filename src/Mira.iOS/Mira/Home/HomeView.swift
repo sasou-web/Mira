@@ -535,8 +535,10 @@ struct BannerView: View {
                             Capsule().fill(tint).frame(width: 28 * fill)
                         }
                         .frame(width: 28, height: 4)
-                        .frame(width: 42, height: 30)
+                        // 44 pt for the finger, laid out at 30 so the bars keep their place under the banner.
+                        .frame(width: 44, height: 44)
                         .contentShape(.rect)
+                        .padding(.vertical, -7)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Featured: \(entry.item.name ?? "")"))
@@ -855,6 +857,7 @@ struct LoadingHome: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .clipped()
+        .pulsing()
         .accessibilityElement()
         .accessibilityLabel(Text("Loading"))
     }

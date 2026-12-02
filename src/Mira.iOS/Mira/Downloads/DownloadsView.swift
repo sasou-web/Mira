@@ -374,7 +374,7 @@ struct DownloadsView: View {
                         }
                         Button("Cancel download", systemImage: "xmark", role: .destructive) { cancelling = download }
                     } label: {
-                        Image(systemName: "ellipsis").font(.body.weight(.semibold)).frame(width: 32, height: 32)
+                        Image(systemName: "ellipsis").font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.rect)
                     }
                     .accessibilityLabel(Text("Actions for “\(name.title)”"))
                 }

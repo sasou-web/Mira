@@ -264,7 +264,7 @@ struct LibraryView: View {
             .accessibilityIdentifier("library.grid")
             if loading { ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20) }
         } else if loading {
-            ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+            LoadingGrid(count: columns.count, width: columns.width).padding(.top, 8)
         } else if let failure {
             EmptyState(symbol: "wifi.exclamationmark", title: Text("Jellyfin isn’t answering"), text: Text(Messages.text(failure))) {
                 Button {
