@@ -407,7 +407,7 @@ struct ProgressLine: View {
     let value: Double
     var body: some View {
         Capsule()
-            .fill(.black.opacity(0.55))
+            .fill(Palette.progressTrack)
             .frame(height: 4)
             .overlay(alignment: .leading) {
                 GeometryReader { geometry in

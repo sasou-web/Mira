@@ -23,6 +23,8 @@ enum Palette {
     static let warning = Color(hex: 0xD5B787)
     /// Something going well: in a group of Watch together (Success of Mira for Windows).
     static let success = Color(hex: 0x86C6A2)
+    /// The track of a progress line under its light fill: dark over artwork (ProgressTrack on Windows and the Mac).
+    static let progressTrack = Color.black.opacity(0.55)
 }
 
 extension Color {

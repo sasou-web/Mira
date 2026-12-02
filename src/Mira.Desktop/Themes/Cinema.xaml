@@ -60,6 +60,11 @@
   <SolidColorBrush x:Key="Hairline" Color="#30FFFFFF" po:Freeze="True"/>
   <SolidColorBrush x:Key="HairlineStrong" Color="#5CFFFFFF" po:Freeze="True"/>
   <SolidColorBrush x:Key="Wash" Color="#24FFFFFF" po:Freeze="True"/>
+  <!-- The track of a progress bar under its white fill: dark over artwork (a card, an episode, an extra), so the fill
+       stands out on a light picture as on a dark one; a light wash on a page, where black would not show. Same values on
+       the Mac (Ui.ProgressTrack) and the iPhone (Palette.progressTrack). -->
+  <SolidColorBrush x:Key="ProgressTrack" Color="#8C000000" po:Freeze="True"/>
+  <SolidColorBrush x:Key="ProgressTrackPage" Color="#38FFFFFF" po:Freeze="True"/>
   <SolidColorBrush x:Key="Menu" Color="#F5151515" po:Freeze="True"/>
   <SolidColorBrush x:Key="Toast" Color="#F0242424" po:Freeze="True"/>
   <SolidColorBrush x:Key="Pill" Color="#E0161616" po:Freeze="True"/>

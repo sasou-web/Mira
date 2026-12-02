@@ -163,7 +163,7 @@ public sealed class MediaCard : Button
         // Always, since « Progression sur les affiches » left the settings (2026-11-14).
         if (item.Resumable || _share is not null)
         {
-            _visual.Children.Add(new Border { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, Background = new SolidColorBrush(Color.FromArgb(160, 255, 255, 255)) });
+            _visual.Children.Add(new Border { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, Background = Palette.Get("ProgressTrack") });
             _progress = new Border { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, Background = Palette.Get("Accent") }; _visual.Children.Add(_progress);
         }
         _artwork = new Decorator { Child = _visual, CacheMode = RenderCache.Picture };

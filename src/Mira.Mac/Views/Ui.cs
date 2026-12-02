@@ -34,6 +34,8 @@ public static class Ui
     /// </summary>
     public static readonly IBrush Surface = Brush("#111111"), MenuLine = Brush("#2A2A2A"), Raised2 = Brush("#242424"), LineStrong = Brush("#3F3F3F"),
         Rule = Brush("#222222"), Black = Brush("#000000"), Inset = Brush("#0A0A0A"), TextBody = Brush("#E0E0E0"), TextSecondary = Brush("#C7C7C7");
+    /// <summary>The track of a progress line under its white fill, as on Windows: dark over artwork and video, a light wash on a page.</summary>
+    public static readonly IBrush ProgressTrack = Brush("#8C000000"), ProgressTrackPage = Brush("#38FFFFFF");
     /// <summary>When the wheel or the trackpad last scrolled (Environment.TickCount64), set by the window for every event, momentum included.</summary>
     public static long ScrolledAt { get; set; } = long.MinValue / 2;
     /// <summary>The page is scrolling under the pointer: what is under it changes without the pointer moving.</summary>
@@ -602,7 +604,9 @@ public sealed class SkeletonCard : StackPanel
 public sealed class ProgressLine : Control
 {
     public double Value { get; set; }
-    private static readonly IBrush Track = Ui.Brush("#59FFFFFF"), Fill = Ui.Brush("#F5F5F5");
+    /// <summary>Under the fill: Ui.ProgressTrack over a picture, Ui.ProgressTrackPage on a page.</summary>
+    public IBrush Track { get; set; } = Ui.ProgressTrack;
+    private static readonly IBrush Fill = Ui.Ink;
     public override void Render(DrawingContext context)
     {
         var size = Bounds.Size; var radius = size.Height / 2;
