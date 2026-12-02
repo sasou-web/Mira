@@ -372,7 +372,7 @@ public sealed class HomePage : Page
             Ui.Action(resume ? L("Reprendre", "Resume") : L("Lecture", "Play"), "play", "primary", () => _ = Shell.PlayAsync(item)),
             Ui.Action(L("Plus d’infos", "More info"), "info", "", () => Shell.Open(item)), heart));
         if (!string.IsNullOrWhiteSpace(item.Overview) && !Spoilers.Hides(item))
-            _heroSide.Children.Add(new TextBlock { Text = OverviewText.Plain(item.Overview, flat: true), FontSize = 14.5, LineHeight = 22, Foreground = Ui.Brush("#D8D8DD"), TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.WordEllipsis });
+            _heroSide.Children.Add(new TextBlock { Text = OverviewText.Plain(item.Overview, flat: true), FontSize = 14.5, LineHeight = 22, Foreground = Ui.Brush("#DADADA"), TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.WordEllipsis });
         if (item.Genres.Length > 0)
         {
             var genres = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
@@ -383,9 +383,9 @@ public sealed class HomePage : Page
         {
             var target = i;
             // Windows' bars (CarouselProgress): those before the title shown full, its own filling with its time, the next ones empty.
-            var fill = new Border { CornerRadius = new CornerRadius(2.5), Background = Ui.Brush("#F5F5F7"), RenderTransformOrigin = new RelativePoint(0, .5, RelativeUnit.Relative), RenderTransform = Fill(i < _heroIndex && Turns || i == _heroIndex ? 1 : 0) };
+            var fill = new Border { CornerRadius = new CornerRadius(2.5), Background = Ui.Brush("#F5F5F5"), RenderTransformOrigin = new RelativePoint(0, .5, RelativeUnit.Relative), RenderTransform = Fill(i < _heroIndex && Turns || i == _heroIndex ? 1 : 0) };
             if (i == _heroIndex) _heroFill = fill;
-            var bar = new Grid { Width = 34, Height = 5, IsHitTestVisible = false, Children = { new Border { CornerRadius = new CornerRadius(2.5), Background = Ui.Brush("#73AFAFB8") }, fill } };
+            var bar = new Grid { Width = 34, Height = 5, IsHitTestVisible = false, Children = { new Border { CornerRadius = new CornerRadius(2.5), Background = Ui.Brush("#73B2B2B2") }, fill } };
             var dot = new Button { Width = 44, Height = 32, Padding = new Thickness(0), Background = Brushes.Transparent, Content = bar, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
             // The bar alone, no wash or tooltip under the pointer, as on Windows.
             dot.Classes.Add("bare");

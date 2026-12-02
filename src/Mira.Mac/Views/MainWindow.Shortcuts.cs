@@ -63,7 +63,7 @@ public sealed partial class MainWindow
             });
         row.Children.Add(new TextBlock { Text = text, FontSize = 13.5, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5, 0, 0, 0), MaxWidth = 250 });
         // VoiceOver reads the line as one: the keys, then what they do.
-        Avalonia.Automation.AutomationProperties.SetName(row, string.Join(" ", keys) + " : " + text);
+        Avalonia.Automation.AutomationProperties.SetName(row, string.Join(" ", keys) + L(" : ", ": ") + text);
         return row;
     }
 }

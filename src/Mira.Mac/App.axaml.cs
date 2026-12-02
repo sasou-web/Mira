@@ -59,7 +59,8 @@ public partial class App : Application
     /// <summary>The Mira menu of the menu bar (App.axaml), in Mira's language: set by the window as it opens.</summary>
     private void NameMenu()
     {
-        if (NativeMenu.GetMenu(this)?.Items.OfType<NativeMenuItem>().ToList() is not [var about, var settings, var updates]) return;
+        // A separator is a NativeMenuItem too (header « - »): left out, or the three headers never match and stay in French.
+        if (NativeMenu.GetMenu(this)?.Items.OfType<NativeMenuItem>().Where(x => x is not NativeMenuItemSeparator).ToList() is not [var about, var settings, var updates]) return;
         about.Header = L("À propos de Mira", "About Mira");
         settings.Header = L("Réglages…", "Settings…");
         updates.Header = L("Rechercher une mise à jour…", "Check for updates…");

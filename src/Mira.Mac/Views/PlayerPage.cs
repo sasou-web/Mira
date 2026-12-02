@@ -39,7 +39,7 @@ public sealed partial class PlayerPage : UserControl
     private readonly TextBlock _chapter = new() { FontSize = 12, Foreground = Ui.TextTertiary, HorizontalAlignment = HorizontalAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 380, FontFeatures = new FontFeatureCollection { FontFeature.Parse("tnum") } };
     // As on Windows: the position in white, the duration a step down, the bar between them fainter still.
     private readonly TextBlock _position = new() { FontSize = 13, Foreground = Brushes.White, FontFeatures = new FontFeatureCollection { FontFeature.Parse("tnum") } };
-    private readonly TextBlock _duration = new() { FontSize = 13, Foreground = Ui.Brush("#C5C5CA"), FontFeatures = new FontFeatureCollection { FontFeature.Parse("tnum") } };
+    private readonly TextBlock _duration = new() { FontSize = 13, Foreground = Ui.Brush("#C7C7C7"), FontFeatures = new FontFeatureCollection { FontFeature.Parse("tnum") } };
     private readonly Timeline _timeline = new();
     private readonly Icon _pauseIcon = new("pause", 24), _volumeIcon = new("volume", 22), _fullscreenIcon = new("fullscreen", 22);
     // The volume slider slides out of the speaker while the pointer is on it, as on Windows (VolumeRevealWidth).
@@ -147,7 +147,7 @@ public sealed partial class PlayerPage : UserControl
         ToolTip.SetTip(mute, L("Couper le son · M", "Mute · M"));
         // 100 % sits at the middle, marked under the track; to the right, the sound is raised without clipping.
         var volumeTrack = new Grid { Width = 112, Margin = new Thickness(6, 0, 8, 0) };
-        volumeTrack.Children.Add(new Border { Width = 2, Height = 10, CornerRadius = new CornerRadius(1), Background = Ui.Brush("#77777D"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false });
+        volumeTrack.Children.Add(new Border { Width = 2, Height = 10, CornerRadius = new CornerRadius(1), Background = Ui.Brush("#797979"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false });
         volumeTrack.Children.Add(_volume);
         ToolTip.SetTip(_volume, L("Au-delà de 100 %, le son est amplifié sans saturer", "Above 100%, the sound is boosted without clipping"));
         Avalonia.Automation.AutomationProperties.SetName(_volume, L("Volume", "Volume"));

@@ -458,9 +458,9 @@ public partial class MainWindow
             // « torlnk search » and « torlnk serve » came later: such a TorLink prints its usage and quits.
             case "outdated" when _torlinkInstallation is { } old:
                 ShowTorLinkPanel("download", L("Ce TorLink est trop ancien", "This TorLink is too old"),
-                    L($"TorLink {old.Version ?? "(version inconnue)"} ({old.Root}) ne sait ni chercher ni télécharger pour l’écran de Mira et pour Mira web : il faut TorLink {TorLinkRemote.MinimumVersion} ou plus récent. "
+                    L($"TorLink {old.Version ?? "(version inconnue)"} ({old.Root}) ne sait ni chercher ni télécharger pour l’écran de Mira ni pour tes autres appareils : il faut TorLink {TorLinkRemote.MinimumVersion} ou plus récent. "
                       + (old.Managed ? "Mira peut le mettre à jour" : "Mira peut installer le sien") + " ; ta file de téléchargements et tes réglages de TorLink sont repris.",
-                      $"TorLink {old.Version ?? "(unknown version)"} ({old.Root}) can’t search or download for Mira’s screen and Mira web: TorLink {TorLinkRemote.MinimumVersion} or later is needed. "
+                      $"TorLink {old.Version ?? "(unknown version)"} ({old.Root}) can’t search or download for Mira’s screen or your other devices: TorLink {TorLinkRemote.MinimumVersion} or later is needed. "
                       + (old.Managed ? "Mira can update it" : "Mira can install its own") + "; your download queue and TorLink settings carry over."),
                     old.Managed ? L("Mettre à jour", "Update") : L("Installer celui de Mira", "Install Mira’s"), "install", L("Ouvrir son terminal", "Open its terminal"), "terminal"); return;
             case "remote":

@@ -671,7 +671,7 @@ public sealed class TorLinkImporter
                 .DistinctBy(x => x.Destination, StringComparer.OrdinalIgnoreCase).ToList();
             var problems = result.Conflicts.Count + result.Failures.Count;
             var note = left.Count > 0 ? HeldNote(left.Count) : problems > 0
-                ? Count(problems, "bonus non placé", "bonus non placés", "extra not in place", "extras not in place") + " : " + (result.Conflicts.FirstOrDefault()?.Reason ?? result.Failures.FirstOrDefault()?.Reason)
+                ? Count(problems, "bonus non placé", "bonus non placés", "extra not in place", "extras not in place") + L(" : ", ": ") + (result.Conflicts.FirstOrDefault()?.Reason ?? result.Failures.FirstOrDefault()?.Reason)
                 : null;
             var updated = entry with
             {

@@ -604,7 +604,7 @@ public static partial class MediaPlanner
             halfStems[label] = destination[..^Path.GetExtension(destination).Length];
             operations.Add(Operation(file, destination, "extra"));
         }
-        if (halves.Count > 0) context.Notes.Add(Count(halves.Count, "épisode « .5 » (récap, spécial) placé dans Extras", "épisodes « .5 » (récaps, spéciaux) placés dans Extras", "« .5 » episode (recap, special) put in Extras", "« .5 » episodes (recaps, specials) put in Extras"));
+        if (halves.Count > 0) context.Notes.Add(Count(halves.Count, "épisode « .5 » (récap, spécial) placé dans Extras", "épisodes « .5 » (récaps, spéciaux) placés dans Extras", "“.5” episode (recap, special) put in Extras", "“.5” episodes (recaps, specials) put in Extras"));
         var unmatched = 0;
         foreach (var subtitle in subtitles)
         {

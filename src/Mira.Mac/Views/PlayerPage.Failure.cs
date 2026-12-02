@@ -18,7 +18,7 @@ public sealed partial class PlayerPage
 {
     private Grid? _failure;
     private readonly TextBlock _failureTitle = new() { FontSize = 14, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
-    private readonly TextBlock _failureText = new() { FontSize = 14, LineHeight = 21, Foreground = Ui.Brush("#C5C5CA"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
+    private readonly TextBlock _failureText = new() { FontSize = 14, LineHeight = 21, Foreground = Ui.Brush("#C7C7C7"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
     private readonly Button _failureBack = new() { Content = L("Retour", "Back"), Padding = new Thickness(18, 10) };
     private readonly Button _failureAction = new() { Classes = { "primary" }, Padding = new Thickness(22, 10) };
     private Action? _failureAct;

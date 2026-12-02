@@ -37,7 +37,7 @@ public sealed partial class MainWindow
     /// The focus seen from the couch: a white ring drawn over everything around what has it, following it as the page
     /// scrolls (the Fluent theme's controls draw no focus adorner of their own).
     /// </summary>
-    private readonly Border _couchRing = new() { BorderBrush = new SolidColorBrush(Color.Parse("#F5F5F7")), BorderThickness = new Thickness(3), IsHitTestVisible = false, IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+    private readonly Border _couchRing = new() { BorderBrush = new SolidColorBrush(Color.Parse("#F5F5F5")), BorderThickness = new Thickness(3), IsHitTestVisible = false, IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
     /// <summary>Where the ring is drawn, in the window: for the self-check.</summary>
     public Rect? CouchRing => _couchRing.IsVisible ? new Rect(_couchRing.Margin.Left, _couchRing.Margin.Top, _couchRing.Width, _couchRing.Height) : null;
 

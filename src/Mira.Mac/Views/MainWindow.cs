@@ -117,7 +117,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Jellyfin's change notifications come in bursts (a scan, a playback elsewhere): one refresh after the last.</summary>
     private readonly DispatcherTimer _serverChanged = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly Avalonia.Controls.Shapes.Ellipse _avatarPhoto = new() { IsVisible = false };
-    private readonly TextBlock _avatar = new() { FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Brush("#DEDEE4"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _avatar = new() { FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Brush("#E0E0E0"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly List<Page> _history = [];
     private readonly Dictionary<string, Button> _railButtons = [];
     /// <summary>« Regarder ensemble »: the rail's group button, above Réglages, in sight while this Mac is in a group (ShowGroupRail).</summary>
@@ -332,7 +332,7 @@ public sealed partial class MainWindow : Window
             _toastTime.RenderTransform = TransformOperations.Parse("scaleX(0)");
         }, TimeSpan.FromMilliseconds(16));
     }
-    private static readonly IBrush NoticeDanger = Ui.Brush("#F3AD99"), NoticeDangerTile = Ui.Brush("#2EF3AD99"), NoticeTile = Ui.Brush("#30FFFFFF"), NoticeOnAccent = Ui.Brush("#121212"), NoticeAccent = Ui.Brush("#F5F5F7");
+    private static readonly IBrush NoticeDanger = Ui.Brush("#F3AD99"), NoticeDangerTile = Ui.Brush("#2EF3AD99"), NoticeTile = Ui.Brush("#30FFFFFF"), NoticeOnAccent = Ui.Brush("#121212"), NoticeAccent = Ui.Brush("#F5F5F5");
 
     /// <summary>
     /// A short message at the bottom of the window, as on Windows: said by VoiceOver, it leaves on its own once there was

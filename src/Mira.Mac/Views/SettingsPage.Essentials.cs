@@ -27,7 +27,7 @@ public sealed partial class SettingsPage
     private readonly TextBlock _essentialsUpdate = new() { FontSize = 12.5, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly Ellipse _essentialsUpdateDot = new() { Width = 7, Height = 7, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
     private Button _essentialsRestart = null!, _essentialsCheck = null!, _essentialsRecap = null!;
-    private readonly TextBlock _essentialsLetter = new() { FontSize = 17, FontWeight = FontWeight.SemiBold, Foreground = Ui.Brush("#DEDEE4"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _essentialsLetter = new() { FontSize = 17, FontWeight = FontWeight.SemiBold, Foreground = Ui.Brush("#E0E0E0"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Ellipse _essentialsPhoto = new() { Width = 44, Height = 44 };
     private readonly TextBlock _essentialsName = new() { FontSize = 17, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _essentialsServer = new() { FontSize = 12.5, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
