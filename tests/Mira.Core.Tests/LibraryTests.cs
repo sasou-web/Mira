@@ -216,6 +216,19 @@ internal static class LibraryTests
             Assert(requested[0] == "/jellyfin/Items?userId=user-1&recursive=true&includeItemTypes=Episode&searchTerm=Courte%20%26%20co&limit=12&fields=Overview,Genres,ChildCount,RecursiveItemCount&enableImages=true&isMissing=false"
                 && requested[1].Contains("includeItemTypes=BoxSet&searchTerm=Harry&limit=12") && !requested[1].Contains("isMissing"), "Requêtes : " + string.Join(" ; ", requested));
         });
+        await Test("Bandeau en mélange : deux de Continuer à regarder, puis les ajouts (un par série), puis la suite de la rangée", () =>
+        {
+            MediaItem Movie(string id, bool backdrop = true) => new() { Id = id, Type = "Movie", BackdropImageTags = backdrop ? ["b"] : [] };
+            List<MediaItem> row = [new() { Id = "e1", Type = "Episode", SeriesId = "s" }, Movie("r1"), Movie("r2"), Movie("r3")];
+            string Ids(IEnumerable<MediaItem> x) => string.Join(",", x.Select(i => i.Id));
+            var many = Enumerable.Range(0, 8).Select(i => Movie("f" + i)).ToList();
+            Assert(Ids(Catalog.Banner(row, many)) == "e1,r1,f0,f1,f2", "Deux puis trois ajouts : " + Ids(Catalog.Banner(row, many)));
+            Assert(Ids(Catalog.Banner(row, [Movie("f0")])) == "e1,r1,f0,r2,r3", "Peu d’ajouts : la suite de la rangée.");
+            Assert(Ids(Catalog.Banner(row, [new() { Id = "s", Type = "Series" }, Movie("r2"), Movie("f0")])) == "e1,r1,r2,f0,r3", "Un par série, jamais deux fois : " + Ids(Catalog.Banner(row, [new() { Id = "s", Type = "Series" }, Movie("r2"), Movie("f0")])));
+            Assert(Ids(Catalog.Banner(row, [Movie("f0", backdrop: false), Movie("f1")], x => x.BackdropImageTags.Length > 0)) == "e1,r1,f1,r2,r3", "Mac : un ajout sans image de fond écarté.");
+            Assert(Ids(Catalog.Banner([], many)) == "f0,f1,f2,f3,f4" && Catalog.Banner([], []).Count == 0, "Sans rangée : les ajouts.");
+            return Task.CompletedTask;
+        });
         await Test("Tri « Dernière lecture » : seulement sur une page de films ou de séries, une page mixte revient au tri par défaut", () =>
         {
             Assert(CatalogQuery.Offered("played", "Movie") && CatalogQuery.Offered("played", "Series") && !CatalogQuery.Offered("played", "Movie,Series"), "Dernière lecture.");

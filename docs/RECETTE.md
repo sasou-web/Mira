@@ -39,6 +39,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] A show’s favorite from “Continue watching” (from the version after 0.9.18): right-click a show’s card there → “Add show to favorites”; it appears in “Your favorites” without a refresh and the heart of its page is full; right-click again: “Remove show from favorites”
 - [ ] Collection cards under filters (from the version after 0.9.18): Movies, Filter → “Unwatched” with a saga watched in part: its unwatched films show one by one, no collection card; sort by Rating: no card; back to “Recently added”: the card is back; Favorites on: titles one by one
 - [ ] A favorite collection (from the version after 0.9.18): heart on a collection’s page; it shows in Home’s “Your favorites” and in Your library with Favorites on, as its card; a click opens its page
+- [ ] The banner’s mix (from the version after 0.9.18): with 5 titles or more in “Continue watching”, the banner shows 2 of them, then 3 of the latest additions (one per show)
 - [ ] Mira update offered and done (at the next version)
 - [ ] A series’ extras (“The pill”): on Monogatari Series, “Extras” pill after season 14; a click shows Openings and Endings, one row each, “Show all” expands them; a thumbnail plays the opening/ending; a movie keeps its “Extras” row (Mac and iPhone the same)
 - [ ] Player: “Cinema” picture without stutter on a 4K movie; Info says “Cinema”

@@ -210,14 +210,25 @@ public sealed class Catalog
         foreach (var gone in _trashed.Where(x => x.Value <= at).Select(x => x.Key).ToList()) _trashed.Remove(gone);
         return _trashed.Count == 0 ? items : items.Where(x => !_trashed.ContainsKey(x.Id) && (x.SeriesId is null || !_trashed.ContainsKey(x.SeriesId))).ToList();
     }
+    /// <summary>The titles of the banner on Windows (<see cref="Banner"/>): the row given, then the latest titles of the grid.</summary>
+    public List<MediaItem> HeroCandidates(IEnumerable<MediaItem> row) => Banner(row, Items);
+    /// <summary>The titles of the banner, at most.</summary>
+    public const int BannerSize = 5, BannerLead = 2;
     /// <summary>
-    /// The titles of the banner: those of the row, then the latest, one per series, five at most. A title taken out of
-    /// the row does not come back in the banner either.
+    /// « The mix » (2026-12-02, point 13 of the library analysis, choice B, the same on the three apps): the first
+    /// <see cref="BannerLead"/> titles of Continue watching in the row's order (a title taken out of the row does not come
+    /// back), then the latest titles, one per series and never one already shown, then the rest of the row while there is
+    /// room; <see cref="BannerSize"/> at most. <paramref name="shows"/>: a latest title the banner can show (the Mac
+    /// leaves out one without a backdrop). iPhone: HomeContent.banner, the same order.
     /// </summary>
-    public List<MediaItem> HeroCandidates(IEnumerable<MediaItem> row)
+    public static List<MediaItem> Banner(IEnumerable<MediaItem> row, IEnumerable<MediaItem> latest, Func<MediaItem, bool>? shows = null)
     {
-        var kept = row.Select(ContinueWatching.Group).ToHashSet();
-        return Resume.Concat(NextUp).Where(x => kept.Contains(ContinueWatching.Group(x))).Concat(Items).DistinctBy(x => x.SeriesId ?? x.Id).Take(5).ToList();
+        var shown = new List<MediaItem>(); var seen = new HashSet<string>(); var rest = new List<MediaItem>();
+        void Add(MediaItem x) { if (shown.Count < BannerSize && seen.Add(ContinueWatching.Group(x))) shown.Add(x); }
+        foreach (var x in row) { if (shown.Count < BannerLead) Add(x); else rest.Add(x); }
+        foreach (var x in latest.Where(x => shows?.Invoke(x) ?? true)) Add(x);
+        foreach (var x in rest) Add(x);
+        return shown;
     }
     /// <summary>The title playing, put first in the recent list and in « Continuer à regarder » while it has a position.</summary>
     public void Remember(MediaItem snapshot)
