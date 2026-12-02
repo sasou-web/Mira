@@ -246,7 +246,7 @@ public sealed partial class DetailPage
     {
         var panel = new StackPanel();
         var failed = progress.Stage == MissingStage.Failed;
-        panel.Children.Add(new TextBlock { Text = progress.Title, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = failed ? Ui.Brush("#FF6B6B") : Ui.Brush("#E1E1E1"), TextTrimming = TextTrimming.CharacterEllipsis });
+        panel.Children.Add(new TextBlock { Text = progress.Title, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = failed ? Ui.Danger : Ui.Brush("#E1E1E1"), TextTrimming = TextTrimming.CharacterEllipsis });
         if (progress.Line.Length > 0) panel.Children.Add(new TextBlock { Text = progress.Line, FontSize = 12, Foreground = Ui.Muted, TextWrapping = failed ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 34, Margin = new Thickness(0, 2, 0, 0) });
         if (bar && progress.Stage is MissingStage.Downloading or MissingStage.Waiting)
         {
@@ -438,7 +438,7 @@ public sealed partial class DetailPage
         middle.Margin = new Thickness(14, 0, 14, 4);
         if (menu.Error is { } error && picks is null or { Empty: true })
         {
-            middle.Children.Add(new TextBlock { Text = error, Foreground = Ui.Brush("#FF6B6B"), TextWrapping = TextWrapping.Wrap, FontSize = 13, LineHeight = 19 });
+            middle.Children.Add(new TextBlock { Text = error, Foreground = Ui.Danger, TextWrapping = TextWrapping.Wrap, FontSize = 13, LineHeight = 19 });
             var again = new Button { Classes = { "quiet" }, Content = MissingDownloads.Retry, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-12, 8, 0, 0) };
             again.Click += (_, _) => _ = SearchMissingAsync(menu);
             middle.Children.Add(again);
@@ -477,7 +477,7 @@ public sealed partial class DetailPage
             bar.Children.Add(where);
             foot.Children.Add(bar);
             DrawMissingFoot(menu);
-            if (menu.Error is { } refused) foot.Children.Add(new TextBlock { Text = refused, Foreground = Ui.Brush("#FF6B6B"), TextWrapping = TextWrapping.Wrap, FontSize = 12.5, Margin = new Thickness(8, 0, 8, 8) });
+            if (menu.Error is { } refused) foot.Children.Add(new TextBlock { Text = refused, Foreground = Ui.Danger, TextWrapping = TextWrapping.Wrap, FontSize = 12.5, Margin = new Thickness(8, 0, 8, 8) });
         }
         // Without results, the privacy line alone, under the words.
         if (ReferenceEquals(scrolled, middle))

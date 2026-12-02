@@ -283,7 +283,7 @@ public sealed partial class MainWindow : Window
             Children =
             {
                 new Icon("users", 22),
-                new Border { MinWidth = 16, Height = 16, Padding = new Thickness(4, 0), CornerRadius = new CornerRadius(8), Background = Ui.Brush("#86C6A2"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, -9, 0), IsHitTestVisible = false, Child = _groupCount }
+                new Border { MinWidth = 16, Height = 16, Padding = new Thickness(4, 0), CornerRadius = new CornerRadius(8), Background = Ui.Success, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, -9, 0), IsHitTestVisible = false, Child = _groupCount }
             }
         };
         _groupRail.Click += async (_, _) => await GroupMenuAsync();
@@ -332,7 +332,7 @@ public sealed partial class MainWindow : Window
             _toastTime.RenderTransform = TransformOperations.Parse("scaleX(0)");
         }, TimeSpan.FromMilliseconds(16));
     }
-    private static readonly IBrush NoticeDanger = Ui.Brush("#F3AD99"), NoticeDangerTile = Ui.Brush("#2EF3AD99"), NoticeTile = Ui.Brush("#30FFFFFF"), NoticeOnAccent = Ui.Brush("#121212"), NoticeAccent = Ui.Brush("#F5F5F5");
+    private static readonly IBrush NoticeDanger = Ui.Danger, NoticeDangerTile = Ui.Brush("#2EF3AD99"), NoticeTile = Ui.Brush("#30FFFFFF"), NoticeOnAccent = Ui.Brush("#121212"), NoticeAccent = Ui.Brush("#F5F5F5");
 
     /// <summary>
     /// A short message at the bottom of the window, as on Windows: said by VoiceOver, it leaves on its own once there was

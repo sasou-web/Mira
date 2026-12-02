@@ -22,7 +22,7 @@ public sealed class PartyView : UserControl
     private readonly TextBlock _group = Ui.Text("", 15, FontWeight.SemiBold);
     private readonly TextBlock _members = Ui.Text("", 13.5, color: Ui.Muted);
     private readonly Control _membersBox;
-    private readonly TextBlock _error = new() { Foreground = Ui.Brush("#F0B4A7"), FontSize = 13.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _error = new() { Foreground = Ui.Danger, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly TextBlock _primaryText = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _primary, _secondary;
     private readonly TextBlock _secondaryText = new() { VerticalAlignment = VerticalAlignment.Center };

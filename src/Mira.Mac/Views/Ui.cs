@@ -25,6 +25,9 @@ public static class Ui
     public static readonly IBrush Glyph = Brush("#505050");
     /// <summary>States, as Windows' palette: a line that went well, one that warns (« Hors connexion »), an error.</summary>
     public static readonly IBrush Success = Brush("#86C6A2"), Warning = Brush("#D5B787"), WarningText = Brush("#E9DCC3"), Danger = Brush("#F3AD99");
+    /// <summary>The states' washes and edges, Windows' values (Themes/Cinema.xaml): a badge, a band, a button that sends something away.</summary>
+    public static readonly IBrush SuccessSurface = Brush("#1F86C6A2"), SuccessLine = Brush("#5986C6A2"), WarningSurface = Brush("#F21C1A16"), WarningLine = Brush("#4D8C7650"),
+        DangerSurface = Brush("#1FF3AD99"), DangerLine = Brush("#59F3AD99");
     public static SolidColorBrush Brush(string color) => new(Color.Parse(color));
     /// <summary>
     /// The menus, « Écrin » as on Windows (Themes/Cinema.xaml; mockup A chosen by ogsas on 2026-11-14): their window

@@ -1152,7 +1152,7 @@ public sealed partial class DetailPage : Page
         Avalonia.Automation.AutomationProperties.SetName(show, label);
         show.Click += (_, _) => Toggle(key);
         var copy = Ui.Column(4,
-            new TextBlock { Text = EpisodeShelf.SeasonTitle(season), FontSize = 15.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Brush("#E1E1E1"), TextWrapping = TextWrapping.Wrap },
+            new TextBlock { Text = EpisodeShelf.SeasonTitle(season), FontSize = 15.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap },
             new TextBlock { Text = EpisodeShelf.SeasonText(run, today), FontSize = 13.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, LineHeight = 20 },
             show);
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
@@ -1216,7 +1216,7 @@ public sealed partial class DetailPage : Page
     private Button NextElsewhereRow(MediaItem next, EpisodePage elsewhere)
     {
         var code = $"S{next.ParentIndexNumber ?? 1} {L("É", "E")}{next.IndexNumber ?? 1}";
-        var text = new TextBlock { FontSize = 15, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.Brush("#CBCBCB") };
+        var text = new TextBlock { FontSize = 15, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.TextSecondary };
         text.Inlines!.Add(new Avalonia.Controls.Documents.Run(L("À suivre : ", "Up next: ")));
         text.Inlines.Add(new Avalonia.Controls.Documents.Run(code) { FontWeight = FontWeight.SemiBold, Foreground = Brushes.White });
         if (next.Name.Length > 0) text.Inlines.Add(new Avalonia.Controls.Documents.Run("  ·  " + next.Name));

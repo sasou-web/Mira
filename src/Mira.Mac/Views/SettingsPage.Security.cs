@@ -109,7 +109,7 @@ public sealed partial class SettingsPage
             words.VerticalAlignment = VerticalAlignment.Center;
             line.Children.Add(words);
             var card = Card(line);
-            if (bad) { card.Background = Ui.Brush("#F21C1A16"); card.BorderBrush = Ui.Brush("#4D8C7650"); card.BorderThickness = new Thickness(1); }
+            if (bad) { card.Background = Ui.WarningSurface; card.BorderBrush = Ui.WarningLine; card.BorderThickness = new Thickness(1); }
             card.Margin = new Thickness(0, 0, 0, 8);
             return card;
         }
@@ -168,7 +168,7 @@ public sealed partial class SettingsPage
         var sign = new Border
         {
             Width = 36, Height = 36, CornerRadius = new CornerRadius(9), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center,
-            Background = open ? Ui.Brush("#F21C1A16") : Ui.Raised2,
+            Background = open ? Ui.WarningSurface : Ui.Raised2,
             Child = new Icon(icon, 18) { Foreground = open ? Ui.Warning : Ui.TextSecondary, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
         DockPanel.SetDock(sign, Dock.Left); line.Children.Add(sign);
@@ -296,8 +296,8 @@ public sealed partial class SettingsPage
         words.Children.Add(new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center });
         return new Border
         {
-            Background = Ui.Brush(tone switch { "warning" => "#F21C1A16", "success" => "#14182A20", _ => "#1C1C1C" }),
-            BorderBrush = Ui.Brush(tone switch { "warning" => "#4D8C7650", "success" => "#4D5C8A70", _ => "#2A2A2A" }), BorderThickness = new Thickness(1),
+            Background = tone switch { "warning" => Ui.WarningSurface, "success" => Ui.SuccessSurface, _ => Ui.Raised },
+            BorderBrush = tone switch { "warning" => Ui.WarningLine, "success" => Ui.SuccessLine, _ => Ui.MenuLine }, BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 3, 10, 4), VerticalAlignment = VerticalAlignment.Center, Child = words,
         };
     }
@@ -317,7 +317,7 @@ public sealed partial class SettingsPage
         var words = Ui.Column(0, title, text); words.VerticalAlignment = VerticalAlignment.Center;
         line.Children.Add(words);
         var card = Card(line);
-        card.Background = Ui.Brush("#F21C1A16"); card.BorderBrush = Ui.Brush("#4D8C7650"); card.BorderThickness = new Thickness(1); card.Padding = new Thickness(18, 14, 14, 14);
+        card.Background = Ui.WarningSurface; card.BorderBrush = Ui.WarningLine; card.BorderThickness = new Thickness(1); card.Padding = new Thickness(18, 14, 14, 14);
         card.IsVisible = false;
         void Show()
         {

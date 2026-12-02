@@ -46,7 +46,7 @@ public sealed partial class MainWindow
             IsVisible = false, Opacity = 0, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             // In the strip of the title bar, beside the traffic lights' rail; below the window's top elsewhere (Linux).
             Margin = new Thickness(RailWidth + 8, TitleBarInset > 0 ? 2 : 8, 0, 0), Padding = new Thickness(11, 2, 3, 2),
-            CornerRadius = new CornerRadius(12), Background = Ui.Brush("#F21C1A16"), BorderBrush = Ui.Brush("#4D8C7650"), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12), Background = Ui.WarningSurface, BorderBrush = Ui.WarningLine, BorderThickness = new Thickness(1),
             Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(200) }],
             Child = row
         };

@@ -21,7 +21,7 @@ public sealed class LoginPage : UserControl
     private readonly Button _eye;
     private readonly TextBlock _caps = new() { Text = L("Verr. Maj est activé", "Caps Lock is on"), FontSize = 12, Foreground = Ui.Brush("#D5B787"), Margin = new Thickness(0, -6, 0, 0), IsVisible = false };
     private readonly Button _connect;
-    private readonly TextBlock _error = new() { Foreground = Ui.Brush("#F0B4A7"), FontSize = 13.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _error = new() { Foreground = Ui.Danger, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     /// <summary>The server found on this Mac, the home network or Tailscale (<see cref="ServerSearch"/>), and the others found.</summary>
     private readonly TextBlock _found = new() { Foreground = Ui.Muted, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly WrapPanel _choices = new() { IsVisible = false };
