@@ -7,8 +7,8 @@ namespace Mira.Core;
 /// </summary>
 public sealed class SleepTimer
 {
-    /// <summary>The durations offered, in minutes.</summary>
-    public static readonly int[] Choices = [15, 30, 60];
+    /// <summary>The durations offered, in minutes: 90 and 120 for a film (2026-12-02, point 16 of the player review).</summary>
+    public static readonly int[] Choices = [15, 30, 60, 90, 120];
     public DateTimeOffset? Until { get; private set; }
     /// <summary>The episode playing is the last: the next one does not start, its offer does not show.</summary>
     public bool AtEnd { get; private set; }

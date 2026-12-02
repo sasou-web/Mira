@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Mira.Core;
 using static Mira.Core.Lang;
 
 namespace Mira.Mac.Views;
@@ -64,6 +65,8 @@ public sealed partial class PlayerPage
             // 0 to 9 (top row or keypad): 0 to 90 % of the title.
             case >= Key.D0 and <= Key.D9 or >= Key.NumPad0 and <= Key.NumPad9: if (!again) SeekToTenth(e.Key >= Key.NumPad0 ? e.Key - Key.NumPad0 : e.Key - Key.D0); break;
             case Key.S: if (_skips.Active is null) return; if (!again) Skip(); break;
+            // Page Down and Page Up (fn ↓ and fn ↑): the next chapter, the start of this one or the one before.
+            case Key.PageDown or Key.PageUp: if (!_loaded || PlaybackMarkers.ChapterJump(_skips.Chapters, _session.Position, e.Key == Key.PageDown) is not { } chapter) return; if (!again) { SeekTo(chapter, exact: true); ShowControls(); } break;
             case Key.N: if (_skips.Next is not { } next) return; if (!again) _ = PlayNextAsync(next); break;
             case Key.P: if (!_previous.IsVisible || !_previous.IsEnabled) return; if (!again) PlayPrevious(); break;
             case Key.E: if (!again) ToggleEpisodes(); break;

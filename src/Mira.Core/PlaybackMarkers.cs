@@ -124,6 +124,19 @@ public static class PlaybackMarkers
             || !cold.Any(c => Overlap(s.Start, s.End, c.Start, c.End) >= .8 * (s.End - s.Start))).ToList();
         return Merge(kept, FromChapters(chapters, duration));
     }
+    /// <summary>
+    /// Page Down and Page Up in the player (Windows, Mac): the start of the next chapter, or of the one playing, or of the
+    /// one before when it started under 3 s ago (as a CD player's « previous »). Null without chapters, or past the last.
+    /// </summary>
+    public static double? ChapterJump(IReadOnlyList<ChapterMark> chapters, double position, bool forward)
+    {
+        if (chapters.Count == 0) return null;
+        if (forward) return chapters.Select(c => (double?)c.Start).FirstOrDefault(start => start > position + .5);
+        var current = chapters.LastOrDefault(c => c.Start <= position + .5);
+        if (current == default && chapters[0].Start > position + .5) return 0;
+        var index = chapters.ToList().IndexOf(current);
+        return position - current.Start >= 3 || index <= 0 ? current.Start : chapters[index - 1].Start;
+    }
     /// <summary>The passage under the playhead. The last second is excluded so the button leaves cleanly.</summary>
     public static SkipSegment? Active(IReadOnlyList<SkipSegment> segments, double position)
     {

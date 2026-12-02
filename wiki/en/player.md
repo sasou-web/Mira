@@ -29,6 +29,7 @@ The bar shows the title and episode on the left, the chapter and time on the rig
 | Full screen | <kbd>F</kbd>, <kbd>F11</kbd>, double click | <kbd>F</kbd>, <kbd>⌃</kbd> + <kbd>⌘</kbd> + <kbd>F</kbd>, double click |
 | Mini player | <kbd>I</kbd> | <kbd>I</kbd>, <kbd>⌘</kbd> + <kbd>[</kbd> |
 | Skip the intro, recap or credits | <kbd>S</kbd> | <kbd>S</kbd> |
+| Previous / next chapter | <kbd>Page Up</kbd> / <kbd>Page Down</kbd> | <kbd>fn</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> |
 | Next episode | <kbd>N</kbd> | <kbd>N</kbd> |
 | Back, leave full screen | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
 
