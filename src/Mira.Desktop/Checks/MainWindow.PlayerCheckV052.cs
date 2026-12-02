@@ -71,6 +71,11 @@ public partial class MainWindow
         require(VolumeReveal.ActualWidth > VolumeRevealWidth - .5, "a keyboard volume change shows the level for a moment");
         ChangeVolume(-5); await Task.Delay(1300); Hold();
 
+        // mpv's window covers the main window's notice: said on the player's line instead (point 3 of the player review).
+        HideNotice(); SetNotice("Notice over the video");
+        require(PlayerStatus.Visibility == Visibility.Visible && PlayerStatusText.Text == "Notice over the video" && NoticeText.Text != "Notice over the video",
+            "a notice during playback is said on the player's line, not behind the video");
+        ShowPlayerStatus(null);
         // A subtitle file gives the menu a real track to switch from and to.
         var subtitles = Path.Combine(output, "sous-titres.srt");
         File.WriteAllText(subtitles, "1\n00:00:00,000 --> 00:01:00,000\nSous-titre de test\n");

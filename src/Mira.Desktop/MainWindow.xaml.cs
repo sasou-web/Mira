@@ -687,6 +687,14 @@ public partial class MainWindow : Window
     /// </summary>
     private void SetNotice(string message, string? action, Action? onAction, bool? sticky = null, NoticeTone tone = NoticeTone.Info)
     {
+        // While the video fills the window, mpv's window covers the notice (it lives in this window, the player's controls
+        // in windows of their own): said on the player's line instead (the timer, a subtitle file refused, a lighter
+        // picture, the group). A message with a button, or one that stays, also waits here for the way back to the library.
+        if (NoticeOverVideo)
+        {
+            ShowPlayerStatus(message, Legibility.NoticeDuration(message).TotalSeconds);
+            if (onAction is null && sticky != true) return;
+        }
         // A message with a button that stays (« Redémarrer ») is not lost under the next one: it waits its turn.
         if (Notice.Visibility == Visibility.Visible && Notice.IsHitTestVisible && _noticeSticky && _noticeAction is not null && NoticeAction.Content is string label && NoticeText.Text != message)
         {
@@ -698,6 +706,8 @@ public partial class MainWindow : Window
         ShowNotice(message, action, onAction, sticky, tone);
     }
     private readonly List<ParkedNotice> _parkedNotices = [];
+    /// <summary>A playback fills the window: neither the mini player, nor the small window, nor loading the player.</summary>
+    private bool NoticeOverVideo => _playing && !_miniPlayer && _pip is null && PlayerShell.Visibility == Visibility.Visible;
     private sealed record ParkedNotice(string Message, string Action, Action OnAction, NoticeTone Tone);
     private void ShowNotice(string message, string? action, Action? onAction, bool? sticky, NoticeTone tone)
     {
