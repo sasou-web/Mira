@@ -89,10 +89,10 @@ struct MiraTabBar: View {
         }
         .onDisappear { model.room = 0 }
         .onChange(of: section) { _, now in bounces[now, default: 0] += 1 }
-        .animation(spring, value: section)
-        .animation(spring, value: model.folded)
-        .animation(spring, value: player == nil)
-        .animation(spring, value: app.together.group == nil)
+        .motion(spring, value: section)
+        .motion(spring, value: model.folded)
+        .motion(spring, value: player == nil)
+        .motion(spring, value: app.together.group == nil)
         .sensoryFeedback(.selection, trigger: section)
     }
 

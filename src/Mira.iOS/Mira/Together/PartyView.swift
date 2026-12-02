@@ -92,8 +92,8 @@ struct PartyView: View {
             }
             .ignoresSafeArea()
         }
-        .animation(.snappy, value: inGroup)
-        .animation(.snappy, value: party.stage)
+        .motion(.snappy, value: inGroup)
+        .motion(.snappy, value: party.stage)
         .onAppear { if party.guest == nil, party.stage == .name { typing = party.name.isEmpty } }
     }
 

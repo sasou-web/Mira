@@ -528,7 +528,7 @@ struct BannerView: View {
                     let fill = !animated ? (index == active ? 1 : 0)
                         : index < active ? 1 : index == active ? clock.progress(of: entry.id, at: context.date, period: Self.period) : 0
                     Button {
-                        withAnimation(.smooth(duration: 0.5)) { current = entry.id }
+                        withMotion(reduceMotion, .smooth(duration: 0.5)) { current = entry.id }
                     } label: {
                         ZStack(alignment: .leading) {
                             Capsule().fill(.white.opacity(0.26))
