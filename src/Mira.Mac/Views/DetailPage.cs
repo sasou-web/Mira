@@ -437,7 +437,7 @@ public sealed partial class DetailPage : Page
         // No kicker above the logo (« SERIES · 2021 »): the facts below say the type and the year once, the year first.
         Add(Title());
         if (_item.Taglines?.Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0) is { } tagline)
-            Add(new TextBlock { Text = tagline, FontSize = 20, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(1, 12, 0, 0) });
+            Add(new TextBlock { Text = tagline, FontSize = 18, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(1, 12, 0, 0) });
         var meta = new List<string>();
         if (_item.ProductionYear is { } year) meta.Add(year.ToString());
         if (_item.Type == "Series") { if (_item.ChildCount is > 0) meta.Add(Count(_item.ChildCount.Value, "saison", "saisons", "season", "seasons")); }
@@ -449,12 +449,12 @@ public sealed partial class DetailPage : Page
         var played = _item.Type == "Series" ? SeriesTarget : _item;
         if ((_item.Type != "Series" ? MediaQuality.Label(_item) : _targetFile is { } known && known.Id == played?.Id ? MediaQuality.Label(known.Source) : null) is { } file) meta.Add(file);
         if (MediaQuality.EndsAt(played, DateTime.Now, played is not null && Resumes(played), named: _item.Type == "Series") is { } end) meta.Add(end);
-        Add(new TextBlock { Text = string.Join("  ·  ", meta), FontSize = 14.5, Foreground = Ui.TextSecondary, Margin = new Thickness(1, 16, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+        Add(new TextBlock { Text = string.Join("  ·  ", meta), FontSize = 14, Foreground = Ui.TextSecondary, Margin = new Thickness(1, 16, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
         // The summary on three lines over the picture, « Lire la suite » for the rest.
         // « Aucun résumé » only once its details said so: a bare item has none yet (M5); its line kept, unseen, meanwhile.
         var none = string.IsNullOrWhiteSpace(_item.Overview);
         var summary = OverviewText.Plain(none ? L("Aucun résumé disponible pour ce titre.", "No summary available for this title.") : _item.Overview);
-        var overview = new TextBlock { Text = summary, Opacity = none && !_detailsRead ? 0 : 1, FontSize = 15, LineHeight = 24, Foreground = Ui.TextSecondary, TextWrapping = TextWrapping.Wrap, MaxWidth = 660, HorizontalAlignment = HorizontalAlignment.Left, MaxLines = _overviewOpen ? 0 : OverviewLines, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(1, 16, 0, 0) };
+        var overview = new TextBlock { Text = summary, Opacity = none && !_detailsRead ? 0 : 1, FontSize = 16, LineHeight = 26, Foreground = Ui.TextSecondary, TextWrapping = TextWrapping.Wrap, MaxWidth = 660, HorizontalAlignment = HorizontalAlignment.Left, MaxLines = _overviewOpen ? 0 : OverviewLines, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(1, 16, 0, 0) };
         Add(overview);
         // « Lire la suite » only when the three lines cut it, measured at the width it has (as the iPhone's ClampedText):
         // a short summary in two paragraphs was cut without one, a long one that fit got one that changed nothing.
@@ -555,7 +555,7 @@ public sealed partial class DetailPage : Page
             var label = target is null ? L("Regarder", "Watch") : GroupPlayLabel(target, code) ?? L($"{(resume ? "Reprendre" : "Regarder")} · {code}", $"{(resume ? "Resume" : "Watch")} · {code}");
             var detail = resume && !inGroup ? MediaQuality.Left(target) : null;
             var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
-            if (detail is not null) text.Inlines!.Add(new Avalonia.Controls.Documents.Run("  ·  " + detail) { FontWeight = FontWeight.Normal, FontSize = 12.5 });
+            if (detail is not null) text.Inlines!.Add(new Avalonia.Controls.Documents.Run("  ·  " + detail) { FontWeight = FontWeight.Normal, FontSize = 12 });
             // Never narrower than « Reprendre · S01 E01 », held by an invisible copy: new words after a click move nothing beside it.
             var room = new TextBlock { Text = L("Reprendre · S01 E01", "Resume · S01 E01"), Opacity = 0, VerticalAlignment = VerticalAlignment.Center };
             play.Content = Ui.Row(9, new Icon("play", 18) { VerticalAlignment = VerticalAlignment.Center }, new Grid { Children = { room, text } });
@@ -571,7 +571,7 @@ public sealed partial class DetailPage : Page
             var detail = resume && !inGroup ? MediaQuality.Left(_item) : _item.DurationLabel is { Length: > 0 } length ? length : null;
             var text = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = label, FontSize = 18, FontWeight = FontWeight.Bold });
-            if (detail is not null) text.Children.Add(new TextBlock { Text = detail, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Opacity = .72, Margin = new Thickness(0, 1, 0, 0) });
+            if (detail is not null) text.Children.Add(new TextBlock { Text = detail, FontSize = 12, FontWeight = FontWeight.SemiBold, Opacity = .72, Margin = new Thickness(0, 1, 0, 0) });
             var content = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
             content.Children.Add(new Icon("play", 24) { VerticalAlignment = VerticalAlignment.Center }); content.Children.Add(text);
             play.Content = content; play.Padding = new Thickness(32, 15, 36, 15); play.MinWidth = Math.Max(250, floor);
@@ -1115,7 +1115,7 @@ public sealed partial class DetailPage : Page
     /// <summary>An episode's name in its tile: cut short, it slides to show its end under the pointer (its tile is the zone).</summary>
     private static SlidingText TileTitle(MediaItem episode, string name, IBrush? ink = null)
     {
-        var title = new TextBlock { FontSize = 15, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, Margin = new Thickness(0, 11, 0, 0) };
+        var title = new TextBlock { FontSize = 16, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, Margin = new Thickness(0, 11, 0, 0) };
         if (ink is not null) title.Foreground = ink;
         if (EpisodeTiles.Number(episode) is { Length: > 0 } number) title.Inlines!.Add(new Avalonia.Controls.Documents.Run(number + "  ") { FontWeight = FontWeight.SemiBold, Foreground = Ui.Muted });
         title.Inlines!.Add(new Avalonia.Controls.Documents.Run(name));
@@ -1136,7 +1136,7 @@ public sealed partial class DetailPage : Page
         var key = line.First.Id; var open = _shelfOpen.Contains(key);
         var (first, second) = EpisodeTiles.GapLines(line, today);
         var copy = Ui.Column(0,
-            new TextBlock { Text = EpisodeShelf.Heading(line.Episodes), FontSize = 15.5, FontWeight = FontWeight.Bold, Foreground = Ui.TextTertiary, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 },
+            new TextBlock { Text = EpisodeShelf.Heading(line.Episodes), FontSize = 16, FontWeight = FontWeight.Bold, Foreground = Ui.TextTertiary, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 },
             new TextBlock { Text = first, FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(0, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 },
             new TextBlock { Text = second, FontSize = 13, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 },
             Ui.Row(5, new TextBlock { Text = EpisodeShelf.Show(line.Episodes.Count, open), FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center }, new Icon(open ? "up" : "down", 12) { Foreground = Ui.TextSecondary }));
@@ -1162,12 +1162,12 @@ public sealed partial class DetailPage : Page
     {
         var open = _shelfOpen.Contains(key);
         var label = EpisodeShelf.ShowSeason(run.Count, open);
-        var show = new Button { Content = Ui.Row(6, new TextBlock { Text = label, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, new Icon(open ? "up" : "down", 12)), Classes = { "link" }, FontSize = 13.5, Foreground = Ui.TextSecondary, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
+        var show = new Button { Content = Ui.Row(6, new TextBlock { Text = label, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, new Icon(open ? "up" : "down", 12)), Classes = { "link" }, FontSize = 13, Foreground = Ui.TextSecondary, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
         Avalonia.Automation.AutomationProperties.SetName(show, label);
         show.Click += (_, _) => Toggle(key);
         var copy = Ui.Column(4,
-            new TextBlock { Text = EpisodeShelf.SeasonTitle(season), FontSize = 15.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap },
-            new TextBlock { Text = EpisodeShelf.SeasonText(run, today), FontSize = 13.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, LineHeight = 20 },
+            new TextBlock { Text = EpisodeShelf.SeasonTitle(season), FontSize = 16, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap },
+            new TextBlock { Text = EpisodeShelf.SeasonText(run, today), FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, LineHeight = 19 },
             show);
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         grid.Children.Add(new Icon("calendar", 26) { Margin = new Thickness(0, 2, 18, 0), VerticalAlignment = VerticalAlignment.Top, Foreground = Ui.Faint });
@@ -1189,7 +1189,7 @@ public sealed partial class DetailPage : Page
         foreach (var page in pages)
         {
             var (name, note) = EpisodeTiles.Pill(page);
-            var label = Ui.Row(7, new TextBlock { Text = name, FontSize = 13.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            var label = Ui.Row(7, new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             if (note is not null) label.Children.Add(new TextBlock { Text = note, FontSize = 12, FontWeight = FontWeight.SemiBold, Opacity = 0.62, VerticalAlignment = VerticalAlignment.Center });
             if (MissingPillNote(page) is { } coming) label.Children.Add(coming);
             // « chip season »: no body of its own, the row draws it and the white pill of the one shown (SeasonRow).
@@ -1230,7 +1230,7 @@ public sealed partial class DetailPage : Page
     private Button NextElsewhereRow(MediaItem next, EpisodePage elsewhere)
     {
         var code = $"S{next.ParentIndexNumber ?? 1} {L("É", "E")}{next.IndexNumber ?? 1}";
-        var text = new TextBlock { FontSize = 15, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.TextSecondary };
+        var text = new TextBlock { FontSize = 16, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.TextSecondary };
         text.Inlines!.Add(new Avalonia.Controls.Documents.Run(L("À suivre : ", "Up next: ")));
         text.Inlines.Add(new Avalonia.Controls.Documents.Run(code) { FontWeight = FontWeight.SemiBold, Foreground = Brushes.White });
         if (next.Name.Length > 0) text.Inlines.Add(new Avalonia.Controls.Documents.Run("  ·  " + next.Name));

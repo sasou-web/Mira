@@ -63,7 +63,7 @@ public partial class MainWindow
         FamilyJoinNote.Text = HomeText.Next;
         FamilyPinBoxes.Children.Clear();
         for (var i = 0; i < 4; i++)
-            FamilyPinBoxes.Children.Add(new Squircle { Width = 54, Height = 62, Margin = new Thickness(i == 0 ? 0 : 12, 0, 0, 0), CornerRadius = Palette.Menu, Background = Palette.Get("Field"), BorderThickness = new Thickness(1.5), BorderBrush = Palette.Get("FieldEdge"), Child = new TextBlock { FontSize = 26, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
+            FamilyPinBoxes.Children.Add(new Squircle { Width = 54, Height = 62, Margin = new Thickness(i == 0 ? 0 : 12, 0, 0, 0), CornerRadius = Palette.Menu, Background = Palette.Get("Field"), BorderThickness = new Thickness(1.5), BorderBrush = Palette.Get("FieldEdge"), Child = new TextBlock { FontSize = 24, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
     }
 
     // ---- Opening Mira, and the hall ----
@@ -135,7 +135,7 @@ public partial class MainWindow
         var face = ProfileFace(home, profile, 150, 64);
         var ring = new Squircle { Width = 164, Height = 164, CornerRadius = new CornerRadius(42), BorderThickness = new Thickness(3), BorderBrush = Brushes.Transparent, Padding = new Thickness(4), Child = face };
         var name = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
-        name.Children.Add(new TextBlock { Text = profile.Name, FontSize = 19, FontWeight = FontWeights.SemiBold, MaxWidth = 170, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Get("TextBody") });
+        name.Children.Add(new TextBlock { Text = profile.Name, FontSize = 18, FontWeight = FontWeights.SemiBold, MaxWidth = 170, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Get("TextBody") });
         if (profile.Pin) name.Children.Add(new Icon { Kind = "lock", Width = 15, Height = 15, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Get("TextSecondary") });
         var stack = new StackPanel { Width = 180 };
         stack.Children.Add(ring); stack.Children.Add(name);

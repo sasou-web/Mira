@@ -36,9 +36,9 @@ public sealed class PersonCard : Button
         circle.Children.Add(_photo); circle.Children.Add(_ring);
         var root = new StackPanel();
         root.Children.Add(circle);
-        root.Children.Add(new TextBlock { Text = person.Name, FontSize = 13.5, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 38, LineHeight = 19, Margin = new Thickness(0, 10, 0, 0), Foreground = Palette.Get("Text") });
+        root.Children.Add(new TextBlock { Text = person.Name, FontSize = 13, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 36, LineHeight = 18, Margin = new Thickness(0, 10, 0, 0), Foreground = Palette.Get("Text") });
         if (role?.Trim() is { Length: > 0 } part)
-            root.Children.Add(new TextBlock { Text = part, FontSize = 12.5, FontWeight = FontWeights.Normal, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0), Foreground = Palette.Get("Muted") });
+            root.Children.Add(new TextBlock { Text = part, FontSize = 12, FontWeight = FontWeights.Normal, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0), Foreground = Palette.Get("Muted") });
         Content = root;
         // The ring is the hover and keyboard focus indicator, as on the posters.
         FocusVisualStyle = null; Accessible.SetOwnFocusRing(this, true);

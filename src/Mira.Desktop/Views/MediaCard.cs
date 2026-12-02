@@ -124,7 +124,7 @@ public sealed class MediaCard : Button
             {
                 Background = Palette.Get("Accent"), CornerRadius = new CornerRadius(12.5), MinWidth = 25, Effect = BadgeShadow, Height = 25, Padding = new Thickness(7, 0, 7, 0),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(9),
-                Child = new TextBlock { Text = count, FontSize = 12.5, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("OnAccent"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+                Child = new TextBlock { Text = count, FontSize = 12, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("OnAccent"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
             });
         }
         // Hover: a light ring and a gentle zoom. Posters open their page on click, so no caption is needed;
@@ -151,7 +151,7 @@ public sealed class MediaCard : Button
             {
                 Background = Palette.Get("Text"), CornerRadius = Palette.Small, Padding = new Thickness(7, 3, 7, 3), Effect = BadgeShadow,
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(9),
-                Child = new TextBlock { Text = L("À SUIVRE", "UP NEXT"), FontSize = 10.5, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("OnAccent") }
+                Child = new TextBlock { Text = L("À SUIVRE", "UP NEXT"), FontSize = 11, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("OnAccent") }
             });
             _visual.Children.Add(new Border
             {
@@ -191,7 +191,7 @@ public sealed class MediaCard : Button
         // of a row as tall, and a one-line title no longer leaves its details a line below (2026-11-14).
         var words = new StackPanel { Height = (wide ? 23 : 42) + 7 + 17, Margin = new Thickness(0, 12, 0, 0) };
         root.Children.Add(words);
-        words.Children.Add(TruncationTip.Attach(new TextBlock { Text = number is null ? item.DisplayTitle : number + "  " + item.DisplayTitle, FontSize = 15, FontWeight = FontWeights.ExtraBold, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, LineHeight = 21, MaxHeight = wide ? 23 : 42, Margin = new Thickness(0, 0, 3, 0), Foreground = Brushes.White }));
+        words.Children.Add(TruncationTip.Attach(new TextBlock { Text = number is null ? item.DisplayTitle : number + "  " + item.DisplayTitle, FontSize = 16, FontWeight = FontWeights.ExtraBold, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, LineHeight = 22, MaxHeight = wide ? 23 : 42, Margin = new Thickness(0, 0, 3, 0), Foreground = Brushes.White }));
         // Resume cards say how much is left, which is what matters when picking something to finish.
         var remaining = wide && item.Resumable ? MediaQuality.Left(item) : null;
         var meta = line ?? (item.Shelf is { } titles ? CollectionShelf.CardLine(titles.Count) : null) ?? (wide && item.Type == "Episode"

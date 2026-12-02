@@ -24,7 +24,7 @@ public sealed partial class SettingsPage
     {
         var tab = _tabs["privacy"];
         tab.Children.Clear();
-        tab.Children.Add(new TextBlock { Text = Privacy.Summary, FontSize = 13.5, LineHeight = 20, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 30, 10) });
+        tab.Children.Add(new TextBlock { Text = Privacy.Summary, FontSize = 13, LineHeight = 19, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 30, 10) });
         var connections = Privacy.Connections(PrivacyApp.Mac);
         foreach (var server in new[] { false, true })
         {

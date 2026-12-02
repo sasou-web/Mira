@@ -138,5 +138,28 @@ internal static class DesignTokenTests
             Assert(faults.Count == 0, string.Join(", ", faults));
             return Task.CompletedTask;
         });
+        await test("Jetons : chaque taille de texte écrite sur Windows et le Mac est un palier de l’échelle (ou un titre d’affiche au-dessus)", () =>
+        {
+            var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            using var tokens = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "design-tokens.json")));
+            var steps = tokens.RootElement.GetProperty("type").GetProperty("steps").EnumerateArray().Select(x => x.GetDouble()).ToHashSet();
+            var top = steps.Max(); var separator = Path.DirectorySeparatorChar; var faults = new List<string>();
+            // The player's files are left for their own pass (decision « One type scale »); the harnesses are not seen by anyone.
+            static bool Player(string name) => name.StartsWith("PlayerPage", StringComparison.Ordinal) || name.StartsWith("MainWindow.Player", StringComparison.Ordinal) || name is "PipWindow.cs" or "MainWindow.MiniPlayer.cs";
+            foreach (var app in new[] { "Mira.Desktop", "Mira.Mac" })
+                foreach (var file in Directory.EnumerateFiles(Path.Combine(repository, "src", app), "*.*", SearchOption.AllDirectories)
+                    .Where(x => x.EndsWith(".cs", StringComparison.Ordinal) || x.EndsWith("xaml", StringComparison.Ordinal))
+                    .Where(x => !Player(Path.GetFileName(x)) && !x.Contains(separator + "obj" + separator) && !x.Contains(separator + "bin" + separator) && !x.Contains(separator + "Checks" + separator)))
+                {
+                    var source = File.ReadAllText(file);
+                    foreach (Match match in Regex.Matches(source, "FontSize(?:=\"|\" Value=\"|\\s*=\\s*(?:[^,;{}()\\r\\n?]*\\?\\s*)?)([0-9]*\\.?[0-9]+)\\b"))
+                    {
+                        var size = double.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+                        if (!steps.Contains(size) && size <= top) faults.Add($"{Path.GetRelativePath(repository, file)}:{source[..match.Index].Count(x => x == '\n') + 1} {size}");
+                    }
+                }
+            Assert(faults.Count == 0, "Text sizes off the scale: " + string.Join(", ", faults));
+            return Task.CompletedTask;
+        });
     }
 }

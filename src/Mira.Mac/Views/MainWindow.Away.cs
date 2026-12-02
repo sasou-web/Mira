@@ -88,7 +88,7 @@ public sealed partial class MainWindow
         // Who: the name, the server and whether it answers; the photo changed from here (ogsas, 2026-11-20).
         var host = Uri.TryCreate(session.Connection.Server, UriKind.Absolute, out var server) ? server.Host : session.Connection.Server;
         var name = new TextBlock { Text = session.Connection.UserName, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        var where = new TextBlock { Text = host + " · " + (NotAnswering ? L("ne répond pas", "not answering") : L("connecté", "connected")), FontSize = 11.5, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis };
+        var where = new TextBlock { Text = host + " · " + (NotAnswering ? L("ne répond pas", "not answering") : L("connecté", "connected")), FontSize = 11, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis };
         var who = new StackPanel();
         who.Children.Add(name); who.Children.Add(where);
         menu.Items.Add(new MenuItem { Header = who, Icon = AccountFace(26), IsEnabled = false });
@@ -103,7 +103,7 @@ public sealed partial class MainWindow
             {
                 var current = profile.Id == home.Current && session.Connection.UserId == profile.Id;
                 var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = profile.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis } } };
-                if (current) words.Children.Add(new TextBlock { Text = L("En ce moment sur ce Mac", "Watching now on this Mac"), FontSize = 11.5, Foreground = Ui.Muted });
+                if (current) words.Children.Add(new TextBlock { Text = L("En ce moment sur ce Mac", "Watching now on this Mac"), FontSize = 11, Foreground = Ui.Muted });
                 var line = new DockPanel { MinWidth = 210 };
                 if (current || profile.Pin)
                 {

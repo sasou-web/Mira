@@ -281,14 +281,14 @@ public partial class MainWindow
         var title = new WrapPanel();
         // The title as the library names it once Jellyfin has it (« Longue série », not « Longue Serie » of the release).
         var name = link.Item?.Name ?? (release.Title.Length > 0 ? release.Title : link.Name ?? MagnetLinks.Unnamed);
-        var heading = new TextBlock { FontSize = 17, FontWeight = FontWeights.Bold, Foreground = Palette.Get("Text"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        var heading = new TextBlock { FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Palette.Get("Text"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         heading.Inlines.Add(new Run(name));
         if (!episodic && release.Year is { } year) heading.Inlines.Add(new Run($" ({year})") { FontWeight = FontWeights.Normal, Foreground = Palette.Get("TextSecondary") });
         title.Children.Add(heading);
         if (link.Name is not null && episodic && MagnetLinks.Badge(release) is { Length: > 0 } badge)
             title.Children.Add(new Border { CornerRadius = Palette.Small, Background = Palette.Get("Raised"), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = badge, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") } });
         if (link.Name is not null)
-            title.Children.Add(new TextBlock { Text = MagnetLinks.KindName(link.Contents?.Kind ?? (episodic ? MediaKind.Series : MediaKind.Movie)), FontSize = 12.5, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center });
+            title.Children.Add(new TextBlock { Text = MagnetLinks.KindName(link.Contents?.Kind ?? (episodic ? MediaKind.Series : MediaKind.Movie)), FontSize = 12, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center });
         words.Children.Add(title);
         var under = link.Name is null ? MagnetLinks.Short(link.Magnet, link.Hash) : ReleaseRanking.QualityLine(release);
         if (under.Length > 0) words.Children.Add(new TextBlock { Text = under, FontSize = 13, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = link.Name });
@@ -316,7 +316,7 @@ public partial class MainWindow
         line.Children.Add(new Icon { Kind = "refresh", Width = 15, Height = 15, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = spin });
         spin.BeginAnimation(RotateTransform.AngleProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(Motion.Reduced ? 2400 : 1100)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
         line.Children.Add(new TextBlock { Text = MagnetLinks.Reading, FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        var left = new TextBlock { Text = MagnetLinks.ReadingLeft(DateTime.UtcNow - link.ReadingSince), FontSize = 12.5, Foreground = Palette.Get("Muted"), Margin = new Thickness(10, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var left = new TextBlock { Text = MagnetLinks.ReadingLeft(DateTime.UtcNow - link.ReadingSince), FontSize = 12, Foreground = Palette.Get("Muted"), Margin = new Thickness(10, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         line.Children.Add(left);
         var clock = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
         clock.Tick += (_, _) =>
@@ -326,7 +326,7 @@ public partial class MainWindow
         };
         clock.Start();
         middle.Children.Add(line);
-        middle.Children.Add(new TextBlock { Text = MagnetLinks.ReadingHow(pc, here), FontSize = 12.5, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(38, 3, 14, 0) });
+        middle.Children.Add(new TextBlock { Text = MagnetLinks.ReadingHow(pc, here), FontSize = 12, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(38, 3, 14, 0) });
         for (var i = 0; i < 3; i++)
         {
             var row = new StackPanel { Margin = new Thickness(14, 16, 14, 0), Opacity = 1 - i * 0.25 };
@@ -353,14 +353,14 @@ public partial class MainWindow
         {
             // Its name alone: all of it, said so.
             middle.Children.Add(LinkSummary(L("Tout le lien", "Everything in the link"), link.Name is { } n && ReleaseRanking.Readable(n).Full is not null ? ReleaseRanking.Readable(n).Title : null));
-            middle.Children.Add(new TextBlock { Text = MagnetLinks.WholeOnly(_serverLocal), FontSize = 12.5, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 6, 14, 8) });
+            middle.Children.Add(new TextBlock { Text = MagnetLinks.WholeOnly(_serverLocal), FontSize = 12, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 6, 14, 8) });
             return;
         }
         if (!read.Episodic)
         {
             if (read.Films.Count == 0) { middle.Children.Add(new TextBlock { Text = MagnetLinks.NoVideo, FontSize = 13, Foreground = Palette.Get("TextSecondary"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 4, 14, 8) }); return; }
             middle.Children.Add(LinkSummary(MagnetLinks.Title(LinkOption.Film, read, link.Owned), MagnetLinks.Detail(LinkOption.Film, read, link.Owned, link.Chosen)));
-            if (read.Samples) middle.Children.Add(new TextBlock { Text = MagnetLinks.SampleOut, FontSize = 12.5, Foreground = Palette.Get("Muted"), Margin = new Thickness(14, 3, 14, 8) });
+            if (read.Samples) middle.Children.Add(new TextBlock { Text = MagnetLinks.SampleOut, FontSize = 12, Foreground = Palette.Get("Muted"), Margin = new Thickness(14, 3, 14, 8) });
             return;
         }
         var (options, suggested) = MagnetLinks.Options(read, link.Owned);
@@ -379,7 +379,7 @@ public partial class MainWindow
             }
             var text = new StackPanel();
             text.Children.Add(new TextBlock { Text = MagnetLinks.Title(option, read, link.Owned), FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
-            var detail = new TextBlock { Text = option == LinkOption.Choose && link.Option != LinkOption.Choose ? MagnetLinks.ChooseFrom(read) : MagnetLinks.Detail(option, read, link.Owned, link.Chosen), FontSize = 12.5, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Faint"), Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            var detail = new TextBlock { Text = option == LinkOption.Choose && link.Option != LinkOption.Choose ? MagnetLinks.ChooseFrom(read) : MagnetLinks.Detail(option, read, link.Owned, link.Chosen), FontSize = 12, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Faint"), Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             if (option == LinkOption.Choose && link.Option == LinkOption.Choose) link.ChooseDetail = detail;
             text.Children.Add(detail);
             content.Children.Add(text);
@@ -429,7 +429,7 @@ public partial class MainWindow
             all.Children.Add(new TextBlock { Text = "·", Foreground = Palette.Get("Faint"), VerticalAlignment = VerticalAlignment.Center });
             all.Children.Add(Word(L("Rien", "None"), () => link.Chosen.Clear()));
             DockPanel.SetDock(all, Dock.Right); hint.Children.Add(all);
-            hint.Children.Add(new TextBlock { Text = MagnetLinks.ShiftHint, FontSize = 12.5, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            hint.Children.Add(new TextBlock { Text = MagnetLinks.ShiftHint, FontSize = 12, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
             panel.Children.Add(hint);
         }
         if (groups is [{ Label: "" } only]) { panel.Children.Add(LinkCells(link, contents, only, numbered, width)); return panel; }
@@ -447,7 +447,7 @@ public partial class MainWindow
             var line = new DockPanel();
             var chevron = new Icon { Kind = open ? "up" : "down", Width = 12, Height = 12, Foreground = Palette.Get("TextSecondary"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
             DockPanel.SetDock(chevron, Dock.Right); line.Children.Add(chevron);
-            var count = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center };
+            var count = new TextBlock { FontSize = 12, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(count, Dock.Right); line.Children.Add(count);
             var label = new TextBlock { FontSize = 14, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center };
             label.Inlines.Add(new Run(group.Label));
@@ -478,12 +478,12 @@ public partial class MainWindow
             var owned = MagnetLinks.Owned(episode, link.Owned);
             var label = MagnetLinks.Cell(episode, numbered, width);
             var content = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-            content.Children.Add(new TextBlock { Text = label, FontSize = 13.5, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = label, FontSize = 13, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
             if (!numbered)
             {
                 var under = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) };
                 if (owned) under.Children.Add(new Icon { Kind = "check", Width = 10, Height = 10, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
-                under.Children.Add(new TextBlock { Text = owned ? MagnetLinks.InLibrary : RemoteLines.Size(episode.Size), FontSize = 11.5, FontWeight = FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center });
+                under.Children.Add(new TextBlock { Text = owned ? MagnetLinks.InLibrary : RemoteLines.Size(episode.Size), FontSize = 11, FontWeight = FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center });
                 content.Children.Add(under);
             }
             var cell = new Button { Content = content, Height = numbered ? 38 : 54, Margin = new Thickness(3), Padding = new Thickness(2), BorderThickness = new Thickness(1.2) };
@@ -564,12 +564,12 @@ public partial class MainWindow
         go.Click += async (_, _) => await SendLinkAsync(link, anyway: false);
         DockPanel.SetDock(go, Dock.Right); bar.Children.Add(go);
         var where = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 16, 0) };
-        where.Children.Add(link.Where = new TextBlock { FontSize = 13.5, Foreground = Palette.Get("TextBody"), TextTrimming = TextTrimming.CharacterEllipsis });
+        where.Children.Add(link.Where = new TextBlock { FontSize = 13, Foreground = Palette.Get("TextBody"), TextTrimming = TextTrimming.CharacterEllipsis });
         if (MagnetLinks.Free(_serverLocal ? _mediaFree.Bytes : _serverAgent?.Free, LinkPc) is { Length: > 0 } free)
             where.Children.Add(new TextBlock { Text = free, FontSize = 12, Foreground = Palette.Get("Faint"), Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
         bar.Children.Add(where);
         foot.Children.Add(bar);
-        if (link.Error is { } error && link.Stage is "ready" or "name") foot.Children.Add(new TextBlock { Text = error, Foreground = Palette.Get("Danger"), TextWrapping = TextWrapping.Wrap, FontSize = 12.5, Margin = new Thickness(14, 6, 14, 4) });
+        if (link.Error is { } error && link.Stage is "ready" or "name") foot.Children.Add(new TextBlock { Text = error, Foreground = Palette.Get("Danger"), TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(14, 6, 14, 4) });
         return foot;
     }
 
@@ -580,7 +580,7 @@ public partial class MainWindow
         Motion.SetRadius(go, new CornerRadius(21));
         var content = new StackPanel { Orientation = Orientation.Horizontal };
         content.Children.Add(new Icon { Kind = icon, Width = 16, Height = 16, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center });
-        content.Children.Add(label = new TextBlock { Text = text, FontSize = 14.5, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
+        content.Children.Add(label = new TextBlock { Text = text, FontSize = 14, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
         go.Content = content;
         AutomationProperties.SetName(go, text);
         return go;
@@ -588,7 +588,7 @@ public partial class MainWindow
 
     private Button LinkQuiet(string text)
     {
-        var button = new Button { Style = (Style)FindResource("Quiet"), Content = text, Padding = new Thickness(14, 9, 14, 9), FontSize = 13.5, Foreground = Palette.Get("Text"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+        var button = new Button { Style = (Style)FindResource("Quiet"), Content = text, Padding = new Thickness(14, 9, 14, 9), FontSize = 13, Foreground = Palette.Get("Text"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
         Motion.SetRadius(button, Palette.Card);
         return button;
     }
@@ -603,7 +603,7 @@ public partial class MainWindow
         DockPanel.SetDock(icon, Dock.Left); line.Children.Add(icon);
         var words = new StackPanel();
         words.Children.Add(new TextBlock { Text = silent ? MagnetLinks.Silent : L("Mira n’a pas pu lire ce lien", "Mira couldn’t read this link"), FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-        words.Children.Add(new TextBlock { Text = silent ? MagnetLinks.SilentHow(pc, here) : link.Error ?? "", FontSize = 12.5, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+        words.Children.Add(new TextBlock { Text = silent ? MagnetLinks.SilentHow(pc, here) : link.Error ?? "", FontSize = 12, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
         line.Children.Add(words);
         card.Child = line;
         middle.Children.Add(card);
@@ -642,7 +642,7 @@ public partial class MainWindow
                 "queued" => L("En attente", "Waiting"),
                 _ => L($"{download.Progress} %", $"{download.Progress}%"),
             };
-            words.Children.Add(new TextBlock { Text = state + size, FontSize = 12.5, Foreground = Palette.Get("Muted"), Margin = new Thickness(22, 3, 0, 10), TextWrapping = TextWrapping.Wrap });
+            words.Children.Add(new TextBlock { Text = state + size, FontSize = 12, Foreground = Palette.Get("Muted"), Margin = new Thickness(22, 3, 0, 10), TextWrapping = TextWrapping.Wrap });
             var track = new Grid { Height = 4, Margin = new Thickness(0, 0, 0, 0) };
             track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Clamp(download.Progress, 0, 100), GridUnitType.Star) });
             track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100 - Math.Clamp(download.Progress, 0, 100), GridUnitType.Star) });

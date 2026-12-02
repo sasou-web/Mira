@@ -149,7 +149,7 @@ public partial class MainWindow
 
         var status = FamilyNote("");
         HomeGuide.Step page = step switch { 1 => HomeGuide.Tag, 2 => HomeGuide.Key, 3 => HomeGuide.Secret, _ => HomeGuide.Rules(state.Fix?.Count ?? 0, state.Policy == "harden") };
-        var heading = new TextBlock { Text = page.Title, FontSize = 20, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 22, 30, 0) };
+        var heading = new TextBlock { Text = page.Title, FontSize = 18, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 22, 30, 0) };
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level3);
         body.Children.Add(heading);
         body.Children.Add(FamilyNote(page.Why, margin: new Thickness(0, 6, 30, 0)));
@@ -353,7 +353,7 @@ public partial class MainWindow
     {
         var (address, lines) = HomeGuide.Drawing(step);
         var stack = new StackPanel();
-        var bar = new Border { Background = Palette.Get("Field"), CornerRadius = Palette.Small, Padding = new Thickness(10, 4, 10, 5), Margin = new Thickness(0, 0, 0, 10), Child = new TextBlock { Text = address, FontSize = 11.5, Foreground = Palette.Get("TextSecondary"), TextTrimming = TextTrimming.CharacterEllipsis } };
+        var bar = new Border { Background = Palette.Get("Field"), CornerRadius = Palette.Small, Padding = new Thickness(10, 4, 10, 5), Margin = new Thickness(0, 0, 0, 10), Child = new TextBlock { Text = address, FontSize = 11, Foreground = Palette.Get("TextSecondary"), TextTrimming = TextTrimming.CharacterEllipsis } };
         stack.Children.Add(bar);
         foreach (var line in lines) stack.Children.Add(SketchLine(line));
         var frame = new Border { Background = Palette.Get("Surface"), BorderBrush = Palette.Get("Line"), BorderThickness = new Thickness(1), CornerRadius = (CornerRadius)FindResource("RadiusCard"), Padding = new Thickness(14, 12, 14, 14), Margin = new Thickness(0, 18, 30, 0), MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left, Child = stack };
@@ -371,7 +371,7 @@ public partial class MainWindow
             switch (line.Kind)
             {
                 case HomeGuide.SketchKind.Heading:
-                    row.Children.Add(new TextBlock { Text = line.Label, FontWeight = FontWeights.SemiBold, FontSize = 12.5, TextWrapping = TextWrapping.Wrap });
+                    row.Children.Add(new TextBlock { Text = line.Label, FontWeight = FontWeights.SemiBold, FontSize = 12, TextWrapping = TextWrapping.Wrap });
                     break;
                 case HomeGuide.SketchKind.Button:
                 {
@@ -382,7 +382,7 @@ public partial class MainWindow
                 case HomeGuide.SketchKind.Field:
                 {
                     var field = new StackPanel();
-                    field.Children.Add(new TextBlock { Text = line.Label, FontSize = 11.5, Foreground = Palette.Get("TextSecondary") });
+                    field.Children.Add(new TextBlock { Text = line.Label, FontSize = 11, Foreground = Palette.Get("TextSecondary") });
                     field.Children.Add(new Border { BorderBrush = Palette.Get("LineStrong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 3, 8, 4), Margin = new Thickness(0, 3, 0, 0), Child = new TextBlock { Text = line.Value ?? "", FontSize = 12, FontFamily = new FontFamily("Cascadia Mono, Consolas") } });
                     row.Children.Add(field);
                     break;
@@ -391,7 +391,7 @@ public partial class MainWindow
                 {
                     var choice = new StackPanel { Orientation = Orientation.Horizontal };
                     choice.Children.Add(new Ellipse { Width = 12, Height = 12, Stroke = Palette.Get(line.On ? "Accent" : "LineStrong"), StrokeThickness = line.On ? 4 : 1.5, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-                    var label = new TextBlock { Text = line.Label, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+                    var label = new TextBlock { Text = line.Label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
                     if (line.Wrong) label.TextDecorations = TextDecorations.Strikethrough;
                     choice.Children.Add(label);
                     if (line.Value is { } value) choice.Children.Add(new TextBlock { Text = "  " + value, FontSize = 12, Foreground = Palette.Get(line.Wrong ? "Danger" : "TextSecondary"), VerticalAlignment = VerticalAlignment.Center });
@@ -405,11 +405,11 @@ public partial class MainWindow
                     foreach (var word in new[] { "Read", "Write" })
                     {
                         ticks.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(3), Margin = new Thickness(10, 0, 4, 0), Background = line.On ? Palette.Get("Accent") : Brushes.Transparent, BorderBrush = Palette.Get(line.On ? "Accent" : "LineStrong"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center });
-                        ticks.Children.Add(new TextBlock { Text = word, FontSize = 11.5, Foreground = Palette.Get("TextSecondary"), VerticalAlignment = VerticalAlignment.Center });
+                        ticks.Children.Add(new TextBlock { Text = word, FontSize = 11, Foreground = Palette.Get("TextSecondary"), VerticalAlignment = VerticalAlignment.Center });
                     }
                     DockPanel.SetDock(ticks, Dock.Right); scope.Children.Add(ticks);
                     var name = new StackPanel { Orientation = Orientation.Horizontal };
-                    name.Children.Add(new TextBlock { Text = line.Label, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center });
+                    name.Children.Add(new TextBlock { Text = line.Label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
                     if (line.Tag is { } tag) name.Children.Add(new Border { Background = Palette.Get("Raised"), CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 1, 5, 2), Margin = new Thickness(8, 0, 0, 0), Child = new TextBlock { Text = tag, FontSize = 11, FontFamily = new FontFamily("Cascadia Mono, Consolas") } });
                     scope.Children.Add(name);
                     row.Children.Add(scope);

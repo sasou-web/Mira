@@ -125,7 +125,7 @@ public sealed partial class MainWindow : Window
     /// <summary>The rail's « ? » (Aide) and its avatar (the account), under the group button, as on Windows.</summary>
     private Button _helpRail = null!;
     private readonly Button _accountRail = new() { Padding = new Thickness(0) };
-    private readonly TextBlock _groupCount = new() { FontSize = 10, FontWeight = FontWeight.Bold, Foreground = Ui.Field, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _groupCount = new() { FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.Field, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private Action? _toastClick;
     public PlayerPage? Player { get; private set; }
     /// <summary>The player over the whole window; the mini-player leaves the library usable.</summary>

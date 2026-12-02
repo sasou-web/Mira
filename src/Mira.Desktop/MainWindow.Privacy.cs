@@ -18,7 +18,7 @@ public partial class MainWindow
     private void ShowPrivacy()
     {
         PrivacySettings.Children.Clear();
-        PrivacySettings.Children.Add(new TextBlock { Text = Privacy.Summary, Style = (Style)FindResource("SettingDescription"), FontSize = 13.5, Margin = new Thickness(0, 0, 30, 20) });
+        PrivacySettings.Children.Add(new TextBlock { Text = Privacy.Summary, Style = (Style)FindResource("SettingDescription"), FontSize = 13, Margin = new Thickness(0, 0, 30, 20) });
         var connections = Privacy.Connections(PrivacyApp.Windows);
         foreach (var server in new[] { false, true })
         {

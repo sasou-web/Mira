@@ -73,7 +73,7 @@ public sealed class GuestLinksSection
         {
             var row = new DockPanel();
             var actions = Ui.Row(8);
-            var text = Ui.Column(3, new TextBlock { Text = invite.Name, FontSize = 15, FontWeight = FontWeight.SemiBold }, Note(GuestLinks.State(invite, DateTimeOffset.Now)));
+            var text = Ui.Column(3, new TextBlock { Text = invite.Name, FontSize = 16, FontWeight = FontWeight.SemiBold }, Note(GuestLinks.State(invite, DateTimeOffset.Now)));
             actions.Children.Add(Ui.Action(L("Retirer", "Take back"), null, "", () => ConfirmRemove(actions, text, invite)));
             Avalonia.Automation.AutomationProperties.SetName(actions.Children[^1], L($"Retirer {invite.Name}", $"Remove {invite.Name}"));
             DockPanel.SetDock(actions, Dock.Right); actions.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(actions);

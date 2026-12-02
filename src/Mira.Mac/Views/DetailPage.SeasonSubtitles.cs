@@ -70,7 +70,7 @@ public sealed partial class DetailPage
 
         var chosen = found.ToDictionary(x => x, x => x.Episode);
         var lead = new TextBlock { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
-        var goLabel = new TextBlock { FontSize = 14.5, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+        var goLabel = new TextBlock { FontSize = 14, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
         var go = new Button { Classes = { "primary" }, Height = 42, Padding = new Thickness(20, 0), CornerRadius = new CornerRadius(21), VerticalContentAlignment = VerticalAlignment.Center, Content = goLabel };
         var cancel = new Button { Classes = { "quiet" }, Content = SeasonSubtitles.Cancel, Height = 42, Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center };
         var result = new TextBlock { FontSize = 13, LineHeight = 19, TextWrapping = TextWrapping.Wrap, Foreground = Ui.TextSecondary, IsVisible = false, Margin = new Thickness(14, 10, 14, 0) };
@@ -85,7 +85,7 @@ public sealed partial class DetailPage
         // A file without an episode is offered only the episodes no other file's name gives.
         var free = episodes.Where(x => !found.Any(m => m.Episode?.Id == x.Id)).ToList();
         foreach (var match in found) list.Children.Add(PackRow(match, free, chosen, Count));
-        var note = new TextBlock { Text = L("Tes autres appareils les proposent aussi.", "Your other devices offer them too."), FontSize = 12.5, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 12, 0) };
+        var note = new TextBlock { Text = L("Tes autres appareils les proposent aussi.", "Your other devices offer them too."), FontSize = 12, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 12, 0) };
         var buttons = Ui.Row(0, cancel, go); DockPanel.SetDock(buttons, Dock.Right);
         var foot = new DockPanel { Margin = new Thickness(14, 10, 6, 4), Children = { buttons, note } };
         body.Child = new StackPanel
@@ -135,7 +135,7 @@ public sealed partial class DetailPage
     private static Control PackRow(PackMatch match, IReadOnlyList<MediaItem> episodes, Dictionary<PackMatch, MediaItem?> chosen, Action changed)
     {
         var code = new TextBlock { Width = 52, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Text = match.Episode is { } own ? $"E{own.IndexNumber:00}" : "—", Foreground = match.Episode is null ? Ui.Faint : Ui.Ink };
-        var pill = new Border { BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusSmall, Padding = new Thickness(6, 1), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = SeasonSubtitles.Pill(match.Guess.Language), FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = Ui.TextBody } };
+        var pill = new Border { BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusSmall, Padding = new Thickness(6, 1), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = SeasonSubtitles.Pill(match.Guess.Language), FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.TextBody } };
         ToolTip.SetTip(pill, PlayerText.Language(match.Guess.Language));
         var file = new TextBlock { Text = match.File.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = match.Episode is null ? Ui.Warning : Ui.TextSecondary };
         ToolTip.SetTip(file, match.File.Name);

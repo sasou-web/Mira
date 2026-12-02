@@ -56,7 +56,7 @@ public sealed partial class SettingsPage
         var styles = new UniformGrid { Columns = 3 };
         foreach (var style in DiscordStyle.All)
         {
-            var words = Ui.Column(3, new TextBlock { Text = DiscordStyle.Name(style), FontSize = 14, FontWeight = FontWeight.SemiBold }, new TextBlock { Text = DiscordStyle.About(style), FontSize = 11.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap });
+            var words = Ui.Column(3, new TextBlock { Text = DiscordStyle.Name(style), FontSize = 14, FontWeight = FontWeight.SemiBold }, new TextBlock { Text = DiscordStyle.About(style), FontSize = 11, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap });
             var card = new Button { Content = words, Classes = { "quiet" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 10), Margin = new Thickness(0, 0, 6, 0), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9) };
             Avalonia.Automation.AutomationProperties.SetName(card, DiscordStyle.Name(style) + " · " + DiscordStyle.About(style));
             card.Click += (_, _) => { if (s.Style == style) return; DiscordPreview.Apply(s, style); foreach (var (box, read) in _discordSwitches) box.IsChecked = read(); Shell.DiscordSettingChanged(); };
@@ -329,10 +329,10 @@ public sealed partial class SettingsPage
         }
         var body = new DockPanel();
         DockPanel.SetDock(art, Dock.Left); body.Children.Add(art); body.Children.Add(words);
-        var inside = Ui.Column(0, new TextBlock { Text = L("Regarde Mira", "Watching Mira"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Muted, Margin = new Thickness(0, 0, 0, 8) }, body);
+        var inside = Ui.Column(0, new TextBlock { Text = L("Regarde Mira", "Watching Mira"), FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.Muted, Margin = new Thickness(0, 0, 0, 8) }, body);
         foreach (var button in card.Buttons)
         {
-            var shown = new Border { Background = Ui.Raised2, CornerRadius = new CornerRadius(5), Height = 30, Margin = new Thickness(0, 8, 0, 0), Child = new TextBlock { Text = button.Label, FontSize = 12.5, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            var shown = new Border { Background = Ui.Raised2, CornerRadius = new CornerRadius(5), Height = 30, Margin = new Thickness(0, 8, 0, 0), Child = new TextBlock { Text = button.Label, FontSize = 12, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
             ToolTip.SetTip(shown, button.Url);
             inside.Children.Add(shown);
         }
@@ -340,12 +340,12 @@ public sealed partial class SettingsPage
 
         var person = Shell.Session?.Connection.UserName is { Length: > 0 } name ? name : "Alex";
         var dot = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = Ui.LineStrong, Margin = new Thickness(0, 0, 10, 0), Child = new TextBlock { Text = person[..1].ToUpperInvariant(), FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
-        var lines = Ui.Column(0, new TextBlock { Text = person, FontSize = 12.5, FontWeight = FontWeight.SemiBold }, new TextBlock { Text = DiscordPreview.MemberLine(card), FontSize = 11.5, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis });
+        var lines = Ui.Column(0, new TextBlock { Text = person, FontSize = 12, FontWeight = FontWeight.SemiBold }, new TextBlock { Text = DiscordPreview.MemberLine(card), FontSize = 11, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis });
         lines.VerticalAlignment = VerticalAlignment.Center;
         var member = new DockPanel();
         DockPanel.SetDock(dot, Dock.Left); member.Children.Add(dot); member.Children.Add(lines);
         _discordCard.Children.Add(new Border { Background = Ui.Raised, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8), Margin = new Thickness(0, 0, 50, 0), Child = member });
-        if (example) _discordCard.Children.Add(new TextBlock { Text = L("Exemple : Discord montre l’affiche de TMDB du titre.", "Example: Discord shows the title’s TMDB poster."), FontSize = 11.5, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap });
+        if (example) _discordCard.Children.Add(new TextBlock { Text = L("Exemple : Discord montre l’affiche de TMDB du titre.", "Example: Discord shows the title’s TMDB poster."), FontSize = 11, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap });
     }
 
     /// <summary>What plays: its poster as Mira already has it from Jellyfin (Discord fetches its own copy from TMDB).</summary>

@@ -133,7 +133,7 @@ public sealed partial class MainWindow
             var row = new DockPanel { Margin = new Thickness(0, 4) };
             var dot = new Ellipse { Width = 6, Height = 6, Fill = Ui.Ink, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(3, 9, 11, 0) };
             DockPanel.SetDock(dot, Dock.Left); row.Children.Add(dot);
-            var text = new TextBlock { FontSize = 15, LineHeight = 22, TextWrapping = TextWrapping.Wrap, Foreground = TextSecondary, Inlines = [] };
+            var text = new TextBlock { FontSize = 16, LineHeight = 23, TextWrapping = TextWrapping.Wrap, Foreground = TextSecondary, Inlines = [] };
             text.Inlines!.Add(new Run(line.Category + L(" : ", ": ")) { FontWeight = FontWeight.Bold, Foreground = Ui.Ink });
             text.Inlines.Add(new Run(line.Text));
             row.Children.Add(text);

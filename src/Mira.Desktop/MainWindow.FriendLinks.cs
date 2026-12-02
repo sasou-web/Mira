@@ -123,7 +123,7 @@ public partial class MainWindow
             var letter = new Border
             {
                 Width = 34, Height = 34, CornerRadius = new CornerRadius(9), Background = Palette.Get("Raised2"), Margin = new Thickness(0, 0, 12, 0),
-                Child = new TextBlock { Text = name[..1].ToUpper(Lang.Culture), FontSize = 15, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+                Child = new TextBlock { Text = name[..1].ToUpper(Lang.Culture), FontSize = 16, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
             };
             DockPanel.SetDock(letter, Dock.Left); head.Children.Add(letter);
             var add = FriendButton(FriendText.AddDevice, "plus", (_, _) => _ = AddFriendDeviceAsync(user, name), primary: false);
@@ -132,7 +132,7 @@ public partial class MainWindow
             var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var nameLine = new StackPanel { Orientation = Orientation.Horizontal };
             nameLine.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeights.SemiBold });
-            if (devices.Any(x => !x.Waiting)) nameLine.Children.Add(new TextBlock { Text = "✓ " + FriendText.In, FontSize = 11.5, Foreground = Palette.Get("Success"), Margin = new Thickness(8, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+            if (devices.Any(x => !x.Waiting)) nameLine.Children.Add(new TextBlock { Text = "✓ " + FriendText.In, FontSize = 11, Foreground = Palette.Get("Success"), Margin = new Thickness(8, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             title.Children.Add(nameLine);
             head.Children.Add(title);
             stack.Children.Add(head);

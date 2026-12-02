@@ -52,7 +52,7 @@ internal sealed class TrayMenuWindow : Window
 
         _picture = new Squircle { Height = 171, CornerRadius = new CornerRadius(9), Background = Palette.Get("Raised") };
         _title = new TextBlock { FontSize = 16, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
-        _line = new TextBlock { FontSize = 12.5, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
+        _line = new TextBlock { FontSize = 12, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
         var words = new StackPanel { Margin = new Thickness(10, 12, 10, 0), Children = { _title, _line } };
 
         // The bar: what is played in the ink of the text over the line's grey, both columns sized by their share.

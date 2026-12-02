@@ -619,7 +619,7 @@ public partial class MainWindow
         }
         var text = new StackPanel();
         text.Children.Add(SlidingText.Wrap(new TextBlock { Text = TorLinkPlacement.TitleOf(entry), FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = entry.Name }));
-        text.Children.Add(new TextBlock { Text = TorLinkPlacement.DetailOf(entry), FontSize = 11.5, LineHeight = 17, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+        text.Children.Add(new TextBlock { Text = TorLinkPlacement.DetailOf(entry), FontSize = 11, LineHeight = 16, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
         if (actions.Children.Count > 0) text.Children.Add(actions);
         return Row(icon, color, text, menu, TorLinkPlacement.TitleOf(entry) + ", " + TorLinkPlacement.StatusOf(entry));
     }
@@ -629,7 +629,7 @@ public partial class MainWindow
         var text = new StackPanel();
         text.Children.Add(SlidingText.Wrap(new TextBlock { Text = completion.Name, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = completion.Name }));
         var when = completion.CompletedAt == DateTimeOffset.MinValue ? "" : L($" le {completion.CompletedAt.ToLocalTime():d} à {completion.CompletedAt.ToLocalTime():HH:mm}", $" on {Date(completion.CompletedAt.ToLocalTime())} at {Time(completion.CompletedAt.ToLocalTime())}");
-        text.Children.Add(new TextBlock { Text = L($"Terminé{when} · pas encore rangé", $"Finished{when} · not filed yet"), FontSize = 11.5, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+        text.Children.Add(new TextBlock { Text = L($"Terminé{when} · pas encore rangé", $"Finished{when} · not filed yet"), FontSize = 11, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
         var actions = new WrapPanel { Margin = new Thickness(-6, 6, 0, 0) };
         actions.Children.Add(RowButton(L("Importer", "Import"), "download", () => { RequestTorLinkImport(completion.Id); return Task.CompletedTask; }));
         text.Children.Add(actions);

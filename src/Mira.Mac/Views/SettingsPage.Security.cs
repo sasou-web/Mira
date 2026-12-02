@@ -78,7 +78,7 @@ public sealed partial class SettingsPage
         }
 
         Button? others = null;
-        if (report.Devices.Any(x => !x.This)) { others = Ui.Action(SecurityText.SignOutAll, null, "quiet", async () => await SignOutOthersAsync()); others.FontSize = 12.5; }
+        if (report.Devices.Any(x => !x.This)) { others = Ui.Action(SecurityText.SignOutAll, null, "quiet", async () => await SignOutOthersAsync()); others.FontSize = 12; }
         page.Children.Add(Label(SecurityText.Devices + " · " + report.Devices.Count.ToString(Lang.Culture), others));
         // Many devices (34 on ogsas's server): the first ones, then « Show all », as on Windows.
         var foldDevices = report.Devices.Count > 8 && !_securityDevicesShown;
@@ -138,7 +138,7 @@ public sealed partial class SettingsPage
         DockPanel.SetDock(pill, Dock.Right); line.Children.Add(pill);
         var face = new Grid { Width = 36, Height = 36, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
         face.Children.Add(new Ellipse { Fill = Ui.LineStrong });
-        face.Children.Add(new TextBlock { Text = account.Name.Length > 0 ? account.Name[..1].ToUpper(Lang.Culture) : "?", FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        face.Children.Add(new TextBlock { Text = account.Name.Length > 0 ? account.Name[..1].ToUpper(Lang.Culture) : "?", FontSize = 16, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         DockPanel.SetDock(face, Dock.Left); line.Children.Add(face);
         var name = new WrapPanel();
         name.Children.Add(new TextBlock { Text = account.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
@@ -196,11 +196,11 @@ public sealed partial class SettingsPage
         var body = new StackPanel();
         if (opening.Outside.Count > 0)
         {
-            body.Children.Add(new TextBlock { Text = SecurityText.WouldCut(opening.Outside.Count), FontSize = 13.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+            body.Children.Add(new TextBlock { Text = SecurityText.WouldCut(opening.Outside.Count), FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
             foreach (var device in opening.Outside.Take(6))
             {
                 var line = new DockPanel();
-                var where = new TextBlock { Text = SecurityText.FromOutside, FontSize = 12.5, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+                var where = new TextBlock { Text = SecurityText.FromOutside, FontSize = 12, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
                 DockPanel.SetDock(where, Dock.Right); line.Children.Add(where);
                 var icon = new Icon(DeviceIcon(new SecurityDevice(device.Id, device.Name, device.App, null, null, device.UserName, device.LastActive, false, false, false, DeviceWay.Other)), 16)
                 { Foreground = Ui.TextSecondary, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -240,7 +240,7 @@ public sealed partial class SettingsPage
             Avalonia.Automation.AutomationProperties.SetName(sign, SecurityText.SignOut + " · " + device.Name);
             DockPanel.SetDock(sign, Dock.Right); line.Children.Add(sign);
         }
-        var seen = new TextBlock { Text = SecurityText.Seen(device, now), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Foreground = device.Stale(now) ? Ui.Warning : device.Active ? Ui.Success : Ui.TextSecondary };
+        var seen = new TextBlock { Text = SecurityText.Seen(device, now), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = device.Stale(now) ? Ui.Warning : device.Active ? Ui.Success : Ui.TextSecondary };
         DockPanel.SetDock(seen, Dock.Right); line.Children.Add(seen);
         var icon = new Icon(DeviceIcon(device), 18) { Foreground = Ui.TextSecondary, Margin = new Thickness(8, 0, 22, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(icon, Dock.Left); line.Children.Add(icon);
@@ -276,7 +276,7 @@ public sealed partial class SettingsPage
     {
         var line = new DockPanel { Margin = new Thickness(4, 10, 0, 0) };
         if (right is not null) { DockPanel.SetDock(right, Dock.Right); right.VerticalAlignment = VerticalAlignment.Center; line.Children.Add(right); }
-        var label = new TextBlock { Text = text.ToUpper(Lang.Culture), FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center, Classes = { "label" } };
+        var label = new TextBlock { Text = text.ToUpper(Lang.Culture), FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center, Classes = { "label" } };
         Avalonia.Automation.AutomationProperties.SetHeadingLevel(label, 2);
         line.Children.Add(label);
         return line;
@@ -393,11 +393,11 @@ public sealed partial class SettingsPage
         if (!account.NoPassword)
         {
             current = PasswordField(SecurityText.CurrentPassword, 320);
-            body.Children.Add(new TextBlock { Text = SecurityText.CurrentPassword, FontSize = 12.5, Foreground = Ui.TextSecondary, Margin = new Thickness(0, 0, 0, 6) });
+            body.Children.Add(new TextBlock { Text = SecurityText.CurrentPassword, FontSize = 12, Foreground = Ui.TextSecondary, Margin = new Thickness(0, 0, 0, 6) });
             body.Children.Add(current);
         }
         var password = PasswordField(SecurityText.NewPassword, 320);
-        body.Children.Add(new TextBlock { Text = SecurityText.NewPassword, FontSize = 12.5, Foreground = Ui.TextSecondary, Margin = new Thickness(0, current is null ? 0 : 14, 0, 6) });
+        body.Children.Add(new TextBlock { Text = SecurityText.NewPassword, FontSize = 12, Foreground = Ui.TextSecondary, Margin = new Thickness(0, current is null ? 0 : 14, 0, 6) });
         body.Children.Add(password);
         var strength = Description(SecurityText.Strength(0), 6);
         password.TextChanged += (_, _) => { var length = password.Text?.Length ?? 0; strength.Text = SecurityText.Strength(length); strength.Foreground = length >= AccountSecurity.MinLength ? Ui.Success : Ui.Muted; };
@@ -480,7 +480,7 @@ public sealed partial class SettingsPage
         var who = Small(new TextBlock { Text = account.Name, FontSize = 14, FontWeight = FontWeight.SemiBold });
         who.Background = Ui.Raised; who.Margin = new Thickness(0, 0, 0, 14);
         var status = Status();
-        var body = Ui.Column(0, who, new TextBlock { Text = SecurityText.LockAbout(account), FontSize = 13.5, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap },
+        var body = Ui.Column(0, who, new TextBlock { Text = SecurityText.LockAbout(account), FontSize = 13, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap },
             Description(SecurityText.SignedOutToo(account.Name), 8), status);
         var answer = await Shell.CardAsync(SecurityText.NoPasswordTitle(account), SecurityText.ProtectNote, body,
             [(SecurityText.ChooseInstead, null, "quiet", 3), (SecurityText.Skip, null, "quiet", 2), (SecurityText.LockItShort, "lock", "primary", 1)], async pressed =>
@@ -504,7 +504,7 @@ public sealed partial class SettingsPage
         var card = Small(line);
         card.Background = Ui.Raised; card.Margin = new Thickness(0, 0, 0, 14);
         var status = Status();
-        var body = Ui.Column(0, card, new TextBlock { Text = SecurityText.SignOutText(device), FontSize = 13.5, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap }, status);
+        var body = Ui.Column(0, card, new TextBlock { Text = SecurityText.SignOutText(device), FontSize = 13, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap }, status);
         var answer = await Shell.CardAsync(SecurityText.StaleTitle, SecurityText.StaleText(device, now), body,
             [(SecurityText.Keep, null, "quiet", 2), (SecurityText.SignItOut, "exit", "primary", 1)], async pressed =>
             {

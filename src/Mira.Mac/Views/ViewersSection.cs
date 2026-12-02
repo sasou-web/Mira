@@ -65,7 +65,7 @@ public sealed class ViewersSection
         {
             var text = Ui.Column(3,
                 new TextBlock { Text = who, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
-                new TextBlock { Text = what, FontSize = 13.5, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = what, FontSize = 13, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap },
                 new TextBlock { Text = how, FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap });
             if (why is not null) text.Children.Add(new TextBlock { Text = why, FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap });
             var row = new DockPanel();

@@ -35,7 +35,7 @@ public partial class MainWindow
     private readonly Border _veilShade = new() { Background = Brushes.Black };
     private readonly ScaleTransform _veilLid = new();
     private readonly Icon _veilMark = new("brand", 56) { Foreground = Ui.Ink, RenderTransformOrigin = RelativePoint.Center };
-    private readonly TextBlock _veilWord = new() { Text = "mira", FontSize = 23, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
+    private readonly TextBlock _veilWord = new() { Text = "mira", FontSize = 24, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
     private Icon? _railMark;
     private TaskCompletionSource _homeDrawn = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _opening;
@@ -102,7 +102,7 @@ public partial class MainWindow
     private void ShowStarting()
     {
         if (_starting?.Parent is not null) return;
-        var said = new TextBlock { Text = Starting ?? OpeningAccount, FontSize = 15, Foreground = Ui.Muted, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Margin = new Thickness(0, 22, 0, 0) };
+        var said = new TextBlock { Text = Starting ?? OpeningAccount, FontSize = 16, Foreground = Ui.Muted, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Margin = new Thickness(0, 22, 0, 0) };
         var middle = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { new Playback.LoadingArc { HorizontalAlignment = HorizontalAlignment.Center }, said } };
         _starting = new Border { Background = Brushes.Black, Child = middle };
         Avalonia.Automation.AutomationProperties.SetName(_starting, said.Text);

@@ -16,13 +16,13 @@ namespace Mira.Mac.Views;
 public sealed class PartyView : UserControl
 {
     private readonly TextBlock _heading = Ui.Heading("", 30, 1, FontWeight.Bold);
-    private readonly TextBlock _lead = Ui.Text("", 14.5, color: Ui.Muted);
+    private readonly TextBlock _lead = Ui.Text("", 14, color: Ui.Muted);
     private readonly TextBox _name = new() { MaxLength = 30 };
     private readonly Control _nameField;
-    private readonly TextBlock _group = Ui.Text("", 15, FontWeight.SemiBold);
-    private readonly TextBlock _members = Ui.Text("", 13.5, color: Ui.Muted);
+    private readonly TextBlock _group = Ui.Text("", 16, FontWeight.SemiBold);
+    private readonly TextBlock _members = Ui.Text("", 13, color: Ui.Muted);
     private readonly Control _membersBox;
-    private readonly TextBlock _error = new() { Foreground = Ui.Danger, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _error = new() { Foreground = Ui.Danger, FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly TextBlock _primaryText = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _primary, _secondary;
     private readonly TextBlock _secondaryText = new() { VerticalAlignment = VerticalAlignment.Center };
@@ -56,7 +56,7 @@ public sealed class PartyView : UserControl
             Children =
             {
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(38, 40 + shell.TitleBarInset, 0, 0), IsHitTestVisible = false,
-                    Children = { new Icon("brand", 31) { Foreground = Ui.Ink }, new TextBlock { Text = "mira", FontSize = 25, FontWeight = FontWeight.ExtraBold, VerticalAlignment = VerticalAlignment.Center } } },
+                    Children = { new Icon("brand", 31) { Foreground = Ui.Ink }, new TextBlock { Text = "mira", FontSize = 24, FontWeight = FontWeight.ExtraBold, VerticalAlignment = VerticalAlignment.Center } } },
                 new ScrollViewer
                 {
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24, 24 + shell.TitleBarInset, 24, 24),

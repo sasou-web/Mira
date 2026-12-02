@@ -245,7 +245,7 @@ public partial class MainWindow
     {
         var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         line.Children.Add(new Icon { Kind = icon, Width = 14, Height = 14, Foreground = Palette.Get(ink), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
-        line.Children.Add(new TextBlock { Text = text, FontSize = 12.5, Foreground = Palette.Get(ink), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        line.Children.Add(new TextBlock { Text = text, FontSize = 12, Foreground = Palette.Get(ink), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
         AutomationProperties.SetLiveSetting(line, AutomationLiveSetting.Polite);
         return line;
     }
@@ -280,7 +280,7 @@ public partial class MainWindow
         var allow = new Button { Content = L("Autoriser", "Allow"), Margin = new Thickness(8, 0, 0, 0) };
         allow.Click += FriendAllow_Click;
         DockPanel.SetDock(allow, Dock.Right); line.Children.Add(allow);
-        var box = new TextBox { Text = code, Width = 120, MaxLength = 7, FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalContentAlignment = VerticalAlignment.Center };
+        var box = new TextBox { Text = code, Width = 120, MaxLength = 7, FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalContentAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(box, L("Les 6 chiffres de son appareil", "The 6 digits of their device"));
         box.KeyDown += (s, e) => { if (e.Key == Key.Enter) { e.Handled = true; FriendAllow_Click(s, e); } };
         line.Children.Add(box);

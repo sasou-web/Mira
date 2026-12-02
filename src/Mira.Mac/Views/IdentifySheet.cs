@@ -99,9 +99,9 @@ public sealed class IdentifySheet
         var poster = new Image { Width = 56, Height = 84, Stretch = Stretch.UniformToFill };
         var frame = new Border { Width = 56, Height = 84, CornerRadius = Ui.RadiusSmall, Background = Ui.Raised, ClipToBounds = true, Child = poster, VerticalAlignment = VerticalAlignment.Top };
         var text = new StackPanel { Spacing = 3, Margin = new Thickness(14, 0, 0, 0) };
-        text.Children.Add(new TextBlock { Text = match.Name, FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
-        if (TitleIdentity.Line(match) is { Length: > 0 } line) text.Children.Add(Ui.Text(line, 12.5, color: Ui.Muted));
-        if (match.Overview is { } overview) text.Children.Add(new TextBlock { Text = OverviewText.Plain(overview, flat: true), FontSize = 12.5, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.WordEllipsis });
+        text.Children.Add(new TextBlock { Text = match.Name, FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
+        if (TitleIdentity.Line(match) is { Length: > 0 } line) text.Children.Add(Ui.Text(line, 12, color: Ui.Muted));
+        if (match.Overview is { } overview) text.Children.Add(new TextBlock { Text = OverviewText.Plain(overview, flat: true), FontSize = 12, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.WordEllipsis });
         var content = new DockPanel();
         DockPanel.SetDock(frame, Dock.Left); content.Children.Add(frame); content.Children.Add(text);
         var button = new Button { Content = content, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 8) };
@@ -133,7 +133,7 @@ public sealed class IdentifySheet
         var back = Ui.Action(L("Retour", "Back"), null, "quiet", () => { _confirm.IsVisible = false; _scroll.IsVisible = true; _status.Text = ""; });
         apply.Click += async (_, _) => await ApplyAsync(match, apply);
         _confirm.Children.Clear();
-        _confirm.Children.Add(new TextBlock { Text = L($"« {TitleIdentity.Named(_item)} » devient « {Chosen(match)} » ?", $"“{TitleIdentity.Named(_item)}” becomes “{Chosen(match)}”?"), FontSize = 17, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
+        _confirm.Children.Add(new TextBlock { Text = L($"« {TitleIdentity.Named(_item)} » devient « {Chosen(match)} » ?", $"“{TitleIdentity.Named(_item)}” becomes “{Chosen(match)}”?"), FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
         _confirm.Children.Add(new TextBlock { Text = L("Jellyfin remplace son titre, son résumé, ses affiches et sa distribution par ceux de ce titre, sur chaque appareil. Le fichier ne bouge pas.", "Jellyfin replaces its title, summary, posters and cast with this title’s, on every device. The file stays where it is."), FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap });
         _confirm.Children.Add(Ui.Row(10, apply, back));
         _scroll.IsVisible = false; _confirm.IsVisible = true;

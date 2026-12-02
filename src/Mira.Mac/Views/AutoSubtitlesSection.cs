@@ -75,7 +75,7 @@ public sealed class AutoSubtitlesSection
         toggle.IsCheckedChanged += (_, _) => _ = ChangeAsync(change(toggle.IsChecked == true));
         var row = new DockPanel();
         DockPanel.SetDock(toggle, Dock.Right); row.Children.Add(toggle);
-        var text = Ui.Column(3, new TextBlock { Text = title, FontSize = 15, TextWrapping = TextWrapping.Wrap }, Note(detail));
+        var text = Ui.Column(3, new TextBlock { Text = title, FontSize = 16, TextWrapping = TextWrapping.Wrap }, Note(detail));
         text.Margin = new Thickness(0, 0, 24, 0);
         row.Children.Add(text);
         return row;
@@ -158,7 +158,7 @@ public sealed class AutoSubtitlesSection
 
         var sd = s.SubDl;
         if (sd?.Ready == true) _body.Children.Add(Switch("SubDL", L("Clé d’API enregistrée.", "API key saved."), sd.Enabled, on => new JsonObject { ["subDl"] = new JsonObject { ["enabled"] = on } }));
-        else _body.Children.Add(new TextBlock { Text = "SubDL", FontSize = 15 });
+        else _body.Children.Add(new TextBlock { Text = "SubDL", FontSize = 16 });
         var key = new TextBox { Width = 300, FontSize = 14, PasswordChar = '•', Watermark = L("Clé d’API", "API key") };
         Avalonia.Automation.AutomationProperties.SetName(key, L("Clé d’API SubDL", "SubDL API key"));
         var keyRow = Ui.Row(10, key, Ui.Action(sd?.Ready == true ? L("Changer la clé", "Change the key") : L("Enregistrer la clé", "Save the key"), null, "", () =>
@@ -186,7 +186,7 @@ public sealed class AutoSubtitlesSection
             var when = entry.When.ToLocalTime();
             var at = when.Date == DateTime.Today ? Time(when) : Day(when);
             _body.Children.Add(Ui.Column(3,
-                new TextBlock { Text = entry.Name is { Length: > 0 } name ? name : L("Titre", "Title"), FontSize = 15, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = entry.Name is { Length: > 0 } name ? name : L("Titre", "Title"), FontSize = 16, TextWrapping = TextWrapping.Wrap },
                 Note(string.Join(" · ", new[] { entry.Language is { } language ? AutoSubtitles.LanguageName(language) : null, AutoSubtitles.Line(entry), at }.Where(x => !string.IsNullOrEmpty(x))))));
         }
     }

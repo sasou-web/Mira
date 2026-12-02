@@ -23,16 +23,16 @@ public sealed partial class SettingsPage
     private Button? _retry, _signOut;
     private bool _jellyfinAdmin;
     private Action? _listed;
-    private readonly TextBlock _essentialsVersion = new() { FontSize = 17, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _essentialsUpdate = new() { FontSize = 12.5, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _essentialsVersion = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _essentialsUpdate = new() { FontSize = 12, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly Ellipse _essentialsUpdateDot = new() { Width = 7, Height = 7, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
     private Button _essentialsRestart = null!, _essentialsCheck = null!, _essentialsRecap = null!;
-    private readonly TextBlock _essentialsLetter = new() { FontSize = 17, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _essentialsLetter = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Ellipse _essentialsPhoto = new() { Width = 44, Height = 44 };
-    private readonly TextBlock _essentialsName = new() { FontSize = 17, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _essentialsServer = new() { FontSize = 12.5, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _essentialsName = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _essentialsServer = new() { FontSize = 12, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly Ellipse _essentialsServerDot = new() { Width = 7, Height = 7, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _essentialsSubtitles = new() { FontSize = 12.5, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+    private readonly TextBlock _essentialsSubtitles = new() { FontSize = 12, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
 
     /// <summary>For the self-check: the shortcut of « Enchaîner les épisodes » and its own switch in « Lecture ».</summary>
     internal ToggleSwitch EssentialsAutoNext { get; private set; } = null!;
@@ -79,7 +79,7 @@ public sealed partial class SettingsPage
         Grid.SetColumn(right, 2); top.Children.Add(left); top.Children.Add(right);
 
         // —— Most used: each tied to its own setting ——
-        var label = new TextBlock { Text = L("Les plus utilisés", "Most used"), FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(4, 14, 0, 0) };
+        var label = new TextBlock { Text = L("Les plus utilisés", "Most used"), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(4, 14, 0, 0) };
         Avalonia.Automation.AutomationProperties.SetHeadingLevel(label, 2);
         var quality = Mirror(_quality, L("Qualité", "Quality"), 210);
         var audio = Mirror(_audioLanguage, L("Langue audio préférée", "Preferred audio language"), 150);
@@ -93,7 +93,7 @@ public sealed partial class SettingsPage
         var hint = new DockPanel { Margin = new Thickness(4, 8, 0, 0) };
         var glass = new Icon("search", 14) { Foreground = Ui.Faint, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(glass, Dock.Left); hint.Children.Add(glass);
-        hint.Children.Add(new TextBlock { Text = L("Tout le reste est dans les sections à gauche, et ⌘F cherche dans tous les réglages.", "Everything else is in the sections on the left, and ⌘F searches every setting."), FontSize = 12.5, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap });
+        hint.Children.Add(new TextBlock { Text = L("Tout le reste est dans les sections à gauche, et ⌘F cherche dans tous les réglages.", "Everything else is in the sections on the left, and ⌘F searches every setting."), FontSize = 12, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap });
 
         var list = new StackPanel { Spacing = 10 };
         list.Children.Add(top);
@@ -109,7 +109,7 @@ public sealed partial class SettingsPage
         list.Children.Add(hint);
         return list;
 
-        static TextBlock Small(string text) => new() { Text = text, FontSize = 12.5, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
+        static TextBlock Small(string text) => new() { Text = text, FontSize = 12, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
     }
 
     /// <summary>A card's head as Windows': its picture, its name, a dot and a line under it; its buttons below.</summary>

@@ -105,7 +105,7 @@ public sealed partial class MainWindow
         var card = new StackPanel { Margin = new Thickness(34, 30) };
         if (step is not null)
         {
-            card.Children.Add(new TextBlock { Text = step, FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Muted });
+            card.Children.Add(new TextBlock { Text = step, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.Muted });
             var track = new Grid { Height = 3, Margin = new Thickness(0, 8, 0, 14) };
             track.Children.Add(new Border { Background = Ui.Line, CornerRadius = new CornerRadius(1.5) });
             track.Children.Add(new Border { Background = Ui.Ink, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, Width = Math.Clamp(progress, 0, 1) * (width - 68) });

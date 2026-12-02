@@ -38,11 +38,11 @@ public partial class MainWindow
         {
             if (ConfirmRows.Children.Count > 0) ConfirmRows.Children.Add(new Border { Height = 1, Background = Palette.Get("Rule") });
             var line = new DockPanel { Margin = new Thickness(0, 13, 0, 13) };
-            var right = new TextBlock { Text = detail, FontSize = 13.5, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 250 };
+            var right = new TextBlock { Text = detail, FontSize = 13, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 250 };
             DockPanel.SetDock(right, Dock.Right);
             line.Children.Add(right);
             line.Children.Add(new Icon { Kind = icon, Width = 18, Height = 18, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center });
-            line.Children.Add(new TextBlock { Text = label, FontSize = 14.5, Foreground = Palette.Get("Text"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            line.Children.Add(new TextBlock { Text = label, FontSize = 14, Foreground = Palette.Get("Text"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
             ConfirmRows.Children.Add(line);
         }
         ConfirmYes.Style = (Style)FindResource("DangerButton"); ConfirmButtons.HorizontalAlignment = HorizontalAlignment.Right;

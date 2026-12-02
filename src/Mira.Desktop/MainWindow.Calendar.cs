@@ -93,7 +93,7 @@ public partial class MainWindow
         var grid = new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); grid.ColumnDefinitions.Add(new ColumnDefinition()); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.Children.Add(new Icon { Kind = "calendar", Width = 26, Height = 26, Margin = new Thickness(0, 2, 18, 0), VerticalAlignment = VerticalAlignment.Top, Foreground = Palette.Get("Faint") });
         var copy = new StackPanel(); Grid.SetColumn(copy, 1);
-        copy.Children.Add(new TextBlock { Text = EpisodeShelf.SeasonTitle(season), FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody"), TextWrapping = TextWrapping.Wrap });
+        copy.Children.Add(new TextBlock { Text = EpisodeShelf.SeasonTitle(season), FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody"), TextWrapping = TextWrapping.Wrap });
         copy.Children.Add(new TextBlock { Text = EpisodeShelf.SeasonText(run, today), FontSize = 13, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, LineHeight = 20, Margin = new Thickness(0, 4, 0, 0) });
         var show = new Button { Style = (Style)FindResource("Quiet"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-12, 8, 0, 0) };
         var label = new StackPanel { Orientation = Orientation.Horizontal };

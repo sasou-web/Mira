@@ -30,7 +30,7 @@ public partial class MainWindow
         var pill = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(16, 8, 16, 8), Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Tag = ExtrasPage };
         Motion.SetRadius(pill, new CornerRadius(18));
         var label = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        label.Children.Add(new TextBlock { Text = SeriesExtras.Name, FontSize = 13.5, FontWeight = FontWeights.SemiBold });
+        label.Children.Add(new TextBlock { Text = SeriesExtras.Name, FontSize = 13, FontWeight = FontWeights.SemiBold });
         pill.Content = label;
         if (SeasonPills.Compact) { pill.Height = PillRow.Round; pill.Padding = new Thickness(16, 0, 16, 0); }
         AutomationProperties.SetName(pill, SeriesExtras.Name); AutomationProperties.SetHelpText(pill, SeriesExtras.Heading(_extras));
@@ -59,7 +59,7 @@ public partial class MainWindow
                 toggle.Click += (_, _) => { if (!_extrasOpen.Remove(group.Key)) _extrasOpen.Add(group.Key); RenderEpisodes(); };
                 DockPanel.SetDock(toggle, Dock.Right); head.Children.Add(toggle);
             }
-            var name = new TextBlock { FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var name = new TextBlock { FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             name.Inlines.Add(new System.Windows.Documents.Run(group.Name));
             name.Inlines.Add(new System.Windows.Documents.Run("  " + group.Items.Count.ToString(Lang.Culture)) { FontWeight = FontWeights.Normal, Foreground = Palette.Get("Muted") });
             head.Children.Add(name);
@@ -89,10 +89,10 @@ public partial class MainWindow
         picture.Children.Add(play);
         Hover(button, picture, zoom, play, false);
         root.Children.Add(picture);
-        var title = new TextBlock { Text = SeriesExtras.Title(extra, _detail?.Name), FontSize = 14.5, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 11, 0, 0) };
+        var title = new TextBlock { Text = SeriesExtras.Title(extra, _detail?.Name), FontSize = 14, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 11, 0, 0) };
         root.Children.Add(SlidingText.Wrap(title));
         var meta = SeriesExtras.Meta(extra, _detail?.Name);
-        if (meta.Length > 0) root.Children.Add(new TextBlock { Text = meta, FontSize = 12.5, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+        if (meta.Length > 0) root.Children.Add(new TextBlock { Text = meta, FontSize = 12, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
         button.Content = root;
         AutomationProperties.SetName(button, string.Join(", ", new[] { title.Text, meta }.Where(x => x.Length > 0)));
         button.Click += async (_, _) => await PlayAsync(extra, chosen: true);

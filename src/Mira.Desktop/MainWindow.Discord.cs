@@ -238,7 +238,7 @@ public partial class MainWindow
         _discordStyles = new UniformGrid { Columns = 3 };
         foreach (var style in DiscordStyle.All)
         {
-            var words = new StackPanel { Children = { new TextBlock { Text = DiscordStyle.Name(style), FontWeight = FontWeights.SemiBold }, new TextBlock { Text = DiscordStyle.About(style), FontSize = 11.5, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) } } };
+            var words = new StackPanel { Children = { new TextBlock { Text = DiscordStyle.Name(style), FontWeight = FontWeights.SemiBold }, new TextBlock { Text = DiscordStyle.About(style), FontSize = 11, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) } } };
             var choice = new RadioButton { Style = (Style)FindResource("PopoverRadio"), GroupName = "discord-style", Content = words, Tag = style, Margin = new Thickness(0, 0, 6, 0), IsChecked = s.Style == style };
             AutomationProperties.SetName(choice, DiscordStyle.Name(style) + " · " + DiscordStyle.About(style));
             choice.Checked += (_, _) => { if (s.Style == style) return; DiscordPreview.Apply(s, style); ReadDiscordSwitches(); DiscordSettingChanged(); };
@@ -530,23 +530,23 @@ public partial class MainWindow
         }
         var body = new DockPanel { Children = { DockLeft(art), words } };
         var inside = new StackPanel();
-        inside.Children.Add(new TextBlock { Text = L("Regarde Mira", "Watching Mira"), FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 0, 0, 8) });
+        inside.Children.Add(new TextBlock { Text = L("Regarde Mira", "Watching Mira"), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 0, 0, 8) });
         inside.Children.Add(body);
         foreach (var button in card.Buttons)
             inside.Children.Add(new Border
             {
                 Background = Palette.Get("Field"), CornerRadius = new CornerRadius(5), Height = 30, Margin = new Thickness(0, 8, 0, 0), ToolTip = button.Url,
-                Child = new TextBlock { Text = button.Label, FontSize = 12.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Child = new TextBlock { Text = button.Label, FontSize = 12, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             });
         _discordCardHost.Children.Add(new Border { Background = Palette.Get("Raised"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Child = inside });
 
         // The member list's line under the name.
         var person = _client?.Connection.UserName is { Length: > 0 } name ? name : "Alex";
         var dot = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = Palette.Get("LineStrong"), Margin = new Thickness(0, 0, 10, 0), Child = new TextBlock { Text = person[..1].ToUpperInvariant(), FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
-        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = person, FontWeight = FontWeights.SemiBold, FontSize = 12.5 }, new TextBlock { Text = DiscordPreview.MemberLine(card), FontSize = 11.5, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis } } };
+        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = person, FontWeight = FontWeights.SemiBold, FontSize = 12 }, new TextBlock { Text = DiscordPreview.MemberLine(card), FontSize = 11, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis } } };
         _discordCardHost.Children.Add(new Border { Background = Palette.Get("Raised"), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 10, 50, 0), Child = new DockPanel { Children = { DockLeft(dot), lines } } });
         if (example)
-            _discordCardHost.Children.Add(new TextBlock { Text = L("Exemple : Discord montre l’affiche de TMDB du titre.", "Example: Discord shows the title’s TMDB poster."), FontSize = 11.5, Foreground = Palette.Get("Faint"), Margin = new Thickness(2, 8, 0, 0) });
+            _discordCardHost.Children.Add(new TextBlock { Text = L("Exemple : Discord montre l’affiche de TMDB du titre.", "Example: Discord shows the title’s TMDB poster."), FontSize = 11, Foreground = Palette.Get("Faint"), Margin = new Thickness(2, 8, 0, 0) });
     }
 
     /// <summary>What plays: its poster as Mira already has it from Jellyfin (Discord fetches its own copy from TMDB).</summary>

@@ -101,7 +101,7 @@ public sealed class CollectionSheet
         var inside = holding?.Contains(collection.Id) == true;
         var count = collection.ChildCount is int n and > 0 ? Lang.Count(n, "titre", "titres", "title", "titles") : L("Vide", "Empty");
         var tick = new Icon("check", 18) { VerticalAlignment = VerticalAlignment.Center };
-        var text = Ui.Column(2, Ui.Text(collection.Name, 15, FontWeight.SemiBold), Ui.Text(count, 12, color: Ui.Muted));
+        var text = Ui.Column(2, Ui.Text(collection.Name, 16, FontWeight.SemiBold), Ui.Text(count, 12, color: Ui.Muted));
         var content = new DockPanel();
         DockPanel.SetDock(tick, Dock.Right); content.Children.Add(tick);
         text.Margin = new Thickness(12, 0, 0, 0);

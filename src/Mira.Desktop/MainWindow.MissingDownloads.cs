@@ -209,7 +209,7 @@ public partial class MainWindow
         Motion.SetRadius(button, new CornerRadius(small ? 15 : 18));
         var label = new StackPanel { Orientation = Orientation.Horizontal };
         label.Children.Add(new Icon { Kind = "download", Width = small ? 13 : 15, Height = small ? 13 : 15, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
-        label.Children.Add(new TextBlock { Text = text, FontSize = small ? 12.5 : 13.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        label.Children.Add(new TextBlock { Text = text, FontSize = small ? 12 : 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         button.Content = label;
         AutomationProperties.SetName(button, text); AutomationProperties.SetHelpText(button, MissingDownloads.Privacy);
         return button;
@@ -220,7 +220,7 @@ public partial class MainWindow
     {
         var panel = new StackPanel();
         var failed = progress.Stage == MissingStage.Failed;
-        panel.Children.Add(new TextBlock { Text = progress.Title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get(failed ? "Danger" : "TextSecondary"), TextTrimming = TextTrimming.CharacterEllipsis });
+        panel.Children.Add(new TextBlock { Text = progress.Title, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get(failed ? "Danger" : "TextSecondary"), TextTrimming = TextTrimming.CharacterEllipsis });
         if (progress.Line.Length > 0) panel.Children.Add(new TextBlock { Text = progress.Line, FontSize = 12, Foreground = Palette.Get("Muted"), TextWrapping = failed ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 34, Margin = new Thickness(0, 2, 0, 0) });
         if (bar && progress.Stage is MissingStage.Downloading or MissingStage.Waiting)
         {
@@ -237,14 +237,14 @@ public partial class MainWindow
                 panel.Children.Add(new TextBlock { Text = MissingDownloads.Rescanning, FontSize = 12, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
             else
             {
-                var scan = new Button { Style = (Style)FindResource("Quiet"), Content = MissingDownloads.Rescan, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(-10, 4, 0, 0), FontSize = 12.5 };
+                var scan = new Button { Style = (Style)FindResource("Quiet"), Content = MissingDownloads.Rescan, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(-10, 4, 0, 0), FontSize = 12 };
                 scan.Click += async (_, e) => { e.Handled = true; await ScanForMissingAsync(scan); };
                 panel.Children.Add(scan);
             }
         }
         if (failed)
         {
-            var again = new Button { Style = (Style)FindResource("Quiet"), Content = MissingDownloads.Retry, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(-10, 4, 0, 0), FontSize = 12.5 };
+            var again = new Button { Style = (Style)FindResource("Quiet"), Content = MissingDownloads.Retry, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(-10, 4, 0, 0), FontSize = 12 };
             again.Click += (_, e) => { e.Handled = true; retry(again); };
             panel.Children.Add(again);
         }
@@ -442,7 +442,7 @@ public partial class MainWindow
             else foreach (var choice in picks.Episodes) list.Children.Add(MissingEpisodeRow(menu, popup, choice));
             scrolled = list; middle.Margin = new Thickness(0);
             if (menu.Pack is null && MissingDownloads.NotFound(picks.NotFound) is { Length: > 0 } nothing)
-                foot.Children.Add(new TextBlock { Text = nothing, FontSize = 12.5, Foreground = Palette.Get("Muted"), Margin = new Thickness(14, 8, 14, 0), TextWrapping = TextWrapping.Wrap });
+                foot.Children.Add(new TextBlock { Text = nothing, FontSize = 12, Foreground = Palette.Get("Muted"), Margin = new Thickness(14, 8, 14, 0), TextWrapping = TextWrapping.Wrap });
             // A line, then what goes and where (its size in bold), the privacy line under it, « Download season » on the right.
             foot.Children.Add(new Border { Style = (Style)FindResource("PlayerMenuRule"), Margin = new Thickness(6, 8, 6, 0) });
             var bar = new DockPanel { Margin = new Thickness(8, 14, 8, 8), LastChildFill = true };
@@ -450,17 +450,17 @@ public partial class MainWindow
             Motion.SetRadius(go, new CornerRadius(21));
             var label = new StackPanel { Orientation = Orientation.Horizontal };
             label.Children.Add(new Icon { Kind = "download", Width = 16, Height = 16, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center });
-            label.Children.Add(menu.GoLabel = new TextBlock { FontSize = 14.5, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
+            label.Children.Add(menu.GoLabel = new TextBlock { FontSize = 14, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
             go.Content = label;
             go.Click += async (_, _) => await SendMissingAsync(menu, popup);
             DockPanel.SetDock(go, Dock.Right); bar.Children.Add(go);
             var where = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
-            where.Children.Add(menu.Total = new TextBlock { FontSize = 13.5, Foreground = Palette.Get("TextBody"), TextTrimming = TextTrimming.CharacterEllipsis });
+            where.Children.Add(menu.Total = new TextBlock { FontSize = 13, Foreground = Palette.Get("TextBody"), TextTrimming = TextTrimming.CharacterEllipsis });
             where.Children.Add(new TextBlock { Text = MissingDownloads.Privacy, FontSize = 12, Foreground = Palette.Get("Faint"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
             bar.Children.Add(where);
             foot.Children.Add(bar);
             DrawMissingFoot(menu);
-            if (menu.Error is { } refused) foot.Children.Add(new TextBlock { Text = refused, Foreground = Palette.Get("Danger"), TextWrapping = TextWrapping.Wrap, FontSize = 12.5, Margin = new Thickness(8, 0, 8, 8) });
+            if (menu.Error is { } refused) foot.Children.Add(new TextBlock { Text = refused, Foreground = Palette.Get("Danger"), TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(8, 0, 8, 8) });
         }
         // Without results, the privacy line alone, under the words.
         if (ReferenceEquals(scrolled, middle))
@@ -492,7 +492,7 @@ public partial class MainWindow
             var change = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(10, 5, 10, 5), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
             Motion.SetRadius(change, Palette.Control);
             var label = new StackPanel { Orientation = Orientation.Horizontal };
-            label.Children.Add(new TextBlock { Text = MissingDownloads.Change, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextSecondary") });
+            label.Children.Add(new TextBlock { Text = MissingDownloads.Change, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextSecondary") });
             var arrow = new Icon { Kind = "down", Width = 11, Height = 11, Margin = new Thickness(5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Get("TextSecondary") };
             label.Children.Add(arrow); change.Content = label;
             AutomationProperties.SetName(change, $"{MissingDownloads.Change} {MissingDownloads.EpisodeLabel(choice.Episode)}");
@@ -581,7 +581,7 @@ public partial class MainWindow
         if (label is not null) first.Inlines.Add(new System.Windows.Documents.Run(label + "  ") { FontWeight = FontWeights.Bold });
         first.Inlines.Add(new System.Windows.Documents.Run(quality));
         text.Children.Add(first);
-        text.Children.Add(new TextBlock { Text = detail, FontSize = 12.5, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Faint"), Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = detail, FontSize = 12, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Faint"), Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
         text.ToolTip = option.Entry.Hit.Name;
         return text;
     }
@@ -609,8 +609,8 @@ public partial class MainWindow
     private FrameworkElement MissingNothing(MissingMenu menu, Popup popup)
     {
         var panel = new StackPanel();
-        panel.Children.Add(new TextBlock { Text = MissingDownloads.NothingFound(menu.Query ?? menu.Series.Name), FontSize = 13.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new TextBlock { Text = MissingDownloads.NothingHelp, FontSize = 12.5, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10) });
+        panel.Children.Add(new TextBlock { Text = MissingDownloads.NothingFound(menu.Query ?? menu.Series.Name), FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = MissingDownloads.NothingHelp, FontSize = 12, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10) });
         var box = new TextBox { Text = menu.Query ?? menu.Series.Name, FontSize = 13, Padding = new Thickness(10, 7, 10, 7) };
         AutomationProperties.SetName(box, L("Nom à chercher", "Name to search"));
         panel.Children.Add(box);

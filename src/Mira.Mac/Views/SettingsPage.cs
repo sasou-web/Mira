@@ -289,7 +289,7 @@ public sealed partial class SettingsPage : Page
     }
     private Control Report()
     {
-        var time = new TextBlock { FontSize = 40, FontWeight = FontWeight.ExtraBold };
+        var time = new TextBlock { FontSize = 44, FontWeight = FontWeight.ExtraBold };
         var counts = new TextBlock { FontSize = 14, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
         var body = new StackPanel { Spacing = 4 };
         var periods = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -331,14 +331,14 @@ public sealed partial class SettingsPage : Page
             foreach (var (name, detail) in rows)
             {
                 var line = new DockPanel();
-                if (detail.Length > 0) { var right = new TextBlock { Text = detail, FontSize = 13.5, Foreground = Ui.Muted }; DockPanel.SetDock(right, Dock.Right); line.Children.Add(right); }
-                line.Children.Add(new TextBlock { Text = name, FontSize = 14.5, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 16, 0) });
+                if (detail.Length > 0) { var right = new TextBlock { Text = detail, FontSize = 13, Foreground = Ui.Muted }; DockPanel.SetDock(right, Dock.Right); line.Children.Add(right); }
+                line.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 16, 0) });
                 body.Children.Add(line);
             }
         }
         _ = LoadAsync();
         return Ui.Column(12, periods, Ui.Column(2, time, counts), body,
-            new TextBlock { Text = L("D’après Jellyfin : chaque film ou épisode vu jusqu’au bout compte une fois, à sa dernière lecture, sur tous tes appareils.", "From Jellyfin: each movie or episode watched to the end counts once, at its last playback, on all your devices."), FontSize = 12.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+            new TextBlock { Text = L("D’après Jellyfin : chaque film ou épisode vu jusqu’au bout compte une fois, à sa dernière lecture, sur tous tes appareils.", "From Jellyfin: each movie or episode watched to the end counts once, at its last playback, on all your devices."), FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
     }
     private readonly ContentControl _home = new();
     private List<LibrarySection> _libraries = [];
