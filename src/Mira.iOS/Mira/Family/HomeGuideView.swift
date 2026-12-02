@@ -179,7 +179,7 @@ struct HomeGuideView: View {
     private var sketch: some View {
         let (address, lines) = HomeGuide.drawing(step)
         return VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: address).font(.system(size: 11)).foregroundStyle(Palette.muted).lineLimit(1).truncationMode(.middle)
+            Text(verbatim: address).font(MiraFont.regular(11, .caption2)).foregroundStyle(Palette.muted).lineLimit(1).truncationMode(.middle)
                 .padding(.horizontal, 10).padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 6).fill(Palette.raised2))
             ForEach(lines) { line in sketchLine(line).opacity(line.dim ? 0.45 : 1) }
         }
@@ -200,7 +200,7 @@ struct HomeGuideView: View {
                     .padding(.horizontal, 10).padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 6).fill(Palette.ink))
             case .field:
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: line.label).font(.system(size: 11)).foregroundStyle(Palette.muted)
+                    Text(verbatim: line.label).font(MiraFont.regular(11, .caption2)).foregroundStyle(Palette.muted)
                     Text(verbatim: line.value ?? "").font(.system(size: 12, design: .monospaced)).foregroundStyle(Palette.ink)
                         .padding(.horizontal, 8).padding(.vertical, 3).frame(maxWidth: .infinity, alignment: .leading)
                         .overlay(RoundedRectangle(cornerRadius: 5).stroke(Palette.raised2))
@@ -208,7 +208,7 @@ struct HomeGuideView: View {
             case .choice:
                 Image(systemName: line.on ? "largecircle.fill.circle" : "circle").foregroundStyle(line.on ? Palette.accent : Palette.faint)
                 Text(verbatim: line.label).font(MiraFont.footnote).foregroundStyle(Palette.ink).strikethrough(line.wrong)
-                if let value = line.value { Text(verbatim: value).font(.system(size: 12)).foregroundStyle(line.wrong ? Palette.danger : Palette.muted) }
+                if let value = line.value { Text(verbatim: value).font(MiraFont.regular(12, .caption)).foregroundStyle(line.wrong ? Palette.danger : Palette.muted) }
             case .scope:
                 Text(verbatim: line.label).font(MiraFont.footnote).foregroundStyle(Palette.ink)
                 if let tag = line.tag {
@@ -217,13 +217,13 @@ struct HomeGuideView: View {
                 }
                 Spacer(minLength: 4)
                 Image(systemName: line.on ? "checkmark.square.fill" : "square").foregroundStyle(line.on ? Palette.accent : Palette.faint)
-                Text(verbatim: "R").font(.system(size: 11)).foregroundStyle(Palette.muted)
+                Text(verbatim: "R").font(MiraFont.regular(11, .caption2)).foregroundStyle(Palette.muted)
                 Image(systemName: line.on ? "checkmark.square.fill" : "square").foregroundStyle(line.on ? Palette.accent : Palette.faint)
-                Text(verbatim: "W").font(.system(size: 11)).foregroundStyle(Palette.muted)
+                Text(verbatim: "W").font(MiraFont.regular(11, .caption2)).foregroundStyle(Palette.muted)
             }
             if line.kind != .scope { Spacer(minLength: 4) }
             if line.marker > 0 {
-                Text(verbatim: "\(line.marker)").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.onAccent)
+                Text(verbatim: "\(line.marker)").font(MiraFont.bold(11, .caption2)).foregroundStyle(Palette.onAccent)
                     .frame(width: 20, height: 20).background(Circle().fill(Palette.accent))
             }
         }

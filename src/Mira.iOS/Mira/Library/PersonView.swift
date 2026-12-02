@@ -291,7 +291,7 @@ struct PersonView: View {
                 if loading { ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20) }
             }
         } else if loading || (total == nil && failure == nil) {
-            ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+            LoadingGrid(count: columns.count, width: columns.width, rows: 2).padding(.top, 8)
         } else if let failure {
             EmptyState(symbol: "wifi.exclamationmark", title: Text("Jellyfin isn’t answering"), text: Text(Messages.text(failure))) {
                 Button {
