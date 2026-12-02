@@ -108,8 +108,8 @@ public partial class MainWindow
     {
         AttachFamily();
         foreach (var other in new FrameworkElement[] { FamilyJoin, FamilyHall, FamilyPin, FamilyFriend }) other.Visibility = other == page ? Visibility.Visible : Visibility.Collapsed;
-        if (FamilyOverlay.Visibility != Visibility.Visible) { FamilyOverlay.Visibility = Visibility.Visible; Motion.Reveal(FamilyOverlay, 220, 0); }
-        else Motion.Reveal(page, 200, 6);
+        if (FamilyOverlay.Visibility != Visibility.Visible) { FamilyOverlay.Visibility = Visibility.Visible; Motion.Reveal(FamilyOverlay, Motion.Normal, 0); }
+        else Motion.Reveal(page, Motion.Normal, 6);
     }
 
     private void ShowHall(string? said = null)

@@ -79,7 +79,7 @@ public partial class MainWindow
         // On this PC, TorLink's folder, its settings and its terminal stay at hand.
         DownloadersButton.Visibility = TorLinkFolderButton.Visibility = TorLinkSettingsButton.Visibility = local ? Visibility.Visible : Visibility.Collapsed;
         DescribeTorLinkView();
-        if (ServerDownloadsPanel.Visibility != Visibility.Visible) Motion.Reveal(ServerDownloadsPanel, 200, 6);
+        if (ServerDownloadsPanel.Visibility != Visibility.Visible) Motion.Reveal(ServerDownloadsPanel, Motion.Normal, 6);
         if (local) RenderTorLinkImports();
         DescribeServerAgent(DateTimeOffset.UtcNow);
         _serverTimer.Stop(); _serverTimer.Start();
@@ -253,7 +253,7 @@ public partial class MainWindow
         ServerProblemIcon.Kind = icon; ServerProblemTitle.Text = title; ServerProblemHint.Text = hint;
         TorLinkStatusText.Text = L("PC serveur · Indisponible", "Server PC · Unavailable"); TorLinkStatusDot.Fill = Palette.Get("Warning");
         TorLinkSubtitle.Text = TorLinkPageLine;
-        if (ServerProblem.Visibility != Visibility.Visible) Motion.Reveal(ServerProblem, 200, 0);
+        if (ServerProblem.Visibility != Visibility.Visible) Motion.Reveal(ServerProblem, Motion.Normal, 0);
     }
 
     private async void ServerRetry_Click(object sender, RoutedEventArgs e)

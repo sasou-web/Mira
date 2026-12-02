@@ -17,6 +17,10 @@ public static class Motion
     public static bool Chosen { get; set; }
     /// <summary>False for validation runs, whose captures and motion checks must not depend on the PC they run on.</summary>
     public static bool FollowsWindows { get; set; } = true;
+    /// <summary>Mira's four durations, the same names on the Mac (`Views/Motion.cs`) and the iPhone (`Design/Motion.swift`): a press or a small change; a fade, an element that appears; a page, a sheet; the banner and the opening.</summary>
+    public const int Quick = 140, Normal = 200, Slow = 300, Banner = 400;
+    /// <summary>How far an element rises as it comes in, unless it says otherwise.</summary>
+    public const double Rise = 12;
     public static readonly QuadraticEase Ease = new() { EasingMode = EasingMode.EaseInOut };
     /// <summary>Fast start, soft landing: used for pointer feedback so it reacts immediately without snapping.</summary>
     public static readonly CubicEase EaseOut = new() { EasingMode = EasingMode.EaseOut };
@@ -28,18 +32,18 @@ public static class Motion
     /// <summary>Exits: a short lift-off, gone quickly, so the next page is not kept waiting.</summary>
     public static readonly CubicEase Exit = new() { EasingMode = EasingMode.EaseIn };
     static Motion() { Ease.Freeze(); EaseOut.Freeze(); Soft.Freeze(); Enter.Freeze(); Exit.Freeze(); }
-    public static void Animate(Animatable target, DependencyProperty property, double value, int ms = 220, double? from = null, IEasingFunction? ease = null)
+    public static void Animate(Animatable target, DependencyProperty property, double value, int ms = Normal, double? from = null, IEasingFunction? ease = null)
     {
         var animation = new DoubleAnimation { To = value, From = from, Duration = TimeSpan.FromMilliseconds(Reduced ? 0 : ms), EasingFunction = ease ?? Ease };
         target.BeginAnimation(property, animation, HandoffBehavior.SnapshotAndReplace);
     }
-    public static void Fade(UIElement target, double value, int ms = 200, double? from = null, IEasingFunction? ease = null)
+    public static void Fade(UIElement target, double value, int ms = Normal, double? from = null, IEasingFunction? ease = null)
     {
         target.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation { To = value, From = from, Duration = TimeSpan.FromMilliseconds(Reduced ? 0 : ms), EasingFunction = ease ?? Ease }, HandoffBehavior.SnapshotAndReplace);
     }
     /// <param name="delay">Stagger in milliseconds: the element stays hidden, then rises in. Lets a grid
     /// appear as a short cascade instead of every card popping at once.</param>
-    public static void Reveal(FrameworkElement target, int ms = 260, double distance = 12, int delay = 0)
+    public static void Reveal(FrameworkElement target, int ms = Slow, double distance = Rise, int delay = 0)
     {
         var version = (int)target.GetValue(VisibilityVersionProperty) + 1; target.SetValue(VisibilityVersionProperty, version);
         target.Visibility = Visibility.Visible; target.IsHitTestVisible = true;
@@ -138,7 +142,7 @@ public static class Motion
         if (version != (int)target.GetValue(VisibilityVersionProperty)) return;
         await HideAsync(target, ms);
     }
-    public static async Task HideAsync(FrameworkElement target, int ms = 140)
+    public static async Task HideAsync(FrameworkElement target, int ms = Quick)
     {
         if (target.Visibility != Visibility.Visible) return;
         var version = (int)target.GetValue(VisibilityVersionProperty) + 1; target.SetValue(VisibilityVersionProperty, version);

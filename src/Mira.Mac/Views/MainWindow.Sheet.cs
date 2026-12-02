@@ -65,7 +65,7 @@ public sealed partial class MainWindow
     /// <summary>The rail fades with the window coming or going, rather than jumping over or under it.</summary>
     private void FadeRail(double to)
     {
-        _rail.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(180) }];
+        _rail.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }];
         _rail.Opacity = to;
     }
     private async Task LoadSheetAsync(SettingsPage page)
@@ -94,7 +94,7 @@ public sealed partial class MainWindow
             _rail.Transitions = null; _rail.Opacity = 0;
             Dispatcher.UIThread.Post(() => FadeRail(1), DispatcherPriority.Loaded);
             page.IsVisible = true; page.IsHitTestVisible = false;
-            page.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(160) }];
+            page.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Quick) }];
             page.Opacity = 0;
             DispatcherTimer.RunOnce(() =>
             {

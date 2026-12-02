@@ -51,7 +51,7 @@ public partial class MainWindow
     private void RevealLibrary()
     {
         MediaCard.QuietUntil = Environment.TickCount64 + LibraryRevealMs;
-        Motion.Reveal(LibraryScroll, 260, 10);
+        Motion.Reveal(LibraryScroll, Motion.Slow, 10);
     }
 
     /// <summary>Pictures made at the scale the pages are drawn at: the screen's, times their zoom (Windows' text size).</summary>

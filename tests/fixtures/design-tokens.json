@@ -54,5 +54,9 @@
     "menu": { "value": 14, "windows": "RadiusMenu" },
     "popover": { "value": 16, "windows": "RadiusPopover" },
     "sheet": { "value": 20, "windows": "RadiusSheet" }
+  },
+  "motion": {
+    "_about": "Milliseconds, and the rise in pixels: the same names in Views/Motion.cs on Windows and the Mac (Quick…) and Design/Motion.swift on the iPhone (quick…, in seconds).",
+    "quick": 140, "normal": 200, "slow": 300, "banner": 400, "rise": 12
   }
 }

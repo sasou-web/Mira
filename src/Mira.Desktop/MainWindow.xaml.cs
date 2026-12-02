@@ -715,7 +715,7 @@ public partial class MainWindow : Window
         ShowNoticeTone(_noticeTone = tone);
         NoticeAction.Visibility = onAction is null ? Visibility.Collapsed : Visibility.Visible;
         // Shown before its text changes, so that a screen reader finds it there.
-        if (Notice.Visibility != Visibility.Visible || !Notice.IsHitTestVisible) Motion.Reveal(Notice, 220, 10);
+        if (Notice.Visibility != Visibility.Visible || !Notice.IsHitTestVisible) Motion.Reveal(Notice, Motion.Normal, 10);
         NoticeText.Text = message;
         _noticeSticky = sticky ?? onAction is not null;
         _noticeTimer.Stop();
@@ -740,7 +740,7 @@ public partial class MainWindow : Window
             ShowNotice(next.Message, next.Action, next.OnAction, true, next.Tone);
             return;
         }
-        _noticeTimer.Stop(); _noticeSticky = false; if (Notice.Visibility == Visibility.Visible) _ = Motion.HideAsync(Notice, 180);
+        _noticeTimer.Stop(); _noticeSticky = false; if (Notice.Visibility == Visibility.Visible) _ = Motion.HideAsync(Notice, Motion.Normal);
     }
     private void NoticeAction_Click(object sender, RoutedEventArgs e) { var action = _noticeAction; HideNotice(); action?.Invoke(); }
     // Held under the pointer or the focus: the timer starts again, and so does the line that shows it.

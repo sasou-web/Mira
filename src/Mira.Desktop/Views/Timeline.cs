@@ -308,10 +308,10 @@ public sealed class Timeline : RangeBase
         var title = _chapters.LastOrDefault(c => c.Start <= seconds + .01).Title;
         _bubbleTitle.Text = title ?? "";
         _bubbleTitle.Visibility = string.IsNullOrWhiteSpace(title) ? Visibility.Collapsed : Visibility.Visible;
-        if (!_bubbleShown && Maximum > Minimum) { _bubbleShown = true; Motion.Fade(_bubble, 1, 120, ease: Motion.EaseOut); }
+        if (!_bubbleShown && Maximum > Minimum) { _bubbleShown = true; Motion.Fade(_bubble, 1, Motion.Quick, ease: Motion.EaseOut); }
         InvalidateArrange(); InvalidateVisual();
     }
-    private void HideBubble() { if (!_bubbleShown) return; _bubbleShown = false; Motion.Fade(_bubble, 0, 140); }
+    private void HideBubble() { if (!_bubbleShown) return; _bubbleShown = false; Motion.Fade(_bubble, 0, Motion.Quick); }
     protected override void OnValueChanged(double oldValue, double newValue) { base.OnValueChanged(oldValue, newValue); InvalidateVisual(); }
     protected override void OnMaximumChanged(double oldMaximum, double newMaximum) { base.OnMaximumChanged(oldMaximum, newMaximum); InvalidateVisual(); }
     protected override AutomationPeer OnCreateAutomationPeer() => new TimelinePeer(this);

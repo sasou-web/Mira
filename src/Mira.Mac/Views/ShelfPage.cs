@@ -55,7 +55,7 @@ public sealed class ShelfPage : Page
     public ShelfPage(MainWindow shell, MediaItem box) : base(shell, underRail: true)
     {
         _box = box; _titles = box.Shelf?.ToList() ?? [];
-        _backdrop.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(380) }];
+        _backdrop.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Banner) }];
         _header.Children.Add(new Border { Background = Ui.Brush("#0F0F0F") });
         _header.Children.Add(_backdrop);
         // Shaded from the left and the bottom, where the text and the buttons sit, as a title's page.

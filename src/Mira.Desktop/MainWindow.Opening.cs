@@ -34,7 +34,7 @@ public partial class MainWindow
     /// <summary>The veil away, as the opening has it: the mark winks, or the veil fades. Over once it is gone.</summary>
     private Task OpenAsync()
     {
-        if (!StartOpening(frozen: false)) { _openingReport = Motion.Reduced ? "at once (reduced motion)" : "faded"; return Motion.HideAsync(StartupVeil, 220); }
+        if (!StartOpening(frozen: false)) { _openingReport = Motion.Reduced ? "at once (reduced motion)" : "faded"; return Motion.HideAsync(StartupVeil, Motion.Normal); }
         return _openingDone!.Task;
     }
 

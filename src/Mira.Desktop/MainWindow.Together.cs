@@ -168,7 +168,7 @@ public partial class MainWindow
         var show = text is not null && (said is not null || status!.Alert || _controlsVisible);
         if (show == _groupPillShown) return;
         _groupPillShown = show;
-        if (show) Motion.Reveal(GroupPill, 200, 6); else _ = Motion.HideAsync(GroupPill, 160);
+        if (show) Motion.Reveal(GroupPill, Motion.Normal, 6); else _ = Motion.HideAsync(GroupPill, Motion.Quick);
     }
     /// <summary>Opened again after a break: Jellyfin may have let the session go, with its place in the group.</summary>
     private void RejoinGroup(JellyfinClient client) => RecoverGroup(client);
@@ -528,7 +528,7 @@ public partial class MainWindow
         for (var i = 0; i < steps.Count; i++)
             InviteSteps.Children.Add(new TextBlock { Text = $"{i + 1}. {steps[i]}", FontSize = 13, LineHeight = 19, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
         InviteCopy.Content = ActionLabel("link", L("Copier le lien", "Copy link"));
-        Motion.Reveal(InviteOverlay, 260, 0); Motion.Reveal(InviteCard, 360, 16);
+        Motion.Reveal(InviteOverlay, Motion.Slow, 0); Motion.Reveal(InviteCard, Motion.Slow, 16);
         InviteAddFriend.Visibility = Visibility.Collapsed; InviteGuestLink.Visibility = Visibility.Collapsed;
         _ = ShowPartyAsync(client);
         _ = Dispatcher.BeginInvoke(() => InviteCopy.Focus(), DispatcherPriority.Input);

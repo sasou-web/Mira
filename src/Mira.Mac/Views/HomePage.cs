@@ -55,7 +55,7 @@ public sealed class HomePage : Page
 
     public HomePage(MainWindow shell) : base(shell, underRail: true)
     {
-        _heroImage.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(420) }];
+        _heroImage.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Banner) }];
         _hero.Children.Add(new Border { Background = Ui.Brush("#0F0F0F") });
         _hero.Children.Add(_heroImage);
         _hero.Children.Add(new Border { Background = Gradient(0, 0.5, 1, 0.5, ("#F0000000", 0), ("#9A000000", 0.42), ("#00000000", 0.75)) });

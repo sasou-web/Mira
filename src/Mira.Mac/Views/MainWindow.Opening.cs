@@ -127,7 +127,7 @@ public partial class MainWindow
     {
         _veil.IsHitTestVisible = false;
         if (MacMotion.Reduced) { _veil.IsVisible = false; return; }
-        _veil.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(220), Easing = new Avalonia.Animation.Easings.CubicEaseIn() }];
+        _veil.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal), Easing = new Avalonia.Animation.Easings.CubicEaseIn() }];
         _veil.Opacity = 0;
         await Task.Delay(240);
         _veil.IsVisible = false; _veil.Transitions = null; _veil.Opacity = 1;

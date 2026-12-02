@@ -58,11 +58,11 @@ public partial class MainWindow
                 // Text leaves briefly, then the new title rises in: no hard cut between two titles.
                 if (HeroCopy.Opacity > .01 && !Motion.Reduced && !first)
                 {
-                    Motion.Fade(HeroCopy, 0, 140); Motion.Fade(HeroSynopsis, 0, 140);
+                    Motion.Fade(HeroCopy, 0, Motion.Quick); Motion.Fade(HeroSynopsis, 0, Motion.Quick);
                     await Task.Delay(140); if (version != _heroVersion) return;
                 }
-                UpdateHeroCopy(item, info, logo); Motion.Reveal(HeroCopy, 360, 9); Motion.Reveal(HeroSynopsis, 400, 6);
-                if (logo is not null) Motion.Fade(HeroLogo, 1, 420, 0, Motion.Soft);
+                UpdateHeroCopy(item, info, logo); Motion.Reveal(HeroCopy, Motion.Slow, 9); Motion.Reveal(HeroSynopsis, Motion.Banner, 6);
+                if (logo is not null) Motion.Fade(HeroLogo, 1, Motion.Banner, 0, Motion.Soft);
                 HeroSynopsis.Visibility = LayoutWidth >= 1380 ? Visibility.Visible : Visibility.Collapsed;
             }
             else UpdateHeroCopy(item, info, logo);

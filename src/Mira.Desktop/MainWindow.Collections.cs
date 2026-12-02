@@ -218,7 +218,7 @@ public partial class MainWindow
     private void OpenCollectionOverlay()
     {
         RememberFocus(ref _collectionOrigin, CollectionOverlay);
-        Motion.Reveal(CollectionOverlay, 260, 0); Motion.Reveal(CollectionCard, 360, 16);
+        Motion.Reveal(CollectionOverlay, Motion.Slow, 0); Motion.Reveal(CollectionCard, Motion.Slow, 16);
         _ = Dispatcher.BeginInvoke(() =>
         {
             CollectionName.Focus();

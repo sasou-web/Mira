@@ -87,7 +87,7 @@ public partial class MainWindow
         if (offline && status.TrimStart('○', ' ') is var text && OfflineText.Text != text) OfflineText.Text = text;
         if (offline == _offlineShown) return;
         _offlineShown = offline;
-        if (offline) { Motion.Reveal(OfflineBadge, 200, 4); return; }
+        if (offline) { Motion.Reveal(OfflineBadge, Motion.Normal, 4); return; }
         _ = Motion.HideAsync(OfflineBadge);
         // The other half of the message said when it stopped answering (RefreshAsync), under an error still waiting for
         // you; the one about Jellyfin on this PC (stopped, starting) is over, and replaced.
