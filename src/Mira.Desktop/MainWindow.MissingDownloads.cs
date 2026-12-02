@@ -154,7 +154,7 @@ public partial class MainWindow
         if (numbers.Count == 0) return null;
         var ask = new MissingAsk(season, numbers, false); var heading = MissingDownloads.Code(numbers.Min(), numbers.Max());
         var part = new ContentControl { Margin = new Thickness(0, 10, 0, 0), Focusable = false };
-        var bar = new Grid { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, Background = Brush("#38FFFFFF"), Visibility = Visibility.Collapsed };
+        var bar = new Grid { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, Background = Palette.Get("ProgressTrackPage"), Visibility = Visibility.Collapsed };
         bar.ColumnDefinitions.Add(new ColumnDefinition()); bar.ColumnDefinitions.Add(new ColumnDefinition());
         bar.Children.Add(new Border { Background = Palette.Get("Text") });
         var get = MissingButton(MissingDownloads.GetEpisodes(numbers.Min(), numbers.Max()), small: true);
@@ -224,7 +224,7 @@ public partial class MainWindow
         if (progress.Line.Length > 0) panel.Children.Add(new TextBlock { Text = progress.Line, FontSize = 12, Foreground = Palette.Get("Muted"), TextWrapping = failed ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 34, Margin = new Thickness(0, 2, 0, 0) });
         if (bar && progress.Stage is MissingStage.Downloading or MissingStage.Waiting)
         {
-            var track = new Grid { Height = 3, Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Background = Brush("#38FFFFFF"), Margin = new Thickness(0, 8, 0, 0) };
+            var track = new Grid { Height = 3, Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Background = Palette.Get("ProgressTrackPage"), Margin = new Thickness(0, 8, 0, 0) };
             var share = Math.Clamp(progress.Percent / 100.0, 0, 1);
             track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(share, GridUnitType.Star) }); track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - share, GridUnitType.Star) });
             track.Children.Add(new Border { Background = Palette.Get("Text") });

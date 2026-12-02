@@ -474,7 +474,7 @@ public sealed partial class DetailPage : Page
         {
             if (_progressLine is null)
             {
-                _progressLine = new ProgressLine { Height = 5, Margin = new Thickness(2, 18, 0, 0), Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(220) }] };
+                _progressLine = new ProgressLine { Track = Ui.ProgressTrackPage, Height = 5, Margin = new Thickness(2, 18, 0, 0), Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(220) }] };
                 _top.Children.Add(_progressLine);
             }
             _progressLine.Value = _item.Progress; _progressLine.IsVisible = true; _progressLine.Opacity = 1; _progressLine.InvalidateVisual();
