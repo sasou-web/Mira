@@ -1,0 +1,90 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+/// <summary>
+/// One source for Mira's look (tests/fixtures/design-tokens.json): Windows' Cinema.xaml, the Mac's App.axaml and Ui.cs and
+/// the iPhone's Theme.swift say the same colours and radii, or a test falls the day one of them drifts.
+/// </summary>
+internal static class DesignTokenTests
+{
+    private static void Assert(bool value, string message) { if (!value) throw new Exception(message); }
+
+    /// <summary>Every name an app gives a colour in its palette files, with each value it is given there (a name may be written twice: both must agree).</summary>
+    internal static Dictionary<string, List<string>> Palette(string repository, string app)
+    {
+        var found = new Dictionary<string, List<string>>();
+        void Add(string name, string value) { if (!found.TryGetValue(name, out var values)) found[name] = values = []; values.Add(value.ToUpperInvariant()); }
+        string Read(string path) => File.ReadAllText(Path.Combine(repository, path));
+        switch (app)
+        {
+            case "windows":
+                foreach (Match match in Regex.Matches(Read("src/Mira.Desktop/Themes/Cinema.xaml"), "<SolidColorBrush x:Key=\"(\\w+)\" Color=\"(#[0-9A-Fa-f]{6,8})\""))
+                    Add(match.Groups[1].Value, match.Groups[2].Value);
+                break;
+            case "mac":
+                foreach (Match match in Regex.Matches(Read("src/Mira.Mac/App.axaml"), "<SolidColorBrush x:Key=\"(\\w+)\" Color=\"(#[0-9A-Fa-f]{6,8})\""))
+                    Add(match.Groups[1].Value, match.Groups[2].Value);
+                foreach (Match match in Regex.Matches(Read("src/Mira.Mac/Views/Ui.cs"), "\\b(\\w+) = Brush\\(\"(#[0-9A-Fa-f]{6,8})\"\\)"))
+                    Add(match.Groups[1].Value, match.Groups[2].Value);
+                break;
+            case "ios":
+                foreach (Match match in Regex.Matches(Read("src/Mira.iOS/Mira/Design/Theme.swift"), "static let (\\w+) = Color\\(hex: 0x([0-9A-Fa-f]{6})\\)"))
+                    Add(match.Groups[1].Value, "#" + match.Groups[2].Value);
+                break;
+        }
+        return found;
+    }
+
+    public static async Task RunAsync(Func<string, Func<Task>, Task> test)
+    {
+        await test("Jetons : Windows, Mac et iPhone disent les mêmes couleurs et les mêmes rayons que tests/fixtures/design-tokens.json", () =>
+        {
+            var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            using var tokens = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "design-tokens.json")));
+            var faults = new List<string>(); var compared = 0;
+            foreach (var app in new[] { "windows", "mac", "ios" })
+            {
+                var palette = Palette(repository, app);
+                Assert(palette.Count >= 10, $"{app}: too few colours read ({palette.Count})");
+                var exceptions = tokens.RootElement.GetProperty("exceptions").TryGetProperty(app, out var own) ? own : default;
+                foreach (var token in tokens.RootElement.GetProperty("colors").EnumerateObject())
+                {
+                    if (token.Value.GetProperty(app).GetString() is not { } name) continue;
+                    var expected = (exceptions.ValueKind == JsonValueKind.Object && exceptions.TryGetProperty(token.Name, out var exception) ? exception.GetProperty("value") : token.Value.GetProperty("value")).GetString()!.ToUpperInvariant();
+                    if (!palette.TryGetValue(name, out var values)) { faults.Add($"{app}: {name} ({token.Name}) missing"); continue; }
+                    compared++;
+                    foreach (var value in values.Distinct().Where(x => x != expected)) faults.Add($"{app}: {name} = {value}, {token.Name} = {expected}");
+                }
+            }
+            var cinema = File.ReadAllText(Path.Combine(repository, "src/Mira.Desktop/Themes/Cinema.xaml"));
+            foreach (var radius in tokens.RootElement.GetProperty("radii").EnumerateObject())
+            {
+                var key = radius.Value.GetProperty("windows").GetString();
+                var match = Regex.Match(cinema, $"<CornerRadius x:Key=\"{key}\">(\\d+)</CornerRadius>");
+                if (!match.Success) faults.Add($"windows: {key} missing");
+                else if (int.Parse(match.Groups[1].Value) != radius.Value.GetProperty("value").GetInt32()) faults.Add($"windows: {key} = {match.Groups[1].Value}, {radius.Name} = {radius.Value.GetProperty("value").GetInt32()}");
+            }
+            Assert(compared >= 45, "Too few tokens compared: " + compared);
+            Assert(faults.Count == 0, "Tokens that drifted: " + string.Join("; ", faults));
+            return Task.CompletedTask;
+        });
+        await test("Jetons : chaque encre de texte se lit à 4,5:1 sur chaque fond de Mira, sur les trois apps (Dim jamais pour du texte)", () =>
+        {
+            var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            using var tokens = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "design-tokens.json")));
+            var colors = tokens.RootElement.GetProperty("colors");
+            string Value(string token) => colors.GetProperty(token).GetProperty("value").GetString()!;
+            var faults = new List<string>();
+            foreach (var ink in new[] { "text", "textBody", "textSecondary", "textTertiary", "muted", "faint", "accent", "success", "warning", "warningText", "danger" })
+                foreach (var ground in new[] { "bg", "surface", "field", "raised", "raised2" })
+                    if (Mira.Core.Legibility.Contrast(Value(ink), Value(ground)) < 4.5) faults.Add($"{ink} on {ground}: {Mira.Core.Legibility.Contrast(Value(ink), Value(ground)):0.00}");
+            // The iPhone's own red, kept until one alert red is chosen, is text too.
+            foreach (var ground in new[] { "bg", "surface", "raised", "raised2" })
+                if (Mira.Core.Legibility.Contrast("#FF6B5F", Value(ground)) < 4.5) faults.Add($"iPhone danger on {ground}");
+            Assert(Mira.Core.Legibility.Contrast(Value("dim"), Value("surface")) < 4.5, "Dim reads as text now: the rule « never for text » can go");
+            Assert(faults.Count == 0, string.Join(", ", faults));
+            return Task.CompletedTask;
+        });
+    }
+}

@@ -50,6 +50,7 @@ internal static class PortableTests
         await MoviePartTests.RunAsync(run);
         await RemoteTests.RunAsync(run);
         await AccessibilityTests.RunAsync(run.Test);
+        await DesignTokenTests.RunAsync(run.Test);
         await CouchTests.RunAsync(run.Test);
         await TrayMenuTests.RunAsync(run.Test);
         await SignInStartTests.RunAsync(run.Test);
