@@ -282,6 +282,8 @@ public partial class MainWindow
             // 0 to 9 (top row or numeric keypad): jump to 0 to 90 % of the title.
             case >= Key.D0 and <= Key.D9 or >= Key.NumPad0 and <= Key.NumPad9: if (!e.IsRepeat) SeekToTenth(e.Key >= Key.NumPad0 ? e.Key - Key.NumPad0 : e.Key - Key.D0); break;
             case Key.S: if (!SkipAvailable) return; if (!e.IsRepeat) Skip_Click(this, new()); e.Handled = true; return;
+            // Page Down and Page Up: the next chapter, the start of this one or the one before (PlaybackMarkers.ChapterJump).
+            case Key.PageDown or Key.PageUp: if (!_loaded || PlaybackMarkers.ChapterJump(_skips.Chapters, _session.Position, e.Key == Key.PageDown) is not { } chapter) return; if (!e.IsRepeat) SeekTo(chapter); e.Handled = true; return;
             case Key.N: if (!NextButton.IsEnabled) return; if (!e.IsRepeat) Next_Click(this, new()); e.Handled = true; return;
             case Key.P: if (!PreviousButton.IsEnabled || PreviousButton.Visibility != Visibility.Visible) return; if (!e.IsRepeat) Previous_Click(this, new()); e.Handled = true; return;
             case Key.E: if (!PlayerEpisodesButton.IsEnabled || PlayerEpisodesButton.Visibility != Visibility.Visible || _miniPlayer) return; if (!e.IsRepeat) Episodes_Click(this, new()); e.Handled = true; return;

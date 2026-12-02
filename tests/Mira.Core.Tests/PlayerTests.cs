@@ -288,7 +288,7 @@ internal static class PlayerTests
             var end = new SleepTimer(); end.Choose(0, start);
             Assert(end.AtEnd && end.Chosen == 0 && !end.Due(start.AddHours(5)), "At the end: no pause");
             end.Clear();
-            Assert(!end.AtEnd && end.Chosen is null && end.Status(start) is null && string.Join(",", SleepTimer.Choices) == "15,30,60", "Cleared");
+            Assert(!end.AtEnd && end.Chosen is null && end.Status(start) is null && string.Join(",", SleepTimer.Choices) == "15,30,60,90,120", "Cleared");
             return Task.CompletedTask;
         });
         await Test("Reprise un peu avant l’arrêt, sauf sous 30 s de visionnage, comme Mira web (tests/fixtures/resume.json)", () =>
@@ -1044,6 +1044,18 @@ internal static class PlayerTests
             Assert(PlaybackMarkers.Active(merged, 59.8) == server[0] && PlaybackMarkers.Active(merged, 149.5) is null && PlaybackMarkers.Active(merged, 700) is null, "Active passage boundaries changed");
             Assert(PlaybackMarkers.EndsPlayback(merged, guessed[1], 1420) && !PlaybackMarkers.EndsPlayback(merged, server[0], 1420), "Credits followed by a preview should lead to the next episode");
             Assert(PlaybackMarkers.Label(SkipKind.Intro, true, false) == "Passer l’opening" && PlaybackMarkers.Label(SkipKind.Outro, false, false) == "Passer le générique" && PlaybackMarkers.Label(SkipKind.Outro, true, true) == "Épisode suivant", "Skip labels changed");
+            return Task.CompletedTask;
+        });
+        await Test("Chapitres : Page suivante et Page précédente vont au début du chapitre suivant, du chapitre en cours ou du précédent", () =>
+        {
+            List<ChapterMark> marks = [new(0, "Opening"), new(90, "Part A"), new(700, "Part B"), new(1300, "Ending")];
+            Assert(PlaybackMarkers.ChapterJump(marks, 10, forward: true) == 90 && PlaybackMarkers.ChapterJump(marks, 89.8, forward: true) == 700, "Next chapter");
+            Assert(PlaybackMarkers.ChapterJump(marks, 1310, forward: true) is null, "None past the last");
+            Assert(PlaybackMarkers.ChapterJump(marks, 400, forward: false) == 90, "The start of the chapter playing");
+            Assert(PlaybackMarkers.ChapterJump(marks, 91, forward: false) == 0, "The one before, within 3 s of its start");
+            Assert(PlaybackMarkers.ChapterJump(marks, 1, forward: false) == 0, "The first: its start");
+            Assert(PlaybackMarkers.ChapterJump([new(30, "Part A")], 10, forward: false) == 0, "Before the first chapter: the start");
+            Assert(PlaybackMarkers.ChapterJump([], 10, forward: true) is null && PlaybackMarkers.ChapterJump([], 10, forward: false) is null, "No chapters");
             return Task.CompletedTask;
         });
         await Test("Chapitres : le même classement que Mira web (tests/fixtures/chapters.json)", () =>

@@ -42,6 +42,7 @@ public sealed partial class MainWindow
             (["C"], L("sous-titres", "subtitles")),
             (["F"], L("plein écran", "full screen")),
             (["S"], L("passer l’intro ou le générique", "skip the intro or credits")),
+            (["fn ↑", "fn ↓"], L("chapitre précédent, suivant", "previous, next chapter")),
             (["N"], L("épisode suivant", "next episode")),
             (["P"], L("épisode précédent", "previous episode")),
             (["E"], L("épisodes", "episodes")),

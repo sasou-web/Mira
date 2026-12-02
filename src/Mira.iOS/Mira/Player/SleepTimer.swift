@@ -2,10 +2,11 @@ import Foundation
 
 /// The sleep timer (« Minuterie »), as Mira web, Windows and Mac have it (sleep.js, SleepTimer.cs; cases shared in
 /// tests/fixtures/sleep.json): a pause after some minutes of the clock, or a stop at the end of the episode rather than
-/// the next one. Chosen on a title's page (Apple's player has no room for Mira's menus); it carries on into the next
+/// the next one. Chosen in the player's ⚙ menu, or on a title's page before playing; it carries on into the next
 /// episode, and goes once it has done its work or the player closes.
 struct SleepTimer: Equatable, Sendable {
-    static let minutes = [15, 30, 60]
+    /// 90 and 120 for a film, as SleepTimer.Choices of Core.
+    static let minutes = [15, 30, 60, 90, 120]
 
     enum Status: Equatable, Sendable {
         /// « Pause in 23 min »: the time left, as `duration` writes it.
