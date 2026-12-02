@@ -141,8 +141,12 @@ public sealed record MediaItem
     /// <summary>The leading actors, in the order Jellyfin credits them.</summary>
     [JsonIgnore] public string[] Cast => CastPeople.Select(x => x.Name).ToArray();
     [JsonIgnore] public string[] Directors => DirectorPeople.Select(x => x.Name).ToArray();
-    /// <summary>The same people with their Jellyfin id, to list their other titles.</summary>
-    [JsonIgnore] public PersonInfo[] CastPeople => Credited("Actor", 6);
+    /// <summary>
+    /// The same people with their Jellyfin id, to list their other titles: twelve, as the iPhone's title page
+    /// (Credits.of), the row scrolling sideways on Windows and the Mac.
+    /// </summary>
+    [JsonIgnore] public PersonInfo[] CastPeople => Credited("Actor", CastShown);
+    public const int CastShown = 12;
     [JsonIgnore] public PersonInfo[] DirectorPeople => Credited("Director", 3);
     private PersonInfo[] Credited(string type, int count) => People.Where(x => string.Equals(x.Type, type, StringComparison.OrdinalIgnoreCase))
         .Select(x => x with { Name = x.Name.Trim() }).Where(x => x.Name.Length > 0).DistinctBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).Take(count).ToArray();

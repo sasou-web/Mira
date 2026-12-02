@@ -680,6 +680,8 @@ internal static class LibraryTests
             };
             Assert(item.CastPeople.Select(x => (x.Id, x.Name)).SequenceEqual([("p1", "Jeanne Essai"), ((string?)null, "Sans Fiche")]) && item.Cast.SequenceEqual(["Jeanne Essai", "Sans Fiche"]), "Cast: names trimmed, one per name, ids kept");
             Assert(item.DirectorPeople.Single() is { Id: "d1", Name: "Réa Lisatrice" }, "Director");
+            var crowd = item with { People = [.. Enumerable.Range(1, 15).Select(i => new PersonInfo { Id = $"a{i}", Name = $"Acteur {i}", Type = "Actor" })] };
+            Assert(crowd.CastPeople.Length == 12 && crowd.CastPeople[^1].Id == "a12", "Cast: twelve, in Jellyfin's order, as the iPhone");
             var query = new CatalogQuery(Year: 2002, Sort: "title", PersonId: "p 1");
             Assert(query.Parameters.Contains("&personIds=p%201") && query.Parameters.Contains("&years=2002") && query.CacheKey != (query with { PersonId = null }).CacheKey, "Person filter: " + query.Parameters);
             Assert(!new CatalogQuery().Parameters.Contains("personIds"), "No person, no filter");
