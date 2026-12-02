@@ -196,7 +196,7 @@ public partial class MainWindow
         var geometry = Geometry.Parse(path); geometry.Freeze();
         var code = new Path { Data = geometry, Width = module * size, Height = module * size, Stretch = Stretch.Fill, Fill = Palette.Get("OnAccent"), SnapsToDevicePixels = true };
         RenderOptions.SetEdgeMode(code, EdgeMode.Aliased);
-        var frame = new Squircle { Background = Palette.Get("Text"), CornerRadius = new CornerRadius(10), Padding = new Thickness(10), Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Top, Child = code };
+        var frame = new Squircle { Background = Palette.Get("Text"), CornerRadius = Palette.Control, Padding = new Thickness(10), Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Top, Child = code };
         AutomationProperties.SetName(frame, L("QR code du lien du foyer", "Home link QR code"));
         return frame;
     }
@@ -385,7 +385,7 @@ public partial class MainWindow
     private DockPanel FamilyStep(int number, string text)
     {
         var line = new DockPanel { Margin = new Thickness(0, 16, 30, 0) };
-        var badge = new Squircle { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = Palette.Get("LineStrong"), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = number.ToString(Lang.Culture), FontSize = 11.5, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+        var badge = new Squircle { Width = 22, Height = 22, CornerRadius = Palette.Card, Background = Palette.Get("LineStrong"), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = number.ToString(Lang.Culture), FontSize = 11.5, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
         DockPanel.SetDock(badge, Dock.Left); line.Children.Add(badge);
         line.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
         return line;

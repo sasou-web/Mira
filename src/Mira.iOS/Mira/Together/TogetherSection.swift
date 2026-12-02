@@ -33,7 +33,7 @@ struct TogetherSection: View {
             }
             .frame(maxWidth: 420, alignment: .leading)
             .padding(16)
-            .background(Palette.surface, in: .rect(cornerRadius: 20, style: .continuous))
+            .background(Palette.surface, in: .rect(cornerRadius: Radius.sheet, style: .continuous))
             .task(id: app.playback) { await together.refresh() }
         }
     }
@@ -90,7 +90,7 @@ struct TogetherSheet: View {
                     .font(.title3.weight(.bold))
                     .foregroundStyle(Palette.onAccent)
                     .frame(width: 46, height: 46)
-                    .background(Palette.accent, in: .rect(cornerRadius: 14, style: .continuous))
+                    .background(Palette.accent, in: .rect(cornerRadius: Radius.menu, style: .continuous))
                     .accessibilityHidden(true)
                 Text("Watch together").font(MiraFont.section).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)

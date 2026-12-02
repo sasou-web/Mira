@@ -144,7 +144,7 @@ public sealed partial class SettingsPage
         }
         _toSettings.Click += (_, _) => { if (HelpTopic is not null) ShowSettingsSide(); };
         _toHelp.Click += (_, _) => { if (HelpTopic is null) ShowHelp("keys"); };
-        var switcher = new Border { Background = Ui.Brush("#161616"), CornerRadius = new CornerRadius(12), Padding = new Thickness(3), Child = _turn, Margin = new Thickness(0, 0, 0, 12) };
+        var switcher = new Border { Background = Ui.Brush("#161616"), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), Child = _turn, Margin = new Thickness(0, 0, 0, 12) };
 
         _search.TextChanged += (_, _) => Searched();
         _search.KeyDown += (_, e) =>
@@ -204,7 +204,7 @@ public sealed partial class SettingsPage
         Grid.SetColumn(body, 1); inside.Children.Add(body);
         _window.Child = inside;
         _window.Background = Ui.Surface; _window.BorderBrush = Ui.Line; _window.BorderThickness = new Thickness(1);
-        _window.CornerRadius = new CornerRadius(20); _window.ClipToBounds = true;
+        _window.CornerRadius = Ui.RadiusSheet; _window.ClipToBounds = true;
         _window.MaxWidth = 1180; _window.MaxHeight = 840;
         _window.Margin = new Thickness(44, Math.Max(52, shell.TitleBarInset + 22), 44, 36);
 
@@ -277,7 +277,7 @@ public sealed partial class SettingsPage
         Avalonia.Automation.AutomationProperties.SetName(content, text);
         return new()
         {
-            MinWidth = 26, Height = 24, Padding = new Thickness(7, 0), CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center,
+            MinWidth = 26, Height = 24, Padding = new Thickness(7, 0), CornerRadius = Ui.RadiusSmall, VerticalAlignment = VerticalAlignment.Center,
             Background = Ui.Raised, BorderBrush = Ui.TrackPill, BorderThickness = new Thickness(1), Child = content,
         };
     }

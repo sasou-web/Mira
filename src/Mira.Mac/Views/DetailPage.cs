@@ -1110,7 +1110,7 @@ public sealed partial class DetailPage : Page
     // An episode the library lacks: no picture to play, its name and its day (the next to come out, or one of an opened run).
     private StackPanel HollowTile(MediaItem episode, DateOnly today)
     {
-        var picture = new Border { CornerRadius = new CornerRadius(10), Background = Ui.OnAccent, BorderBrush = ShelfBorder, BorderThickness = new Thickness(1), Child = new Icon("calendar", 26) { Foreground = Ui.Faint } };
+        var picture = new Border { CornerRadius = Ui.RadiusControl, Background = Ui.OnAccent, BorderBrush = ShelfBorder, BorderThickness = new Thickness(1), Child = new Icon("calendar", 26) { Foreground = Ui.Faint } };
         var (_, when) = EpisodeShelf.Entry(episode, today);
         var tile = new StackPanel { Background = Brushes.Transparent, [SlidingText.ZoneProperty] = true, Children = { picture, TileTitle(episode, EpisodeShelf.Name(episode), Ui.TextTertiary), new TextBlock { Text = when, FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 } } };
         Avalonia.Automation.AutomationProperties.SetName(tile, $"{EpisodeShelf.Code([episode])} {EpisodeShelf.Name(episode)}, {when}");
@@ -1134,7 +1134,7 @@ public sealed partial class DetailPage : Page
         // « Télécharger É6–9 » (DetailPage.Missing): its part above « Voir », its progress bar along the tile's foot.
         var inside = new Grid { Children = { copy } };
         if (MissingTilePart(line) is var (part, bar)) { show.Margin = new Thickness(0, 8, 0, 0); if (copy.Children.Contains(show)) copy.Children.Insert(copy.Children.IndexOf(show), part); else copy.Children.Add(part); inside.Children.Add(bar); }
-        var picture = new Border { CornerRadius = new CornerRadius(10), BorderBrush = ShelfBorder, BorderThickness = new Thickness(1), ClipToBounds = true, Child = inside };
+        var picture = new Border { CornerRadius = Ui.RadiusControl, BorderBrush = ShelfBorder, BorderThickness = new Thickness(1), ClipToBounds = true, Child = inside };
         var button = new Button { Content = picture, Classes = { "card" }, VerticalContentAlignment = VerticalAlignment.Top };
         var text = line.Kind == ShelfKind.Later ? EpisodeShelf.LaterText(line.Episodes, today) : EpisodeShelf.MissingText(line.Episodes, today);
         // A single episode: its name is said too, as it shows on the tile.
@@ -1159,7 +1159,7 @@ public sealed partial class DetailPage : Page
         grid.Children.Add(new Icon("calendar", 26) { Margin = new Thickness(0, 2, 18, 0), VerticalAlignment = VerticalAlignment.Top, Foreground = Ui.Faint });
         Grid.SetColumn(copy, 1); grid.Children.Add(copy);
         if (MissingSeasonPart(season, run) is { } get) { Grid.SetColumn(get, 2); grid.Children.Add(get); }
-        return new Border { Child = grid, BorderBrush = ShelfBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(22), Margin = new Thickness(0, 0, 0, EpisodeTiles.RowGap) };
+        return new Border { Child = grid, BorderBrush = ShelfBorder, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusControl, Padding = new Thickness(22), Margin = new Thickness(0, 0, 0, EpisodeTiles.RowGap) };
     }
     /// <summary>
     /// The seasons as pills under the heading, each by its whole name; a click shows that one (the hidden list stays the
@@ -1286,7 +1286,7 @@ public sealed partial class DetailPage : Page
             still.Children.Add(bar);
         }
         if (episode.UserData.Played)
-            still.Children.Add(new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = Ui.Brush("#A0000000"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 8, 0), Child = new Icon("check", 13) { Foreground = Brushes.White } });
+            still.Children.Add(new Border { Width = 22, Height = 22, CornerRadius = Ui.RadiusCard, Background = Ui.Brush("#A0000000"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 8, 0), Child = new Icon("check", 13) { Foreground = Brushes.White } });
         // Play: always on the one to watch, white as the page's Lecture; on the others, dark, under the pointer.
         var play = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(23), Background = isNext ? Ui.Ink : Ui.SheetScrim, Child = new Icon("play", 20) { Foreground = isNext ? Ui.OnAccent : Brushes.White, Margin = new Thickness(3, 0, 0, 0) }, Opacity = isNext ? 1 : 0, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         still.Children.Add(play);
@@ -1294,14 +1294,14 @@ public sealed partial class DetailPage : Page
         {
             still.Children.Add(new Border
             {
-                CornerRadius = new CornerRadius(6), Background = Ui.Ink, Padding = new Thickness(9, 3), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 10, 0, 0),
+                CornerRadius = Ui.RadiusSmall, Background = Ui.Ink, Padding = new Thickness(9, 3), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 10, 0, 0),
                 Child = new TextBlock { Text = EpisodeTiles.UpNext, FontSize = 11, FontWeight = FontWeight.ExtraBold, Foreground = Ui.OnAccent }
             });
         }
         // The posters' light ring under the pointer (Cards.Hover), the one to watch included: no frame of its own, so the two never look alike.
         var ring = Cards.Ring(10);
         still.Children.Add(ring);
-        var picture = new Border { CornerRadius = new CornerRadius(10), ClipToBounds = true, Child = still };
+        var picture = new Border { CornerRadius = Ui.RadiusControl, ClipToBounds = true, Child = still };
         var root = new StackPanel { Background = Brushes.Transparent, Children = { picture, TileTitle(episode, episode.Name) } };
         long? size = _episodeSizes is { } sizes && sizes.TryGetValue(episode.Id, out var known) ? known : null;
         var meta = new TextBlock { Text = EpisodeTiles.Meta(episode, EpisodeCalendar.Today(), size), FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };

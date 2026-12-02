@@ -51,7 +51,7 @@ public sealed partial class SettingsPage
         // The preview on the left, the style and the card's switches on the right.
         var preview = Ui.Column(0, new TextBlock { Text = L("APERÇU · CE QUE VOIENT TES AMIS", "PREVIEW · WHAT FRIENDS SEE"), FontSize = 11, FontWeight = FontWeight.Bold, LetterSpacing = .6, Foreground = Ui.Faint, Margin = new Thickness(2, 0, 0, 10) }, _discordTabs, _discordCard);
         _discordCard.Margin = new Thickness(0, 12, 0, 0);
-        var left = Ui.Column(8, new Border { Background = Ui.SheetRow, CornerRadius = new CornerRadius(11), Padding = new Thickness(14), Child = preview },
+        var left = Ui.Column(8, new Border { Background = Ui.SheetRow, CornerRadius = Ui.RadiusCard, Padding = new Thickness(14), Child = preview },
             Description(L("Seules les autres personnes voient les boutons : c’est Discord qui les montre, pas Mira.", "Only other people see the buttons. Discord shows them, not Mira."), 0));
         var styles = new UniformGrid { Columns = 3 };
         foreach (var style in DiscordStyle.All)
@@ -143,7 +143,7 @@ public sealed partial class SettingsPage
         var row = new DockPanel();
         DockPanel.SetDock(right, Dock.Right); row.Children.Add(right);
         row.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        return new Border { Background = Ui.SheetRow, CornerRadius = new CornerRadius(11), Padding = new Thickness(16, 9), Child = row, Classes = { "setting" } };
+        return new Border { Background = Ui.SheetRow, CornerRadius = Ui.RadiusCard, Padding = new Thickness(16, 9), Child = row, Classes = { "setting" } };
     }
 
     private ToggleSwitch DiscordSwitch(string name, Func<bool> read, Action<bool> write)
@@ -184,7 +184,7 @@ public sealed partial class SettingsPage
             };
             chips.Add(chip); track.Add(chip, DiscordShow.Normal(read()) == way);
         }
-        return new Border { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Child = track };
+        return new Border { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Child = track };
     }
 
     /// <summary>The section as things stand now: the line under the switch, the styles, the libraries, the preview.</summary>
@@ -274,7 +274,7 @@ public sealed partial class SettingsPage
                 chips.Add(chip); track.Add(chip, tab == _discordTab);
             }
             _discordTabs.Children.Clear();
-            _discordTabs.Children.Add(new Border { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(3), Child = track });
+            _discordTabs.Children.Add(new Border { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), Child = track });
         }
         DrawDiscordCard();
     }
@@ -304,7 +304,7 @@ public sealed partial class SettingsPage
             var kind = card.SmallImage == DiscordPresence.PauseSign ? "pause" : card.SmallImage == DiscordPresence.PlaySign ? "play" : "mark";
             var badge = new Border
             {
-                Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = Ui.Black, BorderBrush = Ui.Raised, BorderThickness = new Thickness(2),
+                Width = 24, Height = 24, CornerRadius = Ui.RadiusCard, Background = Ui.Black, BorderBrush = Ui.Raised, BorderThickness = new Thickness(2),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
                 Child = new Icon(kind, 12) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };

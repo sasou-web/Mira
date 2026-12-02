@@ -209,7 +209,7 @@ public sealed partial class FamilySection
         var module = Math.Max(2, Math.Round(132.0 / size));
         var code = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(path), Fill = Ui.Black, Stretch = Stretch.Uniform, Width = module * size, Height = module * size };
         RenderOptions.SetEdgeMode(code, EdgeMode.Aliased);
-        var frame = new Border { Background = Ui.Ink, CornerRadius = new CornerRadius(10), Padding = new Thickness(10), Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Top, Child = code };
+        var frame = new Border { Background = Ui.Ink, CornerRadius = Ui.RadiusControl, Padding = new Thickness(10), Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Top, Child = code };
         Avalonia.Automation.AutomationProperties.SetName(frame, L("QR code du lien du foyer", "Home link QR code"));
         return frame;
     }
@@ -349,7 +349,7 @@ public sealed partial class FamilySection
         var line = new DockPanel { Margin = new Thickness(0, 16, 30, 0) };
         var badge = new Border
         {
-            Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = Ui.LineStrong, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top,
+            Width = 22, Height = 22, CornerRadius = Ui.RadiusCard, Background = Ui.LineStrong, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top,
             Child = new TextBlock { Text = number.ToString(Lang.Culture), FontSize = 11.5, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
         DockPanel.SetDock(badge, Dock.Left); line.Children.Add(badge);

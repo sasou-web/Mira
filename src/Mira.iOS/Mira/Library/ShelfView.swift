@@ -383,7 +383,7 @@ struct NumberedPoster: View {
                             .foregroundStyle(Palette.onAccent)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 4)
-                            .background(Palette.accent, in: .rect(cornerRadius: 6))
+                            .background(Palette.accent, in: .rect(cornerRadius: Radius.small))
                             .padding(7)
                     }
                 }
@@ -409,8 +409,8 @@ struct NumberedPoster: View {
                 .overlay(alignment: .bottom) {
                     if progress > 0, progress < 1 { ProgressLine(value: progress).padding(8) }
                 }
-                .clipShape(.rect(cornerRadius: 12, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.06)) }
+                .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(.white.opacity(0.06)) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: "\(number)  \(name)").font(MiraFont.subheadline).foregroundStyle(Palette.ink).lineLimit(2)
                 Text(verbatim: line).font(MiraFont.footnote).foregroundStyle(Palette.muted).lineLimit(1)
@@ -458,8 +458,8 @@ struct ShelfCard: View {
                     .overlay(alignment: .bottom) {
                         if share > 0, share < 1 { ProgressLine(value: share).padding(8) }
                     }
-                    .clipShape(.rect(cornerRadius: 12, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.06)) }
+                    .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(.white.opacity(0.06)) }
             }
             .padding(.top, 10)
             VStack(alignment: .leading, spacing: 2) {
@@ -476,9 +476,9 @@ struct ShelfCard: View {
 
     /// An edge of the posters under its own, higher and narrower the further back.
     private func edge(_ depth: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
+        RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
             .fill(depth == 1 ? Palette.raised : Palette.surface)
-            .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08)) }
+            .overlay { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(.white.opacity(0.08)) }
             .frame(width: width - 12 * depth, height: width * 3 / 2)
             .offset(y: -5 * depth)
             .accessibilityHidden(true)

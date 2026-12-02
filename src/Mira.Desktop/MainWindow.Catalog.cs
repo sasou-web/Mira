@@ -279,7 +279,7 @@ public partial class MainWindow
             content.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
             content.Children.Add(new Views.Icon { Kind = "close", Width = 11, Height = 11, Margin = new Thickness(9, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Get("Muted") });
             var chip = new Button { Content = content, Tag = box.SelectedItem, Style = (Style)FindResource("Quiet"), Padding = new Thickness(14, 6, 11, 6), Margin = new Thickness(0, 2, 8, 2), FontSize = 13 };
-            Motion.SetRadius(chip, new CornerRadius(16));
+            Motion.SetRadius(chip, Palette.Popover);
             System.Windows.Automation.AutomationProperties.SetName(chip, L($"Retirer le filtre {label}", $"Remove the {label} filter"));
             chip.Click += (_, _) => box.SelectedIndex = 0;
             ActiveFilters.Children.Add(chip);

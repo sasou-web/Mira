@@ -216,10 +216,10 @@ private struct PinPage: View {
                         .accessibilityIdentifier("family.pin")
                     HStack(spacing: 12) {
                         ForEach(0..<4, id: \.self) { index in
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                                 .fill(Palette.raised)
                                 .overlay {
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                                         .strokeBorder(index == pin.count && focused ? Palette.warning : Palette.line, lineWidth: index == pin.count && focused ? 1.5 : 1)
                                 }
                                 .overlay {
@@ -301,8 +301,8 @@ private struct JoinPage: View {
                     Spacer(minLength: 0)
                 }
                 .padding(14)
-                .background(Palette.surface, in: .rect(cornerRadius: 16, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line) }
+                .background(Palette.surface, in: .rect(cornerRadius: Radius.popover, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: Radius.popover, style: .continuous).strokeBorder(Palette.line) }
                 .accessibilityElement(children: .combine)
 
                 VStack(alignment: .leading, spacing: 8) {

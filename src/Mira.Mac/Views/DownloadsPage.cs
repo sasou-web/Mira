@@ -141,7 +141,7 @@ public sealed partial class DownloadsPage : Page
     private static Icon Chevron() => new("next", 14) { Foreground = Ui.Faint, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private static TextBlock Title18(string text) => new() { Text = text, FontSize = 18, FontWeight = FontWeight.SemiBold };
     private static TextBlock Caption(string text) => new() { Text = text, FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
-    private static Border Card(Control child, double padding = 5) => new() { Background = Surface, CornerRadius = new CornerRadius(16), Padding = new Thickness(padding), Child = child };
+    private static Border Card(Control child, double padding = 5) => new() { Background = Surface, CornerRadius = Ui.RadiusPopover, Padding = new Thickness(padding), Child = child };
 
     public DownloadsPage(MainWindow shell, MediaItem? upgrade = null) : base(shell)
     {
@@ -150,7 +150,7 @@ public sealed partial class DownloadsPage : Page
         // —— Header: the page, where the PC stands; the PC, its free space and its pill ——
         var pill = new Border
         {
-            Background = Ui.Raised, CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 6), VerticalAlignment = VerticalAlignment.Center,
+            Background = Ui.Raised, CornerRadius = Ui.RadiusMenu, Padding = new Thickness(12, 6), VerticalAlignment = VerticalAlignment.Center,
             Child = Ui.Row(8, _pillDot, _pillText)
         };
         _place = Ui.Row(0, new Icon("server", 16) { Foreground = Ui.Faint, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center }, _placeName, _freeRule, _freeText);
@@ -191,7 +191,7 @@ public sealed partial class DownloadsPage : Page
         Grid.SetColumn(_searchRule, 2); _searchRow.Children.Add(_searchRule);
         Grid.SetColumn(_magnetButton, 3); _searchRow.Children.Add(_magnetButton);
         _add = Ui.IconButton("plus", L("Coller un lien magnet", "Paste a magnet link"), () => _ = PasteLinkAsync(), "icon", 19);
-        _add.Width = _add.Height = 48; _add.Background = Ui.Raised; _add.CornerRadius = new CornerRadius(12); _add.Margin = new Thickness(10, 0, 0, 0); _add.IsVisible = false;
+        _add.Width = _add.Height = 48; _add.Background = Ui.Raised; _add.CornerRadius = Ui.RadiusCard; _add.Margin = new Thickness(10, 0, 0, 0); _add.IsVisible = false;
         Grid.SetColumn(_add, 3); _searchRow.Children.Add(_add);
         // On one line (a small window), the line under the title shows only when it says something new.
         _subtitle.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty) ShowSubtitle(); };
@@ -212,7 +212,7 @@ public sealed partial class DownloadsPage : Page
         Grid.SetColumn(close, 2); magnetRow.Children.Add(close);
         _magnetPanel = new Border
         {
-            Background = Surface, CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 14), Margin = new Thickness(0, 12, 0, 0), IsVisible = false,
+            Background = Surface, CornerRadius = Ui.RadiusControl, Padding = new Thickness(16, 14), Margin = new Thickness(0, 12, 0, 0), IsVisible = false,
             Child = Ui.Column(0,
                 new TextBlock { Text = L("Coller un lien magnet", "Paste a magnet link"), FontSize = 14, FontWeight = FontWeight.SemiBold },
                 new TextBlock { Text = L("Le lien d’un site que tu connais : TorLink le télécharge sur le PC serveur, puis Mira le range dans ta bibliothèque.", "A link from a site you know: TorLink downloads it on the server PC, then Mira adds it to your library."), FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) },
@@ -224,7 +224,7 @@ public sealed partial class DownloadsPage : Page
         var upgradeHead = new DockPanel();
         DockPanel.SetDock(endUpgrade, Dock.Right); upgradeHead.Children.Add(endUpgrade);
         upgradeHead.Children.Add(Ui.Row(10, new Icon("sparkle", 18) { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0) }, Ui.Column(0, _upgradeTitle, _upgradeLine)));
-        _upgradeBanner = new Border { Background = Surface, CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 14, 10, 14), Margin = new Thickness(0, 0, 0, 14), IsVisible = false, Child = upgradeHead };
+        _upgradeBanner = new Border { Background = Surface, CornerRadius = Ui.RadiusControl, Padding = new Thickness(16, 14, 10, 14), Margin = new Thickness(0, 0, 0, 14), IsVisible = false, Child = upgradeHead };
         var top = Ui.Column(0, _upgradeBanner, _searchRow, _magnetPanel);
 
         // —— At rest: the queue, then the series followed and the titles placed side by side ——
@@ -318,7 +318,7 @@ public sealed partial class DownloadsPage : Page
         dock.Children.Add(line);
         var button = new Button
         {
-            Classes = { "quiet" }, Background = Surface, CornerRadius = new CornerRadius(16), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Classes = { "quiet" }, Background = Surface, CornerRadius = Ui.RadiusPopover, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(18, 0, 16, 0), Height = 52, Margin = new Thickness(0, 10, 0, 0), IsVisible = false, Content = dock
         };
         AutomationProperties.SetName(button, title);
@@ -648,7 +648,7 @@ public sealed partial class DownloadsPage : Page
     }
     private static Border FollowedTag(string text) => new()
     {
-        CornerRadius = new CornerRadius(6), Background = Ui.Raised, Padding = new Thickness(7, 2), Margin = new Thickness(9, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+        CornerRadius = Ui.RadiusSmall, Background = Ui.Raised, Padding = new Thickness(7, 2), Margin = new Thickness(9, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
         Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.TextSecondary }
     };
 
@@ -677,7 +677,7 @@ public sealed partial class DownloadsPage : Page
     {
         var button = new Button
         {
-            Classes = { "quiet" }, Width = 34, Height = 34, Padding = new Thickness(0), CornerRadius = new CornerRadius(10), Foreground = Ui.TextSecondary,
+            Classes = { "quiet" }, Width = 34, Height = 34, Padding = new Thickness(0), CornerRadius = Ui.RadiusControl, Foreground = Ui.TextSecondary,
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Content = new Icon(icon, 16)
         };
         ToolTip.SetTip(button, name);
@@ -1182,7 +1182,7 @@ public sealed partial class DownloadsPage : Page
         {
             var episode = new Border
             {
-                CornerRadius = new CornerRadius(6), Background = Ui.Raised, Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                CornerRadius = Ui.RadiusSmall, Background = Ui.Raised, Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock { Text = group.Label, FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = Secondary }
             };
             DockPanel.SetDock(episode, Dock.Right); name.Children.Add(episode);
@@ -1222,7 +1222,7 @@ public sealed partial class DownloadsPage : Page
         }
         panel.Children.Add(ReleaseView(searchId, group.Best, best: !ReleaseRanking.Dead(group.Best), more: toggle));
         if (others is not null) panel.Children.Add(others);
-        var card = SlidingText.Zone(new Border { Background = Surface, CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 11, 14, 11), Margin = new Thickness(0, 0, 0, 8), Child = panel });
+        var card = SlidingText.Zone(new Border { Background = Surface, CornerRadius = Ui.RadiusCard, Padding = new Thickness(16, 11, 14, 11), Margin = new Thickness(0, 0, 0, 8), Child = panel });
         AutomationProperties.SetName(card, string.Join(" · ", new[] { group.Title, group.Label, RemoteLines.KindLabel(group.Category) }.Where(x => x.Length > 0)));
         return card;
     }

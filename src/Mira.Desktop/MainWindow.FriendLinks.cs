@@ -58,7 +58,7 @@ public partial class MainWindow
         var geometry = Geometry.Parse(path); geometry.Freeze();
         var code = new Path { Data = geometry, Width = module * size, Height = module * size, Stretch = Stretch.Uniform, Fill = Palette.Get("Bg"), SnapsToDevicePixels = true };
         RenderOptions.SetEdgeMode(code, EdgeMode.Aliased);
-        var qr = new Border { Background = Palette.Get("Text"), CornerRadius = new CornerRadius(10), Padding = new Thickness(8), Child = code, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0) };
+        var qr = new Border { Background = Palette.Get("Text"), CornerRadius = Palette.Control, Padding = new Thickness(8), Child = code, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0) };
         AutomationProperties.SetName(qr, L("QR code du lien, à scanner avec un téléphone", "QR code of the link, to scan with a phone"));
         var stack = new StackPanel();
         stack.Children.Add(qr);

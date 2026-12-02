@@ -223,7 +223,7 @@ public sealed partial class SettingsPage : Page
         var module = Math.Max(3, Math.Round(136.0 / size));
         var code = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(path), Fill = Ui.Black, Stretch = Stretch.Uniform, Width = module * size, Height = module * size };
         RenderOptions.SetEdgeMode(code, EdgeMode.Aliased);
-        var qr = new Border { Background = Ui.Ink, CornerRadius = new CornerRadius(10), Padding = new Thickness(10), Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Top, Child = code };
+        var qr = new Border { Background = Ui.Ink, CornerRadius = Ui.RadiusControl, Padding = new Thickness(10), Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Top, Child = code };
         Avalonia.Automation.AutomationProperties.SetName(qr, L("QR code à scanner avec l’iPhone", "QR code to scan with the iPhone"));
         var text = Ui.Column(0, CardTitle(L("Mira sur ton iPhone", "Mira on your iPhone")),
             Description(L("Scanne ce code avec l’appareil photo de l’iPhone : une fois Mira installé, il s’ouvre avec ton serveur déjà rempli, il ne reste que ton compte. Le code ne contient que l’adresse, ni compte ni mot de passe.",
@@ -463,7 +463,7 @@ public sealed partial class SettingsPage : Page
     }
     /// <summary>A setting's card, as Windows' <c>SettingRow</c>: the surface, rounded by 7, 22 by 21 inside.</summary>
     /// <summary>A setting's card, a shade lighter than the window it sits in, as on Windows; found by the search by its class.</summary>
-    private static Border Card(Control child) => new() { Background = Ui.SheetRow, CornerRadius = new CornerRadius(11), Padding = new Thickness(22, 21), Child = child, Classes = { "setting" } };
+    private static Border Card(Control child) => new() { Background = Ui.SheetRow, CornerRadius = Ui.RadiusCard, Padding = new Thickness(22, 21), Child = child, Classes = { "setting" } };
     /// <summary>A card's title, as Windows': the window's size, semibold.</summary>
     private static TextBlock CardTitle(string text) => new() { Text = text, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     /// <summary>What a setting does, as Windows' <c>SettingDescription</c>: one quiet line under its title.</summary>

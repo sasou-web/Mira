@@ -115,13 +115,13 @@ struct HomeGuideView: View {
         .tint(Palette.accent)
         SecureField(HomeGuide.secretBox, text: $secret)
             .textInputAutocapitalization(.never).autocorrectionDisabled()
-            .padding(10).background(RoundedRectangle(cornerRadius: 10).fill(Palette.surface))
+            .padding(10).background(RoundedRectangle(cornerRadius: Radius.control).fill(Palette.surface))
             .accessibilityIdentifier("home.guide.secret")
         if needsId {
             Text(verbatim: HomeGuide.idNeeded).font(MiraFont.footnote).foregroundStyle(Palette.muted)
             TextField(HomeGuide.idBox, text: $clientId)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(10).background(RoundedRectangle(cornerRadius: 10).fill(Palette.surface))
+                .padding(10).background(RoundedRectangle(cornerRadius: Radius.control).fill(Palette.surface))
         }
     }
 
@@ -170,8 +170,8 @@ struct HomeGuideView: View {
             more()
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(danger ? Palette.danger.opacity(0.6) : Palette.line))
+        .background(RoundedRectangle(cornerRadius: Radius.menu).fill(Palette.surface))
+        .overlay(RoundedRectangle(cornerRadius: Radius.menu).stroke(danger ? Palette.danger.opacity(0.6) : Palette.line))
     }
 
     // MARK: The drawing
@@ -180,12 +180,12 @@ struct HomeGuideView: View {
         let (address, lines) = HomeGuide.drawing(step)
         return VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: address).font(MiraFont.regular(11, .caption2)).foregroundStyle(Palette.muted).lineLimit(1).truncationMode(.middle)
-                .padding(.horizontal, 10).padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 6).fill(Palette.raised2))
+                .padding(.horizontal, 10).padding(.vertical, 4).background(RoundedRectangle(cornerRadius: Radius.small).fill(Palette.raised2))
             ForEach(lines) { line in sketchLine(line).opacity(line.dim ? 0.45 : 1) }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Palette.line))
+        .background(RoundedRectangle(cornerRadius: Radius.menu).fill(Palette.surface))
+        .overlay(RoundedRectangle(cornerRadius: Radius.menu).stroke(Palette.line))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("Drawing of Tailscale’s page"))
     }
@@ -197,7 +197,7 @@ struct HomeGuideView: View {
                 Text(verbatim: line.label).font(MiraFont.footnote).foregroundStyle(Palette.ink)
             case .button:
                 Text(verbatim: line.label).font(MiraFont.footnote).foregroundStyle(Palette.onAccent)
-                    .padding(.horizontal, 10).padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 6).fill(Palette.ink))
+                    .padding(.horizontal, 10).padding(.vertical, 4).background(RoundedRectangle(cornerRadius: Radius.small).fill(Palette.ink))
             case .field:
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: line.label).font(MiraFont.regular(11, .caption2)).foregroundStyle(Palette.muted)

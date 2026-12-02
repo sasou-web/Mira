@@ -461,7 +461,7 @@ public partial class MainWindow
         var done = step.Mark == PhoneSetup.Mark.Done;
         var badge = new Border
         {
-            Width = 24, Height = 24, CornerRadius = new CornerRadius(12), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 14, 0),
+            Width = 24, Height = 24, CornerRadius = Palette.Card, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 14, 0),
             Background = done ? Palette.Get("Success") : Brushes.Transparent, BorderThickness = new Thickness(done ? 0 : 1.5),
             BorderBrush = Palette.Get(step.Mark == PhoneSetup.Mark.ToDo ? "TextBody" : "LineStrong"),
             Child = step.Mark switch

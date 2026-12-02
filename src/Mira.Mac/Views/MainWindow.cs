@@ -111,7 +111,7 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _toastText = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, LineHeight = 20, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _toastAction = new() { Classes = { "primary" }, Padding = new Thickness(16, 8), Margin = new Thickness(8, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly Icon _toastIcon = new("info", 21);
-    private readonly Border _toastTile = new() { Width = 40, Height = 40, CornerRadius = new CornerRadius(12), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 13, 0) };
+    private readonly Border _toastTile = new() { Width = 40, Height = 40, CornerRadius = Ui.RadiusCard, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 13, 0) };
     private readonly Border _toastTime = new() { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, Background = Ui.LineStrong, RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative), IsHitTestVisible = false };
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(6) };
     /// <summary>Jellyfin's change notifications come in bursts (a scan, a playback elsewhere): one refresh after the last.</summary>
@@ -271,7 +271,7 @@ public sealed partial class MainWindow : Window
         // The avatar is a button, as Windows' (its « Ton compte »): Réglages on « Compte et serveur », where the account,
         // its server and « Se déconnecter » are.
         _accountRail.Classes.Add("rail");
-        _accountRail.Content = new Grid { Width = 29, Height = 29, Children = { new Border { CornerRadius = new CornerRadius(10), Background = Ui.LineStrong, Child = _avatar }, _avatarPhoto } };
+        _accountRail.Content = new Grid { Width = 29, Height = 29, Children = { new Border { CornerRadius = Ui.RadiusControl, Background = Ui.LineStrong, Child = _avatar }, _avatarPhoto } };
         ToolTip.SetTip(_accountRail, L("Compte Jellyfin", "Jellyfin account"));
         Avalonia.Automation.AutomationProperties.SetName(_accountRail, L("Compte Jellyfin", "Jellyfin account"));
         // In a home, its profiles first (MainWindow.Family.cs): the quick switch of C.
@@ -308,7 +308,7 @@ public sealed partial class MainWindow : Window
         var card = new Grid(); card.Children.Add(row); card.Children.Add(_toastTime);
         var toast = new Border
         {
-            Background = Ui.Brush("#F21B1B1B"), BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), ClipToBounds = true,
+            Background = Ui.Brush("#F21B1B1B"), BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusPopover, ClipToBounds = true,
             Margin = new Thickness(0, 0, 0, 28), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
             Child = card, IsVisible = false, Opacity = 0, MinWidth = 380, MaxWidth = 580, MinHeight = 64,
             Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }]

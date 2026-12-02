@@ -43,8 +43,8 @@ struct FriendView: View {
                             Spacer(minLength: 0)
                         }
                         .padding(14)
-                        .background(Palette.surface, in: .rect(cornerRadius: 16, style: .continuous))
-                        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line) }
+                        .background(Palette.surface, in: .rect(cornerRadius: Radius.popover, style: .continuous))
+                        .overlay { RoundedRectangle(cornerRadius: Radius.popover, style: .continuous).strokeBorder(Palette.line) }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("friend.visible")
                     }

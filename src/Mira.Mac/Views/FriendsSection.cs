@@ -129,7 +129,7 @@ public sealed class FriendsSection
         var steps = new StackPanel();
         var guide = new Guide { Name = friend.Name, FriendId = friend.Id, Password = password, Codes = codes, Shared = shared, Home = home, Away = away, Here = here, Steps = steps, Status = _status };
         _guide = guide;
-        var card = new Border { Background = Ui.Inset, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(18, 16, 18, 8) };
+        var card = new Border { Background = Ui.Inset, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(18, 16, 18, 8) };
         card.Child = Ui.Column(0, Ui.Heading(FriendReach.Question(friend.Name), 15, 3), WhereSwitch(guide, out _where), steps);
         _body.Children.Add(card);
         _party.IsVisible = false;
@@ -163,7 +163,7 @@ public sealed class FriendsSection
             };
             chips.Add(chip); track.Add(chip, elsewhere == guide.Elsewhere);
         }
-        return new Border { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 8), Child = track };
+        return new Border { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 8), Child = track };
     }
 
     /// <summary>
@@ -216,7 +216,7 @@ public sealed class FriendsSection
             Away = server is null ? null : FriendReach.AwayAddress(server, here, here ? LocalNetwork.ThisPcOnTailnet() : null),
         };
         _helpGuide = guide;
-        var card = new Border { Background = Ui.Inset, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(18, 16, 18, 8) };
+        var card = new Border { Background = Ui.Inset, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(18, 16, 18, 8) };
         card.Child = Ui.Column(0, Ui.Heading(FriendReach.Capital(FriendReach.Question(FriendReach.AFriend)), 15, 2), WhereSwitch(guide, out _), steps, status);
         Render(guide);
         if (session is not null) _ = HelpAdminAsync(session, guide);
@@ -428,7 +428,7 @@ public sealed class FriendsSection
         var module = Math.Max(2, Math.Round(120.0 / size));
         var code = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(path), Fill = Ui.Black, Stretch = Stretch.Uniform, Width = module * size, Height = module * size };
         RenderOptions.SetEdgeMode(code, EdgeMode.Aliased);
-        var frame = new Border { Background = Ui.Ink, CornerRadius = new CornerRadius(10), Padding = new Thickness(8), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Child = code };
+        var frame = new Border { Background = Ui.Ink, CornerRadius = Ui.RadiusControl, Padding = new Thickness(8), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Child = code };
         Avalonia.Automation.AutomationProperties.SetName(frame, L("QR code du lien, à scanner avec un téléphone", "QR code of the link, to scan with a phone"));
         var again = Ui.Action(FriendText.NewLink, "refresh", "quiet", () => { guide.Link = null; _ = MakeLinkAsync(guide); });
         again.HorizontalAlignment = HorizontalAlignment.Left;
@@ -494,7 +494,7 @@ public sealed class FriendsSection
             foreach (var device in devices) stack.Children.Add(DeviceLine(device, now));
             if (waiting is not null)
                 stack.Children.Add(Line(Ui.Action(FriendText.Cancel, "close", "quiet", () => _ = CancelAsync(waiting)), new TextBlock { Text = FriendText.Waiting(name), FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center }));
-            _lines.Children.Add(new Border { Background = Ui.Inset, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(16, 12), Child = stack });
+            _lines.Children.Add(new Border { Background = Ui.Inset, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(16, 12), Child = stack });
         }
     }
     private static DockPanel Line(Control action, Control text, Control? second = null)

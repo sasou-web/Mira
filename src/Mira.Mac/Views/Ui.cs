@@ -18,6 +18,9 @@ namespace Mira.Mac.Views;
 /// <summary>Small builders for the interface, written in code like the Windows app's dynamic parts.</summary>
 public static class Ui
 {
+    /// <summary>Mira's radii, the names and values of Windows' Cinema.xaml (tests/fixtures/design-tokens.json): a field or a key,
+    /// a button, a card or a poster, a menu, a popover, a sheet or a window. First, so every other field may use them.</summary>
+    public static readonly CornerRadius RadiusSmall = new(6), RadiusControl = new(10), RadiusCard = new(12), RadiusMenu = new(14), RadiusPopover = new(16), RadiusSheet = new(20);
     public static readonly IBrush Muted = Brush("#A3A3A3"), Faint = Brush("#8C8C8C"), Ink = Brush("#F5F5F5"), Raised = Brush("#1C1C1C"), TextTertiary = Brush("#B9B9B9");
     /// <summary>Glyphs beside a field (the search magnifier), as Windows' Dim: never text, under 4.5:1.</summary>
     public static readonly IBrush Dim = Brush("#757575");
@@ -147,7 +150,7 @@ public static class Ui
     public static Border Tag(string text) => new()
     {
         // As Windows' (MainWindow.AddPill): a grey wash over the picture, the buttons' radius, 11 SemiBold in TextBody.
-        Background = Brush("#3D555555"), CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 6),
+        Background = Brush("#3D555555"), CornerRadius = Ui.RadiusControl, Padding = new Thickness(10, 6),
         Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = TextBody }
     };
 
@@ -326,8 +329,8 @@ public static class Cards
         if (item.UserData.Played && !item.Resumable) frame.Children.Add(Watched());
         else if (item.EpisodesToWatchBadge is { } count && number is null) frame.Children.Add(ToWatch(count));
         if (upNext) { frame.Children.Add(UpNextLabel()); frame.Children.Add(PlayDisc()); }
-        var ring = Ring(11); frame.Children.Add(ring);
-        var art = new Border { CornerRadius = new CornerRadius(11), ClipToBounds = true, Child = frame, Background = Ui.Raised };
+        var ring = Ring(Ui.RadiusCard.TopLeft); frame.Children.Add(ring);
+        var art = new Border { CornerRadius = Ui.RadiusCard, ClipToBounds = true, Child = frame, Background = Ui.Raised };
         // Windows' poster: 1 : 1.48, RadiusCard.
         var aspect = new AspectBox(1 / 1.48) { Child = art };
         // A collection grouped in the library: its poster on two edges of the ones behind it, a pile.
@@ -354,13 +357,13 @@ public static class Cards
     /// <summary>An edge of the posters under a collection's own, drawn higher and narrower the further back.</summary>
     private static Border PileEdge(int depth) => new()
     {
-        Background = depth == 1 ? Ui.Raised2 : Ui.Raised, BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11),
+        Background = depth == 1 ? Ui.Raised2 : Ui.Raised, BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard,
         Margin = new Thickness(7 * depth, 0, 7 * depth, 0), RenderTransform = new TranslateTransform(0, -5 * depth), IsHitTestVisible = false,
     };
     /// <summary>« UP NEXT » over the poster's corner, as on Windows: white, ink letters.</summary>
     private static Control UpNextLabel() => new Border
     {
-        Background = Ui.Accent, CornerRadius = new CornerRadius(6), BoxShadow = BadgeShadow, Padding = new Thickness(8, 4), Margin = new Thickness(8),
+        Background = Ui.Accent, CornerRadius = Ui.RadiusSmall, BoxShadow = BadgeShadow, Padding = new Thickness(8, 4), Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
         Child = new TextBlock { Text = L("À SUIVRE", "UP NEXT"), FontSize = 10.5, FontWeight = FontWeight.ExtraBold, Foreground = Ui.OnAccent }
     };
@@ -379,8 +382,8 @@ public static class Cards
         frame.Children.Add(image);
         frame.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0.55, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new GradientStop(Color.Parse("#00000000"), 0), new GradientStop(Color.Parse("#A0000000"), 1) } } });
         if (item.Resumable) frame.Children.Add(Progress(item.Progress));
-        var ring = Ring(11); frame.Children.Add(ring);
-        var art = new Border { CornerRadius = new CornerRadius(11), ClipToBounds = true, Child = frame, Background = Ui.Raised };
+        var ring = Ring(Ui.RadiusCard.TopLeft); frame.Children.Add(ring);
+        var art = new Border { CornerRadius = Ui.RadiusCard, ClipToBounds = true, Child = frame, Background = Ui.Raised };
         var line = item.Type == "Episode" ? $"{EpisodeCode(item)} — {item.Name}" : item.Resumable ? Ui.Remaining(item) : Caption(item);
         var caption = Ui.Column(2,
             new TextBlock { Text = item.DisplayTitle, FontSize = 14.5, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 },
@@ -510,14 +513,14 @@ public static class Cards
     private static readonly BoxShadows BadgeShadow = BoxShadows.Parse("0 0 0 1 #2E000000, 0 2 8 0 #73000000");
     private static Control Watched() => new Border
     {
-        Background = Ui.Accent, CornerRadius = new CornerRadius(12), BoxShadow = BadgeShadow, Width = 24, Height = 24, Margin = new Thickness(8),
+        Background = Ui.Accent, CornerRadius = Ui.RadiusCard, BoxShadow = BadgeShadow, Width = 24, Height = 24, Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
         Child = new Icon("check", 14) { Foreground = Ui.OnAccent }
     };
     /// <summary>Episodes left in a series under way: new ones show from the library.</summary>
     private static Control ToWatch(string count) => new Border
     {
-        Background = Ui.Accent, CornerRadius = new CornerRadius(12), BoxShadow = BadgeShadow, MinWidth = 24, Height = 24, Padding = new Thickness(7, 0), Margin = new Thickness(8),
+        Background = Ui.Accent, CornerRadius = Ui.RadiusCard, BoxShadow = BadgeShadow, MinWidth = 24, Height = 24, Padding = new Thickness(7, 0), Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
         Child = new TextBlock { Text = count, FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = Ui.OnAccent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
     };
@@ -582,7 +585,7 @@ public sealed class SkeletonCard : StackPanel
     public SkeletonCard()
     {
         IsHitTestVisible = false; Focusable = false;
-        Children.Add(new AspectBox(1 / 1.48) { Child = new Border { CornerRadius = new CornerRadius(11), Background = Surface } });
+        Children.Add(new AspectBox(1 / 1.48) { Child = new Border { CornerRadius = Ui.RadiusCard, Background = Surface } });
         Children.Add(Bar(12, 72, Ui.Raised, new Thickness(0, 16, 0, 0)));
         Children.Add(Bar(9, 42, Surface, new Thickness(0, 12, 0, 20)));
         // Only while its page shows: one kept behind another (MainWindow.Host) would keep the animations' clock going.

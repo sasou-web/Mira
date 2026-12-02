@@ -57,13 +57,24 @@ internal static class DesignTokenTests
                     foreach (var value in values.Distinct().Where(x => x != expected)) faults.Add($"{app}: {name} = {value}, {token.Name} = {expected}");
                 }
             }
-            var cinema = File.ReadAllText(Path.Combine(repository, "src/Mira.Desktop/Themes/Cinema.xaml"));
-            foreach (var radius in tokens.RootElement.GetProperty("radii").EnumerateObject())
+            // Each radius where each app writes it: Windows' and the Mac's resources, the Mac's Ui, the iPhone's Radius.
+            var radiusFiles = new (string App, string Path, string Pattern)[]
             {
-                var key = radius.Value.GetProperty("windows").GetString();
-                var match = Regex.Match(cinema, $"<CornerRadius x:Key=\"{key}\">(\\d+)</CornerRadius>");
-                if (!match.Success) faults.Add($"windows: {key} missing");
-                else if (int.Parse(match.Groups[1].Value) != radius.Value.GetProperty("value").GetInt32()) faults.Add($"windows: {key} = {match.Groups[1].Value}, {radius.Name} = {radius.Value.GetProperty("value").GetInt32()}");
+                ("windows", "src/Mira.Desktop/Themes/Cinema.xaml", "<CornerRadius x:Key=\"{0}\">(\\d+)</CornerRadius>"),
+                ("mac", "src/Mira.Mac/App.axaml", "<CornerRadius x:Key=\"{0}\">(\\d+)</CornerRadius>"),
+                ("mac", "src/Mira.Mac/Views/Ui.cs", "\\b{0} = new\\((\\d+)\\)"),
+                ("ios", "src/Mira.iOS/Mira/Design/Theme.swift", "static let {0}: CGFloat = (\\d+)"),
+            };
+            foreach (var (app, path, pattern) in radiusFiles)
+            {
+                var text = File.ReadAllText(Path.Combine(repository, path));
+                foreach (var radius in tokens.RootElement.GetProperty("radii").EnumerateObject())
+                {
+                    var key = radius.Value.GetProperty(app).GetString();
+                    var match = Regex.Match(text, string.Format(pattern, key));
+                    if (!match.Success) faults.Add($"{app}: {key} missing in {path}");
+                    else if (int.Parse(match.Groups[1].Value) != radius.Value.GetProperty("value").GetInt32()) faults.Add($"{app}: {key} = {match.Groups[1].Value} in {path}, {radius.Name} = {radius.Value.GetProperty("value").GetInt32()}");
+                }
             }
             Assert(compared >= 45, "Too few tokens compared: " + compared);
             Assert(faults.Count == 0, "Tokens that drifted: " + string.Join("; ", faults));

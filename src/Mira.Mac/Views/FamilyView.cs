@@ -103,7 +103,7 @@ public sealed class FamilyView : UserControl
         source.Children.Add(Ui.Column(0, _sourceTitle, _sourceNote));
         var sourceBox = new Border
         {
-            Padding = new Thickness(14, 12), CornerRadius = new CornerRadius(10), Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), Child = source,
+            Padding = new Thickness(14, 12), CornerRadius = Ui.RadiusControl, Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), Child = source,
         };
         var card = Ui.Column(14, head, sourceBox,
             Ui.Column(7, new TextBlock { Text = HomeText.Password, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextTertiary, Margin = new Thickness(0, 6, 0, 0) }, _password),
@@ -129,7 +129,7 @@ public sealed class FamilyView : UserControl
         for (var i = 0; i < 4; i++)
             _pinBoxes.Children.Add(new Border
             {
-                Width = 54, Height = 62, CornerRadius = new CornerRadius(14), Background = Ui.Raised, BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1.5),
+                Width = 54, Height = 62, CornerRadius = Ui.RadiusMenu, Background = Ui.Raised, BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1.5),
                 Child = new TextBlock { FontSize = 26, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             });
         _pin.TextChanged += (_, _) => PinChanged();
@@ -166,7 +166,7 @@ public sealed class FamilyView : UserControl
         var seen = new DockPanel();
         var eye = new Icon("eye", 16) { Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 10, 0) };
         DockPanel.SetDock(eye, Dock.Left); seen.Children.Add(eye); seen.Children.Add(_friendSeen);
-        _friendPrivacy = new Border { Padding = new Thickness(14, 12), CornerRadius = new CornerRadius(10), Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), Child = seen };
+        _friendPrivacy = new Border { Padding = new Thickness(14, 12), CornerRadius = Ui.RadiusControl, Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), Child = seen };
         var friendCard = Ui.Column(14, friendHead, _friendLine, _friendPrivacy, _friendError, _friendStart, _friendNotNow, _friendAddress);
         friendCard.Width = 440;
         _friendPage = Centered(new Border { Child = friendCard, Padding = new Thickness(36, 32), CornerRadius = new CornerRadius(18), Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1) });

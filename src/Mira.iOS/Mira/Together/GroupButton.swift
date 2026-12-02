@@ -92,7 +92,7 @@ struct GroupSheet: View {
                     .font(.title3.weight(.bold))
                     .foregroundStyle(Palette.onAccent)
                     .frame(width: 46, height: 46)
-                    .background(Palette.success, in: .rect(cornerRadius: 14, style: .continuous))
+                    .background(Palette.success, in: .rect(cornerRadius: Radius.menu, style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: group.groupName == nil ? String(localized: "Group") : SyncRules.groupLabel(group.groupName))

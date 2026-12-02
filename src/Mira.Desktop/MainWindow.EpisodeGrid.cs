@@ -94,7 +94,7 @@ public partial class MainWindow
             picture.Children.Add(bar);
         }
         if (episode.UserData.Played)
-            picture.Children.Add(new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = Brush("#A0000000"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 8, 0), Child = new Icon { Kind = "check", Width = 13, Height = 13, Foreground = Brushes.White } });
+            picture.Children.Add(new Border { Width = 22, Height = 22, CornerRadius = Palette.Card, Background = Brush("#A0000000"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 8, 0), Child = new Icon { Kind = "check", Width = 13, Height = 13, Foreground = Brushes.White } });
         // Play: always on the one to watch, white as the page's Resume; on the others, dark, under the pointer or the keyboard.
         var play = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(23), Background = isNext ? Palette.Get("Text") : Brush("#80000000"), Child = new Icon { Kind = "play", Width = 20, Height = 20, Foreground = isNext ? Palette.Get("OnAccent") : Brushes.White, Margin = new Thickness(3, 0, 0, 0) }, Visibility = isNext ? Visibility.Visible : Visibility.Hidden };
         picture.Children.Add(play);
@@ -102,7 +102,7 @@ public partial class MainWindow
         {
             picture.Children.Add(new Border
             {
-                CornerRadius = new CornerRadius(6), Background = Palette.Get("Text"), Padding = new Thickness(9, 3, 9, 3), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 10, 0, 0),
+                CornerRadius = Palette.Small, Background = Palette.Get("Text"), Padding = new Thickness(9, 3, 9, 3), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 10, 0, 0),
                 Child = new TextBlock { Text = EpisodeTiles.UpNext, FontSize = 11, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("OnAccent") }
             });
         }
@@ -139,7 +139,7 @@ public partial class MainWindow
     /// <summary>A tile under the pointer or the keyboard: its picture zooms gently, the poster's ring lights, its play button shows (always on the one to watch).</summary>
     private void Hover(Button button, Grid picture, ScaleTransform zoom, Border play, bool always)
     {
-        var ring = new Border { BorderBrush = HoverRing, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(10), IsHitTestVisible = false, Opacity = 0 };
+        var ring = new Border { BorderBrush = HoverRing, BorderThickness = new Thickness(2), CornerRadius = Palette.Control, IsHitTestVisible = false, Opacity = 0 };
         picture.Children.Add(ring);
         var lifted = false;
         void Lift(bool up)
@@ -170,7 +170,7 @@ public partial class MainWindow
     private StackPanel HollowTile(MediaItem episode, DateOnly today)
     {
         var tile = SlidingText.Zone(new StackPanel { Background = Brushes.Transparent });
-        var picture = new Border { CornerRadius = new CornerRadius(10), Background = Palette.Get("Bg"), BorderBrush = Palette.Get("Raised2"), BorderThickness = new Thickness(1), Child = new Icon { Kind = "calendar", Width = 26, Height = 26, Foreground = Palette.Get("Faint") } };
+        var picture = new Border { CornerRadius = Palette.Control, Background = Palette.Get("Bg"), BorderBrush = Palette.Get("Raised2"), BorderThickness = new Thickness(1), Child = new Icon { Kind = "calendar", Width = 26, Height = 26, Foreground = Palette.Get("Faint") } };
         tile.Children.Add(picture);
         var (_, when) = EpisodeShelf.Entry(episode, today);
         var title = new TextBlock { FontSize = 14.5, FontWeight = FontWeights.Bold, Foreground = Palette.Get("TextTertiary"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 11, 0, 0) };
@@ -187,7 +187,7 @@ public partial class MainWindow
     {
         var key = line.First.Id; var open = _shelfOpen.Contains(key);
         var button = new Button { Style = (Style)FindResource("Quiet"), Template = TileTemplate, Background = Brushes.Transparent, Padding = new Thickness(0), BorderThickness = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top };
-        var picture = new Border { CornerRadius = new CornerRadius(10), Background = Brushes.Transparent, BorderBrush = Palette.Get("Raised2"), BorderThickness = new Thickness(1) };
+        var picture = new Border { CornerRadius = Palette.Control, Background = Brushes.Transparent, BorderBrush = Palette.Get("Raised2"), BorderThickness = new Thickness(1) };
         var copy = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, 20, 0) };
         var (first, second) = EpisodeTiles.GapLines(line, today);
         copy.Children.Add(new TextBlock { Text = EpisodeShelf.Heading(line.Episodes), FontSize = 15, FontWeight = FontWeights.Bold, Foreground = Palette.Get("TextTertiary"), TextTrimming = TextTrimming.CharacterEllipsis });

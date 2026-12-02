@@ -88,7 +88,7 @@ public sealed class ShelfPage : Page
         _orderChoice = new Segmented(_watchOrder, _releaseOrder);
         _watchOrder.Click += (_, _) => ShowOrder(byRelease: false);
         _releaseOrder.Click += (_, _) => ShowOrder(byRelease: true);
-        _orderBox = new Border { Background = Ui.Brush("#161616"), CornerRadius = new CornerRadius(12), Padding = new Thickness(3), Child = _orderChoice, VerticalAlignment = VerticalAlignment.Center };
+        _orderBox = new Border { Background = Ui.Brush("#161616"), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), Child = _orderChoice, VerticalAlignment = VerticalAlignment.Center };
         _done = Ui.Action(L("Terminé", "Done"), "check", "primary", () => _ = FinishEditingAsync());
         _done.IsVisible = false; _done.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(_orderBox, Dock.Right); DockPanel.SetDock(_done, Dock.Right);
@@ -367,7 +367,7 @@ public sealed class ShelfPage : Page
             text.Children.Add(new TextBlock { Text = CollectionShelf.Number(place), FontSize = 15, FontWeight = FontWeight.Bold, Foreground = Ui.Muted, Width = 40 });
             text.Children.Add(new TextBlock { Text = title.DisplayTitle, FontSize = 15, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock { Text = "   " + CollectionShelf.TitleLine(title), FontSize = 13, Foreground = Ui.Muted });
-            row.Children.Add(new Border { Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 10, 10, 10), Child = text });
+            row.Children.Add(new Border { Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusControl, Padding = new Thickness(16, 10, 10, 10), Child = text });
             _rows.Children.Add(row);
         }
     }

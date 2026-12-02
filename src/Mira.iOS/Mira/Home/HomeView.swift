@@ -341,8 +341,8 @@ struct WideCard: View {
                     let progress = ItemText.progress(item)
                     if progress > 0 { ProgressLine(value: progress).padding(10) }
                 }
-                .clipShape(.rect(cornerRadius: 12, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.06)) }
+                .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(.white.opacity(0.06)) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(MiraFont.headline).foregroundStyle(Palette.ink).lineLimit(1)
                 Text(detail).font(MiraFont.footnote).foregroundStyle(Palette.muted).lineLimit(1)
@@ -384,8 +384,8 @@ struct PosterCard: View {
                     let progress = ItemText.progress(item)
                     if progress > 0 { ProgressLine(value: progress).padding(8) }
                 }
-                .clipShape(.rect(cornerRadius: 12, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.06)) }
+                .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(.white.opacity(0.06)) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(MiraFont.subheadline).foregroundStyle(Palette.ink).lineLimit(2)
                 if let year = item.productionYear {
@@ -803,7 +803,7 @@ struct AwayLine: View {
             Button("Retry", action: retry).font(MiraFont.footnote).buttonStyle(.glass)
         }
         .padding(14)
-        .background(Palette.surface, in: .rect(cornerRadius: 14, style: .continuous))
+        .background(Palette.surface, in: .rect(cornerRadius: Radius.menu, style: .continuous))
         .padding(.horizontal, 16)
     }
 }
@@ -844,10 +844,10 @@ struct LoadingHome: View {
             Rectangle().fill(Palette.surface).frame(height: BannerView.height(size) * 0.6)
             ForEach(0..<2, id: \.self) { row in
                 VStack(alignment: .leading, spacing: 12) {
-                    RoundedRectangle(cornerRadius: 6).fill(Palette.raised).frame(width: 180, height: 20).padding(.horizontal, 16)
+                    RoundedRectangle(cornerRadius: Radius.small).fill(Palette.raised).frame(width: 180, height: 20).padding(.horizontal, 16)
                     HStack(spacing: 12) {
                         ForEach(0..<4, id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.raised)
+                            RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.raised)
                                 .frame(width: row == 0 ? 260 : 120, height: row == 0 ? 146 : 180)
                         }
                     }

@@ -74,7 +74,7 @@ public sealed class HomePage : Page
         _groupLine = new Border
         {
             IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 760, Margin = new Thickness(56, 0, 56, 30), Padding = new Thickness(18, 10, 10, 10),
-            CornerRadius = new CornerRadius(12), Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1),
+            CornerRadius = Ui.RadiusCard, Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1),
             Child = new DockPanel { Children = { _groupJoin, groupText } }
         };
         _groupFor = Shell.Group.Active ? Shell.Group.Group?.GroupId : null;

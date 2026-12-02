@@ -147,7 +147,7 @@ public sealed class MediaCard : Button
         {
             _visual.Children.Add(new Border
             {
-                Background = Palette.Get("Text"), CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 3, 7, 3), Effect = BadgeShadow,
+                Background = Palette.Get("Text"), CornerRadius = Palette.Small, Padding = new Thickness(7, 3, 7, 3), Effect = BadgeShadow,
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(9),
                 Child = new TextBlock { Text = L("À SUIVRE", "UP NEXT"), FontSize = 10.5, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("OnAccent") }
             });

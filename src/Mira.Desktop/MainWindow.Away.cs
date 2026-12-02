@@ -188,7 +188,7 @@ public partial class MainWindow
         if (_client is not null)
         {
             var camera = new Button { Style = (Style)FindResource("IconButton"), Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Background = Palette.Get("Raised2"), BorderBrush = Palette.Get("Bg"), BorderThickness = new Thickness(2), Content = new Icon { Kind = "camera", Width = 12, Height = 12 }, ToolTip = L("Changer ta photo", "Change your photo") };
-            Motion.SetRadius(camera, new CornerRadius(12));
+            Motion.SetRadius(camera, Palette.Card);
             AutomationProperties.SetName(camera, L("Changer ta photo", "Change your photo"));
             camera.Click += (_, _) => { CloseFamilyMenu(); ChoosePhoto_Click(this, new()); };
             face.Children.Add(camera);
@@ -224,7 +224,7 @@ public partial class MainWindow
                 faces.Children.Add(button);
             }
             var all = new Button { Style = (Style)FindResource("IconButton"), Width = 40, Height = 40, Margin = new Thickness(0, 0, 8, 8), Content = new Icon { Kind = "swap", Width = 16, Height = 16 }, ToolTip = HomeText.WhoIsWatching };
-            Motion.SetRadius(all, new CornerRadius(12));
+            Motion.SetRadius(all, Palette.Card);
             AutomationProperties.SetName(all, HomeText.WhoIsWatching);
             all.Click += (_, _) => { CloseFamilyMenu(); ShowHall(); _ = RefreshHallAsync(); };
             faces.Children.Add(all);

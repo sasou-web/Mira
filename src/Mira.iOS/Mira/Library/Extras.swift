@@ -234,9 +234,9 @@ struct ExtraTile: View {
                                 .overlay(alignment: .leading) { GeometryReader { g in Rectangle().fill(Palette.ink).frame(width: g.size.width * progress) } }
                         }
                     }
-                    .clipShape(.rect(cornerRadius: 10, style: .continuous))
+                    .clipShape(.rect(cornerRadius: Radius.control, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                             .strokeBorder(.white.opacity(0.06), lineWidth: 1)
                     }
                     .padding(.bottom, 6)
