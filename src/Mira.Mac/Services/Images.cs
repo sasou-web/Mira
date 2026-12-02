@@ -83,7 +83,7 @@ public sealed class Images
         if (File.Exists(file)) return;
         // In the hover's line (WarmPageAsync), not in the open page's.
         try { Keep(file, await _client.ImageAsync(image.ItemId, image.Type, width)); }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or UnauthorizedAccessException) { _warmed.TryRemove(key, out _); }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or UnauthorizedAccessException or ObjectDisposedException) { _warmed.TryRemove(key, out _); }
     }
     /// <summary>A wide card: for an episode, art of its season or of the episode itself before the series' (see Artwork.Landscape).</summary>
     public Task<Bitmap?> LandscapeAsync(MediaItem item, int width = 560) => Get(Artwork.Landscape(item), width);
@@ -126,7 +126,9 @@ public sealed class Images
             }
             return Decode(bytes, width);
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or TaskCanceledException) { return null; }
+        // ObjectDisposedException: the account changed (or Mira signed out) while the picture was on its way; its client is
+        // gone, and so is the page that asked. Left out, each was a failed task nobody waited for (Windows' --start-check).
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or TaskCanceledException or ObjectDisposedException) { return null; }
     }
     /// <summary>At best: a full disk or a read-only folder loses the copy on disk, never the image, decoded from memory.</summary>
     private static void Keep(string file, byte[] bytes)

@@ -416,19 +416,19 @@ public sealed partial class MainWindow : Window
         if (Args.Contains("--self-check")) { DropVeil(); await Checks.SelfCheck.RunAsync(this); return; }
         if (Args.Contains("--gallery")) { DropVeil(); await Checks.Gallery.RunAsync(this); return; }
         if (Args.Contains("--smooth-check")) { DropVeil(); await Checks.SmoothCheck.RunAsync(this); return; }
+        if (Args.Contains("--start-check")) { DropVeil(); await Checks.StartCheck.RunAsync(this); return; }
         // The check of « Tailscale intégré »: its stand-in Jellyfin served before anything asks it.
         var tailnetCheck = Args.Contains("--tailnet-check") ? new Checks.TailnetCheck(this) : null;
         // Signed in to « Tailscale intégré » before: its node starts first, Jellyfin may be reached through it.
         await Tailnet.StartWithMiraAsync();
-        // Off the interface thread: after an update, macOS may ask before Mira reads its keychain.
-        // The black, the mark and « mira » until the Home page is drawn, then the mark glides to the rail (MainWindow.Opening.cs).
-        // In a home: « Who's watching? » before anything of an account (the profile chosen opens its session).
-        if (await OpenHomeAtStartAsync()) await OpenAsync();
-        // A friend's invite waiting to be let in, or a friend's session: its node first.
-        else if (await OpenFriendAtStartAsync()) { if (_friendWaiting is not null) await OpenAsync(); }
-        else if (await Task.Run(Profile.LoadConnection) is { } connection) { var activating = ActivateAsync(connection); await OpenWhenReadyAsync(activating); await activating; }
-        else { ShowLogin(); await OpenAsync(); }
-        if (tailnetCheck is not null) { await tailnetCheck.RunAsync(); return; }
+        // The black, the mark and « mira » until the account's first screen is drawn, at most StartupWait, then the mark
+        // winks (MainWindow.Opening.cs); the opening goes on behind it, never holding the window on the network.
+        var opening = OpenAccountAtStartAsync();
+        await ShownWithinAsync(opening);
+        // The check of « Tailscale intégré » waits for the whole opening, as it always did.
+        if (tailnetCheck is not null) { await opening; await tailnetCheck.RunAsync(); return; }
+        // Not when started hidden in the Dock by an update (--in-dock): nobody watched that start.
+        if (!InDock) { NoteSlowStart(); SayLastTrouble(); }
         // Once, beside what the opening already said (a cache recreated) rather than in its place.
         if (Profile.SettingsUnreadable)
         {
@@ -440,9 +440,25 @@ public sealed partial class MainWindow : Window
         _ = Updates.StartAsync(this);
     }
 
+    /// <summary>
+    /// The account Mira opens with: a home's « Who's watching? », a friend's server (its node first), the session saved,
+    /// or the sign-in. Off the interface thread where it reads the profile: after an update, macOS may ask before Mira
+    /// reads its keychain.
+    /// </summary>
+    private async Task OpenAccountAtStartAsync()
+    {
+        // In a home: « Who's watching? » before anything of an account (the profile chosen opens its session).
+        if (await OpenHomeAtStartAsync()) return;
+        // A friend's invite waiting to be let in, or a friend's session: its node first.
+        if (await OpenFriendAtStartAsync()) return;
+        if (await Task.Run(Profile.LoadConnection) is { } connection) await ActivateAsync(connection);
+        else ShowLogin();
+    }
+
     // —— Account ——
     public void ShowLogin(string? error = null)
     {
+        HideStarting();
         _rail.IsVisible = false;
         var login = new LoginPage(this, error);
         // Opened from an invitation (a mira:// link) before any account: its Jellyfin, to sign in to.
@@ -492,7 +508,7 @@ public sealed partial class MainWindow : Window
         FollowSession(Session);
         _avatar.Text = connection.UserName.Length > 0 ? connection.UserName[..1].ToUpperInvariant() : "?";
         SetPhoto(null); _ = ShowPhotoAsync();
-        _overlay.Children.Clear(); _rail.IsVisible = true;
+        HideStarting(); _overlay.Children.Clear(); _rail.IsVisible = true;
         _railButtons["downloads"].IsVisible = false;
         _ = OfferDownloadsAsync(Session);
         // Through Tailscale when Mira last closed: home again, maybe (full quality).

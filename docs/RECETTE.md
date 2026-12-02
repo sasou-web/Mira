@@ -97,6 +97,8 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] ⌘Q with Jellyfin’s PC off: Mira leaves the Dock in 5 s at most
 - [ ] Update from the Dock: a new version ready (notice “it’ll install…”), window closed with ⌘W; a few minutes later, Mira restarts on its own, hidden (the dot under the icon stays); a click on the icon shows the new version (“What’s new”)
 - [ ] Sleep mid-movie (from Jellyfin, not a kept copy): lid closed for a few minutes, then opened: the movie is paused where it was, Play starts it again without an endless spinner (Jellyfin unreachable on wake: “Can’t play this” and “Try again”, the player stays); Wi-Fi cut mid-playback: “Lost the connection to the server”, then the movie resumes when Wi-Fi comes back
+- [ ] Start away from a friend's server (a Mira joined by a friend's link, on another network than the friend's, or the friend's PC off): within 3 s, “Reaching your friend’s server…” with its turning arc instead of the black, then the library (or “Can't reach…”); ⌘Q works meanwhile
+- [ ] After a spinning wheel of Mira (or Mira ended with Force Quit while it shows it), the next start says “Last time, Mira froze” with “Export a report”; the report's errors.log lines name the freeze (“Freeze: … in mpv …” or “outside mpv”) and give macOS and the Mac (model, chip)
 - [ ] Account photo from an iPhone photo (HEIC, taken in portrait, through AirDrop or Photos): Settings → Account → “Choose a photo…”; it appears upright (not lying down) in the bar, then on the iPhone
 
 ## Watch together 👥

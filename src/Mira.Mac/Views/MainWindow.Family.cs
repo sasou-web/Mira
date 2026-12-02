@@ -55,9 +55,13 @@ public sealed partial class MainWindow
     /// <summary>The home's own node of this profile, made at the first need.</summary>
     private HomeNode FamilyNode => _homeNode ??= new HomeNode(new()
     {
-        Locate = TailnetExecutable.Locate, Directory = Profile.HomeNodeDirectory, StateKey = Profile.HomeNodeKey, Forget = Profile.ForgetHomeNode,
+        Locate = _familyHelperForCheck is { } stand ? () => (stand.Path, null) : TailnetExecutable.Locate, Arguments = _familyHelperForCheck?.Arguments ?? [],
+        Directory = Profile.HomeNodeDirectory, StateKey = Profile.HomeNodeKey, Forget = Profile.ForgetHomeNode,
         AppVersion = JellyfinClient.AppVersion, ControlUrl = Tailnet.ControlUrl,
     });
+    /// <summary>The start check's helper for the home's node, one that never joins (Checks/StartCheck.cs); never otherwise.</summary>
+    private (string Path, IReadOnlyList<string> Arguments)? _familyHelperForCheck;
+    internal void UseFamilyHelperForCheck(string path, IReadOnlyList<string> arguments) { if (_homeNode is null) _familyHelperForCheck = (path, arguments); }
 
     private JellyfinClient HomeClient(string server) => new(new(server, "", "", "", Profile.DeviceId), _handler);
 
@@ -78,8 +82,9 @@ public sealed partial class MainWindow
         Home = home;
         if (await Task.Run(Profile.LoadConnection) is { } own && !own.DeviceId.StartsWith(FamilyDevicePrefix, StringComparison.Ordinal))
         {
-            // Its account on the home's Jellyfin, away from home: reached through the home's node, as a profile would be.
-            if (own.Server == home.Server) await ReachHomeAsync(home, null);
+            // Its account on the home's Jellyfin, away from home: reached through the home's node, as a profile would be
+            // (up to 45 s: said over the window once its black has lifted, StartupWait).
+            if (own.Server == home.Server) { Starting = HomeText.Reaching(home.Name); await ReachHomeAsync(home, null); }
             return false;
         }
         ShowHall();
@@ -90,7 +95,7 @@ public sealed partial class MainWindow
     /// <summary>The home's pages over the window (the rail hidden), above the sign-in or the library, under the player.</summary>
     private FamilyView RevealFamily()
     {
-        Reopen();
+        Reopen(); HideStarting();
         if (_family is null)
         {
             var view = _family = new FamilyView(this);

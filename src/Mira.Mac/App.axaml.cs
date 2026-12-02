@@ -12,6 +12,7 @@ namespace Mira.Mac;
 
 public partial class App : Application
 {
+    private InterfaceWatchdog? _watchdog;
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
     private static MainWindow? Main => (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow;
     private void About_Click(object? sender, EventArgs e) => Updates.Open(Updates.Project);
@@ -31,10 +32,24 @@ public partial class App : Application
             // question can hold their sign-in on a Mac nobody watches (GitHub's); the self-check checks the keychain apart,
             // with a time limit. The key of « Tailscale intégré » goes the same way (Profile.TailnetKey), in the same item:
             // one question from macOS after an update rather than one per secret.
-            var tokens = OperatingSystem.IsMacOS() && !args.Contains("--self-check") && !args.Contains("--tailnet-check") && !args.Contains("--gallery") && !args.Contains("--smooth-check") ? new KeychainVault(new Keychain(), data ?? Profile.DefaultDirectory()) : null;
+            var checks = args.Any(x => x is "--self-check" or "--tailnet-check" or "--gallery" or "--smooth-check" or "--start-check");
+            var tokens = OperatingSystem.IsMacOS() && !checks ? new KeychainVault(new Keychain(), data ?? Profile.DefaultDirectory()) : null;
             Views.Menus.Watch();
-            var window = new MainWindow(args, new Profile(data, tokens));
+            var profile = new Profile(data, tokens);
+            // What went wrong last time (a freeze, an end on an error), said once the start is done: taken before the
+            // watchdog starts, which could otherwise say this start's own freeze as last time's. Never in the checks.
+            var trouble = checks ? ErrorLog.Trouble.None : ErrorLog.TakeTrouble(profile.DirectoryPath);
+            var window = new MainWindow(args, profile) { LastTrouble = trouble };
             desktop.MainWindow = window;
+            // The spinning wheel (« ne répond pas » in Force Quit): written with what held the window (errors.log,
+            // InterfaceWatchdog), as on Windows. Once the window is open and its thread turns; not under a debugger, which
+            // stops the window at each breakpoint.
+            window.Opened += (_, _) =>
+            {
+                if (_watchdog is not null || System.Diagnostics.Debugger.IsAttached) return;
+                _watchdog = new InterfaceWatchdog(profile.DirectoryPath, action => Dispatcher.UIThread.Post(action, DispatcherPriority.Send), () => MpvClient.NativeCall, () => window.WatchdogDoing);
+                desktop.Exit += (_, _) => _watchdog.Dispose();
+            };
             NameMenu();
             // mira:// links (« Ouvrir dans Mira » of Mira web, CFBundleURLTypes in tools/mac/package.sh), given by macOS
             // to the Mira already open, or to the one it starts for them. A click on the Dock icon (Reopen) brings back
@@ -70,10 +85,12 @@ public partial class App : Application
         if (desktop.MainWindow is not MainWindow window) return;
         ErrorLog.Append(window.Profile.DirectoryPath, e.Exception);
         // The checks fail on it, with the stack in their log.
-        if (window.Args.Contains("--self-check") || window.Args.Contains("--tailnet-check") || window.Args.Contains("--smooth-check")) return;
+        if (window.Args.Contains("--self-check") || window.Args.Contains("--tailnet-check") || window.Args.Contains("--smooth-check") || window.Args.Contains("--start-check")) return;
         e.Handled = true;
         // Closing, or not open yet: nothing is left to retry from, and a hidden window would keep Mira running. It ends.
         if (window.IsClosing || !window.IsVisible && !window.InDock) { desktop.Shutdown(1); return; }
-        window.Notice(L("Une opération n’a pas abouti. Tu peux réessayer ; la progression déjà enregistrée reste conservée.", "Something didn’t work. You can try again; the progress already saved is kept."));
+        window.Notice(FailedText);
     }
+    /// <summary>What an unexpected error says, once written to errors.log.</summary>
+    internal static string FailedText => L("Une opération n’a pas abouti. Tu peux réessayer ; la progression déjà enregistrée reste conservée.", "Something didn’t work. You can try again; the progress already saved is kept.");
 }
