@@ -612,7 +612,7 @@ struct BannerView: View {
                                 .lineLimit(1)
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 5)
-                                .background(Color(hex: 0x555559).opacity(0.24), in: .rect(cornerRadius: 8, style: .continuous))
+                                .background(Color(hex: 0x555555).opacity(0.24), in: .rect(cornerRadius: 8, style: .continuous))
                         }
                     }
                     .accessibilityElement(children: .combine)

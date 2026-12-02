@@ -215,8 +215,8 @@ public static class SheetWindow
         var result = new byte[width * height * 4];
         double scale = picture is null ? 1 : Math.Max((double)width / pictureWidth, (double)height / pictureHeight);
         double left = picture is null ? 0 : (width - pictureWidth * scale) / 2, top = picture is null ? 0 : (height - pictureHeight * scale) / 2;
-        // The vignette: transparent #212125 in the middle to #ED000000 at its edge, as the gradient was.
-        const double edge = 0xED / 255d; double[] middle = [0x25, 0x21, 0x21];
+        // The vignette: transparent #212121 in the middle to #ED000000 at its edge, as the gradient was.
+        const double edge = 0xED / 255d; double[] middle = [0x21, 0x21, 0x21];
         double glowRadius = 325 * dip;
         Span<double> colour = stackalloc double[3];
         for (var y = 0; y < height; y++)

@@ -11,7 +11,7 @@ public static class ArtworkAccent
     private static readonly ConditionalWeakTable<BitmapSource, Palette> Cache = new();
     public static Color From(ImageSource? source)
     {
-        if (source is not BitmapSource bitmap) return Color.FromRgb(245, 245, 247);
+        if (source is not BitmapSource bitmap) return Color.FromRgb(245, 245, 245);
         return Cache.GetValue(bitmap, image =>
         {
             var sample = new TransformedBitmap(image, new ScaleTransform(64d / image.PixelWidth, 48d / image.PixelHeight));

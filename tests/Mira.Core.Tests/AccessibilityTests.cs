@@ -66,26 +66,40 @@ internal static class AccessibilityTests
             }
             return Task.CompletedTask;
         });
-        await test("Palette : des gris neutres sur Mac comme sur Windows (R = G = B, choix d’ogsas du 2026-10-31 : une teinte bleue se voit sur un écran OLED)", () =>
+        await test("Palette : des gris neutres sur Windows, Mac et iPhone (R = G = B, choix d’ogsas du 2026-10-31 : une teinte bleue se voit sur un écran OLED)", () =>
         {
             var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
-            var tinted = new List<string>();
-            foreach (var file in Directory.EnumerateFiles(Path.Combine(repository, "src", "Mira.Mac"), "*.*", SearchOption.AllDirectories)
-                .Where(x => (x.EndsWith(".cs", StringComparison.Ordinal) || x.EndsWith(".axaml", StringComparison.Ordinal)) && !x.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) && !x.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar)
-                    // The checks' stand-in content (posters, backdrops) is not the interface.
-                    && !x.Contains(Path.DirectorySeparatorChar + "Checks" + Path.DirectorySeparatorChar)))
-            {
-                var source = File.ReadAllText(file);
-                foreach (Match match in Regex.Matches(source, "#(?:[0-9A-Fa-f]{2})?([0-9A-Fa-f]{6})\\b"))
+            var separator = Path.DirectorySeparatorChar;
+            // The colour written as #RRGGBB / #AARRGGBB, as 0xRRGGBB (Swift's Color(hex:)), and as channels (FromRgb, FromArgb, Swift's Tint).
+            var written = new Regex("""#(?:[0-9A-Fa-f]{2})?([0-9A-Fa-f]{6})\b|hex: 0x([0-9A-Fa-f]{6})\b|From(?:Rgb|Argb)\((?:\s*\d+\s*,)??\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)|red: (\d+), green: (\d+), blue: (\d+)""");
+            var tinted = new List<string>(); var files = 0;
+            foreach (var folder in new[] { "Mira.Mac", "Mira.Desktop", "Mira.Core", Path.Combine("Mira.iOS", "Mira") })
+                foreach (var file in Directory.EnumerateFiles(Path.Combine(repository, "src", folder), "*.*", SearchOption.AllDirectories)
+                    .Where(x => (x.EndsWith(".cs", StringComparison.Ordinal) || x.EndsWith(".axaml", StringComparison.Ordinal) || x.EndsWith(".xaml", StringComparison.Ordinal) || x.EndsWith(".swift", StringComparison.Ordinal))
+                        && !x.Contains(separator + "obj" + separator) && !x.Contains(separator + "bin" + separator)
+                        // The checks' stand-in content (posters, backdrops) is not the interface; the logo's dark ink is the brand's.
+                        && !x.Contains(separator + "Checks" + separator) && !x.EndsWith(separator + "Icon.cs", StringComparison.Ordinal) && !x.EndsWith(separator + "BrandAssets.cs", StringComparison.Ordinal)))
                 {
-                    var rgb = match.Groups[1].Value;
-                    int r = Convert.ToInt32(rgb[..2], 16), g = Convert.ToInt32(rgb[2..4], 16), b = Convert.ToInt32(rgb[4..], 16);
-                    // A grey a few steps off (#F5F5F7, #8A8A90); the warm warning surface (#1C1A16) is a colour, as on Windows.
-                    if ((r != g || g != b) && Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) <= 12 && !rgb.Equals("1C1A16", StringComparison.OrdinalIgnoreCase))
-                        tinted.Add($"{Path.GetRelativePath(repository, file)}:{source[..match.Index].Count(x => x == '\n') + 1} {match.Value}");
+                    files++;
+                    var source = File.ReadAllText(file);
+                    foreach (Match match in written.Matches(source))
+                    {
+                        int r, g, b;
+                        var hex = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Success ? match.Groups[2].Value : null;
+                        if (hex is not null) { r = Convert.ToInt32(hex[..2], 16); g = Convert.ToInt32(hex[2..4], 16); b = Convert.ToInt32(hex[4..], 16); }
+                        else
+                        {
+                            var first = match.Groups[3].Success ? 3 : 6;
+                            r = int.Parse(match.Groups[first].Value); g = int.Parse(match.Groups[first + 1].Value); b = int.Parse(match.Groups[first + 2].Value);
+                        }
+                        // A grey a few steps off (#F5F5F7, #8A8A90); the warm warning surface (#1C1A16) is a colour, as on Windows.
+                        if ((r != g || g != b) && Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) <= 12 && !(r == 0x1C && g == 0x1A && b == 0x16))
+                            tinted.Add($"{Path.GetRelativePath(repository, file)}:{source[..match.Index].Count(x => x == '\n') + 1} {match.Value}");
+                    }
                 }
-            }
+            Assert(files > 300, "Too few files read: " + files);
             Assert(tinted.Count == 0, "Tinted greys: " + string.Join(", ", tinted));
+            Assert(written.IsMatch("Color.FromRgb(245, 245, 247)") && written.IsMatch("FromArgb(255, 14, 14, 16)") && written.IsMatch("Color(hex: 0x8A8A90)") && written.IsMatch("Tint(red: 245, green: 245, blue: 247)"), "The three ways a colour is written");
             return Task.CompletedTask;
         });
         await test("Réglages en fenêtre : la recherche trouve sans casse ni accents, l’app derrière devient une image douce et sombre", () =>

@@ -81,7 +81,7 @@ enum ArtworkAccent {
     }
 
     /// No colour in the picture (black, white, grey): Mira's own light grey.
-    static let neutral = Tint(red: 245, green: 245, blue: 247)
+    static let neutral = Tint(red: 245, green: 245, blue: 245)
 
     /// The tint of pixels in BGRA order (ArtworkPalette.Extract).
     static func extract(_ bgra: [UInt8]) -> Tint {
