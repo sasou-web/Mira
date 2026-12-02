@@ -38,7 +38,7 @@ public class ChoiceTrack : Control
     private bool _adopted;
 
     /// <summary>The solid pill, lighter than any track it moves in.</summary>
-    public static readonly IBrush Pill = Ui.Brush("#363636");
+    public static readonly IBrush Pill = Ui.TrackPill;
     public double PillRadius { get; init; } = 8;
     /// <summary>How many parts.</summary>
     public int Count => _parts.Count;

@@ -107,7 +107,7 @@ public sealed partial class MainWindow
         {
             card.Children.Add(new TextBlock { Text = step, FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Muted });
             var track = new Grid { Height = 3, Margin = new Thickness(0, 8, 0, 14) };
-            track.Children.Add(new Border { Background = Ui.Brush("#2A2A2A"), CornerRadius = new CornerRadius(1.5) });
+            track.Children.Add(new Border { Background = Ui.Line, CornerRadius = new CornerRadius(1.5) });
             track.Children.Add(new Border { Background = Ui.Ink, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, Width = Math.Clamp(progress, 0, 1) * (width - 68) });
             card.Children.Add(track);
         }

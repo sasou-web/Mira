@@ -69,6 +69,25 @@ internal static class DesignTokenTests
             Assert(faults.Count == 0, "Tokens that drifted: " + string.Join("; ", faults));
             return Task.CompletedTask;
         });
+        await test("Jetons : le code du Mac prend ses couleurs par leur nom (Ui.X), jamais en recopiant la valeur d’un jeton", () =>
+        {
+            var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            using var tokens = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "design-tokens.json")));
+            var values = tokens.RootElement.GetProperty("colors").EnumerateObject().Where(x => x.Value.GetProperty("mac").GetString() is not null)
+                .GroupBy(x => x.Value.GetProperty("value").GetString()!.ToUpperInvariant()).ToDictionary(x => x.Key, x => string.Join(" or Ui.", x.Select(y => y.Value.GetProperty("mac").GetString())));
+            var separator = Path.DirectorySeparatorChar; var copies = new List<string>();
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(repository, "src", "Mira.Mac", "Views"), "*.cs", SearchOption.AllDirectories)
+                // Ui.cs is where the tokens are written. The player's files are being reworked by another change: next pass.
+                .Where(x => !x.EndsWith(separator + "Ui.cs", StringComparison.Ordinal) && !Path.GetFileName(x).StartsWith("PlayerPage", StringComparison.Ordinal) && !x.EndsWith(separator + "PipWindow.cs", StringComparison.Ordinal)))
+            {
+                var source = File.ReadAllText(file);
+                foreach (Match match in Regex.Matches(source, "Ui\\.Brush\\(\"(#[0-9A-Fa-f]{6,8})\"\\)"))
+                    if (values.TryGetValue(match.Groups[1].Value.ToUpperInvariant(), out var name))
+                        copies.Add($"{Path.GetRelativePath(repository, file)}:{source[..match.Index].Count(x => x == '\n') + 1} {match.Groups[1].Value} = Ui.{name}");
+            }
+            Assert(copies.Count == 0, "Token values written by hand: " + string.Join(", ", copies));
+            return Task.CompletedTask;
+        });
         await test("Jetons : chaque encre de texte se lit à 4,5:1 sur chaque fond de Mira, sur les trois apps (Dim jamais pour du texte)", () =>
         {
             var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);

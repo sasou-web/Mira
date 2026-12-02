@@ -112,12 +112,12 @@ public sealed partial class MainWindow : Window
     private readonly Button _toastAction = new() { Classes = { "primary" }, Padding = new Thickness(16, 8), Margin = new Thickness(8, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly Icon _toastIcon = new("info", 21);
     private readonly Border _toastTile = new() { Width = 40, Height = 40, CornerRadius = new CornerRadius(12), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 13, 0) };
-    private readonly Border _toastTime = new() { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, Background = Ui.Brush("#3F3F3F"), RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative), IsHitTestVisible = false };
+    private readonly Border _toastTime = new() { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, Background = Ui.LineStrong, RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative), IsHitTestVisible = false };
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(6) };
     /// <summary>Jellyfin's change notifications come in bursts (a scan, a playback elsewhere): one refresh after the last.</summary>
     private readonly DispatcherTimer _serverChanged = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly Avalonia.Controls.Shapes.Ellipse _avatarPhoto = new() { IsVisible = false };
-    private readonly TextBlock _avatar = new() { FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Brush("#E0E0E0"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _avatar = new() { FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly List<Page> _history = [];
     private readonly Dictionary<string, Button> _railButtons = [];
     /// <summary>« Regarder ensemble »: the rail's group button, above Réglages, in sight while this Mac is in a group (ShowGroupRail).</summary>
@@ -125,7 +125,7 @@ public sealed partial class MainWindow : Window
     /// <summary>The rail's « ? » (Aide) and its avatar (the account), under the group button, as on Windows.</summary>
     private Button _helpRail = null!;
     private readonly Button _accountRail = new() { Padding = new Thickness(0) };
-    private readonly TextBlock _groupCount = new() { FontSize = 10, FontWeight = FontWeight.Bold, Foreground = Ui.Brush("#121212"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _groupCount = new() { FontSize = 10, FontWeight = FontWeight.Bold, Foreground = Ui.Field, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private Action? _toastClick;
     public PlayerPage? Player { get; private set; }
     /// <summary>The player over the whole window; the mini-player leaves the library usable.</summary>
@@ -271,7 +271,7 @@ public sealed partial class MainWindow : Window
         // The avatar is a button, as Windows' (its « Ton compte »): Réglages on « Compte et serveur », where the account,
         // its server and « Se déconnecter » are.
         _accountRail.Classes.Add("rail");
-        _accountRail.Content = new Grid { Width = 29, Height = 29, Children = { new Border { CornerRadius = new CornerRadius(10), Background = Ui.Brush("#3F3F3F"), Child = _avatar }, _avatarPhoto } };
+        _accountRail.Content = new Grid { Width = 29, Height = 29, Children = { new Border { CornerRadius = new CornerRadius(10), Background = Ui.LineStrong, Child = _avatar }, _avatarPhoto } };
         ToolTip.SetTip(_accountRail, L("Compte Jellyfin", "Jellyfin account"));
         Avalonia.Automation.AutomationProperties.SetName(_accountRail, L("Compte Jellyfin", "Jellyfin account"));
         // In a home, its profiles first (MainWindow.Family.cs): the quick switch of C.
@@ -308,7 +308,7 @@ public sealed partial class MainWindow : Window
         var card = new Grid(); card.Children.Add(row); card.Children.Add(_toastTime);
         var toast = new Border
         {
-            Background = Ui.Brush("#F21B1B1B"), BorderBrush = Ui.Brush("#3F3F3F"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), ClipToBounds = true,
+            Background = Ui.Brush("#F21B1B1B"), BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), ClipToBounds = true,
             Margin = new Thickness(0, 0, 0, 28), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
             Child = card, IsVisible = false, Opacity = 0, MinWidth = 380, MaxWidth = 580, MinHeight = 64,
             Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(180) }]
@@ -332,7 +332,7 @@ public sealed partial class MainWindow : Window
             _toastTime.RenderTransform = TransformOperations.Parse("scaleX(0)");
         }, TimeSpan.FromMilliseconds(16));
     }
-    private static readonly IBrush NoticeDanger = Ui.Danger, NoticeDangerTile = Ui.Brush("#2EF3AD99"), NoticeTile = Ui.Brush("#30FFFFFF"), NoticeOnAccent = Ui.Brush("#121212"), NoticeAccent = Ui.Brush("#F5F5F5");
+    private static readonly IBrush NoticeDanger = Ui.Danger, NoticeDangerTile = Ui.Brush("#2EF3AD99"), NoticeTile = Ui.Hairline, NoticeOnAccent = Ui.Field, NoticeAccent = Ui.Ink;
 
     /// <summary>
     /// A short message at the bottom of the window, as on Windows: said by VoiceOver, it leaves on its own once there was

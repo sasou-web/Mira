@@ -165,7 +165,7 @@ public sealed partial class MainWindow
     private Control AccountFace(double size)
     {
         var letter = Session?.Connection.UserName is { Length: > 0 } name ? name[..1].ToUpperInvariant() : "?";
-        var face = new Grid { Width = size, Height = size, Children = { new Avalonia.Controls.Shapes.Ellipse { Fill = Ui.Brush("#3F3F3F") }, new TextBlock { Text = letter, FontSize = size * .45, FontWeight = FontWeight.SemiBold, Foreground = Ui.Brush("#E0E0E0"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } } };
+        var face = new Grid { Width = size, Height = size, Children = { new Avalonia.Controls.Shapes.Ellipse { Fill = Ui.LineStrong }, new TextBlock { Text = letter, FontSize = size * .45, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } } };
         if (Photo is { } photo) face.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Fill = new ImageBrush(photo) { Stretch = Stretch.UniformToFill } });
         return face;
     }

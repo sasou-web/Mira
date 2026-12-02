@@ -14,7 +14,7 @@ namespace Mira.Mac.Views;
 /// </summary>
 public static class InviteSheet
 {
-    private static readonly IBrush Warning = Ui.Brush("#D5B787");
+    private static readonly IBrush Warning = Ui.Warning;
 
     /// <param name="warnLast">The last step said in the warning colour: the link reaches only this Jellyfin's home or tailnet.</param>
     public static Task ShowAsync(MainWindow shell, string lead, string link, IReadOnlyList<string> list, bool warnLast = false)

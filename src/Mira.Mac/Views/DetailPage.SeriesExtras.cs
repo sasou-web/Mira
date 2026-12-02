@@ -53,7 +53,7 @@ public sealed partial class DetailPage
             var head = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
             if (group.Items.Count > _extrasColumns)
             {
-                var toggle = new Button { Content = Ui.Row(6, new TextBlock { Text = SeriesExtras.Toggle(open), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, new Icon(open ? "up" : "down", 12)), Classes = { "link" }, FontSize = 13.5, Foreground = Ui.Brush("#C7C7C7"), VerticalAlignment = VerticalAlignment.Center };
+                var toggle = new Button { Content = Ui.Row(6, new TextBlock { Text = SeriesExtras.Toggle(open), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, new Icon(open ? "up" : "down", 12)), Classes = { "link" }, FontSize = 13.5, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center };
                 Avalonia.Automation.AutomationProperties.SetName(toggle, $"{SeriesExtras.Toggle(open)} : {group.Name}");
                 toggle.Click += (_, _) => { if (!_extrasOpen.Remove(group.Key)) _extrasOpen.Add(group.Key); RenderEpisodes(); };
                 DockPanel.SetDock(toggle, Dock.Right); head.Children.Add(toggle);
@@ -84,7 +84,7 @@ public sealed partial class DetailPage
             bar.Children.Add(new Border { Background = Ui.Ink });
             still.Children.Add(bar);
         }
-        var play = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(23), Background = Ui.Brush("#80000000"), Child = new Icon("play", 20) { Foreground = Brushes.White, Margin = new Thickness(3, 0, 0, 0) }, Opacity = 0, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var play = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(23), Background = Ui.SheetScrim, Child = new Icon("play", 20) { Foreground = Brushes.White, Margin = new Thickness(3, 0, 0, 0) }, Opacity = 0, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         still.Children.Add(play);
         var ring = Cards.Ring(10);
         still.Children.Add(ring);

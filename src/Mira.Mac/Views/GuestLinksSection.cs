@@ -134,7 +134,7 @@ public sealed class GuestLinksSection
         var actions = Ui.Row(10);
         var box = Ui.Column(10, field);
         if (!string.IsNullOrWhiteSpace(party.Said))
-            box.Children.Add(new TextBlock { Text = party.Said, FontSize = 13, Foreground = party.Everywhere || party.Reach is null ? Ui.Muted : Ui.Brush("#E9DCC3"), TextWrapping = TextWrapping.Wrap });
+            box.Children.Add(new TextBlock { Text = party.Said, FontSize = 13, Foreground = party.Everywhere || party.Reach is null ? Ui.Muted : Ui.WarningText, TextWrapping = TextWrapping.Wrap });
         box.Children.Add(actions);
         void Idle()
         {

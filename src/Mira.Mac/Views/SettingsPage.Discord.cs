@@ -51,7 +51,7 @@ public sealed partial class SettingsPage
         // The preview on the left, the style and the card's switches on the right.
         var preview = Ui.Column(0, new TextBlock { Text = L("APERÇU · CE QUE VOIENT TES AMIS", "PREVIEW · WHAT FRIENDS SEE"), FontSize = 11, FontWeight = FontWeight.Bold, LetterSpacing = .6, Foreground = Ui.Faint, Margin = new Thickness(2, 0, 0, 10) }, _discordTabs, _discordCard);
         _discordCard.Margin = new Thickness(0, 12, 0, 0);
-        var left = Ui.Column(8, new Border { Background = Ui.Brush("#181818"), CornerRadius = new CornerRadius(11), Padding = new Thickness(14), Child = preview },
+        var left = Ui.Column(8, new Border { Background = Ui.SheetRow, CornerRadius = new CornerRadius(11), Padding = new Thickness(14), Child = preview },
             Description(L("Seules les autres personnes voient les boutons : c’est Discord qui les montre, pas Mira.", "Only other people see the buttons. Discord shows them, not Mira."), 0));
         var styles = new UniformGrid { Columns = 3 };
         foreach (var style in DiscordStyle.All)
@@ -143,7 +143,7 @@ public sealed partial class SettingsPage
         var row = new DockPanel();
         DockPanel.SetDock(right, Dock.Right); row.Children.Add(right);
         row.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        return new Border { Background = Ui.Brush("#181818"), CornerRadius = new CornerRadius(11), Padding = new Thickness(16, 9), Child = row, Classes = { "setting" } };
+        return new Border { Background = Ui.SheetRow, CornerRadius = new CornerRadius(11), Padding = new Thickness(16, 9), Child = row, Classes = { "setting" } };
     }
 
     private ToggleSwitch DiscordSwitch(string name, Func<bool> read, Action<bool> write)
@@ -198,8 +198,8 @@ public sealed partial class SettingsPage
         foreach (var (card, style) in _discordStyles)
         {
             var on = s.Style == style;
-            card.Background = on ? Ui.Raised2 : Ui.Brush("#181818");
-            card.BorderBrush = on ? Ui.Ink : Ui.Brush("#181818");
+            card.Background = on ? Ui.Raised2 : Ui.SheetRow;
+            card.BorderBrush = on ? Ui.Ink : Ui.SheetRow;
         }
         if (_discordForNow is not null)
         {

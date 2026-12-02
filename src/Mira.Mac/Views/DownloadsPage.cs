@@ -39,8 +39,8 @@ public sealed partial class DownloadsPage : Page
     private bool _thin;
     // The Windows app's states and secondary ink (Themes/Cinema.xaml).
     private static readonly IBrush Success = Ui.Success, Warning = Ui.Warning, WarningText = Ui.WarningText, Danger = Ui.Danger,
-        Secondary = Ui.TextSecondary, Line = Ui.Brush("#272727"), Surface = Ui.Brush("#121212"), Accent = Ui.Brush("#F5F5F5"), OnAccent = Ui.Brush("#0B0B0B"),
-        Body = Ui.TextBody, Rule = Ui.Brush("#1C1C1C");
+        Secondary = Ui.TextSecondary, Line = Ui.Line, Surface = Ui.Field, Accent = Ui.Ink, OnAccent = Ui.OnAccent,
+        Body = Ui.TextBody, Rule = Ui.Raised;
     private readonly Session? _session;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly TextBlock _subtitle = new() { Text = L("Lecture du PC serveur…", "Reading the server PC…"), FontSize = 14, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
@@ -90,7 +90,7 @@ public sealed partial class DownloadsPage : Page
     private readonly WrapPanel _placedCompact = new() { Margin = new Thickness(0, 12, -16, 0), IsVisible = false };
     private readonly Grid _searchRow = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto") };
     private readonly Border _searchRule = new() { Width = 1, Height = 24, Background = Ui.Raised2, Margin = new Thickness(14, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-    private readonly Grid _problem = new() { Background = Ui.Brush("#000000"), IsVisible = false };
+    private readonly Grid _problem = new() { Background = Ui.Black, IsVisible = false };
     private readonly Icon _problemIcon = new("server", 40) { Foreground = Ui.Faint, Margin = new Thickness(0, 0, 0, 16) };
     private readonly TextBlock _problemTitle = new() { FontSize = 20, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly TextBlock _problemHint = new() { FontSize = 14, Foreground = Ui.Muted, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) };

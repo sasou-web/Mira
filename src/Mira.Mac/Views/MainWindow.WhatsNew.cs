@@ -97,7 +97,7 @@ public sealed partial class MainWindow
         WhatsNewShown = true;
         ShowSheet(sheet);
     }
-    private static readonly IBrush Line = Ui.Brush("#2A2A2A"), LineStrong = Ui.Brush("#3F3F3F"), Raised2 = Ui.Brush("#242424"), OnAccent = Ui.Brush("#121212"),
+    private static readonly IBrush Line = Ui.Line, LineStrong = Ui.LineStrong, Raised2 = Ui.Raised2, OnAccent = Ui.Field,
         TextSecondary = Ui.TextSecondary, Success = Ui.Success, SuccessSurface = Ui.SuccessSurface, SuccessLine = Ui.SuccessLine;
     private static Control ReleaseBlock(ReleaseHighlights release, bool latest, bool last, DateOnly today)
     {
