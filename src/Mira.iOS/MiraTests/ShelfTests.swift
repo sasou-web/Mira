@@ -75,4 +75,20 @@ struct ShelfTests {
             #expect(shown.map(\.id) == row[3] as? [String], "\(row[1])")
         }
     }
+
+    @Test("Pas de carte de collection sous un filtre, Favoris ou un tri qui mesure un titre")
+    func groups() throws {
+        for row in try #require(try fixture()["groups"] as? [[Any]]) {
+            let shown = CollectionShelf.groups(place: try #require(row[0] as? Bool), favorites: try #require(row[1] as? Bool), filtered: try #require(row[2] as? Bool), sort: try #require(row[3] as? String))
+            #expect(shown == row[4] as? Bool, "\(row)")
+        }
+        var query = BrowseQuery(types: "Movie")
+        #expect(CollectionShelf.groups(query))
+        query.unplayed = true
+        #expect(!CollectionShelf.groups(query))
+        query.unplayed = false; query.library = "anime"; query.sort = .year
+        #expect(CollectionShelf.groups(query))
+        query.sort = .rating
+        #expect(!CollectionShelf.groups(query))
+    }
 }

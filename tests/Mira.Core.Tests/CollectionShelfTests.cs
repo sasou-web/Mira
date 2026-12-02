@@ -95,6 +95,16 @@ internal static class CollectionShelfTests
             Assert(back.CountLine == catalog.CountLine && back.Fetched == 6 && !back.HasMore, $"Retour : {back.CountLine}, envoyés {back.Fetched}");
             catalog.Receive(new ItemsResult { Items = [other, nise], TotalRecordCount = 2 }, more: false, search: "a");
             Assert(catalog.Items.Count == 2 && catalog.Items.All(x => x.Shelf is null), "Une recherche montre les titres.");
+            catalog.Receive(new ItemsResult { Items = [other, nise, lone, bake], TotalRecordCount = 4 }, more: false, query: new CatalogQuery(Played: false));
+            Assert(catalog.Items.Count == 4 && catalog.Items.All(x => x.Shelf is null) && catalog.CountLine == Catalog.CountText(4), "Filtre « Non vus » : les titres un par un, " + catalog.CountLine);
+            catalog.Receive(new ItemsResult { Items = [other, nise, lone, bake], TotalRecordCount = 4 }, more: false, query: new CatalogQuery(Sort: "rating"));
+            Assert(catalog.Items.All(x => x.Shelf is null), "Tri par note : pas de carte.");
+            catalog.ParentId = "anime";
+            catalog.Receive(new ItemsResult { Items = [other, nise, lone, bake], TotalRecordCount = 4 }, more: false, query: new CatalogQuery(Sort: "title"));
+            Assert(catalog.Items.Count == 2, "Une bibliothèque choisie et le tri par titre gardent la carte.");
+            catalog.Favorites = true;
+            catalog.Receive(new ItemsResult { Items = [other, nise, lone, bake], TotalRecordCount = 4 }, more: false);
+            Assert(catalog.Items.Count == 4 && catalog.Place("") && !catalog.Groups("", new()), "Favoris : les titres un par un, demandés tous (collapseBoxSetItems=false).");
             return Task.CompletedTask;
         });
         await Test("Collections groupées : « UP NEXT » = le premier titre pas fini, progression et faits de la page", () =>
@@ -163,6 +173,8 @@ internal static class CollectionShelfTests
                 var shown = CollectionShelf.Collapse(Ids(row[1])!.Select(id => all[id]), index, row[0].GetString()!, placed);
                 Assert(Join(shown) == string.Join(",", Ids(row[3])!), $"Page {row[1]} : " + Join(shown));
             }
+            foreach (var row in x.GetProperty("groups").EnumerateArray())
+                Assert(CollectionShelf.Groups(row[0].GetBoolean(), row[1].GetBoolean(), row[2].GetBoolean(), row[3].GetString()!) == row[4].GetBoolean(), $"Carte de collection {row}");
             return Task.CompletedTask;
         });
         if (Environment.GetEnvironmentVariable("MIRA_SHELF_JELLYFIN") is { Length: > 0 } real)

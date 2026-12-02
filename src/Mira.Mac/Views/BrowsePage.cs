@@ -263,6 +263,8 @@ public sealed class BrowsePage : Page
     private string? Chosen(ComboBox box) => _choices.TryGetValue(box, out var choices) && box.SelectedIndex > 0 && box.SelectedIndex < choices.Count ? choices[box.SelectedIndex].Key : null;
 
     private string Types => _kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", _ => "Movie,Series" };
+    /// <summary>Whether this list shows a grouped collection as one card (Catalog.Groups): Favorites, a filter or a sort that measures a title lift it.</summary>
+    private bool Grouped(string search) { _shelving.Favorites = _favoritesOnly; return _shelving.Groups(search, Query); }
     private CatalogQuery Query => new(
         Genre: _genre.SelectedIndex > 0 ? _genre.SelectedItem as string : null,
         Year: _year.SelectedIndex > 0 && int.TryParse(_year.SelectedItem as string, out var year) ? year : null,
@@ -528,7 +530,7 @@ public sealed class BrowsePage : Page
         {
             // A refresh keeps every page already loaded, so the grid does not shrink back under the reader.
             var limit = keep ? Math.Max(JellyfinClient.PageSize, _shelving.Fetched) : JellyfinClient.PageSize;
-            var grouped = _shelving.Groups(search);
+            var grouped = Grouped(search);
             var grouping = grouped ? Shell.GroupingAsync(session) : null;
             var others = _kind == BrowseKind.Search && search.Length >= 2;
             var people = others ? session.Client.PersonsAsync(search, ct) : null;
@@ -536,7 +538,7 @@ public sealed class BrowsePage : Page
             var episodes = others ? session.Client.SearchOthersAsync("Episode", search, ct) : null;
             var sagas = others ? session.Client.SearchOthersAsync("BoxSet", search, ct) : null;
             var started = DateTimeOffset.UtcNow;
-            var result = await session.Client.BrowseAsync(Types, Library, search.Length > 0 ? search : null, 0, _favoritesOnly, ct, Query, limit, everyTitle: grouped);
+            var result = await session.Client.BrowseAsync(Types, Library, search.Length > 0 ? search : null, 0, _favoritesOnly, ct, Query, limit, everyTitle: _shelving.Place(search));
             Shell.Reached(started);
             // Kept for when Jellyfin does not answer, as on Windows: the list as it last came, whatever its filters.
             var kept = KeptKey(search);
@@ -551,7 +553,7 @@ public sealed class BrowsePage : Page
             if (version != _version) return;
             ShowPeople(found); ShowStudios(foundStudios); ShowFound(foundEpisodes, foundSagas);
             if (grouping is not null) { _shelving.Grouping = await grouping; if (version != _version) return; }
-            _shelving.Receive(result, false, search);
+            _shelving.Receive(result, false, search, Query);
             _items.Clear(); _items.AddRange(_shelving.Items); _total = result.TotalRecordCount;
             var offset = _scroll.Offset;
             // A refresh that brings the same titles (a page come back to) keeps their cards as they are.
@@ -583,7 +585,7 @@ public sealed class BrowsePage : Page
         if (KeptKey(_search.Text?.Trim() ?? "") is not { } key) return;
         var kept = await Task.Run(() => Errors.TryCache(() => { var list = session.Store.Load<ItemsResult>(key); if (list is not null) session.Store.ApplyLocalProgress(list.Items); return list; }));
         if (version != _version || kept is null || kept.Items.Count == 0) return;
-        _shelving.Receive(kept, false, _search.Text?.Trim() ?? "");
+        _shelving.Favorites = _favoritesOnly; _shelving.Receive(kept, false, _search.Text?.Trim() ?? "", Query);
         _items.Clear(); _items.AddRange(_shelving.Items); _total = kept.TotalRecordCount;
         Cards.Update(_grid, _items, GridKind, item => Cards.Poster(item, session.Images, Shell.Open, Shell.Menu, CardGrid.Pixels));
         _scroll.Offset = default;
@@ -598,11 +600,11 @@ public sealed class BrowsePage : Page
         try
         {
             var search = _search.Text?.Trim() ?? "";
-            var result = await session.Client.BrowseAsync(Types, Library, search.Length > 0 ? search : null, _shelving.Fetched, _favoritesOnly, _request?.Token ?? default, Query, everyTitle: _shelving.Groups(search));
+            var result = await session.Client.BrowseAsync(Types, Library, search.Length > 0 ? search : null, _shelving.Fetched, _favoritesOnly, _request?.Token ?? default, Query, everyTitle: _shelving.Place(search));
             await Task.Run(() => Errors.TryCache(() => session.Store.ApplyLocalProgress(result.Items)));
             if (version != _version) return;
             // A page whose titles all went into cards already shown adds none, and is not the end.
-            _shelving.Receive(result, true, search);
+            _shelving.Receive(result, true, search, Query);
             foreach (var item in _shelving.Items.Where(x => _items.All(old => old.Id != x.Id)).ToList())
             { _items.Add(item); _grid.Children.Add(Cards.Keyed(Cards.Poster(item, session.Images, Shell.Open, Shell.Menu, CardGrid.Pixels), GridKind, item)); }
             _total = result.Items.Count == 0 ? _shelving.Fetched : result.TotalRecordCount;

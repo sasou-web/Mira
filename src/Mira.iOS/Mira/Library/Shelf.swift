@@ -133,14 +133,27 @@ enum CollectionShelf {
         }
     }
 
+    /// Whether a grouped collection shows as one card, as Core's CollectionShelf.Groups (cases « groups » of
+    /// tests/fixtures/shelf.json): on a place of the library (Movies or Shows as a whole, a library chosen included, no
+    /// search and no person), without Favorites, without a filter, and sorted by date added, title or year. Under a
+    /// filter the card stood for a whole saga where only some titles matched; rating, last watched and length ranked it
+    /// by one title.
+    static func groups(place: Bool, favorites: Bool, filtered: Bool, sort: String) -> Bool {
+        place && !favorites && !filtered && ["recent", "title", "year"].contains(sort)
+    }
+    /// The same, for a page of Movies or Shows (`BrowseQuery`).
+    static func groups(_ query: BrowseQuery) -> Bool {
+        let filtered = query.genre != nil || query.year != nil || query.unplayed || query.quality != nil || query.audio != nil || query.subtitles != nil || query.minRating != nil
+        return groups(place: query.search == nil && query.person == nil, favorites: query.favorite, filtered: filtered, sort: query.sort.rawValue)
+    }
+
     private static func holds(_ types: String, _ item: Item) -> Bool {
         types.split(separator: ",").contains { $0.caseInsensitiveCompare(item.type ?? "") == .orderedSame }
     }
 
     /// A page of the grid as the library shows it: the first title of a grouped collection met becomes the collection's
     /// card, its other titles leave the grid; only when the collection has `least` titles of this page's kind.
-    /// `placed`: the collections already given a card by an earlier page of the same list. A filter keeps the card when
-    /// one of its titles matches it: Jellyfin only sends those.
+    /// `placed`: the collections already given a card by an earlier page of the same list. Only where `groups` says.
     static func collapse(_ page: [Item], _ index: Index, _ types: String, placed: inout Set<String>) -> [Item] {
         var shown: [Item] = []
         for item in page {
