@@ -214,4 +214,17 @@ public partial class MainWindow
         await ActivateConnectionAsync(saved);
         return true;
     }
+
+    /// <summary>
+    /// A friend's Jellyfin not answering: said for the friend (<see cref="FriendText.Unanswered"/>), with « Try again »
+    /// when starting the invite's node again can help. Null for any other server.
+    /// </summary>
+    private (string Text, string? Action, Action? Act)? FriendSays(Connection connection, Exception? error)
+    {
+        if (!connection.DeviceId.StartsWith(FriendDevicePrefix, StringComparison.Ordinal) || HostOf(connection.Server) is not { } host) return null;
+        var network = TailnetNetwork.Default;
+        // Through the node only while it holds the way to that host; otherwise Jellyfin was only silent.
+        var code = host == network.HomeHost ? network.Explain(error ?? new TimeoutException(), host) : null;
+        return FriendText.Retries(code) ? (FriendText.Unanswered(code), TailnetText.Retry, () => _ = FamilyNode.StartAsync(host, null)) : (FriendText.Unanswered(code), null, null);
+    }
 }

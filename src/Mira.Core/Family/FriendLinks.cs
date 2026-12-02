@@ -1,4 +1,5 @@
 using System.Net;
+using Mira.Core.Tailscale;
 using Mira.Core.TorLink;
 
 namespace Mira.Core.Family;
@@ -59,6 +60,26 @@ public static class FriendText
         "This device is already in a home joined by a link. Leave that home first, then open the invite again.");
     public static string Removed => L("Ton ami a retiré cet appareil de son serveur. Demande-lui une nouvelle invitation.",
         "Your friend took this device off their server. Ask them for a new invite.");
+
+    /// <summary>
+    /// A friend's server not answering, reached through the invite's node (Windows and Mac): what the node says of it
+    /// (<see cref="TailnetCodes"/>, null when it says nothing, Jellyfin only silent), in the friend's words. Never
+    /// Tailscale's « your Tailscale network », which is the friend's, nor Jellyfin's « taking too long ».
+    /// </summary>
+    public static string Unanswered(string? code) => code switch
+    {
+        TailnetCodes.NeedsLogin or TailnetCodes.Expired => Removed,
+        TailnetCodes.Helper or TailnetCodes.Version or TailnetCodes.Key or TailnetCodes.Protocol => L("Mira ne peut pas joindre le serveur de ton ami depuis cet appareil : son Tailscale intégré manque ou est bloqué.",
+            "Mira can’t reach your friend’s server from this device: its built-in Tailscale is missing or blocked."),
+        TailnetCodes.Offline => L("Pas de connexion à Internet pour l’instant. Les informations déjà chargées restent disponibles.", "No Internet connection right now. What’s already loaded stays available."),
+        TailnetCodes.PeerOffline => L("Le PC de ton ami est éteint, en veille ou sans Internet. Les informations déjà chargées restent disponibles.",
+            "Your friend’s PC is off, asleep or without Internet. What’s already loaded stays available."),
+        TailnetCodes.Closed => L("Le PC de ton ami répond, mais Jellyfin n’y tourne pas. Les informations déjà chargées restent disponibles.",
+            "Your friend’s PC answers, but Jellyfin isn’t running on it. What’s already loaded stays available."),
+        _ => L("Le serveur de ton ami ne répond pas pour l’instant. Les informations déjà chargées restent disponibles.", "Your friend’s server isn’t answering right now. What’s already loaded stays available."),
+    };
+    /// <summary>Whether « Try again » (the node started again) can help: not for a device taken off, nor a plain silence.</summary>
+    public static bool Retries(string? code) => code is not (null or TailnetCodes.NeedsLogin or TailnetCodes.Expired);
 
     // ---- The administrator's side ----
     public static string Invite(string name) => L($"Faire l’invitation de {name}", $"Make {name}’s invite");

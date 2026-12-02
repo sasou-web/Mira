@@ -59,6 +59,8 @@ public partial class MainWindow
     private async Task SayUnansweredAsync(JellyfinClient client, Exception? error, string otherwise)
     {
         if (_updatingJellyfin) return;
+        // A friend's server: said for the friend, not Tailscale's words nor Jellyfin's timeout (MainWindow.Friend.cs).
+        if (FriendSays(client.Connection, error) is { } friend) { SetNotice(friend.Text, friend.Action, friend.Act); return; }
         // Not reached through Tailscale: why, with what helps (MainWindow.Tailnet.cs).
         if (TailnetSays(client.Connection.Server, error) is { } tailnet) { SetNotice(tailnet.Text, tailnet.Action, tailnet.Act); return; }
         var (verdict, service) = error is null || Unanswered(error) ? await ReadLocalJellyfinAsync(client.Connection.Server) : (LocalJellyfin.Verdict.Unknown, false);

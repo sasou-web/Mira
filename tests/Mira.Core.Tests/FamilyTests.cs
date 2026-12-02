@@ -121,6 +121,31 @@ internal static class FamilyTests
             Assert(HomeText.Policy("too-open") != HomeText.Policy("ok") && HomeText.Policy(null).Length > 0, "Each verdict said");
         });
 
+        await Test("Ami : un serveur d’ami muet se dit pour l’ami, jamais « ton réseau Tailscale » ni « Jellyfin met trop de temps »", () =>
+        {
+            var was = Lang.Code;
+            try
+            {
+                foreach (var language in new[] { Lang.French, Lang.English })
+                {
+                    Lang.Use(language);
+                    foreach (var code in TailnetCodes.All.Cast<string?>().Append(null))
+                    {
+                        var said = FriendText.Unanswered(code);
+                        Assert(said.Length > 0 && !said.Contains("Tailscale network", StringComparison.Ordinal) && !said.Contains("réseau Tailscale", StringComparison.Ordinal), $"{code ?? "silent"}: said without the friend's tailnet as yours ({said})");
+                        Assert(!said.Contains("Jellyfin is taking", StringComparison.Ordinal) && !said.Contains("Jellyfin met", StringComparison.Ordinal), $"{code ?? "silent"}: not Jellyfin's timeout");
+                    }
+                    Assert(FriendText.Unanswered(TailnetCodes.NeedsLogin) == FriendText.Removed && FriendText.Unanswered(TailnetCodes.Expired) == FriendText.Removed, "Signed out: the friend took this device off");
+                    Assert(FriendText.Unanswered(TailnetCodes.PeerOffline) != FriendText.Unanswered(null), "The friend's PC off: said as such");
+                }
+                Lang.Use(Lang.English);
+                Assert(FriendText.Unanswered(null) == "Your friend’s server isn’t answering right now. What’s already loaded stays available.", "A plain silence: the friend's server");
+                Assert(!FriendText.Retries(null) && !FriendText.Retries(TailnetCodes.NeedsLogin) && FriendText.Retries(TailnetCodes.Starting) && FriendText.Retries(TailnetCodes.Helper), "« Try again » only when starting the node again can help");
+            }
+            finally { Lang.Use(was); }
+            return Task.CompletedTask;
+        });
+
         await Test("Loin de chez toi : un seul état, celui du foyer pour son administrateur, sinon celui de cet appareil", () =>
         {
             var set = new HomeTailnetState { Connected = true, Policy = "ok" };

@@ -5,6 +5,8 @@ using System.Text;
 using Avalonia.Threading;
 using Mira.Checks;
 using Mira.Core;
+using Mira.Core.Family;
+using Mira.Core.Tailscale;
 using Mira.Mac.Views;
 
 namespace Mira.Mac.Checks;
@@ -96,7 +98,10 @@ public static class StartCheck
             // Alive, its output open, never a word: Mira gives it 20 s for its first line, then the node gives up (and tries again later).
             window.UseFamilyHelperForCheck("/bin/sh", ["-c", "while read -r _; do :; done", "mira-tailscale"]);
             await OpenAsync("Friend's node never joining", window.OpenAccountAtStartForCheckAsync, TimeSpan.FromSeconds(45),
-                () => window.Session?.Connection.Server == friend.Server ? null : "the friend's account never opened behind the black.", capture: "start-friend-reaching");
+                () => window.Session?.Connection.Server != friend.Server ? "the friend's account never opened behind the black."
+                    // Said in the friend's words: never Tailscale's « your Tailscale network » nor Jellyfin's « taking too long ».
+                    : TailnetCodes.All.Cast<string?>().Append(null).Select(FriendText.Unanswered).Contains(window.NoticeText) ? null : $"said « {window.NoticeText} », not in the friend's words.",
+                capture: "start-friend-reaching");
         }
         catch (Exception ex) { failures.Add("FAIL " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); }
         finally

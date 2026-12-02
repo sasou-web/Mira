@@ -287,7 +287,7 @@ public partial class MainWindow
         if (_home is { ThroughTailnet: true } home && HostOf(server) is { } homeHost && homeHost == network.HomeHost)
             return network.Explain(error ?? new TimeoutException(), homeHost) is { } homeCode
                 ? (Mira.Core.Family.HomeText.Node(homeCode, home.Name), TailnetText.Retry, () => _ = FamilyNode.StartAsync(homeHost, null))
-                : null;
+                : (Mira.Core.Family.HomeText.Unreachable(home.Name), null, null);
         if (!TailnetOffered || HostOf(server) is not { } host) return null;
         if (network.Explain(error ?? new TimeoutException(), host) is { } code && TailnetText.Problem(code, network.Peer(host)) is { } said)
             return BuiltInTailnet.Remedy(code) switch

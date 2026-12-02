@@ -201,4 +201,21 @@ public sealed partial class MainWindow
         await ActivateAsync(saved);
         return true;
     }
+
+    /// <summary>
+    /// A friend's Jellyfin, or the home's reached through its node, not answering: said for the friend or the home, as on
+    /// Windows (FriendSays, TailnetSays there), with « Try again » when starting the node again can help; never Tailscale's
+    /// « your Tailscale network » nor Jellyfin's « taking too long ». Null for any other server.
+    /// </summary>
+    private (string Text, string? Action, Action? Act)? FamilySays(Connection connection, Exception error)
+    {
+        if (BuiltInTailscale.HostOf(connection.Server) is not { } host) return null;
+        var network = TailnetNetwork.Default;
+        // Through the node only while it holds the way to that host; otherwise Jellyfin was only silent.
+        var code = host == network.HomeHost ? network.Explain(error, host) : null;
+        if (_home is { ThroughTailnet: true } home && host == network.HomeHost)
+            return code is null ? (HomeText.Unreachable(home.Name), null, null) : (HomeText.Node(code, home.Name), TailnetText.Retry, () => _ = FamilyNode.StartAsync(host, null));
+        if (!connection.DeviceId.StartsWith(FriendDevicePrefix, StringComparison.Ordinal)) return null;
+        return FriendText.Retries(code) ? (FriendText.Unanswered(code), TailnetText.Retry, () => _ = FamilyNode.StartAsync(host, null)) : (FriendText.Unanswered(code), null, null);
+    }
 }
