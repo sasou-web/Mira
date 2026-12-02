@@ -1,0 +1,84 @@
+# Mira's design system
+
+The rules every screen follows, on Windows (the reference), the Mac and the iPhone. The values live in one file,
+`tests/fixtures/design-tokens.json`; each app keeps its own native file, and `tests/Mira.Core.Tests/DesignTokenTests.cs`
+fails the day one of them drifts. Why each rule was chosen: `docs/DECISIONS.md` → “Interface (Windows, Mac)”.
+
+## Where the tokens live
+
+| | Windows | Mac | iPhone |
+| --- | --- | --- | --- |
+| Colours | `Themes/Cinema.xaml` (`{StaticResource X}`, code: `Palette.Get("X")`) | `App.axaml` (`{StaticResource X}`) and `Views/Ui.cs` (`Ui.X`) | `Design/Theme.swift` (`Palette.x`) |
+| Radii | `Cinema.xaml` `RadiusSmall`… (code: `Palette.Small`…) | `App.axaml` `RadiusSmall`… and `Ui.RadiusSmall`… | `Theme.swift` `Radius.small`… |
+| Motion | `Views/Motion.cs` | `Views/Motion.cs` | `Design/Motion.swift` |
+| Type | Nunito, `tools/fonts.py` | the same font files | Nunito through `MiraFont` |
+
+A new token: add it to `design-tokens.json` first (its value, and its name on each app or `null`), then to each app.
+A value kept different on purpose goes in `exceptions` with its reason (today: the iPhone's `danger`, until the single
+alert red is chosen).
+
+## Colours
+
+- **Black first.** `Bg` is pure black #000 on the three apps (an OLED screen switches its pixels off). Surfaces rise in
+  neutral greys: `Surface` #111111, `Field` #121212, `Raised` #1C1C1C, `Raised2` #242424.
+- **Neutral greys only.** Every grey has R = G = B. A blue or warm tint is refused by the test “gris neutres”, which
+  reads the three apps' code; the warm `WarningSurface` #1C1A16 is the one exception.
+- **Inks.** `Text` #F5F5F5 for titles, `TextBody` #E0E0E0 for reading, then `TextSecondary`, `TextTertiary`, `Muted`,
+  `Faint` (small text). Each reads at 4.5:1 on every background (tested). `Dim` #757575 is for glyphs beside a field,
+  **never text**.
+- **The accent is white.** `Accent` #F5F5F5 with `OnAccent` #121212 on it. A white button means the main action.
+- **States.** `Success` #86C6A2, `Warning` #D5B787 (with `WarningText`), `Danger` #F3AD99, each with a `…Surface` and a
+  `…Line` for a banner or a badge. No other red, green or yellow in the code.
+- **Layers.** `Hairline`, `HairlineStrong`, `Wash` (white at low opacity over a picture), `Menu`, `Toast`, `Pill`,
+  `Sheet`, `Scrim`, `SheetScrim`.
+- **Never a hard-coded colour** except in gradients, content (demo, posters, brand) and animations. On the Mac, a test
+  refuses a token's value written by hand in `src/Mira.Mac/Views`.
+
+## Shape
+
+- **Six radii.** `Small` 6 (a field, a key cap), `Control` 10 (a button, a row), `Card` 12 (a poster, a card), `Menu`
+  14, `Popover` 16, `Sheet` 20 (a sheet, a window). A pill's radius is half its height.
+- **Flat.** One plain fill and, when there is one, an even 1 px edge. No gradient, no sheen, no lit edge (`Squircle` on
+  Windows draws continuous corners; the Mac draws plain round corners for now).
+- **Shadows.** A popover's (blur 28, depth 7, 60 % black: the filters card, the tray menu) and a pill's over a
+  picture. Windows still has two other recipes (the mini player's, and one more): bring them to these two when that
+  screen is touched.
+
+## Motion
+
+- **Four durations.** `Quick` 140 ms (a press, a small change), `Normal` 200 ms (a fade, something appearing), `Slow`
+  300 ms (a page, a sheet), `Banner` 400 ms (the banner, the opening). An element rises `Rise` 12 px as it comes in,
+  unless it says otherwise (a sheet's card 16, a title's page 14).
+- **Two curves.** `Enter` (exponential out: answers at once, settles softly), `Exit` (cubic in: leaves quickly).
+  Pointer feedback uses `Soft`/`EaseOut`.
+- **Reduce motion is obeyed everywhere.** Windows: `Motion.Reduced` (Mira's setting or Windows'). Mac: `MacMotion.Reduced`
+  (macOS's). iPhone: go through `.motion(_:value:)`, `.transition(.arrive(from:))`, `.grow` and `withMotion` instead of
+  `.animation`, `.move` and `withAnimation`: with Reduce Motion an animation becomes none and a slide a fade.
+- **Still buttons.** Hover and press change colour only (a wash of 11 % and 19 % of the button's own ink), never size
+  or position. Filters and the Settings | Help switch open without animation.
+
+## Components
+
+- **Buttons.** Primary = white (`Accent`/`OnAccent`); default = `Raised2`; quiet = transparent; danger only for an act
+  that cannot be undone (“Move to Recycle Bin”). Radius `Control`. Disabled at 0.35 opacity.
+- **Fields.** `Field` fill, `Line` edge, radius `Small`, 14 px text; pointer over: `Dim` edge; typing or open: `Raised`
+  fill and `FieldFocus` edge; disabled 0.4.
+- **Switch.** Track 42 × 24 (`SwitchTrack` off, `Accent` on), knob 17 (`Text` off, `OnAccent` on) travelling 17 px.
+- **Poster card.** 1 : 1.48, radius `Card`, title 15 ExtraBold, details 12, progress as a thin line on a black track.
+- **Loading.** The screen's own shape in grey, breathing slowly (opacity 1 ↔ 0.45), still with reduce motion; a lone
+  spinner only at the foot of a list loading more.
+- **Notices.** Only an error, what the screen does not show, or a notice with a button (“Undo”, “Restart”): never to
+  repeat what just changed on screen.
+- **Touch (iPhone).** Every target answers a 44 pt touch, even when drawn smaller.
+
+## Type
+
+Nunito everywhere, self-hosted, four weights (Regular, SemiBold, Bold, ExtraBold). Text sizes follow the system's text
+size on Windows and the iPhone (`MiraFont` takes a text style). A shorter scale of sizes waits for the mockups of the
+type scale.
+
+## Before you change the look
+
+A visible change starts with 3 or 4 mockups in `/mnt/project-files/<topic>/`; ogsas chooses, then the code. A small
+fix (a value off by a pixel, a token not used) is done directly. Windows first, then the Mac screen by screen, then the
+iPhone in its native idiom (native glass and symbols stay).
