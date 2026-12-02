@@ -482,7 +482,8 @@ public partial class MainWindow
     /// « Créer un groupe » (<paramref name="made"/>, then its invitation: a new group is empty) or « Rejoindre … »: done
     /// once Jellyfin says GroupJoined.
     /// </summary>
-    private async Task EnterGroupAsync(Func<JellyfinClient, Task> start, bool invite, bool made = false)
+    /// <param name="quiet">Nothing said once in it (the player's « Inviter » says what it did itself).</param>
+    private async Task EnterGroupAsync(Func<JellyfinClient, Task> start, bool invite, bool made = false, bool quiet = false)
     {
         if (_client is not { } client) return;
         _inviteWait?.Cancel(); _inviteWait = null;
@@ -494,7 +495,7 @@ public partial class MainWindow
             await Task.WhenAny(joined.Task, Task.Delay(TimeSpan.FromSeconds(6)));
             if (_group is null && ReferenceEquals(client, _client)) SetNotice(L("Jellyfin n’a pas répondu. Réessaie dans un instant.", "Jellyfin didn’t answer. Try again in a moment."));
             else if (_group is { } group && invite) ShowInvite();
-            else if (_group is { } joinedGroup && !InParty) SetNotice(L($"Tu es dans « {joinedGroup.GroupName} » : Regarder lance le titre pour tout le groupe, au même moment chez chacun.", $"You’re in “{joinedGroup.GroupName}”: Watch starts the title for the whole group, at the same moment for everyone."));
+            else if (_group is { } joinedGroup && !InParty && !quiet) SetNotice(L($"Tu es dans « {joinedGroup.GroupName} » : Regarder lance le titre pour tout le groupe, au même moment chez chacun.", $"You’re in “{joinedGroup.GroupName}”: Watch starts the title for the whole group, at the same moment for everyone."));
         }
         catch (UnauthorizedAccessException) { SetNotice(NoSyncPlay); }
         catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); }
@@ -785,13 +786,48 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); }
     }
 
-    /// <summary>The player's ⋮: the group and « Quitter », while in one.</summary>
+    /// <summary>
+    /// The player's ⋮: in a group, the group, « Copier le lien » and « Quitter »; out of one, « Inviter », which makes a
+    /// group of this title from where it is and copies its link, without leaving the film (point 10 of the player review).
+    /// A party's guest invites nobody: the party's link is its host's.
+    /// </summary>
     private void ShowGroupSection()
     {
-        TogetherSection.Visibility = _group is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_group is not { } group) return;
+        var offered = _group is not null || !_demo && _client is not null && !InParty && _playingCopy is null;
+        TogetherSection.Visibility = offered ? Visibility.Visible : Visibility.Collapsed;
+        if (!offered) return;
+        TogetherLeave.Visibility = _group is null ? Visibility.Collapsed : Visibility.Visible;
+        TogetherInvite.Visibility = InParty ? Visibility.Collapsed : Visibility.Visible;
+        TogetherInvite.Content = _group is null ? L("Inviter", "Invite") : L("Copier le lien", "Copy link");
+        AutomationProperties.SetName(TogetherInvite, _group is null ? L("Créer un groupe pour ce titre et copier son lien", "Make a group for this title and copy its link") : L("Copier le lien d’invitation", "Copy the invite link"));
+        if (_group is not { } group)
+        {
+            TogetherStatus.Text = L("Avec un ami, chacun chez soi", "With a friend, each at home");
+            TogetherStatus.ToolTip = null;
+            return;
+        }
         TogetherStatus.Text = Together.GroupText(group);
         TogetherStatus.ToolTip = group.Participants.Count > 0 ? string.Join(", ", group.Participants) : null;
     }
     private async void TogetherLeave_Click(object sender, RoutedEventArgs e) { await LeaveGroupAsync(); ShowGroupSection(); }
+    private async void TogetherInvite_Click(object sender, RoutedEventArgs e)
+    {
+        if (_client is not { } client || _demo || InParty) return;
+        TogetherInvite.IsEnabled = false;
+        try
+        {
+            // Made here, this title becomes the group's from where it is (ShareTitleAsync, once Jellyfin says GroupJoined).
+            if (_group is null) await EnterGroupAsync(c => c.SyncNewAsync(Together.GroupName(c.Connection.UserName)), invite: false, made: true, quiet: true);
+            if (_group is not { } group || !ReferenceEquals(client, _client)) return;
+            // The party link when the extension gives one (whoever opens it joins), else the group's mira:// link.
+            PartyLink? party = null;
+            try { party = await client.PartyAsync(ct: _connectionLifetime.Token); }
+            catch (Exception ex) when (IsExpected(ex)) { }
+            var link = party?.Link ?? Together.AppLink(ReachableServer(client), group.GroupId, Together.GroupHost(group.GroupName));
+            // Said on the player's line: the window's notice is under the video.
+            try { Clipboard.SetText(link); ShowPlayerStatus(L("Lien copié : envoie-le à ton ami.", "Link copied: send it to your friend."), 5); }
+            catch (System.Runtime.InteropServices.ExternalException) { ShowPlayerStatus(L("Le presse-papiers est occupé : réessaie.", "The clipboard is busy: try again."), 5); }
+        }
+        finally { TogetherInvite.IsEnabled = true; ShowGroupSection(); }
+    }
 }
