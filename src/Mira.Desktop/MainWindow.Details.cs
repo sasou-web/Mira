@@ -69,6 +69,7 @@ public partial class MainWindow
         ClosePreview(); _images?.DropWarming(); _detail = item; _detailSettled = null; DetailOverview.Text = ""; _episodes = []; _detailNext = null; _detailFile = null; _favoriteOverride = null; _similar = []; _saga = null; _studioTitles = null;
         _detailArtDone = _similarDone = false; _detailSize = null; _episodeSizes = null; _episodeMeta.Clear();
         SimilarCards.Children.Clear(); SimilarSection.Visibility = Visibility.Collapsed; SagaCards.Children.Clear(); SagaSection.Visibility = Visibility.Collapsed;
+        SagaScroll.ScrollToHorizontalOffset(0); StudioScroll.ScrollToHorizontalOffset(0); SimilarScroll.ScrollToHorizontalOffset(0);
         StudioCards.Children.Clear(); StudioSection.Visibility = Visibility.Collapsed; SeasonMarkButton.Visibility = SeasonMoreButton.Visibility = SeasonSubtitlesButton.Visibility = Visibility.Collapsed;
         _extras = []; _extrasOpen.Clear(); ExtrasCards.Children.Clear(); ExtrasSection.Visibility = Visibility.Collapsed;
         // Over Settings or Help (a notification, the mini player's title): the page is what was asked for.
@@ -367,17 +368,14 @@ public partial class MainWindow
         }
         catch (Exception ex) when (IsExpected(ex)) { }
     }
-    /// <summary>"Titres similaires" under the page. Optional: without an answer the page is complete as it is.</summary>
-    /// <summary>A film's saga, then the similar titles: a film of the saga is not shown again among them.</summary>
+    /// <summary>
+    /// The collection's row, then the similar titles: a title of the collection is not shown again among them. Optional:
+    /// without an answer the page is complete as it is.
+    /// </summary>
     private async Task LoadSimilarAsync(MediaItem item, int version)
     {
-        Saga? saga = null;
-        if (item.Type == "Movie")
-        {
-            try { saga = await _metadata!.SagaAsync(item.Id); }
-            catch (Exception ex) when (IsExpected(ex)) { }
-            if (version != _detailVersion) return;
-        }
+        var saga = await CollectionRowAsync(item);
+        if (version != _detailVersion) return;
         try
         {
             var result = await _metadata!.SimilarAsync(item.Id); if (version != _detailVersion) return;
@@ -387,13 +385,46 @@ public partial class MainWindow
         }
         catch (Exception ex) when (IsExpected(ex)) { if (version == _detailVersion) { _similarDone = true; if (saga is not null) { _saga = saga; RenderSimilar(); } } }
     }
+    /// <summary>
+    /// The collection of a film or a series (CollectionShelf.RowOf): the one the library groups it under, with its titles,
+    /// without asking; else the one Jellyfin names (none before 12.1). Its other titles in the order chosen on its page.
+    /// </summary>
+    private async Task<Saga?> CollectionRowAsync(MediaItem item)
+    {
+        if (item.Type is not ("Movie" or "Series")) return null;
+        var known = _grouping is { } grouping && ReferenceEquals(grouping.Client, _client) ? grouping.Choices : null;
+        var grouped = _catalog.Grouping.Of(item.Id);
+        Saga? asked = null;
+        if (grouped is null)
+        {
+            try { asked = await _metadata!.SagaAsync(item.Id); }
+            catch (Exception ex) when (IsExpected(ex)) { }
+            if (asked is null) return null;
+        }
+        if (known is null && !_demo && _client is { } client)
+        {
+            // The order alone: without it, the order they came out.
+            try { known = await client.ShelfChoicesAsync(_connectionLifetime.Token); }
+            catch (Exception ex) when (ex is OperationCanceledException || IsExpected(ex)) { }
+        }
+        var row = CollectionShelf.RowOf(item.Id, grouped, asked, known);
+        // The collection's page then opens with its titles at once when the library knows them.
+        return grouped is { } shelf && row is not null ? row with { Box = CollectionShelf.Card(shelf) } : row;
+    }
+    /// <summary>« See all », or the row's name: the collection's page, its titles in the order chosen there.</summary>
+    private async void SagaAll_Click(object sender, RoutedEventArgs e)
+    { if (_saga is { } saga) await ShowShelfAsync(saga.Box with { Type = "BoxSet" }); }
     private Saga? _saga;
-    /// <summary>The saga's row and the similar titles' row: as many posters as the page is wide, sized like the library grid.</summary>
+    /// <summary>
+    /// The collection's row, the studio's and the similar titles': posters sized like the library grid, as many across as
+    /// the page is wide, the rest a glide away (the arrows of Home's rows, the keyboard, couch mode).
+    /// </summary>
     private void RenderSimilar()
     {
+        PrepareDetailRows();
         var available = EpisodesPanel.ActualWidth > 200 ? EpisodesPanel.ActualWidth : Math.Max(600, DetailScroll.ActualWidth - 100);
         var (columns, width) = PosterLayout(available);
-        Fill(SagaCards, _saga?.Items ?? []); SagaTitle.Text = _saga?.Name ?? "";
+        Fill(SagaCards, _saga?.Items ?? []); SagaTitle.Text = _saga?.Name ?? ""; SagaTitle.ToolTip = L("Voir la collection", "View collection");
         SagaSection.Visibility = SagaCards.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Fill(StudioCards, _studioTitles?.Items.Where(x => _saga is null || _saga.Items.All(s => s.Id != x.Id)).ToList() ?? []);
         StudioTitle.Text = _studioTitles is { } studio ? L($"Du même studio · {studio.Studio.Name}", $"More from {studio.Studio.Name}") : "";
@@ -402,10 +433,10 @@ public partial class MainWindow
         SimilarSection.Margin = new Thickness(0, _detail?.Type == "Series" ? 36 : 0, 0, 0);
         SimilarSection.Visibility = SimilarCards.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _similarColumns = columns;
-        void Fill(WrapPanel cards, List<MediaItem> items)
+        void Fill(Panel cards, List<MediaItem> items)
         {
             cards.Children.Clear();
-            foreach (var (shown, index) in items.Take(columns).Select((x, i) => (x, i)))
+            foreach (var (shown, index) in items.Select((x, i) => (x, i)))
             {
                 var card = new MediaCard(shown, false, _demo ? Math.Max(0, (_demoItems ?? []).FindIndex(x => x.Id == shown.Id)) : index, _settings, _demo);
                 card.Resize(width);
@@ -418,6 +449,15 @@ public partial class MainWindow
         }
     }
     private int _similarColumns;
+    private bool _detailRowsReady;
+    /// <summary>Once: each row's arrows before its « See all », the collection's name a link to its page.</summary>
+    private void PrepareDetailRows()
+    {
+        if (_detailRowsReady) return;
+        _detailRowsReady = true;
+        SagaTools.Children.Insert(0, RowArrows(SagaScroll)); StudioTools.Children.Insert(0, RowArrows(StudioScroll)); SimilarTools.Children.Add(RowArrows(SimilarScroll));
+        SagaTitle.MouseLeftButtonUp += (_, e) => { e.Handled = true; SagaAll_Click(SagaTitle, e); };
+    }
     private void SimilarSection_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged || _similar.Count == 0 && _saga is null && _studioTitles is null) return;

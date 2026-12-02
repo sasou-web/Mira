@@ -51,6 +51,12 @@ public sealed partial class MainWindow
         catch (Exception ex) when (Errors.Expected(ex)) { Notice(Errors.Friendly(ex), tone: NoticeTone.Error); }
         ForgetGrouping(); await RefreshPagesAsync();
     }
+    /// <summary>
+    /// The collection a title is grouped under in the library, as last known (<see cref="GroupingAsync"/>), with its titles,
+    /// and this account's choices: nothing asked. Nulls before the library has been read.
+    /// </summary>
+    public (CollectionShelf.Shelf? Shelf, Dictionary<string, CollectionShelf.Choice>? Choices) KnownShelf(Session session, string titleId) =>
+        _grouping is { } known && ReferenceEquals(known.Session, session) ? (known.Index.Of(titleId), known.Choices) : (null, null);
     /// <summary>Whether a collection's titles are one card in the library for this account (its choice, else its kind).</summary>
     public bool IsGrouped(MediaItem box)
     {

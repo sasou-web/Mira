@@ -284,8 +284,10 @@ public sealed partial class JellyfinClient : IDisposable
     public Task<List<MediaItem>> LocalTrailersAsync(string id, CancellationToken ct = default) =>
         GetAsync<List<MediaItem>>($"Items/{Uri.EscapeDataString(id)}/LocalTrailers?userId={Connection.UserId}", ct);
     /// <summary>
-    /// The saga a film belongs to (its first Jellyfin collection), with its other titles in the order they came out.
-    /// Null when it belongs to none, or when Jellyfin cannot say which collections hold a title (404: older than 12.1, where it was checked).
+    /// The collection a film or a series belongs to (its first Jellyfin collection, a saga or one made by hand), with all its
+    /// titles, those of a collection inside it taken in its place (<see cref="CollectionTitlesAsync"/>), in no order: the page
+    /// of the title puts them in this account's (<see cref="CollectionShelf.RowOf"/>). Null when it belongs to none, or when
+    /// Jellyfin cannot say which collections hold a title (404: older than 12.1, where it was checked).
     /// </summary>
     public async Task<Saga?> SagaAsync(string id, CancellationToken ct = default)
     {
@@ -294,9 +296,7 @@ public sealed partial class JellyfinClient : IDisposable
         await CheckAsync(response);
         var found = await response.Content.ReadFromJsonAsync<ItemsResult>(Json.Options, ct);
         if (found?.Items.FirstOrDefault(x => x.Type == "BoxSet") is not { } box) return null;
-        var titles = await GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&parentId={Uri.EscapeDataString(box.Id)}&sortBy=ProductionYear,PremiereDate,SortName&fields=Overview,Genres,ChildCount", ct);
-        var others = titles.Items.Where(x => x.Id != id).ToList();
-        return others.Count == 0 ? null : new Saga(box.Name, others);
+        return new Saga(box, await CollectionTitlesAsync(box.Id, ct));
     }
     // Collections made by hand (TitleCollections), beside the sagas: Jellyfin's own, which only list titles.
     /// <summary>

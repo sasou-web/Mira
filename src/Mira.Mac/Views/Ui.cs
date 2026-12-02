@@ -651,7 +651,8 @@ public sealed class CardRow : StackPanel
     private bool _running;
     private TimeSpan? _last;
     /// <param name="people">A row of people (a title's cast): its arrows named for them, not for titles.</param>
-    public CardRow(string title, IEnumerable<Control> cards, double sidePadding = 56, bool people = false)
+    /// <param name="all">What the row's name and its « See all » open (a title's collection, its page).</param>
+    public CardRow(string title, IEnumerable<Control> cards, double sidePadding = 56, bool people = false, Action? all = null)
     {
         Spacing = 16;
         _items.Children.AddRange(cards);
@@ -664,8 +665,21 @@ public sealed class CardRow : StackPanel
             : Ui.IconButton("next", L("Titres suivants", "Next titles"), () => Glide(1), "icon", 17, L($"Titres suivants dans « {title} »", $"Next titles in “{title}”"));
         _arrows = Ui.Row(2, _previous, _next);
         _arrows.IsVisible = false;
+        if (all is not null)
+        {
+            var seeAll = Ui.Action(L("Tout voir", "See all"), null, "quiet", all);
+            Avalonia.Automation.AutomationProperties.SetName(seeAll, L($"Tout voir : {title}", $"See all: {title}"));
+            seeAll.Margin = new Thickness(6, 0, 0, 0); seeAll.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(seeAll, Dock.Right); header.Children.Add(seeAll);
+        }
         DockPanel.SetDock(_arrows, Dock.Right); header.Children.Add(_arrows);
         var heading = Ui.SectionTitle(title);
+        if (all is not null)
+        {
+            heading.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+            ToolTip.SetTip(heading, L("Voir la collection", "View collection"));
+            heading.PointerReleased += (_, e) => { if (e.InitialPressMouseButton == Avalonia.Input.MouseButton.Left) { e.Handled = true; all(); } };
+        }
         header.Children.Add(heading);
         Children.Add(header); Children.Add(_scroll);
         _scroll.ScrollChanged += (_, _) => UpdateArrows();

@@ -720,7 +720,7 @@ internal static class ConnectionTests
                 catch (UserInputException) { Assert(asked.Count == 0, "Asked: " + string.Join(" | ", asked)); }
             }
         });
-        await Test("Saga d’un film : ses autres films dans l’ordre, rien sans collection ni d’un Jellyfin qui ne sait pas le dire", async () =>
+        await Test("Collection d’un titre : la collection et tous ses titres, rien sans collection ni d’un Jellyfin qui ne sait pas le dire", async () =>
         {
             var asked = new List<string>();
             JellyfinClient Server(HttpStatusCode collections, string boxes) => new(new("http://localhost/", "u1", "Alice", "jeton", "device"), new Handler(request =>
@@ -732,8 +732,8 @@ internal static class ConnectionTests
             using (var client = Server(HttpStatusCode.OK, """{"Items":[{"Id":"b1","Name":"Trilogie - Saga","Type":"BoxSet"}]}"""))
             {
                 var saga = await client.SagaAsync("f2");
-                Assert(saga is { Name: "Trilogie - Saga" } && saga.Items.Select(x => x.Id).SequenceEqual(["f1", "f3"]), $"Saga: {saga?.Name} {string.Join(",", saga?.Items.Select(x => x.Id) ?? [])}");
-                Assert(asked.SequenceEqual(["/Items/f2/Collections?userId=u1&limit=1", "/Items?userId=u1&parentId=b1&sortBy=ProductionYear,PremiereDate,SortName&fields=Overview,Genres,ChildCount"]), string.Join(" | ", asked));
+                Assert(saga is { Name: "Trilogie - Saga", Box.Id: "b1" } && saga.Items.Select(x => x.Id).SequenceEqual(["f1", "f2", "f3"]), $"Saga: {saga?.Name} {string.Join(",", saga?.Items.Select(x => x.Id) ?? [])}");
+                Assert(asked.Count == 2 && asked[0] == "/Items/f2/Collections?userId=u1&limit=1" && asked[1].StartsWith("/Items?userId=u1&parentId=b1&fields="), string.Join(" | ", asked));
             }
             using (var client = Server(HttpStatusCode.OK, """{"Items":[]}""")) Assert(await client.SagaAsync("f2") is null, "A saga without a collection");
             using (var client = Server(HttpStatusCode.OK, """{"Items":[{"Id":"p1","Name":"Liste","Type":"Playlist"}]}""")) Assert(await client.SagaAsync("f2") is null, "A playlist taken for a saga");

@@ -1321,15 +1321,10 @@ public sealed partial class DetailPage : Page
         return Tile(button, picture);
     }
 
-    /// <summary>The film's saga, then the similar titles: a film of the saga is not shown again among them.</summary>
+    /// <summary>The collection's row, then the similar titles: a title of the collection is not shown again among them.</summary>
     private async Task LoadSimilarAsync(Session session)
     {
-        Saga? saga = null;
-        if (_item.Type == "Movie")
-        {
-            try { saga = await session.SagaAsync(_item.Id); }
-            catch (Exception ex) when (Errors.Expected(ex)) { }
-        }
+        var saga = await CollectionRowAsync(session);
         // Bonus videos (making-of, deleted scenes, textless credits): played from their card (a film's row, a series' pill), they have no page.
         var extras = new List<MediaItem>();
         if (_item.SpecialFeatureCount is > 0)
@@ -1351,11 +1346,15 @@ public sealed partial class DetailPage : Page
         catch (Exception ex) when (Errors.Expected(ex)) { }
         // The same titles in the same state (a refresh): the rows stay as they are, cards and pictures, the scroll with them.
         static string Said(IEnumerable<MediaItem> items) => string.Join(",", items.Select(x => $"{x.Id}:{x.UserData.Played}:{x.UserData.IsFavorite}:{x.UserData.PlaybackPositionTicks}"));
-        var shown = string.Join("|", saga?.Name, Said(saga?.Items ?? []), studio?.Studio.Name, Said(studio?.Items ?? []), Said(extras), Said(similar));
+        var shown = string.Join("|", saga?.Box.Id, saga?.Name, Said(saga?.Items ?? []), studio?.Studio.Name, Said(studio?.Items ?? []), Said(extras), Said(similar));
         if (shown == _rowsShown && _rows.All(x => x.Parent == _body)) return;
         CardRow Row(string title, List<MediaItem> items) => new(title, items.Select(x => { var card = Cards.Poster(x, session.Images, Shell.Open, Shell.Menu); card.Width = 168; return (Control)card; }), sidePadding: 0);
         var rows = new List<Control>();
-        if (saga is not null) rows.Add(Row(saga.Name, saga.Items));
+        if (saga is not null)
+        {
+            var box = saga.Box with { Type = "BoxSet" };
+            rows.Add(new CardRow(saga.Name, saga.Items.Select(x => { var card = Cards.Poster(x, session.Images, Shell.Open, Shell.Menu); card.Width = 168; return (Control)card; }), sidePadding: 0, all: () => Shell.Open(box)));
+        }
         if (studio is { } titles) rows.Add(Row(L($"Du même studio · {titles.Studio.Name}", $"More from {titles.Studio.Name}"), titles.Items));
         if (extras.Count > 0) rows.Add(new CardRow(L("Bonus", "Extras"), extras.Select(x => (Control)Cards.Wide(x, session.Images, extra => _ = Shell.PlayAsync(extra))), sidePadding: 0));
         if (similar.Count > 0) rows.Add(Row(L("Titres similaires", "More like this"), similar));
@@ -1364,5 +1363,31 @@ public sealed partial class DetailPage : Page
         _body.Children.InsertRange(at, rows);
         foreach (var old in _rows) _body.Children.Remove(old);
         _rows.Clear(); _rows.AddRange(rows); _rowsShown = shown;
+    }
+    /// <summary>
+    /// The collection of a film or a series (CollectionShelf.RowOf), as on Windows: the one the library groups it under,
+    /// with its titles, without asking; else the one Jellyfin names (none before 12.1). Its other titles in the order
+    /// chosen on its page; « See all » and its name open that page.
+    /// </summary>
+    private async Task<Saga?> CollectionRowAsync(Session session)
+    {
+        if (_item.Type is not ("Movie" or "Series")) return null;
+        var (grouped, choices) = Shell.KnownShelf(session, _item.Id);
+        Saga? asked = null;
+        if (grouped is null)
+        {
+            try { asked = await session.SagaAsync(_item.Id); }
+            catch (Exception ex) when (Errors.Expected(ex)) { }
+            if (asked is null) return null;
+        }
+        if (choices is null)
+        {
+            // The order alone: without it, the order they came out.
+            try { choices = await session.Client.ShelfChoicesAsync(session.Lifetime); }
+            catch (Exception ex) when (ex is OperationCanceledException || Errors.Expected(ex)) { }
+        }
+        var row = CollectionShelf.RowOf(_item.Id, grouped, asked, choices);
+        // The collection's page then opens with its titles at once.
+        return grouped is { } shelf && row is not null ? row with { Box = CollectionShelf.Card(shelf) } : row;
     }
 }
