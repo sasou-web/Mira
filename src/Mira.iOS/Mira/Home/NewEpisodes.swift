@@ -239,7 +239,7 @@ struct NewEpisodesBanner: View {
                 .glassEffect(.regular, in: .rect(cornerRadius: 22))
                 .padding(.horizontal, 16)
                 .padding(.top, 6)
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .transition(.arrive(from: .top))
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("news")
                 .task(id: pick) {
@@ -248,7 +248,7 @@ struct NewEpisodesBanner: View {
                 }
             }
         }
-        .animation(.spring(duration: 0.35), value: pick)
+        .motion(.spring(duration: 0.35), value: pick)
         .sheet(item: $opened) { notice in
             NavigationStack {
                 TitleView(route: TitleRoute(item: notice.episode, source: "news-\(notice.episode.id)"))

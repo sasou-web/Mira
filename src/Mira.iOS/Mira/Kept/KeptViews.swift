@@ -95,7 +95,7 @@ struct KeepGlyph: View {
         case .notKept:
             Image(systemName: "arrow.down.circle")
         case .kept:
-            Image(systemName: "arrow.down.circle.fill").transition(.scale.combined(with: .opacity))
+            Image(systemName: "arrow.down.circle.fill").transition(.grow)
         case .failed:
             Image(systemName: "exclamationmark.circle")
         case .waiting:

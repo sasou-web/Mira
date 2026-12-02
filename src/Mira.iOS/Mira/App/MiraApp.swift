@@ -136,7 +136,7 @@ struct MainView: View {
                 MiraTabBar(section: $section, player: app.minimizedPlayer) { restarts[$0, default: 0] += 1 }
                     // Like iOS's own bar, it stops growing with the text, past which a long press shows it larger.
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(.arrive(from: .bottom))
             }
         }
         .animation(.easeOut(duration: 0.2), value: keyboard)
@@ -333,7 +333,7 @@ struct NoticeToast: View {
                 .glassEffect(.regular, in: .rect(cornerRadius: 20))
                 .padding(.horizontal, 16)
                 .padding(.top, 6)
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .transition(.arrive(from: .top))
                 .accessibilityIdentifier("notice")
                 .onTapGesture { app.together.notice = nil }
                 .task(id: notice) {
@@ -344,6 +344,6 @@ struct NoticeToast: View {
                 }
             }
         }
-        .animation(.spring(duration: 0.35), value: notice)
+        .motion(.spring(duration: 0.35), value: notice)
     }
 }

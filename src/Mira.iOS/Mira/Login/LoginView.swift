@@ -26,9 +26,9 @@ struct LoginView: View {
             VStack(spacing: 32) {
                 header
                 if let server {
-                    accountForm(server).transition(.move(edge: .trailing).combined(with: .opacity))
+                    accountForm(server).transition(.arrive(from: .trailing))
                 } else {
-                    serverForm.transition(.move(edge: .leading).combined(with: .opacity))
+                    serverForm.transition(.arrive(from: .leading))
                 }
             }
             .frame(maxWidth: 440)
@@ -36,7 +36,7 @@ struct LoginView: View {
             .padding(.top, 56)
             .padding(.bottom, 32)
             .frame(maxWidth: .infinity)
-            .animation(.snappy, value: server)
+            .motion(.snappy, value: server)
         }
         .scrollDismissesKeyboard(.interactively)
         .background {
@@ -258,7 +258,7 @@ struct LoginView: View {
                 .accessibilityIdentifier("login.withCode")
             }
         }
-        .animation(.snappy, value: withCode)
+        .motion(.snappy, value: withCode)
     }
 
     private func signIn(_ server: ServerInfo) async {
