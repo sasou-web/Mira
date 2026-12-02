@@ -88,7 +88,7 @@ struct LibraryView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Picker("Sort by", selection: $query.sort) {
-                        ForEach(BrowseQuery.Sort.allCases, id: \.self) { sort in Text(sortName(sort)).tag(sort) }
+                        ForEach(BrowseQuery.Sort.allCases.filter { BrowseQuery.offered($0, types: query.types) }, id: \.self) { sort in Text(sortName(sort)).tag(sort) }
                     }
                 } label: {
                     Label("Sort by", systemImage: "arrow.up.arrow.down")

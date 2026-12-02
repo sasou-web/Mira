@@ -216,6 +216,18 @@ internal static class LibraryTests
             Assert(requested[0] == "/jellyfin/Items?userId=user-1&recursive=true&includeItemTypes=Episode&searchTerm=Courte%20%26%20co&limit=12&fields=Overview,Genres,ChildCount,RecursiveItemCount&enableImages=true&isMissing=false"
                 && requested[1].Contains("includeItemTypes=BoxSet&searchTerm=Harry&limit=12") && !requested[1].Contains("isMissing"), "Requêtes : " + string.Join(" ; ", requested));
         });
+        await Test("Tri « Dernière lecture » : seulement sur une page de films ou de séries, une page mixte revient au tri par défaut", () =>
+        {
+            Assert(CatalogQuery.Offered("played", "Movie") && CatalogQuery.Offered("played", "Series") && !CatalogQuery.Offered("played", "Movie,Series"), "Dernière lecture.");
+            Assert(new[] { "recent", "title", "year", "rating", "runtime", "saga" }.All(x => CatalogQuery.Offered(x, "Movie,Series")), "Les autres tris partout.");
+            var catalog = new Catalog { View = "library" };
+            Assert(catalog.Sort("played") == "recent" && catalog.Sort("rating") == "rating", "Ta bibliothèque : " + catalog.Sort("played"));
+            catalog.View = "Series";
+            Assert(catalog.Sort("played") == "played", "Séries : gardé.");
+            catalog.View = "library"; catalog.Saga = ("s", "Saga");
+            Assert(catalog.Sort("played") == "saga", "Une saga : son ordre de sortie.");
+            return Task.CompletedTask;
+        });
         await Test("Continuer à regarder : le favori d’une carte d’épisode va à sa série, l’entrée le dit", () =>
         {
             var episode = new MediaItem { Id = "e", Type = "Episode", SeriesId = "s", SeriesName = "The Show" };

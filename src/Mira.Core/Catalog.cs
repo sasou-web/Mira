@@ -103,7 +103,12 @@ public sealed class Catalog
     /// <summary>Where Jellyfin's titles are asked from: the saga shown, else the library chosen (or all of them).</summary>
     public string? Parent => Saga?.Id ?? ParentId;
     /// <summary>The order asked: a saga's titles in the order they came out, unless another one is chosen.</summary>
-    public string Sort(string chosen) => Saga is not null && chosen is "" or "recent" ? "saga" : chosen;
+    public string Sort(string chosen)
+    {
+        // A sort this page does not offer (« Dernière lecture » kept from Films on Your library): the default.
+        if (!CatalogQuery.Offered(chosen, Types)) chosen = "recent";
+        return Saga is not null && chosen is "" or "recent" ? "saga" : chosen;
+    }
     public string PageTitle => View switch { "Movie" => L("Films", "Movies"), "Series" => L("Séries & animes", "Shows & anime"), "library" => L("Ta bibliothèque", "Your library"), "offline" => L("Sur ce PC", "On this PC"), "search" => L("Rechercher", "Search"), _ => L("Explorer", "Browse") };
     public string Description => View == "search" ? L("Un film, une série, un épisode, une collection, un acteur ou un studio de ta bibliothèque.", "A movie, a show, an episode, a collection, an actor or a studio from your library.")
         : Favorites ? L("Les histoires que tu gardes à portée de main.", "The stories you keep close at hand.") : L("Trouve ta prochaine séance dans ta bibliothèque.", "Find your next show in your library.");
