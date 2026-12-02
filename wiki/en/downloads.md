@@ -1,0 +1,40 @@
+---
+title: Downloads
+short: Downloads
+description: Get films and episodes on the Jellyfin PC with TorLink or qBittorrent, sorted into the library by themselves.
+platforms: Windows
+---
+
+Mira for Windows, on the PC where Jellyfin runs, can download films and episodes and put them in your library by itself. From your other devices, you start these downloads on that PC.
+
+> [!IMPORTANT]
+> Mira neither chooses nor checks content: only download what you have the right to get. TorLink and qBittorrent are independent projects.
+
+## Turn on a downloader
+
+The **Downloads** button on the left bar lists the downloaders:
+
+- **TorLink**, turned on in one click: Mira installs Node.js and TorLink, checked, in its own folder. Its interface runs inside Mira.
+- **qBittorrent**, for private trackers, which only accept known clients. **Install qBittorrent** uses the official installer, checked; Mira runs it with a profile of its own and hands it the magnet links and `.torrent` files you paste.
+
+## Sorted by themselves
+
+Finished downloads go into the library without you touching anything:
+
+- films as `Title (Year)\Title (Year).mkv`;
+- episodes into their show and season;
+- anime into `Anime`.
+
+Jellyfin is told, and a notice says when the title is in the library. Seeding stops as soon as a public torrent is done, and after 72 hours for a private one.
+
+## From a title's page
+
+- **Get E6–9** or **Get season 2** fetches missing episodes.
+- **Follow…** fetches a series' new episodes as they air.
+- **Find a better version** replaces a file with a better one, after checking it: same length, readable.
+
+From another device (Mac, iPhone, another PC), an administrator or a profile that **Can download** (see [Family & friends](family.md#can-download)) starts these on Jellyfin's PC through Mira's extension.
+
+## Subtitles for a whole season
+
+On a series' page, the subtitles button beside "x of y watched" takes a `.zip` or several files and puts each one on its episode. See [Subtitles](subtitles.md).
