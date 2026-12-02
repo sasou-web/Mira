@@ -94,6 +94,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Install from the `.dmg` (“Open Anyway”) and first launch
 - [ ] Automatic update to the next version (“Restart”)
 - [ ] Picture neither gray nor black; otherwise ⋮ → Info, “Repaired” line
+- [ ] Search for an episode late in a season (from the version after 0.9.18): its series opens at its season and the page scrolls down to its tile, once
 - [ ] An HDR10 (or Dolby Vision) movie: right colors, not washed out; ⋮ → Info, “Colors” line: “HDR10 → SDR (rendering limit)”
 - [ ] Trackpad: scroll (Home: one gesture = the page or the row), two-finger swipe between pages (the page follows the fingers, comes back if let go early), pinch in the grids (posters that slide), three-finger swipe, pinch in the player
 - [ ] Picture in picture (small floating window)

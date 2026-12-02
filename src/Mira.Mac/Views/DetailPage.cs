@@ -75,6 +75,8 @@ public sealed partial class DetailPage : Page
     private bool _artChanged;
     /// <summary>An episode a search found: the series' page opens at its season, the episode set apart.</summary>
     private readonly MediaItem? _found;
+    /// <summary>Whether the episode found has been brought into view once: never again, the person scrolls on their own.</summary>
+    private bool _foundShown;
     /// <summary>« Suivre une série »: known once the relay answered for an administrator; the series as it follows it, null when it does not.</summary>
     private bool _followKnown;
     private RelayFollow? _follow;
@@ -1332,7 +1334,15 @@ public sealed partial class DetailPage : Page
         Ui.MenuOn(button, () => Shell.EpisodeMenu(episode));
         Avalonia.Automation.AutomationProperties.SetName(button, $"{L("Épisode", "Episode")} {episode.IndexNumber}, {episode.Name}, {episode.DurationLabel}{(episode.UserData.Played ? L(", vu", ", watched") : isNext ? L(", à suivre", ", up next") : "")}");
         if (!hidden) Ui.LoadWhenVisible(button, image, () => session.Images.EpisodeAsync(episode, 420));
-        return Tile(button, picture);
+        var tile = Tile(button, picture);
+        // The episode found by a search comes into view the first time its season shows, as on Windows: the page
+        // opened at its top, under a picture taller than the window, never showed it.
+        if (_found?.Id == episode.Id && !_foundShown)
+        {
+            _foundShown = true;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (tile.IsEffectivelyVisible) tile.BringIntoView(); }, Avalonia.Threading.DispatcherPriority.Loaded);
+        }
+        return tile;
     }
 
     /// <summary>The collection's row, then the similar titles: a title of the collection is not shown again among them.</summary>
