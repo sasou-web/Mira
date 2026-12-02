@@ -139,7 +139,7 @@ public sealed partial class PlayerPage : UserControl
         _tracks.Flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight, ShowMode = FlyoutShowMode.Standard };
         _more.Flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight, ShowMode = FlyoutShowMode.Standard };
         ((Flyout)_tracks.Flyout).Opening += (_, _) => { _subtitleView = false; ((Flyout)_tracks.Flyout).Content = TracksMenu(); AboveBar((Flyout)_tracks.Flyout, _tracks); };
-        ((Flyout)_more.Flyout).Opening += (_, _) => { ((Flyout)_more.Flyout).Content = MoreMenu(); AboveBar((Flyout)_more.Flyout, _more); };
+        ((Flyout)_more.Flyout).Opening += (_, _) => { ((Flyout)_more.Flyout).Content = FitAbove(MoreMenu()); AboveBar((Flyout)_more.Flyout, _more); };
         MarkWhileOpen(_tracks); MarkWhileOpen(_more);
         var play = new Button { Content = _pauseIcon, Classes = { "player" } }; play.Click += (_, _) => TogglePause();
         ToolTip.SetTip(play, L("Lecture / pause · Espace", "Play / pause · Space"));
@@ -912,16 +912,31 @@ public sealed partial class PlayerPage : UserControl
         if (_session.Item?.Type == "Episode") sleeps.Add((L("Fin", "End"), L("Arrêter à la fin de l’épisode", "Stop at the end of the episode"), _sleep.AtEnd, () => Sleep(0)));
         menu.Children.Add(Chips(sleeps, 0, "sleep"));
         if (_sleep.Status(DateTimeOffset.Now) is { } status) menu.Children.Add(MenuNote(status));
-        if (Group.Active && Group.Group is { } group)
+        // In a group: the group, « Copy link » and « Leave »; out of one, « Invite », which makes a group of this title from
+        // where it is and copies its link, without leaving the film (as on Windows). A party's guest invites nobody.
+        var inGroup = Group.Active && Group.Group is not null;
+        if (inGroup || _shell.Session is not null && !_shell.InParty && _playingCopy is null)
         {
             var together = MenuHeading(L("Regarder ensemble", "Watch together")); together.Margin = new Thickness(12, 16, 12, 8);
             menu.Children.Add(together);
-            var people = new TextBlock { Text = Together.GroupText(group), FontSize = 13.5, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-            if (group.Participants.Count > 0) ToolTip.SetTip(people, string.Join(", ", group.Participants));
-            var leave = Chip(L("Quitter", "Leave"), L("Quitter le groupe", "Leave the group"), false, () => { (_more.Flyout as Flyout)?.Hide(); _ = Group.LeaveAsync(); });
-            leave.Classes.Add("edged"); leave.Padding = new Thickness(14, 0); leave.Margin = new Thickness(0);
+            var group = Group.Group;
+            var people = new TextBlock { Text = inGroup && group is not null ? Together.GroupText(group) : L("Avec un ami, chacun chez soi", "With a friend, each at home"), FontSize = 13.5, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            if (inGroup && group is { Participants.Count: > 0 }) ToolTip.SetTip(people, string.Join(", ", group.Participants));
             var line = new DockPanel { Margin = new Thickness(12, 0) };
-            DockPanel.SetDock(leave, Dock.Right); line.Children.Add(leave); line.Children.Add(people);
+            if (inGroup)
+            {
+                var leave = Chip(L("Quitter", "Leave"), L("Quitter le groupe", "Leave the group"), false, () => { (_more.Flyout as Flyout)?.Hide(); _ = Group.LeaveAsync(); });
+                leave.Classes.Add("edged"); leave.Padding = new Thickness(14, 0); leave.Margin = new Thickness(0);
+                DockPanel.SetDock(leave, Dock.Right); line.Children.Add(leave);
+            }
+            if (!_shell.InParty)
+            {
+                var invite = Chip(inGroup ? L("Copier le lien", "Copy link") : L("Inviter", "Invite"),
+                    inGroup ? L("Copier le lien d’invitation", "Copy the invite link") : L("Créer un groupe pour ce titre et copier son lien", "Make a group for this title and copy its link"), false, () => _ = InviteFromPlayerAsync());
+                invite.Classes.Add("edged"); invite.Padding = new Thickness(14, 0); invite.Margin = new Thickness(0, 0, inGroup ? 8 : 0, 0);
+                DockPanel.SetDock(invite, Dock.Right); line.Children.Add(invite);
+            }
+            line.Children.Add(people);
             menu.Children.Add(line);
         }
         Button? value = null;
@@ -1030,6 +1045,16 @@ public sealed partial class PlayerPage : UserControl
         var line = _info is { IsVisible: true } ? _info.TranslatePoint(new Point(0, 0), button) : null;
         flyout.VerticalOffset = line is { Y: < 0 and > -160 } at ? at.Y - 10 : -12;
     }
+    /// <summary>
+    /// « ⋮ » scrolls rather than grow past the top of the window (a group's line, « Invite », the info: taller than a small
+    /// window's room above the bar), so it still opens 10 px above the title and time.
+    /// </summary>
+    private Control FitAbove(Control menu)
+    {
+        var top = _info is { IsVisible: true } ? _info.TranslatePoint(new Point(0, 0), this)?.Y : null;
+        var room = top is { } y ? y - 10 - 40 : double.PositiveInfinity;
+        return new ScrollViewer { Content = menu, MaxHeight = Math.Max(room, 240), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+    }
     /// <summary>Maquette A: a menu's button stays lit while its menu is open, a 2 px mark under its glyph.</summary>
     private void MarkWhileOpen(Button button)
     {
@@ -1124,7 +1149,7 @@ public sealed partial class PlayerPage : UserControl
     public void RefreshMenus()
     {
         if (_tracks.Flyout is Flyout { IsOpen: true } tracks) tracks.Content = TracksMenu();
-        if (_more.Flyout is Flyout { IsOpen: true } more) more.Content = MoreMenu();
+        if (_more.Flyout is Flyout { IsOpen: true } more) more.Content = FitAbove(MoreMenu());
     }
     private async Task LoadSubtitleAsync()
     {
@@ -1280,6 +1305,20 @@ public sealed partial class PlayerPage : UserControl
     }
 
     // —— « Regarder ensemble » ——
+    /// <summary>
+    /// The player's « Invite » (point 10 of the player review): out of a group, one made of this title from where it is
+    /// (WatchGroup shares it once Jellyfin says GroupJoined), then its link copied, said over the video.
+    /// </summary>
+    private async Task InviteFromPlayerAsync()
+    {
+        if (_shell.InParty) return;
+        if (!Group.Active) await Group.EnterAsync((client, ct) => client.SyncNewAsync(Together.GroupName(client.Connection.UserName), ct), made: true, quiet: true);
+        if (await Group.InviteLinkAsync() is not { } link) return;
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) { ShowStatus(L("Copie impossible ici.", "Can’t copy here."), 5); return; }
+        await clipboard.SetTextAsync(link);
+        ShowStatus(L("Lien copié : envoie-le à ton ami.", "Link copied: send it to your friend."), 5);
+        RefreshMenus();
+    }
     /// <summary>
     /// The pill, top center, as on Windows and in Mira web: « Ensemble · … » with the controls; a wait or a pause for the
     /// group, and someone who came or went, in sight whatever they do. Loading here (opening, a seek for the group, data
