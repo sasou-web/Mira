@@ -1931,6 +1931,13 @@ public static class SelfCheck
         pip.MuteForCheck(); await Task.Delay(200);
         check(engine.Flag("mute") == loud && !pip.MutedPillShown, $"image dans l’image : son remis, pastille partie ({renderer})", $"mute {engine.Get("mute")}");
         pip.HideControlsNow(); await Task.Delay(200);
+        // Space held in the small window: Avalonia sends it again and again, a pause only once (as in the player).
+        var paused = engine.Flag("pause");
+        for (var i = 0; i < 4; i++) pip.RaiseEvent(new KeyEventArgs { Key = Avalonia.Input.Key.Space, RoutedEvent = InputElement.KeyDownEvent, Source = pip });
+        pip.RaiseEvent(new KeyEventArgs { Key = Avalonia.Input.Key.Space, RoutedEvent = InputElement.KeyUpEvent, Source = pip });
+        await Task.Delay(200);
+        check(engine.Flag("pause") != paused, $"image dans l’image : Espace tenu met en pause une seule fois ({renderer})", $"pause {engine.Get("pause")} (avant : {paused})");
+        if (engine.Flag("pause") != paused) { pip.RaiseEvent(new KeyEventArgs { Key = Avalonia.Input.Key.Space, RoutedEvent = InputElement.KeyDownEvent, Source = pip }); pip.RaiseEvent(new KeyEventArgs { Key = Avalonia.Input.Key.Space, RoutedEvent = InputElement.KeyUpEvent, Source = pip }); await Task.Delay(200); }
 
         await player.ReturnFromPipAsync();
         // The bottom bar gone: the subtitles at their place (above it while it shows: checked just after).
