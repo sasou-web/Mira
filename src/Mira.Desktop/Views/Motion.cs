@@ -235,7 +235,7 @@ public static class Motion
             if (check.Template.FindName("Track", check) is not Squircle track || check.Template.FindName("Dot", check) is not System.Windows.Shapes.Ellipse dot) return;
             var enabled = check.IsChecked == true;
             var move = dot.RenderTransform as TranslateTransform ?? new TranslateTransform(); dot.RenderTransform = move;
-            var color = (Palette.Get(enabled ? "Accent" : "SwitchTrack") as SolidColorBrush)?.Color ?? (enabled ? Colors.WhiteSmoke : Color.FromRgb(64, 64, 64));
+            var color = (Palette.Get(enabled ? "Accent" : "SwitchTrack") as SolidColorBrush)?.Color ?? (enabled ? Colors.WhiteSmoke : Color.FromRgb(102, 102, 102));
             var brush = new SolidColorBrush((track.Background as SolidColorBrush)?.Color ?? color); track.Background = brush;
             dot.Fill = Palette.Get(enabled ? "OnAccent" : "Text");
             if (animate && !Reduced)

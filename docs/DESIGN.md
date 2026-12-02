@@ -14,8 +14,7 @@ fails the day one of them drifts. Why each rule was chosen: `docs/DECISIONS.md` 
 | Type | Nunito, `tools/fonts.py` | the same font files | Nunito through `MiraFont` |
 
 A new token: add it to `design-tokens.json` first (its value, and its name on each app or `null`), then to each app.
-A value kept different on purpose goes in `exceptions` with its reason (today: the iPhone's `danger`, until the single
-alert red is chosen).
+A value kept different on purpose goes in `exceptions` with its reason (none today).
 
 ## Colours
 
@@ -27,7 +26,7 @@ alert red is chosen).
   `Faint` (small text). Each reads at 4.5:1 on every background (tested). `Dim` #757575 is for glyphs beside a field,
   **never text**.
 - **The accent is white.** `Accent` #F5F5F5 with `OnAccent` #121212 on it. A white button means the main action.
-- **States.** `Success` #86C6A2, `Warning` #D5B787 (with `WarningText`), `Danger` #F3AD99, each with a `…Surface` and a
+- **States.** `Success` #86C6A2, `Warning` #D5B787 (with `WarningText`), `Danger` #F3AD99 (the one alert red, the iPhone's too; iOS's `.destructive` buttons keep the system red), each with a `…Surface` and a
   `…Line` for a banner or a badge. No other red, green or yellow in the code.
 - **Layers.** `Hairline`, `HairlineStrong`, `Wash` (white at low opacity over a picture), `Menu`, `Toast`, `Pill`,
   `Sheet`, `Scrim`, `SheetScrim`.
@@ -61,9 +60,10 @@ alert red is chosen).
 
 - **Buttons.** Primary = white (`Accent`/`OnAccent`); default = `Raised2`; quiet = transparent; danger only for an act
   that cannot be undone (“Move to Recycle Bin”). Radius `Control`. Disabled at 0.35 opacity.
-- **Fields.** `Field` fill, `Line` edge, radius `Small`, 14 px text; pointer over: `Dim` edge; typing or open: `Raised`
-  fill and `FieldFocus` edge; disabled 0.4.
-- **Switch.** Track 42 × 24 (`SwitchTrack` off, `Accent` on), knob 17 (`Text` off, `OnAccent` on) travelling 17 px.
+- **Fields and lists.** `Field` fill, `FieldEdge` #666666 edge (3:1 on a settings row; `Line` stays for separators and
+  cards), radius `Small`, 14 px text; pointer over: `Faint` edge; typing or open: `Raised` fill and `FieldFocus` edge
+  (= `Text`); disabled 0.4.
+- **Switch.** Track 42 × 24 (`SwitchTrack` #666666 off, `Accent` on), knob 17 (`Text` off, `OnAccent` on) travelling 17 px.
 - **Poster card.** 1 : 1.48, radius `Card`, title 15 ExtraBold, details 12, progress as a thin line on a black track.
 - **Loading.** The screen's own shape in grey, breathing slowly (opacity 1 ↔ 0.45), still with reduce motion; a lone
   spinner only at the foot of a list loading more.
