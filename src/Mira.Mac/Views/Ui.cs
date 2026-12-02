@@ -215,11 +215,12 @@ public static class Ui
 /// </summary>
 public sealed class EmptyState : StackPanel
 {
-    private readonly Icon _icon = new("library", 26) { Foreground = Ui.Muted };
-    private readonly TextBlock _title = new() { FontSize = 20, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _text = new() { FontSize = 14.5, LineHeight = 21, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+    // Point 18 C (2026-12-02), the same on Windows: a bare 40 glyph in Muted, a title 18 SemiBold, a text 14 in Muted, one button.
+    private readonly Icon _icon = new("library", 40) { Foreground = Ui.Muted };
+    private readonly TextBlock _title = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _text = new() { FontSize = 14, LineHeight = 21, MaxWidth = 440, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
     private readonly TextBlock _note = new() { FontSize = 13, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
-    private readonly Button _action = new() { Classes = { "primary" }, Padding = new Thickness(18, 9), Margin = new Thickness(0, 20, 0, 0) };
+    private readonly Button _action = new() { Padding = new Thickness(20, 10), Margin = new Thickness(0, 20, 0, 0) };
     private Action? _run;
     public string Title => _title.Text ?? "";
     /// <summary>The button's label, empty without one (the self-check).</summary>
@@ -231,10 +232,8 @@ public sealed class EmptyState : StackPanel
         IsVisible = false; MaxWidth = centered ? 460 : 540;
         var align = centered ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         HorizontalAlignment = align;
-        Children.Add(new Border
-        {
-            Width = 60, Height = 60, CornerRadius = new CornerRadius(30), Background = Ui.Raised, HorizontalAlignment = align, Margin = new Thickness(0, 0, 0, 18), Child = _icon
-        });
+        _icon.HorizontalAlignment = align; _icon.Margin = new Thickness(0, 0, 0, 16);
+        Children.Add(_icon);
         _title.TextAlignment = _text.TextAlignment = _note.TextAlignment = centered ? TextAlignment.Center : TextAlignment.Left;
         _title.HorizontalAlignment = _text.HorizontalAlignment = _note.HorizontalAlignment = _action.HorizontalAlignment = align;
         Avalonia.Automation.AutomationProperties.SetLiveSetting(_title, Avalonia.Automation.AutomationLiveSetting.Polite);
@@ -243,8 +242,10 @@ public sealed class EmptyState : StackPanel
     }
 
     /// <param name="note">A last line, quieter (« Ne télécharge que ce que tu as le droit d’obtenir. »).</param>
-    public void Show(string icon, string title, string text, string? action = null, Action? run = null, string? note = null)
+    /// <param name="undo">The button undoes a choice (« Reset filters », « Clear the search »): grey; else it is the way out: white.</param>
+    public void Show(string icon, string title, string text, string? action = null, Action? run = null, string? note = null, bool undo = false)
     {
+        _action.Classes.Set("primary", !undo);
         _icon.Kind = icon; _title.Text = title; _text.Text = text; _text.IsVisible = text.Length > 0;
         _note.Text = note; _note.IsVisible = !string.IsNullOrEmpty(note);
         _action.Content = action; _run = run; _action.IsVisible = action is not null && run is not null;
