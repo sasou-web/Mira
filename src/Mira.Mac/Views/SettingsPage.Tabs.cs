@@ -62,7 +62,7 @@ public sealed partial class SettingsPage
     private readonly ContentControl _tabBody = new();
     private readonly TextBlock _tabTitle = new() { FontSize = 26, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _tabAbout = new() { FontSize = 14, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
-    private readonly TextBox _search = new() { FontSize = 14, Padding = new Thickness(12, 9) };
+    private readonly TextBox _search = new() { FontSize = 13.5, Padding = new Thickness(9, 10, 12, 10) };
     private readonly Button _toSettings = new(), _toHelp = new();
     /// <summary>Réglages | Aide: its pill slides from one to the other (<see cref="Segmented"/>).</summary>
     private readonly Segmented _turn;
@@ -134,9 +134,11 @@ public sealed partial class SettingsPage
             foreach (var section in _tabs[key].Children) section.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) Listed(); };
         Listed();
 
-        foreach (var (button, words) in new[] { (_toSettings, L("Réglages", "Settings")), (_toHelp, L("Aide", "Help")) })
+        // Each with its glyph, as on Windows (SheetSwitch): the cog and the question mark, in the part's ink.
+        foreach (var (button, words, glyph) in new[] { (_toSettings, L("Réglages", "Settings"), "settings"), (_toHelp, L("Aide", "Help"), "help") })
         {
-            button.Content = words; button.HorizontalAlignment = HorizontalAlignment.Stretch; button.HorizontalContentAlignment = HorizontalAlignment.Center;
+            button.Tag = words;
+            button.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { new Icon(glyph, 16) { Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = words, VerticalAlignment = VerticalAlignment.Center } } }; button.HorizontalAlignment = HorizontalAlignment.Stretch; button.HorizontalContentAlignment = HorizontalAlignment.Center;
             button.Padding = new Thickness(10, 7); button.FontSize = 13.5; button.FontWeight = FontWeight.SemiBold; button.CornerRadius = new CornerRadius(9);
             button.BorderThickness = new Thickness(1);
         }
@@ -150,6 +152,8 @@ public sealed partial class SettingsPage
             if (e.Key == Key.Enter) { e.Handled = true; OpenFirstFound(); }
             else if (e.Key == Key.Down && HelpTopic is null) { e.Handled = true; FirstFocusable(_tabBody)?.Focus(NavigationMethod.Directional); }
         };
+        // The magnifier inside the field, as on Windows: a glyph, never text (Dim).
+        _search.InnerLeftContent = new Icon("search", 16) { Foreground = Ui.Dim, Margin = new Thickness(13, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
         var keycap = Keycap("⌘F");
         keycap.HorizontalAlignment = HorizontalAlignment.Right; keycap.Margin = new Thickness(0, 0, 9, 0); keycap.IsHitTestVisible = false;
         _search.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty || e.Property == IsFocusedProperty) keycap.IsVisible = string.IsNullOrEmpty(_search.Text) && !_search.IsFocused; };
@@ -283,7 +287,7 @@ public sealed partial class SettingsPage
         _settingsList.IsVisible = !help; _helpList.IsVisible = help;
         _turn.Select(help ? 1 : 0);
         foreach (var (button, on) in new[] { (_toSettings, !help), (_toHelp, help) })
-            Avalonia.Automation.AutomationProperties.SetName(button, on ? L($"{button.Content}, affiché", $"{button.Content}, shown") : (string)button.Content!);
+            Avalonia.Automation.AutomationProperties.SetName(button, on ? L($"{button.Tag}, affiché", $"{button.Tag}, shown") : (string)button.Tag!);
         _search.Watermark = help ? L("Rechercher dans l’aide", "Search help") : L("Rechercher un réglage", "Search settings");
         Avalonia.Automation.AutomationProperties.SetName(_search, _search.Watermark);
         _applies.IsVisible = !help;

@@ -7,6 +7,8 @@
     "raised":        { "value": "#1C1C1C", "windows": "Raised",        "mac": "Raised",        "ios": "raised" },
     "raised2":       { "value": "#242424", "windows": "Raised2",       "mac": "Raised2",       "ios": "raised2" },
     "trackPill":     { "value": "#363636", "windows": "TrackPill",     "mac": "TrackPill",            "ios": null },
+    "switchTrack":   { "value": "#404040", "windows": "SwitchTrack",   "mac": "SwitchTrack",   "ios": null },
+    "fieldFocus":    { "value": "#6B6B6B", "windows": "FieldFocus",    "mac": "FieldFocus",    "ios": null },
     "line":          { "value": "#2A2A2A", "windows": "Line",          "mac": "Line",          "ios": "line" },
     "lineStrong":    { "value": "#3F3F3F", "windows": "LineStrong",    "mac": "LineStrong",    "ios": null },
     "rule":          { "value": "#222222", "windows": "Rule",          "mac": "Rule",          "ios": null },
