@@ -110,6 +110,8 @@ public sealed partial class MainWindow
     private async Task UnansweredAsync(Session session, Exception error, bool wasOffline)
     {
         if (await FindMovedServerAsync(session) || wasOffline || InParty || !ReferenceEquals(session, Session)) return;
+        // A friend's server, or the home's through its node: said for them (MainWindow.Friend.cs).
+        if (FamilySays(session.Connection, error) is { } family) { _unansweredSaid = family.Text; Notice(family.Text, family.Action, family.Act, sticky: family.Action is not null, tone: NoticeTone.Error); return; }
         // Through « Tailscale intégré »: why, with what helps (its PC off, the node signed out).
         if (Tailnet.Says(session.Connection.Server, error) is { } said) { _unansweredSaid = said.Text; Notice(said.Text, said.Action, said.Act, sticky: said.Action is not null); }
         else Notice(_unansweredSaid = Errors.Friendly(error) + L(" Les informations déjà chargées restent disponibles.", " What’s already loaded stays available."), tone: NoticeTone.Error);

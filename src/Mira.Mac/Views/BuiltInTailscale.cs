@@ -255,7 +255,7 @@ public sealed class BuiltInTailscale
     /// </summary>
     public static bool OnTailnet(string? address) => HostOf(address) is { } host && TailnetNetwork.Default.IsTailnet(host);
     /// <summary>The host of an address as typed (« maison-pc », « 100.88.12.34:8096 », « http://pc.tail1234.ts.net »).</summary>
-    private static string? HostOf(string? address)
+    internal static string? HostOf(string? address)
     {
         if (string.IsNullOrWhiteSpace(address)) return null;
         var text = address.Trim();

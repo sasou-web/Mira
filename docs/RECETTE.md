@@ -110,6 +110,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] 20 min together through Funnel without a pause or playback looping (seeks, audio track change)
 - [ ] You in Sam’s party (his Jellyfin), from Mira for Windows
 - [ ] Link remade: the old one no longer works
+- [ ] A friend’s server unreachable (a Mira joined by a friend’s link, the friend’s PC off), Windows then Mac: the notice says “Your friend’s PC is off, asleep or without Internet” or “Your friend’s server isn’t answering right now”, never “your Tailscale network” nor “Jellyfin is taking too long”; “Try again” when it shows starts the connection again
 - [ ] The home: set up on the Dell (password, two profiles, one with a PIN), joined from another device, profile opened, switched, device removed (Windows ready; Mac and iPhone when their clients are there)
 - [ ] The home on Windows: PC without an account at home → “…’s home” card found on the network, password, “Who’s watching?”, wrong PIN then right one, Ctrl+P, “Leave this home”
 - [ ] The home away from home (Windows): Settings → Family & profiles, OAuth client and policy on the real Tailscale, home link opened on a PC outside the house, profile opened through the home’s node, device removed = node gone from the tailnet
