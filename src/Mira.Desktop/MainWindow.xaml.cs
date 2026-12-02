@@ -215,6 +215,7 @@ public partial class MainWindow : Window
         _ = NoticeStaleRuleAsync();
         _ = NoticeTailscaleExpiryAsync();
         _ = KeepMiraWebCurrentAsync();
+        _ = WatchMiraWebAsync();
         // Once, after the first refresh, which would otherwise hide it at once, and beside what the start already said
         // (a cache recreated, an update that failed, Jellyfin offline) rather than in its place.
         if (!ValidationRun && !_args.Contains(SignInStart.Flag)) { NoteSlowStart(); SayLastTrouble(); }
@@ -711,6 +712,12 @@ public partial class MainWindow : Window
         if (!_noticeSticky) { _noticeTimer.Interval = Legibility.NoticeDuration(message); _noticeTimer.Start(); }
         RunNoticeTime();
         Accessible.Say(NoticeText);
+    }
+    /// <summary>A message with a button that no longer holds (what it offered happened another way): gone from the screen, and from under the next one.</summary>
+    private void WithdrawNotice(string message)
+    {
+        _parkedNotices.RemoveAll(parked => parked.Message == message);
+        if (Notice.Visibility == Visibility.Visible && Notice.IsHitTestVisible && NoticeText.Text == message) HideNotice();
     }
     /// <param name="transientOnly">Leaves a message that stays until closed (an update ready, an error with « Réessayer »).</param>
     private void HideNotice(bool transientOnly = false)
