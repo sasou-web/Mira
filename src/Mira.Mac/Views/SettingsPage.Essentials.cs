@@ -57,7 +57,7 @@ public sealed partial class SettingsPage
         // Its photo changed from here (ogsas, 2026-11-20): a fixed little camera on the picture, « Choisir une photo… » of « Compte ».
         if (Shell.Session is not null && !Shell.InParty)
         {
-            var camera = new Button { Width = 22, Height = 22, Padding = new Thickness(0), CornerRadius = new CornerRadius(11), Background = Ui.Raised2, BorderBrush = Ui.Black, BorderThickness = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -4, -4), Content = new Icon("camera", 12) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            var camera = new Button { Width = 22, Height = 22, Padding = new Thickness(0), CornerRadius = Ui.RadiusCard, Background = Ui.Raised2, BorderBrush = Ui.Black, BorderThickness = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -4, -4), Content = new Icon("camera", 12) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
             ToolTip.SetTip(camera, L("Changer ta photo", "Change your photo"));
             Avalonia.Automation.AutomationProperties.SetName(camera, L("Changer ta photo", "Change your photo"));
             camera.Click += async (_, _) => { if (await Shell.ChoosePhotoAsync() is { } said && said != L("Photo changée.", "Photo changed.")) Shell.Notice(said, tone: NoticeTone.Info); };

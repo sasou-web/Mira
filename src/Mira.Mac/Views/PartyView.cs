@@ -44,7 +44,7 @@ public sealed class PartyView : UserControl
         _nameField = Ui.Column(7, new TextBlock { Text = L("Ton prénom", "Your first name"), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextTertiary }, _name);
         _membersBox = new Border
         {
-            Padding = new Thickness(14, 12), CornerRadius = new CornerRadius(10), Background = Ui.Brush("#14FFFFFF"), BorderBrush = Ui.Brush("#26FFFFFF"), BorderThickness = new Thickness(1),
+            Padding = new Thickness(14, 12), CornerRadius = Ui.RadiusControl, Background = Ui.Brush("#14FFFFFF"), BorderBrush = Ui.Brush("#26FFFFFF"), BorderThickness = new Thickness(1),
             Child = Ui.Column(4, _group, _members)
         };
         var card = Ui.Column(14, _heading, _lead, _nameField, _membersBox, _error, _primary, _secondary);

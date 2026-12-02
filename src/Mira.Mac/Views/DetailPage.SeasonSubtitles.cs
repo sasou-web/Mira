@@ -135,7 +135,7 @@ public sealed partial class DetailPage
     private static Control PackRow(PackMatch match, IReadOnlyList<MediaItem> episodes, Dictionary<PackMatch, MediaItem?> chosen, Action changed)
     {
         var code = new TextBlock { Width = 52, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Text = match.Episode is { } own ? $"E{own.IndexNumber:00}" : "—", Foreground = match.Episode is null ? Ui.Faint : Ui.Ink };
-        var pill = new Border { BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(6, 1), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = SeasonSubtitles.Pill(match.Guess.Language), FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = Ui.TextBody } };
+        var pill = new Border { BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusSmall, Padding = new Thickness(6, 1), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = SeasonSubtitles.Pill(match.Guess.Language), FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = Ui.TextBody } };
         ToolTip.SetTip(pill, PlayerText.Language(match.Guess.Language));
         var file = new TextBlock { Text = match.File.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = match.Episode is null ? Ui.Warning : Ui.TextSecondary };
         ToolTip.SetTip(file, match.File.Name);

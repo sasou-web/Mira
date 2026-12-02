@@ -408,7 +408,7 @@ public partial class MainWindow
         words.Children.Add(new TextBlock { Text = MissingDownloads.Lead(results ? menu.Pack is not null : null), FontSize = 13, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
         head.Children.Add(words);
         var close = new Button { Style = (Style)FindResource("Quiet"), Width = 32, Height = 32, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Foreground = Palette.Get("TextSecondary"), Content = new Icon { Kind = "close", Width = 15, Height = 15 } };
-        Motion.SetRadius(close, new CornerRadius(10));
+        Motion.SetRadius(close, Palette.Control);
         AutomationProperties.SetName(close, L("Fermer", "Close")); close.Click += (_, _) => popup.IsOpen = false;
         head.Children.Add(close);
         stack.Children.Add(head);
@@ -490,7 +490,7 @@ public partial class MainWindow
         if (options.Count > 1)
         {
             var change = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(10, 5, 10, 5), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
-            Motion.SetRadius(change, new CornerRadius(10));
+            Motion.SetRadius(change, Palette.Control);
             var label = new StackPanel { Orientation = Orientation.Horizontal };
             label.Children.Add(new TextBlock { Text = MissingDownloads.Change, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextSecondary") });
             var arrow = new Icon { Kind = "down", Width = 11, Height = 11, Margin = new Thickness(5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Get("TextSecondary") };
@@ -568,7 +568,7 @@ public partial class MainWindow
     private Button MissingMore(string text)
     {
         var button = new Button { Style = (Style)FindResource("Quiet"), Content = text, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(0, 2, 0, 0), FontSize = 13, Foreground = Palette.Get("TextSecondary") };
-        Motion.SetRadius(button, new CornerRadius(10));
+        Motion.SetRadius(button, Palette.Control);
         return button;
     }
 
@@ -616,7 +616,7 @@ public partial class MainWindow
         panel.Children.Add(box);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
         var search = new Button { Style = (Style)FindResource("Primary"), Content = MissingDownloads.SearchAgain, Padding = new Thickness(16, 7, 16, 7) };
-        Motion.SetRadius(search, new CornerRadius(16));
+        Motion.SetRadius(search, Palette.Popover);
         void Again() { if (RemoteDownloads.CleanQuery(box.Text) is { } typed) { menu.Query = typed; _ = SearchMissingAsync(menu, popup); } }
         search.Click += (_, _) => Again();
         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Again(); e.Handled = true; } };

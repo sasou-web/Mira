@@ -145,7 +145,7 @@ struct KeptPicture: View {
             }
         }
         .frame(width: width, height: width * 9 / 16)
-        .clipShape(.rect(cornerRadius: 10, style: .continuous))
+        .clipShape(.rect(cornerRadius: Radius.control, style: .continuous))
         .accessibilityHidden(true)
         .task(id: copy.hasPicture) {
             guard let url = app.keeper.pictureURL(copy) else { return }

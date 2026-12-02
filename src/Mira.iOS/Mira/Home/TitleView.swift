@@ -141,8 +141,8 @@ struct TitleView: View {
                 // of Mira web.
                 RemoteImage(url: client.imageURL(poster, width: 140, scale: displayScale), blurHash: poster.blurHash, label: item.name ?? "", width: 140)
                     .frame(width: 140, height: 210)
-                    .clipShape(.rect(cornerRadius: 12, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.06)) }
+                    .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(.white.opacity(0.06)) }
                     .accessibilityHidden(true)
                     .padding(.bottom, 4)
             }

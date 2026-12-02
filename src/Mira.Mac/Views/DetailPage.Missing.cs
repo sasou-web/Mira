@@ -429,7 +429,7 @@ public sealed partial class DetailPage
             new TextBlock { Text = MissingDownloads.Lead(picks is { Empty: false } ? menu.Pack is not null : null), FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap }));
         ((Control)head.Children[0]).Margin = new Thickness(14, 12, 40, 10);
         var close = Ui.IconButton("close", L("Fermer", "Close"), () => menu.Flyout.Hide(), "icon", 15);
-        close.Width = close.Height = 32; close.CornerRadius = new CornerRadius(10); close.Foreground = Ui.TextSecondary;
+        close.Width = close.Height = 32; close.CornerRadius = Ui.RadiusControl; close.Foreground = Ui.TextSecondary;
         close.HorizontalAlignment = HorizontalAlignment.Right; close.VerticalAlignment = VerticalAlignment.Top;
         head.Children.Add(close);
         stack.Children.Add(head);
@@ -511,7 +511,7 @@ public sealed partial class DetailPage
         if (options.Count > 1)
         {
             var arrow = new Icon("down", 11) { VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.TextSecondary };
-            var change = new Button { Classes = { "quiet" }, Padding = new Thickness(10, 5), CornerRadius = new CornerRadius(10), VerticalAlignment = VerticalAlignment.Center, Content = Ui.Row(5, new TextBlock { Text = MissingDownloads.Change, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary }, arrow) };
+            var change = new Button { Classes = { "quiet" }, Padding = new Thickness(10, 5), CornerRadius = Ui.RadiusControl, VerticalAlignment = VerticalAlignment.Center, Content = Ui.Row(5, new TextBlock { Text = MissingDownloads.Change, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary }, arrow) };
             AutomationProperties.SetName(change, $"{MissingDownloads.Change} {MissingDownloads.EpisodeLabel(choice.Episode)}");
             change.Click += (_, _) => { others.IsVisible = !others.IsVisible; arrow.Kind = others.IsVisible ? "up" : "down"; };
             DockPanel.SetDock(change, Dock.Right); line.Children.Add(change);
@@ -586,7 +586,7 @@ public sealed partial class DetailPage
     /// <summary>« Other choices (6) », « Episode by episode instead »: quiet words under the rows, aligned with their text.</summary>
     private static Button MissingMore(string text) => new()
     {
-        Classes = { "quiet" }, Content = text, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(14, 7), Margin = new Thickness(0, 2, 0, 0), CornerRadius = new CornerRadius(10), FontSize = 13, Foreground = Ui.TextSecondary,
+        Classes = { "quiet" }, Content = text, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(14, 7), Margin = new Thickness(0, 2, 0, 0), CornerRadius = Ui.RadiusControl, FontSize = 13, Foreground = Ui.TextSecondary,
     };
 
     /// <summary>« É6 · 1080p · WEB-DL · MULTI », then « 2,1 Go · 120 sources · 1337x » under it.</summary>
@@ -630,7 +630,7 @@ public sealed partial class DetailPage
         AutomationProperties.SetName(box, L("Nom à chercher", "Name to search"));
         panel.Children.Add(box);
         void Again() { if (RemoteDownloads.CleanQuery(box.Text) is { } typed) { menu.Query = typed; _ = SearchMissingAsync(menu); } }
-        var search = new Button { Classes = { "primary" }, Content = MissingDownloads.SearchAgain, Padding = new Thickness(16, 7), CornerRadius = new CornerRadius(16) };
+        var search = new Button { Classes = { "primary" }, Content = MissingDownloads.SearchAgain, Padding = new Thickness(16, 7), CornerRadius = Ui.RadiusPopover };
         search.Click += (_, _) => Again();
         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Again(); e.Handled = true; } };
         var downloads = new Button { Classes = { "quiet" }, Content = MissingDownloads.OpenDownloads, Padding = new Thickness(14, 7) };

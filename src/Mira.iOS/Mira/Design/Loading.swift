@@ -31,7 +31,7 @@ struct LoadingGrid: View {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(width), spacing: 12, alignment: .top), count: max(1, count)), alignment: .leading, spacing: 18) {
             ForEach(0..<max(1, count) * rows, id: \.self) { _ in
                 VStack(alignment: .leading, spacing: 8) {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.raised).frame(width: width, height: width * 3 / 2)
+                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.raised).frame(width: width, height: width * 3 / 2)
                     RoundedRectangle(cornerRadius: 4).fill(Palette.raised).frame(width: width * 0.7, height: 12)
                 }
             }

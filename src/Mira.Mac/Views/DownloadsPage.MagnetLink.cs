@@ -289,7 +289,7 @@ public sealed partial class DownloadsPage
         if (!episodic && release.Year is { } year) heading.Inlines.Add(new Run($" ({year})") { FontWeight = FontWeight.Normal, Foreground = Ui.TextSecondary });
         title.Children.Add(heading);
         if (link.Name is not null && episodic && MagnetLinks.Badge(release) is { Length: > 0 } badge)
-            title.Children.Add(new Border { CornerRadius = new CornerRadius(6), Background = Ui.Raised, Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = badge, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody } });
+            title.Children.Add(new Border { CornerRadius = Ui.RadiusSmall, Background = Ui.Raised, Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = badge, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody } });
         if (link.Name is not null)
             title.Children.Add(new TextBlock { Text = MagnetLinks.KindName(link.Contents?.Kind ?? (episodic ? MediaKind.Series : MediaKind.Movie)), FontSize = 12.5, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center });
         words.Children.Add(title);
@@ -303,7 +303,7 @@ public sealed partial class DownloadsPage
         row.Children.Add(words);
         head.Children.Add(row);
         var close = Ui.IconButton("close", L("Fermer", "Close"), () => { link.Flyout.Hide(); link.Anchor.Focus(); }, "icon", 15);
-        close.Width = close.Height = 32; close.CornerRadius = new CornerRadius(10); close.Foreground = Ui.TextSecondary;
+        close.Width = close.Height = 32; close.CornerRadius = Ui.RadiusControl; close.Foreground = Ui.TextSecondary;
         close.HorizontalAlignment = HorizontalAlignment.Right; close.VerticalAlignment = VerticalAlignment.Top; close.Margin = new Thickness(0, -4, 0, 0);
         head.Children.Add(close);
         return head;
@@ -440,7 +440,7 @@ public sealed partial class DownloadsPage
             label.Inlines!.Add(new Run(group.Label));
             label.Inlines.Add(new Run("   " + RemoteLines.Size(group.Episodes.Sum(e => e.Size))) { FontWeight = FontWeight.Normal, FontSize = 13, Foreground = Ui.Faint });
             line.Children.Add(label);
-            var header = new Button { Classes = { "quiet" }, Padding = new Thickness(8, 8, 10, 8), CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = line };
+            var header = new Button { Classes = { "quiet" }, Padding = new Thickness(8, 8, 10, 8), CornerRadius = Ui.RadiusControl, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = line };
             AutomationProperties.SetName(header, group.Label);
             header.Click += (_, _) => { if (!link.Open.Remove(group.Label)) link.Open.Add(group.Label); DrawLinkWindow(link); };
             Grid.SetColumn(header, 1); row.Children.Add(header);
@@ -470,7 +470,7 @@ public sealed partial class DownloadsPage
             }
             var cell = new Button
             {
-                Content = content, Height = numbered ? 38 : 54, Margin = new Thickness(3), Padding = new Thickness(2), BorderThickness = new Thickness(1.2), CornerRadius = new CornerRadius(10),
+                Content = content, Height = numbered ? 38 : 54, Margin = new Thickness(3), Padding = new Thickness(2), BorderThickness = new Thickness(1.2), CornerRadius = Ui.RadiusControl,
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Focusable = !owned,
             };
             if (numbered) ToolTip.SetTip(cell, owned ? MagnetLinks.InLibrary : RemoteLines.Size(episode.Size));
@@ -566,7 +566,7 @@ public sealed partial class DownloadsPage
         return go;
     }
 
-    private static Button LinkQuiet(string text) => new() { Classes = { "quiet" }, Content = text, Padding = new Thickness(14, 9), FontSize = 13.5, Foreground = Ui.Ink, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), CornerRadius = new CornerRadius(12) };
+    private static Button LinkQuiet(string text) => new() { Classes = { "quiet" }, Content = text, Padding = new Thickness(14, 9), FontSize = 13.5, Foreground = Ui.Ink, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), CornerRadius = Ui.RadiusCard };
 
     /// <summary>Nobody shares the link (or it could not be read): why, « Download anyway » and « Try again ».</summary>
     private static void LinkTrouble(LinkWindow link, string? pc, StackPanel middle)
@@ -578,7 +578,7 @@ public sealed partial class DownloadsPage
         line.Children.Add(Ui.Column(4,
             new TextBlock { Text = silent ? MagnetLinks.Silent : L("Mira n’a pas pu lire ce lien", "Mira couldn’t read this link"), FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
             new TextBlock { Text = silent ? MagnetLinks.SilentHow(pc) : link.Error ?? "", FontSize = 12.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap }));
-        middle.Children.Add(new Border { Background = Ui.Raised, CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12), Margin = new Thickness(6, 4), Child = line });
+        middle.Children.Add(new Border { Background = Ui.Raised, CornerRadius = Ui.RadiusCard, Padding = new Thickness(14, 12), Margin = new Thickness(6, 4), Child = line });
         middle.Children.Add(new TextBlock { Text = MagnetLinks.AnywayHow, FontSize = 12, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 8, 14, 4) });
         AutomationProperties.SetLiveSetting(middle, AutomationLiveSetting.Assertive);
     }
@@ -619,7 +619,7 @@ public sealed partial class DownloadsPage
             track.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = Ui.TextSecondary });
             words.Children.Add(track);
         }
-        return new Border { Background = Ui.Raised, CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12, 14, 14), Margin = new Thickness(6, 4), Child = words };
+        return new Border { Background = Ui.Raised, CornerRadius = Ui.RadiusCard, Padding = new Thickness(14, 12, 14, 14), Margin = new Thickness(6, 4), Child = words };
     }
 
     private Control LinkAlreadyFoot(LinkWindow link)

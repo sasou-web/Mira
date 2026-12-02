@@ -63,7 +63,7 @@ public partial class MainWindow
         FamilyJoinNote.Text = HomeText.Next;
         FamilyPinBoxes.Children.Clear();
         for (var i = 0; i < 4; i++)
-            FamilyPinBoxes.Children.Add(new Squircle { Width = 54, Height = 62, Margin = new Thickness(i == 0 ? 0 : 12, 0, 0, 0), CornerRadius = new CornerRadius(14), Background = Palette.Get("Field"), BorderThickness = new Thickness(1.5), BorderBrush = Palette.Get("Line"), Child = new TextBlock { FontSize = 26, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
+            FamilyPinBoxes.Children.Add(new Squircle { Width = 54, Height = 62, Margin = new Thickness(i == 0 ? 0 : 12, 0, 0, 0), CornerRadius = Palette.Menu, Background = Palette.Get("Field"), BorderThickness = new Thickness(1.5), BorderBrush = Palette.Get("Line"), Child = new TextBlock { FontSize = 26, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
     }
 
     // ---- Opening Mira, and the hall ----

@@ -27,6 +27,17 @@ enum Palette {
     static let progressTrack = Color.black.opacity(0.55)
 }
 
+/// Mira's radii, the names and values of Windows' `Cinema.xaml` (`tests/fixtures/design-tokens.json`): a field or a
+/// key, a button, a card or a poster, a menu, a popover, a sheet.
+enum Radius {
+    static let small: CGFloat = 6
+    static let control: CGFloat = 10
+    static let card: CGFloat = 12
+    static let menu: CGFloat = 14
+    static let popover: CGFloat = 16
+    static let sheet: CGFloat = 20
+}
+
 extension Color {
     init(hex: UInt32) {
         self.init(.sRGB, red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)

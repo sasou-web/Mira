@@ -338,7 +338,7 @@ public partial class MainWindow
     }
     private static Border FollowedTag(string text) => new()
     {
-        CornerRadius = new CornerRadius(6), Background = Palette.Get("Raised"), Padding = new Thickness(7, 2, 7, 2), Margin = new Thickness(9, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+        CornerRadius = Palette.Small, Background = Palette.Get("Raised"), Padding = new Thickness(7, 2, 7, 2), Margin = new Thickness(9, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
         Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Palette.Get("TextSecondary") }
     };
 
@@ -366,7 +366,7 @@ public partial class MainWindow
     private Button IconAction(string icon, string name, Func<Task> action)
     {
         var button = new Button { Style = (Style)FindResource("IconButton"), Width = 34, Height = 34, ToolTip = name, Foreground = Palette.Get("TextSecondary"), Content = new Icon { Kind = icon, Width = 16, Height = 16 } };
-        Motion.SetRadius(button, new CornerRadius(10));
+        Motion.SetRadius(button, Palette.Control);
         AutomationProperties.SetName(button, name);
         button.Click += async (_, _) => await action();
         return button;

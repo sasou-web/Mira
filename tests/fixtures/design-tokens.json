@@ -48,12 +48,12 @@
     "ios": { "danger": { "value": "#FF6B5F", "why": "One alert red for the three apps waits for ogsas' choice on mockups (point 20)." } }
   },
   "radii": {
-    "small": { "value": 6, "windows": "RadiusSmall" },
-    "control": { "value": 10, "windows": "RadiusControl" },
-    "card": { "value": 11, "windows": "RadiusCard" },
-    "menu": { "value": 14, "windows": "RadiusMenu" },
-    "popover": { "value": 16, "windows": "RadiusPopover" },
-    "sheet": { "value": 20, "windows": "RadiusSheet" }
+    "small": { "value": 6, "windows": "RadiusSmall", "mac": "RadiusSmall", "ios": "small" },
+    "control": { "value": 10, "windows": "RadiusControl", "mac": "RadiusControl", "ios": "control" },
+    "card": { "value": 12, "windows": "RadiusCard", "mac": "RadiusCard", "ios": "card" },
+    "menu": { "value": 14, "windows": "RadiusMenu", "mac": "RadiusMenu", "ios": "menu" },
+    "popover": { "value": 16, "windows": "RadiusPopover", "mac": "RadiusPopover", "ios": "popover" },
+    "sheet": { "value": 20, "windows": "RadiusSheet", "mac": "RadiusSheet", "ios": "sheet" }
   },
   "motion": {
     "_about": "Milliseconds, and the rise in pixels: the same names in Views/Motion.cs on Windows and the Mac (Quick…) and Design/Motion.swift on the iPhone (quick…, in seconds).",

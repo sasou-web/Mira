@@ -10,7 +10,7 @@
        Palette.Small, Palette.Control, Palette.Card, Palette.Menu, Palette.Popover, Palette.Sheet. -->
   <CornerRadius x:Key="RadiusSmall">6</CornerRadius>
   <CornerRadius x:Key="RadiusControl">10</CornerRadius>
-  <CornerRadius x:Key="RadiusCard">11</CornerRadius>
+  <CornerRadius x:Key="RadiusCard">12</CornerRadius>
   <CornerRadius x:Key="RadiusMenu">14</CornerRadius>
   <CornerRadius x:Key="RadiusPopover">16</CornerRadius>
   <CornerRadius x:Key="RadiusSheet">20</CornerRadius>
@@ -179,7 +179,7 @@
   <!-- A setting of a menu that is on or off (Son de nuit): its words, then a switch on the right, the one of the Réglages. -->
   <Style x:Key="PlayerMenuSwitch" TargetType="CheckBox"><Setter Property="v:Motion.Switch" Value="True"/><Setter Property="Foreground" Value="{StaticResource TextBody}"/><Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/><Setter Property="Padding" Value="12,8"/><Setter Property="MinHeight" Value="38"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox"><v:Squircle x:Name="Chrome" Background="Transparent" CornerRadius="{StaticResource RadiusControl}">
-      <DockPanel Margin="{TemplateBinding Padding}"><v:Squircle x:Name="Track" DockPanel.Dock="Right" Width="42" Height="24" CornerRadius="12" Background="{StaticResource LineStrong}" BorderThickness="1" BorderBrush="Transparent" Margin="12,0,0,0" VerticalAlignment="Center"><Ellipse x:Name="Dot" Width="17" Height="17" Fill="{StaticResource Text}" HorizontalAlignment="Left" Margin="3,0"/></v:Squircle><ContentPresenter VerticalAlignment="Center"/></DockPanel>
+      <DockPanel Margin="{TemplateBinding Padding}"><v:Squircle x:Name="Track" DockPanel.Dock="Right" Width="42" Height="24" CornerRadius="{StaticResource RadiusCard}" Background="{StaticResource LineStrong}" BorderThickness="1" BorderBrush="Transparent" Margin="12,0,0,0" VerticalAlignment="Center"><Ellipse x:Name="Dot" Width="17" Height="17" Fill="{StaticResource Text}" HorizontalAlignment="Left" Margin="3,0"/></v:Squircle><ContentPresenter VerticalAlignment="Center"/></DockPanel>
     </v:Squircle><ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{StaticResource Raised}"/></Trigger>
     </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
@@ -222,7 +222,7 @@
     <Setter Property="v:Motion.Switch" Value="True"/>
     <Setter Property="Cursor" Value="Hand"/><Setter Property="Width" Value="43"/><Setter Property="Height" Value="25"/><Setter Property="VerticalAlignment" Value="Center"/>
     <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/>
-    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox"><v:Squircle x:Name="Track" Width="42" Height="24" CornerRadius="12" Background="{StaticResource LineStrong}" BorderThickness="1" BorderBrush="Transparent"><Ellipse x:Name="Dot" Width="17" Height="17" Fill="{StaticResource Text}" HorizontalAlignment="Left" Margin="3,0"/></v:Squircle><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource HairlineStrong}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox"><v:Squircle x:Name="Track" Width="42" Height="24" CornerRadius="{StaticResource RadiusCard}" Background="{StaticResource LineStrong}" BorderThickness="1" BorderBrush="Transparent"><Ellipse x:Name="Dot" Width="17" Height="17" Fill="{StaticResource Text}" HorizontalAlignment="Left" Margin="3,0"/></v:Squircle><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource HairlineStrong}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="Slider">
     <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="MinHeight" Value="22"/>

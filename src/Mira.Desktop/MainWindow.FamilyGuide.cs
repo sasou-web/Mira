@@ -334,7 +334,7 @@ public partial class MainWindow
     private Border FamilyPill(string text, string tone) => new()
     {
         Background = Palette.Get(tone == "Success" ? "SuccessSurface" : "Raised"), BorderBrush = Palette.Get(tone == "Success" ? "SuccessLine" : "Line"), BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 2, 9, 3), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
+        CornerRadius = Palette.Control, Padding = new Thickness(9, 2, 9, 3), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
         Child = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get(tone == "Success" ? "Success" : "TextSecondary") },
     };
 
@@ -353,7 +353,7 @@ public partial class MainWindow
     {
         var (address, lines) = HomeGuide.Drawing(step);
         var stack = new StackPanel();
-        var bar = new Border { Background = Palette.Get("Field"), CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 4, 10, 5), Margin = new Thickness(0, 0, 0, 10), Child = new TextBlock { Text = address, FontSize = 11.5, Foreground = Palette.Get("TextSecondary"), TextTrimming = TextTrimming.CharacterEllipsis } };
+        var bar = new Border { Background = Palette.Get("Field"), CornerRadius = Palette.Small, Padding = new Thickness(10, 4, 10, 5), Margin = new Thickness(0, 0, 0, 10), Child = new TextBlock { Text = address, FontSize = 11.5, Foreground = Palette.Get("TextSecondary"), TextTrimming = TextTrimming.CharacterEllipsis } };
         stack.Children.Add(bar);
         foreach (var line in lines) stack.Children.Add(SketchLine(line));
         var frame = new Border { Background = Palette.Get("Surface"), BorderBrush = Palette.Get("Line"), BorderThickness = new Thickness(1), CornerRadius = (CornerRadius)FindResource("RadiusCard"), Padding = new Thickness(14, 12, 14, 14), Margin = new Thickness(0, 18, 30, 0), MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left, Child = stack };
@@ -365,7 +365,7 @@ public partial class MainWindow
             var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), Opacity = line.Dim ? 0.45 : 1 };
             if (line.Marker > 0)
             {
-                var badge = new Squircle { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Background = Palette.Get("Accent"), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = line.Marker.ToString(Lang.Culture), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Palette.Get("OnAccent"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+                var badge = new Squircle { Width = 20, Height = 20, CornerRadius = Palette.Control, Background = Palette.Get("Accent"), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = line.Marker.ToString(Lang.Culture), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Palette.Get("OnAccent"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
                 DockPanel.SetDock(badge, Dock.Right); row.Children.Add(badge);
             }
             switch (line.Kind)
@@ -375,7 +375,7 @@ public partial class MainWindow
                     break;
                 case HomeGuide.SketchKind.Button:
                 {
-                    var button = new Border { Background = Palette.Get("Text"), CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 4, 10, 5), HorizontalAlignment = HorizontalAlignment.Left, Child = new TextBlock { Text = line.Label, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Bg") } };
+                    var button = new Border { Background = Palette.Get("Text"), CornerRadius = Palette.Small, Padding = new Thickness(10, 4, 10, 5), HorizontalAlignment = HorizontalAlignment.Left, Child = new TextBlock { Text = line.Label, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Bg") } };
                     row.Children.Add(button);
                     break;
                 }

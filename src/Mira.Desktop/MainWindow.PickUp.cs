@@ -76,7 +76,7 @@ public partial class MainWindow
             foreach (var (tag, name) in genres)
             {
                 var chip = new Button { Content = name, Tag = tag, Style = (Style)FindResource("Quiet"), Padding = new Thickness(16, 7, 16, 7), Margin = new Thickness(0, 0, 8, 0), FontSize = 13 };
-                Motion.SetRadius(chip, new CornerRadius(16));
+                Motion.SetRadius(chip, Palette.Popover);
                 if (tag == "…") { chip.Foreground = Palette.Get("TextSecondary"); chip.Click += (_, _) => OpenGenreFilter(); }
                 else chip.Click += (_, _) => ChooseGenre(tag, name);
                 GenreChips.Children.Add(chip);

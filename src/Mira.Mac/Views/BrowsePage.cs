@@ -164,7 +164,7 @@ public sealed class BrowsePage : Page
         _filters = new Border
         {
             // One of the « Écrin » menus, as on Windows: Surface, a Line edge, the popovers' radius and shadow.
-            IsVisible = false, Width = 560, Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16),
+            IsVisible = false, Width = 560, Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusPopover,
             Padding = new Thickness(18, 16, 18, 10), Child = Ui.Column(0, fields, footer),
             BoxShadow = BoxShadows.Parse("0 7 28 0 #99000000")
         };
@@ -469,7 +469,7 @@ public sealed class BrowsePage : Page
         // the picture showed through at their antialiased edges, a bright line around the corners on the dark side (as on
         // Windows before its one clip). Past the corners, the shade is black on the page's black.
         var shade = new Border { Background = gradient };
-        var picture = new Border { CornerRadius = new CornerRadius(16), ClipToBounds = true, Background = Ui.Surface, Child = image };
+        var picture = new Border { CornerRadius = Ui.RadiusPopover, ClipToBounds = true, Background = Ui.Surface, Child = image };
         var resume = item.Resumable;
         var actions = Ui.Row(12, Ui.Action(resume ? L("Reprendre", "Resume") : L("Regarder", "Watch"), "play", "primary", () => _ = Shell.PlayAsync(item)),
             Ui.IconButton("info", L("Voir la fiche", "See the title page"), () => Shell.Open(item), "icon", 19));

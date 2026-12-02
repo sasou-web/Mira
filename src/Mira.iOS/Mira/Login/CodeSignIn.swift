@@ -69,8 +69,8 @@ struct CodeSignIn: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity)
-        .background(Palette.surface, in: .rect(cornerRadius: 16, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line) }
+        .background(Palette.surface, in: .rect(cornerRadius: Radius.popover, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: Radius.popover, style: .continuous).strokeBorder(Palette.line) }
         .task(id: attempt) { await run() }
     }
 

@@ -88,7 +88,7 @@ public sealed partial class DetailPage
         still.Children.Add(play);
         var ring = Cards.Ring(10);
         still.Children.Add(ring);
-        var picture = new Border { CornerRadius = new CornerRadius(10), ClipToBounds = true, Child = still };
+        var picture = new Border { CornerRadius = Ui.RadiusControl, ClipToBounds = true, Child = still };
         var title = SeriesExtras.Title(extra, _item.Name);
         var root = new StackPanel { Background = Brushes.Transparent, Children = { picture, TileTitle(extra, title) } };
         var meta = SeriesExtras.Meta(extra, _item.Name);

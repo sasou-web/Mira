@@ -171,7 +171,7 @@ public partial class MainWindow
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) }; DockPanel.SetDock(right, Dock.Right);
         right.Children.Add(new Border
         {
-            BorderBrush = Palette.Get("LineStrong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(6, 1, 6, 1), VerticalAlignment = VerticalAlignment.Center, ToolTip = PlayerText.Language(match.Guess.Language),
+            BorderBrush = Palette.Get("LineStrong"), BorderThickness = new Thickness(1), CornerRadius = Palette.Small, Padding = new Thickness(6, 1, 6, 1), VerticalAlignment = VerticalAlignment.Center, ToolTip = PlayerText.Language(match.Guess.Language),
             Child = new TextBlock { Text = SeasonSubtitles.Pill(match.Guess.Language), FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = Palette.Get("TextBody") }
         });
         var file = new TextBlock { Text = match.File.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = match.File.Name, Foreground = Palette.Get(match.Episode is null ? "Warning" : "TextSecondary") };

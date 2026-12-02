@@ -51,8 +51,8 @@ struct PartyView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
-                    .background(Palette.raised, in: .rect(cornerRadius: 12, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.line, lineWidth: 1) }
+                    .background(Palette.raised, in: .rect(cornerRadius: Radius.card, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Palette.line, lineWidth: 1) }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("party.members")
                 }

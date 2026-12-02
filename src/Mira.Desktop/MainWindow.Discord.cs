@@ -505,7 +505,7 @@ public partial class MainWindow
             var kind = card.SmallImage == DiscordPresence.PauseSign ? "pause" : card.SmallImage == DiscordPresence.PlaySign ? "play" : "mark";
             var badge = new Border
             {
-                Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = Palette.Get("Bg"), BorderBrush = Palette.Get("Raised"), BorderThickness = new Thickness(2),
+                Width = 24, Height = 24, CornerRadius = Palette.Card, Background = Palette.Get("Bg"), BorderBrush = Palette.Get("Raised"), BorderThickness = new Thickness(2),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, ToolTip = card.SmallText,
                 Child = new Icon { Kind = kind, Width = 12, Height = 12, Foreground = Palette.Get("Text"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };

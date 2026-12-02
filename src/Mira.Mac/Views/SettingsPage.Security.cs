@@ -298,7 +298,7 @@ public sealed partial class SettingsPage
         {
             Background = tone switch { "warning" => Ui.WarningSurface, "success" => Ui.SuccessSurface, _ => Ui.Raised },
             BorderBrush = tone switch { "warning" => Ui.WarningLine, "success" => Ui.SuccessLine, _ => Ui.MenuLine }, BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 3, 10, 4), VerticalAlignment = VerticalAlignment.Center, Child = words,
+            CornerRadius = Ui.RadiusControl, Padding = new Thickness(9, 3, 10, 4), VerticalAlignment = VerticalAlignment.Center, Child = words,
         };
     }
 

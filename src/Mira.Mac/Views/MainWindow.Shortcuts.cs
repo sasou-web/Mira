@@ -57,7 +57,7 @@ public sealed partial class MainWindow
         foreach (var key in keys)
             row.Children.Add(new Border
             {
-                MinWidth = 28, Height = 26, Padding = new Thickness(8, 0), CornerRadius = new CornerRadius(6),
+                MinWidth = 28, Height = 26, Padding = new Thickness(8, 0), CornerRadius = Ui.RadiusSmall,
                 Background = Ui.Raised, BorderBrush = Ui.TrackPill, BorderThickness = new Thickness(1),
                 Child = new TextBlock { Text = key, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             });

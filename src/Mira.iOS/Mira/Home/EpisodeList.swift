@@ -524,7 +524,7 @@ struct EpisodeTile: View {
                                 .foregroundStyle(Palette.onAccent)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(Palette.ink, in: .rect(cornerRadius: 6, style: .continuous))
+                                .background(Palette.ink, in: .rect(cornerRadius: Radius.small, style: .continuous))
                                 .padding(8)
                         }
                     }
@@ -538,9 +538,9 @@ struct EpisodeTile: View {
                                 .background(Palette.ink, in: .circle)
                         }
                     }
-                    .clipShape(.rect(cornerRadius: 10, style: .continuous))
+                    .clipShape(.rect(cornerRadius: Radius.control, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                             .strokeBorder(.white.opacity(0.06), lineWidth: 1)
                     }
                     .contentShape(.rect)

@@ -199,8 +199,8 @@ struct LoginView: View {
                 .accessibilityIdentifier("login.change")
             }
             .padding(14)
-            .background(Palette.surface, in: .rect(cornerRadius: 16, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line) }
+            .background(Palette.surface, in: .rect(cornerRadius: Radius.popover, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Radius.popover, style: .continuous).strokeBorder(Palette.line) }
             .padding(.bottom, 6)
 
             FieldLabel("Username")
@@ -318,9 +318,9 @@ struct FieldStyle: ViewModifier {
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 14)
             .frame(minHeight: 50)
-            .background(Palette.raised, in: .rect(cornerRadius: 12, style: .continuous))
+            .background(Palette.raised, in: .rect(cornerRadius: Radius.card, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                     .strokeBorder(focused ? Palette.muted : Palette.line, lineWidth: focused ? 1.5 : 1)
             }
     }

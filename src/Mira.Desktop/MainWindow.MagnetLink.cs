@@ -286,7 +286,7 @@ public partial class MainWindow
         if (!episodic && release.Year is { } year) heading.Inlines.Add(new Run($" ({year})") { FontWeight = FontWeights.Normal, Foreground = Palette.Get("TextSecondary") });
         title.Children.Add(heading);
         if (link.Name is not null && episodic && MagnetLinks.Badge(release) is { Length: > 0 } badge)
-            title.Children.Add(new Border { CornerRadius = new CornerRadius(6), Background = Palette.Get("Raised"), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = badge, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") } });
+            title.Children.Add(new Border { CornerRadius = Palette.Small, Background = Palette.Get("Raised"), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = badge, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") } });
         if (link.Name is not null)
             title.Children.Add(new TextBlock { Text = MagnetLinks.KindName(link.Contents?.Kind ?? (episodic ? MediaKind.Series : MediaKind.Movie)), FontSize = 12.5, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center });
         words.Children.Add(title);
@@ -295,7 +295,7 @@ public partial class MainWindow
         row.Children.Add(words);
         head.Children.Add(row);
         var close = new Button { Style = (Style)FindResource("Quiet"), Width = 32, Height = 32, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -4, 0, 0), Foreground = Palette.Get("TextSecondary"), Content = new Icon { Kind = "close", Width = 15, Height = 15 } };
-        Motion.SetRadius(close, new CornerRadius(10));
+        Motion.SetRadius(close, Palette.Control);
         AutomationProperties.SetName(close, L("Fermer", "Close")); close.Click += (_, _) => { link.Popup.IsOpen = false; link.Anchor.Focus(); };
         head.Children.Add(close);
         return head;
@@ -443,7 +443,7 @@ public partial class MainWindow
             box.Click += (_, _) => { MagnetLinks.Toggle(link.Chosen, group, link.Owned); RefreshLinkChoice(link); };
             row.Children.Add(box);
             var header = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(8, 8, 10, 8), HorizontalContentAlignment = HorizontalAlignment.Stretch };
-            Motion.SetRadius(header, new CornerRadius(10));
+            Motion.SetRadius(header, Palette.Control);
             var line = new DockPanel();
             var chevron = new Icon { Kind = open ? "up" : "down", Width = 12, Height = 12, Foreground = Palette.Get("TextSecondary"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
             DockPanel.SetDock(chevron, Dock.Right); line.Children.Add(chevron);
@@ -487,7 +487,7 @@ public partial class MainWindow
                 content.Children.Add(under);
             }
             var cell = new Button { Content = content, Height = numbered ? 38 : 54, Margin = new Thickness(3), Padding = new Thickness(2), BorderThickness = new Thickness(1.2) };
-            Motion.SetRadius(cell, new CornerRadius(10));
+            Motion.SetRadius(cell, Palette.Control);
             cell.ToolTip = numbered ? (owned ? MagnetLinks.InLibrary : RemoteLines.Size(episode.Size)) : null;
             var name = owned ? $"{label}, {MagnetLinks.InLibrary}" : $"{label}, {RemoteLines.Size(episode.Size)}";
             AutomationProperties.SetName(cell, name);
@@ -589,7 +589,7 @@ public partial class MainWindow
     private Button LinkQuiet(string text)
     {
         var button = new Button { Style = (Style)FindResource("Quiet"), Content = text, Padding = new Thickness(14, 9, 14, 9), FontSize = 13.5, Foreground = Palette.Get("Text"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
-        Motion.SetRadius(button, new CornerRadius(12));
+        Motion.SetRadius(button, Palette.Card);
         return button;
     }
 
@@ -597,7 +597,7 @@ public partial class MainWindow
     private static void LinkTrouble(LinkWindow link, string? pc, bool here, StackPanel middle)
     {
         var silent = link.Stage == "silent";
-        var card = new Squircle { Background = Palette.Get("Raised"), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(6, 4, 6, 4) };
+        var card = new Squircle { Background = Palette.Get("Raised"), CornerRadius = Palette.Card, Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(6, 4, 6, 4) };
         var line = new DockPanel();
         var icon = new Icon { Kind = "warning", Width = 15, Height = 15, Foreground = Palette.Get("Warning"), Margin = new Thickness(0, 1, 10, 0), VerticalAlignment = VerticalAlignment.Top };
         DockPanel.SetDock(icon, Dock.Left); line.Children.Add(icon);
@@ -626,7 +626,7 @@ public partial class MainWindow
     private FrameworkElement LinkAlready(LinkWindow link)
     {
         var download = Already(link);
-        var card = new Squircle { Background = Palette.Get("Raised"), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12, 14, 14), Margin = new Thickness(6, 4, 6, 4) };
+        var card = new Squircle { Background = Palette.Get("Raised"), CornerRadius = Palette.Card, Padding = new Thickness(14, 12, 14, 14), Margin = new Thickness(6, 4, 6, 4) };
         var words = new StackPanel();
         var line = new StackPanel { Orientation = Orientation.Horizontal };
         line.Children.Add(new Icon { Kind = "info", Width = 14, Height = 14, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });

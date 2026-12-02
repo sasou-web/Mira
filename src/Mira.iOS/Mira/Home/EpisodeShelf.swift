@@ -243,7 +243,7 @@ struct ShelfHollowTile: View {
             Color.clear
                 .aspectRatio(16 / 9, contentMode: .fit)
                 .overlay { Image(systemName: "calendar").font(.title3).foregroundStyle(Palette.faint) }
-                .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.line, lineWidth: 1) }
+                .overlay { RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Palette.line, lineWidth: 1) }
                 .accessibilityHidden(true)
             EpisodeTileTitle(number: episode.indexNumber, name: EpisodeShelf.name(episode), ink: Palette.muted)
                 .padding(.top, 8)
@@ -296,8 +296,8 @@ struct ShelfGapTile: View {
                 }
                 // « Télécharger É6–9 » under way (MissingViews): its progress along the foot.
                 .overlay(alignment: .bottom) { MissingTileBar(line: line) }
-                .clipShape(.rect(cornerRadius: 10, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.line, lineWidth: 1) }
+                .clipShape(.rect(cornerRadius: Radius.control, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Palette.line, lineWidth: 1) }
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -340,7 +340,7 @@ struct AbsentSeasonCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             .padding(18)
-            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.line, lineWidth: 1) }
+            .overlay { RoundedRectangle(cornerRadius: Radius.menu, style: .continuous).strokeBorder(Palette.line, lineWidth: 1) }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("series.absentSeason")
             if open {

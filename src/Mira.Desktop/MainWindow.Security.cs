@@ -337,7 +337,7 @@ public partial class MainWindow
         {
             Background = Palette.Get(tone switch { "Warning" => "WarningSurface", "Success" => "SuccessSurface", _ => "Raised" }),
             BorderBrush = Palette.Get(tone switch { "Warning" => "WarningLine", "Success" => "SuccessLine", _ => "Line" }), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 3, 10, 4), VerticalAlignment = VerticalAlignment.Center, Child = words,
+            CornerRadius = Palette.Control, Padding = new Thickness(9, 3, 10, 4), VerticalAlignment = VerticalAlignment.Center, Child = words,
         };
     }
 

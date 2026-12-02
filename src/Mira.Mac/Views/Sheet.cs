@@ -51,7 +51,7 @@ public sealed class Sheet : Grid
     {
         var card = new Border
         {
-            Width = width, Padding = padding, Background = Ui.Sheet, BorderBrush = Ui.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(20),
+            Width = width, Padding = padding, Background = Ui.Sheet, BorderBrush = Ui.Line, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusSheet,
             ClipToBounds = true, Child = content,
         };
         Children.Add(Card = new Viewbox { Margin = new Thickness(28, 44, 28, 24), Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = card });

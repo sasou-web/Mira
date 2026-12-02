@@ -301,14 +301,14 @@ public sealed partial class FamilySection
         stack.Children.Add(new TextBlock { Text = title, FontSize = 13.5, FontWeight = FontWeight.SemiBold, Foreground = danger ? Ui.Danger : Ui.Ink, TextWrapping = TextWrapping.Wrap });
         if (text.Length > 0) stack.Children.Add(Note(text, top: 4));
         if (after is not null) stack.Children.Add(after);
-        return new Border { Background = Ui.Raised, BorderBrush = danger ? Ui.Danger : Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12), Margin = new Thickness(0, 16, 30, 0), Child = stack };
+        return new Border { Background = Ui.Raised, BorderBrush = danger ? Ui.Danger : Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(14, 12), Margin = new Thickness(0, 16, 30, 0), Child = stack };
     }
 
     private static Control Labeled(string label, Control field) => Ui.Column(4, new TextBlock { Text = label, FontSize = 12, Foreground = Ui.Muted, Margin = new Thickness(2, 12, 0, 0) }, field);
 
     private static Border Pill(string text, bool ready) => new()
     {
-        Background = Ui.Raised, BorderBrush = ready ? Ui.Success : Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 2, 9, 3),
+        Background = Ui.Raised, BorderBrush = ready ? Ui.Success : Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusControl, Padding = new Thickness(9, 2, 9, 3),
         Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
         Child = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = ready ? Ui.Success : Ui.TextSecondary },
     };
@@ -328,9 +328,9 @@ public sealed partial class FamilySection
     {
         var (address, lines) = HomeGuide.Drawing(step);
         var stack = new StackPanel();
-        stack.Children.Add(new Border { Background = Ui.Raised2, CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 4, 10, 5), Margin = new Thickness(0, 0, 0, 10), Child = new TextBlock { Text = address, FontSize = 11.5, Foreground = Ui.TextSecondary, TextTrimming = TextTrimming.CharacterEllipsis } });
+        stack.Children.Add(new Border { Background = Ui.Raised2, CornerRadius = Ui.RadiusSmall, Padding = new Thickness(10, 4, 10, 5), Margin = new Thickness(0, 0, 0, 10), Child = new TextBlock { Text = address, FontSize = 11.5, Foreground = Ui.TextSecondary, TextTrimming = TextTrimming.CharacterEllipsis } });
         foreach (var line in lines) stack.Children.Add(Line(line));
-        var frame = new Border { Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12, 14, 14), Margin = new Thickness(0, 18, 30, 0), MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left, Child = stack };
+        var frame = new Border { Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(14, 12, 14, 14), Margin = new Thickness(0, 18, 30, 0), MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left, Child = stack };
         Avalonia.Automation.AutomationProperties.SetName(frame, L("Dessin de la page de Tailscale", "Drawing of Tailscale’s page"));
         return frame;
 
@@ -339,7 +339,7 @@ public sealed partial class FamilySection
             var row = new DockPanel { Margin = new Thickness(0, 4), Opacity = line.Dim ? 0.45 : 1 };
             if (line.Marker > 0)
             {
-                var badge = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Background = Accent, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = line.Marker.ToString(Lang.Culture), FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.Black, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+                var badge = new Border { Width = 20, Height = 20, CornerRadius = Ui.RadiusControl, Background = Accent, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = line.Marker.ToString(Lang.Culture), FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.Black, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
                 DockPanel.SetDock(badge, Dock.Right); row.Children.Add(badge);
             }
             var mono = new FontFamily("Menlo, monospace");
@@ -349,7 +349,7 @@ public sealed partial class FamilySection
                     row.Children.Add(new TextBlock { Text = line.Label, FontWeight = FontWeight.SemiBold, FontSize = 12.5, TextWrapping = TextWrapping.Wrap });
                     break;
                 case HomeGuide.SketchKind.Button:
-                    row.Children.Add(new Border { Background = Ui.Ink, CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 4, 10, 5), HorizontalAlignment = HorizontalAlignment.Left, Child = new TextBlock { Text = line.Label, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Black } });
+                    row.Children.Add(new Border { Background = Ui.Ink, CornerRadius = Ui.RadiusSmall, Padding = new Thickness(10, 4, 10, 5), HorizontalAlignment = HorizontalAlignment.Left, Child = new TextBlock { Text = line.Label, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Black } });
                     break;
                 case HomeGuide.SketchKind.Field:
                     row.Children.Add(Ui.Column(3, new TextBlock { Text = line.Label, FontSize = 11.5, Foreground = Ui.TextSecondary },

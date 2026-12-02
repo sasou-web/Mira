@@ -50,7 +50,7 @@ public sealed class LoginPage : UserControl
         _tailnetButton.HorizontalAlignment = HorizontalAlignment.Left;
         _tailnet = new Border
         {
-            IsVisible = false, Padding = new Thickness(14, 12), CornerRadius = new CornerRadius(10), Background = Ui.Brush("#14FFFFFF"), BorderBrush = Ui.Brush("#26FFFFFF"), BorderThickness = new Thickness(1),
+            IsVisible = false, Padding = new Thickness(14, 12), CornerRadius = Ui.RadiusControl, Background = Ui.Brush("#14FFFFFF"), BorderBrush = Ui.Brush("#26FFFFFF"), BorderThickness = new Thickness(1),
             Child = Ui.Column(8, _tailnetText, _tailnetNote, _tailnetButton)
         };
         Avalonia.Automation.AutomationProperties.SetLiveSetting(_tailnetText, Avalonia.Automation.AutomationLiveSetting.Polite);
