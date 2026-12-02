@@ -98,7 +98,7 @@ public sealed partial class MainWindow
         ShowSheet(sheet);
     }
     private static readonly IBrush Line = Ui.Brush("#2A2A2A"), LineStrong = Ui.Brush("#3F3F3F"), Raised2 = Ui.Brush("#242424"), OnAccent = Ui.Brush("#121212"),
-        TextSecondary = Ui.Brush("#C7C7C7"), Success = Ui.Brush("#86C6A2"), SuccessSurface = Ui.Brush("#1F86C6A2"), SuccessLine = Ui.Brush("#5986C6A2");
+        TextSecondary = Ui.TextSecondary, Success = Ui.Success, SuccessSurface = Ui.SuccessSurface, SuccessLine = Ui.SuccessLine;
     private static Control ReleaseBlock(ReleaseHighlights release, bool latest, bool last, DateOnly today)
     {
         var block = new StackPanel { Margin = new Thickness(0, 26, 0, 24) };

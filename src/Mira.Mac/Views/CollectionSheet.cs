@@ -23,7 +23,7 @@ public sealed class CollectionSheet
     private readonly TextBox _name = new() { MaxLength = 120 };
     private readonly TextBlock _status = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
     private readonly StackPanel _list = new() { Spacing = 2 };
-    private static readonly IBrush Danger = Ui.Brush("#F3AD99");
+    private static readonly IBrush Danger = Ui.Danger;
     private List<MediaItem> _collections = [];
     private MainWindow? _shell;
     private bool _busy;
