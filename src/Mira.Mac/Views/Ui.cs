@@ -18,11 +18,11 @@ namespace Mira.Mac.Views;
 /// <summary>Small builders for the interface, written in code like the Windows app's dynamic parts.</summary>
 public static class Ui
 {
-    public static readonly IBrush Muted = Brush("#A2A2A6"), Faint = Brush("#8A8A90"), Ink = Brush("#F4F4F5"), Raised = Brush("#1C1C1C"), TextTertiary = Brush("#B6B6BD");
+    public static readonly IBrush Muted = Brush("#A3A3A3"), Faint = Brush("#8C8C8C"), Ink = Brush("#F5F5F5"), Raised = Brush("#1C1C1C"), TextTertiary = Brush("#B9B9B9");
     /// <summary>Glyphs beside a field (the search magnifier), as Windows' Dim: never text, under 4.5:1.</summary>
     public static readonly IBrush Dim = Brush("#757575");
     /// <summary>The glyph of a poster without artwork, as on Windows (MediaCard): decorative, never text.</summary>
-    public static readonly IBrush Glyph = Brush("#4E4E57");
+    public static readonly IBrush Glyph = Brush("#505050");
     /// <summary>States, as Windows' palette: a line that went well, one that warns (« Hors connexion »), an error.</summary>
     public static readonly IBrush Success = Brush("#86C6A2"), Warning = Brush("#D5B787"), WarningText = Brush("#E9DCC3"), Danger = Brush("#F3AD99");
     public static SolidColorBrush Brush(string color) => new(Color.Parse(color));
@@ -344,13 +344,13 @@ public static class Cards
     /// <summary>« UP NEXT » over the poster's corner, as on Windows: white, ink letters.</summary>
     private static Control UpNextLabel() => new Border
     {
-        Background = Ui.Brush("#F5F5F7"), CornerRadius = new CornerRadius(6), BoxShadow = BadgeShadow, Padding = new Thickness(8, 4), Margin = new Thickness(8),
+        Background = Ui.Brush("#F5F5F5"), CornerRadius = new CornerRadius(6), BoxShadow = BadgeShadow, Padding = new Thickness(8, 4), Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
         Child = new TextBlock { Text = L("À SUIVRE", "UP NEXT"), FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.Brush("#0B0B0B") }
     };
     private static Control PlayDisc() => new Border
     {
-        Background = Ui.Brush("#F5F5F7"), CornerRadius = new CornerRadius(22), Width = 44, Height = 44, BoxShadow = BadgeShadow, IsHitTestVisible = false,
+        Background = Ui.Brush("#F5F5F5"), CornerRadius = new CornerRadius(22), Width = 44, Height = 44, BoxShadow = BadgeShadow, IsHitTestVisible = false,
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         Child = new Icon("play", 18) { Foreground = Ui.Brush("#0B0B0B"), Margin = new Thickness(2, 0, 0, 0) }
     };
@@ -494,14 +494,14 @@ public static class Cards
     private static readonly BoxShadows BadgeShadow = BoxShadows.Parse("0 0 0 1 #2E000000, 0 2 8 0 #73000000");
     private static Control Watched() => new Border
     {
-        Background = Ui.Brush("#F5F5F7"), CornerRadius = new CornerRadius(12), BoxShadow = BadgeShadow, Width = 24, Height = 24, Margin = new Thickness(8),
+        Background = Ui.Brush("#F5F5F5"), CornerRadius = new CornerRadius(12), BoxShadow = BadgeShadow, Width = 24, Height = 24, Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
         Child = new Icon("check", 14) { Foreground = Ui.Brush("#0B0B0B") }
     };
     /// <summary>Episodes left in a series under way: new ones show from the library.</summary>
     private static Control ToWatch(string count) => new Border
     {
-        Background = Ui.Brush("#F5F5F7"), CornerRadius = new CornerRadius(12), BoxShadow = BadgeShadow, MinWidth = 24, Height = 24, Padding = new Thickness(7, 0), Margin = new Thickness(8),
+        Background = Ui.Brush("#F5F5F5"), CornerRadius = new CornerRadius(12), BoxShadow = BadgeShadow, MinWidth = 24, Height = 24, Padding = new Thickness(7, 0), Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
         Child = new TextBlock { Text = count, FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = Ui.Brush("#0B0B0B"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
     };
@@ -509,7 +509,7 @@ public static class Cards
     /// <summary>The light ring of a card under the pointer, as on Windows (MediaCard, PersonCard), inside its rounded frame.</summary>
     public static Border Ring(double radius) => new()
     {
-        BorderBrush = Ui.Brush("#EBF5F5F7"), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(radius), Opacity = 0, IsHitTestVisible = false,
+        BorderBrush = Ui.Brush("#EBF5F5F5"), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(radius), Opacity = 0, IsHitTestVisible = false,
         Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(160) }]
     };
     /// <summary>
@@ -602,7 +602,7 @@ public sealed class SkeletonCard : StackPanel
 public sealed class ProgressLine : Control
 {
     public double Value { get; set; }
-    private static readonly IBrush Track = Ui.Brush("#59FFFFFF"), Fill = Ui.Brush("#F5F5F7");
+    private static readonly IBrush Track = Ui.Brush("#59FFFFFF"), Fill = Ui.Brush("#F5F5F5");
     public override void Render(DrawingContext context)
     {
         var size = Bounds.Size; var radius = size.Height / 2;

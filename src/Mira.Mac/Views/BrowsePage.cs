@@ -453,7 +453,7 @@ public sealed class BrowsePage : Page
         var actions = Ui.Row(12, Ui.Action(resume ? L("Reprendre", "Resume") : L("Regarder", "Watch"), "play", "primary", () => _ = Shell.PlayAsync(item)),
             Ui.IconButton("info", L("Voir la fiche", "See the title page"), () => Shell.Open(item), "icon", 19));
         var body = Ui.Column(6,
-            new TextBlock { Text = Catalog.PickUpLabel(item), FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.Brush("#DEDEE4") },
+            new TextBlock { Text = Catalog.PickUpLabel(item), FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.Brush("#E0E0E0") },
             new TextBlock { Text = item.Type == "Episode" ? item.SeriesName ?? item.Name : item.Name, FontSize = 28, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis },
             new TextBlock { Text = Catalog.PickUpLine(item), Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 12) }, actions);
         body.VerticalAlignment = VerticalAlignment.Center; body.Margin = new Thickness(32, 0); body.MaxWidth = 720; body.HorizontalAlignment = HorizontalAlignment.Left;

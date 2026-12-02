@@ -18,7 +18,7 @@ public sealed class Timeline : Control
     private bool _dragging;
     private IReadOnlyList<ChapterMark> _chapters = [];
     private static readonly IBrush Rest = new SolidColorBrush(Color.FromArgb(72, 255, 255, 255)), Buffer = new SolidColorBrush(Color.FromArgb(110, 255, 255, 255)),
-        Played = new SolidColorBrush(Color.Parse("#F5F5F7")), Label = new SolidColorBrush(Color.Parse("#E6151515"));
+        Played = new SolidColorBrush(Color.Parse("#F5F5F5")), Label = new SolidColorBrush(Color.Parse("#E6151515"));
     private static readonly Typeface Face = new(new FontFamily("avares://Mira/Assets/Fonts#Nunito"), FontStyle.Normal, FontWeight.SemiBold);
     /// <summary>A position chosen with the pointer (pressed or dragged), in seconds.</summary>
     public event Action<double>? Seek;
@@ -144,6 +144,6 @@ public sealed class LoadingArc : Control
             g.BeginFigure(new Point(center.X + radius * Math.Cos(start), center.Y + radius * Math.Sin(start)), false);
             g.ArcTo(new Point(center.X + radius * Math.Cos(end), center.Y + radius * Math.Sin(end)), new Size(radius, radius), 0, false, SweepDirection.Clockwise);
         }
-        context.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#F5F5F7")), 3, lineCap: PenLineCap.Round), geometry);
+        context.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#F5F5F5")), 3, lineCap: PenLineCap.Round), geometry);
     }
 }

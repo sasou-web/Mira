@@ -238,7 +238,7 @@ public static class SecurityText
     public static string StaleTitle => L("Tu utilises encore cet appareil ?", "Do you still use this device?");
     public static string StaleText(SecurityDevice device, DateTimeOffset now) => L($"Il est encore connecté à ton serveur, mais personne ne s’en est servi depuis {Months(now - (device.LastActive ?? now))} mois.",
         $"It is still signed in to your server, but nobody has used it for {Months(now - (device.LastActive ?? now))} months.");
-    public static string SkipNote => L("« Passer » le laisse tel quel et le redemande dans 30 jours.", "« Skip » leaves it as it is and asks again in 30 days.");
+    public static string SkipNote => L("« Passer » le laisse tel quel et le redemande dans 30 jours.", "“Skip” leaves it as it is and asks again in 30 days.");
     public static string Done => L("C’est tout pour aujourd’hui.", "That’s all for today.");
 
     private static string Join(IReadOnlyList<string> parts) => parts.Count switch

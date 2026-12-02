@@ -246,7 +246,7 @@ public sealed partial class DetailPage
     {
         var panel = new StackPanel();
         var failed = progress.Stage == MissingStage.Failed;
-        panel.Children.Add(new TextBlock { Text = progress.Title, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = failed ? Ui.Brush("#FF6B6B") : Ui.Brush("#E0E0E3"), TextTrimming = TextTrimming.CharacterEllipsis });
+        panel.Children.Add(new TextBlock { Text = progress.Title, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = failed ? Ui.Brush("#FF6B6B") : Ui.Brush("#E1E1E1"), TextTrimming = TextTrimming.CharacterEllipsis });
         if (progress.Line.Length > 0) panel.Children.Add(new TextBlock { Text = progress.Line, FontSize = 12, Foreground = Ui.Muted, TextWrapping = failed ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 34, Margin = new Thickness(0, 2, 0, 0) });
         if (bar && progress.Stage is MissingStage.Downloading or MissingStage.Waiting)
         {

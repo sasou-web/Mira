@@ -151,7 +151,7 @@ public partial class MainWindow
                     Child = new TextBlock { Text = key, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Text"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
                 });
             row.Children.Add(new TextBlock { Text = text, FontSize = 13.5, Foreground = Palette.Get("TextSecondary"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 0, 0, 0) });
-            System.Windows.Automation.AutomationProperties.SetName(row, string.Join(" + ", keys) + " : " + text);
+            System.Windows.Automation.AutomationProperties.SetName(row, string.Join(" + ", keys) + L(" : ", ": ") + text);
             GuideShortcuts.Children.Add(row);
         }
     }

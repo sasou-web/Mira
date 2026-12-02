@@ -22,7 +22,7 @@ internal static class AccessibilityTests
             Assert(Math.Abs(Legibility.Contrast("#80FFFFFF", "#000000") - Legibility.Contrast("#808080", "#000000")) < .05, "Translucent text not blended");
             // The darkest backgrounds Mira draws text on, and its secondary text: the old greys were under the floor.
             foreach (var background in new[] { "#000000", "#101010", "#111111", "#191919" })
-                foreach (var text in new[] { "#8A8A90", "#A2A2A6" })
+                foreach (var text in new[] { "#8C8C8C", "#A3A3A3" })
                     Assert(Legibility.Contrast(text, background) >= 4.5, $"{text} on {background}: {Legibility.Contrast(text, background):0.00}");
             Assert(Legibility.Contrast("#696972", "#000000") < 4.5 && Legibility.Contrast("#696972", "#111111") < 4.5, "The old faint grey is not caught");
             // Every opaque, light text colour written in the windows' markup and code: the text of a dark ink (a light
@@ -64,6 +64,28 @@ internal static class AccessibilityTests
                     .GroupBy(x => x).Where(x => x.Count() > 1).Select(x => x.Key).ToList();
                 Assert(twice.Count == 0, file + ": " + string.Join(", ", twice));
             }
+            return Task.CompletedTask;
+        });
+        await test("Palette : des gris neutres sur Mac comme sur Windows (R = G = B, choix d’ogsas du 2026-10-31 : une teinte bleue se voit sur un écran OLED)", () =>
+        {
+            var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            var tinted = new List<string>();
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(repository, "src", "Mira.Mac"), "*.*", SearchOption.AllDirectories)
+                .Where(x => (x.EndsWith(".cs", StringComparison.Ordinal) || x.EndsWith(".axaml", StringComparison.Ordinal)) && !x.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) && !x.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar)
+                    // The checks' stand-in content (posters, backdrops) is not the interface.
+                    && !x.Contains(Path.DirectorySeparatorChar + "Checks" + Path.DirectorySeparatorChar)))
+            {
+                var source = File.ReadAllText(file);
+                foreach (Match match in Regex.Matches(source, "#(?:[0-9A-Fa-f]{2})?([0-9A-Fa-f]{6})\\b"))
+                {
+                    var rgb = match.Groups[1].Value;
+                    int r = Convert.ToInt32(rgb[..2], 16), g = Convert.ToInt32(rgb[2..4], 16), b = Convert.ToInt32(rgb[4..], 16);
+                    // A grey a few steps off (#F5F5F7, #8A8A90); the warm warning surface (#1C1A16) is a colour, as on Windows.
+                    if ((r != g || g != b) && Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) <= 12 && !rgb.Equals("1C1A16", StringComparison.OrdinalIgnoreCase))
+                        tinted.Add($"{Path.GetRelativePath(repository, file)}:{source[..match.Index].Count(x => x == '\n') + 1} {match.Value}");
+                }
+            }
+            Assert(tinted.Count == 0, "Tinted greys: " + string.Join(", ", tinted));
             return Task.CompletedTask;
         });
         await test("Réglages en fenêtre : la recherche trouve sans casse ni accents, l’app derrière devient une image douce et sombre", () =>
