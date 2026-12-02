@@ -18,7 +18,7 @@ public sealed partial class MainWindow
     private bool _episodesLooking;
     private string NoticeImages => Path.Combine(Profile.DirectoryPath, "notices");
     /// <summary>The checks run Mira without macOS's notifications, as Windows' validation profiles.</summary>
-    private bool ChecksRun => Args.Any(x => x is "--self-check" or "--tailnet-check" or "--gallery" or "--smooth-check");
+    private bool ChecksRun => Args.Any(x => x is "--self-check" or "--tailnet-check" or "--gallery" or "--smooth-check" or "--start-check");
 
     private void InitializeNotifications()
     {

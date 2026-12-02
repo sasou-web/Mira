@@ -12,7 +12,7 @@ namespace Mira.Mac.Views;
 public sealed partial class MainWindow
 {
     /// <summary>A check runs (it ends by closing the window): Mira never stays in the Dock for one.</summary>
-    public bool IsCheckRun => Args.Any(x => x is "--self-check" or "--gallery" or "--smooth-check" or "--tailnet-check");
+    public bool IsCheckRun => Args.Any(x => x is "--self-check" or "--gallery" or "--smooth-check" or "--tailnet-check" or "--start-check");
     /// <summary>Closing the window keeps Mira running: a real Mac, outside the checks.</summary>
     private bool StaysInDock => OperatingSystem.IsMacOS() && !IsCheckRun;
     /// <summary>The window closed with ⌘W or its red button, Mira still running in the Dock.</summary>
