@@ -29,6 +29,7 @@ extension (party, guests, relay, subtitles). No Android for now; Mira web retire
 
 | You touch | Read first |
 | --- | --- |
+| Colours, radii, motion, a component's look | `docs/DESIGN.md` (values: `tests/fixtures/design-tokens.json`) |
 | Any existing feature | its section of `docs/DECISIONS.md` (player; home, library, title page; interface; watch together and party; downloads; Jellyfin's PC and extension; built-in Tailscale; iPhone; Mac; release and site) |
 | Jellyfin's API, the extension, SyncPlay, test media | `docs/PIEGES.md` → “Extension and Quick Connect”, “Jellyfin and test media” |
 | Firewall, service, elevated script, Windows window and player | `docs/PIEGES.md` → “Windows: firewall, service, elevation”, “Windows: app” |
