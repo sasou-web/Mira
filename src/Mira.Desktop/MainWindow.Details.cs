@@ -43,7 +43,7 @@ public partial class MainWindow
         ++_detailVersion; _returnToDetail = null; _detailTrail.Clear();
         // The page under it drawn first, still hidden by this one, then this one fades: drawn in the fade's first frame, the
         // library took it whole (interface audit, 2026-11-14: the page went in one frame).
-        await Motion.HideDrawnAsync(DetailOverlay, 170, () => UncoverLibrary(DetailOverlay)); UpdateHeroClock();
+        await Motion.HideDrawnAsync(DetailOverlay, Motion.Normal, () => UncoverLibrary(DetailOverlay)); UpdateHeroClock();
         // Back to the card that opened the page, so keyboard users keep their place.
         if (_detailOrigin is UIElement { IsVisible: true } origin) origin.Focus();
         _detailOrigin = null;
@@ -94,8 +94,8 @@ public partial class MainWindow
         // From a page already there (a similar title, the saga, Retour): its content fades in over the page's black, not the
         // whole page from 0, which let the library show through it for 300 ms (audit, 2026-11-19). A page still fading in
         // (a similar title clicked at once, Retour) goes on fading from where it is, never back to 0.
-        if (DetailOverlay.Visibility == Visibility.Visible && DetailOverlay.IsHitTestVisible) Motion.Reveal(DetailScroll, 300, 14);
-        else Motion.Reveal(DetailOverlay, 300, 14);
+        if (DetailOverlay.Visibility == Visibility.Visible && DetailOverlay.IsHitTestVisible) Motion.Reveal(DetailScroll, Motion.Slow, 14);
+        else Motion.Reveal(DetailOverlay, Motion.Slow, 14);
         UpdateHeroClock();
         // Focus moves into the page: Enter plays, Tab stays inside, Escape goes back.
         _ = Dispatcher.BeginInvoke(() => { if (version == _detailVersion) DetailPlay.Focus(); }, System.Windows.Threading.DispatcherPriority.Input);
@@ -177,7 +177,7 @@ public partial class MainWindow
     {
         if (_detail?.Id != id || DetailLogo.Source is not null || DetailTitle.Opacity >= 1) return;
         _detailNameShown = true;
-        Motion.Fade(DetailTitle, 1, 200);
+        Motion.Fade(DetailTitle, 1, Motion.Normal);
     }
     /// <summary>The open page shows its name in place of its logo: a logo that comes later is not put over it.</summary>
     private bool _detailNameShown;
@@ -211,7 +211,7 @@ public partial class MainWindow
         if (ReferenceEquals(DetailBackdrop.Source, image)) return;
         if (!animate || DetailBackdrop.Source is null && image is null) { DetailBackdrop.Source = image; Motion.Fade(DetailBackdrop, 1, 0); return; }
         DetailBackdropPrevious.Source = DetailBackdrop.Source; DetailBackdrop.Source = image;
-        Motion.Fade(DetailBackdrop, 1, 420, 0, Motion.Soft);
+        Motion.Fade(DetailBackdrop, 1, Motion.Banner, 0, Motion.Soft);
     }
     private async Task LoadDetailBackdropAsync(MediaItem item, int version)
     {
@@ -531,7 +531,7 @@ public partial class MainWindow
     }
     private static async Task HideKeepingRoomAsync(FrameworkElement element)
     {
-        Motion.Fade(element, 0, 220); await Task.Delay(Motion.Reduced ? 0 : 230);
+        Motion.Fade(element, 0, Motion.Normal); await Task.Delay(Motion.Reduced ? 0 : 230);
         if (element.Opacity < .01) element.Visibility = Visibility.Hidden;
     }
     /// <summary>
@@ -679,7 +679,7 @@ public partial class MainWindow
         if (detail is not null) text.Inlines.Add(new System.Windows.Documents.Run("  ·  " + detail) { FontWeight = FontWeights.Normal, FontSize = 12.5 });
         panel.Children.Add(text); return panel;
     }
-    private void Season_Changed(object sender, SelectionChangedEventArgs e) { if (!_seasonBusy) { RenderEpisodes(); ShowOfflineButton(); Motion.Reveal(EpisodesPanel, 220, 7); } }
+    private void Season_Changed(object sender, SelectionChangedEventArgs e) { if (!_seasonBusy) { RenderEpisodes(); ShowOfflineButton(); Motion.Reveal(EpisodesPanel, Motion.Normal, 7); } }
     private void RenderEpisodes()
     {
         EpisodesPanel.Children.Clear(); _episodeCopyLabels.Clear(); _tiles.Clear(); _episodeMeta.Clear(); _missingViews.RemoveAll(x => !x.Pill);
@@ -793,7 +793,7 @@ public partial class MainWindow
         var cached = task.IsCompletedSuccessfully;
         image.Source = await task;
         // Thumbnails downloaded now fade in; cached ones appear at once.
-        if (!cached && image.Source is not null) Motion.Fade(image, 1, 240, 0, Motion.Soft);
+        if (!cached && image.Source is not null) Motion.Fade(image, 1, Motion.Slow, 0, Motion.Soft);
     }
     /// <summary>Each name a link to this person's titles in the library.</summary>
     /// <param name="first">How many are named at first; « +N » then names the others.</param>

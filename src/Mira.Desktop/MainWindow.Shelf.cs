@@ -137,7 +137,7 @@ public partial class MainWindow
         ShowShelfOrderChoice(byRelease: false);
         ShowFavoriteOf(box);
         RenderShelf(loading: _shelfTitles.Count == 0);
-        Motion.Reveal(ShelfOverlay, 300, 14); UpdateHeroClock();
+        Motion.Reveal(ShelfOverlay, Motion.Slow, 14); UpdateHeroClock();
         _ = Dispatcher.BeginInvoke(() => { if (version == _shelfVersion) ShelfPlay.Focus(); }, DispatcherPriority.Input);
         await LoadShelfAsync(box, version);
     }
@@ -278,7 +278,7 @@ public partial class MainWindow
             {
                 var picture = await cache.PageBackdropAsync(title);
                 if (version != _shelfVersion) return;
-                if (picture is not null) { ShelfBackdrop.Source = picture; _shelfPicture = title.Id; Motion.Fade(ShelfBackdrop, 1, 420, 0, Motion.Soft); }
+                if (picture is not null) { ShelfBackdrop.Source = picture; _shelfPicture = title.Id; Motion.Fade(ShelfBackdrop, 1, Motion.Banner, 0, Motion.Soft); }
             }
         }
         if (title.Type != "Series") { _shelfTarget = title; return; }
@@ -348,7 +348,7 @@ public partial class MainWindow
     {
         if (_shelfOrderBusy || _shelfBox is null) return;
         _shelfByRelease = ReferenceEquals(sender, ShelfReleaseOrder);
-        RenderShelf(loading: false); Motion.Reveal(ShelfCards, 220, 7);
+        RenderShelf(loading: false); Motion.Reveal(ShelfCards, Motion.Normal, 7);
     }
     private void StartShelfEditing()
     {
@@ -427,7 +427,7 @@ public partial class MainWindow
     {
         ++_shelfVersion; _returnToShelf = false;
         if (_shelfEditing) { _shelfEditing = false; }
-        await Motion.HideDrawnAsync(ShelfOverlay, 170, () => UncoverLibrary(ShelfOverlay)); UpdateHeroClock();
+        await Motion.HideDrawnAsync(ShelfOverlay, Motion.Normal, () => UncoverLibrary(ShelfOverlay)); UpdateHeroClock();
         _shelfBox = null;
         if (_shelfOrigin is UIElement { IsVisible: true } origin) origin.Focus();
         _shelfOrigin = null;

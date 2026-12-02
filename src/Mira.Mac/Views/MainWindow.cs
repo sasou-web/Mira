@@ -311,7 +311,7 @@ public sealed partial class MainWindow : Window
             Background = Ui.Brush("#F21B1B1B"), BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), ClipToBounds = true,
             Margin = new Thickness(0, 0, 0, 28), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
             Child = card, IsVisible = false, Opacity = 0, MinWidth = 380, MaxWidth = 580, MinHeight = 64,
-            Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(180) }]
+            Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }]
         };
         // Held under the pointer: it waits, and leaves a moment after the pointer does.
         toast.PointerEntered += (_, _) => { if (_toastTimer.IsEnabled) { _toastTimer.Stop(); RunNoticeTime(null); } };
@@ -841,7 +841,7 @@ public sealed partial class MainWindow : Window
         Host(page);
         Light(page.Lit);
         // As on Windows: faded in while rising into place, a title's page a little further and slower.
-        if (page is DetailPage) Motion.Reveal(page, Motion.Title, 14); else Motion.Reveal(page);
+        if (page is DetailPage) Motion.Reveal(page, Motion.Slow, 14); else Motion.Reveal(page);
         try { if (fresh) await page.LoadAsync(); else await page.RefreshAsync(); _unanswered = false; }
         // Jellyfin not answering: said once, what the page had kept on screen (Unreached).
         catch (Exception ex) when (Errors.Expected(ex)) { if (!Unreached(ex)) Say(ex); }

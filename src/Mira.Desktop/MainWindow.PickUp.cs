@@ -30,7 +30,7 @@ public partial class MainWindow
     {
         if (_images is not { } cache) return;
         var image = await cache.GetAsync(item, true);
-        if (_pickUp?.Id == item.Id && image is not null) { PickUpImage.ImageSource = image; Motion.Fade(PickUp, 1, 200, 0.85, Motion.Soft); }
+        if (_pickUp?.Id == item.Id && image is not null) { PickUpImage.ImageSource = image; Motion.Fade(PickUp, 1, Motion.Normal, 0.85, Motion.Soft); }
     }
     private void PickUpBody_SizeChanged(object sender, SizeChangedEventArgs e) => PickUpBody.Clip = new System.Windows.Media.RectangleGeometry(new Rect(e.NewSize), 16, 16);
     private async void PickUpPlay_Click(object sender, RoutedEventArgs e) { if (_pickUp is { } item) await PlayAsync(item, chosen: true); }

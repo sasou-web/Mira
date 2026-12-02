@@ -57,7 +57,7 @@ public sealed class SeasonStrip : Grid
         button.HorizontalAlignment = side; button.VerticalAlignment = VerticalAlignment.Center;
         button.HorizontalContentAlignment = HorizontalAlignment.Center; button.VerticalContentAlignment = VerticalAlignment.Center;
         button.Focusable = false; button.Opacity = 0; button.IsHitTestVisible = false; button.IsVisible = false;
-        button.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(120) }];
+        button.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Quick) }];
         Children.Add(button);
         return button;
     }

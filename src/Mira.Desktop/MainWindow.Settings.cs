@@ -207,7 +207,7 @@ public partial class MainWindow
         SettingsSectionDescription.Text = shown.About;
         LightSheetNav(SettingsNavigation, tab);
         SettingsScroll.ScrollToTop();
-        SmoothScroll.Jump(SettingsScroll); if (animate) Motion.Reveal(shown.Panel, 230, 7);
+        SmoothScroll.Jump(SettingsScroll); if (animate) Motion.Reveal(shown.Panel, Motion.Normal, 7);
         WatchViewers(tab == "jellyfin");
         if (tab == "home") ShowEssentials();
         if (tab == "away") { _ = ReadTailscaleAppAsync(); _ = ReadAwayAsync(again: true); if (FamilySettingsNav.Visibility == Visibility.Visible) _ = ShowFamilySettingsAsync(); }

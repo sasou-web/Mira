@@ -437,7 +437,7 @@ public partial class MainWindow
         if (empty) DescribeEmptyState(search);
         // A search that found nothing says so once, in the middle of the page: no « Résultats pour … » and « 0 titre » above it.
         if (empty && _catalog.View == "search" && search.Length > 0) GridHeader.Visibility = Visibility.Collapsed;
-        if (empty && EmptyState.Visibility != Visibility.Visible) Motion.Reveal(EmptyState, 260, 8); else if (!empty) EmptyState.Visibility = Visibility.Collapsed;
+        if (empty && EmptyState.Visibility != Visibility.Visible) Motion.Reveal(EmptyState, Motion.Slow, 8); else if (!empty) EmptyState.Visibility = Visibility.Collapsed;
         ShowSkeleton(grid && _catalog.Loading);
         if (_catalog.Loading) ItemCount.Text = L("Chargement…", "Loading…");
         // The panel's count follows the list it filters, never the one before it (ShowFilters ran before this list came).

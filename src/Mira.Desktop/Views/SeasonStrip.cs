@@ -111,7 +111,7 @@ public sealed class SeasonStrip : Grid
         if (arrow.IsHitTestVisible == shown) return;
         // Hidden, out of the tree a screen reader reads too (Dell 2026-11-19: « Next seasons » was read on a short series).
         arrow.IsHitTestVisible = shown;
-        if (shown) { arrow.Visibility = Visibility.Visible; Motion.Fade(arrow, 1, 120, from: 0); }
+        if (shown) { arrow.Visibility = Visibility.Visible; Motion.Fade(arrow, 1, Motion.Quick, from: 0); }
         else { arrow.BeginAnimation(UIElement.OpacityProperty, null); arrow.Opacity = 0; arrow.Visibility = Visibility.Collapsed; }
     }
 }

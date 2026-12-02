@@ -200,7 +200,7 @@ public partial class MainWindow
         var elsewhere = await JellyfinElsewhereAsync();
         if (SettingsOverlay.Visibility == Visibility.Visible) { AutoSaveSettings(); _ = Motion.HideAsync(SettingsOverlay); }
         ClosePreview(); ++_detailVersion; _returnToDetail = null; _ = Motion.HideAsync(DetailOverlay); _ = Motion.HideAsync(GuideOverlay); ++_shelfVersion; _returnToShelf = false; _ = Motion.HideAsync(ShelfOverlay);
-        if (TorLinkOverlay.Visibility != Visibility.Visible || !TorLinkOverlay.IsHitTestVisible) Motion.Reveal(TorLinkOverlay, 260, 10);
+        if (TorLinkOverlay.Visibility != Visibility.Visible || !TorLinkOverlay.IsHitTestVisible) Motion.Reveal(TorLinkOverlay, Motion.Slow, 10);
         TorLinkBadge.Visibility = Visibility.Collapsed;
         UpdateNavigation(); UpdateHeroClock();
         if (elsewhere) { await ShowServerDownloadsAsync(local: false); return; }
@@ -274,7 +274,7 @@ public partial class MainWindow
         // Mira's screen is drawn over the list: it goes first.
         if (show) HideServerDownloads();
         var active = TorLinkActive(); UpdateTorLinkState();
-        if (show && DownloadersPanel.Visibility != Visibility.Visible) Motion.Reveal(DownloadersPanel, 200, 6);
+        if (show && DownloadersPanel.Visibility != Visibility.Visible) Motion.Reveal(DownloadersPanel, Motion.Normal, 6);
         else if (!show) DownloadersPanel.Visibility = Visibility.Collapsed;
         // Over the list, its card opens TorLink: the header only serves the terminal.
         TorLinkKeysHint.Visibility = TorLinkFolderButton.Visibility = DownloadersButton.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
@@ -349,7 +349,7 @@ public partial class MainWindow
     private async Task CloseTorLinkAsync()
     {
         if (TorLinkOverlay.IsKeyboardFocusWithin) TorLinkNav.Focus();
-        await Motion.HideAsync(TorLinkOverlay, 170);
+        await Motion.HideAsync(TorLinkOverlay, Motion.Normal);
         UpdateNavigation(); UpdateHeroClock();
     }
 
@@ -486,7 +486,7 @@ public partial class MainWindow
         TorLinkPrimaryAction.Content = action; _torlinkAction = kind;
         TorLinkSecondaryAction.Visibility = secondary is null ? Visibility.Collapsed : Visibility.Visible;
         TorLinkSecondaryAction.Content = secondary; _torlinkSecondary = secondaryKind;
-        if (TorLinkStatePanel.Visibility != Visibility.Visible) Motion.Reveal(TorLinkStatePanel, 200, 0);
+        if (TorLinkStatePanel.Visibility != Visibility.Visible) Motion.Reveal(TorLinkStatePanel, Motion.Normal, 0);
     }
 
     private async void TorLinkPrimary_Click(object sender, RoutedEventArgs e) => await RunTorLinkActionAsync(_torlinkAction);

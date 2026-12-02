@@ -237,7 +237,7 @@ public sealed class MediaCard : Button
         // Coming with a page: set with the others, without a fade of its own.
         if (!cached && Environment.TickCount64 < QuietUntil) { await ArrivalsAsync(); if (shelved != _shelved) return; cached = true; }
         var initial = _image.Source is null; _image.Source = bitmap; FrameEvents.Images++;
-        if (initial && IsVisible && !cached && !HoverVisible) Motion.Fade(_image, 1, 180, 0, Motion.Soft);
+        if (initial && IsVisible && !cached && !HoverVisible) Motion.Fade(_image, 1, Motion.Normal, 0, Motion.Soft);
     }
     /// <summary>
     /// Until then (<see cref="Environment.TickCount64"/>), a page is coming in (MainWindow.RevealLibrary): the images that

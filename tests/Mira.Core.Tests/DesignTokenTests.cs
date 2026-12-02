@@ -69,6 +69,28 @@ internal static class DesignTokenTests
             Assert(faults.Count == 0, "Tokens that drifted: " + string.Join("; ", faults));
             return Task.CompletedTask;
         });
+        await test("Jetons : Windows, Mac et iPhone ont les mêmes quatre durées et la même montée (Quick, Normal, Slow, Banner, Rise)", () =>
+        {
+            var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            using var tokens = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "design-tokens.json")));
+            var faults = new List<string>();
+            var files = new (string App, string Path, double Scale)[] { ("windows", "src/Mira.Desktop/Views/Motion.cs", 1), ("mac", "src/Mira.Mac/Views/Motion.cs", 1), ("ios", "src/Mira.iOS/Mira/Design/Motion.swift", 1000) };
+            foreach (var (app, path, scale) in files)
+            {
+                var text = File.ReadAllText(Path.Combine(repository, path));
+                foreach (var token in tokens.RootElement.GetProperty("motion").EnumerateObject().Where(x => x.Value.ValueKind == JsonValueKind.Number))
+                {
+                    var name = app == "ios" ? token.Name : char.ToUpperInvariant(token.Name[0]) + token.Name[1..];
+                    var match = Regex.Match(text, $@"\b{name}(?::\s*\w+)? = ([0-9.]+)");
+                    // The rise is in points on the iPhone, not in seconds.
+                    var factor = app == "ios" && token.Name != "rise" ? scale : 1;
+                    if (!match.Success) faults.Add($"{app}: {name} missing in {path}");
+                    else if (Math.Abs(double.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) * factor - token.Value.GetDouble()) > .001) faults.Add($"{app}: {name} = {match.Groups[1].Value}, {token.Name} = {token.Value.GetDouble()}");
+                }
+            }
+            Assert(faults.Count == 0, "Motion that drifted: " + string.Join("; ", faults));
+            return Task.CompletedTask;
+        });
         await test("Jetons : le code du Mac prend ses couleurs par leur nom (Ui.X), jamais en recopiant la valeur d’un jeton", () =>
         {
             var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);

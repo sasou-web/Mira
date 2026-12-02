@@ -51,7 +51,7 @@ public partial class MainWindow
     // Welcome: what Jellyfin and Mira are, then the three ways in (install, sign in, demo).
     private void ShowWelcome()
     {
-        Motion.Reveal(WelcomeOverlay, 260, 0); Motion.Reveal(WelcomeContent, 380, 14);
+        Motion.Reveal(WelcomeOverlay, Motion.Slow, 0); Motion.Reveal(WelcomeContent, Motion.Banner, 14);
         _ = Dispatcher.BeginInvoke(() => WelcomeInstall.Focus(), DispatcherPriority.Input);
     }
     private Task LeaveWelcomeAsync() => Motion.HideAsync(WelcomeOverlay);
@@ -68,7 +68,7 @@ public partial class MainWindow
         for (var i = 0; i < releases.Count; i++) WhatsNewItems.Children.Add(ReleaseBlock(releases[i], latest: i == 0, last: i == releases.Count - 1, today));
         WhatsNewShowing.Text = releases.Count == 1 ? L("La dernière version", "Showing 1 release") : L($"Les {releases.Count} dernières versions", $"Showing {releases.Count} releases");
         WhatsNewScroll.ScrollToTop();
-        Motion.Reveal(WhatsNewOverlay, 260, 0); Motion.Reveal(WhatsNewCard, 360, 16);
+        Motion.Reveal(WhatsNewOverlay, Motion.Slow, 0); Motion.Reveal(WhatsNewCard, Motion.Slow, 16);
         _ = Dispatcher.BeginInvoke(() => WhatsNewDone.Focus(), DispatcherPriority.Input);
     }
     private void WhatsNewOpen_Click(object sender, RoutedEventArgs e)
@@ -215,7 +215,7 @@ public partial class MainWindow
         LightSheetNav(GuideNavigation, tag);
         if (tag == "friend") ShowHelpFriend();
         GuideScroll.ScrollToTop(); SmoothScroll.Jump(GuideScroll);
-        if (animate) Motion.Reveal(shown.Page ?? GuideStart, 230, 7);
+        if (animate) Motion.Reveal(shown.Page ?? GuideStart, Motion.Normal, 7);
     }
     private bool _guideNavDrawn;
     private void DrawGuideNavigation()

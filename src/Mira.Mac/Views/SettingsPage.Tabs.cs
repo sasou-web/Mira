@@ -340,8 +340,8 @@ public sealed partial class SettingsPage
     {
         Opacity = 0;
         _window.RenderTransform = TransformOperations.Parse("translateY(14px)");
-        Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(200) }];
-        _window.Transitions = [new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(300), Easing = new Avalonia.Animation.Easings.CubicEaseOut() }];
+        Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }];
+        _window.Transitions = [new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(Motion.Slow), Easing = new Avalonia.Animation.Easings.CubicEaseOut() }];
         Dispatcher.UIThread.Post(() => { Opacity = 1; _window.RenderTransform = TransformOperations.Parse("translateY(0px)"); }, DispatcherPriority.Loaded);
     }
 

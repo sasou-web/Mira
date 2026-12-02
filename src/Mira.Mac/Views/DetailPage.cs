@@ -98,7 +98,7 @@ public sealed partial class DetailPage : Page
     public DetailPage(MainWindow shell, MediaItem item, MediaItem? atEpisode = null) : base(shell, underRail: true)
     {
         _item = item; _found = atEpisode;
-        _backdrop.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(380) }];
+        _backdrop.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Banner) }];
         _header.Children.Add(new Border { Background = Ui.Brush("#0F0F0F") });
         _header.Children.Add(_blur);
         _header.Children.Add(_backdrop);
@@ -395,7 +395,7 @@ public sealed partial class DetailPage : Page
         }
         // Its own line height: a tighter one (Windows' 70) cuts the letters that go below the line (« g », « p »).
         _title = new TextBlock { Text = _item.DisplayTitle, FontSize = 68, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, -10, 0, -12), Opacity = _logoPending ? 0 : 1 };
-        _title.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(200) }];
+        _title.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }];
         Avalonia.Automation.AutomationProperties.SetHeadingLevel(_title, 1);
         return _title;
     }
@@ -474,7 +474,7 @@ public sealed partial class DetailPage : Page
         {
             if (_progressLine is null)
             {
-                _progressLine = new ProgressLine { Track = Ui.ProgressTrackPage, Height = 5, Margin = new Thickness(2, 18, 0, 0), Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(220) }] };
+                _progressLine = new ProgressLine { Track = Ui.ProgressTrackPage, Height = 5, Margin = new Thickness(2, 18, 0, 0), Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }] };
                 _top.Children.Add(_progressLine);
             }
             _progressLine.Value = _item.Progress; _progressLine.IsVisible = true; _progressLine.Opacity = 1; _progressLine.InvalidateVisual();

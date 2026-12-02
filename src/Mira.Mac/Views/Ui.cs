@@ -181,7 +181,7 @@ public static class Ui
             image.Source = bitmap; image.Opacity = 1;
         }
         image.Opacity = 0;
-        image.Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(220) }];
+        image.Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }];
         Page.WhileShown(host, Listen);
     }
 
@@ -526,7 +526,7 @@ public static class Cards
     public static Border Ring(double radius) => new()
     {
         BorderBrush = Ui.Brush("#EBF5F5F5"), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(radius), Opacity = 0, IsHitTestVisible = false,
-        Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(160) }]
+        Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Quick) }]
     };
     /// <summary>
     /// A slight zoom of the picture under the pointer, inside its rounded frame, and the light <paramref name="ring"/> (none:
@@ -552,7 +552,7 @@ public static class Cards
         foreach (var picture in pictures)
         {
             picture.RenderTransform = Resting;
-            picture.Transitions = [new TransformOperationsTransition { Property = Visual.RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(160) }];
+            picture.Transitions = [new TransformOperationsTransition { Property = Visual.RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(Motion.Quick) }];
         }
         var lifted = false;
         void Lift(bool up)

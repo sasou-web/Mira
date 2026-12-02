@@ -64,7 +64,7 @@ public partial class MainWindow
         _confirm = new TaskCompletionSource<bool>();
         _confirmReturn = Keyboard.FocusedElement;
         ConfirmTitle.Text = title; ConfirmNote.Text = note; ConfirmYes.Content = yes; ConfirmNo.Content = no;
-        Motion.Reveal(ConfirmOverlay, 260, 0); Motion.Reveal(ConfirmCard, 360, 16);
+        Motion.Reveal(ConfirmOverlay, Motion.Slow, 0); Motion.Reveal(ConfirmCard, Motion.Slow, 16);
         // The safe answer is the one the focus starts on: Enter never confirms by surprise.
         _ = Dispatcher.BeginInvoke(() => ConfirmNo.Focus(), DispatcherPriority.Input);
         return _confirm.Task;
@@ -130,7 +130,7 @@ public partial class MainWindow
         ConfirmButtons.Children.Add(row);
         _card = new TaskCompletionSource<int>(); _cardAct = act; _cardBusy = false;
         _confirmReturn = Keyboard.FocusedElement;
-        Motion.Reveal(ConfirmOverlay, 260, 0); Motion.Reveal(ConfirmCard, 360, 16);
+        Motion.Reveal(ConfirmOverlay, Motion.Slow, 0); Motion.Reveal(ConfirmCard, Motion.Slow, 16);
         // A field of the content first; else the safe answer: Enter never confirms by surprise.
         _ = Dispatcher.BeginInvoke(() =>
         {

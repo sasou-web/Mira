@@ -47,7 +47,7 @@ public sealed partial class MainWindow
             // In the strip of the title bar, beside the traffic lights' rail; below the window's top elsewhere (Linux).
             Margin = new Thickness(RailWidth + 8, TitleBarInset > 0 ? 2 : 8, 0, 0), Padding = new Thickness(11, 2, 3, 2),
             CornerRadius = new CornerRadius(12), Background = Ui.WarningSurface, BorderBrush = Ui.WarningLine, BorderThickness = new Thickness(1),
-            Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(200) }],
+            Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }],
             Child = row
         };
         ToolTip.SetTip(badge, L("Jellyfin ne répond pas : Mira montre ce qu’il avait gardé et réessaie tout seul.", "Jellyfin isn’t answering: Mira shows what it had kept and tries again on its own."));

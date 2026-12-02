@@ -142,7 +142,7 @@ internal sealed class PipWindow : Window
         // The sound cut, said once the controls go: a round pill bottom left, gone after 4 s.
         _mutedPill = new Border { Child = _pillIcon, Background = Palette.Get("Pill"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, Opacity = 0 };
         AutomationProperties.SetName(_mutedPill, L("Son coupé", "Sound off"));
-        _mutedFor.Tick += (_, _) => { _mutedFor.Stop(); Motion.Fade(_mutedPill, 0, 240); };
+        _mutedFor.Tick += (_, _) => { _mutedFor.Stop(); Motion.Fade(_mutedPill, 0, Motion.Slow); };
 
         // Nearly transparent rather than transparent: the layered window takes the pointer only where it draws.
         _surface = new Grid { Background = Palette.Tint("Bg", 1), Cursor = Cursors.Arrow, Focusable = true, FocusVisualStyle = null, Children = { _top, _middle, _bottom, _track, _mutedPill } };
@@ -244,14 +244,14 @@ internal sealed class PipWindow : Window
         _mute.Content = muted ? _mutedIcon : _muteIcon;
         AutomationProperties.SetName(_mute, muted ? L("Remettre le son", "Unmute") : L("Couper le son", "Mute"));
         _mute.ToolTip = muted ? L("Remettre le son · M", "Unmute · M") : L("Couper le son · M", "Mute · M");
-        if (!muted) { _mutedFor.Stop(); Motion.Fade(_mutedPill, 0, 140); }
+        if (!muted) { _mutedFor.Stop(); Motion.Fade(_mutedPill, 0, Motion.Quick); }
         else if (!_shown) SayMuted();
     }
     /// <summary>For the player check: « son coupé » said at rest.</summary>
     internal bool MutedPillShown => _mutedFor.IsEnabled;
     /// <summary>For the player check: whether the controls show, and the gesture under way.</summary>
     internal string ControlsState => $"shown {_shown}, gesture {_gesture}, keyboard {_keyboard}, muted {_muted}";
-    private void SayMuted() { Motion.Fade(_mutedPill, 1, 140); _mutedFor.Stop(); _mutedFor.Start(); }
+    private void SayMuted() { Motion.Fade(_mutedPill, 1, Motion.Quick); _mutedFor.Stop(); _mutedFor.Start(); }
     /// <summary>The subtitles' button: null without subtitles, else whether they show.</summary>
     public void SetSubtitles(bool? shown)
     {
@@ -277,9 +277,9 @@ internal sealed class PipWindow : Window
         if (!_idle.IsEnabled) _idle.Start();
         if (_shown) return;
         _shown = true; _time.Text = _timeText; _seek.Live = true;
-        foreach (var panel in new UIElement[] { _top, _middle, _bottom }) { panel.IsHitTestVisible = true; Motion.Fade(panel, 1, 140); }
+        foreach (var panel in new UIElement[] { _top, _middle, _bottom }) { panel.IsHitTestVisible = true; Motion.Fade(panel, 1, Motion.Quick); }
         // The bar takes the thin line's place; the pill goes, the button says it.
-        Motion.Fade(_track, 0, 140); _mutedFor.Stop(); Motion.Fade(_mutedPill, 0, 140);
+        Motion.Fade(_track, 0, Motion.Quick); _mutedFor.Stop(); Motion.Fade(_mutedPill, 0, Motion.Quick);
         ControlsChanged?.Invoke();
     }
     /// <summary>
@@ -315,8 +315,8 @@ internal sealed class PipWindow : Window
         var idle = Environment.TickCount64 - _lastMotion;
         if (idle < (_surface.IsMouseOver ? 2500 : 600)) return;
         _shown = false; _idle.Stop(); _seek.Live = false;
-        foreach (var panel in new UIElement[] { _top, _middle, _bottom }) { panel.IsHitTestVisible = false; Motion.Fade(panel, 0, 240); }
-        Motion.Fade(_track, 1, 240);
+        foreach (var panel in new UIElement[] { _top, _middle, _bottom }) { panel.IsHitTestVisible = false; Motion.Fade(panel, 0, Motion.Slow); }
+        Motion.Fade(_track, 1, Motion.Slow);
         if (_muted) SayMuted();
         ControlsChanged?.Invoke();
     }

@@ -25,7 +25,7 @@ public partial class MainWindow
         }
         LoginPanel.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
         ServerSetupPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        Motion.Reveal(show ? ServerSetupPanel : LoginPanel, 220, 8);
+        Motion.Reveal(show ? ServerSetupPanel : LoginPanel, Motion.Normal, 8);
         _ = Dispatcher.BeginInvoke(() =>
         {
             if (show) (SetupUserBox.Text.Length == 0 ? SetupUserBox : (UIElement)SetupPasswordBox).Focus(); else FocusLogin();

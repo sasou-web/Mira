@@ -52,6 +52,6 @@ public sealed class PersonCard : Button
         var bitmap = await images.GetAsync(Person, false, images.Pixels(_size));
         if (bitmap is null) return;
         _photo.Fill = new ImageBrush(bitmap) { Stretch = Stretch.UniformToFill };
-        Motion.Fade(_photo, 1, 180, 0, Motion.Soft);
+        Motion.Fade(_photo, 1, Motion.Normal, 0, Motion.Soft);
     }
 }

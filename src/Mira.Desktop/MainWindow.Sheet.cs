@@ -45,13 +45,13 @@ public partial class MainWindow
         }
         if (other.Visibility == Visibility.Visible) Motion.Hide(other);
         // Opened again while it fades: back on the picture it has, never one of itself fading.
-        if (sheet.Visibility == Visibility.Visible && (sheet == SettingsOverlay ? SettingsBackdrop : GuideBackdrop).Source is not null) { Motion.Reveal(sheet, 200, 0); return; }
+        if (sheet.Visibility == Visibility.Visible && (sheet == SettingsOverlay ? SettingsBackdrop : GuideBackdrop).Source is not null) { Motion.Reveal(sheet, Motion.Normal, 0); return; }
         TakeBackdrop();
         if (at) { Motion.Show(sheet); return; }
         // Once the window is laid out and drawn: filled and measured, its first frame is long, and a fade started before it
         // was nearly over by the next one (interface audit, 2026-11-14).
         var window = sheet == SettingsOverlay ? SettingsSheet : GuideSheet;
-        Motion.RevealDrawn(sheet, 200, 0, () => RiseSheet(window));
+        Motion.RevealDrawn(sheet, Motion.Normal, 0, () => RiseSheet(window));
     }
     /// <summary>The window rises into place as one picture: nothing inside it is drawn again meanwhile.</summary>
     private static void RiseSheet(Squircle window)
@@ -59,7 +59,7 @@ public partial class MainWindow
         if (Motion.Reduced) return;
         var move = window.RenderTransform as TranslateTransform ?? new TranslateTransform(); window.RenderTransform = move;
         window.CacheMode = RenderCache.Picture;
-        Motion.Animate(move, TranslateTransform.YProperty, 0, 300, 14, Motion.Enter);
+        Motion.Animate(move, TranslateTransform.YProperty, 0, Motion.Slow, 14, Motion.Enter);
         _ = LetGoAsync();
         async Task LetGoAsync() { await Task.Delay(360); if (move.Y == 0) window.ClearValue(UIElement.CacheModeProperty); }
     }
@@ -69,7 +69,7 @@ public partial class MainWindow
         if (!Motion.Reduced && overlay.Visibility == Visibility.Visible) window.CacheMode = RenderCache.Picture;
         // The pages under it drawn again first, still hidden by its picture, then it fades: drawn in the fade's first
         // frame, they took it whole (interface audit, 2026-11-14: « Fermer les Réglages », 2 frames).
-        await Motion.HideDrawnAsync(overlay, 140, () =>
+        await Motion.HideDrawnAsync(overlay, Motion.Quick, () =>
         {
             UncoverLibrary(overlay);
             foreach (var page in new UIElement[] { ShelfOverlay, DetailOverlay, TorLinkOverlay, PartyOverlay }) if (page.Clip is not null) page.Clip = null;

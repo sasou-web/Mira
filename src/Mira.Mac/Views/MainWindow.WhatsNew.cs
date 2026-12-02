@@ -31,7 +31,7 @@ public sealed partial class MainWindow
         // As on Windows, the focus goes back where it was once the sheet closes (the button that opened it).
         _sheetOrigin = FocusManager?.GetFocusedElement() as Control;
         // As on Windows: the veil fades in, the card rises 16 px a little longer, landing softly.
-        Motion.Reveal(sheet, Motion.SheetVeil, 0); Motion.Reveal(sheet.Card, Motion.SheetCard, 16);
+        Motion.Reveal(sheet, Motion.Slow, 0); Motion.Reveal(sheet.Card, Motion.Slow, 16);
         _sheets.Children.Add(sheet);
         Dispatcher.UIThread.Post(() => { sheet.FirstFocus?.Focus(); sheet.Opened(); }, DispatcherPriority.Input);
     }

@@ -81,7 +81,7 @@ public partial class MainWindow
         IdentifySearch.Content = ActionLabel("search", L("Chercher", "Search"));
         IdentifyResults.Children.Clear(); IdentifyStatus.Text = "";
         IdentifyConfirm.Visibility = Visibility.Collapsed; IdentifyScroll.Visibility = Visibility.Visible;
-        Motion.Reveal(IdentifyOverlay, 260, 0); Motion.Reveal(IdentifyCard, 360, 16);
+        Motion.Reveal(IdentifyOverlay, Motion.Slow, 0); Motion.Reveal(IdentifyCard, Motion.Slow, 16);
         _ = Dispatcher.BeginInvoke(() => { IdentifyName.Focus(); IdentifyName.SelectAll(); }, DispatcherPriority.Input);
         _ = SearchMatchesAsync();
     }
