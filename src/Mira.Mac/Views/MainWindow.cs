@@ -840,9 +840,8 @@ public sealed partial class MainWindow : Window
         if (page.Rail.Length == 0 && page.CameFrom.Length == 0) page.CameFrom = LitRail ?? "";
         Host(page);
         Light(page.Lit);
-        page.Opacity = 0;
-        page.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(180) }];
-        Dispatcher.UIThread.Post(() => page.Opacity = 1, DispatcherPriority.Loaded);
+        // As on Windows: faded in while rising into place, a title's page a little further and slower.
+        if (page is DetailPage) Motion.Reveal(page, Motion.Title, 14); else Motion.Reveal(page);
         try { if (fresh) await page.LoadAsync(); else await page.RefreshAsync(); _unanswered = false; }
         // Jellyfin not answering: said once, what the page had kept on screen (Unreached).
         catch (Exception ex) when (Errors.Expected(ex)) { if (!Unreached(ex)) Say(ex); }
