@@ -300,8 +300,12 @@ struct OpeningView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// What Mira waits for: Built-in Tailscale to connect, a way to Jellyfin, then Home's answer.
+    /// What Mira waits for: a friend's server or the home's, Built-in Tailscale to connect, a way to Jellyfin, then Home's
+    /// answer. Reached through the home's node, a friend's Jellyfin or the home's is spoken of, never Tailscale.
     private var statusText: Text {
+        if app.way == nil, let home = HomeNode.routing.withLock({ $0 }) {
+            return Text(verbatim: app.friend.isFriendSession(app.session) ? FriendText.reaching : HomeText.reaching(home))
+        }
         if app.way == nil, app.tailnet.phase == .starting { return Text("Connecting to Tailscale…") }
         if app.way == nil { return Text("Connecting to Jellyfin…") }
         return Text("Loading your library…")

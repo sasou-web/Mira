@@ -77,6 +77,8 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Collections: “…” of a movie → “Add to a collection…”: ticked in an existing collection, then a new one named with it; seen in Mira for Windows; same thing with a long press on a poster
 - [ ] Trailers: “…” → “Trailer” of a movie that has one on the server, played in Mira; “Trailer on YouTube” opens Safari
 - [ ] Opening with Jellyfin’s PC off: a clear message, then Home when it comes back
+- [ ] Opening with Jellyfin asleep (taking the connection, never answering): the “m” at most 15 s, then the Home kept; a friend’s session or a home profile away from home: the line under the “m” says “Reaching your friend’s server…” or “Connecting to … home network…”, never Tailscale
+- [ ] A real freeze (from the version after 0.9.18): Settings → Share a report for a problem lists it under “Freezes”; one of 15 s or more is said at the next start
 - [ ] A title that used to fail: write down the error and the media info
 - [ ] “Keep on this iPhone”: an MP4 movie and an MKV (converted), then a season; Mira in the background during the copy (iOS progress, resumes on return); in Airplane mode, played from Settings → On this iPhone and Home (tracks, subtitles, next episode, fast-forward in the converted MKV); back home, the resume point is the same on the PC; sign-out = copies removed; copy started on Wi-Fi then Wi-Fi cut (4G/5G): “Waiting for Wi-Fi”, nothing goes over mobile data, resumes on its own when Wi-Fi returns; “Keep over mobile data” on: it continues over 4G/5G
 

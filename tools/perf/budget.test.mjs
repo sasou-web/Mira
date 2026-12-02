@@ -75,11 +75,16 @@ test('the phases budgeted are those the checks measure', () => {
 
 test('the iPhone opening read from the tests log, each phase at its best', async () => {
   const { phases } = await import('./ios-opening.mjs');
-  const log = ['MIRA-OPENING slow: launched after 8.5 s, opening shown: false', 'MIRA-OPENING slow: gone after 10.5 s', 'MIRA-OPENING away: gone after 9.4 s',
-    'MIRA-OPENING slow: launched after 6 s, opening shown: true', 'MIRA-OPENING slow: gone after 9 s'].join('\n');
+  const log = ['MIRA-OPENING slow: launched after 8.5 s, opening shown: false', 'MIRA-OPENING slow: gone after 10.5 s', 'MIRA-OPENING slow: main thread held at most 900 ms',
+    'MIRA-OPENING away: gone after 9.4 s', 'MIRA-OPENING away: main thread held at most 2400 ms', 'MIRA-OPENING silent: gone after 17.2 s',
+    'MIRA-OPENING silent: main thread held at most ? ms', 'MIRA-OPENING refused: sign-in after 4.1 s', 'MIRA-OPENING refused: main thread held at most 300 ms',
+    'MIRA-OPENING slow: launched after 6 s, opening shown: true', 'MIRA-OPENING slow: gone after 9 s', 'MIRA-OPENING slow: main thread held at most 1200 ms'].join('\n');
   assert.deepEqual(phases(log), [
     { Name: 'Opening, Jellyfin slow: launch to Home', Seconds: 9 },
     { Name: 'Opening, Jellyfin slow: Home after the launch returned', Seconds: 2 },
     { Name: 'Opening, Jellyfin away: launch to Home', Seconds: 9.4 },
+    { Name: 'Opening, Jellyfin never answering: launch to Home', Seconds: 17.2 },
+    { Name: 'Opening, session refused: launch to sign-in', Seconds: 4.1 },
+    { Name: 'Opening, main thread: longest held', Seconds: 1.2 },
   ]);
 });

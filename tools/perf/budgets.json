@@ -422,6 +422,24 @@
             "warnMax": 14,
             "max": 30
           }
+        },
+        "Opening, Jellyfin never answering: launch to Home": {
+          "Seconds": {
+            "warnMax": 22,
+            "max": 35
+          }
+        },
+        "Opening, session refused: launch to sign-in": {
+          "Seconds": {
+            "warnMax": 10,
+            "max": 25
+          }
+        },
+        "Opening, main thread: longest held": {
+          "Seconds": {
+            "warnMax": 1.5,
+            "max": 4
+          }
         }
       }
     }

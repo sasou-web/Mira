@@ -9884,6 +9884,16 @@
           }
         }
       }
+    },
+    "Last time, Mira froze. To tell what held it, share a report from Settings.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La dernière fois, Mira s’est figé. Pour dire ce qui l’a bloqué, partage un rapport depuis les Réglages."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -496,7 +496,10 @@ final class MiraUITests: XCTestCase {
 
     /// Mira's opening (App/Opening.swift), as Mira opens every day, signed in: Jellyfin slow to answer, the opening gives
     /// way to Home once drawn; Jellyfin away (every connection cut, a PC switched off), it gives way at once to the Home
-    /// kept from the last time, which says it can't reach Jellyfin; Jellyfin back, Retry brings Home.
+    /// kept from the last time, which says it can't reach Jellyfin; Jellyfin back, Retry brings Home. Then the starts in
+    /// trouble, as Windows' and the Mac's --start-check: Jellyfin that never answers, the opening gives way to the Home
+    /// kept at its limit; the session refused, the sign-in screen. Each time, how long the main thread was held at most
+    /// (FreezeWatch), held to its budget by ios.yml.
     @MainActor
     func testOpening() throws {
         let app = launch(language: "en", locale: "en_US")
@@ -513,6 +516,7 @@ final class MiraUITests: XCTestCase {
         XCTAssertTrue(opening.waitForNonExistence(timeout: 20), "The opening never gave way to Home")
         print("MIRA-OPENING slow: gone after \(Date().timeIntervalSince(started)) s")
         XCTAssertTrue(slow.staticTexts["Continue watching"].exists, "The opening gave way to no Home")
+        print("MIRA-OPENING slow: main thread held at most \(held(slow)) ms")
         XCTAssertFalse(slow.buttons["Retry"].exists, "Home says Jellyfin can't be reached though it answered")
         settle()
         capture("51-opening-home")
@@ -525,6 +529,7 @@ final class MiraUITests: XCTestCase {
         let retry = away.buttons["Retry"]
         XCTAssertTrue(retry.waitForExistence(timeout: 30), "The Home kept from before does not say Jellyfin can't be reached")
         XCTAssertTrue(away.staticTexts["Continue watching"].exists, "The Home kept from before is not shown")
+        print("MIRA-OPENING away: main thread held at most \(held(away)) ms")
         settle()
         capture("52-opening-away")
 
@@ -532,6 +537,33 @@ final class MiraUITests: XCTestCase {
         // Home may already have tried again on its own (Jellyfin back between the two lines): then nothing to tap.
         if retry.exists { retry.tap() }
         XCTAssertTrue(retry.waitForNonExistence(timeout: 20), "Retry did not bring Home back from Jellyfin")
+
+        // Jellyfin that takes the connection and never answers (a PC asleep, a server stuck): the opening gives way to
+        // the Home kept from before at its limit (OpeningPlan.longest), never later.
+        mock("/Mock/Slow?ms=60000")
+        started = Date()
+        let silent = launch(language: "en", locale: "en_US", reset: false)
+        XCTAssertTrue(silent.descendants(matching: .any)["opening"].waitForNonExistence(timeout: 30), "The opening never left with Jellyfin not answering")
+        print("MIRA-OPENING silent: gone after \(Date().timeIntervalSince(started)) s")
+        XCTAssertTrue(silent.staticTexts["Continue watching"].exists, "The Home kept from before is not shown while Jellyfin doesn't answer")
+        print("MIRA-OPENING silent: main thread held at most \(held(silent)) ms")
+        capture("52b-opening-silent")
+
+        // The session refused at the start (signed out from Jellyfin's dashboard): the sign-in screen, saying why. Last:
+        // the session is gone.
+        mock("/Mock/Revoke")
+        started = Date()
+        let refused = launch(language: "en", locale: "en_US", reset: false)
+        XCTAssertTrue(refused.textFields["login.address"].waitForExistence(timeout: 30), "A session refused at the start did not bring the sign-in screen")
+        print("MIRA-OPENING refused: sign-in after \(Date().timeIntervalSince(started)) s")
+        print("MIRA-OPENING refused: main thread held at most \(held(refused)) ms")
+    }
+
+    /// The main thread's longest wait since this launch of Mira (FreezeWatch, said by Debug builds), in milliseconds.
+    @MainActor
+    private func held(_ app: XCUIApplication) -> String {
+        let element = app.staticTexts["debug.stall"]
+        return element.waitForExistence(timeout: 5) ? element.label : "?"
     }
 
     /// Jellyfin forgets the session (signed out from its dashboard, the device removed): the next screen that asks it

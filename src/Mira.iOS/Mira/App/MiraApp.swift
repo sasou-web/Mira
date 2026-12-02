@@ -71,6 +71,14 @@ struct RootView: View {
             if app.opening.phase != .gone {
                 OpeningView().zIndex(1)
             }
+            #if DEBUG
+            // For the UI tests: the main thread's longest wait since Mira started (FreezeWatch), in milliseconds.
+            Text(verbatim: "\(StallMeter.shared.milliseconds)")
+                .font(.system(size: 1))
+                .foregroundStyle(.clear)
+                .allowsHitTesting(false)
+                .accessibilityIdentifier("debug.stall")
+            #endif
         }
         .animation(.easeInOut(duration: 0.25), value: app.session?.userId)
         .animation(.easeInOut(duration: 0.25), value: app.party.shown)
@@ -80,6 +88,12 @@ struct RootView: View {
         // code of « Mira on your iPhone » (mira://connect): the sign-in screen filled in.
         .onOpenURL { url in
             Task { await app.open(url) }
+        }
+        // Mira froze for long last time: said once, the opening gone, with where the report is (nothing leaves by itself).
+        .onChange(of: app.opening.phase) { _, now in
+            guard now == .gone, app.frozeLastTime else { return }
+            app.frozeLastTime = false
+            if app.session != nil { app.together.notice = String(localized: "Last time, Mira froze. To tell what held it, share a report from Settings.") }
         }
         .onChange(of: phase) {
             switch phase {
@@ -324,8 +338,8 @@ struct NoticeToast: View {
                 .onTapGesture { app.together.notice = nil }
                 .task(id: notice) {
                     AccessibilityNotification.Announcement(notice).post()
-                    // With « Undo », long enough to reach it.
-                    try? await Task.sleep(for: .seconds(app.together.undo == nil ? 4 : 7))
+                    // With « Undo », long enough to reach it; a long one, to read it.
+                    try? await Task.sleep(for: .seconds(app.together.undo == nil && notice.count < 80 ? 4 : 7))
                     if app.together.notice == notice { app.together.notice = nil }
                 }
             }
