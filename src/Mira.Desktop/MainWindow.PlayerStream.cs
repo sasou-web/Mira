@@ -50,7 +50,7 @@ public partial class MainWindow
     private void UseStream(ServerStream? stream)
     {
         _stream = stream; _converted = stream is { Converted: true } ? new(stream) : null;
-        _recovery.Reset(); _reopenTracks = null; _reopenText = null; _reopenChosen = false; _recoveryLoad = false;
+        _recovery.Reset(); _reopenTracks = null; _reopenText = null; _reopenChosen = false; _recoveryLoad = false; ResetQualityCeiling();
         _trackIds = default; _playingTracks = null;
         // « C » turns back on this title's subtitles, never those of the one before.
         _subtitlesBeforeOff = null; _convertedBeforeOff = null;
@@ -79,7 +79,7 @@ public partial class MainWindow
         var generation = _playGeneration; var keepPaused = paused ?? _mpv.Flag("pause");
         var memory = _loaded ? CurrentTracks() : _playingTracks; var ids = _loaded ? (_mpv.Get("aid"), _mpv.Get("sid")) : _trackIds;
         SetPlayerLoading(true);
-        var stream = await ServerStreams.OpenAsync(client, _speed, _settings.Quality, item, new StreamWish(_session.Position, audio, burn, memory), _settings.AudioLanguage, ReachableFileAsync);
+        var stream = await ServerStreams.OpenAsync(client, _speed, _settings.Quality, item, new StreamWish(_session.Position, audio, burn, memory, _qualityCeiling), _settings.AudioLanguage, ReachableFileAsync);
         if (generation != _playGeneration || !_playing || _mpv is null || !ReferenceEquals(before, _stream)) return false;
         if (!always && !stream.Converted && !before.Converted && stream.Location == before.Location) { EndReopenLoading(); return false; }
         // The way to it closed meanwhile (Mira's Tailscale node signed out, its device gone): thrown before anything here changes.
@@ -223,7 +223,7 @@ public partial class MainWindow
     private async Task ChooseQualityAsync(string quality)
     {
         if (StreamQuality.Known(_settings.Quality) == quality) return;
-        _settings.Quality = quality; TrySaveSettings(); ShowPlayerControls();
+        _settings.Quality = quality; TrySaveSettings(); ShowPlayerControls(); ResetQualityCeiling();
         // A stream already being opened again (the connection back) takes the new quality.
         if (_recovering) return;
         try { await ReopenStreamAsync(); }

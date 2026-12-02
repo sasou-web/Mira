@@ -27,7 +27,7 @@ public sealed record ServerStream(MediaSource Source, string PlaySessionId, stri
 /// else by the languages of the settings (the audio) and by Jellyfin (the pictures: its default ones, by the flags of the
 /// file and the account's settings). Text subtitles are mpv's to choose: they come beside the video.
 /// </summary>
-public sealed record StreamWish(double Start, int? Audio = null, int? Burn = null, TrackMemory? Memory = null);
+public sealed record StreamWish(double Start, int? Audio = null, int? Burn = null, TrackMemory? Memory = null, long? Ceiling = null);
 
 /// <summary>The device profile of mpv, the request to PlaybackInfo, and what its answer gives the player.</summary>
 public static partial class ServerStreams
@@ -210,7 +210,9 @@ public static partial class ServerStreams
         var atHome = StreamQuality.AtHome(client.Connection.Server);
         Task<double> Measure() => client.BitrateTestAsync(ct: ct);
         var fileBitrate = item.OwnSource?.Bitrate ?? 0;
-        var asked = (Bitrate: await speed.BitrateAsync(quality, atHome, fileBitrate, Measure), Audio: wish.Audio, Burned: wish.Burn is >= 0 ? wish.Burn : null);
+        // Lowered during this title for a weak connection (SlowConnection): never above it again.
+        long Capped(long bitrate) => wish.Ceiling is { } ceiling ? Math.Min(bitrate, ceiling) : bitrate;
+        var asked = (Bitrate: Capped(await speed.BitrateAsync(quality, atHome, fileBitrate, Measure)), Audio: wish.Audio, Burned: wish.Burn is >= 0 ? wish.Burn : null);
         string? sourceId = null;
         for (var round = 0; ; round++)
         {
@@ -225,7 +227,7 @@ public static partial class ServerStreams
             var drawn = converted ? Drawn(source.TranscodingUrl) : null;
             // What this answer asks for: « Automatique » with the file's own bitrate, now known; a conversion's tracks.
             var wanted = asked;
-            if (source.Bitrate is > 0 and var known && known != fileBitrate) { fileBitrate = known; wanted.Bitrate = await speed.BitrateAsync(quality, atHome, known, Measure); }
+            if (source.Bitrate is > 0 and var known && known != fileBitrate) { fileBitrate = known; wanted.Bitrate = Capped(await speed.BitrateAsync(quality, atHome, known, Measure)); }
             if (converted) wanted = (wanted.Bitrate, wish.Audio ?? AudioFor(source, wish.Memory, audioLanguages) ?? given, wish.Burn is { } burn ? (burn >= 0 ? burn : null) : wish.Memory is null ? drawn : BurnFor(source, wish.Memory));
             if (round < 2 && (wanted.Bitrate != asked.Bitrate || converted && (wanted.Audio != given || wanted.Burned != drawn))) { asked = wanted; continue; }
             var session = string.IsNullOrEmpty(info.PlaySessionId) ? Guid.NewGuid().ToString("N") : info.PlaySessionId;

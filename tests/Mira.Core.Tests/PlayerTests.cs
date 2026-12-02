@@ -1058,6 +1058,32 @@ internal static class PlayerTests
             Assert(PlaybackMarkers.ChapterJump([], 10, forward: true) is null && PlaybackMarkers.ChapterJump([], 10, forward: false) is null, "No chapters");
             return Task.CompletedTask;
         });
+        await Test("Qualité automatique : une connexion qui faiblit en cours de titre baisse la qualité, jamais ne la remonte", () =>
+        {
+            var start = DateTimeOffset.UnixEpoch.AddDays(20000);
+            var slow = new SlowConnection();
+            // Two short waits: nothing yet.
+            slow.Waiting(true, start); slow.Waiting(false, start.AddSeconds(2));
+            slow.Waiting(true, start.AddSeconds(30)); slow.Waiting(false, start.AddSeconds(33));
+            Assert(!slow.Struggling(start.AddSeconds(40)), "two waits of 2 and 3 s in a minute");
+            slow.Waiting(true, start.AddSeconds(60)); slow.Waiting(false, start.AddSeconds(61));
+            Assert(slow.Struggling(start.AddSeconds(62)), "a third within two minutes");
+            Assert(!slow.Struggling(start.AddSeconds(200)), "two minutes later, forgotten");
+            slow.Reset();
+            slow.Waiting(true, start); slow.Waiting(false, start.AddSeconds(12));
+            Assert(!slow.Struggling(start.AddSeconds(13)), "one wait of 12 s");
+            slow.Waiting(true, start.AddSeconds(50));
+            Assert(slow.Struggling(start.AddSeconds(58)), "20 s of waiting in all, the last one still going");
+            slow.Reset(); slow.Waiting(true, start); slow.Waiting(true, start.AddSeconds(5)); slow.Waiting(false, start.AddSeconds(6));
+            Assert(!slow.Struggling(start.AddSeconds(7)), "one wait seen at two ticks is one wait");
+            Assert(SlowConnection.Applies("auto", atHome: false) && !SlowConnection.Applies("auto", atHome: true) && !SlowConnection.Applies("6000000", atHome: false) && !SlowConnection.Applies("max", atHome: false), "Automatic away from home only");
+            Assert(SlowConnection.Lower(10_000_000) == 6_000_000 && SlowConnection.Lower(120_000_000) == 24_000_000 && SlowConnection.Lower(2_000_000) == 1_500_000 && SlowConnection.Lower(1_500_000) is null, $"60 % of it, 1.5 Mb/s at least: {SlowConnection.Lower(10_000_000)}");
+            var source = new MediaSource { Id = "s", Bitrate = 9_000_000 };
+            Assert(SlowConnection.Carried(new ServerStream(source, "p", "u", null, false, null, null, StreamQuality.FullBitrate, [])) == 9_000_000
+                && SlowConnection.Carried(new ServerStream(source, "p", "u", null, true, null, null, 4_000_000, [])) == 4_000_000, "What a stream carries");
+            Assert(SlowConnection.LoweredText(4_000_000) == "Connexion plus lente : qualité baissée à 4 Mb/s", SlowConnection.LoweredText(4_000_000));
+            return Task.CompletedTask;
+        });
         await Test("Chapitres : le même classement que Mira web (tests/fixtures/chapters.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);

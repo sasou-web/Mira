@@ -624,7 +624,7 @@ public sealed partial class PlayerPage : UserControl
     {
         if (_mpv is not { } mpv || _session.Item is null || _shell.Session is not { } session) return;
         var generation = _generation;
-        var reopened = _reloading; _reloading = false; _recoveryLoad = false; EndGroupCatchup(); _starvedSince = null; _buffering = false; ShowStatus(null);
+        var reopened = _reloading; _reloading = false; _recoveryLoad = false; EndGroupCatchup(); _starvedSince = null; _buffering = false; ShowStatus(_qualityLowered, 6); _qualityLowered = null;
         _loaded = true; _spinner.IsVisible = false;
         SayAudioMissing();
         _session.Paused = mpv.Flag("pause"); _session.Duration = mpv.Number("duration", _session.Duration); _session.Position = mpv.Number("time-pos", _session.Position);
@@ -677,7 +677,7 @@ public sealed partial class PlayerPage : UserControl
             mpv.Poll(); ShowGroup();
             // The video on its way to or from the small window, paused for that moment: never a pause for the group.
             if (_mpv is null || !_loaded || _stopped || _pipMoving) return;
-            ShowBuffering(mpv); WatchStall(); KeepTracks(mpv);
+            ShowBuffering(mpv); WatchStall(); WatchSlowConnection(); KeepTracks(mpv);
             _session.Position = Reported(mpv.Number("time-pos", _session.Position)); _session.Duration = mpv.Number("duration", _session.Duration);
             _recovery.Played(_session.Position);
             var paused = mpv.Flag("pause");

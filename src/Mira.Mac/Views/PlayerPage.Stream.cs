@@ -78,7 +78,7 @@ public sealed partial class PlayerPage
     private void UseStream(ServerStream stream)
     {
         _stream = stream; _converted = stream.Converted ? new(stream) : null;
-        _recovery.Reset(); _reloadTracks = null; _reopenTracks = null; _reopenText = null; _reopenChosen = false;
+        _recovery.Reset(); _reloadTracks = null; _reopenTracks = null; _reopenText = null; _reopenChosen = false; ResetQualityCeiling();
         _trackIds = default; _playingTracks = null; _fileOpen = false; _skipEnds = 0; _reloading = false; _recoveryLoad = false;
         // « C » turns back on this title's subtitles, never those of the one before.
         _subtitlesBeforeOff = null; _convertedBeforeOff = null;
@@ -109,7 +109,7 @@ public sealed partial class PlayerPage
         var generation = _generation; var keepPaused = paused ?? _mpv.Flag("pause");
         var memory = _loaded ? CurrentTracks() : _playingTracks; var ids = _loaded ? (_mpv.Get("aid"), _mpv.Get("sid")) : _trackIds;
         _spinner.IsVisible = true;
-        var stream = await ServerStreams.OpenAsync(session.Client, _shell.Speed, _shell.Settings.Quality, item, new StreamWish(_session.Position, audio, burn, memory), _shell.Settings.AudioLanguage, FileHere);
+        var stream = await ServerStreams.OpenAsync(session.Client, _shell.Speed, _shell.Settings.Quality, item, new StreamWish(_session.Position, audio, burn, memory, _qualityCeiling), _shell.Settings.AudioLanguage, FileHere);
         if (generation != _generation || _stopped || _mpv is null || !ReferenceEquals(before, _stream)) return false;
         if (!always && !stream.Converted && !before.Converted && stream.Location == before.Location) { EndReopenLoading(); return false; }
         // The way to it closed meanwhile (Mira's Tailscale node signed out, its device gone): thrown before anything here changes.
@@ -262,7 +262,7 @@ public sealed partial class PlayerPage
     private async Task ChooseQualityAsync(string quality)
     {
         if (StreamQuality.Known(_shell.Settings.Quality) == quality) return;
-        _shell.Settings.Quality = quality;
+        _shell.Settings.Quality = quality; ResetQualityCeiling();
         try { _shell.Profile.SaveSettings(_shell.Settings); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         ShowControls();
