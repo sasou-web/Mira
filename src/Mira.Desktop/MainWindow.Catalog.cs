@@ -306,6 +306,8 @@ public partial class MainWindow
         FiltersText.Text = Catalog.FiltersLabel(count);
         // As wide as « Filtres · 8 » from the start: a filter chosen no longer widens the button and pushes « Trier par ».
         if (FiltersText.MinWidth == 0) FiltersText.MinWidth = Math.Ceiling(Math.Max(TextWidth(FiltersText, Catalog.FiltersLabel(0)), TextWidth(FiltersText, Catalog.FiltersLabel(8))));
+        // « Réinitialiser » only once there is something to reset, as on the Mac.
+        FiltersReset.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (count > 0) { FiltersToggle.Background = Palette.Get("Text"); FiltersToggle.Foreground = FiltersIcon.Foreground = Palette.Get("OnAccent"); }
         else { FiltersToggle.ClearValue(BackgroundProperty); FiltersToggle.ClearValue(ForegroundProperty); FiltersIcon.ClearValue(Views.Icon.ForegroundProperty); }
         System.Windows.Automation.AutomationProperties.SetName(FiltersToggle, (count > 0 ? FiltersText.Text : L("Filtrer", "Filter")) + (_filtersOpen ? L(", ouverts", ", open") : ""));
