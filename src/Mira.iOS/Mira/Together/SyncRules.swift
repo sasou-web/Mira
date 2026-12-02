@@ -93,6 +93,34 @@ enum SyncRules {
     /// Under half a second apart, a jump would be seen more than the gap.
     static func needsSeek(_ current: Double, _ target: Double) -> Bool { abs(current - target) >= 0.5 }
 
+    /// Where the group is now while it plays: `position` seconds at `since` on the server's clock (milliseconds since
+    /// 1970), plus the time gone since on that clock. As Together.GroupPosition of Core.
+    static func groupPosition(_ position: Double, since: Double, now: Double) -> Double { position + max(0, now - since) / 1000 }
+
+    /// How fast this iPhone plays to catch up with the group, and whether it jumps to where the group is.
+    struct Catchup: Sendable, Equatable {
+        var speed: Double
+        var jump: Bool
+        var strikes: Int
+    }
+
+    /// One check a second while the group plays, as Together.CatchupPlan of Core (tests/fixtures/syncplay.json):
+    /// `drift` = this iPhone's position minus the group's, positive when ahead. A stall shorter than the group's wait
+    /// (1.5 s), or a Windows PC playing a little fast, left it behind or ahead until the next pause. Twice past 0.25 s:
+    /// 5 % slower or faster until within 0.05 s; past 3 s, a jump, unless one was just made (`canJump` false), then
+    /// faster or slower at once. Nothing is said to the group.
+    static func catchup(drift: Double, speed: Double, strikes: Int, canJump: Bool = true) -> Catchup {
+        if abs(drift) >= 3 {
+            return canJump ? Catchup(speed: 1, jump: true, strikes: 0) : Catchup(speed: drift > 0 ? 0.95 : 1.05, jump: false, strikes: 0)
+        }
+        if speed != 1 {
+            let done = speed < 1 ? drift <= 0.05 : drift >= -0.05
+            return Catchup(speed: done ? 1 : speed, jump: false, strikes: 0)
+        }
+        if abs(drift) < 0.25 { return Catchup(speed: 1, jump: false, strikes: 0) }
+        return strikes + 1 >= 2 ? Catchup(speed: drift > 0 ? 0.95 : 1.05, jump: false, strikes: 0) : Catchup(speed: 1, jump: false, strikes: strikes + 1)
+    }
+
     /// « Cancel » on the countdown to the next episode in a group (Windows, Mac): the whole group stays on its episode.
     /// SyncPlay has no message of its own for it, so Mira says it through the group's repeat mode, which any member may
     /// set and which Jellyfin sends to every device each time (checked on 12.1): RepeatOne, then RepeatNone straight after.

@@ -52,6 +52,22 @@ struct TogetherTests {
         #expect(SyncRules.needsSeek(10, 10.6) && !SyncRules.needsSeek(10, 10.4))
     }
 
+    @Test("Rattraper le groupe pendant la lecture (syncplay.json)")
+    func catchup() throws {
+        let fixture = try SyncFixture.load()
+        for case let entry as [Any] in try #require(fixture["catchups"] as? [Any]) {
+            let expected = try #require(entry[4] as? [String: Any])
+            let found = SyncRules.catchup(drift: try #require(entry[0] as? NSNumber).doubleValue, speed: try #require(entry[1] as? NSNumber).doubleValue,
+                                          strikes: try #require(entry[2] as? NSNumber).intValue, canJump: try #require(entry[3] as? Bool))
+            #expect(found == SyncRules.Catchup(speed: try #require(expected["speed"] as? NSNumber).doubleValue, jump: try #require(expected["jump"] as? Bool),
+                                               strikes: try #require(expected["strikes"] as? NSNumber).intValue), "\(entry)")
+        }
+        for case let entry as [Any] in try #require(fixture["groupPositions"] as? [Any]) {
+            let numbers = entry.compactMap { ($0 as? NSNumber)?.doubleValue }
+            #expect(numbers.count == 4 && abs(SyncRules.groupPosition(numbers[0], since: numbers[1], now: numbers[2]) - numbers[3]) < 0.000001, "\(entry)")
+        }
+    }
+
     @Test("Le titre d'une file, l'hôte d'un groupe, le groupe d'une invitation, le retour dans le groupe")
     func groupsAndQueue() throws {
         let fixture = try SyncFixture.load()

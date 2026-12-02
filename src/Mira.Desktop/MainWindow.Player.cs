@@ -238,7 +238,7 @@ public partial class MainWindow
     {
         if (_mpv is null || _session.Item is null) return;
         var generation = _playGeneration;
-        var reopened = _wake == WakeState.Reloading; _wake = WakeState.None; _recoveryLoad = false;
+        var reopened = _wake == WakeState.Reloading; _wake = WakeState.None; _recoveryLoad = false; EndGroupCatchup();
         _starvedSince = null; _buffering = false; ShowPlayerStatus(null);
         _loaded = true; SeekBar.IsEnabled = true; SetPlayerLoading(false); if (!_videoWaits) ShowPlayerControls(); _session.Paused = _mpv.Flag("pause"); _session.Duration = _mpv.Number("duration", _session.Duration); _session.Position = _mpv.Number("time-pos", _session.Position);
         _stallFrom = _session.Position;
@@ -316,7 +316,7 @@ public partial class MainWindow
             SeekBar.SetBuffered(_mpv.Number("demuxer-cache-time", 0)); DurationText.Text = TimeLabel(_session.Duration);
             var changed = paused != _session.Paused; _session.Paused = paused; if (changed && paused) ShowPlayerControls(); UpdateMuteIcon();
             if (changed) GroupPauseChanged(paused);
-            WatchGroupStall(); WatchPicture(paused);
+            WatchGroupStall(); WatchGroupDrift(); WatchPicture(paused);
             UpdateSkip(); CheckSleepTimer();
             UpdateWindowsPlayback(); UpdatePip();
             var vol = _mpv.Level; if (Math.Abs(VolumeSlider.Value - vol) > 1) VolumeSlider.Value = vol;

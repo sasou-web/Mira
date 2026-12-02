@@ -397,7 +397,7 @@ final class PlayerSession: NSObject {
         // The sleep timer's minutes are over: a pause, once.
         if app?.sleep.due(Date()) == true { player.pause() }
         watchPassages()
-        if inGroup { watchGroupStall() }
+        if inGroup { watchGroupStall(); watchGroupDrift() } else if groupAnchor != nil { endGroupCatchup() }
         model.set(\.groupLine, groupLine())
         let paused = player.timeControlStatus == .paused
         if paused != wasPaused || Date().timeIntervalSince(lastReport) >= 10 {
@@ -1104,6 +1104,7 @@ final class PlayerSession: NSObject {
         // A seek the group asked for that lands late (a slow stream): sent back, it would pause and move the whole group
         // again, in a loop when a device is slow to seek.
         if let groupTarget, abs(groupPosition - groupTarget) < 1 { return }
+        endGroupCatchup()
         groupSeek?.cancel()
         groupSeek = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
@@ -1121,6 +1122,7 @@ final class PlayerSession: NSObject {
             waitingSince = since
             if !stallTold && Date().timeIntervalSince(since) > 1.5 {
                 stallTold = true
+                endGroupCatchup()
                 together?.buffering(groupPosition, playing: true)
             }
         } else if player.timeControlStatus == .playing {
@@ -1130,6 +1132,57 @@ final class PlayerSession: NSObject {
                 together?.ready(groupPosition, playing: true)
             }
         }
+    }
+
+    // —— Keeping up with the group while it plays (as Windows and Mac: MainWindow.GroupCatchup.cs) ——
+    // Its commands put this iPhone in place, but a stall under the group's wait (1.5 s), or a Windows PC playing a little
+    // fast, left it behind or ahead until the next pause: once a second, its position is held against the group's
+    // (SyncRules.catchup), caught up 5 % faster or slower (the pitch kept), or by a jump past 3 s. Nothing is said to the group.
+
+    /// Where the group started playing, on Jellyfin's clock (milliseconds); nil while it does not play.
+    private var groupAnchor: (position: Double, since: Double)?
+    private var catchupSpeed: Double = 1
+    private var catchupStrikes = 0
+    private var catchupNext = Date.distantPast
+    private var catchupJumped = Date.distantPast
+
+    /// The group plays from `position`, now: checked from 2 s on, once its seek is done.
+    private func anchorGroupPlay(_ position: Double) {
+        guard let together else { return }
+        groupAnchor = (position, together.serverNow)
+        catchupStrikes = 0
+        catchupNext = Date().addingTimeInterval(2)
+    }
+
+    private func endGroupCatchup() {
+        groupAnchor = nil
+        catchupStrikes = 0
+        setCatchupSpeed(1)
+    }
+
+    private func setCatchupSpeed(_ speed: Double) {
+        guard speed != catchupSpeed else { return }
+        catchupSpeed = speed
+        player.currentItem?.audioTimePitchAlgorithm = .timeDomain
+        // Not the person's play or pause: never told to the group (rateChanged).
+        quiet(1.5)
+        if player.rate > 0 { player.rate = Float(speed) }
+    }
+
+    private func watchGroupDrift() {
+        guard let anchor = groupAnchor, let together else { return }
+        guard player.rate > 0 || player.timeControlStatus != .paused else { endGroupCatchup(); return }
+        guard Date() >= catchupNext, player.timeControlStatus == .playing, !model.scrubbing else { return }
+        catchupNext = Date().addingTimeInterval(1)
+        let group = SyncRules.groupPosition(anchor.position, since: anchor.since, now: together.serverNow)
+        let plan = SyncRules.catchup(drift: groupPosition - group, speed: catchupSpeed, strikes: catchupStrikes,
+                                     canJump: Date().timeIntervalSince(catchupJumped) > 60)
+        catchupStrikes = plan.strikes
+        setCatchupSpeed(plan.speed)
+        guard plan.jump else { return }
+        catchupJumped = Date()
+        catchupNext = Date().addingTimeInterval(3)
+        seekQuietly(group)
     }
 
     /// The pill over the video: what the group does when it holds the picture, someone who came or went for 4 s.
@@ -1543,6 +1596,7 @@ extension PlayerSession: GroupPlayer {
     func groupPrepare(_ startTicks: Int64) {
         guard !closed else { return }
         groupPlay?.cancel()
+        endGroupCatchup()
         quietPause()
         readyPending = true
         let seconds = Double(startTicks) / Double(ItemText.ticksPerSecond)
@@ -1552,6 +1606,7 @@ extension PlayerSession: GroupPlayer {
     func groupSwitch(to itemId: String, startTicks: Int64) {
         guard !closed else { return }
         groupPlay?.cancel()
+        endGroupCatchup()
         quietPause()
         Task {
             guard let next = try? await client.item(itemId), !closed else { return }
@@ -1580,6 +1635,7 @@ extension PlayerSession: GroupPlayer {
     func groupCommand(_ plan: SyncPlan) {
         guard !closed else { return }
         groupPlay?.cancel()
+        endGroupCatchup()
         switch plan.action {
         case .stop:
             together?.notice = String(localized: "The group stopped playback.")
@@ -1599,12 +1655,14 @@ extension PlayerSession: GroupPlayer {
                 guard let self, !Task.isCancelled, !self.closed else { return }
                 self.quiet(1.5)
                 self.player.play()
+                self.anchorGroupPlay(plan.position)
             }
         }
     }
 
     func groupLeft() {
         groupPlay?.cancel()
+        endGroupCatchup()
         if !closed { together?.notice = String(localized: "You left the group: playback goes on here only.") }
     }
 }

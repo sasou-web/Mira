@@ -1,5 +1,5 @@
 {
-  "about": "« Regarder ensemble » (Jellyfin's SyncPlay), as Jellyfin 12.1 sends it. Read by tools/web/unit (src/Mira.Web/js/player/sync.js) and tests/Mira.Core.Tests (Together.cs). times: [Jellyfin's date, milliseconds since 1970]; clock: [answers of GetUtcTime as {sent, received, serverIn, serverOut} (milliseconds), offset, round trip]; commands: [offset, now, SyncPlayCommand, plan]; queue: [PlayQueue update, item]; stays: [PlayQueue update, the PlaylistItemId the group stays on after a member's « Annuler » (Together.StaysOn, SyncRules.staysOn) or null]; groups: [group, words]; invites: [address of Jellyfin for the friend, group, its host (who made it) or null, link of the invitation without a party link (a Jellyfin without Mira's extension: mira://, opened by Mira for Windows, Mac and iPhone), what it says under the link]; appLinks: [address, group, host or null, link for Mira (Together.ParseAppLink and the iPhone's SyncRules.appInvitation read it back)]; badAppLinks: links Mira for Windows and Mac refuse; hosts: [group name, who made it]; finds: [Jellyfin's groups, group of the invitation, its host, the group it means or null]; rejoins: [Jellyfin's groups, the group this device was in, made here, what it does to go back] names: [participants, line]; statuses: [group, this account's name, loading here, what the player's pill and the title page say] (Jellyfin never says who a wait or a pause is for); replaces: [group, its title (queue), the title Lecture starts, asked first]; titles: [item, as a question names it]; playLabels: [episode code, resumed at (seconds), the group's own title, Lecture's label in a group]; questions: [the group's title, the question]; indicators: [group, this account's name, the count beside the group's button, what the button says (tooltip, screen reader); Windows and Mac, and the button over the tabs of the iPhone app, whose tests read the count].",
+  "about": "« Regarder ensemble » (Jellyfin's SyncPlay), as Jellyfin 12.1 sends it. Read by tools/web/unit (src/Mira.Web/js/player/sync.js) and tests/Mira.Core.Tests (Together.cs). times: [Jellyfin's date, milliseconds since 1970]; clock: [answers of GetUtcTime as {sent, received, serverIn, serverOut} (milliseconds), offset, round trip]; commands: [offset, now, SyncPlayCommand, plan]; queue: [PlayQueue update, item]; stays: [PlayQueue update, the PlaylistItemId the group stays on after a member's « Annuler » (Together.StaysOn, SyncRules.staysOn) or null]; groups: [group, words]; invites: [address of Jellyfin for the friend, group, its host (who made it) or null, link of the invitation without a party link (a Jellyfin without Mira's extension: mira://, opened by Mira for Windows, Mac and iPhone), what it says under the link]; appLinks: [address, group, host or null, link for Mira (Together.ParseAppLink and the iPhone's SyncRules.appInvitation read it back)]; badAppLinks: links Mira for Windows and Mac refuse; hosts: [group name, who made it]; finds: [Jellyfin's groups, group of the invitation, its host, the group it means or null]; rejoins: [Jellyfin's groups, the group this device was in, made here, what it does to go back] names: [participants, line]; statuses: [group, this account's name, loading here, what the player's pill and the title page say] (Jellyfin never says who a wait or a pause is for); replaces: [group, its title (queue), the title Lecture starts, asked first]; titles: [item, as a question names it]; playLabels: [episode code, resumed at (seconds), the group's own title, Lecture's label in a group]; questions: [the group's title, the question]; indicators: [group, this account's name, the count beside the group's button, what the button says (tooltip, screen reader); Windows and Mac, and the button over the tabs of the iPhone app, whose tests read the count]. catchups: [drift in seconds (this device minus the group, positive when ahead), speed now, strikes, a jump allowed (none in the minute after the last one), {speed, jump, strikes}] (Together.CatchupPlan, SyncRules.catchup), one check a second while the group plays; groupPositions: [position, since, now (server clock, ms), the group's position] (Together.GroupPosition, SyncRules.groupPosition).",
   "times": [
     ["2026-10-14T14:48:08.5712105Z", 1791989288571],
     ["2026-10-14T14:48:08Z", 1791989288000],
@@ -144,5 +144,29 @@
     [{"GroupId": "7464412130f54334a8a14638f0060cd6", "GroupName": "Groupe de mira", "State": "Paused", "Participants": ["mira", "Marc", "Léa", "Zoé", "Paul"]}, "mira", "5", "En groupe · Groupe de mira · mira, Marc et 3 autres · En pause pour le groupe"],
     [{"GroupId": "7464412130f54334a8a14638f0060cd6", "GroupName": "Groupe de mira", "State": "Waiting", "Participants": ["mira", "Marc"]}, "mira", "2", "En groupe · Groupe de mira · mira et Marc · On attend Marc…"],
     [{"GroupId": "7464412130f54334a8a14638f0060cd6", "GroupName": "Groupe de mira", "State": "Playing", "Participants": []}, "mira", "1", "En groupe · Groupe de mira · 1 personne"]
+  ],
+  "catchups": [
+    [0.1, 1, 0, true, {"speed": 1, "jump": false, "strikes": 0}],
+    [0.3, 1, 0, true, {"speed": 1, "jump": false, "strikes": 1}],
+    [0.3, 1, 1, true, {"speed": 0.95, "jump": false, "strikes": 0}],
+    [-0.4, 1, 1, true, {"speed": 1.05, "jump": false, "strikes": 0}],
+    [-0.4, 1, 0, true, {"speed": 1, "jump": false, "strikes": 1}],
+    [0.1, 1, 1, true, {"speed": 1, "jump": false, "strikes": 0}],
+    [0.2, 0.95, 0, true, {"speed": 0.95, "jump": false, "strikes": 0}],
+    [0.04, 0.95, 0, true, {"speed": 1, "jump": false, "strikes": 0}],
+    [-0.1, 0.95, 0, true, {"speed": 1, "jump": false, "strikes": 0}],
+    [-0.2, 1.05, 0, true, {"speed": 1.05, "jump": false, "strikes": 0}],
+    [-0.03, 1.05, 0, true, {"speed": 1, "jump": false, "strikes": 0}],
+    [3.2, 1, 0, true, {"speed": 1, "jump": true, "strikes": 0}],
+    [-5, 1.05, 0, true, {"speed": 1, "jump": true, "strikes": 0}],
+    [-2.9, 1, 1, true, {"speed": 1.05, "jump": false, "strikes": 0}],
+    [-4, 1, 0, false, {"speed": 1.05, "jump": false, "strikes": 0}],
+    [4, 1, 0, false, {"speed": 0.95, "jump": false, "strikes": 0}],
+    [-4, 1.05, 0, false, {"speed": 1.05, "jump": false, "strikes": 0}]
+  ],
+  "groupPositions": [
+    [10, 1791989287571, 1791989297571, 20],
+    [10, 1791989287571, 1791989287071, 10],
+    [62.5, 1791989287571, 1791989288071, 63]
   ]
 }

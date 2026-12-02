@@ -54,6 +54,8 @@ final class Together {
     @ObservationIgnored private var clock: Task<Void, Never>?
     /// Jellyfin's clock minus this iPhone's, in milliseconds.
     @ObservationIgnored private var offset: Double = 0
+    /// Now on Jellyfin's clock, in milliseconds since 1970.
+    var serverNow: Double { Date().timeIntervalSince1970 * 1000 + offset }
     /// The group was made here: made again if Jellyfin ends it.
     @ObservationIgnored private var made = false
     /// The player closed here: Jellyfin is told not to wait for this iPhone.
