@@ -20,24 +20,27 @@ public sealed partial class MainWindow
 {
     private readonly Panel _sheets = new();
     /// <summary>The sheet shown, if any: it has the keys, Escape closes it.</summary>
-    public Sheet? CurrentSheet => _sheets.Children.OfType<Sheet>().LastOrDefault();
+    public Sheet? CurrentSheet => _sheets.Children.OfType<Sheet>().LastOrDefault(x => !x.Leaving);
     /// <summary>« Nouveautés » shown at this opening: the update's own notice then says nothing more.</summary>
     public bool WhatsNewShown { get; private set; }
 
     /// <summary>Over the window, in place of the one shown; the focus on its first button.</summary>
     public void ShowSheet(Sheet sheet)
     {
-        foreach (var shown in _sheets.Children.OfType<Sheet>().ToList()) CloseSheet(shown);
+        foreach (var shown in _sheets.Children.OfType<Sheet>().Where(x => !x.Leaving).ToList()) CloseSheet(shown);
         // As on Windows, the focus goes back where it was once the sheet closes (the button that opened it).
         _sheetOrigin = FocusManager?.GetFocusedElement() as Control;
-        sheet.Opacity = 0;
-        sheet.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(220) }];
+        // As on Windows: the veil fades in, the card rises 16 px a little longer, landing softly.
+        Motion.Reveal(sheet, Motion.SheetVeil, 0); Motion.Reveal(sheet.Card, Motion.SheetCard, 16);
         _sheets.Children.Add(sheet);
-        Dispatcher.UIThread.Post(() => { sheet.Opacity = 1; sheet.FirstFocus?.Focus(); sheet.Opened(); }, DispatcherPriority.Input);
+        Dispatcher.UIThread.Post(() => { sheet.FirstFocus?.Focus(); sheet.Opened(); }, DispatcherPriority.Input);
     }
     public void CloseSheet(Sheet sheet)
     {
-        if (!_sheets.Children.Remove(sheet)) return;
+        if (sheet.Leaving || !_sheets.Children.Contains(sheet)) return;
+        // Gone in 140 ms, as on Windows; no longer the sheet shown from now on (keys, focus, another sheet).
+        sheet.Leaving = true;
+        Motion.FadeOut(sheet, () => _sheets.Children.Remove(sheet));
         sheet.Close();
         // Back to the control that opened it, else to the page: the focus would otherwise stay on a control no longer there.
         if (CurrentSheet is not null) return;

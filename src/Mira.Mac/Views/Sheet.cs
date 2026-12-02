@@ -23,6 +23,10 @@ public sealed class Sheet : Grid
     public event Action? Shown;
     /// <summary>While true, Escape does not close it: Jellyfin is doing what it asked (« Identifier… » applied).</summary>
     public bool Busy { get; set; }
+    /// <summary>Closed, fading out: no longer the sheet shown.</summary>
+    internal bool Leaving { get; set; }
+    /// <summary>The card in the middle, which rises in as the veil fades in.</summary>
+    internal Control Card { get; private set; } = null!;
 
     /// <param name="width">The card's own width, as on Windows: 600, 660 for « Identifier… », 560 for a collection.</param>
     public Sheet(string kicker, string icon, string title, string? lead = null, double width = 600, double titleSize = 32)
@@ -50,7 +54,7 @@ public sealed class Sheet : Grid
             Width = width, Padding = padding, Background = Ui.Sheet, BorderBrush = Ui.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(20),
             ClipToBounds = true, Child = content,
         };
-        Children.Add(new Viewbox { Margin = new Thickness(28, 44, 28, 24), Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = card });
+        Children.Add(Card = new Viewbox { Margin = new Thickness(28, 44, 28, 24), Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = card });
     }
 
     /// <summary>The buttons at its foot: the main one on the right, the others on the left, as on Windows.</summary>

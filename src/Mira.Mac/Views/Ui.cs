@@ -556,7 +556,8 @@ public static class Cards
         {
             if (up == lifted) return;
             lifted = up;
-            foreach (var picture in pictures) picture.RenderTransform = up ? Lifted : Resting;
+            // « Reduce motion »: the ring alone says it, the poster stays still (as Windows with its animations off).
+            foreach (var picture in pictures) picture.RenderTransform = up && !MacMotion.Reduced ? Lifted : Resting;
             if (ring is not null) ring.Opacity = up ? 1 : 0;
             lift?.Invoke(up);
         }
