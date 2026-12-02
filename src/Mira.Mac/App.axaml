@@ -59,11 +59,14 @@
     <!-- « Mode canapé » draws its own ring (MainWindow.Couch.cs): Avalonia's focus adorner ignores the pages' zoom and lands elsewhere. -->
     <Style Selector="Window.couch :is(Control)"><Setter Property="FocusAdorner" Value="{x:Null}"/></Style>
     <!-- Buttons: drawn by Mira, with a gentle hover wash in their own ink. -->
+    <!-- Windows' button (Themes/Cinema.xaml): Raised2, RadiusControl; under the pointer a wash of 11 % of its own ink, 19 % pressed
+         (Motion.HoverWash, PressWash), worked out here as plain colours: #3B3B3B and #4C4C4C on a grey button, #DCDCDC and
+         #CACACA on a white one, #1B1B1B and #2F2F2F on a quiet one over the black page; disabled at 0.35. -->
     <Style Selector="Button">
-      <Setter Property="Background" Value="#212121"/>
+      <Setter Property="Background" Value="{StaticResource Raised2}"/>
       <Setter Property="Foreground" Value="{StaticResource Ink}"/>
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="CornerRadius" Value="10"/>
       <Setter Property="Padding" Value="18,11"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
@@ -72,12 +75,12 @@
       <Setter Property="Transitions"><Transitions/></Setter>
     </Style>
     <Style Selector="Button:pressed"><Setter Property="RenderTransform" Value="none"/></Style>
-    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#2D2D2D"/><Setter Property="Foreground" Value="{StaticResource Ink}"/></Style>
-    <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#363636"/><Setter Property="Foreground" Value="{StaticResource Ink}"/></Style>
-    <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Opacity" Value="0.4"/></Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#3B3B3B"/><Setter Property="Foreground" Value="{StaticResource Ink}"/></Style>
+    <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#4C4C4C"/><Setter Property="Foreground" Value="{StaticResource Ink}"/></Style>
+    <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Opacity" Value="0.35"/></Style>
     <Style Selector="Button.primary"><Setter Property="Background" Value="{StaticResource Accent}"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
-    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#FFFFFF"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
-    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#DCDCDC"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#DCDCDC"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#CACACA"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
     <!-- Menus: the Windows app's (Menu, Line), rounded, with room around each line. -->
     <!-- « Écrin » (mockup A chosen by ogsas, 2026-11-14): a solid window, its 1 px edge, 14 px corners; rows of 38 px whose
          hover is raised, never animated; the lines between their parts. -->
@@ -87,31 +90,32 @@
     <Style Selector="ContextMenu MenuItem:selected /template/ Border#PART_LayoutRoot"><Setter Property="Background" Value="{StaticResource Raised}"/></Style>
     <Style Selector="ContextMenu MenuItem:pressed /template/ Border#PART_LayoutRoot"><Setter Property="Background" Value="{StaticResource Raised2}"/></Style>
     <Style Selector="ContextMenu Separator"><Setter Property="Background" Value="{StaticResource Rule}"/><Setter Property="Margin" Value="10,6"/><Setter Property="Height" Value="1"/></Style>
-    <Style Selector="ToolTip"><Setter Property="Background" Value="{StaticResource Surface}"/><Setter Property="BorderBrush" Value="{StaticResource MenuLine}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="13"/></Style>
+    <Style Selector="ToolTip"><Setter Property="Background" Value="{StaticResource Surface}"/><Setter Property="BorderBrush" Value="{StaticResource MenuLine}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="12"/></Style>
     <Style Selector="Button.quiet"><Setter Property="Background" Value="Transparent"/></Style>
-    <Style Selector="Button.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#1F1F1F"/></Style>
+    <Style Selector="Button.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#1B1B1B"/></Style>
+    <Style Selector="Button.quiet:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#2F2F2F"/></Style>
     <!-- A choice that is on (« Dans tes favoris », « Vu », « Ensemble · 2 personnes »): white, the size of the buttons beside it. -->
     <Style Selector="Button.on"><Setter Property="Background" Value="{StaticResource Accent}"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
     <!-- A title page's buttons beside Lecture: the same rounded square on or off, only their glyph changes (StateIcon), at once. -->
-    <Style Selector="Button.on:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#FFFFFF"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
-    <Style Selector="Button.on:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#DCDCDC"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
+    <Style Selector="Button.on:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#DCDCDC"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
+    <Style Selector="Button.on:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#CACACA"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
     <Style Selector="Button.icon"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="Width" Value="40"/><Setter Property="Height" Value="40"/><Setter Property="CornerRadius" Value="20"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
     <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#26FFFFFF"/></Style>
     <Style Selector="Button.icon:disabled /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
-    <Style Selector="Button.rail"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="Width" Value="48"/><Setter Property="Height" Value="46"/><Setter Property="CornerRadius" Value="15"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Foreground" Value="{StaticResource TextTertiary}"/></Style>
+    <Style Selector="Button.rail"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="Width" Value="48"/><Setter Property="Height" Value="46"/><Setter Property="CornerRadius" Value="11"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Foreground" Value="{StaticResource TextBody}"/></Style>
     <Style Selector="Button.rail:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#1B1B1B"/><Setter Property="Foreground" Value="{StaticResource Ink}"/></Style>
     <Style Selector="Button.rail.active"><Setter Property="Background" Value="{StaticResource Accent}"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
-    <Style Selector="Button.rail.active:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#FFFFFF"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
+    <Style Selector="Button.rail.active:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#DCDCDC"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
     <Style Selector="Button.chip"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="Padding" Value="12,7"/><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="Normal"/><Setter Property="CornerRadius" Value="16"/></Style>
     <Style Selector="Button.chip.on"><Setter Property="Background" Value="{StaticResource Accent}"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
-    <Style Selector="Button.chip.on:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#FFFFFF"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
+    <Style Selector="Button.chip.on:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#DCDCDC"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
     <!-- The season pills: no body of their own, SeasonRow draws it and the white pill of the one shown; a light wash under the pointer. -->
     <Style Selector="Button.chip.season"><Setter Property="Background" Value="Transparent"/></Style>
     <!-- A genre over Movies and Shows, as on Windows: bare text, a wash under the pointer, white once chosen. -->
     <Style Selector="Button.chip.genre"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="16,7"/></Style>
     <Style Selector="Button.chip.genre:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#14FFFFFF"/></Style>
     <Style Selector="Button.chip.genre.on"><Setter Property="Background" Value="{StaticResource Accent}"/></Style>
-    <Style Selector="Button.chip.genre.on:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#FFFFFF"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
+    <Style Selector="Button.chip.genre.on:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#DCDCDC"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
     <Style Selector="Button.chip.season:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#14FFFFFF"/></Style>
     <Style Selector="Button.chip.season:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#24FFFFFF"/></Style>
     <Style Selector="Button.bare:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.bare:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
