@@ -33,7 +33,7 @@ public sealed partial class DetailPage
     private void AddExtrasPill(bool compact)
     {
         _pills.Children.Add(new Border { Width = 1, Height = 22, Background = Ui.Brush("#2B2B2B"), Margin = new Thickness(2, 0), VerticalAlignment = VerticalAlignment.Center });
-        var pill = new Button { Content = new TextBlock { Text = SeriesExtras.Name, FontSize = 13.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, Classes = { "chip", "season" }, Padding = new Thickness(16, 8), CornerRadius = new CornerRadius(18), Tag = ExtrasPage };
+        var pill = new Button { Content = new TextBlock { Text = SeriesExtras.Name, FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, Classes = { "chip", "season" }, Padding = new Thickness(16, 8), CornerRadius = new CornerRadius(18), Tag = ExtrasPage };
         if (compact) { pill.Height = PillRow.Round; pill.Padding = new Thickness(16, 0); pill.VerticalContentAlignment = VerticalAlignment.Center; }
         Avalonia.Automation.AutomationProperties.SetName(pill, SeriesExtras.Name);
         Avalonia.Automation.AutomationProperties.SetHelpText(pill, SeriesExtras.Heading(_seriesExtras));
@@ -53,7 +53,7 @@ public sealed partial class DetailPage
             var head = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
             if (group.Items.Count > _extrasColumns)
             {
-                var toggle = new Button { Content = Ui.Row(6, new TextBlock { Text = SeriesExtras.Toggle(open), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, new Icon(open ? "up" : "down", 12)), Classes = { "link" }, FontSize = 13.5, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center };
+                var toggle = new Button { Content = Ui.Row(6, new TextBlock { Text = SeriesExtras.Toggle(open), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, new Icon(open ? "up" : "down", 12)), Classes = { "link" }, FontSize = 13, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center };
                 Avalonia.Automation.AutomationProperties.SetName(toggle, $"{SeriesExtras.Toggle(open)} : {group.Name}");
                 toggle.Click += (_, _) => { if (!_extrasOpen.Remove(group.Key)) _extrasOpen.Add(group.Key); RenderEpisodes(); };
                 DockPanel.SetDock(toggle, Dock.Right); head.Children.Add(toggle);

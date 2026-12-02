@@ -183,7 +183,7 @@ public partial class MainWindow
         var head = new DockPanel { Margin = new Thickness(10, 8, 10, 10) };
         var face = new Grid { Width = 48, Height = 48, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
         face.Children.Add(new Ellipse { Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Fill = Palette.Get("LineStrong") });
-        face.Children.Add(new TextBlock { Text = AvatarLetter.Text, Width = 44, Padding = new Thickness(0, 11, 0, 0), TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") });
+        face.Children.Add(new TextBlock { Text = AvatarLetter.Text, Width = 44, Padding = new Thickness(0, 11, 0, 0), TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") });
         if (EssentialsPhoto.Visibility == Visibility.Visible) face.Children.Add(new Ellipse { Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Fill = EssentialsPhoto.Fill });
         if (_client is not null)
         {
@@ -195,7 +195,7 @@ public partial class MainWindow
         }
         DockPanel.SetDock(face, Dock.Left); head.Children.Add(face);
         var who = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        who.Children.Add(new TextBlock { Text = EssentialsName.Text, FontSize = 15, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        who.Children.Add(new TextBlock { Text = EssentialsName.Text, FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         var state = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
         var stateDot = new Ellipse { Width = 7, Height = 7, Fill = EssentialsServerDot.Fill, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(stateDot, Dock.Left); state.Children.Add(stateDot);

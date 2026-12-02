@@ -60,9 +60,9 @@ public sealed partial class MainWindow
             {
                 MinWidth = 28, Height = 26, Padding = new Thickness(8, 0), CornerRadius = Ui.RadiusSmall,
                 Background = Ui.Raised, BorderBrush = Ui.TrackPill, BorderThickness = new Thickness(1),
-                Child = new TextBlock { Text = key, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Child = new TextBlock { Text = key, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             });
-        row.Children.Add(new TextBlock { Text = text, FontSize = 13.5, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5, 0, 0, 0), MaxWidth = 250 });
+        row.Children.Add(new TextBlock { Text = text, FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5, 0, 0, 0), MaxWidth = 250 });
         // VoiceOver reads the line as one: the keys, then what they do.
         Avalonia.Automation.AutomationProperties.SetName(row, string.Join(" ", keys) + L(" : ", ": ") + text);
         return row;

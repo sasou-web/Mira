@@ -87,7 +87,7 @@ public partial class MainWindow
         var icon = new Icon { Kind = "globe", Width = 18, Height = 18, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(icon, Dock.Left); line.Children.Add(icon);
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var title = new TextBlock { Text = L("Loin de chez toi", "Away from home") + " · " + away.Word, FontSize = 15, FontWeight = FontWeights.SemiBold };
+        var title = new TextBlock { Text = L("Loin de chez toi", "Away from home") + " · " + away.Word, FontSize = 16, FontWeight = FontWeights.SemiBold };
         if (away.Level == AwayLevel.Attention) title.Foreground = Palette.Get("Warning");
         words.Children.Add(title);
         words.Children.Add(new TextBlock { Text = AwayFromHome.Short(away.Level), Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(0, 3, 0, 0) });
@@ -349,7 +349,7 @@ public partial class MainWindow
     private StackPanel FamilyCard(string title, string about)
     {
         var body = new StackPanel();
-        var heading = new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeights.SemiBold };
+        var heading = new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeights.SemiBold };
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level3);
         body.Children.Add(heading);
         body.Children.Add(new TextBlock { Text = about, Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(0, 4, 30, 0) });
@@ -385,7 +385,7 @@ public partial class MainWindow
     private DockPanel FamilyStep(int number, string text)
     {
         var line = new DockPanel { Margin = new Thickness(0, 16, 30, 0) };
-        var badge = new Squircle { Width = 22, Height = 22, CornerRadius = Palette.Card, Background = Palette.Get("LineStrong"), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = number.ToString(Lang.Culture), FontSize = 11.5, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+        var badge = new Squircle { Width = 22, Height = 22, CornerRadius = Palette.Card, Background = Palette.Get("LineStrong"), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = number.ToString(Lang.Culture), FontSize = 11, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
         DockPanel.SetDock(badge, Dock.Left); line.Children.Add(badge);
         line.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
         return line;

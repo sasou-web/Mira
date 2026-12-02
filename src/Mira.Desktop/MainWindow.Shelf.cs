@@ -385,8 +385,8 @@ public partial class MainWindow
             DockPanel.SetDock(down, Dock.Right); DockPanel.SetDock(up, Dock.Right);
             row.Children.Add(down); row.Children.Add(up);
             var text = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = CollectionShelf.Number(place), FontSize = 15, FontWeight = FontWeights.Bold, Foreground = Palette.Get("Muted"), Width = 40 });
-            text.Children.Add(new TextBlock { Text = title.DisplayTitle, FontSize = 15, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = CollectionShelf.Number(place), FontSize = 16, FontWeight = FontWeights.Bold, Foreground = Palette.Get("Muted"), Width = 40 });
+            text.Children.Add(new TextBlock { Text = title.DisplayTitle, FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock { Text = "   " + CollectionShelf.TitleLine(title), FontSize = 13, Foreground = Palette.Get("Muted") });
             row.Children.Add(new Squircle { Background = Palette.Get("Surface"), BorderBrush = Palette.Get("Line"), BorderThickness = new Thickness(1), CornerRadius = Palette.Control, Padding = new Thickness(16, 10, 10, 10), Child = text });
             ShelfCards.Children.Add(row);

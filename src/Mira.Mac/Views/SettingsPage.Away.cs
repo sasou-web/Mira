@@ -86,7 +86,7 @@ public sealed partial class SettingsPage
         friendsState.Text = L("Leur propre compte", "Their own account");
         friendsText.Text = L("Pour regarder ensemble ou chacun de son côté.", "To watch together or each on their own.");
         var tiles = new UniformGrid { Rows = 1, Margin = new Thickness(0, 0, -10, 0), Children = { family, friends, away } };
-        var label = new TextBlock { Text = L("Tes proches", "Your people"), FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(4, 14, 0, 0) };
+        var label = new TextBlock { Text = L("Tes proches", "Your people"), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(4, 14, 0, 0) };
         Avalonia.Automation.AutomationProperties.SetHeadingLevel(label, 2);
         var people = Ui.Column(10, label, tiles);
         void Show()
@@ -113,7 +113,7 @@ public sealed partial class SettingsPage
 
         static Border Tile(string icon, string title, string action, Action click, out TextBlock state, out TextBlock text, out Ellipse dot, out Button button)
         {
-            state = new TextBlock { FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            state = new TextBlock { FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             text = new TextBlock { FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) };
             dot = new Ellipse { Width = 7, Height = 7, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
             button = Ui.Action(action, null, "", click);

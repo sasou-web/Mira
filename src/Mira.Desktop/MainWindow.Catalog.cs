@@ -725,7 +725,7 @@ public partial class MainWindow
         HeroSynopsis.Visibility = roomy ? Visibility.Visible : Visibility.Collapsed;
         HeroSmallOverview.Visibility = roomy ? Visibility.Collapsed : Visibility.Visible;
         HeroCopy.Width = Math.Clamp(width * .47, 490, 710);
-        HeroTitle.FontSize = width > 1700 ? 62 : width > 1200 ? 53 : 43;
+        HeroTitle.FontSize = width > 1700 ? 62 : width > 1200 ? 53 : 44;
         ResizePosters();
         if (_miniPlayer) Dispatcher.BeginInvoke(KeepMiniInPlace, System.Windows.Threading.DispatcherPriority.Loaded);
     }

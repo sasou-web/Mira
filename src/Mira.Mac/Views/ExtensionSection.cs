@@ -39,7 +39,7 @@ public sealed class ExtensionSection
         DockPanel.SetDock(_install, Dock.Right); _install.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top; _install.Margin = new Thickness(18, 0, 0, 0);
         row.Children.Add(_install);
         row.Children.Add(Ui.Column(6,
-            new TextBlock { Text = L("Ton Jellyfin n’a pas l’extension Mira", "Your Jellyfin doesn’t have Mira’s extension"), FontSize = 14.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
+            new TextBlock { Text = L("Ton Jellyfin n’a pas l’extension Mira", "Your Jellyfin doesn’t have Mira’s extension"), FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
             new TextBlock { Text = About, FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap }));
         Section = section(null, [Ui.Column(14, row, _status)]);
         Section.IsVisible = false;

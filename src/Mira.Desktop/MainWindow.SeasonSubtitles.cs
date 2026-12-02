@@ -117,7 +117,7 @@ public partial class MainWindow
         var foot = new DockPanel { Margin = new Thickness(14, 10, 6, 4), LastChildFill = true };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(buttons, Dock.Right);
         buttons.Children.Add(cancel); buttons.Children.Add(go); foot.Children.Add(buttons);
-        var note = new TextBlock { Text = L("Tes autres appareils les proposent aussi.", "Your other devices offer them too."), FontSize = 12.5, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 12, 0) };
+        var note = new TextBlock { Text = L("Tes autres appareils les proposent aussi.", "Your other devices offer them too."), FontSize = 12, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 12, 0) };
         foot.Children.Add(note);
         root.Children.Add(foot);
         body.Child = root;
@@ -172,7 +172,7 @@ public partial class MainWindow
         right.Children.Add(new Border
         {
             BorderBrush = Palette.Get("LineStrong"), BorderThickness = new Thickness(1), CornerRadius = Palette.Small, Padding = new Thickness(6, 1, 6, 1), VerticalAlignment = VerticalAlignment.Center, ToolTip = PlayerText.Language(match.Guess.Language),
-            Child = new TextBlock { Text = SeasonSubtitles.Pill(match.Guess.Language), FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = Palette.Get("TextBody") }
+            Child = new TextBlock { Text = SeasonSubtitles.Pill(match.Guess.Language), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Palette.Get("TextBody") }
         });
         var file = new TextBlock { Text = match.File.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = match.File.Name, Foreground = Palette.Get(match.Episode is null ? "Warning" : "TextSecondary") };
         if (match.Episode is null)

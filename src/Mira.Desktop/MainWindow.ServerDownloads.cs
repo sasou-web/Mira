@@ -484,7 +484,7 @@ public partial class MainWindow
                 if (!ServerResults.Children.Contains(view) || view.Child is not StackPanel panel || panel.Children[0] is not SpreadRow head || head.Children.Count > 1 || OwnedTitles.Line(group, items, episodes) is not { } line) continue;
                 var content = new StackPanel { Orientation = Orientation.Horizontal };
                 content.Children.Add(new Icon { Kind = line.Owned ? "check" : "info", Width = 14, Height = 14, Margin = new Thickness(0, 0, 6, 0) });
-                content.Children.Add(new TextBlock { Text = line.Text, FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+                content.Children.Add(new TextBlock { Text = line.Text, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
                 content.Children.Add(new Icon { Kind = "next", Width = 12, Height = 12, Opacity = 0.7, Margin = new Thickness(6, 0, 0, 0) });
                 // The wash of the hover around it, its words where the line's are: at the right end, or under the name.
                 var button = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(-6, -2, -6, -2), Content = content, Foreground = Palette.Get(line.Owned ? "Warning" : "TextSecondary") };
@@ -513,10 +513,10 @@ public partial class MainWindow
         }
         if (group.Label.Length > 0)
         {
-            var episode = new Border { CornerRadius = Palette.Small, Background = Palette.Get("Raised"), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = group.Label, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") } };
+            var episode = new Border { CornerRadius = Palette.Small, Background = Palette.Get("Raised"), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = group.Label, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") } };
             DockPanel.SetDock(episode, Dock.Right); name.Children.Add(episode);
         }
-        name.Children.Add(SlidingText.Wrap(new TextBlock { Text = group.Title, FontSize = 15.5, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = group.Title }));
+        name.Children.Add(SlidingText.Wrap(new TextBlock { Text = group.Title, FontSize = 16, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = group.Title }));
         var head = new SpreadRow { MinHeight = 22 };
         head.Children.Add(name);
         panel.Children.Add(head);
@@ -529,7 +529,7 @@ public partial class MainWindow
             var more = Count(group.Others.Count, "autre version", "autres versions", "other version", "other versions");
             var chevron = new Icon { Kind = "down", Width = 13, Height = 13, Margin = new Thickness(5, 0, 0, 0) };
             var content = new StackPanel { Orientation = Orientation.Horizontal };
-            content.Children.Add(new TextBlock { Text = "+" + group.Others.Count.ToString(Lang.Culture), FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = "+" + group.Others.Count.ToString(Lang.Culture), FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             content.Children.Add(chevron);
             string Closed() => L($"{more} de {group.Title}", $"{more} of {group.Title}");
             toggle = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(7, 5, 7, 5), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Content = content, Foreground = Palette.Get("TextBody"), ToolTip = more };
@@ -573,9 +573,9 @@ public partial class MainWindow
         quality.Children.Add(new TextBlock { Text = ReleaseRanking.QualityLine(entry.Release) is { Length: > 0 } line ? line : L("Qualité non précisée", "Quality not given"), FontSize = 14, FontWeight = best ? FontWeights.Bold : FontWeights.SemiBold, Foreground = Palette.Get(best ? "Text" : "TextBody"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
         text.Children.Add(quality);
         var facts = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
-        var said = new TextBlock { Text = RemoteLines.Hit(hit), FontSize = 12.5, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+        var said = new TextBlock { Text = RemoteLines.Hit(hit), FontSize = 12, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(said, Dock.Left); facts.Children.Add(said);
-        facts.Children.Add(new TextBlock { Text = hit.Name, FontSize = 11.5, Foreground = Palette.Get("Faint"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = hit.Name });
+        facts.Children.Add(new TextBlock { Text = hit.Name, FontSize = 11, Foreground = Palette.Get("Faint"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = hit.Name });
         text.Children.Add(facts);
         if (ReleaseRanking.Warning(entry) is { Length: > 0 } caution)
             text.Children.Add(new TextBlock { Text = caution, FontSize = 12, Foreground = Palette.Get("WarningText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });

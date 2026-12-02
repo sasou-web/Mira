@@ -48,9 +48,9 @@ public sealed partial class DownloadsPage : Page
     private readonly Ellipse _pillDot = new() { Width = 8, Height = 8, Fill = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
     // Beside the pill: the PC that downloads, and what is left on its media disks (sent by its Mira, never elsewhere).
     private readonly StackPanel _place;
-    private readonly TextBlock _placeName = new() { FontSize = 13.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _placeName = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _freeRule = new() { Width = 1, Height = 14, Background = Line, Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _freeText = new() { FontSize = 13.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _freeText = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBox _query = new() { Watermark = L("Un film, une série, un anime…", "A movie, a show, an anime…"), MaxLength = 200 };
     // Its width kept while it says « Searching… »: the field beside it never narrows.
     private readonly Button _search = new() { Content = L("Chercher", "Search"), Classes = { "primary" }, Padding = new Thickness(20, 12), MinWidth = 136, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), IsEnabled = false };
@@ -60,14 +60,14 @@ public sealed partial class DownloadsPage : Page
     private readonly Border _magnetPanel;
     private readonly TextBox _magnet = new() { Watermark = "magnet:?xt=urn:btih:…", FontSize = 14, Padding = new Thickness(12, 9) };
     private readonly Button _magnetSend = new() { Content = L("Voir le contenu", "See what’s inside"), Classes = { "primary" }, Padding = new Thickness(18, 9), Margin = new Thickness(10, 0, 0, 0) };
-    private readonly TextBlock _magnetError = new() { FontSize = 12.5, Foreground = WarningText, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), IsVisible = false };
-    private readonly TextBlock _searchStatus = new() { FontSize = 13.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 14) };
+    private readonly TextBlock _magnetError = new() { FontSize = 12, Foreground = WarningText, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), IsVisible = false };
+    private readonly TextBlock _searchStatus = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 14) };
     private readonly StackPanel _results = new() { Margin = new Thickness(0, 0, 0, 40) };
     private readonly ScrollViewer _resultsScroll;
     // —— At rest: the queue in columns, the series followed, the titles placed ——
     private readonly ScrollViewer _restScroll;
     private readonly Control _resultsEmpty;
-    private readonly TextBlock _summary = new() { FontSize = 13.5, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 0, 2) };
+    private readonly TextBlock _summary = new() { FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 0, 2) };
     private readonly StackPanel _queue = new(), _follows = new();
     private readonly Control _queueEmpty;
     private readonly Grid _columns = new() { ColumnDefinitions = new ColumnDefinitions("*,40,404"), RowDefinitions = new RowDefinitions("Auto,Auto"), Margin = new Thickness(0, 32, 0, 0) };
@@ -79,7 +79,7 @@ public sealed partial class DownloadsPage : Page
     private readonly Grid _searchView = new() { ColumnDefinitions = new ColumnDefinitions("*,36,428"), RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(0, 22, 0, 0), IsVisible = false };
     private readonly DockPanel _resultsColumn = new();
     private readonly ScrollViewer _queueScroll;
-    private readonly TextBlock _sideSummary = new() { FontSize = 13.5, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 0, 2), TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _sideSummary = new() { FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 0, 2), TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _sideTitle = Title18(L("Sur le PC serveur", "On the server PC"));
     private readonly StackPanel _queueCompact = new(), _followsCompact = new();
     private readonly TextBlock _queueCompactEmpty = new() { Text = L("Rien en cours.", "Nothing in progress."), FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(13, 12) };
@@ -92,7 +92,7 @@ public sealed partial class DownloadsPage : Page
     private readonly Border _searchRule = new() { Width = 1, Height = 24, Background = Ui.Raised2, Margin = new Thickness(14, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly Grid _problem = new() { Background = Ui.Black, IsVisible = false };
     private readonly Icon _problemIcon = new("server", 40) { Foreground = Ui.Faint, Margin = new Thickness(0, 0, 0, 16) };
-    private readonly TextBlock _problemTitle = new() { FontSize = 20, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly TextBlock _problemTitle = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly TextBlock _problemHint = new() { FontSize = 14, Foreground = Ui.Muted, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) };
     /// <summary>Jellyfin answered once: the page shows the PC, and a hiccup afterwards keeps it on screen.</summary>
     private bool _filled, _ready, _loading, _again, _searching;
@@ -132,15 +132,15 @@ public sealed partial class DownloadsPage : Page
     private MediaItem? _upgrade;
     private bool _upgradeStarted, _upgradeSent;
     private readonly Border _upgradeBanner;
-    private readonly TextBlock _upgradeTitle = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _upgradeTitle = new() { FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _upgradeLine = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
 
     private static TextBlock Count18() => new() { FontSize = 18, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(12, 0, 0, 0) };
-    private static TextBlock FoldCount() => new() { FontSize = 14.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(10, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+    private static TextBlock FoldCount() => new() { FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(10, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
     private static TextBlock FoldLine() => new() { FontSize = 13, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
     private static Icon Chevron() => new("next", 14) { Foreground = Ui.Faint, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private static TextBlock Title18(string text) => new() { Text = text, FontSize = 18, FontWeight = FontWeight.SemiBold };
-    private static TextBlock Caption(string text) => new() { Text = text, FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
+    private static TextBlock Caption(string text) => new() { Text = text, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
     private static Border Card(Control child, double padding = 5) => new() { Background = Surface, CornerRadius = Ui.RadiusPopover, Padding = new Thickness(padding), Child = child };
 
     public DownloadsPage(MainWindow shell, MediaItem? upgrade = null) : base(shell)
@@ -313,7 +313,7 @@ public sealed partial class DownloadsPage : Page
         var dock = new DockPanel();
         DockPanel.SetDock(chevron, Dock.Right); dock.Children.Add(chevron);
         var start = Ui.Row(0, new Icon(icon, 18) { Foreground = Ui.Faint, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center },
-            new TextBlock { Text = title, FontSize = 14.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, count);
+            new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, count);
         DockPanel.SetDock(start, Dock.Left); dock.Children.Add(start);
         dock.Children.Add(line);
         var button = new Button
@@ -342,7 +342,7 @@ public sealed partial class DownloadsPage : Page
         // During a search, the results on the left and the queue on the right whatever the width: only the queue thins.
         _searchView.ColumnDefinitions = new ColumnDefinitions($"*,{(side switch { 264 => 22, 296 => 28, _ => 36 })},{side}");
         DockPanel.SetDock(_sideTitle, narrow ? Dock.Top : Dock.Left);
-        _sideTitle.FontSize = narrow ? 17 : 18;
+        _sideTitle.FontSize = narrow ? 18 : 18;
         _sideSummary.Margin = new Thickness(narrow ? 0 : 12, narrow ? 1 : 0, 0, narrow ? 0 : 2);
         foreach (var (fold, line) in new[] { (_followsFold, _followsFoldLine), (_placedFold, _placedFoldLine) })
         {
@@ -625,7 +625,7 @@ public sealed partial class DownloadsPage : Page
 
     // —— The queue ——
 
-    private static TextBlock Cell(string text, double size = 13.5, IBrush? color = null, bool right = false, FontWeight weight = FontWeight.Normal) => new()
+    private static TextBlock Cell(string text, double size = 13, IBrush? color = null, bool right = false, FontWeight weight = FontWeight.Normal) => new()
     {
         Text = text, FontSize = size, Foreground = color ?? Body, FontWeight = weight, VerticalAlignment = VerticalAlignment.Center,
         TextAlignment = right ? TextAlignment.Right : TextAlignment.Left, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(18, 0, 0, 0), IsVisible = text.Length > 0
@@ -748,8 +748,8 @@ public sealed partial class DownloadsPage : Page
         grid.ColumnDefinitions.Add(new ColumnDefinition(90, GridUnitType.Pixel));
         grid.Children.Add(Thumb(line.PosterId, line.Episodic, 36, 54));
         var text = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(LineName(line, 15));
-        var quality = new TextBlock { Text = line.Quality.Length > 0 ? line.Quality : line.Full ?? "", FontSize = 12.5, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
+        text.Children.Add(LineName(line, 16));
+        var quality = new TextBlock { Text = line.Quality.Length > 0 ? line.Quality : line.Full ?? "", FontSize = 12, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
         if (line.Full is not null) ToolTip.SetTip(quality, line.Full);
         text.Children.Add(quality);
         Grid.SetColumn(text, 1); grid.Children.Add(text);
@@ -758,7 +758,7 @@ public sealed partial class DownloadsPage : Page
         {
             var failed = line.Download?.Status == "failed" || line.Request?.State == "failed" || line.Pick?.State == "failed";
             var done = line.Download?.Status is "completed" or "seeding";
-            var said = new TextBlock { FontSize = 13.5, Foreground = failed ? WarningText : Ui.TextSecondary, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
+            var said = new TextBlock { FontSize = 13, Foreground = failed ? WarningText : Ui.TextSecondary, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
             var row = new DockPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             var icon = new Icon(failed ? "warning" : done ? "check" : "clock", 16) { Foreground = failed ? Warning : done ? Success : Ui.Faint, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(icon, Dock.Left); row.Children.Add(icon); row.Children.Add(said);
@@ -771,7 +771,7 @@ public sealed partial class DownloadsPage : Page
             bar = new Border { Background = paused ? Ui.Faint : Accent, CornerRadius = new CornerRadius(2), RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative), RenderTransform = new ScaleTransform(Share(line.Download.Progress), 1) };
             var track = new Border { Height = 4, Margin = new Thickness(18, 0, 0, 0), Background = Line, CornerRadius = new CornerRadius(2), ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center, Child = bar };
             Grid.SetColumn(track, 2); grid.Children.Add(track);
-            var cells = new[] { Cell("", 15, Ui.Ink, right: true, FontWeight.Bold), Cell(""), Cell("", right: true), Cell("", right: true), Cell("", right: true) };
+            var cells = new[] { Cell("", 16, Ui.Ink, right: true, FontWeight.Bold), Cell(""), Cell("", right: true), Cell("", right: true), Cell("", right: true) };
             cells[0].Tag = "keep";
             for (var i = 0; i < cells.Length; i++) { Grid.SetColumn(cells[i], 3 + i); grid.Children.Add(cells[i]); }
             if (paused) cells[2].Foreground = Ui.Muted;
@@ -804,7 +804,7 @@ public sealed partial class DownloadsPage : Page
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(thin ? "30,*,Auto" : "36,*,Auto") };
         grid.Children.Add(thin ? Thumb(line.PosterId, line.Episodic, 30, 45) : Thumb(line.PosterId, line.Episodic, 36, 54));
         var text = new StackPanel { Margin = new Thickness(thin ? 11 : 13, 0, thin ? 2 : 6, 0), VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(LineName(line, thin ? 13.5 : 14));
+        text.Children.Add(LineName(line, thin ? 13 : 14));
         Border? bar = null;
         if (withBar)
         {
@@ -840,12 +840,12 @@ public sealed partial class DownloadsPage : Page
         var thumb = Thumb(follow.SeriesId, true, 32, 48); thumb.HorizontalAlignment = HorizontalAlignment.Left;
         grid.Children.Add(thumb);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-        var name = new TextBlock { FontSize = 14.5, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var name = new TextBlock { FontSize = 14, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
         name.Inlines!.Add(new Run(follow.Name));
         if (follow.Query is { Length: > 0 } query) name.Inlines.Add(new Run(L($"   cherchée sous « {query} »", $"   searched as “{query}”")) { FontSize = 12, FontWeight = FontWeight.Normal, Foreground = Ui.Faint });
         ToolTip.SetTip(name, follow.Name);
         text.Children.Add(SlidingText.Wrap(name));
-        var line = new TextBlock { FontSize = 12.5, Foreground = row.Warning ? WarningText : row.Live ? Body : Ui.Muted, FontWeight = row.Live ? FontWeight.SemiBold : FontWeight.Normal, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0), Tag = "keep" };
+        var line = new TextBlock { FontSize = 12, Foreground = row.Warning ? WarningText : row.Live ? Body : Ui.Muted, FontWeight = row.Live ? FontWeight.SemiBold : FontWeight.Normal, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0), Tag = "keep" };
         text.Children.Add(line);
         TextBlock[] texts;
         if (compact)
@@ -856,11 +856,11 @@ public sealed partial class DownloadsPage : Page
         }
         else
         {
-            var number = new TextBlock { FontSize = 13.5, FontWeight = FontWeight.SemiBold, Foreground = Body };
+            var number = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Body };
             var airs = new TextBlock { FontSize = 12, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, Tag = "keep" };
             var episode = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { number, airs } };
             Grid.SetColumn(episode, 2); grid.Children.Add(episode);
-            var search = new TextBlock { FontSize = 13.5, Foreground = Body, VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
+            var search = new TextBlock { FontSize = 13, Foreground = Body, VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
             Grid.SetColumn(search, 3); grid.Children.Add(search);
             texts = [line, number, airs, search];
         }
@@ -906,7 +906,7 @@ public sealed partial class DownloadsPage : Page
         edit.Children.Clear();
         var box = new TextBox { Text = follow.Query ?? follow.Name, Margin = new Thickness(0, 8, 0, 0), MaxLength = RemoteDownloads.MaxQuery };
         AutomationProperties.SetName(box, L("Nom cherché", "Search name"));
-        edit.Children.Add(new TextBlock { Text = L("Le nom sous lequel ses épisodes sortent, par exemple son nom japonais. Vide : son nom dans Jellyfin.", "The name its episodes come out under, its Japanese name for example. Empty: its name in Jellyfin."), FontSize = 12.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+        edit.Children.Add(new TextBlock { Text = L("Le nom sous lequel ses épisodes sortent, par exemple son nom japonais. Vide : son nom dans Jellyfin.", "The name its episodes come out under, its Japanese name for example. Empty: its name in Jellyfin."), FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
         edit.Children.Add(box);
         void Save()
         {
@@ -1152,7 +1152,7 @@ public sealed partial class DownloadsPage : Page
                     Classes = { "quiet" }, Padding = new Thickness(6, 2), Margin = new Thickness(-6, -2), VerticalAlignment = VerticalAlignment.Center,
                     Foreground = line.Owned ? Warning : Secondary,
                     Content = Ui.Row(6, new Icon(line.Owned ? "check" : "info", 14) { VerticalAlignment = VerticalAlignment.Center },
-                        new TextBlock { Text = line.Text, FontSize = 12.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
+                        new TextBlock { Text = line.Text, FontSize = 12, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
                         new Icon("next", 12) { Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center }),
                 };
                 AutomationProperties.SetName(button, L($"{line.Text} : ouvrir « {group.Title} »", $"{line.Text}: open “{group.Title}”"));
@@ -1183,11 +1183,11 @@ public sealed partial class DownloadsPage : Page
             var episode = new Border
             {
                 CornerRadius = Ui.RadiusSmall, Background = Ui.Raised, Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock { Text = group.Label, FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = Secondary }
+                Child = new TextBlock { Text = group.Label, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Secondary }
             };
             DockPanel.SetDock(episode, Dock.Right); name.Children.Add(episode);
         }
-        var title = new TextBlock { Text = group.Title, FontSize = 15.5, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { Text = group.Title, FontSize = 16, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         ToolTip.SetTip(title, group.Title);
         name.Children.Add(SlidingText.Wrap(title));
         var head = new SpreadRow { MinHeight = 22 };
@@ -1205,7 +1205,7 @@ public sealed partial class DownloadsPage : Page
             var button = new Button
             {
                 Classes = { "quiet" }, Padding = new Thickness(7, 5), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Secondary,
-                Content = Ui.Row(5, new TextBlock { Text = "+" + group.Others.Count.ToString(Lang.Culture), FontSize = 12.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, chevron),
+                Content = Ui.Row(5, new TextBlock { Text = "+" + group.Others.Count.ToString(Lang.Culture), FontSize = 12, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, chevron),
             };
             ToolTip.SetTip(button, more);
             AutomationProperties.SetName(button, Closed());
@@ -1252,9 +1252,9 @@ public sealed partial class DownloadsPage : Page
         quality.Children.Add(shown);
         text.Children.Add(quality);
         var facts = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
-        var said = new TextBlock { Text = RemoteLines.Hit(hit), FontSize = 12.5, Foreground = Secondary, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+        var said = new TextBlock { Text = RemoteLines.Hit(hit), FontSize = 12, Foreground = Secondary, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(said, Dock.Left); facts.Children.Add(said);
-        var name = new TextBlock { Text = hit.Name, FontSize = 11.5, Foreground = Ui.Faint, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var name = new TextBlock { Text = hit.Name, FontSize = 11, Foreground = Ui.Faint, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         ToolTip.SetTip(name, hit.Name);
         facts.Children.Add(name);
         text.Children.Add(facts);

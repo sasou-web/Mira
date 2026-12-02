@@ -115,7 +115,7 @@ public partial class MainWindow
         var poster = new Image { Width = 56, Height = 84, Stretch = Stretch.UniformToFill };
         var frame = new Border { Width = 56, Height = 84, CornerRadius = Palette.Small, Background = Palette.Get("Raised2"), ClipToBounds = true, Child = poster, VerticalAlignment = VerticalAlignment.Top };
         var text = new StackPanel { Margin = new Thickness(14, 0, 0, 0) };
-        text.Children.Add(new TextBlock { Text = match.Name, FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(new TextBlock { Text = match.Name, FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
         if (TitleIdentity.Line(match) is { Length: > 0 } line) text.Children.Add(new TextBlock { Text = line, FontSize = 12, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 3, 0, 0) });
         if (match.Overview is { } overview) text.Children.Add(new TextBlock { Text = OverviewText.Plain(overview, flat: true), FontSize = 12, FontWeight = FontWeights.Normal, Foreground = Palette.Get("TextBody"), TextWrapping = TextWrapping.Wrap, MaxHeight = 38, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 5, 0, 0) });
         var content = new DockPanel();

@@ -17,7 +17,7 @@ public sealed class TailnetSection
 {
     private readonly BuiltInTailscale _tailscale;
     private readonly Mira.Core.PlayerSettings _settings;
-    private readonly TextBlock _state = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _state = new() { FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _way = Note("");
     private readonly TextBlock _said = Note("");
     private readonly TextBlock _outage = Note(TailnetText.Outage);

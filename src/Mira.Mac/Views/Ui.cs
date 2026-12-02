@@ -340,7 +340,7 @@ public static class Cards
         var caption = Ui.Column(2,
             // Two lines at most, the year and kind right under them; the box keeps two lines' room, so the cards of a grid
             // stay in line without leaving a one-line title's details a line below (as on Windows, 2026-11-14).
-            new TextBlock { Text = number is null ? item.DisplayTitle : $"{number}  {item.DisplayTitle}", FontSize = 15, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 2, LineHeight = 21, MaxHeight = 42 },
+            new TextBlock { Text = number is null ? item.DisplayTitle : $"{number}  {item.DisplayTitle}", FontSize = 16, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 2, LineHeight = 22, MaxHeight = 44 },
             new TextBlock { Text = line ?? (item.Shelf is { } shelf ? CollectionShelf.CardLine(shelf.Count) : Caption(item)), FontSize = 12, Margin = new Thickness(0, 5, 0, 0), Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 });
         // Windows' card (MediaCard): the title in 15 ExtraBold on two lines of 21, the details in 12, 7 below it.
         caption.Height = 42 + 2 + 5 + 17;
@@ -366,7 +366,7 @@ public static class Cards
     {
         Background = Ui.Accent, CornerRadius = Ui.RadiusSmall, BoxShadow = BadgeShadow, Padding = new Thickness(8, 4), Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
-        Child = new TextBlock { Text = L("À SUIVRE", "UP NEXT"), FontSize = 10.5, FontWeight = FontWeight.ExtraBold, Foreground = Ui.OnAccent }
+        Child = new TextBlock { Text = L("À SUIVRE", "UP NEXT"), FontSize = 11, FontWeight = FontWeight.ExtraBold, Foreground = Ui.OnAccent }
     };
     private static Control PlayDisc() => new Border
     {
@@ -387,8 +387,8 @@ public static class Cards
         var art = new Border { CornerRadius = Ui.RadiusCard, ClipToBounds = true, Child = frame, Background = Ui.Raised };
         var line = item.Type == "Episode" ? $"{EpisodeCode(item)} — {item.Name}" : item.Resumable ? Ui.Remaining(item) : Caption(item);
         var caption = Ui.Column(2,
-            new TextBlock { Text = item.DisplayTitle, FontSize = 14.5, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 },
-            new TextBlock { Text = line, FontSize = 12.5, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 });
+            new TextBlock { Text = item.DisplayTitle, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 },
+            new TextBlock { Text = line, FontSize = 12, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 });
         var body = new StackPanel { Spacing = 10, Width = width };
         body.Children.Add(art); body.Children.Add(caption);
         var button = new Button { Content = body, Classes = { "card" } };
@@ -453,9 +453,9 @@ public static class Cards
         };
         var body = new StackPanel { Spacing = 10, Width = size < 88 ? 104 : 112 };
         body.Children.Add(circle);
-        body.Children.Add(new TextBlock { Text = person.Name, FontSize = 13.5, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
+        body.Children.Add(new TextBlock { Text = person.Name, FontSize = 13, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
         if (role?.Trim() is { Length: > 0 } part)
-            body.Children.Add(new TextBlock { Text = part, FontSize = 12.5, FontWeight = FontWeight.Normal, Foreground = Ui.Muted, TextAlignment = TextAlignment.Center, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, -8, 0, 0) });
+            body.Children.Add(new TextBlock { Text = part, FontSize = 12, FontWeight = FontWeight.Normal, Foreground = Ui.Muted, TextAlignment = TextAlignment.Center, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, -8, 0, 0) });
         var button = new Button { Content = body, Classes = { "card" } };
         Hover(button, ring, [face]);
         button.Click += (_, _) => open(person);
@@ -524,7 +524,7 @@ public static class Cards
     {
         Background = Ui.Accent, CornerRadius = Ui.RadiusCard, BoxShadow = BadgeShadow, MinWidth = 24, Height = 24, Padding = new Thickness(7, 0), Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-        Child = new TextBlock { Text = count, FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = Ui.OnAccent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+        Child = new TextBlock { Text = count, FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Ui.OnAccent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
     };
     private static readonly ITransform Lifted = Avalonia.Media.Transformation.TransformOperations.Parse("scale(1.025)"), Resting = Avalonia.Media.Transformation.TransformOperations.Parse("scale(1)");
     /// <summary>The light ring of a card under the pointer, as on Windows (MediaCard, PersonCard), inside its rounded frame.</summary>

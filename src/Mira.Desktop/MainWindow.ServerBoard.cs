@@ -82,7 +82,7 @@ public partial class MainWindow
         // The summary beside the title, cut short; under it in the thinner column.
         DockPanel.SetDock(ServerSideTitle, narrow ? Dock.Top : Dock.Left);
         ServerSideSummary.Margin = new Thickness(narrow ? 0 : 12, narrow ? 1 : 0, 0, narrow ? 0 : 2);
-        ServerSideTitle.FontSize = narrow ? 17 : 18;
+        ServerSideTitle.FontSize = narrow ? 18 : 18;
         foreach (var (fold, line) in new[] { (ServerFollowsFold, ServerFollowsFoldLine), (ServerPlacedFold, ServerPlacedFoldLine) })
         {
             fold.Height = narrow ? 44 : 52; fold.Padding = new Thickness(narrow ? 14 : 18, 0, narrow ? 12 : 16, 0); fold.Margin = new Thickness(0, narrow ? 8 : 10, 0, 0);
@@ -313,7 +313,7 @@ public partial class MainWindow
 
     // ---- The queue -----------------------------------------------------------------------------------------
 
-    private static TextBlock Cell(string text, double size = 13.5, string color = "TextBody", bool right = false, FontWeight? weight = null) => new()
+    private static TextBlock Cell(string text, double size = 13, string color = "TextBody", bool right = false, FontWeight? weight = null) => new()
     {
         Text = text, FontSize = size, Foreground = Palette.Get(color), FontWeight = weight ?? FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center,
         TextAlignment = right ? TextAlignment.Right : TextAlignment.Left, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(18, 0, 0, 0),
@@ -433,8 +433,8 @@ public partial class MainWindow
         Column(new GridLength(90));
         grid.Children.Add(Thumb(line.PosterId, line.Episodic, 36, 54));
         var text = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(LineName(line, 15));
-        text.Children.Add(new TextBlock { Text = line.Quality.Length > 0 ? line.Quality : line.Full ?? "", FontSize = 12.5, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0), ToolTip = line.Full });
+        text.Children.Add(LineName(line, 16));
+        text.Children.Add(new TextBlock { Text = line.Quality.Length > 0 ? line.Quality : line.Full ?? "", FontSize = 12, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0), ToolTip = line.Full });
         Grid.SetColumn(text, 1); grid.Children.Add(text);
         TextBlock[] texts; ScaleTransform? bar = null;
         if (waits)
@@ -443,7 +443,7 @@ public partial class MainWindow
             var done = line.Download?.Status is "completed" or "seeding";
             var row = new DockPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             row.Children.Add(new Icon { Kind = failed ? "warning" : done ? "check" : "clock", Width = 16, Height = 16, Foreground = Palette.Get(failed ? "Warning" : done ? "Success" : "Faint"), Margin = new Thickness(0, 0, 9, 0) });
-            var said = new TextBlock { FontSize = 13.5, Foreground = Palette.Get(failed ? "WarningText" : "TextSecondary"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
+            var said = new TextBlock { FontSize = 13, Foreground = Palette.Get(failed ? "WarningText" : "TextSecondary"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
             row.Children.Add(said);
             Grid.SetColumn(row, 2); Grid.SetColumnSpan(row, 6); grid.Children.Add(row);
             texts = [said];
@@ -458,7 +458,7 @@ public partial class MainWindow
                 Child = new Border { Background = Palette.Get(paused ? "Faint" : "Accent"), CornerRadius = new CornerRadius(2), RenderTransformOrigin = new Point(0, 0.5), RenderTransform = bar }
             };
             Grid.SetColumn(track, 2); grid.Children.Add(track);
-            var cells = new[] { Cell("", 15, "Text", right: true, FontWeights.Bold), Cell(""), Cell("", right: true), Cell("", right: true), Cell("", right: true) };
+            var cells = new[] { Cell("", 16, "Text", right: true, FontWeights.Bold), Cell(""), Cell("", right: true), Cell("", right: true), Cell("", right: true) };
             cells[0].Tag = "keep";
             var at = new[] { 3, 4, 5, 6, 7 };
             for (var i = 0; i < cells.Length; i++) { Grid.SetColumn(cells[i], at[i]); grid.Children.Add(cells[i]); }
@@ -495,7 +495,7 @@ public partial class MainWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.Children.Add(thin ? Thumb(line.PosterId, line.Episodic, 30, 45) : Thumb(line.PosterId, line.Episodic, 36, 54));
         var text = new StackPanel { Margin = new Thickness(thin ? 11 : 13, 0, thin ? 2 : 6, 0), VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(LineName(line, thin ? 13.5 : 14));
+        text.Children.Add(LineName(line, thin ? 13 : 14));
         ScaleTransform? bar = null;
         if (withBar)
         {
@@ -539,11 +539,11 @@ public partial class MainWindow
         var thumb = Thumb(follow.SeriesId, true, 32, 48); thumb.HorizontalAlignment = HorizontalAlignment.Left;
         grid.Children.Add(thumb);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-        var name = new TextBlock { FontSize = 14.5, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var name = new TextBlock { FontSize = 14, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
         name.Inlines.Add(new Run(follow.Name));
         if (follow.Query is { Length: > 0 } query) name.Inlines.Add(new Run(L($"   cherchée sous « {query} »", $"   searched as “{query}”")) { FontSize = 12, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Faint") });
         text.Children.Add(SlidingText.Wrap(name));
-        var line = new TextBlock { FontSize = 12.5, Foreground = Palette.Get(row.Warning ? "WarningText" : row.Live ? "TextBody" : "Muted"), FontWeight = row.Live ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0), Tag = "keep" };
+        var line = new TextBlock { FontSize = 12, Foreground = Palette.Get(row.Warning ? "WarningText" : row.Live ? "TextBody" : "Muted"), FontWeight = row.Live ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0), Tag = "keep" };
         text.Children.Add(line);
         TextBlock[] texts;
         if (compact)
@@ -555,11 +555,11 @@ public partial class MainWindow
         else
         {
             var episode = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var number = new TextBlock { FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") };
+            var number = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") };
             var airs = new TextBlock { FontSize = 12, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Tag = "keep" };
             episode.Children.Add(number); episode.Children.Add(airs);
             Grid.SetColumn(episode, 2); grid.Children.Add(episode);
-            var search = new TextBlock { FontSize = 13.5, Foreground = Palette.Get("TextBody"), VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
+            var search = new TextBlock { FontSize = 13, Foreground = Palette.Get("TextBody"), VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
             Grid.SetColumn(search, 3); grid.Children.Add(search);
             texts = [line, number, airs, search];
         }

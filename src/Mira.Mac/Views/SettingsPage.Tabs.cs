@@ -60,9 +60,9 @@ public sealed partial class SettingsPage
     private readonly StackPanel _helpList = new() { Spacing = 2 };
     private readonly ScrollViewer _tabScroll = new();
     private readonly ContentControl _tabBody = new();
-    private readonly TextBlock _tabTitle = new() { FontSize = 26, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _tabTitle = new() { FontSize = 24, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _tabAbout = new() { FontSize = 14, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
-    private readonly TextBox _search = new() { FontSize = 13.5, Padding = new Thickness(9, 10, 12, 10) };
+    private readonly TextBox _search = new() { FontSize = 13, Padding = new Thickness(9, 10, 12, 10) };
     private readonly Button _toSettings = new(), _toHelp = new();
     /// <summary>Réglages | Aide: its pill slides from one to the other (<see cref="Segmented"/>).</summary>
     private readonly Segmented _turn;
@@ -139,7 +139,7 @@ public sealed partial class SettingsPage
         {
             button.Tag = words;
             button.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { new Icon(glyph, 16) { Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = words, VerticalAlignment = VerticalAlignment.Center } } }; button.HorizontalAlignment = HorizontalAlignment.Stretch; button.HorizontalContentAlignment = HorizontalAlignment.Center;
-            button.Padding = new Thickness(10, 7); button.FontSize = 13.5; button.FontWeight = FontWeight.SemiBold; button.CornerRadius = new CornerRadius(9);
+            button.Padding = new Thickness(10, 7); button.FontSize = 13; button.FontWeight = FontWeight.SemiBold; button.CornerRadius = new CornerRadius(9);
             button.BorderThickness = new Thickness(1);
         }
         _toSettings.Click += (_, _) => { if (HelpTopic is not null) ShowSettingsSide(); };
@@ -229,7 +229,7 @@ public sealed partial class SettingsPage
     private static Button NavButton(string title, string icon, bool outside)
     {
         var row = new DockPanel();
-        var count = new Border { Background = Ui.Raised2, CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1, 7, 2), VerticalAlignment = VerticalAlignment.Center, IsVisible = false, Child = new TextBlock { FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = Ui.TextTertiary } };
+        var count = new Border { Background = Ui.Raised2, CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1, 7, 2), VerticalAlignment = VerticalAlignment.Center, IsVisible = false, Child = new TextBlock { FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.TextTertiary } };
         DockPanel.SetDock(count, Dock.Right); row.Children.Add(count);
         if (outside) { var arrow = new Icon("external", 14) { VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(arrow, Dock.Right); row.Children.Add(arrow); }
         var glyph = new Icon(icon, 18) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
@@ -265,7 +265,7 @@ public sealed partial class SettingsPage
     /// <summary>A key as a cap (« ⌘F », « Esc »): ⌘ drawn by Mira, centred on the letter's height beside it.</summary>
     private static Border Keycap(string text)
     {
-        var label = new TextBlock { Text = text.TrimStart('⌘'), FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = text.TrimStart('⌘'), FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
         Control content = label;
         if (text.StartsWith('⌘'))
         {
@@ -477,7 +477,7 @@ public sealed partial class SettingsPage
             ShowCount(_tabButtons[key], count);
             if (count == 0) continue;
             total += count;
-            var crumb = new TextBlock { Text = title.ToUpper(Lang.Culture), FontSize = 11.5, FontWeight = FontWeight.Bold, LetterSpacing = 0.6, Foreground = Ui.Faint, Margin = new Thickness(4, _results.Children.Count == 0 ? 0 : 18, 0, 0) };
+            var crumb = new TextBlock { Text = title.ToUpper(Lang.Culture), FontSize = 11, FontWeight = FontWeight.Bold, LetterSpacing = 0.6, Foreground = Ui.Faint, Margin = new Thickness(4, _results.Children.Count == 0 ? 0 : 18, 0, 0) };
             _results.Children.Add(crumb);
             _results.Children.Add(tab);
         }

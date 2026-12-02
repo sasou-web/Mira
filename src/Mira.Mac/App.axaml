@@ -59,7 +59,7 @@
       <Setter Property="Foreground" Value="{StaticResource Ink}"/>
     </Style>
     <Style Selector="TextBlock.h1"><Setter Property="FontSize" Value="44"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
-    <Style Selector="TextBlock.h2"><Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="Bold"/></Style>
+    <Style Selector="TextBlock.h2"><Setter Property="FontSize" Value="24"/><Setter Property="FontWeight" Value="Bold"/></Style>
     <Style Selector="TextBlock.h3"><Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
     <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{StaticResource Muted}"/></Style>
     <Style Selector="TextBlock.faint"><Setter Property="Foreground" Value="{StaticResource Faint}"/></Style>
@@ -128,10 +128,10 @@
     <Style Selector="Button.chip.season:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#14FFFFFF"/></Style>
     <Style Selector="Button.chip.season:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#24FFFFFF"/></Style>
     <Style Selector="Button.bare:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.bare:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
-    <Style Selector="Button.link"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="FontWeight" Value="Normal"/><Setter Property="FontSize" Value="15"/></Style>
+    <Style Selector="Button.link"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="FontWeight" Value="Normal"/><Setter Property="FontSize" Value="16"/></Style>
     <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/><Setter Property="TextBlock.TextDecorations" Value="Underline"/></Style>
     <!-- A season's counter over its episodes, which also marks it (maquette B, 2026-11-18): no card, grey at rest, white under the pointer and the keyboard. -->
-    <Style Selector="Button.counter"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="FontWeight" Value="Normal"/><Setter Property="FontSize" Value="15"/><Setter Property="Foreground" Value="{StaticResource Muted}"/></Style>
+    <Style Selector="Button.counter"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="FontWeight" Value="Normal"/><Setter Property="FontSize" Value="16"/><Setter Property="Foreground" Value="{StaticResource Muted}"/></Style>
     <Style Selector="Button.counter /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Foreground" Value="{StaticResource Muted}"/></Style>
     <Style Selector="Button.counter:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.counter:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.counter:focus-visible /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{StaticResource Ink}"/></Style>
     <Style Selector="Button.counter:disabled /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>

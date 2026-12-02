@@ -24,12 +24,12 @@ public sealed class FamilyView : UserControl
     // —— Joining ——
     private readonly TextBlock _joinHeading = Ui.Heading("", 24, 1, FontWeight.Bold);
     private readonly Icon _sourceIcon = new("link", 16) { Foreground = Ui.Success, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 10, 0) };
-    private readonly TextBlock _sourceTitle = new() { FontSize = 13.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _sourceNote = new() { FontSize = 12.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) };
+    private readonly TextBlock _sourceTitle = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _sourceNote = new() { FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) };
     private readonly TextBox _password = new() { PasswordChar = '•', RevealPassword = false };
     private readonly Button _eye;
     private readonly TextBlock _caps = new() { Text = L("Verr. Maj est activé", "Caps Lock is on"), FontSize = 12, Foreground = Ui.Warning, IsVisible = false };
-    private readonly TextBlock _joinError = new() { Foreground = Ui.Danger, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _joinError = new() { Foreground = Ui.Danger, FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _join;
     private readonly TextBlock _joinText = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _ownAccount;
@@ -39,7 +39,7 @@ public sealed class FamilyView : UserControl
     // —— The hall ——
     private readonly TextBlock _hallHome = new() { FontSize = 14, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 1, 0, 0) };
     private readonly WrapPanel _tiles = new() { HorizontalAlignment = HorizontalAlignment.Center };
-    private readonly TextBlock _hallStatus = new() { FontSize = 13.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 560, Margin = new Thickness(0, 26, 0, 0), IsVisible = false };
+    private readonly TextBlock _hallStatus = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 560, Margin = new Thickness(0, 26, 0, 0), IsVisible = false };
     private readonly Button _retry;
     private readonly Control _hallPage;
 
@@ -48,16 +48,16 @@ public sealed class FamilyView : UserControl
     private readonly TextBlock _pinHeading = Ui.Heading("", 28, 1, FontWeight.Bold);
     private readonly StackPanel _pinBoxes = new() { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, IsHitTestVisible = false };
     private readonly TextBox _pin = new() { MaxLength = 4, Opacity = 0, Width = 1, Height = 1 };
-    private readonly TextBlock _pinError = new() { Foreground = Ui.Danger, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, IsVisible = false };
+    private readonly TextBlock _pinError = new() { Foreground = Ui.Danger, FontSize = 13, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, IsVisible = false };
     private readonly TextBlock _pinForgot = new() { FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly Control _pinPage;
 
     // —— A friend's invite (maquette A « Le lien ») ——
     private readonly TextBlock _friendHeading = Ui.Heading("", 24, 1, FontWeight.Bold);
     private readonly TextBlock _friendLine = new() { FontSize = 14, LineHeight = 21, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _friendSeen = new() { FontSize = 12.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _friendSeen = new() { FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
     private readonly Border _friendPrivacy;
-    private readonly TextBlock _friendError = new() { Foreground = Ui.Danger, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _friendError = new() { Foreground = Ui.Danger, FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _friendStart, _friendNotNow, _friendAddress;
     private readonly Control _friendPage;
 
@@ -108,7 +108,7 @@ public sealed class FamilyView : UserControl
         var card = Ui.Column(14, head, sourceBox,
             Ui.Column(7, new TextBlock { Text = HomeText.Password, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextTertiary, Margin = new Thickness(0, 6, 0, 0) }, _password),
             _caps, _joinError, _join, _ownAccount,
-            Ui.Text(HomeText.Next, 12.5, color: Ui.Faint));
+            Ui.Text(HomeText.Next, 12, color: Ui.Faint));
         card.Width = 420;
         _joinPage = Centered(new Border { Child = card, Padding = new Thickness(36, 32), CornerRadius = new CornerRadius(18), Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1) });
 
@@ -130,7 +130,7 @@ public sealed class FamilyView : UserControl
             _pinBoxes.Children.Add(new Border
             {
                 Width = 54, Height = 62, CornerRadius = Ui.RadiusMenu, Background = Ui.Raised, BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1.5),
-                Child = new TextBlock { FontSize = 26, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Child = new TextBlock { FontSize = 24, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             });
         _pin.TextChanged += (_, _) => PinChanged();
         _pin.GotFocus += (_, _) => RenderPin(); _pin.LostFocus += (_, _) => RenderPin();
@@ -142,7 +142,7 @@ public sealed class FamilyView : UserControl
         var pinStack = new StackPanel
         {
             Width = 460,
-            Children = { _pinFace, _pinHeading, boxes, Ui.Text(HomeText.PinNote, 12.5, color: Ui.Faint), _pinError, pinFoot },
+            Children = { _pinFace, _pinHeading, boxes, Ui.Text(HomeText.PinNote, 12, color: Ui.Faint), _pinError, pinFoot },
         };
         foreach (var text in pinStack.Children.OfType<TextBlock>().Where(x => x != _pinHeading)) { text.TextAlignment = TextAlignment.Center; text.Margin = new Thickness(0, 14, 0, 0); }
         _pinPage = Centered(pinStack, card: false);
@@ -257,7 +257,7 @@ public sealed class FamilyView : UserControl
     private Button Tile(HomeProfile profile, bool current, Control face)
     {
         var ring = new Border { Width = 164, Height = 164, CornerRadius = new CornerRadius(42), BorderThickness = new Thickness(3), BorderBrush = Brushes.Transparent, Padding = new Thickness(4), Child = face };
-        var name = new TextBlock { Text = profile.Name, FontSize = 19, FontWeight = FontWeight.SemiBold, MaxWidth = 170, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center };
+        var name = new TextBlock { Text = profile.Name, FontSize = 18, FontWeight = FontWeight.SemiBold, MaxWidth = 170, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center };
         var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 7, Margin = new Thickness(0, 12, 0, 0), Children = { name } };
         if (profile.Pin) line.Children.Add(new Icon("lock", 15) { Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center });
         var here = new TextBlock { Text = current ? HomeText.ThisDevice : " ", FontSize = 12, Foreground = Ui.Faint, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };

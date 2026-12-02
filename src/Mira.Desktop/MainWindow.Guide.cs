@@ -106,7 +106,7 @@ public partial class MainWindow
             var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
             var dot = new Ellipse { Width = 6, Height = 6, Fill = Palette.Get("Text"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(3, 9, 11, 0) };
             DockPanel.SetDock(dot, Dock.Left); row.Children.Add(dot);
-            var text = new TextBlock { FontSize = 15, LineHeight = 22, TextWrapping = TextWrapping.Wrap, Foreground = Palette.Get("TextSecondary") };
+            var text = new TextBlock { FontSize = 16, LineHeight = 23, TextWrapping = TextWrapping.Wrap, Foreground = Palette.Get("TextSecondary") };
             text.Inlines.Add(new Run(line.Category + L(" : ", ": ")) { FontWeight = FontWeights.Bold, Foreground = Palette.Get("Text") });
             text.Inlines.Add(new Run(line.Text));
             row.Children.Add(text);
@@ -149,9 +149,9 @@ public partial class MainWindow
                 {
                     MinWidth = 30, Height = 28, CornerRadius = Palette.Small, Padding = new Thickness(9, 0, 9, 1), Margin = new Thickness(0, 0, 5, 0),
                     Background = Palette.Get("Raised2"), BorderBrush = Palette.Get("LineStrong"), BorderThickness = new Thickness(1),
-                    Child = new TextBlock { Text = key, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Text"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+                    Child = new TextBlock { Text = key, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Text"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
                 });
-            row.Children.Add(new TextBlock { Text = text, FontSize = 13.5, Foreground = Palette.Get("TextSecondary"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 0, 0, 0) });
+            row.Children.Add(new TextBlock { Text = text, FontSize = 13, Foreground = Palette.Get("TextSecondary"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 0, 0, 0) });
             System.Windows.Automation.AutomationProperties.SetName(row, string.Join(" + ", keys) + L(" : ", ": ") + text);
             GuideShortcuts.Children.Add(row);
         }
@@ -240,7 +240,7 @@ public partial class MainWindow
             var next = new Icon { Kind = "next", Width = 16, Height = 16, Foreground = Palette.Get("Faint"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
             DockPanel.SetDock(next, Dock.Right); row.Children.Add(next);
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeights.SemiBold });
+            text.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeights.SemiBold });
             text.Children.Add(new TextBlock { Text = about, Style = (Style)GuideStart.FindResource("SettingDescription"), Margin = new Thickness(0, 4, 0, 0) });
             row.Children.Add(text);
             var open = new Button { Content = row, Tag = tag, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(18, 16, 20, 16), Margin = new Thickness(0, 0, 0, 8), Background = Palette.Get("SheetRow"), FontWeight = FontWeights.Normal };
@@ -469,7 +469,7 @@ public partial class MainWindow
             {
                 PhoneSetup.Mark.Done => new Icon { Kind = "check", Width = 13, Height = 13, Foreground = Palette.Get("OnAccent") },
                 PhoneSetup.Mark.Note => new Ellipse { Width = 6, Height = 6, Fill = Palette.Get("Dim") },
-                _ => new TextBlock { Text = number.ToString(), FontSize = 11.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                _ => new TextBlock { Text = number.ToString(), FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             },
         };
         DockPanel.SetDock(badge, Dock.Left); row.Children.Add(badge);
@@ -488,7 +488,7 @@ public partial class MainWindow
             DockPanel.SetDock(button, Dock.Right); row.Children.Add(button);
         }
         var text = new StackPanel { Margin = new Thickness(0, 2, 0, 0) };
-        text.Children.Add(new TextBlock { Text = step.Title, FontSize = 13.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = Palette.Get(done ? "TextSecondary" : "Text") });
+        text.Children.Add(new TextBlock { Text = step.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = Palette.Get(done ? "TextSecondary" : "Text") });
         if (step.Text.Length > 0) text.Children.Add(new TextBlock { Text = step.Text, FontSize = 12, Foreground = Palette.Get("Faint"), TextWrapping = TextWrapping.Wrap, LineHeight = 18, Margin = new Thickness(0, 3, 0, 0) });
         row.Children.Add(text);
         return row;

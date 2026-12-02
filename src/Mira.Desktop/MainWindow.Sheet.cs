@@ -289,7 +289,7 @@ public partial class MainWindow
     {
         if (button.Content is not string label) return;
         var row = new DockPanel { LastChildFill = true };
-        var count = new Squircle { Background = Palette.Get("Raised2"), CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1, 7, 2), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, Child = new TextBlock { FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = Palette.Get("TextSecondary") } };
+        var count = new Squircle { Background = Palette.Get("Raised2"), CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1, 7, 2), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, Child = new TextBlock { FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Palette.Get("TextSecondary") } };
         DockPanel.SetDock(count, Dock.Right); row.Children.Add(count);
         if (outside) { var arrow = new Icon { Kind = "external", Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(arrow, Dock.Right); row.Children.Add(arrow); }
         var glyph = new Icon { Kind = icon, Width = 18, Height = 18, Margin = new Thickness(0, 0, 12, 0) }; DockPanel.SetDock(glyph, Dock.Left); row.Children.Add(glyph);
@@ -429,7 +429,7 @@ public partial class MainWindow
     private TextBlock SettingsCrumb(StackPanel panel, string title)
     {
         if (_settingsCrumbs.TryGetValue(panel, out var crumb)) { crumb.Text = title; return crumb; }
-        crumb = new TextBlock { Text = title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Faint"), Visibility = Visibility.Collapsed };
+        crumb = new TextBlock { Text = title, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Faint"), Visibility = Visibility.Collapsed };
         AutomationProperties.SetHeadingLevel(crumb, AutomationHeadingLevel.Level2);
         SettingsPage.Children.Insert(SettingsPage.Children.IndexOf(panel), crumb);
         _settingsCrumbs[panel] = crumb;

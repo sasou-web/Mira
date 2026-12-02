@@ -315,7 +315,7 @@ public sealed class FriendsSection
     {
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 4, 0, 0) };
         line.Children.Add(new Icon(icon, 14) { Foreground = ink, VerticalAlignment = VerticalAlignment.Center });
-        line.Children.Add(new TextBlock { Text = text, FontSize = 12.5, Foreground = ink, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        line.Children.Add(new TextBlock { Text = text, FontSize = 12, Foreground = ink, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
         Avalonia.Automation.AutomationProperties.SetLiveSetting(line, Avalonia.Automation.AutomationLiveSetting.Polite);
         return line;
     }
@@ -388,7 +388,7 @@ public sealed class FriendsSection
         var icon = new Icon("users", 15) { Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 9, 0) };
         DockPanel.SetDock(icon, Dock.Left);
         _party.Children.Add(copy); _party.Children.Add(icon);
-        _party.Children.Add(new TextBlock { Text = FriendReach.Party, FontSize = 12.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        _party.Children.Add(new TextBlock { Text = FriendReach.Party, FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
         _party.IsVisible = true;
     }
     // —— A friend's link (maquette A « Le lien ») ——
@@ -481,7 +481,7 @@ public sealed class FriendsSection
             var letter = new Border
             {
                 Width = 34, Height = 34, CornerRadius = new CornerRadius(9), Background = Ui.Raised2, Margin = new Thickness(0, 0, 12, 0),
-                Child = new TextBlock { Text = name[..1].ToUpper(Lang.Culture), FontSize = 15, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Child = new TextBlock { Text = name[..1].ToUpper(Lang.Culture), FontSize = 16, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
             var add = Ui.Action(FriendText.AddDevice, "plus", "quiet", () => _ = AddDeviceAsync(user));
             var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeight.SemiBold } } };
@@ -509,7 +509,7 @@ public sealed class FriendsSection
     {
         if (device.Waiting)
             return Line(Ui.Action(FriendText.LetIn, "check", "primary", () => _ = LetInAsync(device)),
-                new TextBlock { Text = FriendText.Knocking(device.Name), FontSize = 13.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Warning, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = FriendText.Knocking(device.Name), FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.Warning, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center },
                 Ui.Action(FriendText.Refuse, "close", "quiet", () => _ = RemoveAsync(device, refusing: true)));
         var seen = device.LastSeen is { } at ? " · " + FriendText.Seen(at, now) : "";
         return Line(Ui.Action(FriendText.RemoveDevice, "trash", "quiet", () => _ = RemoveAsync(device, refusing: false)),

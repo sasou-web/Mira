@@ -94,7 +94,7 @@ public partial class MainWindow
         var inside = holding?.Contains(collection.Id) == true;
         var tick = new Icon { Kind = "check", Width = 18, Height = 18, Foreground = Palette.Get("Text"), VerticalAlignment = VerticalAlignment.Center };
         var text = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = collection.Name, FontSize = 15, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = collection.Name, FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         var count = collection.ChildCount is int n and > 0 ? Lang.Count(n, "titre", "titres", "title", "titles") : L("Vide", "Empty");
         text.Children.Add(new TextBlock { Text = count, FontSize = 12, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 2, 0, 0) });
         var content = new DockPanel();

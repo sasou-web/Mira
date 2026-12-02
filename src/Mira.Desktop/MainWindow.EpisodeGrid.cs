@@ -106,16 +106,16 @@ public partial class MainWindow
         // The poster's light ring, under the pointer or the keyboard, the one to watch included: no frame of its own, so the two never look alike.
         Hover(button, picture, zoom, play, isNext);
         root.Children.Add(picture);
-        var title = new TextBlock { FontSize = 14.5, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 11, 0, 0) };
+        var title = new TextBlock { FontSize = 14, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 11, 0, 0) };
         if (EpisodeTiles.Number(episode) is { Length: > 0 } number) title.Inlines.Add(new Run(number + "  ") { FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Muted") });
         title.Inlines.Add(new Run(episode.Name));
         root.Children.Add(SlidingText.Wrap(title));
         long? size = _episodeSizes is { } sizes && sizes.TryGetValue(episode.Id, out var known) ? known : null;
-        var meta = new TextBlock { Text = EpisodeTiles.Meta(episode, EpisodeCalendar.Today(), size), FontSize = 12.5, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        var meta = new TextBlock { Text = EpisodeTiles.Meta(episode, EpisodeCalendar.Today(), size), FontSize = 12, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         root.Children.Add(meta); _episodeMeta[episode.Id] = (meta, episode);
         var overview = hidden ? Spoilers.HiddenSummary : OverviewText.Plain(episode.Overview, flat: true);
         if (overview.Length > 0)
-            root.Children.Add(new TextBlock { Text = overview, FontSize = 12.5, FontWeight = FontWeights.Normal, FontStyle = hidden ? FontStyles.Italic : FontStyles.Normal, Foreground = Palette.Get("Faint"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.WordEllipsis, MaxHeight = 36, LineHeight = 18, Margin = new Thickness(0, 6, 0, 0) });
+            root.Children.Add(new TextBlock { Text = overview, FontSize = 12, FontWeight = FontWeights.Normal, FontStyle = hidden ? FontStyles.Italic : FontStyles.Normal, Foreground = Palette.Get("Faint"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.WordEllipsis, MaxHeight = 34, LineHeight = 17, Margin = new Thickness(0, 6, 0, 0) });
         if (CanKeep(episode)) { var kept = EpisodeCopyLabel(episode); kept.HorizontalAlignment = HorizontalAlignment.Left; kept.Margin = new Thickness(0, 6, 0, 0); root.Children.Add(kept); }
         button.Content = root;
         var keptText = CopyState(episode.Id) is { } copy ? ", " + copy.ToLowerInvariant() : "";
@@ -170,11 +170,11 @@ public partial class MainWindow
         var picture = new Border { CornerRadius = Palette.Control, Background = Palette.Get("Bg"), BorderBrush = Palette.Get("Raised2"), BorderThickness = new Thickness(1), Child = new Icon { Kind = "calendar", Width = 26, Height = 26, Foreground = Palette.Get("Faint") } };
         tile.Children.Add(picture);
         var (_, when) = EpisodeShelf.Entry(episode, today);
-        var title = new TextBlock { FontSize = 14.5, FontWeight = FontWeights.Bold, Foreground = Palette.Get("TextTertiary"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 11, 0, 0) };
+        var title = new TextBlock { FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Palette.Get("TextTertiary"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 11, 0, 0) };
         if (EpisodeTiles.Number(episode) is { Length: > 0 } number) title.Inlines.Add(new Run(number + "  ") { FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Muted") });
         title.Inlines.Add(new Run(EpisodeShelf.Name(episode)));
         tile.Children.Add(SlidingText.Wrap(title));
-        tile.Children.Add(new TextBlock { Text = when, FontSize = 12.5, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+        tile.Children.Add(new TextBlock { Text = when, FontSize = 12, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
         AutomationProperties.SetName(tile, $"{EpisodeShelf.Code([episode])} {EpisodeShelf.Name(episode)}, {when}");
         return Tile(tile, picture);
     }
@@ -187,11 +187,11 @@ public partial class MainWindow
         var picture = new Border { CornerRadius = Palette.Control, Background = Brushes.Transparent, BorderBrush = Palette.Get("Raised2"), BorderThickness = new Thickness(1) };
         var copy = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, 20, 0) };
         var (first, second) = EpisodeTiles.GapLines(line, today);
-        copy.Children.Add(new TextBlock { Text = EpisodeShelf.Heading(line.Episodes), FontSize = 15, FontWeight = FontWeights.Bold, Foreground = Palette.Get("TextTertiary"), TextTrimming = TextTrimming.CharacterEllipsis });
-        copy.Children.Add(new TextBlock { Text = first, FontSize = 12.5, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
-        copy.Children.Add(new TextBlock { Text = second, FontSize = 12.5, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
+        copy.Children.Add(new TextBlock { Text = EpisodeShelf.Heading(line.Episodes), FontSize = 16, FontWeight = FontWeights.Bold, Foreground = Palette.Get("TextTertiary"), TextTrimming = TextTrimming.CharacterEllipsis });
+        copy.Children.Add(new TextBlock { Text = first, FontSize = 12, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+        copy.Children.Add(new TextBlock { Text = second, FontSize = 12, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
         var show = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
-        show.Children.Add(new TextBlock { Text = EpisodeShelf.Show(line.Episodes.Count, open), FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextSecondary") });
+        show.Children.Add(new TextBlock { Text = EpisodeShelf.Show(line.Episodes.Count, open), FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextSecondary") });
         show.Children.Add(new Icon { Kind = open ? "up" : "down", Width = 12, Height = 12, Margin = new Thickness(5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Get("TextSecondary") });
         // A single episode: its name is on the tile already, nothing to open.
         if (EpisodeShelf.Opens(line.Episodes)) copy.Children.Add(show);
@@ -227,7 +227,7 @@ public partial class MainWindow
             var pill = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(16, 8, 16, 8), Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Tag = page };
             Motion.SetRadius(pill, new CornerRadius(18));
             var label = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            label.Children.Add(new TextBlock { Text = name, FontSize = 13.5, FontWeight = FontWeights.SemiBold });
+            label.Children.Add(new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeights.SemiBold });
             if (note is not null) label.Children.Add(new TextBlock { Text = note, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.62 });
             if (coming is not null) label.Children.Add(coming);
             pill.Content = label;

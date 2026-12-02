@@ -43,8 +43,8 @@ public sealed class HomePage : Page
     private List<MediaItem> _heroItems = [];
     // Jellyfin's groups, read at each refresh of Home and when this Mac leaves a group, and the line of the one shown.
     private readonly Border _groupLine;
-    private readonly TextBlock _groupName = new() { FontSize = 14.5, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _groupPeople = new() { FontSize = 14.5, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _groupName = new() { FontSize = 14, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _groupPeople = new() { FontSize = 14, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _groupJoin;
     private List<Together.Group> _groups = [];
     private string? _groupFor, _groupShown;
@@ -403,7 +403,7 @@ public sealed class HomePage : Page
             _heroSide.Children.Clear();
             var overview = string.IsNullOrWhiteSpace(item.Overview) || Spoilers.Hides(item) ? show?.Overview : item.Overview;
             if (!string.IsNullOrWhiteSpace(overview))
-                _heroSide.Children.Add(new TextBlock { Text = OverviewText.Plain(overview, flat: true), FontSize = 14.5, LineHeight = 22, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.WordEllipsis });
+                _heroSide.Children.Add(new TextBlock { Text = OverviewText.Plain(overview, flat: true), FontSize = 14, LineHeight = 21, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.WordEllipsis });
             if ((show ?? item).Genres is { Length: > 0 } names)
             {
                 var genres = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };

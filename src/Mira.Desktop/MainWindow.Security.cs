@@ -142,7 +142,7 @@ public partial class MainWindow
         if (others > 0)
         {
             all = FamilyButton(SecurityText.SignOutAll, async () => await SignOutOthersAsync(), quiet: true);
-            all.Margin = new Thickness(0, 0, 14, 0); all.Padding = new Thickness(10, 4, 10, 4); all.FontSize = 12.5;
+            all.Margin = new Thickness(0, 0, 14, 0); all.Padding = new Thickness(10, 4, 10, 4); all.FontSize = 12;
         }
         page.Children.Add(SecurityLabel(SecurityText.Devices + " · " + report.Devices.Count.ToString(Lang.Culture), all));
         // Many devices (34 on the Dell): the first ones, then « Show all ».
@@ -208,7 +208,7 @@ public partial class MainWindow
 
         var face = new Grid { Width = 36, Height = 36, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
         face.Children.Add(new Ellipse { Fill = Palette.Get("LineStrong") });
-        face.Children.Add(new TextBlock { Text = account.Name.Length > 0 ? account.Name[..1].ToUpper(Lang.Culture) : "?", FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        face.Children.Add(new TextBlock { Text = account.Name.Length > 0 ? account.Name[..1].ToUpper(Lang.Culture) : "?", FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         if (account.ImageTag is { } tag && _client is { } client) _ = SecurityPhotoAsync(client, account.Id, tag, face);
         DockPanel.SetDock(face, Dock.Left); line.Children.Add(face);
 
@@ -237,7 +237,7 @@ public partial class MainWindow
             DockPanel.SetDock(sign, Dock.Right); line.Children.Add(sign);
         }
         var stale = device.Stale(now);
-        var seen = new TextBlock { Text = SecurityText.Seen(device, now), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Get(stale ? "Warning" : device.Active ? "Success" : "TextSecondary") };
+        var seen = new TextBlock { Text = SecurityText.Seen(device, now), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Get(stale ? "Warning" : device.Active ? "Success" : "TextSecondary") };
         DockPanel.SetDock(seen, Dock.Right); line.Children.Add(seen);
         var icon = new Icon { Kind = DeviceIcon(device), Width = 18, Height = 18, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(8, 0, 22, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(icon, Dock.Left); line.Children.Add(icon);
@@ -315,7 +315,7 @@ public partial class MainWindow
     {
         var line = new DockPanel { Margin = new Thickness(4, 10, 0, 8) };
         if (right is not null) { DockPanel.SetDock(right, Dock.Right); right.VerticalAlignment = VerticalAlignment.Center; line.Children.Add(right); }
-        var label = new TextBlock { Text = text.ToUpper(Lang.Culture), FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Faint"), VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = text.ToUpper(Lang.Culture), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Faint"), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetHeadingLevel(label, AutomationHeadingLevel.Level2);
         line.Children.Add(label);
         return line;
@@ -414,12 +414,12 @@ public partial class MainWindow
         PasswordBox? current = null;
         if (!account.NoPassword)
         {
-            body.Children.Add(new TextBlock { Text = SecurityText.CurrentPassword, FontSize = 12.5, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 0, 0, 6) });
+            body.Children.Add(new TextBlock { Text = SecurityText.CurrentPassword, FontSize = 12, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 0, 0, 6) });
             current = new PasswordBox { Width = 320, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 14) };
             AutomationProperties.SetName(current, SecurityText.CurrentPassword);
             body.Children.Add(current);
         }
-        body.Children.Add(new TextBlock { Text = SecurityText.NewPassword, FontSize = 12.5, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 0, 0, 6) });
+        body.Children.Add(new TextBlock { Text = SecurityText.NewPassword, FontSize = 12, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 0, 0, 6) });
         var password = new PasswordBox { Width = 320, HorizontalAlignment = HorizontalAlignment.Left };
         AutomationProperties.SetName(password, SecurityText.NewPassword);
         body.Children.Add(password);
@@ -523,12 +523,12 @@ public partial class MainWindow
         var body = new StackPanel();
         if (opening.Outside.Count > 0)
         {
-            body.Children.Add(new TextBlock { Text = SecurityText.WouldCut(opening.Outside.Count), TextWrapping = TextWrapping.Wrap, FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") });
+            body.Children.Add(new TextBlock { Text = SecurityText.WouldCut(opening.Outside.Count), TextWrapping = TextWrapping.Wrap, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") });
             var list = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
             foreach (var device in opening.Outside.Take(6))
             {
                 var line = SecurityLine();
-                var where = new TextBlock { Text = SecurityText.FromOutside, FontSize = 12.5, Foreground = Palette.Get("TextSecondary"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+                var where = new TextBlock { Text = SecurityText.FromOutside, FontSize = 12, Foreground = Palette.Get("TextSecondary"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
                 DockPanel.SetDock(where, Dock.Right); line.Children.Add(where);
                 var icon = new Icon { Kind = OutsideIcon(device), Width = 16, Height = 16, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
                 DockPanel.SetDock(icon, Dock.Left); line.Children.Add(icon);
@@ -623,7 +623,7 @@ public partial class MainWindow
         var who = SecurityCard(new TextBlock { Text = account.Name, FontWeight = FontWeights.SemiBold });
         who.Background = Palette.Get("Raised"); who.Margin = new Thickness(0, 0, 0, 14);
         body.Children.Add(who);
-        body.Children.Add(new TextBlock { Text = SecurityText.LockAbout(account), TextWrapping = TextWrapping.Wrap, FontSize = 13.5, Foreground = Palette.Get("TextBody") });
+        body.Children.Add(new TextBlock { Text = SecurityText.LockAbout(account), TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = Palette.Get("TextBody") });
         body.Children.Add(FamilyNote(SecurityText.SignedOutToo(account.Name), margin: new Thickness(0, 8, 0, 0)));
         var status = FamilyNote("");
         body.Children.Add(status);
@@ -653,7 +653,7 @@ public partial class MainWindow
         var card = SecurityCard(line);
         card.Background = Palette.Get("Raised"); card.Margin = new Thickness(0, 0, 0, 14);
         body.Children.Add(card);
-        body.Children.Add(new TextBlock { Text = SecurityText.SignOutText(device), TextWrapping = TextWrapping.Wrap, FontSize = 13.5, Foreground = Palette.Get("TextBody") });
+        body.Children.Add(new TextBlock { Text = SecurityText.SignOutText(device), TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = Palette.Get("TextBody") });
         var status = FamilyNote("");
         body.Children.Add(status);
         var answer = await CardAsync(SecurityText.StaleTitle, SecurityText.StaleText(device, now), body,

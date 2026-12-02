@@ -58,5 +58,9 @@
   "motion": {
     "_about": "Milliseconds, and the rise in pixels: the same names in Views/Motion.cs on Windows and the Mac (Quick…) and Design/Motion.swift on the iPhone (quick…, in seconds).",
     "quick": 140, "normal": 200, "slow": 300, "banner": 400, "rise": 12
+  },
+  "type": {
+    "_about": "Text sizes of Windows and the Mac (point 15 C): every literal FontSize is a step, or above the last one (a poster's title: 53, 60, 68…). The player's files are left for their own pass; the iPhone keeps MiraFont and iOS's scale.",
+    "steps": [11, 12, 13, 14, 16, 18, 24, 32, 44]
   }
 }

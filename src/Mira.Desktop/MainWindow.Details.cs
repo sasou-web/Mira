@@ -588,7 +588,7 @@ public partial class MainWindow
         var panel = new StackPanel { Orientation = Orientation.Horizontal }; panel.Children.Add(new Icon { Kind = "play", Width = 24, Height = 24, VerticalAlignment = VerticalAlignment.Center });
         var text = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock { Text = label, FontSize = 18, FontWeight = FontWeights.Bold });
-        if (detail is not null) text.Children.Add(new TextBlock { Text = detail, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Opacity = .72, Margin = new Thickness(0, 1, 0, 0) });
+        if (detail is not null) text.Children.Add(new TextBlock { Text = detail, FontSize = 12, FontWeight = FontWeights.SemiBold, Opacity = .72, Margin = new Thickness(0, 1, 0, 0) });
         panel.Children.Add(text); return panel;
     }
     /// <summary>Lecture's label: what it plays, or, in a group, that it starts it for everyone (or joins its title).</summary>
@@ -710,7 +710,7 @@ public partial class MainWindow
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal }; panel.Children.Add(new Icon { Kind = icon, Width = 18, Height = 18 });
         var text = new TextBlock { Text = label, Margin = new Thickness(9, 0, 0, 0) };
-        if (detail is not null) text.Inlines.Add(new System.Windows.Documents.Run("  ·  " + detail) { FontWeight = FontWeights.Normal, FontSize = 12.5 });
+        if (detail is not null) text.Inlines.Add(new System.Windows.Documents.Run("  ·  " + detail) { FontWeight = FontWeights.Normal, FontSize = 12 });
         panel.Children.Add(text); return panel;
     }
     private void Season_Changed(object sender, SelectionChangedEventArgs e) { if (!_seasonBusy) { RenderEpisodes(); ShowOfflineButton(); Motion.Reveal(EpisodesPanel, Motion.Normal, 7); } }

@@ -28,14 +28,14 @@ public sealed class ShelfPage : Page
     private readonly Grid _header = new() { ClipToBounds = true };
     private readonly StackPanel _top = new() { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(56 + MainWindow.RailWidth, 0, 56, 40) };
     private readonly TextBlock _title = new() { FontSize = 44, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _facts = new() { FontSize = 15, Foreground = Ui.Muted, Margin = new Thickness(0, 10, 0, 0), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _facts = new() { FontSize = 16, Foreground = Ui.Muted, Margin = new Thickness(0, 10, 0, 0), TextWrapping = TextWrapping.Wrap };
     private readonly ActionLine _actions = new() { Margin = new Thickness(0, 22, 0, 0) };
     private readonly Button _play = new() { Classes = { "primary" }, VerticalContentAlignment = VerticalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, CornerRadius = ActionLine.Corners, Height = ActionLine.Round, Padding = new Thickness(25, 0) };
     private readonly Button _favorite, _watched, _more;
     /// <summary>One notch per title, in the watch order.</summary>
     private readonly Grid _steps = new() { Height = 4, Margin = new Thickness(0, 22, 0, 0), MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly StackPanel _body = new() { Spacing = 18, Margin = new Thickness(56 + MainWindow.RailWidth, 12, 56, 64) };
-    private readonly TextBlock _heading = new() { FontSize = 22, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _heading = new() { FontSize = 24, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _watchOrder = new(), _releaseOrder = new();
     private readonly Segmented _orderChoice;
     private readonly Border _orderBox;
@@ -65,7 +65,7 @@ public sealed class ShelfPage : Page
         back.HorizontalAlignment = HorizontalAlignment.Left; back.VerticalAlignment = VerticalAlignment.Top; back.Margin = new Thickness(44 + MainWindow.RailWidth, 30 + shell.TitleBarInset, 0, 0);
         back.Width = back.Height = 46;
 
-        _top.Children.Add(new TextBlock { Text = L("COLLECTION", "COLLECTION"), FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = Ui.Muted, LetterSpacing = 1.2, Margin = new Thickness(0, 0, 0, 8) });
+        _top.Children.Add(new TextBlock { Text = L("COLLECTION", "COLLECTION"), FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Ui.Muted, LetterSpacing = 1.2, Margin = new Thickness(0, 0, 0, 8) });
         _top.Children.Add(_title); _top.Children.Add(_facts);
         _play.Click += (_, _) => _ = PlayAsync();
         _actions.Children.Add(_play);
@@ -82,7 +82,7 @@ public sealed class ShelfPage : Page
         foreach (var (button, words) in new[] { (_watchOrder, L("Ordre de visionnage", "Watch order")), (_releaseOrder, L("Date de sortie", "Release date")) })
         {
             button.Content = words; button.HorizontalContentAlignment = HorizontalAlignment.Center;
-            button.Padding = new Thickness(14, 7); button.FontSize = 13.5; button.FontWeight = FontWeight.SemiBold; button.CornerRadius = new CornerRadius(9);
+            button.Padding = new Thickness(14, 7); button.FontSize = 13; button.FontWeight = FontWeight.SemiBold; button.CornerRadius = new CornerRadius(9);
             button.BorderThickness = new Thickness(1);
         }
         _orderChoice = new Segmented(_watchOrder, _releaseOrder);
@@ -241,7 +241,7 @@ public sealed class ShelfPage : Page
             if (resume) detail = MediaQuality.Left(playing!);
         }
         var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 460 };
-        if (detail is not null) text.Inlines!.Add(new Avalonia.Controls.Documents.Run("  ·  " + detail) { FontWeight = FontWeight.Normal, FontSize = 12.5 });
+        if (detail is not null) text.Inlines!.Add(new Avalonia.Controls.Documents.Run("  ·  " + detail) { FontWeight = FontWeight.Normal, FontSize = 12 });
         _play.Content = Ui.Row(9, new Icon("play", 18) { VerticalAlignment = VerticalAlignment.Center }, text);
         Avalonia.Automation.AutomationProperties.SetName(_play, detail is null ? label : $"{label}, {detail}");
     }
@@ -364,8 +364,8 @@ public sealed class ShelfPage : Page
             DockPanel.SetDock(down, Dock.Right); DockPanel.SetDock(up, Dock.Right);
             row.Children.Add(down); row.Children.Add(up);
             var text = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = CollectionShelf.Number(place), FontSize = 15, FontWeight = FontWeight.Bold, Foreground = Ui.Muted, Width = 40 });
-            text.Children.Add(new TextBlock { Text = title.DisplayTitle, FontSize = 15, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = CollectionShelf.Number(place), FontSize = 16, FontWeight = FontWeight.Bold, Foreground = Ui.Muted, Width = 40 });
+            text.Children.Add(new TextBlock { Text = title.DisplayTitle, FontSize = 16, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock { Text = "   " + CollectionShelf.TitleLine(title), FontSize = 13, Foreground = Ui.Muted });
             row.Children.Add(new Border { Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusControl, Padding = new Thickness(16, 10, 10, 10), Child = text });
             _rows.Children.Add(row);

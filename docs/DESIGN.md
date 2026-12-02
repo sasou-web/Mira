@@ -75,8 +75,13 @@ A value kept different on purpose goes in `exceptions` with its reason (none tod
 ## Type
 
 Nunito everywhere, self-hosted, four weights (Regular, SemiBold, Bold, ExtraBold). Text sizes follow the system's text
-size on Windows and the iPhone (`MiraFont` takes a text style). A shorter scale of sizes waits for the mockups of the
-type scale.
+size on Windows and the iPhone (`MiraFont` takes a text style).
+
+On Windows and the Mac every text size is a step of one scale: **11, 12, 13, 14, 16, 18, 24, 32, 44** (`type.steps` of
+`tests/fixtures/design-tokens.json`, checked by a test). Only a poster's title goes above 44 (53 on the banner, 60 on
+the shelf, 68 on a title's page). A fixed line height keeps its ratio to its size, rounded to the pixel (summary 16/26,
+card title 16/22). The player's files still carry their own sizes, left for their own pass; the iPhone keeps
+`MiraFont` and iOS's scale.
 
 ## Before you change the look
 

@@ -47,7 +47,7 @@ public sealed partial class FamilySection
 
     private static TextBlock Note(string text, bool problem = false, double top = 6) => new()
     {
-        Text = text, FontSize = 12.5, LineHeight = 19, Foreground = problem ? Ui.Danger : Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, top, 30, 0), IsVisible = text.Length > 0,
+        Text = text, FontSize = 12, LineHeight = 18, Foreground = problem ? Ui.Danger : Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, top, 30, 0), IsVisible = text.Length > 0,
     };
     private static void Say(TextBlock note, string text, bool problem)
     {
@@ -111,7 +111,7 @@ public sealed partial class FamilySection
     }
 
     private Control Card(string title, string about, params Control[] rows) =>
-        _section(title, [Ui.Column(0, [new TextBlock { Text = about, FontSize = 12.5, LineHeight = 19, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -6, 30, 0) }, .. rows])]);
+        _section(title, [Ui.Column(0, [new TextBlock { Text = about, FontSize = 12, LineHeight = 18, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -6, 30, 0) }, .. rows])]);
 
     private static Button Button(string label, Action act, string classes = "") => Ui.Action(label, null, classes, act);
 
@@ -350,10 +350,10 @@ public sealed partial class FamilySection
         var badge = new Border
         {
             Width = 22, Height = 22, CornerRadius = Ui.RadiusCard, Background = Ui.LineStrong, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top,
-            Child = new TextBlock { Text = number.ToString(Lang.Culture), FontSize = 11.5, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            Child = new TextBlock { Text = number.ToString(Lang.Culture), FontSize = 11, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
         DockPanel.SetDock(badge, Dock.Left); line.Children.Add(badge);
-        line.Children.Add(new TextBlock { Text = text, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        line.Children.Add(new TextBlock { Text = text, FontSize = 13, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
         return line;
     }
 }

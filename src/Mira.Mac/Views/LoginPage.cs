@@ -21,14 +21,14 @@ public sealed class LoginPage : UserControl
     private readonly Button _eye;
     private readonly TextBlock _caps = new() { Text = L("Verr. Maj est activé", "Caps Lock is on"), FontSize = 12, Foreground = Ui.Warning, Margin = new Thickness(0, -6, 0, 0), IsVisible = false };
     private readonly Button _connect;
-    private readonly TextBlock _error = new() { Foreground = Ui.Danger, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _error = new() { Foreground = Ui.Danger, FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     /// <summary>The server found on this Mac, the home network or Tailscale (<see cref="ServerSearch"/>), and the others found.</summary>
-    private readonly TextBlock _found = new() { Foreground = Ui.Muted, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _found = new() { Foreground = Ui.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly WrapPanel _choices = new() { IsVisible = false };
     private readonly Button _searchAgain;
     // « Tailscale intégré », for a Mac without the Tailscale app: offered when the server is on Tailscale or none was found.
-    private readonly TextBlock _tailnetText = new() { FontSize = 13.5, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _tailnetNote = new() { FontSize = 12.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _tailnetText = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _tailnetNote = new() { FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
     private readonly Button _tailnetButton;
     private readonly Border _tailnet;
     /// <summary>The last search found nothing: « Tailscale intégré » is offered (Jellyfin may be on Tailscale).</summary>
@@ -78,7 +78,7 @@ public sealed class LoginPage : UserControl
             Spaced(Ui.Heading(L("Se connecter", "Sign in"), 30, 1, FontWeight.Bold), 0, 10),
             Field(L("Serveur Jellyfin", "Jellyfin server"), _server), _found, _choices, _searchAgain, _tailnet,
             Field(L("Nom d’utilisateur", "Username"), _user), Field(L("Mot de passe", "Password"), _password), _caps, _error, Spaced(_connect, 8),
-            Ui.Text(L("Ton mot de passe n’est jamais enregistré : Mira garde seulement la session ouverte par Jellyfin.", "Your password is never saved: Mira only keeps the session Jellyfin opened."), 12.5, color: Ui.Faint));
+            Ui.Text(L("Ton mot de passe n’est jamais enregistré : Mira garde seulement la session ouverte par Jellyfin.", "Your password is never saved: Mira only keeps the session Jellyfin opened."), 12, color: Ui.Faint));
         form.Width = 420;
         Content = new Grid
         {
@@ -86,7 +86,7 @@ public sealed class LoginPage : UserControl
             Children =
             {
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(38, 40 + _shell.TitleBarInset, 0, 0), IsHitTestVisible = false,
-                    Children = { new Icon("brand", 31) { Foreground = Ui.Ink }, new TextBlock { Text = "mira", FontSize = 25, FontWeight = FontWeight.ExtraBold, VerticalAlignment = VerticalAlignment.Center } } },
+                    Children = { new Icon("brand", 31) { Foreground = Ui.Ink }, new TextBlock { Text = "mira", FontSize = 24, FontWeight = FontWeight.ExtraBold, VerticalAlignment = VerticalAlignment.Center } } },
                 new Border { Child = form, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(40), CornerRadius = new CornerRadius(18), Background = Ui.Brush("#C00F0F0F"), BorderBrush = Ui.Brush("#202020"), BorderThickness = new Thickness(1) } }
         };
         AttachedToVisualTree += (_, _) =>
@@ -175,7 +175,7 @@ public sealed class LoginPage : UserControl
         var others = _servers.Where(x => x != chosen).ToList();
         _choices.IsVisible = others.Count > 0;
         if (others.Count == 0) return;
-        _choices.Children.Add(new TextBlock { Text = chosen is null ? L("Serveurs trouvés :", "Servers found:") : ServerSearch.Others, FontSize = 12.5, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 6) });
+        _choices.Children.Add(new TextBlock { Text = chosen is null ? L("Serveurs trouvés :", "Servers found:") : ServerSearch.Others, FontSize = 12, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 6) });
         foreach (var server in others)
         {
             var button = Ui.Action(ServerSearch.Choice(server), null, "chip", () => { UseServer(server); _user.Focus(); });
