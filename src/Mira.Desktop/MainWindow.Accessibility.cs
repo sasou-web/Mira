@@ -140,7 +140,7 @@ public partial class MainWindow
     }
 
     private const int WM_NCHITTEST = 0x84, WM_NCLBUTTONDOWN = 0xA1, WM_NCLBUTTONUP = 0xA2, WM_NCLBUTTONDBLCLK = 0xA3, WM_NCMOUSELEAVE = 0x2A2, HTMAXBUTTON = 9, WM_SYSCOMMAND = 0x112, SC_CLOSE = 0xF060;
-    private static readonly Brush MaximizeHover = Frozen("#1CF4F4F5");
+    private static readonly Brush MaximizeHover = Frozen("#1CF5F5F5");
     private bool _maximizeHot, _maximizePressed;
     /// <summary>
     /// Windows 11 opens its snap layouts from a window's maximize button: Mira's own button answers that it is one

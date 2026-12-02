@@ -1232,7 +1232,7 @@ internal static class LibraryTests
         await Test("Couleur du bandeau : transparence et images neutres gardent un accent blanc", () =>
         {
             foreach (var pixels in new[] { Array.Empty<byte>(), new byte[] { 0, 0, 0, 255, 255, 0, 0, 0 }, new byte[] { 110, 110, 110, 255, 250, 250, 250, 255 } })
-                Assert(ArtworkPalette.Extract(pixels) == new RgbColor(245, 245, 247), "Neutral artwork introduces an arbitrary accent");
+                Assert(ArtworkPalette.Extract(pixels) == new RgbColor(245, 245, 245), "Neutral artwork introduces an arbitrary accent");
             return Task.CompletedTask;
         });
         await Test("Jellyfin : dossiers des bibliothèques et signalement des médias, sans déconnexion en cas de refus", async () =>

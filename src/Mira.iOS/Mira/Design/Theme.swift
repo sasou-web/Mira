@@ -8,14 +8,17 @@ enum Palette {
     static let bg = Color(hex: 0x000000)
     static let surface = Color(hex: 0x111111)
     static let raised = Color(hex: 0x1C1C1C)
-    static let raised2 = Color(hex: 0x252525)
-    static let line = Color(hex: 0x272727)
-    static let ink = Color(hex: 0xF4F4F5)
-    static let muted = Color(hex: 0xA2A2A6)
-    /// Never for text: below the contrast text needs on `bg` (as Dim on Windows).
-    static let faint = Color(hex: 0x8A8A90)
-    static let accent = Color(hex: 0xF5F5F7)
-    static let onAccent = Color(hex: 0x0B0B0B)
+    static let raised2 = Color(hex: 0x242424)
+    static let line = Color(hex: 0x2A2A2A)
+    // Neutral greys, R = G = B, the values of Windows (ogsas, 2026-10-31: a blue tint shows on an OLED screen).
+    static let ink = Color(hex: 0xF5F5F5)
+    static let muted = Color(hex: 0xA3A3A3)
+    /// Small labels and hints: the dimmest text that still reads at 4.5:1 on Mira's surfaces (Faint on Windows).
+    static let faint = Color(hex: 0x8C8C8C)
+    /// Never for text: glyphs and dots only (Dim on Windows).
+    static let dim = Color(hex: 0x757575)
+    static let accent = Color(hex: 0xF5F5F5)
+    static let onAccent = Color(hex: 0x121212)
     static let danger = Color(hex: 0xFF6B5F)
     static let warning = Color(hex: 0xD5B787)
     /// Something going well: in a group of Watch together (Success of Mira for Windows).

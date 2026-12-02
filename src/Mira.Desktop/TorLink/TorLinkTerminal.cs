@@ -86,7 +86,7 @@ internal sealed class TorLinkTerminal : IDisposable
             var options = new CoreWebView2EnvironmentOptions("--disable-background-networking") { Language = Culture.Name, AreBrowserExtensionsEnabled = false };
             var environment = await CoreWebView2Environment.CreateAsync(null, _userData, options);
             // Composition hosting: drawn by WPF, so the mini-player and notices can overlap it.
-            var view = new WebView2CompositionControl { DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 14, 14, 16), Focusable = true };
+            var view = new WebView2CompositionControl { DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 14, 14, 14), Focusable = true };
             AutomationProperties.SetName(view, L("Terminal TorLink", "TorLink terminal"));
             host.Child = view;
             await view.EnsureCoreWebView2Async(environment);

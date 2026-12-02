@@ -22,6 +22,8 @@
   <SolidColorBrush x:Key="Raised2" Color="#242424" po:Freeze="True"/>
   <!-- The solid pill of a segmented switch (ChoiceTrack), lighter than any track it moves in: a body, never a frame. -->
   <SolidColorBrush x:Key="TrackPill" Color="#363636" po:Freeze="True"/>
+  <!-- The track of a switch that is off (on: Accent); its knob: Text off, OnAccent on (Motion.SetSwitch). -->
+  <SolidColorBrush x:Key="SwitchTrack" Color="#404040" po:Freeze="True"/>
   <SolidColorBrush x:Key="Line" Color="#2A2A2A" po:Freeze="True"/>
   <SolidColorBrush x:Key="LineStrong" Color="#3F3F3F" po:Freeze="True"/>
   <!-- Inside a menu (« Écrin », 2026-11-14): the rules between its parts, and the sunk track of a slider of choices or of « − 0.0 s + ». -->
@@ -199,7 +201,7 @@
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox"><v:Squircle x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusSmall}"><ScrollViewer x:Name="PART_ContentHost" Margin="0"/></v:Squircle><ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{StaticResource Raised}"/><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource FieldFocus}"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Chrome" Property="Opacity" Value="0.4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="PasswordBox">
-    <Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="{StaticResource Field}"/><Setter Property="CaretBrush" Value="White"/><Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="Padding" Value="14,12"/><Setter Property="FontSize" Value="14"/>
+    <Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="Background" Value="{StaticResource Field}"/><Setter Property="CaretBrush" Value="{StaticResource Text}"/><Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="Padding" Value="14,12"/><Setter Property="FontSize" Value="14"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="PasswordBox"><v:Squircle x:Name="Chrome" CornerRadius="{StaticResource RadiusSmall}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"><ScrollViewer x:Name="PART_ContentHost" Margin="0"/></v:Squircle><ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{StaticResource Raised}"/><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource FieldFocus}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>
   <!-- A row of a list, as a row of the player's menus: the one chosen raised, in bold, its check on the right. -->

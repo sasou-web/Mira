@@ -19,7 +19,7 @@ public static class ArtworkPalette
             var bin = bins.GetValueOrDefault(key);
             bins[key] = (bin.Weight + weight, bin.R + r * weight, bin.G + g * weight, bin.B + b * weight);
         }
-        if (bins.Count == 0) return new(245, 245, 247);
+        if (bins.Count == 0) return new(245, 245, 245);
         var dominant = bins.Values.MaxBy(x => x.Weight);
         var channels = new[] { dominant.R / dominant.Weight, dominant.G / dominant.Weight, dominant.B / dominant.Weight };
         // A light tint stays legible both as text on black and behind a dark play icon.

@@ -11,7 +11,7 @@ namespace Mira.Desktop;
 public partial class MainWindow
 {
     private readonly CarouselTimeline _carouselTime = new(6.5);
-    private readonly SolidColorBrush _heroAccent = new(Color.FromRgb(245, 245, 247));
+    private readonly SolidColorBrush _heroAccent = new(Color.FromRgb(245, 245, 245));
     private readonly List<CarouselProgress> _heroSegments = [];
     private readonly Dictionary<string, Task<MediaItem?>> _heroSeries = [];
     private Task _heroReady = Task.CompletedTask;
