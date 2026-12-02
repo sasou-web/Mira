@@ -102,6 +102,19 @@ public static class CollectionShelf
         var place = order.Select((id, i) => (id, i)).GroupBy(x => x.id, StringComparer.OrdinalIgnoreCase).ToDictionary(x => x.Key, x => x.First().i, StringComparer.OrdinalIgnoreCase);
         return released.Select((item, i) => (item, i)).OrderBy(x => place.TryGetValue(x.item.Id, out var at) ? at : order.Count + x.i).Select(x => x.item).ToList();
     }
+    /// <summary>
+    /// The collection row of a title's page, a film's or a series': the collection the library groups it under when known
+    /// (<paramref name="grouped"/>: no request), else the one Jellyfin names (<paramref name="asked"/>), its other titles in
+    /// the watch order this account chose on the collection's page (<see cref="InOrder"/>), the title itself left out.
+    /// Null without a collection, or when the title is its only one.
+    /// </summary>
+    public static Saga? RowOf(string titleId, Shelf? grouped, Saga? asked, IReadOnlyDictionary<string, Choice>? choices)
+    {
+        var (box, titles) = grouped is { } shelf ? (shelf.Box, shelf.Titles) : asked is { } saga ? (saga.Box, (IReadOnlyList<MediaItem>)saga.Items) : (null, []);
+        if (box is null) return null;
+        var others = InOrder(titles, choices?.GetValueOrDefault(box.Id)?.Order).Where(x => !string.Equals(x.Id, titleId, StringComparison.OrdinalIgnoreCase)).ToList();
+        return others.Count == 0 ? null : new Saga(box, others);
+    }
     /// <summary>One title moved up or down the list (« Change the order… »): the ids in their new order.</summary>
     public static List<string> Move(IReadOnlyList<MediaItem> titles, int index, int step)
     {

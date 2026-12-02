@@ -186,7 +186,11 @@ public sealed record ItemsResult
     public int TotalRecordCount { get; init; }
 }
 /// <summary>A saga (a Jellyfin collection) seen from one of its films: its name and its other titles, in order.</summary>
-public sealed record Saga(string Name, List<MediaItem> Items);
+/// <summary>A collection and titles of it: all of them as Jellyfin lists them, or those a title's page shows beside it (<see cref="CollectionShelf.RowOf"/>).</summary>
+public sealed record Saga(MediaItem Box, List<MediaItem> Items)
+{
+    public string Name => Box.DisplayTitle;
+}
 public sealed record CatalogFilters
 {
     public string[] Genres { get; init; } = [];

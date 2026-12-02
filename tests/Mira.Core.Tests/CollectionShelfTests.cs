@@ -50,6 +50,20 @@ internal static class CollectionShelfTests
             Assert(CollectionShelf.Move(ordered, 3, -1).SequenceEqual(["bake", "kizu1", "neko", "nise"]) && CollectionShelf.Move(ordered, 0, -1).SequenceEqual(ordered.Select(x => x.Id)), "Monter, pas plus haut que le premier.");
             return Task.CompletedTask;
         });
+        await Test("Fiche d'un titre : la rangée de sa collection, regroupée d'abord sans demande, sinon celle que Jellyfin nomme ; ordre choisi, sans le titre", () =>
+        {
+            var bake = Title("bake", "Series", 2009); var nise = Title("nise", "Series", 2012); var kizu1 = Title("kizu1", "Movie", 2016); var neko = Title("neko", "Series", 2012);
+            var choices = new Dictionary<string, CollectionShelf.Choice> { ["mono"] = new(true, ["bake", "kizu1", "nise"]) };
+            var grouped = new CollectionShelf.Shelf(Box("mono"), [nise, kizu1, bake, neko]);
+            var row = CollectionShelf.RowOf("nise", grouped, new Saga(Box("other"), [nise, Title("x", "Movie", 2000)]), choices);
+            Assert(row is { Box.Id: "mono" } && row.Items.Select(x => x.Id).SequenceEqual(["bake", "kizu1", "neko"]), "Regroupée : " + string.Join(",", row?.Items.Select(x => x.Id) ?? []));
+            row = CollectionShelf.RowOf("bake", null, new Saga(Box("mono"), [nise, kizu1, bake, neko]), choices);
+            Assert(row is { Name: "mono" } && row.Items.Select(x => x.Id).SequenceEqual(["kizu1", "nise", "neko"]), "Demandée, une série : " + string.Join(",", row?.Items.Select(x => x.Id) ?? []));
+            row = CollectionShelf.RowOf("kizu1", null, new Saga(Box("mono"), [nise, kizu1, bake, neko]), null);
+            Assert(row!.Items.Select(x => x.Id).SequenceEqual(["bake", "neko", "nise"]), "Sans choix : la sortie.");
+            Assert(CollectionShelf.RowOf("bake", null, new Saga(Box("mono"), [bake]), choices) is null && CollectionShelf.RowOf("bake", null, null, choices) is null, "Seul titre, ou aucune collection : pas de rangée.");
+            return Task.CompletedTask;
+        });
         await Test("Collections groupées : la carte prend la place du premier titre de la page, une fois ; un seul titre de ce genre = le titre ; la plus grande collection gagne", () =>
         {
             var bake = Title("bake", "Series", 2009); var nise = Title("nise", "Series", 2012); var kizu1 = Title("kizu1", "Movie", 2016); var kizu2 = Title("kizu2", "Movie", 2016);

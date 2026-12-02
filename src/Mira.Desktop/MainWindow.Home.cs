@@ -79,6 +79,21 @@ public partial class MainWindow
         Accessible.SetArrowKeys(cards, true);
         var scroll = new ScrollViewer { Style = (Style)FindResource(typeof(ScrollViewer)), HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = cards };
         var title = new TextBlock { FontSize = 24, FontWeight = FontWeights.Normal, Foreground = Palette.Get("TextTertiary"), VerticalAlignment = VerticalAlignment.Center };
+        var arrows = RowArrows(scroll);
+        DockPanel.SetDock(arrows, Dock.Right);
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
+        header.Children.Add(arrows); header.Children.Add(title);
+        var section = new StackPanel { Margin = new Thickness(0, 0, 0, 30) };
+        section.Children.Add(header); section.Children.Add(scroll);
+        return (section, title, scroll, cards, arrows);
+    }
+
+    /// <summary>
+    /// A row's two arrows (Home's rows, a title page's): shown only when the row goes past the window, the one at an end
+    /// dimmed; a press glides by about three posters.
+    /// </summary>
+    private StackPanel RowArrows(ScrollViewer scroll)
+    {
         Button Arrow(string kind, string tip, double by)
         {
             var button = new Button { Style = (Style)FindResource("IconButton"), ToolTip = tip, Content = new Icon { Kind = kind, Width = 17, Height = 17 } };
@@ -89,17 +104,12 @@ public partial class MainWindow
         var previous = Arrow("back", L("Titres précédents", "Previous titles"), -624); var next = Arrow("next", L("Titres suivants", "Next titles"), 624);
         var arrows = new StackPanel { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed };
         arrows.Children.Add(previous); arrows.Children.Add(next);
-        DockPanel.SetDock(arrows, Dock.Right);
-        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
-        header.Children.Add(arrows); header.Children.Add(title);
         scroll.ScrollChanged += (_, _) =>
         {
             arrows.Visibility = scroll.ScrollableWidth > 1 ? Visibility.Visible : Visibility.Collapsed;
             previous.IsEnabled = scroll.HorizontalOffset > 1; next.IsEnabled = scroll.HorizontalOffset < scroll.ScrollableWidth - 1;
         };
-        var section = new StackPanel { Margin = new Thickness(0, 0, 0, 30) };
-        section.Children.Add(header); section.Children.Add(scroll);
-        return (section, title, scroll, cards, arrows);
+        return arrows;
     }
 
     // —— Réglages → Apparence ——
