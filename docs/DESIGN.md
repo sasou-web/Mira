@@ -64,7 +64,8 @@ A value kept different on purpose goes in `exceptions` with its reason (none tod
   cards), radius `Small`, 14 px text; pointer over: `Faint` edge; typing or open: `Raised` fill and `FieldFocus` edge
   (= `Text`); disabled 0.4.
 - **Switch.** Track 42 × 24 (`SwitchTrack` #666666 off, `Accent` on), knob 17 (`Text` off, `OnAccent` on) travelling 17 px.
-- **Poster card.** 1 : 1.48, radius `Card`, title 15 ExtraBold, details 12, progress as a thin line on a black track.
+- **Poster card.** 1 : 1.48, radius `Card`, title 15 ExtraBold, details 12; progress = a 4 px capsule 10 px from the picture's
+  edges (8 on a poster), `ProgressTrack` under `Accent`, at least 4 px of fill.
 - **Loading.** The screen's own shape in grey, breathing slowly (opacity 1 ↔ 0.45), still with reduce motion; a lone
   spinner only at the foot of a list loading more.
 - **Notices.** Only an error, what the screen does not show, or a notice with a button (“Undo”, “Restart”): never to

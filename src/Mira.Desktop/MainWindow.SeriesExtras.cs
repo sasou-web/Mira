@@ -83,10 +83,7 @@ public partial class MainWindow
         var progress = extra.UserData.Played ? 1 : extra.Resumable ? extra.Progress : 0;
         if (progress > 0)
         {
-            var bar = new Grid { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, Background = Palette.Get("ProgressTrack") };
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(progress, GridUnitType.Star) }); bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - progress, GridUnitType.Star) });
-            bar.Children.Add(new Border { Background = Palette.Get("Text") });
-            picture.Children.Add(bar);
+            picture.Children.Add(MediaCard.ProgressCapsule(progress, 10));
         }
         var play = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(23), Background = Brush("#80000000"), Child = new Icon { Kind = "play", Width = 20, Height = 20, Foreground = Brushes.White, Margin = new Thickness(3, 0, 0, 0) }, Visibility = Visibility.Hidden };
         picture.Children.Add(play);
