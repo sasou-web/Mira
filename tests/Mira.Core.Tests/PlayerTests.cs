@@ -54,6 +54,14 @@ internal static class PlayerTests
             foreach (var row in root.GetProperty("statuses").EnumerateArray())
                 Assert(Together.ParseGroup(row[0]) is { } group && Together.GroupStatus(group, row[1].GetString(), row[2].GetBoolean()) is var status
                     && status.Text == row[3].GetProperty("text").GetString() && status.Alert == row[3].GetProperty("alert").GetBoolean(), $"Status: {row[3]} ≠ {(Together.ParseGroup(row[0]) is { } g ? Together.GroupStatus(g, row[1].GetString(), row[2].GetBoolean()) : null)}");
+            // Catching up with the group while it plays (a stall under the group's wait, a player a little fast).
+            foreach (var row in root.GetProperty("catchups").EnumerateArray())
+            {
+                var plan = Together.CatchupPlan(row[0].GetDouble(), row[1].GetDouble(), row[2].GetInt32(), row[3].GetBoolean());
+                Assert(plan == new Together.Catchup(row[4].GetProperty("speed").GetDouble(), row[4].GetProperty("jump").GetBoolean(), row[4].GetProperty("strikes").GetInt32()), $"Catch-up: {row} → {plan}");
+            }
+            foreach (var row in root.GetProperty("groupPositions").EnumerateArray())
+                Assert(Math.Abs(Together.GroupPosition(row[0].GetDouble(), row[1].GetInt64(), row[2].GetInt64()) - row[3].GetDouble()) < 1e-9, $"Group position: {row}");
             // The rail's group button: its count and what it says.
             foreach (var row in root.GetProperty("indicators").EnumerateArray())
                 Assert(Together.ParseGroup(row[0]) is { } group && Together.CountText(group) == row[2].GetString() && Together.IndicatorText(group, row[1].GetString()) == row[3].GetString(),

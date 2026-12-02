@@ -54,6 +54,42 @@ public static class Together
             default: return null;
         }
     }
+    /// <summary>
+    /// Where the group is now while it plays: <paramref name="position"/> seconds at <paramref name="since"/> (the
+    /// server's clock, ms since 1970) plus the time gone since on that clock.
+    /// </summary>
+    public static double GroupPosition(double position, long since, long now) => position + Math.Max(0, now - since) / 1000.0;
+    /// <summary>How fast this device plays to catch up with the group, and whether it jumps to where the group is.</summary>
+    public sealed record Catchup(double Speed, bool Jump, int Strikes);
+    /// <summary>Behind or ahead by this much or more: a jump, which a slower or faster play would take too long to make up.</summary>
+    public const double CatchupJump = 3;
+    /// <summary>The drift that starts a catch-up when seen twice in a row (two checks a second apart), and the one that ends it.</summary>
+    public const double CatchupStart = 0.25, CatchupDone = 0.05;
+    /// <summary>The speed of a catch-up: 5 % faster or slower, which nobody hears (mpv and AVPlayer keep the pitch).</summary>
+    public const double CatchupRate = 0.05;
+    /// <summary>
+    /// One check of a device playing for the group, a second after the last one: <paramref name="drift"/> = its position
+    /// minus the group's (<see cref="GroupPosition"/>), positive when ahead. A device only catches up while the group plays:
+    /// its commands put it back in place, but a stall shorter than the group's wait (1.5 s), or a player that runs a little
+    /// fast (mpv's display-resample, about 0.1 % on a 60 Hz or faster screen), left it behind or ahead until the next pause.
+    /// Twice past <see cref="CatchupStart"/>: 5 % slower or faster until within <see cref="CatchupDone"/>; past
+    /// <see cref="CatchupJump"/>: a jump, unless one was just made (<paramref name="canJump"/> false: a stream slow to
+    /// seek would jump again and again), then faster or slower at once. Nothing is said to the group. As Jellyfin's web
+    /// client (PlaybackCore.js).
+    /// </summary>
+    public static Catchup CatchupPlan(double drift, double speed, int strikes, bool canJump = true)
+    {
+        if (Math.Abs(drift) >= CatchupJump)
+            return canJump ? new(1, true, 0) : new(drift > 0 ? 1 - CatchupRate : 1 + CatchupRate, false, 0);
+        if (speed != 1)
+        {
+            // Ahead and slower, or behind and faster, until caught up (or past it).
+            var done = speed < 1 ? drift <= CatchupDone : drift >= -CatchupDone;
+            return done ? new(1, false, 0) : new(speed, false, 0);
+        }
+        if (Math.Abs(drift) < CatchupStart) return new(1, false, 0);
+        return strikes + 1 >= 2 ? new(drift > 0 ? 1 - CatchupRate : 1 + CatchupRate, false, 0) : new(1, false, strikes + 1);
+    }
     /// <summary>Under half a second apart, a jump would be seen more than the gap.</summary>
     public static bool NeedsSeek(double current, double target) => Math.Abs(current - target) >= 0.5;
     /// <summary>The title a PlayQueue update puts on; null when it plays nothing.</summary>

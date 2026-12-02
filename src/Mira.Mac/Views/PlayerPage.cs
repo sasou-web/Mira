@@ -227,7 +227,7 @@ public sealed partial class PlayerPage : UserControl
         AttachedToVisualTree += (_, _) => FollowPointer(true);
         DetachedFromVisualTree += (_, _) => { FollowPointer(false); _dockTimer.Stop(); CloseMenus(); };
         _groupSeekSoon.Tick += (_, _) => { _groupSeekSoon.Stop(); if (Group.PlaysFor(this)) Group.Send("Seek", new JsonObject { ["PositionTicks"] = WatchGroup.Ticks(_session.Position) }); };
-        _groupPlaySoon.Tick += (_, _) => { _groupPlaySoon.Stop(); if (Group.PlaysFor(this)) { MoveForGroup(_groupPlayAt); QuietPause(false); } };
+        _groupPlaySoon.Tick += (_, _) => { _groupPlaySoon.Stop(); if (Group.PlaysFor(this)) { MoveForGroup(_groupPlayAt); QuietPause(false); AnchorGroupPlay(_groupPlayAt); } };
         _videoHost.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(_videoHost).Properties.IsLeftButtonPressed) return;
@@ -624,7 +624,7 @@ public sealed partial class PlayerPage : UserControl
     {
         if (_mpv is not { } mpv || _session.Item is null || _shell.Session is not { } session) return;
         var generation = _generation;
-        var reopened = _reloading; _reloading = false; _recoveryLoad = false; _starvedSince = null; _buffering = false; ShowStatus(null);
+        var reopened = _reloading; _reloading = false; _recoveryLoad = false; EndGroupCatchup(); _starvedSince = null; _buffering = false; ShowStatus(null);
         _loaded = true; _spinner.IsVisible = false;
         SayAudioMissing();
         _session.Paused = mpv.Flag("pause"); _session.Duration = mpv.Number("duration", _session.Duration); _session.Position = mpv.Number("time-pos", _session.Position);
@@ -683,7 +683,7 @@ public sealed partial class PlayerPage : UserControl
             var paused = mpv.Flag("pause");
             SleepGuard.Set(!paused);
             if (paused != _session.Paused) { _session.Paused = paused; _pauseIcon.Kind = paused ? "play" : "pause"; if (paused) ShowControls(); _session.LastReport = DateTimeOffset.MinValue; GroupPauseChanged(paused); }
-            WatchGroupStall(mpv); WatchPicture(mpv, paused); WatchGrey(mpv, paused);
+            WatchGroupStall(mpv); WatchGroupDrift(mpv); WatchPicture(mpv, paused); WatchGrey(mpv, paused);
             _timeline.SetPlayback(_session.Position, _session.Duration, mpv.Number("demuxer-cache-time", 0));
             ShowTime(_session.Position); MiniProgress(); UpdatePip(); LiftSubtitlesOverBar();
             // Above the time (maquette B, 2026-11-14): the chapter, then when the title ends at this speed.
@@ -1328,9 +1328,9 @@ public sealed partial class PlayerPage : UserControl
             case "play":
                 _groupPlayAt = plan.Position;
                 if (plan.Wait > 0) { _groupPlaySoon.Interval = TimeSpan.FromMilliseconds(plan.Wait); _groupPlaySoon.Start(); }
-                else { MoveForGroup(plan.Position); QuietPause(false); }
+                else { MoveForGroup(plan.Position); QuietPause(false); AnchorGroupPlay(plan.Position); }
                 break;
-            case "pause": QuietPause(true); MoveForGroup(plan.Position); break;
+            case "pause": EndGroupCatchup(); QuietPause(true); MoveForGroup(plan.Position); break;
             case "seek": WaitForGroup(plan.Position); break;
             case "stop": _ = _shell.StopPlaybackAsync(); break;
         }
@@ -1338,7 +1338,7 @@ public sealed partial class PlayerPage : UserControl
     /// <summary>Paused where the group is, « ready » once there.</summary>
     public void WaitForGroup(double seconds)
     {
-        QuietPause(true);
+        EndGroupCatchup(); QuietPause(true);
         if (!MoveForGroup(seconds, ready: true)) Group.Report("Ready", seconds, false);
     }
     /// <summary>Paused or played for the group: not a press of this Mac's to send it back.</summary>
@@ -1371,7 +1371,7 @@ public sealed partial class PlayerPage : UserControl
     private void SeekedForGroup()
     {
         if (!Group.PlaysFor(this) || !_loaded) return;
-        _groupSeekSoon.Stop(); _groupSeekSoon.Start();
+        EndGroupCatchup(); _groupSeekSoon.Stop(); _groupSeekSoon.Start();
     }
     /// <summary>The stream opened again (another quality or track, the connection back): the others wait for this Mac on it.</summary>
     private void ReopenedForGroup(double position, bool playing)
@@ -1398,7 +1398,7 @@ public sealed partial class PlayerPage : UserControl
         if (mpv.Flag("paused-for-cache") && (_groupStalled || !_groupReadyPending && !mpv.Flag("pause")))
         {
             _groupStallSince ??= DateTimeOffset.UtcNow;
-            if (!_groupStalled && DateTimeOffset.UtcNow - _groupStallSince > TimeSpan.FromSeconds(1.5)) { _groupStalled = true; Group.Report("Buffering", _session.Position, true); }
+            if (!_groupStalled && DateTimeOffset.UtcNow - _groupStallSince > TimeSpan.FromSeconds(1.5)) { _groupStalled = true; EndGroupCatchup(); Group.Report("Buffering", _session.Position, true); }
             return;
         }
         _groupStallSince = null;

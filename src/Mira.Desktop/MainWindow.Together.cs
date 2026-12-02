@@ -66,7 +66,7 @@ public partial class MainWindow
     {
         _groupClock.Tick += async (_, _) => await SyncGroupClockAsync();
         _groupSeekSoon.Tick += (_, _) => { _groupSeekSoon.Stop(); if (PlayingForGroup) SendGroup("Seek", new JsonObject { ["PositionTicks"] = Ticks(_session.Position) }); };
-        _groupPlaySoon.Tick += (_, _) => { _groupPlaySoon.Stop(); if (PlayingForGroup) { MoveForGroup(_groupPlayAt); QuietPause(false); } };
+        _groupPlaySoon.Tick += (_, _) => { _groupPlaySoon.Stop(); if (PlayingForGroup) { MoveForGroup(_groupPlayAt); QuietPause(false); AnchorGroupPlay(_groupPlayAt); } };
     }
 
     /// <summary>SyncPlayGroupUpdate and SyncPlayCommand of Jellyfin's WebSocket, on the UI thread.</summary>
@@ -124,7 +124,7 @@ public partial class MainWindow
         var was = _group is not null;
         _group = null; _groupQueue = null; _groupOffset = 0; _groupAway = false; _groupReadyPending = false; _groupStallSince = null; _groupStalled = false; _groupCompletes = null;
         _groupMade = false; _groupRejoined = false;
-        _groupClock.Stop(); _groupSeekSoon.Stop(); _groupPlaySoon.Stop();
+        _groupClock.Stop(); _groupSeekSoon.Stop(); _groupPlaySoon.Stop(); EndGroupCatchup();
         _groupJoined?.TrySetResult(); _groupJoined = null;
         if (was) GroupChanged();
         if (notice is not null) SetNotice(notice);
@@ -364,11 +364,11 @@ public partial class MainWindow
             case "play":
                 _groupPlayAt = plan.Position;
                 if (plan.Wait > 0) { _groupPlaySoon.Interval = TimeSpan.FromMilliseconds(plan.Wait); _groupPlaySoon.Start(); }
-                else { MoveForGroup(plan.Position); QuietPause(false); }
+                else { MoveForGroup(plan.Position); QuietPause(false); AnchorGroupPlay(plan.Position); }
                 break;
-            case "pause": QuietPause(true); MoveForGroup(plan.Position); break;
+            case "pause": EndGroupCatchup(); QuietPause(true); MoveForGroup(plan.Position); break;
             case "seek":
-                QuietPause(true);
+                EndGroupCatchup(); QuietPause(true);
                 if (!MoveForGroup(plan.Position, ready: true)) GroupReport("Ready", plan.Position, false);
                 break;
             case "stop": _ = StopForGroupAsync(); break;
@@ -411,7 +411,7 @@ public partial class MainWindow
     private void SeekedForGroup()
     {
         if (!PlayingForGroup || !_loaded) return;
-        _groupSeekSoon.Stop(); _groupSeekSoon.Start();
+        EndGroupCatchup(); _groupSeekSoon.Stop(); _groupSeekSoon.Start();
     }
     /// <summary>Paused or played here (button, Espace, media keys, the timer): the group does it, at the same moment.</summary>
     private void GroupPauseChanged(bool paused)
@@ -430,7 +430,7 @@ public partial class MainWindow
         if (_mpv.Flag("paused-for-cache") && (_groupStalled || !_groupReadyPending && !_mpv.Flag("pause")))
         {
             _groupStallSince ??= DateTimeOffset.UtcNow;
-            if (!_groupStalled && DateTimeOffset.UtcNow - _groupStallSince > TimeSpan.FromSeconds(1.5)) { _groupStalled = true; GroupReport("Buffering", _session.Position, true); }
+            if (!_groupStalled && DateTimeOffset.UtcNow - _groupStallSince > TimeSpan.FromSeconds(1.5)) { _groupStalled = true; EndGroupCatchup(); GroupReport("Buffering", _session.Position, true); }
             return;
         }
         _groupStallSince = null;
