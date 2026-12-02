@@ -244,21 +244,28 @@ public sealed partial class PlayerPage
         }
         pip.SetSubtitles(shown ? true : _pipSubtitles == true ? false : null);
     }
-    /// <summary>The player's keys while the small window is in front: Space or K, J and L or the arrows, M, C, N, and I back to Mira.</summary>
-    private void PipKey(KeyEventArgs e)
+    /// <summary>
+    /// The player's keys while the small window is in front, as on Windows: Space or K, J and L or the arrows (⇧ for a
+    /// minute), M, C, S, N, and I or Échap back to Mira. <paramref name="again"/>: the key is held down, which Avalonia
+    /// never says (Space held half a second paused and played again and again).
+    /// </summary>
+    private void PipKey(KeyEventArgs e, bool again)
     {
-        if (e.Handled || _stopped || e.KeyModifiers != KeyModifiers.None) return;
+        if (e.Handled || _stopped) return;
+        if (e.KeyModifiers == KeyModifiers.Shift && e.Key is Key.Left or Key.Right) { SeekBy(e.Key == Key.Left ? -LongJump : LongJump); e.Handled = true; return; }
+        if (e.KeyModifiers != KeyModifiers.None) return;
         switch (e.Key)
         {
-            case Key.Space or Key.K: TogglePause(); break;
+            case Key.Space or Key.K: if (!again) TogglePause(); break;
             case Key.Left or Key.J: SeekBy(-10); break;
             case Key.Right or Key.L: SeekBy(10); break;
             case Key.Up: ChangeVolume(5); break;
             case Key.Down: ChangeVolume(-5); break;
-            case Key.M: ToggleMute(); break;
-            case Key.C: ToggleSubtitles(); _pipTracksAt = 0; UpdatePipSubtitles(); break;
-            case Key.N: if (_skips.Next is { } next) _ = PlayNextAsync(next); break;
-            case Key.I: _ = ReturnFromPipAsync(); break;
+            case Key.M: if (!again) ToggleMute(); break;
+            case Key.C: if (!again) { ToggleSubtitles(); _pipTracksAt = 0; UpdatePipSubtitles(); } break;
+            case Key.S: if (_skips.Active is null) return; if (!again) Skip(); break;
+            case Key.N: if (_skips.Next is not { } next) return; if (!again) _ = PlayNextAsync(next); break;
+            case Key.I or Key.Escape: if (!again) _ = ReturnFromPipAsync(); break;
             default: return;
         }
         e.Handled = true;

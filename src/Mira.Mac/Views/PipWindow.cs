@@ -64,8 +64,8 @@ public sealed class PipWindow : Window
     public event Action<double>? Seek;
     /// <summary>A place chosen on the seek bar (pressed, dragged, let go), in seconds from the start.</summary>
     public event Action<double>? SeekTo;
-    /// <summary>A key pressed while it is in front: the player's shortcuts (PlayerPage.PipKey).</summary>
-    public event Action<KeyEventArgs>? KeyPressed;
+    /// <summary>A key pressed while it is in front, and whether it is held down: the player's shortcuts (PlayerPage.PipKey).</summary>
+    public event Action<KeyEventArgs, bool>? KeyPressed;
     /// <summary>Moved by the person: where it is now is kept for the next time.</summary>
     public event Action? Placed;
     /// <summary>A new size: the subtitles follow.</summary>
@@ -139,7 +139,8 @@ public sealed class PipWindow : Window
         _root.PointerCaptureLost += (_, _) => EndGesture();
         _root.PointerExited += (_, _) => { if (_press is null) _lastMotion = 0; };
         // Before a focused button: Space never clicks again the last button pressed, on its way down nor on its release.
-        AddHandler(KeyDownEvent, (_, e) => { _keyboard = true; ShowControls(); KeyPressed?.Invoke(e); if (e.Handled) _taken.Add(e.Key); }, RoutingStrategies.Tunnel);
+        // Avalonia never says a key repeats: one already taken and still held is held down (« again »).
+        AddHandler(KeyDownEvent, (_, e) => { _keyboard = true; ShowControls(); KeyPressed?.Invoke(e, _taken.Contains(e.Key)); if (e.Handled) _taken.Add(e.Key); }, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, e) => { if (_taken.Remove(e.Key)) e.Handled = true; }, RoutingStrategies.Tunnel, handledEventsToo: true);
         Deactivated += (_, _) => _taken.Clear();
         VideoHost.SizeChanged += (_, _) => VideoResized?.Invoke();
