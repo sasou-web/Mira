@@ -1,0 +1,39 @@
+{
+  "_about": "Mira's design tokens, one source for the three apps (point 11 of the design-system review, 2026-12-02). Each app keeps its own native file (Windows src/Mira.Desktop/Themes/Cinema.xaml, Mac src/Mira.Mac/App.axaml and Views/Ui.cs, iPhone src/Mira.iOS/Mira/Design/Theme.swift); the test « Jetons » checks that each says what this file says. A name per app: null = the app has no such token yet. exceptions = a value an app keeps on purpose until a choice is made, with the reason.",
+  "colors": {
+    "bg":            { "value": "#000000", "windows": "Bg",            "mac": "Bg",            "ios": "bg" },
+    "surface":       { "value": "#111111", "windows": "Surface",       "mac": "Surface",       "ios": "surface" },
+    "field":         { "value": "#121212", "windows": "Field",         "mac": null,            "ios": null },
+    "raised":        { "value": "#1C1C1C", "windows": "Raised",        "mac": "Raised",        "ios": "raised" },
+    "raised2":       { "value": "#242424", "windows": "Raised2",       "mac": "Raised2",       "ios": "raised2" },
+    "trackPill":     { "value": "#363636", "windows": "TrackPill",     "mac": null,            "ios": null },
+    "line":          { "value": "#2A2A2A", "windows": "Line",          "mac": "Line",          "ios": "line" },
+    "lineStrong":    { "value": "#3F3F3F", "windows": "LineStrong",    "mac": "LineStrong",    "ios": null },
+    "rule":          { "value": "#222222", "windows": "Rule",          "mac": "Rule",          "ios": null },
+    "inset":         { "value": "#0A0A0A", "windows": "Inset",         "mac": "Inset",         "ios": null },
+    "text":          { "value": "#F5F5F5", "windows": "Text",          "mac": "Ink",           "ios": "ink" },
+    "textBody":      { "value": "#E0E0E0", "windows": "TextBody",      "mac": "TextBody",      "ios": null },
+    "textSecondary": { "value": "#C7C7C7", "windows": "TextSecondary", "mac": "TextSecondary", "ios": null },
+    "textTertiary":  { "value": "#B9B9B9", "windows": "TextTertiary",  "mac": "TextTertiary",  "ios": null },
+    "muted":         { "value": "#A3A3A3", "windows": "Muted",         "mac": "Muted",         "ios": "muted" },
+    "faint":         { "value": "#8C8C8C", "windows": "Faint",         "mac": "Faint",         "ios": "faint" },
+    "dim":           { "value": "#757575", "windows": "Dim",           "mac": "Dim",           "ios": "dim" },
+    "accent":        { "value": "#F5F5F5", "windows": "Accent",        "mac": "Accent",        "ios": "accent" },
+    "onAccent":      { "value": "#121212", "windows": "OnAccent",      "mac": null,            "ios": "onAccent" },
+    "success":       { "value": "#86C6A2", "windows": "Success",       "mac": "Success",       "ios": "success" },
+    "warning":       { "value": "#D5B787", "windows": "Warning",       "mac": "Warning",       "ios": "warning" },
+    "warningText":   { "value": "#E9DCC3", "windows": "WarningText",   "mac": "WarningText",   "ios": null },
+    "danger":        { "value": "#F3AD99", "windows": "Danger",        "mac": "Danger",        "ios": "danger" }
+  },
+  "exceptions": {
+    "ios": { "danger": { "value": "#FF6B5F", "why": "One alert red for the three apps waits for ogsas' choice on mockups (point 20)." } }
+  },
+  "radii": {
+    "small": { "value": 6, "windows": "RadiusSmall" },
+    "control": { "value": 10, "windows": "RadiusControl" },
+    "card": { "value": 11, "windows": "RadiusCard" },
+    "menu": { "value": 14, "windows": "RadiusMenu" },
+    "popover": { "value": 16, "windows": "RadiusPopover" },
+    "sheet": { "value": 20, "windows": "RadiusSheet" }
+  }
+}
