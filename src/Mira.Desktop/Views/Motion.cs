@@ -27,9 +27,7 @@ public static class Motion
     public static readonly ExponentialEase Enter = new() { EasingMode = EasingMode.EaseOut, Exponent = 5 };
     /// <summary>Exits: a short lift-off, gone quickly, so the next page is not kept waiting.</summary>
     public static readonly CubicEase Exit = new() { EasingMode = EasingMode.EaseIn };
-    /// <summary>Movements across the screen (the rail's tile): a gentle start and a long landing.</summary>
-    public static readonly BackEase Glide = new() { EasingMode = EasingMode.EaseOut, Amplitude = .18 };
-    static Motion() { Ease.Freeze(); EaseOut.Freeze(); Soft.Freeze(); Enter.Freeze(); Exit.Freeze(); Glide.Freeze(); }
+    static Motion() { Ease.Freeze(); EaseOut.Freeze(); Soft.Freeze(); Enter.Freeze(); Exit.Freeze(); }
     public static void Animate(Animatable target, DependencyProperty property, double value, int ms = 220, double? from = null, IEasingFunction? ease = null)
     {
         var animation = new DoubleAnimation { To = value, From = from, Duration = TimeSpan.FromMilliseconds(Reduced ? 0 : ms), EasingFunction = ease ?? Ease };
