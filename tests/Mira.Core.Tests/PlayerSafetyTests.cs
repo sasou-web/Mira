@@ -1,8 +1,11 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using System.Net.Security;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using Mira.Checks;
 using Mira.Core;
 using Mira.Core.Tailscale;
@@ -75,6 +78,46 @@ internal static class PlayerSafetyTests
             var results = await PlayerSafety.TracksAsync(languages => new HeadlessMpv(library, new() { AudioLanguage = languages.Audio, SubtitleLanguage = languages.Subtitles }), folder);
             foreach (var result in results) Console.WriteLine($"      {(result.Passed ? "ok" : "ÉCHEC")} {result.Message}");
             Assert(results.All(r => r.Passed), string.Join(" | ", results.Where(r => !r.Passed).Select(r => r.Message)));
+        });
+        // A conversion's text subtitles wait for Jellyfin to extract them (minutes for a large film): « sub-add » sent
+        // with mpv_command held the window that long, « Not responding » while the film played (2026-12-02, at a friend's).
+        await Test("Lecteur : un sous-titre lent de Jellyfin ne fait jamais attendre l’interface (vrai mpv, sub-add sans attendre)", async () =>
+        {
+            var folder = Path.Combine(run.Root, "tracks");
+            using var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start();
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            var served = Task.Run(async () =>
+            {
+                using var client = await listener.AcceptTcpClientAsync();
+                var stream = client.GetStream(); var buffer = new byte[4096];
+                _ = await stream.ReadAsync(buffer);
+                await Task.Delay(3000);
+                var body = Encoding.UTF8.GetBytes("1\n00:00:00,000 --> 00:00:02,500\nLate line\n");
+                await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: application/x-subrip\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n"));
+                await stream.WriteAsync(body);
+            });
+            using var mpv = new HeadlessMpv(library);
+            var loaded = false; mpv.FileLoaded += () => loaded = true;
+            mpv.Load(Path.Combine(folder, "english.mkv"), 0, paused: true);
+            var timer = Stopwatch.StartNew();
+            while (!loaded && timer.Elapsed < TimeSpan.FromSeconds(20)) { mpv.Poll(); await Task.Delay(20); }
+            Assert(loaded, "the film opened");
+            var before = mpv.Tracks().Count(t => t.Type == "sub");
+            timer.Restart();
+            var added = mpv.CommandAsync("sub-add", $"http://127.0.0.1:{port}/Videos/1/Subtitles/2/Stream.srt", "select", "Late", "eng");
+            var sent = timer.ElapsedMilliseconds;
+            Assert(sent < 256, $"sent in {sent} ms, the caller never waits for Jellyfin");
+            Assert(!added.IsCompleted, "not answered before Jellyfin served it");
+            while (!added.IsCompleted && timer.Elapsed < TimeSpan.FromSeconds(20)) { mpv.Poll(); await Task.Delay(20); }
+            Assert(added.IsCompleted && await added, $"added once served ({timer.ElapsedMilliseconds} ms)");
+            Assert(timer.ElapsedMilliseconds >= 2500, $"answered once served, not before ({timer.ElapsedMilliseconds} ms)");
+            Assert(mpv.Tracks().Count(t => t.Type == "sub") == before + 1, "one more subtitle track");
+            await served;
+            // A file that is not there: false.
+            var missing = mpv.CommandAsync("sub-add", Path.Combine(folder, "none.srt"), "auto");
+            while (!missing.IsCompleted && timer.Elapsed < TimeSpan.FromSeconds(30)) { mpv.Poll(); await Task.Delay(20); }
+            Assert(missing.IsCompleted && !await missing, "a missing file: false");
+            listener.Stop();
         });
         // ogsas, 2026-11-15: a new size or colour only showed once the film was opened again. mpv takes them at once
         // (StyleSubtitles): the pixels of its screenshots, paused on a line, before and after.

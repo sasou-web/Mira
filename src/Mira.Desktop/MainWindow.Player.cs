@@ -252,16 +252,19 @@ public partial class MainWindow
         await RememberCurrentPlaybackAsync();
         if (generation != _playGeneration || _mpv is null) return;
         _forcedFiles.Clear();
+        var fetched = new List<Task>();
         if (!_demo && _client is not null && _stream is { } stream)
         {
             // Subtitles fetched from Jellyfin take the token in their header too (its file on this PC opens without it).
             _mpv.SetAuthorization(_client.AuthorizationHeader);
             // External subtitles supplied by Jellyfin may not share the video's filename; a conversion's come when chosen.
+            // Sent without waiting: each is a request to Jellyfin, which mpv answers once the file is open (MpvClient.CommandAsync).
             if (!stream.Converted)
                 foreach (var (track, path) in ServerStreams.Beside(stream.Source, converted: false))
                 {
                     var url = _client.ServerUri(path).AbsoluteUri;
-                    try { _mpv.Command("sub-add", url, "auto", track.DisplayTitle ?? "", track.Language ?? ""); if (track.IsForced) _forcedFiles.Add(url); } catch (IOException) { }
+                    if (track.IsForced) _forcedFiles.Add(url);
+                    fetched.Add(_mpv.CommandAsync("sub-add", url, "auto", track.DisplayTitle ?? "", track.Language ?? ""));
                 }
         }
         // The subtitle files kept beside a copy.
@@ -273,6 +276,8 @@ public partial class MainWindow
             }
         // Whether « Chercher des sous-titres… » shows, known before the menu opens.
         _ = ShowSubtitleSearchAsync();
+        // The start tracks are chosen among all of them: mpv never picks one added later.
+        if (fetched.Count > 0) { await Task.WhenAll(fetched); if (generation != _playGeneration || _mpv is null) return; }
         await ChooseStartTracksAsync(reopened, generation);
     }
     /// <summary>

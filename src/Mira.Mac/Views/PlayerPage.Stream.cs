@@ -307,7 +307,7 @@ public sealed partial class PlayerPage
     {
         if (_converted is not { } converted || _mpv is null || _recovering || !_loaded) return;
         var stream = converted.Stream; ShowControls();
-        if (audio is null && burn is null && stream.Burned is null) { ShowConvertedText(text is >= 0 ? text : null); RememberTracks(); return; }
+        if (audio is null && burn is null && stream.Burned is null) { ShowConvertedText(text is >= 0 ? text : null, remember: true); return; }
         var shownText = converted.Shown(_mpv.Get("sid")) is { } shown && !converted.IsPicture(shown) ? shown : -1;
         // The menu would show the tracks of the conversion that ends.
         (_tracks.Flyout as Flyout)?.Hide();
@@ -315,13 +315,33 @@ public sealed partial class PlayerPage
         catch (Exception ex) when (Errors.Expected(ex)) { EndReopenLoading(); ShowStatus(Errors.Friendly(ex), 6); }
     }
     /// <summary>Text subtitles of a conversion (Jellyfin's index; null: none), fetched beside it the first time they show.</summary>
-    private void ShowConvertedText(int? index)
+    /// <param name="remember">Kept for the next episodes (<see cref="RememberTracks"/>), once shown.</param>
+    private void ShowConvertedText(int? index, bool remember = false)
     {
         if (_mpv is null || _converted is not { } converted) return;
-        if (index is not { } chosen) { _mpv.Set("sid", "no"); return; }
-        if (converted.MpvId(chosen) is { } id) { _mpv.Set("sid", id); return; }
+        _textChosen = index;
+        if (index is not { } chosen) { _mpv.Set("sid", "no"); if (remember) RememberTracks(); return; }
+        if (converted.MpvId(chosen) is { } id) { _mpv.Set("sid", id); if (remember) RememberTracks(); return; }
         if (_shell.Session is not { } session || converted.Path(chosen) is not { } path || converted.Stream.Source.MediaStreams.FirstOrDefault(s => s.Index == chosen) is not { } track) return;
-        if (!_mpv.TryCommand("sub-add", session.Client.ServerUri(path).AbsoluteUri, "select", track.DisplayTitle ?? "", track.Language ?? "")) return;
-        if (_mpv.Get("sid") is { } added && !ConvertedTracks.Off(added)) converted.Added(chosen, added);
+        if (_textFetching.Add((converted, chosen))) _ = AddConvertedTextAsync(converted, chosen, session.Client.ServerUri(path).AbsoluteUri, track, remember);
+    }
+    /// <summary>The conversion's text subtitles last chosen (null: none), and those on their way from Jellyfin.</summary>
+    private int? _textChosen;
+    private readonly HashSet<(ConvertedTracks, int)> _textFetching = [];
+    /// <summary>
+    /// A conversion's text subtitles fetched from Jellyfin, which extracts them from the file first (seconds for an episode,
+    /// minutes for a large film): the window never waits for them, they show once they arrive.
+    /// </summary>
+    private async Task AddConvertedTextAsync(ConvertedTracks converted, int chosen, string url, MediaStream track, bool remember)
+    {
+        if (_mpv is not { } mpv) return;
+        var generation = _generation; bool added;
+        try { added = await mpv.CommandAsync("sub-add", url, "select", track.DisplayTitle ?? "", track.Language ?? ""); }
+        finally { _textFetching.Remove((converted, chosen)); }
+        if (!added || generation != _generation || !ReferenceEquals(converted, _converted) || _mpv is null) return;
+        if (_mpv.Get("sid") is { } sid && !ConvertedTracks.Off(sid)) converted.Added(chosen, sid);
+        // Chosen again in the meantime (none, or other subtitles): that choice stands.
+        if (_textChosen != chosen) ShowConvertedText(_textChosen);
+        else if (remember) RememberTracks();
     }
 }

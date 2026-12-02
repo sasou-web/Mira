@@ -17,6 +17,7 @@ public abstract unsafe class MpvClient : IDisposable
     private readonly delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, int> _setOption, _setProperty;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr> _get;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, IntPtr, int> _command;
+    private readonly delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int> _commandAsync;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, void> _free, _destroy;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, double, IntPtr> _wait;
     [StructLayout(LayoutKind.Sequential)] private struct MpvEvent { public int Id; public int Error; public ulong Reply; public IntPtr Data; }
@@ -61,6 +62,7 @@ public abstract unsafe class MpvClient : IDisposable
             _setProperty = (delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, int>)Export("mpv_set_property_string");
             _get = (delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr>)Export("mpv_get_property_string");
             _command = (delegate* unmanaged[Cdecl]<IntPtr, IntPtr, int>)Export("mpv_command");
+            _commandAsync = (delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int>)Export("mpv_command_async");
             _free = (delegate* unmanaged[Cdecl]<IntPtr, void>)Export("mpv_free");
             _destroy = (delegate* unmanaged[Cdecl]<IntPtr, void>)Export("mpv_terminate_destroy");
             _wait = (delegate* unmanaged[Cdecl]<IntPtr, double, IntPtr>)Export("mpv_wait_event");
@@ -185,7 +187,27 @@ public abstract unsafe class MpvClient : IDisposable
         if (!Run(arguments)) throw new IOException(L("La commande de lecture a échoué.", "The playback command failed."));
     }
     public bool TryCommand(params string[] arguments) => _handle != IntPtr.Zero && Run(arguments);
-    private bool Run(string[] arguments)
+    /// <summary>
+    /// A command that may wait for the network (« sub-add » of a file on Jellyfin), sent without waiting: mpv runs it on
+    /// its own thread and <see cref="Poll"/> reads its reply. With <see cref="Command"/>, the caller's thread waits until
+    /// the file is open, up to mpv's network timeout (60 s), and a conversion's text subtitles wait for Jellyfin to extract
+    /// them first: minutes for a large film on a hard disk, a window that « doesn't respond » all along while the film plays.
+    /// True once mpv did it; false if it failed, or if mpv was destroyed before answering.
+    /// </summary>
+    public Task<bool> CommandAsync(params string[] arguments)
+    {
+        if (_handle == IntPtr.Zero) return Task.FromResult(false);
+        var id = ++_lastReply;
+        var reply = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _replies[id] = reply;
+        // mpv copies the arguments before it returns.
+        if (!Run(arguments, id)) { _replies.Remove(id); reply.TrySetResult(false); }
+        return reply.Task;
+    }
+    /// <summary>Commands sent by <see cref="CommandAsync"/> that mpv has not answered yet, by their reply number.</summary>
+    private readonly Dictionary<ulong, TaskCompletionSource<bool>> _replies = [];
+    private ulong _lastReply;
+    private bool Run(string[] arguments, ulong? reply = null)
     {
         var pointers = arguments.Select(Marshal.StringToCoTaskMemUTF8).ToArray();
         var array = Marshal.AllocHGlobal((pointers.Length + 1) * IntPtr.Size);
@@ -193,8 +215,8 @@ public abstract unsafe class MpvClient : IDisposable
         {
             for (var i = 0; i < pointers.Length; i++) Marshal.WriteIntPtr(array, i * IntPtr.Size, pointers[i]);
             Marshal.WriteIntPtr(array, pointers.Length * IntPtr.Size, IntPtr.Zero);
-            Calling("command", arguments.Length > 0 ? arguments[0] : null);
-            try { return _command(_handle, array) >= 0; } finally { Calling(null); }
+            Calling(reply is null ? "command" : "command-async", arguments.Length > 0 ? arguments[0] : null);
+            try { return (reply is { } id ? _commandAsync(_handle, id, array) : _command(_handle, array)) >= 0; } finally { Calling(null); }
         }
         finally { foreach (var p in pointers) Marshal.FreeCoTaskMem(p); Marshal.FreeHGlobal(array); }
     }
@@ -308,7 +330,9 @@ public abstract unsafe class MpvClient : IDisposable
         {
             var p = _wait(_handle, 0); if (p == IntPtr.Zero) break;
             var ev = Marshal.PtrToStructure<MpvEvent>(p); if (ev.Id == 0) break;
-            if (ev.Id == 8) { _open = true; ApplyLevel(loading: true); ApplyNight(); FileLoaded?.Invoke(); }
+            // MPV_EVENT_COMMAND_REPLY: a command of CommandAsync done (error < 0: it failed).
+            if (ev.Id == 5) { if (_replies.Remove(ev.Reply, out var reply)) reply.TrySetResult(ev.Error >= 0); }
+            else if (ev.Id == 8) { _open = true; ApplyLevel(loading: true); ApplyNight(); FileLoaded?.Invoke(); }
             else if (ev.Id == 21) PlaybackRestarted?.Invoke();
             else if (ev.Id == 7 && ev.Data != IntPtr.Zero)
             {
@@ -342,6 +366,8 @@ public abstract unsafe class MpvClient : IDisposable
     /// <summary>Destroys mpv (on Mac, after the view's render context: VideoView.Release).</summary>
     public void Dispose()
     {
+        foreach (var reply in _replies.Values) reply.TrySetResult(false);
+        _replies.Clear();
         if (_handle != IntPtr.Zero) { var handle = _handle; _handle = IntPtr.Zero; if (_destroy != null) { Calling("destroy"); try { _destroy(handle); } finally { Calling(null); } } }
         if (_unload && _library != IntPtr.Zero) { NativeLibrary.Free(_library); _library = IntPtr.Zero; }
         GC.SuppressFinalize(this);
