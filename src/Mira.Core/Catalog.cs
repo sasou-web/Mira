@@ -45,10 +45,17 @@ public sealed class Catalog
     /// <summary>The collections grouped in this account's library, once Jellyfin said (none until then: titles show one by one).</summary>
     public CollectionShelf.Index Grouping { get; set; } = CollectionShelf.Index.None;
     /// <summary>
-    /// Movies, Shows and Your library, without a search, a person's, a studio's or a collection's titles: where a grouped
-    /// collection shows as one card. Home and the search show the titles themselves.
+    /// Movies, Shows and Your library, without a search, a person's, a studio's or a collection's titles: a place of the
+    /// library, asked for every title (never Jellyfin's own « Group movies into collections »). Home and the search show
+    /// the titles themselves.
     /// </summary>
-    public bool Groups(string search) => View is "Movie" or "Series" or "library" && search.Length == 0 && Person is null && Studio is null && Saga is null;
+    public bool Place(string search) => View is "Movie" or "Series" or "library" && search.Length == 0 && Person is null && Studio is null && Saga is null;
+    /// <summary>
+    /// Where a grouped collection shows as one card: a <see cref="Place"/> without Favorites, a filter or a sort that
+    /// measures a title (<see cref="CollectionShelf.Groups"/>). A library chosen is a place, like Movies: it keeps them.
+    /// </summary>
+    public bool Groups(string search, CatalogQuery query) =>
+        CollectionShelf.Groups(Place(search), Favorites, query.Genre is not null || query.Year is not null || query.Played is not null || query.MoreFilters > 0, query.Sort);
     /// <summary>Jellyfin may have more of this list than it sent.</summary>
     public bool HasMore => Fetched > 0 && Fetched < TotalCount;
     /// <summary>« 25 titles · 1 collection »: the titles a card stands for are not counted again.</summary>
@@ -142,12 +149,12 @@ public sealed class Catalog
         _items = items; TotalCount = total; (Fetched, Absorbed) = (Math.Max(fetched, items.Count), Math.Max(0, absorbed)); Silent = false;
     }
     /// <summary>A page from Jellyfin: the first replaces the list, the next ones (loaded as the grid scrolls) add what is new.</summary>
-    /// <param name="search">The list's search: a collection's titles are grouped only where <see cref="Groups"/> says.</param>
-    public void Receive(ItemsResult result, bool more, string search = "")
+    /// <param name="search">The list's search: a collection's titles are grouped only where <see cref="Groups"/> says, with <paramref name="query"/>.</param>
+    public void Receive(ItemsResult result, bool more, string search = "", CatalogQuery? query = null)
     {
         var (fetched, absorbed) = more ? (Fetched, Absorbed) : (0, 0);
         var page = WithoutTrashed(result.Items);
-        if (Groups(search) && Grouping.Shelves.Count > 0)
+        if (Groups(search, query ?? new()) && Grouping.Shelves.Count > 0)
         {
             var placed = (more ? Items : []).Where(x => x.Shelf is not null).Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var shown = CollectionShelf.Collapse(page, Grouping, Types, placed);

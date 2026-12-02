@@ -289,8 +289,9 @@ struct LibraryView: View {
 
     // MARK: Loading
 
-    /// Movies and Shows as a whole (no person's titles): where a grouped collection is one card.
-    private var groups: Bool { query.search == nil && query.person == nil }
+    /// Movies and Shows as a whole (no person's titles), without Favorites, a filter or a sort that measures a title:
+    /// where a grouped collection is one card (CollectionShelf.groups).
+    private var groups: Bool { CollectionShelf.groups(query) }
 
     /// A page received: a grouped collection's titles taken in by its card (CollectionShelf.collapse).
     private func receive(_ page: [Item], more: Bool) -> [Item] {

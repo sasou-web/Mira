@@ -140,6 +140,16 @@ public static class CollectionShelf
         /// <summary>The titles of <paramref name="shelf"/> a page of <paramref name="types"/> holds (films on Movies…) that are grouped under it.</summary>
         public int CountIn(Shelf shelf, string types) => shelf.Titles.Count(x => Holds(types, x) && ReferenceEquals(Of(x.Id), shelf));
     }
+    /// <summary>
+    /// Whether a grouped collection shows as one card (2026-12-02, point 2 of the library analysis): on a place of the
+    /// library (<paramref name="place"/>: Movies, Shows or Your library, a library chosen included, without a search, a
+    /// person, a studio or a saga), without Favorites, without a filter (genre, year, watched, picture, audio, subtitles,
+    /// rating), and sorted by what does not measure a title (« recent », « title », « year »). Under a filter the card
+    /// stood for a whole saga where only some of its titles matched; « rating », « played » and « runtime » ranked it by
+    /// one title. Same rule on the iPhone (Shelf.swift), cases « groups » of tests/fixtures/shelf.json.
+    /// </summary>
+    public static bool Groups(bool place, bool favorites, bool filtered, string sort) =>
+        place && !favorites && !filtered && sort is "recent" or "title" or "year";
     private static bool Holds(string types, MediaItem item) => types.Split(',').Contains(item.Type, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -147,7 +157,7 @@ public static class CollectionShelf
     /// the newest for « Recently added ») becomes the collection's card, its other titles leave the grid; only when the
     /// collection has <see cref="Least"/> titles of this page's kind (a saga of one film and twelve series shows its film on
     /// Movies). <paramref name="placed"/>: the collections already given a card by an earlier page of the same list.
-    /// A filter keeps the card when one of its titles matches it: Jellyfin only sends those.
+    /// Only where <see cref="Groups"/> says: under a filter, Favorites or a sort that measures a title, the titles show one by one.
     /// </summary>
     public static List<MediaItem> Collapse(IEnumerable<MediaItem> page, Index index, string types, ISet<string> placed)
     {

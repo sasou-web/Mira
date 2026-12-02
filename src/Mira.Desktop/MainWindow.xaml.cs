@@ -527,10 +527,10 @@ public partial class MainWindow : Window
             var limit = quiet && !more ? Math.Max(JellyfinClient.PageSize, _catalog.Fetched) : JellyfinClient.PageSize;
             // Movies, Shows and Your library: a grouped collection as one card (CollectionShelf), by Mira's rules alone,
             // never the server's own « Group movies into collections ».
-            var grouped = !home && _catalog.Groups(search);
+            var grouped = !home && _catalog.Groups(search, filters);
             var grouping = grouped ? GroupingAsync(client) : null;
             // « Ajoutés récemment »: every film, even in a collection, on a server that groups them (Films and Séries follow it).
-            var browse = client.BrowseAsync(_catalog.Types, _catalog.Parent, search, more ? _catalog.Fetched : 0, !home && _catalog.Favorites, ct, filters, limit, everyTitle: home || grouped);
+            var browse = client.BrowseAsync(_catalog.Types, _catalog.Parent, search, more ? _catalog.Fetched : 0, !home && _catalog.Favorites, ct, filters, limit, everyTitle: home || _catalog.Place(search));
             var people = !more && _catalog.SearchesPeople(search) ? client.PersonsAsync(search, ct) : null;
             var studios = !more && _catalog.SearchesPeople(search) ? client.StudiosAsync(search, ct) : null;
             var episodes = !more && _catalog.SearchesPeople(search) ? client.SearchOthersAsync("Episode", search, ct) : null;
@@ -563,7 +563,7 @@ public partial class MainWindow : Window
             }), CancellationToken.None);
             ct.ThrowIfCancellationRequested(); if (version != _viewVersion) return false;
             if (grouping is not null) { _catalog.Grouping = await grouping; if (version != _viewVersion) return false; }
-            _catalog.Receive(result, more, search); _catalog.Shown = key;
+            _catalog.Receive(result, more, search, filters); _catalog.Shown = key;
             if (!more) (_catalog.People, _catalog.Studios, _catalog.Episodes, _catalog.Sagas) = (found, foundStudios, foundEpisodes, foundSagas);
             if (home) { _catalog.Resume = resumeItems!; _catalog.NextUp = next!.Result.Items; _catalog.Shelves = shelves!; _catalog.RecentPlayback = ContinueWatching.History(_catalog.RecentPlayback.Concat(recent ?? []).Concat(playedLately)); }
             _catalog.Loading = false; _lastRefresh = started; _offlineSince = null; _moveFruitless = 0; _refreshErrorSaid = null; RenderLibrary(grow: more);
@@ -596,7 +596,7 @@ public partial class MainWindow : Window
             {
                 var cached = more ? null : await Task.Run(() => TryCache(() => { var page = store.Load<ItemsResult>(home ? "home" : key); if (page is not null) TryCache(() => store.ApplyLocalProgress(page.Items)); return page; }));
                 if (version != _viewVersion) return false;
-                if (cached is not null) { _catalog.Receive(cached, false, home ? "" : search); _catalog.Shown = key; }
+                if (cached is not null) { _catalog.Receive(cached, false, home ? "" : search, filters); _catalog.Shown = key; }
                 else if (!more && !quiet && _catalog.Shown != key)
                 {
                     // Another list asked (a search, a filter, a page) and none came: never its title above the cards of the

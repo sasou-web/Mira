@@ -339,12 +339,12 @@ public partial class MainWindow
         // Another page was chosen meanwhile: it shows instead.
         if (navigation != _navigationVersion) { await closing; return; }
         // Films, Séries, the library: the cached titles grouped as Jellyfin last said, not one by one before the grid shrinks.
-        if (recalled is null && cached is not null && !_demo && _client is { } client && _catalog.Groups(SearchBox.Text.Trim()))
+        if (recalled is null && cached is not null && !_demo && _client is { } client && _catalog.Groups(SearchBox.Text.Trim(), CurrentQuery()))
         {
             _catalog.Grouping = await KnownGroupingAsync(client);
             if (navigation != _navigationVersion) { await closing; return; }
         }
-        if (recalled is null && cached is not null) _catalog.Receive(cached, false, SearchBox.Text.Trim());
+        if (recalled is null && cached is not null) _catalog.Receive(cached, false, SearchBox.Text.Trim(), CurrentQuery());
         else if (recalled is not null) _catalog.Recall(recalled.Items, recalled.TotalCount, recalled.Fetched, recalled.Absorbed);
         else { _catalog.Items = []; _catalog.TotalCount = 0; }
         if (recalled is not null || cached is not null || _demo) _catalog.Loading = false;
