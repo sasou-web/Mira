@@ -859,6 +859,8 @@ public partial class MainWindow
             // In the favourites view, a removed title leaves the list.
             var left = _catalog.MarkFavorite(item, favorite, _similar);
             if (_detail is { } open && open.Id == item.Id) open.UserData.IsFavorite = favorite;
+            // The series kept for the banner and the menus of its episodes' cards.
+            if (_heroSeries.TryGetValue(item.Id, out var kept) && kept.IsCompletedSuccessfully && kept.Result is { } series) series.UserData.IsFavorite = favorite;
             _metadata?.Clear();
             if (left) RenderLibrary();
             return true;

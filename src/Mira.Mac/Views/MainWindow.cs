@@ -1126,6 +1126,14 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex) when (Errors.Expected(ex)) { Notice(Errors.Friendly(ex), tone: NoticeTone.Error); }
     }
+    /// <summary>An episode's series made a favourite or not (its card's menu, the banner's heart): nothing when Jellyfin did not send it.</summary>
+    public async Task FavoriteSeriesAsync(Task<MediaItem> series)
+    {
+        MediaItem show;
+        try { show = await series; }
+        catch (Exception ex) when (Errors.Expected(ex)) { Notice(Errors.Friendly(ex), tone: NoticeTone.Error); return; }
+        await SetFavoriteAsync(show, !show.UserData.IsFavorite);
+    }
     /// <summary>
     /// The right-click menu of a card, line for line Windows' (CardMenu), glyphs included; <paramref name="resume"/>: one of
     /// « Continuer à regarder », which it can leave.
@@ -1135,8 +1143,25 @@ public sealed partial class MainWindow : Window
     {
         var menu = new ContextMenu();
         void Add(string label, string icon, Action action) => menu.Items.Add(Ui.Entry(label, icon, action));
-        void Favorite() => Add(item.UserData.IsFavorite ? L("Retirer des favoris", "Remove from favorites") : L("Ajouter aux favoris", "Add to favorites"), item.UserData.IsFavorite ? "minus" : "heart",
-            () => _ = SetFavoriteAsync(item, !item.UserData.IsFavorite));
+        void Favorite()
+        {
+            if (!ContinueWatching.FavoriteGoesToSeries(item) || Session is not { } session)
+            {
+                Add(ContinueWatching.FavoriteLabel(false, item.UserData.IsFavorite), item.UserData.IsFavorite ? "minus" : "heart", () => _ = SetFavoriteAsync(item, !item.UserData.IsFavorite));
+                return;
+            }
+            // An episode's card (Continuer à regarder) stands for its series, as « Voir la série » does: the favourite goes
+            // to the series, its state read from it (asked as the menu is made, corrected when Jellyfin answers), as on Windows.
+            var series = session.ItemAsync(item.SeriesId!);
+            bool Kept() => series.IsCompletedSuccessfully && series.Result.UserData.IsFavorite;
+            var entry = Ui.Entry(ContinueWatching.FavoriteLabel(true, Kept()), Kept() ? "minus" : "heart", () => _ = FavoriteSeriesAsync(series));
+            menu.Items.Add(entry);
+            if (!series.IsCompleted) _ = series.ContinueWith(_ => Dispatcher.UIThread.Post(() =>
+            {
+                entry.Header = ContinueWatching.FavoriteLabel(true, Kept());
+                entry.Icon = new Icon(Kept() ? "minus" : "heart", 17) { Foreground = Ui.TextSecondary };
+            }), TaskScheduler.Default);
+        }
         // A collection (a saga or one made by hand) plays nothing by itself: its titles do, from their page.
         if (item.Type == "BoxSet")
         {

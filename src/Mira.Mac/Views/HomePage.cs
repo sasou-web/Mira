@@ -373,8 +373,19 @@ public sealed class HomePage : Page
         if (item.CommunityRating is { } rating) tags.Children.Add(Ui.Tag("★ " + Number(rating, "0.0")));
         _heroText.Children.Add(tags);
         var resume = item.Resumable;
-        var heart = Ui.IconButton(item.UserData.IsFavorite ? "heart-filled" : "heart", item.UserData.IsFavorite ? L("Retirer des favoris", "Remove from favorites") : L("Ajouter aux favoris", "Add to favorites"), () => _ = Shell.SetFavoriteAsync(item, !item.UserData.IsFavorite), "icon", 24);
+        // An episode (Continuer à regarder) stands for its series: its heart is the series', as on Windows (HeroFavorite_Click).
+        var series = ContinueWatching.FavoriteGoesToSeries(item) ? session.ItemAsync(item.SeriesId!) : null;
+        bool Favorite() => series is null ? item.UserData.IsFavorite : series.IsCompletedSuccessfully && series.Result.UserData.IsFavorite;
+        var heart = Ui.IconButton(Favorite() ? "heart-filled" : "heart", ContinueWatching.FavoriteLabel(series is not null, Favorite()),
+            () => _ = series is null ? Shell.SetFavoriteAsync(item, !item.UserData.IsFavorite) : Shell.FavoriteSeriesAsync(series), "icon", 24);
         heart.Width = heart.Height = 46;
+        if (series is { IsCompleted: false }) _ = series.ContinueWith(_ => Dispatcher.UIThread.Post(() =>
+        {
+            if (version != _heroVersion) return;
+            heart.Content = new Icon(Favorite() ? "heart-filled" : "heart", 24);
+            var tip = ContinueWatching.FavoriteLabel(true, Favorite());
+            ToolTip.SetTip(heart, tip); Avalonia.Automation.AutomationProperties.SetName(heart, tip);
+        }), TaskScheduler.Default);
         _heroText.Children.Add(Ui.Row(12,
             Ui.Action(resume ? L("Reprendre", "Resume") : L("Lecture", "Play"), "play", "primary", () => _ = Shell.PlayAsync(item)),
             Ui.Action(L("Plus d’infos", "More info"), "info", "", () => Shell.Open(item)), heart));
