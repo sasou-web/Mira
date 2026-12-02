@@ -44,7 +44,6 @@ public partial class MainWindow
             var accent = image is Freezable { IsFrozen: false } ? ArtworkAccent.From(image) : await Task.Run(() => ArtworkAccent.From(image));
             if (version != _heroVersion) return;
             _hero = item; _heroSelectedId = item.Id;
-            HeroPlay.Background = _heroAccent;
             _heroAccent.BeginAnimation(SolidColorBrush.ColorProperty, new System.Windows.Media.Animation.ColorAnimation(accent, TimeSpan.FromMilliseconds(Motion.Reduced ? 0 : 650)));
             if (changed)
             {

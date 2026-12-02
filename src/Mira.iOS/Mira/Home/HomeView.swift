@@ -463,7 +463,7 @@ struct ProgressLine: View {
 }
 
 /// The banner, as Windows draws it (MainWindow.Carousel.cs), on a phone: the title's logo, its facts in pills, two
-/// lines of its summary, Watch or Resume tinted by the picture, More info and Favorite; under it a bar per title that
+/// lines of its summary, Watch or Resume in white (its facts, heart and bars tinted by the picture), More info and Favorite; under it a bar per title that
 /// fills while one is shown, every 6.5 s the next. Swiped sideways too, the text fading in with its slide.
 struct BannerView: View {
     let entries: [BannerEntry]
@@ -684,7 +684,7 @@ struct BannerView: View {
                             .padding(.horizontal, 8)
                         }
                         .buttonStyle(.glassProminent)
-                        .tint(tint)
+                        .tint(Palette.accent)
                         .accessibilityIdentifier("banner.play")
                     }
                     HStack(spacing: 10) {
