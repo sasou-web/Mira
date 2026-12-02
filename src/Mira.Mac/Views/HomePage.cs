@@ -245,8 +245,9 @@ public sealed class HomePage : Page
             _empty.Show("folder", L("Ta bibliothèque est vide", "Your library is empty"), L("Range tes films et séries dans les dossiers de Jellyfin : ils apparaîtront ici.", "Put your movies and shows in Jellyfin’s folders: they’ll show up here."),
                 L("Actualiser", "Refresh"), () => _ = Shell.RefreshPagesAsync());
         else _empty.Hide();
-        // The banner: what is being watched first, then the latest titles with a backdrop.
-        var heroes = resume.Take(2).Concat(latest.Where(x => x.BackdropImageTags.Length > 0)).DistinctBy(x => ContinueWatching.Group(x)).Take(5).ToList();
+        // The banner, as on Windows and the iPhone (Catalog.Banner): two titles being watched, the latest with a
+        // backdrop, then the rest of the row.
+        var heroes = Catalog.Banner(resume, latest, x => x.BackdropImageTags.Length > 0);
         if (heroes.Select(x => x.Id).SequenceEqual(_heroItems.Select(x => x.Id)) && heroes.Count > 0) { _heroItems = heroes; ShowHero(_heroIndex, animate: false); Shell.HomeDrawn(); return; }
         _heroItems = heroes; ShowHero(0);
         Shell.HomeDrawn();
@@ -389,14 +390,24 @@ public sealed class HomePage : Page
         _heroText.Children.Add(Ui.Row(12,
             Ui.Action(resume ? L("Reprendre", "Resume") : L("Lecture", "Play"), "play", "primary", () => _ = Shell.PlayAsync(item)),
             Ui.Action(L("Plus d’infos", "More info"), "info", "", () => Shell.Open(item)), heart));
-        if (!string.IsNullOrWhiteSpace(item.Overview) && !Spoilers.Hides(item))
-            _heroSide.Children.Add(new TextBlock { Text = OverviewText.Plain(item.Overview, flat: true), FontSize = 14.5, LineHeight = 22, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.WordEllipsis });
-        if (item.Genres.Length > 0)
+        // An episode without a summary of its own, or one hidden (Spoilers), says its series', with the series' genres,
+        // as on Windows (UpdateHeroCopy): read again when Jellyfin sends the series.
+        void Synopsis()
         {
-            var genres = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
-            foreach (var genre in item.Genres.Take(3)) genres.Children.Add(Ui.Tag(genre));
-            _heroSide.Children.Add(genres);
+            var show = series is { IsCompletedSuccessfully: true } ? series.Result : null;
+            _heroSide.Children.Clear();
+            var overview = string.IsNullOrWhiteSpace(item.Overview) || Spoilers.Hides(item) ? show?.Overview : item.Overview;
+            if (!string.IsNullOrWhiteSpace(overview))
+                _heroSide.Children.Add(new TextBlock { Text = OverviewText.Plain(overview, flat: true), FontSize = 14.5, LineHeight = 22, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.WordEllipsis });
+            if ((show ?? item).Genres is { Length: > 0 } names)
+            {
+                var genres = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
+                foreach (var genre in names.Take(3)) genres.Children.Add(Ui.Tag(genre));
+                _heroSide.Children.Add(genres);
+            }
         }
+        Synopsis();
+        if (series is { IsCompleted: false }) _ = series.ContinueWith(_ => Dispatcher.UIThread.Post(() => { if (version == _heroVersion) Synopsis(); }), TaskScheduler.Default);
         for (var i = 0; i < _heroItems.Count && _heroItems.Count > 1; i++)
         {
             var target = i;

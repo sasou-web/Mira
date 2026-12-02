@@ -221,6 +221,25 @@ struct HomeTests {
         #expect(banner.map(\.id) == ["s", "f0", "f2", "f3", "f4"])
         #expect(banner.first?.play?.id == "e1")
     }
+
+    @Test("Bandeau en mélange : deux de Continuer à regarder, les ajouts, puis la suite de la rangée")
+    func bannerMix() {
+        let resume = (0..<4).map { index -> Item in
+            var film = item("r\(index)", position: 10, last: "2026-10-2\(5 - index)T10:00:00Z")
+            film.backdropImageTags = ["r"]
+            return film
+        }
+        func latest(_ count: Int) -> [Item] {
+            (0..<count).map { index -> Item in
+                var film = item("f\(index)")
+                film.backdropImageTags = ["b\(index)"]
+                return film
+            }
+        }
+        #expect(HomeContent(resume: resume, latest: latest(8)).banner(hidden: [:]).map(\.id) == ["r0", "r1", "f0", "f1", "f2"])
+        #expect(HomeContent(resume: resume, latest: latest(1)).banner(hidden: [:]).map(\.id) == ["r0", "r1", "f0", "r2", "r3"])
+        #expect(HomeContent(resume: resume, latest: [resume[2]] + latest(1)).banner(hidden: [:]).map(\.id) == ["r0", "r1", "r2", "f0", "r3"])
+    }
 }
 
 @Suite("Textes")

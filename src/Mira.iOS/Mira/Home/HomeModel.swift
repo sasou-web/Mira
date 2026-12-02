@@ -36,6 +36,8 @@ struct HomeContent: Codable, Sendable, Equatable {
     /// The banner, as on Windows (HeroCandidates of Mira.Core): the titles of Continue watching (an episode under its
     /// series), then the latest additions, one per series, five at most, only those with a picture to show; each with
     /// the sizes of its pictures when Jellyfin gave them (BannerPicture).
+    static let bannerLead = 2
+
     func banner(hidden: [String: Double]) -> [BannerEntry] {
         var entries: [BannerEntry] = [], seen = Set<String>()
         func add(_ item: Item, play: Item?, key: String) {
@@ -43,11 +45,18 @@ struct HomeContent: Codable, Sendable, Equatable {
             entries.append(BannerEntry(item: item, play: play, pictures: pictures?[item.id] ?? [],
                                        playPictures: play.flatMap { $0.id == item.id ? nil : pictures?[$0.id] } ?? []))
         }
-        for play in continueWatching(hidden: hidden) {
+        func resume(_ play: Item) {
             let item = play.isEpisode ? (play.seriesId.flatMap { series[$0] } ?? play) : play
             add(item, play: play, key: play.seriesId ?? item.id)
         }
+        // « The mix », as Core's Catalog.Banner on Windows and Mac: two titles of Continue watching, the latest titles
+        // (one per series, never one already shown), then the rest of the row while there is room.
+        var rest: [Item] = []
+        for play in continueWatching(hidden: hidden) {
+            if entries.count < HomeContent.bannerLead { resume(play) } else { rest.append(play) }
+        }
         for item in latest { add(item, play: item.isSeries ? nil : item, key: item.id) }
+        for play in rest { resume(play) }
         return entries
     }
 
