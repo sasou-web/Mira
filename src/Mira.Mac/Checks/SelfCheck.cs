@@ -743,6 +743,14 @@ public static class SelfCheck
                     "fiche d’une série de 14 saisons : noms sur une ligne qui s’estompe, et épisodes",
                     $"{riverPage?.SeasonLabels.Count()} saisons, {riverPage?.TilesShown} tuiles, {riverPills.Count} pastilles, {named} noms, {pillLines} ligne(s), largeur {strip?.Bounds.Width:0}/{strip?.MaxWidth:0}, défilement {strip?.Scrollable:0}");
                 Capture(window, output, "06h-series-fourteen-seasons");
+                // An episode found by a search (its last one): its series opens at its season, the tile brought into view once, as on Windows.
+                if (riverPage?.Episodes.LastOrDefault() is { } found)
+                {
+                    window.Open(found);
+                    var foundShown = await Until(() => window.Current is DetailPage { TilesShown: > 0 } page && !ReferenceEquals(page, riverPage) && page.Scroll.Offset.Y > 100, 15);
+                    Check(foundShown, "épisode trouvé par la recherche : sa tuile vient à l’écran", $"défilement {(window.Current as DetailPage)?.Scroll.Offset.Y:0}");
+                    Capture(window, output, "06i-series-found-episode");
+                }
             }
             else Check(false, "fiche d’une série de 14 saisons : noms sur une ligne qui s’estompe, et épisodes", "Série-fleuve absente");
             MacMotion.Override(reduced: false);
