@@ -33,7 +33,7 @@ enum Diagnostics {
         return "mira-report-\(format.string(from: now)).txt"
     }
 
-    private static func stamp(_ date: Date) -> String {
+    static func stamp(_ date: Date) -> String {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.dateFormat = "yyyy-MM-dd HH:mm"
@@ -79,7 +79,8 @@ enum Diagnostics {
     }
 
     /// The report. `names` are words that name the person (the Jellyfin account, this iPhone's name), written « [name] ».
-    static func build(version: String, server: String?, jellyfin: String?, facts: [(String, String?)], playbacks: [String], now: Date, names: [String?]) -> String {
+    static func build(version: String, server: String?, jellyfin: String?, facts: [(String, String?)], playbacks: [String], freezes: [String] = [], now: Date,
+                      names: [String?]) -> String {
         var text = "Mira for iPhone \(version) · diagnostic report\n"
         text += "Written by Mira on this device and sent by nobody but you. No password, token, address, file name nor account name.\n\n"
         func line(_ name: String, _ value: String?) {
@@ -95,6 +96,10 @@ enum Diagnostics {
         text += "\nLast playbacks (this run of Mira)\n"
         if playbacks.isEmpty { text += "  none\n" }
         for playback in playbacks { text += "  \(playback)\n" }
+        // When Mira stopped answering (FreezeWatch), across its runs.
+        text += "\nFreezes\n"
+        if freezes.isEmpty { text += "  none\n" }
+        for freeze in freezes { text += "  \(freeze)\n" }
         var report = redact(text)
         let words = Set(names.compactMap { $0 }.filter { $0.count >= 2 }.map { $0.lowercased() }).sorted { $0.count > $1.count }
         for word in words {

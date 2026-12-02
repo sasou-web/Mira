@@ -39,4 +39,18 @@ struct DiagnosticsTests {
         #expect(!text.contains("ogsas") && !text.contains("100.88"))
         #expect(Diagnostics.fileName(Date()).hasPrefix("mira-report-"))
     }
+
+    @Test("Les gels gardés : les derniers, dans le rapport")
+    func freezes() {
+        func line(_ minute: Int) -> String { "2026-12-02 01:\(String(format: "%02d", minute)) Mira did not answer for 6 s, opening" }
+        var text = ""
+        for minute in 1...25 { text = FreezeWatch.adding(line(minute), to: text) }
+        let lines = text.split(separator: "\n").map(String.init)
+        #expect(lines.count == FreezeWatch.kept)
+        #expect(lines.first == line(26 - FreezeWatch.kept))
+        #expect(lines.last == line(25))
+        let report = Diagnostics.build(version: "0.9.19", server: nil, jellyfin: nil, facts: [], playbacks: [], freezes: lines, now: Date(), names: [])
+        #expect(report.contains("Freezes\n  \(line(26 - FreezeWatch.kept))\n"))
+        #expect(Diagnostics.build(version: "0.9.19", server: nil, jellyfin: nil, facts: [], playbacks: [], now: Date(), names: []).contains("Freezes\n  none\n"))
+    }
 }

@@ -78,6 +78,8 @@ final class AppModel {
     private(set) var cost = NetworkWatch.Cost()
     @ObservationIgnored private var costSettling: Task<Void, Never>?
     @ObservationIgnored private var inBackground = false
+    /// Mira froze for long last time (FreezeWatch): said once the opening has gone.
+    @ObservationIgnored var frozeLastTime = false
 
     init() {
         let preferences = Preferences()
@@ -96,7 +98,9 @@ final class AppModel {
             defaults.removeObject(forKey: "mira.tailnet.outageHidden")
             Family.reset()
             FriendInvite.reset()
+            FreezeWatch.erase()
         }
+        frozeLastTime = FreezeWatch.takeTrouble()
         family = Family()
         // Once the UI tests' reset is done: it reads whether it is on.
         tailnet = Tailnet()
@@ -140,6 +144,13 @@ final class AppModel {
             if network != .none { Task { @MainActor in self?.costChanged(cost) } }
         }
         Task { await tailnet.start() }
+        // The main thread watched from the start: a freeze is written, a long one said at the next start.
+        FreezeWatch.describe = { [weak self] in
+            guard let self else { return nil }
+            if opening.phase != .gone { return "opening" }
+            return player == nil ? nil : "playing"
+        }
+        FreezeWatch.shared.start()
     }
 
     private func wayChanged(_ route: WayPlan.Route?, _ hint: WayPlan.Hint?) {
@@ -154,6 +165,7 @@ final class AppModel {
     func foreground() {
         let wasAway = inBackground
         inBackground = false
+        FreezeWatch.shared.start()
         guard wasAway else { return }
         Task {
             await tailnet.foreground(playing: player != nil || keeper.busy)
@@ -168,6 +180,7 @@ final class AppModel {
     /// being kept on this iPhone.
     func background() {
         inBackground = true
+        FreezeWatch.shared.stop()
         keeper.background()
         tailnet.background(playing: player != nil || keeper.busy)
         family.background(playing: player != nil || keeper.busy)
