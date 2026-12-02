@@ -265,6 +265,8 @@ public sealed class BrowsePage : Page
     private string Types => _kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", _ => "Movie,Series" };
     /// <summary>Whether this list shows a grouped collection as one card (Catalog.Groups): Favorites, a filter or a sort that measures a title lift it.</summary>
     private bool Grouped(string search) { _shelving.Favorites = _favoritesOnly; return _shelving.Groups(search, Query); }
+    /// <summary>The types asked (Catalog.Asked): Your library with Favorites has the collections made favourites too.</summary>
+    private string Asked(string search) { _shelving.Favorites = _favoritesOnly; return Library is null ? _shelving.Asked(search) : Types; }
     private CatalogQuery Query => new(
         Genre: _genre.SelectedIndex > 0 ? _genre.SelectedItem as string : null,
         Year: _year.SelectedIndex > 0 && int.TryParse(_year.SelectedItem as string, out var year) ? year : null,
@@ -538,7 +540,7 @@ public sealed class BrowsePage : Page
             var episodes = others ? session.Client.SearchOthersAsync("Episode", search, ct) : null;
             var sagas = others ? session.Client.SearchOthersAsync("BoxSet", search, ct) : null;
             var started = DateTimeOffset.UtcNow;
-            var result = await session.Client.BrowseAsync(Types, Library, search.Length > 0 ? search : null, 0, _favoritesOnly, ct, Query, limit, everyTitle: _shelving.Place(search));
+            var result = await session.Client.BrowseAsync(Asked(search), Library, search.Length > 0 ? search : null, 0, _favoritesOnly, ct, Query, limit, everyTitle: _shelving.Place(search));
             Shell.Reached(started);
             // Kept for when Jellyfin does not answer, as on Windows: the list as it last came, whatever its filters.
             var kept = KeptKey(search);
@@ -600,7 +602,7 @@ public sealed class BrowsePage : Page
         try
         {
             var search = _search.Text?.Trim() ?? "";
-            var result = await session.Client.BrowseAsync(Types, Library, search.Length > 0 ? search : null, _shelving.Fetched, _favoritesOnly, _request?.Token ?? default, Query, everyTitle: _shelving.Place(search));
+            var result = await session.Client.BrowseAsync(Asked(search), Library, search.Length > 0 ? search : null, _shelving.Fetched, _favoritesOnly, _request?.Token ?? default, Query, everyTitle: _shelving.Place(search));
             await Task.Run(() => Errors.TryCache(() => session.Store.ApplyLocalProgress(result.Items)));
             if (version != _version) return;
             // A page whose titles all went into cards already shown adds none, and is not the end.

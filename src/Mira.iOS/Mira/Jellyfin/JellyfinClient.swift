@@ -204,10 +204,11 @@ struct JellyfinClient: Sendable {
     /// What a row of Home asks Jellyfin: every film and series, even on a server set to « Group movies into collections »
     /// (or shows), which would otherwise list a collection in place of its titles, under its own date added: a film added
     /// to an old collection would never be among the latest, and a collection would come up in the banner with a Play
-    /// that plays nothing (PlaybackInfo answers 400).
+    /// that plays nothing (PlaybackInfo answers 400). Your favorites also has the collections made favourites (a
+    /// collection's page has its heart), each one itself, as Core's Catalog.FavoriteTypes; checked on Jellyfin 12.1.
     static func homeRow(favorites: Bool, library: String?, limit: Int) -> [String: String?] {
         [
-            "recursive": "true", "includeItemTypes": "Movie,Series", "limit": String(limit), "parentId": library,
+            "recursive": "true", "includeItemTypes": favorites ? "Movie,Series,BoxSet" : "Movie,Series", "limit": String(limit), "parentId": library,
             "sortBy": favorites ? "SortName" : "DateCreated,SortName", "sortOrder": favorites ? "Ascending" : "Descending,Ascending",
             "isFavorite": favorites ? "true" : nil, "enableTotalRecordCount": "false", "collapseBoxSetItems": "false",
         ]

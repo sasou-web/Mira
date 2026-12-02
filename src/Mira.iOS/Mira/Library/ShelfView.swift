@@ -435,6 +435,8 @@ struct ShelfCard: View {
 
     var body: some View {
         let titles = item.shelf ?? []
+        // A collection listed by itself (Your favorites) has not brought its titles: Jellyfin's count.
+        let count = item.shelf?.count ?? item.childCount ?? 0
         // Its own poster, else its first title's.
         let art = Artwork.of(item, .poster) ?? CollectionShelf.byRelease(titles).lazy.compactMap { Artwork.of($0, .poster) }.first
         let name = item.name ?? ""
@@ -464,13 +466,13 @@ struct ShelfCard: View {
             .padding(.top, 10)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: name).font(MiraFont.subheadline).foregroundStyle(Palette.ink).lineLimit(2)
-                Text(verbatim: CollectionShelf.cardLine(titles.count)).font(MiraFont.footnote).foregroundStyle(Palette.muted).lineLimit(1)
+                Text(verbatim: CollectionShelf.cardLine(count)).font(MiraFont.footnote).foregroundStyle(Palette.muted).lineLimit(1)
             }
         }
         .frame(width: width, alignment: .leading)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(name), \(CollectionShelf.cardLine(titles.count))"))
+        .accessibilityLabel(Text(verbatim: "\(name), \(CollectionShelf.cardLine(count))"))
         .accessibilityAddTraits(.isButton)
     }
 

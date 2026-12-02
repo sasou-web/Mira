@@ -126,6 +126,8 @@ internal static class LibraryTests
             Assert(string.Join(",", catalog.Shelves[HomeLayout.Favorites].Select(x => x.Id)) == "k", "« Tes favoris » : retirée de la rangée.");
             catalog.MarkFavorite(new MediaItem { Id = "e", Type = "Episode", SeriesId = "s" }, true, []);
             Assert(catalog.Shelves[HomeLayout.Favorites].Count == 1, "Un épisode n’entre pas dans « Tes favoris » (Jellyfin ne l’y mettrait pas).");
+            catalog.MarkFavorite(new MediaItem { Id = "c", Type = "BoxSet" }, true, []);
+            Assert(catalog.Shelves[HomeLayout.Favorites][0].Id == "c", "Une collection mise en favori entre dans « Tes favoris ».");
             catalog.Shelves.Clear();
             catalog.MarkPlayed(Film("b"), true, [], [similar]);
             Assert(resumed.UserData.Played && resumed.UserData.PlaybackPositionTicks == 0 && similar.UserData.Played, "Vu : reprise remise à zéro dans chaque liste.");

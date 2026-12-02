@@ -104,6 +104,9 @@ struct HomeView: View {
             TitleView(route: route)
                 .navigationTransition(.zoom(sourceID: route.source, in: zoom))
         }
+        .navigationDestination(for: ShelfRoute.self) { route in
+            ShelfView(route: route).navigationTransition(.zoom(sourceID: route.source, in: zoom))
+        }
         .task {
             if let userId = app.session?.userId { model.start(userId: userId) }
             app.opening.report(model.content == nil ? .waiting : .kept)
@@ -280,12 +283,21 @@ struct HomeView: View {
                 }
             } else {
                 CardRow(title: row.title, items: shown.items) { item in
-                    NavigationLink(value: TitleRoute(item: item, source: "\(row.key)-\(item.id)")) {
-                        PosterCard(item: item, client: client, width: posterWidth)
-                            .matchedTransitionSource(id: "\(row.key)-\(item.id)", in: zoom)
+                    if item.type == "BoxSet" {
+                        // A collection made a favourite: its stacked card, opening its page.
+                        NavigationLink(value: ShelfRoute(box: item, source: "\(row.key)-\(item.id)")) {
+                            ShelfCard(item: item, client: client, width: posterWidth)
+                                .matchedTransitionSource(id: "\(row.key)-\(item.id)", in: zoom)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        NavigationLink(value: TitleRoute(item: item, source: "\(row.key)-\(item.id)")) {
+                            PosterCard(item: item, client: client, width: posterWidth)
+                                .matchedTransitionSource(id: "\(row.key)-\(item.id)", in: zoom)
+                        }
+                        .buttonStyle(.plain)
+                        .titleMenu(item)
                     }
-                    .buttonStyle(.plain)
-                    .titleMenu(item)
                 }
             }
         }
