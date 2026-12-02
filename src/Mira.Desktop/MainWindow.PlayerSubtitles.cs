@@ -123,18 +123,20 @@ public partial class MainWindow
             var arrived = await client.KeptSubtitleAsync(item.Id, sourceId, before, TimeSpan.FromSeconds(30), ct);
             if (generation != _playGeneration) return;
             PlayerOptionsPopup.IsOpen = false;
-            if (arrived is not null && sourceId is not null && PlayKeptSubtitle(client, item.Id, sourceId, arrived)) SaySubtitle(said, 8);
+            if (arrived is not null && sourceId is not null && await PlayKeptSubtitleAsync(client, item.Id, sourceId, arrived, generation)) SaySubtitle(said, 8);
             else SaySubtitle(arrived is null ? said + JellyfinSubtitles.NotListedText : said + L(" Choisis-le à la prochaine lecture.", " Choose them the next time you play this."), 8);
         }
         catch (Exception e) when (IsExpected(e)) { if (generation == _playGeneration) SubtitleSearchStatus.Text = SubtitleError(e); }
         finally { _keepingSubtitle = false; SubtitleResultList.IsEnabled = SubtitleLanguageList.IsEnabled = true; }
     }
     /// <summary>The subtitle file Jellyfin now keeps, added to this playback and chosen (and for the next episodes, <see cref="RememberTracks"/>).</summary>
-    private bool PlayKeptSubtitle(JellyfinClient client, string itemId, string sourceId, MediaStream subtitle)
+    private async Task<bool> PlayKeptSubtitleAsync(JellyfinClient client, string itemId, string sourceId, MediaStream subtitle, int generation)
     {
-        if (_mpv is null) return false;
-        _mpv.SetAuthorization(client.AuthorizationHeader);
-        if (!TryCommand("sub-add", client.SubtitleUri(itemId, sourceId, subtitle).AbsoluteUri, "select", subtitle.DisplayTitle ?? "", subtitle.Language ?? "")) return false;
+        if (_mpv is not { } mpv) return false;
+        mpv.SetAuthorization(client.AuthorizationHeader);
+        // A request to Jellyfin: the window does not wait for it (MpvClient.CommandAsync).
+        if (!await mpv.CommandAsync("sub-add", client.SubtitleUri(itemId, sourceId, subtitle).AbsoluteUri, "select", subtitle.DisplayTitle ?? "", subtitle.Language ?? "")) return false;
+        if (generation != _playGeneration || _mpv is null) return false;
         RememberTracks();
         return true;
     }

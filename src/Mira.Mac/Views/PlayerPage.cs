@@ -642,6 +642,7 @@ public sealed partial class PlayerPage : UserControl
         // External subtitles supplied by Jellyfin; a conversion's come when chosen.
         // The subtitle files kept beside a copy.
         _forcedFiles.Clear();
+        var fetched = new List<Task>();
         if (_playingCopy is { } copy && copy.Item.Id == _session.Item.Id)
             foreach (var subtitle in copy.Subtitles)
             {
@@ -651,9 +652,13 @@ public sealed partial class PlayerPage : UserControl
         else if (!stream.Converted)
             foreach (var (track, path) in ServerStreams.Beside(stream.Source, converted: false))
             {
+                // Sent without waiting: a request to Jellyfin, which mpv answers once the file is open (MpvClient.CommandAsync).
                 var url = session.Client.ServerUri(path).AbsoluteUri;
-                if (_mpv.TryCommand("sub-add", url, "auto", track.DisplayTitle ?? "", track.Language ?? "") && track.IsForced) _forcedFiles.Add(url);
+                if (track.IsForced) _forcedFiles.Add(url);
+                fetched.Add(_mpv.CommandAsync("sub-add", url, "auto", track.DisplayTitle ?? "", track.Language ?? ""));
             }
+        // The start tracks are chosen among all of them: mpv never picks one added later.
+        if (fetched.Count > 0) { await Task.WhenAll(fetched); if (generation != _generation || _mpv is null) return; }
         await ChooseStartTracksAsync(session, reopened, generation);
     }
     private PlaybackReport Report() => _session.Report(_mpv?.Level ?? _volume.Value, _mpv?.Flag("mute") ?? false);

@@ -126,18 +126,20 @@ public sealed partial class PlayerPage
             var arrived = await client.KeptSubtitleAsync(item.Id, sourceId, before, TimeSpan.FromSeconds(30), ct);
             if (generation != _generation) return;
             _subtitleView = false; (_tracks.Flyout as Flyout)?.Hide();
-            if (arrived is not null && sourceId is not null && PlayKeptSubtitle(client, item.Id, sourceId, arrived)) SaySubtitle(said, 8);
+            if (arrived is not null && sourceId is not null && await PlayKeptSubtitleAsync(client, item.Id, sourceId, arrived, generation)) SaySubtitle(said, 8);
             else SaySubtitle(arrived is null ? said + JellyfinSubtitles.NotListedText : said + L(" Choisis-le à la prochaine lecture.", " Choose them the next time you play this."), 8);
         }
         catch (Exception ex) when (Errors.Expected(ex)) { if (generation == _generation) _subtitleStatus = SubtitleError(ex); }
         finally { _keepingSubtitle = false; RefreshMenus(); }
     }
     /// <summary>The subtitle file Jellyfin now keeps, added to this playback and chosen (and for the next episodes).</summary>
-    private bool PlayKeptSubtitle(JellyfinClient client, string itemId, string sourceId, MediaStream subtitle)
+    private async Task<bool> PlayKeptSubtitleAsync(JellyfinClient client, string itemId, string sourceId, MediaStream subtitle, int generation)
     {
-        if (_mpv is null) return false;
-        _mpv.SetAuthorization(client.AuthorizationHeader);
-        if (!_mpv.TryCommand("sub-add", client.SubtitleUri(itemId, sourceId, subtitle).AbsoluteUri, "select", subtitle.DisplayTitle ?? "", subtitle.Language ?? "")) return false;
+        if (_mpv is not { } mpv) return false;
+        mpv.SetAuthorization(client.AuthorizationHeader);
+        // A request to Jellyfin: the window does not wait for it (MpvClient.CommandAsync).
+        if (!await mpv.CommandAsync("sub-add", client.SubtitleUri(itemId, sourceId, subtitle).AbsoluteUri, "select", subtitle.DisplayTitle ?? "", subtitle.Language ?? "")) return false;
+        if (generation != _generation || _mpv is null) return false;
         RememberTracks();
         return true;
     }
