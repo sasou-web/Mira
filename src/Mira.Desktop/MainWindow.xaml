@@ -31,8 +31,8 @@
       <!-- « Filtrer » opens over the grid, nothing below moves (a canvas of no height); a click elsewhere or Escape folds it. -->
       <Canvas Height="0" Panel.ZIndex="1">
        <Grid x:Name="CatalogFilters" Visibility="Collapsed" Canvas.Top="-10" Width="560">
-        <Border Background="{StaticResource Bg}" CornerRadius="11" Margin="2"><Border.Effect><DropShadowEffect BlurRadius="44" ShadowDepth="14" Direction="270" Opacity="0.62" Color="Black" RenderingBias="Performance"/></Border.Effect></Border>
-        <v:Squircle Background="{StaticResource Surface}" BorderBrush="{StaticResource LineStrong}" BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="18,16,18,10">
+        <Border Background="{StaticResource Bg}" CornerRadius="{StaticResource RadiusPopover}" Margin="2"><Border.Effect><DropShadowEffect BlurRadius="28" ShadowDepth="7" Direction="270" Opacity="0.6" Color="Black" RenderingBias="Performance"/></Border.Effect></Border>
+        <v:Squircle Style="{StaticResource PopoverWindow}" Padding="18,16,18,10">
          <StackPanel>
           <UniformGrid Columns="2" Margin="-7,0,-7,0">
           <StackPanel Margin="7,0,7,14"><TextBlock Text="Genre" FontSize="13" Margin="1,0,0,9"/><ComboBox PreviewMouseLeftButtonDown="Combo_PreviewClick" x:Name="GenreFilter" SelectionChanged="Filter_Changed" AutomationProperties.Name="Genre"/></StackPanel>

@@ -163,9 +163,10 @@ public sealed class BrowsePage : Page
         // a click elsewhere, Escape or another page folds it. No slide: it is there at once.
         _filters = new Border
         {
-            IsVisible = false, Width = 560, Background = Ui.Surface, BorderBrush = Ui.Brush("#3B3B3B"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
+            // One of the « Écrin » menus, as on Windows: Surface, a Line edge, the popovers' radius and shadow.
+            IsVisible = false, Width = 560, Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16),
             Padding = new Thickness(18, 16, 18, 10), Child = Ui.Column(0, fields, footer),
-            BoxShadow = BoxShadows.Parse("0 14 44 0 #9E000000")
+            BoxShadow = BoxShadows.Parse("0 7 28 0 #99000000")
         };
         Canvas.SetTop(_filters, -10);
         var filtersLayer = new Canvas { Height = 0, ZIndex = 1, Children = { _filters } };
@@ -273,8 +274,11 @@ public sealed class BrowsePage : Page
     private bool Filtered => _library.SelectedIndex > 0 || _genre.SelectedIndex > 0 || _year.SelectedIndex > 0 || _state.SelectedIndex > 0 || _sort.SelectedIndex > 0 || _favoritesOnly || Query.MoreFilters > 0;
     /// <summary>« Filtres · 2 » while two filters narrow the list (Catalog.FilterCount, as on Windows), Favoris and the card's state.</summary>
     private int FilterCount => (_genre.SelectedIndex > 0 ? 1 : 0) + (_year.SelectedIndex > 0 ? 1 : 0) + (_state.SelectedIndex > 0 ? 1 : 0) + (_library.SelectedIndex > 0 ? 1 : 0) + Query.MoreFilters;
-    private string Description => _person is not null || _saga is not null || _studio is not null ? ""
-        : _kind == BrowseKind.Search ? L("Un film, une série, un épisode, une collection, un acteur ou un studio de ta bibliothèque.", "A movie, a show, an episode, a collection, an actor or a studio from your library.")
+    /// <summary>
+    /// The line under the title, as on Windows (MainWindow.RenderLibrary): none on Movies and Shows (the title, its tools
+    /// and its genres, nothing between them), on Search (its field says it), on a person, a collection or a studio.
+    /// </summary>
+    private string Description => _person is not null || _saga is not null || _studio is not null || _kind is BrowseKind.Movies or BrowseKind.Series or BrowseKind.Search ? ""
         : L("Trouve ta prochaine séance dans ta bibliothèque.", "Find your next show in your library.");
     /// <summary>« Filtrer »: the card of filters shown or folded (the self-check).</summary>
     public void ToggleFilters() { _filtersOpen = !_filtersOpen; ShowTools(); if (_filtersOpen) _genre.Focus(); }
@@ -319,7 +323,8 @@ public sealed class BrowsePage : Page
         var count = FilterCount;
         if (((StackPanel)_filtersToggle.Content!).Children.OfType<TextBlock>().FirstOrDefault() is { } label) label.Text = Catalog.FiltersLabel(count);
         Avalonia.Automation.AutomationProperties.SetName(_filtersToggle, Catalog.FiltersLabel(count));
-        _filtersToggle.Classes.Set("on", _filtersOpen);
+        // White while a filter narrows the list, as on Windows: not for the card being open.
+        _filtersToggle.Classes.Set("on", count > 0);
         _filters.IsVisible = _filtersOpen;
         ShowActiveFilters();
         _reset.IsVisible = count > 0;
@@ -385,8 +390,8 @@ public sealed class BrowsePage : Page
             if (!ReferenceEquals(Shell.Session, session)) return;
             _filling = true;
             _genre.Items.Clear(); _year.Items.Clear();
-            _genre.Items.Add(L("Tous les genres", "All genres")); foreach (var genre in filters.Genres.Select(x => x.Trim()).Distinct(StringComparer.CurrentCultureIgnoreCase)) _genre.Items.Add(genre);
-            _year.Items.Add(L("Toutes les années", "All years")); foreach (var year in filters.Years.OrderDescending()) _year.Items.Add(year.ToString());
+            _genre.Items.Add(L("Tous", "All")); foreach (var genre in filters.Genres.Select(x => x.Trim()).Distinct(StringComparer.CurrentCultureIgnoreCase)) _genre.Items.Add(genre);
+            _year.Items.Add(L("Toutes", "All")); foreach (var year in filters.Years.OrderDescending()) _year.Items.Add(year.ToString());
             _genre.SelectedIndex = 0; _year.SelectedIndex = 0;
             if (_openGenre is { } opened) { if (!_genre.Items.Contains(opened)) _genre.Items.Add(opened); _genre.SelectedItem = opened; }
             _filling = false;
@@ -398,25 +403,41 @@ public sealed class BrowsePage : Page
         _choicesLoaded = loaded && ReferenceEquals(Shell.Session, session);
     }
 
-    /// <summary>« Tous », then each genre: a click is the choice of Genre under « Filtrer ».</summary>
+    /// <summary>Chips shown before « Plus de genres », which opens the filters at Genre (ChipGenres on Windows).</summary>
+    private const int ChipGenres = 8;
+    /// <summary>
+    /// « Tous », then the first genres, bare text as on Windows (the chosen one white), and « Plus de genres » when there
+    /// are more: a click is the choice of Genre under « Filtrer ». A genre chosen further down keeps a chip of its own.
+    /// </summary>
     private void BuildGenreChips()
     {
         _genreChips.Children.Clear();
-        for (var i = 0; i < _genre.ItemCount; i++)
+        var shown = Enumerable.Range(0, Math.Min(_genre.ItemCount, ChipGenres + 1)).ToList();
+        if (_genre.SelectedIndex > ChipGenres) shown.Add(_genre.SelectedIndex);
+        foreach (var i in shown)
         {
             var index = i; var name = i == 0 ? L("Tous", "All") : _genre.Items[i] as string ?? "";
-            var chip = new Button { Content = name, Classes = { "chip" } };
+            var chip = new Button { Content = name, Classes = { "chip", "genre" }, Tag = index };
             chip.Click += (_, _) => _genre.SelectedIndex = index;
             _genreChips.Children.Add(chip);
+        }
+        if (_genre.ItemCount > ChipGenres + 1)
+        {
+            var more = new Button { Content = L("Plus de genres", "More genres"), Classes = { "chip", "genre" }, Foreground = Ui.TextSecondary };
+            more.Click += (_, _) => { if (!_filtersOpen) ToggleFilters(); Dispatcher.UIThread.Post(() => _genre.IsDropDownOpen = true, DispatcherPriority.Loaded); };
+            _genreChips.Children.Add(more);
         }
         _genreRow.IsVisible = _genre.ItemCount > 1 && _kind is BrowseKind.Movies or BrowseKind.Series;
         ShowGenreChips();
     }
     private void ShowGenreChips()
     {
-        for (var i = 0; i < _genreChips.Children.Count; i++)
+        var chosen = Math.Max(0, _genre.SelectedIndex);
+        if (_genreChips.Children.Count > 0 && !_genreChips.Children.OfType<Button>().Any(x => x.Tag is int index && index == chosen)) { BuildGenreChips(); return; }
+        foreach (var chip in _genreChips.Children.OfType<Button>())
         {
-            var chip = (Button)_genreChips.Children[i]; var on = i == Math.Max(0, _genre.SelectedIndex);
+            if (chip.Tag is not int index) continue;
+            var on = index == chosen;
             chip.Classes.Set("on", on);
             Avalonia.Automation.AutomationProperties.SetName(chip, on ? L($"{chip.Content}, affiché", $"{chip.Content}, shown") : chip.Content as string);
         }
