@@ -51,6 +51,10 @@ public sealed partial class DetailPage : Page
     /// <summary>Its logo from Jellyfin once loaded: it takes the place of its name.</summary>
     private Avalonia.Media.Imaging.Bitmap? _logo;
     private bool _overviewOpen;
+    /// <summary>The summary's lines before « Lire la suite ».</summary>
+    private const int OverviewLines = 3;
+    /// <summary>Whether « Lire la suite » shows, for the summary on screen: measured again when the page's width changes (the window, couch mode's zoom).</summary>
+    private Action? _measureOverview;
     /// <summary>The height of the page on screen: the picture's own follows it.</summary>
     private double _viewport;
     /// <summary>« Marquer la saison comme vue », beside the season list when the series has another season.</summary>
@@ -115,7 +119,7 @@ public sealed partial class DetailPage : Page
         page.Children.Add(_header); page.Children.Add(_body);
         Content = new ScrollViewer { Content = page };
         SizeChanged += (_, e) => { _viewport = e.NewSize.Height; SizeHero(); };
-        _top.SizeChanged += (_, e) => { if (e.HeightChanged) SizeHero(); };
+        _top.SizeChanged += (_, e) => { if (e.HeightChanged) SizeHero(); if (e.WidthChanged) _measureOverview?.Invoke(); };
         _seasons.SelectionChanged += (_, _) => { if (!_filling) { RenderEpisodes(); ShowOffline(); } };
         _episodes.SizeChanged += (_, e) =>
         {
@@ -450,16 +454,26 @@ public sealed partial class DetailPage : Page
         // « Aucun résumé » only once its details said so: a bare item has none yet (M5); its line kept, unseen, meanwhile.
         var none = string.IsNullOrWhiteSpace(_item.Overview);
         var summary = OverviewText.Plain(none ? L("Aucun résumé disponible pour ce titre.", "No summary available for this title.") : _item.Overview);
-        var overview = new TextBlock { Text = summary, Opacity = none && !_detailsRead ? 0 : 1, FontSize = 15, LineHeight = 24, Foreground = Ui.TextSecondary, TextWrapping = TextWrapping.Wrap, MaxWidth = 660, HorizontalAlignment = HorizontalAlignment.Left, MaxLines = _overviewOpen ? 0 : 3, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(1, 16, 0, 0) };
+        var overview = new TextBlock { Text = summary, Opacity = none && !_detailsRead ? 0 : 1, FontSize = 15, LineHeight = 24, Foreground = Ui.TextSecondary, TextWrapping = TextWrapping.Wrap, MaxWidth = 660, HorizontalAlignment = HorizontalAlignment.Left, MaxLines = _overviewOpen ? 0 : OverviewLines, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(1, 16, 0, 0) };
         Add(overview);
-        // Three lines of the summary's width hold about 300 characters: a longer one gets « Lire la suite ».
-        if (summary.Length > 260)
+        // « Lire la suite » only when the three lines cut it, measured at the width it has (as the iPhone's ClampedText):
+        // a short summary in two paragraphs was cut without one, a long one that fit got one that changed nothing.
+        string MoreText() => _overviewOpen ? L("Réduire", "Show less") : L("Lire la suite", "Read more");
+        var more = new Button { Classes = { "quiet" }, Content = MoreText(), Padding = new Thickness(0, 4), Margin = new Thickness(1, 4, 0, 0), FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Left, IsVisible = _overviewOpen };
+        more.Click += (_, _) => { _overviewOpen = !_overviewOpen; overview.MaxLines = _overviewOpen ? 0 : OverviewLines; more.Content = MoreText(); };
+        void Measure()
         {
-            string MoreText() => _overviewOpen ? L("Réduire", "Show less") : L("Lire la suite", "Read more");
-            var more = new Button { Classes = { "quiet" }, Content = MoreText(), Padding = new Thickness(0, 4), Margin = new Thickness(1, 4, 0, 0), FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Left };
-            more.Click += (_, _) => { _overviewOpen = !_overviewOpen; overview.MaxLines = _overviewOpen ? 0 : 3; more.Content = MoreText(); };
-            Add(more);
+            if (overview.Parent is not Control host || host.Bounds.Width < 1) return;
+            var width = Math.Max(1, Math.Min(overview.MaxWidth, host.Bounds.Width - overview.Margin.Left - overview.Margin.Right));
+            var whole = new TextBlock { Text = overview.Text, TextWrapping = overview.TextWrapping, FontFamily = overview.FontFamily, FontSize = overview.FontSize, FontWeight = overview.FontWeight, FontStyle = overview.FontStyle, LineHeight = overview.LineHeight };
+            var clamped = new TextBlock { Text = overview.Text, TextWrapping = overview.TextWrapping, FontFamily = overview.FontFamily, FontSize = overview.FontSize, FontWeight = overview.FontWeight, FontStyle = overview.FontStyle, LineHeight = overview.LineHeight, MaxLines = OverviewLines };
+            whole.Measure(new Size(width, double.PositiveInfinity)); clamped.Measure(new Size(width, double.PositiveInfinity));
+            more.IsVisible = _overviewOpen || whole.DesiredSize.Height > clamped.DesiredSize.Height + 1;
         }
+        Add(more);
+        // Measured once laid out, then each time the page gets wider or narrower (_top's SizeChanged).
+        _measureOverview = Measure;
+        Avalonia.Threading.Dispatcher.UIThread.Post(Measure, Avalonia.Threading.DispatcherPriority.Loaded);
         if (line.Parent is null) _top.Children.Add(line);
         ShowActions(); ShowProgress();
         SizeHero();

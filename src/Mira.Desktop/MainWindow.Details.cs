@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Mira.Core;
 using Mira.Desktop.Services;
 using Mira.Desktop.Views;
@@ -194,15 +195,49 @@ public partial class MainWindow
         var wanted = _detail?.Type == "Series" ? Math.Max(470, view * .72) : Math.Max(470, view);
         DetailHero.Height = Math.Max(wanted, DetailHeroText.ActualHeight + DetailHeroText.Margin.Bottom + 110);
     }
-    private void DetailScroll_SizeChanged(object sender, SizeChangedEventArgs e) { if (e.HeightChanged) SizeDetailHero(); }
+    private void DetailScroll_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.HeightChanged) SizeDetailHero();
+        // A wider or narrower page (the window, couch mode's zoom): the summary may now fit, or no longer.
+        if (e.WidthChanged) ShowOverviewMore();
+    }
     /// <summary>The shade under the window's buttons: none on the picture at the top, whole once the page has gone 160 px down.</summary>
     private void DetailScroll_ScrollChanged(object sender, ScrollChangedEventArgs e) => DetailTopShade.Opacity = Math.Clamp(DetailScroll.VerticalOffset / 160, 0, 1);
     private void DetailHeroText_SizeChanged(object sender, SizeChangedEventArgs e) { if (e.HeightChanged) SizeDetailHero(); }
+    /// <summary>The summary's three lines: its height in MainWindow.xaml, read once (the design system sets it there).</summary>
+    private double? _overviewClamp;
+    private double OverviewClamp => _overviewClamp ??= DetailOverview.MaxHeight;
+    /// <summary>
+    /// « Lire la suite » only when the three lines cut the summary: the whole text measured at the width it has, as the
+    /// iPhone's ClampedText does (2026-12-02: a short summary in two paragraphs was cut without it, a long one that fit
+    /// got a button that changed nothing). Opened, it stays, to close it again.
+    /// </summary>
+    private void ShowOverviewMore()
+    {
+        if (DetailOverview.Parent is not FrameworkElement host || host.ActualWidth < 1) { ShowOverviewMoreLater(); return; }
+        var width = Math.Min(DetailOverview.MaxWidth, host.ActualWidth - DetailOverview.Margin.Left - DetailOverview.Margin.Right);
+        var whole = new TextBlock
+        {
+            Text = DetailOverview.Text, TextWrapping = DetailOverview.TextWrapping, FontFamily = DetailOverview.FontFamily, FontSize = DetailOverview.FontSize, FontWeight = DetailOverview.FontWeight,
+            FontStyle = DetailOverview.FontStyle, FontStretch = DetailOverview.FontStretch, LineHeight = DetailOverview.LineHeight, LineStackingStrategy = DetailOverview.LineStackingStrategy,
+        };
+        whole.Measure(new Size(Math.Max(1, width), double.PositiveInfinity));
+        var open = double.IsPositiveInfinity(DetailOverview.MaxHeight);
+        DetailOverviewMore.Visibility = open || whole.DesiredSize.Height > OverviewClamp + 1 ? Visibility.Visible : Visibility.Collapsed;
+    }
+    private bool _overviewMoreWaiting;
+    /// <summary>A page not laid out yet (opening): measured once it is.</summary>
+    private void ShowOverviewMoreLater()
+    {
+        if (_overviewMoreWaiting) return;
+        _overviewMoreWaiting = true;
+        _ = Dispatcher.BeginInvoke(() => { _overviewMoreWaiting = false; if (DetailOverview.Parent is FrameworkElement { ActualWidth: >= 1 }) ShowOverviewMore(); }, DispatcherPriority.Loaded);
+    }
     /// <summary>« Lire la suite »: the whole summary, then three lines again.</summary>
     private void DetailOverviewMore_Click(object sender, RoutedEventArgs e)
     {
         var open = double.IsPositiveInfinity(DetailOverview.MaxHeight);
-        DetailOverview.MaxHeight = open ? 72 : double.PositiveInfinity;
+        DetailOverview.MaxHeight = open ? OverviewClamp : double.PositiveInfinity;
         DetailOverviewMore.Content = open ? L("Lire la suite", "Read more") : L("Réduire", "Show less");
     }
     /// <summary>New artwork fades in over the previous one instead of flashing through black.</summary>
@@ -577,10 +612,9 @@ public partial class MainWindow
         var overview = OverviewText.Plain(item.Overview ?? L("Aucun résumé disponible pour ce titre.", "No summary available for this title."));
         if (DetailOverview.Text != overview)
         {
-            // Three lines of the page's width hold about 300 characters: a longer summary gets « Lire la suite ».
-            DetailOverview.Text = overview; DetailOverview.MaxHeight = 72; DetailOverviewMore.Content = L("Lire la suite", "Read more");
+            DetailOverview.Text = overview; DetailOverview.MaxHeight = OverviewClamp; DetailOverviewMore.Content = L("Lire la suite", "Read more");
         }
-        DetailOverviewMore.Visibility = DetailOverview.Text.Length > 260 ? Visibility.Visible : Visibility.Collapsed;
+        ShowOverviewMore();
         var tagline = item.Taglines?.Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0);
         DetailTagline.Text = tagline ?? ""; DetailTagline.Visibility = tagline is null ? Visibility.Collapsed : Visibility.Visible;
         ShowGenres(item); ShowCast(item);
