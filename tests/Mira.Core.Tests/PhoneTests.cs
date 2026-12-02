@@ -518,6 +518,48 @@ internal static class PhoneTests
             state = "Idle"; admin = false; calls.Clear();
             Assert(await client.WebAppVersionsAsync() is null && !await client.UpdatePluginsNowAsync() && !calls.Any(c => c.StartsWith("POST")), "A guest ran Jellyfin's task");
         });
+        await Test("Extension Mira qui attend le redémarrage de Jellyfin : repérée d’où qu’elle vienne, dite tant que quelqu’un regarde, puis chargée", async () =>
+        {
+            // Jellyfin 12.1 after its own « Update Plugins » task: 0.9.17 Superseded, 0.9.18 waiting for a restart (the Dell, 2026-12-01).
+            string Plugins(params (string Version, string Status)[] mira) => "[" + string.Join(",", mira.Select(p => $$"""{"Name":"Mira","Version":"{{p.Version}}","Id":"{{MiraWeb.PluginId:N}}","Status":"{{p.Status}}"}""")) + "]";
+            Assert(MiraWeb.AwaitsRestart(new(new(0, 9, 17), new(0, 9, 18))) && MiraWeb.AwaitsRestart(new(null, new(0, 9, 18)))
+                && !MiraWeb.AwaitsRestart(new(new(0, 9, 18), null)) && !MiraWeb.AwaitsRestart(new(null, null)) && !MiraWeb.AwaitsRestart(new(new(0, 9, 18), new(0, 9, 17))), "Waiting read wrong");
+            var plugins = Plugins(("0.9.17.0", "Superseded"), ("0.9.18.0", "Restart")); var watching = true; var admin = true; var down = false; var restarts = 0;
+            const string sam = """{"Id":"s1","UserName":"Sam","DeviceName":"iPhone","Client":"Mira","DeviceId":"other","NowPlayingItem":{"Id":"i1","Name":"Film","Type":"Movie"},"PlayState":{"IsPaused":true}}""";
+            const string idle = """{"Id":"s2","UserName":"Alex","DeviceName":"TV","Client":"Jellyfin","DeviceId":"tv"}""";
+            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request =>
+            {
+                var path = request.RequestUri!.AbsolutePath.TrimStart('/');
+                HttpResponseMessage Json(string json) => new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+                if (down) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("<html>starting</html>", Encoding.UTF8, "text/html") });
+                if (path == "Plugins") return Task.FromResult(admin ? Json(plugins) : new HttpResponseMessage(HttpStatusCode.Forbidden));
+                if (path == "Sessions") return Task.FromResult(Json(watching ? $"[{sam},{idle}]" : $"[{idle}]"));
+                if (path == "System/Restart" && request.Method == HttpMethod.Post)
+                {
+                    // Jellyfin stops answering for a few seconds, then serves the version that waited.
+                    restarts++; down = true;
+                    _ = Task.Delay(2500).ContinueWith(_ => { plugins = Plugins(("0.9.18.0", "Active")); down = false; });
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+                }
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            }));
+            // Someone watches, paused included: said with who, nothing restarted.
+            var waits = await client.WebAppAwaitingRestartAsync();
+            Assert(waits is { Waiting: var version, Viewers: [{ User: "Sam" }] } && version == new Version(0, 9, 18) && restarts == 0, "A paused viewer not seen: " + waits);
+            Assert(MiraWeb.RestartWaits(new(0, 9, 18), waits!.Value.Viewers) is var said && said.Contains("0.9.18") && said.Contains("Sam"), "The offer doesn’t say what waits and who watches");
+            // Nobody left: restarted, then waited for until it serves 0.9.18.
+            watching = false;
+            Assert(await client.WebAppAwaitingRestartAsync() is { Viewers.Count: 0 }, "An idle session taken for a viewer");
+            Assert(await client.RestartToLoadWebAppAsync(new(0, 9, 18), TimeSpan.FromSeconds(30)) == new Version(0, 9, 18) && restarts == 1, "Not restarted, or not waited for");
+            Assert(await client.WebAppAwaitingRestartAsync() is null, "Still waiting once served");
+            // Never served within the limit: null, not an error.
+            plugins = Plugins(("0.9.17.0", "Superseded"), ("0.9.18.0", "Restart"));
+            var stuck = client.RestartToLoadWebAppAsync(new(0, 9, 19), TimeSpan.FromSeconds(4));
+            Assert(await stuck is null && restarts == 2, "A restart that never serves the version taken for done");
+            // Not an administrator: nothing read, nothing said.
+            admin = false; plugins = Plugins(("0.9.17.0", "Superseded"), ("0.9.18.0", "Restart"));
+            Assert(await client.WebAppAwaitingRestartAsync() is null, "A guest told about Jellyfin’s plugins");
+        });
         await Test("Mira web : au démarrage, le dépôt de Mira avance jusqu’à cette version vérifiée, jamais en arrière, sans rien installer", async () =>
         {
             var version = new Version(0, 7, 5); var pinned = MiraWeb.RepositoryFor(version);

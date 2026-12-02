@@ -380,6 +380,12 @@ public sealed partial class MainWindow : Window
         if (!sticky) { _toastTimer.Interval = Legibility.NoticeDuration(text); _toastTimer.Start(); }
         RunNoticeTime(sticky ? null : _toastTimer.Interval);
     }
+    /// <summary>A message with a button that no longer holds (what it offered happened another way): gone from the screen, and from under the next one.</summary>
+    public void WithdrawNotice(string text)
+    {
+        _parkedNotices.RemoveAll(parked => parked.Text == text);
+        if (_toastOn && _toastText.Text == text) HideNotice();
+    }
     /// <summary>Closed (its button, ×, its time run out): the message that was waiting under it comes back, with its button.</summary>
     public void HideNotice()
     {
@@ -494,6 +500,7 @@ public sealed partial class MainWindow : Window
         CollectionRights = TitleCollections.Rights.None;
         _ = LoadCollectionRightsAsync(Session);
         _ = LoadOfflineAsync(Session);
+        _ = WatchExtensionAsync(Session);
         _history.Clear(); _forward.Clear(); _kept.Clear();
         var home = new HomePage(this);
         _kept["home"] = home;

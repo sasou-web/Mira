@@ -1722,6 +1722,33 @@ public sealed partial class JellyfinClient : IDisposable
         return WebAppInstall.Restarting;
     }
     /// <summary>
+    /// Mira's extension waiting for Jellyfin to restart (<see cref="MiraWeb.AwaitsRestart"/>), with who watches now (none:
+    /// it may restart). Null when nothing waits, or when this account may not read the plugins (not an administrator).
+    /// </summary>
+    public async Task<(Version Waiting, List<Viewer> Viewers)?> WebAppAwaitingRestartAsync(CancellationToken ct = default)
+    {
+        if (await WebAppVersionsAsync(ct) is not { Waiting: { } waiting } versions || !MiraWeb.AwaitsRestart(versions)) return null;
+        return (waiting, await ViewersAsync(ct));
+    }
+    /// <summary>
+    /// Jellyfin restarted (administrator), then waited for until it serves Mira's extension <paramref name="version"/> or
+    /// newer: the version it serves then, or null past <paramref name="limit"/> (still restarting).
+    /// </summary>
+    public async Task<Version?> RestartToLoadWebAppAsync(Version version, TimeSpan? limit = null, CancellationToken ct = default)
+    {
+        await RestartAsync(ct);
+        var deadline = DateTime.UtcNow + (limit ?? TimeSpan.FromSeconds(90));
+        await Task.Delay(TimeSpan.FromSeconds(2), ct);
+        while (DateTime.UtcNow < deadline)
+        {
+            // While it restarts, Jellyfin doesn't answer, or answers 503.
+            try { if (await WebAppVersionsAsync(ct) is { Serving: { } serving } && serving >= version) return serving; }
+            catch (Exception ex) when (!ct.IsCancellationRequested && ExpectedErrors.Are(ex)) { }
+            await Task.Delay(TimeSpan.FromSeconds(1), ct);
+        }
+        return null;
+    }
+    /// <summary>
     /// At startup, after Mira updated itself: Jellyfin's repository of Mira web moves forward to <paramref name="version"/>,
     /// the repository <paramref name="verified"/> gives once it has checked that release. Nothing is installed or
     /// restarted here: Jellyfin's own update task then installs the new version as it does any update, so a plugin

@@ -58,6 +58,29 @@ public static class MiraWeb
         }
         return new(serving, waiting);
     }
+    /// <summary>
+    /// Jellyfin holds a newer Mira's extension than it serves, or one where it serves none: installed by Mira, by another
+    /// PC's Mira or by Jellyfin's own daily « Update Plugins » task, it loads only once Jellyfin restarts, and Jellyfin
+    /// says so only in its log (the Dell, 2026-12-01: 0.9.18 waited from 13:50 to 16:26, and a friend went without a
+    /// season's subtitles meanwhile).
+    /// </summary>
+    public static bool AwaitsRestart(Versions versions) => versions.Waiting is { } waiting && (versions.Serving is null || waiting > versions.Serving);
+    /// <summary>Said once to an administrator while someone watches, beside <see cref="RestartNow"/>: Mira restarts Jellyfin alone once nobody does.</summary>
+    public static string RestartWaits(Version waiting, IReadOnlyList<Viewer> viewers)
+    {
+        var who = viewers.Count == 1 ? Viewers.Who(viewers[0]) : Lang.Count(viewers.Count, "personne", "personnes", "person", "people");
+        return Lang.L($"L’extension Mira {waiting.ToString(3)} attend que Jellyfin redémarre : Mira le redémarrera dès que personne ne regardera (en ce moment : {who}).",
+            $"Mira’s extension {waiting.ToString(3)} is waiting for Jellyfin to restart: Mira will restart it once nobody is watching (watching now: {who}).");
+    }
+    public static string RestartNow => Lang.L("Redémarrer maintenant", "Restart now");
+    /// <summary>While Jellyfin restarts to load it: by Mira alone (nobody watching), or by the administrator's <see cref="RestartNow"/>.</summary>
+    public static string Restarting(bool asked) => asked
+        ? Lang.L("Jellyfin redémarre quelques secondes pour charger la nouvelle extension Mira…", "Jellyfin is restarting for a few seconds to load the new version of Mira’s extension…")
+        : Lang.L("Nouvelle version de l’extension Mira : Jellyfin redémarre quelques secondes, personne ne regarde…", "A new version of Mira’s extension: Jellyfin is restarting for a few seconds, nobody is watching…");
+    /// <summary>Once restarted: the version it serves, or null when it doesn't answer yet.</summary>
+    public static string Restarted(Version? serving) => serving is { } now
+        ? Lang.L($"Jellyfin a redémarré : il sert l’extension Mira {now.ToString(3)}.", $"Jellyfin restarted: it serves Mira’s extension {now.ToString(3)}.")
+        : Lang.L("Jellyfin n’a pas encore fini de redémarrer : la nouvelle extension Mira sert dès qu’il répond.", "Jellyfin hasn’t finished restarting yet: the new version of Mira’s extension serves as soon as it answers.");
     /// <summary>Why Jellyfin did not take the extension (<see cref="JellyfinClient.AddWebAppAsync"/>), said to the person on a Mac.</summary>
     public static string Problem(WebAppInstall result) => result switch
     {
