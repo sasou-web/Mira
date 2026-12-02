@@ -37,6 +37,8 @@ public partial class MainWindow
         }
         // Jellyfin or the disk not answering now: what changed here keeps its time for the next try.
         catch (Exception ex) when (IsExpected(ex)) { }
+        // The account changed or Mira is quitting between two of its requests: its client is gone, nothing to sync to.
+        catch (ObjectDisposedException) when (!ReferenceEquals(client, _client) || _closing) { }
         finally
         {
             _choicesBusy = false;

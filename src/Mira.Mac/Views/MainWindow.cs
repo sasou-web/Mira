@@ -606,6 +606,8 @@ public sealed partial class MainWindow : Window
         }
         // Jellyfin or the disk not answering now: what changed here keeps its time for the next try.
         catch (Exception ex) when (Errors.Expected(ex)) { }
+        // The account changed or Mira is quitting between two of its requests: its client is gone, nothing to sync to.
+        catch (ObjectDisposedException) when (!ReferenceEquals(session, Session) || _closing) { }
         finally
         {
             _choicesBusy = false;
