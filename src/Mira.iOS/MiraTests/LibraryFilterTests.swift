@@ -75,6 +75,7 @@ struct LibraryFilterTests {
                 let asked = JellyfinClient.homeRow(favorites: favorites, library: library, limit: 24)
                 #expect((asked["collapseBoxSetItems"] ?? nil) == "false", "\(favorites) \(library ?? "all")")
                 #expect((asked["parentId"] ?? nil) == library && (asked["isFavorite"] ?? nil) == (favorites ? "true" : nil))
+                #expect((asked["includeItemTypes"] ?? nil) == (favorites ? "Movie,Series,BoxSet" : "Movie,Series"), "Your favorites lists the collections made favourites too")
             }
         }
     }

@@ -105,6 +105,14 @@ internal static class CollectionShelfTests
             catalog.Favorites = true;
             catalog.Receive(new ItemsResult { Items = [other, nise, lone, bake], TotalRecordCount = 4 }, more: false);
             Assert(catalog.Items.Count == 4 && catalog.Place("") && !catalog.Groups("", new()), "Favoris : les titres un par un, demandés tous (collapseBoxSetItems=false).");
+            catalog.ParentId = null;
+            Assert(catalog.Asked("") == "Movie,Series,BoxSet" && catalog.Asked("alien") == "Movie,Series", "Ta bibliothèque, Favoris : les collections favorites aussi ; pas dans une recherche.");
+            catalog.ParentId = "anime";
+            Assert(catalog.Asked("") == "Movie,Series", "Une bibliothèque choisie : ses titres seulement.");
+            catalog.ParentId = null; catalog.View = "Movie";
+            Assert(catalog.Asked("") == "Movie", "Films avec Favoris : des films seulement, une collection n’en est pas un.");
+            catalog.View = "library"; catalog.Favorites = false;
+            Assert(catalog.Asked("") == "Movie,Series", "Sans Favoris : les titres.");
             return Task.CompletedTask;
         });
         await Test("Collections groupées : « UP NEXT » = le premier titre pas fini, progression et faits de la page", () =>

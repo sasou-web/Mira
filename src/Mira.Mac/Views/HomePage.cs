@@ -163,7 +163,7 @@ public sealed class HomePage : Page
         // Every title « Ajoutés récemment » shows, not just its first 30: the grid stays as long under the reader. Home's rows
         // list every film, even in a collection, on a server that groups them (Films and Séries follow it).
         var latest = client.BrowseAsync(limit: Math.Max(LatestPage, _latestShown), everyTitle: true);
-        var favorites = client.BrowseAsync(favorites: true, limit: 30, everyTitle: true);
+        var favorites = client.BrowseAsync(Catalog.FavoriteTypes, favorites: true, limit: 30, everyTitle: true);
         var libraries = TryAsync(() => client.LibrariesAsync());
         // The collections only while their row is shown.
         var collections = HomeLayout.Rows(Shell.Settings.HomeRows, []).Any(x => x.Key == HomeLayout.Collections && x.Shown)

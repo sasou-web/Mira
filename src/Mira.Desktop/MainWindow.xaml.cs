@@ -530,7 +530,7 @@ public partial class MainWindow : Window
             var grouped = !home && _catalog.Groups(search, filters);
             var grouping = grouped ? GroupingAsync(client) : null;
             // « Ajoutés récemment »: every film, even in a collection, on a server that groups them (Films and Séries follow it).
-            var browse = client.BrowseAsync(_catalog.Types, _catalog.Parent, search, more ? _catalog.Fetched : 0, !home && _catalog.Favorites, ct, filters, limit, everyTitle: home || _catalog.Place(search));
+            var browse = client.BrowseAsync(_catalog.Asked(search), _catalog.Parent, search, more ? _catalog.Fetched : 0, !home && _catalog.Favorites, ct, filters, limit, everyTitle: home || _catalog.Place(search));
             var people = !more && _catalog.SearchesPeople(search) ? client.PersonsAsync(search, ct) : null;
             var studios = !more && _catalog.SearchesPeople(search) ? client.StudiosAsync(search, ct) : null;
             var episodes = !more && _catalog.SearchesPeople(search) ? client.SearchOthersAsync("Episode", search, ct) : null;

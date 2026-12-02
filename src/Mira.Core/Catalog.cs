@@ -88,6 +88,16 @@ public sealed class Catalog
     public bool IsHome(string search) => View == "home" && search.Length == 0;
     /// <summary>Jellyfin's item types for this page.</summary>
     public string Types => View is "Movie" or "Series" ? View : "Movie,Series";
+    /// <summary>
+    /// What the favourites ask Jellyfin for: films, series and collections (a collection's page has its heart; checked on
+    /// Jellyfin 12.1: one request gives them together, with or without collapseBoxSetItems).
+    /// </summary>
+    public const string FavoriteTypes = "Movie,Series,BoxSet";
+    /// <summary>
+    /// The types a page asks: Your library with Favorites (no search, person, studio or saga) has the collections made
+    /// favourites too; Movies and Shows with Favorites only show titles, a collection being neither.
+    /// </summary>
+    public string Asked(string search) => View == "library" && Favorites && Place(search) && ParentId is null ? FavoriteTypes : Types;
     /// <summary>Where a list is kept in the library cache.</summary>
     public string Key(string search, CatalogQuery query) => $"{View}:{(Favorites ? "favorites" : "")}:{Parent}:{search}:{query.CacheKey}";
     /// <summary>Where Jellyfin's titles are asked from: the saga shown, else the library chosen (or all of them).</summary>
@@ -244,7 +254,7 @@ public sealed class Catalog
         if (Shelves.TryGetValue(HomeLayout.Favorites, out var row))
         {
             row.RemoveAll(x => x.Id == item.Id);
-            if (favorite && item.Type is "Movie" or "Series") row.Insert(0, item);
+            if (favorite && item.Type is "Movie" or "Series" or "BoxSet") row.Insert(0, item);
         }
         if (!Favorites || favorite) return false;
         var removed = Items.RemoveAll(x => x.Id == item.Id);
