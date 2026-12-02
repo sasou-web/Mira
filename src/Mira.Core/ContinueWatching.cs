@@ -6,6 +6,20 @@ public static class ContinueWatching
     /// <summary>A film stands for itself; an episode for its series.</summary>
     public static string Group(MediaItem item) => item.SeriesId ?? item.Id;
     /// <summary>
+    /// Whether a card's « Add to favorites » goes to its series: an episode (a series' card in Continue watching is the
+    /// episode it is at) stands for its show, as its « View show » does. The favourites lists only ask Jellyfin for films,
+    /// series and collections: an episode made a favourite showed nowhere (2026-12-02).
+    /// </summary>
+    public static bool FavoriteGoesToSeries(MediaItem item) => item is { Type: "Episode", SeriesId: not null };
+    /// <summary>The favourite entry of a card's menu, for the title it acts on (<see cref="FavoriteGoesToSeries"/>).</summary>
+    public static string FavoriteLabel(bool series, bool favorite) => (series, favorite) switch
+    {
+        (true, true) => L("Retirer la série des favoris", "Remove show from favorites"),
+        (true, false) => L("Ajouter la série aux favoris", "Add show to favorites"),
+        (false, true) => L("Retirer des favoris", "Remove from favorites"),
+        _ => L("Ajouter aux favoris", "Add to favorites")
+    };
+    /// <summary>
     /// Whether a played video counts among what one watches: a film or an episode, never a bonus (a series' openings and
     /// endings of its Extras folder, a trailer, a making-of). Jellyfin keeps a bonus left halfway in UserItems/Resume like
     /// any video (ogsas, 2026-11-19: Monogatari's openings in « Continuer à regarder »), and Mira put the one playing first.

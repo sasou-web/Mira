@@ -231,7 +231,14 @@ public sealed class Catalog
     /// <summary>A favourite or not, in every list holding a copy; out of the list when only favourites show. True when it left the list.</summary>
     public bool MarkFavorite(MediaItem item, bool favorite, IEnumerable<MediaItem> others)
     {
-        foreach (var known in Items.Concat(Resume).Concat(NextUp).Concat(others).Where(x => x.Id == item.Id)) known.UserData.IsFavorite = favorite;
+        foreach (var known in Items.Concat(Resume).Concat(NextUp).Concat(Shelves.Values.SelectMany(x => x)).Concat(others).Where(x => x.Id == item.Id)) known.UserData.IsFavorite = favorite;
+        // The home page's « Your favorites » row follows at once: the title in front (Jellyfin's next answer puts it in
+        // its place), or out of it.
+        if (Shelves.TryGetValue(HomeLayout.Favorites, out var row))
+        {
+            row.RemoveAll(x => x.Id == item.Id);
+            if (favorite && item.Type is "Movie" or "Series") row.Insert(0, item);
+        }
         if (!Favorites || favorite) return false;
         var removed = Items.RemoveAll(x => x.Id == item.Id);
         TotalCount = Math.Max(0, TotalCount - 1); Fetched = Math.Max(0, Fetched - removed);

@@ -621,13 +621,37 @@ public partial class MainWindow
             menu.Items.Add(MenuAction(item.Type == "Episode" ? L("Voir la série", "View show") : L("Voir la fiche", "View details"), "info", async () => await ShowDetailsAsync(await PageItemAsync(item))));
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuAction(item.UserData.Played ? L("Marquer comme non vu", "Mark as unwatched") : item.Type == "Series" ? L("Marquer la série comme vue", "Mark show as watched") : L("Marquer comme vu", "Mark as watched"), item.UserData.Played ? "refresh" : "check", async () => await SetPlayedAsync(item, !item.UserData.Played)));
-            menu.Items.Add(MenuAction(item.UserData.IsFavorite ? L("Retirer des favoris", "Remove from favorites") : L("Ajouter aux favoris", "Add to favorites"), item.UserData.IsFavorite ? "minus" : "heart", async () => { await ToggleFavoriteAsync(item); RenderAfterUserDataChange(); }));
+            menu.Items.Add(FavoriteEntry(menu, item));
             if (wide) menu.Items.Add(MenuAction(L("Retirer de Continuer à regarder", "Remove from Continue watching"), "close", async () => await HideFromResumeAsync(item)));
             AddCollectionEntries(menu, item);
             if (OfflineMenuItem(item) is { } offline) { menu.Items.Add(new Separator()); menu.Items.Add(offline); }
         };
         menu.Items.Add(new MenuItem { Header = "…" }); // replaced when opened
         return menu;
+    }
+    /// <summary>
+    /// A card's favourite entry. An episode's (Continuer à regarder) goes to its series (<see cref="ContinueWatching.FavoriteGoesToSeries"/>),
+    /// and says so; its state is the series', known when the card was hovered (its page warmed), otherwise asked as the
+    /// menu opens and the entry corrected when Jellyfin answers.
+    /// </summary>
+    private MenuItem FavoriteEntry(ContextMenu menu, MediaItem item)
+    {
+        if (!ContinueWatching.FavoriteGoesToSeries(item))
+            return MenuAction(ContinueWatching.FavoriteLabel(false, item.UserData.IsFavorite), item.UserData.IsFavorite ? "minus" : "heart", async () => { await ToggleFavoriteAsync(item); RenderAfterUserDataChange(); });
+        var series = PageItemAsync(item);
+        bool Favorite() => series.IsCompletedSuccessfully && series.Result.UserData.IsFavorite;
+        var entry = MenuAction(ContinueWatching.FavoriteLabel(true, Favorite()), Favorite() ? "minus" : "heart", async () =>
+        {
+            var show = await series;
+            // A series Jellyfin did not send (offline): the gesture goes to its id all the same, as shown.
+            await ToggleFavoriteAsync(show); RenderAfterUserDataChange();
+        });
+        if (!series.IsCompleted) _ = series.ContinueWith(_ =>
+        {
+            if (!menu.IsOpen) return;
+            entry.Header = ContinueWatching.FavoriteLabel(true, Favorite()); entry.Tag = Favorite() ? "minus" : "heart";
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+        return entry;
     }
     /// <summary>
     /// Takes a film or series out of « Continuer à regarder » until it is played again. A title in progress also loses

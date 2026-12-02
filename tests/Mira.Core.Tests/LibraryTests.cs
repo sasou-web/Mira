@@ -118,6 +118,15 @@ internal static class LibraryTests
             Assert(catalog.MarkFavorite(Film("b"), false, [similar]) && catalog.Items.All(x => x.Id != "b") && catalog.TotalCount == 2 && !resumed.UserData.IsFavorite, "Favori retiré : hors de la liste des favoris.");
             catalog.Favorites = false;
             Assert(!catalog.MarkFavorite(Film("a"), true, []) && catalog.Items[0].UserData.IsFavorite, "Favori ajouté partout, la liste reste.");
+            var kept = Film("k"); kept.UserData.IsFavorite = true; catalog.Shelves[HomeLayout.Favorites] = [kept];
+            var show = new MediaItem { Id = "s", Name = "The Show", Type = "Series" };
+            catalog.MarkFavorite(show, true, []);
+            Assert(string.Join(",", catalog.Shelves[HomeLayout.Favorites].Select(x => x.Id)) == "s,k", "« Tes favoris » : la série ajoutée devant, sans recharger.");
+            catalog.MarkFavorite(show, false, []);
+            Assert(string.Join(",", catalog.Shelves[HomeLayout.Favorites].Select(x => x.Id)) == "k", "« Tes favoris » : retirée de la rangée.");
+            catalog.MarkFavorite(new MediaItem { Id = "e", Type = "Episode", SeriesId = "s" }, true, []);
+            Assert(catalog.Shelves[HomeLayout.Favorites].Count == 1, "Un épisode n’entre pas dans « Tes favoris » (Jellyfin ne l’y mettrait pas).");
+            catalog.Shelves.Clear();
             catalog.MarkPlayed(Film("b"), true, [], [similar]);
             Assert(resumed.UserData.Played && resumed.UserData.PlaybackPositionTicks == 0 && similar.UserData.Played, "Vu : reprise remise à zéro dans chaque liste.");
 
@@ -204,6 +213,16 @@ internal static class LibraryTests
             await client.SearchOthersAsync("BoxSet", "Harry");
             Assert(requested[0] == "/jellyfin/Items?userId=user-1&recursive=true&includeItemTypes=Episode&searchTerm=Courte%20%26%20co&limit=12&fields=Overview,Genres,ChildCount,RecursiveItemCount&enableImages=true&isMissing=false"
                 && requested[1].Contains("includeItemTypes=BoxSet&searchTerm=Harry&limit=12") && !requested[1].Contains("isMissing"), "Requêtes : " + string.Join(" ; ", requested));
+        });
+        await Test("Continuer à regarder : le favori d’une carte d’épisode va à sa série, l’entrée le dit", () =>
+        {
+            var episode = new MediaItem { Id = "e", Type = "Episode", SeriesId = "s", SeriesName = "The Show" };
+            Assert(ContinueWatching.FavoriteGoesToSeries(episode), "Épisode d’une série : la série.");
+            Assert(!ContinueWatching.FavoriteGoesToSeries(new MediaItem { Id = "m", Type = "Movie" }) && !ContinueWatching.FavoriteGoesToSeries(new MediaItem { Id = "x", Type = "Episode" })
+                && !ContinueWatching.FavoriteGoesToSeries(new MediaItem { Id = "s", Type = "Series" }), "Film, série, épisode sans série : lui-même.");
+            Assert(ContinueWatching.FavoriteLabel(true, false) == "Ajouter la série aux favoris" && ContinueWatching.FavoriteLabel(true, true) == "Retirer la série des favoris"
+                && ContinueWatching.FavoriteLabel(false, false) == "Ajouter aux favoris" && ContinueWatching.FavoriteLabel(false, true) == "Retirer des favoris", "Libellés.");
+            return Task.CompletedTask;
         });
         await Test("Reprise : la date Jellyfin est conservée et les titres sont classés par dernière lecture", () =>
         {
