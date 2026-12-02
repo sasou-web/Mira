@@ -189,6 +189,8 @@ public partial class MainWindow
     /// <summary>For the checks: the veil back over the page, as at the start, to draw the opening again (its Home page not drawn yet).</summary>
     internal void ShowVeilForCheck()
     {
+        // As at a real start: nothing said yet (the last case's notice would be read as this one's).
+        HideNotice();
         _veil.IsVisible = true; _veil.IsHitTestVisible = true; _veil.Opacity = 1;
         _homeDrawn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }

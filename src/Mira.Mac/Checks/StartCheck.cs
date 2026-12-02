@@ -43,7 +43,7 @@ public static class StartCheck
             return window.Current?.GetType().Name ?? (window.Login is not null ? "sign-in" : "nothing");
         }
         // One opening: the black back, the opening as at the start, then watched for a while as the person would use the window.
-        async Task OpenAsync(string name, Func<Task> open, TimeSpan watched, Func<string?>? expect = null)
+        async Task OpenAsync(string name, Func<Task> open, TimeSpan watched, Func<string?>? expect = null, string? capture = null)
         {
             var before = File.Exists(log) ? File.ReadAllLines(log).Length : 0;
             window.ShowVeilForCheck();
@@ -54,6 +54,8 @@ public static class StartCheck
             var inTime = await window.ShownWithinAsync(opening);
             var shown = await lifted;
             var said = Shown();
+            // What the person sees once the black has gone (its wink or its fade over): start-*.png beside the report.
+            if (capture is not null) { await Task.Delay(1200); SelfCheck.CaptureWindow(window, output, capture); }
             await Task.WhenAny(opening, Task.Delay(watched));
             var done = opening.IsCompleted ? clock.Elapsed.TotalSeconds.ToString("0.0 s", c) : "still going";
             await Task.Delay(TimeSpan.FromSeconds(2));
@@ -82,7 +84,7 @@ public static class StartCheck
                 ("Jellyfin never answering", () => new SilentJellyfin(null, _ => true), TimeSpan.FromSeconds(20)),
             ];
             foreach (var (name, handler, watched) in cases)
-                await OpenAsync(name, () => window.ActivateAsync(account, handler()), watched);
+                await OpenAsync(name, () => window.ActivateAsync(account, handler()), watched, capture: name.StartsWith("Jellyfin slow", StringComparison.Ordinal) ? "start-home-loading" : null);
 
             // A friend's server, its node started and never joining (a helper that says nothing, as one an antivirus or a
             // stuck network holds): the opening of a real start, from the session saved in the profile. Before, the black
@@ -94,7 +96,7 @@ public static class StartCheck
             // Alive, its output open, never a word: Mira gives it 20 s for its first line, then the node gives up (and tries again later).
             window.UseFamilyHelperForCheck("/bin/sh", ["-c", "while read -r _; do :; done", "mira-tailscale"]);
             await OpenAsync("Friend's node never joining", window.OpenAccountAtStartForCheckAsync, TimeSpan.FromSeconds(45),
-                () => window.Session?.Connection.Server == friend.Server ? null : "the friend's account never opened behind the black.");
+                () => window.Session?.Connection.Server == friend.Server ? null : "the friend's account never opened behind the black.", capture: "start-friend-reaching");
         }
         catch (Exception ex) { failures.Add("FAIL " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); }
         finally
