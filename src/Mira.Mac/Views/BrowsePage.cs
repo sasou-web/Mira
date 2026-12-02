@@ -681,8 +681,8 @@ public sealed class BrowsePage : Page
             Favorites = _favoritesOnly, ParentId = _saga is null ? Library : null
         };
         var empty = catalog.Empty(search, Query with { PersonId = null, StudioId = null }, demo: false);
-        if (search.Length > 0) _empty.Show(empty.Icon, empty.Title, empty.Hint, L("Effacer la recherche", "Clear the search"), () => _search.Text = "");
-        else if (empty.Reset) _empty.Show(empty.Icon, empty.Title, empty.Hint, L("Réinitialiser les filtres", "Reset filters"), Reset);
+        if (search.Length > 0) _empty.Show(empty.Icon, empty.Title, empty.Hint, L("Effacer la recherche", "Clear the search"), () => _search.Text = "", undo: true);
+        else if (empty.Reset) _empty.Show(empty.Icon, empty.Title, empty.Hint, L("Réinitialiser les filtres", "Reset filters"), Reset, undo: true);
         else _empty.Show(empty.Icon, empty.Title, empty.Hint, L("Actualiser", "Refresh"), () => _ = ReloadAsync());
     }
 }

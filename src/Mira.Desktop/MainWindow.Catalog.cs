@@ -520,6 +520,8 @@ public partial class MainWindow
         (EmptyIcon.Kind, EmptyTitle.Text, EmptyHint.Text) = (empty.Icon, empty.Title, empty.Hint);
         EmptyReset.Visibility = empty.Reset ? Visibility.Visible : Visibility.Collapsed;
         EmptyGuide.Visibility = empty.Guide ? Visibility.Visible : Visibility.Collapsed;
+        // Jellyfin stayed silent: the way out is to ask again, white as every exit of an empty page (decision « One empty state »).
+        EmptyRefresh.Visibility = _catalog.Silent ? Visibility.Visible : Visibility.Collapsed;
     }
     private void UpdateResumeArrows()
     {
