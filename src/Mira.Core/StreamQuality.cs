@@ -93,6 +93,62 @@ public static class StreamQuality
 public sealed record ConnectionMeasure(DateTimeOffset At, double Speed);
 
 /// <summary>
+/// « Automatique » away from home, while a title plays (point 7 of the player review, 2026-12-02): the connection measured
+/// at the start can weaken (a friend's Wi-Fi, a train), and mpv then waits for data again and again, each wait under the
+/// 15 s that reopen the stream (<see cref="StreamRecovery"/>). Three waits, or 20 s of waiting, within two minutes: the
+/// stream is opened again, where it is, under 60 % of its bitrate (lower still if a new measure says so), and said under
+/// the spinner. Never back up during the same title (no back and forth); the next title is measured again.
+/// </summary>
+public sealed class SlowConnection
+{
+    public static readonly TimeSpan Window = TimeSpan.FromMinutes(2);
+    public const int Waits = 3;
+    public static readonly TimeSpan Waited = TimeSpan.FromSeconds(20);
+    /// <summary>The share of the bitrate kept when it is lowered, and the lowest one (« 1.5 Mb/s, weak connection »).</summary>
+    public const double Step = 0.6;
+    public const long Lowest = 1_500_000;
+    private readonly List<(DateTimeOffset Start, DateTimeOffset? End)> _waits = [];
+    /// <summary>
+    /// Each tick: whether the player waits for data while it plays (not after an opening or a seek, which waits for data
+    /// by nature: the caller says so once it has played past the place it went to).
+    /// </summary>
+    public void Waiting(bool waiting, DateTimeOffset now)
+    {
+        _waits.RemoveAll(w => w.End is { } end && now - end > Window);
+        var open = _waits.Count > 0 && _waits[^1].End is null;
+        if (waiting && !open) _waits.Add((now, null));
+        else if (!waiting && open) _waits[^1] = (_waits[^1].Start, now);
+    }
+    /// <summary>Three waits, or 20 s of waiting, within the last two minutes.</summary>
+    public bool Struggling(DateTimeOffset now)
+    {
+        var recent = _waits.Where(w => (w.End ?? now) >= now - Window).ToList();
+        var waited = recent.Aggregate(TimeSpan.Zero, (sum, w) => sum + ((w.End ?? now) - (w.Start < now - Window ? now - Window : w.Start)));
+        return recent.Count >= Waits || waited >= Waited;
+    }
+    public void Reset() => _waits.Clear();
+    /// <summary>Only on « Automatique » away from home: a fixed rate is the person's, at home the network is not the cause.</summary>
+    public static bool Applies(string? quality, bool atHome) => StreamQuality.Known(quality) == StreamQuality.Auto && !atHome;
+    /// <summary>
+    /// The highest bitrate to ask from now on, for a stream of <paramref name="bitrate"/> (the conversion's, or the file's
+    /// as it is): 60 % of it, at most 40 Mb/s, at least 1.5 Mb/s; null when it is at the lowest already.
+    /// </summary>
+    public static long? Lower(long bitrate)
+    {
+        if (bitrate <= Lowest) return null;
+        return Math.Max(Lowest, (long)Math.Round(Math.Min(bitrate, 40_000_000) * Step, MidpointRounding.AwayFromZero));
+    }
+    /// <summary>What a stream carries: a conversion's bitrate, or the file's own when it plays as it is.</summary>
+    public static long Carried(ServerStream stream) => !stream.Converted && stream.Source.Bitrate is > 0 and var file ? Math.Min(file, stream.Bitrate) : stream.Bitrate;
+    /// <summary>« Connection slower: quality lowered to 4 Mb/s », under the spinner and then over the video.</summary>
+    public static string LoweredText(long bitrate)
+    {
+        var rate = (bitrate / 1e6).ToString("0.#", Lang.Culture);
+        return L($"Connexion plus lente : qualité baissée à {rate} Mb/s", $"Connection slower: quality lowered to {rate} Mb/s");
+    }
+}
+
+/// <summary>
 /// The connection's speed to Jellyfin, measured once for whoever asks meanwhile and kept an hour
 /// (<see cref="StreamQuality.MeasureKept"/>); forgotten when this computer's network changes (another Wi-Fi, back home).
 /// </summary>
