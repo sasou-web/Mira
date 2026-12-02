@@ -120,24 +120,4 @@ public partial class MainWindow
         }
         public void Dispose() { _stop.Set(); _thread.Join(TimeSpan.FromSeconds(2)); }
     }
-
-    /// <summary>A Jellyfin out of reach: every request fails as the network says (refused, name not found).</summary>
-    private sealed class UnreachableJellyfin(SocketError error) : HttpMessageHandler
-    {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            await Task.Delay(20, cancellationToken);
-            throw new HttpRequestException(HttpRequestError.ConnectionError, error.ToString(), new SocketException((int)error));
-        }
-    }
-
-    /// <summary>The requests <paramref name="silent"/> picks are taken and never answered (until given up); the others go to <paramref name="inner"/>.</summary>
-    private sealed class SilentJellyfin(HttpMessageHandler? inner, Func<string, bool> silent) : DelegatingHandler(inner ?? new UnreachableJellyfin(SocketError.ConnectionRefused))
-    {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            if (silent(request.RequestUri!.AbsolutePath)) { await Task.Delay(Timeout.Infinite, cancellationToken); throw new OperationCanceledException(cancellationToken); }
-            return await base.SendAsync(request, cancellationToken);
-        }
-    }
 }

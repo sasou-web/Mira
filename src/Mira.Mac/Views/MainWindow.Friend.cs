@@ -194,11 +194,11 @@ public sealed partial class MainWindow
             return true;
         }
         if (await Task.Run(Profile.LoadConnection) is not { } saved || !saved.DeviceId.StartsWith(FriendDevicePrefix, StringComparison.Ordinal) || !Uri.TryCreate(saved.Server, UriKind.Absolute, out var at)) return false;
+        // Up to 45 s off the tailnet: said over the window once its black has lifted (StartupWait), never behind it.
+        Starting = FriendText.Reaching;
         // Signed out without a key: the friend took this Mac off their network.
         if (await FamilyNode.StartAsync(at.Host, null) == TailnetCodes.NeedsLogin) Notice(FriendText.Removed, tone: NoticeTone.Error);
-        var activating = ActivateAsync(saved);
-        await OpenWhenReadyAsync(activating);
-        await activating;
+        await ActivateAsync(saved);
         return true;
     }
 }

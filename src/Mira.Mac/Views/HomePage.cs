@@ -25,6 +25,8 @@ public sealed class HomePage : Page
     /// <summary>Nothing at all to show: where videos go, and a way to look again once they are there.</summary>
     private readonly EmptyState _empty = new() { Margin = new Thickness(56, 120, 56, 60) };
     private readonly Grid _hero = new() { ClipToBounds = true };
+    /// <summary>Nothing to show yet (a first start, an emptied cache) while Jellyfin answers: a turning arc on the banner, as Windows' library loading.</summary>
+    private readonly Playback.LoadingArc _loading = new() { IsVisible = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(MainWindow.RailWidth, 0, 0, 0), IsHitTestVisible = false };
     private readonly Image _heroImage = new() { Stretch = Stretch.UniformToFill, VerticalAlignment = VerticalAlignment.Top };
     private readonly StackPanel _heroText = new() { Spacing = 18, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(56 + MainWindow.RailWidth, 0, 40, 66), MaxWidth = 720 };
     private readonly StackPanel _heroSide = new() { Spacing = 14, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 56, 70), Width = 420 };
@@ -48,6 +50,8 @@ public sealed class HomePage : Page
     /// <summary>Titles shown, for the self-check.</summary>
     public IReadOnlyList<MediaItem> Continue { get; private set; } = [];
     public IReadOnlyList<MediaItem> Latest { get; private set; } = [];
+    /// <summary>For the start check: the arc turning while Jellyfin answers, nothing shown yet.</summary>
+    public bool Loading => _loading.IsVisible;
 
     public HomePage(MainWindow shell) : base(shell, underRail: true)
     {
@@ -56,7 +60,7 @@ public sealed class HomePage : Page
         _hero.Children.Add(_heroImage);
         _hero.Children.Add(new Border { Background = Gradient(0, 0.5, 1, 0.5, ("#F0000000", 0), ("#9A000000", 0.42), ("#00000000", 0.75)) });
         _hero.Children.Add(new Border { Background = Gradient(0.5, 0, 0.5, 1, ("#00000000", 0.45), ("#C0000000", 0.82), ("#FF000000", 1)) });
-        _hero.Children.Add(_heroText); _hero.Children.Add(_heroSide); _hero.Children.Add(_dots);
+        _hero.Children.Add(_heroText); _hero.Children.Add(_heroSide); _hero.Children.Add(_dots); _hero.Children.Add(_loading);
         // Held still while it is read or used, as on Windows: the pointer on its words or its bars, the keyboard in it, the page scrolled past it.
         foreach (var part in new Control[] { _heroText, _heroSide, _dots }) { part.PointerEntered += (_, _) => UpdateClock(); part.PointerExited += (_, _) => UpdateClock(); }
         _hero.GotFocus += (_, _) => UpdateClock(); _hero.LostFocus += (_, _) => Dispatcher.UIThread.Post(() => UpdateClock());
@@ -151,6 +155,7 @@ public sealed class HomePage : Page
         // The last known home first, so the page never opens empty; then Jellyfin's answer.
         if (_heroItems.Count == 0 && await Task.Run(() => Errors.TryCache(() => (store.Load<ItemsResult>("home"), store.Load<List<MediaItem>>("resume")))) is ({ } cachedHome, var cachedResume) && version == _refreshes)
             Render(session, cachedResume ?? [], cachedHome.Items, [], [], []);
+        _loading.IsVisible = _drawn.Count == 0 && _heroItems.Count == 0 && !_empty.IsVisible;
         var client = session.Client; var started = DateTimeOffset.UtcNow;
         var resume = client.ResumeAsync(); var next = client.NextUpAsync();
         // What this account played lately on any device (the iPhone, a TV…): where each film or series stands in « Continuer à regarder ».
@@ -163,7 +168,9 @@ public sealed class HomePage : Page
         // The collections only while their row is shown.
         var collections = HomeLayout.Rows(Shell.Settings.HomeRows, []).Any(x => x.Key == HomeLayout.Collections && x.Shown)
             ? TryAsync(() => client.CollectionsAsync(30)) : Task.FromResult<List<MediaItem>?>(null);
-        await Task.WhenAll(resume, next, latest, favorites, libraries, collections, played);
+        try { await Task.WhenAll(resume, next, latest, favorites, libraries, collections, played); }
+        // Jellyfin not answering: said by the window (Unreached); the arc does not turn on forever.
+        catch { if (version == _refreshes) _loading.IsVisible = false; throw; }
         Shell.Reached(started);
         // « Nouveau dans Animes »: only the libraries whose row is shown are asked.
         var views = libraries.Result ?? [];
@@ -207,7 +214,7 @@ public sealed class HomePage : Page
     private void Resume(MediaItem item) => _ = Shell.PlayAsync(item);
     private void Render(Session session, List<MediaItem> resume, List<MediaItem> latest, List<MediaItem> favorites, List<LibrarySection> libraries, Dictionary<string, List<MediaItem>> shelves)
     {
-        Continue = resume; Latest = latest;
+        Continue = resume; Latest = latest; _loading.IsVisible = false;
         var rows = new List<Control>(); var drawn = new Dictionary<string, Control>();
         Control Poster(MediaItem x) => Sized(Cards.Poster(x, session.Images, Shell.Open, Shell.Menu));
         void Add(string key, Func<Control> make)

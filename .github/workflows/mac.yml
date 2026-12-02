@@ -255,6 +255,23 @@ jobs:
             if [ -n "$report" ]; then echo "— rapport de plantage $report :"; head -c 60000 "$report"; else echo "— aucun rapport de plantage de macOS"; fi
           fi
           exit $status
+      # An account opening in trouble (src/Mira.Mac/Checks/StartCheck.cs), as ci.yml checks Mira for Windows: its Jellyfin
+      # slow, its extension silent, stopped, out of reach, never answering, then a friend's server whose node never joins
+      # (a stand-in helper that says nothing). The black of the start lifts within a few seconds, the interface's thread is
+      # never held, nothing ends in errors.log. Its verdict is report.txt: Avalonia's exit code is not the check's.
+      - name: Opening an account in trouble
+        continue-on-error: ${{ inputs.release != '' }}
+        run: |
+          app=dist/mac/Mira.app/Contents/MacOS/Mira
+          status=0
+          "$app" --data "$PWD/.artifacts/start-profile" --start-check "$PWD/.artifacts/start" > .artifacts/start.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 300); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          if kill -0 $pid 2>/dev/null; then echo "start check still running after 5 minutes"; kill $pid; status=1; else wait $pid || status=$?; fi
+          cat .artifacts/start/report.txt 2>/dev/null || tail -40 .artifacts/start.log
+          if [ -f .artifacts/start/summary.md ]; then { echo "### Mira for Mac: opening an account in trouble"; echo; cat .artifacts/start/summary.md; } >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ "$status" -eq 0 ] && ! grep -q "^Every start held." .artifacts/start/report.txt 2>/dev/null; then status=1; fi
+          exit $status
       # How smooth the pages are (src/Mira.Mac/Checks/SmoothCheck.cs), as ci.yml measures Mira for Windows: signed in to a
       # Jellyfin answered inside Mira, the trackpad down and up the pages, the rail's pages, a title's page and Réglages,
       # frame by frame, in the log and the job's summary. A hosted Mac in a virtual machine: its numbers compare one commit
@@ -374,6 +391,8 @@ jobs:
             .artifacts/smooth.log
             .artifacts/smooth-again
             .artifacts/smooth-again.log
+            .artifacts/start
+            .artifacts/start.log
             .artifacts/dmg
             .artifacts/icon
             .artifacts/tailnet

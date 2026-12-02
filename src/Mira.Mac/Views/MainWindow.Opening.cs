@@ -20,20 +20,24 @@ namespace Mira.Mac.Views;
 /// <remarks>
 /// Drawn at each frame of the screen (<see cref="TopLevel.RequestAnimationFrame"/>, by the clock): only a scale and
 /// opacities change. Without motion (<see cref="MacMotion.Reduced"/>), or the rail hidden (sign-in, a party), the black
-/// fades as the pages do. Jellyfin slow to answer without a Home page kept: the black goes after
-/// <see cref="OpeningWait"/> anyway, the page showing it waits.
+/// fades as the pages do. Jellyfin slow to answer without a Home page kept, a friend's node or a home's still joining:
+/// the black goes after <see cref="StartupWait"/> anyway, the page or <see cref="Starting"/> saying it waits.
 /// </remarks>
 public partial class MainWindow
 {
-    /// <summary>The longest the black waits for the Home page.</summary>
-    private static readonly TimeSpan OpeningWait = TimeSpan.FromSeconds(4);
+    /// <summary>
+    /// How long the black of the start waits for the account's first screen, as on Windows (MainWindow.StartupWait). It
+    /// waited 4 s for a Jellyfin, but the whole time a friend's node or the home's took to join (up to 45 s: HomeNode's
+    /// JoinWait), on a black window that could not even be closed (2026-12-02, after Windows' « Mira takes ages to start »).
+    /// </summary>
+    internal static readonly TimeSpan StartupWait = TimeSpan.FromSeconds(3);
     private readonly Grid _veil = new() { ZIndex = 70 };
     private readonly Border _veilShade = new() { Background = Brushes.Black };
     private readonly ScaleTransform _veilLid = new();
     private readonly Icon _veilMark = new("brand", 56) { Foreground = Ui.Ink, RenderTransformOrigin = RelativePoint.Center };
     private readonly TextBlock _veilWord = new() { Text = "mira", FontSize = 23, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
     private Icon? _railMark;
-    private readonly TaskCompletionSource _homeDrawn = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private TaskCompletionSource _homeDrawn = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _opening;
     private readonly Stopwatch _openingClock = new();
     private TaskCompletionSource? _openingDone;
@@ -56,13 +60,59 @@ public partial class MainWindow
     /// <summary>The veil gone at once, without its opening (the checks, which open no account of their own at the start).</summary>
     private void DropVeil() { _veil.IsVisible = false; _veil.IsHitTestVisible = false; OpeningReport = "dropped"; }
 
-    /// <summary>Waits for the Home page (at most <see cref="OpeningWait"/>), then the opening.</summary>
-    private async Task OpenWhenReadyAsync(Task started)
+    /// <summary>
+    /// Waits for the start's <paramref name="opening"/> (<see cref="OpenAccountAtStartAsync"/>) until its first screen is
+    /// drawn (the Home page kept, the sign-in, « Who's watching? »), at most <see cref="StartupWait"/>, then the opening of
+    /// the veil. Past it, the window shows what it has, or <see cref="Starting"/>, and the opening goes on behind it. Its
+    /// errors are said as any other, the window never left black or on « Reaching… ». True when it was over in time.
+    /// </summary>
+    internal async Task<bool> ShownWithinAsync(Task opening)
     {
-        await Task.WhenAny(started, _homeDrawn.Task, Task.Delay(OpeningWait));
+        var done = await Task.WhenAny(opening, _homeDrawn.Task, Task.Delay(StartupWait)) == opening && opening.IsCompletedSuccessfully;
+        _ = opening.ContinueWith(failed => Dispatcher.UIThread.Post(() => OpeningFailed(failed.Exception!.GetBaseException())), CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        // Nothing of an account on screen yet (a friend's node, the home's, a keychain question): said, never an empty window.
+        if (Session is null && Login is null && Family is null && !InParty) ShowStarting();
         // Laid out and drawn once before the first frame of the opening.
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Loaded);
         await OpenAsync();
+        return done;
+    }
+
+    /// <summary>The start's opening ended on an unexpected error: written, said as any other (App), and never left on <see cref="Starting"/>.</summary>
+    private void OpeningFailed(Exception error)
+    {
+        ErrorLog.Append(Profile.DirectoryPath, error);
+        HideStarting();
+        if (Session is null && Login is null && Family is null && !InParty) ShowLogin();
+        Notice(App.FailedText);
+    }
+
+    /// <summary>What the start waits for while nothing of an account shows (a friend's server, the home's network): said by <see cref="ShowStarting"/>.</summary>
+    private string? Starting { get; set; }
+    private Control? _starting;
+    /// <summary>For the start check: what the window says while the opening goes on, if it says it.</summary>
+    internal string? StartingText => _starting?.Parent is not null ? Starting ?? OpeningAccount : null;
+    private static string OpeningAccount => L("Ouverture de ton compte…", "Opening your account…");
+
+    /// <summary>
+    /// Over the window while the start still waits for its account, its black lifted (<see cref="StartupWait"/>): what it
+    /// waits for and a turning arc, the rail hidden (nothing of it would answer yet). Gone with the account, the sign-in or
+    /// the home's pages (their <c>_overlay</c>).
+    /// </summary>
+    private void ShowStarting()
+    {
+        if (_starting?.Parent is not null) return;
+        var said = new TextBlock { Text = Starting ?? OpeningAccount, FontSize = 15, Foreground = Ui.Muted, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Margin = new Thickness(0, 22, 0, 0) };
+        var middle = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { new Playback.LoadingArc { HorizontalAlignment = HorizontalAlignment.Center }, said } };
+        _starting = new Border { Background = Brushes.Black, Child = middle };
+        Avalonia.Automation.AutomationProperties.SetName(_starting, said.Text);
+        _overlay.Children.Add(_starting);
+        _rail.IsVisible = false;
+    }
+    private void HideStarting()
+    {
+        if (_starting is { Parent: not null } shown) _overlay.Children.Remove(shown);
+        _starting = null; Starting = null;
     }
 
     /// <summary>The veil away, as the opening has it: the mark winks, or the veil fades. Over once it is gone.</summary>
@@ -136,8 +186,21 @@ public partial class MainWindow
         _openingDone?.TrySetResult();
     }
 
-    /// <summary>For the self-check: the veil back over the page, as at the start, to draw the opening again.</summary>
-    internal void ShowVeilForCheck() { _veil.IsVisible = true; _veil.IsHitTestVisible = true; _veil.Opacity = 1; }
+    /// <summary>For the checks: the veil back over the page, as at the start, to draw the opening again (its Home page not drawn yet).</summary>
+    internal void ShowVeilForCheck()
+    {
+        _veil.IsVisible = true; _veil.IsHitTestVisible = true; _veil.Opacity = 1;
+        _homeDrawn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+    /// <summary>For the start check: no account open and nothing over the window, as before the start opens one.</summary>
+    internal async Task ForgetAccountForCheckAsync()
+    {
+        await CloseSessionAsync();
+        HideStarting(); _overlay.Children.Clear(); _history.Clear(); _forward.Clear(); _kept.Clear(); Host(null);
+        _rail.IsVisible = true;
+    }
+    /// <summary>For the start check: the account's opening of a real start (a friend's server, its node first).</summary>
+    internal Task OpenAccountAtStartForCheckAsync() => OpenAccountAtStartAsync();
     internal bool VeilShown => _veil.IsVisible;
     internal bool VeilTakesClicks => _veil.IsHitTestVisible;
     /// <summary>For the self-check: the veil's mark (its render transform included), its opacity and the black's, and whether the rail's mark is shown, in the window's units.</summary>

@@ -13,6 +13,42 @@ namespace Mira.Mac.Views;
 /// </summary>
 public sealed partial class MainWindow
 {
+    /// <summary>What went wrong last time (App, ErrorLog.TakeTrouble), said once the start is done.</summary>
+    internal ErrorLog.Trouble LastTrouble { get; init; }
+
+    /// <summary>For the watchdog's lines, read from its thread: what Mira is about, in a plain word (never a title).</summary>
+    internal string? WatchdogDoing => Player is not { } player ? null : player.IsMini ? "playing, mini player" : "playing";
+
+    /// <summary>
+    /// Mira froze or ended on an error last time: said with « Export a report » at hand, as on Windows. A friend who saw
+    /// the spinning wheel would never find the report in Help, and errors.log now says where it got stuck.
+    /// </summary>
+    private void SayLastTrouble()
+    {
+        var said = LastTrouble switch
+        {
+            ErrorLog.Trouble.Froze => L("La dernière fois, Mira s’est figé (la roue qui tourne).", "Last time, Mira froze (the spinning wheel)."),
+            ErrorLog.Trouble.Closed => L("La dernière fois, Mira s’est fermé sur une erreur.", "Last time, Mira closed on an error."),
+            _ => null,
+        };
+        if (said is null) return;
+        Notice(said + L(" Un rapport dit où ça a coincé, sans rien de privé : exporte-le et envoie-le à qui t’aide.", " A report says where it got stuck, with nothing private: export it and send it to whoever helps you."),
+            L("Exporter un rapport", "Export a report"), () => _ = ExportReportAsync(), sticky: true);
+    }
+
+    /// <summary>A start that took long to show (on screen): written, a slow Mac is a thing to know when it hangs later.</summary>
+    private void NoteSlowStart()
+    {
+        try
+        {
+            using var process = Process.GetCurrentProcess();
+            var took = DateTime.Now - process.StartTime;
+            if (took > SlowStart) ErrorLog.Note(Profile.DirectoryPath, $"Slow start: the window was ready {took.TotalSeconds:0} s after Mira started");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException or PlatformNotSupportedException) { }
+    }
+    private static readonly TimeSpan SlowStart = TimeSpan.FromSeconds(15);
+
     /// <param name="export">The button that asked, kept disabled while the report is written; none from the menu.</param>
     public async Task ExportReportAsync(Button? export = null)
 
@@ -70,6 +106,8 @@ public sealed partial class MainWindow
             ("Picture repair", settings.VideoRepair.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             ("Built-in Tailscale", settings.Tailnet ? Tailnet.Current?.State ?? "on, not running" : "off"),
             ("Updates", settings.AutoUpdate ? "automatic" : "by hand"),
+            ("macOS", Environment.OSVersion.Version.ToString()),
+            ("Mac", MacHardware.Model()),
         ];
         return DiagnosticReport.Build("Mira for Mac", client?.Connection.Server, jellyfin, facts, RecentPlaybacks.All,
             DiagnosticReport.ReadErrors(Profile.DirectoryPath), now, [client?.Connection.UserName, .. DiagnosticReport.ComputerNames()]);
