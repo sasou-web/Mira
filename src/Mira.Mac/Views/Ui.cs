@@ -39,6 +39,14 @@ public static class Ui
         Rule = Brush("#222222"), Black = Brush("#000000"), Inset = Brush("#0A0A0A"), TextBody = Brush("#E0E0E0"), TextSecondary = Brush("#C7C7C7");
     /// <summary>The track of a progress line under its white fill, as on Windows: dark over artwork and video, a light wash on a page.</summary>
     public static readonly IBrush ProgressTrack = Brush("#8C000000"), ProgressTrackPage = Brush("#38FFFFFF");
+    /// <summary>
+    /// The rest of Windows' palette (Themes/Cinema.xaml, tests/fixtures/design-tokens.json), by the same names: a line, the
+    /// accent and its ink, a field, the pill of a segmented switch; the see-through layers (lines and washes of white over
+    /// a picture, menus, messages, pills, sheets and their veils).
+    /// </summary>
+    public static readonly IBrush Line = MenuLine, Accent = Ink, OnAccent = Brush("#121212"), Field = Brush("#121212"), TrackPill = Brush("#363636"),
+        Hairline = Brush("#30FFFFFF"), HairlineStrong = Brush("#5CFFFFFF"), Wash = Brush("#24FFFFFF"), Menu = Brush("#F5151515"), Toast = Brush("#F0242424"),
+        Pill = Brush("#E0161616"), Sheet = Brush("#F0111111"), Scrim = Brush("#F4000000"), SheetScrim = Brush("#80000000"), SheetSide = Brush("#0C0C0C"), SheetRow = Brush("#181818");
     /// <summary>When the wheel or the trackpad last scrolled (Environment.TickCount64), set by the window for every event, momentum included.</summary>
     public static long ScrolledAt { get; set; } = long.MinValue / 2;
     /// <summary>The page is scrolling under the pointer: what is under it changes without the pointer moving.</summary>
@@ -349,15 +357,15 @@ public static class Cards
     /// <summary>« UP NEXT » over the poster's corner, as on Windows: white, ink letters.</summary>
     private static Control UpNextLabel() => new Border
     {
-        Background = Ui.Brush("#F5F5F5"), CornerRadius = new CornerRadius(6), BoxShadow = BadgeShadow, Padding = new Thickness(8, 4), Margin = new Thickness(8),
+        Background = Ui.Accent, CornerRadius = new CornerRadius(6), BoxShadow = BadgeShadow, Padding = new Thickness(8, 4), Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
-        Child = new TextBlock { Text = L("À SUIVRE", "UP NEXT"), FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.Brush("#0B0B0B") }
+        Child = new TextBlock { Text = L("À SUIVRE", "UP NEXT"), FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.OnAccent }
     };
     private static Control PlayDisc() => new Border
     {
-        Background = Ui.Brush("#F5F5F5"), CornerRadius = new CornerRadius(22), Width = 44, Height = 44, BoxShadow = BadgeShadow, IsHitTestVisible = false,
+        Background = Ui.Accent, CornerRadius = new CornerRadius(22), Width = 44, Height = 44, BoxShadow = BadgeShadow, IsHitTestVisible = false,
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        Child = new Icon("play", 18) { Foreground = Ui.Brush("#0B0B0B"), Margin = new Thickness(2, 0, 0, 0) }
+        Child = new Icon("play", 18) { Foreground = Ui.OnAccent, Margin = new Thickness(2, 0, 0, 0) }
     };
     public static Button Wide(MediaItem item, Images? images, Action<MediaItem> open, double width = 300, Func<MediaItem, ContextMenu?>? menu = null)
     {
@@ -499,16 +507,16 @@ public static class Cards
     private static readonly BoxShadows BadgeShadow = BoxShadows.Parse("0 0 0 1 #2E000000, 0 2 8 0 #73000000");
     private static Control Watched() => new Border
     {
-        Background = Ui.Brush("#F5F5F5"), CornerRadius = new CornerRadius(12), BoxShadow = BadgeShadow, Width = 24, Height = 24, Margin = new Thickness(8),
+        Background = Ui.Accent, CornerRadius = new CornerRadius(12), BoxShadow = BadgeShadow, Width = 24, Height = 24, Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-        Child = new Icon("check", 14) { Foreground = Ui.Brush("#0B0B0B") }
+        Child = new Icon("check", 14) { Foreground = Ui.OnAccent }
     };
     /// <summary>Episodes left in a series under way: new ones show from the library.</summary>
     private static Control ToWatch(string count) => new Border
     {
-        Background = Ui.Brush("#F5F5F5"), CornerRadius = new CornerRadius(12), BoxShadow = BadgeShadow, MinWidth = 24, Height = 24, Padding = new Thickness(7, 0), Margin = new Thickness(8),
+        Background = Ui.Accent, CornerRadius = new CornerRadius(12), BoxShadow = BadgeShadow, MinWidth = 24, Height = 24, Padding = new Thickness(7, 0), Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-        Child = new TextBlock { Text = count, FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = Ui.Brush("#0B0B0B"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+        Child = new TextBlock { Text = count, FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = Ui.OnAccent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
     };
     private static readonly ITransform Lifted = Avalonia.Media.Transformation.TransformOperations.Parse("scale(1.025)"), Resting = Avalonia.Media.Transformation.TransformOperations.Parse("scale(1)");
     /// <summary>The light ring of a card under the pointer, as on Windows (MediaCard, PersonCard), inside its rounded frame.</summary>
@@ -564,7 +572,7 @@ public static class Cards
 /// </summary>
 public sealed class SkeletonCard : StackPanel
 {
-    private static readonly IBrush Surface = Ui.Brush("#111111");
+    private static readonly IBrush Surface = Ui.Surface;
     private CancellationTokenSource? _pulse;
 
     public SkeletonCard()
@@ -609,7 +617,7 @@ public sealed class ProgressLine : Control
     public double Value { get; set; }
     /// <summary>Under the fill: Ui.ProgressTrack over a picture, Ui.ProgressTrackPage on a page.</summary>
     public IBrush Track { get; set; } = Ui.ProgressTrack;
-    private static readonly IBrush Fill = Ui.Ink;
+    private static readonly IBrush Fill = Ui.Accent;
     public override void Render(DrawingContext context)
     {
         var size = Bounds.Size; var radius = size.Height / 2;

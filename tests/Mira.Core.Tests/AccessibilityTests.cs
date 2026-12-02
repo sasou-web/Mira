@@ -47,7 +47,8 @@ internal static class AccessibilityTests
                         faults.Add($"{Path.GetRelativePath(repository, file)}:{source[..match.Index].Count(x => x == '\n') + 1} {hex} ({Legibility.Contrast(hex, "#111113"):0.00})");
                 }
             }
-            Assert(checkedCount > 15, "Too few text colours found: " + checkedCount);
+            // Fewer and fewer: the palettes' own inks are checked on every surface by DesignTokenTests.
+            Assert(checkedCount > 8, "Too few text colours found: " + checkedCount);
             // The window's text is drawn from the palette (Themes/Cinema.xaml): its glyph and surface tokens are never text.
             var window = File.ReadAllText(Path.Combine(repository, "src/Mira.Desktop/MainWindow.xaml"));
             foreach (Match match in Regex.Matches(window, """<(?:TextBlock|Run|TextBox)\b[^>]*?\bForeground="\{(?:Static|Dynamic)Resource (Dim|Bg|Surface|Field|Raised|Raised2|Line|LineStrong)\}"""))

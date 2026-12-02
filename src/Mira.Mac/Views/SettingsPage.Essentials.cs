@@ -27,7 +27,7 @@ public sealed partial class SettingsPage
     private readonly TextBlock _essentialsUpdate = new() { FontSize = 12.5, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly Ellipse _essentialsUpdateDot = new() { Width = 7, Height = 7, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
     private Button _essentialsRestart = null!, _essentialsCheck = null!, _essentialsRecap = null!;
-    private readonly TextBlock _essentialsLetter = new() { FontSize = 17, FontWeight = FontWeight.SemiBold, Foreground = Ui.Brush("#E0E0E0"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _essentialsLetter = new() { FontSize = 17, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Ellipse _essentialsPhoto = new() { Width = 44, Height = 44 };
     private readonly TextBlock _essentialsName = new() { FontSize = 17, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _essentialsServer = new() { FontSize = 12.5, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
@@ -53,11 +53,11 @@ public sealed partial class SettingsPage
         Page.WhileShown(mira, shown => { if (shown) { Updates.Changed += ShowEssentialsUpdate; ShowEssentialsUpdate(); } else Updates.Changed -= ShowEssentialsUpdate; });
 
         // —— The account: who, on which Jellyfin, and whether it answers ——
-        var face = new Grid { Width = 44, Height = 44, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Top, Children = { new Ellipse { Fill = Ui.Brush("#3F3F3F") }, _essentialsLetter, _essentialsPhoto } };
+        var face = new Grid { Width = 44, Height = 44, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Top, Children = { new Ellipse { Fill = Ui.LineStrong }, _essentialsLetter, _essentialsPhoto } };
         // Its photo changed from here (ogsas, 2026-11-20): a fixed little camera on the picture, « Choisir une photo… » of « Compte ».
         if (Shell.Session is not null && !Shell.InParty)
         {
-            var camera = new Button { Width = 22, Height = 22, Padding = new Thickness(0), CornerRadius = new CornerRadius(11), Background = Ui.Brush("#242424"), BorderBrush = Ui.Brush("#000000"), BorderThickness = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -4, -4), Content = new Icon("camera", 12) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            var camera = new Button { Width = 22, Height = 22, Padding = new Thickness(0), CornerRadius = new CornerRadius(11), Background = Ui.Raised2, BorderBrush = Ui.Black, BorderThickness = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -4, -4), Content = new Icon("camera", 12) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
             ToolTip.SetTip(camera, L("Changer ta photo", "Change your photo"));
             Avalonia.Automation.AutomationProperties.SetName(camera, L("Changer ta photo", "Change your photo"));
             camera.Click += async (_, _) => { if (await Shell.ChoosePhotoAsync() is { } said && said != L("Photo changée.", "Photo changed.")) Shell.Notice(said, tone: NoticeTone.Info); };

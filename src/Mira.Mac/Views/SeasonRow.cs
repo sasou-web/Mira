@@ -22,7 +22,7 @@ public sealed class SeasonRow : Control
     /// <summary>The pills (a control, not a panel: a panel's own drawing is sealed, and the row draws under its pills).</summary>
     public Controls Children { get; } = [];
     private const double LineGap = 8;
-    private static readonly IBrush Body = Ui.Raised, White = Ui.Brush("#F5F5F5");
+    private static readonly IBrush Body = Ui.Raised, White = Ui.Ink;
     private static readonly Color Lit = Color.Parse("#0B0B0B");
     private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 

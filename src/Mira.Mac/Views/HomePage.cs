@@ -74,7 +74,7 @@ public sealed class HomePage : Page
         _groupLine = new Border
         {
             IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 760, Margin = new Thickness(56, 0, 56, 30), Padding = new Thickness(18, 10, 10, 10),
-            CornerRadius = new CornerRadius(12), Background = Ui.Brush("#111111"), BorderBrush = Ui.Brush("#272727"), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12), Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1),
             Child = new DockPanel { Children = { _groupJoin, groupText } }
         };
         _groupFor = Shell.Group.Active ? Shell.Group.Group?.GroupId : null;
@@ -390,7 +390,7 @@ public sealed class HomePage : Page
         {
             var target = i;
             // Windows' bars (CarouselProgress): those before the title shown full, its own filling with its time, the next ones empty.
-            var fill = new Border { CornerRadius = new CornerRadius(2.5), Background = Ui.Brush("#F5F5F5"), RenderTransformOrigin = new RelativePoint(0, .5, RelativeUnit.Relative), RenderTransform = Fill(i < _heroIndex && Turns || i == _heroIndex ? 1 : 0) };
+            var fill = new Border { CornerRadius = new CornerRadius(2.5), Background = Ui.Accent, RenderTransformOrigin = new RelativePoint(0, .5, RelativeUnit.Relative), RenderTransform = Fill(i < _heroIndex && Turns || i == _heroIndex ? 1 : 0) };
             if (i == _heroIndex) _heroFill = fill;
             var bar = new Grid { Width = 34, Height = 5, IsHitTestVisible = false, Children = { new Border { CornerRadius = new CornerRadius(2.5), Background = Ui.Brush("#73B2B2B2") }, fill } };
             var dot = new Button { Width = 44, Height = 32, Padding = new Thickness(0), Background = Brushes.Transparent, Content = bar, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };

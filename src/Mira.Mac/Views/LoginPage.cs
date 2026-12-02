@@ -19,7 +19,7 @@ public sealed class LoginPage : UserControl
     private readonly TextBox _password = new() { PasswordChar = '•', RevealPassword = false };
     // As on Windows: an eye that shows the password, and a line under it while Caps Lock is on.
     private readonly Button _eye;
-    private readonly TextBlock _caps = new() { Text = L("Verr. Maj est activé", "Caps Lock is on"), FontSize = 12, Foreground = Ui.Brush("#D5B787"), Margin = new Thickness(0, -6, 0, 0), IsVisible = false };
+    private readonly TextBlock _caps = new() { Text = L("Verr. Maj est activé", "Caps Lock is on"), FontSize = 12, Foreground = Ui.Warning, Margin = new Thickness(0, -6, 0, 0), IsVisible = false };
     private readonly Button _connect;
     private readonly TextBlock _error = new() { Foreground = Ui.Danger, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     /// <summary>The server found on this Mac, the home network or Tailscale (<see cref="ServerSearch"/>), and the others found.</summary>

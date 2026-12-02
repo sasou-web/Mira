@@ -173,7 +173,7 @@ public sealed partial class SettingsPage
             var keep = SheetWindow.FootShown(foot.IsVisible, sections.Extent.Height, sections.Viewport.Height, room);
             if (keep != foot.IsVisible) foot.IsVisible = keep;
         };
-        var sideBack = new Border { Background = Ui.Brush("#0C0C0C"), BorderBrush = Ui.Brush("#1F1F1F"), BorderThickness = new Thickness(0, 0, 1, 0), Child = side };
+        var sideBack = new Border { Background = Ui.SheetSide, BorderBrush = Ui.Brush("#1F1F1F"), BorderThickness = new Thickness(0, 0, 1, 0), Child = side };
         // Its own left corners, those of the window inside its edge: otherwise its fill may cover the window's edge there.
         sideBack.CornerRadius = new CornerRadius(19, 0, 0, 19);
 
@@ -199,7 +199,7 @@ public sealed partial class SettingsPage
         inside.Children.Add(sideBack);
         Grid.SetColumn(body, 1); inside.Children.Add(body);
         _window.Child = inside;
-        _window.Background = Ui.Brush("#111111"); _window.BorderBrush = Ui.Brush("#2A2A2A"); _window.BorderThickness = new Thickness(1);
+        _window.Background = Ui.Surface; _window.BorderBrush = Ui.Line; _window.BorderThickness = new Thickness(1);
         _window.CornerRadius = new CornerRadius(20); _window.ClipToBounds = true;
         _window.MaxWidth = 1180; _window.MaxHeight = 840;
         _window.Margin = new Thickness(44, Math.Max(52, shell.TitleBarInset + 22), 44, 36);
@@ -225,7 +225,7 @@ public sealed partial class SettingsPage
     private static Button NavButton(string title, string icon, bool outside)
     {
         var row = new DockPanel();
-        var count = new Border { Background = Ui.Brush("#242424"), CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1, 7, 2), VerticalAlignment = VerticalAlignment.Center, IsVisible = false, Child = new TextBlock { FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = Ui.TextTertiary } };
+        var count = new Border { Background = Ui.Raised2, CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1, 7, 2), VerticalAlignment = VerticalAlignment.Center, IsVisible = false, Child = new TextBlock { FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = Ui.TextTertiary } };
         DockPanel.SetDock(count, Dock.Right); row.Children.Add(count);
         if (outside) { var arrow = new Icon("external", 14) { VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(arrow, Dock.Right); row.Children.Add(arrow); }
         var glyph = new Icon(icon, 18) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
@@ -274,7 +274,7 @@ public sealed partial class SettingsPage
         return new()
         {
             MinWidth = 26, Height = 24, Padding = new Thickness(7, 0), CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center,
-            Background = Ui.Raised, BorderBrush = Ui.Brush("#363636"), BorderThickness = new Thickness(1), Child = content,
+            Background = Ui.Raised, BorderBrush = Ui.TrackPill, BorderThickness = new Thickness(1), Child = content,
         };
     }
     /// <summary>Réglages | Aide: the side shown, its switch lit.</summary>

@@ -221,7 +221,7 @@ public sealed partial class SettingsPage : Page
     {
         var (size, path) = PhoneLink.Qr(link);
         var module = Math.Max(3, Math.Round(136.0 / size));
-        var code = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(path), Fill = Ui.Brush("#000000"), Stretch = Stretch.Uniform, Width = module * size, Height = module * size };
+        var code = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(path), Fill = Ui.Black, Stretch = Stretch.Uniform, Width = module * size, Height = module * size };
         RenderOptions.SetEdgeMode(code, EdgeMode.Aliased);
         var qr = new Border { Background = Ui.Ink, CornerRadius = new CornerRadius(10), Padding = new Thickness(10), Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Top, Child = code };
         Avalonia.Automation.AutomationProperties.SetName(qr, L("QR code à scanner avec l’iPhone", "QR code to scan with the iPhone"));
@@ -463,7 +463,7 @@ public sealed partial class SettingsPage : Page
     }
     /// <summary>A setting's card, as Windows' <c>SettingRow</c>: the surface, rounded by 7, 22 by 21 inside.</summary>
     /// <summary>A setting's card, a shade lighter than the window it sits in, as on Windows; found by the search by its class.</summary>
-    private static Border Card(Control child) => new() { Background = Ui.Brush("#181818"), CornerRadius = new CornerRadius(11), Padding = new Thickness(22, 21), Child = child, Classes = { "setting" } };
+    private static Border Card(Control child) => new() { Background = Ui.SheetRow, CornerRadius = new CornerRadius(11), Padding = new Thickness(22, 21), Child = child, Classes = { "setting" } };
     /// <summary>A card's title, as Windows': the window's size, semibold.</summary>
     private static TextBlock CardTitle(string text) => new() { Text = text, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     /// <summary>What a setting does, as Windows' <c>SettingDescription</c>: one quiet line under its title.</summary>
@@ -512,7 +512,7 @@ public sealed partial class SettingsPage : Page
     {
         var picture = new Avalonia.Controls.Shapes.Ellipse { Width = 64, Height = 64 };
         var letter = new TextBlock { Text = Shell.Session?.Connection.UserName is { Length: > 0 } name ? name[..1].ToUpperInvariant() : "?", FontSize = 24, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var face = new Grid { Width = 64, Height = 64, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Top, Children = { new Border { CornerRadius = new CornerRadius(32), Background = Ui.Brush("#3F3F3F") }, letter, picture } };
+        var face = new Grid { Width = 64, Height = 64, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Top, Children = { new Border { CornerRadius = new CornerRadius(32), Background = Ui.LineStrong }, letter, picture } };
         var status = new TextBlock { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, IsVisible = false };
         Button? choose = null, remove = null;
         async Task Run(Func<Task<string?>> change)
@@ -584,13 +584,13 @@ public sealed partial class SettingsPage : Page
         // A film playing (the mini-player, the small window) shows the change at once, never only the next one.
         void Changed() { Preview(); Shell.Player?.StyleSubtitles(); }
         var size = new Slider { Minimum = 24, Maximum = 64, Value = settings.SubtitleSize, TickFrequency = 2, IsSnapToTickEnabled = true, Margin = new Thickness(0, 6, 0, 6) };
-        var sizeLabel = new TextBlock { Text = $"{settings.SubtitleSize}", FontSize = 14, Foreground = Ui.Brush("#E0E0E0"), VerticalAlignment = VerticalAlignment.Center };
+        var sizeLabel = new TextBlock { Text = $"{settings.SubtitleSize}", FontSize = 14, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center };
         size.ValueChanged += (_, e) => { settings.SubtitleSize = (int)e.NewValue; sizeLabel.Text = $"{settings.SubtitleSize}"; Save(); Changed(); };
         Avalonia.Automation.AutomationProperties.SetName(size, L("Taille des sous-titres", "Subtitle size"));
         Preview();
         var head = new DockPanel();
         DockPanel.SetDock(sizeLabel, Dock.Right); head.Children.Add(sizeLabel); head.Children.Add(CardTitle(L("Taille et style des sous-titres", "Subtitle size and style")));
-        Control Labelled(string label, Control control) => Ui.Column(8, new TextBlock { Text = label, FontSize = 14, Foreground = Ui.Brush("#E0E0E0") }, control);
+        Control Labelled(string label, Control control) => Ui.Column(8, new TextBlock { Text = label, FontSize = 14, Foreground = Ui.TextBody }, control);
         var color = Combo(L("Couleur des sous-titres", "Subtitle color"), [(L("Blanc", "White"), SubtitleStyle.White), (L("Jaune", "Yellow"), SubtitleStyle.Yellow)],
             settings.SubtitleColor == SubtitleStyle.Yellow ? SubtitleStyle.Yellow : SubtitleStyle.White, v => { settings.SubtitleColor = v; Changed(); });
         var height = Combo(L("Hauteur des sous-titres à l’écran", "Subtitle height on screen"), [.. SubtitleStyle.Heights.Select(x => (x.Label, x.Position.ToString(CultureInfo.InvariantCulture)))],
