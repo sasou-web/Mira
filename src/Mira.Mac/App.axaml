@@ -22,10 +22,11 @@
     <SolidColorBrush x:Key="OnAccent" Color="#121212"/>
     <SolidColorBrush x:Key="TextTertiary" Color="#B9B9B9"/>
     <FontFamily x:Key="AppFont">avares://Mira/Assets/Fonts#Nunito</FontFamily>
-    <!-- Switches: white when on, so their knob is dark to stay visible. -->
-    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#121212"/>
-    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#121212"/>
-    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#121212"/>
+    <SolidColorBrush x:Key="Field" Color="#121212"/>
+    <SolidColorBrush x:Key="SwitchTrack" Color="#404040"/>
+    <SolidColorBrush x:Key="HairlineStrong" Color="#5CFFFFFF"/>
+    <!-- A field being typed in: flat, one step lighter, a quiet grey edge (FieldFocus of Windows). -->
+    <SolidColorBrush x:Key="FieldFocus" Color="#6B6B6B"/>
   </Application.Resources>
   <!-- The Mira menu of the menu bar (macOS adds Hide and Quit itself), its headers in Mira's language by App.NameMenu. -->
   <NativeMenu.Menu>
@@ -168,22 +169,57 @@
       <!-- Selected text: macOS's blue under white ink (the theme's accent, white, hid the text it selected). -->
       <Setter Property="SelectionBrush" Value="#3F6FB5"/>
       <Setter Property="SelectionForegroundBrush" Value="#FFFFFF"/>
-      <Setter Property="Background" Value="#171717"/>
-      <Setter Property="BorderBrush" Value="#2B2B2B"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="14,11"/>
-      <Setter Property="FontSize" Value="15"/>
+      <!-- Windows' field (Themes/Cinema.xaml): Field, a Line edge, RadiusSmall, 14. -->
+      <Setter Property="Background" Value="{StaticResource Field}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Padding" Value="14,12"/>
+      <Setter Property="FontSize" Value="14"/>
     </Style>
-    <!-- Being typed in: flat, one step lighter, a quiet grey edge (FieldFocus of Windows, field-focus of Mira web). -->
-    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="BorderBrush" Value="#6C6C6C"/></Style>
-    <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement"><Setter Property="Background" Value="#1B1B1B"/></Style>
+    <!-- Under the pointer: its edge a step lighter; being typed in: flat, one step lighter, a quiet grey edge (FieldFocus). -->
+    <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{StaticResource Field}"/><Setter Property="BorderBrush" Value="{StaticResource Dim}"/></Style>
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="BorderBrush" Value="{StaticResource FieldFocus}"/></Style>
+    <Style Selector="TextBox:disabled /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{StaticResource Field}"/><Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="Opacity" Value="0.4"/></Style>
+    <!-- A list, as Windows': a field with its edge, the chosen value in TextBody, its chevron in TextTertiary; raised under the pointer and while open. -->
     <Style Selector="ComboBox">
-      <Setter Property="Background" Value="{StaticResource Raised}"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="12,8"/>
+      <Setter Property="Background" Value="{StaticResource Field}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Padding" Value="13,10,10,10"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Foreground" Value="{StaticResource TextBody}"/>
+      <Setter Property="MinHeight" Value="43"/>
       <Setter Property="MinWidth" Value="150"/>
     </Style>
+    <Style Selector="ComboBox:pointerover /template/ Border#Background"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="BorderBrush" Value="{StaticResource Dim}"/></Style>
+    <Style Selector="ComboBox:pressed /template/ Border#Background"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="BorderBrush" Value="{StaticResource FieldFocus}"/></Style>
+    <Style Selector="ComboBox:dropdownopen /template/ Border#Background"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="BorderBrush" Value="{StaticResource FieldFocus}"/></Style>
+    <Style Selector="ComboBox /template/ PathIcon#DropDownGlyph"><Setter Property="Foreground" Value="{StaticResource TextTertiary}"/></Style>
+    <Style Selector="ComboBox:pointerover /template/ PathIcon#DropDownGlyph"><Setter Property="Foreground" Value="{StaticResource TextTertiary}"/></Style>
+    <Style Selector="ComboBox:disabled"><Setter Property="Opacity" Value="0.4"/></Style>
+    <!-- A switch, as Windows' (Themes/Cinema.xaml, Motion.SetSwitch): a full track of 42 × 24, a knob of 17 that travels 17;
+         off: SwitchTrack and an Ink knob; on: Accent and an OnAccent knob; under the pointer, a lighter edge. -->
+    <Style Selector="ToggleSwitch">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="KnobTransitions"><Transitions><DoubleTransition Property="Canvas.Left" Duration="0:0:0.19" Easing="CubicEaseOut"/></Transitions></Setter>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border x:Name="Track" Width="42" Height="24" CornerRadius="12" Background="{StaticResource SwitchTrack}" BorderThickness="1" BorderBrush="Transparent"
+                  HorizontalAlignment="Left" VerticalAlignment="Center" TemplatedControl.IsTemplateFocusTarget="True">
+            <Canvas x:Name="PART_SwitchKnob" Width="17" Height="17" Margin="3,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
+              <Panel x:Name="PART_MovingKnobs" Width="17" Height="17" Background="Transparent"><Ellipse x:Name="Knob" Width="17" Height="17" Fill="{StaticResource Ink}"/></Panel>
+            </Canvas>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ToggleSwitch:checked /template/ Border#Track"><Setter Property="Background" Value="{StaticResource Accent}"/></Style>
+    <Style Selector="ToggleSwitch:checked /template/ Ellipse#Knob"><Setter Property="Fill" Value="{StaticResource OnAccent}"/></Style>
+    <Style Selector="ToggleSwitch:pointerover /template/ Border#Track"><Setter Property="BorderBrush" Value="{StaticResource HairlineStrong}"/></Style>
+    <Style Selector="ToggleSwitch:disabled /template/ Border#Track"><Setter Property="Opacity" Value="0.4"/></Style>
     <!-- Its list, « Écrin »: the menus' window, the item chosen raised, in bold. -->
     <Style Selector="ComboBox /template/ Border#PopupBorder"><Setter Property="Background" Value="{StaticResource Surface}"/><Setter Property="BorderBrush" Value="{StaticResource MenuLine}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="14"/><Setter Property="Padding" Value="6"/></Style>
     <Style Selector="ComboBoxItem"><Setter Property="Padding" Value="12,9"/><Setter Property="MinHeight" Value="36"/><Setter Property="CornerRadius" Value="10"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{StaticResource TextBody}"/></Style>
