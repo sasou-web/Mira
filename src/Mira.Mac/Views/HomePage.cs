@@ -36,6 +36,8 @@ public sealed class HomePage : Page
     private readonly CarouselTimeline _heroTime = new(6.5);
     private readonly System.Diagnostics.Stopwatch _heroRun = new();
     private Border? _heroFill;
+    /// <summary>The banner picture's tint (ArtworkTint), on its facts, genres, heart and bars, as on Windows and the iPhone; the main button stays white (point 17 B).</summary>
+    private readonly SolidColorBrush _heroTint = new(ArtworkTint.Neutral);
     private string? _heroShownId;
     private readonly ScrollViewer _scroll;
     private List<MediaItem> _heroItems = [];
@@ -372,6 +374,7 @@ public sealed class HomePage : Page
         tags.Children.Add(Ui.Tag(Ui.Kind(item)));
         if (item.Type != "Series" && item.DurationLabel.Length > 0) tags.Children.Add(Ui.Tag(item.Resumable ? Ui.Remaining(item) : item.DurationLabel));
         if (item.CommunityRating is { } rating) tags.Children.Add(Ui.Tag("★ " + Number(rating, "0.0")));
+        foreach (var tag in tags.Children.OfType<Border>()) if (tag.Child is TextBlock text) text.Foreground = _heroTint;
         _heroText.Children.Add(tags);
         var resume = item.Resumable;
         // An episode (Continuer à regarder) stands for its series: its heart is the series', as on Windows (HeroFavorite_Click).
@@ -380,10 +383,12 @@ public sealed class HomePage : Page
         var heart = Ui.IconButton(Favorite() ? "heart-filled" : "heart", ContinueWatching.FavoriteLabel(series is not null, Favorite()),
             () => _ = series is null ? Shell.SetFavoriteAsync(item, !item.UserData.IsFavorite) : Shell.FavoriteSeriesAsync(series), "icon", 24);
         heart.Width = heart.Height = 46;
+        // A full heart, not only a tint close to white, says the title is a favourite (Windows).
+        if (Favorite()) heart.Foreground = _heroTint;
         if (series is { IsCompleted: false }) _ = series.ContinueWith(_ => Dispatcher.UIThread.Post(() =>
         {
             if (version != _heroVersion) return;
-            heart.Content = new Icon(Favorite() ? "heart-filled" : "heart", 24);
+            heart.Content = new Icon(Favorite() ? "heart-filled" : "heart", 24); if (Favorite()) heart.Foreground = _heroTint;
             var tip = ContinueWatching.FavoriteLabel(true, Favorite());
             ToolTip.SetTip(heart, tip); Avalonia.Automation.AutomationProperties.SetName(heart, tip);
         }), TaskScheduler.Default);
@@ -402,7 +407,7 @@ public sealed class HomePage : Page
             if ((show ?? item).Genres is { Length: > 0 } names)
             {
                 var genres = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
-                foreach (var genre in names.Take(3)) genres.Children.Add(Ui.Tag(genre));
+                foreach (var genre in names.Take(3)) { var tag = Ui.Tag(genre); if (tag.Child is TextBlock text) text.Foreground = _heroTint; genres.Children.Add(tag); }
                 _heroSide.Children.Add(genres);
             }
         }
@@ -412,7 +417,7 @@ public sealed class HomePage : Page
         {
             var target = i;
             // Windows' bars (CarouselProgress): those before the title shown full, its own filling with its time, the next ones empty.
-            var fill = new Border { CornerRadius = new CornerRadius(2.5), Background = Ui.Accent, RenderTransformOrigin = new RelativePoint(0, .5, RelativeUnit.Relative), RenderTransform = Fill(i < _heroIndex && Turns || i == _heroIndex ? 1 : 0) };
+            var fill = new Border { CornerRadius = new CornerRadius(2.5), Background = _heroTint, RenderTransformOrigin = new RelativePoint(0, .5, RelativeUnit.Relative), RenderTransform = Fill(i < _heroIndex && Turns || i == _heroIndex ? 1 : 0) };
             if (i == _heroIndex) _heroFill = fill;
             var bar = new Grid { Width = 34, Height = 5, IsHitTestVisible = false, Children = { new Border { CornerRadius = new CornerRadius(2.5), Background = Ui.Brush("#73B2B2B2") }, fill } };
             var dot = new Button { Width = 44, Height = 32, Padding = new Thickness(0), Background = Brushes.Transparent, Content = bar, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
@@ -431,6 +436,9 @@ public sealed class HomePage : Page
         var art = await session.Images.BackdropAsync(item, 1920);
         if (version != _heroVersion) return;
         _heroImage.Source = art; _heroImage.Opacity = art is null ? 0 : 1;
+        var tint = ArtworkTint.From(art);
+        if (version != _heroVersion) return;
+        _heroTint.Color = tint;
         var logo = await session.Images.LogoAsync(item);
         if (version != _heroVersion || logo is null || _heroText.Children.FirstOrDefault() is not TextBlock title) return;
         _heroText.Children[0] = new Image { Source = logo, MaxHeight = 130, MaxWidth = 480, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform };
