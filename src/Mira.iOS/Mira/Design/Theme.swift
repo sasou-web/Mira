@@ -19,7 +19,7 @@ enum Palette {
     static let dim = Color(hex: 0x757575)
     static let accent = Color(hex: 0xF5F5F5)
     static let onAccent = Color(hex: 0x121212)
-    static let danger = Color(hex: 0xFF6B5F)
+    static let danger = Color(hex: 0xF3AD99)
     static let warning = Color(hex: 0xD5B787)
     /// Something going well: in a group of Watch together (Success of Mira for Windows).
     static let success = Color(hex: 0x86C6A2)

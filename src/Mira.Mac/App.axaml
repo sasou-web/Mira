@@ -30,10 +30,12 @@
     <SolidColorBrush x:Key="TextTertiary" Color="#B9B9B9"/>
     <FontFamily x:Key="AppFont">avares://Mira/Assets/Fonts#Nunito</FontFamily>
     <SolidColorBrush x:Key="Field" Color="#121212"/>
-    <SolidColorBrush x:Key="SwitchTrack" Color="#404040"/>
+    <SolidColorBrush x:Key="SwitchTrack" Color="#666666"/>
+    <!-- The edge of a field, a list and a switch at rest, as Windows' FieldEdge: Line stays the rule of separators and cards. -->
+    <SolidColorBrush x:Key="FieldEdge" Color="#666666"/>
     <SolidColorBrush x:Key="HairlineStrong" Color="#5CFFFFFF"/>
-    <!-- A field being typed in: flat, one step lighter, a quiet grey edge (FieldFocus of Windows). -->
-    <SolidColorBrush x:Key="FieldFocus" Color="#6B6B6B"/>
+    <!-- A field being typed in: flat, one step lighter, the edge in Text (FieldFocus of Windows). -->
+    <SolidColorBrush x:Key="FieldFocus" Color="#F5F5F5"/>
   </Application.Resources>
   <!-- The Mira menu of the menu bar (macOS adds Hide and Quit itself), its headers in Mira's language by App.NameMenu. -->
   <NativeMenu.Menu>
@@ -185,22 +187,22 @@
       <!-- Selected text: macOS's blue under white ink (the theme's accent, white, hid the text it selected). -->
       <Setter Property="SelectionBrush" Value="#3F6FB5"/>
       <Setter Property="SelectionForegroundBrush" Value="#FFFFFF"/>
-      <!-- Windows' field (Themes/Cinema.xaml): Field, a Line edge, RadiusSmall, 14. -->
+      <!-- Windows' field (Themes/Cinema.xaml): Field, a FieldEdge edge, RadiusSmall, 14. -->
       <Setter Property="Background" Value="{StaticResource Field}"/>
-      <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource FieldEdge}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}"/>
       <Setter Property="Padding" Value="14,12"/>
       <Setter Property="FontSize" Value="14"/>
     </Style>
     <!-- Under the pointer: its edge a step lighter; being typed in: flat, one step lighter, a quiet grey edge (FieldFocus). -->
-    <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{StaticResource Field}"/><Setter Property="BorderBrush" Value="{StaticResource Dim}"/></Style>
+    <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{StaticResource Field}"/><Setter Property="BorderBrush" Value="{StaticResource Faint}"/></Style>
     <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="BorderBrush" Value="{StaticResource FieldFocus}"/></Style>
-    <Style Selector="TextBox:disabled /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{StaticResource Field}"/><Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="Opacity" Value="0.4"/></Style>
+    <Style Selector="TextBox:disabled /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{StaticResource Field}"/><Setter Property="BorderBrush" Value="{StaticResource FieldEdge}"/><Setter Property="Opacity" Value="0.4"/></Style>
     <!-- A list, as Windows': a field with its edge, the chosen value in TextBody, its chevron in TextTertiary; raised under the pointer and while open. -->
     <Style Selector="ComboBox">
       <Setter Property="Background" Value="{StaticResource Field}"/>
-      <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource FieldEdge}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}"/>
       <Setter Property="Padding" Value="13,10,10,10"/>
@@ -209,7 +211,7 @@
       <Setter Property="MinHeight" Value="43"/>
       <Setter Property="MinWidth" Value="150"/>
     </Style>
-    <Style Selector="ComboBox:pointerover /template/ Border#Background"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="BorderBrush" Value="{StaticResource Dim}"/></Style>
+    <Style Selector="ComboBox:pointerover /template/ Border#Background"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="BorderBrush" Value="{StaticResource Faint}"/></Style>
     <Style Selector="ComboBox:pressed /template/ Border#Background"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="BorderBrush" Value="{StaticResource FieldFocus}"/></Style>
     <Style Selector="ComboBox:dropdownopen /template/ Border#Background"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="BorderBrush" Value="{StaticResource FieldFocus}"/></Style>
     <Style Selector="ComboBox /template/ PathIcon#DropDownGlyph"><Setter Property="Foreground" Value="{StaticResource TextTertiary}"/></Style>
