@@ -34,7 +34,7 @@ final class MiraUITests: XCTestCase {
         // Continue watching: a touch resumes (a Resume button), its page and From the beginning in the long press.
         let resume = app.buttons.matching(NSPredicate(format: "identifier == 'home.continue' AND label == 'Resume Pioneer One'")).firstMatch
         XCTAssertTrue(resume.waitForExistence(timeout: 10), "Continue watching's card is not a Resume button")
-        if !resume.isHittable { dismissSavePassword(app, timeout: 5) }
+        clearSavePassword(app, over: resume)
         resume.press(forDuration: 1.2)
         let show = app.buttons.matching(NSPredicate(format: "identifier == 'menu.page' OR label == 'View show'")).firstMatch
         XCTAssertTrue(show.waitForExistence(timeout: 5), "The long press of an episode has no View show")
@@ -1010,7 +1010,7 @@ final class MiraUITests: XCTestCase {
         // Its Continue watching card plays at a touch: its page is in the long press.
         let film = app.buttons.matching(NSPredicate(format: "identifier == 'home.continue' AND label CONTAINS %@", filmName)).firstMatch
         XCTAssertTrue(film.waitForExistence(timeout: 10), "No card for \(filmName) on Home")
-        if !film.isHittable { dismissSavePassword(app, timeout: 5) }
+        clearSavePassword(app, over: film)
         film.press(forDuration: 1.2)
         let details = app.buttons.matching(NSPredicate(format: "identifier == 'menu.page' OR label IN %@", ["View details", "Voir la fiche"])).firstMatch
         XCTAssertTrue(details.waitForExistence(timeout: 5), "The long press of \(filmName) has no View details")
@@ -1369,15 +1369,21 @@ final class MiraUITests: XCTestCase {
     /// A card's touch, once « Save Password? » is out of its way: iOS may show it more than 20 s after Home.
     @MainActor
     private func tapCard(_ app: XCUIApplication, _ card: XCUIElement) {
-        if !card.isHittable { dismissSavePassword(app, timeout: 5) }
-        // Shown by iOS outside Mira on some runs: Springboard's « Not Now » then.
-        if !card.isHittable {
+        clearSavePassword(app, over: card)
+        card.tap()
+    }
+
+    /// « Save Password? » out of this element's way: in Mira, or shown by iOS outside Mira on some runs (Springboard's
+    /// « Not Now » then: every run on the iOS 26.5 simulator of 2026-12-03, over Continue watching).
+    @MainActor
+    private func clearSavePassword(_ app: XCUIApplication, over element: XCUIElement) {
+        if !element.isHittable { dismissSavePassword(app, timeout: 5) }
+        if !element.isHittable {
             let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
             let notNow = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["Not Now", "Pas maintenant"])).firstMatch
             if notNow.waitForExistence(timeout: 5) { notNow.tap() }
-            _ = waitFor({ card.isHittable }, timeout: 10)
+            _ = waitFor({ element.isHittable }, timeout: 10)
         }
-        card.tap()
     }
 
     static let tearsOfSteel = "b2e1d4c3f6a75b8e9d0c1f2e3a4b5c6d"
