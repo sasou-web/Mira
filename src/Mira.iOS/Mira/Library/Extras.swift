@@ -216,7 +216,7 @@ struct ExtraTile: View {
         let title = SeriesExtras.title(extra, show: show)
         let meta = SeriesExtras.meta(extra, show: show)
         Button {
-            app.play(extra)
+            app.start(extra)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Color.clear

@@ -9894,6 +9894,36 @@
           }
         }
       }
+    },
+    "View show": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir la série"
+          }
+        }
+      }
+    },
+    "View details": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir la fiche"
+          }
+        }
+      }
+    },
+    "Play from the beginning": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire depuis le début"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

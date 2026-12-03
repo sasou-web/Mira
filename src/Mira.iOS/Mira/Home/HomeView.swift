@@ -21,6 +21,8 @@ struct HomeView: View {
     @State private var lostAtStart = false
     /// Built-in Tailscale's sheet, offered when it is what Jellyfin can't be reached without.
     @State private var tailscale = false
+    /// A title's page opened from the long press of a Continue watching card (whose touch plays it).
+    @State private var opened: TitleRoute?
     @Namespace private var zoom
 
     var body: some View {
@@ -106,6 +108,10 @@ struct HomeView: View {
         }
         .navigationDestination(for: ShelfRoute.self) { route in
             ShelfView(route: route).navigationTransition(.zoom(sourceID: route.source, in: zoom))
+        }
+        .navigationDestination(item: $opened) { route in
+            TitleView(route: route)
+                .navigationTransition(.zoom(sourceID: route.source, in: zoom))
         }
         .task {
             if let userId = app.session?.userId { model.start(userId: userId) }
@@ -273,13 +279,22 @@ struct HomeView: View {
         ForEach(shownRows(content)) { shown in
             let row = shown.row
             if row.key == HomeLayout.continueKey {
+                // A touch resumes it, as a click does on Windows and Mac; its page is in the long press.
                 CardRow(title: row.title, items: shown.items) { item in
-                    NavigationLink(value: TitleRoute(item: item, source: "continue-\(item.id)")) {
+                    let page = Self.page(of: item)
+                    Button {
+                        app.start(item)
+                    } label: {
                         WideCard(item: item, client: client, width: wideWidth)
                             .matchedTransitionSource(id: "continue-\(item.id)", in: zoom)
                     }
                     .buttonStyle(.plain)
-                    .titleMenu(item, inContinueWatching: true)
+                    .accessibilityLabel(Text("Resume \(WideCard.title(item))"))
+                    .accessibilityValue(Text(verbatim: WideCard.detail(item)))
+                    .accessibilityIdentifier("home.continue")
+                    .accessibilityAction(named: Text(item.isEpisode ? "View show" : "View details")) { opened = page }
+                    .accessibilityAction(named: Text("Play from the beginning")) { app.start(item, fromStart: true) }
+                    .titleMenu(item, inContinueWatching: true) { opened = page }
                 }
             } else {
                 CardRow(title: row.title, items: shown.items) { item in
@@ -301,6 +316,15 @@ struct HomeView: View {
                 }
             }
         }
+    }
+
+    /// The page a Continue watching card leads to: a film's own, an episode's series (its card zooms into it).
+    static func page(of item: Item) -> TitleRoute {
+        let source = "continue-\(item.id)"
+        if item.isEpisode, let id = item.seriesId, let name = item.seriesName {
+            return TitleRoute(item: TitleView.series(of: item, id: id, name: name), source: source)
+        }
+        return TitleRoute(item: item, source: source)
     }
 
     /// Mira web's sizes: --wide-w (clamp(244px, 74vw, 360px)) and --poster-w (clamp(104px, 29vw, 156px)).
@@ -341,11 +365,19 @@ struct WideCard: View {
     let width: CGFloat
     @Environment(\.displayScale) private var displayScale
 
+    /// The card's title: a film's name, an episode's series.
+    static func title(_ item: Item) -> String { item.isEpisode ? (item.seriesName ?? item.name ?? "") : (item.name ?? "") }
+
+    /// The line under it: an episode's number and name, a film's time left.
+    static func detail(_ item: Item) -> String {
+        item.isEpisode ? [ItemText.episodeCode(item), item.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+            : (ItemText.remaining(item) ?? ItemText.meta(item))
+    }
+
     var body: some View {
         let art = Artwork.of(item, .wide)
-        let title = item.isEpisode ? (item.seriesName ?? item.name ?? "") : (item.name ?? "")
-        let detail = item.isEpisode ? [ItemText.episodeCode(item), item.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-            : (ItemText.remaining(item) ?? ItemText.meta(item))
+        let title = Self.title(item)
+        let detail = Self.detail(item)
         VStack(alignment: .leading, spacing: 8) {
             RemoteImage(url: art.map { client.imageURL($0, width: width, scale: displayScale) }, blurHash: art?.blurHash, label: title, width: width)
                 .frame(width: width, height: width * 9 / 16)
@@ -641,7 +673,7 @@ struct BannerView: View {
                 ChipRow {
                     if let play = entry.play {
                         Button {
-                            app.play(play)
+                            app.start(play)
                         } label: {
                             Label {
                                 Text(BannerText.playLabel(play)).font(MiraFont.headline).lineLimit(1)

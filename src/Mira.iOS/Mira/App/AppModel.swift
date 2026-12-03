@@ -38,6 +38,9 @@ final class AppModel {
     private(set) var minimizedPlayer: PlayerSession?
     /// Why a title could not play, said over the page it was started from.
     var playerMessage: String?
+    /// A title asked to play over the group's other title: what Mira asks first (MainView's question), naming the
+    /// group's title.
+    var replacing: GroupReplace?
     /// The title that could not play, for « Try again » (Jellyfin back, Tailscale awake): where it was left.
     var retryItem: Item?
     /// « Watch together »: the group this iPhone is in, Jellyfin's SyncPlay.
@@ -340,6 +343,38 @@ final class AppModel {
         session.start(fromStart: fromStart, groupStart: groupStart)
     }
 
+    /// Play, from any page: alone, or in the group this iPhone is in. The group's own title is joined where the group
+    /// is; another one is asked first (replacing), unless it is the rest of the group's series (SyncRules.continues).
+    func start(_ item: Item, fromStart: Bool = false, audioIndex: Int? = nil, subtitleIndex: Int? = nil) {
+        if together.group != nil, let queue = together.queue, queue.itemId == item.id {
+            joinGroupTitle()
+            return
+        }
+        if together.replaces(item.id), let queue = together.queue {
+            Task {
+                let current = try? await client?.item(queue.itemId)
+                // The next episode of the group's (Cancel at the end of one, then Play on the next): put on at once.
+                if SyncRules.continues(current, item) {
+                    play(item, fromStart: fromStart, audioIndex: audioIndex, subtitleIndex: subtitleIndex)
+                    return
+                }
+                replacing = GroupReplace(item: item, fromStart: fromStart, audioIndex: audioIndex, subtitleIndex: subtitleIndex,
+                                         current: current.map(SyncRules.titleName) ?? "")
+            }
+            return
+        }
+        play(item, fromStart: fromStart, audioIndex: audioIndex, subtitleIndex: subtitleIndex)
+    }
+
+    /// The group's title, where the group is: Jellyfin holds the others until this iPhone is ready.
+    func joinGroupTitle() {
+        guard let queue = together.queue, let client else { return }
+        Task {
+            guard let title = try? await client.item(queue.itemId) else { return }
+            play(title, groupStart: queue.startTicks)
+        }
+    }
+
     /// The group put a title on while no player is open here: it opens, paused where the group starts it, until
     /// Jellyfin says when everyone plays.
     func playForGroup(_ itemId: String, startTicks: Int64) {
@@ -566,4 +601,14 @@ enum SessionStore {
     static func delete() {
         SecItemDelete(query as CFDictionary)
     }
+}
+
+/// A title asked to play while the group watches another: what Play would do once answered.
+struct GroupReplace {
+    let item: Item
+    let fromStart: Bool
+    let audioIndex: Int?
+    let subtitleIndex: Int?
+    /// The group's title, as the question names it (empty when unknown).
+    let current: String
 }

@@ -297,11 +297,11 @@ struct ShelfView: View {
         guard !list.isEmpty else { return }
         let up = CollectionShelf.upNext(list).map { list[$0] }
         let title = up ?? list[0]
-        if !title.isSeries { app.play(title, fromStart: up == nil); return }
-        if up != nil, let episode = target, episode.isEpisode, episode.seriesId == title.id { app.play(episode); return }
+        if !title.isSeries { app.start(title, fromStart: up == nil); return }
+        if up != nil, let episode = target, episode.isEpisode, episode.seriesId == title.id { app.start(episode); return }
         Task {
             guard let client = app.client, let episode = try? await client.nextUp(series: title.id) else { return }
-            app.play(episode, fromStart: up == nil)
+            app.start(episode, fromStart: up == nil)
         }
     }
 

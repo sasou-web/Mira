@@ -86,6 +86,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Opening with Jellyfin asleep (taking the connection, never answering): the “m” at most 15 s, then the Home kept; a friend’s session or a home profile away from home: the line under the “m” says “Reaching your friend’s server…” or “Connecting to … home network…”, never Tailscale
 - [ ] A real freeze (from the version after 0.9.18): Settings → Share a report for a problem lists it under “Freezes”; one of 15 s or more is said at the next start
 - [ ] A title that used to fail: write down the error and the media info
+- [ ] Continue watching (from the version after 0.9.18): a tap on a card resumes it at once, over 4G too; say whether a tap that plays gets in the way. A long press: “View show” (an episode) or “View details” (a movie) opens the page, “Play from the beginning” starts it over. In a group watching something else, the tap asks before replacing the group’s title
 - [ ] “Keep on this iPhone”: an MP4 movie and an MKV (converted), then a season; Mira in the background during the copy (iOS progress, resumes on return); in Airplane mode, played from Settings → On this iPhone and Home (tracks, subtitles, next episode, fast-forward in the converted MKV); back home, the resume point is the same on the PC; sign-out = copies removed; copy started on Wi-Fi then Wi-Fi cut (4G/5G): “Waiting for Wi-Fi”, nothing goes over mobile data, resumes on its own when Wi-Fi returns; “Keep over mobile data” on: it continues over 4G/5G
 
 ## A friend’s Mac 🍎
