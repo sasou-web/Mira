@@ -50,17 +50,21 @@ internal static class CollectionShelfTests
             Assert(CollectionShelf.Move(ordered, 3, -1).SequenceEqual(["bake", "kizu1", "neko", "nise"]) && CollectionShelf.Move(ordered, 0, -1).SequenceEqual(ordered.Select(x => x.Id)), "Monter, pas plus haut que le premier.");
             return Task.CompletedTask;
         });
-        await Test("Fiche d'un titre : la rangée de sa collection, regroupée d'abord sans demande, sinon celle que Jellyfin nomme ; ordre choisi, sans le titre", () =>
+        await Test("Fiche d'un titre : la rangée de sa collection, regroupée d'abord sans demande, sinon celle que Jellyfin nomme ; ordre choisi, le titre à sa place", () =>
         {
             var bake = Title("bake", "Series", 2009); var nise = Title("nise", "Series", 2012); var kizu1 = Title("kizu1", "Movie", 2016); var neko = Title("neko", "Series", 2012);
             var choices = new Dictionary<string, CollectionShelf.Choice> { ["mono"] = new(true, ["bake", "kizu1", "nise"]) };
             var grouped = new CollectionShelf.Shelf(Box("mono"), [nise, kizu1, bake, neko]);
             var row = CollectionShelf.RowOf("nise", grouped, new Saga(Box("other"), [nise, Title("x", "Movie", 2000)]), choices);
-            Assert(row is { Box.Id: "mono" } && row.Items.Select(x => x.Id).SequenceEqual(["bake", "kizu1", "neko"]), "Regroupée : " + string.Join(",", row?.Items.Select(x => x.Id) ?? []));
+            Assert(row is { Box.Id: "mono", At: 2 } && row.Items.Select(x => x.Id).SequenceEqual(["bake", "kizu1", "nise", "neko"]), "Regroupée : " + string.Join(",", row?.Items.Select(x => x.Id) ?? []));
             row = CollectionShelf.RowOf("bake", null, new Saga(Box("mono"), [nise, kizu1, bake, neko]), choices);
-            Assert(row is { Name: "mono" } && row.Items.Select(x => x.Id).SequenceEqual(["kizu1", "nise", "neko"]), "Demandée, une série : " + string.Join(",", row?.Items.Select(x => x.Id) ?? []));
+            Assert(row is { Name: "mono", At: 0, First: 0 } && row.Items.Select(x => x.Id).SequenceEqual(["bake", "kizu1", "nise", "neko"]), "Demandée, une série : " + string.Join(",", row?.Items.Select(x => x.Id) ?? []));
             row = CollectionShelf.RowOf("kizu1", null, new Saga(Box("mono"), [nise, kizu1, bake, neko]), null);
-            Assert(row!.Items.Select(x => x.Id).SequenceEqual(["bake", "neko", "nise"]), "Sans choix : la sortie.");
+            Assert(row!.Items.Select(x => x.Id).SequenceEqual(["bake", "neko", "nise", "kizu1"]) && row.At == 3 && row.First == 2 && row.IsThis(3) && !row.IsThis(2), "Sans choix : la sortie.");
+            Assert(row.Place == "4 sur 4" && row.Said == "mono, 4 sur 4" && CollectionRow.This == "CE TITRE" && CollectionRow.ThisSaid == ", ce titre", row.Said);
+            var was = Lang.Code; Lang.Use(Lang.English);
+            try { Assert(row.Place == "4 of 4" && row.Said == "mono, 4 of 4" && CollectionRow.This == "THIS TITLE" && CollectionRow.ThisSaid == ", this title", row.Said); }
+            finally { Lang.Use(was); }
             Assert(CollectionShelf.RowOf("bake", null, new Saga(Box("mono"), [bake]), choices) is null && CollectionShelf.RowOf("bake", null, null, choices) is null, "Seul titre, ou aucune collection : pas de rangée.");
             return Task.CompletedTask;
         });
@@ -160,6 +164,17 @@ internal static class CollectionShelfTests
             {
                 var moved = CollectionShelf.Move(titles, row[0].GetInt32(), row[1].GetInt32());
                 Assert(string.Join(",", moved) == string.Join(",", Ids(row[2])!), $"Déplacé {row[0]} {row[1]} : " + string.Join(",", moved));
+            }
+            // A title page's row: the whole collection in order, the title's place, the card « UP NEXT » goes on (never the title's own).
+            foreach (var row in x.GetProperty("row").EnumerateArray())
+            {
+                var members = Ids(row[0])!.Select(id => all[id]).ToList();
+                var choices = Ids(row[1]) is { } order ? new Dictionary<string, CollectionShelf.Choice> { ["c"] = new(true, order) } : null;
+                var shown = CollectionShelf.RowOf(row[2].GetString()!, null, new Saga(new MediaItem { Id = "c", Name = "c", Type = "BoxSet" }, members), choices);
+                var label = $"Rangée {row[0]} {row[1]} {row[2]}";
+                if (row[3].ValueKind == JsonValueKind.Null) { Assert(shown is null, label + " : pas de rangée"); continue; }
+                Assert(shown is not null && Join(shown.Items) == string.Join(",", Ids(row[3])!) && shown.At == row[4].GetInt32(), label + " : " + (shown is null ? "rien" : Join(shown.Items) + " @" + shown.At));
+                Assert(shown!.UpNext == (row[5].ValueKind == JsonValueKind.Null ? null : row[5].GetInt32()), label + " : à suivre " + shown.UpNext);
             }
             foreach (var row in x.GetProperty("upNext").EnumerateArray())
             {

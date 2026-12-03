@@ -587,6 +587,21 @@ public static class SelfCheck
                 var lit = await Until(() => window.Current is DetailPage { Item.UserData.IsFavorite: true } page && page.ActionButtons().Any(x => x.On && !x.Words), 15);
                 Check(lit, "fiche d’un favori : « Favori » plein, même carré, sans mots", string.Join(", ", (window.Current as DetailPage)?.ActionButtons().Where(x => x.On).Select(x => x.Name) ?? []));
                 await Task.Delay(800); Capture(window, output, "05c-film-favorite");
+                // Its collection's row (point 7, mock-up A): the three films numbered in order, this one at its place under
+                // « CE TITRE », a card that does not take the keyboard; « Trilogie du large · 2 sur 3 » over it.
+                if (window.Current is DetailPage favoritePage && await Until(() => favoritePage.GetVisualDescendants().OfType<CardRow>().Any(r => r.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Inlines?.Text?.Contains(Lang.L("2 sur 3", "2 of 3")) == true)), 10))
+                {
+                    var collectionRow = favoritePage.GetVisualDescendants().OfType<CardRow>().First(r => r.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Inlines?.Text?.Contains(Lang.L("2 sur 3", "2 of 3")) == true));
+                    var cards = collectionRow.GetVisualDescendants().OfType<Button>().Where(x => x.Classes.Contains("card")).ToList();
+                    var names = cards.Select(x => Avalonia.Automation.AutomationProperties.GetName(x) ?? "").ToList();
+                    var thisCard = cards.FirstOrDefault(x => x.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == CollectionRow.This));
+                    var upNextCards = cards.Count(x => x.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == Lang.L("À SUIVRE", "UP NEXT")));
+                    Check(cards.Count == 3 && thisCard is { Focusable: false } && names[1].EndsWith(CollectionRow.ThisSaid) && names[0].StartsWith("01") && upNextCards == 1,
+                        "fiche dans une collection : toute la collection numérotée, « CE TITRE » à sa place, une carte inerte", string.Join(" | ", names) + $" · à suivre {upNextCards}");
+                    if (collectionRow.TranslatePoint(default, (Visual)favoritePage.Scroll.Content!) is { } rowAt) favoritePage.Scroll.Offset = new Vector(0, Math.Max(0, rowAt.Y - 200));
+                    await Task.Delay(800); Capture(window, output, "05c-film-collection-row");
+                }
+                else Check(false, "fiche dans une collection : toute la collection numérotée, « CE TITRE » à sa place, une carte inerte", "pas de rangée « 2 sur 3 »");
                 // —— Notices, as on Windows: one with a button waits under the next one, and comes back once it is closed ——
                 window.Notice("Avis avec un bouton", "Agir", () => { });
                 window.Notice("Avis suivant");

@@ -104,16 +104,20 @@ public static class CollectionShelf
     }
     /// <summary>
     /// The collection row of a title's page, a film's or a series': the collection the library groups it under when known
-    /// (<paramref name="grouped"/>: no request), else the one Jellyfin names (<paramref name="asked"/>), its other titles in
-    /// the watch order this account chose on the collection's page (<see cref="InOrder"/>), the title itself left out.
-    /// Null without a collection, or when the title is its only one.
+    /// (<paramref name="grouped"/>: no request), else the one Jellyfin names (<paramref name="asked"/>), all its titles in
+    /// the watch order this account chose on the collection's page (<see cref="InOrder"/>), the title itself at its place
+    /// (point 7, second half, mock-up A « The row in order », 2026-12-02). Null without a collection, or when the title is
+    /// its only one.
     /// </summary>
-    public static Saga? RowOf(string titleId, Shelf? grouped, Saga? asked, IReadOnlyDictionary<string, Choice>? choices)
+    public static CollectionRow? RowOf(string titleId, Shelf? grouped, Saga? asked, IReadOnlyDictionary<string, Choice>? choices)
     {
         var (box, titles) = grouped is { } shelf ? (shelf.Box, shelf.Titles) : asked is { } saga ? (saga.Box, (IReadOnlyList<MediaItem>)saga.Items) : (null, []);
         if (box is null) return null;
-        var others = InOrder(titles, choices?.GetValueOrDefault(box.Id)?.Order).Where(x => !string.Equals(x.Id, titleId, StringComparison.OrdinalIgnoreCase)).ToList();
-        return others.Count == 0 ? null : new Saga(box, others);
+        var all = InOrder(titles, choices?.GetValueOrDefault(box.Id)?.Order);
+        var at = all.FindIndex(x => string.Equals(x.Id, titleId, StringComparison.OrdinalIgnoreCase));
+        // A title Jellyfin's collection does not list (yet): its row as before, the others only.
+        if (at < 0) return all.Count == 0 ? null : new CollectionRow(box, all, -1);
+        return all.Count < 2 ? null : new CollectionRow(box, all, at);
     }
     /// <summary>One title moved up or down the list (« Change the order… »): the ids in their new order.</summary>
     public static List<string> Move(IReadOnlyList<MediaItem> titles, int index, int step)
@@ -233,4 +237,29 @@ public static class CollectionShelf
     public static string AutomaticNotice(int titles, int collections) => collections == 1
         ? L($"{titles} titres regroupés dans une collection.", $"Grouped {titles} titles into a collection.")
         : L($"{titles} titres regroupés dans {collections} collections.", $"Grouped {titles} titles into {collections} collections.");
+}
+
+/// <summary>
+/// A title page's collection row (<see cref="CollectionShelf.RowOf"/>): the whole collection in the watch order, the page's
+/// title at <see cref="At"/> (-1 when the collection does not list it).
+/// </summary>
+public sealed record CollectionRow(MediaItem Box, List<MediaItem> Items, int At)
+{
+    public string Name => Box.DisplayTitle;
+    /// <summary>True for the page's own title: its card does not open (the page is there already), « THIS TITLE » on it.</summary>
+    public bool IsThis(int index) => index == At;
+    /// <summary>« 4 of 9 » after the row's name; empty without the title in it.</summary>
+    public string Place => At < 0 ? "" : L($"{(At + 1).ToString(Lang.Culture)} sur {Items.Count.ToString(Lang.Culture)}", $"{(At + 1).ToString(Lang.Culture)} of {Items.Count.ToString(Lang.Culture)}");
+    /// <summary>The row's name as a screen reader says it: « Miyazaki, 4 of 9 ».</summary>
+    public string Said => Place.Length == 0 ? Name : $"{Name}, {Place}";
+    /// <summary>
+    /// The card with « UP NEXT » and the play disc: the collection page's (the first title not watched to its end), read
+    /// when asked (after this device's progress is applied); none when it is the page's own title, which only says « THIS TITLE ».
+    /// </summary>
+    public int? UpNext => CollectionShelf.UpNext(Items) is { } next && next != At ? next : null;
+    /// <summary>The first card shown when the row opens: one title before the page's, so it is the second (0 at the start).</summary>
+    public int First => Math.Max(0, At - 1);
+    /// <summary>The page's title on its card: « CE TITRE » where « UP NEXT » goes, and after its name for a screen reader.</summary>
+    public static string This => L("CE TITRE", "THIS TITLE");
+    public static string ThisSaid => L(", ce titre", ", this title");
 }

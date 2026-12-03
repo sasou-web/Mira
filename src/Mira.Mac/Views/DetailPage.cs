@@ -1400,7 +1400,9 @@ public sealed partial class DetailPage : Page
         if (saga is not null)
         {
             var box = saga.Box with { Type = "BoxSet" };
-            rows.Add(new CardRow(saga.Name, saga.Items.Select(x => { var card = Cards.Poster(x, session.Images, Shell.Open, Shell.Menu); card.Width = 168; return (Control)card; }), sidePadding: 0, all: () => Shell.Open(box)));
+            // The whole collection with its page's numbered cards, this title at its place (point 7, mock-up A « The row in order »).
+            var upNext = saga.UpNext;
+            rows.Add(new CardRow(saga.Name, saga.Items.Select((x, i) => { var card = Cards.Poster(x, session.Images, Shell.Open, Shell.Menu, number: CollectionShelf.Number(i), line: CollectionShelf.TitleLine(x), upNext: i == upNext, isThis: saga.IsThis(i)); card.Width = 168; return (Control)card; }), sidePadding: 0, all: () => Shell.Open(box), place: saga.Place, first: saga.First));
         }
         if (studio is { } titles) rows.Add(Row(L($"Du même studio · {titles.Studio.Name}", $"More from {titles.Studio.Name}"), titles.Items));
         if (extras.Count > 0) rows.Add(new CardRow(L("Bonus", "Extras"), extras.Select(x => (Control)Cards.Wide(x, session.Images, extra => _ = Shell.PlayAsync(extra))), sidePadding: 0));
@@ -1413,10 +1415,10 @@ public sealed partial class DetailPage : Page
     }
     /// <summary>
     /// The collection of a film or a series (CollectionShelf.RowOf), as on Windows: the one the library groups it under,
-    /// with its titles, without asking; else the one Jellyfin names (none before 12.1). Its other titles in the order
-    /// chosen on its page; « See all » and its name open that page.
+    /// with its titles, without asking; else the one Jellyfin names (none before 12.1). All its titles in the order chosen
+    /// on its page, this one at its place; « See all » and its name open that page.
     /// </summary>
-    private async Task<Saga?> CollectionRowAsync(Session session)
+    private async Task<CollectionRow?> CollectionRowAsync(Session session)
     {
         if (_item.Type is not ("Movie" or "Series")) return null;
         var (grouped, choices) = Shell.KnownShelf(session, _item.Id);
