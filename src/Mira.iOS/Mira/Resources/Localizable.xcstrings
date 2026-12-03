@@ -9944,6 +9944,36 @@
           }
         }
       }
+    },
+    "More from %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du même studio · %@"
+          }
+        }
+      }
+    },
+    "More like this": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titres similaires"
+          }
+        }
+      }
+    },
+    "Opens the collection": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre la collection"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

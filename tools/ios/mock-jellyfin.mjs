@@ -106,6 +106,12 @@ const persons = [
   person('e4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9', 'Colin Levy', { ImageTags: { Primary: 'p-colin' } }),
   person('f5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0', 'Halina Reijn'),
 ];
+// Every film made by the same studio: « More from Blender Studio » on a title's page (Items?studioIds=).
+const STUDIO = 'aa11bb22cc33dd44ee55ff6600112233';
+for (const x of films) x.Studios = [{ Name: 'Blender Studio', Id: STUDIO }];
+// Tears of Steel's bonus video: the row « Extras » of a film's page.
+films[1].SpecialFeatureCount = 1;
+const filmExtras = [{ Id: 'x4'.padEnd(32, '0'), Name: 'Making of Tears of Steel', Type: 'Video', ExtraType: 'Featurette', RunTimeTicks: minutes(9), UserData: { Played: false } }];
 const credit = (index, type, role) => ({ Id: persons[index].Id, Name: persons[index].Name, Type: type, Role: role, PrimaryImageTag: persons[index].ImageTags?.Primary });
 films[0].People = [credit(4, 'Director'), credit(5, 'Actor', 'Sintel')];
 films[1].People = [credit(3, 'Director'), credit(0, 'Actor', 'Thom'), credit(1, 'Actor', 'Celia'), credit(2, 'Actor', 'Barley'), credit(0, 'Actor', 'Old Thom')];
@@ -154,7 +160,11 @@ const virtualEpisodes = [
 ];
 // Collections made by hand: one there from the start, empty. Put back as it was by /Mock/Up (each test's tearDown), so
 // that a test run again by xcodebuild's retry finds the collections it started from, not those its failed run left.
-const firstBoxSets = () => [{ Id: 'b0c1d2e3f4a5968778695a4b3c2d1e0f', Name: 'Movie nights', Type: 'BoxSet', ChildCount: 0, Path: '/config/data/collections/Movie nights [boxset]', titles: [] }];
+// A saga before it, as TMDb's: the collection row of its films' pages (Items/{id}/Collections, then its titles).
+const firstBoxSets = () => [
+  { Id: 'a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4', Name: 'Blender Open Movies', Type: 'BoxSet', Path: '/config/data/collections/Blender Open Movies [boxset]', titles: [films[0].Id, films[1].Id, films[3].Id, films[5].Id] },
+  { Id: 'b0c1d2e3f4a5968778695a4b3c2d1e0f', Name: 'Movie nights', Type: 'BoxSet', ChildCount: 0, Path: '/config/data/collections/Movie nights [boxset]', titles: [] },
+];
 const boxSets = firstBoxSets();
 const boxSet = (x) => ({ Id: x.Id, Name: x.Name, Type: x.Type, ChildCount: x.titles.length, Path: x.Path });
 // The title kept as Jellyfin's conversion, and the pieces of its stream.
@@ -466,6 +476,10 @@ const server = http.createServer(async (req, res) => {
   // its episodes and seasons come with the virtual ones (and a season of missing episodes only) unless isMissing=false.
   const missingToo = q.get('isMissing') !== 'false';
   if (path === `/Items/${SERIES}/SpecialFeatures`) return send(res, 200, seriesExtras);
+  if (path === `/Items/${films[1].Id}/SpecialFeatures`) return send(res, 200, filmExtras);
+  // « More like this »: the other films and the series, as Jellyfin finds them close.
+  const like = /^\/Items\/([0-9a-f]+)\/Similar$/.exec(path);
+  if (like) return send(res, 200, listed([...films, series].filter((x) => x.Id !== like[1]).slice(0, Number(q.get('limit') ?? 12)), q));
   if (path === `/Shows/${SERIES}/Seasons`) {
     return send(res, 200, list([{ Id: SEASON, Name: 'Season 1', Type: 'Season', IndexNumber: 1, SeriesId: SERIES },
       ...(missingToo ? [{ Id: MISSING_SEASON, Name: 'Season 2', Type: 'Season', IndexNumber: 2, SeriesId: SERIES, LocationType: 'Virtual' }] : [])]));
@@ -593,6 +607,7 @@ const server = http.createServer(async (req, res) => {
     let found = everything.filter((x) => kinds.includes(x.Type)
       && (!term || x.Name.toLowerCase().includes(term))
       && (!q.get('personIds') || (x.People ?? []).some((p) => p.Id === q.get('personIds')))
+      && (!q.get('studioIds') || (x.Studios ?? []).some((p) => p.Id === q.get('studioIds')))
       && (!q.get('genres') || (x.Genres ?? []).includes(q.get('genres')))
       && (!q.get('years') || String(x.ProductionYear) === q.get('years'))
       && (q.get('isPlayed') !== 'false' || !x.UserData?.Played)

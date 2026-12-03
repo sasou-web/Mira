@@ -319,6 +319,15 @@ final class ShelfGrouping {
         return kept?.index.shelves.first { $0.box.id == boxId }
     }
 
+    /// The collection a title is grouped under in the library as last read, without asking; nil when not known.
+    func shelf(_ client: JellyfinClient, holding titleId: String) -> CollectionShelf.Shelf? {
+        guard let kept, kept.key == key(client), let at = kept.index.of(titleId) else { return nil }
+        return kept.index.shelves[at]
+    }
+
+    /// This account's choices as last read; nil when not read yet.
+    func knownChoices(_ client: JellyfinClient) -> [String: CollectionShelf.Choice]? { kept?.key == key(client) ? kept?.choices : nil }
+
     /// The collections grouped; none when Jellyfin does not say (the titles then show as they are). `fresh`: what was
     /// grouped for the first time on its own (sagas), to say once.
     func index(_ client: JellyfinClient) async -> (index: CollectionShelf.Index, automatic: [CollectionShelf.Shelf]) {

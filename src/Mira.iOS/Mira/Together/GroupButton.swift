@@ -68,6 +68,7 @@ struct GroupSheet: View {
             .background(Palette.bg)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: TitleRoute.self) { TitleView(route: $0) }
+            .navigationDestination(for: ShelfRoute.self) { ShelfView(route: $0) }
         }
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationBackground(Palette.bg)

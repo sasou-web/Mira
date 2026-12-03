@@ -36,6 +36,8 @@ struct TitleView: View {
     /// How far the title was watched when Favorite or Watched was touched, until Play: a progress line that goes then
     /// fades out keeping its room, so nothing under it moves (Watched takes it away).
     @State private var held: HeldProgress?
+    /// The rows under the page (its collection, its studio, a film's bonus, more like it), once Jellyfin answered.
+    @State private var rows = TitleRows()
     /// The round buttons beside Play, growing with the text.
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 48
 
@@ -87,6 +89,9 @@ struct TitleView: View {
                 .padding(.top, hasBackdrop ? -64 : 4)
                 .padding(.bottom, 40)
                 .frame(maxWidth: 720, alignment: .leading)
+                // Across the whole width, each row scrolling sideways: they come once asked, after the page.
+                TitleRowsView(rows: rows, title: item, width: width)
+                    .padding(.bottom, rows == TitleRows() ? 0 : 40)
             }
         }
         .scrollIndicators(.hidden)
@@ -359,8 +364,51 @@ struct TitleView: View {
         }
         // The groups open on Jellyfin: one to join shows under Play.
         if app.together.group == nil { await app.together.refresh() }
-        // The room it takes on the server, last: never waited for (a long anime's list), kept for the next time.
-        if loaded, let client = app.client { size = await StorageSize.size(of: item, client: client) }
+        // The rows under it, then the room it takes on the server: never waited for (a long anime's list), each one
+        // optional.
+        guard loaded, let client = app.client else { return }
+        let title = item
+        async let found: Void = loadRows(title, client)
+        size = await StorageSize.size(of: title, client: client)
+        await found
+    }
+
+    /// Its collection, more from its studio, a film's bonus videos and more like it, asked together; one that fails
+    /// is not shown, the page stays as it is. Films and series only (Windows asks them for these too).
+    private func loadRows(_ title: Item, _ client: JellyfinClient) async {
+        guard title.type == "Movie" || title.isSeries else { return }
+        let grouped = ShelfGrouping.shared.shelf(client, holding: title.id)
+        let known = ShelfGrouping.shared.knownChoices(client)
+        async let saga = Self.collectionRow(title.id, grouped: grouped, known: known, client)
+        async let studio = try? client.studioTitles(title)
+        async let extras = Self.filmExtras(title, client)
+        async let similar = try? client.similar(title.id)
+        let shown = TitleRows.shown(titleId: title.id, saga: await saga, studio: (await studio) ?? nil, extras: await extras, similar: (await similar) ?? [])
+        guard !Task.isCancelled, title.id == item.id else { return }
+        if shown != rows { rows = shown }
+    }
+
+    /// The collection's row (CollectionShelf.rowOf): the one the library groups it under, with its titles, without
+    /// asking; else the one Jellyfin names (none before 12.1). Its other titles in the order chosen on its page.
+    private static func collectionRow(_ id: String, grouped: CollectionShelf.Shelf?, known: [String: CollectionShelf.Choice]?, _ client: JellyfinClient) async -> Saga? {
+        var asked: Saga?
+        if grouped == nil {
+            asked = (try? await client.saga(of: id)) ?? nil
+            if asked == nil { return nil }
+        }
+        // The order alone: without it, the order they came out.
+        var choices = known
+        if choices == nil { choices = try? await client.shelfChoices() }
+        let row = CollectionShelf.rowOf(id, grouped: grouped, asked: asked, choices: choices)
+        // The collection's page then opens with its titles at once when the library knows them.
+        if let grouped, let row { return Saga(box: CollectionShelf.card(grouped), items: row.items) }
+        return row
+    }
+
+    /// A film's bonus videos (a series' are behind the chip « Extras » of its episodes): asked only when it has some.
+    private static func filmExtras(_ title: Item, _ client: JellyfinClient) async -> [Item] {
+        guard title.type == "Movie", (title.specialFeatureCount ?? 0) > 0 else { return [] }
+        return (try? await client.extras(title.id)) ?? []
     }
 
     private var heading: String {

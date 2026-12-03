@@ -766,6 +766,60 @@ final class MiraUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 10), "The person found by Search did not open their page")
     }
 
+    /// The rows under a title's page, as Windows has them: a film of a saga (its collection, its studio, its bonus video,
+    /// more like it; the collection's name opens its page), then a series (more like it). Named so that testTailscale
+    /// stays the last test.
+    @MainActor
+    func testRowsUnderATitle() throws {
+        let app = launch(language: "en", locale: "en_US")
+        signIn(app, password: "mira")
+        XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Home never showed Continue watching")
+        dismissSavePassword(app)
+        let poster = app.buttons["Tears of Steel, 2012"].firstMatch
+        XCTAssertTrue(poster.waitForExistence(timeout: 10), "No card for Tears of Steel")
+        tapCard(app, poster)
+        XCTAssertTrue(app.descendants(matching: .any)["title.name"].waitForExistence(timeout: 10), "The title page did not open")
+        let saga = app.descendants(matching: .any)["title.row.collection"]
+        XCTAssertTrue(saga.waitForExistence(timeout: 15), "The film's page has no row for its collection")
+        for name in ["Sintel, 2010", "Cosmos Laundromat, 2015", "Elephants Dream, 2006"] {
+            XCTAssertTrue(saga.buttons[name].exists, "The collection's row has no \(name)")
+        }
+        XCTAssertFalse(saga.buttons["Tears of Steel, 2012"].exists, "The collection's row shows the film itself")
+        let studio = app.descendants(matching: .any)["title.row.studio"]
+        XCTAssertTrue(studio.exists && app.staticTexts["More from Blender Studio"].exists, "No « More from Blender Studio »")
+        XCTAssertFalse(studio.buttons["Sintel, 2010"].exists, "The studio's row repeats a title of the collection")
+        XCTAssertTrue(app.descendants(matching: .any)["title.row.extras"].exists, "The film's bonus video has no row")
+        let similar = app.descendants(matching: .any)["title.row.similar"]
+        XCTAssertTrue(similar.exists && app.staticTexts["More like this"].exists, "No « More like this »")
+        XCTAssertFalse(similar.buttons["Sintel, 2010"].exists, "« More like this » repeats a title of the collection")
+        for _ in 0..<4 where !saga.isHittable { app.swipeUp() }
+        settle()
+        capture("65-title-rows")
+        app.swipeUp()
+        settle()
+        capture("65b-title-rows-end")
+        // The collection's name: its page.
+        for _ in 0..<4 where !saga.isHittable { app.swipeDown() }
+        let heading = saga.buttons["Blender Open Movies"]
+        XCTAssertTrue(heading.exists, "The collection's name is not a link")
+        heading.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["shelf.play"].waitForExistence(timeout: 10), "The collection's name did not open its page")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // A series: no collection nor studio, more like it.
+        for _ in 0..<4 { app.swipeDown() }
+        let series = app.buttons["Pioneer One, 2010"].firstMatch
+        XCTAssertTrue(series.waitForExistence(timeout: 10), "No card for Pioneer One")
+        tapCard(app, series)
+        let like = app.descendants(matching: .any)["title.row.similar"]
+        XCTAssertTrue(like.waitForExistence(timeout: 15), "The series' page has no « More like this »")
+        XCTAssertFalse(app.descendants(matching: .any)["title.row.collection"].exists, "A series in no collection has a collection row")
+        for _ in 0..<6 where !like.isHittable { app.swipeUp() }
+        settle()
+        capture("65c-title-rows-series")
+    }
+
     /// A series' missing and coming episodes (TheTVDB's virtual episodes, from the stand-in Jellyfin), then a film put in
     /// a collection there already and in a new one, from « … » of its page.
     @MainActor
@@ -837,8 +891,10 @@ final class MiraUITests: XCTestCase {
         field.typeText(name)
         tapWhenEnabled(app.buttons["collection.create"])
         XCTAssertTrue(app.buttons["collection.row.\(name)"].waitForExistence(timeout: 10), "The new collection is not in the list")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Collection “\(name)” created with “Tears of Steel”.")).firstMatch.waitForExistence(timeout: 5),
-                      "The new collection is not said")
+        // A longer list (the stand-in's saga holds Tears of Steel too) can push what is said below the sheet's fold.
+        let said = app.staticTexts.matching(NSPredicate(format: "label == %@", "Collection “\(name)” created with “Tears of Steel”.")).firstMatch
+        for _ in 0..<3 where !said.waitForExistence(timeout: 2) { app.swipeUp() }
+        XCTAssertTrue(said.waitForExistence(timeout: 5), "The new collection is not said")
         // The name of a collection there already is refused before Jellyfin sees it.
         focus(field)
         field.typeText("movie NIGHTS")
