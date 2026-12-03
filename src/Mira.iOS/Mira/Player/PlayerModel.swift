@@ -264,6 +264,16 @@ final class PlayerModel {
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }
 
+    /// At least one chapter has a real name: the chapter list is offered (« Chapter 1 »… alone stay on the bar).
+    var hasNamedChapters: Bool {
+        chapters.contains { !Timeline.isNumbered($0.name) }
+    }
+
+    /// The chapter playing at this moment, by its place in the list.
+    func chapterIndex(at seconds: Double) -> Int {
+        max(0, chapters.lastIndex { $0.start <= seconds + 0.25 } ?? 0)
+    }
+
     /// The chapter at this moment, by its name.
     func chapter(at seconds: Double) -> String? {
         chapters.last { $0.start <= seconds }?.name

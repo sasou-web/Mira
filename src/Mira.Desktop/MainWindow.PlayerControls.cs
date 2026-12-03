@@ -410,13 +410,52 @@ public partial class MainWindow
     /// Above the time (maquette B, 2026-11-14): the chapter being played, then when the title ends at this speed
     /// (« Part A · Ends at 10:41 PM », the end alone without chapters).
     /// </summary>
+    /// <remarks>
+    /// When the file names its chapters, the chapter's name (« Chapters » over an unnamed one) is a link with a chevron
+    /// that opens their list (maquette 3 D, 2026-12-03), the end beside it in plain text.
+    /// </remarks>
     private void UpdateChapterText(double seconds)
     {
-        var title = PlayerTime.Line(SeekBar.ChapterAt(seconds), PlayerTime.EndsAt(seconds, _session.Duration, _mpv?.Number("speed", 1) ?? 1, DateTime.Now));
-        if (ChapterText.Text != title) ChapterText.Text = title;
-        var visibility = title.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (ChapterText.Visibility != visibility) ChapterText.Visibility = visibility;
+        var chapter = SeekBar.ChapterAt(seconds); var ends = PlayerTime.EndsAt(seconds, _session.Duration, _mpv?.Number("speed", 1) ?? 1, DateTime.Now);
+        var listed = HasNamedChapters;
+        var name = listed ? chapter ?? L("Chapitres", "Chapters") : "";
+        var rest = listed ? (string.IsNullOrWhiteSpace(ends) ? "" : " · " + ends) : PlayerTime.Line(chapter, ends);
+        if (ChapterName.Text != name) ChapterName.Text = name;
+        if (ChapterText.Text != rest) ChapterText.Text = rest;
+        var button = listed ? Visibility.Visible : Visibility.Collapsed;
+        if (ChapterButton.Visibility != button) ChapterButton.Visibility = button;
+        var visibility = listed || rest.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (ChapterLine.Visibility != visibility) ChapterLine.Visibility = visibility;
     }
+    /// <summary>The line above the time as it reads (« Part A · Ends at 10:41 PM »): the player checks read it.</summary>
+    private string ChapterLineText => ChapterName.Text + ChapterText.Text;
+    /// <summary>At least one chapter has a real name: the list is offered (« Chapter 1 »… alone stay on the bar).</summary>
+    private bool HasNamedChapters => SeekBar.Chapters.Any(c => !PlaybackMarkers.IsNumbered(c.Title));
+    private void Chapters_Click(object sender, RoutedEventArgs e) => TogglePlayerMenu(ChapterButton);
+    /// <summary>The chapters, their start on the right, the one playing raised; a click goes there and closes the list.</summary>
+    private void BuildChaptersMenu()
+    {
+        ChapterList.Children.Clear();
+        var chapters = SeekBar.Chapters; var at = _session.Position;
+        var current = Math.Max(0, chapters.Count(c => c.Start <= at + .01) - 1);
+        for (var i = 0; i < chapters.Count; i++)
+        {
+            var chapter = chapters[i]; var playing = i == current;
+            var name = string.IsNullOrWhiteSpace(chapter.Title) ? L($"Chapitre {i + 1}", $"Chapter {i + 1}") : chapter.Title.Trim();
+            var row = new DockPanel();
+            var start = new TextBlock { Text = Views.Timeline.Label(chapter.Start), FontSize = 12, FontWeight = FontWeights.Normal, Foreground = Palette.Get(playing ? "Text" : "Faint"), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Documents.Typography.SetNumeralAlignment(start, FontNumeralAlignment.Tabular);
+            DockPanel.SetDock(start, Dock.Right); row.Children.Add(start);
+            row.Children.Add(new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = playing ? FontWeights.Bold : FontWeights.SemiBold, Foreground = Palette.Get(playing ? "Text" : "TextBody"), VerticalAlignment = VerticalAlignment.Center });
+            var item = new Button { Style = (Style)FindResource("PlayerMenuItem"), Content = row, Tag = playing ? "current" : null };
+            if (playing) item.Background = Palette.Get("Raised");
+            System.Windows.Automation.AutomationProperties.SetName(item, $"{name}, {Views.Timeline.Label(chapter.Start)}");
+            var target = chapter.Start;
+            item.Click += (_, _) => { PlayerOptionsPopup.IsOpen = false; SeekTo(target); };
+            ChapterList.Children.Add(item);
+        }
+    }
+    private Button? CurrentChapterRow() => ChapterList.Children.OfType<Button>().FirstOrDefault(x => Equals(x.Tag, "current"));
     /// <summary>A click on the time: what is left instead of what is played, or back; kept for the next videos.</summary>
     private void PlayerTime_Click(object sender, RoutedEventArgs e)
     {
@@ -531,15 +570,17 @@ public partial class MainWindow
         if (PlayerOptionsPopup.IsOpen) { var same = ReferenceEquals(_menuAnchor, anchor); PlayerOptionsPopup.IsOpen = false; if (same) return; }
         _menuAnchor = anchor; _menuByKeyboard = InputManager.Current.MostRecentInputDevice is KeyboardDevice;
         anchor.Tag = "open";
-        var tracks = ReferenceEquals(anchor, PlayerTracksButton); var episodes = ReferenceEquals(anchor, PlayerEpisodesButton);
+        var tracks = ReferenceEquals(anchor, PlayerTracksButton); var episodes = ReferenceEquals(anchor, PlayerEpisodesButton); var chapters = ReferenceEquals(anchor, ChapterButton);
         TracksMenu.Visibility = tracks ? Visibility.Visible : Visibility.Collapsed;
         EpisodesMenu.Visibility = episodes ? Visibility.Visible : Visibility.Collapsed;
+        ChaptersMenu.Visibility = chapters ? Visibility.Visible : Visibility.Collapsed;
         SubtitleSearchMenu.Visibility = Visibility.Collapsed;
-        MoreMenu.Visibility = tracks || episodes ? Visibility.Collapsed : Visibility.Visible;
+        MoreMenu.Visibility = tracks || episodes || chapters ? Visibility.Collapsed : Visibility.Visible;
         _menuBuilding = true;
-        try { if (tracks) BuildTrackMenu(); else if (episodes) BuildEpisodesMenu(); else { BuildMoreMenu(); ShowDiscordInMenus(); } } finally { _menuBuilding = false; }
+        try { if (tracks) BuildTrackMenu(); else if (episodes) BuildEpisodesMenu(); else if (chapters) BuildChaptersMenu(); else { BuildMoreMenu(); ShowDiscordInMenus(); } } finally { _menuBuilding = false; }
         ShowPlayerControls(); PlayerOptionsPopup.IsOpen = true;
         if (episodes) ShowCurrentEpisodeRow();
+        if (chapters) Dispatcher.BeginInvoke(() => CurrentChapterRow()?.BringIntoView(), DispatcherPriority.Loaded);
         // The current choice takes focus: arrows and Enter work at once, and a mouse opening shows no focus ring.
         Dispatcher.BeginInvoke(() => { if (PlayerOptionsPopup.IsOpen) CurrentMenuChoice()?.Focus(); }, DispatcherPriority.Input);
     }
@@ -549,6 +590,7 @@ public partial class MainWindow
     private Control? CurrentMenuChoice() => TracksMenu.Visibility == Visibility.Visible
         ? AudioTrackList.Children.OfType<RadioButton>().FirstOrDefault(IsChosen) ?? SubtitleTrackList.Children.OfType<RadioButton>().FirstOrDefault(IsChosen)
         : EpisodesMenu.Visibility == Visibility.Visible ? CurrentEpisodeRow()
+        : ChaptersMenu.Visibility == Visibility.Visible ? CurrentChapterRow()
         : QualityList.Children.OfType<RadioButton>().FirstOrDefault(IsChosen) ?? SleepList.Children.OfType<RadioButton>().FirstOrDefault(IsChosen);
     private static bool IsChosen(RadioButton choice) => choice.IsChecked == true;
     private void BuildTrackMenu()
@@ -694,7 +736,7 @@ public partial class MainWindow
     private void PlayerOptions_Closed(object? sender, EventArgs e)
     {
         _lastPlayerInteraction = DateTimeOffset.UtcNow;
-        foreach (var button in new[] { PlayerTracksButton, PlayerMoreButton, PlayerEpisodesButton }) button.ClearValue(TagProperty);
+        foreach (var button in new[] { PlayerTracksButton, PlayerMoreButton, PlayerEpisodesButton, ChapterButton }) button.ClearValue(TagProperty);
         if (_playing) UpdateSkip();
     }
     /// <summary>
@@ -707,7 +749,7 @@ public partial class MainWindow
     {
         if (PlayerOptionsPopup.IsOpen) return;
         e.Handled = true; _pressClosedMenu = true; _lastPlayerInteraction = DateTimeOffset.UtcNow;
-        _menuOnRelease = new[] { PlayerTracksButton, PlayerMoreButton, PlayerEpisodesButton }.FirstOrDefault(x => !ReferenceEquals(x, _menuAnchor) && x.IsEnabled && PointerOn(x));
+        _menuOnRelease = new[] { PlayerTracksButton, PlayerMoreButton, PlayerEpisodesButton, ChapterButton }.FirstOrDefault(x => !ReferenceEquals(x, _menuAnchor) && x.IsEnabled && PointerOn(x));
     }
     private void MenuButton_MouseUp(object sender, MouseButtonEventArgs e)
     {

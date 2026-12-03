@@ -97,7 +97,7 @@ public sealed partial class PlayerPage : UserControl
     /// <summary>The time, a click away from what is left (self-check).</summary>
     public Button? TimeButton { get; private set; }
     public string TimeShown => $"{_position.Text} / {_duration.Text}";
-    public string ChapterLine => _chapter.Text ?? "";
+    public string ChapterLine => (_chapterButton.IsVisible ? _chapterName.Text : "") + (_chapter.Text ?? "");
     public IVideoSurface? Surface => _surface;
     /// <summary>Why the software view replaced OpenGL, when it did (diagnostics, self-check).</summary>
     public string? VideoFallback { get; private set; }
@@ -189,7 +189,9 @@ public sealed partial class PlayerPage : UserControl
         Avalonia.Automation.AutomationProperties.SetName(timeButton, L("Temps écoulé ou restant", "Time played or left"));
         timeButton.Click += (_, _) => { _shell.Settings.TimeLeft = !_shell.Settings.TimeLeft; _shell.Profile.SaveSettings(_shell.Settings); ShowTime(_session.Position); ShowControls(); };
         TimeButton = timeButton;
-        var timeColumn = Ui.Column(0, _chapter, timeButton); timeColumn.VerticalAlignment = VerticalAlignment.Bottom;
+        BuildChapterLink();
+        var chapterLine = Ui.Row(0, _chapterButton, _chapter); chapterLine.HorizontalAlignment = HorizontalAlignment.Right;
+        var timeColumn = Ui.Column(0, chapterLine, timeButton); timeColumn.VerticalAlignment = VerticalAlignment.Bottom;
         Grid.SetColumn(timeColumn, 1); info.Children.Add(timeColumn);
         _timeline.Seek += seconds => SeekTo(seconds);
         var body = Ui.Column(0, info, _timeline, transport);
@@ -483,7 +485,7 @@ public sealed partial class PlayerPage : UserControl
     /// The player's menus closed with it: on macOS each is a window of its own, floating above every app, that would
     /// otherwise stay alone on the desktop (« Search for subtitles » still waiting for Jellyfin when the player closed).
     /// </summary>
-    private void CloseMenus() { _subtitleView = false; foreach (var button in new[] { _tracks, _more, _episodesButton }) button.Flyout?.Hide(); }
+    private void CloseMenus() { _subtitleView = false; foreach (var button in new[] { _tracks, _more, _episodesButton, _chapterButton }) button.Flyout?.Hide(); }
     public async Task StopAsync(bool completed = false)
     {
         if (_stopped) return;
@@ -687,8 +689,7 @@ public sealed partial class PlayerPage : UserControl
             _timeline.SetPlayback(_session.Position, _session.Duration, mpv.Number("demuxer-cache-time", 0));
             ShowTime(_session.Position); MiniProgress(); UpdatePip(); LiftSubtitlesOverBar();
             // Above the time (maquette B, 2026-11-14): the chapter, then when the title ends at this speed.
-            _chapter.Text = PlayerTime.Line(_skips.Chapters.LastOrDefault(c => c.Start <= _session.Position + .25).Title, PlayerTime.EndsAt(_session.Position, _session.Duration, mpv.Number("speed", 1), DateTime.Now));
-            _chapter.IsVisible = _chapter.Text.Length > 0;
+            ShowChapterLine(_skips.Chapters.LastOrDefault(c => c.Start <= _session.Position + .25).Title, PlayerTime.EndsAt(_session.Position, _session.Duration, mpv.Number("speed", 1), DateTime.Now));
             UpdateSkip();
             TellNowPlaying();
             // « Minuterie »: the minutes are over, the film pauses where it is.
@@ -793,7 +794,7 @@ public sealed partial class PlayerPage : UserControl
         if (_mini) { ShowMiniControls(shown && IsPointerOver || _session.Paused); _controlsShown = shown; LiftSubtitlesOverBar(); return; }
         // The controls stay while a menu is open or the bar is being dragged, and, as on Windows, while the pointer rests on
         // the top or bottom bar during playback. Once paused they leave anyway: the still frame is seen whole.
-        if (!shown && (_timeline.Dragging || _tracks.Flyout?.IsOpen == true || _more.Flyout?.IsOpen == true || _episodesButton.Flyout?.IsOpen == true || !_session.Paused && (_bottom.IsPointerOver || _top.IsPointerOver))) { _hide.Start(); return; }
+        if (!shown && (_timeline.Dragging || _tracks.Flyout?.IsOpen == true || _more.Flyout?.IsOpen == true || _episodesButton.Flyout?.IsOpen == true || _chapterButton.Flyout?.IsOpen == true || !_session.Paused && (_bottom.IsPointerOver || _top.IsPointerOver))) { _hide.Start(); return; }
         _controlsShown = shown;
         _top.Opacity = _bottom.Opacity = shown ? 1 : 0;
         _top.IsHitTestVisible = _bottom.IsHitTestVisible = shown;
@@ -1208,7 +1209,7 @@ public sealed partial class PlayerPage : UserControl
     private void ResetMarkers()
     {
         _skips.Reset(); _episodes = []; _trickplay?.Dispose(); _trickplay = null; _timeline.SetPreview(null, null);
-        _skip.IsVisible = false; _skipCancel.IsVisible = false; _nextCard.IsVisible = false; _nextCardFor = null; _timeline.SetChapters([]); _timeline.SetPassages([]); _chapter.Text = "";
+        _skip.IsVisible = false; _skipCancel.IsVisible = false; _nextCard.IsVisible = false; _nextCardFor = null; _timeline.SetChapters([]); _timeline.SetPassages([]); _chapter.Text = ""; _chapterButton.IsVisible = false;
     }
     private async Task LoadMarkersAsync(Session session, MediaItem item, int generation)
     {
@@ -1292,7 +1293,7 @@ public sealed partial class PlayerPage : UserControl
         // The countdown shows the next episode's card (maquette A); « Annuler » leaves the pill alone.
         var card = counting && _skips.Next is not null && !_mini;
         // A player menu open over the bottom right: the pill and the card leave the corner to it; the countdown goes on.
-        var menu = _tracks.Flyout?.IsOpen == true || _more.Flyout?.IsOpen == true || _episodesButton.Flyout?.IsOpen == true;
+        var menu = _tracks.Flyout?.IsOpen == true || _more.Flyout?.IsOpen == true || _episodesButton.Flyout?.IsOpen == true || _chapterButton.Flyout?.IsOpen == true;
         UpdateNextCard(card && !menu);
         _skipCancel.IsVisible = counting && !_mini && !card && !menu;
         _skip.IsVisible = !card && !_mini && !menu && _skips.Shows(_session.Position, _controlsShown, _session.Paused);

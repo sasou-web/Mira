@@ -147,6 +147,10 @@
     <Style Selector="Button.heading:pointerover TextBlock"><Setter Property="TextDecorations" Value="Underline"/></Style>
     <Style Selector="Button.timelink"><Setter Property="ToolTip.ServiceEnabled" Value="False"/><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="MinHeight" Value="0"/><Setter Property="CornerRadius" Value="4"/></Style>
     <Style Selector="Button.timelink:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.timelink:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
+    <!-- The chapter's name above the time, which opens the chapter list (maquette 3 D, 2026-12-03, as on Windows): faint at rest, white under the pointer, the keyboard, or its list open. -->
+    <Style Selector="Button.chapterlink"><Setter Property="Foreground" Value="{StaticResource TextTertiary}"/><Setter Property="Padding" Value="0,6"/><Setter Property="Margin" Value="0,-6"/><Setter Property="Cursor" Value="Hand"/></Style>
+    <Style Selector="Button.chapterlink:pointerover, Button.chapterlink:focus-visible, Button.chapterlink.open"><Setter Property="Foreground" Value="{StaticResource Ink}"/></Style>
+    <Style Selector="Button.chapterlink:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Foreground" Value="{StaticResource Ink}"/></Style>
     <Style Selector="Button.player"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="Width" Value="44"/><Setter Property="Height" Value="44"/><Setter Property="CornerRadius" Value="22"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Foreground" Value="White"/></Style>
     <!-- Over the picture: no disc under the glyph, which alone lights up under the pointer, as on Windows; no tooltip either. -->
     <Style Selector="Button.player"><Setter Property="Opacity" Value="0.8"/><Setter Property="ToolTip.ServiceEnabled" Value="False"/></Style>

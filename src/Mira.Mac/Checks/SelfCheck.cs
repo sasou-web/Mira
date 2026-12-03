@@ -5,6 +5,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.VisualTree;
@@ -1366,6 +1367,15 @@ public static class SelfCheck
                     player.TimeButton?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); await Task.Delay(100);
                     Check((endLine.Contains("Fin à ", StringComparison.Ordinal) || endLine.Contains("Ends at ", StringComparison.Ordinal)) && leftShown.StartsWith('\u2212') && !player.TimeShown.StartsWith('\u2212'),
                         "lecteur : heure de fin au-dessus du temps, un clic sur le temps montre le restant", $"« {endLine} », « {leftShown} » puis « {player.TimeShown} »");
+                    // Maquette 3 D (2026-12-03): the chapter's name opens the list of chapters, when the file names them.
+                    if (player.ChapterButton.IsVisible && player.ChapterButton.Flyout is Flyout chapters)
+                    {
+                        chapters.ShowAt(player.ChapterButton); await Task.Delay(250);
+                        var rows = (chapters.Content as Control)?.GetLogicalDescendants().OfType<Button>().Count(x => x.Classes.Contains("menurow")) ?? 0;
+                        Check(chapters.IsOpen && rows > 0 && player.ChapterButton.Classes.Contains("open"), "lecteur : le nom du chapitre ouvre la liste des chapitres", $"{rows} ligne(s)");
+                        chapters.Hide(); await Task.Delay(150);
+                    }
+                    else Console.WriteLine("INFO  lecteur : pas de chapitres nommés dans ce fichier, pas de liste");
                     // Maquette A (2026-11-14): the next episode's card during the countdown, its ring filling; « Annuler » leaves the pill.
                     var card = player.NextCardForCheck(new MediaItem { Id = "next-card-check", Type = "Episode", Name = "Happy Progress Day!", IndexNumber = 4, RunTimeTicks = TimeSpan.FromMinutes(40).Ticks });
                     await Task.Delay(300);

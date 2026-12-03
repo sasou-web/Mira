@@ -31,7 +31,7 @@ public partial class MainWindow
         require(Regex.IsMatch(PositionText.Text, @"^\d+:\d{2}$") && DurationText.Text == TimeLabel(_session.Duration), $"the time reads « {PositionText.Text} / {DurationText.Text} »");
         // Maquette B (2026-11-14): the end above the time, after the chapter; a click on the time shows what is left, kept, then back.
         var kept = _settings.TimeLeft;
-        require(ChapterText.IsVisible && ChapterText.Text.Contains(L("Fin à ", "Ends at "), StringComparison.Ordinal), $"the line above the time says when the title ends (« {ChapterText.Text} »)");
+        require(ChapterLine.IsVisible && ChapterLineText.Contains(L("Fin à ", "Ends at "), StringComparison.Ordinal), $"the line above the time says when the title ends (« {ChapterLineText} »)");
         PlayerTimeButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); UpdateLayout();
         var left = PositionText.Text;
         PlayerTimeButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); UpdateLayout();
@@ -50,8 +50,20 @@ public partial class MainWindow
                 TryCommand("seek", target.ToString(System.Globalization.CultureInfo.InvariantCulture), "absolute+exact"); HoldPosition(target);
                 // The chapter, then when the title ends (maquette B). An exact seek on a loaded runner can take longer than a few polls of the player: waited for, up to 3 s.
                 var named = false; var waited = System.Diagnostics.Stopwatch.StartNew();
-                while (!named && waited.ElapsedMilliseconds < 3000) { await Task.Delay(100); Hold(); named = ChapterText.IsVisible && ChapterText.Text.StartsWith(chapter.Title!.Trim() + " · ", StringComparison.Ordinal); }
-                require(named, $"the chapter being played is named above the time: « {ChapterText.Text} » at {target:0} s (mpv at {mpv.Number("time-pos"):0.0} s, {waited.ElapsedMilliseconds} ms)");
+                while (!named && waited.ElapsedMilliseconds < 3000) { await Task.Delay(100); Hold(); named = ChapterLine.IsVisible && ChapterLineText.StartsWith(chapter.Title!.Trim() + " · ", StringComparison.Ordinal); }
+                require(named, $"the chapter being played is named above the time: « {ChapterLineText} » at {target:0} s (mpv at {mpv.Number("time-pos"):0.0} s, {waited.ElapsedMilliseconds} ms)");
+            }
+            if (HasNamedChapters)
+            {
+                // The chapter's name opens their list (maquette 3 D): every chapter, the one playing raised; a row goes there.
+                Chapters_Click(this, new()); UpdateLayout(); await Task.Delay(180);
+                var chapterRows = ChapterList.Children.OfType<Button>().ToList();
+                require(PlayerOptionsPopup.IsOpen && ChaptersMenu.IsVisible && !MoreMenu.IsVisible && chapterRows.Count == SeekBar.Chapters.Count && CurrentChapterRow() is not null,
+                    $"the chapter's name opens the list of the {SeekBar.Chapters.Count} chapters ({chapterRows.Count} rows)");
+                CaptureElement(output, "player-chapters", PlayerMenu);
+                var to = SeekBar.Chapters[^1].Start;
+                chapterRows[^1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Task.Delay(400); Hold();
+                require(!PlayerOptionsPopup.IsOpen && Math.Abs(mpv.Number("time-pos") - to) < 2, $"a chapter's row goes to its start ({mpv.Number("time-pos"):0.0} s for {to:0.0} s) and closes the list");
             }
             // The capture shows the bar in the second chapter, as in the reference.
             var second = SeekBar.Chapters.Where(c => c.Start > .5).Select(c => c.Start).DefaultIfEmpty(0).First();
