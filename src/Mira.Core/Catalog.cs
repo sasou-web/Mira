@@ -63,8 +63,10 @@ public sealed class Catalog
     {
         get
         {
-            var cards = Items.Count(x => x.Shelf is not null);
-            return cards == 0 ? CountText(TotalCount) : CollectionShelf.GridCount(Math.Max(0, TotalCount - Absorbed), cards);
+            // A collection listed by itself (Your library with Favorites) is a collection too, not a title.
+            var boxes = Items.Count(x => x.Shelf is null && x.Type == "BoxSet");
+            var cards = Items.Count(x => x.Shelf is not null) + boxes;
+            return cards == 0 ? CountText(TotalCount) : CollectionShelf.GridCount(Math.Max(0, TotalCount - Absorbed - boxes), cards);
         }
     }
     public List<MediaItem> Resume { get; set; } = [];
