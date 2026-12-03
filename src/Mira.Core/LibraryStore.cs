@@ -90,7 +90,7 @@ public sealed class LibraryStore
         {
             using var db = Open(); using var cmd = db.CreateCommand();
             cmd.CommandText = """
-                DELETE FROM cache WHERE updated < $before AND key NOT IN ('home', 'resume', 'recent-playback', 'resume-hidden', 'series-tracks');
+                DELETE FROM cache WHERE updated < $before AND key NOT IN ('home', 'resume', 'recent-playback', 'resume-hidden', 'series-tracks', 'recent-searches');
                 DELETE FROM progress WHERE updated < $before AND item NOT IN (SELECT item FROM outbox);
                 DELETE FROM completed WHERE updated < $before AND item NOT IN (SELECT item FROM outbox);
                 """;
@@ -233,6 +233,9 @@ public sealed class LibraryStore
         }
     }
     public List<MediaItem> RecentPlayback() => Load<List<MediaItem>>("recent-playback") ?? [];
+    /// <summary>This account's last searches on this computer (<see cref="Core.RecentSearches"/>), the newest first.</summary>
+    public List<string> RecentSearches() => Load<List<string>>(Core.RecentSearches.Key) ?? [];
+    public void SaveRecentSearches(IReadOnlyList<string> searches) => Save(Core.RecentSearches.Key, searches.Take(Core.RecentSearches.Most).ToList());
     /// <summary>Films and series removed from « Continuer à regarder », with when (see <see cref="ContinueWatching.WithoutHidden"/>).</summary>
     public Dictionary<string, DateTimeOffset> HiddenFromResume() => Load<Dictionary<string, DateTimeOffset>>("resume-hidden") ?? [];
     /// <summary>Removes a film or series from the row, or puts it back (<paramref name="at"/> null); the 200 latest are kept.</summary>

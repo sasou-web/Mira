@@ -558,6 +558,29 @@ internal static class LibraryTests
             Assert((await client.CollectionsAsync(30)).Count == 30 && asked.Count == 1 && asked[0].Contains("limit=30"), "Home's row: " + string.Join(" | ", asked));
             Assert(await client.CreateCollectionAsync("Nouvelle", []) == "made", "A free name");
         });
+        await Test("Recherches récentes : la plus récente d'abord, sans doublon de casse, huit au plus, gardées dans le cache du compte au-delà de 30 jours", () =>
+        {
+            var list = RecentSearches.Add([], "  Dune ");
+            Assert(list.SequenceEqual(["Dune"]), "Spaces around dropped");
+            Assert(RecentSearches.Add(list, "   ").SequenceEqual(["Dune"]) && RecentSearches.Add(list, "").SequenceEqual(["Dune"]), "An empty search is not kept");
+            list = RecentSearches.Add(RecentSearches.Add(list, "miyazaki"), "arcane");
+            Assert(list.SequenceEqual(["arcane", "miyazaki", "Dune"]), "Newest first: " + string.Join(",", list));
+            list = RecentSearches.Add(list, "DUNE");
+            Assert(list.SequenceEqual(["DUNE", "arcane", "miyazaki"]), "The same words in another case: one entry, the new writing first: " + string.Join(",", list));
+            var many = Enumerable.Range(1, 12).Aggregate(new List<string>(), (x, i) => RecentSearches.Add(x, $"search {i}"));
+            Assert(many.Count == 8 && many[0] == "search 12" && many[7] == "search 5", "Eight at most: " + string.Join(",", many));
+            Assert(RecentSearches.Remove(list, "Arcane").SequenceEqual(["DUNE", "miyazaki"]) && RecentSearches.Remove(list, "none").Count == 3, "Remove one, whatever its case");
+            Assert(RecentSearches.Again("Dune") == "Rechercher de nouveau : Dune" && RecentSearches.Heading == "Recherches récentes" && RecentSearches.Clear == "Effacer" && RecentSearches.RemoveLabel == "Retirer", "French");
+            var french = Lang.Culture;
+            try { Lang.Use("en", System.Globalization.CultureInfo.GetCultureInfo("en-US")); Assert(RecentSearches.Again("Dune") == "Search again: Dune" && RecentSearches.ClearSaid == "Clear recent searches" && RecentSearches.Heading == "Recent searches", "English"); }
+            finally { Lang.Use("fr", french); }
+            var store = Store("recent-searches");
+            Assert(store.RecentSearches().Count == 0, "None at first");
+            store.SaveRecentSearches(many);
+            store.Prune(DateTimeOffset.UtcNow.AddDays(31));
+            Assert(store.RecentSearches().SequenceEqual(many), "Forgotten with the cached pages");
+            return Task.CompletedTask;
+        });
         await Test("Continuer à regarder : un titre retiré disparaît jusqu’à sa prochaine lecture, et sa reprise est remise à zéro", async () =>
         {
             var removed = DateTimeOffset.UtcNow.AddHours(-1);

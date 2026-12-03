@@ -450,6 +450,17 @@ public static class SelfCheck
                 mock.Slow = default;
                 Check(cleared.Items.Count == 0 && cleared.People.Count == 0 && string.IsNullOrEmpty(cleared.SearchBox.Text), "recherche effacée pendant sa requête : rien ne revient sous le champ vide",
                     $"{cleared.Items.Count} titres, {cleared.People.Count} personnes");
+                // Recent searches (point 18, mock-up B): kept on Return, the newest first, as chips under the empty field;
+                // a chip searches again; « Clear » takes them all.
+                foreach (var kept in new[] { "Brume", "ciel ouvert", "BRUME" })
+                {
+                    cleared.Search(kept); cleared.SearchBox.Focus(); await Task.Delay(200);
+                    Press(window, Avalonia.Input.Key.Enter); await Task.Delay(300);
+                }
+                cleared.Search(""); await Task.Delay(600);
+                var recent = cleared.RecentShown.ToList();
+                Check(recent.SequenceEqual(["BRUME", "ciel ouvert"]), "recherches récentes : gardées par Entrée, la plus récente d’abord, sans doublon", string.Join(" | ", recent));
+                await Task.Delay(400); Capture(window, output, "04-search-recent");
             }
 
             // —— Title pages ——
