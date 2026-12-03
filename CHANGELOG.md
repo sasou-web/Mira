@@ -58,6 +58,7 @@
 - **A season's subtitles no longer stay over other apps (Windows)**: the “Subtitles for season 1” window, left open while sending, stayed alone and still over Discord once its owner went to another app. Leaving Mira (or minimizing it) while sending now hides it, the sending going on, and coming back shows it again with the result. Seen on a friend's PC.
 - **A season's subtitles show for a profile that can download on its first start (Windows, Mac)**: Mira could ask whether the profile may manage subtitles before its own first call to the extension, which is what gives that right, and kept the “no” until it was restarted. It now asks the extension once when Jellyfin says no, then reads the answer again.
 - **Your collections on the iPhone (iPhone)**: you could make a collection on the iPhone and put titles in it, but not open it unless it was grouped in the library, which only Windows and Mac could do. Home now has the “Collections” row (as on Windows and Mac, and in Settings → Home rows), Search finds collections by name, and “Add to a collection…” offers “View collection” once a title is in one.
+- **A title page’s rows on the iPhone (iPhone)**: a title page stopped at the cast and the genres. Like on Windows and Mac, it now goes on with the title’s collection (its name opens the collection’s page), “More from” its studio, a movie’s extras and “More like this”, each only when it has something to show.
 
 ## 0.9.18 — 2026-12-01
 

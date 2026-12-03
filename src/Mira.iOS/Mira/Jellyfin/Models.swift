@@ -53,6 +53,8 @@ struct Item: Codable, Sendable, Identifiable, Hashable {
     var extraType: String?
     /// How many bonus videos a film or series has (Items/{id} only): none, and its page asks for none (SeriesExtras).
     var specialFeatureCount: Int?
+    /// Who made it (Items/{id} only): « More from <studio> » on its page (TitleRows).
+    var studios: [Studio]?
     /// How many trailers its folder holds (Items/{id} only): « Trailer » plays the first one in Mira (Trailers).
     var localTrailerCount: Int?
     /// Its trailers on the web (Items/{id} only, YouTube from TMDb): opened in Safari, never in Mira.

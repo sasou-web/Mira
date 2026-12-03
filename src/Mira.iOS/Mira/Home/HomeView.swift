@@ -333,19 +333,35 @@ struct HomeView: View {
     private var posterWidth: CGFloat { min(156, max(104, size.width * 0.29)) }
 }
 
-/// A row of cards that scrolls sideways, stopping on a card.
+/// A row of cards that scrolls sideways, stopping on a card. `inset`: the page's margin; `link`: the page its title
+/// opens (a collection's, from a title's page).
 struct CardRow<Card: View>: View {
     let title: String
     let items: [Item]
+    var inset: CGFloat = 16
+    var link: ShelfRoute? = nil
     @ViewBuilder let card: (Item) -> Card
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(verbatim: title)
-                .font(MiraFont.section)
-                .foregroundStyle(Palette.ink)
-                .padding(.horizontal, 16)
-                .accessibilityAddTraits(.isHeader)
+            Group {
+                if let link {
+                    NavigationLink(value: link) {
+                        HStack(spacing: 6) {
+                            Text(verbatim: title).lineLimit(1)
+                            Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundStyle(Palette.muted).accessibilityHidden(true)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Text("Opens the collection"))
+                } else {
+                    Text(verbatim: title)
+                }
+            }
+            .font(MiraFont.section)
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, inset)
+            .accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 12) {
                     ForEach(items) { item in card(item) }
@@ -353,7 +369,7 @@ struct CardRow<Card: View>: View {
                 .scrollTargetLayout()
             }
             .scrollIndicators(.hidden)
-            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .contentMargins(.horizontal, inset, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
         }
     }

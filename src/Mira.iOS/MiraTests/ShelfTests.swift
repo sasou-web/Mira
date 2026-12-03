@@ -28,6 +28,38 @@ struct ShelfTests {
         }
     }
 
+    @Test("Fiche d'un titre : la rangée de sa collection, regroupée d'abord sans demande, sinon celle que Jellyfin nomme ; ordre choisi, sans le titre")
+    func rowOf() {
+        // The cases of RowOf in Core's CollectionShelfTests.
+        func title(_ id: String, _ type: String, _ year: Int) -> Item {
+            var item = Item(id: id, name: id, type: type)
+            item.productionYear = year
+            return item
+        }
+        func box(_ id: String) -> Item { Item(id: id, name: id, type: "BoxSet") }
+        let bake = title("bake", "Series", 2009), nise = title("nise", "Series", 2012), kizu1 = title("kizu1", "Movie", 2016), neko = title("neko", "Series", 2012)
+        let choices = ["mono": CollectionShelf.Choice(grouped: true, order: ["bake", "kizu1", "nise"])]
+        let grouped = CollectionShelf.Shelf(box: box("mono"), titles: [nise, kizu1, bake, neko])
+        let fromGrouped = CollectionShelf.rowOf("nise", grouped: grouped, asked: Saga(box: box("other"), items: [nise, title("x", "Movie", 2000)]), choices: choices)
+        #expect(fromGrouped?.box.id == "mono" && fromGrouped?.items.map(\.id) == ["bake", "kizu1", "neko"], "Regroupée")
+        let all = Saga(box: box("mono"), items: [nise, kizu1, bake, neko])
+        #expect(CollectionShelf.rowOf("bake", grouped: nil, asked: all, choices: choices)?.items.map(\.id) == ["kizu1", "nise", "neko"], "Demandée, une série")
+        #expect(CollectionShelf.rowOf("kizu1", grouped: nil, asked: all, choices: nil)?.items.map(\.id) == ["bake", "neko", "nise"], "Sans choix : la sortie")
+        #expect(CollectionShelf.rowOf("bake", grouped: nil, asked: Saga(box: box("mono"), items: [bake]), choices: choices) == nil, "Seul titre : pas de rangée")
+        #expect(CollectionShelf.rowOf("bake", grouped: nil, asked: nil, choices: choices) == nil, "Aucune collection : pas de rangée")
+    }
+
+    @Test("La fiche montre le studio et les titres similaires sans ceux de la collection, ni le titre")
+    func shownRows() {
+        func item(_ id: String) -> Item { Item(id: id, name: id, type: "Movie") }
+        let saga = Saga(box: Item(id: "box", name: "box", type: "BoxSet"), items: [item("a"), item("b")])
+        let shown = TitleRows.shown(titleId: "t", saga: saga, studio: (studio: Studio(name: "Ghibli", id: "g"), items: [item("a"), item("c")]),
+                                    extras: [], similar: [item("T"), item("b"), item("d")])
+        #expect(shown.studio?.items.map(\.id) == ["c"] && shown.similar.map(\.id) == ["d"])
+        let none = TitleRows.shown(titleId: "t", saga: saga, studio: (studio: Studio(name: "Ghibli", id: "g"), items: [item("a")]), extras: [], similar: [])
+        #expect(none.studio == nil, "Un studio dont tous les titres sont dans la collection : pas de rangée")
+    }
+
     @Test("Choix relus et écrits comme Windows et Mac les écrivent")
     func choices() throws {
         let rows = try #require(try fixture()["read"] as? [[String]])

@@ -253,6 +253,7 @@ struct NewEpisodesBanner: View {
             NavigationStack {
                 TitleView(route: TitleRoute(item: notice.episode, source: "news-\(notice.episode.id)"))
                     .navigationDestination(for: TitleRoute.self) { TitleView(route: $0) }
+                    .navigationDestination(for: ShelfRoute.self) { ShelfView(route: $0) }
             }
         }
         .sheet(isPresented: Binding(get: { list != nil }, set: { if !$0 { list = nil } })) {
@@ -274,6 +275,7 @@ struct NewEpisodesBanner: View {
                 .navigationTitle("New episodes")
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationDestination(for: TitleRoute.self) { TitleView(route: $0) }
+                .navigationDestination(for: ShelfRoute.self) { ShelfView(route: $0) }
             }
             .presentationDetents([.medium, .large])
         }
