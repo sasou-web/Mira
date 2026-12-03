@@ -87,6 +87,8 @@ final class PlayerSession: NSObject {
     private var passages: [Passage] = []
     private var passagesFor: String?
     private var skipped: Set<Passage> = []
+    /// « Cancel » on the countdown: this episode plays to its end, and nothing follows by itself (SkipPlanner.Stay).
+    private var stays = false
     private var startedAt: Double = 0
     private var nextItem: Item?
     private var nextAsked = false
@@ -770,6 +772,11 @@ final class PlayerSession: NSObject {
             close()
             return
         }
+        // « Cancel » on the countdown: this one was the last too, as on Windows and the Mac.
+        if stays && !asked {
+            close()
+            return
+        }
         // « Next episode automatically » off: the episode ends there (the group's choice in a group). A part of an
         // episode in several files: the episode after its title.
         let title = playingTitle
@@ -865,6 +872,7 @@ final class PlayerSession: NSObject {
         passages = []
         passagesFor = nil
         skipped = []
+        stays = false
         nextItem = nil
         nextAsked = false
         startedAt = seconds
@@ -959,7 +967,7 @@ final class PlayerSession: NSObject {
         }
         // A part of an episode in several files: its next part follows at its end, the next episode after the last one.
         if nextItem != nil && at >= nextFrom && playingParts?.after(item.id) == nil {
-            let auto = !inGroup && app?.preferences.autoNext != false && app?.sleep.atEnd != true && !asksStillWatching
+            let auto = !inGroup && !stays && app?.preferences.autoNext != false && app?.sleep.atEnd != true && !asksStillWatching
                 ? Timeline.nativeNextAt(passages, end: end, startedAt: startedAt) : nil
             showPassage(String(localized: "Next episode"), next: true, countdown: auto.map { 1 - max(0, $0 - at) / Timeline.countdown })
             if let auto, at >= auto { goToNext(automatic: true) }
@@ -1488,6 +1496,13 @@ extension PlayerSession: PlayerActions {
 
     func playNext() {
         goToNext()
+    }
+
+    /// « Cancel » on the countdown: the episode goes on, « Next episode » stays without counting (SkipPlanner.Cancel).
+    func cancelNext() {
+        guard !closed, model.nextCountdown != nil else { return }
+        stays = true
+        model.nextCountdown = nil
     }
 
     func pictureInPicture() {
