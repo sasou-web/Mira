@@ -350,11 +350,22 @@ struct TitleView: View {
     private func load() async {
         guard let client = app.client else { return }
         do {
-            let fresh = try await client.item(route.item.id)
-            if fresh.isSeries {
-                let start = try await client.seriesStart(series: fresh.id)
+            let fresh: Item
+            if route.item.isSeries {
+                // A series' page: where to start only needs its id, so both are asked together.
+                async let asked = client.item(route.item.id)
+                async let begun = client.seriesStart(series: route.item.id)
+                fresh = try await asked
+                let start = try await begun
                 next = start.item
                 again = start.again
+            } else {
+                fresh = try await client.item(route.item.id)
+                if fresh.isSeries {
+                    let start = try await client.seriesStart(series: fresh.id)
+                    next = start.item
+                    again = start.again
+                }
             }
             item = fresh
             loaded = true

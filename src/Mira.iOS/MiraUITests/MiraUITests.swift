@@ -191,6 +191,19 @@ final class MiraUITests: XCTestCase {
         XCTAssertTrue(app.buttons["title.play"].waitForExistence(timeout: 10), "Random did not open a title page")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["3 movies"].waitForExistence(timeout: 10), "Back from Random did not lead to the favorite films")
+        // The next page that fails is said under the grid, and Try again asks it again (Windows' _moreFailed): the
+        // stand-in gives pages of 2, the second answering 503 once.
+        mock("/Mock/Pages?size=2")
+        app.buttons["library.favorites"].tap()
+        let retry = app.buttons["library.more.retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 15), "A next page that failed says nothing")
+        settle()
+        capture("07d-movies-next-failed")
+        retry.tap()
+        XCTAssertTrue(retry.waitForNonExistence(timeout: 10), "Try again did not ask the next page again")
+        let posters = app.buttons.matching(NSPredicate(format: "label MATCHES '.*, [0-9]{4}'"))
+        XCTAssertTrue(posters.count > 2, "Try again added no titles: \(posters.count)")
+        mock("/Mock/Pages?size=0")
 
         // Search: an episode found by its own name.
         app.buttons["tab.search"].tap()
