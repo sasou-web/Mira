@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -67,7 +68,7 @@ public partial class MainWindow
             else _detailTrail.Clear();
         }
         // Pictures of cards hovered before and not fetched yet: dropped, this page's backdrop and logo go first.
-        ClosePreview(); _images?.DropWarming(); _detail = item; _detailSettled = null; DetailOverview.Text = ""; _episodes = []; _detailNext = null; _detailFile = null; _favoriteOverride = null; _similar = []; _saga = null; _studioTitles = null;
+        ClosePreview(); _images?.DropWarming(); _detail = item; _detailSettled = null; DetailOverview.Text = ""; _episodes = []; _detailNext = null; _detailFile = null; _favoriteOverride = null; _similar = []; _saga = null; _sagaPlaced = false; _studioTitles = null;
         _detailArtDone = _similarDone = false; _detailSize = null; _episodeSizes = null; _episodeMeta.Clear();
         SimilarCards.Children.Clear(); SimilarSection.Visibility = Visibility.Collapsed; SagaCards.Children.Clear(); SagaSection.Visibility = Visibility.Collapsed;
         SagaScroll.ScrollToHorizontalOffset(0); StudioScroll.ScrollToHorizontalOffset(0); SimilarScroll.ScrollToHorizontalOffset(0);
@@ -422,9 +423,9 @@ public partial class MainWindow
     }
     /// <summary>
     /// The collection of a film or a series (CollectionShelf.RowOf): the one the library groups it under, with its titles,
-    /// without asking; else the one Jellyfin names (none before 12.1). Its other titles in the order chosen on its page.
+    /// without asking; else the one Jellyfin names (none before 12.1). All its titles in the order chosen on its page, this one at its place.
     /// </summary>
-    private async Task<Saga?> CollectionRowAsync(MediaItem item)
+    private async Task<Mira.Core.CollectionRow?> CollectionRowAsync(MediaItem item)
     {
         if (item.Type is not ("Movie" or "Series")) return null;
         var known = _grouping is { } grouping && ReferenceEquals(grouping.Client, _client) ? grouping.Choices : null;
@@ -449,7 +450,9 @@ public partial class MainWindow
     /// <summary>« See all », or the row's name: the collection's page, its titles in the order chosen there.</summary>
     private async void SagaAll_Click(object sender, RoutedEventArgs e)
     { if (_saga is { } saga) await ShowShelfAsync(saga.Box with { Type = "BoxSet" }); }
-    private Saga? _saga;
+    private Mira.Core.CollectionRow? _saga;
+    /// <summary>The collection's row opened once on this page's title (a title before it): not again when it is drawn again.</summary>
+    private bool _sagaPlaced;
     /// <summary>
     /// The collection's row, the studio's and the similar titles': posters sized like the library grid, as many across as
     /// the page is wide, the rest a glide away (the arrows of Home's rows, the keyboard, couch mode).
@@ -459,7 +462,7 @@ public partial class MainWindow
         PrepareDetailRows();
         var available = EpisodesPanel.ActualWidth > 200 ? EpisodesPanel.ActualWidth : Math.Max(600, DetailScroll.ActualWidth - 100);
         var (columns, width) = PosterLayout(available);
-        Fill(SagaCards, _saga?.Items ?? []); SagaTitle.Text = _saga?.Name ?? ""; SagaTitle.ToolTip = L("Voir la collection", "View collection");
+        FillSaga(width);
         SagaSection.Visibility = SagaCards.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Fill(StudioCards, _studioTitles?.Items.Where(x => _saga is null || _saga.Items.All(s => s.Id != x.Id)).ToList() ?? []);
         StudioTitle.Text = _studioTitles is { } studio ? L($"Du même studio · {studio.Studio.Name}", $"More from {studio.Studio.Name}") : "";
@@ -482,6 +485,40 @@ public partial class MainWindow
                 cards.Children.Add(card); _ = card.LoadImageAsync(_images, false);
             }
         }
+    }
+    /// <summary>
+    /// The collection's row (point 7, mock-up A « The row in order »): the whole collection with its page's numbered cards,
+    /// this title at its place under « THIS TITLE », a card that does not open; « Miyazaki · 4 of 9 » over it; opened on
+    /// the title, one before it.
+    /// </summary>
+    private void FillSaga(double width)
+    {
+        SagaCards.Children.Clear(); SagaTitle.Inlines.Clear(); SagaTitle.ToolTip = L("Voir la collection", "View collection");
+        if (_saga is not { } row) return;
+        SagaTitle.Inlines.Add(new Run(row.Name));
+        if (row.Place.Length > 0) SagaTitle.Inlines.Add(new Run("  ·  " + row.Place) { Foreground = Palette.Get("Muted"), FontWeight = FontWeights.Normal });
+        AutomationProperties.SetName(SagaTitle, row.Said);
+        var upNext = row.UpNext;
+        for (var i = 0; i < row.Items.Count; i++)
+        {
+            var title = row.Items[i]; var isThis = row.IsThis(i);
+            var card = new MediaCard(title, false, _demo ? Math.Max(0, (_demoItems ?? []).FindIndex(x => x.Id == title.Id)) : i, _settings, _demo, CollectionShelf.Number(i), CollectionShelf.TitleLine(title), upNext: i == upNext, isThis: isThis);
+            card.Resize(width);
+            if (isThis) AutomationProperties.SetName(card, $"{CollectionShelf.Number(i)}, {title.DisplayTitle}{Mira.Core.CollectionRow.ThisSaid}");
+            else
+            {
+                card.Click += async (_, _) => await ShowDetailsAsync(title);
+                // The library's hover tracking stops under an open page: these cards light up on their own.
+                card.HoverEntered += x => x.SetHover(true); card.FocusEntered += x => x.SetHover(true); card.HoverLeft += x => x.SetHover(false);
+                card.ContextMenu = CardMenu(card, false);
+            }
+            SagaCards.Children.Add(card); _ = card.LoadImageAsync(_images, false);
+        }
+        if (_sagaPlaced) return;
+        _sagaPlaced = true;
+        // No motion: the row is already there, its first card the one before this title (nothing when it is the first or all fit).
+        var first = row.First; var page = _detailVersion;
+        if (first > 0) _ = Dispatcher.BeginInvoke(() => { if (page == _detailVersion && SagaCards.Children.Count > first && SagaCards.Children[first] is FrameworkElement card) SagaScroll.ScrollToHorizontalOffset(Math.Min(SagaScroll.ScrollableWidth, card.TranslatePoint(default, SagaCards).X)); }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
     private int _similarColumns;
     private bool _detailRowsReady;

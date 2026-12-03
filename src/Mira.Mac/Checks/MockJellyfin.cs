@@ -241,6 +241,9 @@ public sealed class MockJellyfin : HttpMessageHandler
         if (path.StartsWith("Shows/") && path.EndsWith("/Episodes") && RefuseEpisodes) return new HttpResponseMessage(HttpStatusCode.InternalServerError);
         if (path.StartsWith("Shows/") && path.EndsWith("/Episodes")) return Items(_episodes.GetValueOrDefault(path.Split('/')[1]) ?? []);
         // Items/{id}/LocalTrailers of Jellyfin 12.1: the trailer of « Ciel ouvert », a short video of its own.
+        // « Brume basse » in a collection of the three films (a title page's collection row, point 7 of 2026-12-02).
+        if (path == "Items/movie-2/Collections") return Items([new { Id = "box-trio", Name = "Trilogie du large", Type = "BoxSet", ImageTags = new Dictionary<string, string>() }]);
+        if (path.EndsWith("/Collections")) return Items([]);
         if (path.EndsWith("/LocalTrailers"))
             return Json(path.Split('/')[1] == "movie-3" ? new object[] { new { Id = "trailer-3", Name = "Bande-annonce", Type = "Trailer", ExtraType = "Trailer", MediaType = "Video", RunTimeTicks = 6 * TimeSpan.TicksPerSecond, UserData = new { PlaybackPositionTicks = 0L, Played = false } } } : Array.Empty<object>());
         if (path.EndsWith("/Similar")) await Task.Delay(SlowSimilar, cancellationToken);
@@ -283,6 +286,7 @@ public sealed class MockJellyfin : HttpMessageHandler
         if (path.StartsWith("Items/") && path.EndsWith("/Download")) return await FileAsync(request, path.Split('/')[1].StartsWith("series") ? _short : _media, cancellationToken);
         if (path == "Items")
         {
+            if (query["parentId"] == "box-trio") return Items(_movies);
             IEnumerable<object> items = All;
             // TheTVDB's episodes, as its plugin adds them (EpisodeShelf): « Longue série » lacks its last episodes of season 1,
             // aired, and has the next ones coming; it has no season 2, aired, nor its season 3, coming.

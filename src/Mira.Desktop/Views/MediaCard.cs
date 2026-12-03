@@ -77,7 +77,8 @@ public sealed class MediaCard : Button
     /// <param name="number">« 01 », its place in a collection's watch order (<see cref="CollectionShelf"/>), before its name.</param>
     /// <param name="line">The line under its name, in place of its year and kind.</param>
     /// <param name="upNext">« UP NEXT » and a play disc: the title a collection's « Resume » takes up.</param>
-    public MediaCard(MediaItem item, bool wide, int index, PlayerSettings settings, bool demo, string? number = null, string? line = null, bool upNext = false)
+    /// <param name="isThis">The title of the page the card is on (its collection's row): « THIS TITLE » where « UP NEXT » goes, nothing to open.</param>
+    public MediaCard(MediaItem item, bool wide, int index, PlayerSettings settings, bool demo, string? number = null, string? line = null, bool upNext = false, bool isThis = false)
     {
         Item = item; _wide = wide; RenderKey = Key(item, settings);
         Style = (Style)Application.Current.FindResource("Quiet"); Template = Plain;
@@ -158,6 +159,17 @@ public sealed class MediaCard : Button
                 Width = 44, Height = 44, CornerRadius = new CornerRadius(22), Background = Palette.Get("Text"), Effect = BadgeShadow, IsHitTestVisible = false,
                 Child = new Icon { Kind = "play", Width = 18, Height = 18, Foreground = Palette.Get("OnAccent"), Margin = new Thickness(2, 0, 0, 0) }
             });
+        }
+        // The page's own title in its collection's row: a dark tag, and a card that neither lights, points nor stops the keyboard.
+        if (isThis)
+        {
+            _visual.Children.Add(new Border
+            {
+                Background = Palette.Get("Raised2"), BorderBrush = Palette.Get("LineStrong"), BorderThickness = new Thickness(1), CornerRadius = Palette.Small, Padding = new Thickness(6, 2, 6, 2), Effect = BadgeShadow,
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(9),
+                Child = new TextBlock { Text = CollectionRow.This, FontSize = 10.5, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("Text") }
+            });
+            Focusable = false; IsTabStop = false; Cursor = Cursors.Arrow;
         }
         // A collection's card, and a series in a collection's titles: how far it is, from its titles or episodes.
         var share = item.Shelf is { } shelf ? CollectionShelf.Share(shelf.ToList()) : number is not null && item.Type == "Series" && !item.UserData.Played ? CollectionShelf.Progress(item) : 0;

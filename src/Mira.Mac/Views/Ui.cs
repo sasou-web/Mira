@@ -315,7 +315,8 @@ public static class Cards
     /// <param name="number">On a collection's page (« L'étagère »): its place in the watch order, before its title (« 03 »).</param>
     /// <param name="line">Said under its title instead of its year and kind.</param>
     /// <param name="upNext">The title the collection resumes at: « UP NEXT » and a play disc on its poster, as on Windows.</param>
-    public static Button Poster(MediaItem item, Images? images, Action<MediaItem> open, Func<MediaItem, ContextMenu?>? menu = null, int pixels = 360, string? number = null, string? line = null, bool upNext = false)
+    /// <param name="isThis">The title of the page the card is on (its collection's row): « THIS TITLE » where « UP NEXT » goes, a card that does not open.</param>
+    public static Button Poster(MediaItem item, Images? images, Action<MediaItem> open, Func<MediaItem, ContextMenu?>? menu = null, int pixels = 360, string? number = null, string? line = null, bool upNext = false, bool isThis = false)
     {
         // A collection's card: how far its titles are; a series on a collection's page: its episodes watched.
         double? share = item.Shelf is { } titles ? CollectionShelf.Share(titles) : number is not null && item.Type == "Series" ? CollectionShelf.Progress(item) : null;
@@ -330,6 +331,7 @@ public static class Cards
         if (item.UserData.Played && !item.Resumable) frame.Children.Add(Watched());
         else if (item.EpisodesToWatchBadge is { } count && number is null) frame.Children.Add(ToWatch(count));
         if (upNext) { frame.Children.Add(UpNextLabel()); frame.Children.Add(PlayDisc()); }
+        if (isThis) frame.Children.Add(ThisLabel());
         var ring = Ring(Ui.RadiusCard.TopLeft); frame.Children.Add(ring);
         var art = new Border { CornerRadius = Ui.RadiusCard, ClipToBounds = true, Child = frame, Background = Ui.Raised };
         // Windows' poster: 1 : 1.48, RadiusCard.
@@ -347,6 +349,14 @@ public static class Cards
         var body = new StackPanel { Spacing = 10 };
         body.Children.Add(picture); body.Children.Add(caption);
         var button = new Button { Content = body, Classes = { "card" } };
+        if (isThis)
+        {
+            // The page is there already: no hover, no hand, no keyboard stop; VoiceOver still reads it (« 04, Howl's Moving Castle, this title »).
+            button.Focusable = false; button.IsTabStop = false; button.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Arrow);
+            Avalonia.Automation.AutomationProperties.SetName(button, $"{number}, {item.DisplayTitle}{CollectionRow.ThisSaid}");
+            if (images is not null) Ui.LoadWhenVisible(button, image, () => images.PosterAsync(item, pixels));
+            return button;
+        }
         Hover(button, ring, [placeholder, image]);
         if (images is not null && item.Type is "Movie" or "Series") WarmOnRest(button, () => images.WarmPageAsync(item));
         button.Click += (_, _) => open(item);
@@ -367,6 +377,13 @@ public static class Cards
         Background = Ui.Accent, CornerRadius = Ui.RadiusSmall, BoxShadow = BadgeShadow, Padding = new Thickness(8, 4), Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
         Child = new TextBlock { Text = L("À SUIVRE", "UP NEXT"), FontSize = 11, FontWeight = FontWeight.ExtraBold, Foreground = Ui.OnAccent }
+    };
+    /// <summary>« THIS TITLE » where « UP NEXT » goes, as on Windows: dark, edged, light letters (the page's own title in its collection's row).</summary>
+    private static Control ThisLabel() => new Border
+    {
+        Background = Ui.Raised2, BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusSmall, BoxShadow = BadgeShadow, Padding = new Thickness(7, 3), Margin = new Thickness(8),
+        HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
+        Child = new TextBlock { Text = CollectionRow.This, FontSize = 10.5, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink }
     };
     private static Control PlayDisc() => new Border
     {
@@ -669,7 +686,9 @@ public sealed class CardRow : StackPanel
     private TimeSpan? _last;
     /// <param name="people">A row of people (a title's cast): its arrows named for them, not for titles.</param>
     /// <param name="all">What the row's name and its « See all » open (a title's collection, its page).</param>
-    public CardRow(string title, IEnumerable<Control> cards, double sidePadding = 56, bool people = false, Action? all = null)
+    /// <param name="place">« 4 of 9 » after the name, quieter (a title's place in its collection's row).</param>
+    /// <param name="first">The card the row opens at, without motion (the one before a title page's own in its collection).</param>
+    public CardRow(string title, IEnumerable<Control> cards, double sidePadding = 56, bool people = false, Action? all = null, string? place = null, int first = 0)
     {
         Spacing = 16;
         _items.Children.AddRange(cards);
@@ -691,6 +710,12 @@ public sealed class CardRow : StackPanel
         }
         DockPanel.SetDock(_arrows, Dock.Right); header.Children.Add(_arrows);
         var heading = Ui.SectionTitle(title);
+        if (!string.IsNullOrEmpty(place))
+        {
+            heading.Text = null;
+            heading.Inlines = [new Avalonia.Controls.Documents.Run(title), new Avalonia.Controls.Documents.Run("  ·  " + place) { Foreground = Ui.Muted }];
+            Avalonia.Automation.AutomationProperties.SetName(heading, $"{title}, {place}");
+        }
         if (all is not null)
         {
             heading.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
@@ -701,6 +726,17 @@ public sealed class CardRow : StackPanel
         Children.Add(header); Children.Add(_scroll);
         _scroll.ScrollChanged += (_, _) => UpdateArrows();
         _scroll.SizeChanged += (_, _) => UpdateArrows();
+        if (first > 0)
+        {
+            // Once its cards are laid out: that card first, the end of the row never passed.
+            void Place(object? sender, EventArgs e)
+            {
+                if (_items.Children.Count <= first || _items.Children[first].Bounds.Width < 1 || _scroll.Viewport.Width < 1) return;
+                _scroll.LayoutUpdated -= Place;
+                _scroll.Offset = new Vector(Math.Min(Maximum, _items.Children[first].Bounds.X), 0);
+            }
+            _scroll.LayoutUpdated += Place;
+        }
         // One gesture over a row is the row's or the page's, whole, as in Apple's TV app: a swipe down carries a little
         // sideways (the row took it all and the page stood still), a swipe along the row a little up or down (each event
         // went to the row or the page, by turns: the page shook). The window decides the gesture's way on its first points.
