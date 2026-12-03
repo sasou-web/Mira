@@ -262,12 +262,13 @@ struct HomeView: View {
     private func shownRows(_ content: HomeContent) -> [ShownRow] {
         let hidden = app.preferences.hidden
         return HomeLayout.rows(app.preferences.homeRows, libraries: content.libraries)
-            .filter { $0.shown && !HomeLayout.notOnIPhone.contains($0.key) }
+            .filter(\.shown)
             .compactMap { row -> ShownRow? in
                 let items: [Item] = switch row.key {
                 case HomeLayout.continueKey: content.continueWatching(hidden: hidden)
                 case HomeLayout.latestKey: content.latest
                 case HomeLayout.favoritesKey: content.favorites
+                case HomeLayout.collectionsKey: content.collections ?? []
                 default: row.library.flatMap { content.libraryRows[$0] } ?? []
                 }
                 return items.isEmpty ? nil : ShownRow(row: row, items: items)

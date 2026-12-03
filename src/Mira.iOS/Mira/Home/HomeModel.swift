@@ -17,6 +17,9 @@ struct HomeContent: Codable, Sendable, Equatable {
     /// The account's libraries, and the latest titles of those whose row is shown (« New in … », HomeLayout).
     var libraries: [HomeLibrary] = []
     var libraryRows: [String: [Item]] = [:]
+    /// The account's collections, sagas and those made by hand, when the Collections row is shown; nil in a Home kept
+    /// by an older Mira.
+    var collections: [Item]?
 
     /// Continue watching, without the films and series taken out of it (`hidden`: their ids, or their series', with
     /// when, in ms), unless played again since (withoutHidden of Mira web).
@@ -166,9 +169,14 @@ final class HomeModel {
             async let latest = client.browse()
             async let favorites = client.browse(favorites: true)
             async let libraries = client.homeLibraries()
+            // The Collections row, when shown (by name, as on Windows and Mac): a failure leaves the one kept.
+            let wantsCollections = HomeLayout.rows(rows, libraries: []).contains { $0.key == HomeLayout.collectionsKey && $0.shown }
+            async let collections = Self.collections(client, wanted: wantsCollections)
             var fresh = try await HomeContent(resume: resume, next: next, history: history.filter { $0.userData?.lastPlayedDate != nil },
                                               latest: latest, favorites: favorites)
             fresh.libraries = (try? await libraries) ?? content?.libraries ?? []
+            let foundCollections = await collections
+            fresh.collections = wantsCollections ? (foundCollections ?? content?.collections) : nil
             let wanted = HomeLayout.rows(rows, libraries: fresh.libraries).compactMap { $0.shown ? $0.library : nil }
             fresh.libraryRows = await withTaskGroup(of: (String, [Item]?).self) { group in
                 for id in wanted { group.addTask { (id, try? await client.browse(library: id)) } }
@@ -221,6 +229,12 @@ final class HomeModel {
             state = .failed(.unreachable)
             return true
         }
+    }
+
+    /// The Collections row's collections, when it is shown; nil when not wanted or not answered.
+    nonisolated private static func collections(_ client: JellyfinClient, wanted: Bool) async -> [Item]? {
+        guard wanted else { return nil }
+        return try? await client.homeCollections()
     }
 
     /// Asked again when the app comes back after a minute or more.
