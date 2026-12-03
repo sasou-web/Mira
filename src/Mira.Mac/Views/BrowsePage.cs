@@ -626,7 +626,7 @@ public sealed class BrowsePage : Page
     private static string GridKind => "grid" + CardGrid.Pixels;
     /// <summary>The cards' shapes shown while titles come: for the self-check.</summary>
     public int SkeletonCards => _grid.SkeletonCards;
-    private void Count() => _count.Text = _filtersCount.Text = _total == 0 ? "" : _items.Any(x => x.Shelf is not null) ? _shelving.CountLine : Lang.Count(_total, "titre", "titres", "title", "titles");
+    private void Count() => _count.Text = _filtersCount.Text = _total == 0 ? "" : _items.Any(x => x.Shelf is not null || x.Type == "BoxSet") ? _shelving.CountLine : Lang.Count(_total, "titre", "titres", "title", "titles");
     /// <summary>The people found, drawn again only when they change (their photos do not flash at each refresh).</summary>
     private void ShowPeople(List<MediaItem> people)
     {
