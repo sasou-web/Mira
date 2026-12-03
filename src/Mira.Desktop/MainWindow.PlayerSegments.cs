@@ -149,8 +149,10 @@ public partial class MainWindow
         {
             if (TryCommand("seek", passage.End.ToString(CultureInfo.InvariantCulture), "absolute+exact")) HoldPosition(passage.End);
         }
-        // Without a credits marker, the next episode during the last seconds.
-        if (_skips.Offer(_session.Position, _session.Duration, offering: _playing && _loaded && !_miniPlayer, _settings.AutoNext && !_sleep.AtEnd && !AsksStillWatching()))
+        // Without a credits marker, the next episode during the last seconds. In the mini player and picture in picture too,
+        // « as full size » (ogsas, 2026-12-03): the countdown runs and S skips; nothing of it is drawn there yet (mock-ups first).
+        var small = _miniPlayer;
+        if (_skips.Offer(_session.Position, _session.Duration, offering: _playing && _loaded, _settings.AutoNext && !_sleep.AtEnd && !AsksStillWatching()))
         {
             if (_skips.Active is not null)
             {
@@ -171,12 +173,12 @@ public partial class MainWindow
         // A player menu open over the bottom right: the pill and the card leave the corner to it (they touched the
         // Audio and subtitles menu); the countdown goes on and they are back when it closes.
         var menu = PlayerOptionsPopup.IsOpen;
-        UpdateNextCard(card && !menu);
-        if (counting && !card && SkipCancel.Visibility != Visibility.Visible) Motion.Reveal(SkipCancel, 200, 8);
-        else if ((!counting || card) && SkipCancel.Visibility == Visibility.Visible && SkipCancel.IsHitTestVisible) _ = Motion.HideAsync(SkipCancel, 140);
+        UpdateNextCard(card && !menu && !small);
+        if (counting && !card && !small && SkipCancel.Visibility != Visibility.Visible) Motion.Reveal(SkipCancel, 200, 8);
+        else if ((!counting || card || small) && SkipCancel.Visibility == Visibility.Visible && SkipCancel.IsHitTestVisible) _ = Motion.HideAsync(SkipCancel, 140);
         // A few seconds when its passage starts, then only with the controls (SkipPlanner.Shows): over the whole opening
         // it was in the way.
-        SetSkipVisible(!card && !menu && _skips.Shows(_session.Position, _controlsVisible, _session.Paused));
+        SetSkipVisible(!card && !menu && !small && _skips.Shows(_session.Position, _controlsVisible, _session.Paused));
         // Sits just above the bar's title and time while they are shown, near the bottom edge otherwise.
         var lift = _controlsVisible ? -Math.Max(0, PlayerControlsBody.ActualHeight + PlayerControlsBody.Margin.Bottom + 16 - SkipHost.Margin.Bottom) : 0;
         if (lift != _skipLift) { _skipLift = lift; Motion.Animate(SkipShift, TranslateTransform.YProperty, lift, 260, ease: Motion.EaseOut); }
