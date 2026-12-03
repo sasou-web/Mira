@@ -544,7 +544,7 @@ private struct Overlays: View {
                         if model.lockHint { UnlockButton(model: model) }
                         else if let passage = model.passage {
                             HStack(spacing: 10) {
-                                if model.passageIsNext && model.nextCountdown != nil { CancelNextButton(model: model) }
+                                if model.passageIsNext && model.nextCountdown != nil { CancelNextButton(model: model).transition(.opacity) }
                                 PassageButton(model: model, text: passage)
                             }
                         }
@@ -559,6 +559,7 @@ private struct Overlays: View {
         .animation(.easeOut(duration: 0.2), value: model.boosted)
         .animation(.easeOut(duration: 0.2), value: model.groupLine)
         .animation(.spring(duration: 0.3), value: model.passage)
+        .animation(.easeOut(duration: 0.2), value: model.nextCountdown == nil)
         .animation(.easeOut(duration: 0.2), value: model.lockHint)
     }
 }
