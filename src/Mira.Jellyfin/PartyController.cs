@@ -118,7 +118,7 @@ public sealed class PartyController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> Page(string code, CancellationToken cancellationToken)
     {
-        var party = Invites.Party(code);
+        var party = await LiveAsync(Invites.Party(code), cancellationToken).ConfigureAwait(false);
         var watching = party is null ? null : await WatchingAsync(party, cancellationToken).ConfigureAwait(false);
         Response.Headers.CacheControl = "no-store";
         if (Request.Headers.Accept.Any(x => x?.Contains("application/json", StringComparison.OrdinalIgnoreCase) == true))
@@ -159,7 +159,7 @@ public sealed class PartyController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> Image(string code, CancellationToken cancellationToken)
     {
-        if (Invites.Party(code) is not { } party || await WatchingAsync(party, cancellationToken).ConfigureAwait(false) is not { } watching)
+        if (await LiveAsync(Invites.Party(code), cancellationToken).ConfigureAwait(false) is not { } party || await WatchingAsync(party, cancellationToken).ConfigureAwait(false) is not { } watching)
         {
             return NotFound();
         }
@@ -188,6 +188,27 @@ public sealed class PartyController : ControllerBase
         }
 
         return NotFound();
+    }
+
+    /// <summary>
+    /// The party, unless Jellyfin no longer has its host's account: then gone (<see cref="GuestInvites.HostGone"/>), its
+    /// guests with it, and null. Jellyfin unreachable or the key missing: the party as it is.
+    /// </summary>
+    private async Task<GuestParty?> LiveAsync(GuestParty? party, CancellationToken cancellationToken)
+    {
+        if (party is null || Invites.Key is not { } key)
+        {
+            return party;
+        }
+
+        using var client = _clients.CreateClient();
+        if (!await GuestAccounts.GoneAsync(client, Roots(), key, party.HostId, cancellationToken).ConfigureAwait(false))
+        {
+            return party;
+        }
+
+        Invites.HostGone(party.HostId);
+        return null;
     }
 
     /// <summary>What the host is watching now, read with the plugin's key (no session of theirs is at hand).</summary>

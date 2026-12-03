@@ -20,6 +20,21 @@ internal static class GuestAccounts
     /// <summary>The plugin's API key as a session.</summary>
     public static IReadOnlyList<(string, string)> WithKey(string key) => [("Authorization", $"MediaBrowser Token=\"{key}\"")];
 
+    /// <summary>
+    /// Whether Jellyfin says it no longer has this account (404 on « Users/{id} », with the plugin's key): only then.
+    /// Jellyfin unreachable, or any other answer, is no proof: false.
+    /// </summary>
+    public static async Task<bool> GoneAsync(HttpClient client, IEnumerable<string> roots, string key, string userId, CancellationToken cancellationToken)
+    {
+        if (!GuestRoutes.IsId(userId))
+        {
+            return false;
+        }
+
+        var (status, _) = await JellyfinLoopback.CallAsync(client, roots, HttpMethod.Get, $"Users/{userId}", WithKey(key), null, cancellationToken, TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        return status == (int)HttpStatusCode.NotFound;
+    }
+
     /// <summary>The person's own session, as this request carried it: what the plugin's calls to Jellyfin for them use.</summary>
     public static IReadOnlyList<(string, string)> SessionOf(HttpRequest request)
     {

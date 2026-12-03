@@ -359,6 +359,20 @@ await part('party', async () => {
   const refused = friend ? [await call('GET', 'Mira/invites', { token: friend, device: 'check-friend' }), await call('PUT', 'Mira/invites/address', { token: friend, device: 'check-friend', body: { address: 'https://x.ts.net' } })] : [];
   check('party : les liens d’invités et l’adresse refusés à un compte qui n’est pas administrateur', refused.length === 2 && refused.every((r) => r.status === 403),
     refused.map((r) => r.status).join(', ') || 'pas d’autre compte');
+
+  // A host deleted from Jellyfin: their party link stops at once, as a link made again does (seen on a real server,
+  // 2026-12-03: « host: … » for an account gone).
+  const goneName = 'check-gone-host', gonePassword = 'check-gone-1';
+  await call('POST', 'Users/New', { token: host, body: { Name: goneName, Password: gonePassword } });
+  const goneToken = await signIn(goneName, gonePassword, 'check-gone-host');
+  const goneCode = goneToken ? (await call('GET', 'Mira/party', { token: goneToken, device: 'check-gone-host' })).json?.code ?? '' : '';
+  const goneUser = ((await call('GET', 'Users', { token: host })).json ?? []).find((x) => x.Name === goneName);
+  const deleted = goneUser ? await call('DELETE', `Users/${goneUser.Id}`, { token: host }) : { status: 0 };
+  const [gonePage, goneJson, goneOpen] = goneCode ? [await call('GET', `Mira/party/${goneCode}`), await call('GET', `Mira/party/${goneCode}`, { headers: { Accept: 'application/json' } }),
+    await call('POST', 'Mira/guest/open', { device: 'check-guest-phone-03', body: { party: goneCode, device: 'check-guest-phone-03', name: 'Autre', guest: 'Autre' } })] : [{}, {}, {}];
+  check('party : l’hôte supprimé de Jellyfin, son lien ne marche plus',
+    /^[A-Za-z0-9_-]{22}$/.test(goneCode) && deleted.status < 300 && gonePage.status === 404 && /data-state="gone"/.test(gonePage.text ?? '') && goneJson.status === 404 && goneOpen.status === 404,
+    `lien ${goneCode ? 'fait' : 'absent'} ; suppression ${deleted.status} ; page ${gonePage.status}, JSON ${goneJson.status}, ouverture ${goneOpen.status}`);
   await call('POST', 'SyncPlay/Leave', { token: host });
 });
 

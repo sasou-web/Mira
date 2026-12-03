@@ -203,6 +203,7 @@ internal static class GuestCleanup
 
             var byId = users.OfType<JsonNode>().Where(x => GuestAccounts.Text(x["Id"]) is not null)
                 .ToDictionary(x => GuestAccounts.Text(x["Id"])!.Replace("-", "", StringComparison.Ordinal), StringComparer.OrdinalIgnoreCase);
+            Plugin.Invites.HostsGone(byId.Keys);
             Plugin.Invites.Orphans(byId.Values.Where(GuestRoutes.IsGuestAccount).Select(x => GuestAccounts.Text(x["Id"])!));
             foreach (var userId in Plugin.Invites.Sweep())
             {
