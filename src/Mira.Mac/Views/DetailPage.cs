@@ -1337,12 +1337,26 @@ public sealed partial class DetailPage : Page
         var tile = Tile(button, picture);
         // The episode found by a search comes into view the first time its season shows, as on Windows: the page
         // opened at its top, under a picture taller than the window, never showed it.
-        if (_found?.Id == episode.Id && !_foundShown)
-        {
-            _foundShown = true;
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (tile.IsEffectivelyVisible) tile.BringIntoView(); }, Avalonia.Threading.DispatcherPriority.Loaded);
-        }
+        if (_found?.Id == episode.Id && !_foundShown) BringFoundIntoView(tile);
         return tile;
+    }
+    /// <summary>
+    /// Once the tile is on the page and laid out (a grid drawn before the page is shown waits for it), the page scrolls
+    /// to put it in the middle of the window, once: a grid drawn again later moves nothing.
+    /// </summary>
+    private void BringFoundIntoView(Control tile)
+    {
+        void Try(object? sender, EventArgs e)
+        {
+            if (_foundShown) { tile.LayoutUpdated -= Try; return; }
+            if (Content is not ScrollViewer { Content: Visual body } scroll || scroll.Viewport.Height < 1 || tile.Bounds.Height < 1 || tile.TranslatePoint(default, body) is not { } at) return;
+            tile.LayoutUpdated -= Try;
+            _foundShown = true;
+            var most = Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);
+            var top = Math.Clamp(at.Y - (scroll.Viewport.Height - tile.Bounds.Height) / 2, 0, most);
+            if (at.Y + tile.Bounds.Height > scroll.Offset.Y + scroll.Viewport.Height || at.Y < scroll.Offset.Y) scroll.Offset = new Vector(scroll.Offset.X, top);
+        }
+        tile.LayoutUpdated += Try;
     }
 
     /// <summary>The collection's row, then the similar titles: a title of the collection is not shown again among them.</summary>
