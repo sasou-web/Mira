@@ -167,7 +167,7 @@ public sealed class MediaCard : Button
             {
                 Background = Palette.Get("Raised2"), BorderBrush = Palette.Get("LineStrong"), BorderThickness = new Thickness(1), CornerRadius = Palette.Small, Padding = new Thickness(6, 2, 6, 2), Effect = BadgeShadow,
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(9),
-                Child = new TextBlock { Text = CollectionRow.This, FontSize = 10.5, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("Text") }
+                Child = new TextBlock { Text = CollectionRow.This, FontSize = 11, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("Text") }
             });
             Focusable = false; IsTabStop = false; Cursor = Cursors.Arrow;
         }

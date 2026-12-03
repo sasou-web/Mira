@@ -383,7 +383,7 @@ public static class Cards
     {
         Background = Ui.Raised2, BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusSmall, BoxShadow = BadgeShadow, Padding = new Thickness(7, 3), Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
-        Child = new TextBlock { Text = CollectionRow.This, FontSize = 10.5, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink }
+        Child = new TextBlock { Text = CollectionRow.This, FontSize = 11, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink }
     };
     private static Control PlayDisc() => new Border
     {
