@@ -36,4 +36,6 @@ public sealed class SleepTimer
         : null;
     /// <summary>« 15 min », « 1 h », « 1 h 30 ».</summary>
     public static string Duration(int minutes) => minutes < 60 ? $"{minutes} min" : minutes % 60 == 0 ? L($"{minutes / 60} h", $"{minutes / 60} hr") : L($"{minutes / 60} h {minutes % 60:00}", $"{minutes / 60} hr {minutes % 60} min");
+    /// <summary>A choice of the menu, its minutes alone (« 90 »): « min » stands beside the heading.</summary>
+    public static string Chip(int minutes) => minutes.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }

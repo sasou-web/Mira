@@ -107,6 +107,7 @@ public partial class MainWindow
         var sleep = SleepList.Children.OfType<RadioButton>().ToList();
         require(PlayerOptionsPopup.IsOpen && MoreMenu.IsVisible && !TracksMenu.IsVisible && sleep.Count(IsChosen) == 1 && PlaybackInfoText.Contains("Vidéo") && Math.Abs(mpv.Number("speed", 1) - 1) < .001,
             "⋮ opens the sleep timer, the subtitle timing and the playback information, without any speed: mpv plays at 1×");
+        require(sleep.All(x => x.ActualWidth + .5 >= x.DesiredSize.Width), "every sleep timer choice fits in its row: " + string.Join(", ", sleep.Select(x => $"{x.Content} {x.ActualWidth:0}/{x.DesiredSize.Width:0}")));
         CaptureElement(output, "player-menu-more", panel);
         PlayerOptionsPopup.IsOpen = false;
     }
