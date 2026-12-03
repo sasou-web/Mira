@@ -556,6 +556,7 @@ final class PlayerSession: NSObject {
         model.isEpisode = playingTitle.isEpisode
         model.hasNext = false
         model.chapters = []
+        model.barPassages = []
         model.passage = nil
         model.nextCountdown = nil
     }
@@ -890,6 +891,7 @@ final class PlayerSession: NSObject {
             let full = (try? await client.item(id)) ?? known
             guard item.id == id, !closed else { return }
             passages = Timeline.passages(server, chapters: full.chapters, totalTicks: full.runTimeTicks ?? source?.runTimeTicks)
+            model.barPassages = Timeline.onBar(passages)
             var chapters: [(start: Double, name: String?)] = []
             for chapter in full.chapters ?? [] {
                 guard let ticks = chapter.startPositionTicks, ticks >= 0 else { continue }

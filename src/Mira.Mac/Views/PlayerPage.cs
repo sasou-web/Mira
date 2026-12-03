@@ -1208,7 +1208,7 @@ public sealed partial class PlayerPage : UserControl
     private void ResetMarkers()
     {
         _skips.Reset(); _episodes = []; _trickplay?.Dispose(); _trickplay = null; _timeline.SetPreview(null, null);
-        _skip.IsVisible = false; _skipCancel.IsVisible = false; _nextCard.IsVisible = false; _nextCardFor = null; _timeline.SetChapters([]); _chapter.Text = "";
+        _skip.IsVisible = false; _skipCancel.IsVisible = false; _nextCard.IsVisible = false; _nextCardFor = null; _timeline.SetChapters([]); _timeline.SetPassages([]); _chapter.Text = "";
     }
     private async Task LoadMarkersAsync(Session session, MediaItem item, int generation)
     {
@@ -1270,7 +1270,7 @@ public sealed partial class PlayerPage : UserControl
     private void Rebuild()
     {
         _timeline.SetChapters(_skips.Chapters);
-        _skips.Rebuild(_session.Duration);
+        _skips.Rebuild(_session.Duration); _timeline.SetPassages(PlaybackMarkers.OnBar(_skips.Segments));
     }
     private void UpdateSkip()
     {

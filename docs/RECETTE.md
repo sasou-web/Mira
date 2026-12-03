@@ -66,6 +66,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Remote control: from the iPhone, “…” of a movie → “Play on…” → this PC: Mira opens and plays it (window minimized or in the notification area included); the iPhone’s remote pauses, ±10 s, volume, mute, Stop; Jellyfin web (“Play on”) too; Settings → On Jellyfin right now from another device: “Stop” stops this PC
 - [ ] Movie in two files (`Film - cd1.mkv` and `Film - cd2.mkv` in the same folder): part 2 follows part 1 without closing the player, “Part 2 of 2” under the title; stopped in part 2, the title page’s “Play” resumes there
 - [ ] Settings → Security (administrator): a test account created without a password is shown there as “No password”; “Protect” → “Let Mira lock it” closes it; the device of a test account disconnected with “Sign out” must sign in again; “Fix all…” asks one question at a time. Never on the family’s real accounts without ogsas’s agreement
+- [ ] The bar half as thick over the intro, recap and end credits (Windows on the Dell at 100 % and 175 %, a Mac): 1.5 px at rest still sharp (otherwise 2 px), the bubble saying “Intro · until 2:35”, “Credits”
 
 ## iPhone 📱
 - [ ] Install through AltStore, refreshed after 7 days of doing nothing
@@ -97,6 +98,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] A title that used to fail: write down the error and the media info
 - [ ] Continue watching (from the version after 0.9.18): a tap on a card resumes it at once, over 4G too; say whether a tap that plays gets in the way. A long press: “View show” (an episode) or “View details” (a movie) opens the page, “Play from the beginning” starts it over. In a group watching something else, the tap asks before replacing the group’s title
 - [ ] “Keep on this iPhone”: an MP4 movie and an MKV (converted), then a season; Mira in the background during the copy (iOS progress, resumes on return); in Airplane mode, played from Settings → On this iPhone and Home (tracks, subtitles, next episode, fast-forward in the converted MKV); back home, the resume point is the same on the PC; sign-out = copies removed; copy started on Wi-Fi then Wi-Fi cut (4G/5G): “Waiting for Wi-Fi”, nothing goes over mobile data, resumes on its own when Wi-Fi returns; “Keep over mobile data” on: it continues over 4G/5G
+- [ ] The bar half as thick over the intro and end credits, the finger’s tip saying “Intro · until 2:35”
 
 ## A friend’s Mac 🍎
 - [ ] Install from the `.dmg` (“Open Anyway”) and first launch

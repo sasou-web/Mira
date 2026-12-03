@@ -17,6 +17,7 @@ public sealed class Timeline : Control
     private double _duration, _position, _buffered, _hover = -1;
     private bool _dragging;
     private IReadOnlyList<ChapterMark> _chapters = [];
+    private IReadOnlyList<SkipSegment> _passages = [];
     private static readonly IBrush Rest = new SolidColorBrush(Color.FromArgb(72, 255, 255, 255)), Buffer = new SolidColorBrush(Color.FromArgb(110, 255, 255, 255)),
         Played = new SolidColorBrush(Color.Parse("#F5F5F5")), Label = new SolidColorBrush(Color.Parse("#E6151515"));
     private static readonly Typeface Face = new(new FontFamily("avares://Mira/Assets/Fonts#Nunito"), FontStyle.Normal, FontWeight.SemiBold);
@@ -42,6 +43,8 @@ public sealed class Timeline : Control
         _position = position; _duration = duration; _buffered = buffered; InvalidateVisual();
     }
     public void SetChapters(IReadOnlyList<ChapterMark> chapters) { _chapters = chapters; InvalidateVisual(); }
+    /// <summary>The passages Mira can skip: the bar is half as thick over them, and the bubble says them (as on Windows).</summary>
+    public void SetPassages(IReadOnlyList<SkipSegment> passages) { _passages = passages; InvalidateVisual(); }
     public void Hold(double position) { _position = position; InvalidateVisual(); }
 
     private double TimeAt(double x) => _duration <= 0 ? 0 : Math.Clamp(x / Math.Max(1, Bounds.Width), 0, 1) * _duration;
@@ -84,10 +87,29 @@ public sealed class Timeline : Control
             var left = edges[i] + (i == 0 ? 0 : 1.5); var right = edges[i + 1] - (i == edges.Count - 2 ? 0 : 1.5);
             if (right <= left) continue;
             var under = hot && _hover >= edges[i] && _hover < edges[i + 1];
-            var t = under ? thickness + 2 : thickness; var top = (Bounds.Height - t) / 2;
-            void Fill(IBrush brush, double end) { var w = Math.Min(right, end) - left; if (w > 0) context.DrawRectangle(brush, null, new Rect(left, top, w, t), t / 2, t / 2); }
-            Fill(Rest, right);
-            if (_duration > 0) { Fill(Buffer, _buffered / _duration * width); Fill(Played, _position / _duration * width); }
+            var full = under ? thickness + 2 : thickness;
+            // Over a passage Mira can skip the line is half as thick: cut there, without a gap, the ends of the chapter's
+            // segment alone rounded.
+            var cuts = new List<double> { left };
+            if (_duration > 0)
+                foreach (var passage in _passages)
+                    foreach (var x in new[] { passage.Start / _duration * width, passage.End / _duration * width })
+                        if (x > left + .5 && x < right - .5) cuts.Add(x);
+            cuts.Add(right); cuts.Sort();
+            for (var k = 0; k + 1 < cuts.Count; k++)
+            {
+                var from = cuts[k]; var to = cuts[k + 1];
+                if (to - from < .01) continue;
+                var at = _duration > 0 ? (from + to) / 2 / width * _duration : -1;
+                var t = _passages.Any(p => at >= p.Start && at < p.End) ? full / 2 : full; var top = (Bounds.Height - t) / 2;
+                using (context.PushClip(new RoundedRect(new Rect(left, top, right - left, t), t / 2)))
+                using (context.PushClip(new Rect(from, top, to - from, t)))
+                {
+                    void Fill(IBrush brush, double end) { var w = Math.Min(to, end) - from; if (w > 0) context.DrawRectangle(brush, null, new Rect(from, top, w, t)); }
+                    Fill(Rest, to);
+                    if (_duration > 0) { Fill(Buffer, _buffered / _duration * width); Fill(Played, _position / _duration * width); }
+                }
+            }
         }
         if (_duration > 0 && hot)
         {
@@ -97,7 +119,8 @@ public sealed class Timeline : Control
         if (_hover >= 0 && _duration > 0)
         {
             var time = TimeAt(_hover);
-            var chapter = _chapters.LastOrDefault(c => c.Start <= time).Title;
+            // Over a passage, the passage and where it ends (« Intro · until 2:35 »); the chapter otherwise.
+            var chapter = PlaybackMarkers.BarText(_passages, time, _duration) ?? _chapters.LastOrDefault(c => c.Start <= time).Title;
             var text = new FormattedText(Clock(time) + (string.IsNullOrWhiteSpace(chapter) ? "" : "  ·  " + chapter), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Face, 13, Brushes.White);
             var boxWidth = text.Width + 20; var x = Math.Clamp(_hover - boxWidth / 2, 0, Math.Max(0, width - boxWidth));
             context.DrawRectangle(Label, null, new Rect(x, -34, boxWidth, 26), 6, 6);

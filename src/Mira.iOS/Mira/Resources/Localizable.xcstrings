@@ -101,6 +101,16 @@
         }
       }
     },
+    "%@ · until %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · jusqu’à %2$@"
+          }
+        }
+      }
+    },
     "%@’s group": {
       "localizations": {
         "fr": {
@@ -561,6 +571,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Compte"
+          }
+        }
+      }
+    },
+    "Ad": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pub"
           }
         }
       }
@@ -1165,6 +1185,16 @@
         }
       }
     },
+    "Credits": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Générique"
+          }
+        }
+      }
+    },
     "Device authorized: it signs in to your account.": {
       "localizations": {
         "fr": {
@@ -1413,6 +1443,16 @@
         }
       }
     },
+    "Intro": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intro"
+          }
+        }
+      }
+    },
     "It goes in the ticked collections: nothing is copied or moved.": {
       "localizations": {
         "fr": {
@@ -1523,6 +1563,16 @@
         }
       }
     },
+    "Preview": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aperçu"
+          }
+        }
+      }
+    },
     "Random": {
       "localizations": {
         "fr": {
@@ -1539,6 +1589,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ouvre un titre tiré au hasard parmi ceux de cette page"
+          }
+        }
+      }
+    },
+    "Recap": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récap"
           }
         }
       }

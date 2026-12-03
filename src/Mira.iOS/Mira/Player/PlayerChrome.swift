@@ -407,16 +407,37 @@ private struct ScrubBar: View {
             let played = min(1, max(0, at / total))
             let loaded = min(1, max(played, model.buffered / total))
             let thick: CGFloat = model.scrubbing ? 8 : 4
+            let passages = model.barPassages
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.24)).frame(height: thick)
-                Capsule().fill(.white.opacity(0.38)).frame(width: width * loaded, height: thick)
-                Capsule().fill(Palette.accent).frame(width: max(thick, width * played), height: thick)
-                ForEach(Array(model.chapters.enumerated()), id: \.offset) { _, chapter in
-                    if chapter.start > 1 && chapter.start < total - 1 {
-                        Rectangle()
-                            .fill(.black.opacity(0.6))
-                            .frame(width: 2, height: thick)
-                            .offset(x: width * chapter.start / total - 1)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.24)).frame(height: thick)
+                    Capsule().fill(.white.opacity(0.38)).frame(width: width * loaded, height: thick)
+                    Capsule().fill(Palette.accent).frame(width: max(thick, width * played), height: thick)
+                    ForEach(Array(model.chapters.enumerated()), id: \.offset) { _, chapter in
+                        if chapter.start > 1 && chapter.start < total - 1 {
+                            Rectangle()
+                                .fill(.black.opacity(0.6))
+                                .frame(width: 2, height: thick)
+                                .offset(x: width * chapter.start / total - 1)
+                        }
+                    }
+                }
+                .frame(height: thick)
+                // Half as thick over what Mira can skip and the end credits (mock-up 2 B, 2026-12-03).
+                .mask {
+                    Canvas { context, size in
+                        var cuts = [0.0, Double(size.width)]
+                        for passage in passages {
+                            cuts.append(Double(size.width) * passage.start / total)
+                            cuts.append(Double(size.width) * passage.end / total)
+                        }
+                        cuts = cuts.map { min(Double(size.width), max(0, $0)) }.sorted()
+                        for (left, right) in zip(cuts, cuts.dropFirst()) where right > left {
+                            let at = (left + right) / 2 / Double(size.width) * total
+                            let half = passages.contains { at >= $0.start && at < $0.end }
+                            let height = half ? size.height / 2 : size.height
+                            context.fill(Path(CGRect(x: left, y: (size.height - height) / 2, width: right - left, height: height)), with: .color(.black))
+                        }
                     }
                 }
                 Circle()
@@ -482,7 +503,7 @@ private struct ScrubTip: View {
                 Text(verbatim: PlayerModel.clock(model.scrubTime))
                     .font(MiraFont.headline)
                     .monospacedDigit()
-                if let chapter = model.chapter(at: model.scrubTime) {
+                if let chapter = model.barText(at: model.scrubTime) {
                     Text(verbatim: chapter)
                         .font(MiraFont.footnote)
                         .foregroundStyle(.white.opacity(0.8))

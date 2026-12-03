@@ -1046,6 +1046,16 @@ internal static class PlayerTests
             Assert(PlaybackMarkers.Label(SkipKind.Intro, true, false) == "Passer l’opening" && PlaybackMarkers.Label(SkipKind.Outro, false, false) == "Passer le générique" && PlaybackMarkers.Label(SkipKind.Outro, true, true) == "Épisode suivant", "Skip labels changed");
             return Task.CompletedTask;
         });
+        await Test("Barre : les passages à passer, plus fins, et ce que dit la bulle", () =>
+        {
+            var passages = PlaybackMarkers.OnBar([new(SkipKind.Outro, 2240, 2412), new(SkipKind.Intro, 65, 155), new(SkipKind.Trailer, 0, 30), new(SkipKind.Recap, 0, 0)]);
+            Assert(passages.Count == 2 && passages[0].Kind == SkipKind.Intro && passages[1].Kind == SkipKind.Outro, "Intro then credits; no trailer, nothing empty");
+            Assert(PlaybackMarkers.BarText(passages, 100, 2412) == "Intro · jusqu’à 2:35", PlaybackMarkers.BarText(passages, 100, 2412) ?? "null");
+            Assert(PlaybackMarkers.BarText(passages, 2300, 2412) == "Générique" && PlaybackMarkers.BarText(passages, 2300, 2500) == "Générique · jusqu’à 40:12", "Credits to the end: the name alone");
+            Assert(PlaybackMarkers.BarText(passages, 155, 2412) is null && PlaybackMarkers.BarText(passages, 30, 2412) is null, "Outside a passage: nothing");
+            return Task.CompletedTask;
+        });
+
         await Test("Chapitres : Page suivante et Page précédente vont au début du chapitre suivant, du chapitre en cours ou du précédent", () =>
         {
             List<ChapterMark> marks = [new(0, "Opening"), new(90, "Part A"), new(700, "Part B"), new(1300, "Ending")];
