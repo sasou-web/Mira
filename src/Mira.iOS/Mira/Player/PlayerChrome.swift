@@ -542,7 +542,12 @@ private struct Overlays: View {
                     HStack {
                         Spacer()
                         if model.lockHint { UnlockButton(model: model) }
-                        else if let passage = model.passage { PassageButton(model: model, text: passage) }
+                        else if let passage = model.passage {
+                            HStack(spacing: 10) {
+                                if model.passageIsNext && model.nextCountdown != nil { CancelNextButton(model: model) }
+                                PassageButton(model: model, text: passage)
+                            }
+                        }
                     }
                 }
                 .padding(.trailing, 20)
@@ -666,6 +671,27 @@ private struct PassageButton: View {
         .buttonStyle(.plain)
         .region("passage", model)
         .accessibilityIdentifier("player.passage")
+    }
+}
+
+/// « Cancel » beside « Next episode » while it counts down, as the card of Windows and the Mac has: the episode goes on
+/// to its end and nothing follows by itself (maquette 1 A, 2026-12-03).
+private struct CancelNextButton: View {
+    @Bindable var model: PlayerModel
+
+    var body: some View {
+        Button {
+            model.actions?.cancelNext()
+        } label: {
+            Text("Cancel")
+                .font(MiraFont.callout)
+                .padding(.horizontal, 20)
+                .frame(height: 48)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .region("cancelNext", model)
+        .accessibilityIdentifier("player.cancelNext")
     }
 }
 

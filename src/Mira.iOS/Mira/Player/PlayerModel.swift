@@ -20,6 +20,8 @@ protocol PlayerActions: AnyObject {
     func setSleep(_ minutes: Int?)
     func passageTapped()
     func playNext()
+    /// « Cancel » on the next episode's countdown: stays on this one.
+    func cancelNext()
     /// « Keep watching » after « Are you still watching? ».
     func keepWatching()
     func pictureInPicture()
