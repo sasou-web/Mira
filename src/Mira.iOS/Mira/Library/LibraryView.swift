@@ -27,6 +27,10 @@ struct LibraryView: View {
     @State private var fetched = 0
     @State private var absorbed = 0
     @State private var placed = Set<String>()
+    /// « Random »: the title drawn, opened over the grid; the last one opened, never drawn twice in a row.
+    @State private var drawn: TitleRoute?
+    @State private var drawnLast: String?
+    @State private var drawing = false
     @Namespace private var zoom
 
     init(kind: Kind, genre: String? = nil) {
@@ -86,6 +90,14 @@ struct LibraryView: View {
             // The title stays the page's name for the back button's menu, never shown in the bar.
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
             ToolbarItem(placement: .topBarTrailing) {
+                Button { Task { await drawRandom() } } label: {
+                    Label("Random", systemImage: "dice")
+                }
+                .disabled(items.isEmpty || drawing)
+                .accessibilityHint(Text("Opens a random title from this page"))
+                .accessibilityIdentifier("library.random")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Picker("Sort by", selection: $query.sort) {
                         ForEach(BrowseQuery.Sort.allCases.filter { BrowseQuery.offered($0, types: query.types) }, id: \.self) { sort in Text(sortName(sort)).tag(sort) }
@@ -119,6 +131,7 @@ struct LibraryView: View {
         .navigationDestination(for: ShelfRoute.self) { route in
             ShelfView(route: route).navigationTransition(.zoom(sourceID: route.source, in: zoom))
         }
+        .navigationDestination(item: $drawn) { route in TitleView(route: route) }
     }
 
     // MARK: Filters
@@ -355,6 +368,21 @@ struct LibraryView: View {
         let said = grouped ? CollectionShelf.groupedNotice(titles, box.name ?? "") : CollectionShelf.ungroupedNotice(box.name ?? "")
         if undoable { app.together.say(said) { Task { await setGrouped(box, !grouped, client, undoable: false) } } } else { app.together.notice = said }
         app.playbackChanged()
+    }
+
+    /// « Random » (point 19): the page of a title drawn among this grid's, as on Windows and Mac.
+    private func drawRandom() async {
+        guard let client = app.client, !drawing else { return }
+        drawing = true
+        defer { drawing = false }
+        do {
+            guard let pick = RandomTitle.pick(try await client.random(query), last: drawnLast) else { return }
+            drawnLast = pick.id
+            drawn = TitleRoute(item: pick, source: "random-\(pick.id)")
+        } catch is CancellationError {
+        } catch {
+            app.together.notice = Messages.text(error)
+        }
     }
 
     private func reload() async {

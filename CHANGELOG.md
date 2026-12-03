@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- **Random (Windows, Mac, iPhone)**: when you didn’t know what to watch, nothing picked for you. Movies, Shows and Your library now have a “Random” button with a die, next to “Favorites”: it opens the page of a title drawn among those of the page, with its filters and favorites, never the same twice in a row. Nothing plays until you choose.
 - **Recent searches (Windows, Mac)**: the iPhone kept your last searches, but Windows and the Mac showed only an invitation. The search page now shows your last eight searches as chips under the field: a click searches again, right click removes one, “Clear” removes all. They stay on this computer, in your account's library cache.
 - **Where a title stands in its collection (Windows, Mac)**: a title page showed the other titles of its collection, but not that it was the fourth of nine, nor which came next. The row now shows the whole collection numbered in your order, this title at its place marked “THIS TITLE”, “UP NEXT” on the next one to watch, and “4 of 9” after its name; it opens on this title.
 - **The episode you searched for is marked (Windows, Mac)**: a search that found an episode opened its show at the right season, but nothing told its tile from the others, so in a season of 24 you had to read the names again. Its tile now carries “YOUR SEARCH” next to “UP NEXT”, and Enter plays it rather than “Resume”.
