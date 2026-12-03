@@ -186,6 +186,33 @@ public static class PlaybackMarkers
         SkipKind.Trailer => Trailers.SkipLabel,
         _ => L("Passer la pub", "Skip ad")
     };
+    /// <summary>
+    /// The passages the bar draws thinner (intro, recap, preview, ad, end credits; never a trailer), in order: what Mira
+    /// can skip, seen at a glance (mock-up 2 B, 2026-12-03).
+    /// </summary>
+    public static IReadOnlyList<SkipSegment> OnBar(IEnumerable<SkipSegment> passages) =>
+        [.. passages.Where(p => p.Kind != SkipKind.Trailer && p.End > p.Start).OrderBy(p => p.Start)];
+    /// <summary>
+    /// What the bar's bubble says over a passage: its name and where it ends (« Intro · until 2:35 »), the name alone
+    /// when it runs to the end (« Credits »); null outside any.
+    /// </summary>
+    public static string? BarText(IReadOnlyList<SkipSegment> passages, double seconds, double duration)
+    {
+        foreach (var p in passages)
+        {
+            if (seconds < p.Start || seconds >= p.End) continue;
+            var name = p.Kind switch
+            {
+                SkipKind.Intro => "Intro",
+                SkipKind.Outro => L("Générique", "Credits"),
+                SkipKind.Recap => L("Récap", "Recap"),
+                SkipKind.Preview => L("Aperçu", "Preview"),
+                _ => L("Pub", "Ad")
+            };
+            return duration > 0 && p.End >= duration - 1 ? name : name + L(" · jusqu’à ", " · until ") + PlayerTime.Clock(p.End);
+        }
+        return null;
+    }
     private static SkipKind? Parse(string? type) => type switch
     {
         "Intro" => SkipKind.Intro,

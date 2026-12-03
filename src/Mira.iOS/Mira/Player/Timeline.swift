@@ -33,6 +33,28 @@ enum Timeline {
         }
     }
 
+    /// The passages the bar draws thinner: what Mira can skip, and the end credits (as PlaybackMarkers.OnBar).
+    static func onBar(_ passages: [Passage]) -> [Passage] {
+        passages.filter { (skippableKinds + ["Outro"]).contains($0.type) && $0.end > $0.start }.sorted { $0.start < $1.start }
+    }
+
+    /// What the finger's tip says over such a passage: its name and where it ends (« Intro · until 2:35 »), the name
+    /// alone when it runs to the end (« Credits »); nil outside any (as PlaybackMarkers.BarText).
+    static func barText(_ passages: [Passage], at seconds: Double, end: Double) -> String? {
+        guard let passage = passages.first(where: { seconds >= $0.start && seconds < $0.end }) else { return nil }
+        let name = switch passage.type {
+        case "Intro": String(localized: "Intro")
+        case "Outro": String(localized: "Credits")
+        case "Recap": String(localized: "Recap")
+        case "Preview": String(localized: "Preview")
+        default: String(localized: "Ad")
+        }
+        if end > 0 && passage.end >= end - 1 { return name }
+        let total = Int(max(0, passage.end.isFinite ? passage.end : 0))
+        let until = total >= 3600 ? String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60) : String(format: "%d:%02d", total / 60, total % 60)
+        return String(localized: "\(name) · until \(until)")
+    }
+
     /// The passage that can be skipped at this point (until its last second), if any.
     static func skippable(_ passages: [Passage], at: Double) -> Passage? {
         passages.first { skippableKinds.contains($0.type) && at >= $0.start && at < $0.end - 1 }

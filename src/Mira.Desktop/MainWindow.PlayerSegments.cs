@@ -137,7 +137,7 @@ public partial class MainWindow
     private void RebuildSegments()
     {
         SeekBar.SetChapters(_skips.Chapters);
-        _skips.Rebuild(_session.Duration);
+        _skips.Rebuild(_session.Duration); SeekBar.SetPassages(PlaybackMarkers.OnBar(_skips.Segments));
         _skips.Active = null; UpdateSkip(); UpdateChapterText(_session.Position);
     }
     private void UpdateSkip()

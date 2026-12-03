@@ -30,6 +30,7 @@ public sealed class Timeline : RangeBase
     private Func<double, ImageSource?>? _previewAt;
     private double _hoverSeconds;
     private IReadOnlyList<ChapterMark> _chapters = [];
+    private IReadOnlyList<SkipSegment> _passages = [];
     private double _sample, _speed = 1, _buffered, _hoverX, _emphasis, _renderedX = double.NaN, _holdTarget;
     private long _sampleTime, _lastFrame, _holdUntil;
     private bool _playing, _dragging, _hovering, _live = true, _attached, _bubbleShown;
@@ -119,6 +120,11 @@ public sealed class Timeline : RangeBase
         _chapters = chapters.Where(c => double.IsFinite(c.Start) && c.Start >= 0).OrderBy(c => c.Start).ToList();
         InvalidateVisual();
     }
+    /// <summary>
+    /// The passages Mira can skip (<see cref="PlaybackMarkers.OnBar"/>): the bar is half as thick over them, and the bubble
+    /// says them (mock-up 2 B, 2026-12-03).
+    /// </summary>
+    public void SetPassages(IReadOnlyList<SkipSegment> passages) { _passages = passages; InvalidateVisual(); }
     /// <summary>Title of the chapter playing at <paramref name="seconds"/>, if the file names it.</summary>
     public string? ChapterAt(double seconds) =>
         _chapters.LastOrDefault(c => c.Start <= seconds + .01).Title is { } title && !string.IsNullOrWhiteSpace(title) ? title.Trim() : null;
@@ -145,7 +151,7 @@ public sealed class Timeline : RangeBase
     public void Reset()
     {
         SetPreview(null, null);
-        _sample = _buffered = 0; _playing = _dragging = false; _holdUntil = 0; _chapters = [];
+        _sample = _buffered = 0; _playing = _dragging = false; _holdUntil = 0; _chapters = []; _passages = [];
         SetCurrentValue(ValueProperty, 0d); HideBubble(); InvalidateVisual();
     }
     public static string Label(double seconds)
@@ -226,16 +232,31 @@ public sealed class Timeline : RangeBase
             if (to - from < .5) continue;
             // The chapter under the pointer grows the most, so the part about to be chosen stands out.
             var under = pointing && pointer >= edges[i] && pointer <= edges[i + 1];
-            var thickness = Thickness + _emphasis * (under ? 3 : 1);
-            var top = middle - thickness / 2;
-            // Segment ends are rounded; the played edge inside a segment stays straight.
-            var shape = new RectangleGeometry(new Rect(from, top, to - from, thickness), thickness / 2, thickness / 2); shape.Freeze();
-            dc.PushClip(shape);
-            Fill(dc, Rest, from, to, top, thickness);
-            Fill(dc, Buffered, Math.Max(from, played), Math.Min(to, buffered), top, thickness);
-            Fill(dc, Ahead, Math.Max(from, played), Math.Min(to, ahead), top, thickness);
-            Fill(dc, Played, from, Math.Min(to, played), top, thickness);
-            dc.Pop();
+            var full = Thickness + _emphasis * (under ? 3 : 1);
+            // Over a passage Mira can skip the line is half as thick: cut there, without a gap, the ends of the chapter's
+            // segment alone rounded.
+            var cuts = new List<double> { from };
+            foreach (var passage in _passages)
+                foreach (var x in new[] { X(passage.Start), X(passage.End) })
+                    if (x > from + .5 && x < to - .5) cuts.Add(x);
+            cuts.Add(to); cuts.Sort();
+            for (var k = 0; k + 1 < cuts.Count; k++)
+            {
+                var left = cuts[k]; var right = cuts[k + 1];
+                if (right - left < .01) continue;
+                var at = SecondsAt((left + right) / 2);
+                var thickness = _passages.Any(p => at >= p.Start && at < p.End) ? full / 2 : full;
+                var top = middle - thickness / 2;
+                // Segment ends are rounded; the played edge and a passage's edge inside a segment stay straight.
+                var shape = new RectangleGeometry(new Rect(from, top, to - from, thickness), thickness / 2, thickness / 2); shape.Freeze();
+                var piece = new RectangleGeometry(new Rect(left, top, right - left, thickness)); piece.Freeze();
+                dc.PushClip(shape); dc.PushClip(piece);
+                Fill(dc, Rest, left, right, top, thickness);
+                Fill(dc, Buffered, Math.Max(left, played), Math.Min(right, buffered), top, thickness);
+                Fill(dc, Ahead, Math.Max(left, played), Math.Min(right, ahead), top, thickness);
+                Fill(dc, Played, left, Math.Min(right, played), top, thickness);
+                dc.Pop(); dc.Pop();
+            }
         }
         if (!IsEnabled || _emphasis < .02) return;
         var thumb = 6.5 * _emphasis;
@@ -305,7 +326,8 @@ public sealed class Timeline : RangeBase
         _bubbleTime.Text = Label(seconds); _hoverSeconds = seconds;
         // While the next picture comes, the last one stays rather than a blank.
         if (_previewAt?.Invoke(seconds) is { } picture) _previewImage.Source = picture;
-        var title = _chapters.LastOrDefault(c => c.Start <= seconds + .01).Title;
+        // Over a passage, the passage and where it ends (« Intro · until 2:35 »); the chapter otherwise.
+        var title = PlaybackMarkers.BarText(_passages, seconds, Maximum) ?? _chapters.LastOrDefault(c => c.Start <= seconds + .01).Title;
         _bubbleTitle.Text = title ?? "";
         _bubbleTitle.Visibility = string.IsNullOrWhiteSpace(title) ? Visibility.Collapsed : Visibility.Visible;
         if (!_bubbleShown && Maximum > Minimum) { _bubbleShown = true; Motion.Fade(_bubble, 1, Motion.Quick, ease: Motion.EaseOut); }

@@ -56,6 +56,8 @@ final class PlayerModel {
     var loading = true
     /// Chapters' starts, drawn as gaps in the timeline, and their names under the thumbnail.
     var chapters: [(start: Double, name: String?)] = []
+    /// What Mira can skip and the end credits (Timeline.onBar): the bar is half as thick over them.
+    var barPassages: [Passage] = []
     /// « Skip intro », « Next episode »: over the picture while it applies.
     var passage: String?
     var passageIsNext = false
@@ -265,6 +267,11 @@ final class PlayerModel {
     /// The chapter at this moment, by its name.
     func chapter(at seconds: Double) -> String? {
         chapters.last { $0.start <= seconds }?.name
+    }
+
+    /// Under the finger: the passage and where it ends (« Intro · until 2:35 »), else the chapter.
+    func barText(at seconds: Double) -> String? {
+        Timeline.barText(barPassages, at: seconds, end: duration) ?? chapter(at: seconds)
     }
 
     private static let controlsStay = ProcessInfo.processInfo.arguments.contains("-mira-controls-stay")
