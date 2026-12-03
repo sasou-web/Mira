@@ -123,6 +123,7 @@ public partial class MainWindow
     private string? _shelfPicture;
     private async Task ShowShelfAsync(MediaItem box)
     {
+        if (DetailOverlay.Visibility != Visibility.Visible) RememberSearch();
         var version = ++_shelfVersion; ClosePreview();
         if (ShelfOverlay.Visibility != Visibility.Visible) _shelfOrigin = Keyboard.FocusedElement;
         // A title's page over it goes: the collection is what was asked for.

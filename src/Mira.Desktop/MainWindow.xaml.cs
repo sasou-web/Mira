@@ -909,6 +909,8 @@ public partial class MainWindow : Window
     {
         // Escape first clears the search, then (a second press) goes back as usual.
         if (e.Key == Key.Escape && SearchBox.Text.Length > 0) { SearchBox.Clear(); e.Handled = true; }
+        // Entrée keeps the search among the recent ones (MainWindow.RecentSearches.cs), then goes on as before.
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None) RememberSearch();
         // ↓ or Entrée: to the first result (a person, a title), its ring shown, as a list under a search field does.
         else if (e.Key is Key.Down or Key.Enter && Keyboard.Modifiers == ModifierKeys.None && SearchBox.Text.Trim().Length > 0 && FirstResult(LibraryRows) is { } first)
         {

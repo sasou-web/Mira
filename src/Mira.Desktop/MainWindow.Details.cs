@@ -57,6 +57,8 @@ public partial class MainWindow
     /// <param name="returnTo">Coming back to this page with « Retour » (<see cref="_detailTrail"/>): scrolled back there once it is drawn.</param>
     private async Task ShowDetailsAsync(MediaItem item, MediaItem? atEpisode = null, double? returnTo = null)
     {
+        // A result opened from Recherche: its words kept among the recent searches.
+        if (DetailOverlay.Visibility != Visibility.Visible) RememberSearch();
         var version = ++_detailVersion; var page = ++_detailPage; (_detailEpisode, _detailEpisodeShown) = (atEpisode, false);
         var previewArt = _hoverCard?.Item.Id == item.Id ? _hoverCard.ImageSource : null;
         var left = returnTo is null ? null : _detail;

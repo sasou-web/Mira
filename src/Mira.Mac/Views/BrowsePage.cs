@@ -18,7 +18,7 @@ public enum BrowseKind { Movies, Series, All, Search }
 /// saga's. Filters by genre, year and watched state, sorts, keeps only favourites; more titles load as the grid
 /// scrolls. A search also finds people and studios, above its titles, and episodes and sagas, under them.
 /// </summary>
-public sealed class BrowsePage : Page
+public sealed partial class BrowsePage : Page
 {
     private readonly BrowseKind _kind;
     private readonly PersonInfo? _person;
@@ -196,9 +196,12 @@ public sealed class BrowsePage : Page
             _search.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) clear.IsVisible = !string.IsNullOrEmpty(_search.Text); };
             _search.TextChanged += (_, _) => { _typing.Stop(); _typing.Start(); };
             _search.AddHandler(KeyDownEvent, (_, e) => { if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && !string.IsNullOrEmpty(_search.Text)) { _search.Text = ""; e.Handled = true; } }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            // Return keeps the search among the recent ones (BrowsePage.Recent.cs).
+            _search.AddHandler(KeyDownEvent, (_, e) => { if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None) RememberSearch(); }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
             _typing.Tick += (_, _) => { _typing.Stop(); _ = ReloadAsync(); };
             Avalonia.Automation.AutomationProperties.SetName(_search, L("Rechercher dans la bibliothèque", "Search the library"));
-            page.Children.Add(field);
+            page.Children.Add(field); _searchField = field;
+            page.Children.Add(RecentRow());
             Showing += shown => { if (shown) Dispatcher.UIThread.Post(() => { if (IsShowing) _search.Focus(); }, DispatcherPriority.Input); };
         }
         else { page.Children.Add(tools); page.Children.Add(filtersLayer); }
@@ -528,6 +531,7 @@ public sealed class BrowsePage : Page
         ShowTools();
         var search = _search.Text?.Trim() ?? "";
         // The search cleared while its answer comes: that answer is dropped, never shown under an empty field (M3).
+        ShowRecent(_kind == BrowseKind.Search && search.Length == 0);
         if (_kind == BrowseKind.Search && search.Length == 0) { _request?.Cancel(); ++_version; _loading = false; _grid.Skeleton(0); _items.Clear(); _grid.Children.Clear(); ShowPeople([]); ShowStudios([]); ShowFound([], []); _count.Text = ""; _empty.Show("search", L("Que veux-tu regarder ?", "What do you want to watch?"), L("Cherche un film, une série, un épisode, une saga, un acteur ou un studio de ta bibliothèque.", "Find a movie, show, episode, collection, actor or studio in your library.")); return; }
         _request?.Cancel(); _request = new CancellationTokenSource();
         var ct = _request.Token; var version = ++_version;
@@ -565,7 +569,7 @@ public sealed class BrowsePage : Page
             _items.Clear(); _items.AddRange(_shelving.Items); _total = result.TotalRecordCount;
             var offset = _scroll.Offset;
             // A refresh that brings the same titles (a page come back to) keeps their cards as they are.
-            Cards.Update(_grid, _items, GridKind, item => Cards.Poster(item, session.Images, Shell.Open, Shell.Menu, CardGrid.Pixels));
+            Cards.Update(_grid, _items, GridKind, item => Cards.Poster(item, session.Images, OpenFound, Shell.Menu, CardGrid.Pixels));
             if (keep) _scroll.Offset = offset; else _scroll.Offset = default;
             Count();
             if (_items.Count == 0 && _found.Count + _foundStudios.Count + _foundEpisodes.Count + _foundSagas.Count == 0)
@@ -595,7 +599,7 @@ public sealed class BrowsePage : Page
         if (version != _version || kept is null || kept.Items.Count == 0) return;
         _shelving.Favorites = _favoritesOnly; _shelving.Receive(kept, false, _search.Text?.Trim() ?? "", Query);
         _items.Clear(); _items.AddRange(_shelving.Items); _total = kept.TotalRecordCount;
-        Cards.Update(_grid, _items, GridKind, item => Cards.Poster(item, session.Images, Shell.Open, Shell.Menu, CardGrid.Pixels));
+        Cards.Update(_grid, _items, GridKind, item => Cards.Poster(item, session.Images, OpenFound, Shell.Menu, CardGrid.Pixels));
         _scroll.Offset = default;
         Count(); _empty.Hide();
     }
@@ -614,7 +618,7 @@ public sealed class BrowsePage : Page
             // A page whose titles all went into cards already shown adds none, and is not the end.
             _shelving.Receive(result, true, search, Query);
             foreach (var item in _shelving.Items.Where(x => _items.All(old => old.Id != x.Id)).ToList())
-            { _items.Add(item); _grid.Children.Add(Cards.Keyed(Cards.Poster(item, session.Images, Shell.Open, Shell.Menu, CardGrid.Pixels), GridKind, item)); }
+            { _items.Add(item); _grid.Children.Add(Cards.Keyed(Cards.Poster(item, session.Images, OpenFound, Shell.Menu, CardGrid.Pixels), GridKind, item)); }
             _total = result.Items.Count == 0 ? _shelving.Fetched : result.TotalRecordCount;
             if (result.Items.Count == 0) _shelving.TotalCount = _shelving.Fetched;
             Count();
@@ -634,7 +638,7 @@ public sealed class BrowsePage : Page
         if (people.Select(x => x.Id).SequenceEqual(_found.Select(x => x.Id))) return;
         _found.Clear(); _found.AddRange(people); _people.Children.Clear();
         foreach (var person in people)
-            _people.Children.Add(Cards.Person(person, Shell.Session?.Images, x => Shell.OpenPerson(new PersonInfo { Id = x.Id, Name = x.Name }, null)));
+            _people.Children.Add(Cards.Person(person, Shell.Session?.Images, x => { RememberSearch(); Shell.OpenPerson(new PersonInfo { Id = x.Id, Name = x.Name }, null); }));
     }
     /// <summary>The studios found, each one its titles in the library; drawn again only when they change.</summary>
     private void ShowStudios(List<MediaItem> studios)
@@ -643,7 +647,7 @@ public sealed class BrowsePage : Page
         if (studios.Select(x => x.Id).SequenceEqual(_foundStudios.Select(x => x.Id))) return;
         _foundStudios = studios; _studios.Children.Clear();
         foreach (var studio in studios)
-            _studios.Children.Add(Ui.Action(studio.Name, "film", "chip", () => Shell.OpenStudio(new StudioInfo { Id = studio.Id, Name = studio.Name })));
+            _studios.Children.Add(Ui.Action(studio.Name, "film", "chip", () => { RememberSearch(); Shell.OpenStudio(new StudioInfo { Id = studio.Id, Name = studio.Name }); }));
     }
     /// <summary>The episodes (opened at their series' season) and the sagas found, drawn again only when they change.</summary>
     private void ShowFound(List<MediaItem> episodes, List<MediaItem> sagas)
@@ -653,12 +657,12 @@ public sealed class BrowsePage : Page
         if (!episodes.Select(x => x.Id).SequenceEqual(_foundEpisodes.Select(x => x.Id)))
         {
             _foundEpisodes = episodes; _episodes.Children.Clear();
-            foreach (var episode in episodes) _episodes.Children.Add(Cards.Wide(episode, session.Images, Shell.Open, menu: Shell.Menu));
+            foreach (var episode in episodes) _episodes.Children.Add(Cards.Wide(episode, session.Images, OpenFound, menu: Shell.Menu));
         }
         if (!sagas.Select(x => x.Id).SequenceEqual(_foundSagas.Select(x => x.Id)))
         {
             _foundSagas = sagas; _sagas.Children.Clear();
-            foreach (var saga in sagas) { var card = Cards.Poster(saga, session.Images, Shell.Open, Shell.Menu); card.Width = 168; _sagas.Children.Add(card); }
+            foreach (var saga in sagas) { var card = Cards.Poster(saga, session.Images, OpenFound, Shell.Menu); card.Width = 168; _sagas.Children.Add(card); }
         }
     }
     /// <summary>

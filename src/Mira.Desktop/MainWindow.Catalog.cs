@@ -33,6 +33,7 @@ public partial class MainWindow
     private async Task ShowPersonAsync(PersonInfo person, bool? directed, string? search = null)
     {
         if (person.Id is not { Length: > 0 } id) return;
+        if (search is not null) RememberSearch();
         var from = search is null ? _detail : null; var view = _catalog.View;
         _personFromPlace = from is null ? (0, []) : (DetailScroll.VerticalOffset, [.. _detailTrail.Pages]);
         KeepPage(); ResetFilters();
@@ -46,6 +47,7 @@ public partial class MainWindow
     /// </summary>
     private async Task ShowStudioAsync(string id, string name, string? search = null)
     {
+        if (search is not null) RememberSearch();
         var from = search is null ? _detail : null; var view = _catalog.View;
         _personFromPlace = from is null ? (0, []) : (DetailScroll.VerticalOffset, [.. _detailTrail.Pages]);
         KeepPage(); ResetFilters();
@@ -415,7 +417,7 @@ public partial class MainWindow
         Hero.Visibility = home && _catalog.Items.Count + _catalog.Resume.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         CatalogHeader.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
         // « Sur ce PC » lists the copies as they are: no search or filter of Jellyfin's. Recherche has its field alone.
-        SearchField.Visibility = _catalog.View == "search" ? Visibility.Visible : Visibility.Collapsed; ShowFilters();
+        SearchField.Visibility = _catalog.View == "search" ? Visibility.Visible : Visibility.Collapsed; ShowFilters(); RenderRecentSearches(search);
         if (_catalog.View == "offline") CatalogDescription.Text = OfflineSummary();
         LibraryRows.Margin = new Thickness(110, home && Hero.Visibility == Visibility.Collapsed ? 80 : 0, 40, 42);
         var row = _catalog.ContinueRow();
