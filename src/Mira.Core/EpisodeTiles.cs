@@ -103,6 +103,27 @@ public static class EpisodeTiles
     /// <summary>The tag on the picture of the episode Lecture plays.</summary>
     public static string UpNext => L("À SUIVRE", "UP NEXT");
 
+    /// <summary>The tag on the picture of the episode a search found, its series' page opened from that result (point 10, mock-up B, 2026-12-02).</summary>
+    public static string Found => L("TA RECHERCHE", "YOUR SEARCH");
+
+    /// <summary>Said after a found tile's name by a screen reader.</summary>
+    public static string FoundSaid => L(", trouvé par ta recherche", ", found by your search");
+
+    /// <summary>
+    /// The tags on a tile's picture, left to right, 6 px apart: « UP NEXT » first, then « YOUR SEARCH » with its
+    /// magnifier; none on the others. The white play disc, the bar and the check do not change.
+    /// </summary>
+    public static IReadOnlyList<TileTag> Tags(bool upNext, bool found) => (upNext, found) switch
+    {
+        (true, true) => [TileTag.UpNext, TileTag.Found],
+        (true, false) => [TileTag.UpNext],
+        (false, true) => [TileTag.Found],
+        _ => []
+    };
+
+    /// <summary>A tag's words.</summary>
+    public static string Text(TileTag tag) => tag == TileTag.Found ? Found : UpNext;
+
     /// <summary>
     /// The two lines of a hollow tile standing for a run the library lacks: « Pas dans ta bibliothèque » + « Sortis du 3 nov.
     /// au 10 nov. », « À venir » + « Du 29 nov. au 27 déc. ».
@@ -113,3 +134,6 @@ public static class EpisodeTiles
 
     private static string Capital(string text) => text.Length == 0 ? text : char.ToUpper(text[0], Lang.Culture) + text[1..];
 }
+
+/// <summary>A tag on an episode tile's picture (<see cref="EpisodeTiles.Tags"/>).</summary>
+public enum TileTag { UpNext, Found }

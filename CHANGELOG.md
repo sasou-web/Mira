@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- **The episode you searched for is marked (Windows, Mac)**: a search that found an episode opened its show at the right season, but nothing told its tile from the others, so in a season of 24 you had to read the names again. Its tile now carries “YOUR SEARCH” next to “UP NEXT”, and Enter plays it rather than “Resume”.
 - **Next episode in the mini player and picture in picture (Windows)**: in the mini player or the small window, a show's credits played to the end before the next episode, and S did nothing. They now follow the same rule as full size: the next episode comes after the countdown, and S skips the intro or credits (as on Mac and iPhone).
 - **A party ends with its host’s account (extension)**: when an account was deleted from Jellyfin, its party link still opened and named the host. The link now stops at once, and the guests it let in go.
 - **The sleep timer’s choices fit (Windows, Mac)**: in ⋮, “1 hr 30 min” and “End” were cut at the right edge of the row. The choices now show their minutes alone (15, 30, 60, 90, 120), with “min” beside the heading as “Mb/s” is beside Quality.
