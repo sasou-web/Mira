@@ -1523,6 +1523,26 @@
         }
       }
     },
+    "Random": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au hasard"
+          }
+        }
+      }
+    },
+    "Opens a random title from this page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre un titre tiré au hasard parmi ceux de cette page"
+          }
+        }
+      }
+    },
     "Your account can’t download on the server PC: ask an administrator to turn on Can download for you in Settings → Family & profiles.": {
       "localizations": {
         "fr": {

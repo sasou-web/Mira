@@ -398,6 +398,16 @@ public static class SelfCheck
             var movie = ((BrowsePage)window.Current!).Items.FirstOrDefault(x => x.Id == "movie-1") ?? ((BrowsePage)window.Current!).Items.First();
             await Task.Delay(1000); Capture(window, output, "03-films");
             if (window.Current is BrowsePage films) { films.ToggleFilters(); await Task.Delay(500); Capture(window, output, "03b-films-filtres"); films.ToggleFilters(); }
+            // « Random » (point 19), beside « Favorites »: the page of a title of this page, nothing played; Back gives the grid again.
+            if (window.Current is BrowsePage randomPage)
+            {
+                var offered = randomPage.RandomOffered;
+                await randomPage.RandomForCheck();
+                var opened = await Until(() => window.Current is DetailPage, 10);
+                var title = (window.Current as DetailPage)?.Item.Name;
+                Check(offered && opened && randomPage.Items.Any(x => x.Name == title), "films : « Random » ouvre la fiche d’un titre de la page", title ?? "aucune fiche");
+                if (opened) { await Task.Delay(600); window.Back(); await Until(() => ReferenceEquals(window.Current, randomPage), 5); }
+            }
             // Left and come back to, as on Windows (PageMemory): the same page, scrolled where it was, not filled again from the start.
             if (window.Current is BrowsePage left && left.Content is ScrollViewer leftScroll)
             {

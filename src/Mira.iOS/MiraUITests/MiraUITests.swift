@@ -183,6 +183,14 @@ final class MiraUITests: XCTestCase {
         app.swipeDown()
         app.buttons["library.favorites"].tap()
         XCTAssertTrue(app.staticTexts["3 movies"].waitForExistence(timeout: 10), "Favorites does not keep only the 3 favorite films")
+        // « Random » (point 19): the title page of a film drawn among the page's, its favorites here.
+        let random = app.buttons["library.random"]
+        XCTAssertTrue(random.waitForExistence(timeout: 5) && random.isEnabled, "Movies has no Random button")
+        capture("07c-movies-random")
+        random.tap()
+        XCTAssertTrue(app.buttons["title.play"].waitForExistence(timeout: 10), "Random did not open a title page")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["3 movies"].waitForExistence(timeout: 10), "Back from Random did not lead to the favorite films")
 
         // Search: an episode found by its own name.
         app.buttons["tab.search"].tap()

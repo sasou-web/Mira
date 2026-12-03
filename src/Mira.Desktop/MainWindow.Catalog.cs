@@ -229,6 +229,28 @@ public partial class MainWindow
         System.Windows.Automation.AutomationProperties.SetName(FavoritesFilter, _catalog.Favorites ? L("Favoris seulement, activé", "Favorites only, on") : L("Favoris seulement", "Favorites only"));
         FavoritesFilter.ToolTip = _catalog.Favorites ? L("Afficher tous les titres", "Show all titles") : L("Afficher seulement tes favoris", "Show only your favorites");
     }
+    /// <summary>The title « Random » opened last, never drawn twice in a row (<see cref="RandomTitle.Pick"/>).</summary>
+    private string? _randomLast;
+    private bool _randomBusy;
+    /// <summary>« Random » (point 19): the page of a title drawn among this page's (its filters, library, favorites), nothing played.</summary>
+    private async void Random_Click(object sender, RoutedEventArgs e)
+    {
+        if (_randomBusy) return;
+        _randomBusy = true; RandomButton.IsEnabled = false;
+        try
+        {
+            var search = SearchBox.Text.Trim(); var types = RandomTitle.Types(_catalog.Asked(search));
+            List<MediaItem> drawn;
+            if (_demo) drawn = [.. (_demoItems ?? []).Where(x => types.Split(',').Contains(x.Type) && (!_catalog.Favorites || x.UserData.IsFavorite)).OrderBy(_ => Random.Shared.Next()).Take(RandomTitle.Drawn)];
+            else if (_client is { } client) drawn = await client.RandomAsync(types, _catalog.Parent, _catalog.View != "home" && _catalog.Favorites, CurrentQuery());
+            else return;
+            if (RandomTitle.Pick(drawn, _randomLast) is not { } pick) { SetNotice(L("Aucun titre à tirer sur cette page.", "No title to draw on this page.")); return; }
+            _randomLast = pick.Id;
+            await ShowDetailsAsync(pick);
+        }
+        catch (Exception ex) when (IsExpected(ex)) { SetNotice(Friendly(ex)); }
+        finally { _randomBusy = false; RandomButton.IsEnabled = _catalog.Items.Count > 0; }
+    }
     private async void ResetFilters_Click(object sender, RoutedEventArgs e) { ResetFilters(); await RefreshAsync(); }
     /// <summary>The genre, year, progress and library choices, folded behind « Filtrer » until asked for (a genre clicked opens them).</summary>
     private bool _filtersOpen;
@@ -444,6 +466,7 @@ public partial class MainWindow
         ResizePosters();
         var empty = grid && !found && !_catalog.Loading && _catalog.Items.Count == 0;
         if (empty) DescribeEmptyState(search);
+        RandomButton.IsEnabled = !_randomBusy && _catalog.Items.Count > 0;
         // A search that found nothing says so once, in the middle of the page: no « Résultats pour … » and « 0 titre » above it.
         if (empty && _catalog.View == "search" && search.Length > 0) GridHeader.Visibility = Visibility.Collapsed;
         if (empty && EmptyState.Visibility != Visibility.Visible) Motion.Reveal(EmptyState, Motion.Slow, 8); else if (!empty) EmptyState.Visibility = Visibility.Collapsed;

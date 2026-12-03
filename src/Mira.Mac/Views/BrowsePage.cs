@@ -56,7 +56,10 @@ public sealed partial class BrowsePage : Page
     private readonly Control _audioField;
     /// <summary>The libraries of this kind (Séries and Animes), when there are several: one at a time, or all of them.</summary>
     private List<LibrarySection> _libraries = [];
-    private readonly Button _favorites, _reset, _filtersToggle;
+    private readonly Button _favorites, _random, _reset, _filtersToggle;
+    /// <summary>The title « Random » opened last, never drawn twice in a row (<see cref="RandomTitle.Pick"/>).</summary>
+    private string? _randomLast;
+    private bool _randomBusy;
     private readonly Border _filters;
     /// <summary>The filters that narrow the list, as chips beside « Trier par » (removed by their ✕), as on Windows.</summary>
     private readonly StackPanel _active = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -122,6 +125,8 @@ public sealed partial class BrowsePage : Page
 
         _favorites = Ui.Action(L("Favoris", "Favorites"), "heart", "quiet", () => { _favoritesOnly = !_favoritesOnly; ShowTools(); _ = ReloadAsync(); });
         ToolTip.SetTip(_favorites, L("Afficher seulement tes favoris", "Show only your favorites"));
+        _random = Ui.Action(RandomTitle.Label, "dice", "quiet", () => _ = RandomAsync());
+        ToolTip.SetTip(_random, RandomTitle.Tip); _random.IsEnabled = false;
         _reset = Ui.Action(L("Réinitialiser", "Reset"), null, "quiet", Reset);
         _reset.VerticalAlignment = VerticalAlignment.Bottom;
         _filtersToggle = Ui.Action(L("Filtrer", "Filter"), "sliders", "quiet", ToggleFilters);
@@ -144,9 +149,9 @@ public sealed partial class BrowsePage : Page
             box.SelectionChanged += (_, _) => { if (!_filling) { ShowTools(); _ = ReloadAsync(); } };
         }
         var tools = new DockPanel { Margin = new Thickness(0, 0, 0, 18) };
-        DockPanel.SetDock(refresh, Dock.Right); DockPanel.SetDock(_favorites, Dock.Right);
-        _favorites.Margin = new Thickness(0, 0, 12, 0);
-        tools.Children.Add(refresh); tools.Children.Add(_favorites);
+        DockPanel.SetDock(refresh, Dock.Right); DockPanel.SetDock(_favorites, Dock.Right); DockPanel.SetDock(_random, Dock.Right);
+        _favorites.Margin = _random.Margin = new Thickness(0, 0, 12, 0);
+        tools.Children.Add(refresh); tools.Children.Add(_favorites); tools.Children.Add(_random);
         tools.Children.Add(Ui.Row(0, _filtersToggle, new TextBlock { Text = L("Trier par", "Sort by"), Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 10, 0) }, _sort, _active));
         Control Labelled(string label, ComboBox box)
         {
@@ -630,7 +635,29 @@ public sealed partial class BrowsePage : Page
     private static string GridKind => "grid" + CardGrid.Pixels;
     /// <summary>The cards' shapes shown while titles come: for the self-check.</summary>
     public int SkeletonCards => _grid.SkeletonCards;
-    private void Count() => _count.Text = _filtersCount.Text = _total == 0 ? "" : _items.Any(x => x.Shelf is not null || x.Type == "BoxSet") ? _shelving.CountLine : Lang.Count(_total, "titre", "titres", "title", "titles");
+    /// <summary>« Random » (point 19): the page of a title drawn among this page's (its filters, library, favorites), nothing played.</summary>
+    private async Task RandomAsync()
+    {
+        if (_randomBusy || Shell.Session is not { } session) return;
+        _randomBusy = true; _random.IsEnabled = false;
+        try
+        {
+            var drawn = await session.Client.RandomAsync(RandomTitle.Types(Asked((_search.Text ?? "").Trim())), Library, _favoritesOnly, Query);
+            if (!ReferenceEquals(session, Shell.Session)) return;
+            if (RandomTitle.Pick(drawn, _randomLast) is not { } pick) return;
+            _randomLast = pick.Id; Shell.Open(pick);
+        }
+        catch (Exception ex) when (Errors.Expected(ex)) { Shell.Notice(Errors.Friendly(ex), tone: NoticeTone.Error); }
+        finally { _randomBusy = false; _random.IsEnabled = _items.Count > 0; }
+    }
+    /// <summary>For the self-check: « Random » shown and usable, and its click.</summary>
+    public bool RandomOffered => _random.IsVisible && _random.IsEnabled && _random.IsEffectivelyVisible;
+    public Task RandomForCheck() => RandomAsync();
+    private void Count()
+    {
+        _random.IsEnabled = !_randomBusy && _items.Count > 0;
+        _count.Text = _filtersCount.Text = _total == 0 ? "" : _items.Any(x => x.Shelf is not null || x.Type == "BoxSet") ? _shelving.CountLine : Lang.Count(_total, "titre", "titres", "title", "titles");
+    }
     /// <summary>The people found, drawn again only when they change (their photos do not flash at each refresh).</summary>
     private void ShowPeople(List<MediaItem> people)
     {

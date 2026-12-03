@@ -64,7 +64,7 @@ public sealed class Icon : FrameworkElement
             var geometry = Shapes.GetValueOrDefault(Kind) ?? (solid is null ? Shapes["info"] : null);
             var filled = Kind is "play" or "pause";
             // Closed glyphs get a faint fill of their own ink: a little volume, as duotone icons have.
-            if (geometry is not null && Kind is "home" or "film" or "series" or "library" or "settings" or "heart" or "info" or "help" or "bookmark" or "phone" or "laptop" or "calendar")
+            if (geometry is not null && Kind is "home" or "film" or "series" or "library" or "settings" or "heart" or "info" or "help" or "bookmark" or "phone" or "laptop" or "calendar" or "dice")
             {
                 // Alpha in the brush avoids an offscreen opacity layer for these tiny glyphs.
                 if (Foreground is SolidColorBrush ink)

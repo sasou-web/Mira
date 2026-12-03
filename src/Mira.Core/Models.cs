@@ -225,14 +225,18 @@ public sealed record CatalogQuery(string? Genre = null, int? Year = null, bool? 
     /// too: titles of a same year Z → A); « Dernière lecture » of series sorts them by their last episode played, a series
     /// having no play date of its own (Jellyfin 10.9 to 12.4: without it, all of them come Z → A).
     /// </summary>
-    public string For(string types) =>
+    public string For(string types) => Narrowing(types) + Sorting(types);
+    /// <summary>What narrows the list (genre, person, studio, year, progress, picture, languages, rating), without its order.</summary>
+    public string Narrowing(string types) =>
         (string.IsNullOrWhiteSpace(Genre) ? "" : "&genres=" + Uri.EscapeDataString(Genre)) +
         (string.IsNullOrWhiteSpace(PersonId) ? "" : "&personIds=" + Uri.EscapeDataString(PersonId)) +
         (string.IsNullOrWhiteSpace(StudioId) ? "" : "&studioIds=" + Uri.EscapeDataString(StudioId)) +
         (Year is null ? "" : "&years=" + Year.Value) +
         (Played is null ? "" : "&isPlayed=" + Played.Value.ToString().ToLowerInvariant()) +
-        LibraryFilters.Parameters(Quality, Audio, Subtitles, MinRating) +
-        (Sort switch
+        LibraryFilters.Parameters(Quality, Audio, Subtitles, MinRating);
+    /// <summary>The order of « Sort by » (never a random one: « Random » is a request of its own, <see cref="RandomTitle"/>).</summary>
+    public string Sorting(string types) =>
+        Sort switch
         {
             "title" => "&sortBy=SortName&sortOrder=Ascending",
             "year" => "&sortBy=ProductionYear,SortName&sortOrder=Descending,Ascending",
@@ -242,7 +246,7 @@ public sealed record CatalogQuery(string? Genre = null, int? Year = null, bool? 
             // A saga's titles in the order they came out.
             "saga" => "&sortBy=ProductionYear,PremiereDate,SortName&sortOrder=Ascending",
             _ => "&sortBy=DateCreated,SortName&sortOrder=Descending,Ascending"
-        });
+        };
 }
 public sealed record LibrarySection(string Id, string Name, string? CollectionType)
 {

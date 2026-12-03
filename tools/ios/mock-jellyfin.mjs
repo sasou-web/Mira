@@ -586,6 +586,13 @@ const server = http.createServer(async (req, res) => {
     const years = [...new Set(everything.filter((x) => kinds.includes(x.Type)).map((x) => x.ProductionYear))].sort((a, b) => b - a);
     return send(res, 200, list(years.map((year) => ({ Id: String(year), Name: String(year), Type: 'Year' }))));
   }
+  // « Random » (sortBy=Random): titles of the grid's kinds and favorites, in a random order, as Jellyfin draws them.
+  if (path === '/Items' && q.get('sortBy') === 'Random') {
+    const kinds = (q.get('includeItemTypes') ?? '').split(',');
+    const found = everything.filter((x) => kinds.includes(x.Type) && (q.get('isFavorite') !== 'true' || x.UserData?.IsFavorite))
+      .map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+    return send(res, 200, { Items: found.slice(0, Number(q.get('limit') ?? 2)), TotalRecordCount: found.length });
+  }
   // A library's grid (startIndex) and Search (searchTerm): filtered, sorted and cut as Jellyfin does.
   if (path === '/Items' && (q.has('startIndex') || q.has('searchTerm'))) {
     const kinds = (q.get('includeItemTypes') ?? '').split(',');

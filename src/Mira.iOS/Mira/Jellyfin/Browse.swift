@@ -107,6 +107,30 @@ struct Library: Sendable, Hashable, Identifiable {
     let kind: String
 }
 
+/// « Random » (point 19, mock-up A, 2026-12-02), as Core's RandomTitle: the page of a title drawn among the grid's
+/// (its filters, library, favorites), nothing played. Jellyfin draws two (`sortBy=Random`, checked on 12.1 with a genre
+/// and Favorites), and the one not opened last time is taken; never a collection's card.
+enum RandomTitle {
+    static let drawn = 2
+
+    /// The grid's request in Jellyfin's random order, without collections, its search or its sort.
+    static func parameters(_ query: BrowseQuery) -> [String: String?] {
+        var asked = query.parameters
+        let kinds = query.types.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0 != "BoxSet" }
+        asked["includeItemTypes"] = kinds.isEmpty ? "Movie,Series" : kinds.joined(separator: ",")
+        asked["sortBy"] = "Random"
+        asked["sortOrder"] = nil
+        asked["searchTerm"] = nil
+        return asked
+    }
+
+    /// The first drawn that is not the last one opened (else the only one), never a collection.
+    static func pick(_ drawn: [Item], last: String?) -> Item? {
+        let titles = drawn.filter { $0.type != "BoxSet" }
+        return titles.first { $0.id.caseInsensitiveCompare(last ?? "") != .orderedSame } ?? titles.first
+    }
+}
+
 extension JellyfinClient {
     /// One page of titles, with how many there are in all.
     func browse(_ query: BrowseQuery, start: Int, limit: Int = 60) async throws -> ItemList {
@@ -114,6 +138,14 @@ extension JellyfinClient {
             "userId": userId, "startIndex": String(start), "limit": String(limit), "enableTotalRecordCount": "true",
             "fields": "ChildCount,RecursiveItemCount", "enableImageTypes": "Primary,Backdrop,Thumb,Logo", "imageTypeLimit": "1",
         ]) { $1 })
+    }
+
+    /// « Random »: two titles of the grid drawn by Jellyfin (RandomTitle).
+    func random(_ query: BrowseQuery) async throws -> [Item] {
+        let list: ItemList = try await get("Items", RandomTitle.parameters(query).merging([
+            "userId": userId, "limit": String(RandomTitle.drawn), "enableImageTypes": "Primary,Backdrop,Thumb,Logo", "imageTypeLimit": "1",
+        ]) { $1 })
+        return list.items ?? []
     }
 
     /// The account's libraries of films (« movies ») and series (« tvshows »).

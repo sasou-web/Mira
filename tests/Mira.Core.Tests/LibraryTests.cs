@@ -558,6 +558,29 @@ internal static class LibraryTests
             Assert((await client.CollectionsAsync(30)).Count == 30 && asked.Count == 1 && asked[0].Contains("limit=30"), "Home's row: " + string.Join(" | ", asked));
             Assert(await client.CreateCollectionAsync("Nouvelle", []) == "made", "A free name");
         });
+        await Test("Au hasard : deux titres tirés par Jellyfin avec les filtres de la grille, jamais une collection ni deux fois de suite le même, jamais dans le cache", async () =>
+        {
+            MediaItem T(string id, string type = "Movie") => new() { Id = id, Name = id, Type = type };
+            Assert(RandomTitle.Pick([T("a"), T("b")], "a")?.Id == "b" && RandomTitle.Pick([T("a"), T("b")], "b")?.Id == "a" && RandomTitle.Pick([T("a"), T("b")], null)?.Id == "a", "Not the last one opened");
+            Assert(RandomTitle.Pick([T("a")], "a")?.Id == "a" && RandomTitle.Pick([], "a") is null, "A page of one title opens it again; an empty draw opens nothing");
+            Assert(RandomTitle.Pick([T("box", "BoxSet"), T("a")], null)?.Id == "a" && RandomTitle.Pick([T("box", "BoxSet")], null) is null, "Never a collection");
+            Assert(RandomTitle.Types("Movie,Series,BoxSet") == "Movie,Series" && RandomTitle.Types("BoxSet") == "Movie,Series" && RandomTitle.Types("Series") == "Series", "Types without collections");
+            var query = new CatalogQuery { Genre = "Animation", Sort = "rating", PersonId = "p 1" };
+            var url = RandomTitle.Request("user-1", "Movie,Series,BoxSet", "lib-1", true, query);
+            Assert(url.Contains("includeItemTypes=Movie,Series&") && url.Contains("&limit=2&") && url.Contains("&genres=Animation") && url.Contains("&personIds=p%201") && url.Contains("&parentId=lib-1")
+                && url.Contains("&isFavorite=true") && url.Contains("&collapseBoxSetItems=false") && url.EndsWith("&sortBy=Random") && url.Split("sortBy=").Length == 2 && !url.Contains("sortOrder"), url);
+            Assert(!query.For("Movie").Contains("Random") && !query.CacheKey.Contains("Random", StringComparison.OrdinalIgnoreCase) && new CatalogQuery { Sort = "random" }.For("Movie").Contains("sortBy=DateCreated"), "Never a sort of « Sort by » nor in the page cache");
+            Assert(query.For("Movie") == query.Narrowing("Movie") + query.Sorting("Movie"), "The grid's request unchanged");
+            string? sent = null;
+            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request =>
+            {
+                sent = request.RequestUri!.PathAndQuery;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"Items\":[{\"Id\":\"x\",\"Name\":\"X\",\"Type\":\"Movie\"},{\"Id\":\"y\",\"Name\":\"Y\",\"Type\":\"Series\"}],\"TotalRecordCount\":9}", System.Text.Encoding.UTF8, "application/json") });
+            }));
+            var drawn = await client.RandomAsync("Movie", null, false, null);
+            Assert(drawn.Select(x => x.Id).SequenceEqual(["x", "y"]) && sent!.StartsWith("/Items?userId=user-1&recursive=true&includeItemTypes=Movie&limit=2") && sent.EndsWith("&collapseBoxSetItems=false&sortBy=Random"), sent ?? "");
+            Assert(RandomTitle.Label == "Au hasard", "French");
+        });
         await Test("Recherches récentes : la plus récente d'abord, sans doublon de casse, huit au plus, gardées dans le cache du compte au-delà de 30 jours", () =>
         {
             var list = RecentSearches.Add([], "  Dune ");

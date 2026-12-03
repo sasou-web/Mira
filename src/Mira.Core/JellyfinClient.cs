@@ -159,6 +159,12 @@ public sealed partial class JellyfinClient : IDisposable
         }
         return result;
     }
+    /// <summary>
+    /// « Random » (<see cref="RandomTitle"/>): two titles drawn by Jellyfin among those of the grid's request (its types,
+    /// library, Favorites, genre, person, studio and filters), never a collection's card; nothing kept in the page cache.
+    /// </summary>
+    public async Task<List<MediaItem>> RandomAsync(string types, string? parentId, bool favorites, CatalogQuery? filters, CancellationToken ct = default) =>
+        (await GetAsync<ItemsResult>(RandomTitle.Request(Connection.UserId, types, parentId, favorites, filters), ct)).Items;
     private Task<ItemsResult> BrowsePageAsync(string types, string? parentId, string? search, int start, bool favorites, CatalogQuery? filters, int limit, bool everyTitle, CancellationToken ct) =>
         GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&recursive=true&includeItemTypes={types}&limit={limit}&startIndex={start}" +
             "&fields=Overview,Genres,ChildCount,RecursiveItemCount&enableImages=true" + (filters ?? new CatalogQuery()).For(types) +
