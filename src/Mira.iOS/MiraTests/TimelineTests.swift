@@ -23,6 +23,13 @@ struct TimelineTests {
         #expect(Timeline.skippable(segments, at: 1350) == nil)
     }
 
+    @Test("Chapitres : la liste seulement quand un chapitre a un vrai nom")
+    func namedChapters() {
+        for title in ["Chapter 3", "Chapitre 03", "chapter 12", "3", "00:12:30.000", "Ch. 2", "  "] { #expect(Timeline.isNumbered(title), "\(title)") }
+        #expect(Timeline.isNumbered(nil))
+        for title in ["Opening", "Part A", "Chapter 3: The Return", "Épilogue", "Ending 2"] { #expect(!Timeline.isNumbered(title), "\(title)") }
+    }
+
     @Test("Intro et récap passés d'eux-mêmes, une fois")
     func skipsItself() {
         var skipped: Set<Passage> = []

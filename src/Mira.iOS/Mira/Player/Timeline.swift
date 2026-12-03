@@ -55,6 +55,14 @@ enum Timeline {
         return String(localized: "\(name) · until \(until)")
     }
 
+    /// A chapter without a real name: none, or its number only (« Chapter 3 », « 3 », « 00:12:30.000 »), as
+    /// PlaybackMarkers.IsNumbered.
+    static func isNumbered(_ title: String?) -> Bool {
+        let text = (title ?? "").trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return true }
+        return text.range(of: #"^(?:(?:chapter|chapitre|chap\.?|ch\.?)\s*)?[\d:.]+$"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     /// The passage that can be skipped at this point (until its last second), if any.
     static func skippable(_ passages: [Passage], at: Double) -> Passage? {
         passages.first { skippableKinds.contains($0.type) && at >= $0.start && at < $0.end - 1 }

@@ -213,6 +213,12 @@ public static class PlaybackMarkers
         }
         return null;
     }
+    /// <summary>
+    /// A chapter without a real name: none, or its number only (« Chapter 3 », « Chapitre 03 », « 3 », « 00:12:30.000 »),
+    /// the name a tool gives when the file has none. No reason to offer the chapter list.
+    /// </summary>
+    public static bool IsNumbered(string? title) =>
+        string.IsNullOrWhiteSpace(title) || Regex.IsMatch(title.Trim(), @"^(?:(?:chapter|chapitre|chap\.?|ch\.?)\s*)?[\d:.]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     private static SkipKind? Parse(string? type) => type switch
     {
         "Intro" => SkipKind.Intro,

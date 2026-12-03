@@ -1056,6 +1056,15 @@ internal static class PlayerTests
             return Task.CompletedTask;
         });
 
+        await Test("Chapitres : la liste seulement quand un chapitre a un vrai nom", () =>
+        {
+            foreach (var title in new[] { "Chapter 3", "Chapitre 03", "chapter 12", "3", "00:12:30.000", "Ch. 2", "  ", null })
+                Assert(PlaybackMarkers.IsNumbered(title), $"« {title} »: a number");
+            foreach (var title in new[] { "Opening", "Part A", "Chapter 3: The Return", "Épilogue", "Ending 2" })
+                Assert(!PlaybackMarkers.IsNumbered(title), $"« {title} »: a name");
+            return Task.CompletedTask;
+        });
+
         await Test("Chapitres : Page suivante et Page précédente vont au début du chapitre suivant, du chapitre en cours ou du précédent", () =>
         {
             List<ChapterMark> marks = [new(0, "Opening"), new(90, "Part A"), new(700, "Part B"), new(1300, "Ending")];

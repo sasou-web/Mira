@@ -242,6 +242,25 @@ private struct MoreMenu: View {
                 if let status = Self.sleepName(model.sleep) { Text(verbatim: status) }
                 Image(systemName: model.sleep == nil ? "moon.zzz" : "moon.zzz.fill")
             }
+            // The chapters, when the file names them (maquette 3 D, I1, 2026-12-03): the one playing checked, a tap goes there.
+            if model.hasNamedChapters {
+                Menu {
+                    let current = model.chapterIndex(at: model.time)
+                    ForEach(Array(model.chapters.enumerated()), id: \.offset) { index, chapter in
+                        Button {
+                            model.actions?.seek(to: chapter.start)
+                        } label: {
+                            let name = chapter.name ?? String(localized: "Chapter \(index + 1)")
+                            if index == current { Label(name, systemImage: "checkmark") } else { Text(verbatim: name) }
+                            Text(verbatim: PlayerModel.clock(chapter.start))
+                        }
+                    }
+                } label: {
+                    Text("Chapters")
+                    if let chapter = model.chapter(at: model.time) { Text(verbatim: chapter) }
+                    Image(systemName: "list.bullet")
+                }
+            }
             Button {
                 model.actions?.pictureInPicture()
             } label: {
@@ -263,7 +282,7 @@ private struct MoreMenu: View {
             ToolIcon(symbol: "gearshape.fill")
         }
         .menuOrder(.fixed)
-        .accessibilityLabel(Text("Quality and sleep timer"))
+        .accessibilityLabel(Text("Player options"))
         .accessibilityIdentifier("player.more")
     }
 

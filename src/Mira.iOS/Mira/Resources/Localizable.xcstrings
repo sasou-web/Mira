@@ -1045,6 +1045,26 @@
         }
       }
     },
+    "Chapter %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapitre %lld"
+          }
+        }
+      }
+    },
+    "Chapters": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapitres"
+          }
+        }
+      }
+    },
     "Check the spelling, or try another word of the title.": {
       "localizations": {
         "fr": {
@@ -1559,6 +1579,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mise sur l’iPhone… %@"
+          }
+        }
+      }
+    },
+    "Player options": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Options du lecteur"
           }
         }
       }
@@ -4799,16 +4829,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Audio et sous-titres"
-          }
-        }
-      }
-    },
-    "Quality and sleep timer": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qualité et minuterie"
           }
         }
       }
