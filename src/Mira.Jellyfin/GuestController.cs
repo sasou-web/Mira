@@ -82,6 +82,13 @@ public sealed partial class GuestController : ControllerBase
         {
             // « Ta party »: one link for everyone, a guest of its own for each device that opens it.
             var (opening, mine, party) = Plugin.Invites.OpenParty(body.Party, device, ClientAddress());
+            // Its host deleted from Jellyfin meanwhile: the party is over, as a link made again.
+            if (party is not null && Plugin.Invites.Key is { } hostKey && await GuestAccounts.GoneAsync(client, Roots(), hostKey, party.HostId, cancellationToken).ConfigureAwait(false))
+            {
+                Plugin.Invites.HostGone(party.HostId);
+                opening = GuestInvites.Opening.Unknown;
+            }
+
             switch (opening)
             {
                 case GuestInvites.Opening.TooMany:

@@ -354,6 +354,60 @@ public sealed partial class GuestInvites
         }
     }
 
+    /// <summary>
+    /// The account of a host deleted from Jellyfin: their party link and the links they made stop, and the guests' accounts
+    /// go (a party link answered « host: … » for a host gone, seen on the Dell, 2026-12-03). True when anything went.
+    /// </summary>
+    public bool HostGone(string hostId) => HostsGone(x => SameId(x, hostId));
+
+    /// <summary>
+    /// Every host that is no longer among Jellyfin's accounts (<paramref name="accounts"/>, all of them): gone as by
+    /// <see cref="HostGone"/>. Nothing goes when the list is empty (Jellyfin's accounts unread). How many hosts went.
+    /// </summary>
+    public int HostsGone(IEnumerable<string> accounts)
+    {
+        var known = accounts.Where(GuestRoutes.IsId).Select(x => x.Replace("-", "", StringComparison.Ordinal)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (known.Count == 0)
+        {
+            return 0;
+        }
+
+        var gone = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HostsGone(x =>
+        {
+            var missing = GuestRoutes.IsId(x) && !known.Contains(x.Replace("-", "", StringComparison.Ordinal));
+            if (missing)
+            {
+                gone.Add(x.Replace("-", "", StringComparison.Ordinal));
+            }
+
+            return missing;
+        });
+        return gone.Count;
+    }
+
+    private bool HostsGone(Func<string, bool> gone)
+    {
+        lock (_gate)
+        {
+            var parties = _store.Parties.RemoveAll(x => gone(x.HostId));
+            var guests = _store.Invites.Where(x => gone(x.HostId)).ToList();
+            foreach (var guest in guests)
+            {
+                _store.Invites.Remove(guest);
+                _store.Gone.Add(guest.UserId);
+            }
+
+            if (parties + guests.Count == 0)
+            {
+                return false;
+            }
+
+            Save();
+            return true;
+        }
+    }
+
     /// <summary>The party of a code; null for any other code.</summary>
     public GuestParty? Party(string? code)
     {

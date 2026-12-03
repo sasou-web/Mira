@@ -385,6 +385,16 @@ internal static class GuestTests
             Assert(again.Code != party.Code && invites.Party(party.Code) is null && invites.ByToken("token-a") is null && invites.Guests(again.Code).Count == 0, "Old link and guests gone");
             Assert(invites.Sweep().Count == GuestInvites.MaxPartyGuests + 3 && invites.Sweep().Contains(Item), "Their accounts to delete");
             Assert(invites.PartyOf("host-id", "ogsas-renamed") is { HostName: "ogsas-renamed" } p && p.Code == again.Code, "A host renamed keeps the link");
+
+            // A host deleted from Jellyfin: their party and the guests it let in go; nothing goes when the accounts are unread.
+            var hosts = new GuestInvites(Path.Combine(run.Root, "party-gone", "Mira.invites.json"), () => now);
+            string alex = Guid.NewGuid().ToString("N"), sam = Guid.NewGuid().ToString("N"), guest = Guid.NewGuid().ToString("N");
+            var alexParty = hosts.PartyOf(alex, "Alex"); var samParty = hosts.PartyOf(sam, "Sam");
+            hosts.Add("Léa", guest, alex, "Alex", alexParty.Code, "device-a");
+            Assert(hosts.HostsGone([]) == 0 && hosts.Party(alexParty.Code) is not null, "Accounts unread: nothing goes");
+            Assert(hosts.HostsGone([Guid.Parse(sam).ToString(), Guid.NewGuid().ToString("N")]) == 1 && hosts.Party(alexParty.Code) is null && hosts.Party(samParty.Code) is not null, "The host gone: their party only");
+            Assert(hosts.Guests(alexParty.Code).Count == 0 && hosts.Sweep().Contains(guest), "Their guests' accounts to delete");
+            Assert(hosts.HostGone(sam) && hosts.Party(samParty.Code) is null && !hosts.HostGone(sam), "One host, once");
             return Task.CompletedTask;
         });
 
