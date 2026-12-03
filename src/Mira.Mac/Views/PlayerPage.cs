@@ -899,7 +899,11 @@ public sealed partial class PlayerPage : UserControl
             var title = MenuHeading(L("Qualité", "Quality")); title.Margin = new Thickness(0); heading.Children.Add(title);
             menu.Children.Add(heading); menu.Children.AddRange(QualityChoices(stream));
         }
-        var sleepHeading = MenuHeading(L("Minuterie", "Sleep timer")); sleepHeading.Margin = new Thickness(12, 16, 12, 8);
+        // The minutes alone on the chips, « min » beside the heading as Quality's « Mb/s » (as on Windows).
+        var sleepHeading = new DockPanel { Margin = new Thickness(12, 16, 12, 8) };
+        var minutes = new TextBlock { Text = "min", FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint };
+        DockPanel.SetDock(minutes, Dock.Right); sleepHeading.Children.Add(minutes);
+        var sleepTitle = MenuHeading(L("Minuterie", "Sleep timer")); sleepTitle.Margin = new Thickness(0); sleepHeading.Children.Add(sleepTitle);
         menu.Children.Add(sleepHeading);
         void Sleep(int? minutes)
         {
@@ -908,7 +912,7 @@ public sealed partial class PlayerPage : UserControl
             if (_sleep.AtEnd && _skips.Counting) { _skipText.Text = _skips.Cancel(); _skipCancel.IsVisible = false; }
         }
         var sleeps = new List<(string, string, bool, Action)> { (L("Non", "Off"), L("Pas de minuterie", "No sleep timer"), _sleep.Chosen is null, () => Sleep(null)) };
-        sleeps.AddRange(SleepTimer.Choices.Select(m => (SleepTimer.Duration(m), L("Pause dans ", "Pause in ") + SleepTimer.Duration(m), _sleep.Chosen == m, (Action)(() => Sleep(m)))));
+        sleeps.AddRange(SleepTimer.Choices.Select(m => (SleepTimer.Chip(m), L("Pause dans ", "Pause in ") + SleepTimer.Duration(m), _sleep.Chosen == m, (Action)(() => Sleep(m)))));
         if (_session.Item?.Type == "Episode") sleeps.Add((L("Fin", "End"), L("Arrêter à la fin de l’épisode", "Stop at the end of the episode"), _sleep.AtEnd, () => Sleep(0)));
         menu.Children.Add(Chips(sleeps, 0, "sleep"));
         if (_sleep.Status(DateTimeOffset.Now) is { } status) menu.Children.Add(MenuNote(status));

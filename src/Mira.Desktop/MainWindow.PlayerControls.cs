@@ -639,12 +639,16 @@ public partial class MainWindow
         if (_mpv is not { } mpv) return "—";
         return PictureColours.Line(PictureColours.Source(mpv.Get), PictureColours.HdrOut(mpv.Get));
     }
-    /// <summary>« Minuterie »: off, 15 min, 30 min, 1 h, or the end of an episode (<see cref="SleepTimer"/>).</summary>
+    /// <summary>
+    /// « Minuterie »: off, 15 to 120 minutes, or the end of an episode (<see cref="SleepTimer"/>). The minutes alone on the
+    /// chips, « min » beside the heading as Quality's « Mb/s »: « 1 hr 30 min » and « End » did not fit in the row (seen on
+    /// the Dell, 2026-12-03).
+    /// </summary>
     private void BuildSleepChoices()
     {
         SleepList.Children.Clear();
         var choices = new List<(int? Minutes, string Label, string Name)> { (null, L("Non", "Off"), L("Pas de minuterie", "No sleep timer")) };
-        choices.AddRange(SleepTimer.Choices.Select(m => ((int?)m, SleepTimer.Duration(m), L("Pause dans ", "Pause in ") + SleepTimer.Duration(m))));
+        choices.AddRange(SleepTimer.Choices.Select(m => ((int?)m, SleepTimer.Chip(m), L("Pause dans ", "Pause in ") + SleepTimer.Duration(m))));
         if (_session.Item?.Type == "Episode") choices.Add((0, L("Fin", "End"), L("Arrêter à la fin de l’épisode", "Stop at the end of the episode")));
         foreach (var (minutes, label, name) in choices)
         {
