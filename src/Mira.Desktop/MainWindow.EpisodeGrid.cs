@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Mira.Core;
@@ -98,16 +99,15 @@ public partial class MainWindow
         // Play: always on the one to watch, white as the page's Resume; on the others, dark, under the pointer or the keyboard.
         var play = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(23), Background = isNext ? Palette.Get("Text") : Brush("#80000000"), Child = new Icon { Kind = "play", Width = 20, Height = 20, Foreground = isNext ? Palette.Get("OnAccent") : Brushes.White, Margin = new Thickness(3, 0, 0, 0) }, Visibility = isNext ? Visibility.Visible : Visibility.Hidden };
         picture.Children.Add(play);
-        if (isNext)
+        // « UP NEXT », then « YOUR SEARCH » on the episode a search found (point 10, mock-up B): white tags side by side.
+        if (EpisodeTiles.Tags(isNext, wanted) is { Count: > 0 } tags)
         {
-            picture.Children.Add(new Border
-            {
-                CornerRadius = Palette.Small, Background = Palette.Get("Text"), Padding = new Thickness(9, 3, 9, 3), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 10, 0, 0),
-                Child = new TextBlock { Text = EpisodeTiles.UpNext, FontSize = 11, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("OnAccent") }
-            });
+            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 10, 0, 0) };
+            foreach (var tag in tags) row.Children.Add(TileTagView(tag, row.Children.Count > 0));
+            picture.Children.Add(row);
         }
         // The poster's light ring, under the pointer or the keyboard, the one to watch included: no frame of its own, so the two never look alike.
-        Hover(button, picture, zoom, play, isNext);
+        var quiet = Hover(button, picture, zoom, play, isNext);
         root.Children.Add(picture);
         var title = new TextBlock { FontSize = 14.5, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 11, 0, 0) };
         if (EpisodeTiles.Number(episode) is { Length: > 0 } number) title.Inlines.Add(new Run(number + "  ") { FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Muted") });
@@ -123,22 +123,44 @@ public partial class MainWindow
         button.Content = root;
         var keptText = CopyState(episode.Id) is { } copy ? ", " + copy.ToLowerInvariant() : "";
         AutomationProperties.SetName(button, L($"Épisode {episode.IndexNumber?.ToString() ?? ""} : {episode.Name}, {episode.DurationLabel}{(episode.UserData.Played ? ", vu" : isNext ? ", à suivre" : "")}{keptText}",
-            $"Episode {episode.IndexNumber?.ToString() ?? ""}: {episode.Name}, {episode.DurationLabel}{(episode.UserData.Played ? ", watched" : isNext ? ", up next" : "")}{keptText}"));
+            $"Episode {episode.IndexNumber?.ToString() ?? ""}: {episode.Name}, {episode.DurationLabel}{(episode.UserData.Played ? ", watched" : isNext ? ", up next" : "")}{keptText}") + (wanted ? EpisodeTiles.FoundSaid : ""));
         button.Click += async (_, _) => await PlayAsync(episode, chosen: true);
         button.ContextMenu = EpisodeMenu(episode);
         if (_images is not null && !hidden) _ = LoadEpisodeImageAsync(image, episode, ImageCache.EpisodeTileWidth);
-        // The episode found by a search comes into view the first time its season shows.
+        // The episode found by a search comes into view the first time its season shows, and takes the keyboard from
+        // « Resume » (Enter plays the one searched for) unless it went elsewhere meanwhile; the tile is not lit for that.
         if (wanted && !_detailEpisodeShown)
         {
-            _detailEpisodeShown = true;
-            _ = Dispatcher.BeginInvoke(() => button.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
+            _detailEpisodeShown = true; var version = _detailVersion;
+            _ = Dispatcher.BeginInvoke(() =>
+            {
+                if (version != _detailVersion || !button.IsVisible) return;
+                button.BringIntoView();
+                if (Keyboard.FocusedElement is not IInputElement focused || ReferenceEquals(focused, DetailPlay) || !DetailOverlay.IsKeyboardFocusWithin) { quiet(true); button.Focus(); quiet(false); }
+            }, System.Windows.Threading.DispatcherPriority.Loaded);
         }
         return Tile(button, picture);
     }
 
-    /// <summary>A tile under the pointer or the keyboard: its picture zooms gently, the poster's ring lights, its play button shows (always on the one to watch).</summary>
-    private void Hover(Button button, Grid picture, ScaleTransform zoom, Border play, bool always)
+    /// <summary>A white tag on a tile's picture: « UP NEXT », or « YOUR SEARCH » after a magnifier (its left inset 1 px less, so the glass does not float).</summary>
+    private static Border TileTagView(TileTag tag, bool after)
     {
+        var words = new TextBlock { Text = EpisodeTiles.Text(tag), FontSize = 11, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("OnAccent"), VerticalAlignment = VerticalAlignment.Center };
+        var border = new Border { CornerRadius = Palette.Small, Background = Palette.Get("Text"), Padding = new Thickness(tag == TileTag.Found ? 8 : 9, 3, 9, 3), Margin = new Thickness(after ? 6 : 0, 0, 0, 0), Child = words };
+        if (tag == TileTag.Found)
+        {
+            var line = new StackPanel { Orientation = Orientation.Horizontal };
+            line.Children.Add(new Icon { Kind = "search-tag", Width = 11, Height = 11, Foreground = Palette.Get("OnAccent"), Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center });
+            line.Children.Add(words); border.Child = line;
+        }
+        return border;
+    }
+
+    /// <summary>A tile under the pointer or the keyboard: its picture zooms gently, the poster's ring lights, its play button shows (always on the one to watch).</summary>
+    /// <returns>Set while the page itself puts the keyboard on the tile (the episode found by a search): it stays unlit.</returns>
+    private Action<bool> Hover(Button button, Grid picture, ScaleTransform zoom, Border play, bool always)
+    {
+        var quiet = false;
         var ring = new Border { BorderBrush = HoverRing, BorderThickness = new Thickness(2), CornerRadius = Palette.Control, IsHitTestVisible = false, Opacity = 0 };
         picture.Children.Add(ring);
         var lifted = false;
@@ -163,7 +185,10 @@ public partial class MainWindow
         button.MouseEnter += (_, _) => { if (!PageScrolling) Lift(true); };
         button.MouseMove += (_, _) => { if (!lifted && !PageScrolling) Lift(true); };
         button.MouseLeave += (_, _) => { if (!button.IsKeyboardFocused) Lift(false); };
-        button.GotKeyboardFocus += (_, _) => Lift(true); button.LostKeyboardFocus += (_, _) => { if (!button.IsMouseOver) Lift(false); };
+        // The keyboard lights it only when its ring is in use, as the posters (MediaCard, PersonCard): never the page's own doing.
+        button.GotKeyboardFocus += (_, _) => { if (!quiet && InputManager.Current.MostRecentInputDevice is KeyboardDevice && Accessible.GetFocusRingShown(button)) Lift(true); };
+        button.LostKeyboardFocus += (_, _) => { if (!button.IsMouseOver) Lift(false); };
+        return on => quiet = on;
     }
 
     // An episode the library lacks: no picture to play, its name and its day (the next to come out, or one of an opened run).

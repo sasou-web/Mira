@@ -749,6 +749,12 @@ public static class SelfCheck
                     window.Open(found);
                     var foundShown = await Until(() => window.Current is DetailPage { TilesShown: > 0 } page && !ReferenceEquals(page, riverPage) && page.Scroll.Offset.Y > 100, 15);
                     Check(foundShown, "épisode trouvé par la recherche : sa tuile vient à l’écran", $"défilement {(window.Current as DetailPage)?.Scroll.Offset.Y:0}");
+                    // Its tile tagged « TA RECHERCHE » (point 10, mock-up B), the only one, and the keyboard on it instead of « Resume ».
+                    await Task.Delay(300);
+                    var tagged = (window.Current as DetailPage)?.GetVisualDescendants().OfType<TextBlock>().Where(x => x.Text == EpisodeTiles.Found).ToList() ?? [];
+                    var focused = window.FocusManager?.GetFocusedElement() as Control;
+                    var onTile = tagged.Count == 1 && focused is Button && tagged[0].GetVisualAncestors().Contains(focused);
+                    Check(onTile, "épisode trouvé par la recherche : sa tuile porte « TA RECHERCHE » et a le clavier", $"{tagged.Count} étiquette(s), clavier sur {focused?.GetType().Name ?? "rien"}");
                     Capture(window, output, "06i-series-found-episode");
                 }
             }

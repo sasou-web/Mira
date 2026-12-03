@@ -1740,6 +1740,13 @@ internal static class LibraryTests
             Assert(EpisodeShelf.Heading([alone]) == "É4 · Kizumonogatari -Koyomi Vamp-" && !EpisodeShelf.Opens([alone]), "A single missing episode: its name on the tile, nothing to open (the same episode twice otherwise)");
             Assert(EpisodeShelf.Heading([Virtual(3, -9), Virtual(4, -2)]) == "É3–4" && EpisodeShelf.Opens([Virtual(3, -9), Virtual(4, -2)]) && EpisodeShelf.Heading([Virtual(5, -2)]) == "É5", "A run opens; an unnamed episode keeps its code");
             Assert(EpisodeTiles.UpNext == "À SUIVRE", "Up next");
+            Assert(EpisodeTiles.Tags(false, false).Count == 0, "No tag on an episode neither up next nor found");
+            Assert(EpisodeTiles.Tags(true, false).SequenceEqual([TileTag.UpNext]), "Up next alone");
+            Assert(EpisodeTiles.Tags(false, true).SequenceEqual([TileTag.Found]), "Found alone");
+            Assert(EpisodeTiles.Tags(true, true).SequenceEqual([TileTag.UpNext, TileTag.Found]), "Both, up next first");
+            Assert(EpisodeTiles.Text(TileTag.Found) == "TA RECHERCHE" && EpisodeTiles.FoundSaid == ", trouvé par ta recherche", "Found in French");
+            try { Lang.Use("en", System.Globalization.CultureInfo.GetCultureInfo("en-US")); Assert(EpisodeTiles.Text(TileTag.Found) == "YOUR SEARCH" && EpisodeTiles.Text(TileTag.UpNext) == "UP NEXT" && EpisodeTiles.FoundSaid == ", found by your search", "Found in English"); }
+            finally { Lang.Use("fr", french); }
             return Task.CompletedTask;
         });
         await Test("Pastilles des saisons : la pastille choisie s'ouvre en douceur, le numéro puis le nom, la rangée se replie (Windows et Mac)", () =>

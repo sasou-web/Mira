@@ -1306,13 +1306,13 @@ public sealed partial class DetailPage : Page
         // Play: always on the one to watch, white as the page's Lecture; on the others, dark, under the pointer.
         var play = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(23), Background = isNext ? Ui.Ink : Ui.SheetScrim, Child = new Icon("play", 20) { Foreground = isNext ? Ui.OnAccent : Brushes.White, Margin = new Thickness(3, 0, 0, 0) }, Opacity = isNext ? 1 : 0, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         still.Children.Add(play);
-        if (isNext)
+        // « UP NEXT », then « YOUR SEARCH » on the episode a search found (point 10, mock-up B), as on Windows.
+        var found = _found?.Id == episode.Id;
+        if (EpisodeTiles.Tags(isNext, found) is { Count: > 0 } tags)
         {
-            still.Children.Add(new Border
-            {
-                CornerRadius = Ui.RadiusSmall, Background = Ui.Ink, Padding = new Thickness(9, 3), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 10, 0, 0),
-                Child = new TextBlock { Text = EpisodeTiles.UpNext, FontSize = 11, FontWeight = FontWeight.ExtraBold, Foreground = Ui.OnAccent }
-            });
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 10, 0, 0) };
+            foreach (var tag in tags) row.Children.Add(TileTagView(tag));
+            still.Children.Add(row);
         }
         // The posters' light ring under the pointer (Cards.Hover), the one to watch included: no frame of its own, so the two never look alike.
         var ring = Cards.Ring(10);
@@ -1332,19 +1332,26 @@ public sealed partial class DetailPage : Page
         Cards.Hover(button, ring, [image], up => { if (!isNext) play.Opacity = up ? 1 : 0; });
         button.Click += (_, _) => _ = Shell.PlayAsync(episode);
         Ui.MenuOn(button, () => Shell.EpisodeMenu(episode));
-        Avalonia.Automation.AutomationProperties.SetName(button, $"{L("Épisode", "Episode")} {episode.IndexNumber}, {episode.Name}, {episode.DurationLabel}{(episode.UserData.Played ? L(", vu", ", watched") : isNext ? L(", à suivre", ", up next") : "")}");
+        Avalonia.Automation.AutomationProperties.SetName(button, $"{L("Épisode", "Episode")} {episode.IndexNumber}, {episode.Name}, {episode.DurationLabel}{(episode.UserData.Played ? L(", vu", ", watched") : isNext ? L(", à suivre", ", up next") : "")}{(found ? EpisodeTiles.FoundSaid : "")}");
         if (!hidden) Ui.LoadWhenVisible(button, image, () => session.Images.EpisodeAsync(episode, 420));
         var tile = Tile(button, picture);
         // The episode found by a search comes into view the first time its season shows, as on Windows: the page
         // opened at its top, under a picture taller than the window, never showed it.
-        if (_found?.Id == episode.Id && !_foundShown) BringFoundIntoView(tile);
+        if (found && !_foundShown) BringFoundIntoView(tile, button);
         return tile;
+    }
+    /// <summary>A white tag on a tile's picture: « UP NEXT », or « YOUR SEARCH » after a magnifier (its left inset 1 px less, so the glass does not float).</summary>
+    private static Border TileTagView(TileTag tag)
+    {
+        var words = new TextBlock { Text = EpisodeTiles.Text(tag), FontSize = 11, FontWeight = FontWeight.ExtraBold, Foreground = Ui.OnAccent, VerticalAlignment = VerticalAlignment.Center };
+        Control child = tag == TileTag.Found ? new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Children = { new Icon("search-tag", 11) { Foreground = Ui.OnAccent, VerticalAlignment = VerticalAlignment.Center }, words } } : words;
+        return new Border { CornerRadius = Ui.RadiusSmall, Background = Ui.Ink, Padding = new Thickness(tag == TileTag.Found ? 8 : 9, 3, 9, 3), Child = child };
     }
     /// <summary>
     /// Once the tile is on the page and laid out (a grid drawn before the page is shown waits for it), the page scrolls
     /// to put it in the middle of the window, once: a grid drawn again later moves nothing.
     /// </summary>
-    private void BringFoundIntoView(Control tile)
+    private void BringFoundIntoView(Control tile, Button button)
     {
         void Try(object? sender, EventArgs e)
         {
@@ -1355,6 +1362,8 @@ public sealed partial class DetailPage : Page
             var most = Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);
             var top = Math.Clamp(at.Y - (scroll.Viewport.Height - tile.Bounds.Height) / 2, 0, most);
             if (at.Y + tile.Bounds.Height > scroll.Offset.Y + scroll.Viewport.Height || at.Y < scroll.Offset.Y) scroll.Offset = new Vector(scroll.Offset.X, top);
+            // The keyboard on it instead of « Resume » (Enter plays the one searched for), its ring not shown: unless it went elsewhere meanwhile.
+            if (Shell.Current == this && (!IsKeyboardFocusWithin || _play?.IsFocused == true)) button.Focus(Avalonia.Input.NavigationMethod.Unspecified);
         }
         tile.LayoutUpdated += Try;
     }

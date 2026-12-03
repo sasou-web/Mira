@@ -33,7 +33,7 @@ public sealed class Icon : Control
         // ⌘ of a keycap (Réglages' « ⌘F »): Nunito has none, the one macOS lends it sits higher than the letter beside it.
         ["command"] = "M9 9V6.5A2.5 2.5 0 1 0 6.5 9H17.5A2.5 2.5 0 1 0 15 6.5V17.5A2.5 2.5 0 1 0 17.5 15H6.5A2.5 2.5 0 1 0 9 17.5Z"
     };
-    private static readonly Dictionary<string, Geometry> Shapes = IconPaths.Strokes.Concat(Player).ToDictionary(x => x.Key, x => Shape(x.Value));
+    private static readonly Dictionary<string, Geometry> Shapes = IconPaths.Strokes.Concat(Player).Append(new("search-tag", IconPaths.Strokes["search"])).ToDictionary(x => x.Key, x => Shape(x.Value));
     private static readonly Geometry Speaker = Shape(IconPaths.Speaker);
     /// <summary>Solid parts, drawn under the strokes of the same kind: the player bar uses filled glyphs.</summary>
     private static readonly Dictionary<string, Geometry> Solids = new()
@@ -63,7 +63,7 @@ public sealed class Icon : Control
             var geometry = Shapes.GetValueOrDefault(Kind) ?? (solid is null ? Shapes["info"] : null);
             if (geometry is null) return;
             var filled = Kind is "play" or "pause";
-            context.DrawGeometry(filled ? ink : null, filled ? null : Round(ink, Kind is "next-episode" or "previous-episode" ? 2.3 : Kind == "command" ? 2.6 : 1.85), geometry);
+            context.DrawGeometry(filled ? ink : null, filled ? null : Round(ink, Kind is "next-episode" or "previous-episode" ? 2.3 : Kind is "command" or "search-tag" ? 2.6 : 1.85), geometry);
             if (Ten(Kind) is { } ten) context.DrawGeometry(ink, null, ten);
         }
     }
