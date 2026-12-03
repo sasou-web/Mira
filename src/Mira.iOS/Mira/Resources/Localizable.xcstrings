@@ -9994,6 +9994,66 @@
           }
         }
       }
+    },
+    "%lld episodes to watch": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld episode to watch"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld episodes to watch"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld épisode à voir"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld épisodes à voir"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Studios": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Studios"
+          }
+        }
+      }
+    },
+    "None of its movies or shows is in your library.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun de ses films ou séries n’est dans ta bibliothèque."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

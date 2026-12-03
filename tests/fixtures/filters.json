@@ -14,6 +14,8 @@
     { "choices": { "subtitles": "es" }, "parameters": { "subtitleLanguages": "spa,es-419" } },
     { "choices": { "subtitles": "zh" }, "parameters": { "subtitleLanguages": "chi,zho,zh-cn,zh-tw,zh-hk,zh-hans,zh-hant" } },
     { "choices": { "rating": 7 }, "parameters": { "minCommunityRating": "7" } },
+    { "choices": { "played": false }, "parameters": { "isPlayed": "false" } },
+    { "choices": { "played": true }, "parameters": { "isPlayed": "true" } },
     { "choices": { "quality": "4k", "audio": "fr", "subtitles": "fr", "rating": 8 },
       "parameters": { "is4K": "true", "audioLanguages": "fre,fra,fr-ca", "subtitleLanguages": "fre,fra,fr-ca", "minCommunityRating": "8" } },
     { "choices": { "audio": "xx", "subtitles": "xx", "quality": "xx" }, "parameters": {} }

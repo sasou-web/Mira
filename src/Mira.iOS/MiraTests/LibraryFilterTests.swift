@@ -13,7 +13,7 @@ struct LibraryFilterTests {
         return try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
     }
 
-    private static let names = ["is4K", "isHd", "audioLanguages", "subtitleLanguages", "hasSubtitles", "minCommunityRating"]
+    private static let names = ["is4K", "isHd", "audioLanguages", "subtitleLanguages", "hasSubtitles", "minCommunityRating", "isPlayed"]
 
     @Test("4K, HD, langues, sous-titres et note dans la requête de Jellyfin, ensemble")
     func queries() throws {
@@ -27,6 +27,7 @@ struct LibraryFilterTests {
             query.audio = choices["audio"] as? String
             query.subtitles = choices["subtitles"] as? String
             query.minRating = choices["rating"] as? Int
+            query.played = choices["played"] as? Bool
             var asked: [String: String] = [:]
             for (name, value) in query.parameters where Self.names.contains(name) {
                 if let value { asked[name] = value }
@@ -98,5 +99,31 @@ struct LibraryFilterTests {
         let offered = try #require(try fixture()["offered"] as? [String: Any])
         #expect(LibraryFilters.languages.map(\.key) == offered["audio"] as? [String])
         #expect(LibraryFilters.ratings == offered["ratings"] as? [Int])
+    }
+
+    @Test("Épisodes à voir sur l'affiche d'une série commencée, rien avant ni une fois toute vue (EpisodesToWatch de Core)")
+    func episodesToWatch() throws {
+        func item(_ json: String) throws -> Item { try JSON.decoder.decode(Item.self, from: Data(json.utf8)) }
+        let started = try item(#"{"Id":"s1","Name":"Title","Type":"Series","UserData":{"PlayedPercentage":33.3,"UnplayedItemCount":2,"Played":false}}"#)
+        #expect(started.episodesToWatch == 2 && started.episodesToWatchBadge == "2")
+        #expect(try item(#"{"Id":"s2","Name":"Title","Type":"Series","UserData":{"PlayedPercentage":95,"UnplayedItemCount":1}}"#).episodesToWatch == 1)
+        #expect(try item(#"{"Id":"s3","Name":"Title","Type":"Series","UserData":{"PlayedPercentage":1,"UnplayedItemCount":1040}}"#).episodesToWatchBadge == "99+")
+        for json in [#"{"Id":"s4","Name":"Title","Type":"Series","UserData":{"PlayedPercentage":0,"UnplayedItemCount":12}}"#,
+                     #"{"Id":"s5","Name":"Title","Type":"Series","UserData":{"UnplayedItemCount":12}}"#,
+                     #"{"Id":"s6","Name":"Title","Type":"Series","UserData":{"PlayedPercentage":100,"UnplayedItemCount":0,"Played":true}}"#,
+                     #"{"Id":"m1","Name":"Title","Type":"Movie","UserData":{"PlayedPercentage":40,"UnplayedItemCount":1}}"#] {
+            let shown = try item(json)
+            #expect(shown.episodesToWatch == nil && shown.episodesToWatchBadge == nil, "\(json)")
+        }
+    }
+
+    @Test("Bibliothèques : films, séries et mixtes ; musique, photos, livres jamais (LibrarySection de Core)")
+    func libraries() {
+        let shown: [String?] = [nil, "movies", "tvshows", "mixed"]
+        let hidden: [String?] = ["music", "homevideos", "photos", "books", "livetv", "musicvideos", "boxsets", "playlists"]
+        #expect(shown.allSatisfy(Library.browsed) && !hidden.contains(where: Library.browsed))
+        #expect(Library.holds("movies", series: false) && !Library.holds("movies", series: true))
+        #expect(Library.holds("tvshows", series: true) && !Library.holds("tvshows", series: false))
+        #expect(Library.holds(nil, series: false) && Library.holds("mixed", series: true) && !Library.holds("music", series: false))
     }
 }

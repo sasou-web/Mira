@@ -143,7 +143,7 @@ enum CollectionShelf {
     }
     /// The same, for a page of Movies or Shows (`BrowseQuery`).
     static func groups(_ query: BrowseQuery) -> Bool {
-        let filtered = query.genre != nil || query.year != nil || query.unplayed || query.quality != nil || query.audio != nil || query.subtitles != nil || query.minRating != nil
+        let filtered = query.genre != nil || query.year != nil || query.played != nil || query.quality != nil || query.audio != nil || query.subtitles != nil || query.minRating != nil
         return groups(place: query.search == nil && query.person == nil, favorites: query.favorite, filtered: filtered, sort: query.sort.rawValue)
     }
 

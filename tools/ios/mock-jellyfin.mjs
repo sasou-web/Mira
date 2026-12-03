@@ -583,6 +583,11 @@ const server = http.createServer(async (req, res) => {
     const term = (q.get('searchTerm') ?? '').toLowerCase();
     return send(res, 200, list(persons.filter((x) => term && x.Name.toLowerCase().includes(term))));
   }
+  if (path === '/Studios') {
+    const term = (q.get('searchTerm') ?? '').toLowerCase();
+    const studios = [{ Name: 'Blender Studio', Id: STUDIO, Type: 'Studio' }];
+    return send(res, 200, list(studios.filter((x) => term && x.Name.toLowerCase().includes(term))));
+  }
   if (one) { const item = [...known, ...persons].find((x) => x.Id === one[1]); return item ? send(res, 200, item) : send(res, 404, undefined); }
   if (path === '/UserViews') {
     return send(res, 200, list([

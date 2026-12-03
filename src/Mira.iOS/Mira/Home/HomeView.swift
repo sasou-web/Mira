@@ -439,6 +439,16 @@ struct PosterCard: View {
                             .background(Palette.accent, in: .circle)
                             .padding(7)
                             .accessibilityHidden(true)
+                    } else if let count = item.episodesToWatchBadge {
+                        // A series under way: how many episodes are left, so that new ones show from the library (Windows).
+                        Text(verbatim: count)
+                            .font(MiraFont.extraBold(12.5, .caption))
+                            .foregroundStyle(Palette.onAccent)
+                            .padding(.horizontal, 7)
+                            .frame(minWidth: 24, minHeight: 24)
+                            .background(Palette.accent, in: .capsule)
+                            .padding(7)
+                            .accessibilityHidden(true)
                     }
                 }
                 .overlay(alignment: .bottom) {
@@ -458,7 +468,8 @@ struct PosterCard: View {
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: [name, item.productionYear.map(String.init) ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")))
-        .accessibilityValue(item.userData?.played == true ? Text("Watched") : Text(verbatim: ""))
+        .accessibilityValue(item.userData?.played == true ? Text("Watched")
+            : item.episodesToWatch.map { Text("\($0) episodes to watch") } ?? Text(verbatim: ""))
         .accessibilityAddTraits(.isButton)
     }
 }

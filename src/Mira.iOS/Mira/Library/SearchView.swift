@@ -12,6 +12,7 @@ struct SearchView: View {
     @State private var people: [Item] = []
     /// Collections of that name, sagas and those made by hand, each opening its page.
     @State private var collections: [Item] = []
+    @State private var studios: [Item] = []
     @State private var searched: String?
     @State private var searching = false
     @State private var failure: Error?
@@ -50,6 +51,7 @@ struct SearchView: View {
                 episodes = []
                 people = []
                 collections = []
+                studios = []
                 searched = nil
                 failure = nil
                 return
@@ -67,6 +69,7 @@ struct SearchView: View {
             TitleView(route: route).navigationTransition(.zoom(sourceID: route.source, in: zoom))
         }
         .navigationDestination(for: PersonRoute.self) { route in PersonView(route: route) }
+        .navigationDestination(for: StudioRoute.self) { route in StudioView(route: route) }
         .navigationDestination(for: ShelfRoute.self) { route in
             ShelfView(route: route).navigationTransition(.zoom(sourceID: route.source, in: zoom))
         }
@@ -119,7 +122,7 @@ struct SearchView: View {
     }
 
     @ViewBuilder private func results(_ client: JellyfinClient) -> some View {
-        if titles.isEmpty && episodes.isEmpty && people.isEmpty && collections.isEmpty {
+        if titles.isEmpty && episodes.isEmpty && people.isEmpty && collections.isEmpty && studios.isEmpty {
             if searching || searched != term {
                 LoadingGrid(count: poster.count, width: poster.width, rows: 2).padding(.top, 8)
             } else if let failure {
@@ -223,6 +226,34 @@ struct SearchView: View {
                     .accessibilityIdentifier("search.collections")
                 }
             }
+            if !studios.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Studios").font(MiraFont.section).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+                        .padding(.horizontal, 16)
+                    ScrollView(.horizontal) {
+                        LazyHStack(spacing: 8) {
+                            ForEach(studios) { studio in
+                                NavigationLink(value: StudioRoute(id: studio.id, name: studio.name ?? "")) {
+                                    Label(studio.name ?? "", systemImage: "building.2")
+                                        .font(MiraFont.callout)
+                                        .foregroundStyle(Palette.ink)
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 14)
+                                        .frame(minHeight: 44)
+                                        .glassEffect(.regular.interactive(), in: .capsule)
+                                }
+                                .buttonStyle(.plain)
+                                .simultaneousGesture(TapGesture().onEnded { remember(term) })
+                            }
+                        }
+                        .scrollTargetLayout()
+                    }
+                    .scrollIndicators(.hidden)
+                    .contentMargins(.horizontal, 16, for: .scrollContent)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("search.studios")
+                }
+            }
             if !episodes.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Episodes").font(MiraFont.section).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
@@ -265,15 +296,19 @@ struct SearchView: View {
             async let named = Self.people(asked, client)
             // Collections too, a bonus as people are.
             async let boxes = Self.collections(asked, client)
+            // And studios, as on Windows and Mac (StudiosAsync): two letters at least, a bonus too.
+            async let makers = Self.studios(asked, client)
             let (page, list) = try await (found, parts)
             let persons = await named
             let sets = await boxes
+            let houses = await makers
             guard asked == term else { return }
             titles = page.items ?? []
             titlesTotal = page.totalRecordCount ?? titles.count
             episodes = list
             people = persons.filter { !($0.name ?? "").isEmpty }
             collections = sets
+            studios = houses.filter { !($0.name ?? "").isEmpty }
             failure = nil
             searched = asked
         } catch JellyfinError.unauthorized {
@@ -285,6 +320,7 @@ struct SearchView: View {
             episodes = []
             people = []
             collections = []
+            studios = []
             failure = error
             searched = asked
         }
@@ -299,6 +335,12 @@ struct SearchView: View {
     /// The collections of that name; none rather than an error.
     private static func collections(_ asked: String, _ client: JellyfinClient) async -> [Item] {
         (try? await client.searchCollections(asked)) ?? []
+    }
+
+    /// The studios of that name; none rather than an error.
+    private static func studios(_ asked: String, _ client: JellyfinClient) async -> [Item] {
+        guard asked.count >= 2 else { return [] }
+        return (try? await client.studios(asked)) ?? []
     }
 
     private func more() async {

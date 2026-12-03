@@ -938,6 +938,25 @@ final class MiraUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["shelf.play"].waitForExistence(timeout: 10), "The collection found did not open its page")
         settle()
         capture("61c-search-collection")
+
+        // Search finds a studio too, and opens its titles (StudioView).
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "Back from the collection, no search field")
+        search.tap()
+        let clear = search.buttons.firstMatch
+        if clear.exists { clear.tap() }
+        search.typeText("Blender")
+        let studios = app.descendants(matching: .any)["search.studios"]
+        XCTAssertTrue(studios.waitForExistence(timeout: 15), "Search did not find the studio Blender Studio")
+        let studio = studios.buttons.firstMatch
+        XCTAssertTrue(studio.waitForExistence(timeout: 5), "The studio found has no button")
+        studio.tap()
+        let titles = app.descendants(matching: .any)["studio.titles"]
+        XCTAssertTrue(titles.waitForExistence(timeout: 10), "The studio found did not open its titles")
+        XCTAssertTrue(titles.buttons.matching(NSPredicate(format: "label CONTAINS 'Tears of Steel'")).firstMatch.waitForExistence(timeout: 10),
+                      "The studio's page does not list Tears of Steel")
+        settle()
+        capture("61d-search-studio")
     }
 
     /// The README's and the site's captures of the app (gallery.yml, never ios.yml: skipped without MIRA_GALLERY_SERVER):

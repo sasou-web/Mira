@@ -76,6 +76,14 @@ struct Item: Codable, Sendable, Identifiable, Hashable {
     /// in Continue watching (Counts of Core's ContinueWatching; Jellyfin keeps a bonus left halfway in UserItems/Resume).
     var counts: Bool { (type == "Movie" || type == "Episode") && (extraType ?? "").isEmpty }
     var isSeries: Bool { type == "Series" }
+    /// Episodes left of a series under way, on its poster (EpisodesToWatch of Core): begun, not all watched; nil
+    /// otherwise, and for a film.
+    var episodesToWatch: Int? {
+        guard isSeries, userData?.played != true, (userData?.playedPercentage ?? 0) > 0, let count = userData?.unplayedItemCount, count > 0 else { return nil }
+        return count
+    }
+    /// The badge on the poster: « 3 », « 99+ ».
+    var episodesToWatchBadge: String? { episodesToWatch.map { $0 > 99 ? "99+" : String($0) } }
     /// The title's own file among its versions (MediaSource.own); nil without its files.
     var ownSource: MediaSource? { MediaSource.own(mediaSources, of: id) }
 }

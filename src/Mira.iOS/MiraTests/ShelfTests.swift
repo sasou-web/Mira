@@ -116,9 +116,9 @@ struct ShelfTests {
         }
         var query = BrowseQuery(types: "Movie")
         #expect(CollectionShelf.groups(query))
-        query.unplayed = true
+        query.played = false
         #expect(!CollectionShelf.groups(query))
-        query.unplayed = false; query.library = "anime"; query.sort = .year
+        query.played = nil; query.library = "anime"; query.sort = .year
         #expect(CollectionShelf.groups(query))
         query.sort = .rating
         #expect(!CollectionShelf.groups(query))
