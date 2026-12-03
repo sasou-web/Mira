@@ -173,6 +173,17 @@ struct MainView: View {
         } message: {
             Text(verbatim: app.playerMessage ?? "")
         }
+        // Play on any page while the group watches another title (AppModel.start): asked first.
+        .confirmationDialog(Text("Watch together"), isPresented: Binding(get: { app.replacing != nil }, set: { if !$0 { app.replacing = nil } }),
+                            titleVisibility: .visible, presenting: app.replacing) { asked in
+            Button("Replace for the group") {
+                app.play(asked.item, fromStart: asked.fromStart, audioIndex: asked.audioIndex, subtitleIndex: asked.subtitleIndex)
+            }
+            Button("Watch with the group") { app.joinGroupTitle() }
+            Button("Cancel", role: .cancel) {}
+        } message: { asked in
+            Text(verbatim: SyncRules.replaceQuestion(asked.current) + "\n" + String(localized: "The group is watching it now. Play replaces it for everyone, at the same moment."))
+        }
         .alert("Jellyfin refused", isPresented: Binding(get: { app.actionMessage != nil }, set: { if !$0 { app.actionMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {

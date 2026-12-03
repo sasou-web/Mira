@@ -28,8 +28,6 @@ struct TitleView: View {
     @State private var size: Int64?
     @State private var audioIndex: Int?
     @State private var subtitleIndex: Int?
-    /// Lecture of another title than the group's: asked first, naming the group's title.
-    @State private var replacing: (item: Item, fromStart: Bool, current: String)?
     /// « Watch together » opened from « … ».
     @State private var showsTogether = false
     @State private var showsPlayOn = false
@@ -199,15 +197,6 @@ struct TitleView: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) { playButton.layoutPriority(1); TitleActions(item: $item, touching: hold); keepButton; moreMenu }
             VStack(alignment: .leading, spacing: 12) { playButton; HStack(spacing: 8) { TitleActions(item: $item, touching: hold); keepButton; moreMenu } }
-        }
-        .confirmationDialog(Text("Watch together"), isPresented: Binding(get: { replacing != nil }, set: { if !$0 { replacing = nil } }), titleVisibility: .visible, presenting: replacing) { asked in
-            Button("Replace for the group") {
-                app.play(asked.item, fromStart: asked.fromStart, audioIndex: audioIndex, subtitleIndex: subtitleIndex)
-            }
-            Button("Watch with the group") { joinGroupTitle() }
-            Button("Cancel", role: .cancel) {}
-        } message: { asked in
-            Text(verbatim: SyncRules.replaceQuestion(asked.current) + "\n" + String(localized: "The group is watching it now. Play replaces it for everyone, at the same moment."))
         }
         .onChange(of: playable?.id) {
             audioIndex = nil
@@ -444,42 +433,17 @@ struct TitleView: View {
     /// The film or episode Play plays.
     private var playable: Item? { item.isSeries ? next : item }
 
-    /// Play: alone, or for the group this iPhone is in (its own title joined where it is; another one asked first).
     /// Favorite or Watched touched: the progress line, if one is shown, keeps its room until Play.
     private func hold() {
         let progress = ItemText.progress(item)
         if held == nil, progress > 0 { held = HeldProgress(value: progress, left: ItemText.remaining(item)) }
     }
 
+    /// Play: alone, or for the group this iPhone is in (AppModel.start: its own title joined where it is; another one
+    /// asked first).
     private func start(_ playable: Item, fromStart: Bool) {
         held = nil
-        let together = app.together
-        if together.group != nil, let queue = together.queue, queue.itemId == playable.id {
-            joinGroupTitle()
-            return
-        }
-        if together.replaces(playable.id), let queue = together.queue {
-            Task {
-                let current = try? await app.client?.item(queue.itemId)
-                // The next episode of the group's (Cancel at the end of one, then Play on the next): put on at once.
-                if SyncRules.continues(current, playable) {
-                    app.play(playable, fromStart: fromStart, audioIndex: audioIndex, subtitleIndex: subtitleIndex)
-                    return
-                }
-                replacing = (playable, fromStart, current.map(SyncRules.titleName) ?? "")
-            }
-            return
-        }
-        app.play(playable, fromStart: fromStart, audioIndex: audioIndex, subtitleIndex: subtitleIndex)
-    }
-
-    /// The group's title, where the group is: Jellyfin holds the others until this iPhone is ready.
-    private func joinGroupTitle() {
-        guard let queue = app.together.queue, let client = app.client else { return }
-        Task {
-            guard let title = try? await client.item(queue.itemId) else { return }
-            app.play(title, groupStart: queue.startTicks)
-        }
+        app.start(playable, fromStart: fromStart, audioIndex: audioIndex, subtitleIndex: subtitleIndex)
     }
 
     private func playLabel(_ playable: Item, resume: Bool) -> String {

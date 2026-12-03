@@ -488,7 +488,7 @@ struct EpisodeTile: View {
         let progress = watched ? 1 : ItemText.progress(episode)
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                app.play(episode)
+                app.start(episode)
             } label: {
                 Color.clear
                     .aspectRatio(16 / 9, contentMode: .fit)

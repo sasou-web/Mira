@@ -31,6 +31,20 @@ final class MiraUITests: XCTestCase {
         dismissSavePassword(app)
         settle()
         capture("02-home")
+        // Continue watching: a touch resumes (a Resume button), its page and From the beginning in the long press.
+        let resume = app.buttons.matching(NSPredicate(format: "identifier == 'home.continue' AND label == 'Resume Pioneer One'")).firstMatch
+        XCTAssertTrue(resume.waitForExistence(timeout: 10), "Continue watching's card is not a Resume button")
+        if !resume.isHittable { dismissSavePassword(app, timeout: 5) }
+        resume.press(forDuration: 1.2)
+        let show = app.buttons.matching(NSPredicate(format: "identifier == 'menu.page' OR label == 'View show'")).firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 5), "The long press of an episode has no View show")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'menu.fromStart' OR label == 'Play from the beginning'")).firstMatch.exists,
+                      "The long press has no Play from the beginning")
+        show.tap()
+        XCTAssertTrue(app.buttons["overview.more"].waitForExistence(timeout: 10), "View show did not open Pioneer One's page")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(resume.waitForExistence(timeout: 10), "Home did not come back")
+        settle()
         app.swipeUp()
         settle()
         capture("03-home-rows")
@@ -869,9 +883,14 @@ final class MiraUITests: XCTestCase {
         app.buttons["tab.home"].tap()
         // The film resumed on Home (MIRA_GALLERY_FILM, the start of its name), the one Windows and Mac capture too.
         let filmName = environment["MIRA_GALLERY_FILM"].flatMap { $0.isEmpty ? nil : $0 } ?? "Spider-Man: Across the Spider-Verse"
-        let film = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", filmName)).firstMatch
+        // Its Continue watching card plays at a touch: its page is in the long press.
+        let film = app.buttons.matching(NSPredicate(format: "identifier == 'home.continue' AND label CONTAINS %@", filmName)).firstMatch
         XCTAssertTrue(film.waitForExistence(timeout: 10), "No card for \(filmName) on Home")
-        tapCard(app, film)
+        if !film.isHittable { dismissSavePassword(app, timeout: 5) }
+        film.press(forDuration: 1.2)
+        let details = app.buttons.matching(NSPredicate(format: "identifier == 'menu.page' OR label IN %@", ["View details", "Voir la fiche"])).firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: 5), "The long press of \(filmName) has no View details")
+        details.tap()
         XCTAssertTrue(app.descendants(matching: .any)["title.name"].waitForExistence(timeout: 10), "The film's page did not open")
         Thread.sleep(forTimeInterval: 5)
         capture("iphone-film")

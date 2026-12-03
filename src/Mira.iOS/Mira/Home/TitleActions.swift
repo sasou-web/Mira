@@ -66,19 +66,35 @@ struct TitleActions: View {
 }
 
 extension View {
-    /// The long press of a card or an episode, as Mira web's: mark it watched or not, add it to favorites or not.
-    func titleMenu(_ item: Item, inContinueWatching: Bool = false) -> some View { modifier(TitleMenu(item: item, inContinueWatching: inContinueWatching)) }
+    /// The long press of a card or an episode, as Mira web's: mark it watched or not, add it to favorites or not. A card
+    /// of Continue watching, whose touch plays, leads with its page (`open`) and Play from the beginning.
+    func titleMenu(_ item: Item, inContinueWatching: Bool = false, open: (() -> Void)? = nil) -> some View {
+        modifier(TitleMenu(item: item, inContinueWatching: inContinueWatching, open: open))
+    }
 }
 
 private struct TitleMenu: ViewModifier {
     let item: Item
     let inContinueWatching: Bool
+    let open: (() -> Void)?
     @Environment(AppModel.self) private var app
     @State private var collecting = false
 
     func body(content: Content) -> some View {
         content.contextMenu {
             if inContinueWatching {
+                if let open {
+                    Button(action: open) {
+                        Label(item.isEpisode ? "View show" : "View details", systemImage: item.isEpisode ? "tv" : "info.circle")
+                    }
+                    .accessibilityIdentifier("menu.page")
+                }
+                Button {
+                    app.start(item, fromStart: true)
+                } label: {
+                    Label("Play from the beginning", systemImage: "backward.end.fill")
+                }
+                .accessibilityIdentifier("menu.fromStart")
                 // Until it is played again, on every device (its resume point goes too), as on Mira web.
                 Button {
                     Task { await app.hideFromContinueWatching(item) }
