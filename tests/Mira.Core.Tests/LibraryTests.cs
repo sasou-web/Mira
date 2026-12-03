@@ -359,19 +359,20 @@ internal static class LibraryTests
             store.Acknowledge(store.Peek()!.Id); Assert(store.MergeResume([], store.RecentPlayback()).Count == 0, "Acknowledged old history overrode the server");
             return Task.CompletedTask;
         });
-        await Test("Filtres : 4K, HD, langues, sous-titres et note dans la requête de Jellyfin, ensemble, comme l’iPhone (tests/fixtures/filters.json)", () =>
+        await Test("Filtres : 4K, HD, langues, sous-titres, note et vus ou non dans la requête de Jellyfin, ensemble, comme l’iPhone (tests/fixtures/filters.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
             using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "filters.json")));
             var root = fixture.RootElement;
-            string[] names = ["is4K", "isHd", "audioLanguages", "subtitleLanguages", "hasSubtitles", "minCommunityRating"];
+            string[] names = ["is4K", "isHd", "audioLanguages", "subtitleLanguages", "hasSubtitles", "minCommunityRating", "isPlayed"];
             static Dictionary<string, string> Read(string parameters) => parameters.Split('&', StringSplitOptions.RemoveEmptyEntries)
                 .Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => Uri.UnescapeDataString(x[1]));
             foreach (var row in root.GetProperty("queries").EnumerateArray())
             {
                 var choices = row.GetProperty("choices");
                 string? Text(string name) => choices.TryGetProperty(name, out var value) ? value.GetString() : null;
-                var query = new CatalogQuery(Quality: Text("quality"), Audio: Text("audio"), Subtitles: Text("subtitles"), MinRating: choices.TryGetProperty("rating", out var rating) ? rating.GetInt32() : null);
+                var query = new CatalogQuery(Quality: Text("quality"), Audio: Text("audio"), Subtitles: Text("subtitles"), MinRating: choices.TryGetProperty("rating", out var rating) ? rating.GetInt32() : null,
+                    Played: choices.TryGetProperty("played", out var played) ? played.GetBoolean() : null);
                 var asked = Read(query.Parameters).Where(x => names.Contains(x.Key)).ToDictionary();
                 var wanted = row.GetProperty("parameters").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString()!);
                 Assert(asked.Count == wanted.Count && wanted.All(x => asked.GetValueOrDefault(x.Key) == x.Value), $"{choices}: {query.Parameters}");

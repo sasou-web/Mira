@@ -88,6 +88,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Collections: “…” of a movie → “Add to a collection…”: ticked in an existing collection, then a new one named with it; seen in Mira for Windows; same thing with a long press on a poster
 - [ ] A title page's rows (from the version after 0.9.18): a movie of a saga shows its collection (in your order, its name opens it), “More from <studio>”, its extras and “More like this”; a show shows “More like this”; scrolling stays smooth
 - [ ] Collections made on the iPhone (from the version after 0.9.18): make “Soirées”, put two movies in it, “View collection” opens it; then open it from Home's “Collections” row and from Search
+- [ ] iPhone library (from the version after 0.9.18): a show you’ve started shows its episodes left on its poster; “Watched” lists only what you’ve seen; a mixed library is offered on Movies and Shows; Search “Blender” (or a real studio) shows “Studios”, which opens its titles
 - [ ] Trailers: “…” → “Trailer” of a movie that has one on the server, played in Mira; “Trailer on YouTube” opens Safari
 - [ ] Opening with Jellyfin’s PC off: a clear message, then Home when it comes back
 - [ ] Opening with Jellyfin asleep (taking the connection, never answering): the “m” at most 15 s, then the Home kept; a friend’s session or a home profile away from home: the line under the “m” says “Reaching your friend’s server…” or “Connecting to … home network…”, never Tailscale

@@ -48,7 +48,6 @@ struct LibraryView: View {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         return scene?.keyWindow?.safeAreaInsets.top ?? 0
     }
-    private var collection: String { kind == .movies ? "movies" : "tvshows" }
 
     var body: some View {
         ScrollView {
@@ -194,8 +193,13 @@ struct LibraryView: View {
                 } label: {
                     chip(subtitlesChip, on: query.subtitles != nil, menu: true)
                 }
-                Button { query.unplayed.toggle() } label: { chip(Text("Unwatched"), on: query.unplayed) }
-                    .accessibilityAddTraits(query.unplayed ? .isSelected : [])
+                // Unwatched or Watched, one at a time (Played of Core: all, unwatched, watched).
+                Button { query.played = query.played == false ? nil : false } label: { chip(Text("Unwatched"), on: query.played == false) }
+                    .accessibilityAddTraits(query.played == false ? .isSelected : [])
+                    .accessibilityIdentifier("library.unwatched")
+                Button { query.played = query.played == true ? nil : true } label: { chip(Text(verbatim: CollectionShelf.words("Vus", "Watched")), on: query.played == true) }
+                    .accessibilityAddTraits(query.played == true ? .isSelected : [])
+                    .accessibilityIdentifier("library.watched")
                 Button { query.favorite.toggle() } label: { chip(Text("Favorites"), on: query.favorite) }
                     .accessibilityAddTraits(query.favorite ? .isSelected : [])
                     .accessibilityIdentifier("library.favorites")
@@ -203,7 +207,7 @@ struct LibraryView: View {
                     Button {
                         query.genre = nil
                         query.year = nil
-                        query.unplayed = false
+                        query.played = nil
                         query.favorite = false
                         query.quality = nil
                         query.audio = nil
@@ -436,7 +440,8 @@ struct LibraryView: View {
 
     private func loadOptions() async {
         guard let client = app.client else { return }
-        libraries = (try? await client.libraries())?.filter { $0.kind == collection } ?? []
+        // Its own kind, and mixed libraries on both pages, as Windows and Mac.
+        libraries = (try? await client.libraries())?.filter { Library.holds($0.kind, series: kind == .shows) } ?? []
         genres = (try? await client.genres(query.types)) ?? []
         years = (try? await client.years(query.types)) ?? []
         languages = LibraryFilters.languagesSupported(await client.serverVersion())

@@ -9,7 +9,8 @@ struct BrowseQuery: Sendable, Hashable {
     var sort = Sort.recent
     var genre: String?
     var year: String?
-    var unplayed = false
+    /// Watched or not: nil for every title, false the unwatched ones, true the watched ones (Played of Core's CatalogQuery).
+    var played: Bool?
     var favorite = false
     /// One library of this kind (Shows or Anime), nil for all of them.
     var library: String?
@@ -30,7 +31,10 @@ struct BrowseQuery: Sendable, Hashable {
     /// the titles never played; checked on Jellyfin 12.1).
     static func offered(_ sort: Sort, types: String) -> Bool { sort != .played || types == "Movie" || types == "Series" }
 
-    var filtered: Bool { genre != nil || year != nil || unplayed || favorite || quality != nil || audio != nil || subtitles != nil || minRating != nil }
+    /// Only the titles of this studio (a studio found by Search).
+    var studio: String?
+
+    var filtered: Bool { genre != nil || year != nil || played != nil || favorite || quality != nil || audio != nil || subtitles != nil || minRating != nil }
 
     var parameters: [String: String?] {
         // A descending sort gives each key its own order (one order only would be given to the title too: titles of a
@@ -46,8 +50,8 @@ struct BrowseQuery: Sendable, Hashable {
         }
         let base: [String: String?] = [
             "recursive": "true", "includeItemTypes": types, "sortBy": sortBy, "sortOrder": order,
-            "genres": genre, "years": year, "isPlayed": unplayed ? "false" : nil, "isFavorite": favorite ? "true" : nil,
-            "parentId": library, "searchTerm": search, "personIds": person,
+            "genres": genre, "years": year, "isPlayed": played.map { $0 ? "true" : "false" }, "isFavorite": favorite ? "true" : nil,
+            "parentId": library, "searchTerm": search, "personIds": person, "studioIds": studio,
             // Every film and every series, even on a server set to « Group movies into collections » (or shows, from
             // Jellyfin 12; its dashboard, Libraries → Display): Jellyfin would otherwise list a collection in place of
             // its titles in Movies or Shows, sorted by date added, name, year or last played. Mira groups a collection
@@ -104,7 +108,13 @@ enum LibraryFilters {
 struct Library: Sendable, Hashable, Identifiable {
     let id: String
     let name: String
-    let kind: String
+    /// Jellyfin's CollectionType: « movies », « tvshows », « mixed » or none (a mixed library too).
+    let kind: String?
+
+    /// The libraries Mira shows films and series of: films, series and mixed ones (Browsed of Core's LibrarySection).
+    static func browsed(_ kind: String?) -> Bool { kind == nil || ["movies", "tvshows", "mixed"].contains(kind) }
+    /// One to offer on Movies (`series` false) or on Shows: its own kind, or a mixed one (Holds of Core).
+    static func holds(_ kind: String?, series: Bool) -> Bool { browsed(kind) && kind != (series ? "movies" : "tvshows") }
 }
 
 /// « Random » (point 19, mock-up A, 2026-12-02), as Core's RandomTitle: the page of a title drawn among the grid's
@@ -148,13 +158,18 @@ extension JellyfinClient {
         return list.items ?? []
     }
 
-    /// The account's libraries of films (« movies ») and series (« tvshows »).
+    /// The account's libraries of films (« movies »), series (« tvshows ») and mixed ones (Library.browsed).
     func libraries() async throws -> [Library] {
         let views: ItemList = try await get("UserViews", ["userId": userId])
         return (views.items ?? []).compactMap { view in
-            guard let kind = view.collectionType, kind == "movies" || kind == "tvshows" else { return nil }
-            return Library(id: view.id, name: view.name ?? "", kind: kind)
+            guard Library.browsed(view.collectionType) else { return nil }
+            return Library(id: view.id, name: view.name ?? "", kind: view.collectionType)
         }
+    }
+
+    /// Studios by their name, for Search (StudiosAsync of Core): 12 at most.
+    func studios(_ text: String) async throws -> [Item] {
+        try await get("Studios", ["userId": userId, "searchTerm": text, "limit": "12", "enableImages": "false"], as: ItemList.self).items ?? []
     }
 
     /// The genres of the titles of a kind (Items/Filters2).
