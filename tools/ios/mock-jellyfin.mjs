@@ -48,6 +48,9 @@ const reports = [];
 /** PlaybackInfo's asks: the title, the file named, the tracks asked. */
 const asks = [];
 let slow = 0, down = false, revoked = false, administrator = false, extension = false;
+// POST /Mock/Pages?size=2: a library's grid in pages of that size, the next page after the first answering 503 once
+// (the grid's « Try again »); size=0 or /Mock/Up go back to Jellyfin's pages.
+let pageSize = 0, pageFails = 0;
 // « Le foyer »: off until /Mock/Home; its devices by home token.
 const ACCOUNT_ID = 'f0e1d2c3b4a5968778695a4b3c2d1e0f', LINA_ID = 'e2d3c4b5a6978877695a4b3c2d1e0f1a';
 const homeProfiles = [{ id: ACCOUNT_ID, name: 'Sam', imageTag: null, pin: false }, { id: LINA_ID, name: 'Lina', imageTag: null, pin: true }];
@@ -300,11 +303,12 @@ const server = http.createServer(async (req, res) => {
     if (revoked) for (const socket of sockets) socket.destroy();
     if (down) for (const socket of sockets) socket.destroy();
     if (path === '/Mock/Up') {
-      administrator = extension = homeOn = false; homeTries = 5; homeDevices.clear();
+      administrator = extension = homeOn = false; homeTries = 5; homeDevices.clear(); pageSize = pageFails = 0;
       boxSets.splice(0, boxSets.length, ...firstBoxSets());
     }
     return send(res, 204, undefined);
   }
+  if (req.method === 'POST' && path === '/Mock/Pages') { pageSize = Math.max(0, Number(q.get('size') ?? 2)); pageFails = pageSize ? 1 : 0; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Admin') { administrator = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Extension') { extension = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Home') { homeOn = true; homeTries = 5; return send(res, 204, undefined); }
@@ -623,6 +627,7 @@ const server = http.createServer(async (req, res) => {
       && (!q.get('genres') || (x.Genres ?? []).includes(q.get('genres')))
       && (!q.get('years') || String(x.ProductionYear) === q.get('years'))
       && (q.get('isPlayed') !== 'false' || !x.UserData?.Played)
+      && (q.get('isPlayed') !== 'true' || x.UserData?.Played)
       && (q.get('isFavorite') !== 'true' || x.UserData?.IsFavorite));
     // As Jellyfin: each key its own order, the first order for a key given none; a series' play date is its last
     // episode watched to the end (SeriesDatePlayed).
@@ -637,7 +642,10 @@ const server = http.createServer(async (req, res) => {
       }
       return 0;
     });
-    const start = Number(q.get('startIndex') ?? 0), limit = Number(q.get('limit') ?? 60);
+    // /Mock/Pages: Movies' or Shows' grid only (never a collection's titles, the calendar or the report).
+    const paged = pageSize && !term && kinds.every((k) => k === 'Movie' || k === 'Series');
+    const start = Number(q.get('startIndex') ?? 0), limit = paged ? pageSize : Number(q.get('limit') ?? 60);
+    if (paged && start > 0 && pageFails > 0) { pageFails -= 1; return send(res, 503, undefined); }
     return send(res, 200, { Items: found.slice(start, start + limit), TotalRecordCount: found.length, StartIndex: start });
   }
   if (path === '/Items') {

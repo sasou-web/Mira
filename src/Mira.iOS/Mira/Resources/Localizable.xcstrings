@@ -10054,6 +10054,16 @@
           }
         }
       }
+    },
+    "The next titles couldn’t be loaded": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La suite n’a pas pu être chargée"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -12,6 +12,8 @@ struct LibraryView: View {
     @State private var total: Int?
     @State private var loading = false
     @State private var failure: Error?
+    /// The next page failed: said under the grid with Try again, as Windows' `_moreFailed` (never asked again by itself).
+    @State private var moreFailed = false
     @State private var libraries: [Library] = []
     @State private var genres: [String] = []
     @State private var years: [String] = []
@@ -279,7 +281,28 @@ struct LibraryView: View {
             }
             .padding(.horizontal, 16)
             .accessibilityIdentifier("library.grid")
-            if loading { ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20) }
+            if loading {
+                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
+            } else if moreFailed {
+                VStack(spacing: 10) {
+                    Label("The next titles couldn’t be loaded", systemImage: "wifi.exclamationmark")
+                        .font(MiraFont.callout)
+                        .foregroundStyle(Palette.muted)
+                        .multilineTextAlignment(.center)
+                    Button {
+                        Task {
+                            await Way.shared.retry()
+                            await more()
+                        }
+                    } label: { Text("Try again").font(MiraFont.headline).padding(.horizontal, 8) }
+                        .buttonStyle(.glass)
+                        .accessibilityIdentifier("library.more.retry")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 20)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("library.more.failed")
+            }
         } else if loading {
             LoadingGrid(count: columns.count, width: columns.width).padding(.top, 8)
         } else if let failure {
@@ -394,6 +417,7 @@ struct LibraryView: View {
         // A filter changed meanwhile: this answer is the page of the one before, never shown (audit I9).
         let wanted = query
         loading = true
+        moreFailed = false
         defer { if wanted == query { loading = false } }
         do {
             let asked = askGrouping(client)
@@ -427,9 +451,21 @@ struct LibraryView: View {
         loading = true
         defer { loading = false }
         let asked = query
+        moreFailed = false
         // A page whose titles all went into cards already shown adds none: the next one is asked, a few at most.
         for _ in 0..<5 {
-            guard let page = try? await client.browse(asked, start: fetched), asked == query else { return }
+            let page: ItemList
+            do {
+                page = try await client.browse(asked, start: fetched)
+            } catch JellyfinError.unauthorized {
+                return app.sessionEnded()
+            } catch is CancellationError {
+                return
+            } catch {
+                if asked == query { moreFailed = true }
+                return
+            }
+            guard asked == query else { return }
             if (page.items ?? []).isEmpty { self.total = fetched; return }
             let known = Set(items.map(\.id))
             let added = receive(page.items ?? [], more: true).filter { !known.contains($0.id) }

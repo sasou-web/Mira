@@ -60,6 +60,7 @@
 - **Your collections on the iPhone (iPhone)**: you could make a collection on the iPhone and put titles in it, but not open it unless it was grouped in the library, which only Windows and Mac could do. Home now has the “Collections” row (as on Windows and Mac, and in Settings → Home rows), Search finds collections by name, and “Add to a collection…” offers “View collection” once a title is in one.
 - **A title page’s rows on the iPhone (iPhone)**: a title page stopped at the cast and the genres. Like on Windows and Mac, it now goes on with the title’s collection (its name opens the collection’s page), “More from” its studio, a movie’s extras and “More like this”, each only when it has something to show.
 - **Episodes to watch, Watched, mixed libraries and studios (iPhone)**: as on Windows and Mac, a show you’ve started now shows on its poster how many episodes are left, so new ones stand out in the library; Movies and Shows add a “Watched” filter beside “Unwatched”; a mixed library (movies and shows together) can be chosen on both pages; and Search finds studios, each opening its movies and shows.
+- **A grid’s next titles that fail to load say so (iPhone)**: when Jellyfin didn’t answer for the next titles of Movies or Shows, nothing happened, and they were only asked again if you scrolled away and back. The grid now says “The next titles couldn’t be loaded” with “Try again”, as on Windows. A show’s page also opens a little faster: where to start is asked at the same time as the show.
 
 ## 0.9.18 — 2026-12-01
 
