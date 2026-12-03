@@ -435,7 +435,16 @@ const server = http.createServer(async (req, res) => {
   // The account's policy: allowed to manage collections, not an administrator (but after /Mock/Admin).
   if (path === '/Users/Me') return send(res, 200, { Id: 'f0e1d2c3b4a5968778695a4b3c2d1e0f', Name: 'ogsas', Policy: { IsAdministrator: administrator, EnableCollectionManagement: true } });
   if (path === '/Items' && q.get('locationTypes') === 'Virtual') return send(res, 200, list(virtualEpisodes));
-  if (path === '/Items' && q.get('includeItemTypes') === 'BoxSet') return send(res, 200, list(boxSets.map(boxSet)));
+  if (path === '/Items' && q.get('includeItemTypes') === 'BoxSet') {
+    // Search (searchTerm) finds them by name, as Jellyfin; Home's row and the sheet list them all.
+    const term = (q.get('searchTerm') ?? '').toLowerCase();
+    return send(res, 200, list(boxSets.filter((x) => !term || x.Name.toLowerCase().includes(term)).map(boxSet)));
+  }
+  // A collection's page: the collection itself, then its titles (Items?parentId=).
+  const ownBox = /^\/Items\/([0-9a-f]+)$/.exec(path) && boxSets.find((x) => x.Id === path.slice('/Items/'.length));
+  if (ownBox) return send(res, 200, boxSet(ownBox));
+  const inBox = path === '/Items' && boxSets.find((x) => x.Id === q.get('parentId'));
+  if (inBox) return send(res, 200, listed(known.filter((x) => inBox.titles.includes(x.Id)), q));
   const holding = /^\/Items\/([0-9a-f]+)\/Collections$/.exec(path);
   if (holding) return send(res, 200, list(boxSets.filter((x) => x.titles.includes(holding[1])).map(boxSet)));
   if (path === '/Collections' && req.method === 'POST') {

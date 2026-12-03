@@ -120,6 +120,8 @@ struct MainView: View {
     @State private var keyboard = false
     /// The tab whose page has come in: a new tab's page fades in, quickly, instead of replacing the other at once.
     @State private var entered = Section.home
+    /// A collection's page opened over a tab's pages (AppModel.shownCollection), until it is left.
+    @State private var shelves: [Section: ShelfRoute] = [:]
 
     var body: some View {
         TabView(selection: $section) {
@@ -149,6 +151,12 @@ struct MainView: View {
             withAnimation(.easeOut(duration: 0.2)) { entered = now }
         }
         .overlay(alignment: .top) { NoticeToast() }
+        // « View collection » from a sheet: its page in the tab where the sheet was.
+        .onChange(of: app.shownCollection) { _, route in
+            guard let route else { return }
+            shelves[section] = route
+            app.shownCollection = nil
+        }
         .overlay(alignment: .top) { NewEpisodesBanner() }
         .onChange(of: phase) {
             if phase == .active {
@@ -193,7 +201,9 @@ struct MainView: View {
 
     /// A tab's pages, iOS's tab bar hidden on each.
     private func stack(_ tab: Section, @ViewBuilder _ root: () -> some View) -> some View {
-        NavigationStack { root() }
+        NavigationStack {
+            root().navigationDestination(item: Binding(get: { shelves[tab] }, set: { shelves[tab] = $0 })) { route in ShelfView(route: route) }
+        }
             .toolbar(.hidden, for: .tabBar)
             .opacity(entered == tab || section != tab ? 1 : 0)
             .id(restarts[tab, default: 0])

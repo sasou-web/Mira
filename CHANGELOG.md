@@ -54,6 +54,7 @@
 - **Mira's window no longer waits on Jellyfin to show (Windows)**: at the start, the black screen waited for Jellyfin's first answer, up to 12 s when it did not answer and up to a minute for a friend's server reached through Tailscale. It now lifts within 3 s on the library, which goes on loading. Opening Mira on the PC that shares guest links no longer freezes the window while Tailscale is slow to answer.
 - **A season's subtitles no longer stay over other apps (Windows)**: the “Subtitles for season 1” window, left open while sending, stayed alone and still over Discord once its owner went to another app. Leaving Mira (or minimizing it) while sending now hides it, the sending going on, and coming back shows it again with the result. Seen on a friend's PC.
 - **A season's subtitles show for a profile that can download on its first start (Windows, Mac)**: Mira could ask whether the profile may manage subtitles before its own first call to the extension, which is what gives that right, and kept the “no” until it was restarted. It now asks the extension once when Jellyfin says no, then reads the answer again.
+- **Your collections on the iPhone (iPhone)**: you could make a collection on the iPhone and put titles in it, but not open it unless it was grouped in the library, which only Windows and Mac could do. Home now has the “Collections” row (as on Windows and Mac, and in Settings → Home rows), Search finds collections by name, and “Add to a collection…” offers “View collection” once a title is in one.
 
 ## 0.9.18 — 2026-12-01
 

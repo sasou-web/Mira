@@ -774,6 +774,9 @@ final class MiraUITests: XCTestCase {
         signIn(app, password: "mira")
         XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Home never showed Continue watching")
         dismissSavePassword(app)
+        // Home's Collections row, shown on the iPhone too (the stand-in's « Movie nights »).
+        XCTAssertTrue(app.staticTexts["Collections"].waitForExistence(timeout: 10), "Home has no Collections row")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Movie nights'")).firstMatch.exists, "Home's Collections row has no Movie nights")
         let series = app.buttons["Pioneer One, 2010"].firstMatch
         XCTAssertTrue(series.waitForExistence(timeout: 10), "No card for Pioneer One")
         tapCard(app, series)
@@ -844,8 +847,33 @@ final class MiraUITests: XCTestCase {
                       "A name taken was not refused")
         settle()
         capture("61-collections")
-        app.buttons["collection.done"].tap()
-        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Done did not close the sheet")
+        // View collection: the page of the one just filled, in the tab the sheet was over.
+        let view = app.buttons["collection.view"]
+        XCTAssertTrue(view.waitForExistence(timeout: 5), "No View collection once the film was added")
+        for _ in 0..<3 where !view.isHittable { app.swipeUp() }
+        view.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "View collection did not close the sheet")
+        XCTAssertTrue(app.descendants(matching: .any)["shelf.play"].waitForExistence(timeout: 10), "View collection did not open its page")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Tears of Steel'")).firstMatch.waitForExistence(timeout: 10),
+                      "The collection's page does not list Tears of Steel")
+        settle()
+        capture("61b-collection-page")
+
+        // Search finds a collection by its name, and opens its page.
+        for _ in 0..<2 where !app.buttons["tab.search"].exists { app.swipeDown() }
+        app.buttons["tab.search"].tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "Search has no search field")
+        search.tap()
+        search.typeText("Movie nights")
+        let found = app.descendants(matching: .any)["search.collections"]
+        XCTAssertTrue(found.waitForExistence(timeout: 15), "Search did not find the collection Movie nights")
+        let shelf = found.buttons.firstMatch
+        XCTAssertTrue(shelf.waitForExistence(timeout: 5), "The collection found has no card")
+        shelf.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["shelf.play"].waitForExistence(timeout: 10), "The collection found did not open its page")
+        settle()
+        capture("61c-search-collection")
     }
 
     /// The README's and the site's captures of the app (gallery.yml, never ios.yml: skipped without MIRA_GALLERY_SERVER):

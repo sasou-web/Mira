@@ -9924,6 +9924,26 @@
           }
         }
       }
+    },
+    "Collections": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collections"
+          }
+        }
+      }
+    },
+    "View collection": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir la collection"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

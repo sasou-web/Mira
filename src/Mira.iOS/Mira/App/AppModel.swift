@@ -41,6 +41,8 @@ final class AppModel {
     /// A title asked to play over the group's other title: what Mira asks first (MainView's question), naming the
     /// group's title.
     var replacing: GroupReplace?
+    /// A collection's page to open in the tab shown (« View collection » after Add to a collection…): MainView takes it.
+    var shownCollection: ShelfRoute?
     /// The title that could not play, for « Try again » (Jellyfin back, Tailscale awake): where it was left.
     var retryItem: Item?
     /// « Watch together »: the group this iPhone is in, Jellyfin's SyncPlay.

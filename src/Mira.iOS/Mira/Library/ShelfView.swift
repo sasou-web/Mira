@@ -275,7 +275,8 @@ struct ShelfView: View {
             async let chosen = client.shelfChoices()
             async let own = client.item(box.id)
             titles = try await read
-            order = (try await chosen)[box.id]?.order
+            // This account's order is a bonus: without it (a Jellyfin that does not answer it), the titles in their own.
+            order = (try? await chosen)?[box.id]?.order
             if let fresh = try? await own { box.userData = fresh.userData; box.name = fresh.name ?? box.name }
             failure = nil
         } catch JellyfinError.unauthorized {

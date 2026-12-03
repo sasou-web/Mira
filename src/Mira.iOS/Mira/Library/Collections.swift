@@ -118,6 +118,22 @@ extension JellyfinClient {
         }
     }
 
+    /// Home's Collections row, as Windows and Mac (CollectionsAsync of Core): the first 30 by name, with their pictures.
+    func homeCollections() async throws -> [Item] {
+        try await get("Items", [
+            "userId": userId, "recursive": "true", "includeItemTypes": "BoxSet", "sortBy": "SortName", "limit": "30",
+            "fields": "ChildCount", "enableImageTypes": "Primary,Backdrop,Thumb", "imageTypeLimit": "1",
+        ], as: ItemList.self).items ?? []
+    }
+
+    /// Collections by their name, for Search (SearchOthersAsync("BoxSet", …) of Core): 12 at most.
+    func searchCollections(_ text: String) async throws -> [Item] {
+        try await get("Items", [
+            "userId": userId, "recursive": "true", "includeItemTypes": "BoxSet", "searchTerm": text, "limit": "12",
+            "fields": "ChildCount", "enableImageTypes": "Primary,Backdrop,Thumb", "imageTypeLimit": "1",
+        ], as: ItemList.self).items ?? []
+    }
+
     /// The ids of the collections holding a title; nil when Jellyfin cannot say (404: older than 12.1).
     func collections(holding id: String) async throws -> Set<String>? {
         do {
@@ -163,6 +179,8 @@ struct CollectionSheet: View {
     @State private var status = ""
     @State private var failed = false
     @State private var busy = false
+    /// The collection the title was put in last: « View collection » opens it.
+    @State private var filled: Item?
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -204,6 +222,19 @@ struct CollectionSheet: View {
                     }
                 }
                 .onChange(of: name) { if failed { say("") } }
+                if let filled {
+                    Section {
+                        Button {
+                            dismiss()
+                            app.shownCollection = ShelfRoute(box: filled, source: "sheet-\(filled.id)")
+                        } label: {
+                            Label("View collection", systemImage: "rectangle.stack")
+                        }
+                        .accessibilityIdentifier("collection.view")
+                    } footer: {
+                        Text(verbatim: filled.name ?? "")
+                    }
+                }
             }
             .scrollContentBackground(.hidden)
             .background(Palette.bg)
@@ -271,6 +302,7 @@ struct CollectionSheet: View {
             var held = holding ?? []
             if inside { held.remove(collection.id) } else { held.insert(collection.id) }
             holding = held
+            filled = inside ? (filled?.id == collection.id ? nil : filled) : collection
             if let at = collections.firstIndex(where: { $0.id == collection.id }) {
                 collections[at].childCount = max(0, (collections[at].childCount ?? 0) + (inside ? -1 : 1))
             }
@@ -299,6 +331,7 @@ struct CollectionSheet: View {
             var held = holding ?? []
             held.insert(id)
             holding = held
+            filled = made
             name = ""
             typing = false
             say(String(localized: "Collection “\(clean)” created with “\(item.name ?? "")”."))
