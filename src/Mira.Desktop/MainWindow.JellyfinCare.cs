@@ -31,6 +31,7 @@ public partial class MainWindow
     {
         _jellyfinCareTimer.Tick += async (_, _) => { _jellyfinCareTimer.Interval = TimeSpan.FromHours(6); await CareForJellyfinAsync(); };
         _jellyfinCareTimer.Start();
+        StartDriveWatch();
     }
 
     /// <summary>
@@ -59,6 +60,60 @@ public partial class MainWindow
         finally { _keepingMetadata = false; }
     }
     private bool _keepingMetadata;
+
+    /// <summary>The rescue catalog as last written or read (<see cref="RescueCatalog"/>); null before.</summary>
+    private RescueCatalogFile? _rescueCatalog;
+    private bool _keepingCatalog;
+    private string RescueCatalogPath => Path.Combine(_profile.DirectoryPath, RescueCatalog.FileName);
+
+    /// <summary>
+    /// The rescue catalog written again once a day (<see cref="RescueCatalog.Every"/>), on Jellyfin's PC, for an
+    /// administrator: in Mira's data, and beside the copies of Jellyfin's backups when the person chose a folder for
+    /// them (another drive, a USB key). Read back otherwise, for the Backup row.
+    /// </summary>
+    /// <param name="force">While titles come back (<see cref="WatchDrivesAsync"/>): written again before its day is over.</param>
+    private async Task KeepRescueCatalogAsync(JellyfinClient client, CancellationToken ct, bool force = false)
+    {
+        if (_keepingCatalog) return;
+        _keepingCatalog = true;
+        try
+        {
+            var server = client.Connection.Server;
+            var now = DateTimeOffset.Now;
+            var path = RescueCatalogPath;
+            if (File.Exists(path)) _rescueCatalog ??= await Task.Run(() => RescueCatalog.Read(File.ReadAllText(path)), ct);
+            if (!force && _settings.RescueCatalogFor == server && now - _settings.RescueCatalogSavedAt < RescueCatalog.Every && _rescueCatalog is not null) return;
+            // A drive that stopped answering: the catalog that knows what it held is kept until the guide has run.
+            var rescue = ReadRescueList();
+            if (_rescueCatalog is { } previous && previous.Server == server && (await Task.Run(() => LostDrives(previous, rescue), ct)).Count > 0) return;
+            var (titles, series) = await client.CatalogItemsAsync(ct);
+            var imports = _torlink?.Importer.Entries ?? [];
+            var catalog = await Task.Run(() => RescueCatalog.Build(server, now, titles, series, imports, CatalogVolume), ct);
+            var text = RescueCatalog.Write(catalog);
+            await Task.Run(() =>
+            {
+                File.WriteAllText(path + ".tmp", text);
+                File.Move(path + ".tmp", path, overwrite: true);
+            }, ct);
+            // Beside the backups' copies: where the person keeps what must outlive this PC's drives.
+            if (_settings.JellyfinBackupFolder is { Length: > 0 } copies && Directory.Exists(copies))
+            {
+                try { await Task.Run(() => File.WriteAllText(Path.Combine(copies, RescueCatalog.FileName), text), ct); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            _rescueCatalog = catalog;
+            if (rescue is not null)
+            {
+                var remaining = await Task.Run(() => RescueCatalog.Remaining(rescue, catalog, DriveAnswers), ct);
+                if (remaining.Count != rescue.Titles.Count) SaveRescueList(rescue with { Titles = remaining });
+            }
+            _settings.RescueCatalogFor = server; _settings.RescueCatalogSavedAt = now; TrySaveSettings();
+            if (JellyfinHereRow.Visibility == Visibility.Visible && !_jellyfinBusy) DescribeJellyfinHere();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex) when (IsExpected(ex) || ex is IOException or UnauthorizedAccessException) { }
+        finally { _keepingCatalog = false; }
+    }
     private async Task KeepMetadataBesideNowAsync(JellyfinClient client, CancellationToken ct)
     {
         var server = client.Connection.Server;
@@ -98,6 +153,7 @@ public partial class MainWindow
             if (_settings.ScansLightFor != client.Connection.Server && await client.LightenScansAsync(ct)) { _settings.ScansLightFor = client.Connection.Server; TrySaveSettings(); }
             // Alongside the rest: the first pass may take minutes on a large library.
             _ = KeepMetadataBesideAsync(client, ct);
+            _ = KeepRescueCatalogAsync(client, ct);
             // Servers where « Épisodes manquants et sorties » was turned on before 0.9.13 had TheTVDB's names cut off.
             if (_settings.TvdbTitlesFor != client.Connection.Server && await client.TvdbStateAsync(ct) == TvdbExtension.State.Active && await client.UseTvdbForSeriesAsync(ct))
             { _settings.TvdbTitlesFor = client.Connection.Server; TrySaveSettings(); }
@@ -174,6 +230,7 @@ public partial class MainWindow
             _jellyfinVersion = await client.ServerVersionAsync(ct);
             var backups = await client.BackupsAsync(ct);
             _jellyfinBacksUp = backups is not null; _newestBackup = backups?.FirstOrDefault();
+            if (_rescueCatalog is null && RescueCatalogPath is var catalog && File.Exists(catalog)) _rescueCatalog = await Task.Run(() => RescueCatalog.Read(File.ReadAllText(catalog)), ct);
             // Mira updates only a Jellyfin its installer put here as a service: the installer then keeps it so.
             _jellyfinUpdatable = await Task.Run(() => JellyfinInstaller.InstalledFolder() is not null && JellyfinAutostart.ServiceState() is not (LocalJellyfin.Service.None or LocalJellyfin.Service.Unknown));
             await CheckJellyfinReleaseAsync(client, ct);
@@ -195,6 +252,7 @@ public partial class MainWindow
             : folder.Length == 0 ? L("Elle reste sur ce PC, dans le dossier de Jellyfin. Choisis aussi une clé USB ou un autre disque : si ce PC tombe en panne, c’est elle qui compte.", "It stays on this PC, in Jellyfin’s folder. Also choose a USB key or another disk: if this PC breaks down, that’s the copy that counts.")
             : L($"Copiée aussi dans {folder}, qui garde les {JellyfinBackups.CopiesKept} dernières.", $"Also copied to {folder}, which keeps the last {JellyfinBackups.CopiesKept}.")
                 + (Volumes.Shared(folder, BackupsFolder) ? L(" Ce dossier est sur le même disque que Jellyfin : si ce disque lâche, la copie part avec.", " This folder is on the same disk as Jellyfin: if that disk fails, the copy goes with it.") : "");
+        if (_rescueCatalog is { } catalog) JellyfinBackupWhere.Text += " " + RescueCatalog.Summary(catalog);
         JellyfinBackupFolderButton.Content = folder.Length > 0 ? L("Changer de dossier…", "Change folder…") : L("Copier aussi dans…", "Also copy to…");
         JellyfinBackupNoCopyButton.Visibility = folder.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 

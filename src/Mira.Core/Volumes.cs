@@ -74,6 +74,24 @@ public static class Volumes
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or IOException or UnauthorizedAccessException) { return null; }
     }
 
+    /// <summary>The name the Explorer gives the volume at <paramref name="root"/> (« WD Elements », empty without one) and its size; null size when it cannot be told.</summary>
+    public static (string Label, long? Size) Describe(string root)
+    {
+        try
+        {
+            if (!OperatingSystem.IsWindows()) { var drive = new DriveInfo(root); return (drive.VolumeLabel, drive.TotalSize); }
+            var name = new char[261];
+            var label = GetVolumeInformation(Folder(root), name, (uint)name.Length, out _, out _, out _, null, 0) && Array.IndexOf(name, '\0') is >= 0 and var end ? new string(name, 0, end) : "";
+            return (label, GetDiskFreeSpaceEx(Folder(root), out _, out var total, out _) ? (long)total : null);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { return ("", null); }
+    }
+
+    [DllImport("kernel32.dll", EntryPoint = "GetVolumeInformationW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetVolumeInformation(string rootPathName, [Out] char[] volumeNameBuffer, uint volumeNameSize, out uint serialNumber,
+        out uint maximumComponentLength, out uint fileSystemFlags, [Out] char[]? fileSystemNameBuffer, uint fileSystemNameSize);
+
     [DllImport("kernel32.dll", EntryPoint = "GetVolumePathNameW", CharSet = CharSet.Unicode, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetVolumePathName(string fileName, [Out] char[] volumePathName, uint bufferLength);

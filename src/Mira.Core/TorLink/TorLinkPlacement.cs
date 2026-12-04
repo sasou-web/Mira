@@ -58,8 +58,11 @@ public sealed class TorLinkPlacement : IDisposable
             catch (Exception ex) when (ExpectedErrors.Are(ex)) { }
         }
         // A remote or containerised server may describe paths this PC does not have: those are not used.
-        var detected = MediaLibraries.FromJellyfin(folders);
-        Detected = await Task.Run(() => new MediaLibraries(Reachable(detected.Movies), Reachable(detected.Series), Reachable(detected.Anime)));
+        Detected = await Task.Run(() =>
+        {
+            var detected = MediaLibraries.FromJellyfin(folders, reachable: x => Reachable(x) is not null);
+            return new MediaLibraries(Reachable(detected.Movies), Reachable(detected.Series), Reachable(detected.Anime));
+        });
         Ready = true;
     }
     /// <summary>The folders chosen in Réglages → Téléchargements first (empty: the one found). True when the folders in use changed.</summary>
