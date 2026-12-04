@@ -264,6 +264,8 @@ public partial class MainWindow
         if (e.Handled || !_playing || PlayerOptionsPopup.IsOpen || FromTorLinkTerminal(e)) return;
         // Shift + ← / →: a longer jump (one minute). Ctrl and Alt keep their meaning (Ctrl + 1 to 5 are the rail's pages).
         if (Keyboard.Modifiers == ModifierKeys.Shift && e.Key is Key.Left or Key.Right && !IsTyping(e)) { SeekRelative(e.Key == Key.Left ? -LongJump : LongJump); ShowPlayerControls(); e.Handled = true; return; }
+        // Ctrl+S: the picture kept (MainWindow.PlayerCapture), not in the mini-player.
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.S && !_miniPlayer && !IsTyping(e)) { if (!e.IsRepeat) _ = CapturePictureAsync(); e.Handled = true; return; }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
         if (IsTyping(e)) return;
         // While browsing with the mini-player, the library keeps its keys unless the player has focus.
@@ -286,6 +288,8 @@ public partial class MainWindow
             case Key.PageDown or Key.PageUp: if (!_loaded || PlaybackMarkers.ChapterJump(_skips.Chapters, _session.Position, e.Key == Key.PageDown) is not { } chapter) return; if (!e.IsRepeat) SeekTo(chapter); e.Handled = true; return;
             case Key.N: if (!NextButton.IsEnabled) return; if (!e.IsRepeat) Next_Click(this, new()); e.Handled = true; return;
             case Key.P: if (!PreviousButton.IsEnabled || PreviousButton.Visibility != Visibility.Visible) return; if (!e.IsRepeat) Previous_Click(this, new()); e.Handled = true; return;
+            // The two keys beside M: a frame back, a frame forward (comma and full stop, or comma and semicolon on an AZERTY).
+            case Key.OemComma or Key.OemPeriod: if (!_loaded || _miniPlayer) return; StepFrame(e.Key == Key.OemPeriod); break;
             case Key.E: if (!PlayerEpisodesButton.IsEnabled || PlayerEpisodesButton.Visibility != Visibility.Visible || _miniPlayer) return; if (!e.IsRepeat) Episodes_Click(this, new()); e.Handled = true; return;
             default: return;
         }

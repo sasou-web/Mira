@@ -50,6 +50,7 @@ public sealed partial class PlayerPage
         // In the mini-player, Échap and ⌘[ are the library's.
         if (e.Key == Key.OemOpenBrackets && modifiers == KeyModifiers.Meta && !_mini) { SetMini(true); e.Handled = true; return; }
         if (e.Key is Key.Left or Key.Right && modifiers == KeyModifiers.Shift) { Jump(e.Key == Key.Left ? -LongJump : LongJump); e.Handled = true; return; }
+        if (CaptureKey(e, again)) { e.Handled = true; return; }
         if (modifiers != KeyModifiers.None) return;
         switch (e.Key)
         {

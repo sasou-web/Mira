@@ -1,5 +1,6 @@
 import AVFoundation
 import AVKit
+import CoreImage
 import MediaPlayer
 import UIKit
 
@@ -45,6 +46,9 @@ final class PlayerSession: NSObject {
     private var loop: Task<Void, Never>?
     private var clock: Any?
     private var observers: [NSObjectProtocol] = []
+    /// The frames of the item playing, read for « Capture the picture »; the last picture made, given again while paused on it.
+    private var frames: AVPlayerItemVideoOutput?
+    private var captured: (time: Double, image: UIImage)?
     /// Bumped by each opening: what an older one finds afterwards is dropped.
     private var opening = 0
     /// The tracks to start with chosen once (the next episodes carry them by their languages).
@@ -345,6 +349,11 @@ final class PlayerSession: NSObject {
         observers = []
         let next = AVPlayerItem(url: url)
         next.nowPlayingInfo = nowPlayingInfo()
+        // The frames, for « Capture the picture »: read only when asked.
+        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+        next.add(output)
+        frames = output
+        captured = nil
         player.replaceCurrentItem(with: next)
         // The subtitles drawn for the stream before are not this one's (a picture subtitle now drawn into the video by
         // Jellyfin, another stream): drawn again once it is ready, if they are to be (chooseSubtitles, showKept).
@@ -1505,6 +1514,30 @@ extension PlayerSession: PlayerActions {
         guard !closed, model.nextCountdown != nil else { return }
         stays = true
         model.nextCountdown = nil
+    }
+
+    /// The frame on screen to the share sheet. Paused, the video output gives a frame once: the same picture asked again
+    /// is the one kept from the first time.
+    func capturePicture() {
+        guard !closed, let frames, let current = player.currentItem else { return }
+        let time = current.currentTime()
+        var picture: UIImage?
+        if let buffer = frames.copyPixelBuffer(forItemTime: time, itemTimeForDisplay: nil) {
+            let image = CIImage(cvPixelBuffer: buffer)
+            if let made = CIContext().createCGImage(image, from: image.extent) { picture = UIImage(cgImage: made) }
+        } else if let captured, abs(captured.time - time.seconds) < 0.05 {
+            picture = captured.image
+        }
+        guard let picture else {
+            app?.notice = String(localized: "The picture couldn’t be captured.")
+            return
+        }
+        captured = (time.seconds, picture)
+        model.hideControls()
+        let share = UIActivityViewController(activityItems: [picture], applicationActivities: nil)
+        share.popoverPresentationController?.sourceView = controller.view
+        share.popoverPresentationController?.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 1, height: 1)
+        controller.present(share, animated: true)
     }
 
     func pictureInPicture() {

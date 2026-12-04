@@ -24,6 +24,8 @@ protocol PlayerActions: AnyObject {
     func cancelNext()
     /// « Keep watching » after « Are you still watching? ».
     func keepWatching()
+    /// The picture on screen (without the controls, nor the subtitles Mira draws) to the share sheet: Copy, Save Image, AirDrop.
+    func capturePicture()
     func pictureInPicture()
     func minimize()
     func close()

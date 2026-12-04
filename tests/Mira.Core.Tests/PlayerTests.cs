@@ -17,6 +17,23 @@ internal static class PlayerTests
     public static async Task RunAsync(TestRun run)
     {
         var Test = run.Test;
+        await Test("Capture de l’image : nom du fichier, dossier, doublons, commandes de mpv", () =>
+        {
+            var episode = new MediaItem { Id = "e", Type = "Episode", Name = "The Base Violence Necessary for Change", SeriesName = "Arcane", ParentIndexNumber = 1, IndexNumber = 3 };
+            Assert(PictureCapture.Name(episode, 822.4) == "Arcane S1E3 13-42.png", PictureCapture.Name(episode, 822.4));
+            Assert(PictureCapture.Name(new MediaItem { Id = "f", Type = "Movie", Name = "Dune: Part Two" }, 4325) == "Dune Part Two 1-12-05.png", PictureCapture.Name(new MediaItem { Id = "f", Type = "Movie", Name = "Dune: Part Two" }, 4325));
+            Assert(PictureCapture.Name(null, double.NaN) == "Mira 00-00.png", "No title: " + PictureCapture.Name(null, double.NaN));
+            Assert(PictureCapture.Name(new MediaItem { Id = "s", Type = "Episode", Name = "x", SeriesName = "Show", IndexNumber = 2 }, 5) == "Show E2 00-05.png", "No season");
+            Assert(PictureCapture.Clean("a/b\\c?*  d. ") == "a b c d", PictureCapture.Clean("a/b\\c?*  d. "));
+            Assert(PictureCapture.Name(new MediaItem { Id = "l", Type = "Movie", Name = new string('x', 120) }, 1).Length == 80 + " 00-01.png".Length, "Long title cut");
+            var taken = new HashSet<string> { Path.Combine("dir", "a.png"), Path.Combine("dir", "a (2).png") };
+            Assert(PictureCapture.Unique("dir", "a.png", taken.Contains) == Path.Combine("dir", "a (3).png"), PictureCapture.Unique("dir", "a.png", taken.Contains));
+            Assert(PictureCapture.Unique("dir", "b.png", taken.Contains) == Path.Combine("dir", "b.png"), "Free name");
+            Assert(PictureCapture.Folder(Path.Combine("home", "Pictures")) == Path.Combine("home", "Pictures", "Mira"), "Folder");
+            Assert(PictureCapture.Command("p.png").SequenceEqual(["screenshot-to-file", "p.png", "subtitles"]), "Command: subtitles drawn, at the file's size");
+            Assert(PictureCapture.Step(true)[0] == "frame-step" && PictureCapture.Step(false)[0] == "frame-back-step", "Steps");
+            return Task.CompletedTask;
+        });
         await Test("Regarder ensemble : horloge du serveur, commandes du groupe, titre et mots, comme Mira web (tests/fixtures/syncplay.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
