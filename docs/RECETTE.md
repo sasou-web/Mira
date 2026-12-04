@@ -110,6 +110,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] ⚙ → Chapters on a file with named chapters: the one playing checked, a tap jumps there
 - [ ] Settings → Accessibility → Display & Text Size → “Increase Contrast” on (from the version after 0.9.19): grey text in Mira (a card's year, a row's details) turns almost white, the edges of cards and menus show; off again, back as before
 
+- [ ] Discover (from the version after 0.9.19): the compass in the rail; rows “More from …” (a director you have 2+ films of), a saga to complete, a genre, “Coming soon”; posters come; a poster opens the film in place, Esc back to the page; “Trailer” opens YouTube; “Get” opens Downloads with the film searched; with an account without “Can download”, no “Get” and the sentence that says why
 ## A friend’s Mac 🍎
 - [ ] Install from the `.dmg` (“Open Anyway”) and first launch
 - [ ] Automatic update to the next version (“Restart”)
