@@ -116,11 +116,11 @@ public static class Privacy
         if (windows)
         {
             list.Add(new("installs", L("Ce que tu installes", "What you install"),
-                L("SourceForge (moteur mpv, qBittorrent), nodejs.org et registry.npmjs.org (TorLink), repo.jellyfin.org (Jellyfin).",
-                    "SourceForge (mpv engine, qBittorrent), nodejs.org and registry.npmjs.org (TorLink), repo.jellyfin.org (Jellyfin)."),
+                L("SourceForge (moteur mpv, qBittorrent), nodejs.org et registry.npmjs.org (TorLink), repo.jellyfin.org (Jellyfin), GitHub (smartmontools, pour la santé des disques).",
+                    "SourceForge (mpv engine, qBittorrent), nodejs.org and registry.npmjs.org (TorLink), repo.jellyfin.org (Jellyfin), GitHub (smartmontools, for disk health)."),
                 L("Seulement quand tu installes ou mets à jour l’un d’eux.", "Only when you install or update one of them."),
                 L("Ton adresse IP. Chaque fichier est vérifié par son empreinte.", "Your IP address. Each file is checked by its fingerprint."),
-                L("Rien à couper : rien ne part sans ton clic.", "Nothing to turn off: nothing goes without your click."), PrivacyControl.None, false, ["downloads.sourceforge.net", "registry.npmjs.org", "repo.jellyfin.org"]));
+                L("Rien à couper : rien ne part sans ton clic.", "Nothing to turn off: nothing goes without your click."), PrivacyControl.None, false, ["downloads.sourceforge.net", "registry.npmjs.org", "repo.jellyfin.org", "github.com/smartmontools"]));
             list.Add(new("torrents", L("TorLink et qBittorrent", "TorLink and qBittorrent"),
                 L("Les pairs BitTorrent, les trackers, la DHT et ton routeur (UPnP).", "BitTorrent peers, trackers, the DHT and your router (UPnP)."),
                 L("Tant qu’ils tournent, une fois activés ; qBittorrent aussi dès qu’il lit un lien magnet collé, avant « Télécharger ».", "While they run, once turned on; qBittorrent also as soon as it reads a pasted magnet link, before “Download”."),

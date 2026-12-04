@@ -560,6 +560,10 @@ public sealed class PlayerSettings
     public List<string> RescueUnplugged { get; set; } = [];
     /// <summary>Files checked over time (<see cref="FileChecks"/>), on Jellyfin's PC: on unless turned off in Library care.</summary>
     public bool FileChecksOn { get; set; } = true;
+    /// <summary>Disk health (<see cref="DiskHealth"/>): each disk's damaged sectors, one sample a day; « Later » on the Home banner, for which disk and state, until when.</summary>
+    public List<DiskSample> DiskHistory { get; set; } = [];
+    public string DiskLaterFor { get; set; } = "";
+    public DateTimeOffset? DiskLaterUntil { get; set; }
     /// <summary>« Ask me later » in the rescue guide: not before then.</summary>
     public DateTimeOffset? RescueAskLater { get; set; }
     /// <summary>When Mira first read Jellyfin's backups (the reminder's clock while there is none), and when it last reminded; null until then.</summary>

@@ -126,7 +126,7 @@ public partial class MainWindow
         WatchSettingsGroups(); ShowSettingsGroups();
         // What « Soin de la bibliothèque » holds, read now: its tab is listed only once one of them shows.
         _ = ShowFailuresAsync(); _ = ShowFixAsync(); _ = ShowAutoSubtitlesAsync(); _ = ShowTvdbAsync(); _ = ShowIntroSkipperAsync(); ShowFileChecksSetting();
-        DescribeTorLinkSettings(); _friendShowing = ShowFriendAsync(); _ = ShowFriendLinesAsync(); _ = ShowPhotoAsync(); _guestShowing = ShowGuestLinksAsync(); _approveShowing = ShowApproveDeviceAsync(); _ = ShowSagasAsync(); _ = ShowTrickplaySettingAsync(); _ = ShowGpuAsync(); _ = ShowAudioSettingsAsync(); _jellyfinHereShowing = ShowJellyfinHereAsync(); ShowSignInStart(); ShowOfflineSettings();
+        DescribeTorLinkSettings(); _friendShowing = ShowFriendAsync(); _ = ShowFriendLinesAsync(); _ = ShowPhotoAsync(); _guestShowing = ShowGuestLinksAsync(); _approveShowing = ShowApproveDeviceAsync(); _ = ShowSagasAsync(); _ = ShowTrickplaySettingAsync(); _ = ShowGpuAsync(); _ = ShowAudioSettingsAsync(); _jellyfinHereShowing = ShowJellyfinHereAsync(); ShowSignInStart(); ShowDiskHealth(); ShowOfflineSettings();
         AutoUpdateCheck.IsChecked = _settings.AutoUpdate; ShowUpdateState(); _ = ShowJellyfinServerAsync(); _ = ReadAwayAsync(again: true); _ = ReadSecurityAsync(again: true);
         MirrorEssentials(); ShowEssentials();
         SettingsSearchBox.Clear(); ShowSheet(SettingsOverlay); UpdateHeroClock();
@@ -214,7 +214,7 @@ public partial class MainWindow
         if (tab == "home") { _ = ReadAwayAsync(); _ = ReadSecurityAsync(); }
         if (tab == "security") _ = ReadSecurityAsync(again: true);
         if (tab == "care") { _ = ShowFailuresAsync(); _ = ShowFixAsync(); _ = ShowAutoSubtitlesAsync(); _ = ShowTvdbAsync(); _ = ShowIntroSkipperAsync(); ShowFileChecksSetting(); }
-        if (tab == "jellyfin") _ = ShowJellyfinServerAsync();
+        if (tab == "jellyfin") { _ = ShowJellyfinServerAsync(); ShowDiskHealth(); }
         ShowSettingsGroups();
         if (tab == "report") _ = ShowReportAsync();
         if (tab == "privacy") ShowPrivacy();
