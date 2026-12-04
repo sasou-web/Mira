@@ -5,6 +5,8 @@
 ## Unreleased
 
 - **qBittorrent only through your VPN (Windows)**: on Jellyfin’s PC, qBittorrent went out through any connection, VPN or not. When the PC has a VPN (Mullvad, Proton VPN, NordVPN, a WireGuard or OpenVPN tunnel…) and it is connected, Mira now ties qBittorrent to it: with the VPN off, qBittorrent waits instead of downloading in the clear, and the Downloads page says so, with “Download without the VPN”. Tailscale doesn’t count as a VPN. No anonymous mode, which private trackers such as C411 refuse. Tried in Core tests and against the real qBittorrent of CI (4.6, 5.3); never tried with a real VPN on a PC.
+- **Skip intro on every episode (Windows, for Jellyfin’s administrator)**: “Skip intro” and “Skip credits” only came with files that name their chapters, or with an extension added by hand on Jellyfin. Maintenance now has “Skip intro and credits”: Mira installs the Intro Skipper plugin on Jellyfin, restarts it when nobody is watching and starts its first analysis. Jellyfin then listens to the episodes of each season and finds their opening and credits itself, for every app. Jellyfin reads Intro Skipper’s catalog and downloads it from GitHub (its logo from jsDelivr), said beside the button and in Settings → Privacy. Installed, loaded and started on a real Jellyfin 12.1; never tried on real episodes nor on the Dell.
+
 ## 0.9.19 — 2026-12-04
 
 - **“Cancel” on the next-episode countdown (iPhone)**: while “Next episode” fills over the end credits, “Cancel” beside it keeps you on the episode to its end, as on Windows and Mac.

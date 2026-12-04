@@ -151,6 +151,12 @@ public static class Privacy
             L("L’identifiant TheTVDB de chaque série, pour ses épisodes dans chaque ordre et les noms et résumés des séries, saisons et épisodes. Aucune image de TheTVDB n’est gardée.", "Each series’ TheTVDB id, for its episodes in each order and the names and summaries of series, seasons and episodes. No picture from TheTVDB is kept."),
             windows ? L("La désinstaller, dans Soin de la bibliothèque.", "Uninstall it, in Library care.") : L("La désinstaller depuis Mira pour Windows ou le tableau de bord de Jellyfin.", "Uninstall it from Mira for Windows or Jellyfin’s dashboard."),
             windows ? PrivacyControl.Maintenance : PrivacyControl.None, true, ["TheTVDB"]));
+        list.Add(new("intro-skipper", L("Passer l’intro (Intro Skipper)", "Skip intro (Intro Skipper)"),
+            L("GitHub (raw.githubusercontent.com et ses téléchargements) et jsDelivr pour son logo, par ton serveur Jellyfin.", "GitHub (raw.githubusercontent.com and its downloads) and jsDelivr for its logo, through your Jellyfin server."),
+            L("Seulement si tu l’as installée : à l’installation, puis quand Jellyfin cherche les mises à jour de ses extensions (chaque jour).", "Only if you installed it: when installing, then when Jellyfin checks its plugins for updates (each day)."),
+            L("Rien de tes titres : la lecture du catalogue d’Intro Skipper et le téléchargement de l’extension. L’analyse des épisodes reste sur le serveur.", "Nothing of your titles: reading Intro Skipper’s catalog and downloading the plugin. The episodes are analyzed on the server."),
+            L("La désinstaller depuis le tableau de bord de Jellyfin (Extensions).", "Uninstall it from Jellyfin’s dashboard (Plugins)."),
+            PrivacyControl.None, true, ["raw.githubusercontent.com/intro-skipper", "cdn.jsdelivr.net"]));
         list.Add(new("torrent-search", L("Recherche de téléchargements", "Download searches"),
             L("Les sites de TorLink (The Pirate Bay par apibay.org, YTS, Nyaa, SubsPlease, EZTV, 1337x…), plus Knaben, AnimeTosho, Torrents-CSV et AniList (les autres noms d’un anime) sauf si tu les coupes.",
                 "TorLink’s sites (The Pirate Bay through apibay.org, YTS, Nyaa, SubsPlease, EZTV, 1337x…), plus Knaben, AnimeTosho, Torrents-CSV and AniList (an anime’s other names) unless you turn them off."),

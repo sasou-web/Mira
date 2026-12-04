@@ -1825,6 +1825,48 @@ public sealed partial class JellyfinClient : IDisposable
             if (result.Items.Count < page || fresh.Count == 0 || start >= result.TotalRecordCount) return all;
         }
     }
+    /// <summary>Intro Skipper on this server (<see cref="IntroSkipperExtension.Read"/>); null when this account may not read the plugins.</summary>
+    public async Task<TvdbExtension.State?> IntroSkipperStateAsync(CancellationToken ct = default) =>
+        await PluginsAsync(ct) is { } plugins ? IntroSkipperExtension.Read(plugins) : null;
+    /// <summary>
+    /// Intro Skipper installed from its catalog for this Jellyfin (<see cref="IntroSkipperExtension.RepositoryFor"/>,
+    /// added to the repositories unless one of its catalogs is there already, the others kept). Jellyfin loads it at its
+    /// next restart. False when refused (only an administrator may), for a Jellyfin it has no catalog for, or when the
+    /// catalog doesn't offer it.
+    /// </summary>
+    public async Task<bool> InstallIntroSkipperAsync(CancellationToken ct = default)
+    {
+        if (await PluginsAsync(ct) is { } plugins && IntroSkipperExtension.Read(plugins) is TvdbExtension.State.Active or TvdbExtension.State.Restart) return true;
+        if (await RepositoriesAsync(ct) is not { } repositories) return false;
+        var repository = IntroSkipperExtension.RepositoryFor(await ServerVersionAsync(ct));
+        if (repository is null) return false;
+        if (!repositories.OfType<JsonObject>().Any(x => x["Url"] is JsonValue url && url.TryGetValue<string>(out var text) && IntroSkipperExtension.IsRepository(text)))
+        {
+            repositories.Add(new JsonObject { ["Name"] = IntroSkipperExtension.PluginName, ["Url"] = repository, ["Enabled"] = true });
+            using var content = new StringContent(repositories.ToJsonString(), Encoding.UTF8, "application/json");
+            using var saved = await _http.PostAsync("Repositories", content, ct);
+            if (saved.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return false;
+            await CheckAsync(saved);
+        }
+        // Without repositoryUrl: Jellyfin takes it from whichever registered catalog offers it (one added by hand included).
+        using var installed = await _http.PostAsync($"Packages/Installed/{Uri.EscapeDataString(IntroSkipperExtension.PluginName)}?assemblyGuid={IntroSkipperExtension.PluginId}", null, ct);
+        if (installed.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound) return false;
+        await CheckAsync(installed);
+        return true;
+    }
+    /// <summary>Intro Skipper's analysis started now (it otherwise runs each night); false when refused or missing (the plugin not loaded).</summary>
+    public async Task<bool> AnalyzeIntrosAsync(CancellationToken ct = default)
+    {
+        if (await ScheduledTaskAsync(IntroSkipperExtension.AnalysisTask, ct) is not { Id: { } id } task) return false;
+        if (task.Running) return true;
+        using var started = await _http.PostAsync($"ScheduledTasks/Running/{Uri.EscapeDataString(id)}", null, ct);
+        if (started.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return false;
+        await CheckAsync(started);
+        return true;
+    }
+    /// <summary>How far Intro Skipper's analysis is (0 to 1), or null when it isn't running.</summary>
+    public async Task<double?> IntroAnalysisProgressAsync(CancellationToken ct = default) =>
+        await ScheduledTaskAsync(IntroSkipperExtension.AnalysisTask, ct) is { Running: true } task ? task.Progress ?? 0 : null;
     /// <summary>TheTVDB's plugin on this server (<see cref="TvdbExtension.Read"/>); null when this account may not read the plugins.</summary>
     public async Task<TvdbExtension.State?> TvdbStateAsync(CancellationToken ct = default) =>
         await PluginsAsync(ct) is { } plugins ? TvdbExtension.Read(plugins) : null;
