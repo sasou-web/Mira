@@ -1,0 +1,307 @@
+using System.Globalization;
+
+namespace Mira.Core.TorLink;
+
+// « Watch now » (ogsas, 2026-12-04: « lancer un titre que tu n'as pas, la lecture démarre pendant que le torrent arrive »,
+// « je veux 0 erreurs »): a film or an episode the library lacks plays while the qBittorrent of the PC of Jellyfin downloads
+// it in order. The file goes through the Mira extension (/Mira/live), which serves only the pieces that have arrived; once
+// finished, it is sorted like any download. This file holds the rules shared by the agent, the extension and the apps:
+// which release, when to start, how much has arrived, what each state says. Linked into the extension.
+
+/// <summary>Where a « Watch now » is.</summary>
+public enum LivePhase
+{
+    /// <summary>The agent hasn't taken it yet.</summary>
+    Waiting,
+    /// <summary>qBittorrent looks for the people sharing it (no metadata yet).</summary>
+    Connecting,
+    /// <summary>The start is arriving; not enough to play without stopping.</summary>
+    Loading,
+    /// <summary>The download is slower than the film: playable later (<see cref="LiveState.Eta"/>).</summary>
+    Slow,
+    /// <summary>Enough has arrived: play.</summary>
+    Ready,
+    /// <summary>Nothing has arrived for <see cref="WatchNow.Stall"/> while the film needs more: another release is offered.</summary>
+    Stalled,
+    /// <summary>Everything has arrived (the file is whole), before or after sorting.</summary>
+    Done,
+    /// <summary>Given up: <see cref="LiveState.Error"/> says why.</summary>
+    Failed,
+}
+
+/// <summary>Why a « Watch now » was given up (<see cref="LivePhase.Failed"/>).</summary>
+public enum LiveFailure { Nobody, NoRoom, NoVideo, Refused, Agent, Cancelled }
+
+/// <summary>
+/// The pieces of a torrent that hold one file: <paramref name="PieceSize"/>, where the file starts in the torrent
+/// (<paramref name="FileOffset"/>), its size, and which pieces have arrived (one bit per piece of the torrent from
+/// <paramref name="FirstPiece"/>, the first one holding the file, as qBittorrent's torrents/pieceStates gives them: 2 =
+/// downloaded). Never a byte of a piece not verified: a sparse file reads as zeros where nothing has arrived.
+/// </summary>
+public sealed record LivePieces(long PieceSize, long FileOffset, long FileSize, int FirstPiece, bool[] Arrived)
+{
+    /// <summary>From qBittorrent: piece states of the whole torrent, piece size, the file's offset and size.</summary>
+    public static LivePieces Of(IReadOnlyList<int> states, long pieceSize, long fileOffset, long fileSize)
+    {
+        if (pieceSize <= 0 || fileSize < 0 || fileOffset < 0) throw new ArgumentException("Pieces");
+        var first = (int)(fileOffset / pieceSize);
+        var last = fileSize == 0 ? first : (int)((fileOffset + fileSize - 1) / pieceSize);
+        var arrived = new bool[Math.Max(0, last - first + 1)];
+        for (var i = 0; i < arrived.Length; i++) arrived[i] = first + i < states.Count && states[first + i] == 2;
+        return new(pieceSize, fileOffset, fileSize, first, arrived);
+    }
+
+    /// <summary>The bytes of the file that can be read from <paramref name="from"/> on, in one run (0: the piece there hasn't arrived).</summary>
+    public long Available(long from)
+    {
+        if (from < 0 || from >= FileSize) return 0;
+        var piece = (int)((FileOffset + from) / PieceSize) - FirstPiece;
+        var end = piece;
+        while (end < Arrived.Length && Arrived[end]) end++;
+        if (end == piece) return 0;
+        var stop = Math.Min(FileSize, (long)(FirstPiece + end) * PieceSize - FileOffset);
+        return Math.Max(0, stop - from);
+    }
+
+    /// <summary>The file whole.</summary>
+    public bool Whole => Arrived.All(x => x);
+
+    /// <summary>Bytes that have arrived, anywhere in the file.</summary>
+    public long Bytes
+    {
+        get
+        {
+            long total = 0;
+            for (var i = 0; i < Arrived.Length; i++)
+            {
+                if (!Arrived[i]) continue;
+                var start = Math.Max(0, (long)(FirstPiece + i) * PieceSize - FileOffset);
+                var end = Math.Min(FileSize, (long)(FirstPiece + i + 1) * PieceSize - FileOffset);
+                total += Math.Max(0, end - start);
+            }
+            return total;
+        }
+    }
+
+    /// <summary>The end of the file (an MKV's or MP4's index often sits there) has arrived: its last <paramref name="bytes"/>.</summary>
+    public bool Tail(long bytes) => FileSize == 0 || Available(Math.Max(0, FileSize - Math.Min(bytes, FileSize))) >= Math.Min(bytes, FileSize);
+
+    /// <summary>One bit per piece, for the agent's report (base64), and back.</summary>
+    public string Bits()
+    {
+        var bytes = new byte[(Arrived.Length + 7) / 8];
+        for (var i = 0; i < Arrived.Length; i++) if (Arrived[i]) bytes[i / 8] |= (byte)(1 << (i % 8));
+        return Convert.ToBase64String(bytes);
+    }
+
+    public static LivePieces? FromBits(long pieceSize, long fileOffset, long fileSize, string? bits)
+    {
+        if (pieceSize <= 0 || fileSize < 0 || fileOffset < 0 || bits is null) return null;
+        byte[] bytes;
+        try { bytes = Convert.FromBase64String(bits); } catch (FormatException) { return null; }
+        var first = (int)(fileOffset / pieceSize);
+        var last = fileSize == 0 ? first : (int)((fileOffset + fileSize - 1) / pieceSize);
+        var arrived = new bool[last - first + 1];
+        if (bytes.Length < (arrived.Length + 7) / 8) return null;
+        for (var i = 0; i < arrived.Length; i++) arrived[i] = (bytes[i / 8] & (1 << (i % 8))) != 0;
+        return new(pieceSize, fileOffset, fileSize, first, arrived);
+    }
+}
+
+/// <summary>When to start, and what to say meanwhile (<see cref="WatchNow.Judge"/>).</summary>
+public sealed record LiveVerdict(LivePhase Phase, int Percent, TimeSpan? Eta);
+
+/// <summary>What the apps read of a « Watch now » (GET /Mira/live/{id}).</summary>
+public sealed record LiveState(string Id, LivePhase Phase, int Percent, long? Eta, long Speed, int Peers, long Size, long Arrived,
+    string? Name, string? Quality, int Source, int Sources, string? Error, LiveFailure? Failure = null, string? ItemId = null, int? Next = null);
+
+/// <summary>
+/// What to watch, as any page knows it (Downloads' result, a title page's missing episodes, « Discover »): a title, its year,
+/// film or series, the episode wanted, the original title in Latin letters and its length when known. The app searches it on
+/// the PC of Jellyfin (the same search as « Get »), keeps <see cref="WatchNow.Candidates"/> and asks /Mira/live.
+/// </summary>
+public sealed record WatchNowTarget(string Title, int? Year, bool Series, int? Season = null, int? Episode = null, string? OriginalTitle = null,
+    long? RuntimeTicks = null, string? SeriesId = null, bool Anime = false);
+
+/// <summary>A « Watch now » asked by an app: results of a search (ids the relay keeps the magnets of), best first.</summary>
+public sealed record LiveAsk(List<string> Hits, int? Season = null, int? Episode = null, long? Runtime = null, string? SeriesId = null);
+
+/// <summary>What the agent gets: the releases to try in turn, the episode wanted in a pack, the film's length when Jellyfin knows it.</summary>
+public sealed record LiveWork(string Id, List<LiveRelease> Releases, int? Season, int? Episode, long? Runtime, string? SeriesId);
+public sealed record LiveRelease(string Magnet, string Name, long Size, int Seeders, string Source);
+
+/// <summary>An order from the apps to the agent: switch to the next release, stop and delete, or let it download on (closed on the way).</summary>
+public sealed record LiveControl(string Id, string Action);
+
+/// <summary>
+/// What the agent reports of a « Watch now » each second: its state for the apps and, once the file is known, where it is
+/// and which pieces have arrived (the extension serves those bytes only).
+/// </summary>
+public sealed record LiveReport(LiveState State, string? Path, long PieceSize, long FileOffset, string? Bits);
+
+public static class WatchNow
+{
+    /// <summary>Fewer people sharing than this: not tried for « Watch now » (a site that never says, SubsPlease, aside).</summary>
+    public const int MinSeeders = 5;
+    /// <summary>At most this many releases tried in turn.</summary>
+    public const int Tries = 3;
+    /// <summary>No metadata after this: the next release.</summary>
+    public static readonly TimeSpan Connect = TimeSpan.FromSeconds(45);
+    /// <summary>Nothing arrived for this long while the film needs more: <see cref="LivePhase.Stalled"/>.</summary>
+    public static readonly TimeSpan Stall = TimeSpan.FromSeconds(60);
+    /// <summary>The start that has to be there: this much of the film, and at least <see cref="MinStart"/> bytes.</summary>
+    public static readonly TimeSpan StartSeconds = TimeSpan.FromSeconds(30);
+    public const long MinStart = 16L << 20;
+    /// <summary>The end of the file asked first (qBittorrent's « first and last pieces »).</summary>
+    public const long TailBytes = 4L << 20;
+    /// <summary>The speed counted for the rest: measured × this (a source slows down, peers leave).</summary>
+    public const double Margin = 0.85;
+    /// <summary>At most this many bits per second for a film to stay playable while it arrives (a 4K remux is not for « Watch now »).</summary>
+    public const long MaxBitrate = 25_000_000;
+    /// <summary>A « Watch now » nobody reads (no app asked its state) for this long, and not finished: it downloads on as a plain download.</summary>
+    public static readonly TimeSpan Forgotten = TimeSpan.FromMinutes(10);
+
+    /// <summary>How long the film lasts: Jellyfin's runtime when it knows it, otherwise what a film, an anime or a series episode usually lasts.</summary>
+    public static TimeSpan Runtime(ReleaseInfo release, string? category, long? ticks)
+    {
+        if (ticks is > 0) return TimeSpan.FromTicks(ticks.Value);
+        if (release.Episode is not null || release.Pack) return category == "anime" || release.Fansub ? TimeSpan.FromMinutes(24) : TimeSpan.FromMinutes(45);
+        return category == "anime" ? TimeSpan.FromMinutes(24) : TimeSpan.FromMinutes(110);
+    }
+
+    /// <summary>
+    /// The releases of a title to try in turn (at most <see cref="Tries"/>), best first as the page ranks them: never a
+    /// filmed-in-a-theater copy, a dead one, one too few share (<see cref="MinSeeders"/>), one whose bitrate a connection
+    /// can't follow (<see cref="MaxBitrate"/>), nor a pack when an episode isn't asked (the pack's file is chosen by the agent).
+    /// </summary>
+    public static List<RankedRelease> Candidates(ReleaseGroup group, int? episode = null, long? runtimeTicks = null)
+    {
+        var all = new[] { group.Best }.Concat(group.Others).ToList();
+        bool Fits(RankedRelease x)
+        {
+            if (x.Release.Source == "cam" || ReleaseRanking.Dead(x)) return false;
+            if (ReleaseRanking.ReportsHealth(x.Hit.Source) && x.Hit.Seeders < MinSeeders) return false;
+            if (x.Release.Pack && episode is null) return false;
+            if (!x.Release.Pack && x.Hit.Size > 0)
+            {
+                var seconds = Runtime(x.Release, x.Hit.Category ?? group.Category, runtimeTicks).TotalSeconds;
+                if (x.Hit.Size * 8 / seconds > MaxBitrate) return false;
+            }
+            return true;
+        }
+        // Singles before packs (a pack's episode comes only after its metadata), then the page's order.
+        return all.Where(Fits).OrderBy(x => x.Release.Pack).ThenByDescending(x => x.Score).ThenByDescending(x => x.Hit.Seeders).Take(Tries).ToList();
+    }
+
+    /// <summary>
+    /// Whether the film can start: its start (<see cref="StartSeconds"/>) and its end (<see cref="TailBytes"/>) arrived, and
+    /// enough in hand that playing never catches up with the download. Playing at b bytes/s while x bytes are in hand and the
+    /// rest arrives at r: x + r·t ≥ b·t until the end, the worst at the end, so x ≥ size·(1 − r/b) (r counted at
+    /// <see cref="Margin"/>). Slower: the time until then, said as <see cref="LivePhase.Slow"/> past two minutes.
+    /// </summary>
+    public static LiveVerdict Judge(LivePieces pieces, double speed, TimeSpan runtime)
+    {
+        if (pieces.Whole) return new(LivePhase.Ready, 100, TimeSpan.Zero);
+        var size = Math.Max(1, pieces.FileSize);
+        var bitrate = size / Math.Max(60, runtime.TotalSeconds);
+        var start = Math.Min(size, Math.Max(MinStart, (long)(bitrate * StartSeconds.TotalSeconds)));
+        var rate = Math.Max(0, speed) * Margin;
+        var safe = rate >= bitrate ? 0 : (long)Math.Ceiling(size * (1 - rate / bitrate));
+        var need = Math.Min(size, Math.Max(start, safe));
+        var have = pieces.Available(0);
+        var tail = pieces.Tail(TailBytes);
+        var percent = (int)Math.Clamp(Math.Floor(100.0 * have / need), 0, 99);
+        if (have >= need && tail) return new(LivePhase.Ready, 100, TimeSpan.Zero);
+        TimeSpan? eta = rate > 0 ? TimeSpan.FromSeconds(Math.Ceiling((need - Math.Min(have, need) + (tail ? 0 : TailBytes)) / Math.Max(1, speed))) : null;
+        var slow = safe > start && eta is { } e && e > TimeSpan.FromMinutes(2);
+        return new(slow ? LivePhase.Slow : LivePhase.Loading, percent, eta);
+    }
+
+    /// <summary>The file of a torrent to play: the episode asked in a pack, otherwise the biggest video (never a sample).</summary>
+    public static int? FileOf(IReadOnlyList<LinkFile> files, int? season, int? episode)
+    {
+        static bool Video(LinkFile f) => VideoExtensions.Contains(Path.GetExtension(f.Path).ToLowerInvariant())
+            && !f.Path.Replace('\\', '/').Split('/').Any(p => p.Equals("sample", StringComparison.OrdinalIgnoreCase) || p.Equals("samples", StringComparison.OrdinalIgnoreCase))
+            && !Path.GetFileNameWithoutExtension(f.Path).EndsWith("sample", StringComparison.OrdinalIgnoreCase);
+        var videos = files.Where(Video).ToList();
+        if (videos.Count == 0) return null;
+        if (episode is { } wanted)
+        {
+            var matching = videos.Where(f =>
+            {
+                var r = ReleaseRanking.Parse(Path.GetFileNameWithoutExtension(f.Path));
+                return r.Episode == wanted && (season is null || r.Season is null || r.Season == season || r.Absolute);
+            }).OrderByDescending(f => f.Size).FirstOrDefault();
+            if (matching is not null) return matching.Index;
+            if (videos.Count > 1) return null;
+        }
+        return videos.OrderByDescending(f => f.Size).First().Index;
+    }
+
+    private static readonly HashSet<string> VideoExtensions = [".mkv", ".mp4", ".m4v", ".avi", ".webm", ".mov", ".ts", ".m2ts", ".wmv"];
+
+    // ───────── words (English first, French beside; the same in every app)
+
+    public static string Button => L("Regarder maintenant", "Watch now");
+    public static string WatchEpisode(int episode) => L($"Regarder É{episode}", $"Watch E{episode}");
+
+    /// <summary>The main line and the one under it, for a state.</summary>
+    public static (string Title, string Detail) Words(LiveState state)
+    {
+        var sharing = state.Peers > 0 ? L($"{state.Peers} en partage", $"{state.Peers} sharing") : "";
+        var speed = state.Speed > 0 ? Speed(state.Speed) : "";
+        string Join(params string[] parts) => string.Join(" · ", parts.Where(x => x.Length > 0));
+        var eta = state.Eta is { } s ? About(TimeSpan.FromSeconds(s)) : "";
+        return state.Phase switch
+        {
+            LivePhase.Waiting => (L("En attente du PC de Jellyfin…", "Waiting for your Jellyfin PC…"), ""),
+            LivePhase.Connecting => (L("Connexion aux gens qui le partagent…", "Connecting to the people sharing it…"),
+                state.Sources > 1 ? L($"Source {state.Source} sur {state.Sources}", $"Source {state.Source} of {state.Sources}") : ""),
+            LivePhase.Loading => (L("Le début arrive", "Loading the start"), Join(sharing, speed, eta.Length > 0 ? L($"démarre dans {eta}", $"starts in {eta}") : "")),
+            LivePhase.Slow => (L("Plus lent que le film", "Slower than the film"),
+                Join(eta.Length > 0 ? L($"prêt à regarder dans {eta}", $"ready to watch in {eta}") : "", speed)),
+            LivePhase.Ready => (L("Prêt", "Ready"), L("La suite arrive pendant que tu regardes.", "The rest arrives while you watch.")),
+            LivePhase.Stalled => (L("La source n’envoie plus rien", "The source has stopped sending"),
+                L("Personne n’a partagé la suite depuis une minute.", "Nobody has shared the rest for a minute.")),
+            LivePhase.Done => (L("Arrivé en entier", "All here"), L("Il est rangé dans ta bibliothèque comme tout téléchargement.", "It goes into your library like any download.")),
+            _ => Failure(state),
+        };
+    }
+
+    private static (string, string) Failure(LiveState state) => state.Failure switch
+    {
+        LiveFailure.Nobody => (L("Personne ne le partage en ce moment", "Nobody is sharing it right now"),
+            L($"Mira a essayé {Math.Max(1, state.Sources)} version{(state.Sources > 1 ? "s" : "")}.", $"Mira tried {Math.Max(1, state.Sources)} version{(state.Sources > 1 ? "s" : "")}.")),
+        LiveFailure.NoRoom => (L("Pas assez de place sur le PC de Jellyfin", "Not enough room on your Jellyfin PC"), state.Error ?? ""),
+        LiveFailure.NoVideo => (L("Pas de vidéo à lire dans ce lien", "No video to play in this link"), state.Error ?? ""),
+        LiveFailure.Agent => (L("Le PC de Jellyfin ne répond pas", "Your Jellyfin PC isn’t answering"),
+            L("« Regarder maintenant » a besoin de Mira ouvert sur le PC de Jellyfin.", "Watch now needs Mira open on the PC that runs Jellyfin.")),
+        LiveFailure.Cancelled => (L("Annulé", "Cancelled"), ""),
+        _ => (L("Impossible de le lancer", "Couldn’t start it"), state.Error ?? ""),
+    };
+
+    /// <summary>« about 20 s », « about 4 min », « about 1 hr 10 min ».</summary>
+    public static string About(TimeSpan time)
+    {
+        if (time < TimeSpan.FromSeconds(60)) return L($"environ {Math.Max(5, (int)Math.Ceiling(time.TotalSeconds / 5) * 5)} s", $"about {Math.Max(5, (int)Math.Ceiling(time.TotalSeconds / 5) * 5)} s");
+        if (time < TimeSpan.FromHours(1)) return L($"environ {(int)Math.Ceiling(time.TotalMinutes)} min", $"about {(int)Math.Ceiling(time.TotalMinutes)} min");
+        var h = (int)time.TotalHours; var m = time.Minutes;
+        return L($"environ {h} h{(m > 0 ? $" {m} min" : "")}", $"about {h} hr{(m > 0 ? $" {m} min" : "")}");
+    }
+
+    public static string Speed(long bytesPerSecond) => bytesPerSecond >= 1 << 20
+        ? (bytesPerSecond / (double)(1 << 20)).ToString("0.0", Lang.Culture) + L(" Mo/s", " MB/s")
+        : Math.Max(1, bytesPerSecond >> 10).ToString(CultureInfo.InvariantCulture) + L(" Ko/s", " KB/s");
+
+    /// <summary>A jump past what has arrived: the play head stays at the edge, and this is said.</summary>
+    public static (string Title, string Detail) NotHereYet(TimeSpan? wait) => (L("Pas encore arrivé", "Not here yet"),
+        wait is { } w ? L($"{About(w)} · ça arrive dans l’ordre", $"{About(w)} · it arrives in order") : L("Ça arrive dans l’ordre", "It arrives in order"));
+
+    /// <summary>Closed on the way: the notice, with « Stop and delete ».</summary>
+    public static string KeepsDownloading(string title) => L($"{title} continue de se télécharger", $"{title} keeps downloading");
+    public static string IntoLibrary => L("Il va dans ta bibliothèque.", "It goes into your library.");
+    public static string StopAndDelete => L("Arrêter et supprimer", "Stop and delete");
+    public static string SwitchAndContinue => L("Changer et continuer", "Switch and continue");
+    public static string KeepWaiting => L("Attendre encore", "Keep waiting");
+    public static string PlayWhenReady => L("Lancer quand c’est prêt", "Play when ready");
+}

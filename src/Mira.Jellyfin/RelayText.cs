@@ -14,6 +14,8 @@ internal static class RelayText
     private static readonly Dictionary<string, string> English = new(StringComparer.Ordinal)
     {
         ["Écris ce que tu cherches."] = "Type what you’re looking for.",
+        ["« Regarder maintenant » a besoin de Mira ouvert sur le PC de Jellyfin, avec qBittorrent."] = "Watch now needs Mira open on the PC that runs Jellyfin, with qBittorrent.",
+        ["Trop de « Regarder maintenant » en cours sur le PC de Jellyfin."] = "Too many Watch now already running on the PC that runs Jellyfin.",
         ["Choisis Films, Séries ou Animes."] = "Choose Movies, Shows or Anime.",
         ["Mira n’est pas ouvert sur le PC serveur : c’est lui qui cherche, avec TorLink."] = "Mira isn’t open on the server PC: that’s where the search runs, with TorLink.",
         ["Ce résultat n’est plus là : cherche de nouveau."] = "This result is gone: search again.",
