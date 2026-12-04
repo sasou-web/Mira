@@ -69,7 +69,7 @@ public sealed partial class DetailPage
         // An extension without the relay, or a hiccup: the page is complete without the buttons.
         catch (Exception ex) when (Errors.Expected(ex)) { return; }
         if (!ReferenceEquals(session, Shell.Session)) return;
-        _missingStatus = status;
+        _missingStatus = status; Shell.LiveAgent = status.Agent;
         // Placed before the page opened: its episodes were just read.
         foreach (var x in status.Missing ?? []) if (Placed(status, x)) _missingPlaced.Add(x.Id);
         _missingLookedAt = DateTime.UtcNow;
@@ -188,9 +188,25 @@ public sealed partial class DetailPage
         bar.Children.Add(new Border { Background = Ui.Ink });
         var get = MissingButton(MissingDownloads.GetEpisodes(numbers.Min(), numbers.Max()), small: true);
         get.Click += (_, e) => { e.Handled = true; OpenMissingMenu(get, ask, heading); };
+        // One episode missing: « Watch E4 » beside it, played while it arrives (MainWindow.WatchNow.cs).
+        Control actions = get;
+        if (numbers.Count == 1 && Shell.WatchNowAvailable)
+        {
+            var watch = MissingButton(WatchNow.WatchEpisode(numbers[0]), small: true, icon: "play");
+            watch.Margin = new Thickness(8, 0, 0, 0);
+            var episode = line.First; var series = _item;
+            watch.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                var anime = false;
+                if (Shell.Session is { } session) { try { anime = await MissingDownloads.IsAnimeAsync(session.Client, series, session.Lifetime); } catch (Exception ex) when (Errors.Expected(ex)) { } }
+                await Shell.WatchNowAsync(new WatchNowTarget(series.Name, series.ProductionYear, true, season, numbers[0], series.OriginalTitle, episode.RunTimeTicks, series.Id, anime));
+            };
+            actions = Ui.Row(0, get, watch);
+        }
         void Show(MissingProgress? progress)
         {
-            if (progress is null) { part.Content = get; bar.IsVisible = false; return; }
+            if (progress is null) { part.Content = actions; bar.IsVisible = false; return; }
             part.Content = MissingProgressView(progress, again => OpenMissingMenu(again, ask, heading));
             var share = progress.Stage is MissingStage.Downloading or MissingStage.Waiting ? Math.Clamp(progress.Percent / 100.0, 0, 1) : 1;
             bar.ColumnDefinitions[0].Width = new GridLength(share, GridUnitType.Star); bar.ColumnDefinitions[1].Width = new GridLength(1 - share, GridUnitType.Star);
@@ -231,9 +247,9 @@ public sealed partial class DetailPage
         return note;
     }
 
-    private static Button MissingButton(string text, bool small)
+    private static Button MissingButton(string text, bool small, string icon = "download")
     {
-        var label = Ui.Row(7, new Icon("download", small ? 13 : 15) { VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = text, FontSize = small ? 12 : 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        var label = Ui.Row(7, new Icon(icon, small ? 13 : 15) { VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = text, FontSize = small ? 12 : 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         var button = new Button { Content = label, HorizontalAlignment = HorizontalAlignment.Left, Padding = small ? new Thickness(12, 6, 13, 6) : new Thickness(16, 9, 18, 9), CornerRadius = new CornerRadius(small ? 15 : 18) };
         if (small) { button.Classes.Add("quiet"); button.BorderBrush = Ui.Brush("#3A3A3A"); button.BorderThickness = new Thickness(1); }
         else button.Classes.Add("primary");

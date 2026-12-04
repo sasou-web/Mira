@@ -288,6 +288,9 @@ public sealed partial class PlayerPage : UserControl
     /// Jellyfin says when to play.
     /// </summary>
     /// <param name="trailerDone">The film after its trailer (« Bande-annonce avant le film »): never its trailer again.</param>
+    /// <summary>« Watch now » (MainWindow.WatchNow.cs): the file read as it arrives, through the extension; null for a title of the library.</summary>
+    public LiveSource? Live { get; set; }
+
     public async Task<bool> StartAsync(MediaItem item, bool fromStart = false, long? groupStart = null, bool trailerDone = false)
     {
         // Closed while its previous title let go (the next episode, the film after its trailer): it stays closed, nothing
@@ -299,6 +302,7 @@ public sealed partial class PlayerPage : UserControl
         _spinner.IsVisible = true; ShowControls();
         try
         {
+            if (Live is { } live) return await StartLiveAsync(item, live, generation);
             if (item.Type == "Series") item = await EpisodeOfAsync(session, item);
             // A title in several files: its parts one after the other, each under its own id; « Lecture » resumes in the
             // part left halfway (MovieParts). Not for a group, whose queue Jellyfin keeps.
@@ -496,7 +500,7 @@ public sealed partial class PlayerPage : UserControl
         if (_loaded && _mpv is not null && !completed) _session.Position = Reported(_mpv.Number("time-pos", _session.Position));
         completed = _session.Completes(_loaded, completed);
         if (_session.Reported && session is not null) { _session.Reported = false; await session.Sync.RecordAsync(completed ? "complete" : "stop", Report()); }
-        if (_loaded && _session.Item is { } item && session is not null)
+        if (_loaded && Live is null && _session.Item is { } item && session is not null)
         {
             item.UserData.Played = item.UserData.Played || completed;
             item.UserData.PlaybackPositionTicks = completed ? 0 : TimeSpan.FromSeconds(Math.Max(0, _session.Position)).Ticks;
@@ -528,7 +532,7 @@ public sealed partial class PlayerPage : UserControl
         var completed = _session.Completes(_loaded, false);
         // Written to SQLite on a worker thread, waited for here; its sending to Jellyfin is not.
         if (_session.Reported && session is not null) { _session.Reported = false; session.Sync.RecordAsync(completed ? "complete" : "stop", Report()).Wait(TimeSpan.FromSeconds(1.5)); }
-        if (_loaded && _session.Item is { } item && session is not null)
+        if (_loaded && Live is null && _session.Item is { } item && session is not null)
         {
             item.UserData.Played = item.UserData.Played || completed;
             item.UserData.PlaybackPositionTicks = completed ? 0 : TimeSpan.FromSeconds(Math.Max(0, _session.Position)).Ticks;
@@ -542,6 +546,8 @@ public sealed partial class PlayerPage : UserControl
     {
         if (generation != _generation || _stopped) return;
         if (interrupted) { _loaded = false; _session.Failure = null; _spinner.IsVisible = true; return; }
+        // « Watch now » cut before its end (a piece waited for too long): opened again at the same minute by the window.
+        if (Live is not null && eof && _session.Duration > 0 && _session.Position < _session.Duration - 15 && _shell.LiveCut(this, _session.Position)) { _spinner.IsVisible = true; return; }
         // A stream from Jellyfin that stopped before the end of its title: the connection, as on Windows and Mira web.
         if (StreamCut()) { _ = RecoverStreamAsync(generation); return; }
         // An end of file before mpv ever played it (black, at 0:00): the file could not play, never its end. Taken for one
@@ -557,7 +563,7 @@ public sealed partial class PlayerPage : UserControl
         // The trailer over (or unreadable): its film, as at the cinema.
         if (film is not null && (eof || error is not null) && !last) { await PlayFilmAsync(film); return; }
         // The last part of an episode in several files: the episode after its title.
-        if (eof && _shell.Settings.AutoNext && !last && !stay && PlayingTitle is { Type: "Episode" } title && (next ?? await NextAfterAsync(title)) is { } following)
+        if (eof && _shell.Settings.AutoNext && !last && !stay && Live is null && PlayingTitle is { Type: "Episode" } title && (next ?? await NextAfterAsync(title)) is { } following)
         {
             // « Tu regardes toujours ? »: three episodes in a row with nothing touched, the next one waits for an answer.
             if (AsksStillWatching()) { await AskStillWatchingAsync(following); return; }
@@ -636,7 +642,8 @@ public sealed partial class PlayerPage : UserControl
         // Opened again (another quality, the connection back): the same playback goes on for Jellyfin, told at the next
         // tick under its new session.
         _session.LastReport = reopened ? DateTimeOffset.MinValue : DateTimeOffset.Now;
-        if (!reopened) { _session.Reported = true; await session.Sync.RecordAsync("start", Report()); }
+        // A « Watch now » isn't in Jellyfin yet: nothing to report of it.
+        if (!reopened && Live is null) { _session.Reported = true; await session.Sync.RecordAsync("start", Report()); }
         if (generation != _generation || _mpv is null || _stream is not { } stream) return;
         // Subtitles fetched from Jellyfin take the token in their header too (its file on this Mac opens without it), and
         // through Built-in Tailscale its proxy's credentials (MpvClient.SetAuthorization keeps them).
@@ -710,7 +717,7 @@ public sealed partial class PlayerPage : UserControl
     private void SeekTo(double seconds, bool exact = false)
     {
         if (_mpv is null || !_loaded) return;
-        var target = Math.Clamp(seconds, 0, _session.Duration > 0 ? Math.Max(0, _session.Duration - .5) : double.MaxValue);
+        var target = LiveClamp(Math.Clamp(seconds, 0, _session.Duration > 0 ? Math.Max(0, _session.Duration - .5) : double.MaxValue));
         if (!_mpv.TryCommand("seek", target.ToString(CultureInfo.InvariantCulture), exact ? "absolute+exact" : "absolute+keyframes")) return;
         Hold(target);
         // The bar or the trackpad let go (not while they move), « Passer l’intro »: the group follows.
@@ -720,7 +727,7 @@ public sealed partial class PlayerPage : UserControl
     {
         if (_mpv is null || !_loaded) return;
         // From the last requested position: repeated presses add up, and the bar moves at once.
-        var target = Math.Clamp(_session.Position + seconds, 0, _session.Duration > 0 ? Math.Max(0, _session.Duration - .5) : double.MaxValue);
+        var target = LiveClamp(Math.Clamp(_session.Position + seconds, 0, _session.Duration > 0 ? Math.Max(0, _session.Duration - .5) : double.MaxValue));
         if (!_mpv.TryCommand("seek", target.ToString(CultureInfo.InvariantCulture), "absolute+exact")) return;
         Hold(target); ShowControls(); SeekedForGroup();
     }

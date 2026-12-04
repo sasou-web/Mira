@@ -524,7 +524,7 @@ public sealed partial class DownloadsPage : Page
 
     private void Render(RelayStatus status, DateTimeOffset now)
     {
-        _filled = true; _agent = status.Agent; _status = status;
+        _filled = true; _agent = status.Agent; _status = status; Shell.LiveAgent = status.Agent;
         DescribeAgent(now);
         var queue = RemoteBoard.Queue(status);
         var follows = RemoteBoard.Follows(status, now);
@@ -1220,7 +1220,7 @@ public sealed partial class DownloadsPage : Page
             };
             toggle = button;
         }
-        panel.Children.Add(ReleaseView(searchId, group.Best, best: !ReleaseRanking.Dead(group.Best), more: toggle));
+        panel.Children.Add(ReleaseView(searchId, group.Best, best: !ReleaseRanking.Dead(group.Best), more: toggle, watch: WatchButton(searchId, group)));
         if (others is not null) panel.Children.Add(others);
         var card = SlidingText.Zone(new Squircle { Background = Surface, CornerRadius = Ui.RadiusCard, Padding = new Thickness(16, 11, 14, 11), Margin = new Thickness(0, 0, 0, 8), Child = panel });
         AutomationProperties.SetName(card, string.Join(" · ", new[] { group.Title, group.Label, RemoteLines.KindLabel(group.Category) }.Where(x => x.Length > 0)));
@@ -1231,10 +1231,10 @@ public sealed partial class DownloadsPage : Page
     /// A release on two lines: its quality (« Best pick » beside the best), then its size, sources and site before its full
     /// name cut on one line; « +N » (the title's other versions) and its button at the right end.
     /// </summary>
-    private Control ReleaseView(string searchId, RankedRelease entry, bool best, Button? more)
+    private Control ReleaseView(string searchId, RankedRelease entry, bool best, Button? more, Button? watch = null)
     {
         var hit = entry.Hit;
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0, 5, 0, 0) };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), Margin = new Thickness(0, 5, 0, 0) };
         var text = new StackPanel { Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
         var quality = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
         if (best)
@@ -1270,11 +1270,30 @@ public sealed partial class DownloadsPage : Page
         ShowSendState(button, _sent.Contains(key));
         AutomationProperties.SetName(button, _upgrade is null ? L($"Télécharger {hit.Name}", $"Download {hit.Name}") : L($"Remplacer par {hit.Name}", $"Replace with {hit.Name}"));
         button.Click += async (_, _) => await SendHitAsync(searchId, hit, button);
-        Grid.SetColumn(button, 2); grid.Children.Add(button);
+        if (watch is not null) { Grid.SetColumn(watch, 2); grid.Children.Add(watch); }
+        Grid.SetColumn(button, 3); grid.Children.Add(button);
         if (best) return grid;
         // The other versions, each under a hairline.
         grid.Margin = new Thickness(0);
         return new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 8, 0, 0), Margin = new Thickness(0, 8, 0, 0), Child = grid };
+    }
+
+    /// <summary>
+    /// « Watch now » beside « Download » (maquette A, 2026-12-04), as on Windows: a film or one episode that has versions to
+    /// try, when Mira with qBittorrent on the PC of Jellyfin takes it; never to replace a title, never a pack.
+    /// </summary>
+    private Button? WatchButton(string searchId, ReleaseGroup group)
+    {
+        if (_upgrade is not null || group.Pack || !Shell.WatchNowAvailable || WatchNow.Candidates(group).Count == 0) return null;
+        var button = new Button
+        {
+            Classes = { "quiet" }, Background = Ui.Raised, Padding = new Thickness(14, 0), Height = 36, MinWidth = 118, Margin = new Thickness(0, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+            Content = Ui.Row(7, new Icon("play", 14) { VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = WatchNow.Button, FontSize = 13, VerticalAlignment = VerticalAlignment.Center }),
+        };
+        AutomationProperties.SetName(button, $"{WatchNow.Button} : {group.Title} {group.Label}".Trim());
+        button.Click += async (_, _) => await Shell.WatchGroupAsync(searchId, group);
+        return button;
     }
 
     private void ShowSendState(Button button, bool sent)

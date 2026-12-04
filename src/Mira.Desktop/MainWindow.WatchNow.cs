@@ -488,7 +488,7 @@ public partial class MainWindow
             : new Icon { Kind = kind == "retry" ? "refresh" : kind == "active" ? "search" : "download", Width = 16, Height = 16, Foreground = Palette.Get(kind == "retry" ? "Warning" : kind == "pending" ? "Faint" : "Text"), Margin = new Thickness(4, 0, 0, 0) };
         mark.HorizontalAlignment = HorizontalAlignment.Left; mark.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(mark);
-        var label = new TextBlock { Text = text, FontSize = 17, FontWeight = kind is "active" or "retry" or "loading" ? FontWeights.SemiBold : FontWeights.Normal, Foreground = Palette.Get(kind == "pending" ? "Faint" : "Text"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = text, FontSize = 18, FontWeight = kind is "active" or "retry" or "loading" ? FontWeights.SemiBold : FontWeights.Normal, Foreground = Palette.Get(kind == "pending" ? "Faint" : "Text"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(label, 1); row.Children.Add(label);
         var said = new TextBlock { Text = detail, FontSize = 14, FontWeight = kind == "loading" ? FontWeights.SemiBold : FontWeights.Normal, Foreground = Palette.Get("TextSecondary"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         Grid.SetColumn(said, 2); row.Children.Add(said);
@@ -498,7 +498,7 @@ public partial class MainWindow
 
     private Button CurtainButton(string text, bool raised, Action click)
     {
-        var button = new Button { Style = (Style)FindResource("Quiet"), Content = text, FontSize = 15, FontWeight = FontWeights.SemiBold, Padding = new Thickness(22, 0, 22, 0), Height = 46, Margin = new Thickness(6, 0, 6, 0) };
+        var button = new Button { Style = (Style)FindResource("Quiet"), Content = text, FontSize = 14, FontWeight = FontWeights.SemiBold, Padding = new Thickness(22, 0, 22, 0), Height = 46, Margin = new Thickness(6, 0, 6, 0) };
         if (raised) button.Background = Palette.Get("Raised");
         button.Click += (_, _) => click();
         return button;

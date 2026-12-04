@@ -187,7 +187,8 @@ public sealed partial class PlayerPage
     }
 
     /// <summary>What plays comes from Jellyfin over the network: not a file of this Mac (a copy kept, Jellyfin on this Mac).</summary>
-    private bool Streaming => _stream is { } stream && Uri.TryCreate(stream.Location, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
+    /// <summary>A stream from Jellyfin (never a « Watch now », which waits for its pieces and is opened again by the window).</summary>
+    private bool Streaming => Live is null && _stream is { } stream && Uri.TryCreate(stream.Location, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
     /// <summary>A stream from Jellyfin that stopped while it played, before the end of its title, or one opened again after it that could not load.</summary>
     private bool StreamCut() => Streaming && (_loaded && StreamRecovery.CutShort(_session.Position, _session.Duration) || _recoveryLoad);
     /// <summary>
