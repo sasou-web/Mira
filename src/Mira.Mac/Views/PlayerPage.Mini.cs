@@ -91,7 +91,7 @@ public sealed partial class PlayerPage
         // as it did before the mini-player (0.8.6), with nothing between.
         _frame.ClipToBounds = mini;
         _frame.CornerRadius = new CornerRadius(mini ? MiniRadius : 0);
-        _frame.BoxShadow = mini ? BoxShadows.Parse("0 12 36 0 #99000000") : default;
+        _frame.BoxShadow = mini ? Ui.ShadowPopover : default;
         _frame.BorderThickness = new Thickness(mini ? 1 : 0); _frame.BorderBrush = Ui.Brush("#30FFFFFF");
         if (mini) { PlaceMini(); RenderTransform = Rest; _dock.Arrive(_dockClock.Elapsed); StartDock(); }
         else { _dockTimer.Stop(); Width = Height = double.NaN; Margin = default; HorizontalAlignment = HorizontalAlignment.Stretch; VerticalAlignment = VerticalAlignment.Stretch; }

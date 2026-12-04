@@ -223,7 +223,7 @@ public sealed partial class SettingsPage : Page
         var module = Math.Max(3, Math.Round(136.0 / size));
         var code = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(path), Fill = Ui.Black, Stretch = Stretch.Uniform, Width = module * size, Height = module * size };
         RenderOptions.SetEdgeMode(code, EdgeMode.Aliased);
-        var qr = new Border { Background = Ui.Ink, CornerRadius = Ui.RadiusControl, Padding = new Thickness(10), Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Top, Child = code };
+        var qr = new Squircle { Background = Ui.Ink, CornerRadius = Ui.RadiusControl, Padding = new Thickness(10), Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Top, Child = code };
         Avalonia.Automation.AutomationProperties.SetName(qr, L("QR code à scanner avec l’iPhone", "QR code to scan with the iPhone"));
         var text = Ui.Column(0, CardTitle(L("Mira sur ton iPhone", "Mira on your iPhone")),
             Description(L("Scanne ce code avec l’appareil photo de l’iPhone : une fois Mira installé, il s’ouvre avec ton serveur déjà rempli, il ne reste que ton compte. Le code ne contient que l’adresse, ni compte ni mot de passe.",
@@ -512,7 +512,7 @@ public sealed partial class SettingsPage : Page
     {
         var picture = new Avalonia.Controls.Shapes.Ellipse { Width = 64, Height = 64 };
         var letter = new TextBlock { Text = Shell.Session?.Connection.UserName is { Length: > 0 } name ? name[..1].ToUpperInvariant() : "?", FontSize = 24, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var face = new Grid { Width = 64, Height = 64, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Top, Children = { new Border { CornerRadius = new CornerRadius(32), Background = Ui.LineStrong }, letter, picture } };
+        var face = new Grid { Width = 64, Height = 64, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Top, Children = { new Squircle { CornerRadius = new CornerRadius(32), Background = Ui.LineStrong }, letter, picture } };
         var status = new TextBlock { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, IsVisible = false };
         Button? choose = null, remove = null;
         async Task Run(Func<Task<string?>> change)
@@ -566,7 +566,7 @@ public sealed partial class SettingsPage : Page
         var text = new TextBlock { Text = L("Encore un épisode ?", "One more episode?"), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap };
         var box = new Border { Child = text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
         var outline = new DropShadowEffect { Color = Colors.Black, OffsetX = 0, OffsetY = 1, BlurRadius = 4, Opacity = 1 };
-        var scene = new Border
+        var scene = new Squircle
         {
             Height = 165, CornerRadius = new CornerRadius(4), ClipToBounds = true, Child = box,
             Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new GradientStop(Color.Parse("#DCE3EA"), 0), new GradientStop(Color.Parse("#A9B4C0"), .62), new GradientStop(Color.Parse("#545B64"), 1) } },

@@ -56,7 +56,7 @@ public sealed partial class MainWindow
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Margin = new Thickness(0, 0, 12, 9) };
         foreach (var key in keys)
-            row.Children.Add(new Border
+            row.Children.Add(new Squircle
             {
                 MinWidth = 28, Height = 26, Padding = new Thickness(8, 0), CornerRadius = Ui.RadiusSmall,
                 Background = Ui.Raised, BorderBrush = Ui.TrackPill, BorderThickness = new Thickness(1),

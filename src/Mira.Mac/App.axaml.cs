@@ -21,6 +21,8 @@ public partial class App : Application
     private void Updates_Click(object? sender, EventArgs e) { if (Main is { } window) { window.Reopen(); _ = Updates.CheckAsync(window, asked: true); } }
     public override void OnFrameworkInitializationCompleted()
     {
+        Views.Squircle.ShapeButtons();
+        Views.Ui.FollowContrast(Resources);
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var args = desktop.Args ?? [];

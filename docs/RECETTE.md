@@ -105,6 +105,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] “Keep on this iPhone”: an MP4 movie and an MKV (converted), then a season; Mira in the background during the copy (iOS progress, resumes on return); in Airplane mode, played from Settings → On this iPhone and Home (tracks, subtitles, next episode, fast-forward in the converted MKV); back home, the resume point is the same on the PC; sign-out = copies removed; copy started on Wi-Fi then Wi-Fi cut (4G/5G): “Waiting for Wi-Fi”, nothing goes over mobile data, resumes on its own when Wi-Fi returns; “Keep over mobile data” on: it continues over 4G/5G
 - [ ] The bar half as thick over the intro and end credits, the finger’s tip saying “Intro · until 2:35”
 - [ ] ⚙ → Chapters on a file with named chapters: the one playing checked, a tap jumps there
+- [ ] Settings → Accessibility → Display & Text Size → “Increase Contrast” on (from the version after 0.9.19): grey text in Mira (a card's year, a row's details) turns almost white, the edges of cards and menus show; off again, back as before
 
 ## A friend’s Mac 🍎
 - [ ] Install from the `.dmg` (“Open Anyway”) and first launch
@@ -126,6 +127,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Sleep mid-movie (from Jellyfin, not a kept copy): lid closed for a few minutes, then opened: the movie is paused where it was, Play starts it again without an endless spinner (Jellyfin unreachable on wake: “Can’t play this” and “Try again”, the player stays); Wi-Fi cut mid-playback: “Lost the connection to the server”, then the movie resumes when Wi-Fi comes back
 - [ ] Start away from a friend's server (a Mira joined by a friend's link, on another network than the friend's, or the friend's PC off): within 3 s, “Reaching your friend’s server…” with its turning arc instead of the black, then the library (or “Can't reach…”); ⌘Q works meanwhile
 - [ ] After a spinning wheel of Mira (or Mira ended with Force Quit while it shows it), the next start says “Last time, Mira froze” with “Export a report”; the report's errors.log lines name the freeze (“Freeze: … in mpv …” or “outside mpv”) and give macOS and the Mac (model, chip)
+- [ ] Corners and focus (from the version after 0.9.19): a card's and a button's corners ease into their sides as on Windows (no crease where the curve meets the side); Tab around Home, Settings and a title page draws a white ring 3 px outside each control, rounded the same way; with System Settings → Accessibility → Display → “Increase contrast” on before Mira starts, grey text turns almost white and the cards' edges show
 - [ ] Account photo from an iPhone photo (HEIC, taken in portrait, through AirDrop or Photos): Settings → Account → “Choose a photo…”; it appears upright (not lying down) in the bar, then on the iPhone
 
 ## Watch together 👥

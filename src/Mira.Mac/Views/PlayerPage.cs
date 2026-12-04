@@ -82,7 +82,7 @@ public sealed partial class PlayerPage : UserControl
     private bool _groupReadyPending;
     private DateTimeOffset? _groupStallSince;
     private bool _groupStalled;
-    private readonly Border _groupPill;
+    private readonly Squircle _groupPill;
     private readonly TextBlock _groupText = new() { FontSize = 13, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     /// <summary>« Marc a rejoint le groupe », said by the pill until <see cref="_groupMemberUntil"/>.</summary>
     private string? _groupMember;
@@ -211,7 +211,7 @@ public sealed partial class PlayerPage : UserControl
         _skipHost.Transitions = [new ThicknessTransition { Property = MarginProperty, Duration = TimeSpan.FromMilliseconds(260), Easing = new Avalonia.Animation.Easings.CubicEaseOut() }];
         _root.Children.Add(_skipHost);
         // « Regarder ensemble »: what the group is doing, top center, on the row of the chevron as on Windows (ShowGroup).
-        _groupPill = new Border
+        _groupPill = new Squircle
         {
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(120, 20 + shell.TitleBarInset, 120, 0),
             Padding = new Thickness(13, 8, 16, 8), CornerRadius = new CornerRadius(18), Background = Ui.Brush("#E0161616"), BorderBrush = Ui.Brush("#30FFFFFF"), BorderThickness = new Thickness(1),
@@ -1000,7 +1000,7 @@ public sealed partial class PlayerPage : UserControl
             if (!chosen) { chip.Foreground = Ui.Faint; chip.FontWeight = FontWeight.Normal; }
             return chip;
         }
-        var colours = new Border
+        var colours = new Squircle
         {
             Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(2), VerticalAlignment = VerticalAlignment.Center,
             Child = Ui.Row(0, Colour(L("Blanc", "White"), SubtitleStyle.White, !yellow), Colour(L("Jaune", "Yellow"), SubtitleStyle.Yellow, yellow))
@@ -1015,7 +1015,7 @@ public sealed partial class PlayerPage : UserControl
     {
         Button Step(string sign, string tip, double change) { var button = Chip(sign, tip, false, () => shift(change)); button.Classes.Add("step"); return button; }
         value.Classes.Add("step"); value.Classes.Add("value");
-        var capsule = new Border
+        var capsule = new Squircle
         {
             Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(2), VerticalAlignment = VerticalAlignment.Center,
             Child = Ui.Row(0, Step("−", earlier, -step), value, Step("+", later, step))
@@ -1092,7 +1092,7 @@ public sealed partial class PlayerPage : UserControl
             var index = track.Count;
             track.Add(Chip(label, name, chosen, () => { track.Select(index); choose(); }), chosen);
         }
-        return new Border { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(3), Margin = new Thickness(12, 0), Child = track };
+        return new Squircle { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(3), Margin = new Thickness(12, 0), Child = track };
     }
     private Button Chip(string label, string name, bool chosen, Action choose)
     {
@@ -1142,8 +1142,8 @@ public sealed partial class PlayerPage : UserControl
         var text = Ui.Column(1, new TextBlock { Text = label, FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, TextTrimming = TextTrimming.CharacterEllipsis });
         if (!string.IsNullOrEmpty(details)) text.Children.Add(new TextBlock { Text = details, FontSize = 12, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap });
         text.VerticalAlignment = VerticalAlignment.Center;
-        var dot = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = on ? Ui.Black : Ui.Muted, HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
-        var track = new Border { Width = 40, Height = 24, CornerRadius = new CornerRadius(12), Padding = new Thickness(3), Background = on ? Ui.Ink : Ui.Raised2, BorderBrush = on ? Ui.Ink : Ui.LineStrong, BorderThickness = new Thickness(1), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = dot };
+        var dot = new Squircle { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = on ? Ui.Black : Ui.Muted, HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        var track = new Squircle { Width = 40, Height = 24, CornerRadius = new CornerRadius(12), Padding = new Thickness(3), Background = on ? Ui.Ink : Ui.Raised2, BorderBrush = on ? Ui.Ink : Ui.LineStrong, BorderThickness = new Thickness(1), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = dot };
         var row = new DockPanel();
         DockPanel.SetDock(track, Dock.Right); row.Children.Add(track); row.Children.Add(text);
         var button = new Button { Content = row, Classes = { "menurow" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 8), MinHeight = 38 };

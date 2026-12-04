@@ -114,12 +114,12 @@ public sealed partial class PlayerPage
             thumb.Children.Add(new Border { Height = 3, Width = 124 * Math.Clamp(progress, 0, 1), Background = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom });
         }
         if (episode.UserData.Played && !playing)
-            thumb.Children.Add(new Border
+            thumb.Children.Add(new Squircle
             {
                 Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = Ui.Brush("#B3000000"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 5, 0),
                 Child = new Icon("check", 11) { Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
             });
-        var art = new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = thumb };
+        var art = new Squircle { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = thumb };
         var title = new TextBlock { FontSize = 14, LineHeight = 19, MaxLines = 2, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = playing ? FontWeight.Bold : FontWeight.SemiBold, Foreground = playing ? Ui.Ink : Ui.TextBody };
         title.Inlines = [];
         if (episode.IndexNumber is { } number) { title.Inlines.Add(new Run(number.ToString(Culture)) { Foreground = Ui.Faint }); title.Inlines.Add(new Run("  ")); }

@@ -30,7 +30,7 @@ public sealed class LoginPage : UserControl
     private readonly TextBlock _tailnetText = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _tailnetNote = new() { FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
     private readonly Button _tailnetButton;
-    private readonly Border _tailnet;
+    private readonly Squircle _tailnet;
     /// <summary>The last search found nothing: « Tailscale intégré » is offered (Jellyfin may be on Tailscale).</summary>
     private bool _noneFound;
     public string Server { get => _server.Text ?? ""; set => _server.Text = value; }
@@ -48,7 +48,7 @@ public sealed class LoginPage : UserControl
         _connect.HorizontalAlignment = HorizontalAlignment.Stretch; _connect.HorizontalContentAlignment = HorizontalAlignment.Center; _connect.Padding = new Thickness(18, 13);
         _tailnetButton = Ui.Action(TailnetText.SignIn, null, "chip", TailnetClicked);
         _tailnetButton.HorizontalAlignment = HorizontalAlignment.Left;
-        _tailnet = new Border
+        _tailnet = new Squircle
         {
             IsVisible = false, Padding = new Thickness(14, 12), CornerRadius = Ui.RadiusControl, Background = Ui.Brush("#14FFFFFF"), BorderBrush = Ui.Brush("#26FFFFFF"), BorderThickness = new Thickness(1),
             Child = Ui.Column(8, _tailnetText, _tailnetNote, _tailnetButton)
@@ -87,7 +87,7 @@ public sealed class LoginPage : UserControl
             {
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(38, 40 + _shell.TitleBarInset, 0, 0), IsHitTestVisible = false,
                     Children = { new Icon("brand", 31) { Foreground = Ui.Ink }, new TextBlock { Text = "mira", FontSize = 24, FontWeight = FontWeight.ExtraBold, VerticalAlignment = VerticalAlignment.Center } } },
-                new Border { Child = form, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(40), CornerRadius = new CornerRadius(18), Background = Ui.Brush("#C00F0F0F"), BorderBrush = Ui.Brush("#202020"), BorderThickness = new Thickness(1) } }
+                new Squircle { Child = form, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(40), CornerRadius = new CornerRadius(18), Background = Ui.Brush("#C00F0F0F"), BorderBrush = Ui.Brush("#202020"), BorderThickness = new Thickness(1) } }
         };
         AttachedToVisualTree += (_, _) =>
         {

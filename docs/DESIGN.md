@@ -37,11 +37,16 @@ A value kept different on purpose goes in `exceptions` with its reason (none tod
 
 - **Six radii.** `Small` 6 (a field, a key cap), `Control` 10 (a button, a row), `Card` 12 (a poster, a card), `Menu`
   14, `Popover` 16, `Sheet` 20 (a sheet, a window). A pill's radius is half its height.
-- **Flat.** One plain fill and, when there is one, an even 1 px edge. No gradient, no sheen, no lit edge (`Squircle` on
-  Windows draws continuous corners; the Mac draws plain round corners for now).
-- **Shadows.** A popover's (blur 28, depth 7, 60 % black: the filters card, the tray menu) and a pill's over a
-  picture. Windows still has two other recipes (the mini player's, and one more): bring them to these two when that
-  screen is touched.
+- **Flat.** One plain fill and, when there is one, an even 1 px edge. No gradient, no sheen, no lit edge.
+- **Squircle corners.** Corners ease into the sides instead of an arc meeting them at a crease: the same outline on
+  Windows and the Mac (`SquircleShape` in Core, drawn by `Views/Squircle.cs` of each app; a capsule keeps round ends).
+  On the Mac, a rounded surface is a `Squircle` (Border's properties), and every button's face is cut to the shape
+  (`Squircle.ShapeButtons`); a surface with a shadow stays a `Border` (Avalonia draws the shadow around a plain
+  rounded rectangle), and so do bars of 3 px and less. The iPhone draws SwiftUI's `.continuous` corners.
+- **Two shadows** (`shadows` of the tokens), falling straight down: a popover's (blur 28, down 7, 60 % black: the
+  filters, the tray menu, the mini player) and a pill's (blur 8, down 1.5, 45 %: a badge over a picture). Windows:
+  `ShadowPopover`/`ShadowPill` in `Cinema.xaml` (`Palette.ShadowPopover`…), Mac: `Ui.ShadowPopover`/`Ui.ShadowPill`.
+  No other recipe (tested), but the play-state badge's glow over the video and a subtitle sample's outline.
 
 ## Motion
 
@@ -82,6 +87,11 @@ On Windows and the Mac every text size is a step of one scale: **11, 12, 13, 14,
 the shelf, 68 on a title's page). A fixed line height keeps its ratio to its size, rounded to the pixel (summary 16/26,
 card title 16/22). The player's files still carry their own sizes, left for their own pass; the iPhone keeps
 `MiraFont` and iOS's scale.
+
+## Signatures
+
+The opening differs on purpose (ogsas, 2026-12-04): Windows and the Mac blink (“clin d’œil”), the iPhone writes the
+“m” with a pen. Two signatures, one per idiom: do not unify them.
 
 ## Before you change the look
 

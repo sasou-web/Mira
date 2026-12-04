@@ -165,7 +165,7 @@ public sealed partial class SettingsPage
         }
         var pill = open ? Pill(SecurityText.TooOpen, "warning") : Pill(SecurityText.Protected, "success");
         DockPanel.SetDock(pill, Dock.Right); line.Children.Add(pill);
-        var sign = new Border
+        var sign = new Squircle
         {
             Width = 36, Height = 36, CornerRadius = new CornerRadius(9), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center,
             Background = open ? Ui.WarningSurface : Ui.Raised2,
@@ -288,13 +288,13 @@ public sealed partial class SettingsPage
         Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary },
     };
 
-    private static Border Pill(string text, string? tone)
+    private static Squircle Pill(string text, string? tone)
     {
         var ink = tone switch { "warning" => Ui.WarningText, "success" => Ui.Success, _ => Ui.TextSecondary };
         var words = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         if (tone is not null) words.Children.Add(new Icon(tone == "success" ? "check" : "warning", 12) { Foreground = tone == "success" ? Ui.Success : Ui.Warning, VerticalAlignment = VerticalAlignment.Center });
         words.Children.Add(new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center });
-        return new Border
+        return new Squircle
         {
             Background = tone switch { "warning" => Ui.WarningSurface, "success" => Ui.SuccessSurface, _ => Ui.Raised },
             BorderBrush = tone switch { "warning" => Ui.WarningLine, "success" => Ui.SuccessLine, _ => Ui.MenuLine }, BorderThickness = new Thickness(1),

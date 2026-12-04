@@ -44,14 +44,14 @@ public sealed partial class PlayerPage
     private static readonly TimeSpan BufferingShown = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan LostRetry = TimeSpan.FromSeconds(3);
     private readonly TextBlock _statusText = new() { FontSize = 13, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 460 };
-    private Border? _status;
+    private Squircle? _status;
     private DispatcherTimer? _statusHide;
 
     /// <summary>Under the spinner: why the video waits.</summary>
-    private Border StatusPill()
+    private Squircle StatusPill()
     {
         AutomationProperties.SetLiveSetting(_statusText, AutomationLiveSetting.Polite);
-        return _status = new Border
+        return _status = new Squircle
         {
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(40, 132, 40, 0),
             Padding = new Thickness(16, 9), CornerRadius = new CornerRadius(18), Background = Ui.Brush("#E0161616"), BorderBrush = Ui.Brush("#30FFFFFF"), BorderThickness = new Thickness(1),

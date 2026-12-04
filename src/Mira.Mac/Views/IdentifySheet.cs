@@ -97,7 +97,7 @@ public sealed class IdentifySheet
     private Button Row(RemoteMatch match, int version)
     {
         var poster = new Image { Width = 56, Height = 84, Stretch = Stretch.UniformToFill };
-        var frame = new Border { Width = 56, Height = 84, CornerRadius = Ui.RadiusSmall, Background = Ui.Raised, ClipToBounds = true, Child = poster, VerticalAlignment = VerticalAlignment.Top };
+        var frame = new Squircle { Width = 56, Height = 84, CornerRadius = Ui.RadiusSmall, Background = Ui.Raised, ClipToBounds = true, Child = poster, VerticalAlignment = VerticalAlignment.Top };
         var text = new StackPanel { Spacing = 3, Margin = new Thickness(14, 0, 0, 0) };
         text.Children.Add(new TextBlock { Text = match.Name, FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
         if (TitleIdentity.Line(match) is { Length: > 0 } line) text.Children.Add(Ui.Text(line, 12, color: Ui.Muted));

@@ -384,7 +384,7 @@ struct NumberedPoster: View {
                             .foregroundStyle(Palette.onAccent)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 4)
-                            .background(Palette.accent, in: .rect(cornerRadius: Radius.small))
+                            .background(Palette.accent, in: .rect(cornerRadius: Radius.small, style: .continuous))
                             .padding(7)
                     }
                 }

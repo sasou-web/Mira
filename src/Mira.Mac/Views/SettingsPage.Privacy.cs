@@ -32,7 +32,7 @@ public sealed partial class SettingsPage
             if (server) rows.Insert(0, Description(Privacy.ServerNote, 0));
             var section = (StackPanel)Section(server ? Privacy.FromServer : Privacy.FromDevice(PrivacyApp.Mac), [.. rows]);
             // The note goes under the heading, not on a card of its own.
-            if (server && section.Children[1] is Border { Child: TextBlock note } card) { card.Child = null; section.Children[1] = note; note.Margin = new Thickness(4, 0, 30, 0); }
+            if (server && section.Children[1] is Decorator { Child: TextBlock note } card) { card.Child = null; section.Children[1] = note; note.Margin = new Thickness(4, 0, 30, 0); }
             tab.Children.Add(section);
         }
         var details = Ui.Action(Privacy.DocumentLabel, "globe", "quiet", () => Updates.Open(new Uri(Privacy.Document)));

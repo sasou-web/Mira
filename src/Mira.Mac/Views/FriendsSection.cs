@@ -31,7 +31,7 @@ public sealed class FriendsSection
     private Avalonia.Threading.DispatcherTimer? _linesWatch;
     private bool _linesReading;
     /// <summary>For the self-check: the friends' lines as shown (name, then each device or wait).</summary>
-    public IReadOnlyList<string> LinesText => [.. _lines.Children.OfType<Border>().Select(x => string.Join(" | ", Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(x).OfType<TextBlock>().Select(t => t.Text)))];
+    public IReadOnlyList<string> LinesText => [.. _lines.Children.OfType<Decorator>().Select(x => string.Join(" | ", Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(x).OfType<TextBlock>().Select(t => t.Text)))];
     /// <summary>For the self-check: the libraries offered.</summary>
     public int Libraries => Friends.Choices(_folders).Count;
     /// <summary>For the self-check: the account made, once Mira shows how their phone signs in.</summary>
@@ -129,7 +129,7 @@ public sealed class FriendsSection
         var steps = new StackPanel();
         var guide = new Guide { Name = friend.Name, FriendId = friend.Id, Password = password, Codes = codes, Shared = shared, Home = home, Away = away, Here = here, Steps = steps, Status = _status };
         _guide = guide;
-        var card = new Border { Background = Ui.Inset, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(18, 16, 18, 8) };
+        var card = new Squircle { Background = Ui.Inset, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(18, 16, 18, 8) };
         card.Child = Ui.Column(0, Ui.Heading(FriendReach.Question(friend.Name), 15, 3), WhereSwitch(guide, out _where), steps);
         _body.Children.Add(card);
         _party.IsVisible = false;
@@ -143,7 +143,7 @@ public sealed class FriendsSection
         if (guide.WatchesShares) _ = WatchSharesAsync(guide);
     }
     /// <summary>« At your home | Somewhere else », the jelly switch of Quality; a click draws the guide's steps again.</summary>
-    private Border WhereSwitch(Guide guide, out List<Button> chips)
+    private Squircle WhereSwitch(Guide guide, out List<Button> chips)
     {
         var track = new ChoiceTrack(0, guide.Help ? "help.friend.where" : "friends.where");
         chips = [];
@@ -163,7 +163,7 @@ public sealed class FriendsSection
             };
             chips.Add(chip); track.Add(chip, elsewhere == guide.Elsewhere);
         }
-        return new Border { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 8), Child = track };
+        return new Squircle { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 8), Child = track };
     }
 
     /// <summary>
@@ -216,7 +216,7 @@ public sealed class FriendsSection
             Away = server is null ? null : FriendReach.AwayAddress(server, here, here ? LocalNetwork.ThisPcOnTailnet() : null),
         };
         _helpGuide = guide;
-        var card = new Border { Background = Ui.Inset, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(18, 16, 18, 8) };
+        var card = new Squircle { Background = Ui.Inset, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(18, 16, 18, 8) };
         card.Child = Ui.Column(0, Ui.Heading(FriendReach.Capital(FriendReach.Question(FriendReach.AFriend)), 15, 2), WhereSwitch(guide, out _), steps, status);
         Render(guide);
         if (session is not null) _ = HelpAdminAsync(session, guide);
@@ -296,7 +296,7 @@ public sealed class FriendsSection
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 12) };
         var lit = current && !done;
-        var badge = new Border
+        var badge = new Squircle
         {
             Width = 26, Height = 26, CornerRadius = new CornerRadius(13), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 14, 0),
             Background = done ? Ui.Ink : lit ? Brushes.Transparent : Ui.Raised2, BorderBrush = lit ? Ui.Ink : Brushes.Transparent, BorderThickness = new Thickness(lit ? 2 : 0),
@@ -428,7 +428,7 @@ public sealed class FriendsSection
         var module = Math.Max(2, Math.Round(120.0 / size));
         var code = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(path), Fill = Ui.Black, Stretch = Stretch.Uniform, Width = module * size, Height = module * size };
         RenderOptions.SetEdgeMode(code, EdgeMode.Aliased);
-        var frame = new Border { Background = Ui.Ink, CornerRadius = Ui.RadiusControl, Padding = new Thickness(8), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Child = code };
+        var frame = new Squircle { Background = Ui.Ink, CornerRadius = Ui.RadiusControl, Padding = new Thickness(8), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Child = code };
         Avalonia.Automation.AutomationProperties.SetName(frame, L("QR code du lien, à scanner avec un téléphone", "QR code of the link, to scan with a phone"));
         var again = Ui.Action(FriendText.NewLink, "refresh", "quiet", () => { guide.Link = null; _ = MakeLinkAsync(guide); });
         again.HorizontalAlignment = HorizontalAlignment.Left;
@@ -478,7 +478,7 @@ public sealed class FriendsSection
             var name = names.TryGetValue(user, out var known) ? known : L("Ton ami", "Your friend");
             var (devices, waiting) = state.Of(user, now);
             _lastWaiting = devices.FirstOrDefault(x => x.Waiting) ?? _lastWaiting;
-            var letter = new Border
+            var letter = new Squircle
             {
                 Width = 34, Height = 34, CornerRadius = new CornerRadius(9), Background = Ui.Raised2, Margin = new Thickness(0, 0, 12, 0),
                 Child = new TextBlock { Text = name[..1].ToUpper(Lang.Culture), FontSize = 16, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
@@ -494,7 +494,7 @@ public sealed class FriendsSection
             foreach (var device in devices) stack.Children.Add(DeviceLine(device, now));
             if (waiting is not null)
                 stack.Children.Add(Line(Ui.Action(FriendText.Cancel, "close", "quiet", () => _ = CancelAsync(waiting)), new TextBlock { Text = FriendText.Waiting(name), FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center }));
-            _lines.Children.Add(new Border { Background = Ui.Inset, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(16, 12), Child = stack });
+            _lines.Children.Add(new Squircle { Background = Ui.Inset, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(16, 12), Child = stack });
         }
     }
     private static DockPanel Line(Control action, Control text, Control? second = null)

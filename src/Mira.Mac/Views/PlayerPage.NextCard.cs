@@ -15,7 +15,7 @@ namespace Mira.Mac.Views;
 /// </summary>
 public sealed partial class PlayerPage
 {
-    private Border _nextCard = null!;
+    private Squircle _nextCard = null!;
     private readonly Image _nextImage = new() { Stretch = Stretch.UniformToFill };
     private readonly NextRing _nextRing = new() { Width = 48, Height = 48 };
     private readonly TextBlock _nextCount = new() { FontSize = 13, Foreground = Ui.Muted, FontFeatures = new FontFeatureCollection { FontFeature.Parse("tnum") } };
@@ -27,7 +27,7 @@ public sealed partial class PlayerPage
     private Control MakeNextCard()
     {
         var play = new Grid { Width = 48, Height = 48, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { _nextRing, new Icon("play", 18) { Margin = new Thickness(3, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } } };
-        var picture = new Border { Width = 192, Height = 108, CornerRadius = new CornerRadius(8), ClipToBounds = true, Background = Ui.Raised2, Child = new Grid { Children = { _nextImage, play } } };
+        var picture = new Squircle { Width = 192, Height = 108, CornerRadius = new CornerRadius(8), ClipToBounds = true, Background = Ui.Raised2, Child = new Grid { Children = { _nextImage, play } } };
         _nextPicture = new Button { Content = picture, Classes = { "card" }, Padding = default };
         _nextPicture.Click += (_, _) => PlayNextNow();
         Avalonia.Automation.AutomationProperties.SetName(_nextPicture, L("Lire l’épisode suivant maintenant", "Play the next episode now"));
@@ -44,7 +44,7 @@ public sealed partial class PlayerPage
         var text = new StackPanel { Margin = new Thickness(18, 2, 4, 0), Children = { _nextCount, _nextTitle, _nextDetails, buttons } };
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("192,*") };
         grid.Children.Add(_nextPicture); Grid.SetColumn(text, 1); grid.Children.Add(text);
-        _nextCard = new Border { Width = 452, Height = 128, Padding = new Thickness(10), CornerRadius = new CornerRadius(16), Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), Child = grid, IsVisible = false };
+        _nextCard = new Squircle { Width = 452, Height = 128, Padding = new Thickness(10), CornerRadius = new CornerRadius(16), Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), Child = grid, IsVisible = false };
         return _nextCard;
     }
     private void PlayNextNow()

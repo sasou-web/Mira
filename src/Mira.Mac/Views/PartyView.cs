@@ -42,7 +42,7 @@ public sealed class PartyView : UserControl
         _secondary = new Button { Content = _secondaryText, Classes = { "chip" }, HorizontalAlignment = HorizontalAlignment.Center };
         _secondary.Click += (_, _) => secondary();
         _nameField = Ui.Column(7, new TextBlock { Text = L("Ton prénom", "Your first name"), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextTertiary }, _name);
-        _membersBox = new Border
+        _membersBox = new Squircle
         {
             Padding = new Thickness(14, 12), CornerRadius = Ui.RadiusControl, Background = Ui.Brush("#14FFFFFF"), BorderBrush = Ui.Brush("#26FFFFFF"), BorderThickness = new Thickness(1),
             Child = Ui.Column(4, _group, _members)
@@ -60,7 +60,7 @@ public sealed class PartyView : UserControl
                 new ScrollViewer
                 {
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24, 24 + shell.TitleBarInset, 24, 24),
-                    Content = new Border { Child = card, Padding = new Thickness(40), CornerRadius = new CornerRadius(18), Background = Ui.Brush("#C00F0F0F"), BorderBrush = Ui.Brush("#202020"), BorderThickness = new Thickness(1) }
+                    Content = new Squircle { Child = card, Padding = new Thickness(40), CornerRadius = new CornerRadius(18), Background = Ui.Brush("#C00F0F0F"), BorderBrush = Ui.Brush("#202020"), BorderThickness = new Thickness(1) }
                 }
             }
         };

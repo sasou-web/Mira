@@ -42,7 +42,7 @@ public sealed class HomePage : Page
     private readonly ScrollViewer _scroll;
     private List<MediaItem> _heroItems = [];
     // Jellyfin's groups, read at each refresh of Home and when this Mac leaves a group, and the line of the one shown.
-    private readonly Border _groupLine;
+    private readonly Squircle _groupLine;
     private readonly TextBlock _groupName = new() { FontSize = 14, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _groupPeople = new() { FontSize = 14, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _groupJoin;
@@ -73,7 +73,7 @@ public sealed class HomePage : Page
         DockPanel.SetDock(_groupJoin, Dock.Right);
         var groupText = Ui.Row(14, new Icon("users", 20) { Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center }, Ui.Row(0, _groupName, _groupPeople));
         groupText.VerticalAlignment = VerticalAlignment.Center;
-        _groupLine = new Border
+        _groupLine = new Squircle
         {
             IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 760, Margin = new Thickness(56, 0, 56, 30), Padding = new Thickness(18, 10, 10, 10),
             CornerRadius = Ui.RadiusCard, Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1),
@@ -374,7 +374,7 @@ public sealed class HomePage : Page
         tags.Children.Add(Ui.Tag(Ui.Kind(item)));
         if (item.Type != "Series" && item.DurationLabel.Length > 0) tags.Children.Add(Ui.Tag(item.Resumable ? Ui.Remaining(item) : item.DurationLabel));
         if (item.CommunityRating is { } rating) tags.Children.Add(Ui.Tag("★ " + Number(rating, "0.0")));
-        foreach (var tag in tags.Children.OfType<Border>()) if (tag.Child is TextBlock text) text.Foreground = _heroTint;
+        foreach (var tag in tags.Children.OfType<Decorator>()) if (tag.Child is TextBlock text) text.Foreground = _heroTint;
         _heroText.Children.Add(tags);
         var resume = item.Resumable;
         // An episode (Continuer à regarder) stands for its series: its heart is the series', as on Windows (HeroFavorite_Click).

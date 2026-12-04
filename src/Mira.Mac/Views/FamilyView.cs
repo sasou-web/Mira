@@ -56,7 +56,7 @@ public sealed class FamilyView : UserControl
     private readonly TextBlock _friendHeading = Ui.Heading("", 24, 1, FontWeight.Bold);
     private readonly TextBlock _friendLine = new() { FontSize = 14, LineHeight = 21, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _friendSeen = new() { FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
-    private readonly Border _friendPrivacy;
+    private readonly Squircle _friendPrivacy;
     private readonly TextBlock _friendError = new() { Foreground = Ui.Danger, FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _friendStart, _friendNotNow, _friendAddress;
     private readonly Control _friendPage;
@@ -101,7 +101,7 @@ public sealed class FamilyView : UserControl
         var source = new DockPanel();
         DockPanel.SetDock(_sourceIcon, Dock.Left); source.Children.Add(_sourceIcon);
         source.Children.Add(Ui.Column(0, _sourceTitle, _sourceNote));
-        var sourceBox = new Border
+        var sourceBox = new Squircle
         {
             Padding = new Thickness(14, 12), CornerRadius = Ui.RadiusControl, Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), Child = source,
         };
@@ -110,7 +110,7 @@ public sealed class FamilyView : UserControl
             _caps, _joinError, _join, _ownAccount,
             Ui.Text(HomeText.Next, 12, color: Ui.Faint));
         card.Width = 420;
-        _joinPage = Centered(new Border { Child = card, Padding = new Thickness(36, 32), CornerRadius = new CornerRadius(18), Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1) });
+        _joinPage = Centered(new Squircle { Child = card, Padding = new Thickness(36, 32), CornerRadius = new CornerRadius(18), Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1) });
 
         // —— The hall: « Who's watching? », the tiles, then what can be done besides ——
         _retry = Ui.Action(L("Réessayer", "Try again"), "refresh", "chip", () => Retry?.Invoke());
@@ -127,7 +127,7 @@ public sealed class FamilyView : UserControl
 
         // —— A PIN: four boxes, one hidden field takes the digits typed anywhere on the page ——
         for (var i = 0; i < 4; i++)
-            _pinBoxes.Children.Add(new Border
+            _pinBoxes.Children.Add(new Squircle
             {
                 Width = 54, Height = 62, CornerRadius = Ui.RadiusMenu, Background = Ui.Raised, BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1.5),
                 Child = new TextBlock { FontSize = 24, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
@@ -166,10 +166,10 @@ public sealed class FamilyView : UserControl
         var seen = new DockPanel();
         var eye = new Icon("eye", 16) { Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 10, 0) };
         DockPanel.SetDock(eye, Dock.Left); seen.Children.Add(eye); seen.Children.Add(_friendSeen);
-        _friendPrivacy = new Border { Padding = new Thickness(14, 12), CornerRadius = Ui.RadiusControl, Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), Child = seen };
+        _friendPrivacy = new Squircle { Padding = new Thickness(14, 12), CornerRadius = Ui.RadiusControl, Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), Child = seen };
         var friendCard = Ui.Column(14, friendHead, _friendLine, _friendPrivacy, _friendError, _friendStart, _friendNotNow, _friendAddress);
         friendCard.Width = 440;
-        _friendPage = Centered(new Border { Child = friendCard, Padding = new Thickness(36, 32), CornerRadius = new CornerRadius(18), Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1) });
+        _friendPage = Centered(new Squircle { Child = friendCard, Padding = new Thickness(36, 32), CornerRadius = new CornerRadius(18), Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1) });
 
         _busy = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 48), IsVisible = false, IsHitTestVisible = false, Children = { new Icon("refresh", 15) { Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center }, _busyText } };
         Content = new Grid
@@ -256,7 +256,7 @@ public sealed class FamilyView : UserControl
     /// <summary>A profile's tile: its picture or its letter, its name, a lock when it has a PIN; a ring while focused or under the pointer.</summary>
     private Button Tile(HomeProfile profile, bool current, Control face)
     {
-        var ring = new Border { Width = 164, Height = 164, CornerRadius = new CornerRadius(42), BorderThickness = new Thickness(3), BorderBrush = Brushes.Transparent, Padding = new Thickness(4), Child = face };
+        var ring = new Squircle { Width = 164, Height = 164, CornerRadius = new CornerRadius(42), BorderThickness = new Thickness(3), BorderBrush = Brushes.Transparent, Padding = new Thickness(4), Child = face };
         var name = new TextBlock { Text = profile.Name, FontSize = 18, FontWeight = FontWeight.SemiBold, MaxWidth = 170, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center };
         var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 7, Margin = new Thickness(0, 12, 0, 0), Children = { name } };
         if (profile.Pin) line.Children.Add(new Icon("lock", 15) { Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center });
@@ -287,9 +287,9 @@ public sealed class FamilyView : UserControl
     }
 
     /// <summary>A profile's face: its picture when it has one, else its first letter, on Raised2.</summary>
-    public static Border Face(HomeProfile profile, double size, Bitmap? picture)
+    public static Squircle Face(HomeProfile profile, double size, Bitmap? picture)
     {
-        var face = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size * .24), Background = Ui.Raised2, ClipToBounds = true, IsHitTestVisible = false };
+        var face = new Squircle { Width = size, Height = size, CornerRadius = new CornerRadius(size * .24), Background = Ui.Raised2, ClipToBounds = true, IsHitTestVisible = false };
         if (picture is not null) face.Background = new ImageBrush(picture) { Stretch = Stretch.UniformToFill };
         else face.Child = new TextBlock { Text = profile.Name.Length > 0 ? profile.Name[..1].ToUpperInvariant() : "?", FontSize = size * .43, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         return face;
@@ -326,7 +326,7 @@ public sealed class FamilyView : UserControl
     {
         var typed = (_pin.Text ?? "").Length;
         for (var i = 0; i < _pinBoxes.Children.Count; i++)
-            if (_pinBoxes.Children[i] is Border { Child: TextBlock dot } box)
+            if (_pinBoxes.Children[i] is Squircle { Child: TextBlock dot } box)
             {
                 dot.Text = i < typed ? "•" : "";
                 box.BorderBrush = i == Math.Min(typed, 3) && _pin.IsFocused ? Ui.Ink : Ui.LineStrong;

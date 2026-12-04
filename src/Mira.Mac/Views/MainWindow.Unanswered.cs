@@ -23,7 +23,7 @@ public sealed partial class MainWindow
     /// <summary>When the last page that reached Jellyfin was asked (<see cref="Cadence.RefreshDue"/>).</summary>
     private DateTimeOffset _lastRefresh = DateTimeOffset.MinValue;
     private readonly DispatcherTimer _fallbackRefresh = new() { Interval = Cadence.RefreshUnheard };
-    private Border _offlineBadge = null!;
+    private Squircle _offlineBadge = null!;
     private readonly TextBlock _offlineText = new() { FontSize = 12, Foreground = Ui.WarningText, VerticalAlignment = VerticalAlignment.Center };
     private Button _offlineRetry = null!;
     private bool _offlineShown;
@@ -33,7 +33,7 @@ public sealed partial class MainWindow
     public event Action? SyncShown;
 
     /// <summary>« Hors connexion » at the top left of the window, beside the rail, as Windows' title bar shows it.</summary>
-    private Border BuildOfflineBadge()
+    private Squircle BuildOfflineBadge()
     {
         _offlineRetry = new Button { Content = L("Réessayer", "Try again"), Classes = { "quiet" }, FontSize = 12, Padding = new Thickness(10, 3), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(_offlineRetry, L("Réessayer de joindre Jellyfin", "Try reaching Jellyfin again"));
@@ -41,7 +41,7 @@ public sealed partial class MainWindow
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = Ui.Warning, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         row.Children.Add(_offlineText); row.Children.Add(_offlineRetry);
-        var badge = new Border
+        var badge = new Squircle
         {
             IsVisible = false, Opacity = 0, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             // In the strip of the title bar, beside the traffic lights' rail; below the window's top elsewhere (Linux).

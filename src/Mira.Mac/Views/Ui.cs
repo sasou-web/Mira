@@ -21,6 +21,9 @@ public static class Ui
     /// <summary>Mira's radii, the names and values of Windows' Cinema.xaml (tests/fixtures/design-tokens.json): a field or a key,
     /// a button, a card or a poster, a menu, a popover, a sheet or a window. First, so every other field may use them.</summary>
     public static readonly CornerRadius RadiusSmall = new(6), RadiusControl = new(10), RadiusCard = new(12), RadiusMenu = new(14), RadiusPopover = new(16), RadiusSheet = new(20);
+    /// <summary>The two shadows of Windows' Cinema.xaml (tests/fixtures/design-tokens.json): a popover's, under what floats over
+    /// the page (the filters, the mini player), and a pill's, under a badge over a picture.</summary>
+    public static readonly BoxShadows ShadowPopover = BoxShadows.Parse("0 7 28 0 #99000000"), ShadowPill = BoxShadows.Parse("0 1.5 8 0 #73000000");
     public static readonly IBrush Muted = Brush("#A3A3A3"), Faint = Brush("#8C8C8C"), Ink = Brush("#F5F5F5"), Raised = Brush("#1C1C1C"), TextTertiary = Brush("#B9B9B9");
     /// <summary>Glyphs beside a field (the search magnifier), as Windows' Dim: never text, under 4.5:1.</summary>
     public static readonly IBrush Dim = Brush("#757575");
@@ -32,6 +35,24 @@ public static class Ui
     public static readonly IBrush SuccessSurface = Brush("#1F86C6A2"), SuccessLine = Brush("#5986C6A2"), WarningSurface = Brush("#F21C1A16"), WarningLine = Brush("#4D8C7650"),
         DangerSurface = Brush("#1FF3AD99"), DangerLine = Brush("#59F3AD99");
     public static SolidColorBrush Brush(string color) => new(Color.Parse(color));
+    /// <summary>
+    /// macOS's « Increase contrast », as Windows' high contrast: secondary text as bright as the rest (Muted #E5E5E5,
+    /// Faint #D6D6D6), and the edges of cards and menus at 3:1 on black (#666666, the fields' edge). The rest keeps
+    /// Mira's dark palette. Read once, when Mira starts, before the first page takes its colours (the brushes are
+    /// shared: App.axaml's and Ui's change together).
+    /// </summary>
+    public static bool FollowContrast(IResourceDictionary resources)
+    {
+        if (!Services.MacMotion.IncreasedContrast) return false;
+        void Set(string key, IBrush? brush, string color)
+        {
+            if (resources.TryGetValue(key, out var found) && found is SolidColorBrush shared) shared.Color = Color.Parse(color);
+            if (brush is SolidColorBrush own) own.Color = Color.Parse(color);
+        }
+        Set("Muted", Muted, "#E5E5E5"); Set("Faint", Faint, "#D6D6D6");
+        Set("Line", null, "#666666"); Set("MenuLine", MenuLine, "#666666"); Set("Rule", Rule, "#4D4D4D");
+        return true;
+    }
     /// <summary>
     /// The menus, « Écrin » as on Windows (Themes/Cinema.xaml; mockup A chosen by ogsas on 2026-11-14): their window
     /// (Surface, its edge Line), a row raised (Raised) or pressed (Raised2), the edge of a chosen cell (LineStrong), the lines
@@ -333,7 +354,7 @@ public static class Cards
         if (upNext) { frame.Children.Add(UpNextLabel()); frame.Children.Add(PlayDisc()); }
         if (isThis) frame.Children.Add(ThisLabel());
         var ring = Ring(Ui.RadiusCard.TopLeft); frame.Children.Add(ring);
-        var art = new Border { CornerRadius = Ui.RadiusCard, ClipToBounds = true, Child = frame, Background = Ui.Raised };
+        var art = new Squircle { CornerRadius = Ui.RadiusCard, ClipToBounds = true, Child = frame, Background = Ui.Raised };
         // Windows' poster: 1 : 1.48, RadiusCard.
         var aspect = new AspectBox(1 / 1.48) { Child = art };
         // A collection grouped in the library: its poster on two edges of the ones behind it, a pile.
@@ -401,7 +422,7 @@ public static class Cards
         frame.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0.55, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new GradientStop(Color.Parse("#00000000"), 0), new GradientStop(Color.Parse("#A0000000"), 1) } } });
         if (item.Resumable) frame.Children.Add(Progress(item.Progress));
         var ring = Ring(Ui.RadiusCard.TopLeft); frame.Children.Add(ring);
-        var art = new Border { CornerRadius = Ui.RadiusCard, ClipToBounds = true, Child = frame, Background = Ui.Raised };
+        var art = new Squircle { CornerRadius = Ui.RadiusCard, ClipToBounds = true, Child = frame, Background = Ui.Raised };
         var line = item.Type == "Episode" ? $"{EpisodeCode(item)} — {item.Name}" : item.Resumable ? Ui.Remaining(item) : Caption(item);
         var caption = Ui.Column(2,
             new TextBlock { Text = item.DisplayTitle, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 },
@@ -463,7 +484,7 @@ public static class Cards
         var image = new Image { Stretch = Stretch.UniformToFill, Width = size, Height = size };
         var face = new Grid { Children = { new TextBlock { Text = Catalog.Initials(person.Name), FontSize = size * 26 / 88, FontWeight = FontWeight.SemiBold, Foreground = Ui.Muted, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, image } };
         var ring = Ring(size / 2);
-        var circle = new Border
+        var circle = new Squircle
         {
             Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), ClipToBounds = true, Background = Ui.Raised, HorizontalAlignment = HorizontalAlignment.Center,
             Child = new Grid { Children = { face, ring } }
@@ -529,7 +550,7 @@ public static class Cards
     /// <summary>A 4 px capsule floating 10 px from a picture's edges, 8 on a poster (point 19 C), as on Windows and the iPhone.</summary>
     private static Control Progress(double share, double inset = 10) => new ProgressLine { Value = share, VerticalAlignment = VerticalAlignment.Bottom, Height = 4, Margin = new Thickness(inset, 0, inset, inset) };
     /// <summary>A soft shadow under the corner badges: they stay legible on a light poster.</summary>
-    private static readonly BoxShadows BadgeShadow = BoxShadows.Parse("0 0 0 1 #2E000000, 0 2 8 0 #73000000");
+    private static BoxShadows BadgeShadow => Ui.ShadowPill;
     private static Control Watched() => new Border
     {
         Background = Ui.Accent, CornerRadius = Ui.RadiusCard, BoxShadow = BadgeShadow, Width = 24, Height = 24, Margin = new Thickness(8),
@@ -604,7 +625,7 @@ public sealed class SkeletonCard : StackPanel
     public SkeletonCard()
     {
         IsHitTestVisible = false; Focusable = false;
-        Children.Add(new AspectBox(1 / 1.48) { Child = new Border { CornerRadius = Ui.RadiusCard, Background = Surface } });
+        Children.Add(new AspectBox(1 / 1.48) { Child = new Squircle { CornerRadius = Ui.RadiusCard, Background = Surface } });
         Children.Add(Bar(12, 72, Ui.Raised, new Thickness(0, 16, 0, 0)));
         Children.Add(Bar(9, 42, Surface, new Thickness(0, 12, 0, 20)));
         // Only while its page shows: one kept behind another (MainWindow.Host) would keep the animations' clock going.

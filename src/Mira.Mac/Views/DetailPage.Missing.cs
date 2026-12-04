@@ -449,8 +449,8 @@ public sealed partial class DetailPage
             for (var i = 0; i < 3; i++)
             {
                 var row = new StackPanel { Margin = new Thickness(0, 14, 0, 0), Opacity = 1 - i * 0.25 };
-                row.Children.Add(new Border { Height = 11, Width = 240 - i * 30, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(5), Background = Ui.Raised2 });
-                row.Children.Add(new Border { Height = 9, Width = 150, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(4), Background = Ui.Raised2, Margin = new Thickness(0, 7, 0, 0), Opacity = 0.7 });
+                row.Children.Add(new Squircle { Height = 11, Width = 240 - i * 30, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(5), Background = Ui.Raised2 });
+                row.Children.Add(new Squircle { Height = 9, Width = 150, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(4), Background = Ui.Raised2, Margin = new Thickness(0, 7, 0, 0), Opacity = 0.7 });
                 middle.Children.Add(row);
             }
             AutomationProperties.SetLiveSetting(middle, AutomationLiveSetting.Polite);

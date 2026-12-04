@@ -276,7 +276,7 @@ public sealed partial class DownloadsPage
         var release = ReleaseRanking.Parse(link.Name);
         var episodic = link.Contents?.Episodic ?? release.Episode is not null || release.Pack || release.Season is not null;
         Control thumb = link.Name is null && link.Stage is "silent" or "failed"
-            ? new Border { Width = 46, Height = 66, CornerRadius = new CornerRadius(8), Background = Surface, BorderBrush = Ui.Raised2, BorderThickness = new Thickness(1), Child = new Icon("link", 18) { Foreground = Ui.Faint, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } }
+            ? new Squircle { Width = 46, Height = 66, CornerRadius = new CornerRadius(8), Background = Surface, BorderBrush = Ui.Raised2, BorderThickness = new Thickness(1), Child = new Icon("link", 18) { Foreground = Ui.Faint, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } }
             : Thumb(link.Item?.Id, episodic, 46, 66, 8);
         thumb.Margin = new Thickness(0, 0, 14, 0); thumb.VerticalAlignment = VerticalAlignment.Top;
         DockPanel.SetDock(thumb, Dock.Left); row.Children.Add(thumb);
@@ -289,7 +289,7 @@ public sealed partial class DownloadsPage
         if (!episodic && release.Year is { } year) heading.Inlines.Add(new Run($" ({year})") { FontWeight = FontWeight.Normal, Foreground = Ui.TextSecondary });
         title.Children.Add(heading);
         if (link.Name is not null && episodic && MagnetLinks.Badge(release) is { Length: > 0 } badge)
-            title.Children.Add(new Border { CornerRadius = Ui.RadiusSmall, Background = Ui.Raised, Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = badge, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody } });
+            title.Children.Add(new Squircle { CornerRadius = Ui.RadiusSmall, Background = Ui.Raised, Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = badge, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody } });
         if (link.Name is not null)
             title.Children.Add(new TextBlock { Text = MagnetLinks.KindName(link.Contents?.Kind ?? (episodic ? MediaKind.Series : MediaKind.Movie)), FontSize = 12, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center });
         words.Children.Add(title);
@@ -328,8 +328,8 @@ public sealed partial class DownloadsPage
         for (var i = 0; i < 3; i++)
         {
             var row = new StackPanel { Margin = new Thickness(14, 16, 14, 0), Opacity = 1 - i * 0.25 };
-            row.Children.Add(new Border { Height = 11, Width = 260 - i * 40, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(5), Background = Ui.Raised2 });
-            row.Children.Add(new Border { Height = 9, Width = 150, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(4), Background = Ui.Raised2, Margin = new Thickness(0, 7, 0, 0), Opacity = 0.7 });
+            row.Children.Add(new Squircle { Height = 11, Width = 260 - i * 40, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(5), Background = Ui.Raised2 });
+            row.Children.Add(new Squircle { Height = 9, Width = 150, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(4), Background = Ui.Raised2, Margin = new Thickness(0, 7, 0, 0), Opacity = 0.7 });
             middle.Children.Add(row);
         }
         middle.Children.Add(new TextBlock { Text = MagnetLinks.Privacy(), FontSize = 12, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 16, 14, 6) });
@@ -504,7 +504,7 @@ public sealed partial class DownloadsPage
         foreach (var (group, box, count) in link.Boxes)
         {
             var state = MagnetLinks.State(group, link.Chosen, link.Owned);
-            var mark = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1.5) };
+            var mark = new Squircle { Width = 20, Height = 20, CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1.5) };
             mark.Background = state is LinkGroupState.All or LinkGroupState.Some ? Ui.Ink : Brushes.Transparent;
             mark.BorderBrush = state is LinkGroupState.None ? Ui.Dim : state is LinkGroupState.Owned ? Ui.Rule : Ui.Ink;
             if (state is LinkGroupState.All or LinkGroupState.Some) mark.Child = new Icon(state == LinkGroupState.All ? "check" : "minus", 13) { Foreground = OnAccent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -578,7 +578,7 @@ public sealed partial class DownloadsPage
         line.Children.Add(Ui.Column(4,
             new TextBlock { Text = silent ? MagnetLinks.Silent : L("Mira n’a pas pu lire ce lien", "Mira couldn’t read this link"), FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
             new TextBlock { Text = silent ? MagnetLinks.SilentHow(pc) : link.Error ?? "", FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap }));
-        middle.Children.Add(new Border { Background = Ui.Raised, CornerRadius = Ui.RadiusCard, Padding = new Thickness(14, 12), Margin = new Thickness(6, 4), Child = line });
+        middle.Children.Add(new Squircle { Background = Ui.Raised, CornerRadius = Ui.RadiusCard, Padding = new Thickness(14, 12), Margin = new Thickness(6, 4), Child = line });
         middle.Children.Add(new TextBlock { Text = MagnetLinks.AnywayHow, FontSize = 12, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 8, 14, 4) });
         AutomationProperties.SetLiveSetting(middle, AutomationLiveSetting.Assertive);
     }
@@ -619,7 +619,7 @@ public sealed partial class DownloadsPage
             track.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = Ui.TextSecondary });
             words.Children.Add(track);
         }
-        return new Border { Background = Ui.Raised, CornerRadius = Ui.RadiusCard, Padding = new Thickness(14, 12, 14, 14), Margin = new Thickness(6, 4), Child = words };
+        return new Squircle { Background = Ui.Raised, CornerRadius = Ui.RadiusCard, Padding = new Thickness(14, 12, 14, 14), Margin = new Thickness(6, 4), Child = words };
     }
 
     private Control LinkAlreadyFoot(LinkWindow link)

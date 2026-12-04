@@ -916,7 +916,7 @@ struct LoadingHome: View {
             Rectangle().fill(Palette.surface).frame(height: BannerView.height(size) * 0.6)
             ForEach(0..<2, id: \.self) { row in
                 VStack(alignment: .leading, spacing: 12) {
-                    RoundedRectangle(cornerRadius: Radius.small).fill(Palette.raised).frame(width: 180, height: 20).padding(.horizontal, 16)
+                    RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(Palette.raised).frame(width: 180, height: 20).padding(.horizontal, 16)
                     HStack(spacing: 12) {
                         ForEach(0..<4, id: \.self) { _ in
                             RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.raised)
@@ -974,7 +974,7 @@ struct HomeGroup: View {
                 .accessibilityIdentifier("home.joinGroup")
             }
             .padding(14)
-            .background(Palette.raised, in: .rect(cornerRadius: 18))
+            .background(Palette.raised, in: .rect(cornerRadius: 18, style: .continuous))
             .padding(.horizontal, 16)
             .accessibilityElement(children: .contain)
         }

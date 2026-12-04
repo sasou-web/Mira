@@ -143,7 +143,7 @@ struct HomeSettingsView: View {
                             .scaledToFit()
                             .frame(maxWidth: 220)
                             .padding(12)
-                            .background(.white, in: .rect(cornerRadius: Radius.menu))
+                            .background(.white, in: .rect(cornerRadius: Radius.menu, style: .continuous))
                             .frame(maxWidth: .infinity)
                             .accessibilityLabel(Text("Home link QR code"))
                     }
