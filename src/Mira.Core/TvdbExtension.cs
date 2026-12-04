@@ -25,10 +25,13 @@ public static class TvdbExtension
     public enum State { Absent, Restart, Active, Off }
 
     /// <summary>The plugin as Jellyfin lists it (GET Plugins): an update waiting for a restart counts as waiting.</summary>
-    public static State Read(JsonArray plugins)
+    public static State Read(JsonArray plugins) => Read(plugins, PluginId);
+
+    /// <summary>The plugin <paramref name="id"/> as Jellyfin lists it (GET Plugins): an update waiting for a restart counts as waiting.</summary>
+    public static State Read(JsonArray plugins, Guid id)
     {
         var states = plugins.OfType<JsonObject>()
-            .Where(x => x["Id"] is JsonValue id && id.TryGetValue<string>(out var text) && Guid.TryParse(text, out var guid) && guid == PluginId)
+            .Where(x => x["Id"] is JsonValue value && value.TryGetValue<string>(out var text) && Guid.TryParse(text, out var guid) && guid == id)
             .Select(x => x["Status"] is JsonValue value && value.TryGetValue<string>(out var status) ? status : "").ToList();
         if (states.Contains("Restart")) return State.Restart;
         if (states.Contains("Active")) return State.Active;

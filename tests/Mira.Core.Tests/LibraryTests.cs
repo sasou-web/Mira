@@ -1917,6 +1917,48 @@ internal static class LibraryTests
             Assert(TvdbExtension.Read(System.Text.Json.Nodes.JsonNode.Parse("""[{"Id":"a677c0da-fac5-4cde-941a-7134223f14c8","Status":"Disabled"}]""")!.AsArray()) == TvdbExtension.State.Off, "Disabled in Jellyfin");
             Assert(TvdbExtension.Privacy.Contains("TheTVDB", StringComparison.Ordinal), "Privacy");
         });
+        await Test("Intro Skipper : catalogue de la bonne génération de Jellyfin ajouté (un des siens gardé), installée, analyse lancée", async () =>
+        {
+            Assert(IntroSkipperExtension.RepositoryFor("10.9.11") == IntroSkipperExtension.RepositoryBase + "10.9/manifest.json" && IntroSkipperExtension.RepositoryFor("10.11.11") == IntroSkipperExtension.RepositoryBase + "10.11/manifest.json"
+                && IntroSkipperExtension.RepositoryFor("12.4.0") == IntroSkipperExtension.RepositoryBase + "12.0/manifest.json" && IntroSkipperExtension.RepositoryFor("12.1.0-beta2") == IntroSkipperExtension.RepositoryBase + "12.0/manifest.json"
+                && IntroSkipperExtension.RepositoryFor("10.8.13") is null && IntroSkipperExtension.RepositoryFor(null) is null, "Catalog per Jellyfin version");
+            Assert(IntroSkipperExtension.IsRepository("https://intro-skipper.org/manifest.json") && IntroSkipperExtension.IsRepository("https://raw.githubusercontent.com/intro-skipper/manifest/main/12.0/manifest.json")
+                && IntroSkipperExtension.IsRepository("https://cdn.jsdelivr.net/gh/intro-skipper/manifest@main/12.0/manifest.json") && !IntroSkipperExtension.IsRepository("https://repo.jellyfin.org/files/plugin/manifest.json"), "Its catalogs recognized");
+            var repositories = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["Name"] = "Jellyfin Stable", ["Url"] = TvdbExtension.Repository, ["Enabled"] = true });
+            var plugins = new System.Text.Json.Nodes.JsonArray();
+            var calls = new List<string>();
+            var running = false;
+            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(async request =>
+            {
+                var path = request.RequestUri!.PathAndQuery;
+                calls.Add($"{request.Method} {path}");
+                var body = request.Content is null ? null : System.Text.Json.Nodes.JsonNode.Parse(await request.Content.ReadAsStringAsync());
+                if (path == "/Plugins") return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(plugins.ToJsonString(), Encoding.UTF8, "application/json") };
+                if (path == "/System/Info/Public") return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"Version":"12.4.0","Id":"x"}""", Encoding.UTF8, "application/json") };
+                if (path == "/Repositories" && request.Method == HttpMethod.Get) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(repositories.ToJsonString(), Encoding.UTF8, "application/json") };
+                if (path == "/Repositories") { repositories = body!.AsArray(); return new HttpResponseMessage(HttpStatusCode.NoContent); }
+                if (path.StartsWith("/Packages/Installed/Intro%20Skipper?", StringComparison.Ordinal))
+                {
+                    plugins.Add(new System.Text.Json.Nodes.JsonObject { ["Name"] = "Intro Skipper", ["Version"] = "12.0.8.0", ["Id"] = "c83d86bba1e04c35a113e2101cf4ee6b", ["Status"] = "Restart" });
+                    return new HttpResponseMessage(HttpStatusCode.NoContent);
+                }
+                if (path == "/ScheduledTasks?isHidden=false")
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($$"""[{"Id":"t1","Key":"{{IntroSkipperExtension.AnalysisTask}}","State":"{{(running ? "Running" : "Idle")}}","CurrentProgressPercentage":{{(running ? "34" : "null")}}}]""", Encoding.UTF8, "application/json") };
+                if (path == "/ScheduledTasks/Running/t1") { running = true; return new HttpResponseMessage(HttpStatusCode.NoContent); }
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }));
+            Assert(await client.IntroSkipperStateAsync() == TvdbExtension.State.Absent, "Absent");
+            Assert(await client.InstallIntroSkipperAsync(), "Installed");
+            Assert(repositories.Count == 2 && (string?)repositories[1]!["Url"] == IntroSkipperExtension.RepositoryBase + "12.0/manifest.json" && (string?)repositories[0]!["Url"] == TvdbExtension.Repository, "Its 12.x catalog added, the others kept: " + repositories.ToJsonString());
+            Assert(await client.IntroSkipperStateAsync() == TvdbExtension.State.Restart, "Waiting for a restart");
+            calls.Clear();
+            Assert(await client.InstallIntroSkipperAsync() && !calls.Any(x => x.StartsWith("POST", StringComparison.Ordinal)), "Again: nothing sent: " + string.Join(" | ", calls));
+            plugins.Clear(); repositories[1]!["Url"] = "https://intro-skipper.org/manifest.json";
+            Assert(await client.InstallIntroSkipperAsync() && repositories.Count == 2, "A catalog of its own already there: no second one");
+            Assert(await client.IntroAnalysisProgressAsync() is null && await client.AnalyzeIntrosAsync() && await client.IntroAnalysisProgressAsync() is { } share && Math.Abs(share - 0.34) < 1e-9, "Analysis started, then its progress");
+            Assert(IntroSkipperExtension.Read(System.Text.Json.Nodes.JsonNode.Parse("""[{"Id":"c83d86bb-a1e0-4c35-a113-e2101cf4ee6b","Status":"Active"}]""")!.AsArray()) == TvdbExtension.State.Active, "Active");
+            Assert(IntroSkipperExtension.Privacy.Contains("GitHub", StringComparison.Ordinal), "Privacy");
+        });
         await Test("TheTVDB : saisons nommées par l’extension chargée, un réglage déjà fait ou absent gardé", () =>
         {
             var settings = System.Text.Json.Nodes.JsonNode.Parse("""{"ImportSeasonName":false,"SubscriberPIN":""}""")!.AsObject();
