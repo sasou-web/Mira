@@ -27,6 +27,15 @@ Finished downloads go into the library without you touching anything:
 
 Jellyfin is told, and a notice says when the title is in the library. Seeding stops as soon as a public torrent is done, and after 72 hours for a private one.
 
+## Watch now
+
+With qBittorrent on Jellyfin's PC, **Watch now** beside **Download** plays a film (or one episode) while it downloads. Mira fetches it in order, tries the next source by itself if one stays silent, and starts once the beginning is here. On the bar, the lighter part is what has arrived: you can't jump past it yet.
+
+Close the player halfway and the download goes on into your library. **Stop and delete** in the notice is the only way it is deleted. On a series with a single missing episode, **Watch E4** does the same.
+
+> [!PRIVACY]
+> Jellyfin's PC joins the torrent's peers as soon as you click, before the film starts.
+
 ## From a title's page
 
 - **Get E6–9** or **Get season 2** fetches missing episodes.
