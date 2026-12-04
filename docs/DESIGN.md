@@ -93,6 +93,12 @@ card title 16/22). The player's files still carry their own sizes, left for thei
 The opening differs on purpose (ogsas, 2026-12-04): Windows and the Mac blink (“clin d’œil”), the iPhone writes the
 “m” with a pen. Two signatures, one per idiom: do not unify them.
 
+## Gallery of components
+
+Every component in every state is drawn on one page and read against its tokens: Windows' public gallery
+(`30-components.png`), the Mac's self-check (`00-components.png`), probes in Core's `ComponentGallery`. A new
+component or state gets its row there and, when its colour is a token, a probe.
+
 ## Before you change the look
 
 A visible change starts with 3 or 4 mockups in `/mnt/project-files/<topic>/`; ogsas chooses, then the code. A small

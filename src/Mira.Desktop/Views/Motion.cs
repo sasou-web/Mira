@@ -215,7 +215,7 @@ public static class Motion
         button.IsVisibleChanged += (_, _) => { if (!button.IsVisible) To(0); };
         button.IsEnabledChanged += (_, _) => { if (!button.IsEnabled) To(0); };
     }
-    private static void Wash(Button button, double wash)
+    internal static void Wash(Button button, double wash)
     {
         button.ApplyTemplate();
         if (button.Template?.FindName("Hover", button) is UIElement layer) { layer.BeginAnimation(UIElement.OpacityProperty, null); layer.Opacity = wash; }
