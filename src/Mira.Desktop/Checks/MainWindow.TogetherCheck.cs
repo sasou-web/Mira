@@ -88,6 +88,8 @@ public partial class MainWindow
                 throw new InvalidOperationException("The together check needs MIRA_CHECK_SERVER, _USER, _PASSWORD, MIRA_CHECK_MEMBER_PROFILE and _MEMBER_USER, an isolated --data profile and no demo.");
             _fallbackRefresh.Stop(); _searchTimer.Stop(); Width = 1280; Height = 800;
             _settings.Volume = 0; _settings.AutoNext = true; _settings.AutoSkip = false; _settings.Quality = StreamQuality.Max;
+            // mpv's own rendering: « Cinéma » (display-resample, deband) drawn by WARP played two players at a third of their speed.
+            _settings.Picture = PictureQuality.Standard;
 
             step = "sign-in";
             Connection connection;
@@ -136,7 +138,13 @@ public partial class MainWindow
             var before = Here();
             await Ask("join " + _group!.GroupId);
             await Until("the member plays the group's film", () => Member() is { Playing: true, Paused: false, Loaded: true } m && m.Item == cut.Id && PlaysHere(), 90);
+            // Both players at their speed: on a runner too slow for two, the group's clock runs away from both, and every
+            // check after this one would blame Mira for it.
+            var (hereFrom, thereFrom, from) = (Here(), Member().Now(Now()), Now());
             await Task.Delay(TimeSpan.FromSeconds(4));
+            var seconds = (Now() - from) / 1000.0;
+            var (hereRate, thereRate) = ((Here() - hereFrom) / seconds, (Member().Now(Now()) - thereFrom) / seconds);
+            Require(hereRate > 0.9 && thereRate > 0.9, $"both players at their speed on this runner ({hereRate:0.00}× here, {thereRate:0.00}× there)");
             Require(Member().People >= 2 && _group!.Participants.Count >= 2, $"both accounts are in the group ({string.Join(", ", _group!.Participants)})");
             Require(Here() >= before - 1 && Math.Abs(Gap()) < 1, $"the member arrives at the same moment of the film, without it starting over ({Here():0.0} s here, it was at {before:0.0} s; {Gap():+0.00;-0.00} s apart)");
             await CaptureAsync(output, "together-joined");
@@ -264,6 +272,8 @@ public partial class MainWindow
             var password = Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_PASSWORD") ?? "";
             _fallbackRefresh.Stop(); _searchTimer.Stop(); Width = 1280; Height = 800;
             _settings.Volume = 0; _settings.AutoNext = true; _settings.AutoSkip = false; _settings.Quality = StreamQuality.Max;
+            // mpv's own rendering: « Cinéma » (display-resample, deband) drawn by WARP played two players at a third of their speed.
+            _settings.Picture = PictureQuality.Standard;
             Connection connection;
             using (var signIn = new JellyfinClient(new(server, "", user, "", _profile.DeviceId))) connection = await signIn.LoginAsync(user, password);
             _profile.SaveConnection(connection);
