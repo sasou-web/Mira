@@ -1357,6 +1357,9 @@ internal static class LibraryTests
             var folders = await client.VirtualFoldersAsync();
             Assert(MediaLibraries.FromJellyfin(folders) == new MediaLibraries(@"C:\Media\FILMS", @"C:\Media\SERIES", @"C:\Media\ANIME"), "Libraries not matched to films, series and anime");
             Assert(MediaLibraries.FromJellyfin(folders, anime: @"D:\Anime").Anime == @"D:\Anime" && MediaLibraries.FromJellyfin(null).IsEmpty, "Manual folder or missing server data");
+            var twice = new VirtualFolder[] { new("Films", "movies", [@"E:\FILMS", @"D:\FILMS"]) };
+            Assert(MediaLibraries.FromJellyfin(twice).Movies == @"E:\FILMS" && MediaLibraries.FromJellyfin(twice, reachable: x => x.StartsWith('D')).Movies == @"D:\FILMS"
+                && MediaLibraries.FromJellyfin(twice, reachable: _ => false).Movies == @"E:\FILMS", "A dead drive's folder skipped for the next one");
             Assert(await client.ReportMediaChangedAsync([@"C:\Media\FILMS\Big Buck Bunny (2008)"]), "Media report failed");
             var report = requests.Last();
             Assert(report.Method == "POST" && report.Path == "/jellyfin/Library/Media/Updated" && report.Body.Contains("\"Updates\"") && report.Body.Contains("\"UpdateType\":\"Created\"") && report.Body.Contains("Big Buck Bunny (2008)"), "Media report request changed: " + report.Body);

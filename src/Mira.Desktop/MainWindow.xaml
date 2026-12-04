@@ -350,6 +350,14 @@
       </StackPanel>
       <!-- At rest: the queue in columns over the whole width, then the series followed and the latest titles placed side by side (one under the other below ~1150 px). -->
       <ScrollViewer Grid.Row="1" Style="{StaticResource {x:Type ScrollViewer}}" x:Name="ServerRestScroll" VerticalScrollBarVisibility="Auto" v:SmoothScroll.Enabled="True"><StackPanel Margin="0,0,8,24">
+       <!-- « To bring back » (MainWindow.Rescue.cs): a dead drive's titles, on Jellyfin's PC, until they are back. -->
+       <StackPanel x:Name="RescueSection" Visibility="Collapsed" Margin="0,32,0,0">
+        <DockPanel><Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Padding="9,5" FontSize="13" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Content="{v:L 'Oublier la liste', 'Forget the list'}" Click="RescueForget_Click"/><StackPanel Orientation="Horizontal"><TextBlock x:Name="RescueHeading" FontSize="18" FontWeight="SemiBold"/><TextBlock x:Name="RescueSummary" FontSize="13" Foreground="{DynamicResource Muted}" VerticalAlignment="Bottom" Margin="12,0,0,2"/></StackPanel></DockPanel>
+        <v:Squircle CornerRadius="{StaticResource RadiusPopover}" Background="{StaticResource Surface}" Padding="8,4" Margin="0,12,0,0"><StackPanel>
+         <StackPanel x:Name="RescueRows"/>
+         <Button x:Name="RescueMore" Style="{StaticResource Quiet}" HorizontalAlignment="Left" Margin="4,0,0,6" Padding="9,5" FontSize="13" Visibility="Collapsed" Click="RescueMore_Click"/>
+        </StackPanel></v:Squircle>
+       </StackPanel>
        <StackPanel Orientation="Horizontal" Margin="0,32,0,0"><TextBlock x:Name="ServerQueueTitle" Text="{v:L 'Sur le PC serveur', 'On the server PC'}" FontSize="18" FontWeight="SemiBold"/><TextBlock x:Name="ServerQueueSummary" FontSize="13" Foreground="{DynamicResource Muted}" VerticalAlignment="Bottom" Margin="12,0,0,2"/></StackPanel>
        <v:Squircle CornerRadius="{StaticResource RadiusPopover}" Background="{StaticResource Surface}" Padding="8,4" Margin="0,12,0,0"><Grid>
         <StackPanel x:Name="ServerQueue"/>

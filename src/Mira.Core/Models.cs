@@ -553,6 +553,13 @@ public sealed class PlayerSettings
     public List<string> OfflineFolders { get; set; } = [];
     /// <summary>Windows, on the PC of Jellyfin: the folder its backups are also copied to (<see cref="JellyfinBackups"/>); empty: none.</summary>
     public string JellyfinBackupFolder { get; set; } = "";
+    /// <summary>When the rescue catalog (<see cref="RescueCatalog"/>) was last written, for which server.</summary>
+    public DateTimeOffset? RescueCatalogSavedAt { get; set; }
+    public string RescueCatalogFor { get; set; } = "";
+    /// <summary>Drives said « only unplugged » in the rescue guide: not asked again until they answer, then stop again.</summary>
+    public List<string> RescueUnplugged { get; set; } = [];
+    /// <summary>« Ask me later » in the rescue guide: not before then.</summary>
+    public DateTimeOffset? RescueAskLater { get; set; }
     /// <summary>When Mira first read Jellyfin's backups (the reminder's clock while there is none), and when it last reminded; null until then.</summary>
     public DateTimeOffset? JellyfinBackupWatchedSince { get; set; }
     public DateTimeOffset? JellyfinBackupRemindedAt { get; set; }

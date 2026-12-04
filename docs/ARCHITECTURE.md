@@ -94,6 +94,7 @@ Mira.Core (shared by Windows and Mac, no WPF)
   ├─ JellyfinSetup: pinned Jellyfin installer, media folders, the service’s read right, first-start wizard
   ├─ JellyfinStartup, JellyfinFirewall, PhoneSetup, LocalNetwork: service, firewall rule and elevated script; judging the firewall; steps of “Mira on your phone”; this PC’s addresses (home, Tailscale)
   ├─ JellyfinBackups, JellyfinReleases: Jellyfin’s built-in backup (list, reminder, copies); newer versions read in the winget catalog
+  ├─ RescueCatalog: the rescue catalog (every title, its ids, file and drive), what a dead drive held, the titles still to bring back
   ├─ MiraWeb, MiraWebRelease: the extension’s repository, check of the release
   ├─ Updates: release feed, signed manifest, publishing checks (ReleaseChecks)
   ├─ Artwork, ArtworkPalette, SeasonThumbs: images of a card and a banner, dominant color, season thumbnails

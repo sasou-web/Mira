@@ -81,6 +81,7 @@ public partial class MainWindow
         DescribeTorLinkView();
         if (ServerDownloadsPanel.Visibility != Visibility.Visible) Motion.Reveal(ServerDownloadsPanel, Motion.Normal, 6);
         if (local) RenderTorLinkImports();
+        RenderRescue();
         DescribeServerAgent(DateTimeOffset.UtcNow);
         _serverTimer.Stop(); _serverTimer.Start();
         if (!ServerDownloadsPanel.IsKeyboardFocusWithin) _ = Dispatcher.BeginInvoke(() => ServerQueryBox.Focus(), DispatcherPriority.Input);

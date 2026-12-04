@@ -785,6 +785,18 @@ public sealed partial class JellyfinClient : IDisposable
         return await response.Content.ReadFromJsonAsync<List<VirtualFolder>>(Json.Options, ct) ?? [];
     }
     /// <summary>
+    /// One more folder in the library <paramref name="library"/> (the folder must exist on Jellyfin's PC), without a scan:
+    /// where a dead drive's titles come back (<see cref="RescueCatalog"/>). False when refused (not an administrator).
+    /// </summary>
+    public async Task<bool> AddLibraryFolderAsync(string library, string folder, CancellationToken ct = default)
+    {
+        using var response = await _http.PostAsJsonAsync("Library/VirtualFolders/Paths?refreshLibrary=false",
+            new JsonObject { ["Name"] = library, ["PathInfo"] = new JsonObject { ["Path"] = folder } }, ct);
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return false;
+        await CheckAsync(response);
+        return true;
+    }
+    /// <summary>
     /// Reports new or removed media paths, the same signal Jellyfin's own folder monitor produces
     /// (the server rescans them after its monitor delay). Optional: false when refused or unreachable.
     /// </summary>
@@ -1824,6 +1836,27 @@ public sealed partial class JellyfinClient : IDisposable
             // The last page, or a server that gives the same page again: nothing more to ask.
             if (result.Items.Count < page || fresh.Count == 0 || start >= result.TotalRecordCount) return all;
         }
+    }
+    /// <summary>
+    /// Every film and episode with its file, ids and quality (Path, ProviderIds, MediaSources), and every series with its
+    /// ids, for the rescue catalog (<see cref="RescueCatalog.Build"/>): read by pages, as this account sees them.
+    /// </summary>
+    public async Task<(List<MediaItem> Titles, List<MediaItem> Series)> CatalogItemsAsync(CancellationToken ct = default)
+    {
+        async Task<List<MediaItem>> All(string types, string fields)
+        {
+            var all = new List<MediaItem>(); var seen = new HashSet<string>();
+            for (var start = 0; ;)
+            {
+                const int page = 300;
+                var result = await GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&recursive=true&includeItemTypes={types}&fields={fields}&isMissing=false"
+                    + $"&sortBy=SortName&enableImages=false&enableUserData=true&startIndex={start}&limit={page}", ct);
+                start += result.Items.Count;
+                var fresh = result.Items.Where(x => seen.Add(x.Id)).ToList(); all.AddRange(fresh);
+                if (result.Items.Count < page || fresh.Count == 0 || start >= result.TotalRecordCount) return all;
+            }
+        }
+        return (await All("Movie,Episode", "Path,ProviderIds,MediaSources,ProductionYear"), await All("Series", "ProviderIds"));
     }
     /// <summary>Intro Skipper on this server (<see cref="IntroSkipperExtension.Read"/>); null when this account may not read the plugins.</summary>
     public async Task<TvdbExtension.State?> IntroSkipperStateAsync(CancellationToken ct = default) =>

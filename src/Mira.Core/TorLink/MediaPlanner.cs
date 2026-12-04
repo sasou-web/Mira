@@ -15,10 +15,15 @@ public sealed record MediaLibraries(string? Movies, string? Series, string? Anim
     /// Folders of the server's libraries: the first film library, a TV library named like "Anime" for anime,
     /// the other TV library for series. Manual choices (Réglages) take precedence, one kind at a time.
     /// </summary>
-    public static MediaLibraries FromJellyfin(IEnumerable<VirtualFolder>? folders, string? movies = null, string? series = null, string? anime = null)
+    /// <param name="reachable">When given, a library's first folder this PC reaches (a dead drive's folder skipped: its titles come back on another drive), else its first.</param>
+    public static MediaLibraries FromJellyfin(IEnumerable<VirtualFolder>? folders, string? movies = null, string? series = null, string? anime = null, Func<string, bool>? reachable = null)
     {
         static string? Pick(string? manual) => string.IsNullOrWhiteSpace(manual) ? null : manual.Trim();
-        static string? First(VirtualFolder? folder) => folder?.Locations.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
+        string? First(VirtualFolder? folder)
+        {
+            var locations = folder?.Locations.Where(x => !string.IsNullOrWhiteSpace(x)).ToList() ?? [];
+            return (reachable is null ? null : locations.FirstOrDefault(reachable)) ?? locations.FirstOrDefault();
+        }
         var list = folders?.ToList() ?? [];
         var film = list.FirstOrDefault(x => string.Equals(x.CollectionType, "movies", StringComparison.OrdinalIgnoreCase));
         var shows = list.Where(x => string.Equals(x.CollectionType, "tvshows", StringComparison.OrdinalIgnoreCase)).ToList();
