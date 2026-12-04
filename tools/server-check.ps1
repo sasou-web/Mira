@@ -126,8 +126,8 @@ try {
         }
     }
     $authorization = 'MediaBrowser Client="Mira together check", Device="CI", DeviceId="mira-together-check", Version="1.0"'
-    $login = Invoke-RestMethod -Method Post -Uri "$server/Users/AuthenticateByName" -Headers @{ 'X-Emby-Authorization' = $authorization } -ContentType 'application/json' -Body (@{ Username = $User; Pw = $Password } | ConvertTo-Json)
-    $admin = @{ 'X-Emby-Authorization' = "$authorization, Token=`"$($login.AccessToken)`"" }
+    $login = Invoke-RestMethod -Method Post -Uri "$server/Users/AuthenticateByName" -Headers @{ Authorization = $authorization } -ContentType 'application/json' -Body (@{ Username = $User; Pw = $Password } | ConvertTo-Json)
+    $admin = @{ Authorization = "$authorization, Token=`"$($login.AccessToken)`"" }
     $memberUser = 'Sam'; $memberPassword = 'sam-check'
     if (-not (@(Invoke-RestMethod -Uri "$server/Users" -Headers $admin) | Where-Object { $_.Name -eq $memberUser })) {
         Invoke-RestMethod -Method Post -Uri "$server/Users/New" -Headers $admin -ContentType 'application/json' -Body (@{ Name = $memberUser; Password = $memberPassword } | ConvertTo-Json) | Out-Null
