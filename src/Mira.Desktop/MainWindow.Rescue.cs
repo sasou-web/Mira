@@ -29,7 +29,7 @@ public partial class MainWindow
 
     private void StartDriveWatch()
     {
-        _drivesTimer.Tick += async (_, _) => await WatchDrivesAsync();
+        _drivesTimer.Tick += async (_, _) => { await ReadDiskHealthAsync(); await WatchDrivesAsync(); };
         _drivesTimer.Start();
     }
 

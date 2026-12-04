@@ -294,12 +294,18 @@ internal static class JellyfinAutostart
     /// code, or null when the person refused. -1 when it could not start or did not end within <paramref name="limit"/>
     /// (two minutes by default).
     /// </summary>
-    private static async Task<int?> ElevatedAsync(JellyfinStartup.Plan plan, TimeSpan? limit = null)
+    private static Task<int?> ElevatedAsync(JellyfinStartup.Plan plan, TimeSpan? limit = null) => ElevatedArgumentsAsync(JellyfinStartup.PowerShellArguments(plan), limit);
+
+    /// <summary>Another fixed script of Mira's (<see cref="DiskHealth.SetupScript"/>) run the same way: its exit code, null when refused.</summary>
+    public static Task<int?> ElevatedScriptAsync(string script, TimeSpan limit) =>
+        ElevatedArgumentsAsync("-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " + Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script)), limit);
+
+    private static async Task<int?> ElevatedArgumentsAsync(string arguments, TimeSpan? limit = null)
     {
         try
         {
             // runas rules out CREATE_NO_WINDOW: the console is started hidden instead.
-            using var process = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, JellyfinStartup.PowerShell), JellyfinStartup.PowerShellArguments(plan))
+            using var process = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, JellyfinStartup.PowerShell), arguments)
             { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden });
             if (process is null) return -1;
             await process.WaitForExitAsync().WaitAsync(limit ?? TimeSpan.FromMinutes(2));
