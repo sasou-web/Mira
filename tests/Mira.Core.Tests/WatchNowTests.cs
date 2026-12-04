@@ -152,6 +152,137 @@ internal static class WatchNowTests
             return Task.CompletedTask;
         });
 
+        await Test("Regarder maintenant : la version choisie pour un titre, le bon film ou le bon épisode, rien d'autre", () =>
+        {
+            RelayHit Hit(string name, int seeders = 40, long size = 1600 * Mb) => new(name, name, size, seeders, 0, "knaben", null);
+            var film = new WatchNowTarget("Dune: Part Two", 2024, Series: false, OriginalTitle: "Dune: Part Two", RuntimeTicks: TimeSpan.FromMinutes(166).Ticks);
+            var hits = new[]
+            {
+                Hit("Dune.Part.Two.2024.MULTi.1080p.WEB-DL.H264-NOTAG", size: 9000 * Mb), Hit("Dune.Part.Two.2024.2160p.REMUX-BIG", size: 70_000 * Mb),
+                Hit("Dune.1984.1080p.BluRay.x264-OLD", size: 9000 * Mb), Hit("Dune.Part.Two.2024.CAM.x264", size: 1400 * Mb), Hit("Dune.Part.Two.2024.720p.WEB-DL-DEAD", seeders: 0),
+                Hit("Dune.Prophecy.S01E01.1080p.WEB-DL-SHOW"),
+            };
+            var chosen = WatchNow.Choose(film, hits);
+            Assert(chosen is [{ Hit.Name: "Dune.Part.Two.2024.MULTi.1080p.WEB-DL.H264-NOTAG" }], "The film: " + string.Join(", ", chosen.Select(x => x.Hit.Name)));
+            var episode = new WatchNowTarget("Arcane", 2021, Series: true, Season: 2, Episode: 4);
+            var shows = new[]
+            {
+                Hit("Arcane.S02E04.MULTi.1080p.WEB-DL-A"), Hit("Arcane.S02E05.1080p.WEB-DL-B"), Hit("Arcane.S01E04.1080p.WEB-DL-C"), Hit("Arcane.S02E03-E04.1080p.WEB-DL-D"),
+                Hit("Arcane.S02.MULTi.1080p.WEB-DL-PACK", 90, 15_000 * Mb), Hit("Arcane.S01.1080p.WEB-DL-PACK1", 90, 15_000 * Mb), Hit("Arcane.S02E01-E03.1080p-PART", 90, 5000 * Mb),
+            };
+            chosen = WatchNow.Choose(episode, shows);
+            Assert(chosen.Select(x => x.Hit.Name).SequenceEqual(["Arcane.S02E04.MULTi.1080p.WEB-DL-A", "Arcane.S02.MULTi.1080p.WEB-DL-PACK"]) && chosen[1].Release.Pack,
+                "E4 alone, then the season's pack: " + string.Join(", ", chosen.Select(x => x.Hit.Name)));
+            Assert(WatchNow.Choose(episode with { Episode = null }, shows).Count == 0 && WatchNow.Choose(film, []).Count == 0, "No episode asked, or nothing found");
+            return Task.CompletedTask;
+        });
+
+        await Test("Regarder maintenant : l'agent du PC de Jellyfin, d'une version muette à la suivante, le fichier d'un pack, les morceaux, l'arrêt", async () =>
+        {
+            var now = DateTimeOffset.Parse("2026-12-04T21:00:00Z");
+            var qb = new FakeQBittorrent();
+            using var client = new QBittorrentClient(18411, "secret", qb);
+            var sent = new List<LiveAgentReport>();
+            var work = new Queue<LiveAgentWork>();
+            const string id = "0123456789abcdef0123456789abcdef";
+            string dead = new('a', 40), pack = new('b', 40);
+            LiveWork Asked() => new(id, [new($"magnet:?xt=urn:btih:{dead}&dn=Dead", "Arcane.S02E04.1080p.WEB-DL-DEAD", 1600 * Mb, 40, "knaben"),
+                new($"magnet:?xt=urn:btih:{pack}&dn=Pack", "Arcane.S02.1080p.WEB-DL-PACK", 6400 * Mb, 90, "knaben")], 2, 4, TimeSpan.FromMinutes(40).Ticks, null);
+            LiveAgentWork Nothing(params LiveControl[] controls) => new([], [.. controls], [id], 1);
+            var agent = new LiveAgent(() => client, (report, _) => { sent.Add(report); return Task.FromResult<LiveAgentWork?>(work.Count > 0 ? work.Dequeue() : Nothing()); },
+                () => "/data/downloads", () => now, _ => 100_000 * Mb);
+            LiveReport Last() => agent.Reports.Single();
+
+            work.Enqueue(new([Asked()], [], [id], 1));
+            Assert(await agent.StepAsync(CancellationToken.None) == 1 && agent.Busy, "Taken");
+            Assert(qb.Added.SequenceEqual([dead]) && qb.Torrents[dead].Sequential && qb.Torrents[dead].Category == QBittorrentSettings.Category, "First release added in order, in Mira's category");
+            Assert(Last().State is { Phase: LivePhase.Connecting, Source: 1, Sources: 2 } && Last().Bits is null, "Connecting: " + Last().State);
+
+            // Nobody answers for 45 s: the next release, the first removed with its files.
+            now += WatchNow.Connect;
+            await agent.StepAsync(CancellationToken.None);
+            Assert(qb.Deleted.SequenceEqual([dead]) && qb.Added.SequenceEqual([dead, pack]), "Switched: " + string.Join(", ", qb.Deleted));
+
+            // The pack's metadata: E04 played, the other videos never downloaded, the subtitles kept.
+            const long piece = 4 * Mb;
+            qb.Torrents[pack].Files = [("Arcane.S02/Arcane.S02E03.mkv", 1600 * Mb), ("Arcane.S02/Arcane.S02E04.mkv", 1600 * Mb), ("Arcane.S02/Arcane.S02E04.srt", 40_000), ("Arcane.S02/Arcane.S02E05.mkv", 1600 * Mb)];
+            qb.Torrents[pack].PieceSize = piece;
+            await agent.StepAsync(CancellationToken.None);
+            Assert(qb.Torrents[pack].Skipped.Order().SequenceEqual([0, 3]), "Skipped: " + string.Join(", ", qb.Torrents[pack].Skipped));
+            var report = Last();
+            Assert(report.Path == Path.GetFullPath(Path.Combine("/data/downloads", "Arcane.S02", "Arcane.S02E04.mkv")) && report.FileOffset == 1600 * Mb && report.PieceSize == piece, $"Where: {report.Path} {report.FileOffset}");
+            Assert(report.State is { Phase: LivePhase.Loading, Source: 2, Next: null, Size: 1600 * Mb }, "Loading: " + report.State);
+
+            // Pieces arrive in order (the end first): the start and enough, then ready.
+            var first = (int)(1600 * Mb / piece); var count = 400;
+            qb.Arrive(pack, first, 40); qb.Arrive(pack, first + count - 2, 2); qb.Torrents[pack].Speed = 20 * Mb;
+            now += TimeSpan.FromSeconds(1);
+            await agent.StepAsync(CancellationToken.None);
+            report = Last();
+            Assert(report.State.Phase == LivePhase.Ready && LivePieces.FromBits(piece, report.FileOffset, 1600 * Mb, report.Bits)!.Available(0) == 160 * Mb, "Ready: " + report.State);
+
+            // Nothing more for a minute once watching: said, not switched on its own.
+            now += WatchNow.Stall;
+            await agent.StepAsync(CancellationToken.None);
+            Assert(Last().State.Phase == LivePhase.Stalled && qb.Deleted.Count == 1, "Stalled: " + Last().State);
+            qb.Arrive(pack, first + 40, 10);
+            now += TimeSpan.FromSeconds(1);
+            await agent.StepAsync(CancellationToken.None);
+            Assert(Last().State.Phase == LivePhase.Ready, "Back: " + Last().State);
+
+            // Stop and delete: only this download's files.
+            work.Enqueue(Nothing(new LiveControl(id, "stop")));
+            await agent.StepAsync(CancellationToken.None);
+            Assert(sent.Count > 0, "Reported");
+            Assert(qb.Deleted.SequenceEqual([dead, pack]) && Last().State is { Phase: LivePhase.Failed, Failure: LiveFailure.Cancelled } && Last().Path is null && !agent.Busy, "Stopped: " + Last().State);
+        });
+
+        await Test("Regarder maintenant : l'agent laisse un téléchargement déjà là, fini = Done, oublié = téléchargement ordinaire", async () =>
+        {
+            var now = DateTimeOffset.Parse("2026-12-04T21:00:00Z");
+            var qb = new FakeQBittorrent();
+            using var client = new QBittorrentClient(18411, "secret", qb);
+            const string id = "fedcba9876543210fedcba9876543210";
+            var hash = new string('c', 40);
+            qb.Torrents[hash] = new FakeTorrent { Files = [("Film.2001.mkv", 64 * Mb)], PieceSize = 4 * Mb };
+            var read = true; var orders = new List<LiveControl>();
+            var sent = new List<LiveAgentReport>();
+            var asked = false;
+            var agent = new LiveAgent(() => client, (report, _) =>
+            {
+                sent.Add(report);
+                LiveWork[] starts = asked ? [] : [new(id, [new($"magnet:?xt=urn:btih:{hash}&dn=Film", "Film.2001.1080p.WEB-DL-X", 64 * Mb, 40, "knaben")], null, null, null, null)];
+                asked = true;
+                return Task.FromResult<LiveAgentWork?>(new([.. starts], [], read ? [id] : [], 1));
+            }, () => "/data", () => now, _ => 100_000 * Mb);
+            await agent.StepAsync(CancellationToken.None);
+            Assert(qb.Added.Count == 0 && qb.Torrents[hash].Sequential, "Already on the PC: put in order, not added again");
+            qb.Arrive(hash, 0, 16);
+            await agent.StepAsync(CancellationToken.None);
+            Assert(agent.Reports.Single().State.Phase == LivePhase.Done && !agent.Busy, "Whole: " + agent.Reports.Single().State);
+            // Stop on one that was there before: never deleted.
+            var hash2 = new string('d', 40);
+            qb.Torrents[hash2] = new FakeTorrent { Files = [("Other.mkv", 64 * Mb)], PieceSize = 4 * Mb };
+            const string id2 = "00000000000000000000000000000002";
+            var second = new LiveAgent(() => client, (_, _) => Task.FromResult<LiveAgentWork?>(new(
+                [new(id2, [new($"magnet:?xt=urn:btih:{hash2}&dn=O", "Other.2001.1080p-X", 64 * Mb, 40, "knaben")], null, null, null, null)], [new(id2, "stop")], [id2], 1)), () => "/data", () => now, _ => null);
+            await second.StepAsync(CancellationToken.None);
+            Assert(qb.Torrents.ContainsKey(hash2) && qb.Deleted.Count == 0 && !qb.Torrents[hash2].Sequential, "Not ours: left, back to a plain download");
+            // Forgotten: in order no more, still downloading.
+            var hash3 = new string('e', 40);
+            const string id3 = "00000000000000000000000000000003";
+            var third = new LiveAgent(() => client, (_, _) => Task.FromResult<LiveAgentWork?>(new(
+                [new(id3, [new($"magnet:?xt=urn:btih:{hash3}&dn=T", "Third.2001.1080p-X", 64 * Mb, 40, "knaben")], null, null, null, null)], [], read ? [id3] : [], 1)), () => "/data", () => now, _ => null);
+            await third.StepAsync(CancellationToken.None);
+            Assert(third.Busy && qb.Torrents[hash3].Sequential, "Started");
+            read = false; now += TimeSpan.FromMinutes(1);
+            await third.StepAsync(CancellationToken.None);
+            Assert(!third.Busy && qb.Torrents.ContainsKey(hash3) && !qb.Torrents[hash3].Sequential, "Forgotten: a plain download");
+        });
+
+        if (Environment.GetEnvironmentVariable("MIRA_QBITTORRENT") is { Length: > 0 } program)
+            await Test("Regarder maintenant : de bout en bout, deux vrais qBittorrent (l'un partage, bridé), l'agent, le relais, les octets servis", () => RealAsync(program));
+
         await Test("Regarder maintenant : les plages demandées par le lecteur", () =>
         {
             Assert(LiveRange.Parse(null, 100) == new LiveRange(0, 99, false), "Whole");
@@ -163,5 +294,198 @@ internal static class WatchNowTests
             Assert(LiveRange.ContentType("/x/a.MKV") == "video/x-matroska" && LiveRange.ContentType("a.mp4") == "video/mp4", "Types");
             return Task.CompletedTask;
         });
+    }
+
+    /// <summary>
+    /// A qbittorrent-nox under its own profile and ports, signed in: one shares the film (its upload held at 6 MB/s), the
+    /// other is the PC of Jellyfin's, driven by <see cref="LiveAgent"/> through the extension's relay, in the same process.
+    /// </summary>
+    private static async Task RealAsync(string program)
+    {
+        var root = Directory.CreateTempSubdirectory("mira-watchnow-").FullName;
+        var processes = new List<System.Diagnostics.Process>();
+        var output = new System.Text.StringBuilder();
+        async Task<(QBittorrentClient Client, string Downloads, int Peers)> StartAsync(string name, CancellationToken ct)
+        {
+            var downloads = Directory.CreateDirectory(Path.Combine(root, name, "downloads")).FullName;
+            var config = Directory.CreateDirectory(Path.Combine(root, name, "profile", "qBittorrent", "config")).FullName;
+            int port = FreePort(), peers = FreePort();
+            var password = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+            File.WriteAllText(Path.Combine(config, QBittorrentSettings.FileName), QBittorrentSettings.Ini(null, port, QBittorrentSettings.PasswordHash(password)));
+            var start = new System.Diagnostics.ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true };
+            start.ArgumentList.Add("--profile=" + Path.Combine(root, name, "profile"));
+            var process = System.Diagnostics.Process.Start(start) ?? throw new Exception("qBittorrent did not start");
+            process.OutputDataReceived += (_, e) => { lock (output) output.AppendLine(e.Data); };
+            process.ErrorDataReceived += (_, e) => { lock (output) output.AppendLine(e.Data); };
+            process.BeginOutputReadLine(); process.BeginErrorReadLine();
+            processes.Add(process);
+            var client = new QBittorrentClient(port, password);
+            while (await client.VersionAsync(ct) is null)
+            {
+                if (process.HasExited) throw new Exception("qBittorrent quit: " + output);
+                await Task.Delay(200, ct);
+            }
+            var preferences = new Dictionary<string, object>(QBittorrentSettings.Preferences(downloads, peers))
+            {
+                // Two qBittorrent on one PC: no search for peers elsewhere, limits applied between them.
+                ["dht"] = false, ["pex"] = false, ["lsd"] = false, ["limit_lan_peers"] = true, ["limit_utp_rate"] = true,
+            };
+            await client.SetPreferencesAsync(preferences, ct);
+            return (client, downloads, peers);
+        }
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(150));
+            var ct = timeout.Token;
+            var seeder = await StartAsync("seeder", ct);
+            var pc = await StartAsync("pc", ct);
+            await seeder.Client.SetPreferencesAsync(new Dictionary<string, object> { ["up_limit"] = 6 << 20 }, ct);
+
+            // A 48 MB « film » in pieces of 256 KB, shared from a folder (a public .torrent: its metadata goes to the other).
+            const int piece = 256 << 10;
+            var content = System.Security.Cryptography.RandomNumberGenerator.GetBytes(48 << 20);
+            var shared = Directory.CreateDirectory(Path.Combine(root, "seeder", "shared")).FullName;
+            File.WriteAllBytes(Path.Combine(shared, "Night.Train.2021.1080p.WEB-DL-X.mkv"), content);
+            var info = new Dictionary<string, object> { ["name"] = "Night.Train.2021.1080p.WEB-DL-X.mkv", ["length"] = (long)content.Length, ["piece length"] = (long)piece,
+                ["pieces"] = content.Chunk(piece).SelectMany(System.Security.Cryptography.SHA1.HashData).ToArray() };
+            var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA1.HashData(Ben(info)));
+            Assert(await seeder.Client.AddAsync(null, Ben(new Dictionary<string, object> { ["announce"] = "http://127.0.0.1:9/announce", ["info"] = info }), shared, ct), "Shared");
+            while ((await seeder.Client.TorrentAsync(hash, ct)) is not { } s || !QBittorrentDownloads.Finished(s)) await Task.Delay(200, ct);
+
+            // The relay of the extension, its search done by the agent's side, then « Watch now » asked by an app.
+            var relay = new TorLinkRelay(() => DateTimeOffset.UtcNow);
+            relay.Exchange("pc-1", new AgentReport("SALON-PC", true, null, [], [], null, null, null, QBittorrent: true));
+            var (searchId, _) = relay.Search("Night Train", "movies");
+            var work = relay.Exchange("pc-1", new AgentReport("SALON-PC", true, null, [], [], null, null, null, QBittorrent: true));
+            relay.Exchange("pc-1", new AgentReport("SALON-PC", true, null, [], [], [new(work.Searches[0].Id, "done",
+                [new AgentHit(hash, "Night.Train.2021.1080p.WEB-DL-X", content.Length, 12, 0, "knaben", $"magnet:?xt=urn:btih:{hash}&dn=Night.Train", null)], null)], null, null, QBittorrent: true));
+            relay.LiveExchange("pc-1", new LiveAgentReport([]));
+            const string me = "0123456789abcdef0123456789abcdef";
+            var (id, error) = relay.LiveStart(me, searchId, [hash], null, null, TimeSpan.FromMinutes(2).Ticks, null);
+            Assert(id is not null, "Asked: " + error);
+
+            var agent = new LiveAgent(() => pc.Client, (report, _) => Task.FromResult<LiveAgentWork?>(relay.LiveExchange("pc-1", report)), () => pc.Downloads);
+            var phases = new List<LivePhase>();
+            var peered = false; var served = 0L;
+            while (true)
+            {
+                await agent.StepAsync(ct);
+                if (!peered && await pc.Client.TorrentAsync(hash, ct) is not null) { await pc.Client.AddPeersAsync(hash, [$"127.0.0.1:{seeder.Peers}"], ct); peered = true; }
+                var state = relay.LiveStateOf(id!, me, administrator: false)!;
+                if (phases.Count == 0 || phases[^1] != state.Phase) phases.Add(state.Phase);
+                Assert(state.Phase is not (LivePhase.Failed or LivePhase.Stalled), $"{state} — {output}");
+                // What the extension serves: only bytes that arrived, and they are the film's.
+                if (relay.LiveFile(id!, me, false) is { } file)
+                {
+                    var available = file.Pieces.Available(0);
+                    if (available > 0)
+                    {
+                        var buffer = new byte[available];
+                        using (var stream = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) stream.ReadExactly(buffer);
+                        Assert(buffer.AsSpan().SequenceEqual(content.AsSpan(0, (int)available)), $"Bytes 0–{available} are the film's");
+                        served = Math.Max(served, available);
+                    }
+                }
+                if (state.Phase == LivePhase.Done) break;
+                await Task.Delay(500, ct);
+            }
+            Assert(phases.Contains(LivePhase.Ready) && phases.IndexOf(LivePhase.Ready) < phases.IndexOf(LivePhase.Done), "Ready before done: " + string.Join(" → ", phases));
+            Assert(served == content.Length, $"All served: {served}");
+            var torrent = (await pc.Client.TorrentAsync(hash, ct))!;
+            Assert(torrent.Category == QBittorrentSettings.Category && torrent.Sequential == true, $"In Mira's category, sorted like any download: {torrent}");
+            Assert(!agent.Busy, "Nothing left to watch");
+        }
+        finally
+        {
+            foreach (var process in processes) { try { process.Kill(entireProcessTree: true); process.WaitForExit(5000); } catch (InvalidOperationException) { } }
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    private static int FreePort()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        return ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    private sealed class FakeTorrent
+    {
+        public (string Path, long Size)[] Files { get; set; } = [];
+        public long PieceSize { get; set; }
+        public HashSet<int> Done { get; } = [];
+        public List<int> Skipped { get; } = [];
+        public bool Sequential { get; set; }
+        public bool FirstLast { get; set; }
+        public long Speed { get; set; }
+        public string Category { get; set; } = "";
+        public int Count => PieceSize <= 0 ? 0 : (int)((Files.Sum(x => x.Size) + PieceSize - 1) / PieceSize);
+    }
+
+    /// <summary>qBittorrent's Web API as « Watch now » uses it, with torrents whose metadata and pieces the test gives.</summary>
+    private sealed class FakeQBittorrent : HttpMessageHandler
+    {
+        public Dictionary<string, FakeTorrent> Torrents { get; } = [];
+        public List<string> Added { get; } = [];
+        public List<string> Deleted { get; } = [];
+
+        public void Arrive(string hash, int from, int count) { for (var i = from; i < from + count; i++) Torrents[hash].Done.Add(i); }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri!.AbsolutePath.Replace("/api/v2/", "");
+            var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
+            var form = new Dictionary<string, string>();
+            if (request.Content is MultipartFormDataContent multipart)
+                foreach (var part in multipart) form[part.Headers.ContentDisposition!.Name!.Trim('"')] = await part.ReadAsStringAsync(cancellationToken);
+            else if (request.Content is not null)
+            {
+                var fields = System.Web.HttpUtility.ParseQueryString(await request.Content.ReadAsStringAsync(cancellationToken));
+                foreach (var key in fields.AllKeys) if (key is not null) form[key] = fields[key]!;
+            }
+            string Json(object value) => System.Text.Json.JsonSerializer.Serialize(value);
+            FakeTorrent? Of(string? hash) => hash is not null && Torrents.TryGetValue(hash, out var t) ? t : null;
+            var body = path switch
+            {
+                "auth/login" or "torrents/createCategory" => "Ok.",
+                "torrents/add" => Add(form),
+                "torrents/info" => Json(Torrents.Where(x => query["hashes"] is null || x.Key == query["hashes"]).Select(x => new Dictionary<string, object?>
+                {
+                    ["hash"] = x.Key, ["name"] = x.Key, ["state"] = "downloading", ["progress"] = 0.5, ["dlspeed"] = x.Value.Speed, ["num_seeds"] = 3, ["num_leechs"] = 1,
+                    ["size"] = x.Value.Files.Sum(f => f.Size), ["save_path"] = "/data/downloads", ["category"] = x.Value.Category, ["seq_dl"] = x.Value.Sequential, ["f_l_piece_prio"] = x.Value.FirstLast,
+                })),
+                "torrents/files" => Of(query["hash"]) is { } t ? Json(t.Files.Select((f, i) =>
+                {
+                    var start = t.Files.Take(i).Sum(x => x.Size);
+                    return new Dictionary<string, object> { ["index"] = i, ["name"] = f.Path, ["size"] = f.Size, ["priority"] = t.Skipped.Contains(i) ? 0 : 1,
+                        ["piece_range"] = new[] { (int)(start / t.PieceSize), (int)((start + f.Size - 1) / t.PieceSize) } };
+                })) : null,
+                "torrents/properties" => Of(query["hash"]) is { } p ? Json(new { piece_size = p.PieceSize }) : null,
+                "torrents/pieceStates" => Of(query["hash"]) is { } s ? Json(Enumerable.Range(0, s.Count).Select(i => s.Done.Contains(i) ? 2 : 0)) : null,
+                "torrents/filePrio" => Do(form["hash"], t => t.Skipped.AddRange(form["id"].Split('|').Select(int.Parse))),
+                "torrents/toggleSequentialDownload" => Do(form["hashes"], t => t.Sequential = !t.Sequential),
+                "torrents/toggleFirstLastPiecePrio" => Do(form["hashes"], t => t.FirstLast = !t.FirstLast),
+                "torrents/delete" => Delete(form["hashes"], form["deleteFiles"]),
+                _ => throw new Exception("Not expected: " + path),
+            };
+            return body is null ? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound) : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) };
+        }
+
+        private string Add(Dictionary<string, string> form)
+        {
+            var hash = RemoteDownloads.InfoHash(form["urls"])!;
+            if (Torrents.ContainsKey(hash)) return "Fails.";
+            Added.Add(hash);
+            Torrents[hash] = new FakeTorrent { Sequential = form.GetValueOrDefault("sequentialDownload") == "true", FirstLast = form.GetValueOrDefault("firstLastPiecePrio") == "true", Category = form["category"] };
+            return "Ok.";
+        }
+
+        private string? Do(string hash, Action<FakeTorrent> action) { if (!Torrents.TryGetValue(hash, out var t)) return null; action(t); return ""; }
+
+        private string Delete(string hash, string files)
+        {
+            if (files != "true") throw new Exception("Deleted without its files");
+            Torrents.Remove(hash); Deleted.Add(hash); return "";
+        }
     }
 }

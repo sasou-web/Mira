@@ -263,8 +263,11 @@ public sealed class QBittorrentHistory(IReadOnlyList<TorLinkCompletion> completi
 }
 
 /// <summary>A download in qBittorrent, as its Web API lists it (torrents/info): the fields Mira reads.</summary>
+/// <summary>A file of a torrent: its index, path inside the torrent, size, the pieces it spans (-1 when qBittorrent doesn't say) and priority.</summary>
+public sealed record TorrentLayout(int Index, string Path, long Size, int FirstPiece, int LastPiece, int Priority);
+
 public sealed record QBittorrentTorrent(string Hash, string Name, string State, double Progress, long Speed, int Peers, long Size, long Completed, long Eta,
-    string SavePath, string? ContentPath, string Category, long CompletedOn, double Ratio, bool? Private = null);
+    string SavePath, string? ContentPath, string Category, long CompletedOn, double Ratio, bool? Private = null, bool? Sequential = null, bool? FirstLast = null);
 
 /// <summary>qBittorrent's downloads in the words of Mira's downloads page (<see cref="RelayDownload"/>).</summary>
 public static class QBittorrentDownloads
@@ -359,7 +362,7 @@ public static class QBittorrentDownloads
             torrents.Add(new(hash, Text(item, "name") ?? hash, Text(item, "state") ?? "", Real(item, "progress"), Whole(item, "dlspeed"),
                 (int)Math.Min(int.MaxValue, Whole(item, "num_seeds") + Whole(item, "num_leechs")), Whole(item, "size"), Whole(item, "completed"), Whole(item, "eta"),
                 Text(item, "save_path") ?? "", Text(item, "content_path"), Text(item, "category") ?? "", Whole(item, "completion_on"), Real(item, "ratio"),
-                Flag(item, "private") ?? Flag(item, "isPrivate")));
+                Flag(item, "private") ?? Flag(item, "isPrivate"), Flag(item, "seq_dl"), Flag(item, "f_l_piece_prio")));
         }
         return torrents;
     }
@@ -432,7 +435,7 @@ public sealed class QBittorrentClient : IDisposable
     /// </summary>
     /// <paramref name="look"/>: a pasted link to read (« Coller un lien magnet »), under <see cref="MagnetLinks.LookCategory"/>: qBittorrent
     /// stops it as soon as it has its metadata, before any of its files is downloaded (<see cref="ChooseAsync"/> starts it).
-    public async Task<bool> AddAsync(string? magnet, byte[]? torrent, string savePath, CancellationToken ct, bool look = false)
+    public async Task<bool> AddAsync(string? magnet, byte[]? torrent, string savePath, CancellationToken ct, bool look = false, bool live = false)
     {
         if (magnet is null == torrent is null) throw new ArgumentException("A magnet link or a .torrent.");
         HttpContent Content()
@@ -449,6 +452,8 @@ public sealed class QBittorrentClient : IDisposable
             form.Add(new StringContent(look ? MagnetLinks.LookCategory : QBittorrentSettings.Category), "category");
             // qBittorrent 4.5 and later (Web API 2.8.15): stopped once its metadata comes.
             if (look) form.Add(new StringContent("MetadataReceived"), "stopCondition");
+            // « Watch now »: in order, its first and last pieces first (an MKV's or MP4's index often sits at the end).
+            if (live) { form.Add(new StringContent("true"), "sequentialDownload"); form.Add(new StringContent("true"), "firstLastPiecePrio"); }
             form.Add(new StringContent("false"), "paused");
             form.Add(new StringContent("false"), "stopped");
             form.Add(new StringContent("false"), "autoTMM");
@@ -528,6 +533,78 @@ public sealed class QBittorrentClient : IDisposable
         await CategoryAsync(QBittorrentSettings.Category, ct);
         await TextAsync(HttpMethod.Post, "torrents/setCategory", () => new FormUrlEncodedContent([new("hashes", hash), new("category", QBittorrentSettings.Category)]), ct);
         await ControlAsync(hash, "resume", ct);
+    }
+
+    /// <summary>
+    /// « Watch now »: a download's files in the torrent's order with the pieces each one spans (torrents/files, piece_range)
+    /// and its priority; empty until qBittorrent has its metadata.
+    /// </summary>
+    public async Task<List<TorrentLayout>> LayoutAsync(string hash, CancellationToken ct)
+    {
+        var text = await TextAsync(HttpMethod.Get, "torrents/files?hash=" + Uri.EscapeDataString(hash), null, ct, accept: [HttpStatusCode.NotFound]);
+        try
+        {
+            using var document = JsonDocument.Parse(text ?? "[]");
+            if (document.RootElement.ValueKind != JsonValueKind.Array) return [];
+            var files = new List<TorrentLayout>(); var position = 0;
+            foreach (var item in document.RootElement.EnumerateArray())
+            {
+                var index = item.ValueKind == JsonValueKind.Object && item.TryGetProperty("index", out var i) && i.ValueKind == JsonValueKind.Number ? i.GetInt32() : position;
+                position++;
+                if (item.ValueKind != JsonValueKind.Object || QBittorrentDownloads.Text(item, "name") is not { Length: > 0 } name) continue;
+                int first = -1, last = -1;
+                if (item.TryGetProperty("piece_range", out var range) && range.ValueKind == JsonValueKind.Array && range.GetArrayLength() == 2
+                    && range[0].TryGetInt32(out var a) && range[1].TryGetInt32(out var b)) (first, last) = (a, b);
+                var priority = item.TryGetProperty("priority", out var p) && p.ValueKind == JsonValueKind.Number ? p.GetInt32() : 1;
+                files.Add(new(index, name, QBittorrentDownloads.Whole(item, "size"), first, last, priority));
+            }
+            return files.OrderBy(x => x.Index).ToList();
+        }
+        catch (JsonException) { throw new QBittorrentException(L("qBittorrent a répondu sans liste.", "qBittorrent answered without a list.")); }
+    }
+
+    /// <summary>A download's piece size (torrents/properties), 0 until its metadata comes.</summary>
+    public async Task<long> PieceSizeAsync(string hash, CancellationToken ct)
+    {
+        var text = await TextAsync(HttpMethod.Get, "torrents/properties?hash=" + Uri.EscapeDataString(hash), null, ct, accept: [HttpStatusCode.NotFound, HttpStatusCode.Conflict]);
+        try { using var document = JsonDocument.Parse(text ?? "{}"); return document.RootElement.ValueKind == JsonValueKind.Object ? Math.Max(0, QBittorrentDownloads.Whole(document.RootElement, "piece_size")) : 0; }
+        catch (JsonException) { return 0; }
+    }
+
+    /// <summary>Each piece of a download: 0 not yet, 1 coming, 2 downloaded and checked (torrents/pieceStates); empty when unknown.</summary>
+    public async Task<List<int>> PieceStatesAsync(string hash, CancellationToken ct)
+    {
+        var text = await TextAsync(HttpMethod.Get, "torrents/pieceStates?hash=" + Uri.EscapeDataString(hash), null, ct, accept: [HttpStatusCode.NotFound]);
+        try
+        {
+            using var document = JsonDocument.Parse(text is { Length: > 0 } ? text : "[]");
+            return document.RootElement.ValueKind == JsonValueKind.Array
+                ? document.RootElement.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.Number && x.TryGetInt32(out var v) ? v : 0).ToList() : [];
+        }
+        catch (JsonException) { return []; }
+    }
+
+    /// <summary>Peers given to a download by hand (torrents/addPeers, « host:port »): the end-to-end test's seeder on this PC.</summary>
+    public async Task AddPeersAsync(string hash, IEnumerable<string> peers, CancellationToken ct) =>
+        await TextAsync(HttpMethod.Post, "torrents/addPeers", () => new FormUrlEncodedContent([new("hashes", hash), new("peers", string.Join('|', peers))]), ct);
+
+    /// <summary>Files of a download never downloaded (priority 0): the rest of a pack when one episode is watched.</summary>
+    public async Task SkipAsync(string hash, IReadOnlyCollection<int> files, CancellationToken ct)
+    {
+        foreach (var part in files.Chunk(500))
+            await TextAsync(HttpMethod.Post, "torrents/filePrio", () => new FormUrlEncodedContent([new("hash", hash), new("id", string.Join('|', part)), new("priority", "0")]), ct);
+    }
+
+    /// <summary>
+    /// « Watch now »: in order and its first and last pieces first, whatever qBittorrent did with the options of its adding
+    /// (both toggled only when off); on = false: back to a plain download (closed on the way, once the film has gone).
+    /// </summary>
+    public async Task OrderAsync(string hash, bool on, CancellationToken ct)
+    {
+        if (await TorrentAsync(hash, ct) is not { } torrent) return;
+        Func<HttpContent> Form() => () => new FormUrlEncodedContent([new KeyValuePair<string, string>("hashes", hash)]);
+        if (torrent.Sequential is { } sequential && sequential != on) await TextAsync(HttpMethod.Post, "torrents/toggleSequentialDownload", Form(), ct);
+        if (torrent.FirstLast is { } firstLast && firstLast != on) await TextAsync(HttpMethod.Post, "torrents/toggleFirstLastPiecePrio", Form(), ct);
     }
 
     /// <summary>The links read and not downloaded (<see cref="MagnetLinks.LookCategory"/>), with when they were added.</summary>

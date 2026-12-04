@@ -1375,6 +1375,42 @@ public sealed partial class JellyfinClient : IDisposable
         var status = await response.Content.ReadFromJsonAsync<RelayStatus>(RemoteProtocol.Json, ct) ?? throw new IOException(L("Réponse Jellyfin vide.", "Empty answer from Jellyfin."));
         return status with { Requests = status.Requests ?? [], Controls = status.Controls ?? [], Downloads = status.Downloads ?? [], Placed = status.Placed ?? [] };
     }
+    /// <summary>
+    /// « Watch now » (<see cref="WatchNow"/>): results of <paramref name="search"/> to try in turn, an episode of a pack, the
+    /// film's length when Jellyfin knows it: the id to follow with <see cref="LiveStateAsync"/>. Refused in Mira's words
+    /// (<see cref="RelayRefusedException"/> or <see cref="JellyfinException"/>): no Mira with qBittorrent on the PC of Jellyfin.
+    /// </summary>
+    public async Task<string> LiveStartAsync(string search, IReadOnlyList<string> hits, int? season, int? episode, long? runtime, string? seriesId, CancellationToken ct = default)
+    {
+        using var response = await _http.PostAsJsonAsync("Mira/live", new { search, hits, season, episode, runtime, seriesId }, RemoteProtocol.Json, ct);
+        return await RelayIdAsync(response, ct);
+    }
+    /// <summary>Where a « Watch now » stands; null once the relay forgot it (Jellyfin restarted).</summary>
+    public async Task<LiveState?> LiveStateAsync(string id, CancellationToken ct = default)
+    {
+        using var response = await _http.GetAsync($"Mira/live/{Uri.EscapeDataString(id)}", ct);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await CheckRelayAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<LiveState>(RemoteProtocol.Json, ct);
+    }
+    /// <summary>next (the following release), stop (removed with its files) or keep (it downloads on into the library); false when it can't any more.</summary>
+    public async Task<bool> LiveOrderAsync(string id, string action, CancellationToken ct = default)
+    {
+        using var response = await _http.PostAsync($"Mira/live/{Uri.EscapeDataString(id)}/{action}", null, ct);
+        if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound) return false;
+        await CheckRelayAsync(response, ct);
+        return true;
+    }
+    /// <summary>The address mpv reads a « Watch now » from (with <see cref="AuthorizationHeader"/>): only what has arrived.</summary>
+    public Uri LiveFileUri(string id) => new(_http.BaseAddress!, $"Mira/live/{Uri.EscapeDataString(id)}/file");
+    /// <summary>Mira for Windows on the PC of Jellyfin: its « Watch now » report out, the work back; null when the relay refuses (an older extension, not an administrator).</summary>
+    public async Task<LiveAgentWork?> LiveExchangeAsync(LiveAgentReport report, CancellationToken ct = default)
+    {
+        using var response = await _http.PostAsJsonAsync("Mira/live/agent", report, RemoteProtocol.Json, ct);
+        if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return null;
+        await CheckAsync(response);
+        return await response.Content.ReadFromJsonAsync<LiveAgentWork>(RemoteProtocol.Json, ct);
+    }
     /// <summary>A search the PC of Jellyfin runs with TorLink: its id, to follow with <see cref="TorLinkSearchStateAsync"/>.</summary>
     public async Task<string> TorLinkSearchAsync(string query, string category, CancellationToken ct = default)
     {
