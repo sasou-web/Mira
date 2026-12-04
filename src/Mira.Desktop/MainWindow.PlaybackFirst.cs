@@ -33,7 +33,8 @@ public partial class MainWindow
             var now = DateTimeOffset.UtcNow;
             var watching = PlaybackFirst.Watching(await jellyfin.ViewersAsync(ct));
             if (watching) _lastWatched = now;
-            var slow = PlaybackFirst.Slow(watching, _lastWatched, now);
+            // A « Watch now » coming: the title watched IS the download, never slowed (the others wait instead: MainWindow.WatchNow.cs).
+            var slow = !LiveBusy && PlaybackFirst.Slow(watching, _lastWatched, now);
             await qbittorrent.SlowAsync(slow, ct);
             // The slower limits bound what peers send, not its checks of the pieces it has: its disk time yields too.
             var host = _qbHost!;

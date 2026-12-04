@@ -9,7 +9,7 @@ namespace Mira.Core.TorLink;
 /// (<see cref="LivePhase.Stalled"/>) and the app offers the next one. Finished, the download is a plain one of Mira's
 /// category: sorted into the library like any other. Never touches a download it didn't add, except putting it in order.
 /// </summary>
-public sealed class LiveAgent(Func<QBittorrentClient?> qbittorrent, Func<LiveAgentReport, CancellationToken, Task<LiveAgentWork?>> exchange,
+public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> qbittorrent, Func<LiveAgentReport, CancellationToken, Task<LiveAgentWork?>> exchange,
     Func<string?> savePath, Func<DateTimeOffset>? clock = null, Func<string, long?>? freeSpace = null)
 {
     private readonly Func<DateTimeOffset> _now = clock ?? (() => DateTimeOffset.UtcNow);
@@ -29,7 +29,6 @@ public sealed class LiveAgent(Func<QBittorrentClient?> qbittorrent, Func<LiveAge
     /// <summary>One exchange and one reading of qBittorrent: the seconds until the next step.</summary>
     public async Task<int> StepAsync(CancellationToken ct)
     {
-        if (qbittorrent() is not { } qb) return 5;
         var reports = Reports.ToList();
         LiveAgentWork? work;
         try { work = await exchange(new LiveAgentReport(reports), ct); }
@@ -37,6 +36,24 @@ public sealed class LiveAgent(Func<QBittorrentClient?> qbittorrent, Func<LiveAge
         if (work is null) return 30;
 
         var now = _now();
+        bool any;
+        lock (_gate) any = _sessions.Count > 0;
+        if (!any && work.Starts is not { Count: > 0 }) return Math.Clamp(work.Next, 1, 30);
+        // qBittorrent only when there is something to do with it (started by the app when needed).
+        QBittorrentClient? qb;
+        try { qb = await qbittorrent(ct); }
+        catch (Exception e) when (e is HttpRequestException or QBittorrentException or IOException or TaskCanceledException && !ct.IsCancellationRequested) { qb = null; }
+        if (qb is null)
+        {
+            foreach (var start in work.Starts ?? [])
+            {
+                if (start.Releases is not { Count: > 0 }) continue;
+                var session = new Session(start, now);
+                session.Fail(LiveFailure.Refused, L("qBittorrent ne répond pas sur le PC de Jellyfin.", "qBittorrent isn’t answering on your Jellyfin PC."));
+                lock (_gate) if (!_sessions.Any(x => x.Work.Id == start.Id)) _sessions.Add(session);
+            }
+            return 5;
+        }
         foreach (var start in work.Starts ?? [])
         {
             if (start.Releases is not { Count: > 0 }) continue;

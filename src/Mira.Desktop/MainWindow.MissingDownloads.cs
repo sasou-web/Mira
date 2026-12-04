@@ -159,9 +159,27 @@ public partial class MainWindow
         bar.Children.Add(new Border { Background = Palette.Get("Text") });
         var get = MissingButton(MissingDownloads.GetEpisodes(numbers.Min(), numbers.Max()), small: true);
         get.Click += (_, e) => { e.Handled = true; OpenMissingMenu(get, series, ask, heading); };
+        // One episode missing: « Watch E4 » beside it, played while it arrives (MainWindow.WatchNow.cs).
+        FrameworkElement actions = get;
+        if (numbers.Count == 1 && WatchNowAvailable)
+        {
+            var watch = MissingButton(WatchNow.WatchEpisode(numbers[0]), small: true, icon: "play");
+            watch.Margin = new Thickness(8, 0, 0, 0);
+            var episode = line.First;
+            watch.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                var anime = false;
+                if (OwnClient is { } client) { try { anime = await MissingDownloads.IsAnimeAsync(client, series, _connectionLifetime.Token); } catch (Exception ex) when (IsExpected(ex)) { } }
+                await WatchNowAsync(new WatchNowTarget(series.Name, series.ProductionYear, true, season, numbers[0], series.OriginalTitle, episode.RunTimeTicks, series.Id, anime));
+            };
+            var both = new StackPanel { Orientation = Orientation.Horizontal };
+            both.Children.Add(get); both.Children.Add(watch);
+            actions = both;
+        }
         void Show(MissingProgress? progress)
         {
-            if (progress is null) { part.Content = get; bar.Visibility = Visibility.Collapsed; return; }
+            if (progress is null) { part.Content = actions; bar.Visibility = Visibility.Collapsed; return; }
             part.Content = MissingProgressView(progress, again => OpenMissingMenu(again, series, ask, heading));
             var share = progress.Stage is MissingStage.Downloading or MissingStage.Waiting ? Math.Clamp(progress.Percent / 100.0, 0, 1) : 1;
             bar.ColumnDefinitions[0].Width = new GridLength(share, GridUnitType.Star); bar.ColumnDefinitions[1].Width = new GridLength(1 - share, GridUnitType.Star);
@@ -202,13 +220,13 @@ public partial class MainWindow
         return note;
     }
 
-    private Button MissingButton(string text, bool small)
+    private Button MissingButton(string text, bool small, string icon = "download")
     {
         var button = new Button { Style = (Style)FindResource(small ? "Quiet" : "Primary"), HorizontalAlignment = HorizontalAlignment.Left, Padding = small ? new Thickness(12, 6, 13, 6) : new Thickness(16, 9, 18, 9) };
         if (small) { button.BorderBrush = Palette.Get("Line"); button.BorderThickness = new Thickness(1); }
         Motion.SetRadius(button, new CornerRadius(small ? 15 : 18));
         var label = new StackPanel { Orientation = Orientation.Horizontal };
-        label.Children.Add(new Icon { Kind = "download", Width = small ? 13 : 15, Height = small ? 13 : 15, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
+        label.Children.Add(new Icon { Kind = icon, Width = small ? 13 : 15, Height = small ? 13 : 15, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
         label.Children.Add(new TextBlock { Text = text, FontSize = small ? 12 : 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         button.Content = label;
         AutomationProperties.SetName(button, text); AutomationProperties.SetHelpText(button, MissingDownloads.Privacy);

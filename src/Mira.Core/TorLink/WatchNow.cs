@@ -113,7 +113,7 @@ public sealed record LiveVerdict(LivePhase Phase, int Percent, TimeSpan? Eta);
 
 /// <summary>What the apps read of a « Watch now » (GET /Mira/live/{id}).</summary>
 public sealed record LiveState(string Id, LivePhase Phase, int Percent, long? Eta, long Speed, int Peers, long Size, long Arrived,
-    string? Name, string? Quality, int Source, int Sources, string? Error, LiveFailure? Failure = null, string? ItemId = null, int? Next = null);
+    string? Name, string? Quality, int Source, int Sources, string? Error, LiveFailure? Failure = null, string? ItemId = null, int? Next = null, long Edge = 0);
 
 /// <summary>
 /// What to watch, as any page knows it (Downloads' result, a title page's missing episodes, « Discover »): a title, its year,
@@ -299,7 +299,28 @@ public static class WatchNow
 
     // ───────── words (English first, French beside; the same in every app)
 
+    /// <summary>What the PC of Jellyfin is asked to search for a title: the film and its year, the season of an episode (its packs come with it), an anime's name.</summary>
+    public static string Query(WatchNowTarget target) => target.Series
+        ? target.Anime ? target.Title : $"{target.Title} S{target.Season ?? 1:00}"
+        : target.Year is { } year ? $"{target.Title} {year}" : target.Title;
+
     public static string Button => L("Regarder maintenant", "Watch now");
+    public static string Eyebrow => L("REGARDER MAINTENANT", "WATCH NOW");
+    public static string Looking => L("Recherche d’une bonne source…", "Looking for a good source…");
+    public static string Found => L("Bonne source trouvée", "Found a good source");
+    public static string FoundCount(int count) => L($"{count} trouvée{(count > 1 ? "s" : "")}", $"{count} found");
+    public static string Connected => L("Connecté", "Connected");
+    public static string TryingNext => L("La première était trop lente, essai de la suivante", "The first one was too slow, trying the next");
+    public static string SourceOf(int source, int sources) => L($"{source} sur {sources}", $"{source} of {sources}");
+    public static string LoadingStart => L("Le début arrive", "Loading the start");
+    public static string StartsIn(TimeSpan? eta) => eta is { } e
+        ? L($"Démarre dans {About(e)}, puis se lit pendant que la suite arrive.", $"Starts in {About(e)}, then plays while the rest arrives.")
+        : L("Démarre dès que le début est là, puis se lit pendant que la suite arrive.", "Starts as soon as the start is here, then plays while the rest arrives.");
+    public static string JustDownload => L("Juste le télécharger", "Just download it");
+    public static (string Title, string Detail) NothingFound => (L("Rien de bon à regarder tout de suite", "Nothing good to watch right now"),
+        L("Aucune version assez partagée n’a été trouvée. Essaie « Télécharger » dans Téléchargements, ou plus tard.", "No version shared enough was found. Try Download in Downloads, or later."));
+    public static (string Title, string Detail) Lost => (L("Le PC de Jellyfin a oublié cette séance", "Your Jellyfin PC forgot this one"),
+        L("Jellyfin a sans doute redémarré. Relance « Regarder maintenant ».", "Jellyfin probably restarted. Start Watch now again."));
     public static string WatchEpisode(int episode) => L($"Regarder É{episode}", $"Watch E{episode}");
 
     /// <summary>The main line and the one under it, for a state.</summary>

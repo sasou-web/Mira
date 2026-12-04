@@ -32,11 +32,13 @@ public sealed class LiveController : ControllerBase
     private bool French => RelayText.French(Request);
 
     [HttpPost("")]
-    [RequestSizeLimit(8_192)]
+    [RequestSizeLimit(32_768)]
     public async Task<IActionResult> Start(CancellationToken cancellationToken)
     {
         var body = await ReadAsync<StartBody>(cancellationToken).ConfigureAwait(false);
-        var (id, error) = Relay.LiveStart(Account, body?.Search, body?.Hits, body?.Season, body?.Episode, body?.Runtime, body?.SeriesId);
+        var (id, error) = body?.Releases is { } releases
+            ? Relay.LiveStartReleases(Account, Administrator, releases, body.Season, body.Episode, body.Runtime, body.SeriesId)
+            : Relay.LiveStart(Account, body?.Search, body?.Hits, body?.Season, body?.Episode, body?.Runtime, body?.SeriesId);
         return id is null ? Refuse(error) : Answer(new { id });
     }
 
@@ -168,5 +170,5 @@ public sealed class LiveController : ControllerBase
         return result;
     }
 
-    private sealed record StartBody(string? Search, List<string>? Hits, int? Season, int? Episode, long? Runtime, string? SeriesId);
+    private sealed record StartBody(string? Search, List<string>? Hits, int? Season, int? Episode, long? Runtime, string? SeriesId, List<LiveRelease>? Releases = null);
 }

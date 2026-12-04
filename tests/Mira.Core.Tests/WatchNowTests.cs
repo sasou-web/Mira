@@ -189,7 +189,7 @@ internal static class WatchNowTests
             LiveWork Asked() => new(id, [new($"magnet:?xt=urn:btih:{dead}&dn=Dead", "Arcane.S02E04.1080p.WEB-DL-DEAD", 1600 * Mb, 40, "knaben"),
                 new($"magnet:?xt=urn:btih:{pack}&dn=Pack", "Arcane.S02.1080p.WEB-DL-PACK", 6400 * Mb, 90, "knaben")], 2, 4, TimeSpan.FromMinutes(40).Ticks, null);
             LiveAgentWork Nothing(params LiveControl[] controls) => new([], [.. controls], [id], 1);
-            var agent = new LiveAgent(() => client, (report, _) => { sent.Add(report); return Task.FromResult<LiveAgentWork?>(work.Count > 0 ? work.Dequeue() : Nothing()); },
+            var agent = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(client), (report, _) => { sent.Add(report); return Task.FromResult<LiveAgentWork?>(work.Count > 0 ? work.Dequeue() : Nothing()); },
                 () => "/data/downloads", () => now, _ => 100_000 * Mb);
             LiveReport Last() => agent.Reports.Single();
 
@@ -248,7 +248,7 @@ internal static class WatchNowTests
             var read = true; var orders = new List<LiveControl>();
             var sent = new List<LiveAgentReport>();
             var asked = false;
-            var agent = new LiveAgent(() => client, (report, _) =>
+            var agent = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(client), (report, _) =>
             {
                 sent.Add(report);
                 LiveWork[] starts = asked ? [] : [new(id, [new($"magnet:?xt=urn:btih:{hash}&dn=Film", "Film.2001.1080p.WEB-DL-X", 64 * Mb, 40, "knaben")], null, null, null, null)];
@@ -264,14 +264,14 @@ internal static class WatchNowTests
             var hash2 = new string('d', 40);
             qb.Torrents[hash2] = new FakeTorrent { Files = [("Other.mkv", 64 * Mb)], PieceSize = 4 * Mb };
             const string id2 = "00000000000000000000000000000002";
-            var second = new LiveAgent(() => client, (_, _) => Task.FromResult<LiveAgentWork?>(new(
+            var second = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(client), (_, _) => Task.FromResult<LiveAgentWork?>(new(
                 [new(id2, [new($"magnet:?xt=urn:btih:{hash2}&dn=O", "Other.2001.1080p-X", 64 * Mb, 40, "knaben")], null, null, null, null)], [new(id2, "stop")], [id2], 1)), () => "/data", () => now, _ => null);
             await second.StepAsync(CancellationToken.None);
             Assert(qb.Torrents.ContainsKey(hash2) && qb.Deleted.Count == 0 && !qb.Torrents[hash2].Sequential, "Not ours: left, back to a plain download");
             // Forgotten: in order no more, still downloading.
             var hash3 = new string('e', 40);
             const string id3 = "00000000000000000000000000000003";
-            var third = new LiveAgent(() => client, (_, _) => Task.FromResult<LiveAgentWork?>(new(
+            var third = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(client), (_, _) => Task.FromResult<LiveAgentWork?>(new(
                 [new(id3, [new($"magnet:?xt=urn:btih:{hash3}&dn=T", "Third.2001.1080p-X", 64 * Mb, 40, "knaben")], null, null, null, null)], [], read ? [id3] : [], 1)), () => "/data", () => now, _ => null);
             await third.StepAsync(CancellationToken.None);
             Assert(third.Busy && qb.Torrents[hash3].Sequential, "Started");
@@ -282,6 +282,22 @@ internal static class WatchNowTests
 
         if (Environment.GetEnvironmentVariable("MIRA_QBITTORRENT") is { Length: > 0 } program)
             await Test("Regarder maintenant : de bout en bout, deux vrais qBittorrent (l'un partage, bridé), l'agent, le relais, les octets servis", () => RealAsync(program));
+
+        await Test("Regarder maintenant : sur le PC de Jellyfin, ses propres résultats, seulement pour un administrateur", () =>
+        {
+            var relay = new TorLinkRelay(() => DateTimeOffset.Parse("2026-12-04T21:00:00Z"));
+            const string me = "0123456789abcdef0123456789abcdef";
+            LiveRelease Release(char c) => new($"magnet:?xt=urn:btih:{new string(c, 40)}&dn=Film", "Film.2001.1080p-X", 1600 * Mb, 40, "knaben");
+            Assert(relay.LiveStartReleases(me, true, [Release('a')], null, null, null, null).Error!.Contains("Mira ouvert"), "No agent");
+            relay.LiveExchange("pc-1", new LiveAgentReport([]));
+            Assert(relay.LiveStartReleases(me, false, [Release('a')], null, null, null, null).Error == "Demande inconnue.", "Not an administrator");
+            Assert(relay.LiveStartReleases(me, true, [Release('a') with { Magnet = "https://example.com" }], null, null, null, null).Error == "Demande inconnue.", "Not a magnet");
+            Assert(relay.LiveStartReleases(me, true, [Release('a'), Release('a')], null, null, null, null).Error == "Demande inconnue.", "Twice the same");
+            Assert(relay.LiveStartReleases(me, true, [Release('a'), Release('b'), Release('c'), Release('d')], null, null, null, null).Error == "Demande inconnue.", "Over three");
+            var (id, _) = relay.LiveStartReleases(me, true, [Release('a'), Release('b')], null, null, null, null);
+            Assert(id is { Length: 32 } && relay.LiveExchange("pc-1", new LiveAgentReport([])).Starts is [{ Releases.Count: 2 }], "Handed to the agent");
+            return Task.CompletedTask;
+        });
 
         await Test("Regarder maintenant : les plages demandées par le lecteur", () =>
         {
@@ -364,7 +380,7 @@ internal static class WatchNowTests
             var (id, error) = relay.LiveStart(me, searchId, [hash], null, null, TimeSpan.FromMinutes(2).Ticks, null);
             Assert(id is not null, "Asked: " + error);
 
-            var agent = new LiveAgent(() => pc.Client, (report, _) => Task.FromResult<LiveAgentWork?>(relay.LiveExchange("pc-1", report)), () => pc.Downloads);
+            var agent = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(pc.Client), (report, _) => Task.FromResult<LiveAgentWork?>(relay.LiveExchange("pc-1", report)), () => pc.Downloads);
             var phases = new List<LivePhase>();
             var peered = false; var served = 0L;
             while (true)

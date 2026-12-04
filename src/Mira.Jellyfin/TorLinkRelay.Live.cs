@@ -45,13 +45,43 @@ public sealed partial class TorLinkRelay
             if (now - _liveSeen >= LiveOnline)
                 return (null, "« Regarder maintenant » a besoin de Mira ouvert sur le PC de Jellyfin, avec qBittorrent.");
             if (_searches.FirstOrDefault(x => x.Id == searchId) is not { } search) return (null, "Ce résultat n’est plus là : cherche de nouveau.");
-            var found = Units(search).SelectMany(x => x.Results).ToList();
+            // Its own results first, then those of the other searches kept (an episode found under the season's name).
+            var found = Units(search).SelectMany(x => x.Results).Concat(_searches.Where(x => x != search).SelectMany(Units).SelectMany(x => x.Results)).ToList();
             var releases = new List<LiveRelease>();
             foreach (var id in hits)
             {
                 if (found.FirstOrDefault(x => x.Id == id) is not { } hit) return (null, "Ce résultat n’est plus là : cherche de nouveau.");
                 releases.Add(new LiveRelease(hit.Magnet, hit.Name, hit.Size, hit.Seeders, hit.Source));
             }
+            return Begin(user, releases, season, episode, runtime, seriesId, now);
+        }
+    }
+
+    /// <summary>
+    /// A « Watch now » of releases an administrator's Mira found itself (searched on the PC of Jellyfin, its magnets kept
+    /// there): the same trust as a pasted magnet link, never anyone else's.
+    /// </summary>
+    public (string? Id, string? Error) LiveStartReleases(string? user, bool administrator, IReadOnlyList<LiveRelease>? releases, int? season, int? episode, long? runtime, string? seriesId)
+    {
+        lock (_gate)
+        {
+            var now = _now();
+            _watched = now;
+            if (!administrator || string.IsNullOrEmpty(user) || releases is not { Count: > 0 and <= WatchNow.Tries }
+                || releases.Any(x => x is null || x.Magnet is not { Length: <= RemoteDownloads.MaxMagnet } || RemoteDownloads.InfoHash(x.Magnet) is null || Text(x.Name) is null)
+                || releases.Select(x => RemoteDownloads.InfoHash(x.Magnet)).Distinct().Count() != releases.Count
+                || season is < 0 or > 1000 || episode is < 0 or > 100_000 || runtime is < 0 || seriesId is not null && !RemoteDownloads.IsItemId(seriesId))
+                return (null, "Demande inconnue.");
+            if (now - _liveSeen >= LiveOnline)
+                return (null, "« Regarder maintenant » a besoin de Mira ouvert sur le PC de Jellyfin, avec qBittorrent.");
+            var clean = releases.Select(x => new LiveRelease(x.Magnet, Text(x.Name)!, Math.Max(0, x.Size), Math.Max(0, x.Seeders), Text(x.Source) ?? "")).ToList();
+            return Begin(user, clean, season, episode, runtime, seriesId, now);
+        }
+    }
+
+    private (string? Id, string? Error) Begin(string user, List<LiveRelease> releases, int? season, int? episode, long? runtime, string? seriesId, DateTimeOffset now)
+    {
+        {
             // The same release asked again (a second click, another device of the same account): the same « Watch now ».
             var first = RemoteDownloads.InfoHash(releases[0].Magnet);
             if (_live.FirstOrDefault(x => x.User == user && x.Phase is not (LivePhase.Failed or LivePhase.Done) && RemoteDownloads.InfoHash(x.Work.Releases[0].Magnet) == first) is { } same)
@@ -75,8 +105,9 @@ public sealed partial class TorLinkRelay
             if (live.State is null) return new LiveState(live.Id, LivePhase.Waiting, 0, null, 0, 0, 0, 0, live.Work.Releases[0].Name, null, 1, live.Work.Releases.Count, null);
             // The agent silent while it was working on it: said, its bytes no longer served.
             if (live.State.Phase is not (LivePhase.Done or LivePhase.Failed) && now - live.Reported >= LiveSilent)
-                return live.State with { Phase = LivePhase.Failed, Failure = LiveFailure.Agent, Error = null };
-            return live.State;
+                return live.State with { Phase = LivePhase.Failed, Failure = LiveFailure.Agent, Error = null, Edge = 0 };
+            // How far the file can be read from its start: where the player can go without waiting.
+            return live.State with { Edge = live.Pieces?.Available(0) ?? 0 };
         }
     }
 

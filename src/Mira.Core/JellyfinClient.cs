@@ -1385,6 +1385,12 @@ public sealed partial class JellyfinClient : IDisposable
         using var response = await _http.PostAsJsonAsync("Mira/live", new { search, hits, season, episode, runtime, seriesId }, RemoteProtocol.Json, ct);
         return await RelayIdAsync(response, ct);
     }
+    /// <summary>A « Watch now » of releases found on the PC of Jellyfin itself (an administrator's Mira there, its magnets in hand).</summary>
+    public async Task<string> LiveStartAsync(IReadOnlyList<LiveRelease> releases, int? season, int? episode, long? runtime, string? seriesId, CancellationToken ct = default)
+    {
+        using var response = await _http.PostAsJsonAsync("Mira/live", new { releases, season, episode, runtime, seriesId }, RemoteProtocol.Json, ct);
+        return await RelayIdAsync(response, ct);
+    }
     /// <summary>Where a « Watch now » stands; null once the relay forgot it (Jellyfin restarted).</summary>
     public async Task<LiveState?> LiveStateAsync(string id, CancellationToken ct = default)
     {

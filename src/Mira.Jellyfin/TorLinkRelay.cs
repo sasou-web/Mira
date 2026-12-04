@@ -63,7 +63,7 @@ public sealed partial class TorLinkRelay
             var now = _now();
             _watched = now;
             Prune(now);
-            var agent = _agent is { } a ? new RelayAgent(a.Name, now - a.Seen < Online, a.Seen, a.Accepting, a.Problem, a.Follows, a.Replaces, a.QBittorrent, a.Seasons, a.Free, a.Looks) : null;
+            var agent = _agent is { } a ? new RelayAgent(a.Name, now - a.Seen < Online, a.Seen, a.Accepting, a.Problem, a.Follows, a.Replaces, a.QBittorrent, a.Seasons, a.Free, a.Looks, now - _liveSeen < LiveOnline) : null;
             // An episode of a series followed shows with its series (Follows), not among the requests.
             return new RelayStatus(agent,
                 _requests.Where(x => x.FollowId is null).OrderByDescending(x => x.Created).Select(x => new RelayRequest(x.Id, x.Name, x.Size, x.InfoHash, x.State, x.Error, x.Created, x.Replace)).ToList(),

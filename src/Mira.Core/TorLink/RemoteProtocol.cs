@@ -154,9 +154,10 @@ public sealed record RelayMissing(string Id, string SeriesId, int Season, IReadO
 /// <paramref name="Seasons"/>: it places what a series' page asks in that series (an agent of 0.9.7 or before does not).
 /// <paramref name="Free"/>: the bytes left on the disks of its libraries, as it last said (null: an agent of 0.9.8 or before, or it cannot tell).
 /// <paramref name="Looks"/>: it reads a pasted link's files and downloads only those chosen (an agent of 0.9.12 or before does not).
+/// <paramref name="Live"/>: it takes « Watch now » (<see cref="WatchNow"/>) right now: qBittorrent beside it, its exchange lately.
 /// </summary>
 public sealed record RelayAgent(string Name, bool Online, DateTimeOffset Seen, bool Accepting, string? Problem, bool Follows = false, bool Replaces = false, bool QBittorrent = false,
-    bool Seasons = false, long? Free = null, bool Looks = false);
+    bool Seasons = false, long? Free = null, bool Looks = false, bool Live = false);
 /// <summary>A pasted link being read (GET /Mira/torlink/look/{id}): waiting, running, then as <see cref="AgentLookOutcome"/> says.</summary>
 public sealed record RelayLook(string Id, string State, string? Name, List<LinkFile>? Files, LinkPlace? Place, string? Error);
 /// <summary><paramref name="Replace"/>: the title (its id in Jellyfin) whose file this download is to replace.</summary>

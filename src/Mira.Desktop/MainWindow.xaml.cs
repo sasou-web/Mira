@@ -207,7 +207,7 @@ public partial class MainWindow : Window
         if (await RunRequestedCheckAsync()) return;
 #endif
         _fallbackRefresh.Start();
-        StartKeepingAwake(); StartPlaybackFirst(); _ = ReadRemotePlaybackAsync();
+        StartKeepingAwake(); StartPlaybackFirst(); StartLiveAgent(); _ = ReadRemotePlaybackAsync();
         StartGpuRecheck();
         StartJellyfinCare();
         _ = RefreshEngineAsync();
