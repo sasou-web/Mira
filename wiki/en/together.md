@@ -45,3 +45,5 @@ Without Funnel, the link still works at home, and for friends on your Tailscale 
 - Use the latest Mira on every device. Groups between your own accounts work on any Jellyfin; the party link and its guests need Mira's extension on the host's Jellyfin (see [Set up Jellyfin](jellyfin.md#get-the-server-ready)).
 - Each device plays from Jellyfin on its own. A friend far away needs a connection fast enough for the file, or a lower **Quality** in their player (see [The player](player.md#away-from-home-quality)).
 - Someone who loads more slowly holds the group for a moment: Mira says "Loading for the group…" rather than leaving them behind.
+- While the group plays, each device checks every second where the group is and quietly plays a little faster or slower until it is back in step, or jumps when it is 3 seconds or more away. Nothing is said to the group.
+- To bring a friend into a film already playing (Windows and Mac): **⋮ → Invite** in the player makes the group from where the film is and copies its link.

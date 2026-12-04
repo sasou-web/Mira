@@ -4,7 +4,7 @@ Two sets of screenshots live in the repository. Neither shows a personal account
 
 ## The README's captures (current)
 
-`docs/screenshots/readme/` holds the captures at the top of the [README](../README.md): Mira for Windows (the real window) and Mira for iPhone (the simulator), each signed in to a real Jellyfin 12.1 whose library is a demonstration one (black placeholder videos with their TMDb artwork, `tools/banner/media.sh`). The Mac captures come from the Mac app's own gallery check (`src/Mira.Mac/Checks/Gallery.cs`), against the same kind of server.
+`docs/screenshots/readme/` holds the captures at the top of the [README](../README.md): Mira for Windows (the real window) and Mira for iPhone (the simulator), each signed in to a real Jellyfin 12.1 whose library is a demonstration one (black placeholder videos with their TMDb artwork, `tools/banner/media.sh`). The Mac captures come from the Mac app's own gallery check (`src/Mira.Mac/Checks/Gallery.cs`, Avalonia under a virtual display on Linux), against the same kind of server.
 
 | Mira for Windows | |
 | --- | --- |
@@ -20,9 +20,9 @@ Two sets of screenshots live in the repository. Neither shows a personal account
 | --- | --- | --- | --- | --- |
 | ![Home](screenshots/readme/iphone-home.jpg) | ![A film](screenshots/readme/iphone-film.jpg) | ![A series](screenshots/readme/iphone-series.jpg) | ![Films](screenshots/readme/iphone-movies.jpg) | ![Watch together](screenshots/readme/iphone-together.jpg) |
 
-They are made by the [`gallery.yml`](../.github/workflows/gallery.yml) workflow (**Run workflow**, `en` or `fr`), from a branch other than `main`: the captures are committed to that branch and reach `main` through its pull request. `header.jpg` and `header-fr.jpg` are the README's banner (`tools/readme/header.mjs`). `web-film.jpg` is Mira web's and no longer used: Mira web was retired on 2026-11-05.
+They are made by the [`gallery.yml`](../.github/workflows/gallery.yml) workflow (**Run workflow**, `en` or `fr`), from a branch other than `main`: its `windows`, `iphone` and `mac` jobs capture, and the captures are committed to that branch and reach `main` through its pull request. `windows-player.jpg` is the one exception: it comes from a release banner's shot of the player (`MIRA_GALLERY_BANNER`), redone by hand. `header.jpg` and `header-fr.jpg` are the README's banner (`tools/readme/header.mjs`). Last refreshed on 2026-12-04, after the design system and the player and library work of 0.9.19.
 
-Not captured yet: Settings (Family & profiles, Friends & guests, Security, Discord, Privacy), couch mode, Downloads, a season's subtitles. Add them through `gallery.yml`; never draw or edit a capture by hand.
+Not captured yet: Settings (Family & profiles, Friends & guests, Security, Discord, Privacy), couch mode, Downloads, a season's subtitles, the chapter list, Random and recent searches. Add them through `gallery.yml`; never draw or edit a capture by hand.
 
 ## The offline demo gallery (0.7.5)
 

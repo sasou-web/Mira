@@ -303,10 +303,59 @@ jobs:
           path: .artifacts/gallery/*.png
           retention-days: 7
 
+  mac:
+    # Mira for Mac's two README captures (mac-film, mac-filters), drawn by Avalonia on Linux under a virtual display at
+    # ×2, as the release banners' (banner.yml), signed in to the same Jellyfin 12.1 and library. README mode only.
+    if: ${{ !inputs.windows_only && !inputs.iphone_only && !inputs.audit }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      JELLYFIN_IMAGE: jellyfin/jellyfin:12.1.20260915-010956
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: The library
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+          tools/banner/media.sh "$PWD/.artifacts/media"
+          # Every film, series and episode, for setup.mjs to wait for the whole scan.
+          echo "MIRA_GALLERY_TITLES=$(( $(find .artifacts/media -name '*.mkv' | wc -l) + $(ls .artifacts/media/Séries | wc -l) ))" >> "$GITHUB_ENV"
+      - name: Jellyfin 12.1 and its library
+        run: |
+          mkdir -p .artifacts/jf-config .artifacts/jf-cache
+          docker run -d --name jellyfin --network host -v "$PWD/.artifacts/media:/media:ro" -v "$PWD/.artifacts/jf-config:/config" -v "$PWD/.artifacts/jf-cache:/cache" "$JELLYFIN_IMAGE"
+          node tools/gallery/setup.mjs http://127.0.0.1:8096 /media "$GALLERY_USER" "$GALLERY_PASSWORD"
+      - name: Mira for Mac (Linux, virtual display, at ×2)
+        run: |
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri >/dev/null
+          dotnet build src/Mira.Mac/Mira.Mac.csproj -c Release -nologo -v q
+          dll=$(find src/Mira.Mac/bin/Release -name Mira.dll | head -1)
+          [[ "$GALLERY_LANGUAGE" == fr ]] && locale=fr_FR.UTF-8 || locale=en_US.UTF-8
+          export MIRA_GALLERY_SERVER=http://127.0.0.1:8096 MIRA_GALLERY_USER="$GALLERY_USER" MIRA_GALLERY_PASSWORD="$GALLERY_PASSWORD" AVALONIA_GLOBAL_SCALE_FACTOR=2 LANG=$locale
+          timeout 300 xvfb-run -a -s "-screen 0 3200x2000x24" dotnet "$dll" --data .artifacts/mac-profile --gallery .artifacts/captures/mac || true
+          result=$(cat .artifacts/captures/mac/gallery-result.txt 2>/dev/null || echo 'FAIL: no result')
+          echo "$result"
+          [[ "$result" == PASS* ]] || { echo "::error::Mira for Mac's captures failed"; exit 1; }
+          # Only the README's two: the others are the banners'.
+          mkdir -p .artifacts/gallery && cp .artifacts/captures/mac/mac-film.png .artifacts/captures/mac/mac-filters.png .artifacts/gallery/
+      - name: Jellyfin log
+        if: failure()
+        run: docker logs jellyfin 2>&1 | tail -80
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: gallery-mac
+          path: .artifacts/gallery/*.png
+          retention-days: 7
+
   commit:
     # Only on another branch than main: main takes them through a pull request.
     if: github.ref_name != 'main' && !inputs.windows_only && !inputs.iphone_only && !inputs.audit
-    needs: [windows, iphone]
+    needs: [windows, iphone, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

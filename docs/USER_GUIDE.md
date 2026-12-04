@@ -36,18 +36,25 @@ From Mira for Windows on Jellyfin's PC, **Help → Mira on your phone** ticks wh
 
 ## Watching
 
-- **Home** shows the featured titles, **Continue watching** (the latest first, one card per show), and your library's rows. **Films**, **Series** and **Search** are on the left bar (**Ctrl + K** to search).
-- A title's page shows the picture quality (“4K · HDR10”), when it ends if you start now, the cast (a name shows their titles), extras (making-of, openings and endings), and for a series its seasons and episodes. A series' poster shows how many episodes you have left.
-- **Play** resumes a few seconds before where you stopped (5 s by default). With **Play episodes back to back**, the next episode starts after a 10-second countdown; **Cancel** stays on the episode.
+- **Home** opens on a banner that mixes the first two titles you are watching with the latest additions, then **Continue watching** (the latest first, one card per show), **Your favorites**, your collections and your library's rows. **Movies**, **Shows**, **Your library** and **Search** are on the left bar (**Ctrl + K** to search).
+- **Random**, next to **Favorites** on Movies, Shows and Your library, opens the page of a title drawn among those of the page, with its filters: for the evenings you don't know what to watch. Nothing plays until you choose.
+- **Search** finds titles, people, collections and studios. On Windows and Mac, your last eight searches wait under the field: a click searches again, right-click removes one, **Clear** removes them all. An episode found by a search opens its show at the right season, its tile marked **YOUR SEARCH**.
+- A title's page shows the picture quality (“4K · HDR10”), when it ends if you start now, up to twelve actors (a name shows their titles), extras (making-of, openings and endings), and for a series its seasons and episodes. A series' poster shows how many episodes you have left.
+- A title in a collection shows the whole collection in your order, with **THIS TITLE** at its place, **UP NEXT** on the next one to watch and “4 of 9” after its name; the row's name opens the collection's page. A collection grouped as one card in the library shows its titles one by one again under a filter, **Favorites** or a sort by rating or length.
+- **Play** resumes a few seconds before where you stopped (5 s by default); on the iPhone, a tap on a **Continue watching** card resumes too (a long press offers **View show** and **Play from the beginning**). With **Play episodes back to back**, the next episode starts after a 10-second countdown over the end credits; **Cancel** beside it stays on the episode, on the three apps.
 - **Skip intros and recaps** (Settings → Playback) skips them without a key; otherwise **S** or the **Skip intro** button. They come from Jellyfin's segments (10.10 and later) or the file's chapters.
 - Right-click (or long press on the iPhone) a poster: mark as watched, add to favorites, **Add to collection…**, remove from **Continue watching** (with **Undo**).
 - Your audio and subtitle languages, the tracks you chose for each show and **Skip intros and recaps** follow your account to your other devices.
 
 ### The player (Windows and Mac)
 
-The controls hide after a few seconds without movement. **⋮** holds quality, the sleep timer, audio and subtitle offsets and information. The volume goes up to 200% for quiet files. **I** shrinks the video into a mini player that you drag to a corner, and the library stays usable.
+The controls hide after a few seconds without movement. **⋮** holds quality, the sleep timer (15, 30, 60, 90 or 120 minutes, or the end of the episode), **Invite** (a Watch together group of what plays, from where it is, its link copied), audio and subtitle offsets and information. The volume goes up to 200% for quiet files. **I** shrinks the video into a mini player that you drag to a corner, and the library stays usable; the next episode and **S** work there as in full size.
 
-Shortcuts: **Space** or **K** play / pause · **← / →** −10 / +10 s · **↑ / ↓** volume · **F** or double-click full screen · **I** mini player · **M** mute · **N** / **P** next / previous episode · **E** the season's episodes · **S** skip intro or credits · **Esc** closes a menu, leaves full screen, then shrinks the video. More on the [player page](https://wiki.miracinema.app/player/).
+- The bar is thinner over the passages Mira can skip (intro, recap, end credits); pointing at one says it and where it ends (“Intro · until 2:35”).
+- When the file names its chapters, a click on the chapter's name above the time lists them all with where each starts (on the iPhone: ⚙ → **Chapters**).
+- **Quality → Automatic** measures the connection away from home and follows it during the film: if it weakens, Mira reopens the film where it is at a lower quality and says so over the video.
+
+Shortcuts: **Space** or **K** play / pause · **← / →** −10 / +10 s · **Shift + ← / →** −1 / +1 min · **Page Up / Page Down** previous / next chapter (**fn ↑ / fn ↓** on a Mac keyboard) · **↑ / ↓** volume · **F** or double-click full screen · **I** mini player · **M** mute · **N** / **P** next / previous episode · **E** the season's episodes · **S** skip intro or credits · **Esc** closes a menu, leaves full screen, then shrinks the video. More on the [player page](https://wiki.miracinema.app/player/).
 
 ### Couch mode (Windows and Mac)
 
@@ -87,7 +94,7 @@ On a new device, Mira asks for the home's password once, then shows **Who’s wa
 
 ### Watch together
 
-On a title's page, **Watch together → Create a group and invite…**. Pause, seek, next episode: everyone follows, on Windows, Mac and iPhone. A **Cancel** of the next-episode countdown holds the whole group on the episode. [Watch together page](https://wiki.miracinema.app/together/).
+On a title's page, **Watch together → Create a group and invite…**, or from a film already playing, **⋮ → Invite**. Pause, seek, next episode: everyone follows, on Windows, Mac and iPhone, and each device quietly keeps in step with the group while it plays. A **Cancel** of the next-episode countdown holds the whole group on the episode. [Watch together page](https://wiki.miracinema.app/together/).
 
 ## Away from home
 
@@ -134,7 +141,8 @@ Mira has no account, no ads and collects nothing. **Settings → Privacy** lists
 
 - **Jellyfin isn’t answering**: a badge in the title bar says so, with **Retry**; Mira tells you once it answers again. If the router gave Jellyfin's PC another address, Mira finds it again by itself.
 - **Can't play this**: the message says why when Jellyfin's log tells it.
-- **Help → Export a report** makes a file to send with a bug report: Windows version, graphics card, the last playbacks (what kind of file, never its name or path), errors and freezes. After a crash or a long freeze, Mira offers it at the next start.
+- **Help → Export a report** (on the iPhone: **Settings → Share a report for a problem**) makes a file to send with a bug report: system version, graphics card, the last playbacks (what kind of file, never its name or path), errors and freezes. After a crash or a long freeze, Mira offers it at the next start.
+- **Mira's extension updated**: Jellyfin loads the new version only once it restarts. An administrator's Mira (Windows, Mac) restarts it for a few seconds as soon as nobody is watching, and otherwise says so once, with **Restart now**.
 - [Troubleshooting](https://wiki.miracinema.app/troubleshooting/), [FAQ](https://wiki.miracinema.app/faq/), and help on [Discord](https://discord.miracinema.app).
 
 ## Where Mira keeps its files
