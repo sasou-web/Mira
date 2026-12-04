@@ -1103,6 +1103,41 @@ public static class SelfCheck
                 }
             }
 
+            // —— « Découvrir »: films the library lacks, TMDB's answers through the extension (the stand-in's), never TMDB itself ——
+            if (mock is not null)
+            {
+                window.Go("discover");
+                Check(await Until(() => window.Current is DiscoverPage { RowsShown.Count: >= 3 }, 15), "découvrir : les rangées de la réalisatrice, du genre et des sorties",
+                    string.Join(" | ", (window.Current as DiscoverPage)?.RowsShown ?? []) + " " + ((window.Current as DiscoverPage)?.State.Title ?? ""));
+                if (window.Current is DiscoverPage discover)
+                {
+                    Check(window.LitRail == "discover", "découvrir : son entrée du rail allumée", window.LitRail ?? "aucune");
+                    var rows = discover.RowsShown;
+                    Check(rows.Count == 3 && rows[0].Contains("Réa Lisatrice", StringComparison.Ordinal), "découvrir : la réalisatrice de trois films de la bibliothèque d’abord", string.Join(" | ", rows));
+                    Check(discover.Shown == "Le Grand Large" && await Until(() => discover.GetShown && discover.TrailerShown, 5), "découvrir : en haut, un film sorti qu’on n’a pas, « Obtenir » et sa bande-annonce", discover.Shown ?? "rien");
+                    List<string> asked; lock (mock.DiscoverAsked) asked = [.. mock.DiscoverAsked];
+                    Check(asked.Count > 0 && asked.All(x => x.StartsWith("/3/", StringComparison.Ordinal)) && asked.Contains("/3/person/4242/movie_credits"), "découvrir : seulement des chemins de TMDB, par le serveur", string.Join(", ", asked));
+                    await Task.Delay(900); Capture(window, output, "07d-discover");
+                    // A film to come: no « Get », when it comes out instead; Back returns to the page.
+                    discover.OpenForCheck(9003);
+                    Check(discover.ShowsFilm && discover.Shown == "Après la pluie" && !discover.GetShown && discover.NoteShown, "découvrir : un film à venir, sans « Obtenir »", discover.Shown ?? "rien");
+                    await Task.Delay(600); Capture(window, output, "07e-discover-coming");
+                    window.Back();
+                    Check(window.Current == discover && !discover.ShowsFilm && discover.RowsShown.Count == 3, "découvrir : Retour revient à la page");
+                    // « Get »: Téléchargements with the film searched, then back to Discover.
+                    discover.GetForCheck();
+                    Check(await Until(() => window.Current is DownloadsPage { QueryText: { } text } && text.StartsWith("Le Grand Large ", StringComparison.Ordinal), 8), "découvrir : « Obtenir » cherche le film dans Téléchargements",
+                        (window.Current as DownloadsPage)?.QueryText ?? window.Current?.GetType().Name ?? "rien");
+                    window.Back();
+                    Check(await Until(() => window.Current == discover, 5), "découvrir : de Téléchargements, Retour revient à Découvrir");
+                    // An extension too old (or none): the page says so, nothing else.
+                    mock.NoExtension = true; await discover.ReadForCheckAsync(); mock.NoExtension = false;
+                    Check(discover.State.IsVisible && discover.State.Title.Contains("0.9.20", StringComparison.Ordinal), "découvrir : une extension trop ancienne le dit", discover.State.Title);
+                    await discover.ReadForCheckAsync();
+                    Check(!discover.State.IsVisible && discover.RowsShown.Count == 3, "découvrir : de nouveau ses rangées avec l’extension");
+                }
+            }
+
             // ⌘1 to ⌘5 as Ctrl+1 to Ctrl+5 on Windows: on a Mac the Go menu takes them, here the window reads them.
             Press(window, Avalonia.Input.Key.D2, command);
             var byKeys = await Until(() => window.Current is BrowsePage { Rail: "Movie" } && window.LitRail == "Movie", 5);

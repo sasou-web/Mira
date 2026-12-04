@@ -205,6 +205,9 @@ public sealed class MockJellyfin : HttpMessageHandler
         if (path.StartsWith("Mira/friend")) return FriendLinks(request, path);
         if (path == "Mira/manifest.webmanifest") return Json(new { name = "Mira" });
         if (path.StartsWith("Mira/torlink")) return await RelayAsync(request, path, cancellationToken);
+        if (path.StartsWith("Mira/discover")) return await DiscoverAsync(path, query);
+        // Discover asks Jellyfin who directed the library's films, for their TMDB id.
+        if (Uri.UnescapeDataString(path) == "Persons/Réa Lisatrice") return Json(new { Id = "director-1", Name = "Réa Lisatrice", Type = "Person", ProviderIds = new { Tmdb = "4242" } });
         // « Extension Mira sur Jellyfin »: its repositories, the plugin installed from Mira's, a restart.
         if (path == "Repositories" && request.Method == HttpMethod.Get) return Json(new object[] { new { Name = "Jellyfin Stable", Url = "https://repo.jellyfin.org/files/plugin/manifest.json", Enabled = true } });
         if (path == "Repositories" && request.Method == HttpMethod.Post) return new HttpResponseMessage(HttpStatusCode.NoContent);
@@ -322,6 +325,45 @@ public sealed class MockJellyfin : HttpMessageHandler
             return Items(items);
         }
         return new HttpResponseMessage(HttpStatusCode.NotFound);
+    }
+    /// <summary>« Discover » of Mira's extension (Mira/discover), with TMDB's answers as the server relays them.</summary>
+    public List<string> DiscoverAsked { get; } = [];
+    private async Task<HttpResponseMessage> DiscoverAsync(string path, System.Collections.Specialized.NameValueCollection query)
+    {
+        if (path == "Mira/discover") return Json(new { version = 1 });
+        if (path == "Mira/discover/image")
+        {
+            if (Mira.Core.Discover.TmdbPaths.Image(query["path"]) is not { } picture) return new HttpResponseMessage(HttpStatusCode.BadRequest);
+            var bytes = await ImageAsync($"Items/tmdb{picture.Split('/')[^1].Split('.')[0]}/Images/{(picture.Contains("/b") ? "Backdrop" : "Primary")}");
+            var answer = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+            answer.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+            return answer;
+        }
+        if (path != "Mira/discover/api") return new HttpResponseMessage(HttpStatusCode.NotFound);
+        var asked = query["path"] ?? "";
+        lock (DiscoverAsked) DiscoverAsked.Add(asked);
+        var today = DateTime.UtcNow.Date;
+        object Film(int id, string title, int days, int votes = 400, string? job = null) => new
+        {
+            id, title, original_title = title, release_date = today.AddDays(days).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            overview = $"{title} : un film que la bibliothèque du contrôle n’a pas.", poster_path = $"/p{id}.jpg", backdrop_path = $"/b{id}.jpg",
+            vote_average = 7.4, vote_count = votes, popularity = 50.0 + id % 7, genre_ids = new[] { 12, 16 }, original_language = "fr", job
+        };
+        return asked switch
+        {
+            "/3/person/4242/movie_credits" => Json(new { cast = Array.Empty<object>(), crew = new[] { Film(9001, "Le Grand Large", -800, job: "Director"), Film(9002, "Les Îles", -1600, job: "Director"), Film(9003, "Après la pluie", 60, 0, "Director"), Film(9004, "Le Monteur", -400, job: "Editor") } }),
+            "/3/movie/upcoming" => Json(new { results = new[] { Film(9101, "Bientôt l’hiver", 30, 0), Film(9102, "Le Retour du phare", 90, 0) } }),
+            "/3/discover/movie" => Json(new { results = new[] { Film(9201, "Les Cerfs-volants", -300), Film(9001, "Le Grand Large", -800) } }),
+            "/3/movie/9001" => Json(new
+            {
+                id = 9001, title = "Le Grand Large", original_title = "Le Grand Large", release_date = today.AddDays(-800).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                overview = "Le Grand Large : un film que la bibliothèque du contrôle n’a pas.", poster_path = "/p9001.jpg", backdrop_path = "/b9001.jpg", vote_average = 7.4, vote_count = 400, popularity = 51.0,
+                runtime = 104, tagline = "La mer, encore.", imdb_id = "tt0000001", genres = new[] { new { id = 12, name = "Aventure" } },
+                videos = new { results = new[] { new { site = "YouTube", type = "Trailer", key = "mira-check-1", official = true } } },
+                release_dates = new { results = new[] { new { iso_3166_1 = "FR", release_dates = new[] { new { certification = "U" } } } } },
+            }),
+            _ => Json(new { status_message = "not found" }, HttpStatusCode.NotFound),
+        };
     }
     /// <summary>The short video: an episode, or a trailer.</summary>
     private static bool Short(string id) => id.StartsWith("series") || id.StartsWith("trailer") || id.StartsWith("parts");

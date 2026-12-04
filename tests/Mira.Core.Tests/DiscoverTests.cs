@@ -165,7 +165,7 @@ internal static class DiscoverTests
                 Assert(page.Rows[0] is { Title: "More from Hayao Miyazaki", Why: "You have 2 of their films" } && page.Rows[0].Titles.Select(x => x.Id).SequenceEqual([129, 508883, 79]), string.Join(",", page.Rows[0].Titles.Select(x => x.Id)));
                 // The Boy and the Heron is in Miyazaki's row already: the genre's keeps only Howl.
                 Assert(page.Rows[2].Titles.Select(x => x.Id).SequenceEqual([4935]) && page.Rows[3].Titles.Select(x => x.Id).SequenceEqual([5001]), "Genre et sorties");
-                Assert(page.Hero is { Id: 129 } && page.HeroWhy == "You have 2 of their films", "Le film en tête : le premier avec un fond");
+                Assert(page.Hero is { Id: 129 } && page.HeroWhy == "More from Hayao Miyazaki", "Le film en tête : le premier avec un fond, sa rangée au-dessus de son nom");
                 Assert(calls.All(x => !x.Contains("api_key", StringComparison.OrdinalIgnoreCase)) && calls.Count(x => x.Contains("language=en-US", StringComparison.Ordinal)) == 4, string.Join("\n", calls));
                 failTmdb = true;
                 var unreachable = await Throws<DiscoverException>(() => DiscoverLoader.LoadAsync(client, today, CancellationToken.None));
