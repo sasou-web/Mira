@@ -112,6 +112,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Settings → Accessibility → Display & Text Size → “Increase Contrast” on (from the version after 0.9.19): grey text in Mira (a card's year, a row's details) turns almost white, the edges of cards and menus show; off again, back as before
 - [ ] Capture the picture (from the version after 0.9.19): in the player, ⚙ → “Capture the picture” → the share sheet with the frame on screen; Save Image asks once for Photos (add only), Copy pastes into Messages
 
+- [ ] Discover (from the version after 0.9.19): the compass in the rail; rows “More from …” (a director you have 2+ films of), a saga to complete, a genre, “Coming soon”; posters come; a poster opens the film in place, Esc back to the page; “Trailer” opens YouTube; “Get” opens Downloads with the film searched; with an account without “Can download”, no “Get” and the sentence that says why
 ## A friend’s Mac 🍎
 - [ ] Capture and frame by frame (from the version after 0.9.19): ⌘S in the player → the notice, “Show” reveals the PNG in Pictures › Mira, ⌘V into Messages pastes it; comma and full stop (or semicolon) step one frame; right click on the picture → the four entries
 - [ ] Install from the `.dmg` (“Open Anyway”) and first launch
