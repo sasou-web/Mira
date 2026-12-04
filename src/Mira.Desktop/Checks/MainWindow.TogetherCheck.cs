@@ -57,7 +57,12 @@ public partial class MainWindow
         async Task Ask(string what, double seconds = 30)
         {
             var number = ++asked;
-            await File.AppendAllTextAsync(askPath, $"{number} {what}\n");
+            // The member reads the file a few times a second: a write that meets its read is tried again.
+            for (var attempt = 0; ; attempt++)
+            {
+                try { await File.AppendAllTextAsync(askPath, $"{number} {what}\n"); break; }
+                catch (IOException) when (attempt < 50) { await Task.Delay(50); }
+            }
             await Until($"the member does « {what} »", () => Heard() && Member().Done >= number, seconds);
             if (Member().Error is { } error) throw new InvalidOperationException($"The member failed « {what} »: {error}");
         }
@@ -232,7 +237,11 @@ public partial class MainWindow
             await File.WriteAllLinesAsync(Path.Combine(output, "timeline.txt"), timeline);
             if (second is not null)
             {
-                try { await File.AppendAllTextAsync(askPath, $"{++asked} quit\n"); if (!second.WaitForExit(20_000)) second.Kill(); }
+                try
+                {
+                    for (var attempt = 0; attempt < 50; attempt++) { try { await File.AppendAllTextAsync(askPath, $"{asked + 1} quit\n"); break; } catch (IOException) { await Task.Delay(50); } }
+                    if (!second.WaitForExit(20_000)) second.Kill();
+                }
                 catch (Exception ex) when (ex is IOException or InvalidOperationException) { }
                 second.Dispose();
             }
