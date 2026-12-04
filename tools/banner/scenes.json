@@ -1,5 +1,5 @@
 {
-  "0.9.19": { "film": "spider-man-into-the-spider-verse", "point": 1, "shot": "windows-films", "at": [585, 128], "size": [855, 322], "scale": 0.744 },
+  "0.9.19": { "template": "announce", "film": "blade-runner-2049", "shot": "windows-home", "news": ["A Random button", "The chapter list in the player", "One look on Windows, Mac and iPhone"] },
   "0.9.18": { "film": "your-name", "point": 1, "shot": "windows-downloads", "at": [100, 638], "size": [850, 214], "scale": 0.748, "say": "Not only administrators: a profile allowed to download now follows shows and gets their new episodes." },
   "0.9.17": { "film": "arcane", "point": 1, "shot": "windows-season-subtitles", "at": [560, 92], "size": [840, 548], "scale": 0.757 },
   "0.9.16": { "film": "klaus", "point": 2, "title": "Security", "shot": "windows-security", "at": [392, 56], "size": [916, 330], "scale": 0.69, "say": "Mira tells you when Jellyfin is open to the whole Internet, and closes it in one click." },
