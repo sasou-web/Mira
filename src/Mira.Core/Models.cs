@@ -18,6 +18,7 @@ public sealed record UserData
     /// <summary>A series' episodes not yet watched.</summary>
     public int? UnplayedItemCount { get; set; }
     public DateTimeOffset? LastPlayedDate { get; set; }
+    public int PlayCount { get; set; }
 }
 
 public sealed record MediaItem

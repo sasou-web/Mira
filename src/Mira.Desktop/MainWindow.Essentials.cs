@@ -164,11 +164,11 @@ public partial class MainWindow
     private bool _jellyfinAdmin;
     private async Task ShowJellyfinServerAsync()
     {
-        if (_demo || InParty || _client is not { } client) { _jellyfinAdmin = false; ShowSettingsGroups(); return; }
+        if (_demo || InParty || _client is not { } client) { _jellyfinAdmin = false; ShowMoveRow(); ShowSettingsGroups(); return; }
         bool admin;
         try { admin = await IsAdministratorAsync(client); }
         catch (Exception ex) when (IsExpected(ex)) { return; }
         if (!ReferenceEquals(client, _client)) return;
-        _jellyfinAdmin = admin; ShowSettingsGroups();
+        _jellyfinAdmin = admin; ShowMoveRow(); ShowSettingsGroups();
     }
 }
