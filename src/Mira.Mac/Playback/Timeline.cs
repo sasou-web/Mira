@@ -18,6 +18,11 @@ public sealed class Timeline : Control
     private bool _dragging;
     private IReadOnlyList<ChapterMark> _chapters = [];
     private IReadOnlyList<SkipSegment> _passages = [];
+    /// <summary>« Watch now »: the part not downloaded yet, fainter, and the part already here (as on Windows).</summary>
+    private static readonly IBrush NotYet = new SolidColorBrush(Color.FromArgb(41, 255, 255, 255)), Arrived = new SolidColorBrush(Color.FromArgb(92, 255, 255, 255));
+    private double? _arrived;
+    /// <summary>« Watch now »: how far the file has arrived, in seconds (null: a title that is all here).</summary>
+    public void SetArrived(double? seconds) { _arrived = seconds is { } s && double.IsFinite(s) ? s : null; InvalidateVisual(); }
     private static readonly IBrush Rest = new SolidColorBrush(Color.FromArgb(72, 255, 255, 255)), Buffer = new SolidColorBrush(Color.FromArgb(110, 255, 255, 255)),
         Played = new SolidColorBrush(Color.Parse("#F5F5F5")), Label = new SolidColorBrush(Color.Parse("#E6151515"));
     private static readonly Typeface Face = new(new FontFamily("avares://Mira/Assets/Fonts#Nunito"), FontStyle.Normal, FontWeight.SemiBold);
@@ -106,7 +111,8 @@ public sealed class Timeline : Control
                 using (context.PushClip(new Rect(from, top, to - from, t)))
                 {
                     void Fill(IBrush brush, double end) { var w = Math.Min(to, end) - from; if (w > 0) context.DrawRectangle(brush, null, new Rect(from, top, w, t)); }
-                    Fill(Rest, to);
+                    if (_arrived is { } arrived && _duration > 0) { Fill(NotYet, to); Fill(Arrived, arrived / _duration * width); }
+                    else Fill(Rest, to);
                     if (_duration > 0) { Fill(Buffer, _buffered / _duration * width); Fill(Played, _position / _duration * width); }
                 }
             }

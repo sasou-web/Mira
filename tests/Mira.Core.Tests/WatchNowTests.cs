@@ -362,8 +362,11 @@ internal static class WatchNowTests
             var content = System.Security.Cryptography.RandomNumberGenerator.GetBytes(48 << 20);
             var shared = Directory.CreateDirectory(Path.Combine(root, "seeder", "shared")).FullName;
             File.WriteAllBytes(Path.Combine(shared, "Night.Train.2021.1080p.WEB-DL-X.mkv"), content);
-            var info = new Dictionary<string, object> { ["name"] = "Night.Train.2021.1080p.WEB-DL-X.mkv", ["length"] = (long)content.Length, ["piece length"] = (long)piece,
-                ["pieces"] = content.Chunk(piece).SelectMany(System.Security.Cryptography.SHA1.HashData).ToArray() };
+            var info = new Dictionary<string, object>
+            {
+                ["name"] = "Night.Train.2021.1080p.WEB-DL-X.mkv", ["length"] = (long)content.Length, ["piece length"] = (long)piece,
+                ["pieces"] = content.Chunk(piece).SelectMany(System.Security.Cryptography.SHA1.HashData).ToArray()
+            };
             var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA1.HashData(Ben(info)));
             Assert(await seeder.Client.AddAsync(null, Ben(new Dictionary<string, object> { ["announce"] = "http://127.0.0.1:9/announce", ["info"] = info }), shared, ct), "Shared");
             while ((await seeder.Client.TorrentAsync(hash, ct)) is not { } s || !QBittorrentDownloads.Finished(s)) await Task.Delay(200, ct);
@@ -473,8 +476,11 @@ internal static class WatchNowTests
                 "torrents/files" => Of(query["hash"]) is { } t ? Json(t.Files.Select((f, i) =>
                 {
                     var start = t.Files.Take(i).Sum(x => x.Size);
-                    return new Dictionary<string, object> { ["index"] = i, ["name"] = f.Path, ["size"] = f.Size, ["priority"] = t.Skipped.Contains(i) ? 0 : 1,
-                        ["piece_range"] = new[] { (int)(start / t.PieceSize), (int)((start + f.Size - 1) / t.PieceSize) } };
+                    return new Dictionary<string, object>
+                    {
+                        ["index"] = i, ["name"] = f.Path, ["size"] = f.Size, ["priority"] = t.Skipped.Contains(i) ? 0 : 1,
+                        ["piece_range"] = new[] { (int)(start / t.PieceSize), (int)((start + f.Size - 1) / t.PieceSize) }
+                    };
                 })) : null,
                 "torrents/properties" => Of(query["hash"]) is { } p ? Json(new { piece_size = p.PieceSize }) : null,
                 "torrents/pieceStates" => Of(query["hash"]) is { } s ? Json(Enumerable.Range(0, s.Count).Select(i => s.Done.Contains(i) ? 2 : 0)) : null,

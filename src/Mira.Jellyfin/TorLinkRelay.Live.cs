@@ -152,9 +152,17 @@ public sealed partial class TorLinkRelay
                 live.Phase = state.Phase;
                 live.State = state with
                 {
-                    Percent = Math.Clamp(state.Percent, 0, 100), Speed = Math.Max(0, state.Speed), Peers = Math.Max(0, state.Peers), Size = Math.Max(0, state.Size),
-                    Arrived = Math.Clamp(state.Arrived, 0, Math.Max(0, state.Size)), Eta = state.Eta is >= 0 and <= RemoteDownloads.MaxEta ? state.Eta : null,
-                    Name = Text(state.Name), Quality = Text(state.Quality), Error = Text(state.Error), Source = Math.Clamp(state.Source, 1, WatchNow.Tries), Sources = Math.Clamp(state.Sources, 1, WatchNow.Tries),
+                    Percent = Math.Clamp(state.Percent, 0, 100),
+                    Speed = Math.Max(0, state.Speed),
+                    Peers = Math.Max(0, state.Peers),
+                    Size = Math.Max(0, state.Size),
+                    Arrived = Math.Clamp(state.Arrived, 0, Math.Max(0, state.Size)),
+                    Eta = state.Eta is >= 0 and <= RemoteDownloads.MaxEta ? state.Eta : null,
+                    Name = Text(state.Name),
+                    Quality = Text(state.Quality),
+                    Error = Text(state.Error),
+                    Source = Math.Clamp(state.Source, 1, WatchNow.Tries),
+                    Sources = Math.Clamp(state.Sources, 1, WatchNow.Tries),
                     ItemId = state.ItemId is { Length: 32 } item && item.All(Uri.IsHexDigit) ? item.ToLowerInvariant() : null,
                 };
                 // Where the file is and what of it has arrived: the agent's word (an administrator), checked only for shape.
