@@ -27,6 +27,15 @@ Les téléchargements finis vont dans la bibliothèque sans que tu touches à ri
 
 Jellyfin est prévenu, et un avis dit quand le titre est dans la bibliothèque. Le partage s’arrête dès qu’un torrent public est fini, et après 72 heures pour un privé.
 
+## Regarder maintenant
+
+Avec qBittorrent sur le PC de Jellyfin, **Regarder maintenant** à côté de **Télécharger** lance un film (ou un épisode) pendant qu’il se télécharge. Mira le récupère dans l’ordre, essaie seul la source suivante si l’une reste muette, et démarre dès que le début est là. Sur la barre, la partie plus claire est ce qui est arrivé : on ne peut pas encore sauter au-delà.
+
+Ferme le lecteur en route et le téléchargement continue vers ta bibliothèque. **Arrêter et supprimer** dans l’avis est la seule façon de l’effacer. Sur une série où il manque un seul épisode, **Regarder É4** fait pareil.
+
+> [!PRIVACY]
+> Le PC de Jellyfin rejoint les pairs du torrent dès le clic, avant que le film démarre.
+
 ## Depuis la fiche d’un titre
 
 - **Télécharger É6–9** ou **Télécharger la saison 2** récupère les épisodes manquants.
