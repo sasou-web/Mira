@@ -558,6 +558,8 @@ public sealed class PlayerSettings
     public string RescueCatalogFor { get; set; } = "";
     /// <summary>Drives said « only unplugged » in the rescue guide: not asked again until they answer, then stop again.</summary>
     public List<string> RescueUnplugged { get; set; } = [];
+    /// <summary>Files checked over time (<see cref="FileChecks"/>), on Jellyfin's PC: on unless turned off in Library care.</summary>
+    public bool FileChecksOn { get; set; } = true;
     /// <summary>« Ask me later » in the rescue guide: not before then.</summary>
     public DateTimeOffset? RescueAskLater { get; set; }
     /// <summary>When Mira first read Jellyfin's backups (the reminder's clock while there is none), and when it last reminded; null until then.</summary>
