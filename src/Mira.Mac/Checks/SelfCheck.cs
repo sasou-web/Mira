@@ -60,6 +60,8 @@ public static class SelfCheck
                 Check(stays && gone && opening && clickedAway && picked, "menus : fermés quand Mira n’est plus devant, même ouverts Mira derrière une autre app",
                     $"devant : {stays}, quitté : {gone}, ouvert derrière : {opening}, clic ailleurs : {clickedAway}, clic sur le menu : {picked}");
             }
+            // Every component in every state (00-components), each read against its tokens, as Windows' public gallery does.
+            await ComponentPage.RunAsync(output, Check);
             Check(Playback.MpvPlayer.FindLibrary(window.Settings.MpvPath) is not null, "libmpv trouvé", Playback.MpvPlayer.FindLibrary(window.Settings.MpvPath) ?? "introuvable");
             // The player's own safety with this libmpv: https:// checked before the token goes, yt-dlp never run, and
             // the subtitles a film starts with (--track-media: the films of mac.yml).

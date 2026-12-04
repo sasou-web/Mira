@@ -229,6 +229,8 @@ public partial class MainWindow
             drawn.AddRange(await CheckTitleRowStillAsync(output));
             // « Mode canapé »: full screen, zoomed, the arrows and a controller anywhere on the screen.
             drawn.Add(await CheckCouchAsync(output));
+            // Every component in every state (30-components), each read against its tokens.
+            drawn.Add(await CheckComponentGalleryAsync(output));
             // The menu of the notification area (« Carte »): its three states, above a taskbar at the bottom of the screen.
             drawn.Add(await CheckTrayMenuAsync(output));
             // Mira's opening (« Le m prend sa place »): moment by moment, the mark to the rail, the tile onto Accueil.
