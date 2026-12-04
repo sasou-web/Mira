@@ -9,9 +9,12 @@ On Windows and Mac, Mira plays with **mpv**, in its own window: almost every fil
 
 ## The controls
 
-The bar shows the title and episode on the left, the chapter and time on the right. Below: play/pause, next episode and volume on the left; **⋮** (quality, sleep timer, subtitle delay, information), audio and subtitles, mini player, picture in picture and full screen on the right. Controls hide after a few seconds without moving the mouse.
+The bar shows the title and episode on the left, the chapter and time on the right. Below: play/pause, next episode and volume on the left; **⋮** (quality, sleep timer, **Invite**, subtitle delay, information), audio and subtitles, mini player, picture in picture and full screen on the right. Controls hide after a few seconds without moving the mouse.
 
 - The seek bar is cut into chapters; hovering shows the time, the chapter and, when Jellyfin has prepared them, a preview of the picture.
+- The bar is thinner over the passages Mira can skip (intro, recap, end credits); pointing at one says it and where it ends ("Intro · until 2:35").
+- When the file names its chapters, a click on the chapter's name above the time lists them all, with where each starts. On iPhone: ⚙ → **Chapters**.
+- **Invite** (Windows and Mac) makes a [Watch together](together.md) group of what plays, from where it is, and copies its link; the film goes on.
 - Volume goes up to 200 % for a title recorded too low: past 100 %, the sound is amplified then limited, without clipping.
 - A click on the picture pauses or resumes, a double click goes full screen. A click near the bars only shows the controls, never pauses by mistake.
 
@@ -52,7 +55,7 @@ Tap to show the controls. Double tap on a side to go back or forward 10 seconds 
 
 **Skip intro**, **Skip credits** and recap buttons appear from Jellyfin's media segments (Jellyfin 10.10 or later, from the server or a plugin like Intro Skipper) or from the file's chapter names. A chapter named "Intro" followed by one named as the opening ("Opening", "OP") is the cold open, part of the episode: no button over it. With **Settings → Playback → Skip intros and recaps**, Mira skips them without asking, once each: going back into one plays it again.
 
-**Next episode** appears during the end credits or in the last 20 seconds. With **Play episodes back to back**, a 10-second countdown starts; **Cancel** stays on this episode.
+**Next episode** appears during the end credits or in the last 20 seconds. With **Play episodes back to back**, a 10-second countdown starts; **Cancel** stays on this episode, on Windows, Mac and iPhone. The mini player and picture in picture follow the same rule.
 
 After 3 episodes in a row with nothing touched (keyboard, mouse, trackpad, controller, or the screen on iPhone), Mira does not start the next one: it stops at the end of the episode and asks **Are you still watching?**, so a night asleep in front of a series does not mark ten episodes watched. **Keep watching** plays the next one. Never in a watch party. To turn it off: **Settings → Playback → Ask if you’re still watching**.
 
@@ -65,7 +68,7 @@ Mira resumes a little before where you stopped, 5 seconds by default, to pick up
 
 ## Sleep timer
 
-In the player's **⋮** menu: pause in 15 minutes, 30 minutes, 1 hour, or at the end of the episode. On iPhone, it is on the title's page. It is cleared when the player closes.
+In the player's **⋮** menu: pause in 15, 30, 60, 90 or 120 minutes, or at the end of the episode. On iPhone, it is on the title's page. It is cleared when the player closes.
 
 ## Picture and sound
 
@@ -77,6 +80,6 @@ In the player's **⋮** menu: pause in 15 minutes, 30 minutes, 1 hour, or at the
 
 ## Away from home: quality
 
-At home, Mira plays the file as it is. Away, a 4K film may not fit your connection: **Quality** (Settings → Playback and the player's **⋮** menu) sets a limit, or **Auto** measures the connection to Jellyfin. Under the limit, Jellyfin converts the file while you watch. If the connection drops, or the video stops coming for 15 seconds, Mira waits for Jellyfin, reopens the stream once where it was, and only then says it cannot play. When the computer sleeps (a laptop's lid closed), the film pauses, and on waking Mira reopens it where it was, still paused.
+At home, Mira plays the file as it is. Away, a 4K film may not fit your connection: **Quality** (Settings → Playback and the player's **⋮** menu) sets a limit, or **Auto** measures the connection to Jellyfin. Under the limit, Jellyfin converts the file while you watch. **Auto** also follows the connection during the film: if it weakens (a friend's Wi-Fi, a train) and the film keeps stopping to load, Mira reopens it where it is at a lower quality and says so over the video ("Connection slower: quality lowered to 4 Mb/s"). It never goes back up during the same title; the next one is measured again. If the connection drops, or the video stops coming for 15 seconds, Mira waits for Jellyfin, reopens the stream once where it was, and only then says it cannot play. When the computer sleeps (a laptop's lid closed), the film pauses, and on waking Mira reopens it where it was, still paused.
 
 Converting is heavy for the server. On the Jellyfin PC, Mira can have the graphics card do it: **Settings → Jellyfin server → Convert with the graphics card**, tried first on one of your titles.

@@ -7,20 +7,20 @@ platforms: Windows, Mac, iPhone
 
 ## Home
 
-Home opens on a large banner of your titles, then **Continue watching**: the films and series you started, the most recent first, one card per series, with the time left. Below come the next episodes, recently added titles and the rows you chose.
+Home opens on a large banner: the first two titles you are watching, then the latest additions (one per show). Then comes **Continue watching**: the films and series you started, the most recent first, one card per series, with the time left. Below come the next episodes, recently added titles and the rows you chose.
 
 - **Home rows** (Settings → Home & library) lets you reorder rows or hide them, including a "New in…" row per library. The layout is kept per device.
 - Right-click a card in Continue watching (long press on iPhone) and choose **Remove from Continue watching** to forget it until you play it again. **Undo** puts it back.
 
 ## Movies and series
 
-**Movies** and **Shows & anime** each have their own page, with genre chips, filters (genre, year, progress, library, picture, rating, audio language, subtitles) and sorting (added, title, year, rating, last played, shortest first). **Favorites** is a filter too.
+**Movies** and **Shows & anime** each have their own page, with genre chips, filters (genre, year, progress, library, picture, rating, audio language, subtitles) and sorting (added, title, year, rating, last played, shortest first). **Favorites** is a filter too. **Random**, beside it (on Your library too), opens the page of a title drawn among those of the page, with its filters, never the same twice in a row: nothing plays until you choose.
 
 Filters add up: "4K, not watched, French audio" is one list. **Picture** is 4K, HD (720p and 1080p) or SD; a show counts by its episodes. **Rating** is the community rating (TMDb's, out of 10) at least. **Audio language** and the languages under **Subtitles** need Jellyfin 12 or later (older versions can't filter by language, so Mira doesn't offer it); **With subtitles** and **Without subtitles** work everywhere, files beside the video included. A file whose audio has no language tag isn't found by a language.
 
 On a series' poster, a number says how many episodes are left to watch: a new episode of a series you follow shows up in the library.
 
-A title's page shows the picture of the file you would play ("4K · HDR10", "1080p") and the time it would end if you started now. On a series, it shows the next episode ("Resume · S01 E07"), and its episodes as a grid of pictures, the seasons as pills above: the episode **Play** plays is framed in white with **UP NEXT**, a watched one has a check on its picture, one begun its progress bar. A click on a picture plays the episode; on its name, it opens the episode's page. Below: the cast and crew (a click shows their titles in your library), the extras (making-of, deleted scenes; trailers have [their own button](library.md#trailers)), similar titles and the other films of the same collection.
+A title's page shows the picture of the file you would play ("4K · HDR10", "1080p") and the time it would end if you started now. On a series, it shows the next episode ("Resume · S01 E07"), and its episodes as a grid of pictures, the seasons as pills above: the episode **Play** plays is framed in white with **UP NEXT**, a watched one has a check on its picture, one begun its progress bar. A click on a picture plays the episode; on its name, it opens the episode's page. Below: the cast and crew (a click shows their titles in your library), the extras (making-of, deleted scenes; trailers have [their own button](library.md#trailers)), similar titles and the title's collection: all its titles in your order, this one marked **THIS TITLE**, the next to watch **UP NEXT**, and "4 of 9" after the collection's name, which opens its page.
 
 The buttons next to **Play** keep their shape and only change state: **Favorite**, **Watched**, and **Keep on this PC** (Windows) or **Keep on this Mac**. Their names show on hover.
 
@@ -50,11 +50,13 @@ On iPhone, **…** on a title → **Play on…** lists the Jellyfin apps that ca
 
 ## Search
 
-<kbd>Ctrl</kbd> + <kbd>K</kbd> or <kbd>Ctrl</kbd> + <kbd>F</kbd> on Windows, <kbd>⌘</kbd> + <kbd>F</kbd> on Mac. From two letters, Mira shows the people (actors, directors) whose name matches, then titles, episodes and collections.
+<kbd>Ctrl</kbd> + <kbd>K</kbd> or <kbd>Ctrl</kbd> + <kbd>F</kbd> on Windows, <kbd>⌘</kbd> + <kbd>F</kbd> on Mac. From two letters, Mira shows the people (actors, directors) whose name matches, then titles, episodes, collections and studios. An episode found this way opens its show at the right season, its tile marked **YOUR SEARCH**; <kbd>Enter</kbd> plays it.
+
+On Windows and Mac, the search page shows your last eight searches under the field: a click searches again, a right-click removes one, **Clear** removes them all. They stay on this computer. The iPhone keeps its own.
 
 ## Collections
 
-On Windows and Mac, a film's or series' menu has **Add to collection…**: tick the collections it belongs to, or type a name to create a new one ("Friday nights", "To show Léa"). A collection can be renamed and deleted from its page; its titles stay in your library and no file moves. Home has a **Collections** row.
+On Windows and Mac, a film's or series' menu has **Add to collection…**: tick the collections it belongs to, or type a name to create a new one ("Friday nights", "To show Léa"). A collection can be renamed and deleted from its page; its titles stay in your library and no file moves. Home has a **Collections** row, on the iPhone too, and a collection you made a favorite shows in **Your favorites**.
 
 You need Jellyfin's administrator account, or an account Jellyfin allows to manage collections.
 

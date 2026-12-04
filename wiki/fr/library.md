@@ -7,20 +7,20 @@ platforms: Windows, Mac, iPhone
 
 ## L’accueil
 
-L’accueil s’ouvre sur un grand bandeau de tes titres, puis **Continuer à regarder** : les films et les séries commencés, le plus récent d’abord, une carte par série, avec le temps qui reste. Dessous viennent les épisodes suivants, les titres ajoutés récemment et les rangées que tu as choisies.
+L’accueil s’ouvre sur un grand bandeau : les deux premiers titres que tu regardes, puis les derniers ajouts (un par série). Vient ensuite **Continuer à regarder** : les films et les séries commencés, le plus récent d’abord, une carte par série, avec le temps qui reste. Dessous viennent les épisodes suivants, les titres ajoutés récemment et les rangées que tu as choisies.
 
 - **Rangées de l’accueil** (Réglages → Accueil & bibliothèque) permet de les remettre dans un autre ordre ou de les masquer, dont une rangée « Nouveau dans… » par bibliothèque. La disposition est gardée par appareil.
 - Clic droit sur une carte de Continuer à regarder (appui long sur iPhone), puis **Retirer de Continuer à regarder** pour l’oublier jusqu’à la prochaine lecture. **Annuler** la remet.
 
 ## Films et séries
 
-**Films** et **Séries & animes** ont chacun leur page, avec des pastilles de genres, des filtres (genre, année, progression, bibliothèque, image, note, langue audio, sous-titres) et des tris (ajout, titre, année, note, dernière lecture, plus courts d’abord). **Favoris** est un filtre aussi.
+**Films** et **Séries & animes** ont chacun leur page, avec des pastilles de genres, des filtres (genre, année, progression, bibliothèque, image, note, langue audio, sous-titres) et des tris (ajout, titre, année, note, dernière lecture, plus courts d’abord). **Favoris** est un filtre aussi. **Au hasard**, à côté (dans Ta bibliothèque aussi), ouvre la fiche d’un titre tiré parmi ceux de la page, avec ses filtres, jamais le même deux fois de suite : rien ne se lance tant que tu ne choisis pas.
 
 Les filtres s’additionnent : « 4K, pas vus, en VF » donne une seule liste. **Image** : 4K, HD (720p et 1080p) ou SD ; une série compte par ses épisodes. **Note** : la note du public (celle de TMDb, sur 10) au moins. **Langue audio** et les langues de **Sous-titres** demandent Jellyfin 12 ou plus (les versions d’avant ne savent pas filtrer par langue, Mira ne le propose donc pas) ; **Avec sous-titres** et **Sans sous-titres** marchent partout, fichiers à côté de la vidéo compris. Un fichier dont l’audio n’a pas d’étiquette de langue n’est trouvé par aucune langue.
 
 Sur l’affiche d’une série, un nombre dit combien d’épisodes restent à voir : un nouvel épisode d’une série que tu suis se voit dans la bibliothèque.
 
-La fiche d’un titre montre l’image du fichier que tu lirais (« 4K · HDR10 », « 1080p ») et l’heure de fin si tu lançais maintenant. Sur une série, elle montre l’épisode suivant (« Reprendre · S01 E07 »), et ses épisodes en grille d’images, les saisons en pastilles au-dessus : l’épisode que lance **Lecture** est encadré de blanc avec **À SUIVRE**, un épisode vu a une coche sur son image, un épisode commencé sa barre de progression. Un clic sur l’image lance l’épisode ; sur son nom, il ouvre sa page. Dessous : la distribution et l’équipe (un clic montre leurs titres dans ta bibliothèque), les bonus (making-of, scènes coupées ; les bandes-annonces ont [leur bouton](library.md#bandes-annonces)), les titres similaires et les autres films de la même collection.
+La fiche d’un titre montre l’image du fichier que tu lirais (« 4K · HDR10 », « 1080p ») et l’heure de fin si tu lançais maintenant. Sur une série, elle montre l’épisode suivant (« Reprendre · S01 E07 »), et ses épisodes en grille d’images, les saisons en pastilles au-dessus : l’épisode que lance **Lecture** est encadré de blanc avec **À SUIVRE**, un épisode vu a une coche sur son image, un épisode commencé sa barre de progression. Un clic sur l’image lance l’épisode ; sur son nom, il ouvre sa page. Dessous : la distribution et l’équipe (un clic montre leurs titres dans ta bibliothèque), les bonus (making-of, scènes coupées ; les bandes-annonces ont [leur bouton](library.md#bandes-annonces)), les titres similaires et la collection du titre : tous ses titres dans ton ordre, celui-ci marqué **CE TITRE**, le suivant à voir **À SUIVRE**, et « 4 sur 9 » après le nom de la collection, qui ouvre sa page.
 
 Les boutons à côté de **Lecture** gardent leur forme et ne changent que d’état : **Favori**, **Vu**, et **Garder sur ce PC** (Windows) ou **Garder sur ce Mac**. Leur nom s’affiche au survol.
 
@@ -50,11 +50,13 @@ Sur iPhone, **…** d’un titre → **Lire sur…** liste les apps Jellyfin qu�
 
 ## Rechercher
 
-<kbd>Ctrl</kbd> + <kbd>K</kbd> ou <kbd>Ctrl</kbd> + <kbd>F</kbd> sous Windows, <kbd>⌘</kbd> + <kbd>F</kbd> sur Mac. Dès deux lettres, Mira montre les personnes (acteurs, réalisateurs) dont le nom correspond, puis les titres, les épisodes et les collections.
+<kbd>Ctrl</kbd> + <kbd>K</kbd> ou <kbd>Ctrl</kbd> + <kbd>F</kbd> sous Windows, <kbd>⌘</kbd> + <kbd>F</kbd> sur Mac. Dès deux lettres, Mira montre les personnes (acteurs, réalisateurs) dont le nom correspond, puis les titres, les épisodes, les collections et les studios. Un épisode trouvé ainsi ouvre sa série à la bonne saison, sa vignette marquée **TA RECHERCHE** ; <kbd>Entrée</kbd> le lance.
+
+Sous Windows et Mac, la page de recherche montre tes huit dernières recherches sous le champ : un clic relance, un clic droit en retire une, **Effacer** les retire toutes. Elles restent sur cet ordinateur. L’iPhone garde les siennes.
 
 ## Collections
 
-Sous Windows et Mac, le menu d’un film ou d’une série propose **Ajouter à une collection…** : coche les collections où il va, ou tape un nom pour en créer une (« Vendredis soir », « À montrer à Léa »). Une collection se renomme et se supprime depuis sa page ; ses titres restent dans ta bibliothèque et aucun fichier ne bouge. L’accueil a une rangée **Collections**.
+Sous Windows et Mac, le menu d’un film ou d’une série propose **Ajouter à une collection…** : coche les collections où il va, ou tape un nom pour en créer une (« Vendredis soir », « À montrer à Léa »). Une collection se renomme et se supprime depuis sa page ; ses titres restent dans ta bibliothèque et aucun fichier ne bouge. L’accueil a une rangée **Collections**, sur iPhone aussi, et une collection mise en favori apparaît dans **Tes favoris**.
 
 Il faut le compte administrateur de Jellyfin, ou un compte que Jellyfin autorise à gérer les collections.
 

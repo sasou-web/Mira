@@ -45,3 +45,5 @@ Sans Funnel, le lien marche quand même à la maison, et pour les amis sur ton r
 - Prends la dernière Mira sur chaque appareil. Un groupe entre vos propres comptes marche sur n’importe quel Jellyfin ; le lien de party et ses invités demandent l’extension de Mira sur le Jellyfin de l’hôte (voir [Préparer Jellyfin](jellyfin.md#preparer-le-serveur)).
 - Chaque appareil lit depuis Jellyfin de son côté. Un ami loin doit avoir une connexion assez rapide pour le fichier, ou baisser la **Qualité** dans son lecteur (voir [Le lecteur](player.md#loin-de-la-maison-la-qualite)).
 - Quelqu’un qui charge plus lentement retient le groupe un instant : Mira dit « Chargement pour le groupe… » plutôt que de le laisser derrière.
+- Pendant que le groupe lit, chaque appareil vérifie chaque seconde où en est le groupe et lit discrètement un peu plus vite ou plus lentement jusqu’à le rattraper, ou saute quand il a 3 secondes d’écart ou plus. Rien n’est dit au groupe.
+- Pour faire entrer un ami dans un film déjà lancé (Windows et Mac) : **⋮ → Inviter** dans le lecteur crée le groupe à l’endroit où en est le film et copie son lien.
