@@ -27,6 +27,8 @@ public sealed class PersonCard : Button
         Style = (Style)Application.Current.FindResource("Quiet");
         Background = Brushes.Transparent; Padding = new Thickness(0); BorderThickness = new Thickness(0);
         Width = size < Size ? 104 : 112; Margin = new Thickness(0, 0, 18, 22); VerticalContentAlignment = VerticalAlignment.Top;
+        // Top, not stretched in its row: Button centres its content, so a name on two lines lifted its photo above the others'.
+        VerticalAlignment = VerticalAlignment.Top;
         System.Windows.Automation.AutomationProperties.SetName(this, person.Name);
         ToolTip = L($"Les titres avec {person.Name} dans ta bibliothèque", $"Titles with {person.Name} in your library");
         _ring.Stroke = Palette.Get("Text");

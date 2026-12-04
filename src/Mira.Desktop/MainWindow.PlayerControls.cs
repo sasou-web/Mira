@@ -451,9 +451,15 @@ public partial class MainWindow
             if (playing) item.Background = Palette.Get("Raised");
             System.Windows.Automation.AutomationProperties.SetName(item, $"{name}, {Views.Timeline.Label(chapter.Start)}");
             var target = chapter.Start;
-            item.Click += (_, _) => { PlayerOptionsPopup.IsOpen = false; SeekTo(target); };
+            item.Click += (_, _) => { PlayerOptionsPopup.IsOpen = false; SeekTo(target); ChapterChosen(); };
             ChapterList.Children.Add(item);
         }
+    }
+    /// <summary>A chapter chosen by Enter: the keyboard comes back on « Chapters », as Escape does; a click lets the bar go.</summary>
+    private void ChapterChosen()
+    {
+        if (_menuByKeyboard) { _keyboardNavigation = true; Accessible.SetFocusRingShown(this, true); }
+        if (_keyboardNavigation) ChapterButton.Focus();
     }
     private Button? CurrentChapterRow() => ChapterList.Children.OfType<Button>().FirstOrDefault(x => Equals(x.Tag, "current"));
     /// <summary>A click on the time: what is left instead of what is played, or back; kept for the next videos.</summary>

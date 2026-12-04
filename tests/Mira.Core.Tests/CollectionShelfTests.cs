@@ -113,6 +113,8 @@ internal static class CollectionShelfTests
             Assert(catalog.Asked("") == "Movie,Series,BoxSet" && catalog.Asked("alien") == "Movie,Series", "Ta bibliothèque, Favoris : les collections favorites aussi ; pas dans une recherche.");
             catalog.Receive(new ItemsResult { Items = [lone, new MediaItem { Id = "box", Type = "BoxSet" }], TotalRecordCount = 2 }, more: false);
             Assert(catalog.CountLine == CollectionShelf.GridCount(1, 1), "Une collection favorite se compte comme collection : " + catalog.CountLine);
+            catalog.Receive(new ItemsResult { Items = [new MediaItem { Id = "box", Type = "BoxSet" }], TotalRecordCount = 1 }, more: false);
+            Assert(catalog.CountLine == Count(1, "collection", "collections", "collection", "collections"), "Une collection favorite seule : « 1 collection », pas « 0 titre · 1 collection » : " + catalog.CountLine);
             catalog.ParentId = "anime";
             Assert(catalog.Asked("") == "Movie,Series", "Une bibliothèque choisie : ses titres seulement.");
             catalog.ParentId = null; catalog.View = "Movie";
