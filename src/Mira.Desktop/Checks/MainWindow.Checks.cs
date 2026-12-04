@@ -19,6 +19,8 @@ public partial class MainWindow
         else if (_args.Contains("--windows-check")) await RunWindowsCheckAsync();
         else if (_args.Contains("--torlink-check")) await RunTorLinkCheckAsync();
         else if (_args.Contains("--server-check")) await RunServerCheckAsync();
+        else if (_args.Contains("--together-check")) await RunTogetherCheckAsync();
+        else if (_args.Contains("--together-member")) await RunTogetherMemberAsync();
         else if (_args.Contains("--tailnet-check")) await RunTailnetCheckAsync();
         else if (_args.Contains("--smooth-check")) await RunSmoothCheckAsync();
         else if (_args.Contains("--start-check")) await RunStartCheckAsync();

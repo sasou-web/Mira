@@ -58,6 +58,8 @@ public partial class MainWindow
     private string? _groupMember;
     private DateTimeOffset _groupMemberUntil;
     private bool _groupPillShown;
+    /// <summary>What this PC sent the group and the commands it heard, by kind, while it runs (the together check reads them).</summary>
+    private readonly Dictionary<string, int> _groupSent = [], _groupHeard = [];
 
     private bool InGroup => _group is not null && !_demo && _client is not null;
     private bool PlayingForGroup => InGroup && _playing && _groupQueue is { } queue && _session.Item?.Id == queue.ItemId;
@@ -221,6 +223,7 @@ public partial class MainWindow
     private void SendGroup(string what, JsonObject? body = null)
     {
         if (_group is null || _client is not { } client) return;
+        _groupSent[what] = _groupSent.GetValueOrDefault(what) + 1;
         var ct = _connectionLifetime.Token;
         _groupSends = SendAfterAsync(_groupSends);
         async Task SendAfterAsync(Task previous)
@@ -358,6 +361,7 @@ public partial class MainWindow
         if (!PlayingForGroup || _groupQueue is not { } queue || _mpv is null) return;
         if (!data.TryGetProperty("PlaylistItemId", out var id) || id.ValueKind != JsonValueKind.String || id.GetString() != queue.PlaylistItemId) return;
         if (Together.CommandPlan(data, _groupOffset, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) is not { } plan) return;
+        _groupHeard[plan.Action] = _groupHeard.GetValueOrDefault(plan.Action) + 1;
         _groupPlaySoon.Stop();
         switch (plan.Action)
         {
