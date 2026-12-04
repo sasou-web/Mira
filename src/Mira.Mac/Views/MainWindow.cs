@@ -107,7 +107,7 @@ public sealed partial class MainWindow : Window
     private readonly Panel _overlay = new();
     private readonly StackPanel _railItems = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Border _rail;
-    private readonly Border _toast;
+    private readonly Squircle _toast;
     private readonly TextBlock _toastText = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, LineHeight = 20, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _toastAction = new() { Classes = { "primary" }, Padding = new Thickness(16, 8), Margin = new Thickness(8, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly Icon _toastIcon = new("info", 21);
@@ -271,7 +271,7 @@ public sealed partial class MainWindow : Window
         // The avatar is a button, as Windows' (its « Ton compte »): Réglages on « Compte et serveur », where the account,
         // its server and « Se déconnecter » are.
         _accountRail.Classes.Add("rail");
-        _accountRail.Content = new Grid { Width = 29, Height = 29, Children = { new Border { CornerRadius = Ui.RadiusControl, Background = Ui.LineStrong, Child = _avatar }, _avatarPhoto } };
+        _accountRail.Content = new Grid { Width = 29, Height = 29, Children = { new Squircle { CornerRadius = Ui.RadiusControl, Background = Ui.LineStrong, Child = _avatar }, _avatarPhoto } };
         ToolTip.SetTip(_accountRail, L("Compte Jellyfin", "Jellyfin account"));
         Avalonia.Automation.AutomationProperties.SetName(_accountRail, L("Compte Jellyfin", "Jellyfin account"));
         // In a home, its profiles first (MainWindow.Family.cs): the quick switch of C.
@@ -283,7 +283,7 @@ public sealed partial class MainWindow : Window
             Children =
             {
                 new Icon("users", 22),
-                new Border { MinWidth = 16, Height = 16, Padding = new Thickness(4, 0), CornerRadius = new CornerRadius(8), Background = Ui.Success, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, -9, 0), IsHitTestVisible = false, Child = _groupCount }
+                new Squircle { MinWidth = 16, Height = 16, Padding = new Thickness(4, 0), CornerRadius = new CornerRadius(8), Background = Ui.Success, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, -9, 0), IsHitTestVisible = false, Child = _groupCount }
             }
         };
         _groupRail.Click += async (_, _) => await GroupMenuAsync();
@@ -295,7 +295,7 @@ public sealed partial class MainWindow : Window
         return new Border { Width = RailWidth, Background = Brushes.Transparent, Child = dock };
     }
     // A notice: a card at the bottom of the window, its icon in a tile, its button, a close button, and the time it has left under it.
-    private Border BuildToast()
+    private Squircle BuildToast()
     {
         _toastAction.Click += (_, _) => { var click = _toastClick; HideNotice(); click?.Invoke(); };
         _toastTile.Child = _toastIcon;
@@ -306,7 +306,7 @@ public sealed partial class MainWindow : Window
         DockPanel.SetDock(_toastTile, Dock.Left); DockPanel.SetDock(close, Dock.Right); DockPanel.SetDock(_toastAction, Dock.Right);
         row.Children.Add(_toastTile); row.Children.Add(close); row.Children.Add(_toastAction); row.Children.Add(_toastText);
         var card = new Grid(); card.Children.Add(row); card.Children.Add(_toastTime);
-        var toast = new Border
+        var toast = new Squircle
         {
             Background = Ui.Brush("#F21B1B1B"), BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusPopover, ClipToBounds = true,
             Margin = new Thickness(0, 0, 0, 28), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,

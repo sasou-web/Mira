@@ -29,4 +29,22 @@ public static partial class MacMotion
             catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return false; }
         }
     }
+    private static bool? _forcedContrast;
+    /// <summary>For the self-check: macOS's « Increase contrast » set aside (null gives it back).</summary>
+    public static void OverrideContrast(bool? increased) => _forcedContrast = increased;
+    /// <summary>« Increase contrast » (System Settings, Accessibility, Display); false where it cannot be read (Linux).</summary>
+    public static bool IncreasedContrast
+    {
+        get
+        {
+            if (_forcedContrast is { } forced) return forced;
+            if (!OperatingSystem.IsMacOS()) return false;
+            try
+            {
+                var workspace = Send(objc_getClass("NSWorkspace"), sel_registerName("sharedWorkspace"));
+                return workspace != IntPtr.Zero && SendBool(workspace, sel_registerName("accessibilityDisplayShouldIncreaseContrast")) != 0;
+            }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return false; }
+        }
+    }
 }

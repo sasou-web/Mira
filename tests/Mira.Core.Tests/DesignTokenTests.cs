@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Mira.Core;
 
 /// <summary>
 /// One source for Mira's look (tests/fixtures/design-tokens.json): Windows' Cinema.xaml, the Mac's App.axaml and Ui.cs and
@@ -29,7 +30,7 @@ internal static class DesignTokenTests
                     Add(match.Groups[1].Value, match.Groups[2].Value);
                 break;
             case "ios":
-                foreach (Match match in Regex.Matches(Read("src/Mira.iOS/Mira/Design/Theme.swift"), "static let (\\w+) = Color\\(hex: 0x([0-9A-Fa-f]{6})\\)"))
+                foreach (Match match in Regex.Matches(Read("src/Mira.iOS/Mira/Design/Theme.swift"), "static let (\\w+) = Color\\(hex: 0x([0-9A-Fa-f]{6})(?:, increased: 0x[0-9A-Fa-f]{6})?\\)"))
                     Add(match.Groups[1].Value, "#" + match.Groups[2].Value);
                 break;
         }
@@ -136,6 +137,66 @@ internal static class DesignTokenTests
                 if (Mira.Core.Legibility.Contrast("#FF6B5F", Value(ground)) < 4.5) faults.Add($"iPhone danger on {ground}");
             Assert(Mira.Core.Legibility.Contrast(Value("dim"), Value("surface")) < 4.5, "Dim reads as text now: the rule « never for text » can go");
             Assert(faults.Count == 0, string.Join(", ", faults));
+            return Task.CompletedTask;
+        });
+        await test("Jetons : deux ombres, celle d’un popover et celle d’une pastille, les mêmes sur Windows et le Mac, aucune autre recette", () =>
+        {
+            var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            using var tokens = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "design-tokens.json")));
+            var faults = new List<string>(); var invariant = System.Globalization.CultureInfo.InvariantCulture;
+            var cinema = File.ReadAllText(Path.Combine(repository, "src/Mira.Desktop/Themes/Cinema.xaml"));
+            var ui = File.ReadAllText(Path.Combine(repository, "src/Mira.Mac/Views/Ui.cs"));
+            var shadows = tokens.RootElement.GetProperty("shadows").EnumerateObject().Where(x => x.Value.ValueKind == JsonValueKind.Object).ToList();
+            Assert(shadows.Count == 2, "Two shadows expected, " + shadows.Count);
+            foreach (var shadow in shadows)
+            {
+                double blur = shadow.Value.GetProperty("blur").GetDouble(), down = shadow.Value.GetProperty("down").GetDouble(), opacity = shadow.Value.GetProperty("opacity").GetDouble();
+                var windows = Regex.Match(cinema, $"<DropShadowEffect x:Key=\"{shadow.Value.GetProperty("windows").GetString()}\" BlurRadius=\"([0-9.]+)\" ShadowDepth=\"([0-9.]+)\" Direction=\"270\" Opacity=\"([0-9.]+)\" Color=\"Black\"");
+                if (!windows.Success) faults.Add($"windows: {shadow.Name} missing");
+                else if (double.Parse(windows.Groups[1].Value, invariant) != blur || double.Parse(windows.Groups[2].Value, invariant) != down || double.Parse(windows.Groups[3].Value, invariant) != opacity) faults.Add($"windows: {shadow.Name} = {windows.Value}");
+                var mac = Regex.Match(ui, $"\\b{shadow.Value.GetProperty("mac").GetString()} = BoxShadows\\.Parse\\(\"0 ([0-9.]+) ([0-9.]+) 0 #([0-9A-Fa-f]{{2}})000000\"\\)");
+                if (!mac.Success) faults.Add($"mac: {shadow.Name} missing");
+                else if (double.Parse(mac.Groups[1].Value, invariant) != down || double.Parse(mac.Groups[2].Value, invariant) != blur || Math.Abs(Convert.ToInt32(mac.Groups[3].Value, 16) / 255d - opacity) > .003) faults.Add($"mac: {shadow.Name} = {mac.Value}");
+            }
+            // Any other shadow written in the apps' code is a third recipe (the play-state badge's glow excepted: Core's PlayStateBadge).
+            var separator = Path.DirectorySeparatorChar;
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(repository, "src", "Mira.Desktop"), "*.*", SearchOption.AllDirectories)
+                .Where(x => (x.EndsWith(".cs", StringComparison.Ordinal) || x.EndsWith(".xaml", StringComparison.Ordinal)) && !x.Contains(separator + "Checks" + separator, StringComparison.Ordinal) && !x.Contains(separator + "obj" + separator, StringComparison.Ordinal)
+                    && !x.EndsWith(separator + "Cinema.xaml", StringComparison.Ordinal) && !x.EndsWith(separator + "MainWindow.PlayState.cs", StringComparison.Ordinal)))
+            {
+                // A subtitle's sample keeps its outline (the subtitles' style, not a surface's shadow).
+                var text = File.ReadAllText(file).Replace("<TextBlock.Effect><DropShadowEffect", "", StringComparison.Ordinal);
+                if (text.Contains("DropShadowEffect", StringComparison.Ordinal)) faults.Add("windows: a shadow of its own in " + Path.GetRelativePath(repository, file));
+            }
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(repository, "src", "Mira.Mac", "Views"), "*.cs", SearchOption.AllDirectories).Where(x => !x.EndsWith(separator + "Ui.cs", StringComparison.Ordinal)))
+                if (File.ReadAllText(file).Contains("BoxShadows.Parse", StringComparison.Ordinal)) faults.Add("mac: a shadow of its own in " + Path.GetRelativePath(repository, file));
+            Assert(faults.Count == 0, "Shadows: " + string.Join("; ", faults));
+            return Task.CompletedTask;
+        });
+        await test("Forme : le squircle de Windows et du Mac reste dans le rectangle arrondi du même rayon, et finit en demi-cercle sur une capsule", () =>
+        {
+            foreach (var (width, height, radius) in new[] { (100d, 40d, 10d), (300d, 200d, 12d), (44d, 44d, 12d), (100d, 36d, 18d), (200d, 40d, 20d), (50d, 24d, 12d), (160d, 90d, 20d), (30d, 30d, 15d), (452d, 128d, 16d) })
+            {
+                var corners = SquircleShape.Outline(0, 0, width, height, radius) ?? throw new Exception("No outline");
+                Assert(corners.Length == 4, "Four corners");
+                var r = Math.Min(radius, Math.Min(width, height) / 2);
+                foreach (var corner in corners)
+                    for (var i = 0; i <= 100; i++)
+                    {
+                        var spot = SquircleShape.Along(corner, i / 100d);
+                        Assert(spot.X >= -.01 && spot.X <= width + .01 && spot.Y >= -.01 && spot.Y <= height + .01, $"{width}×{height} r{radius}: ({spot.X:0.00}, {spot.Y:0.00}) outside the bounds");
+                        // Inside the arc of a plain rounded corner, where there is one.
+                        var cx = spot.X < r ? r : spot.X > width - r ? width - r : spot.X; var cy = spot.Y < r ? r : spot.Y > height - r ? height - r : spot.Y;
+                        Assert(Math.Sqrt((spot.X - cx) * (spot.X - cx) + (spot.Y - cy) * (spot.Y - cy)) <= r + .01, $"{width}×{height} r{radius}: ({spot.X:0.00}, {spot.Y:0.00}) outside the rounded rectangle");
+                    }
+                // A capsule's end is a half circle: the middle of its curve on the circle.
+                if (radius * 2 >= Math.Min(width, height))
+                {
+                    var middle = SquircleShape.Along(corners[0], .5); var cx = width - r; var cy = r;
+                    Assert(Math.Abs(Math.Sqrt((middle.X - cx) * (middle.X - cx) + (middle.Y - cy) * (middle.Y - cy)) - r) < .05, $"{width}×{height}: capsule end not round");
+                }
+            }
+            Assert(SquircleShape.Outline(0, 0, 100, 40, 0) is null, "No radius: a plain rectangle");
             return Task.CompletedTask;
         });
         await test("Jetons : chaque taille de texte écrite sur Windows et le Mac est un palier de l’échelle (ou un titre d’affiche au-dessus)", () =>

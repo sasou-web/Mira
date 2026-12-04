@@ -84,11 +84,11 @@ public sealed partial class DetailPage
             bar.Children.Add(new Border { Background = Ui.Ink });
             still.Children.Add(bar);
         }
-        var play = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(23), Background = Ui.SheetScrim, Child = new Icon("play", 20) { Foreground = Brushes.White, Margin = new Thickness(3, 0, 0, 0) }, Opacity = 0, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var play = new Squircle { Width = 46, Height = 46, CornerRadius = new CornerRadius(23), Background = Ui.SheetScrim, Child = new Icon("play", 20) { Foreground = Brushes.White, Margin = new Thickness(3, 0, 0, 0) }, Opacity = 0, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         still.Children.Add(play);
         var ring = Cards.Ring(10);
         still.Children.Add(ring);
-        var picture = new Border { CornerRadius = Ui.RadiusControl, ClipToBounds = true, Child = still };
+        var picture = new Squircle { CornerRadius = Ui.RadiusControl, ClipToBounds = true, Child = still };
         var title = SeriesExtras.Title(extra, _item.Name);
         var root = new StackPanel { Background = Brushes.Transparent, Children = { picture, TileTitle(extra, title) } };
         var meta = SeriesExtras.Meta(extra, _item.Name);

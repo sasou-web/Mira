@@ -144,7 +144,7 @@ public sealed partial class SettingsPage
         }
         _toSettings.Click += (_, _) => { if (HelpTopic is not null) ShowSettingsSide(); };
         _toHelp.Click += (_, _) => { if (HelpTopic is null) ShowHelp("keys"); };
-        var switcher = new Border { Background = Ui.Brush("#161616"), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), Child = _turn, Margin = new Thickness(0, 0, 0, 12) };
+        var switcher = new Squircle { Background = Ui.Brush("#161616"), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), Child = _turn, Margin = new Thickness(0, 0, 0, 12) };
 
         _search.TextChanged += (_, _) => Searched();
         _search.KeyDown += (_, e) =>
@@ -229,7 +229,7 @@ public sealed partial class SettingsPage
     private static Button NavButton(string title, string icon, bool outside)
     {
         var row = new DockPanel();
-        var count = new Border { Background = Ui.Raised2, CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1, 7, 2), VerticalAlignment = VerticalAlignment.Center, IsVisible = false, Child = new TextBlock { FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.TextTertiary } };
+        var count = new Squircle { Background = Ui.Raised2, CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1, 7, 2), VerticalAlignment = VerticalAlignment.Center, IsVisible = false, Child = new TextBlock { FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.TextTertiary } };
         DockPanel.SetDock(count, Dock.Right); row.Children.Add(count);
         if (outside) { var arrow = new Icon("external", 14) { VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(arrow, Dock.Right); row.Children.Add(arrow); }
         var glyph = new Icon(icon, 18) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
@@ -245,7 +245,7 @@ public sealed partial class SettingsPage
     }
     private static void ShowCount(Button button, int count)
     {
-        if (button.Content is not DockPanel { Children: [Border { Child: TextBlock text } badge, ..] }) return;
+        if (button.Content is not DockPanel { Children: [Decorator { Child: TextBlock text } badge, ..] }) return;
         badge.IsVisible = count > 0; text.Text = count.ToString(Lang.Culture);
     }
     /// <summary>The list: the page shown lit (as the rail's), the others quiet; during a search, those with nothing found dimmer.</summary>
@@ -460,7 +460,7 @@ public sealed partial class SettingsPage
             var count = 0;
             if (_tabButtons[key].IsVisible || !ServerTools.Contains(key))
             {
-                foreach (var card in tab.GetLogicalDescendants().OfType<Border>().Where(x => x.Classes.Contains("setting")).ToList())
+                foreach (var card in tab.GetLogicalDescendants().OfType<Decorator>().Where(x => x.Classes.Contains("setting")).ToList())
                 {
                     if (!ShownIn(card, tab)) continue;
                     var (name, details) = Words(card);
@@ -469,7 +469,7 @@ public sealed partial class SettingsPage
                 }
                 // A section's label and « Réglages avancés » go with their cards.
                 foreach (var label in tab.GetLogicalDescendants().OfType<TextBlock>().Where(x => x.Classes.Contains("label")).ToList())
-                    if (label.Parent is Panel list && !list.Children.OfType<Border>().Any(x => x.IsVisible)) Hide(label);
+                    if (label.Parent is Panel list && !list.Children.OfType<Decorator>().Any(x => x.IsVisible)) Hide(label);
                 foreach (var (_, inside, header) in _folds)
                     if (tab.IsLogicalAncestorOf(inside) && inside is Panel cards && !cards.Children.Any(x => x.IsVisible)) Hide(header);
             }
@@ -531,7 +531,7 @@ public sealed partial class SettingsPage
         if (HelpTopic is not null) return;
         var first = Tabs.FirstOrDefault(x => _found.GetValueOrDefault(x.Key) > 0).Key;
         if (first is null) return;
-        var card = _tabs[first].GetLogicalDescendants().OfType<Border>().FirstOrDefault(x => x.Classes.Contains("setting") && x.IsVisible && ShownIn(x, _tabs[first]));
+        var card = _tabs[first].GetLogicalDescendants().OfType<Decorator>().FirstOrDefault(x => x.Classes.Contains("setting") && x.IsVisible && ShownIn(x, _tabs[first]));
         _search.Text = ""; _searched = "";
         Show(first);
         if (card is not null) Dispatcher.UIThread.Post(() => { card.BringIntoView(); FirstFocusable(card)?.Focus(NavigationMethod.Directional); }, DispatcherPriority.Loaded);

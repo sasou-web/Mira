@@ -57,7 +57,7 @@ public sealed partial class DownloadsPage : Page
     private readonly Button _magnetButton;
     /// <summary>In a small window, the magnet link behind a « + » beside « Search ».</summary>
     private readonly Button _add;
-    private readonly Border _magnetPanel;
+    private readonly Squircle _magnetPanel;
     private readonly TextBox _magnet = new() { Watermark = "magnet:?xt=urn:btih:…", FontSize = 14, Padding = new Thickness(12, 9) };
     private readonly Button _magnetSend = new() { Content = L("Voir le contenu", "See what’s inside"), Classes = { "primary" }, Padding = new Thickness(18, 9), Margin = new Thickness(10, 0, 0, 0) };
     private readonly TextBlock _magnetError = new() { FontSize = 12, Foreground = WarningText, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), IsVisible = false };
@@ -131,7 +131,7 @@ public sealed partial class DownloadsPage : Page
     private readonly MediaItem? _upgradeOf;
     private MediaItem? _upgrade;
     private bool _upgradeStarted, _upgradeSent;
-    private readonly Border _upgradeBanner;
+    private readonly Squircle _upgradeBanner;
     private readonly TextBlock _upgradeTitle = new() { FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _upgradeLine = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
 
@@ -148,7 +148,7 @@ public sealed partial class DownloadsPage : Page
         _session = shell.Session;
         _upgradeOf = upgrade;
         // —— Header: the page, where the PC stands; the PC, its free space and its pill ——
-        var pill = new Border
+        var pill = new Squircle
         {
             Background = Ui.Raised, CornerRadius = Ui.RadiusMenu, Padding = new Thickness(12, 6), VerticalAlignment = VerticalAlignment.Center,
             Child = Ui.Row(8, _pillDot, _pillText)
@@ -210,7 +210,7 @@ public sealed partial class DownloadsPage : Page
         magnetRow.Children.Add(_magnet);
         Grid.SetColumn(_magnetSend, 1); magnetRow.Children.Add(_magnetSend);
         Grid.SetColumn(close, 2); magnetRow.Children.Add(close);
-        _magnetPanel = new Border
+        _magnetPanel = new Squircle
         {
             Background = Surface, CornerRadius = Ui.RadiusControl, Padding = new Thickness(16, 14), Margin = new Thickness(0, 12, 0, 0), IsVisible = false,
             Child = Ui.Column(0,
@@ -224,7 +224,7 @@ public sealed partial class DownloadsPage : Page
         var upgradeHead = new DockPanel();
         DockPanel.SetDock(endUpgrade, Dock.Right); upgradeHead.Children.Add(endUpgrade);
         upgradeHead.Children.Add(Ui.Row(10, new Icon("sparkle", 18) { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0) }, Ui.Column(0, _upgradeTitle, _upgradeLine)));
-        _upgradeBanner = new Border { Background = Surface, CornerRadius = Ui.RadiusControl, Padding = new Thickness(16, 14, 10, 14), Margin = new Thickness(0, 0, 0, 14), IsVisible = false, Child = upgradeHead };
+        _upgradeBanner = new Squircle { Background = Surface, CornerRadius = Ui.RadiusControl, Padding = new Thickness(16, 14, 10, 14), Margin = new Thickness(0, 0, 0, 14), IsVisible = false, Child = upgradeHead };
         var top = Ui.Column(0, _upgradeBanner, _searchRow, _magnetPanel);
 
         // —— At rest: the queue, then the series followed and the titles placed side by side ——
@@ -655,7 +655,7 @@ public sealed partial class DownloadsPage : Page
     /// <summary>A picture Jellyfin has (a poster), else a plain tile with the kind's icon.</summary>
     private Control Thumb(string? id, bool episodic, double width, double height, double radius = 6)
     {
-        var tile = new Border { Width = width, Height = height, CornerRadius = new CornerRadius(radius), Background = Ui.Raised, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center };
+        var tile = new Squircle { Width = width, Height = height, CornerRadius = new CornerRadius(radius), Background = Ui.Raised, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center };
         if (id is not null && _posters.GetValueOrDefault(id) is { } item && _session is { } session)
         {
             var image = new Image { Stretch = Stretch.UniformToFill };
@@ -1129,7 +1129,7 @@ public sealed partial class DownloadsPage : Page
     /// « Déjà dans ta bibliothèque » under a title Jellyfin has (OwnedTitles), so that it is not downloaded twice: Jellyfin
     /// asked once per title found, the episodes of a series once, after the results show.
     /// </summary>
-    private async Task MarkOwnedAsync(List<(ReleaseGroup Group, Border View)> views)
+    private async Task MarkOwnedAsync(List<(ReleaseGroup Group, Squircle View)> views)
     {
         if (_session is not { } session) return;
         await Task.WhenAll(OwnedTitles.Lookups(views.Select(x => x.Group)).Select(async lookup =>
@@ -1168,7 +1168,7 @@ public sealed partial class DownloadsPage : Page
     /// line with its name, its episode or season and its kind (« dans ta bibliothèque » at the right end, or under it when
     /// it does not fit), then its best release on two lines, « +N » beside its button for the others.
     /// </summary>
-    private Border GroupView(string searchId, ReleaseGroup group)
+    private Squircle GroupView(string searchId, ReleaseGroup group)
     {
         var panel = new StackPanel();
         // Right-docked from the outside in: the kind, then the episode, then the name that fills what is left (cut short).
@@ -1180,7 +1180,7 @@ public sealed partial class DownloadsPage : Page
         }
         if (group.Label.Length > 0)
         {
-            var episode = new Border
+            var episode = new Squircle
             {
                 CornerRadius = Ui.RadiusSmall, Background = Ui.Raised, Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock { Text = group.Label, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Secondary }
@@ -1222,7 +1222,7 @@ public sealed partial class DownloadsPage : Page
         }
         panel.Children.Add(ReleaseView(searchId, group.Best, best: !ReleaseRanking.Dead(group.Best), more: toggle));
         if (others is not null) panel.Children.Add(others);
-        var card = SlidingText.Zone(new Border { Background = Surface, CornerRadius = Ui.RadiusCard, Padding = new Thickness(16, 11, 14, 11), Margin = new Thickness(0, 0, 0, 8), Child = panel });
+        var card = SlidingText.Zone(new Squircle { Background = Surface, CornerRadius = Ui.RadiusCard, Padding = new Thickness(16, 11, 14, 11), Margin = new Thickness(0, 0, 0, 8), Child = panel });
         AutomationProperties.SetName(card, string.Join(" · ", new[] { group.Title, group.Label, RemoteLines.KindLabel(group.Category) }.Where(x => x.Length > 0)));
         return card;
     }
@@ -1239,7 +1239,7 @@ public sealed partial class DownloadsPage : Page
         var quality = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
         if (best)
         {
-            var pick = new Border
+            var pick = new Squircle
             {
                 CornerRadius = new CornerRadius(5), Background = Accent, Padding = new Thickness(7, 1, 7, 2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock { Text = L("Meilleur choix", "Best pick"), FontSize = 11, FontWeight = FontWeight.Bold, Foreground = OnAccent }

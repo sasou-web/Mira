@@ -115,13 +115,13 @@ public sealed partial class MainWindow
             DockPanel.SetDock(when, Dock.Right); head.Children.Add(when);
         }
         var badges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        badges.Children.Add(new Border
+        badges.Children.Add(new Squircle
         {
             CornerRadius = new CornerRadius(7), Padding = new Thickness(11, 5), Background = latest ? Ui.Ink : Raised2, BorderBrush = latest ? Ui.Ink : LineStrong, BorderThickness = new Thickness(1),
             Child = new TextBlock { Text = release.Version, FontSize = 13, FontWeight = FontWeight.ExtraBold, Foreground = latest ? OnAccent : Ui.Ink },
         });
         if (latest)
-            badges.Children.Add(new Border
+            badges.Children.Add(new Squircle
             {
                 CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5), Background = SuccessSurface, BorderBrush = SuccessLine, BorderThickness = new Thickness(1),
                 Child = new TextBlock { Text = L("DERNIÈRE", "LATEST"), FontSize = 11, FontWeight = FontWeight.ExtraBold, Foreground = Success, VerticalAlignment = VerticalAlignment.Center },

@@ -51,7 +51,7 @@ public sealed partial class SettingsPage
         // The preview on the left, the style and the card's switches on the right.
         var preview = Ui.Column(0, new TextBlock { Text = L("APERÇU · CE QUE VOIENT TES AMIS", "PREVIEW · WHAT FRIENDS SEE"), FontSize = 11, FontWeight = FontWeight.Bold, LetterSpacing = .6, Foreground = Ui.Faint, Margin = new Thickness(2, 0, 0, 10) }, _discordTabs, _discordCard);
         _discordCard.Margin = new Thickness(0, 12, 0, 0);
-        var left = Ui.Column(8, new Border { Background = Ui.SheetRow, CornerRadius = Ui.RadiusCard, Padding = new Thickness(14), Child = preview },
+        var left = Ui.Column(8, new Squircle { Background = Ui.SheetRow, CornerRadius = Ui.RadiusCard, Padding = new Thickness(14), Child = preview },
             Description(L("Seules les autres personnes voient les boutons : c’est Discord qui les montre, pas Mira.", "Only other people see the buttons. Discord shows them, not Mira."), 0));
         var styles = new UniformGrid { Columns = 3 };
         foreach (var style in DiscordStyle.All)
@@ -133,7 +133,7 @@ public sealed partial class SettingsPage
     private static TextBlock Label(string text) => new() { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(4, 8, 0, 2), Classes = { "label" } };
 
     /// <summary>A switch of « On the card »: a short card, a hint before the switch when it says something.</summary>
-    private Border CardSwitch(string name, string? hint, Func<bool> read, Action<bool> write)
+    private Squircle CardSwitch(string name, string? hint, Func<bool> read, Action<bool> write)
     {
         var toggle = DiscordSwitch(name, read, write);
         _discordSwitches.Add((toggle, read));
@@ -143,7 +143,7 @@ public sealed partial class SettingsPage
         var row = new DockPanel();
         DockPanel.SetDock(right, Dock.Right); row.Children.Add(right);
         row.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        return new Border { Background = Ui.SheetRow, CornerRadius = Ui.RadiusCard, Padding = new Thickness(16, 9), Child = row, Classes = { "setting" } };
+        return new Squircle { Background = Ui.SheetRow, CornerRadius = Ui.RadiusCard, Padding = new Thickness(16, 9), Child = row, Classes = { "setting" } };
     }
 
     private ToggleSwitch DiscordSwitch(string name, Func<bool> read, Action<bool> write)
@@ -165,7 +165,7 @@ public sealed partial class SettingsPage
     }
 
     /// <summary>Show, Discreet or Hide side by side, the pill of the player's menus.</summary>
-    private Border Ways(string name, string key, Func<string> read, Action<string> write)
+    private Squircle Ways(string name, string key, Func<string> read, Action<string> write)
     {
         var track = new ChoiceTrack(0, "discord." + key);
         var chips = new List<Button>();
@@ -184,7 +184,7 @@ public sealed partial class SettingsPage
             };
             chips.Add(chip); track.Add(chip, DiscordShow.Normal(read()) == way);
         }
-        return new Border { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Child = track };
+        return new Squircle { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Child = track };
     }
 
     /// <summary>The section as things stand now: the line under the switch, the styles, the libraries, the preview.</summary>
@@ -274,7 +274,7 @@ public sealed partial class SettingsPage
                 chips.Add(chip); track.Add(chip, tab == _discordTab);
             }
             _discordTabs.Children.Clear();
-            _discordTabs.Children.Add(new Border { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), Child = track });
+            _discordTabs.Children.Add(new Squircle { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), Child = track });
         }
         DrawDiscordCard();
     }
@@ -291,7 +291,7 @@ public sealed partial class SettingsPage
             return;
         }
         var example = _discordTab != NowTab;
-        var picture = new Border { Width = 64, Height = 64, CornerRadius = new CornerRadius(7), Background = Ui.Raised2, ClipToBounds = true };
+        var picture = new Squircle { Width = 64, Height = 64, CornerRadius = new CornerRadius(7), Background = Ui.Raised2, ClipToBounds = true };
         if (card.HasPoster)
         {
             picture.Child = new Icon(playback.Item.Type == "Episode" ? "series" : "film", 24) { Foreground = Ui.TextSecondary, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -302,7 +302,7 @@ public sealed partial class SettingsPage
         if (card.SmallImage is not null)
         {
             var kind = card.SmallImage == DiscordPresence.PauseSign ? "pause" : card.SmallImage == DiscordPresence.PlaySign ? "play" : "mark";
-            var badge = new Border
+            var badge = new Squircle
             {
                 Width = 24, Height = 24, CornerRadius = Ui.RadiusCard, Background = Ui.Black, BorderBrush = Ui.Raised, BorderThickness = new Thickness(2),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
@@ -332,24 +332,24 @@ public sealed partial class SettingsPage
         var inside = Ui.Column(0, new TextBlock { Text = L("Regarde Mira", "Watching Mira"), FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.Muted, Margin = new Thickness(0, 0, 0, 8) }, body);
         foreach (var button in card.Buttons)
         {
-            var shown = new Border { Background = Ui.Raised2, CornerRadius = new CornerRadius(5), Height = 30, Margin = new Thickness(0, 8, 0, 0), Child = new TextBlock { Text = button.Label, FontSize = 12, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            var shown = new Squircle { Background = Ui.Raised2, CornerRadius = new CornerRadius(5), Height = 30, Margin = new Thickness(0, 8, 0, 0), Child = new TextBlock { Text = button.Label, FontSize = 12, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
             ToolTip.SetTip(shown, button.Url);
             inside.Children.Add(shown);
         }
-        _discordCard.Children.Add(new Border { Background = Ui.Raised, CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Child = inside });
+        _discordCard.Children.Add(new Squircle { Background = Ui.Raised, CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Child = inside });
 
         var person = Shell.Session?.Connection.UserName is { Length: > 0 } name ? name : "Alex";
-        var dot = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = Ui.LineStrong, Margin = new Thickness(0, 0, 10, 0), Child = new TextBlock { Text = person[..1].ToUpperInvariant(), FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+        var dot = new Squircle { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = Ui.LineStrong, Margin = new Thickness(0, 0, 10, 0), Child = new TextBlock { Text = person[..1].ToUpperInvariant(), FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
         var lines = Ui.Column(0, new TextBlock { Text = person, FontSize = 12, FontWeight = FontWeight.SemiBold }, new TextBlock { Text = DiscordPreview.MemberLine(card), FontSize = 11, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis });
         lines.VerticalAlignment = VerticalAlignment.Center;
         var member = new DockPanel();
         DockPanel.SetDock(dot, Dock.Left); member.Children.Add(dot); member.Children.Add(lines);
-        _discordCard.Children.Add(new Border { Background = Ui.Raised, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8), Margin = new Thickness(0, 0, 50, 0), Child = member });
+        _discordCard.Children.Add(new Squircle { Background = Ui.Raised, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8), Margin = new Thickness(0, 0, 50, 0), Child = member });
         if (example) _discordCard.Children.Add(new TextBlock { Text = L("Exemple : Discord montre l’affiche de TMDB du titre.", "Example: Discord shows the title’s TMDB poster."), FontSize = 11, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap });
     }
 
     /// <summary>What plays: its poster as Mira already has it from Jellyfin (Discord fetches its own copy from TMDB).</summary>
-    private async Task PosterAsync(Session session, MediaItem item, Border picture, int generation)
+    private async Task PosterAsync(Session session, MediaItem item, Squircle picture, int generation)
     {
         try
         {

@@ -32,7 +32,7 @@ struct LoadingGrid: View {
             ForEach(0..<max(1, count) * rows, id: \.self) { _ in
                 VStack(alignment: .leading, spacing: 8) {
                     RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.raised).frame(width: width, height: width * 3 / 2)
-                    RoundedRectangle(cornerRadius: 4).fill(Palette.raised).frame(width: width * 0.7, height: 12)
+                    RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Palette.raised).frame(width: width * 0.7, height: 12)
                 }
             }
         }

@@ -7,7 +7,6 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 using Mira.Core;
 using Mira.Desktop.Services;
 
@@ -102,7 +101,7 @@ internal sealed class TrayMenuWindow : Window
         var shadow = new Squircle
         {
             CornerRadius = Palette.Menu, Background = Palette.Get("Bg"), IsHitTestVisible = false,
-            Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 28, ShadowDepth = 7, Direction = 270, Opacity = .6 }
+            Effect = Palette.ShadowPopover
         };
         Content = new Grid { Margin = new Thickness(Room), Children = { shadow, _menu } };
 

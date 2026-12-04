@@ -33,7 +33,7 @@
       <!-- « Filtrer » opens over the grid, nothing below moves (a canvas of no height); a click elsewhere or Escape folds it. -->
       <Canvas Height="0" Panel.ZIndex="1">
        <Grid x:Name="CatalogFilters" Visibility="Collapsed" Canvas.Top="-10" Width="560">
-        <Border Background="{StaticResource Bg}" CornerRadius="{StaticResource RadiusPopover}" Margin="2"><Border.Effect><DropShadowEffect BlurRadius="28" ShadowDepth="7" Direction="270" Opacity="0.6" Color="Black" RenderingBias="Performance"/></Border.Effect></Border>
+        <Border Background="{StaticResource Bg}" CornerRadius="{StaticResource RadiusPopover}" Margin="2" Effect="{StaticResource ShadowPopover}"/>
         <v:Squircle Style="{StaticResource PopoverWindow}" Padding="18,16,18,10">
          <StackPanel>
           <UniformGrid Columns="2" Margin="-7,0,-7,0">
@@ -89,9 +89,7 @@
    </ScrollViewer>
   </v:CoverableGrid>
   <!-- Mini-player backdrop: rounded shape and soft shadow behind the native video surface. -->
-  <Border x:Name="MiniFrame" Grid.RowSpan="2" Panel.ZIndex="29" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Black" CornerRadius="{StaticResource RadiusCard}" IsHitTestVisible="False">
-   <Border.Effect><DropShadowEffect BlurRadius="34" ShadowDepth="10" Direction="270" Opacity="0.62" Color="Black" RenderingBias="Performance"/></Border.Effect>
-  </Border>
+  <Border x:Name="MiniFrame" Grid.RowSpan="2" Panel.ZIndex="29" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Black" CornerRadius="{StaticResource RadiusCard}" IsHitTestVisible="False" Effect="{StaticResource ShadowPopover}"/>
   <Grid x:Name="PlayerShell" Grid.RowSpan="2" Visibility="Collapsed" Background="Black" Panel.ZIndex="30" SizeChanged="Player_SizeChanged" MouseLeftButtonDown="MiniShell_MouseDown" MouseMove="MiniDrag_MouseMove" MouseLeftButtonUp="MiniDrag_MouseUp" LostMouseCapture="MiniDrag_LostCapture">
    <Grid x:Name="VideoContainer" Background="Black"/>
    <!-- A title that cannot play: said in the player, with the way back and another try, as in Mira web (MainWindow.Player). -->

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Mira.Core;
 
 namespace Mira.Desktop.Views;
 
@@ -72,26 +73,17 @@ public sealed class Squircle : Decorator
     }
     private static bool Transparent(Brush brush) => brush.Opacity <= 0 || brush is SolidColorBrush { Color.A: 0 };
 
-    /// <summary>
-    /// The squircle in <paramref name="area"/>: each corner a cubic curve that leaves the side 1.6 radius before the
-    /// corner and leaves it straight, so it reads as a softer, larger rounding than an arc of the same radius. A shape
-    /// rounded to half its height (a capsule) keeps round ends.
-    /// </summary>
+    /// <summary>The squircle in <paramref name="area"/>, traced by Core's <see cref="SquircleShape"/> (the Mac draws the same).</summary>
     public static Geometry Geometry(Rect area, double radius)
     {
-        var half = Math.Min(area.Width, area.Height) / 2; radius = Math.Max(0, radius);
-        if (radius <= 0 || half <= 0) { var plain = new RectangleGeometry(area); plain.Freeze(); return plain; }
-        var reach = Math.Min(radius * 1.6, half);
-        // From Apple-like corners (0.2) to a circle's arc (0.4477) as the shape becomes a capsule.
-        var k = .2 + (.4477 - .2) * Math.Clamp((radius * 1.6 - half) / Math.Max(.001, radius * .6), 0, 1);
-        double l = area.Left, t = area.Top, r = area.Right, b = area.Bottom;
-        var figure = new PathFigure { StartPoint = new Point(l + reach, t), IsClosed = true, IsFilled = true };
-        void Side(double x, double y) => figure.Segments.Add(new LineSegment(new Point(x, y), true));
-        void Corner(Point c1, Point c2, Point end) => figure.Segments.Add(new BezierSegment(c1, c2, end, true));
-        Side(r - reach, t); Corner(new(r - reach * k, t), new(r, t + reach * k), new(r, t + reach));
-        Side(r, b - reach); Corner(new(r, b - reach * k), new(r - reach * k, b), new(r - reach, b));
-        Side(l + reach, b); Corner(new(l + reach * k, b), new(l, b - reach * k), new(l, b - reach));
-        Side(l, t + reach); Corner(new(l, t + reach * k), new(l + reach * k, t), new(l + reach, t));
+        if (SquircleShape.Outline(area.Left, area.Top, area.Width, area.Height, radius) is not { } corners) { var plain = new RectangleGeometry(area); plain.Freeze(); return plain; }
+        static Point At(SquircleShape.Spot spot) => new(spot.X, spot.Y);
+        var figure = new PathFigure { StartPoint = At(corners[3].To), IsClosed = true, IsFilled = true };
+        foreach (var corner in corners)
+        {
+            figure.Segments.Add(new LineSegment(At(corner.From), true));
+            figure.Segments.Add(new BezierSegment(At(corner.Handle1), At(corner.Handle2), At(corner.To), true));
+        }
         var geometry = new PathGeometry { Figures = { figure } }; geometry.Freeze(); return geometry;
     }
 }

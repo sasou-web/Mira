@@ -14,6 +14,10 @@
   <CornerRadius x:Key="RadiusMenu">14</CornerRadius>
   <CornerRadius x:Key="RadiusPopover">16</CornerRadius>
   <CornerRadius x:Key="RadiusSheet">20</CornerRadius>
+  <!-- Two shadows (tests/fixtures/design-tokens.json): a popover's, under what floats over the page (the filters, the tray
+       menu, the mini player), and a pill's, under a badge over a picture. Code: Palette.ShadowPopover, Palette.ShadowPill. -->
+  <DropShadowEffect x:Key="ShadowPopover" BlurRadius="28" ShadowDepth="7" Direction="270" Opacity="0.6" Color="Black" RenderingBias="Performance" po:Freeze="True"/>
+  <DropShadowEffect x:Key="ShadowPill" BlurRadius="8" ShadowDepth="1.5" Direction="270" Opacity="0.45" Color="Black" po:Freeze="True"/>
   <!-- Surfaces, darkest first: the window, panels and rows, fields and lists, raised tiles, buttons, lines. -->
   <SolidColorBrush x:Key="Bg" Color="#000000"/>
   <SolidColorBrush x:Key="Surface" Color="#111111"/>

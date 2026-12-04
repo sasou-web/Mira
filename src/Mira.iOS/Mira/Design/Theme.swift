@@ -9,12 +9,13 @@ enum Palette {
     static let surface = Color(hex: 0x111111)
     static let raised = Color(hex: 0x1C1C1C)
     static let raised2 = Color(hex: 0x242424)
-    static let line = Color(hex: 0x2A2A2A)
+    /// Edges of cards and menus; 3:1 on black with « Increase Contrast » (the fields' edge, FieldEdge on Windows).
+    static let line = Color(hex: 0x2A2A2A, increased: 0x666666)
     // Neutral greys, R = G = B, the values of Windows (ogsas, 2026-10-31: a blue tint shows on an OLED screen).
     static let ink = Color(hex: 0xF5F5F5)
-    static let muted = Color(hex: 0xA3A3A3)
+    static let muted = Color(hex: 0xA3A3A3, increased: 0xE5E5E5)
     /// Small labels and hints: the dimmest text that still reads at 4.5:1 on Mira's surfaces (Faint on Windows).
-    static let faint = Color(hex: 0x8C8C8C)
+    static let faint = Color(hex: 0x8C8C8C, increased: 0xD6D6D6)
     /// Never for text: glyphs and dots only (Dim on Windows).
     static let dim = Color(hex: 0x757575)
     static let accent = Color(hex: 0xF5F5F5)
@@ -41,6 +42,15 @@ enum Radius {
 extension Color {
     init(hex: UInt32) {
         self.init(.sRGB, red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+
+    /// A colour that brightens with « Increase Contrast » (Accessibility, Display & Text Size), as Windows' high
+    /// contrast and the Mac's « Increase contrast » do: secondary text as bright as the rest, edges at 3:1.
+    init(hex: UInt32, increased: UInt32) {
+        self.init(uiColor: UIColor { traits in
+            let value = traits.accessibilityContrast == .high ? increased : hex
+            return UIColor(red: CGFloat(value >> 16 & 0xFF) / 255, green: CGFloat(value >> 8 & 0xFF) / 255, blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+        })
     }
 }
 

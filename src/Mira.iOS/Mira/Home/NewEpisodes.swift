@@ -236,7 +236,7 @@ struct NewEpisodesBanner: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .glassEffect(.regular, in: .rect(cornerRadius: 22))
+                .glassEffect(.regular, in: .rect(cornerRadius: 22, style: .continuous))
                 .padding(.horizontal, 16)
                 .padding(.top, 6)
                 .transition(.arrive(from: .top))

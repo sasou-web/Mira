@@ -1,4 +1,4 @@
-<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="using:Mira.Mac.Views"
              x:Class="Mira.Mac.App" RequestedThemeVariant="Dark" Name="Mira">
   <Application.Resources>
     <!-- The Windows app's cinema palette: true black (OLED), neutral greys, a white accent. -->
@@ -36,6 +36,8 @@
     <SolidColorBrush x:Key="HairlineStrong" Color="#5CFFFFFF"/>
     <!-- A field being typed in: flat, one step lighter, the edge in Text (FieldFocus of Windows). -->
     <SolidColorBrush x:Key="FieldFocus" Color="#F5F5F5"/>
+    <!-- The keyboard's ring (FocusRing of Windows): 2 px, 3 px outside the control, a squircle of RadiusControl. -->
+    <SolidColorBrush x:Key="FocusRing" Color="#F5F5F5"/>
   </Application.Resources>
   <!-- The Mira menu of the menu bar (macOS adds Hide and Quit itself), its headers in Mira's language by App.NameMenu. -->
   <NativeMenu.Menu>
@@ -65,6 +67,11 @@
     <Style Selector="TextBlock.faint"><Setter Property="Foreground" Value="{StaticResource Faint}"/></Style>
     <Style Selector="TextBlock.label"><Setter Property="FontSize" Value="11"/><Setter Property="Foreground" Value="{StaticResource Faint}"/><Setter Property="LetterSpacing" Value="0.6"/></Style>
 
+    <!-- The keyboard's focus, as Windows' KeyboardFocus: a ring of 2 px in FocusRing, 3 px outside the control, squircle
+         corners of RadiusControl. Shown only when the keyboard moved the focus (Avalonia's focus adorner). -->
+    <Style Selector=":is(Button), ComboBox, Slider, ToggleSwitch">
+      <Setter Property="FocusAdorner"><FocusAdornerTemplate><v:Squircle Margin="-3" CornerRadius="{StaticResource RadiusControl}" BorderBrush="{StaticResource FocusRing}" BorderThickness="2" IsHitTestVisible="False"/></FocusAdornerTemplate></Setter>
+    </Style>
     <!-- « Mode canapé » draws its own ring (MainWindow.Couch.cs): Avalonia's focus adorner ignores the pages' zoom and lands elsewhere. -->
     <Style Selector="Window.couch :is(Control)"><Setter Property="FocusAdorner" Value="{x:Null}"/></Style>
     <!-- Buttons: drawn by Mira, with a gentle hover wash in their own ink. -->

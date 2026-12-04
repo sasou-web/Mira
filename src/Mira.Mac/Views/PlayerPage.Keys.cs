@@ -29,7 +29,7 @@ public sealed partial class PlayerPage
     /// </summary>
     private readonly HashSet<Key> _taken = [];
     private readonly TextBlock _seekText = new() { FontSize = 16, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White };
-    private Border? _seekPill;
+    private Squircle? _seekPill;
     private DispatcherTimer? _seekHide;
     private double _seekTotal;
 
@@ -115,7 +115,7 @@ public sealed partial class PlayerPage
         if (_seekPill is null)
         {
             AutomationProperties.SetLiveSetting(_seekText, AutomationLiveSetting.Polite);
-            _seekPill = new Border
+            _seekPill = new Squircle
             {
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(18, 10), CornerRadius = new CornerRadius(20),
                 Background = Ui.Brush("#E0161616"), BorderBrush = Ui.Brush("#30FFFFFF"), BorderThickness = new Thickness(1),

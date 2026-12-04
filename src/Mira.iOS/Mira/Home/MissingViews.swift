@@ -304,8 +304,8 @@ struct MissingSheet: View {
                 }
                 ForEach(0..<3, id: \.self) { i in
                     VStack(alignment: .leading, spacing: 7) {
-                        RoundedRectangle(cornerRadius: 5).fill(Palette.raised2).frame(width: 220 - CGFloat(i) * 30, height: 11)
-                        RoundedRectangle(cornerRadius: 4).fill(Palette.raised2).frame(width: 140, height: 9).opacity(0.7)
+                        RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Palette.raised2).frame(width: 220 - CGFloat(i) * 30, height: 11)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Palette.raised2).frame(width: 140, height: 9).opacity(0.7)
                     }
                     .opacity(1 - Double(i) * 0.25)
                     .accessibilityHidden(true)

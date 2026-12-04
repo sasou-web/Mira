@@ -60,7 +60,7 @@ public sealed partial class BrowsePage : Page
     /// <summary>The title « Random » opened last, never drawn twice in a row (<see cref="RandomTitle.Pick"/>).</summary>
     private string? _randomLast;
     private bool _randomBusy;
-    private readonly Border _filters;
+    private readonly Panel _filters;
     /// <summary>The filters that narrow the list, as chips beside « Trier par » (removed by their ✕), as on Windows.</summary>
     private readonly StackPanel _active = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _filtersCount = new() { FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
@@ -172,12 +172,16 @@ public sealed partial class BrowsePage : Page
         footer.Children.Add(_reset); footer.Children.Add(_filtersCount);
         // « Filtrer » opens over the grid, nothing below moves (a canvas of no height, above the page's next rows);
         // a click elsewhere, Escape or another page folds it. No slide: it is there at once.
-        _filters = new Border
+        // One of the « Écrin » menus, as on Windows: Surface, a Line edge, the popovers' radius and shadow. The shadow is a
+        // plain rounded shape of its own, tucked 2 px under the squircle (Avalonia shadows only a Border's rectangle).
+        _filters = new Panel
         {
-            // One of the « Écrin » menus, as on Windows: Surface, a Line edge, the popovers' radius and shadow.
-            IsVisible = false, Width = 560, Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusPopover,
-            Padding = new Thickness(18, 16, 18, 10), Child = Ui.Column(0, fields, footer),
-            BoxShadow = BoxShadows.Parse("0 7 28 0 #99000000")
+            IsVisible = false, Width = 560,
+            Children =
+            {
+                new Border { Background = Brushes.Black, CornerRadius = Ui.RadiusPopover, Margin = new Thickness(2), BoxShadow = Ui.ShadowPopover, IsHitTestVisible = false },
+                new Squircle { Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusPopover, Padding = new Thickness(18, 16, 18, 10), Child = Ui.Column(0, fields, footer) },
+            }
         };
         Canvas.SetTop(_filters, -10);
         var filtersLayer = new Canvas { Height = 0, ZIndex = 1, Children = { _filters } };
@@ -487,7 +491,7 @@ public sealed partial class BrowsePage : Page
         // the picture showed through at their antialiased edges, a bright line around the corners on the dark side (as on
         // Windows before its one clip). Past the corners, the shade is black on the page's black.
         var shade = new Border { Background = gradient };
-        var picture = new Border { CornerRadius = Ui.RadiusPopover, ClipToBounds = true, Background = Ui.Surface, Child = image };
+        var picture = new Squircle { CornerRadius = Ui.RadiusPopover, ClipToBounds = true, Background = Ui.Surface, Child = image };
         var resume = item.Resumable;
         var actions = Ui.Row(12, Ui.Action(resume ? L("Reprendre", "Resume") : L("Regarder", "Watch"), "play", "primary", () => _ = Shell.PlayAsync(item)),
             Ui.IconButton("info", L("Voir la fiche", "See the title page"), () => Shell.Open(item), "icon", 19));

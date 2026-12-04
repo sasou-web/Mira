@@ -38,7 +38,7 @@ public sealed class ShelfPage : Page
     private readonly TextBlock _heading = new() { FontSize = 24, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _watchOrder = new(), _releaseOrder = new();
     private readonly Segmented _orderChoice;
-    private readonly Border _orderBox;
+    private readonly Squircle _orderBox;
     private readonly Button _done;
     private readonly DockPanel _head = new();
     private readonly CardGrid _grid = new() { MinItemWidth = 168 };
@@ -88,7 +88,7 @@ public sealed class ShelfPage : Page
         _orderChoice = new Segmented(_watchOrder, _releaseOrder);
         _watchOrder.Click += (_, _) => ShowOrder(byRelease: false);
         _releaseOrder.Click += (_, _) => ShowOrder(byRelease: true);
-        _orderBox = new Border { Background = Ui.Brush("#161616"), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), Child = _orderChoice, VerticalAlignment = VerticalAlignment.Center };
+        _orderBox = new Squircle { Background = Ui.Brush("#161616"), CornerRadius = Ui.RadiusCard, Padding = new Thickness(3), Child = _orderChoice, VerticalAlignment = VerticalAlignment.Center };
         _done = Ui.Action(L("Terminé", "Done"), "check", "primary", () => _ = FinishEditingAsync());
         _done.IsVisible = false; _done.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(_orderBox, Dock.Right); DockPanel.SetDock(_done, Dock.Right);
@@ -367,7 +367,7 @@ public sealed class ShelfPage : Page
             text.Children.Add(new TextBlock { Text = CollectionShelf.Number(place), FontSize = 16, FontWeight = FontWeight.Bold, Foreground = Ui.Muted, Width = 40 });
             text.Children.Add(new TextBlock { Text = title.DisplayTitle, FontSize = 16, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock { Text = "   " + CollectionShelf.TitleLine(title), FontSize = 13, Foreground = Ui.Muted });
-            row.Children.Add(new Border { Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusControl, Padding = new Thickness(16, 10, 10, 10), Child = text });
+            row.Children.Add(new Squircle { Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusControl, Padding = new Thickness(16, 10, 10, 10), Child = text });
             _rows.Children.Add(row);
         }
     }

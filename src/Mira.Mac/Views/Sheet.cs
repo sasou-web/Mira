@@ -49,7 +49,7 @@ public sealed class Sheet : Grid
     }
     private void Place(Control content, double width, Thickness padding)
     {
-        var card = new Border
+        var card = new Squircle
         {
             Width = width, Padding = padding, Background = Ui.Sheet, BorderBrush = Ui.Line, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusSheet,
             ClipToBounds = true, Child = content,

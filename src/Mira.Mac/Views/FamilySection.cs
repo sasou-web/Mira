@@ -203,13 +203,13 @@ public sealed partial class FamilySection
     }
 
     /// <summary>The link's QR code, for a phone that films the screen: whole modules, dark on light, as « Mira sur ton iPhone ».</summary>
-    private static Border Qr(string link)
+    private static Squircle Qr(string link)
     {
         var (size, path) = PhoneLink.Qr(link);
         var module = Math.Max(2, Math.Round(132.0 / size));
         var code = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(path), Fill = Ui.Black, Stretch = Stretch.Uniform, Width = module * size, Height = module * size };
         RenderOptions.SetEdgeMode(code, EdgeMode.Aliased);
-        var frame = new Border { Background = Ui.Ink, CornerRadius = Ui.RadiusControl, Padding = new Thickness(10), Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Top, Child = code };
+        var frame = new Squircle { Background = Ui.Ink, CornerRadius = Ui.RadiusControl, Padding = new Thickness(10), Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Top, Child = code };
         Avalonia.Automation.AutomationProperties.SetName(frame, L("QR code du lien du foyer", "Home link QR code"));
         return frame;
     }
@@ -347,7 +347,7 @@ public sealed partial class FamilySection
     private static Control Step(int number, string text)
     {
         var line = new DockPanel { Margin = new Thickness(0, 16, 30, 0) };
-        var badge = new Border
+        var badge = new Squircle
         {
             Width = 22, Height = 22, CornerRadius = Ui.RadiusCard, Background = Ui.LineStrong, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top,
             Child = new TextBlock { Text = number.ToString(Lang.Culture), FontSize = 11, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },

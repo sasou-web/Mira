@@ -14,8 +14,7 @@ public sealed class MediaCard : Button
     /// <summary>A poster's corners: Mira's squircle, rounder than the 5 they were so a poster reads as an object rather than a crop.</summary>
     public const double PosterRadius = 11;
     /// <summary>A soft shadow under the corner badges: they stay legible on a light poster.</summary>
-    private static readonly System.Windows.Media.Effects.DropShadowEffect BadgeShadow = Frozen(new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 8, ShadowDepth = 1.5, Direction = 270, Opacity = .45 });
-    private static T Frozen<T>(T value) where T : Freezable { value.Freeze(); return value; }
+    private static System.Windows.Media.Effects.Effect? BadgeShadow => Palette.ShadowPill;
     public MediaItem Item { get; }
     public string RenderKey { get; }
     public ImageSource? ImageSource => _image.Source;

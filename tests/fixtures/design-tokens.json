@@ -9,6 +9,7 @@
     "trackPill":     { "value": "#363636", "windows": "TrackPill",     "mac": "TrackPill",            "ios": null },
     "switchTrack":   { "value": "#666666", "windows": "SwitchTrack",   "mac": "SwitchTrack",   "ios": null },
     "fieldFocus":    { "value": "#F5F5F5", "windows": "FieldFocus",    "mac": "FieldFocus",    "ios": null },
+    "focusRing":     { "value": "#F5F5F5", "windows": "FocusRing",     "mac": "FocusRing",     "ios": null },
     "fieldEdge":     { "value": "#666666", "windows": "FieldEdge",     "mac": "FieldEdge",     "ios": null },
     "line":          { "value": "#2A2A2A", "windows": "Line",          "mac": "Line",          "ios": "line" },
     "lineStrong":    { "value": "#3F3F3F", "windows": "LineStrong",    "mac": "LineStrong",    "ios": null },
@@ -54,6 +55,11 @@
     "menu": { "value": 14, "windows": "RadiusMenu", "mac": "RadiusMenu", "ios": "menu" },
     "popover": { "value": 16, "windows": "RadiusPopover", "mac": "RadiusPopover", "ios": "popover" },
     "sheet": { "value": 20, "windows": "RadiusSheet", "mac": "RadiusSheet", "ios": "sheet" }
+  },
+  "shadows": {
+    "_about": "Two shadows, falling straight down (point 23): a popover's, under what floats over the page (the filters, the tray menu, the mini player), and a pill's, under a badge over a picture. Windows: DropShadowEffect ShadowPopover and ShadowPill in Cinema.xaml (BlurRadius, ShadowDepth, Opacity); Mac: Ui.ShadowPopover and Ui.ShadowPill (BoxShadows \"0 down blur 0 #AA000000\"). No other shadow in the code but the play-state badge's glow over the video (Core's PlayStateBadge). The iPhone draws none: native glass.",
+    "popover": { "blur": 28, "down": 7, "opacity": 0.6, "windows": "ShadowPopover", "mac": "ShadowPopover" },
+    "pill": { "blur": 8, "down": 1.5, "opacity": 0.45, "windows": "ShadowPill", "mac": "ShadowPill" }
   },
   "motion": {
     "_about": "Milliseconds, and the rise in pixels: the same names in Views/Motion.cs on Windows and the Mac (Quick…) and Design/Motion.swift on the iPhone (quick…, in seconds).",
