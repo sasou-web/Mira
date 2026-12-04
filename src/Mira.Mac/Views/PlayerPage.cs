@@ -253,6 +253,7 @@ public sealed partial class PlayerPage : UserControl
         PointerMoved += (_, _) => ShowControls();
         _videoHost.PointerMoved += (_, e) => { if (_mini) MiniMoved(e); };
         _videoHost.PointerReleased += (_, e) => { if (_mini) MiniReleased(e); };
+        AttachCaptureMenu();
         PointerExited += (_, _) => { if (_mini) ShowMiniControls(false); };
         _initializing = true; _volume.Value = VolumeBoost.Clamp(shell.Settings.Volume); _initializing = false;
         if (_volume.Value > 0) _lastAudible = _volume.Value;

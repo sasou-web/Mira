@@ -77,6 +77,8 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         NSLocalNetworkUsageDescription: Mira connects to your Jellyfin server on your home network.
+        # « Save Image » from the share sheet of a picture captured in the player (add only: Mira never reads Photos).
+        NSPhotoLibraryAddUsageDescription: Mira saves the picture you captured in the player to your photos.
         # « Open in Mira » of a party link's page (mira://party/<code>?server=…), as on Windows and Mac.
         CFBundleURLTypes:
           - CFBundleURLName: app.miracinema.Mira

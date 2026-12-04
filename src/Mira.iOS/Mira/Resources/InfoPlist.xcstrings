@@ -54,6 +54,24 @@
           }
         }
       }
+    },
+    "NSPhotoLibraryAddUsageDescription": {
+      "comment": "Why Mira asks to add to Photos (a picture captured in the player, then Save Image)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mira saves the picture you captured in the player to your photos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mira enregistre dans tes photos l’image capturée dans le lecteur."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

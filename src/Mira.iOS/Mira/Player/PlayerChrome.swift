@@ -261,6 +261,13 @@ private struct MoreMenu: View {
                     Image(systemName: "list.bullet")
                 }
             }
+            // The picture kept (maquette I2, 2026-12-04): as Ctrl+S and ⌘S on Windows and Mac, through the share sheet.
+            Button {
+                model.actions?.capturePicture()
+            } label: {
+                Label("Capture the picture", systemImage: "camera")
+            }
+            .accessibilityIdentifier("player.capture")
             Button {
                 model.actions?.pictureInPicture()
             } label: {

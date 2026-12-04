@@ -10144,6 +10144,26 @@
           }
         }
       }
+    },
+    "Capture the picture": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capturer l’image"
+          }
+        }
+      }
+    },
+    "The picture couldn’t be captured.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’image n’a pas pu être capturée."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
