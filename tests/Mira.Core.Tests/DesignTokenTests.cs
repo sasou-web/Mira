@@ -222,5 +222,34 @@ internal static class DesignTokenTests
             Assert(faults.Count == 0, "Text sizes off the scale: " + string.Join(", ", faults));
             return Task.CompletedTask;
         });
+        await test("Jetons : les marges hors de l’échelle d’espacement ne font que diminuer, sur Windows et le Mac", () =>
+        {
+            var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            using var tokens = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "design-tokens.json")));
+            var spacing = tokens.RootElement.GetProperty("spacing");
+            var allowed = spacing.GetProperty("steps").EnumerateArray().Concat(spacing.GetProperty("hairlines").EnumerateArray()).Select(x => x.GetDouble()).ToHashSet();
+            var separator = Path.DirectorySeparatorChar; var faults = new List<string>(); var invariant = System.Globalization.CultureInfo.InvariantCulture;
+            // A literal margin or padding: XAML's Margin="…"/Padding="…" (not a binding), code's new Thickness(…) and Thickness.Parse("…").
+            var pattern = new Regex("(?:Margin|Padding)=\"([-0-9., ]+)\"|new Thickness\\(([^()]*)\\)|Thickness\\.Parse\\(\"([-0-9., ]+)\"\\)");
+            foreach (var (app, key) in new[] { ("Mira.Desktop", "windows"), ("Mira.Mac", "mac") })
+            {
+                var off = new List<string>();
+                foreach (var file in Directory.EnumerateFiles(Path.Combine(repository, "src", app), "*.*", SearchOption.AllDirectories)
+                    .Where(x => x.EndsWith(".cs", StringComparison.Ordinal) || x.EndsWith("xaml", StringComparison.Ordinal))
+                    .Where(x => !x.Contains(separator + "obj" + separator) && !x.Contains(separator + "bin" + separator) && !x.Contains(separator + "Checks" + separator)))
+                {
+                    var source = File.ReadAllText(file);
+                    foreach (Match match in pattern.Matches(source))
+                        foreach (var part in (match.Groups[1].Success ? match.Groups[1] : match.Groups[2].Success ? match.Groups[2] : match.Groups[3]).Value.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries))
+                            if (double.TryParse(part, System.Globalization.NumberStyles.Float, invariant, out var value) && !allowed.Contains(Math.Abs(value)))
+                                off.Add($"{Path.GetRelativePath(repository, file)}:{source[..match.Index].Count(x => x == '\n') + 1} {part}");
+                }
+                var ceiling = spacing.GetProperty("ceiling").GetProperty(key).GetInt32();
+                Console.WriteLine($"  {key}: {off.Count} margins off the scale (ceiling {ceiling}{(off.Count < ceiling ? $": lower it to {off.Count} in design-tokens.json" : "")})");
+                if (off.Count > ceiling) faults.Add($"{key}: {off.Count} margins off the scale, {ceiling} at most: use 4, 8, 12, 16, 20, 24, 32, 40… (latest: {string.Join(", ", off.TakeLast(5))})");
+            }
+            Assert(faults.Count == 0, string.Join("; ", faults));
+            return Task.CompletedTask;
+        });
     }
 }
