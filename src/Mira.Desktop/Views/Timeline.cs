@@ -19,6 +19,10 @@ public sealed class Timeline : RangeBase
     private static readonly Brush Rest = Frozen(Color.FromArgb(72, 255, 255, 255));
     private static readonly Brush Buffered = Frozen(Color.FromArgb(108, 255, 255, 255));
     private static readonly Brush Ahead = Frozen(Color.FromArgb(150, 255, 255, 255));
+    /// <summary>« Watch now »: the part not downloaded yet, fainter, and the part already here (maquette A + bar of B, 2026-12-04).</summary>
+    private static readonly Brush NotYet = Frozen(Color.FromArgb(41, 255, 255, 255));
+    private static readonly Brush Arrived = Frozen(Color.FromArgb(92, 255, 255, 255));
+    private double? _arrived;
     private static readonly Brush Played = Palette.Get("Accent");
     private static readonly Brush ThumbShadow = Frozen(Color.FromArgb(80, 0, 0, 0));
     /// <summary>Space between two chapter segments, and the line thickness at rest.</summary>
@@ -115,6 +119,13 @@ public sealed class Timeline : RangeBase
         if (!double.IsFinite(seconds) || Math.Abs(seconds - _buffered) < .05) return;
         _buffered = seconds; InvalidateVisual();
     }
+    /// <summary>« Watch now »: how far the file has arrived, in seconds (null: a title that is all here).</summary>
+    public void SetArrived(double? seconds)
+    {
+        if (seconds is { } value && !double.IsFinite(value)) return;
+        if (seconds is null == _arrived is null && Math.Abs((seconds ?? 0) - (_arrived ?? 0)) < .5) return;
+        _arrived = seconds; InvalidateVisual();
+    }
     public void SetChapters(IEnumerable<ChapterMark> chapters)
     {
         _chapters = chapters.Where(c => double.IsFinite(c.Start) && c.Start >= 0).OrderBy(c => c.Start).ToList();
@@ -151,7 +162,7 @@ public sealed class Timeline : RangeBase
     public void Reset()
     {
         SetPreview(null, null);
-        _sample = _buffered = 0; _playing = _dragging = false; _holdUntil = 0; _chapters = []; _passages = [];
+        _sample = _buffered = 0; _arrived = null; _playing = _dragging = false; _holdUntil = 0; _chapters = []; _passages = [];
         SetCurrentValue(ValueProperty, 0d); HideBubble(); InvalidateVisual();
     }
     public static string Label(double seconds)
@@ -251,7 +262,8 @@ public sealed class Timeline : RangeBase
                 var shape = new RectangleGeometry(new Rect(from, top, to - from, thickness), thickness / 2, thickness / 2); shape.Freeze();
                 var piece = new RectangleGeometry(new Rect(left, top, right - left, thickness)); piece.Freeze();
                 dc.PushClip(shape); dc.PushClip(piece);
-                Fill(dc, Rest, left, right, top, thickness);
+                if (_arrived is { } arrived) { Fill(dc, NotYet, left, right, top, thickness); Fill(dc, Arrived, left, Math.Min(right, X(arrived)), top, thickness); }
+                else Fill(dc, Rest, left, right, top, thickness);
                 Fill(dc, Buffered, Math.Max(left, played), Math.Min(right, buffered), top, thickness);
                 Fill(dc, Ahead, Math.Max(left, played), Math.Min(right, ahead), top, thickness);
                 Fill(dc, Played, left, Math.Min(right, played), top, thickness);

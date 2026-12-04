@@ -546,7 +546,7 @@ public partial class MainWindow
                 AutomationProperties.SetName(toggle, open ? said : Closed());
             };
         }
-        panel.Children.Add(ServerReleaseView(searchId, group.Best, best: !ReleaseRanking.Dead(group.Best), more: toggle));
+        panel.Children.Add(ServerReleaseView(searchId, group.Best, best: !ReleaseRanking.Dead(group.Best), more: toggle, watch: WatchButton(searchId, group)));
         if (others is not null) panel.Children.Add(others);
         var card = SlidingText.Zone(new Border { Background = Palette.Get("Surface"), CornerRadius = Palette.Card, Padding = new Thickness(16, 11, 14, 11), Margin = new Thickness(0, 0, 0, 8), Child = panel });
         AutomationProperties.SetName(card, string.Join(" · ", new[] { group.Title, group.Label, RemoteLines.KindLabel(group.Category) }.Where(x => x.Length > 0)));
@@ -557,11 +557,12 @@ public partial class MainWindow
     /// A release on two lines: its quality (« Best pick » beside the best), then its size, sources and site before its full
     /// name cut on one line; « +N » (the title's other versions) and its button at the right end.
     /// </summary>
-    private FrameworkElement ServerReleaseView(string searchId, RankedRelease entry, bool best, Button? more)
+    private FrameworkElement ServerReleaseView(string searchId, RankedRelease entry, bool best, Button? more, Button? watch = null)
     {
         var hit = entry.Hit;
         var grid = new Grid { Margin = new Thickness(0, 5, 0, 0) };
         grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var text = new StackPanel { Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -588,11 +589,28 @@ public partial class MainWindow
         ShowSendState(button, _serverSent.Contains(key), best);
         AutomationProperties.SetName(button, _upgrade is null ? L($"Télécharger {hit.Name}", $"Download {hit.Name}") : L($"Remplacer par {hit.Name}", $"Replace with {hit.Name}"));
         button.Click += async (_, _) => await SendServerHitAsync(searchId, hit, button, best);
-        Grid.SetColumn(button, 2); grid.Children.Add(button);
+        if (watch is not null) { Grid.SetColumn(watch, 2); grid.Children.Add(watch); }
+        Grid.SetColumn(button, 3); grid.Children.Add(button);
         if (best) return grid;
         // The other versions, each under a hairline.
         grid.Margin = new Thickness(0);
         return new Border { BorderBrush = Palette.Get("Line"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 8, 0, 0), Margin = new Thickness(0, 8, 0, 0), Child = grid };
+    }
+
+    /// <summary>
+    /// « Watch now » beside « Download » (maquette A, 2026-12-04): a film or one episode that has versions to try, when Mira
+    /// with qBittorrent on the PC of Jellyfin takes it; never to replace a title, never a pack from a search by name.
+    /// </summary>
+    private Button? WatchButton(string searchId, ReleaseGroup group)
+    {
+        if (_upgrade is not null || group.Pack || !WatchNowAvailable || WatchNow.Candidates(group).Count == 0) return null;
+        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        content.Children.Add(new Icon { Kind = "play", Width = 14, Height = 14, Margin = new Thickness(0, 0, 7, 0), Foreground = Palette.Get("TextBody") });
+        content.Children.Add(new TextBlock { Text = WatchNow.Button, FontSize = 13, FontWeight = FontWeights.SemiBold });
+        var button = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(14, 0, 14, 0), Height = 36, MinWidth = 118, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Background = Palette.Get("Raised"), Content = content };
+        AutomationProperties.SetName(button, $"{WatchNow.Button} : {group.Title} {group.Label}".Trim());
+        button.Click += async (_, _) => await WatchGroupAsync(searchId, group);
+        return button;
     }
 
     private void ShowSendState(Button button, bool sent, bool best)

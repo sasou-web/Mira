@@ -471,7 +471,7 @@ public partial class MainWindow
     }
     private bool TryCommand(params string[] arguments)
     {
-        try { _mpv?.Command(arguments); return _mpv is not null; }
+        try { _mpv?.Command(ClampLiveSeek(arguments)); return _mpv is not null; }
         catch (IOException) { return false; }
     }
     private void MiniPlayer_Click(object sender, RoutedEventArgs e) => SetMiniPlayerSmoothly(!_miniPlayer);

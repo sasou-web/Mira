@@ -264,6 +264,10 @@
    </Popup>
   </Grid>
   <!-- TorLink page. Declared before the title page and the settings, which open above it and return to it. -->
+  <!-- « Watch now »: the curtain while the start of a title arrives (maquette A, 2026-12-04; MainWindow.WatchNow.cs). -->
+  <Grid x:Name="WatchNowOverlay" Grid.RowSpan="2" Panel.ZIndex="31" Visibility="Collapsed" Background="{StaticResource Bg}" KeyboardNavigation.TabNavigation="Cycle" KeyDown="WatchNowOverlay_KeyDown">
+   <StackPanel x:Name="WatchNowPanel" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="640" Margin="24,40,24,24"/>
+  </Grid>
   <Grid x:Name="TorLinkOverlay" Grid.RowSpan="2" Visibility="Collapsed" Background="{StaticResource Bg}" KeyboardNavigation.TabNavigation="Cycle">
    <Grid Margin="112,50,40,22"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <!-- Below ~1150 px of page, one line (TorLinkHead_SizeChanged): no line under the title, the buttons as icons. -->

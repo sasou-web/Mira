@@ -17,7 +17,8 @@ public partial class MainWindow
     /// <summary>The title playing, put first in the recent list and in « Continuer à regarder »; null when nothing plays.</summary>
     private MediaItem? RecentSnapshot()
     {
-        if (_session.Item is not { } item || !_loaded) return null;
+        // A « Watch now » isn't in Jellyfin yet: nothing to remember of it in the lists.
+        if (_session.Item is not { } item || !_loaded || LivePlaying is not null) return null;
         // A later part of a title in several files, hidden from the library: its title in the lists.
         if (_parts is { } parts && parts.Holds(item.Id)) item = parts.Title;
         var at = DateTimeOffset.UtcNow; item.UserData.LastPlayedDate = at;

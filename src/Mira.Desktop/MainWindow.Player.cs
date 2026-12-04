@@ -80,7 +80,7 @@ public partial class MainWindow
                 }
                 item = next ?? throw new IOException(L("Aucun épisode disponible.", "No episodes available."));
             }
-            if (InGroup && groupStart is null)
+            if (InGroup && groupStart is null && LiveLocation(item) is null)
             {
                 if (await AskGroupAsync(item, fromStart, completePrevious, chosen)) return;
                 groupStart = _groupQueue?.StartTicks ?? 0;
@@ -94,7 +94,7 @@ public partial class MainWindow
             var nextPart = _parts is { } playingParts && playingParts.Holds(asked.Id) && asked.Id != playingParts.Title.Id;
             // « Bande-annonce avant le film »: its trailer kept on the server first, the film waiting behind the pill (MainWindow.Trailers.cs).
             MediaItem? film = null;
-            if (!trailerDone && !_demo && groupStart is null && await TrailerBeforeAsync(item, fromStart) is { } trailer) { film = item; item = trailer; }
+            if (!trailerDone && !_demo && groupStart is null && LiveLocation(item) is null && await TrailerBeforeAsync(item, fromStart) is { } trailer) { film = item; item = trailer; }
             // The page darkens while the stream opens: the player comes up behind black, not in one cut.
             if (!_playing && !keepMini && !(_demo && _testMedia is null) && Shade is { } shade)
             {
@@ -105,7 +105,7 @@ public partial class MainWindow
             }
             string location; string? authorization = null; MediaSource? source = null; string session = ""; OfflineCopy? kept = null; ServerStream? stream = null;
             // A finished title starts over instead of resuming on its last seconds; « Depuis le début » too.
-            double StartAt() => groupStart is { } ticks ? ticks / 1e7 : film is not null ? 0 : PlaybackSession.StartAt(item, remember: !_demo && _settings.RememberPosition && !fromStart, back: _settings.ResumeBack);
+            double StartAt() => groupStart is { } ticks ? ticks / 1e7 : film is not null ? 0 : _live is { Item: { } watched } live && watched.Id == item.Id ? live.ResumeAt : PlaybackSession.StartAt(item, remember: !_demo && _settings.RememberPosition && !fromStart, back: _settings.ResumeBack);
             if (_demo)
             {
                 if (_testMedia is null)
@@ -117,6 +117,8 @@ public partial class MainWindow
                 else location = _testMedia;
             }
             // Kept on this PC (« Garder sur ce PC »): its file, with or without Jellyfin; the progress goes as usual.
+            // « Watch now »: the file as it arrives, through the extension (MainWindow.WatchNow.cs).
+            else if (LiveLocation(item) is { } live) { (location, authorization) = live; session = Guid.NewGuid().ToString("N"); }
             else if (KeptCopy(item.Id) is { } copy) { kept = copy; location = copy.VideoPath; source = copy.Source; session = Guid.NewGuid().ToString("N"); }
             else
             {
@@ -152,7 +154,7 @@ public partial class MainWindow
             if (_pip is null) { LibraryShell.Visibility = Visibility.Collapsed; PlayerShell.Visibility = Visibility.Visible; NavigationRail.Visibility = Visibility.Collapsed; }
             // The player's keys must reach Mira, not the TorLink terminal left open underneath.
             if (TorLinkOverlay.IsKeyboardFocusWithin) Focus();
-            NextButton.IsEnabled = !_demo && (_parts?.Title ?? item).Type == "Episode";
+            NextButton.IsEnabled = !_demo && (_parts?.Title ?? item).Type == "Episode" && LiveLocation(item) is null;
             // The episodes around this one follow with the series (LoadServerMarkersAsync).
             _playerEpisodes = []; PreviousButton.IsEnabled = PlayerEpisodesButton.IsEnabled = false;
             if (_videoHost is null)
@@ -174,7 +176,7 @@ public partial class MainWindow
             _mpv.FileLoaded += FileLoaded;
             var generation = ++_playGeneration;
             _mpv.PlaybackRestarted += () => { if (generation == _playGeneration) _started = true; _session.LastReport = DateTimeOffset.MinValue; GroupRestarted(); RevealVideo(); };
-            _ = LoadServerMarkersAsync(item, generation);
+            if (LiveLocation(item) is null) _ = LoadServerMarkersAsync(item, generation);
             _mpv.Ended += eof =>
             {
                 // The stream replaced by its reopening (after sleep, another quality or track): not an end.
@@ -247,7 +249,7 @@ public partial class MainWindow
         // Reopened (after sleep, another quality, the connection back): the same playback goes on for Jellyfin, told at
         // the next tick under its new session.
         _session.LastReport = reopened ? DateTimeOffset.MinValue : DateTimeOffset.Now;
-        if (!_demo && _sync is not null && !reopened) { _session.Reported = true; await _sync.RecordAsync("start", Report()); }
+        if (!_demo && _sync is not null && !reopened && LivePlaying is null) { _session.Reported = true; await _sync.RecordAsync("start", Report()); }
         if (generation != _playGeneration || _mpv is null) return;
         await RememberCurrentPlaybackAsync();
         if (generation != _playGeneration || _mpv is null) return;
@@ -275,7 +277,7 @@ public partial class MainWindow
                 try { _mpv.Command("sub-add", file, "auto", subtitle.Title ?? "", subtitle.Language ?? ""); if (kept.Forced(subtitle)) _forcedFiles.Add(file); } catch (IOException) { }
             }
         // Whether « Chercher des sous-titres… » shows, known before the menu opens.
-        _ = ShowSubtitleSearchAsync();
+        if (LivePlaying is null) _ = ShowSubtitleSearchAsync();
         // The start tracks are chosen among all of them: mpv never picks one added later.
         if (fetched.Count > 0) { await Task.WhenAll(fetched); if (generation != _playGeneration || _mpv is null) return; }
         await ChooseStartTracksAsync(reopened, generation);
@@ -341,6 +343,9 @@ public partial class MainWindow
             // Closed from here on (the report of the end, the next episode looked for): the player stays closed.
             var left = _playerLeft;
             if (interrupted) { _loaded = false; _session.Failure = null; SeekBar.IsEnabled = false; SetPlayerLoading(true); return; }
+            // « Watch now » cut before its end (a piece waited for too long): opened again at the same minute (FollowLiveAsync).
+            if (LiveCut(eof)) { SetPlayerLoading(true); return; }
+            var wasLive = LivePlaying is not null;
             // A stream from Jellyfin that stopped before the end of its title: the connection, as on Mira web.
             if (StreamCut()) { _ = RecoverStreamAsync(generation); return; }
             // An end of file before mpv ever played it (black, at 0:00): the file could not play, never its end. Taken for
@@ -362,7 +367,7 @@ public partial class MainWindow
             if (film is not null && (eof || error is not null) && !last) { await FilmAfterTrailerAsync(film, keepMini); return; }
             // The last part of an episode in several files: the episode after its title.
             var title = previous is not null && _parts is { } parts && parts.Holds(previous.Id) ? parts.Title : previous;
-            if (eof && _settings.AutoNext && !last && !_demo && !stay && title?.Type == "Episode")
+            if (eof && _settings.AutoNext && !last && !_demo && !stay && !wasLive && title?.Type == "Episode")
             {
                 var next = following ?? await GetNextAsync(title);
                 if (stoppedGeneration != _playGeneration || _playing || left != _playerLeft) return;
@@ -370,7 +375,7 @@ public partial class MainWindow
                 if (next is not null && AsksStillWatching()) { ShowStillWatching(next, keepMini); return; }
                 if (next is not null) { _nextByItself = true; await PlayAsync(next, keepMini, since: left); return; }
             }
-            if (error is not null) { PlaybackFailed(error, previous, keepMini, RetryText, previous is null ? null : () => PlayAsync(previous, keepMini)); return; }
+            if (error is not null) { PlaybackFailed(error, previous, keepMini, RetryText, previous is null || wasLive ? null : () => PlayAsync(previous, keepMini)); return; }
             ReturnToLibrary();
             if (!_demo) await RefreshAsync(quiet: true);
             else RenderAfterUserDataChange();
@@ -448,7 +453,7 @@ public partial class MainWindow
     }
     private async Task StopPlaybackAsync(bool completed = false)
     {
-        var hadPlayback = _loaded;
+        var hadPlayback = _loaded; var live = LivePlaying;
         // Stopped before its first picture: no picture will lift the sheet.
         if (_videoWaits) { _videoWaits = false; _videoHost?.Conceal(false); _ = Shade?.LiftAsync(LiftMs); }
         ++_playGeneration; ClosePlayerPopups(); _playerTimer.Stop(); SeekBar.IsEnabled = false; SetPlayerLoading(false);
@@ -472,6 +477,7 @@ public partial class MainWindow
         }
         // Whatever failed above, the engine is released: it would otherwise play on behind the library.
         finally { _loaded = false; if (_mpv is { } engine) { _settings.Volume = engine.Level; _mpv = null; _engineReleased = ReleaseEngineAsync(engine, _releaseWhen); } }
+        if (live is not null) LiveClosed(live, completed);
         if (hadPlayback && !_closing) using (FrameProbe.Time("RenderAfterUserDataChange")) RenderAfterUserDataChange();
     }
     private static async Task ReleaseEngineAsync(MpvEngine engine, Task when)
@@ -722,7 +728,7 @@ public partial class MainWindow
             Attempt(() => { _windows?.Dispose(); _windows = null; });
             Attempt(() => { UpdateHeroClock(); ClosePreview(); SmoothScroll.Cancel(LibraryScroll); SmoothScroll.Cancel(DetailScroll); SmoothScroll.Cancel(SettingsScroll); SmoothScroll.Cancel(ResumeScroll); });
             _fallbackRefresh.Stop(); _searchTimer.Stop(); _externalRefresh.Stop(); FrameProbe.Flush();
-            await AttemptAsync(() => StopPlaybackAsync()); await AttemptAsync(CloseDiscordAsync); await AttemptAsync(() => _engineReleased); await AttemptAsync(StopTorLinkAsync); await AttemptAsync(() => EndGuestSessionAsync().WaitAsync(TimeSpan.FromSeconds(3))); Attempt(() => _profile.SaveSettings(_settings)); await AttemptAsync(DisconnectServicesAsync);
+            await AttemptAsync(() => StopPlaybackAsync()); Attempt(ResumeMadeWay); await AttemptAsync(CloseDiscordAsync); await AttemptAsync(() => _engineReleased); await AttemptAsync(StopTorLinkAsync); await AttemptAsync(() => EndGuestSessionAsync().WaitAsync(TimeSpan.FromSeconds(3))); Attempt(() => _profile.SaveSettings(_settings)); await AttemptAsync(DisconnectServicesAsync);
             // After the last reports to Jellyfin, which may go through it; before an update replaces its file.
             await AttemptAsync(StopTailnetAsync);
             Attempt(() => _videoHost?.Dispose()); await AttemptAsync(ApplyUpdateAtCloseAsync);
