@@ -42,6 +42,8 @@
     <Compile Include="../Mira.Core/TorLink/ReleaseName.cs" Link="Core/ReleaseName.cs" />
     <Compile Include="../Mira.Core/TorLink/ReleaseRanking.cs" Link="Core/ReleaseRanking.cs" />
     <Compile Include="../Mira.Core/TorLink/WatchNow.cs" Link="Core/WatchNow.cs" />
+    <!-- « Discover »: what the apps may ask TMDB through the extension (DiscoverController). -->
+    <Compile Include="../Mira.Core/Discover/TmdbPaths.cs" Link="Core/TmdbPaths.cs" />
     <!-- The episode order of each series (TvdbOrders): the rule shared with its tests. -->
     <Compile Include="../Mira.Core/TvdbOrder.cs" Link="Core/TvdbOrder.cs" />
   </ItemGroup>

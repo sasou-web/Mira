@@ -139,6 +139,12 @@ public static class Privacy
             L("Quand Jellyfin analyse ta bibliothèque, et quand tu corriges un titre.", "When Jellyfin scans your library, and when you fix a title."),
             L("Les noms et les années de tes titres, depuis ton serveur.", "Your titles’ names and years, from your server."),
             L("Dans le tableau de bord de Jellyfin, Bibliothèques.", "In Jellyfin’s dashboard, Libraries."), PrivacyControl.None, true, ["TMDb"]));
+        list.Add(new("discover", L("Découvrir", "Discover"),
+            L("TMDB (api.themoviedb.org, image.tmdb.org), par l’extension Mira de Jellyfin, avec la clé de Mira.", "TMDB (api.themoviedb.org, image.tmdb.org), through Jellyfin’s Mira extension, with Mira’s key."),
+            L("Quand tu ouvres Découvrir ou la page d’un film que tu n’as pas ; chaque réponse est gardée 12 heures par le serveur.", "When you open Discover or the page of a film you don’t have; the server keeps each answer 12 hours."),
+            L("Les identifiants TMDB des réalisateurs, acteurs et sagas de tes films, le genre que tu regardes le plus, ta langue, et l’adresse IP du PC de Jellyfin. Ni ton compte, ni tes fichiers, ni ce que tu as vu ; cet appareil ne contacte jamais TMDB.",
+                "The TMDB ids of your films’ directors, actors and sagas, the genre you watch most, your language, and the Jellyfin PC’s IP address. Neither your account, nor your files, nor what you watched; this device never contacts TMDB."),
+            L("Ne pas ouvrir Découvrir.", "Don’t open Discover."), PrivacyControl.None, true, ["api.themoviedb.org"]));
         list.Add(new("subtitles", L("Sous-titres automatiques", "Automatic subtitles"),
             L("OpenSubtitles et SubDL, par l’extension Mira de Jellyfin.", "OpenSubtitles and SubDL, through Jellyfin’s Mira extension."),
             L("Seulement une fois activés, quand un titre arrive ou quand tu cherches.", "Only once turned on, when a title arrives or when you search."),
