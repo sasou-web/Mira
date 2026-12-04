@@ -1,0 +1,229 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+
+namespace Mira.Core.Discover;
+
+/// <summary>
+/// A film the library does not have, as TMDB describes it (through Mira's extension: <see cref="TmdbPaths"/>).
+/// <paramref name="Poster"/> and <paramref name="Backdrop"/>: TMDB's file names (« /abc.jpg »), to ask at a width
+/// (<see cref="TmdbPaths.Picture"/>). <paramref name="Popularity"/>: TMDB's, to order; <paramref name="Votes"/>: how many
+/// rated it (a title nobody rated is left out of « More from »).
+/// </summary>
+public sealed record DiscoverTitle(int Id, string Name, string? OriginalName, DateOnly? Release, string? Overview, string? Poster, string? Backdrop,
+    double Rating, int Votes, double Popularity, IReadOnlyList<int> Genres, string? Language)
+{
+    public int? Year => Release?.Year;
+    /// <summary>Not out yet (or with no date): « Remind me », never « Get ».</summary>
+    public bool Coming(DateOnly today) => Release is not { } date || date > today;
+}
+
+/// <summary>What a film's page adds: its length, its genres by name, who directed it, its trailer on YouTube, its IMDb id.</summary>
+public sealed record DiscoverDetail(DiscoverTitle Title, int? Runtime, IReadOnlyList<string> GenreNames, IReadOnlyList<string> Directors, string? Trailer, string? Imdb,
+    string? Tagline, string? Certification);
+
+/// <summary>Why a row is there: films of a person the library has several of, the rest of a saga, a genre it likes, what comes out.</summary>
+public enum DiscoverReason { Person, Collection, Genre, Coming }
+
+/// <summary>A row of the page: its title, the line that says why (« You have 6 of their films »), its films.</summary>
+public sealed record DiscoverRow(DiscoverReason Reason, string Key, string Title, string Why, IReadOnlyList<DiscoverTitle> Titles);
+
+/// <summary>A person the library has several films of (director, or an actor in the first billing): Jellyfin's id, TMDB's, how many.</summary>
+public sealed record DiscoverPerson(string Name, string? JellyfinId, int? TmdbId, int Owned, bool Director);
+
+/// <summary>A saga TMDB knows, from the « TmdbCollection » id Jellyfin keeps on its films; how many the library has.</summary>
+public sealed record DiscoverSaga(int TmdbId, int Owned, string? Name);
+
+/// <summary>
+/// « Discover » (maquette A « La vitrine », chosen by ogsas on 2026-12-04): what to ask TMDB from what the library has,
+/// how to read its answers, which films to show and in which rows. Films only: a series is never offered (a whole series
+/// is not one download, and its seasons come from « Get season » on its own page).
+/// </summary>
+public static class Discovery
+{
+    /// <summary>Films per row, at most; rows of people, at most; a person counts from this many films in the library.</summary>
+    public const int RowSize = 20, MaxPeople = 4, PersonFrom = 2;
+    /// <summary>A person's film rated by fewer than this many is left out (shorts, music videos, early films nobody saw).</summary>
+    public const int MinVotes = 50;
+
+    /// <summary>The fields Discover reads from the library's films.</summary>
+    public const string Fields = "ProviderIds,People,Genres";
+
+    // TMDB's genres of films, by the names Jellyfin gives them (English and French, as TMDB names them in each language).
+    private static readonly Dictionary<string, int> GenreIds = new(StringComparer.Ordinal)
+    {
+        ["action"] = 28, ["adventure"] = 12, ["aventure"] = 12, ["animation"] = 16, ["comedy"] = 35, ["comedie"] = 35, ["crime"] = 80,
+        ["documentary"] = 99, ["documentaire"] = 99, ["drama"] = 18, ["drame"] = 18, ["family"] = 10751, ["familial"] = 10751,
+        ["fantasy"] = 14, ["fantastique"] = 14, ["history"] = 36, ["histoire"] = 36, ["horror"] = 27, ["horreur"] = 27, ["music"] = 10402,
+        ["musique"] = 10402, ["mystery"] = 9648, ["mystere"] = 9648, ["romance"] = 10749, ["science fiction"] = 878, ["science-fiction"] = 878,
+        ["thriller"] = 53, ["war"] = 10752, ["guerre"] = 10752, ["western"] = 37,
+    };
+
+    /// <summary>TMDB's language for the account's: its texts and titles in French or English.</summary>
+    public static string Language => Lang.IsFrench ? "fr-FR" : "en-US";
+
+    /// <summary>A film's TMDB id as Jellyfin keeps it, null when it has none.</summary>
+    public static int? TmdbId(MediaItem item, string key = "Tmdb") =>
+        item.ProviderIds?.FirstOrDefault(x => string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase)).Value is { } id
+        && int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n > 0 ? n : null;
+
+    /// <summary>The TMDB ids of the films the library has: never offered.</summary>
+    public static HashSet<int> Owned(IEnumerable<MediaItem> films) => films.Select(x => TmdbId(x)).OfType<int>().ToHashSet();
+
+    /// <summary>
+    /// The people the library has at least <see cref="PersonFrom"/> films of, the most first (<see cref="MaxPeople"/>):
+    /// directors, then actors billed among a film's first three. A person on a film twice (director and actor) counts once.
+    /// </summary>
+    public static List<DiscoverPerson> People(IEnumerable<MediaItem> films)
+    {
+        var count = new Dictionary<string, (string Name, string? Id, HashSet<string> Films, bool Director)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var film in films)
+        {
+            var credited = film.People.Where(x => string.Equals(x.Type, "Director", StringComparison.OrdinalIgnoreCase)).Select(x => (Person: x, Director: true))
+                .Concat(film.People.Where(x => string.Equals(x.Type, "Actor", StringComparison.OrdinalIgnoreCase)).Take(3).Select(x => (Person: x, Director: false)));
+            foreach (var (person, director) in credited)
+            {
+                if (string.IsNullOrWhiteSpace(person.Name)) continue;
+                var key = person.Id is { Length: > 0 } id ? id : person.Name;
+                if (!count.TryGetValue(key, out var seen)) count[key] = seen = (person.Name, person.Id, [], director);
+                seen.Films.Add(film.Id);
+                if (director && !seen.Director) count[key] = seen with { Director = true };
+            }
+        }
+        return count.Values.Where(x => x.Films.Count >= PersonFrom)
+            .OrderByDescending(x => x.Films.Count).ThenByDescending(x => x.Director).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(MaxPeople).Select(x => new DiscoverPerson(x.Name, x.Id, null, x.Films.Count, x.Director)).ToList();
+    }
+
+    /// <summary>The sagas the library has films of (Jellyfin's « TmdbCollection »), the most first.</summary>
+    public static List<DiscoverSaga> Sagas(IEnumerable<MediaItem> films) =>
+        films.Select(x => TmdbId(x, "TmdbCollection")).OfType<int>().GroupBy(x => x)
+            .Select(g => new DiscoverSaga(g.Key, g.Count(), null)).OrderByDescending(x => x.Owned).ThenBy(x => x.TmdbId).ToList();
+
+    /// <summary>The genre of most of the library's films, as TMDB numbers it; null when none is known.</summary>
+    public static (string Name, int Id)? TopGenre(IEnumerable<MediaItem> films) =>
+        films.SelectMany(x => x.Genres.Distinct(StringComparer.OrdinalIgnoreCase)).Select(x => (Name: x, Id: GenreId(x))).Where(x => x.Id is not null)
+            .GroupBy(x => x.Id).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => ((string, int)?)(g.First().Name, g.Key!.Value)).FirstOrDefault();
+
+    /// <summary>TMDB's number of a genre named by Jellyfin (« Science Fiction », « Comédie »); null when unknown.</summary>
+    public static int? GenreId(string name) => GenreIds.TryGetValue(Plain(name), out var id) ? id : null;
+
+    private static string Plain(string text)
+    {
+        var plain = new StringBuilder();
+        foreach (var c in text.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD))
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) plain.Append(c);
+        return plain.ToString();
+    }
+
+    // ——— Reading TMDB's answers ———
+
+    /// <summary>A film of a list, of a saga's parts or of a person's credits; null when it is not one Mira can show (no title, adult, a series).</summary>
+    public static DiscoverTitle? Title(JsonElement x)
+    {
+        if (x.ValueKind != JsonValueKind.Object || Int(x, "id") is not { } id || id <= 0) return null;
+        if (x.TryGetProperty("adult", out var adult) && adult.ValueKind == JsonValueKind.True) return null;
+        if (x.TryGetProperty("media_type", out var type) && type.GetString() is { } kind && kind != "movie") return null;
+        if (Text(x, "title") is not { } name) return null;
+        var genres = x.TryGetProperty("genre_ids", out var ids) && ids.ValueKind == JsonValueKind.Array
+            ? ids.EnumerateArray().Where(g => g.ValueKind == JsonValueKind.Number && g.TryGetInt32(out _)).Select(g => g.GetInt32()).ToList()
+            : x.TryGetProperty("genres", out var named) && named.ValueKind == JsonValueKind.Array
+                ? named.EnumerateArray().Select(g => g.ValueKind == JsonValueKind.Object ? Int(g, "id") : null).OfType<int>().ToList() : [];
+        return new DiscoverTitle(id, name, Text(x, "original_title") is { } original && original != name ? original : null, Date(x, "release_date"), Text(x, "overview"),
+            Text(x, "poster_path"), Text(x, "backdrop_path"), Number(x, "vote_average") ?? 0, Int(x, "vote_count") ?? 0, Number(x, "popularity") ?? 0, genres,
+            Text(x, "original_language"));
+    }
+
+    /// <summary>The films of a list (« results »), of a saga (« parts ») or of a person (« cast » and « crew », once each).</summary>
+    public static List<DiscoverTitle> Titles(JsonElement answer, string list = "results")
+    {
+        if (answer.ValueKind != JsonValueKind.Object || !answer.TryGetProperty(list, out var items) || items.ValueKind != JsonValueKind.Array) return [];
+        return items.EnumerateArray().Select(Title).OfType<DiscoverTitle>().DistinctBy(x => x.Id).ToList();
+    }
+
+    /// <summary>A person's films (TMDB's movie_credits): those they directed, and those they played in among the first billed.</summary>
+    public static List<DiscoverTitle> Credits(JsonElement answer, bool director)
+    {
+        var films = new List<DiscoverTitle>();
+        if (answer.ValueKind != JsonValueKind.Object) return films;
+        if (director && answer.TryGetProperty("crew", out var crew) && crew.ValueKind == JsonValueKind.Array)
+            films.AddRange(crew.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object && Text(x, "job") == "Director").Select(Title).OfType<DiscoverTitle>());
+        if (answer.TryGetProperty("cast", out var cast) && cast.ValueKind == JsonValueKind.Array)
+            films.AddRange(cast.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object && (director ? false : Int(x, "order") is < 6)).Select(Title).OfType<DiscoverTitle>());
+        return films.DistinctBy(x => x.Id).ToList();
+    }
+
+    /// <summary>A film's page (movie/{id} with « videos,release_dates »): its trailer on YouTube, its rating in the country asked.</summary>
+    public static DiscoverDetail? Detail(JsonElement answer, string region)
+    {
+        if (Title(answer) is not { } title) return null;
+        var genres = answer.TryGetProperty("genres", out var g) && g.ValueKind == JsonValueKind.Array
+            ? g.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.Object ? Text(x, "name") : null).OfType<string>().ToList() : [];
+        string? trailer = null;
+        if (answer.TryGetProperty("videos", out var videos) && videos.ValueKind == JsonValueKind.Object && videos.TryGetProperty("results", out var list) && list.ValueKind == JsonValueKind.Array)
+            trailer = list.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object && Text(x, "site") == "YouTube" && Text(x, "type") == "Trailer" && YouTubeKey(Text(x, "key")))
+                .OrderByDescending(x => x.TryGetProperty("official", out var o) && o.ValueKind == JsonValueKind.True).Select(x => Text(x, "key")).FirstOrDefault();
+        string? rating = null;
+        if (answer.TryGetProperty("release_dates", out var dates) && dates.ValueKind == JsonValueKind.Object && dates.TryGetProperty("results", out var countries) && countries.ValueKind == JsonValueKind.Array)
+            rating = countries.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object && Text(x, "iso_3166_1") == region && x.TryGetProperty("release_dates", out var r) && r.ValueKind == JsonValueKind.Array)
+                .SelectMany(x => x.GetProperty("release_dates").EnumerateArray()).Select(x => x.ValueKind == JsonValueKind.Object ? Text(x, "certification") : null).FirstOrDefault(x => x is { Length: > 0 and <= 8 });
+        var imdb = Text(answer, "imdb_id") is { } i && i.StartsWith("tt", StringComparison.Ordinal) && i.Length <= 12 && i[2..].All(char.IsAsciiDigit) ? i : null;
+        return new DiscoverDetail(title, Int(answer, "runtime") is > 0 and var minutes ? minutes : null, genres, [], trailer, imdb, Text(answer, "tagline"), rating);
+    }
+
+    /// <summary>A saga's name (collection/{id}).</summary>
+    public static string? SagaName(JsonElement answer) => answer.ValueKind == JsonValueKind.Object ? Text(answer, "name") : null;
+
+    /// <summary>A person's TMDB id from Jellyfin's record of them.</summary>
+    public static int? PersonTmdb(MediaItem person) => TmdbId(person);
+
+    private static bool YouTubeKey(string? key) => key is { Length: >= 6 and <= 20 } && key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+    private static string? Text(JsonElement x, string name) => x.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { } s && s.Trim().Length > 0 ? s.Trim() : null;
+    private static int? Int(JsonElement x, string name) => x.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) ? n : null;
+    private static double? Number(JsonElement x, string name) => x.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var n) && double.IsFinite(n) ? n : null;
+    private static DateOnly? Date(JsonElement x, string name) =>
+        Text(x, name) is { } s && DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+
+    // ——— The rows ———
+
+    /// <summary>
+    /// A row's films: those the library does not have, each once on the page (<paramref name="shown"/>, filled as rows are
+    /// made), out ones before those to come for a person's or a genre's, the saga in its own order (by date), at most
+    /// <see cref="RowSize"/>. A person's: rated by <see cref="MinVotes"/> people or more, the most known first.
+    /// </summary>
+    public static List<DiscoverTitle> Keep(IEnumerable<DiscoverTitle> titles, ISet<int> owned, ISet<int> shown, DiscoverReason reason, DateOnly today)
+    {
+        var left = titles.Where(x => !owned.Contains(x.Id) && !shown.Contains(x.Id) && x.Poster is not null);
+        left = reason switch
+        {
+            DiscoverReason.Collection => left.OrderBy(x => x.Release ?? DateOnly.MaxValue).ThenBy(x => x.Id),
+            DiscoverReason.Person => left.Where(x => x.Votes >= MinVotes || x.Coming(today)).OrderBy(x => x.Coming(today)).ThenByDescending(x => x.Votes).ThenBy(x => x.Id),
+            DiscoverReason.Coming => left.Where(x => x.Coming(today)).OrderBy(x => x.Release ?? DateOnly.MaxValue).ThenBy(x => x.Id),
+            _ => left.Where(x => !x.Coming(today)).OrderByDescending(x => x.Popularity).ThenBy(x => x.Id),
+        };
+        var kept = left.Take(RowSize).ToList();
+        foreach (var x in kept) shown.Add(x.Id);
+        return kept;
+    }
+
+    /// <summary>The film at the top of the page: the first of the first row that is out and has a backdrop; null when none.</summary>
+    public static DiscoverTitle? Hero(IEnumerable<DiscoverRow> rows, DateOnly today) =>
+        rows.SelectMany(x => x.Titles).FirstOrDefault(x => x.Backdrop is not null && !x.Coming(today));
+
+    // ——— Texts ———
+    public static string PersonRow(string name) => L($"Plus de {name}", $"More from {name}");
+    public static string PersonWhy(int owned, bool director) => director
+        ? L($"Tu as {owned} de ses films", $"You have {owned} of their films")
+        : L($"Dans {owned} de tes films", $"In {owned} of your films");
+    public static string SagaRow(string name) => L($"Pour compléter : {name}", $"Complete: {name}");
+    public static string SagaWhy(int owned) => L($"Tu en as {owned}", $"You have {owned}");
+    public static string GenreRow(string genre) => L($"Populaire en {genre}", $"Popular in {genre}");
+    public static string GenreWhy => L("Le genre que tu regardes le plus", "Your most watched genre");
+    public static string ComingRow => L("Bientôt au cinéma", "Coming soon");
+    public static string ComingWhy => L("Les prochains mois", "The next few months");
+    public static string NotOwned => L("PAS DANS TA BIBLIOTHÈQUE", "NOT IN YOUR LIBRARY");
+    public static string Attribution => L("Titres et affiches de TMDB, demandés par ton serveur Jellyfin. Ce produit utilise l’API de TMDB sans être approuvé ni certifié par TMDB.",
+        "Titles and posters from TMDB, fetched by your Jellyfin server. This product uses the TMDB API but is not endorsed or certified by TMDB.");
+    public static string Coming(DiscoverTitle title) => title.Release is { } date ? L($"Sortie le {Lang.Date(date.ToDateTime(TimeOnly.MinValue))}", $"Out {Lang.Date(date.ToDateTime(TimeOnly.MinValue))}") : L("Date à venir", "Date to come");
+    public static string Line(DiscoverTitle title, DateOnly today) => title.Coming(today) ? Coming(title) : title.Year?.ToString(CultureInfo.InvariantCulture) ?? "";
+}

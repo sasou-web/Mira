@@ -1,0 +1,78 @@
+{
+  "_": "« Discover »: what the apps may ask TMDB through the extension (TmdbPaths), how TMDB's answers are read and which films a row keeps (Discovery). Shared by Mira.Core.Tests and the iPhone's tests.",
+  "today": "2026-12-04",
+  "paths": [
+    { "path": "/3/person/1032/movie_credits", "query": { "language": "en-US" }, "sent": "/3/person/1032/movie_credits?language=en-US" },
+    { "path": "/3/collection/86311", "query": { "language": "fr-FR" }, "sent": "/3/collection/86311?language=fr-FR" },
+    { "path": "/3/movie/129", "query": { "language": "en-US", "append_to_response": "videos,release_dates" }, "sent": "/3/movie/129?append_to_response=videos%2Crelease_dates&language=en-US" },
+    { "path": "/3/discover/movie", "query": { "with_genres": "16", "sort_by": "popularity.desc", "vote_count.gte": "200", "language": "en-US" }, "sent": "/3/discover/movie?include_adult=false&language=en-US&sort_by=popularity.desc&vote_count.gte=200&with_genres=16" },
+    { "path": "/3/movie/upcoming", "query": { "region": "FR", "language": "fr-FR", "page": "2" }, "sent": "/3/movie/upcoming?language=fr-FR&page=2&region=FR" },
+    { "path": "/3/trending/movie/week", "query": {}, "sent": "/3/trending/movie/week" },
+    { "path": "/3/account", "query": {}, "sent": null },
+    { "path": "/3/person/1032/images", "query": {}, "sent": null },
+    { "path": "/3/movie/129/../account", "query": {}, "sent": null },
+    { "path": "/3/search/movie", "query": { "query": "dune" }, "sent": null },
+    { "path": "/3/movie/129", "query": { "api_key": "x" }, "sent": null },
+    { "path": "/3/movie/129", "query": { "language": "en-US&api_key=x" }, "sent": null },
+    { "path": "/3/discover/movie", "query": { "include_adult": "true" }, "sent": null },
+    { "path": "/3/discover/movie", "query": { "page": "11" }, "sent": null },
+    { "path": "/3/discover/movie", "query": { "with_genres": "16;drop" }, "sent": null },
+    { "path": "/3/movie/129", "query": { "append_to_response": "credits" }, "sent": null },
+    { "path": "https://api.themoviedb.org/3/movie/129", "query": {}, "sent": null }
+  ],
+  "images": [
+    { "path": "/t/p/w342/39wmItIWsg5sZMyRUHLkWBcuVCM.jpg", "ok": true },
+    { "path": "/t/p/w1280/bSXfU4dwZyBA1vMmXvejdRXBvuF.jpg", "ok": true },
+    { "path": "/t/p/original/39wmItIWsg5sZMyRUHLkWBcuVCM.jpg", "ok": false },
+    { "path": "/t/p/w342/../../3/account.jpg", "ok": false },
+    { "path": "/t/p/w342/abc.gif", "ok": false },
+    { "path": "//evil.example/t/p/w342/a.jpg", "ok": false }
+  ],
+  "credits": {
+    "cast": [
+      { "id": 900, "title": "Voice cameo", "order": 14, "poster_path": "/a.jpg", "vote_count": 900, "release_date": "2010-01-01" }
+    ],
+    "crew": [
+      { "id": 129, "title": "Spirited Away", "original_title": "千と千尋の神隠し", "job": "Director", "release_date": "2001-07-20", "poster_path": "/sa.jpg", "backdrop_path": "/sab.jpg", "vote_count": 17000, "vote_average": 8.5, "popularity": 90, "genre_ids": [16, 10751, 14] },
+      { "id": 129, "title": "Spirited Away", "job": "Screenplay", "release_date": "2001-07-20", "poster_path": "/sa.jpg", "vote_count": 17000 },
+      { "id": 128, "title": "Princess Mononoke", "job": "Director", "release_date": "1997-07-12", "poster_path": "/pm.jpg", "vote_count": 8000 },
+      { "id": 508883, "title": "The Boy and the Heron", "job": "Director", "release_date": "2023-07-14", "poster_path": "/bh.jpg", "backdrop_path": "/bhb.jpg", "vote_count": 2500 },
+      { "id": 77, "title": "A short nobody rated", "job": "Director", "release_date": "2006-01-03", "poster_path": "/s.jpg", "vote_count": 12 },
+      { "id": 78, "title": "No poster", "job": "Director", "release_date": "2008-07-19", "vote_count": 5000 },
+      { "id": 79, "title": "Next one", "job": "Director", "release_date": "2028-07-01", "poster_path": "/n.jpg", "vote_count": 0 },
+      { "id": 80, "title": "Produced only", "job": "Producer", "release_date": "1999-01-01", "poster_path": "/p.jpg", "vote_count": 3000 },
+      { "id": 81, "title": "Adult", "job": "Director", "adult": true, "poster_path": "/x.jpg", "vote_count": 3000 }
+    ]
+  },
+  "creditsKept": [129, 508883, 79],
+  "collection": {
+    "id": 86311, "name": "Spider-Verse Collection",
+    "parts": [
+      { "id": 914, "title": "Spider-Man: Beyond the Spider-Verse", "release_date": "", "poster_path": "/bt.jpg" },
+      { "id": 569094, "title": "Spider-Man: Across the Spider-Verse", "release_date": "2023-05-31", "poster_path": "/ac.jpg" },
+      { "id": 324857, "title": "Spider-Man: Into the Spider-Verse", "release_date": "2018-12-06", "poster_path": "/in.jpg" }
+    ]
+  },
+  "collectionOwned": [324857],
+  "collectionKept": [569094, 914],
+  "detail": {
+    "id": 129, "title": "Spirited Away", "release_date": "2001-07-20", "runtime": 125, "imdb_id": "tt0245429", "tagline": "Nothing that happens is ever forgotten.",
+    "poster_path": "/sa.jpg", "backdrop_path": "/sab.jpg", "vote_average": 8.5, "vote_count": 17000,
+    "genres": [{ "id": 16, "name": "Animation" }, { "id": 10751, "name": "Family" }],
+    "videos": { "results": [
+      { "site": "Vimeo", "type": "Trailer", "key": "123456" },
+      { "site": "YouTube", "type": "Teaser", "key": "teaserKey1" },
+      { "site": "YouTube", "type": "Trailer", "key": "unofficial1", "official": false },
+      { "site": "YouTube", "type": "Trailer", "key": "ByXuk9QqQkk", "official": true }
+    ] },
+    "release_dates": { "results": [
+      { "iso_3166_1": "FR", "release_dates": [{ "certification": "U" }] },
+      { "iso_3166_1": "US", "release_dates": [{ "certification": "" }, { "certification": "PG" }] }
+    ] }
+  },
+  "detailExpect": { "runtime": 125, "trailer": "ByXuk9QqQkk", "imdb": "tt0245429", "certificationUS": "PG", "genres": ["Animation", "Family"] },
+  "genres": [
+    { "name": "Science Fiction", "id": 878 }, { "name": "Science-Fiction", "id": 878 }, { "name": "Comédie", "id": 35 },
+    { "name": "Animation", "id": 16 }, { "name": "Drame", "id": 18 }, { "name": "Anime", "id": null }
+  ]
+}

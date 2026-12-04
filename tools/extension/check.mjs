@@ -493,6 +493,24 @@ await part('identifier', async () => {
     elsewhere.status === 400 && local.status === 400 && other.status === 403, `autre site ${elsewhere.status}, ce serveur ${local.status}, autre compte ${other.status}`);
 });
 
+// « Discover »: TMDB through the extension only, a closed list of addresses, Mira's key added by the server and never
+// given out; for any signed-in account (a friend too), none without one. Asks the real TMDB: Mira's key is checked here.
+await part('découvrir', async () => {
+  const [state, anonymous, outside, keyed] = [await call('GET', 'Mira/discover', { token: friend ?? host, device: 'check-friend' }),
+    await call('GET', 'Mira/discover/api?path=%2F3%2Fmovie%2F129', { token: null }),
+    await call('GET', `Mira/discover/api?path=${encodeURIComponent('/3/account')}`, { token: host }),
+    await call('GET', 'Mira/discover/api?path=%2F3%2Fdiscover%2Fmovie&include_adult=true', { token: host })];
+  check('découvrir : présent, pour un compte connecté seulement, liste fermée',
+    state.status === 200 && state.json?.version === 1 && anonymous.status === 401 && outside.status === 400 && keyed.status === 400,
+    `état ${state.status}, sans compte ${anonymous.status}, autre adresse ${outside.status}, paramètre refusé ${keyed.status}`);
+  const film = await call('GET', 'Mira/discover/api?path=%2F3%2Fmovie%2F129&language=en-US&append_to_response=videos%2Crelease_dates', { token: host });
+  const poster = film.json?.poster_path;
+  const image = poster ? await fetch(`${base}/Mira/discover/image?path=${encodeURIComponent(`/t/p/w185${poster}`)}`, { headers: { Authorization: authorization('check-host', host) } }) : null;
+  check('découvrir : TMDB répond avec la clé de Mira (Spirited Away) et son affiche passe par le serveur',
+    film.status === 200 && film.json?.title === 'Spirited Away' && !film.text.includes('api_key') && image?.status === 200 && /^image\//.test(image.headers.get('content-type') ?? ''),
+    `film ${film.status} ${film.json?.title ?? film.text.slice(0, 80)}, affiche ${image?.status ?? 'aucune'}`);
+});
+
 // « Actualiser les métadonnées » of the apps: through the extension, which never reads all of a title's extras again at
 // once (TitleRefresh); for an administrator. Queued: the answer comes at once.
 await part('actualiser', async () => {
