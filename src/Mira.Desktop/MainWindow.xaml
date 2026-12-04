@@ -345,7 +345,7 @@
           <Button Grid.Column="2" Style="{StaticResource Quiet}" Content="{v:L 'Fermer', 'Close'}" Margin="6,0,0,0" Click="ServerMagnetClose_Click"/>
          </Grid>
          <TextBlock x:Name="ServerMagnetError" FontSize="12" Foreground="{StaticResource WarningText}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" v:Accessible.Announce="Assertive"/>
-         <DockPanel Margin="0,12,0,0"><Button x:Name="QBittorrentInstallButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="{v:L 'Installer qBittorrent', 'Install qBittorrent'}" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" Click="QBittorrentInstall_Click"/><TextBlock x:Name="QBittorrentLine" Style="{StaticResource SettingDescription}" Margin="0" VerticalAlignment="Center" v:Accessible.Announce="Polite"/></DockPanel>
+         <DockPanel Margin="0,12,0,0"><Button x:Name="QBittorrentVpnButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" Click="QBittorrentVpn_Click"/><Button x:Name="QBittorrentInstallButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="{v:L 'Installer qBittorrent', 'Install qBittorrent'}" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" Click="QBittorrentInstall_Click"/><TextBlock x:Name="QBittorrentLine" Style="{StaticResource SettingDescription}" Margin="0" VerticalAlignment="Center" v:Accessible.Announce="Polite"/></DockPanel>
         </StackPanel></v:Squircle>
       </StackPanel>
       <!-- At rest: the queue in columns over the whole width, then the series followed and the latest titles placed side by side (one under the other below ~1150 px). -->

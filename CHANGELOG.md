@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- **qBittorrent only through your VPN (Windows)**: on Jellyfin’s PC, qBittorrent went out through any connection, VPN or not. When the PC has a VPN (Mullvad, Proton VPN, NordVPN, a WireGuard or OpenVPN tunnel…) and it is connected, Mira now ties qBittorrent to it: with the VPN off, qBittorrent waits instead of downloading in the clear, and the Downloads page says so, with “Download without the VPN”. Tailscale doesn’t count as a VPN. No anonymous mode, which private trackers such as C411 refuse. Tried in Core tests and against the real qBittorrent of CI (4.6, 5.3); never tried with a real VPN on a PC.
 ## 0.9.19 — 2026-12-04
 
 - **“Cancel” on the next-episode countdown (iPhone)**: while “Next episode” fills over the end credits, “Cancel” beside it keeps you on the episode to its end, as on Windows and Mac.

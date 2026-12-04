@@ -564,6 +564,32 @@ public sealed class QBittorrentClient : IDisposable
     public async Task SetPreferencesAsync(IReadOnlyDictionary<string, object> preferences, CancellationToken ct) =>
         await TextAsync(HttpMethod.Post, "app/setPreferences", () => new FormUrlEncodedContent([new("json", JsonSerializer.Serialize(preferences))]), ct);
 
+    /// <summary>The adapters qBittorrent may go through (app/networkInterfaceList): each one's name as Windows shows it, and qBittorrent's value for it.</summary>
+    public async Task<List<(string Name, string Value)>> NetworkInterfacesAsync(CancellationToken ct)
+    {
+        var text = await TextAsync(HttpMethod.Get, "app/networkInterfaceList", null, ct);
+        try
+        {
+            using var document = JsonDocument.Parse(text ?? "[]");
+            if (document.RootElement.ValueKind != JsonValueKind.Array) return [];
+            return document.RootElement.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object)
+                .Select(x => (QBittorrentDownloads.Text(x, "name") ?? "", QBittorrentDownloads.Text(x, "value") ?? "")).Where(x => x.Item2.Length > 0).ToList();
+        }
+        catch (JsonException) { return []; }
+    }
+
+    /// <summary>The adapter qBittorrent goes through now (app/preferences, « current_network_interface »): empty for any, null unread.</summary>
+    public async Task<string?> NetworkInterfaceAsync(CancellationToken ct)
+    {
+        var text = await TextAsync(HttpMethod.Get, "app/preferences", null, ct);
+        try
+        {
+            using var document = JsonDocument.Parse(text ?? "{}");
+            return document.RootElement.ValueKind == JsonValueKind.Object ? QBittorrentDownloads.Text(document.RootElement, "current_network_interface") ?? "" : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
     /// <summary>Its downloads in Mira's category.</summary>
     public async Task<List<QBittorrentTorrent>> TorrentsAsync(CancellationToken ct)
     {

@@ -212,6 +212,24 @@ internal static class QBittorrentTests
             finally { Directory.Delete(root, recursive: true); }
         });
 
+        await Test("qBittorrent : par le VPN seulement quand le PC en a un (pas Tailscale), il attend VPN coupé, « sans le VPN » sur demande", () =>
+        {
+            NetworkAdapter Ethernet = new("Ethernet", "Intel(R) Ethernet Connection I219-LM", true), Tailscale = new("Tailscale", "Tailscale Tunnel", true),
+                Mullvad = new("Mullvad", "Mullvad Tunnel", true), Proton = new("ProtonVPN", "ProtonVPN TUN", true), OldTap = new("Ethernet 3", "TAP-Windows Adapter V9", false);
+            Assert(QBittorrentNetwork.IsVpn(Mullvad) && QBittorrentNetwork.IsVpn(Proton) && QBittorrentNetwork.IsVpn(OldTap) && QBittorrentNetwork.IsVpn(new("NordLynx", "NordLynx Tunnel", true)) && QBittorrentNetwork.IsVpn(new("Local Area Connection", "WireGuard Tunnel", true)), "VPNs seen");
+            Assert(!QBittorrentNetwork.IsVpn(Ethernet) && !QBittorrentNetwork.IsVpn(Tailscale) && !QBittorrentNetwork.IsVpn(new("vEthernet (WSL)", "Hyper-V Virtual Ethernet Adapter", true)) && !QBittorrentNetwork.IsVpn(new("CloudflareWARP", "Cloudflare WARP Interface Tunnel", true)), "Not VPNs");
+            Assert(QBittorrentNetwork.Choose([Ethernet, Tailscale], "", false) == ("", "", false), "No VPN: any adapter (the Dell today)");
+            Assert(QBittorrentNetwork.Choose([Ethernet, OldTap], "", false) == ("", "", false), "An old adapter never connected isn't taken");
+            Assert(QBittorrentNetwork.Choose([Ethernet, Mullvad], "", false) == ("Mullvad", "Mullvad", false), "A VPN connected: through it only");
+            Assert(QBittorrentNetwork.Choose([Ethernet, Mullvad with { Up = false }], "Mullvad", false) == ("Mullvad", "Mullvad", true), "VPN off: waits");
+            Assert(QBittorrentNetwork.Choose([Ethernet], "Mullvad", false) == ("Mullvad", "Mullvad", true), "Its adapter gone with it: waits");
+            Assert(QBittorrentNetwork.Choose([Ethernet, Proton, Mullvad], "Mullvad", false) == ("Mullvad", "Mullvad", false) && QBittorrentNetwork.Choose([Ethernet, Proton, Mullvad with { Up = false }], "Mullvad", false) == ("ProtonVPN", "ProtonVPN", false), "The one kept while up, another connected one otherwise");
+            Assert(QBittorrentNetwork.Choose([Ethernet, Mullvad], "Mullvad", true) == ("", "Mullvad", false), "« Download without the VPN »: any adapter, the VPN remembered");
+            List<(string, string)> listed = [("Ethernet", "ethernet_32769"), ("Mullvad", "ethernet_32772")];
+            Assert(QBittorrentNetwork.Value(listed, "Mullvad") == "ethernet_32772" && QBittorrentNetwork.Value(listed, "") == "" && QBittorrentNetwork.Value(listed, "ProtonVPN") is null, "qBittorrent's value, any, or not listed (left as it is)");
+            return Task.CompletedTask;
+        });
+
         if (Environment.GetEnvironmentVariable("MIRA_QBITTORRENT") is { Length: > 0 } program)
             await Test("qBittorrent : le vrai, dans le profil de Mira (réglages, mot de passe, .torrent privé partagé, magnet, pause, reprise, annulation)", () => RealAsync(program));
     }
@@ -292,6 +310,13 @@ internal static class QBittorrentTests
             }
 
             await client.SetPreferencesAsync(QBittorrentSettings.Preferences(downloads, peers), ct);
+            // Through one adapter only (the VPN's), as Mira sets it, then any again: the loopback stands in for the VPN.
+            var adapters = await client.NetworkInterfacesAsync(ct);
+            Assert(adapters.Count > 0 && QBittorrentNetwork.Value(adapters, "lo") is { Length: > 0 }, "Adapters listed: " + string.Join(", ", adapters));
+            await client.SetPreferencesAsync(new Dictionary<string, object> { ["current_network_interface"] = QBittorrentNetwork.Value(adapters, "lo")!, ["current_interface_address"] = "" }, ct);
+            Assert(await client.NetworkInterfaceAsync(ct) == QBittorrentNetwork.Value(adapters, "lo"), "Bound to one adapter");
+            await client.SetPreferencesAsync(new Dictionary<string, object> { ["current_network_interface"] = "", ["current_interface_address"] = "" }, ct);
+            Assert(await client.NetworkInterfaceAsync(ct) == "", "Any adapter again");
             // Watching first: the slower limits on, kept on, then off, as Mira sets them while Jellyfin plays something.
             Assert(await client.SlowAsync(true, ct) && !await client.SlowAsync(true, ct) && await client.SlowAsync(false, ct) && !await client.SlowAsync(false, ct), "Slower limits on and off");
             var ini = File.ReadAllText(Path.Combine(config, QBittorrentSettings.FileName));
