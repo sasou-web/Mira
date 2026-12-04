@@ -48,6 +48,11 @@ A value kept different on purpose goes in `exceptions` with its reason (none tod
   `ShadowPopover`/`ShadowPill` in `Cinema.xaml` (`Palette.ShadowPopover`…), Mac: `Ui.ShadowPopover`/`Ui.ShadowPill`.
   No other recipe (tested), but the play-state badge's glow over the video and a subtitle sample's outline.
 
+- **Spacing scale** (`spacing` of the tokens): margins and paddings in steps of 4 up to 24, then 32, 40, 48…; 0 to 2
+  for a hairline. The screens written before the scale (about 1,400 values off it on Windows, 700 on the Mac) are fixed
+  one by one when they are touched, never in one sweep: a new value off the scale fails a test, and a fixed screen
+  lowers the ceiling written in the tokens.
+
 ## Motion
 
 - **Four durations.** `Quick` 140 ms (a press, a small change), `Normal` 200 ms (a fade, something appearing), `Slow`
