@@ -99,6 +99,17 @@ public sealed class Images
         return Get(new ImageRef(id, "Logo", item.ImageTags.GetValueOrDefault("Logo") ?? item.ParentLogoImageTag ?? ""), 800, first: true);
     }
 
+    /// <summary>
+    /// A poster or a backdrop of a film the library lacks (Discover): TMDB's picture through the server's extension, never
+    /// from TMDB itself, kept on disk and in memory as Jellyfin's are, as on Windows.
+    /// </summary>
+    public Task<Bitmap?> TmdbAsync(string? file, int width, bool first = false)
+    {
+        var picture = Mira.Core.Discover.TmdbPaths.Picture(file, Mira.Core.Discover.TmdbPaths.Size(width));
+        if (picture is null) return Task.FromResult<Bitmap?>(null);
+        var key = $"tmdb{picture}-{width}";
+        return _memory.Get(key, () => Task.Run(() => FetchAsync(key, width, first, () => _client.TmdbImageAsync(picture))));
+    }
     private static string Key(ImageRef image, int width) => $"{image.ItemId}-{image.Type}-{image.Tag}-{width}";
     private string PathOf(string key) => Path.Combine(_directory, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..32] + ".img");
     private Task<Bitmap?> Get(ImageRef image, int width, bool first = false)
@@ -108,20 +119,22 @@ public sealed class Images
         // comes in asks for dozens at once.
         return _memory.Get(key, () => Task.Run(() => FetchAsync(key, image, width, first)));
     }
-    private async Task<Bitmap?> FetchAsync(string key, ImageRef image, int width, bool first)
+    private Task<Bitmap?> FetchAsync(string key, ImageRef image, int width, bool first) =>
+        string.IsNullOrEmpty(image.ItemId) ? Task.FromResult<Bitmap?>(null) : FetchAsync(key, width, first, async () => await _client.ImageAsync(image.ItemId, image.Type, width));
+    private async Task<Bitmap?> FetchAsync(string key, int width, bool first, Func<Task<byte[]?>> download)
     {
-        if (string.IsNullOrEmpty(image.ItemId)) return null;
         var file = PathOf(key);
         var lane = first ? _pageDownloads : _downloads;
         try
         {
-            byte[] bytes;
+            byte[]? bytes;
             if (File.Exists(file)) { bytes = await File.ReadAllBytesAsync(file); DiskCache.Touch(file); }
             else
             {
                 await lane.WaitAsync();
-                try { bytes = await _client.ImageAsync(image.ItemId, image.Type, width); }
+                try { bytes = await download(); }
                 finally { lane.Release(); }
+                if (bytes is null) return null;
                 Keep(file, bytes);
             }
             return Decode(bytes, width);

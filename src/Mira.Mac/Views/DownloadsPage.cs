@@ -124,6 +124,8 @@ public sealed partial class DownloadsPage : Page
     public bool AtRest => !_searchShown && _followsSection.IsVisible && _placedSection.IsVisible;
     /// <summary>Types a search and runs it, as the field and Entrée do (the self-check).</summary>
     public Task SearchAsync(string text) { _query.Text = text; return SearchAsync(); }
+    /// <summary>What the search field holds (the self-check: « Get » on Discover).</summary>
+    public string QueryText => _query.Text ?? "";
     /// <summary>« Télécharger » on the best release of the first title found (the self-check).</summary>
     public Task SendBestAsync() => _firstBest is var (search, hit, button) ? SendHitAsync(search, hit, button) : Task.CompletedTask;
     private (string Search, RelayHit Hit, Button Button)? _firstBest;
@@ -143,10 +145,12 @@ public sealed partial class DownloadsPage : Page
     private static TextBlock Caption(string text) => new() { Text = text, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
     private static Border Card(Control child, double padding = 5) => new() { Background = Surface, CornerRadius = Ui.RadiusPopover, Padding = new Thickness(padding), Child = child };
 
-    public DownloadsPage(MainWindow shell, MediaItem? upgrade = null) : base(shell)
+    /// <summary>A search made at once (« Get » on Discover: the film's original title and year).</summary>
+    private string? _searchFor;
+    public DownloadsPage(MainWindow shell, MediaItem? upgrade = null, string? search = null) : base(shell)
     {
         _session = shell.Session;
-        _upgradeOf = upgrade;
+        _upgradeOf = upgrade; _searchFor = search;
         // —— Header: the page, where the PC stands; the PC, its free space and its pill ——
         var pill = new Squircle
         {
@@ -410,6 +414,7 @@ public sealed partial class DownloadsPage : Page
     {
         await LoadStatusAsync();
         if (_upgradeOf is { } wanted && !_upgradeStarted) { _upgradeStarted = true; await StartUpgradeAsync(wanted); }
+        else if (_searchFor is { } search) { _searchFor = null; await SearchAsync(search); }
     }
 
     /// <summary>« Chercher une meilleure version »: the title as Jellyfin has it now (its file, its picture), then its search.</summary>

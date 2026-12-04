@@ -208,7 +208,7 @@ public partial class MainWindow
         if (_discoverTitle is null) _discoverOffset = DiscoverScroll.VerticalOffset;
         _discoverTitle = title;
         DiscoverBack.Visibility = Visibility.Visible; DiscoverState.Visibility = Visibility.Collapsed;
-        ShowDiscoverHero(title, why, more: false);
+        ShowDiscoverHero(title, row, more: false);
         DiscoverRows.Children.Clear();
         var others = titles.Where(x => x.Id != title.Id).ToList();
         if (others.Count > 0) DiscoverRows.Children.Add(DiscoverRowView(row, why, others, titles));

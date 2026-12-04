@@ -241,7 +241,7 @@ public sealed partial class MainWindow : Window
     private Border BuildRail()
     {
         var brand = _railMark = new Icon("brand", 32) { Foreground = Ui.Ink, Margin = new Thickness(0, 14, 0, 26) };
-        foreach (var (key, icon, tip) in new[] { ("home", "home", L("Accueil · ⌘1", "Home · ⌘1")), ("search", "search", L("Rechercher · ⌘F", "Search · ⌘F")), ("Movie", "film", L("Films · ⌘2", "Movies · ⌘2")), ("Series", "series", L("Séries · ⌘3", "Shows · ⌘3")), ("library", "library", L("Toute la bibliothèque · ⌘4", "Whole library · ⌘4")), ("offline", "laptop", L("Sur ce Mac · les titres gardés pour les regarder sans connexion", "On this Mac · titles kept to watch offline")), ("downloads", "download", L("Télécharger sur le PC serveur · ⌘5", "Download to the server PC · ⌘5")) })
+        foreach (var (key, icon, tip) in new[] { ("home", "home", L("Accueil · ⌘1", "Home · ⌘1")), ("search", "search", L("Rechercher · ⌘F", "Search · ⌘F")), ("Movie", "film", L("Films · ⌘2", "Movies · ⌘2")), ("Series", "series", L("Séries · ⌘3", "Shows · ⌘3")), ("library", "library", L("Toute la bibliothèque · ⌘4", "Whole library · ⌘4")), ("discover", "compass", L("Découvrir · des films que tu n’as pas", "Discover · films you don’t have")), ("offline", "laptop", L("Sur ce Mac · les titres gardés pour les regarder sans connexion", "On this Mac · titles kept to watch offline")), ("downloads", "download", L("Télécharger sur le PC serveur · ⌘5", "Download to the server PC · ⌘5")) })
         {
             var button = Ui.IconButton(icon, tip, () => NavigateRoot(key), "rail", 22);
             _railButtons[key] = button; _railItems.Children.Add(button);
@@ -569,6 +569,12 @@ public sealed partial class MainWindow : Window
         if (Session is null || Watching) return;
         _ = NavigateAsync(new DownloadsPage(this, item));
     }
+    /// <summary>« Get » on Discover: Téléchargements with the film searched; Back returns to Discover.</summary>
+    public void SearchDownloads(string query)
+    {
+        if (Session is null || Watching || !Offers("downloads")) return;
+        _ = NavigateAsync(new DownloadsPage(this, search: query));
+    }
     /// <summary>Whether the rail offers an entry now (the self-check).</summary>
     public bool Offers(string key) => _railButtons.TryGetValue(key, out var button) && button.IsVisible;
 
@@ -788,6 +794,7 @@ public sealed partial class MainWindow : Window
             "Movie" => new BrowsePage(this, BrowseKind.Movies),
             "Series" => new BrowsePage(this, BrowseKind.Series),
             "library" => new BrowsePage(this, BrowseKind.All),
+            "discover" => new DiscoverPage(this),
             "offline" => new OfflinePage(this),
             "downloads" => new DownloadsPage(this),
             _ => new HomePage(this)
@@ -801,7 +808,7 @@ public sealed partial class MainWindow : Window
     /// (a person, a studio, a collection) is not a page of the rail and is not kept. Forgotten with the account.
     /// </summary>
     private readonly Dictionary<string, Page> _kept = [];
-    private static readonly string[] KeptPages = ["home", "search", "Movie", "Series", "library"];
+    private static readonly string[] KeptPages = ["home", "search", "Movie", "Series", "library", "discover"];
     /// <summary>
     /// <paramref name="page"/> shown (none: the login or a party hides them all). A page that may come back (one of the
     /// rail's kept, the history, the way forward) stays in the window, hidden: taken out and put back, Avalonia styled it
@@ -863,6 +870,8 @@ public sealed partial class MainWindow : Window
         if (Player is { IsMini: false } player) { player.SetMini(true); return true; }
         // Réglages and Aide's window: what is typed in its search goes first, then the window, back to the page under it.
         if (Current is SettingsPage sheet) { if (!sheet.ClearSearch()) CloseSettingsWindow(); return true; }
+        // A film opened on Discover: back to the page, where it was.
+        if (Current is DiscoverPage { ShowsFilm: true } discover) { discover.BackToPage(); return true; }
         if (_history.Count == 0) return false;
         var previous = _history[^1]; _history.RemoveAt(_history.Count - 1);
         if (Current is { } current) _forward.Add(current);

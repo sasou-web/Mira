@@ -76,7 +76,8 @@ public static class DiscoverLoader
 
         if (rows.Count == 0 && failures.Count > 0) throw new DiscoverException(DiscoverProblem.Unreachable, failures[0]);
         var hero = Discovery.Hero(rows, today);
-        var heroWhy = hero is null ? null : rows.First(r => r.Titles.Contains(hero)) is var row && row.Reason == DiscoverReason.Person ? row.Why : null;
+        // Said above its name: the row it leads (« More from Hayao Miyazaki », « Complete: … »).
+        var heroWhy = hero is null ? null : rows.First(r => r.Titles.Contains(hero)).Title;
         return new DiscoverPage(hero, heroWhy, rows, owned);
     }
 
