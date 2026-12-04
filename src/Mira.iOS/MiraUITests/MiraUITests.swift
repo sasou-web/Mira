@@ -1041,7 +1041,10 @@ final class MiraUITests: XCTestCase {
         XCTAssertTrue(series.waitForExistence(timeout: 15), "No card for Arcane")
         tapCard(app, series)
         let third = app.buttons["episode.play.3"]
-        for _ in 0..<5 where !(third.exists && third.isHittable) { app.swipeUp() }
+        // Slow swipes: since a title page goes on with its collection, studio and similar rows, a fast one could carry
+        // the episodes past the screen between two looks; one swipe back down if it did.
+        for _ in 0..<10 where !(third.exists && third.isHittable) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<6 where !(third.exists && third.isHittable) { app.swipeDown(velocity: .slow) }
         XCTAssertTrue(third.exists, "Arcane's page lists no episodes")
         Thread.sleep(forTimeInterval: 5)
         capture("iphone-series")
