@@ -1,13 +1,15 @@
 // The banner at the head of a release's page, drawn from real captures of this version's Mira (Windows, Mac, iPhone) and
 // from the English of its entry in WhatsNew.json; what it shows is planned by tools/banner/plan.mjs (scenes.json).
-// Three templates, chosen by the version:
-//   - closeup, « Gros plan » (a patch, x.y.z with z > 0): one news, one real thing of the app whole on the right, lit by
-//     the glow of the release's film; its title large on the left, its text, then « Also » and the other points;
+// Four templates, chosen by the version:
+//   - announce, « L'annonce » (a patch, x.y.z with z > 0, from 0.9.20): Mira and « UPDATE », the version large, « WHAT'S
+//     NEW » and up to three lines; on the right a whole window of Mira running out past the edge, lit by the film's glow;
+//   - closeup, « Gros plan » (0.9.13 to 0.9.19, kept for their entries): one news, one real thing of the app whole on
+//     the right, lit by the glow of the release's film; its title large on the left, its text, then « Also »;
 //   - film (the patches from 0.9.7 to 0.9.12, kept for their entries): the release's film at the top right, the version
 //     and its sentence on the left, below a band of real pieces of screens, each under its point's title;
 //   - lineup (x.y.0): the version and its summary over a film's backdrop, in front of it Mira for Windows, Mira for Mac
 //     and Mira for iPhone.
-//   PLAYWRIGHT=<.../playwright/index.mjs> node tools/banner/banner.mjs <x.y.z> <captures folder> <out.jpg> [closeup|film|lineup]
+//   PLAYWRIGHT=<.../playwright/index.mjs> node tools/banner/banner.mjs <x.y.z> <captures folder> <out.jpg> [announce|closeup|film|lineup]
 // The folder (searched with its subfolders) holds the captures by name: windows-*.png (Mira.exe --readme-gallery),
 // mac-*.png (Mira --gallery), iphone-*.png (testGallery of MiraUITests) and the films' backdrops, still-<name>.jpg
 // (tools/banner/stills.mjs). JPEG copies are taken as well.
@@ -15,10 +17,10 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BAND, CLOSEUP, plan, platformOf } from './plan.mjs';
+import { ANNOUNCE, BAND, CLOSEUP, plan, platformOf } from './plan.mjs';
 
 const [version, folderArg, outArg, templateArg] = process.argv.slice(2);
-if (!outArg) { console.error('usage: banner.mjs <x.y.z> <captures folder> <out.jpg> [closeup|film|lineup]'); process.exit(2); }
+if (!outArg) { console.error('usage: banner.mjs <x.y.z> <captures folder> <out.jpg> [announce|closeup|film|lineup]'); process.exit(2); }
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const folder = resolve(folderArg), out = resolve(outArg);
 const p = plan(version, { template: templateArg ?? null });
@@ -200,6 +202,48 @@ const closeupChecks = `(() => {
   return { problems, left };
 })()`;
 
+// ——— announce: Mira, the version, what's new, and a whole window lit by the release's film ———
+function announce() {
+  const a = p.announce, s = shot(a.shot), k = a.scale, w = (s.w / a.units) * k, h = (s.h / a.units) * k;
+  return `<style>
+${nunito}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: ${W}px; height: ${H}px; overflow: hidden; background: #000; }
+body { position: relative; font-family: Nunito, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+.light { position: absolute; left: 420px; top: -100px; right: -100px; bottom: -100px; background: url(${stillUrl}) center / cover; opacity: 0.6;
+  filter: blur(80px) saturate(${a.glow.vivid}) brightness(${a.glow.bright}); }
+.words { position: absolute; left: ${ANNOUNCE.left}px; top: 70px; width: ${ANNOUNCE.words}px; }
+.brand { display: flex; align-items: center; gap: 12px; font-size: 28px; font-weight: 800; line-height: 1; }
+.brand .mark { width: 36px; height: 36px; flex: none; }
+.pill { margin-left: 10px; background: #fff; color: #000; font-size: 15px; font-weight: 800; letter-spacing: 0.3px; padding: 6px 14px; border-radius: 99px; }
+.version { font-size: ${ANNOUNCE.version}px; font-weight: 800; letter-spacing: -2px; line-height: 1; margin-top: 34px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.new { font-size: ${ANNOUNCE.title}px; font-weight: 700; letter-spacing: 1.5px; color: #9a9a9a; margin-top: 36px; }
+.line { display: flex; align-items: center; gap: 14px; font-size: ${ANNOUNCE.line}px; font-weight: 700; margin-top: 16px; white-space: nowrap; }
+.line i { width: 10px; height: 10px; border-radius: 50%; background: #fff; flex: none; }
+.window { position: absolute; left: ${a.left}px; top: ${a.top}px; width: ${w}px; height: ${h}px; overflow: hidden; background: #000; border-radius: ${a.radius}px;
+  box-shadow: 0 30px 80px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.15); }
+.window img { display: block; width: 100%; height: 100%; }
+${lightsCss}
+</style>
+<div class="light"></div>
+<div class="words"><div class="brand">${mark('#fff', '#000')}Mira<span class="pill">UPDATE</span></div>
+<div class="version">${escape(version)}</div><div class="new">WHAT’S NEW</div>
+${a.lines.map((x) => `<div class="line"><i></i><span>${escape(x)}</span></div>`).join('\n')}</div>
+<div class="window"><img src="${s.file}">${s.kind === 'mac' ? lights(k) : ''}</div>`;
+}
+// What the announce must hold, measured with its real fonts: the version and each line on one line, clear of the
+// window (never a smaller text: write a shorter line), the lines above the banner's bottom.
+const announceChecks = `(() => {
+  const problems = [], room = ${ANNOUNCE.window.left} - 24;
+  for (const e of document.querySelectorAll('.version, .line span')) {
+    const right = e.getBoundingClientRect().right;
+    if (right > room) problems.push('« ' + e.textContent + ' » ends at x = ' + Math.round(right) + ', on the window (' + room + ' at most): ' + (e.classList.contains('version') ? 'no room for this version' : 'write it shorter (news in scenes.json)'));
+  }
+  const last = [...document.querySelectorAll('.line')].pop();
+  if (last && last.getBoundingClientRect().bottom > ${H} - 40) problems.push('the lines run to y = ' + Math.round(last.getBoundingClientRect().bottom) + ', too low');
+  return problems;
+})()`;
+
 // ——— lineup: the film behind, Mira on each of its screens in front of it ———
 const font = (weight) => pathToFileURL(join(root, 'src/Mira.Jellyfin/Pages/fonts', `nunito-${weight}.woff2`)).href;
 const base = `
@@ -260,7 +304,7 @@ ${frame(phone, 148, { style: 'left:1010px;top:236px;z-index:3' })}
 <div class="grain"></div>`;
 }
 
-const draw = { closeup, film, lineup }[template];
+const draw = { announce, closeup, film, lineup }[template];
 const script = `(async () => {
   // A longer version (0.10.12) kept clear of the windows.
   for (const v of document.querySelectorAll('[data-fit]')) {
@@ -288,6 +332,10 @@ try {
   if (process.env.MIRA_BANNER_HTML) writeFileSync(process.env.MIRA_BANNER_HTML, html);
   if (template === 'film') {
     const problems = await page.evaluate(checks);
+    if (problems.length) throw new Error(`${version}: the banner does not hold:\n- ${problems.join('\n- ')}`);
+  }
+  if (template === 'announce') {
+    const problems = await page.evaluate(announceChecks);
     if (problems.length) throw new Error(`${version}: the banner does not hold:\n- ${problems.join('\n- ')}`);
   }
   if (template === 'closeup') {

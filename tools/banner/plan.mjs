@@ -3,9 +3,25 @@
 // captured):
 //   node tools/banner/plan.mjs <x.y.z>   → lines « template=… », « windows=true|false », « mac=… », « iphone=… »
 //
-// Two templates: « closeup » (every patch, x.y.z with z > 0) and « lineup » (x.y.0); "template" in the entry forces one.
-// « film », the patches' template from 0.9.7 to 0.9.12 (an entry with a "band"), is kept for their entries only:
-// ogsas chose « Gros plan » instead on 2026-11-15 (/mnt/project-files/banniere-release/propositions-2026-11-15/).
+// Two templates: « announce » (every patch, x.y.z with z > 0, from 0.9.20) and « lineup » (x.y.0); "template" in the
+// entry forces one. Kept for their entries only: « closeup » (an entry with a "point" or a "title", 0.9.13 to 0.9.19;
+// ogsas chose « L'annonce » instead on 2026-12-04, /mnt/project-files/banniere-release/propositions-2026-12-04/annonce/)
+// and « film » (an entry with a "band", 0.9.7 to 0.9.12; « Gros plan » chosen instead on 2026-11-15).
+//
+// announce (« L'annonce »): read in one second, even 400 px wide (a Discord or a phone preview): Mira, an « UPDATE »
+// pill, the version in 92 px, « WHAT'S NEW » and up to three lines in 25 px; on the right a whole window of Mira (its
+// left edge and its rail in, it runs out past the banner's right edge), lit by a soft glow of the release's film.
+//   "0.9.20": { "film": "suzume", "shot": "windows-home", "news": ["A Random button", "The chapter list in the player"] }
+//   - shot: a window that shows pictures (posters, episodes, Home): one of ANNOUNCE.shots, never Settings, Downloads
+//     nor a page of text (ogsas, 2026-12-04: the mock-ups on Settings and Downloads looked dull). windows-home by default.
+//   - news: the lines, one to three, each on one line (banner.mjs refuses a longer one: write it shorter, never a
+//     smaller text); by default the English titles of the version's first three points.
+//   - film: as closeup's (a title of the banners' library), else the version's own. Its glow must have a colour (HUES:
+//     no grey film) and a hue at least ANNOUNCE.hue degrees from the release before's: never twice the same blue.
+//   - glow: { "bright": 1.15, "vivid": 1.5 } as closeup's.
+//   The guards of every release (#568): never the same screen as the release before (what it cut from it), never the
+//   same film twice in a row. Look at the drawn banner before taking it (banniere-regles): the window's posters whole
+//   and its rail lit on its page, the account's real photo.
 //
 // closeup (« Gros plan »): one news, one real thing of the app whole and readable on the right, lit by a soft glow of
 // the release's film; on the left Mira, the version and its date, the point's English title set large, its text below,
@@ -158,14 +174,64 @@ const titleOf = (film) => (film ? ALIASES[film] ?? film : null);
 // Titles whose backdrop is no film's colours.
 export const NO_GLOW = { 'spirited-away': 'its first backdrop on TMDb is a photo of Hayao Miyazaki' };
 
-// The version's own glow, never the film of the release before.
+// Each title's glow: the mean hue of its backdrop (degrees) weighted by its colours, and how strong that colour is
+// (0 = grey). Measured on the backdrops of 2026-11-15 (the gallery's TMDb artwork, 96 × 54, chroma-weighted circular
+// mean); measure again a title added to tools/banner/media.sh (a test asks for it).
+export const HUES = {
+  '5-centimeters-per-second': [212, 0.185], akira: [30, 0.082], arcane: [227, 0.14], arrival: [0, 0], 'blade-runner-2049': [284, 0.273],
+  'blade-runner': [218, 0.114], 'blue-eye-samurai': [12, 0.32], 'castle-in-the-sky': [181, 0.056], coco: [352, 0.226], 'cowboy-bebop': [155, 0.011],
+  'cyberpunk-edgerunners': [237, 0.042], 'django-unchained': [34, 0.122], drive: [198, 0.281], dune: [216, 0.087], flow: [142, 0.123],
+  'frieren-beyond-journey-s-end': [158, 0.125], 'ghost-in-the-shell-stand-alone-complex': [148, 0.071], 'ghost-in-the-shell': [14, 0.009],
+  'howl-s-moving-castle': [209, 0.116], 'in-the-mood-for-love': [8, 0.187], 'interstella-5555-the-5tory-of-the-5ecret-5tar-5ystem': [329, 0.091],
+  invincible: [240, 0.161], 'isle-of-dogs': [80, 0.007], 'kiki-s-delivery-service': [211, 0.389], 'kill-bill-vol-1': [48, 0.926], klaus: [43, 0.065],
+  'love-death-robots': [330, 0.065], 'my-neighbor-totoro': [163, 0.13], nightcrawler: [22, 0.136], nimona: [2, 0.223],
+  'once-upon-a-time-in-hollywood': [42, 0.254], paprika: [13, 0.25], 'perfect-blue': [212, 0.141], 'porco-rosso': [328, 0.159],
+  'princess-mononoke': [174, 0.13], 'pulp-fiction': [35, 0.068], 'puss-in-boots-the-last-wish': [6, 0.06], 'robot-dreams': [62, 0.034],
+  'samurai-champloo': [30, 0.273], severance: [200, 0.178], 'spider-man-across-the-spider-verse': [359, 0.227], 'spider-man-into-the-spider-verse': [44, 0.149],
+  'spirited-away': [204, 0.063], suzume: [206, 0.243], 'teenage-mutant-ninja-turtles-mutant-mayhem': [34, 0.184], 'the-boy-and-the-heron': [65, 0.088],
+  'the-mitchells-vs-the-machines': [130, 0.053], 'the-wild-robot': [133, 0.046], 'the-wind-rises': [186, 0.32], 'true-detective': [51, 0.021],
+  'whisper-of-the-heart': [28, 0.192], wolfwalkers: [36, 0.246], 'your-name': [196, 0.264],
+  // Not measured (no backdrop in the gallery of 2026-11-15): refused by an announce until they are.
+  'mad-max': null, 'mad-max-2': null, 'mad-max-beyond-thunderdome': null, 'mad-max-fury-road': null, 'furiosa-a-mad-max-saga': null,
+};
+// How far apart two hues are, in degrees (0 to 180).
+export const hueGap = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+
+// The glow of the release before (any template), as a title of the library, or null.
+function lastGlow(version, scenes, news, titles) {
+  const last = before(version, scenes, news);
+  if (!last) return null;
+  const t = templateOf(last.version, last.entry);
+  return titleOf(last.entry.film ?? (t === 'closeup' || t === 'announce' ? glowOf(last.version, scenes, news, titles) : filmOf(last.version, scenes, news)));
+}
+// Why a film cannot light an announce after `last` (null when it can).
+export function glowRefused(film, last) {
+  const title = titleOf(film), hue = HUES[title];
+  if (NO_GLOW[title]) return NO_GLOW[title];
+  if (!hue) return `its backdrop has no measured colour (HUES of plan.mjs: measure it)`;
+  if (hue[1] < ANNOUNCE.colour) return `its backdrop is grey (colour ${hue[1]}, ${ANNOUNCE.colour} at least): a dull glow`;
+  if (!last) return null;
+  if (title === last) return `the same film as the release before`;
+  const theirs = HUES[last];
+  if (theirs && theirs[1] >= ANNOUNCE.colour && hueGap(hue[0], theirs[0]) < ANNOUNCE.hue) {
+    return `its glow (hue ${hue[0]}°) looks like the release before's, ${last} (${theirs[0]}°): ${ANNOUNCE.hue}° apart at least`;
+  }
+  return null;
+}
+
+// The version's own glow, never the film of the release before (for an announce: never its hue either, never grey).
 export function glowOf(version, scenes, news, titles = library()) {
   const own = scenes[version]?.film;
   if (own) return own;
-  const last = before(version, scenes, news);
-  const lastFilm = !last ? null : last.entry.film ?? (templateOf(last.version, last.entry) === 'closeup' ? glowOf(last.version, scenes, news, titles) : filmOf(last.version, scenes, news));
-  const avoid = titleOf(lastFilm);
+  const avoid = lastGlow(version, scenes, news, titles);
+  const entry = scenes[version] ?? {};
   const names = titles.filter((x) => !NO_GLOW[x]).sort(), seed = fnv(version);
+  if (templateOf(version, entry) === 'announce') {
+    for (let i = 0; i < names.length; i++) {
+      const film = names[(seed + i) % names.length];
+      if (!glowRefused(film, avoid)) return film;
+    }
+  }
   const film = names[seed % names.length];
   return film === avoid ? names[(seed + 1) % names.length] : film;
 }
@@ -209,6 +275,35 @@ export function closeUp(version, entry, release) {
   };
 }
 
+// ——— announce ———
+// The banner's geometry: the words from x = 64 (WORDS wide, up to the window), the window at [left, top], `scale`
+// banner pixels per unit of the app (1440 × 900 units: 760 × 475 px, its right part past the edge); the glow behind it.
+// Text sizes fixed (never shrunk to fit): 92 px for the version, 25 px for the lines, 17 px for « WHAT'S NEW »: at 400 px
+// wide, a third, the lines are still 8 px high and the version 31.
+export const ANNOUNCE = {
+  left: 64, words: 522, window: { left: 610, top: 92, scale: 0.528, radius: 14 }, lines: 3, version: 92, line: 25, title: 17,
+  colour: 0.065, hue: 45,
+  shots: ['windows-home', 'windows-film', 'windows-series', 'windows-films', 'windows-films-more', 'windows-filters', 'windows-missing',
+    'windows-shelf', 'windows-mini', 'windows-player', 'windows-season-subtitles', 'mac-home', 'mac-film', 'mac-series', 'mac-films', 'mac-filters', 'mac-missing'],
+};
+// What of the window shows (the rest runs past the banner's right edge), in the app's units.
+const shown = () => ({ w: Math.round((1200 - ANNOUNCE.window.left) / ANNOUNCE.window.scale), h: Math.round((600 - ANNOUNCE.window.top) / ANNOUNCE.window.scale) });
+
+// The window shown, checked, and the lines.
+export function announce(version, entry, release) {
+  const shot = entry.shot ?? 'windows-home';
+  if (!ANNOUNCE.shots.includes(shot)) {
+    const plain = platformOf(shot) && SHOTS[platformOf(shot)].includes(shot.slice(platformOf(shot).length + 1));
+    throw new Error(`${version}: ${shot} ${plain ? 'is no screen of pictures (posters, episodes, Home): never Settings, Downloads nor a page of text' : 'is taken by no gallery'}; one of ${ANNOUNCE.shots.join(', ')}`);
+  }
+  let lines = entry.news;
+  if (lines != null && !(Array.isArray(lines) && lines.every((x) => typeof x === 'string' && x.trim()))) throw new Error(`${version}: news is a list of lines`);
+  lines ??= release.items.slice(0, ANNOUNCE.lines).map((x) => x.en?.title ?? x.title);
+  if (lines.length < 1 || lines.length > ANNOUNCE.lines) throw new Error(`${version}: ${lines.length} lines of news, 1 to ${ANNOUNCE.lines} (each must be read at a glance)`);
+  const glow = { bright: entry.glow?.bright ?? 1.15, vivid: entry.glow?.vivid ?? 1.5 };
+  return { shot, units: units(shot), lines: lines.map((x) => x.trim()), glow, ...ANNOUNCE.window };
+}
+
 // What a piece cuts from its capture, in the app's units.
 const cut = (piece) => ({ shot: piece.shot, x: piece.at[0], y: piece.at[1], w: piece.width / piece.scale, h: (BAND.bottom - BAND.top + 2) / piece.scale });
 const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -227,10 +322,12 @@ function cuts(entry, template) {
     const t = entry.shot ? entry : HOME;
     return [{ shot: t.shot, x: t.at?.[0] ?? 0, y: t.at?.[1] ?? 0, w: t.size?.[0] ?? 0, h: t.size?.[1] ?? 0 }];
   }
+  if (template === 'announce') return [{ shot: entry.shot ?? 'windows-home', x: 0, y: 0, ...shown() }];
   return null;
 }
-const templateOf = (version, entry) => entry.template ?? (Number(version.split('.')[2]) > 0 ? (entry.band ? 'film' : 'closeup') : 'lineup');
-const homeOnly = (entry, template) => (template === 'film' ? !entry.band?.length : !entry.shot);
+const templateOf = (version, entry) => entry.template
+  ?? (entry.band ? 'film' : entry.point != null || entry.title != null ? 'closeup' : Number(version.split('.')[2]) > 0 ? 'announce' : 'lineup');
+const homeOnly = (entry, template) => (template === 'film' ? !entry.band?.length : template === 'closeup' ? !entry.shot : false);
 
 // Never the banner of the release before: a thing that cuts more than half of what it cut from the same screen, Home
 // twice in a row, the same glow twice in a row, the same lineup twice in a row.
@@ -245,12 +342,16 @@ function repeats(version, entry, template, scenes, news, film) {
     return;
   }
   if (template === 'closeup' && last.entry.film && titleOf(film) === titleOf(last.entry.film)) throw new Error(`${version}: the film ${film} again, as ${last.version}: take another one`);
+  if (template === 'announce') {
+    const why = glowRefused(film, lastGlow(version, scenes, news, library()));
+    if (why) throw new Error(`${version}: not ${film}: ${why}`);
+  }
   if (homeOnly(entry, template) && homeOnly(last.entry, lastTemplate)) throw new Error(`${version}: no ${template === 'film' ? 'band' : 'shot'}, as ${last.version}: show at least one of this version's points`);
   const theirs = cuts(last.entry, lastTemplate);
   cuts(entry, template).forEach((a, i) => {
     for (const b of theirs) {
       if (a.shot === b.shot && overlap(a, b) > 0.5 * Math.min(a.w * a.h, b.w * b.h)) {
-        const at = template === 'film' ? (entry.band?.length ? entry.band : WHOLE)[i].at : (entry.shot ? entry : HOME).at;
+        const at = template === 'film' ? (entry.band?.length ? entry.band : WHOLE)[i].at : template === 'announce' ? [0, 0] : (entry.shot ? entry : HOME).at;
         throw new Error(`${version}${template === 'film' ? `, piece ${i + 1}` : ''}: ${a.shot} at [${at}] shows again what ${last.version}'s banner showed: show this version's own news`);
       }
     }
@@ -266,9 +367,10 @@ export function plan(version, { template: forced = null, scenes, news } = {}) {
   const release = news.find((x) => x.version === version);
   if (!release) throw new Error(`src/Mira.Core/WhatsNew.json has no entry for ${version}`);
   const template = forced ?? templateOf(version, entry);
-  if (!['closeup', 'film', 'lineup'].includes(template)) throw new Error(`${version}: unknown template ${template} (closeup, film or lineup)`);
+  if (!['announce', 'closeup', 'film', 'lineup'].includes(template)) throw new Error(`${version}: unknown template ${template} (announce, closeup, film or lineup)`);
   let film;
-  if (template === 'closeup') {
+  const glows = template === 'closeup' || template === 'announce';
+  if (glows) {
     const titles = library();
     film = glowOf(version, scenes, news, titles);
     if (NO_GLOW[titleOf(film)]) throw new Error(`${version}: not ${film}: ${NO_GLOW[titleOf(film)]}`);
@@ -278,9 +380,10 @@ export function plan(version, { template: forced = null, scenes, news } = {}) {
     if (!FILMS[film]) throw new Error(`${version}: the film ${film} has no place in FILMS of plan.mjs (${Object.keys(FILMS).join(', ')})`);
   }
   const summary = release.en?.summary ?? release.summary;
-  let pieces = [], lineup = null, close = null;
+  let pieces = [], lineup = null, close = null, told = null;
   if (template === 'film') pieces = band(version, entry, release.items);
   else if (template === 'closeup') close = closeUp(version, entry, release);
+  else if (template === 'announce') told = announce(version, entry, release);
   else {
     const l = entry.lineup ?? {};
     lineup = { lead: l.lead ?? 'windows-home', back: l.back ?? 'mac-films', phone: l.phone ?? 'iphone-home', focus: l.focus ?? null };
@@ -291,9 +394,9 @@ export function plan(version, { template: forced = null, scenes, news } = {}) {
     }
   }
   repeats(version, entry, template, scenes, news, film);
-  const shots = [...new Set([...pieces.map((x) => x.shot), close?.shot, lineup?.lead, lineup?.back, lineup?.phone].filter(Boolean))];
+  const shots = [...new Set([...pieces.map((x) => x.shot), close?.shot, told?.shot, lineup?.lead, lineup?.back, lineup?.phone].filter(Boolean))];
   return {
-    version, template, date: longDate(release.date), summary, sentence: sentence(summary), film, still: template === 'closeup' ? titleOf(film) : film, place: FILMS[film] ?? null, band: pieces, closeup: close, lineup, shots,
+    version, template, date: longDate(release.date), summary, sentence: sentence(summary), film, still: glows ? titleOf(film) : film, place: FILMS[film] ?? null, band: pieces, closeup: close, announce: told, lineup, shots,
     windows: shots.some((s) => platformOf(s) === 'windows'), mac: shots.some((s) => platformOf(s) === 'mac'), iphone: shots.some((s) => platformOf(s) === 'iphone'),
   };
 }

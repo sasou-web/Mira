@@ -1,10 +1,10 @@
-// tools/banner/plan.mjs: scenes.json's format, its refusals, the closeup's thing and words, the sentence, the band's
+// tools/banner/plan.mjs: scenes.json's format, its refusals, the announce's window, lines and glow, the closeup's thing and words, the sentence, the band's
 // geometry, the film of a version.
 //   node --test tools/banner/plan.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { BAND, CLOSEUP, FILMS, NO_GLOW, SHOTS, before, filmOf, glowOf, library, longDate, plan, sentence, slug } from './plan.mjs';
+import { ANNOUNCE, BAND, CLOSEUP, FILMS, HUES, NO_GLOW, SHOTS, before, filmOf, glowOf, glowRefused, hueGap, library, longDate, plan, sentence, slug } from './plan.mjs';
 
 const point = (title) => ({ icon: 'info', title, en: { title } });
 const news = [
@@ -177,7 +177,7 @@ test('closeup: its refusals say what to change', () => {
   assert.throws(() => planned(thing({ size: [10] })), /size is \[width, height\]/);
   assert.throws(() => planned(thing({ at: [-1, 0] })), /at is \[x, y\]/);
   assert.throws(() => planned(thing({ point: 9 })), /point 9 is not one of the 3 points/);
-  assert.throws(() => planned(thing({ point: undefined })), /no point nor title/);
+  assert.throws(() => planned(thing({ template: 'closeup', point: undefined })), /no point nor title/);
   assert.throws(() => planned(thing({ right: 640 })), /right 640 puts the thing shown at x = -4/);
   assert.throws(() => planned(thing({ also: 'Fixes' })), /also is a list of titles/);
   assert.throws(() => planned(thing({ film: 'spirited-away' })), /not spirited-away: its first backdrop/);
@@ -219,4 +219,75 @@ test('closeup: the glow is the version\'s own, never the film before, never one 
   }
   assert.equal(planned(thing()).still, planned(thing()).film);
   assert.equal(planned(thing({ film: 'wild-robot' })).still, 'the-wild-robot');
+});
+
+// ——— announce (« L'annonce ») ———
+// The release before, an announce on Home lit by Arcane (hue 227°).
+const blue = { film: 'arcane', shot: 'windows-home' };
+const announced = (entry, last = blue) => plan('0.9.8', { scenes: { '0.9.8': entry, '0.9.7': last }, news });
+
+test('announce: a patch\'s template, the window whole from its left edge, the points\' titles as its lines', () => {
+  const p = announced({ shot: 'windows-series', film: 'coco' });
+  assert.equal(p.template, 'announce');
+  assert.deepEqual(p.announce, { shot: 'windows-series', units: 2, lines: ['Get the missing episodes', 'Smoother scrolling', 'Fixes'], glow: { bright: 1.15, vivid: 1.5 }, ...ANNOUNCE.window });
+  assert.deepEqual([p.shots, p.windows, p.mac, p.iphone], [['windows-series'], true, false, false]);
+  assert.equal(p.still, 'coco');
+  // By hand: the lines, the glow; Home by default; a Mac window.
+  const h = announced({ film: 'coco', news: [' A Random button ', 'Chapters'], glow: { vivid: 2 } }, { film: 'arcane', shot: 'windows-series' }).announce;
+  assert.deepEqual([h.shot, h.lines, h.glow], ['windows-home', ['A Random button', 'Chapters'], { bright: 1.15, vivid: 2 }]);
+  assert.equal(announced({ shot: 'mac-films', film: 'coco' }).mac, true);
+  // More points than lines: the first three.
+  const four = [{ ...news[0], items: [...news[0].items, point('Fourth')] }, news[1]];
+  assert.deepEqual(plan('0.9.8', { scenes: { '0.9.8': { film: 'coco' } }, news: four }).announce.lines, ['Get the missing episodes', 'Smoother scrolling', 'Fixes']);
+  // The entries of 0.9.13 to 0.9.19 stay closeups, an x.y.0 a lineup; the template can be forced.
+  assert.equal(announced({ point: 1, shot: 'windows-series', at: [0, 0], size: [600, 400], scale: 1, film: 'coco' }).template, 'closeup');
+  assert.equal(plan('1.0.0', { scenes: { '1.0.0': {} }, news }).template, 'lineup');
+  assert.equal(plan('1.0.0', { scenes: { '1.0.0': { template: 'announce', film: 'coco' } }, news }).template, 'announce');
+});
+
+test('announce: a window of pictures only, one to three lines', () => {
+  for (const s of ['windows-settings', 'windows-downloads', 'windows-security', 'windows-privacy', 'windows-discord', 'windows-family', 'mac-settings']) {
+    assert.throws(() => announced({ shot: s, film: 'coco' }), new RegExp(`${s} is no screen of pictures`));
+  }
+  assert.throws(() => announced({ shot: 'iphone-home', film: 'coco' }), /iphone-home is no screen of pictures/);
+  assert.throws(() => announced({ shot: 'windows-trailer', film: 'coco' }), /windows-trailer is taken by no gallery/);
+  for (const s of ANNOUNCE.shots) {
+    const platform = s.split('-')[0];
+    assert.ok(SHOTS[platform]?.includes(s.slice(platform.length + 1)), `${s}: no gallery takes it`);
+  }
+  assert.throws(() => announced({ film: 'coco', news: ['One', 'Two', 'Three', 'Four'] }), /4 lines of news, 1 to 3/);
+  assert.throws(() => announced({ film: 'coco', news: [] }), /0 lines of news/);
+  assert.throws(() => announced({ film: 'coco', news: 'One' }), /news is a list of lines/);
+  assert.throws(() => announced({ film: 'coco', news: ['One', ' '] }), /news is a list of lines/);
+});
+
+test('announce: never the screen of the release before, Home twice included', () => {
+  assert.throws(() => announced({ film: 'coco' }), /0.9.8: windows-home at \[0,0\] shows again what 0.9.7's banner showed/);
+  assert.equal(announced({ shot: 'windows-films', film: 'coco' }).announce.shot, 'windows-films');
+  // After a closeup that cut most of a screen's left part: refused; its far right only: taken.
+  const close = { point: 1, shot: 'windows-films', at: [585, 128], size: [855, 322], scale: 0.744, film: 'spider-man-into-the-spider-verse' };
+  assert.throws(() => announced({ shot: 'windows-films', film: 'arcane' }, close), /windows-films at \[0,0\] shows again what 0.9.7/);
+  assert.equal(announced({ shot: 'windows-films', film: 'arcane' }, { ...close, at: [1240, 0], size: [200, 900], scale: 0.55 }).template, 'announce');
+});
+
+test('announce: a glow with colour, never the hue of the release before', () => {
+  const titles = library();
+  for (const t of titles) assert.ok(t in HUES, `${t}: no entry in HUES of plan.mjs (measure its backdrop)`);
+  assert.equal(hueGap(350, 10), 20);
+  assert.equal(hueGap(10, 190), 180);
+  assert.throws(() => announced({ shot: 'windows-films', film: 'your-name' }), /not your-name: its glow \(hue 196°\) looks like the release before's, arcane \(227°\)/);
+  assert.throws(() => announced({ shot: 'windows-films', film: 'arcane' }), /not arcane: the same film as the release before/);
+  assert.throws(() => announced({ shot: 'windows-films', film: 'arrival' }), /not arrival: its backdrop is grey/);
+  assert.throws(() => announced({ shot: 'windows-films', film: 'mad-max' }), /not mad-max: its backdrop has no measured colour/);
+  assert.throws(() => announced({ shot: 'windows-films', film: 'spirited-away' }), /not spirited-away: its first backdrop/);
+  // After an old « film » banner: its short name is the library's title.
+  assert.throws(() => announced({ shot: 'windows-films', film: 'spider-man-across-the-spider-verse' }, { film: 'spider-verse', band: [] }), /the same film as the release before/);
+  // Chosen by the version: always one with colour, far from the release before's.
+  for (let i = 0; i < 60; i++) {
+    const v = `0.${i}.4`, previous = `0.${i}.3`;
+    for (const film of ['arcane', 'coco', 'klaus', 'your-name', 'kill-bill-vol-1']) {
+      const chosen = glowOf(v, { [v]: { shot: 'windows-films' }, [previous]: { film, shot: 'windows-home' } }, [{ version: v }, { version: previous }], titles);
+      assert.equal(glowRefused(chosen, film), null, `${v} after ${film}: ${chosen}`);
+    }
+  }
 });

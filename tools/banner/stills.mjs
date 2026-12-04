@@ -36,7 +36,7 @@ const backdrop = async (title, file) => {
   writeFileSync(join(out, file), Buffer.from(await still.arrayBuffer()));
   return true;
 };
-// « Gros plan » (closeup): every title's, by its folder's name as plan.mjs names the library (slug).
+// « L'annonce » and « Gros plan » (announce, closeup): every title's, by its folder's name as plan.mjs names the library (slug).
 for (const title of titles) {
   const path = (title.Path ?? '').replace(/\\/g, '/');
   const folder = title.Type === 'Movie' ? dirname(path) : path;
