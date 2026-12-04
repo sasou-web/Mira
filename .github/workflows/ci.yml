@@ -447,7 +447,7 @@ jobs:
         with:
           path: .artifacts/server-work/libmpv.7z
           key: libmpv-${{ hashFiles('src/Mira.Core/MpvPackage.cs') }}
-      - name: Mira against Jellyfin, then through Built-in Tailscale
+      - name: Mira against Jellyfin, two Mira watching together, then through Built-in Tailscale
         shell: pwsh
         run: ./tools/server-check.ps1 -Jellyfin .artifacts/jf -Testnet .artifacts/tailscale/mira-testnet.exe -Extension src/Mira.Jellyfin/bin/Release/net8.0/Mira.Jellyfin.dll
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -456,6 +456,8 @@ jobs:
           name: Mira-server-check
           path: |
             .artifacts/server/*.png
+            .artifacts/server/together/*.png
+            .artifacts/server/together/member/state.json
             .artifacts/server/tailnet/*.png
           retention-days: 7
   # How smooth the pages are (tools/smooth-check.ps1): Mira signed in to a Jellyfin answered inside it, the wheel down

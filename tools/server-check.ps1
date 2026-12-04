@@ -18,7 +18,7 @@ param(
 # (Mira.exe --tailnet-check, run twice on a profile of its own): Mira's own node on a Tailscale network of this PC only,
 # whose « Jellyfin PC » exposes the same Jellyfin. With -Extension (Mira.Jellyfin.dll of src/Mira.Jellyfin), the
 # extension is put in that Jellyfin, and the check ends as the guest of a party of it (MIRA_CHECK_PARTY). ffmpeg, Node.js and 7-Zip on the PATH. Windows PowerShell 5.1 and
-# PowerShell 7.
+# PowerShell 7. Then « Watch together » with two Mira (Mira.exe --together-check, then --together-member started by it).
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Work = [IO.Path]::GetFullPath($Work); $Output = [IO.Path]::GetFullPath($Output); $Media = [IO.Path]::GetFullPath($Media); $Jellyfin = [IO.Path]::GetFullPath($Jellyfin)
@@ -105,6 +105,39 @@ try {
 
     $env:MIRA_CHECK_SERVER = $server; $env:MIRA_CHECK_USER = $User; $env:MIRA_CHECK_PASSWORD = $Password
     Invoke-MiraCheck 'server check' @('--data', "`"$profilePath`"", '--server-check', "`"$Output`"") (Join-Path $Output 'result.txt') 15
+
+    # « Watch together » with two Mira for Windows (Mira.exe --together-check): this account and Sam's, made here, each
+    # on its own profile. A series of three 40 s episodes whose chapters name the credits (20-35 s), added only now so
+    # that the server check sees the library it always did: the check has Jellyfin scan it.
+    # The library folder « Séries », spelled in ASCII: Windows PowerShell 5.1 reads this file as ANSI.
+    $together = Join-Path $Media "S$([char]0xE9)ries/Ensemble Test/Season 01"
+    if (-not (Test-Path -LiteralPath $together)) {
+        New-Item -ItemType Directory -Force -Path $together | Out-Null
+        $chapters = Join-Path $Work 'together-chapters.txt'
+        $lines = @(';FFMETADATA1')
+        foreach ($chapter in @(@(0, 20000, 'Partie A'), @(20000, 35000, 'Ending'), @(35000, 40000, 'Preview'))) {
+            $lines += '[CHAPTER]', 'TIMEBASE=1/1000', "START=$($chapter[0])", "END=$($chapter[1])", "title=$($chapter[2])"
+        }
+        Set-Content -LiteralPath $chapters -Encoding ASCII -Value $lines
+        foreach ($episode in 1, 2, 3) {
+            & $ffmpeg -loglevel error -y -f lavfi -i 'testsrc2=size=640x360:rate=24:duration=40' -f lavfi -i "sine=frequency=$(300 + $episode * 100):sample_rate=48000:duration=40" -i $chapters `
+                -map 0:v -map 1:a -map_chapters 2 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -b:a 96k (Join-Path $together "Ensemble Test S01E0$episode.mkv")
+            if ($LASTEXITCODE -ne 0) { throw "ffmpeg could not make « Ensemble Test » episode $episode ($LASTEXITCODE)" }
+        }
+    }
+    $authorization = 'MediaBrowser Client="Mira together check", Device="CI", DeviceId="mira-together-check", Version="1.0"'
+    $login = Invoke-RestMethod -Method Post -Uri "$server/Users/AuthenticateByName" -Headers @{ 'X-Emby-Authorization' = $authorization } -ContentType 'application/json' -Body (@{ Username = $User; Pw = $Password } | ConvertTo-Json)
+    $admin = @{ 'X-Emby-Authorization' = "$authorization, Token=`"$($login.AccessToken)`"" }
+    $memberUser = 'Sam'; $memberPassword = 'sam-check'
+    if (-not (@(Invoke-RestMethod -Uri "$server/Users" -Headers $admin) | Where-Object { $_.Name -eq $memberUser })) {
+        Invoke-RestMethod -Method Post -Uri "$server/Users/New" -Headers $admin -ContentType 'application/json' -Body (@{ Name = $memberUser; Password = $memberPassword } | ConvertTo-Json) | Out-Null
+    }
+    $togetherOutput = Join-Path $Output 'together'; $hostProfile = Join-Path $Work 'together-host'; $memberProfile = Join-Path $Work 'together-member'
+    foreach ($path in $togetherOutput, $hostProfile, $memberProfile) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force } }
+    New-Item -ItemType Directory -Force -Path $togetherOutput | Out-Null
+    foreach ($path in $hostProfile, $memberProfile) { & (Join-Path $PSScriptRoot 'mpv-engine.ps1') -Work $Work -ProfileFolder $path }
+    $env:MIRA_CHECK_MEMBER_PROFILE = $memberProfile; $env:MIRA_CHECK_MEMBER_USER = $memberUser; $env:MIRA_CHECK_MEMBER_PASSWORD = $memberPassword
+    Invoke-MiraCheck 'together check' @('--data', "`"$hostProfile`"", '--together-check', "`"$togetherOutput`"") (Join-Path $togetherOutput 'result.txt') 15
 
     if ($Testnet) {
         # The test tailnet: its coordination server, relay and STUN on 127.0.0.1:18090, its « Jellyfin PC » exposing this

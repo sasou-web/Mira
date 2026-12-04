@@ -1,0 +1,316 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Windows;
+using System.Windows.Threading;
+using Mira.Core;
+
+namespace Mira.Desktop;
+
+/// <summary>
+/// « Regarder ensemble » with two Mira for Windows in one group, against a real Jellyfin (--together-check,
+/// tools/server-check.ps1): this Mira, the host, signs in as MIRA_CHECK_USER and starts a second Mira.exe on its own
+/// profile (MIRA_CHECK_MEMBER_PROFILE) as another account (MIRA_CHECK_MEMBER_USER, _PASSWORD): the member
+/// (--together-member). Each one is the app as it is, its player included; the member does what it is asked through a
+/// file (ask.txt: one numbered line per request) and writes what it plays a few times a second (state.json), read here.
+/// The member arrives while the host plays, then pause, play, seeks from either side, a member a little ahead or behind
+/// caught up without the group stopping, its stream opened again, the next episode for both, and « Cancel » pressed by
+/// the member: nobody goes on. Lines PASS, INFO and FAIL in result.txt, captures beside it.
+/// </summary>
+public partial class MainWindow
+{
+    /// <summary>What the member plays, as it last wrote it.</summary>
+    private sealed record MemberState(long At, bool Listening, string? Group, string? GroupState, int People, string? Item, string? PlaylistItem, bool Loaded, bool Playing,
+        bool Paused, double Position, double Speed, bool Stay, bool Counting, Dictionary<string, int> Sent, Dictionary<string, int> Heard, int Done, string? Error)
+    {
+        /// <summary>Where the member is now, from where it was when it wrote.</summary>
+        public double Now(long now) => Position + (Playing && !Paused ? Math.Max(0, now - At) / 1000.0 * Speed : 0);
+        public int SentOf(string what) => Sent.GetValueOrDefault(what);
+    }
+
+    private async Task RunTogetherCheckAsync()
+    {
+        var output = Path.GetFullPath(_args[Array.IndexOf(_args, "--together-check") + 1]); Directory.CreateDirectory(output);
+        var checks = new List<string>(); var step = "start";
+        void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); checks.Add("PASS " + message); }
+        void Info(string message) => checks.Add("INFO " + message);
+        async Task Until(string what, Func<bool> test, double seconds)
+        {
+            step = what;
+            for (var timer = Stopwatch.StartNew(); !test(); await Task.Delay(100))
+                if (timer.Elapsed.TotalSeconds > seconds) throw new TimeoutException($"{what}: not within {seconds} s.");
+        }
+        var folder = Path.Combine(output, "member"); Directory.CreateDirectory(folder);
+        var statePath = Path.Combine(folder, "state.json"); var askPath = Path.Combine(folder, "ask.txt");
+        foreach (var path in new[] { statePath, askPath }) if (File.Exists(path)) File.Delete(path);
+        var asked = 0;
+        MemberState? member = null;
+        MemberState Member()
+        {
+            try { if (File.Exists(statePath)) member = JsonSerializer.Deserialize<MemberState>(File.ReadAllText(statePath), Json.Options) ?? member; }
+            catch (Exception ex) when (ex is IOException or JsonException) { }
+            return member ?? throw new InvalidOperationException("The member wrote nothing yet.");
+        }
+        bool Heard() { try { Member(); return true; } catch (InvalidOperationException) { return false; } }
+        // A request to the member, done once its state says so.
+        async Task Ask(string what, double seconds = 30)
+        {
+            var number = ++asked;
+            await File.AppendAllTextAsync(askPath, $"{number} {what}\n");
+            await Until($"the member does « {what} »", () => Heard() && Member().Done >= number, seconds);
+            if (Member().Error is { } error) throw new InvalidOperationException($"The member failed « {what} »: {error}");
+        }
+        long Now() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        double Here() => _mpv?.Number("time-pos", _session.Position) ?? _session.Position;
+        bool PlaysHere() => _playing && _loaded && _mpv is { } mpv && !mpv.Flag("pause");
+        // How far apart the two players are, positive when the member is ahead.
+        double Gap() => Member().Now(Now()) - Here();
+        int Sent(string what) => _groupSent.GetValueOrDefault(what);
+        Process? second = null;
+        try
+        {
+            var server = Environment.GetEnvironmentVariable("MIRA_CHECK_SERVER"); var user = Environment.GetEnvironmentVariable("MIRA_CHECK_USER");
+            var password = Environment.GetEnvironmentVariable("MIRA_CHECK_PASSWORD"); var memberProfile = Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_PROFILE");
+            if (_demo || string.IsNullOrEmpty(server) || string.IsNullOrEmpty(user) || password is null || !_args.Contains("--data") || string.IsNullOrEmpty(memberProfile)
+                || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_USER")))
+                throw new InvalidOperationException("The together check needs MIRA_CHECK_SERVER, _USER, _PASSWORD, MIRA_CHECK_MEMBER_PROFILE and _MEMBER_USER, an isolated --data profile and no demo.");
+            _fallbackRefresh.Stop(); _searchTimer.Stop(); Width = 1280; Height = 800;
+            _settings.Volume = 0; _settings.AutoNext = true; _settings.AutoSkip = false; _settings.Quality = StreamQuality.Max;
+
+            step = "sign-in";
+            Connection connection;
+            using (var signIn = new JellyfinClient(new(server, "", user, "", _profile.DeviceId))) connection = await signIn.LoginAsync(user, password);
+            _profile.SaveConnection(connection);
+            await ActivateConnectionAsync(connection);
+            WhatsNewOverlay.Visibility = WelcomeOverlay.Visibility = GuideOverlay.Visibility = LoginOverlay.Visibility = Visibility.Collapsed;
+            var client = _client ?? throw new InvalidOperationException("No connection after signing in.");
+            Info($"Jellyfin {await client.ServerVersionAsync()} at {client.Connection.Server}");
+
+            // The titles, by their folder: a 4-minute film, and three 40 s episodes whose chapters name their credits (20-35 s).
+            step = "the titles";
+            MediaItem? cut = null; List<MediaItem> episodes = [];
+            var scanned = false;
+            for (var timer = Stopwatch.StartNew(); cut is null || episodes.Count < 3; await Task.Delay(2000))
+            {
+                if (timer.Elapsed.TotalSeconds > 240) throw new TimeoutException("« Coupure Test » and the three episodes of « Ensemble Test » are not in the library.");
+                try
+                {
+                    foreach (var film in (await client.BrowseAsync("Movie", limit: 200)).Items)
+                        if (await client.ItemAsync(film.Id) is { Path: { } path, RunTimeTicks: > 0 } full && path.Replace('/', '\\').Contains("\\Coupure Test (2025)\\", StringComparison.OrdinalIgnoreCase)) cut = full;
+                    foreach (var show in (await client.BrowseAsync("Series", limit: 200)).Items)
+                        if (await client.ItemAsync(show.Id) is { Path: { } showPath } full && showPath.Replace('/', '\\').EndsWith("\\Ensemble Test", StringComparison.OrdinalIgnoreCase))
+                            episodes = [.. (await client.EpisodesAsync(full.Id)).Items.Where(x => x.RunTimeTicks > 0).OrderBy(x => x.IndexNumber)];
+                    if ((cut is null || episodes.Count < 3) && !scanned) scanned = await client.ScanLibrariesAsync();
+                }
+                catch (Exception ex) when (IsExpected(ex)) { }
+            }
+            Require(episodes.Select(x => x.IndexNumber).SequenceEqual([1, 2, 3]), $"the film and the three episodes are in the library ({string.Join(", ", episodes.Select(x => x.Name))})");
+
+            // The member: Mira.exe again, on its own profile, as another account of this Jellyfin.
+            step = "the member starts";
+            second = Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { ArgumentList = { "--data", memberProfile, "--together-member", folder, "--host", Environment.ProcessId.ToString() }, UseShellExecute = false })
+                ?? throw new InvalidOperationException("The member did not start.");
+            await Until("the member signs in and listens", () => Heard() && Member().Listening, 120);
+            if (Member().Error is { } failed) throw new InvalidOperationException("The member: " + failed);
+            Require(true, "a second Mira, another account, signs in to the same Jellyfin");
+
+            // Arriving while the host plays: the group made here takes the film where it is, and the member joins it there.
+            await PlayAsync(cut, fromStart: true, chosen: true);
+            await Until("the film plays here, alone", () => PlaysHere() && _session.Item?.Id == cut.Id && Here() >= 8, 90);
+            await EnterGroupAsync(c => c.SyncNewAsync(Together.GroupName(c.Connection.UserName)), invite: false, made: true, quiet: true);
+            Require(_group is not null, "« Create a group » makes a SyncPlay group");
+            await Until("the film playing here becomes the group's", () => _groupQueue?.ItemId == cut.Id && PlaysHere(), 30);
+            var before = Here();
+            await Ask("join " + _group!.GroupId);
+            await Until("the member plays the group's film", () => Member() is { Playing: true, Paused: false, Loaded: true } m && m.Item == cut.Id && PlaysHere(), 90);
+            await Task.Delay(TimeSpan.FromSeconds(4));
+            Require(Member().People >= 2 && _group!.Participants.Count >= 2, $"both accounts are in the group ({string.Join(", ", _group!.Participants)})");
+            Require(Here() >= before - 1 && Math.Abs(Gap()) < 1, $"the member arrives at the same moment of the film, without it starting over ({Here():0.0} s here, it was at {before:0.0} s; {Gap():+0.00;-0.00} s apart)");
+            await CaptureAsync(output, "together-joined");
+
+            // Playing along: nothing sent back and forth, the two players side by side.
+            var (hostSeeks, memberSeeks, hostPauses) = (Sent("Seek"), Member().SentOf("Seek"), Sent("Pause"));
+            var widest = 0.0;
+            for (var timer = Stopwatch.StartNew(); timer.Elapsed.TotalSeconds < 12; await Task.Delay(500)) widest = Math.Max(widest, Math.Abs(Gap()));
+            Require(widest < 0.6, $"12 s together: never more than {widest:0.00} s apart");
+            Require(Sent("Seek") == hostSeeks && Member().SentOf("Seek") == memberSeeks && Sent("Pause") == hostPauses, "12 s together: nobody sends the group a seek or a pause");
+
+            // Pause here, play there, a seek there.
+            step = "pause from the host";
+            Pause_Click(PauseButton, new RoutedEventArgs());
+            await Until("the member pauses with the host", () => Member() is { Paused: true } && _mpv?.Flag("pause") == true, 15);
+            await Task.Delay(TimeSpan.FromSeconds(1.5));
+            Require(Math.Abs(Gap()) < 0.4, $"paused here: paused there, at the same image ({Gap():+0.00;-0.00} s apart)");
+            await Ask("play");
+            await Until("the host plays with the member", () => PlaysHere() && Member() is { Paused: false, Playing: true }, 20);
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            Require(Math.Abs(Gap()) < 0.6, $"played on the member: played here ({Gap():+0.00;-0.00} s apart)");
+            await Ask("seek 120");
+            await Until("the host moves with the member", () => Math.Abs(Here() - 120) < 8 && PlaysHere() && Member() is { Paused: false }, 30);
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            Require(Math.Abs(Gap()) < 0.6 && Here() > 118, $"moved on the member to 2:00: moved here ({Here():0.0} s, {Gap():+0.00;-0.00} s apart)");
+
+            // A member ahead of the group (a player a little fast, a stall made up): caught up without the group stopping.
+            (hostSeeks, memberSeeks, hostPauses) = (Sent("Seek"), Member().SentOf("Seek"), Sent("Pause"));
+            await Ask("nudge 1.2");
+            var pausedMeanwhile = false;
+            step = "the member caught up by its speed";
+            for (var timer = Stopwatch.StartNew(); Math.Abs(Gap()) > 0.2; await Task.Delay(250))
+            {
+                pausedMeanwhile |= _mpv?.Flag("pause") == true;
+                if (timer.Elapsed.TotalSeconds > 60) throw new TimeoutException($"the member 1.2 s ahead: still {Gap():+0.00;-0.00} s apart after 60 s.");
+            }
+            Require(!pausedMeanwhile && Sent("Seek") == hostSeeks && Member().SentOf("Seek") == memberSeeks && Sent("Pause") == hostPauses,
+                "the member 1.2 s ahead catches up by its speed: the group neither pauses nor moves");
+            await Ask("nudge -5");
+            await Until("the member caught up by a jump", () => Math.Abs(Gap()) < 0.6, 30);
+            Require(_mpv?.Flag("pause") == false && Member().SentOf("Seek") == memberSeeks, $"the member 5 s behind jumps back to the group, which goes on ({Gap():+0.00;-0.00} s apart)");
+
+            // Its stream opened again (another quality, an audio track): the group waits a moment, never moved by it.
+            await Ask("reopen", 60);
+            await Until("the member plays again after its stream opened again", () => Member() is { Playing: true, Paused: false, Loaded: true } && PlaysHere(), 60);
+            await Task.Delay(TimeSpan.FromSeconds(4));
+            Require(Member().SentOf("Seek") == memberSeeks && Sent("Seek") == hostSeeks && Math.Abs(Gap()) < 0.8,
+                $"the member's stream opened again: no seek for the group, both on the same image ({Gap():+0.00;-0.00} s apart)");
+
+            // The next episode: the first one asked replaces the film (asked first), then each one goes on by itself.
+            step = "the episodes for the group";
+            await PlayAsync(episodes[0], fromStart: true, chosen: true);
+            await Until("« Replace » offered", () => _replaceOffered is not null, 20);
+            await PlayAsync(episodes[0], fromStart: true, chosen: true);
+            await Until("the first episode for both", () => _session.Item?.Id == episodes[0].Id && PlaysHere() && Member() is { Playing: true, Paused: false } m && m.Item == episodes[0].Id, 90);
+            Require(true, "an episode put on in the group: replaces the film for both, once asked");
+            await Until("the next episode for both, by itself", () => _session.Item?.Id == episodes[1].Id && PlaysHere() && Member() is { Playing: true, Paused: false } m && m.Item == episodes[1].Id, 120);
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            Require(Math.Abs(Gap()) < 1, $"the end of an episode: the next one plays for both, at the same moment ({Gap():+0.00;-0.00} s apart)");
+            await CaptureAsync(output, "together-next");
+
+            // « Cancel » on the member's countdown: the host's goes too, and nobody goes on once the episode ends.
+            await Ask("cancel", 60);
+            await Until("the host stays on the episode", () => _skips.Stay, 10);
+            Require(!_skips.Counting && Member().Stay, "« Cancel » on the member: the host's countdown goes too, the group stays on this episode");
+            await CaptureAsync(output, "together-stays");
+            var end = episodes[1].RunTimeTicks!.Value / 1e7;
+            await Until("the episode's end", () => !(_playing && _session.Item?.Id == episodes[1].Id && Here() < end - 0.5), 60);
+            await Task.Delay(TimeSpan.FromSeconds(10));
+            Require(_session.Item?.Id != episodes[2].Id && Member().Item != episodes[2].Id && _groupQueue?.ItemId != episodes[2].Id,
+                "after « Cancel », the episode ends and nobody starts the next one");
+            Info($"sent by the host: {string.Join(", ", _groupSent.Select(x => $"{x.Key} {x.Value}"))}; by the member: {string.Join(", ", Member().Sent.Select(x => $"{x.Key} {x.Value}"))}");
+        }
+        catch (Exception ex)
+        {
+            var there = member is { } m ? $"member: {m.Item ?? "nothing"} at {m.Position:0.0} s, paused {m.Paused}, group {m.GroupState ?? "none"}, error {m.Error ?? "none"}" : "member: nothing heard";
+            var state = $"(step: {step}; playing {_playing}, loaded {_loaded}, item {_session.Item?.Name ?? "none"}, group {_group?.State ?? "none"}, mpv " +
+                (_mpv is { } mpv ? $"time-pos {mpv.Number("time-pos"):0.0}, pause {mpv.Flag("pause")}" : "none") + $"; {there})";
+            checks.Add("FAIL " + ex.GetType().Name + ": " + ex.Message + " " + state + "\n" + ex.StackTrace);
+            Environment.ExitCode = 1;
+        }
+        finally
+        {
+            if (second is not null)
+            {
+                try { await File.AppendAllTextAsync(askPath, $"{++asked} quit\n"); if (!second.WaitForExit(20_000)) second.Kill(); }
+                catch (Exception ex) when (ex is IOException or InvalidOperationException) { }
+                second.Dispose();
+            }
+            if (_group is not null) await LeaveGroupAsync();
+            await File.WriteAllLinesAsync(Path.Combine(output, "result.txt"), checks);
+            Close();
+        }
+    }
+
+    /// <summary>
+    /// The member of the together check: signed in as MIRA_CHECK_MEMBER_USER, it does what ask.txt says (join a group,
+    /// pause or play with its own button, seek with its own bar, move its player without telling the group, open its
+    /// stream again, « Cancel » once its countdown shows) and writes where it is in state.json. It ends with « quit »,
+    /// or when the host's process is gone.
+    /// </summary>
+    private async Task RunTogetherMemberAsync()
+    {
+        var folder = Path.GetFullPath(_args[Array.IndexOf(_args, "--together-member") + 1]);
+        var host = int.TryParse(_args.ElementAtOrDefault(Array.IndexOf(_args, "--host") + 1), out var id) ? id : 0;
+        var statePath = Path.Combine(folder, "state.json"); var askPath = Path.Combine(folder, "ask.txt");
+        var done = 0; string? error = null;
+        void Write()
+        {
+            var mpv = _mpv;
+            var state = new MemberState(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _listening, _group?.GroupId, _group?.State, _group?.Participants.Count ?? 0, _playing ? _session.Item?.Id : null,
+                _groupQueue?.PlaylistItemId, _loaded, _playing, mpv?.Flag("pause") ?? true, mpv?.Number("time-pos", _session.Position) ?? _session.Position, mpv?.Number("speed", 1) ?? 1,
+                _skips.Stay, _skips.Counting, new(_groupSent), new(_groupHeard), done, error);
+            try { File.WriteAllText(statePath + ".tmp", JsonSerializer.Serialize(state, Json.Options)); File.Move(statePath + ".tmp", statePath, overwrite: true); }
+            catch (IOException) { }
+        }
+        var writer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+        writer.Tick += (_, _) => Write(); writer.Start();
+        try
+        {
+            var server = Environment.GetEnvironmentVariable("MIRA_CHECK_SERVER") ?? throw new InvalidOperationException("MIRA_CHECK_SERVER is not set.");
+            var user = Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_USER") ?? throw new InvalidOperationException("MIRA_CHECK_MEMBER_USER is not set.");
+            var password = Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_PASSWORD") ?? "";
+            _fallbackRefresh.Stop(); _searchTimer.Stop(); Width = 1280; Height = 800;
+            _settings.Volume = 0; _settings.AutoNext = true; _settings.AutoSkip = false; _settings.Quality = StreamQuality.Max;
+            Connection connection;
+            using (var signIn = new JellyfinClient(new(server, "", user, "", _profile.DeviceId))) connection = await signIn.LoginAsync(user, password);
+            _profile.SaveConnection(connection);
+            await ActivateConnectionAsync(connection);
+            WhatsNewOverlay.Visibility = WelcomeOverlay.Visibility = GuideOverlay.Visibility = LoginOverlay.Visibility = Visibility.Collapsed;
+            while (true)
+            {
+                await Task.Delay(150);
+                if (host > 0) { try { using var alive = Process.GetProcessById(host); if (alive.HasExited) break; } catch (ArgumentException) { break; } }
+                string[] lines;
+                try { lines = File.Exists(askPath) ? await File.ReadAllLinesAsync(askPath) : []; }
+                catch (IOException) { continue; }
+                var next = lines.Select(x => x.Split(' ', 2)).FirstOrDefault(x => int.TryParse(x[0], out var n) && n == done + 1);
+                if (next is null) continue;
+                var (verb, rest) = (next.ElementAtOrDefault(1)?.Split(' ', 2) is { } words ? (words[0], words.ElementAtOrDefault(1)) : ("", null));
+                if (verb == "quit") break;
+                try { error = null; await DoAsync(verb, rest); }
+                catch (Exception ex) { error = ex.GetType().Name + ": " + ex.Message; }
+                done++; Write();
+            }
+        }
+        catch (Exception ex) { error = ex.GetType().Name + ": " + ex.Message; Write(); await Task.Delay(TimeSpan.FromSeconds(30)); }
+        finally
+        {
+            writer.Stop();
+            if (_group is not null) await LeaveGroupAsync();
+            Close();
+        }
+
+        async Task DoAsync(string verb, string? rest)
+        {
+            double Number() => double.Parse(rest ?? "", System.Globalization.CultureInfo.InvariantCulture);
+            switch (verb)
+            {
+                case "join":
+                    await EnterGroupAsync(c => c.SyncJoinAsync(rest!), invite: false, quiet: true);
+                    if (_group is null) throw new InvalidOperationException("not in the group");
+                    break;
+                // Its own play button, as a press.
+                case "pause" or "play":
+                    if (_mpv is null || !_loaded) throw new InvalidOperationException("nothing playing");
+                    if (_mpv.Flag("pause") != (verb == "pause")) Pause_Click(PauseButton, new RoutedEventArgs());
+                    break;
+                // Its own bar, released there.
+                case "seek": SeekTo(Number()); break;
+                // The player moved without the group knowing (a stall made up, a player a little fast or slow).
+                case "nudge":
+                    if (_mpv is null || !_loaded) throw new InvalidOperationException("nothing playing");
+                    _mpv.Set("time-pos", (_mpv.Number("time-pos") + Number()).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    break;
+                case "reopen":
+                    if (!await ReopenStreamAsync(always: true)) throw new InvalidOperationException("the stream did not open again");
+                    break;
+                // « Cancel » on its countdown, once it shows.
+                case "cancel":
+                    for (var timer = Stopwatch.StartNew(); !_skips.Counting; await Task.Delay(100))
+                        if (timer.Elapsed.TotalSeconds > 50) throw new TimeoutException("no countdown");
+                    SkipCancel_Click(SkipCancel, new RoutedEventArgs());
+                    break;
+                default: throw new InvalidOperationException("unknown request " + verb);
+            }
+        }
+    }
+}
