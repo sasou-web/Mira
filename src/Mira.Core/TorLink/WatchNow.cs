@@ -123,6 +123,12 @@ public sealed record LiveState(string Id, LivePhase Phase, int Percent, long? Et
 public sealed record WatchNowTarget(string Title, int? Year, bool Series, int? Season = null, int? Episode = null, string? OriginalTitle = null,
     long? RuntimeTicks = null, string? SeriesId = null, bool Anime = false);
 
+/// <summary>
+/// The releases found for a <see cref="WatchNowTarget"/> on the PC of Jellyfin (<see cref="WatchNow.Choose"/>), best first;
+/// <paramref name="SearchId"/>: the relay's search they came from (null when searched on this very PC).
+/// </summary>
+public sealed record WatchNowFound(string? SearchId, List<RankedRelease> Releases);
+
 /// <summary>A « Watch now » asked by an app: results of a search (ids the relay keeps the magnets of), best first.</summary>
 public sealed record LiveAsk(List<string> Hits, int? Season = null, int? Episode = null, long? Runtime = null, string? SeriesId = null);
 
@@ -138,6 +144,15 @@ public sealed record LiveControl(string Id, string Action);
 /// and which pieces have arrived (the extension serves those bytes only).
 /// </summary>
 public sealed record LiveReport(LiveState State, string? Path, long PieceSize, long FileOffset, string? Bits);
+
+/// <summary>The agent's « Watch now » report (POST /Mira/live/agent).</summary>
+public sealed record LiveAgentReport(List<LiveReport>? Reports);
+
+/// <summary>
+/// What the agent leaves with: new « Watch now », orders, the ones an app still reads (the others, past
+/// <see cref="WatchNow.Forgotten"/>, download on as plain downloads), and when to come back (seconds).
+/// </summary>
+public sealed record LiveAgentWork(List<LiveWork> Starts, List<LiveControl> Controls, List<string> Read, int Next);
 
 public static class WatchNow
 {
@@ -174,9 +189,11 @@ public static class WatchNow
     /// filmed-in-a-theater copy, a dead one, one too few share (<see cref="MinSeeders"/>), one whose bitrate a connection
     /// can't follow (<see cref="MaxBitrate"/>), nor a pack when an episode isn't asked (the pack's file is chosen by the agent).
     /// </summary>
-    public static List<RankedRelease> Candidates(ReleaseGroup group, int? episode = null, long? runtimeTicks = null)
+    public static List<RankedRelease> Candidates(ReleaseGroup group, int? episode = null, long? runtimeTicks = null) =>
+        Candidates(new[] { group.Best }.Concat(group.Others), group.Category, episode, runtimeTicks);
+
+    private static List<RankedRelease> Candidates(IEnumerable<RankedRelease> all, string? category, int? episode, long? runtimeTicks)
     {
-        var all = new[] { group.Best }.Concat(group.Others).ToList();
         bool Fits(RankedRelease x)
         {
             if (x.Release.Source == "cam" || ReleaseRanking.Dead(x)) return false;
@@ -184,13 +201,51 @@ public static class WatchNow
             if (x.Release.Pack && episode is null) return false;
             if (!x.Release.Pack && x.Hit.Size > 0)
             {
-                var seconds = Runtime(x.Release, x.Hit.Category ?? group.Category, runtimeTicks).TotalSeconds;
+                var seconds = Runtime(x.Release, x.Hit.Category ?? category, runtimeTicks).TotalSeconds;
                 if (x.Hit.Size * 8 / seconds > MaxBitrate) return false;
             }
             return true;
         }
         // Singles before packs (a pack's episode comes only after its metadata), then the page's order.
         return all.Where(Fits).OrderBy(x => x.Release.Pack).ThenByDescending(x => x.Score).ThenByDescending(x => x.Hit.Seeders).Take(Tries).ToList();
+    }
+
+    /// <summary>
+    /// The releases of a search that are this very title, best first, at most <see cref="Tries"/>: a film of the same name
+    /// (or original name) and year (±1, a release without a year passes); for an episode, that episode alone under its
+    /// season (numbered without a season: only in the first season), or a pack of its season. The search itself and what
+    /// is done with the choice (watched now, or simply downloaded) are the app's.
+    /// </summary>
+    public static List<RankedRelease> Choose(WatchNowTarget target, IEnumerable<RelayHit> hits)
+    {
+        var keys = new[] { target.Title, target.OriginalTitle }.Select(ReleaseRanking.TitleKey).Where(x => x.Length > 0).ToHashSet();
+        var category = target.Anime ? "anime" : target.Series ? "tv" : "movies";
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var fitting = new List<RankedRelease>();
+        var order = 0;
+        foreach (var hit in hits)
+        {
+            if (!seen.Add(hit.Id) || ReleaseRanking.Of(ReleaseRanking.Parse(hit.Name), keys) is not { } release) continue;
+            if (release.Year is { } year && target.Year is { } born && Math.Abs(year - born) > 1) continue;
+            if (!target.Series)
+            {
+                if (release.Pack || release.Episode is not null || release.Season is not null) continue;
+            }
+            else if (target.Episode is not { } episode) continue;
+            else if (release.Pack || release.Episode is null)
+            {
+                // A pack of the season asked (« S02 », or « S02E01-E09 » that holds the episode).
+                if (release.Season != (target.Season ?? 1) || release.Episode is { } from && (from > episode || (release.LastEpisode ?? from) < episode)) continue;
+                release = release with { Pack = true };
+            }
+            else
+            {
+                if (release.Episode != episode || release.LastEpisode is { } last && last != episode || release.Half is not null) continue;
+                if (release.Season is { } season ? season != (target.Season ?? 1) : (target.Season ?? 1) != 1) continue;
+            }
+            fitting.Add(new RankedRelease(hit, release, order++, ReleaseRanking.Score(hit, release, hit.Category ?? category)));
+        }
+        return Candidates(fitting, category, target.Series ? target.Episode : null, target.RuntimeTicks);
     }
 
     /// <summary>
@@ -209,7 +264,9 @@ public static class WatchNow
         var safe = rate >= bitrate ? 0 : (long)Math.Ceiling(size * (1 - rate / bitrate));
         var need = Math.Min(size, Math.Max(start, safe));
         var have = pieces.Available(0);
-        var tail = pieces.Tail(TailBytes);
+        // The end qBittorrent fetches first with « first and last pieces first »: 1 % of the file at each end, at least a
+        // piece; never more than TailBytes asked (sequential downloads bring the rest of the end only at the end).
+        var tail = pieces.Tail(Math.Min(TailBytes, Math.Max(1, (long)Math.Ceiling(size * 0.01 / Math.Max(1, pieces.PieceSize))) * Math.Max(1, pieces.PieceSize)));
         var percent = (int)Math.Clamp(Math.Floor(100.0 * have / need), 0, 99);
         if (have >= need && tail) return new(LivePhase.Ready, 100, TimeSpan.Zero);
         TimeSpan? eta = rate > 0 ? TimeSpan.FromSeconds(Math.Ceiling((need - Math.Min(have, need) + (tail ? 0 : TailBytes)) / Math.Max(1, speed))) : null;

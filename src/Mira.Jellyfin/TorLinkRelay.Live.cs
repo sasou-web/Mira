@@ -164,12 +164,3 @@ public sealed partial class TorLinkRelay
         public LivePieces? Pieces { get; set; }
     }
 }
-
-/// <summary>The agent's « Watch now » report (POST /Mira/live/agent).</summary>
-public sealed record LiveAgentReport(List<LiveReport>? Reports);
-
-/// <summary>
-/// What the agent leaves with: new « Watch now », orders, the ones an app still reads (the others, past
-/// <see cref="WatchNow.Forgotten"/>, download on as plain downloads), and when to come back (seconds).
-/// </summary>
-public sealed record LiveAgentWork(List<LiveWork> Starts, List<LiveControl> Controls, List<string> Read, int Next);
