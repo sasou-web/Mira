@@ -361,8 +361,8 @@ public partial class MainWindow
     {
         if (SettingsOverlay.Visibility == Visibility.Visible) AutoSaveSettings();
         ClosePreview(); ++_detailVersion; _returnToDetail = null; ++_shelfVersion; _returnToShelf = false;
-        var closing = Task.WhenAll(Motion.HideAsync(ShelfOverlay), Motion.HideAsync(DetailOverlay), Motion.HideAsync(SettingsOverlay), Motion.HideAsync(TorLinkOverlay), Motion.HideAsync(GuideOverlay));
-        ShelfOverlay.IsHitTestVisible = DetailOverlay.IsHitTestVisible = SettingsOverlay.IsHitTestVisible = TorLinkOverlay.IsHitTestVisible = GuideOverlay.IsHitTestVisible = false;
+        var closing = Task.WhenAll(Motion.HideAsync(ShelfOverlay), Motion.HideAsync(DetailOverlay), Motion.HideAsync(SettingsOverlay), Motion.HideAsync(TorLinkOverlay), Motion.HideAsync(GuideOverlay), Motion.HideAsync(DiscoverOverlay));
+        ShelfOverlay.IsHitTestVisible = DetailOverlay.IsHitTestVisible = SettingsOverlay.IsHitTestVisible = TorLinkOverlay.IsHitTestVisible = GuideOverlay.IsHitTestVisible = DiscoverOverlay.IsHitTestVisible = false;
         _catalog.Loading = true; var navigation = ++_navigationVersion;
         var key = _catalog.Key(SearchBox.Text.Trim(), CurrentQuery()); var page = _catalog.View == "home" ? "home" : key;
         // Read off the UI thread: a page of hundreds of titles takes tens of milliseconds to decode.
@@ -392,10 +392,11 @@ public partial class MainWindow
         // Réglages and Aide are windows over the page, never a page: their buttons never take the tile, and the page under
         // them keeps its own (ogsas, 2026-11-13: the tile jumped to Réglages and back for two frames as the window opened).
         var torlink = TorLinkOverlay.IsHitTestVisible && TorLinkOverlay.Visibility == Visibility.Visible;
+        var discover = !torlink && DiscoverOpen;
         Button? shown = null;
         foreach (var button in RailButtons)
         {
-            var active = button != GuideNav && button != SettingsNav && (torlink ? button == TorLinkNav : button.Tag?.ToString() == _catalog.View);
+            var active = button != GuideNav && button != SettingsNav && (torlink ? button == TorLinkNav : discover ? button == DiscoverNav : button.Tag?.ToString() == _catalog.View);
             if (active) shown = button;
             // Contrast themes keep the tile on the button itself: the sliding one is drawn in Mira's colours.
             button.Background = active && HighContrast ? Palette.Get("Text") : Brushes.Transparent;
@@ -404,7 +405,7 @@ public partial class MainWindow
         MoveRailIndicator(shown);
     }
     /// <summary>The rail's buttons, top to bottom.</summary>
-    private Button[] RailButtons => [HomeNav, SearchNav, MoviesNav, SeriesNav, LibraryNav, OfflineNav, TorLinkNav, GuideNav, SettingsNav];
+    private Button[] RailButtons => [HomeNav, SearchNav, MoviesNav, SeriesNav, LibraryNav, DiscoverNav, OfflineNav, TorLinkNav, GuideNav, SettingsNav];
     /// <summary>The rail's button of the page shown (its tile), else null.</summary>
     private Button? ShownRailButton() => _railActive is { IsVisible: true } active && RailButtons.Contains(active) ? active : null;
     private static bool HighContrast => SystemParameters.HighContrast;

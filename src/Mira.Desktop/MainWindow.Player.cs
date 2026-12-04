@@ -700,6 +700,7 @@ public partial class MainWindow
         if (DetailOverlay.Visibility == Visibility.Visible && (!_playing || _miniPlayer)) { _ = BackFromDetailsAsync(); return true; }
         if (ShelfOverlay.Visibility == Visibility.Visible && ShelfOverlay.IsHitTestVisible && (!_playing || _miniPlayer)) { _ = CloseShelfAsync(); return true; }
         if (TorLinkOverlay.Visibility == Visibility.Visible && TorLinkOverlay.IsHitTestVisible && (!_playing || _miniPlayer)) { _ = CloseTorLinkAsync(); return true; }
+        if (DiscoverOpen && (!_playing || _miniPlayer)) { _ = BackFromDiscoverAsync(); return true; }
         if (_filtersOpen && CatalogFilters.IsVisible && (!_playing || _miniPlayer)) { CloseFilters(focusToggle: true); return true; }
         if (_playing && !_miniPlayer) { BackFromPlayer_Click(this, new()); return true; }
         // A person's titles, opened from a title page or a search: back to it.

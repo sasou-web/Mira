@@ -146,9 +146,21 @@ public sealed class ImageCache
     /// opened or scrolled (more with an antivirus that reads each file opened).
     /// </summary>
     private Task<BitmapSource?> Cached(string key, string id, string type, int width, bool first = false) => Memory.Get(key, () => Task.Run(() => FetchAsync(key, id, type, width, first)));
+    /// <summary>
+    /// A poster or a backdrop of a film the library lacks (Discover): TMDB's picture through the server's extension, never
+    /// from TMDB itself, kept on disk and in memory as Jellyfin's are. Its file name is TMDB's, which changes with the picture.
+    /// </summary>
+    public Task<BitmapSource?> TmdbAsync(string? file, int width, bool first = false)
+    {
+        var picture = Mira.Core.Discover.TmdbPaths.Picture(file, Mira.Core.Discover.TmdbPaths.Size(width));
+        if (picture is null) return Task.FromResult<BitmapSource?>(null);
+        var key = $"tmdb{picture}-{width}";
+        return Memory.Get(key, () => Task.Run(() => FetchAsync(key, width, first, () => _client.TmdbImageAsync(picture))));
+    }
     private string PathOf(string key) => Path.Combine(_directory, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))) + ".img");
     private static long Size(BitmapSource bitmap) => (long)bitmap.PixelWidth * bitmap.PixelHeight * Math.Max(1, (bitmap.Format.BitsPerPixel + 7) / 8);
-    private async Task<BitmapSource?> FetchAsync(string key, string id, string type, int width, bool first)
+    private Task<BitmapSource?> FetchAsync(string key, string id, string type, int width, bool first) => FetchAsync(key, width, first, async () => await _client.ImageAsync(id, type, width));
+    private async Task<BitmapSource?> FetchAsync(string key, int width, bool first, Func<Task<byte[]?>> download)
     {
         var lane = first ? _pageDownloads : _downloads;
         await lane.WaitAsync();
@@ -159,7 +171,8 @@ public sealed class ImageCache
             // The file may have just been trimmed away: then it is downloaded again.
             if (File.Exists(path)) try { bytes = await File.ReadAllBytesAsync(path); } catch (IOException) { }
             var cached = bytes is not null;
-            bytes ??= await _client.ImageAsync(id, type, width);
+            bytes ??= await download();
+            if (bytes is null) return null;
             // A full disk or a read-only folder loses the copy on disk, never the image: it is decoded from memory.
             if (!cached) await KeepOnDiskAsync(path, bytes);
             try

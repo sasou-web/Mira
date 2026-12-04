@@ -109,6 +109,31 @@ internal static class DiscoverTests
             return Task.CompletedTask;
         });
 
+        await Test("Découvrir : « Obtenir » cherche le titre original en lettres latines et l’année, la bande-annonce s’ouvre sur YouTube, la ligne des faits", () =>
+        {
+            DiscoverTitle Title(string name, string? original, string? date, double rating = 8.5, int votes = 900) =>
+                new(1, name, original, date is null ? null : DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture), null, null, null, rating, votes, 10, [], null);
+            Assert(Discovery.Query(Title("Le Voyage de Chihiro", "千と千尋の神隠し", "2001-07-20")) == "Le Voyage de Chihiro 2001", Discovery.Query(Title("Le Voyage de Chihiro", "千と千尋の神隠し", "2001-07-20")));
+            Assert(Discovery.Query(Title("Les Évadés", "The Shawshank Redemption", "1994-09-23")) == "The Shawshank Redemption 1994", Discovery.Query(Title("Les Évadés", "The Shawshank Redemption", "1994-09-23")));
+            Assert(Discovery.Query(Title("Dune : Deuxième partie", "Dune: Part Two", null)) == "Dune Part Two", Discovery.Query(Title("Dune : Deuxième partie", "Dune: Part Two", null)));
+            Assert(Discovery.TrailerLink("ByXuk9QqQkk")?.AbsoluteUri == "https://www.youtube.com/watch?v=ByXuk9QqQkk", "trailer");
+            Assert(Discovery.TrailerLink("x\"><script>") is null && Discovery.TrailerLink(null) is null && Discovery.TrailerLink("a/b/../c") is null, "never another address");
+            Assert(TmdbPaths.Size(150) == "w185" && TmdbPaths.Size(185) == "w185" && TmdbPaths.Size(300) == "w342" && TmdbPaths.Size(1920) == "w1280" && TmdbPaths.Size(1) == "w92", "sizes");
+            var was = Lang.Code; Lang.Use(Lang.English);
+            try
+            {
+                var film = Title("Spirited Away", "千と千尋の神隠し", "2001-07-20");
+                var detail = new DiscoverDetail(film, 125, ["Animation", "Family", "Fantasy"], ["Hayao Miyazaki"], "ByXuk9QqQkk", "tt0245429", null, "PG");
+                Assert(Discovery.Facts(film, detail, today) == "2001  ·  2 hr 5 min  ·  Animation, Family  ·  PG  ·  ★ 8.5", Discovery.Facts(film, detail, today));
+                Assert(Discovery.Facts(film with { Votes = 3 }, null, today) == "2001", "a score few rated is left out: " + Discovery.Facts(film with { Votes = 3 }, null, today));
+                Assert(Discovery.DirectedBy(detail) == "Directed by Hayao Miyazaki" && Discovery.DirectedBy(null) is null, "directed by");
+                var coming = Title("Next", null, today.AddDays(30).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                Assert(coming.Coming(today) && Discovery.Facts(coming, null, today).StartsWith("Out ", StringComparison.Ordinal), Discovery.Facts(coming, null, today));
+            }
+            finally { Lang.Use(was); }
+            return Task.CompletedTask;
+        });
+
         await Test("Découvrir : la page faite d’une bibliothèque contre une extension simulée ; extension trop ancienne ; TMDB injoignable", async () =>
         {
             var credits = fixture["credits"]!.ToJsonString();

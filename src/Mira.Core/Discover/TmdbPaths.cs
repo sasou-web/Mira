@@ -67,6 +67,9 @@ public static partial class TmdbPaths
     /// <summary>The picture's path on image.tmdb.org (« /t/p/w342/abc.jpg »), null when it is not a picture TMDB serves at one of <see cref="Widths"/>.</summary>
     public static string? Image(string? path) => path is not null && ImagePath().IsMatch(path) ? path : null;
 
+    /// <summary>The narrowest of TMDB's widths at least <paramref name="pixels"/> wide, its widest past them all.</summary>
+    public static string Size(int pixels) => Widths.FirstOrDefault(x => int.Parse(x.AsSpan(1), CultureInfo.InvariantCulture) >= pixels) ?? Widths[^1];
+
     /// <summary>The path of a picture TMDB names (« /abc.jpg ») at <paramref name="width"/>, null when there is none.</summary>
     public static string? Picture(string? file, string width) =>
         file is { Length: > 1 } && file[0] == '/' && Array.IndexOf(Widths, width) >= 0 ? Image($"/t/p/{width}{file}") : null;
