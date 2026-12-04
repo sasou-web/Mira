@@ -68,6 +68,17 @@ public partial class MainWindow
         double Gap() => Member().Now(Now()) - Here();
         int Sent(string what) => _groupSent.GetValueOrDefault(what);
         Process? second = null;
+        // Both players every half second, from the member's start: in timeline.txt, its end in a failure's message.
+        var timeline = new List<string>(); var sampling = new CancellationTokenSource();
+        async Task SampleAsync()
+        {
+            for (var clock = Stopwatch.StartNew(); !sampling.IsCancellationRequested; await Task.Delay(500))
+            {
+                if (!Heard()) continue;
+                var m = Member(); var now = Now();
+                timeline.Add(FormattableString.Invariant($"{clock.Elapsed.TotalSeconds,6:0.0} here {Here(),6:0.00} {(_mpv?.Flag("pause") == true ? "paused" : "plays ")} {_group?.State ?? "-",-8} | member {m.Now(now),6:0.00} {(m.Paused ? "paused" : "plays ")} {m.GroupState ?? "-",-8} written {now - m.At,4} ms ago | gap {Gap(),6:+0.00;-0.00} | sent here {string.Join(" ", _groupSent.Select(x => x.Key + " " + x.Value))} | there {string.Join(" ", m.Sent.Select(x => x.Key + " " + x.Value))}"));
+            }
+        }
         try
         {
             var server = Environment.GetEnvironmentVariable("MIRA_CHECK_SERVER"); var user = Environment.GetEnvironmentVariable("MIRA_CHECK_USER");
@@ -87,17 +98,17 @@ public partial class MainWindow
             var client = _client ?? throw new InvalidOperationException("No connection after signing in.");
             Info($"Jellyfin {await client.ServerVersionAsync()} at {client.Connection.Server}");
 
-            // The titles, by their folder: a 4-minute film, and three 40 s episodes whose chapters name their credits (20-35 s).
+            // The titles, by their folder: a light 4-minute film (640 × 360: two players decode it on one runner), and three 40 s episodes whose chapters name their credits (20-35 s).
             step = "the titles";
             MediaItem? cut = null; List<MediaItem> episodes = [];
             var scanned = false;
             for (var timer = Stopwatch.StartNew(); cut is null || episodes.Count < 3; await Task.Delay(2000))
             {
-                if (timer.Elapsed.TotalSeconds > 240) throw new TimeoutException("« Coupure Test » and the three episodes of « Ensemble Test » are not in the library.");
+                if (timer.Elapsed.TotalSeconds > 240) throw new TimeoutException("« Ensemble Film » and the three episodes of « Ensemble Test » are not in the library.");
                 try
                 {
                     foreach (var film in (await client.BrowseAsync("Movie", limit: 200)).Items)
-                        if (await client.ItemAsync(film.Id) is { Path: { } path, RunTimeTicks: > 0 } full && path.Replace('/', '\\').Contains("\\Coupure Test (2025)\\", StringComparison.OrdinalIgnoreCase)) cut = full;
+                        if (await client.ItemAsync(film.Id) is { Path: { } path, RunTimeTicks: > 0 } full && path.Replace('/', '\\').Contains("\\Ensemble Film (2025)\\", StringComparison.OrdinalIgnoreCase)) cut = full;
                     foreach (var show in (await client.BrowseAsync("Series", limit: 200)).Items)
                         if (await client.ItemAsync(show.Id) is { Path: { } showPath } full && showPath.Replace('/', '\\').EndsWith("\\Ensemble Test", StringComparison.OrdinalIgnoreCase))
                             episodes = [.. (await client.EpisodesAsync(full.Id)).Items.Where(x => x.RunTimeTicks > 0).OrderBy(x => x.IndexNumber)];
@@ -114,6 +125,7 @@ public partial class MainWindow
             await Until("the member signs in and listens", () => Heard() && Member().Listening, 120);
             if (Member().Error is { } failed) throw new InvalidOperationException("The member: " + failed);
             Require(true, "a second Mira, another account, signs in to the same Jellyfin");
+            var sampler = SampleAsync();
 
             // Arriving while the host plays: the group made here takes the film where it is, and the member joins it there.
             await PlayAsync(cut, fromStart: true, chosen: true);
@@ -203,11 +215,13 @@ public partial class MainWindow
             var there = member is { } m ? $"member: {m.Item ?? "nothing"} at {m.Position:0.0} s, paused {m.Paused}, group {m.GroupState ?? "none"}, error {m.Error ?? "none"}" : "member: nothing heard";
             var state = $"(step: {step}; playing {_playing}, loaded {_loaded}, item {_session.Item?.Name ?? "none"}, group {_group?.State ?? "none"}, mpv " +
                 (_mpv is { } mpv ? $"time-pos {mpv.Number("time-pos"):0.0}, pause {mpv.Flag("pause")}" : "none") + $"; {there})";
-            checks.Add("FAIL " + ex.GetType().Name + ": " + ex.Message + " " + state + "\n" + ex.StackTrace);
+            checks.Add("FAIL " + ex.GetType().Name + ": " + ex.Message + " " + state + "\n" + ex.StackTrace + "\nLast seconds:\n" + string.Join("\n", timeline.TakeLast(30)));
             Environment.ExitCode = 1;
         }
         finally
         {
+            sampling.Cancel();
+            await File.WriteAllLinesAsync(Path.Combine(output, "timeline.txt"), timeline);
             if (second is not null)
             {
                 try { await File.AppendAllTextAsync(askPath, $"{++asked} quit\n"); if (!second.WaitForExit(20_000)) second.Kill(); }

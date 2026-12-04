@@ -458,6 +458,7 @@ jobs:
             .artifacts/server/*.png
             .artifacts/server/together/*.png
             .artifacts/server/together/member/state.json
+            .artifacts/server/together/timeline.txt
             .artifacts/server/tailnet/*.png
           retention-days: 7
   # How smooth the pages are (tools/smooth-check.ps1): Mira signed in to a Jellyfin answered inside it, the wheel down

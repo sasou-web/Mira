@@ -125,6 +125,14 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "ffmpeg could not make « Ensemble Test » episode $episode ($LASTEXITCODE)" }
         }
     }
+    # A light 4-minute film for the group (640 × 360, 1 Mb/s): two players decode it on one runner without a graphics card.
+    $light = Join-Path $Media 'Films/Ensemble Film (2025)'
+    if (-not (Test-Path -LiteralPath $light)) {
+        New-Item -ItemType Directory -Force -Path $light | Out-Null
+        & $ffmpeg -loglevel error -y -f lavfi -i 'testsrc2=size=640x360:rate=24:duration=240' -f lavfi -i 'sine=frequency=620:sample_rate=48000:duration=240' `
+            -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v 1M -c:a aac -b:a 96k (Join-Path $light 'Ensemble Film (2025).mkv')
+        if ($LASTEXITCODE -ne 0) { throw "ffmpeg could not make « Ensemble Film » ($LASTEXITCODE)" }
+    }
     $authorization = 'MediaBrowser Client="Mira together check", Device="CI", DeviceId="mira-together-check", Version="1.0"'
     $login = Invoke-RestMethod -Method Post -Uri "$server/Users/AuthenticateByName" -Headers @{ Authorization = $authorization } -ContentType 'application/json' -Body (@{ Username = $User; Pw = $Password } | ConvertTo-Json)
     $admin = @{ Authorization = "$authorization, Token=`"$($login.AccessToken)`"" }
