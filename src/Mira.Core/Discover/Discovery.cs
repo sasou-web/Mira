@@ -225,5 +225,29 @@ public static class Discovery
     public static string Attribution => L("Titres et affiches de TMDB, demandés par ton serveur Jellyfin. Ce produit utilise l’API de TMDB sans être approuvé ni certifié par TMDB.",
         "Titles and posters from TMDB, fetched by your Jellyfin server. This product uses the TMDB API but is not endorsed or certified by TMDB.");
     public static string Coming(DiscoverTitle title) => title.Release is { } date ? L($"Sortie le {Lang.Date(date.ToDateTime(TimeOnly.MinValue))}", $"Out {Lang.Date(date.ToDateTime(TimeOnly.MinValue))}") : L("Date à venir", "Date to come");
+    /// <summary>
+    /// The search « Get » runs in Downloads: the film's original title when it is in Latin letters (as releases are named),
+    /// else its name, then its year, as « Find a better version » asks (<see cref="TorLink.TitleUpgrade.Query"/>).
+    /// </summary>
+    public static string Query(DiscoverTitle title) =>
+        TorLink.TitleUpgrade.Query(new MediaItem { Type = "Movie", Name = title.Name, OriginalTitle = title.OriginalName, ProductionYear = title.Year });
+    /// <summary>The trailer's page on YouTube, opened in the browser at the click: never played in Mira.</summary>
+    public static Uri? TrailerLink(string? key) => YouTubeKey(key) ? new Uri("https://www.youtube.com/watch?v=" + key) : null;
+    /// <summary>
+    /// The line under a film's name: its year (or when it comes out), its length, two genres, its rating in the country and
+    /// TMDB's score, each only when known.
+    /// </summary>
+    public static string Facts(DiscoverTitle title, DiscoverDetail? detail, DateOnly today)
+    {
+        var parts = new List<string> { Line(title, today) };
+        if (detail?.Runtime is > 0 and var minutes) parts.Add(MediaItem.FormatDuration(TimeSpan.FromMinutes(minutes)));
+        if (detail is { GenreNames.Count: > 0 }) parts.Add(string.Join(", ", detail.GenreNames.Take(2)));
+        if (detail?.Certification is { Length: > 0 } rating) parts.Add(rating);
+        if (title.Votes >= MinVotes && title.Rating > 0) parts.Add("★ " + title.Rating.ToString("0.0", Lang.Culture));
+        return string.Join("  ·  ", parts.Where(x => x.Length > 0));
+    }
+    /// <summary>« Directed by … » under the summary of a film's page, when TMDB says who.</summary>
+    public static string? DirectedBy(DiscoverDetail? detail) => detail is { Directors.Count: > 0 } d ? L($"Réalisé par {string.Join(", ", d.Directors.Take(2))}", $"Directed by {string.Join(", ", d.Directors.Take(2))}") : null;
+
     public static string Line(DiscoverTitle title, DateOnly today) => title.Coming(today) ? Coming(title) : title.Year?.ToString(CultureInfo.InvariantCulture) ?? "";
 }

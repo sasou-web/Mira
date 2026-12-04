@@ -1,0 +1,267 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Threading;
+using Mira.Core;
+using Mira.Core.Discover;
+using Mira.Desktop.Views;
+
+namespace Mira.Desktop;
+
+// « Discover » (ogsas, maquette A « La vitrine », 2026-12-04; DiscoverLoader of Core): films the library lacks, from its
+// directors, actors and sagas, its favourite genre and what comes out, asked to TMDB by Mira's extension on the Jellyfin
+// server (Mira/discover), never by this PC. A picture at the top with « Get », « More info » and the trailer, rows that
+// each say why; a poster opens the film in the same place, with its row below it. « Get » opens Downloads with the film
+// searched, for an administrator or an account let download; a film not out yet says when it comes instead.
+public partial class MainWindow
+{
+    /// <summary>The page as last read, for which account, and when: kept an hour (the server keeps TMDB's answers 12 h).</summary>
+    private (JellyfinClient Client, DiscoverPage Page, DateTimeOffset At)? _discover;
+    private static readonly TimeSpan DiscoverAge = TimeSpan.FromHours(1);
+    private int _discoverVersion;
+    /// <summary>The film open (null: the page itself), and where the page was scrolled.</summary>
+    private DiscoverTitle? _discoverTitle;
+    private double _discoverOffset;
+    /// <summary>What the picture at the top shows now, with what its page adds once TMDB answered.</summary>
+    private DiscoverTitle? _discoverShown;
+    private DiscoverDetail? _discoverDetail;
+    private IInputElement? _discoverOrigin;
+
+    private bool DiscoverOpen => DiscoverOverlay.Visibility == Visibility.Visible && DiscoverOverlay.IsHitTestVisible;
+    private static DateOnly DiscoverToday => DateOnly.FromDateTime(DateTime.Now);
+
+    /// <summary>In the rail for a signed-in account (never the demo nor a party's guest); an older extension says so on the page.</summary>
+    private void ShowDiscoverEntry()
+    {
+        var offered = !_demo && _client is not null && !InParty;
+        DiscoverNav.Visibility = offered ? Visibility.Visible : Visibility.Collapsed;
+        if (!offered && DiscoverOverlay.Visibility == Visibility.Visible) { DiscoverOverlay.Visibility = Visibility.Collapsed; UpdateNavigation(); }
+    }
+    /// <summary>Another account, the demo or none: nothing of this one's page stays.</summary>
+    private void ForgetDiscover()
+    {
+        ++_discoverVersion; _discover = null; _discoverTitle = null; _discoverShown = null; _discoverDetail = null;
+        DiscoverOverlay.Visibility = Visibility.Collapsed; DiscoverRows.Children.Clear(); DiscoverBackdrop.Source = null;
+    }
+
+    private async void DiscoverNav_Click(object sender, RoutedEventArgs e)
+    {
+        // Already there: back to the page's top, from a film too.
+        if (DiscoverOpen) { if (_discoverTitle is not null) await BackToDiscoverAsync(); else SmoothScroll.ToTop(DiscoverScroll); return; }
+        await ShowDiscoverAsync();
+    }
+
+    private async Task ShowDiscoverAsync()
+    {
+        if (_demo || _client is not { } client || InParty) return;
+        if (SettingsOverlay.Visibility == Visibility.Visible) { AutoSaveSettings(); _ = Motion.HideAsync(SettingsOverlay); }
+        ClosePreview(); ++_detailVersion; _returnToDetail = null; _ = Motion.HideAsync(DetailOverlay); _ = Motion.HideAsync(GuideOverlay);
+        ++_shelfVersion; _returnToShelf = false; _ = Motion.HideAsync(ShelfOverlay); _ = Motion.HideAsync(TorLinkOverlay);
+        _discoverOrigin = Keyboard.FocusedElement;
+        _discoverTitle = null;
+        if (!DiscoverOpen) Motion.Reveal(DiscoverOverlay, Motion.Slow, 10);
+        UpdateNavigation(); UpdateHeroClock();
+        if (_discover is { } known && ReferenceEquals(known.Client, client) && DateTimeOffset.UtcNow - known.At < DiscoverAge) { RenderDiscover(); return; }
+        await LoadDiscoverAsync(client);
+    }
+
+    /// <summary>The page read again from the server: its rows kept on screen meanwhile when they are this account's.</summary>
+    private async Task LoadDiscoverAsync(JellyfinClient client)
+    {
+        var version = ++_discoverVersion; var ct = _connectionLifetime.Token;
+        if (_discover is not { } shown || !ReferenceEquals(shown.Client, client)) ShowDiscoverLoading();
+        try
+        {
+            var page = await DiscoverLoader.LoadAsync(client, DiscoverToday, ct);
+            // Who may download: « Get » shows only for them.
+            try { await MayDownloadAsync(client); } catch (Exception ex) when (IsExpected(ex)) { }
+            if (version != _discoverVersion || !ReferenceEquals(client, _client)) return;
+            _discover = (client, page, DateTimeOffset.UtcNow);
+            if (_discoverTitle is null) RenderDiscover();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (DiscoverException ex)
+        {
+            if (version != _discoverVersion) return;
+            var (title, text) = DiscoverLoader.Words(ex.Problem);
+            ShowDiscoverState(ex.Problem == DiscoverProblem.OldExtension ? "refresh" : "warning", title, text, retry: ex.Problem == DiscoverProblem.Unreachable);
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            if (version != _discoverVersion) return;
+            ShowDiscoverState("warning", L("Jellyfin ne répond pas", "Jellyfin isn’t answering"), Friendly(ex), retry: true);
+        }
+    }
+
+    private void ShowDiscoverLoading()
+    {
+        DiscoverRows.Children.Clear(); DiscoverHero.Visibility = Visibility.Collapsed; DiscoverAttribution.Visibility = Visibility.Collapsed;
+        DiscoverStateIcon.Kind = "compass"; DiscoverStateTitle.Text = L("Recherche de films pour toi…", "Finding films for you…");
+        DiscoverStateHint.Text = L("Ton serveur Jellyfin demande à TMDB les films de tes réalisateurs, de tes acteurs et de tes sagas.", "Your Jellyfin server asks TMDB for the films of your directors, actors and sagas.");
+        DiscoverRetry.Visibility = Visibility.Collapsed; DiscoverState.Visibility = Visibility.Visible; DiscoverState.Margin = new Thickness(0, 160, 0, 40);
+    }
+    private void ShowDiscoverState(string icon, string title, string hint, bool retry)
+    {
+        DiscoverRows.Children.Clear(); DiscoverHero.Visibility = Visibility.Collapsed;
+        DiscoverStateIcon.Kind = icon; DiscoverStateTitle.Text = title; DiscoverStateHint.Text = hint;
+        DiscoverRetry.Visibility = retry ? Visibility.Visible : Visibility.Collapsed;
+        DiscoverState.Visibility = Visibility.Visible; DiscoverState.Margin = new Thickness(0, 160, 0, 40);
+        DiscoverAttribution.Visibility = Visibility.Collapsed;
+    }
+    private async void DiscoverRetry_Click(object sender, RoutedEventArgs e) { if (_client is { } client) await LoadDiscoverAsync(client); }
+
+    /// <summary>The page: its picture at the top, then each row with why it is there, TMDB's words at the bottom.</summary>
+    private void RenderDiscover()
+    {
+        if (_discover is not { } known) return;
+        var page = known.Page;
+        DiscoverBack.Visibility = Visibility.Collapsed;
+        if (page.Rows.Count == 0) { var (title, text) = DiscoverLoader.Empty; ShowDiscoverState("compass", title, text, retry: false); return; }
+        DiscoverState.Visibility = Visibility.Collapsed;
+        ShowDiscoverHero(page.Hero ?? page.Rows[0].Titles[0], page.HeroWhy, more: true);
+        DiscoverRows.Children.Clear();
+        foreach (var row in page.Rows) DiscoverRows.Children.Add(DiscoverRowView(row.Title, row.Why, row.Titles));
+        ShowDiscoverAttribution();
+        SmoothScroll.Jump(DiscoverScroll, _discoverOffset); _discoverOffset = 0;
+    }
+    private void ShowDiscoverAttribution() { DiscoverAttribution.Text = Discovery.Attribution; DiscoverAttribution.Visibility = Visibility.Visible; }
+
+    /// <summary>A row as Home's: its name, why in a softer ink beside it, its arrows when it goes past the window.</summary>
+    /// <param name="all">The whole row, opened below a film from it (<paramref name="titles"/> leaves that film out).</param>
+    private StackPanel DiscoverRowView(string name, string why, IReadOnlyList<DiscoverTitle> titles, IReadOnlyList<DiscoverTitle>? all = null)
+    {
+        var row = Shelf();
+        row.Title.Inlines.Clear();
+        row.Title.Inlines.Add(new Run(name));
+        if (why.Length > 0) row.Title.Inlines.Add(new Run("   " + why) { FontSize = 14, Foreground = Palette.Get("Muted") });
+        var today = DiscoverToday;
+        foreach (var title in titles)
+        {
+            var card = new DiscoverCard(title, Discovery.Line(title, today));
+            card.Click += (_, _) => _ = OpenDiscoveredAsync(title, name, why, all ?? titles);
+            row.Cards.Children.Add(card);
+            if (_images is { } images) _ = card.LoadImageAsync(images);
+        }
+        return row.Section;
+    }
+
+    /// <summary>
+    /// The picture at the top for a film: its backdrop through the server, « Not in your library » and why, its facts and
+    /// summary; what its page adds (length, genres, trailer, who directed it) comes once TMDB answers.
+    /// </summary>
+    private void ShowDiscoverHero(DiscoverTitle title, string? why, bool more)
+    {
+        var changed = _discoverShown?.Id != title.Id;
+        _discoverShown = title; if (changed) _discoverDetail = null;
+        DiscoverHero.Visibility = Visibility.Visible;
+        DiscoverEyebrow.Text = why is { Length: > 0 } ? Discovery.NotOwned + "  ·  " + why.ToUpper(Lang.Culture) : Discovery.NotOwned;
+        DiscoverName.Text = title.Name;
+        DiscoverOverview.Text = title.Overview ?? "";
+        DiscoverOverview.MaxHeight = more ? 72 : 120;
+        DiscoverMore.Visibility = more ? Visibility.Visible : Visibility.Collapsed;
+        ShowDiscoverDetail();
+        if (changed)
+        {
+            DiscoverBackdrop.Source = null;
+            if (_images is { } images) _ = LoadDiscoverBackdropAsync(images, title);
+            if (_client is { } client) _ = LoadDiscoverDetailAsync(client, title);
+        }
+    }
+    private async Task LoadDiscoverBackdropAsync(Services.ImageCache images, DiscoverTitle title)
+    {
+        var bitmap = await images.TmdbAsync(title.Backdrop ?? title.Poster, 1280, first: true);
+        if (_discoverShown?.Id != title.Id || bitmap is null) return;
+        DiscoverBackdrop.Source = bitmap; Motion.Fade(DiscoverBackdrop, 1, Motion.Normal, 0, Motion.Soft);
+    }
+    private async Task LoadDiscoverDetailAsync(JellyfinClient client, DiscoverTitle title)
+    {
+        DiscoverDetail? detail;
+        // Without it the film still shows: its year, summary and « Get ».
+        try { detail = await DiscoverLoader.DetailAsync(client, title.Id, _connectionLifetime.Token); }
+        catch (Exception ex) when (ex is OperationCanceledException || IsExpected(ex) || ex is System.Text.Json.JsonException) { return; }
+        if (_discoverShown?.Id != title.Id || !ReferenceEquals(client, _client)) return;
+        _discoverDetail = detail; ShowDiscoverDetail();
+    }
+    /// <summary>The facts, the tagline, who directed it, the trailer and « Get » of the film at the top, as known now.</summary>
+    private void ShowDiscoverDetail()
+    {
+        if (_discoverShown is not { } title) return;
+        var detail = _discoverDetail; var today = DiscoverToday; var page = _discoverTitle is not null;
+        DiscoverFacts.Text = Discovery.Facts(title, detail, today);
+        DiscoverTagline.Text = detail?.Tagline ?? ""; DiscoverTagline.Visibility = page && detail?.Tagline is { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+        DiscoverDirected.Text = Discovery.DirectedBy(detail) ?? ""; DiscoverDirected.Visibility = page && DiscoverDirected.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (detail is { Title.Overview: { Length: > 0 } overview } && string.IsNullOrEmpty(DiscoverOverview.Text)) DiscoverOverview.Text = overview;
+        DiscoverTrailer.Visibility = Discovery.TrailerLink(detail?.Trailer) is null ? Visibility.Collapsed : Visibility.Visible;
+        var coming = title.Coming(today);
+        var downloads = _torlinkEnabled && _downloadsOffered;
+        DiscoverGet.Visibility = !coming && downloads && MayDownload ? Visibility.Visible : Visibility.Collapsed;
+        DiscoverNote.Text = coming ? L("Pas encore sorti : « Obtenir » viendra avec sa sortie.", "Not out yet: “Get” comes once it’s released.")
+            : downloads && !MayDownload ? L("Pour l’obtenir, demande à l’administrateur de Jellyfin de cocher « Peut télécharger » pour ton compte.", "To get it, ask your Jellyfin administrator to turn on “Can download” for your account.")
+            : "";
+        DiscoverNote.Visibility = DiscoverNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>A film opened from a row: at the top in place of the page's picture, its row below it.</summary>
+    private async Task OpenDiscoveredAsync(DiscoverTitle title, string row, string why, IReadOnlyList<DiscoverTitle> titles)
+    {
+        if (_discoverTitle is null) _discoverOffset = DiscoverScroll.VerticalOffset;
+        _discoverTitle = title;
+        DiscoverBack.Visibility = Visibility.Visible; DiscoverState.Visibility = Visibility.Collapsed;
+        ShowDiscoverHero(title, why, more: false);
+        DiscoverRows.Children.Clear();
+        var others = titles.Where(x => x.Id != title.Id).ToList();
+        if (others.Count > 0) DiscoverRows.Children.Add(DiscoverRowView(row, why, others, titles));
+        ShowDiscoverAttribution();
+        SmoothScroll.Jump(DiscoverScroll);
+        Motion.Reveal(DiscoverHeroText, Motion.Normal, 10);
+        await Dispatcher.InvokeAsync(() => (DiscoverGet.IsVisible ? DiscoverGet : (UIElement)DiscoverBack).Focus(), DispatcherPriority.Input);
+    }
+    private async void DiscoverBack_Click(object sender, RoutedEventArgs e) => await BackToDiscoverAsync();
+    /// <summary>From a film back to the page, where it was.</summary>
+    private async Task BackToDiscoverAsync()
+    {
+        _discoverTitle = null;
+        if (_discover is null) { if (_client is { } client) await LoadDiscoverAsync(client); return; }
+        RenderDiscover();
+        Motion.Reveal(DiscoverHeroText, Motion.Normal, 10);
+    }
+    /// <summary>Escape: from a film to the page, from the page to the library.</summary>
+    private async Task BackFromDiscoverAsync()
+    {
+        if (_discoverTitle is not null) { await BackToDiscoverAsync(); return; }
+        if (DiscoverOverlay.IsKeyboardFocusWithin) DiscoverNav.Focus();
+        await Motion.HideAsync(DiscoverOverlay, Motion.Normal);
+        UpdateNavigation(); UpdateHeroClock();
+    }
+
+    private async void DiscoverMore_Click(object sender, RoutedEventArgs e)
+    {
+        if (_discoverShown is not { } title || _discover is not { } known) return;
+        var row = known.Page.Rows.FirstOrDefault(r => r.Titles.Any(x => x.Id == title.Id));
+        await OpenDiscoveredAsync(title, row?.Title ?? "", row?.Why ?? "", row?.Titles ?? [title]);
+    }
+    private void DiscoverTrailer_Click(object sender, RoutedEventArgs e)
+    {
+        if (Discovery.TrailerLink(_discoverDetail?.Trailer) is { } link) OpenWebPage(link.AbsoluteUri);
+    }
+
+    /// <summary>
+    /// « Get »: Downloads opens with the film searched (its original title in Latin letters, its year), as « Find a
+    /// better version » does; the release is chosen there, sent to the PC of Jellyfin, and placed in the library.
+    /// </summary>
+    private async void DiscoverGet_Click(object sender, RoutedEventArgs e)
+    {
+        if (_discoverShown is not { } title || !MayDownload) return;
+        EndUpgrade();
+        _ = Motion.HideAsync(DiscoverOverlay);
+        await ShowTorLinkAsync();
+        if (!_serverScreen)
+        {
+            SetNotice(L("Choisis l’écran de Mira dans Téléchargements pour y chercher ce film.", "Choose Mira’s screen in Downloads to search for this film there."));
+            return;
+        }
+        ServerQueryBox.Text = Discovery.Query(title);
+        await SearchServerAsync();
+    }
+}

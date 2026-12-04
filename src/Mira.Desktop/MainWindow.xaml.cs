@@ -368,7 +368,7 @@ public partial class MainWindow : Window
         _ = LoadOfflineAsync(client);
         if (!_args.Contains("--visual-check") && !_args.Contains("--ui-audit")) _ = MarkLibraryFoldersAsync(client, _connectionLifetime.Token);
         if (!_args.Any(x => x.EndsWith("-check", StringComparison.Ordinal) || x == "--ui-audit")) _ = KeepFunnelOpenAsync(client, _connectionLifetime.Token);
-        _ = OfferDownloadsAsync();
+        _ = OfferDownloadsAsync(); ShowDiscoverEntry();
         // Through Tailscale when Mira last closed: home again, maybe (full quality).
         if (connection.Home is not null) _ = ComeHomeAsync();
         ServerLabel.Text = connection.UserName + " · Jellyfin"; AvatarLetter.Text = connection.UserName[..1].ToUpperInvariant(); SetPhoto(null); _ = ShowPhotoAsync();
@@ -436,7 +436,7 @@ public partial class MainWindow : Window
         _metadata = null; _sizes = null; ClosePreview(); ++_detailVersion; ++_heroVersion; _hero = null;
         _connectionLifetime.Cancel(); _browseCancellation?.Cancel(); StopEpisodeNotices(); _choicesSoon.Stop(); GroupGone(); ForgetOfflineState();
         if (_sync is not null) { _sync.Changed -= SyncChanged; await _sync.DisposeAsync(); _sync = null; }
-        _client?.Dispose(); _client = null; _downloadsKnownFor = null; ShowDownloadsEntry(_torlinkEnabled); SetPhoto(null); _images = null; _store = null; _listening = false;
+        _client?.Dispose(); _client = null; _downloadsKnownFor = null; ShowDownloadsEntry(_torlinkEnabled); ForgetDiscover(); ShowDiscoverEntry(); SetPhoto(null); _images = null; _store = null; _listening = false;
         _catalog.RecentPlayback = []; _catalog.HiddenResume = []; _catalog.Shelves = []; _catalog.Shown = null; _homeLibraries = []; _pages.Clear();
         // Another account, the demo or none: this one's offline state is not theirs.
         _offlineShown = false; OfflineBadge.Visibility = Visibility.Collapsed;
