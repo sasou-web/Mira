@@ -32,6 +32,7 @@ public partial class MainWindow
         _jellyfinCareTimer.Tick += async (_, _) => { _jellyfinCareTimer.Interval = TimeSpan.FromHours(6); await CareForJellyfinAsync(); };
         _jellyfinCareTimer.Start();
         StartDriveWatch();
+        StartFileChecks();
     }
 
     /// <summary>

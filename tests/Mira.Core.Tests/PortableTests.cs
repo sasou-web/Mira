@@ -17,6 +17,7 @@ internal static class PortableTests
         await JellyfinCareTests.RunAsync(run);
         await MetadataBesideTests.RunAsync(run);
         await RescueCatalogTests.RunAsync(run);
+        await FileChecksTests.RunAsync(run);
         await TorLinkTests.RunAsync(run);
         await RemoteDownloadTests.RunAsync(run);
         await BoardTests.RunAsync(run);
