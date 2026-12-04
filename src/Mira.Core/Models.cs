@@ -481,6 +481,10 @@ public sealed class PlayerSettings
     /// (<see cref="TorLink.QBittorrentHistory.DownloadFolder"/>) and kept: qBittorrent goes on sharing from there.
     /// </summary>
     public string QBittorrentFolder { get; set; } = "";
+    /// <summary>The VPN adapter Mira's qBittorrent goes through, once seen connected (<see cref="TorLink.QBittorrentNetwork.Choose"/>); empty: none seen.</summary>
+    public string QBittorrentVpn { get; set; } = "";
+    /// <summary>« Download without the VPN »: qBittorrent goes through any adapter, VPN or not.</summary>
+    public bool QBittorrentVpnOff { get; set; }
     /// <summary>Manual library folders; empty: the folders of the Jellyfin libraries.</summary>
     public string TorLinkMoviesFolder { get; set; } = "";
     public string TorLinkSeriesFolder { get; set; } = "";

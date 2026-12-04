@@ -19,6 +19,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] A `.torrent` from C411 through qBittorrent, sorted (hard link), qBittorrent keeps seeding
 - [ ] qBittorrent and a USB drive: unplug the drive of its download folder during a download, the line says “disk probably unplugged” (the queue stays); plug it back, it resumes on its own in under a minute (Downloads page open)
 - [ ] Playback comes before qBittorrent: a big download running on the movies drive, start a movie from another device, it starts and doesn’t stop to load; in qBittorrent (icon near the clock), the reduced-speed turtle lights up during playback and goes off a minute after
+- [ ] qBittorrent through the VPN (a PC with a VPN, not the Dell today): VPN connected, a download goes on and the magnet row says “It only goes through …”; VPN off, the download stops and Mira says it waits, “Download without the VPN” makes it go on
 - [ ] qBittorrent with its port taken (rare, hard to cause by hand): in Task Manager, never a qBittorrent restarting in a loop; if the Downloads page reports a qBittorrent failure, write it down as is
 - [ ] A download that lands on the 6 TB USB drive mounted in `MEDIAS` (as soon as it’s there)
 - [ ] Follow a series: the next episode arrives on its own (let it run for a week)

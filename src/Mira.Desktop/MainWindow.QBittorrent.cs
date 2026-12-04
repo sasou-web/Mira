@@ -1,5 +1,6 @@
 using System.IO;
 using System.Net.Http;
+using System.Net.NetworkInformation;
 using System.Windows;
 using Microsoft.Win32;
 using Mira.Core;
@@ -70,6 +71,7 @@ public partial class MainWindow
             if (await QbHost.StartAsync(QBittorrentFolder(), ct, now) is { } problem) return (null, problem);
         }
         if (QbHost.Client is not { } client) return (null, L("qBittorrent ne répond pas à Mira.", "qBittorrent isn’t answering Mira."));
+        await BindVpnAsync(client, ct);
         if (adding && QBittorrentFolder() is var folder && !await Task.Run(() => QBittorrentDownloads.Reachable(folder, make: true), ct))
             return (null, QBittorrentDownloads.FolderUnreachable(folder));
         return (client, null);
@@ -270,6 +272,57 @@ public partial class MainWindow
         catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested) { QbHost.Lost(); return L("qBittorrent ne répond pas à Mira.", "qBittorrent isn’t answering Mira."); }
     }
 
+    /// <summary>When qBittorrent's adapter was last chosen (<see cref="BindVpnAsync"/>): once a minute at most.</summary>
+    private DateTime _qbVpnAt = DateTime.MinValue;
+    /// <summary>The VPN qBittorrent waits for (off, or its adapter gone), null when it doesn't wait: said once on the page.</summary>
+    private string? _qbVpnWaiting;
+
+    /// <summary>
+    /// qBittorrent through the VPN only, when this PC has one (<see cref="QBittorrentNetwork.Choose"/>): its adapter set
+    /// in qBittorrent (« current_network_interface »), read again once a minute, so that a VPN turned on later is taken
+    /// and one turned off makes qBittorrent wait instead of downloading in the clear. Said on the page when it waits,
+    /// with « Download without the VPN ».
+    /// </summary>
+    private async Task BindVpnAsync(QBittorrentClient client, CancellationToken ct)
+    {
+        if (DateTime.UtcNow - _qbVpnAt < TimeSpan.FromMinutes(1)) return;
+        _qbVpnAt = DateTime.UtcNow;
+        try
+        {
+            var adapters = await Task.Run(() => NetworkInterface.GetAllNetworkInterfaces()
+                .Select(x => new NetworkAdapter(x.Name, x.Description, x.OperationalStatus == OperationalStatus.Up)).ToList(), ct);
+            var (bind, remember, waiting) = QBittorrentNetwork.Choose(adapters, _settings.QBittorrentVpn, _settings.QBittorrentVpnOff);
+            if (remember != _settings.QBittorrentVpn) { _settings.QBittorrentVpn = remember; AutoSaveSettings(); }
+            // Not listed by qBittorrent (the VPN's adapter went with it): what qBittorrent has stays, which is that adapter.
+            if (QBittorrentNetwork.Value(await client.NetworkInterfacesAsync(ct), bind) is { } value && await client.NetworkInterfaceAsync(ct) is { } current && current != value)
+                await client.SetPreferencesAsync(new Dictionary<string, object> { ["current_network_interface"] = value, ["current_interface_address"] = "" }, ct);
+            var was = _qbVpnWaiting;
+            _qbVpnWaiting = waiting ? bind : null;
+            if (_qbVpnWaiting is { } vpn && was is null && _serverScreen && _serverLocal)
+                SetNotice(L($"qBittorrent attend {vpn} : il ne télécharge que par ton VPN. Rallume-le, ou télécharge sans lui.", $"qBittorrent is waiting for {vpn}: it only downloads through your VPN. Turn it back on, or download without it."),
+                    L("Télécharger sans le VPN", "Download without the VPN"), () => SetQBittorrentVpn(off: true), sticky: false);
+            if (was != _qbVpnWaiting) DescribeQBittorrent();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or QBittorrentException or NetworkInformationException || ex is OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            // Asked again at the next look.
+            _qbVpnAt = DateTime.MinValue;
+        }
+    }
+
+    /// <summary>« Download without the VPN », or back to the VPN only: chosen again at once.</summary>
+    private void SetQBittorrentVpn(bool off)
+    {
+        _settings.QBittorrentVpnOff = off;
+        AutoSaveSettings();
+        _qbVpnAt = DateTime.MinValue;
+        _qbVpnWaiting = null;
+        DescribeQBittorrent();
+        if (QbHost.Client is { } client) _ = BindVpnAsync(client, _torlinkLifetime.Token);
+    }
+
+    private void QBittorrentVpn_Click(object sender, RoutedEventArgs e) => SetQBittorrentVpn(!_settings.QBittorrentVpnOff);
+
     /// <summary>What the magnet row says of qBittorrent, and whether its install button shows (on the PC of Jellyfin only).</summary>
     private void DescribeQBittorrent()
     {
@@ -282,6 +335,17 @@ public partial class MainWindow
             : _qbInstalling ? L("Installation de qBittorrent… Windows demande ton autorisation.", "Installing qBittorrent… Windows asks for your permission.")
             : installed ? L("qBittorrent le télécharge sur ce PC (trackers privés compris) et Mira le range dans ta bibliothèque. Le partage s’arrête dès la fin, ou après 72 h pour un tracker privé.", "qBittorrent downloads it on this PC (private trackers included) and Mira sorts it into your library. Sharing stops once it’s finished, or after 72 hours for a private tracker.")
             : L("Pour un tracker privé, il faut qBittorrent : ces trackers refusent TorLink. Mira installe la version officielle, vérifiée, et la pilote pour toi.", "A private tracker needs qBittorrent: these trackers refuse TorLink. Mira installs the official version, checked, and drives it for you.");
+        // Through the VPN only: said beside, with the way out (or back).
+        var vpn = _settings.QBittorrentVpn;
+        if (_serverLocal && installed && vpn.Length > 0)
+        {
+            QBittorrentLine.Text += " " + (_settings.QBittorrentVpnOff ? L($"Il ne passe pas par {vpn} : tu as choisi de télécharger sans le VPN.", $"It doesn’t go through {vpn}: you chose to download without the VPN.")
+                : _qbVpnWaiting is not null ? L($"Il attend {vpn} : il ne télécharge que par ton VPN.", $"It’s waiting for {vpn}: it only downloads through your VPN.")
+                : L($"Il ne passe que par {vpn} : VPN coupé, il attend.", $"It only goes through {vpn}: with the VPN off, it waits."));
+            QBittorrentVpnButton.Content = _settings.QBittorrentVpnOff ? L("Passer par le VPN", "Use the VPN") : L("Télécharger sans le VPN", "Download without the VPN");
+            QBittorrentVpnButton.Visibility = Visibility.Visible;
+        }
+        else QBittorrentVpnButton.Visibility = Visibility.Collapsed;
     }
 
     private async void QBittorrentInstall_Click(object sender, RoutedEventArgs e)
