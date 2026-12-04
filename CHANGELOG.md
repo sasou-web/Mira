@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 0.9.19 — 2026-12-04
+
 - **“Cancel” on the next-episode countdown (iPhone)**: while “Next episode” fills over the end credits, “Cancel” beside it keeps you on the episode to its end, as on Windows and Mac.
 - **Intro and end credits shown on the bar (Windows, Mac, iPhone)**: the bar is thinner over the passages Mira can skip, and pointing at one says it and where it ends (“Intro · until 2:35”).
 - **The chapter list (Windows, Mac, iPhone)**: when a file names its chapters, a click on the chapter’s name above the time lists them all, with where each starts; on the iPhone it is in ⚙ → Chapters.

@@ -1,5 +1,29 @@
 [
   {
+    "version": "0.9.19", "date": "2026-12-04",
+    "summary": "Un bouton « Au hasard », la liste des chapitres, une seule apparence sur les trois apps.",
+    "en": { "summary": "A Random button, the chapter list, one look across the three apps." },
+    "changes": [
+      { "category": "Lecteur", "text": "La liste des chapitres : un clic sur le nom du chapitre les montre tous, avec leur début.", "en": { "category": "Player", "text": "The chapter list: a click on the chapter’s name shows them all, with where each starts." } },
+      { "category": "Lecteur", "text": "Le générique, le résumé et la fin se voient sur la barre, avec l’endroit où ils finissent.", "en": { "category": "Player", "text": "Intro, recap and end credits show on the bar, with where each ends." } },
+      { "category": "Lecteur", "text": "Page préc. et Page suiv. changent de chapitre ; la minuterie propose aussi 90 et 120 min.", "en": { "category": "Player", "text": "Page Up and Page Down move between chapters; the sleep timer adds 90 and 120 min." } },
+      { "category": "Lecteur", "text": "La qualité automatique suit la connexion pendant le film.", "en": { "category": "Player", "text": "Automatic quality follows the connection during a film." } },
+      { "category": "Bibliothèque", "text": "« Au hasard » dans Films, Séries et Ta bibliothèque ouvre un titre tiré parmi ceux de la page.", "en": { "category": "Library", "text": "“Random” in Movies, Shows and Your library opens a title drawn from the page." } },
+      { "category": "Bibliothèque", "text": "Une fiche montre sa place dans sa collection ; une recherche marque l’épisode trouvé.", "en": { "category": "Library", "text": "A title page shows its place in its collection; a search marks the episode it found." } },
+      { "category": "Recherche", "text": "Tes huit dernières recherches sous le champ, sur Windows et Mac.", "en": { "category": "Search", "text": "Your last eight searches under the field, on Windows and Mac." } },
+      { "category": "Ensemble", "text": "Les appareils d’un groupe restent alignés, et on invite depuis le lecteur.", "en": { "category": "Together", "text": "Devices in a group stay lined up, and you can invite from the player." } },
+      { "category": "Apparence", "text": "Une échelle de texte, un état vide, un rouge et une palette pour les trois apps.", "en": { "category": "Look", "text": "One scale of text, one empty state, one red and one palette for the three apps." } },
+      { "category": "iPhone", "text": "Tes collections, les rangées d’une fiche, « Annuler » avant l’épisode suivant.", "en": { "category": "iPhone", "text": "Your collections, a title page’s rows, “Cancel” before the next episode." } },
+      { "category": "Fiabilité", "text": "La fenêtre n’attend plus Jellyfin pour s’ouvrir ; un gel est noté sur Mac et iPhone aussi.", "en": { "category": "Reliability", "text": "The window no longer waits on Jellyfin to show; a freeze is written down on Mac and iPhone too." } },
+      { "category": "Extension", "text": "Jellyfin charge une nouvelle version de l’extension sans redémarrage à la main.", "en": { "category": "Extension", "text": "Jellyfin loads a new version of the extension without a restart by hand." } }
+    ],
+    "items": [
+      { "icon": "dice", "title": "Au hasard", "text": "Films, Séries et Ta bibliothèque ont un bouton « Au hasard » : il ouvre un titre tiré parmi ceux de la page, filtres compris.", "en": { "title": "Random", "text": "Movies, Shows and Your library get a “Random” button: it opens a title drawn from those of the page, filters included." } },
+      { "icon": "skip", "title": "Les chapitres et les passages", "text": "Un clic sur le nom du chapitre les liste tous, et la barre montre le générique et la fin que Mira peut passer.", "en": { "title": "Chapters and passages", "text": "A click on the chapter’s name lists them all, and the bar shows the intro and credits Mira can skip." } },
+      { "icon": "sparkle", "title": "Une seule apparence", "text": "Les trois apps partagent leurs couleurs, leurs tailles de texte, leurs coins et leurs mouvements.", "en": { "title": "One look", "text": "The three apps share their colours, text sizes, corners and motion." } }
+    ]
+  },
+  {
     "version": "0.9.18", "date": "2026-12-01",
     "summary": "Toutes les options de téléchargement pour un profil autorisé, une trace de chaque plantage ou gel.",
     "en": { "summary": "Every download option for a profile allowed to download, a trace of every crash or freeze." },
