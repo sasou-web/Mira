@@ -1,0 +1,175 @@
+using Mira.Core.TorLink;
+
+namespace Mira.Jellyfin;
+
+/// <summary>
+/// « Watch now » (<see cref="WatchNow"/>): an app asks for a film or an episode the library lacks, with results of a search
+/// the relay keeps the magnets of; the agent (Mira for Windows on the PC of Jellyfin, with its qBittorrent) takes it on its
+/// own short exchange (/Mira/live/agent, every second or two: no request held open), downloads it in order and reports each
+/// second its state and which pieces of the file have arrived; <see cref="LiveController"/> serves those bytes only.
+/// Kept in memory: a Jellyfin restarted forgets them, the agent then lets its downloads go on as plain ones.
+/// </summary>
+public sealed partial class TorLinkRelay
+{
+    /// <summary>The agent took no « Watch now » work within this long: it isn't there (Mira closed, or too old).</summary>
+    public static readonly TimeSpan LiveOnline = TimeSpan.FromSeconds(15);
+    /// <summary>A « Watch now » whose agent hasn't reported within this long: its bytes aren't served (its state says why).</summary>
+    public static readonly TimeSpan LiveSilent = TimeSpan.FromSeconds(20);
+    /// <summary>A finished, failed or forgotten « Watch now » stays this long, then goes.</summary>
+    public static readonly TimeSpan LiveKept = TimeSpan.FromHours(6);
+    public const int MaxLive = 4;
+
+    private readonly List<Live> _live = [];
+    private DateTimeOffset _liveSeen = DateTimeOffset.MinValue;
+    private string? _liveDevice;
+
+    /// <summary>Whether a « Watch now » can be asked now: an agent that reads them came lately.</summary>
+    public bool LiveReady
+    {
+        get { lock (_gate) return _now() - _liveSeen < LiveOnline; }
+    }
+
+    /// <summary>
+    /// A « Watch now » of results of <paramref name="searchId"/>, best first (<see cref="WatchNow.Candidates"/>), for
+    /// <paramref name="user"/>; an episode of a pack: <paramref name="season"/>, <paramref name="episode"/>.
+    /// </summary>
+    public (string? Id, string? Error) LiveStart(string? user, string? searchId, IReadOnlyList<string>? hits, int? season, int? episode, long? runtime, string? seriesId)
+    {
+        lock (_gate)
+        {
+            var now = _now();
+            _watched = now;
+            if (string.IsNullOrEmpty(user) || hits is not { Count: > 0 and <= WatchNow.Tries } || hits.Distinct().Count() != hits.Count
+                || season is < 0 or > 1000 || episode is < 0 or > 100_000 || runtime is < 0 || seriesId is not null && !RemoteDownloads.IsItemId(seriesId))
+                return (null, "Demande inconnue.");
+            if (now - _liveSeen >= LiveOnline)
+                return (null, "« Regarder maintenant » a besoin de Mira ouvert sur le PC de Jellyfin, avec qBittorrent.");
+            if (_searches.FirstOrDefault(x => x.Id == searchId) is not { } search) return (null, "Ce résultat n’est plus là : cherche de nouveau.");
+            var found = Units(search).SelectMany(x => x.Results).ToList();
+            var releases = new List<LiveRelease>();
+            foreach (var id in hits)
+            {
+                if (found.FirstOrDefault(x => x.Id == id) is not { } hit) return (null, "Ce résultat n’est plus là : cherche de nouveau.");
+                releases.Add(new LiveRelease(hit.Magnet, hit.Name, hit.Size, hit.Seeders, hit.Source));
+            }
+            // The same release asked again (a second click, another device of the same account): the same « Watch now ».
+            var first = RemoteDownloads.InfoHash(releases[0].Magnet);
+            if (_live.FirstOrDefault(x => x.User == user && x.Phase is not (LivePhase.Failed or LivePhase.Done) && RemoteDownloads.InfoHash(x.Work.Releases[0].Magnet) == first) is { } same)
+                return (same.Id, null);
+            if (_live.Count(x => x.Phase is not (LivePhase.Failed or LivePhase.Done)) >= MaxLive) return (null, "Trop de « Regarder maintenant » en cours sur le PC de Jellyfin.");
+            var live = new Live(NewId() + NewId(), user, new LiveWork("", releases, season, episode, runtime, seriesId?.ToLowerInvariant()), now);
+            live.Work = live.Work with { Id = live.Id };
+            _live.Add(live);
+            return (live.Id, null);
+        }
+    }
+
+    /// <summary>A « Watch now » as its app reads it; null when unknown or another account's.</summary>
+    public LiveState? LiveStateOf(string id, string? user, bool administrator)
+    {
+        lock (_gate)
+        {
+            var now = _now();
+            if (Find(id, user, administrator) is not { } live) return null;
+            live.Read = now;
+            if (live.State is null) return new LiveState(live.Id, LivePhase.Waiting, 0, null, 0, 0, 0, 0, live.Work.Releases[0].Name, null, 1, live.Work.Releases.Count, null);
+            // The agent silent while it was working on it: said, its bytes no longer served.
+            if (live.State.Phase is not (LivePhase.Done or LivePhase.Failed) && now - live.Reported >= LiveSilent)
+                return live.State with { Phase = LivePhase.Failed, Failure = LiveFailure.Agent, Error = null };
+            return live.State;
+        }
+    }
+
+    /// <summary>next (the following release), stop (removed with its files), keep (closed on the way: it downloads on into the library).</summary>
+    public bool? LiveOrder(string id, string? user, bool administrator, string? action)
+    {
+        if (action is not ("next" or "stop" or "keep")) return false;
+        lock (_gate)
+        {
+            if (Find(id, user, administrator) is not { } live) return null;
+            if (live.Phase is LivePhase.Failed || live.Phase is LivePhase.Done && action != "stop") return false;
+            live.Orders.Add(action);
+            if (action == "stop" && live.State is null) { live.Phase = LivePhase.Failed; live.State = Cancelled(live); }
+            return true;
+        }
+    }
+
+    /// <summary>The file to serve: its path and which pieces have arrived; null when unknown, another account's, or the agent is silent.</summary>
+    public (string Path, LivePieces Pieces)? LiveFile(string id, string? user, bool administrator)
+    {
+        lock (_gate)
+        {
+            if (Find(id, user, administrator) is not { Path: { } path, Pieces: { } pieces } live) return null;
+            return pieces.Whole || _now() - live.Reported < LiveSilent ? (path, pieces) : null;
+        }
+    }
+
+    /// <summary>The agent's exchange: its reports in, the new « Watch now » and the orders out, and which ones someone still reads.</summary>
+    public LiveAgentWork LiveExchange(string device, LiveAgentReport report)
+    {
+        lock (_gate)
+        {
+            var now = _now();
+            if (_liveDevice is { } other && other != device && now - _liveSeen < LiveOnline) return new([], [], [], Busy);
+            (_liveDevice, _liveSeen) = (device, now);
+            foreach (var r in report.Reports ?? [])
+            {
+                if (r?.State is not { } state || _live.FirstOrDefault(x => x.Id == state.Id) is not { } live) continue;
+                if (live.Device is not null && live.Device != device) continue;
+                live.Device = device;
+                live.Reported = now;
+                live.Phase = state.Phase;
+                live.State = state with
+                {
+                    Percent = Math.Clamp(state.Percent, 0, 100), Speed = Math.Max(0, state.Speed), Peers = Math.Max(0, state.Peers), Size = Math.Max(0, state.Size),
+                    Arrived = Math.Clamp(state.Arrived, 0, Math.Max(0, state.Size)), Eta = state.Eta is >= 0 and <= RemoteDownloads.MaxEta ? state.Eta : null,
+                    Name = Text(state.Name), Quality = Text(state.Quality), Error = Text(state.Error), Source = Math.Clamp(state.Source, 1, WatchNow.Tries), Sources = Math.Clamp(state.Sources, 1, WatchNow.Tries),
+                    ItemId = state.ItemId is { Length: 32 } item && item.All(Uri.IsHexDigit) ? item.ToLowerInvariant() : null,
+                };
+                // Where the file is and what of it has arrived: the agent's word (an administrator), checked only for shape.
+                if (r.Path is { Length: > 0 and < 1024 } path && System.IO.Path.IsPathFullyQualified(path) && state.Size > 0
+                    && LivePieces.FromBits(r.PieceSize, r.FileOffset, state.Size, r.Bits) is { } pieces)
+                    (live.Path, live.Pieces) = (path, pieces);
+                else if (state.Phase is LivePhase.Connecting or LivePhase.Failed)
+                    (live.Path, live.Pieces) = (null, null);
+            }
+            _live.RemoveAll(x => now - x.Created > LiveKept && (x.Phase is LivePhase.Done or LivePhase.Failed || now - x.Read > LiveKept));
+            var starts = _live.Where(x => x.Device is null && x.Phase == LivePhase.Waiting && !x.Handed).ToList();
+            foreach (var s in starts) { s.Handed = true; s.Device = device; s.Reported = now; }
+            var orders = _live.Where(x => x.Device == device && x.Orders.Count > 0).SelectMany(x => x.Orders.Select(o => new LiveControl(x.Id, o))).ToList();
+            foreach (var l in _live) l.Orders.Clear();
+            var read = _live.Where(x => x.Device == device && now - x.Read < WatchNow.Forgotten).Select(x => x.Id).ToList();
+            var busy = _live.Any(x => x.Device == device && x.Phase is not (LivePhase.Done or LivePhase.Failed));
+            return new(starts.Select(x => x.Work).ToList(), orders, read, busy ? 1 : Hurry);
+        }
+    }
+
+    private Live? Find(string id, string? user, bool administrator) =>
+        _live.FirstOrDefault(x => x.Id == id && (x.User == user || administrator));
+
+    private static LiveState Cancelled(Live live) => new(live.Id, LivePhase.Failed, 0, null, 0, 0, 0, 0, live.Work.Releases[0].Name, null, 1, live.Work.Releases.Count, null, LiveFailure.Cancelled);
+
+    private sealed class Live(string id, string user, LiveWork work, DateTimeOffset created)
+    {
+        public string Id { get; } = id; public string User { get; } = user; public DateTimeOffset Created { get; } = created;
+        public LiveWork Work { get; set; } = work;
+        public LivePhase Phase { get; set; } = LivePhase.Waiting;
+        public LiveState? State { get; set; }
+        public string? Device { get; set; }
+        public bool Handed { get; set; }
+        public DateTimeOffset Reported { get; set; }
+        public DateTimeOffset Read { get; set; } = created;
+        public List<string> Orders { get; } = [];
+        public string? Path { get; set; }
+        public LivePieces? Pieces { get; set; }
+    }
+}
+
+/// <summary>The agent's « Watch now » report (POST /Mira/live/agent).</summary>
+public sealed record LiveAgentReport(List<LiveReport>? Reports);
+
+/// <summary>
+/// What the agent leaves with: new « Watch now », orders, the ones an app still reads (the others, past
+/// <see cref="WatchNow.Forgotten"/>, download on as plain downloads), and when to come back (seconds).
+/// </summary>
+public sealed record LiveAgentWork(List<LiveWork> Starts, List<LiveControl> Controls, List<string> Read, int Next);
