@@ -66,7 +66,12 @@ public sealed class MediaCard : Button
     /// <summary>How far the progress capsule floats from the picture's edges.</summary>
     private double Inset => _wide ? 10 : 8;
     /// <summary>Made for the results of a search: its click opens the episode's series or the saga's titles.</summary>
-    internal bool Found { get; init; }
+    /// <remarks>So a screen reader says « Open », never « Watch »: nothing plays from it.</remarks>
+    internal bool Found
+    {
+        get;
+        init { field = value; if (value) System.Windows.Automation.AutomationProperties.SetName(this, L("Ouvrir ", "Open ") + Item.DisplayTitle); }
+    }
     /// <summary>Counts the times the card was put away: an image that arrives for an earlier time is not kept.</summary>
     private int _shelved;
     private readonly Border? _progress;

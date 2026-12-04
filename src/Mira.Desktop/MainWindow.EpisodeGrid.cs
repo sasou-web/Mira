@@ -143,14 +143,15 @@ public partial class MainWindow
     private static Border TileTagView(TileTag tag, bool after)
     {
         var words = new TextBlock { Text = EpisodeTiles.Text(tag), FontSize = 11, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("OnAccent"), VerticalAlignment = VerticalAlignment.Center };
-        var border = new Border { CornerRadius = Palette.Small, Background = Palette.Get("Text"), Padding = new Thickness(tag == TileTag.Found ? 8 : 9, 3, 9, 3), Margin = new Thickness(after ? 6 : 0, 0, 0, 0), Child = words };
+        // The words go in once: a TextBlock already a Border's child cannot join the line (WPF throws, the whole grid is lost).
+        UIElement content = words;
         if (tag == TileTag.Found)
         {
             var line = new StackPanel { Orientation = Orientation.Horizontal };
             line.Children.Add(new Icon { Kind = "search-tag", Width = 11, Height = 11, Foreground = Palette.Get("OnAccent"), Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center });
-            line.Children.Add(words); border.Child = line;
+            line.Children.Add(words); content = line;
         }
-        return border;
+        return new Border { CornerRadius = Palette.Small, Background = Palette.Get("Text"), Padding = new Thickness(tag == TileTag.Found ? 8 : 9, 3, 9, 3), Margin = new Thickness(after ? 6 : 0, 0, 0, 0), Child = content };
     }
 
     /// <summary>A tile under the pointer or the keyboard: its picture zooms gently, the poster's ring lights, its play button shows (always on the one to watch).</summary>

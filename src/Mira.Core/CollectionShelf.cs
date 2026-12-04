@@ -229,8 +229,9 @@ public static class CollectionShelf
     }.Where(x => !string.IsNullOrEmpty(x)));
     /// <summary>« Titles · 17 ».</summary>
     public static string TitlesHeading(int count) => L("Titres", "Titles") + "  ·  " + count.ToString(Culture);
-    /// <summary>« 25 titles · 1 collection » at the top of a grid holding cards of collections.</summary>
-    public static string GridCount(int titles, int collections) => Catalog.CountText(titles) + (collections > 0 ? "  ·  " + Count(collections, "collection", "collections", "collection", "collections") : "");
+    /// <summary>« 25 titles · 1 collection » at the top of a grid holding cards of collections; « 1 collection » alone, never « 0 titles ».</summary>
+    public static string GridCount(int titles, int collections) => collections == 0 ? Catalog.CountText(titles)
+        : (titles > 0 ? Catalog.CountText(titles) + "  ·  " : "") + Count(collections, "collection", "collections", "collection", "collections");
     /// <summary>« Grouped 17 titles as “Monogatari”. », said with « Undo » when a collection takes its titles' place.</summary>
     public static string GroupedNotice(int titles, string name) => L($"{titles} titres regroupés dans « {name} ».", $"Grouped {titles} titles as “{name}”.");
     /// <summary>The first time sagas are grouped on their own: how many, said once with « Undo ».</summary>
