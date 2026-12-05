@@ -96,6 +96,9 @@ public partial class MainWindow
             if (_demo || string.IsNullOrEmpty(server) || string.IsNullOrEmpty(user) || password is null || !_args.Contains("--data") || string.IsNullOrEmpty(memberProfile)
                 || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_USER")))
                 throw new InvalidOperationException("The together check needs MIRA_CHECK_SERVER, _USER, _PASSWORD, MIRA_CHECK_MEMBER_PROFILE and _MEMBER_USER, an isolated --data profile and no demo.");
+            // An evening together instead of the steps (tools/server-check.ps1 -TogetherMinutes): a 32-minute film with two audio tracks.
+            var minutes = int.TryParse(Environment.GetEnvironmentVariable("MIRA_CHECK_TOGETHER_MINUTES"), out var evening) && evening > 0 ? evening : 0;
+            var filmFolder = minutes > 0 ? "\\Ensemble Soiree (2025)\\" : "\\Ensemble Film (2025)\\";
             _fallbackRefresh.Stop(); _searchTimer.Stop(); Width = 1280; Height = 800;
             _settings.Volume = 0; _settings.AutoNext = true; _settings.AutoSkip = false; _settings.Quality = StreamQuality.Max;
             // mpv's own rendering: « Cinéma » (display-resample, deband) drawn by WARP played two players at a third of their speed.
@@ -120,7 +123,7 @@ public partial class MainWindow
                 try
                 {
                     foreach (var film in (await client.BrowseAsync("Movie", limit: 200)).Items)
-                        if (await client.ItemAsync(film.Id) is { Path: { } path, RunTimeTicks: > 0 } full && path.Replace('/', '\\').Contains("\\Ensemble Film (2025)\\", StringComparison.OrdinalIgnoreCase)) cut = full;
+                        if (await client.ItemAsync(film.Id) is { Path: { } path, RunTimeTicks: > 0 } full && path.Replace('/', '\\').Contains(filmFolder, StringComparison.OrdinalIgnoreCase)) cut = full;
                     foreach (var show in (await client.BrowseAsync("Series", limit: 200)).Items)
                         if (await client.ItemAsync(show.Id) is { Path: { } showPath } full && showPath.Replace('/', '\\').EndsWith("\\Ensemble Test", StringComparison.OrdinalIgnoreCase))
                             episodes = [.. (await client.EpisodesAsync(full.Id)).Items.Where(x => x.RunTimeTicks > 0).OrderBy(x => x.IndexNumber)];
@@ -158,6 +161,66 @@ public partial class MainWindow
             Require(Member().People >= 2 && _group!.Participants.Count >= 2, $"both accounts are in the group ({string.Join(", ", _group!.Participants)})");
             Require(Here() >= before - 1 && Math.Abs(Gap()) < 1, $"the member arrives at the same moment of the film, without it starting over ({Here():0.0} s here, it was at {before:0.0} s; {Gap():+0.00;-0.00} s apart)");
             await CaptureAsync(output, "together-joined");
+            if (minutes > 0)
+            {
+                // An evening together: each minute, what an evening does to a group (a player a little ahead or behind, a
+                // seek from either side, a pause there and play here, another audio track, a stream opened again), then
+                // 30 s left alone. Alone, nobody tells the group to pause, play or seek, and both play side by side: the
+                // pause and play in a loop of 0.9.4 (a seek sent back for each restart of mpv) shows as commands that go on.
+                bool BothPlay() => PlaysHere() && Member() is { Playing: true, Paused: false, Loaded: true };
+                Task Together(string what) => Until(what, () => BothPlay() && Math.Abs(Gap()) < 1, 45);
+                var events = new (string Name, Func<Task> Do)[]
+                {
+                    ("nothing", () => Task.CompletedTask),
+                    ("the member 0.8 s ahead", () => Ask("nudge 0.8")),
+                    ("a seek here, 20 s on", () => { SeekTo(Here() + 20); return Together("the member follows the host's seek"); }),
+                    ("another audio track there", () => Ask("audio")),
+                    ("a pause there, play here 3 s later", async () =>
+                    {
+                        await Ask("pause");
+                        await Until("the host pauses with the member", () => _mpv?.Flag("pause") == true, 15);
+                        await Task.Delay(TimeSpan.FromSeconds(3));
+                        Pause_Click(PauseButton, new RoutedEventArgs());
+                        await Together("both play again");
+                    }),
+                    ("the member's stream opened again", async () => { await Ask("reopen", 60); await Together("the member plays again with the group"); }),
+                    ("the member 4 s behind", () => Ask("nudge -4")),
+                    ("a seek there, 30 s on", async () => { await Ask(FormattableString.Invariant($"seek {Member().Now(Now()) + 30:0}")); await Together("the host follows the member's seek"); }),
+                };
+                int Commands(Dictionary<string, int> counts, params string[] names) => names.Sum(counts.GetValueOrDefault);
+                var faults = new List<string>(); var rounds = 0;
+                for (var clock = Stopwatch.StartNew(); clock.Elapsed.TotalMinutes < minutes; rounds++)
+                {
+                    var (name, act) = events[rounds % events.Length];
+                    var minute = clock.Elapsed;
+                    step = FormattableString.Invariant($"minute {minute.TotalMinutes:0.0}: {name}");
+                    await act();
+                    await Until($"after « {name} », both play", BothPlay, 45);
+                    var settle = TimeSpan.FromSeconds(25) - (clock.Elapsed - minute);
+                    if (settle > TimeSpan.Zero) await Task.Delay(settle);
+                    step = FormattableString.Invariant($"minute {minute.TotalMinutes:0.0}: alone after « {name} »");
+                    var m = Member();
+                    var (sentHere, sentThere, heardHere, heardThere) = (Commands(_groupSent, "Pause", "Unpause", "Seek"), Commands(m.Sent, "Pause", "Unpause", "Seek"),
+                        Commands(_groupHeard, "play", "pause", "seek"), Commands(m.Heard, "play", "pause", "seek"));
+                    var (apart, stopped, start) = (0.0, 0, Here());
+                    for (var alone = Stopwatch.StartNew(); alone.Elapsed.TotalSeconds < 30; await Task.Delay(500))
+                    {
+                        apart = Math.Max(apart, Math.Abs(Gap()));
+                        if (!BothPlay()) stopped++;
+                    }
+                    m = Member();
+                    var commands = (Commands(_groupSent, "Pause", "Unpause", "Seek") - sentHere) + (Commands(m.Sent, "Pause", "Unpause", "Seek") - sentThere)
+                        + (Commands(_groupHeard, "play", "pause", "seek") - heardHere) + (Commands(m.Heard, "play", "pause", "seek") - heardThere);
+                    var line = FormattableString.Invariant($"minute {minute.TotalMinutes:0.0}, after « {name} »: 30 s alone, {commands} group command(s), at most {apart:0.00} s apart, stopped {stopped / 2.0:0.0} s, {Here() - start:0.0} s played");
+                    if (commands > 0 || apart >= 0.6 || stopped > 2 || Here() - start < 25) faults.Add(line);
+                    Info(line);
+                }
+                await CaptureAsync(output, "together-evening");
+                Require(faults.Count == 0, FormattableString.Invariant($"{minutes} minutes together, {rounds} rounds: left alone, never a group command, a stop nor more than 0.6 s apart")
+                    + (faults.Count > 0 ? " — " + string.Join("; ", faults) : ""));
+                Info($"sent by the host: {string.Join(", ", _groupSent.Select(x => $"{x.Key} {x.Value}"))}; by the member: {string.Join(", ", Member().Sent.Select(x => $"{x.Key} {x.Value}"))}");
+                return;
+            }
 
             // Playing along: nothing sent back and forth, the two players side by side.
             var (hostSeeks, memberSeeks, hostPauses) = (Sent("Seek"), Member().SentOf("Seek"), Sent("Pause"));
@@ -359,6 +422,13 @@ public partial class MainWindow
                 case "nudge":
                     if (_mpv is null || !_loaded) throw new InvalidOperationException("nothing playing");
                     _mpv.Set("time-pos", (_mpv.Number("time-pos") + Number()).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    break;
+                // Its next audio track, chosen in its menu.
+                case "audio":
+                    if (_mpv is null || !_loaded) throw new InvalidOperationException("nothing playing");
+                    var audio = _mpv.Tracks().Where(t => t.Type == "audio").ToList();
+                    if (audio.Count < 2) throw new InvalidOperationException("one audio track only");
+                    ChooseTrack("aid", audio[(audio.FindIndex(t => t.Id == _mpv.Get("aid")) + 1) % audio.Count].Id);
                     break;
                 case "reopen":
                 {
