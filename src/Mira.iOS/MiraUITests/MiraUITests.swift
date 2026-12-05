@@ -1024,6 +1024,13 @@ final class MiraUITests: XCTestCase {
         focus(address)
         address.typeText(server)
         app.buttons["login.continue"].tap()
+        // Jellyfin just set up is sometimes slow to answer (« The server was not found » on 2 runs of 5): what the
+        // sign-in said in the log, then Continue once more.
+        if !app.textFields["login.username"].waitForExistence(timeout: 20) {
+            capture("iphone-login-failed")
+            if app.buttons["login.continue"].exists { app.buttons["login.continue"].tap() }
+            _ = app.textFields["login.username"].waitForExistence(timeout: 40)
+        }
         signInAccount(app, user: environment["MIRA_GALLERY_USER"] ?? "", password: environment["MIRA_GALLERY_PASSWORD"] ?? "")
         XCTAssertTrue(app.staticTexts[french ? "Continuer à regarder" : "Continue watching"].waitForExistence(timeout: 30), "Home never showed Continue watching")
         dismissSavePassword(app)
