@@ -1081,7 +1081,16 @@ final class MiraUITests: XCTestCase {
         // the episodes past the screen between two looks; one swipe back down if it did.
         for _ in 0..<10 where !(third.exists && third.isHittable) { app.swipeUp(velocity: .slow) }
         for _ in 0..<6 where !(third.exists && third.isHittable) { app.swipeDown(velocity: .slow) }
-        XCTAssertTrue(third.exists, "Arcane's page lists no episodes")
+        if !third.exists {
+            // What the page shows instead, in the log (MIRA-PREVIEW) and in the failure: its identifiers and labels.
+            capture("iphone-series-failed")
+            let shown = app.descendants(matching: .any).allElementsBoundByIndex.prefix(400)
+                .map { "\($0.elementType.rawValue):\($0.identifier)=\($0.label.prefix(40))" }
+                .filter { !$0.hasSuffix(":=") }
+            print("MIRA-SERIES-PAGE " + shown.joined(separator: " | "))
+            XCTFail("Arcane's page lists no episodes: " + shown.joined(separator: " | "))
+            return
+        }
         Thread.sleep(forTimeInterval: 5)
         capture("iphone-series")
     }
