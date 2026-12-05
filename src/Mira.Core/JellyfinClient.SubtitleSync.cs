@@ -1,0 +1,95 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Mira.Core.Subtitles;
+using static Mira.Core.Lang;
+
+namespace Mira.Core;
+
+/// <summary>
+/// What Mira's extension found for « Sync automatically » (<c>Mira/subtitles/sync</c>): the lines found their place
+/// (Confident), worth applying (Changes), as time × Ratio + Shift (mpv's sub-speed and sub-delay), what they were aligned
+/// on (« track », « audio »), or why nothing was found (« no-lines », « no-reference », « no-speech »).
+/// </summary>
+public sealed record SubtitleSyncAnswer(bool Confident, bool Changes, double Shift, double Ratio, string? Kind, double Confidence, string? Reason);
+
+/// <summary>Where the subtitles on screen come from, for « Sync automatically »: a file of this device, an address of Jellyfin, a track of the video.</summary>
+public sealed record SubtitleSyncSource(string? File, Uri? Address, int? Track);
+
+public sealed partial class JellyfinClient
+{
+    /// <summary>
+    /// The subtitles on screen aligned by Mira's extension on a stretch of the video around <paramref name="at"/>; null
+    /// when this server's extension cannot (none, or older than 0.9.20). Their text: read from the device's file, from
+    /// Jellyfin's address, or Jellyfin's SRT of the video's own track. Throws <see cref="HttpRequestException"/> when the
+    /// server or Jellyfin cannot answer.
+    /// </summary>
+    public async Task<SubtitleSyncAnswer?> SyncSubtitlesAsync(string itemId, string? sourceId, TimeSpan at, SubtitleSyncSource source, string? language, CancellationToken ct = default)
+    {
+        string text;
+        if (source.File is { } file) text = SubtitleText.Decode(await File.ReadAllBytesAsync(file, ct), language);
+        else
+        {
+            var address = source.Address ?? (source.Track is { } index && sourceId is not null
+                ? new Uri(_http.BaseAddress!, $"Videos/{Uri.EscapeDataString(itemId)}/{Uri.EscapeDataString(sourceId)}/Subtitles/{index}/0/Stream.srt") : null);
+            if (address is null || !SameServer(address)) return new SubtitleSyncAnswer(false, false, 0, 1, null, 0, "no-lines");
+            using var response = await _http.GetAsync(address, ct);
+            await CheckAsync(response);
+            text = SubtitleText.Decode(await response.Content.ReadAsByteArrayAsync(ct), language);
+        }
+        var body = new { itemId, at = Math.Round(at.TotalSeconds, 3), subtitles = text, stream = source.File is null && source.Address is null ? source.Track : null };
+        using var sync = await _http.PostAsJsonAsync("Mira/subtitles/sync", body, ct);
+        if (sync.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return null;
+        await CheckAsync(sync);
+        return await sync.Content.ReadFromJsonAsync<SubtitleSyncAnswer>(new JsonSerializerOptions(JsonSerializerDefaults.Web), ct);
+    }
+
+    /// <summary>An address on this Jellyfin (scheme, host, port, under its base): the only kind the account's token goes to.</summary>
+    private bool SameServer(Uri address) =>
+        _http.BaseAddress is { } server && Uri.Compare(address, server, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0
+        && address.AbsolutePath.StartsWith(server.AbsolutePath, StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>The words of « Sync automatically » in the player, shared by Windows and Mac (the iPhone has its own copy).</summary>
+public static class SubtitleSyncText
+{
+    public static string Name => L("Synchroniser automatiquement", "Sync automatically");
+    public static string Listening => L("Écoute des dialogues…", "Listening to the dialogue…");
+    public static string Undo => L("Annuler", "Undo");
+    public static string Undone => L("Sous-titres remis où ils étaient.", "Subtitles back where they were.");
+    public static string NeedsExtension => L("Mets à jour l’extension Mira de Jellyfin pour synchroniser les sous-titres.", "Update Mira’s extension on Jellyfin to sync subtitles.");
+
+    /// <summary>What the answer means on screen, and whether it moved the subtitles (then « Undo » goes with it).</summary>
+    public static (string Text, bool Moved) Said(SubtitleSyncAnswer answer)
+    {
+        if (answer.Confident && !Moves(answer)) return (L("Les sous-titres suivent déjà les dialogues.", "Subtitles already match the dialogue."), false);
+        if (answer.Confident) return (Moved(answer), true);
+        return answer.Reason switch
+        {
+            "no-reference" => (L("Jellyfin n’a pas pu lire le son de cette vidéo. Rien n’a changé.", "Jellyfin couldn’t read this video’s sound. Nothing changed."), false),
+            "no-lines" => (L("Ces sous-titres n’ont pas de lignes à caler. Rien n’a changé.", "These subtitles have no lines to match. Nothing changed."), false),
+            _ => (L("Impossible de caler ces sous-titres sur les dialogues. Rien n’a changé.", "Couldn’t match these subtitles to the dialogue. Nothing changed."), false),
+        };
+    }
+
+    /// <summary>Worth applying in the player: a tenth of a second or more, or another speed.</summary>
+    public static bool Moves(SubtitleSyncAnswer answer) => answer.Confident && (Math.Abs(answer.Shift) >= 0.1 || Math.Abs(answer.Ratio - 1) > 1e-6);
+
+    /// <summary>« Subtitles moved 1.4 s later », « … and stretched to fit » for another speed.</summary>
+    public static string Moved(SubtitleSyncAnswer answer)
+    {
+        var seconds = Math.Abs(answer.Shift).ToString("0.0", Culture);
+        var stretched = Math.Abs(answer.Ratio - 1) > 1e-6;
+        if (Math.Abs(answer.Shift) < 0.05) return L("Sous-titres ajustés à la vitesse de la vidéo.", "Subtitles stretched to the video’s speed.");
+        var moved = answer.Shift > 0 ? L($"Sous-titres décalés de {seconds} s plus tard", $"Subtitles moved {seconds} s later") : L($"Sous-titres décalés de {seconds} s plus tôt", $"Subtitles moved {seconds} s earlier");
+        return moved + (stretched ? L(", et ajustés à la vitesse de la vidéo.", " and stretched to fit.") : ".");
+    }
+
+    /// <summary>Subtitles drawn as pictures (mpv's codec names, Jellyfin's too): no lines to read, nothing to sync.</summary>
+    public static bool IsPicture(string? codec) => codec?.ToLowerInvariant() is "hdmv_pgs_subtitle" or "pgs" or "pgssub" or "dvd_subtitle" or "dvdsub" or "dvb_subtitle" or "dvbsub" or "vobsub" or "xsub" or "dvb_teletext";
+
+    /// <summary>mpv's values for the answer: sub-delay and sub-speed, as invariant text.</summary>
+    public static (string Delay, string Speed) Mpv(SubtitleSyncAnswer answer) =>
+        (Math.Round(answer.Shift, 3).ToString(CultureInfo.InvariantCulture), answer.Ratio.ToString("0.########", CultureInfo.InvariantCulture));
+}

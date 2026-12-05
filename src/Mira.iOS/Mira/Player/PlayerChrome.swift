@@ -70,7 +70,7 @@ private struct DrawnSubtitles: View {
         if let cues = model.drawnSubtitles {
             GeometryReader { box in
                 TimelineView(.periodic(from: .now, by: 0.1)) { _ in
-                    let at = (model.videoTime?() ?? model.time) - model.subtitleDelay
+                    let at = ((model.videoTime?() ?? model.time) - model.subtitleDelay) / model.subtitleSpeed
                     if let text = cues.text(at: at) {
                         Text(verbatim: text)
                             .font(.system(size: max(15, min(box.size.width, box.size.height * 16 / 9) * 0.028), weight: .semibold))
@@ -194,6 +194,14 @@ private struct TracksMenu: View {
                         }
                     }
                     .menuActionDismissBehavior(.disabled)
+                    if model.canSyncSubtitles {
+                        Button {
+                            model.actions?.syncSubtitles()
+                        } label: {
+                            Label("Sync automatically", systemImage: "waveform")
+                        }
+                        .accessibilityIdentifier("player.sync")
+                    }
                 } header: {
                     Text("Subtitle delay")
                 }
@@ -567,6 +575,7 @@ private struct Overlays: View {
                         .glassEffect(.regular, in: .capsule)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
+                if let line = model.syncLine { SyncCapsule(model: model, line: line).transition(.opacity.combined(with: .move(edge: .top))) }
                 if let line = model.groupLine {
                     Text(verbatim: line)
                         .font(MiraFont.footnote)
@@ -605,6 +614,7 @@ private struct Overlays: View {
         .animation(.easeOut(duration: 0.18), value: model.skipFlash != nil)
         .animation(.easeOut(duration: 0.2), value: model.boosted)
         .animation(.easeOut(duration: 0.2), value: model.groupLine)
+        .animation(.easeOut(duration: 0.2), value: model.syncLine)
         .animation(.spring(duration: 0.3), value: model.passage)
         .animation(.easeOut(duration: 0.2), value: model.nextCountdown == nil)
         .animation(.easeOut(duration: 0.2), value: model.lockHint)
@@ -929,5 +939,36 @@ extension View {
         }
         .onChange(of: shown) { if !shown { model.regions[name] = nil } }
         .onDisappear { model.regions[name] = nil }
+    }
+}
+
+/// « Sync automatically » over the picture: a spinner while it listens, then what it found, « Undo » when it moved them.
+private struct SyncCapsule: View {
+    @Bindable var model: PlayerModel
+    let line: SyncLine
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if line.working { ProgressView().controlSize(.small) }
+            Text(verbatim: line.text)
+                .font(MiraFont.footnote)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+            if line.undo {
+                Button("Undo") { model.actions?.undoSubtitleSync() }
+                    .font(MiraFont.footnote.weight(.bold))
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 32)
+                    .background(.white.opacity(0.16), in: .capsule)
+                    .accessibilityIdentifier("player.sync.undo")
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, line.undo ? 6 : 14)
+        .padding(.vertical, line.undo ? 5 : 8)
+        .glassEffect(.regular, in: .capsule)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("player.syncLine")
     }
 }

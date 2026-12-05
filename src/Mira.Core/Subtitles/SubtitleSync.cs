@@ -46,14 +46,18 @@ public static class SubtitleAlign
     /// <summary>The frames of a duration.</summary>
     public static int Frames(TimeSpan duration) => (int)Math.Ceiling(duration.TotalMilliseconds / FrameMs);
 
-    /// <summary>When the lines are on screen, one value per frame (1 during a line), at a speed and shift.</summary>
-    public static float[] Lines(IReadOnlyList<SubtitleCue> cues, int frames, double ratio = 1, TimeSpan shift = default)
+    /// <summary>
+    /// When the lines are on screen, one value per frame (1 during a line), at a speed and shift; the first frame at
+    /// <paramref name="start"/> of the video (a stretch of it: <see cref="Align"/>).
+    /// </summary>
+    public static float[] Lines(IReadOnlyList<SubtitleCue> cues, int frames, double ratio = 1, TimeSpan shift = default, TimeSpan start = default)
     {
         var lines = new float[frames];
+        var offset = shift.TotalMilliseconds - start.TotalMilliseconds;
         foreach (var cue in cues)
         {
-            var from = (int)Math.Round((cue.Start.TotalMilliseconds * ratio + shift.TotalMilliseconds) / FrameMs);
-            var to = (int)Math.Round((cue.End.TotalMilliseconds * ratio + shift.TotalMilliseconds) / FrameMs);
+            var from = (int)Math.Round((cue.Start.TotalMilliseconds * ratio + offset) / FrameMs);
+            var to = (int)Math.Round((cue.End.TotalMilliseconds * ratio + offset) / FrameMs);
             for (var i = Math.Max(0, from); i < Math.Min(frames, to); i++) lines[i] = 1;
         }
         return lines;
@@ -61,10 +65,17 @@ public static class SubtitleAlign
 
     /// <summary>
     /// Where the subtitles fit the reference best (see the class). Null when either has nothing to align (no line, no
-    /// speech). The reference is as long as the video.
+    /// speech). The reference is as long as the video, or a stretch of it from <paramref name="start"/> (asked from the
+    /// player: a few minutes around where it is, quicker to read); shift and speed are the whole file's either way.
     /// </summary>
-    public static SubtitleSync? Align(float[] reference, IReadOnlyList<SubtitleCue> cues)
+    public static SubtitleSync? Align(float[] reference, IReadOnlyList<SubtitleCue> cues, TimeSpan start = default)
     {
+        // A stretch: only the lines that may land in it, at any speed and shift tried (Refine counts its share of them).
+        if (start > TimeSpan.Zero)
+        {
+            double from = start.TotalMilliseconds - MaxShift.TotalMilliseconds, to = start.TotalMilliseconds + reference.Length * (double)FrameMs + MaxShift.TotalMilliseconds;
+            cues = cues.Where(c => c.End.TotalMilliseconds * Ratios.Max() >= from && c.Start.TotalMilliseconds * Ratios.Min() <= to).ToList();
+        }
         if (cues.Count == 0 || reference.Length == 0) return null;
         var speech = reference.Sum();
         if (speech <= 0) return null;
@@ -76,11 +87,11 @@ public static class SubtitleAlign
         for (var i = 0; i < reference.Length; i++) spectrum[i] = reference[i] - mean;
         Fft(spectrum, false);
 
-        var before = Fit(reference, Lines(cues, reference.Length));
+        var before = Fit(reference, Lines(cues, reference.Length, start: start));
         (double Ratio, int Shift, double Value, double Confidence)? best = null;
         foreach (var ratio in Ratios)
         {
-            var lines = Lines(cues, reference.Length, ratio);
+            var lines = Lines(cues, reference.Length, ratio, start: start);
             var total = lines.Sum();
             if (total <= 0) continue;
             var other = new Complex[size];
@@ -108,14 +119,17 @@ public static class SubtitleAlign
         if (best is not { } found) return null;
         var shift = TimeSpan.FromMilliseconds(found.Shift * (double)FrameMs);
         var speed = found.Ratio;
-        var fit = Fit(reference, Lines(cues, reference.Length, speed, shift));
+        var fit = Fit(reference, Lines(cues, reference.Length, speed, shift, start));
         // Finer than the frame and the listed speeds: each line's start against the speech that starts nearest to it.
         // A drift worth undoing only: under 80 ms over the whole film, it is the measure's noise.
-        if (Refine(reference, cues, speed, shift) is { } refined && Math.Abs(refined.Ratio / speed - 1) * reference.Length * FrameMs >= FrameMs * 4)
+        if (Refine(reference, cues, speed, shift, start) is { } refined && Math.Abs(refined.Ratio / speed - 1) * reference.Length * FrameMs >= FrameMs * 4)
         {
-            var refinedFit = Fit(reference, Lines(cues, reference.Length, refined.Ratio, refined.Shift));
+            var refinedFit = Fit(reference, Lines(cues, reference.Length, refined.Ratio, refined.Shift, start));
             if (refinedFit >= fit - 0.02) (speed, shift, fit) = (refined.Ratio, refined.Shift, refinedFit);
         }
+        // Whole lines last longer than the voice (a line stays up after the last word): slid on speech, they settle a
+        // little early. Their starts then go where speech starts (the median of the nearest onsets, within 0.6 s).
+        if (StartGap(reference, cues, speed, shift, start) is { } gap) shift += gap;
         var lift = fit / mean;
         return new SubtitleSync(shift, speed, fit, before, found.Confidence, found.Confidence >= MinConfidence && lift >= MinLift);
     }
@@ -125,11 +139,11 @@ public static class SubtitleAlign
     /// line through those gaps over the film (outliers left out), whose slope corrects the speed finer than the listed
     /// ones. Null when too few lines start near speech to tell, or the slope is beyond a speed error (0.2 %).
     /// </summary>
-    public static (double Ratio, TimeSpan Shift)? Refine(float[] reference, IReadOnlyList<SubtitleCue> cues, double ratio, TimeSpan shift)
+    public static (double Ratio, TimeSpan Shift)? Refine(float[] reference, IReadOnlyList<SubtitleCue> cues, double ratio, TimeSpan shift, TimeSpan start = default)
     {
         var onsets = new List<double>();
         for (var i = 1; i < reference.Length; i++)
-            if (reference[i] > 0.5 && reference[i - 1] <= 0.5) onsets.Add(i * (double)FrameMs);
+            if (reference[i] > 0.5 && reference[i - 1] <= 0.5) onsets.Add(start.TotalMilliseconds + i * (double)FrameMs);
         if (onsets.Count < 20) return null;
         var points = new List<(double At, double Gap)>();
         foreach (var cue in cues)
@@ -155,6 +169,32 @@ public static class SubtitleAlign
         var b = variance > 0 ? covariance / variance : 0;
         if (Math.Abs(b) > 0.002) return null;
         return (ratio * (1 + b), TimeSpan.FromMilliseconds(shift.TotalMilliseconds * (1 + b) - b * meanAt));
+    }
+
+    /// <summary>
+    /// How far the lines' starts stand from where speech starts nearest to them (within 0.6 s), the median of them:
+    /// null when too few lines start near speech to tell.
+    /// </summary>
+    public static TimeSpan? StartGap(float[] reference, IReadOnlyList<SubtitleCue> cues, double ratio, TimeSpan shift, TimeSpan start = default)
+    {
+        var onsets = new List<double>();
+        for (var i = 1; i < reference.Length; i++)
+            if (reference[i] > 0.5 && reference[i - 1] <= 0.5) onsets.Add(start.TotalMilliseconds + i * (double)FrameMs);
+        if (onsets.Count < 10) return null;
+        var gaps = new List<double>();
+        foreach (var cue in cues)
+        {
+            var at = cue.Start.TotalMilliseconds * ratio + shift.TotalMilliseconds;
+            var index = onsets.BinarySearch(at);
+            if (index < 0) index = ~index;
+            var nearest = double.MaxValue;
+            if (index < onsets.Count) nearest = onsets[index] - at;
+            if (index > 0 && Math.Abs(onsets[index - 1] - at) < Math.Abs(nearest)) nearest = onsets[index - 1] - at;
+            if (Math.Abs(nearest) <= 600) gaps.Add(nearest);
+        }
+        if (gaps.Count < 10) return null;
+        gaps.Sort();
+        return TimeSpan.FromMilliseconds(Math.Round(gaps[gaps.Count / 2] / FrameMs) * FrameMs);
     }
 
     /// <summary>The share of the lines' time that falls on speech.</summary>
