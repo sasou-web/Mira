@@ -381,6 +381,8 @@ jobs:
           mkdir -p docs/screenshots/readme
           for file in .artifacts/gallery/*.png; do
             [ -f "$file" ] || continue
+            # A capture taken when a step went wrong (iphone-login-failed…) is for the log, never the README.
+            case "$file" in *-failed.png) continue ;; esac
             ffmpeg -loglevel error -y -i "$file" -q:v 3 "docs/screenshots/readme/$(basename "$file" .png).jpg"
           done
           ls -la docs/screenshots/readme

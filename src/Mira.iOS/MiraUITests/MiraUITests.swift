@@ -1123,11 +1123,9 @@ final class MiraUITests: XCTestCase {
         // the episodes past the screen between two looks; one swipe back down if it did.
         // The page's trail, for a failure: whether it is still there, and its episodes, after each swipe.
         var trail = "opened \(named.exists) seasons \(app.descendants(matching: .any)["series.seasons"].exists)"
-        capture("iphone-series-opened")
         for i in 0..<10 where !(third.exists && third.isHittable) {
             app.swipeUp(velocity: .slow)
             trail += "; up\(i) page \(named.exists) count \(app.descendants(matching: .any)["series.seasonSize"].exists) tiles \(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'episode.play.'")).count)"
-            if i == 1 { capture("iphone-series-swiped") }
         }
         for i in 0..<6 where !(third.exists && third.isHittable) {
             app.swipeDown(velocity: .slow)
