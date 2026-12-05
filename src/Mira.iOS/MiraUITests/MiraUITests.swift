@@ -1103,9 +1103,20 @@ final class MiraUITests: XCTestCase {
         let third = app.buttons["episode.play.3"]
         // Slow swipes: since a title page goes on with its collection, studio and similar rows, a fast one could carry
         // the episodes past the screen between two looks; one swipe back down if it did.
-        for _ in 0..<10 where !(third.exists && third.isHittable) { app.swipeUp(velocity: .slow) }
-        for _ in 0..<6 where !(third.exists && third.isHittable) { app.swipeDown(velocity: .slow) }
+        // The page's trail, for a failure: whether it is still there, and its episodes, after each swipe.
+        var trail = "opened \(named.exists) seasons \(app.descendants(matching: .any)["series.seasons"].exists)"
+        capture("iphone-series-opened")
+        for i in 0..<10 where !(third.exists && third.isHittable) {
+            app.swipeUp(velocity: .slow)
+            trail += "; up\(i) page \(named.exists) count \(app.descendants(matching: .any)["series.seasonSize"].exists) tiles \(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'episode.play.'")).count)"
+            if i == 1 { capture("iphone-series-swiped") }
+        }
+        for i in 0..<6 where !(third.exists && third.isHittable) {
+            app.swipeDown(velocity: .slow)
+            trail += "; down\(i) page \(named.exists) tiles \(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'episode.play.'")).count)"
+        }
         if !third.exists {
+            XCTFail("Trail of Arcane's page: " + trail)
             // What the page shows instead, in the log (MIRA-PREVIEW) and in the failure: its identifiers and labels.
             capture("iphone-series-failed")
             let shown = app.descendants(matching: .any).allElementsBoundByIndex.prefix(400)
