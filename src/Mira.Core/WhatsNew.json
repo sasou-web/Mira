@@ -1,5 +1,26 @@
 [
   {
+    "version": "0.9.20", "date": "2026-12-05",
+    "summary": "Découvrir les films qui te manquent, les regarder tout de suite, et des disques sous surveillance.",
+    "en": { "summary": "Discover the films you lack, watch them right away, and drives kept under watch." },
+    "changes": [
+      { "category": "Découvrir", "text": "Des films que ta bibliothèque n’a pas, tirés de tes réalisateurs, tes sagas et tes genres.", "en": { "category": "Discover", "text": "Films your library lacks, from your directors, sagas and genres." } },
+      { "category": "Sous-titres", "text": "« Synchroniser automatiquement » les cale sur les voix ; le décalage est sous Sous-titres.", "en": { "category": "Subtitles", "text": "“Sync automatically” lines them up with the voices; Delay is under Subtitles." } },
+      { "category": "Téléchargements", "text": "« Regarder maintenant » lance un titre absent pendant qu’il arrive ; qBittorrent reste sur le VPN.", "en": { "category": "Downloads", "text": "“Watch now” plays a missing title as it arrives; qBittorrent keeps to the VPN." } },
+      { "category": "Lecteur", "text": "Ctrl+S garde l’image, la virgule et le point avancent d’une image, « ? » montre le clavier.", "en": { "category": "Player", "text": "Ctrl+S keeps the picture, comma and full stop step a frame, “?” shows the keyboard." } },
+      { "category": "PC de Jellyfin", "text": "Santé des disques, fichiers relus la nuit, catalogue de secours, Intro Skipper installé pour toi.", "en": { "category": "Jellyfin's PC", "text": "Disk health, files checked at night, a rescue catalog, Intro Skipper installed for you." } },
+      { "category": "Serveur", "text": "« Changer de serveur » emporte vus, reprises, favoris et collections.", "en": { "category": "Server", "text": "“Move to another server” carries watched, progress, favorites, collections." } },
+      { "category": "Regarder ensemble", "text": "Le lecteur montre qui est là ; un appareil qui recharge reste avec le groupe.", "en": { "category": "Watch together", "text": "The player names who is there; a device that reloads stays in step." } },
+      { "category": "Windows", "text": "Plus de films en accéléré avec « Cinéma » ; le menu du profil s’ouvre tout de suite.", "en": { "category": "Windows", "text": "No more films too fast with “Cinema”; the profile menu opens at once." } }
+    ],
+    "items": [
+      { "icon": "compass", "title": "Découvrir", "text": "Une page de films que ta bibliothèque n’a pas, tirés de tes réalisateurs, tes sagas et tes genres, chaque rangée disant pourquoi.", "en": { "title": "Discover", "text": "A page of films your library lacks, from your directors, sagas and genres, each row saying why." } },
+      { "icon": "play", "title": "Regarder maintenant", "text": "Un titre absent se lance pendant qu’il arrive sur le PC de Jellyfin, sans attendre la fin du téléchargement.", "en": { "title": "Watch now", "text": "A title you don’t have plays while it arrives on Jellyfin’s PC, without waiting for the download to end." } },
+      { "icon": "subtitles", "title": "Sous-titres calés en un geste", "text": "« Synchroniser automatiquement » cale les sous-titres sur les voix du film, et le décalage se règle sous Sous-titres.", "en": { "title": "Subtitles synced in one tap", "text": "“Sync automatically” lines subtitles up with the film’s voices, and Delay sits under Subtitles." } },
+      { "icon": "shield", "title": "Tes disques surveillés", "text": "Sur le PC de Jellyfin : la santé des disques, les fichiers relus la nuit et un catalogue pour tout retrouver.", "en": { "title": "Drives under watch", "text": "On Jellyfin’s PC: disk health, files read again at night and a catalog to bring everything back." } }
+    ]
+  },
+  {
     "version": "0.9.19", "date": "2026-12-04",
     "summary": "Un bouton « Au hasard », la liste des chapitres, une seule apparence sur les trois apps.",
     "en": { "summary": "A Random button, the chapter list, one look across the three apps." },
