@@ -1032,7 +1032,9 @@ final class MiraUITests: XCTestCase {
             _ = app.textFields["login.username"].waitForExistence(timeout: 40)
         }
         signInAccount(app, user: environment["MIRA_GALLERY_USER"] ?? "", password: environment["MIRA_GALLERY_PASSWORD"] ?? "")
-        XCTAssertTrue(app.staticTexts[french ? "Continuer à regarder" : "Continue watching"].waitForExistence(timeout: 30), "Home never showed Continue watching")
+        // Jellyfin just set up still works on its library: Home may take a while (failed in 30 s on a run of 2026-12-05).
+        if !app.staticTexts[french ? "Continuer à regarder" : "Continue watching"].waitForExistence(timeout: 90) { capture("iphone-home-failed") }
+        XCTAssertTrue(app.staticTexts[french ? "Continuer à regarder" : "Continue watching"].exists, "Home never showed Continue watching")
         dismissSavePassword(app)
         // The posters and backdrops come from the server, at their size in pixels: longer than the stand-in's. The
         // banner's picture waited for (once captured with its blurred placeholder, the README's first picture).
