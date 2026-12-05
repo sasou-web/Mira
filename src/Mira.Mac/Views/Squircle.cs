@@ -66,15 +66,21 @@ public class Squircle : Decorator
     public override void Render(DrawingContext context)
     {
         var size = Bounds.Size; if (size.Width <= 0 || size.Height <= 0) return;
-        var radius = CornerRadius.TopLeft;
-        if (Background is { } fill) context.DrawGeometry(fill, null, Geometry(new Rect(size), radius));
-        var stroke = BorderThickness.Top;
-        if (BorderBrush is { } line && stroke > 0 && !(line is ISolidColorBrush { Color.A: 0 } || line.Opacity <= 0))
+        var radius = CornerRadius.TopLeft; var stroke = BorderThickness.Top;
+        // The outlines are kept while the size, the radius and the edge stay: a page of cards redraws often.
+        if (_drawn != (size, radius, stroke))
         {
+            _drawn = (size, radius, stroke); _face = Geometry(new Rect(size), radius);
             var inside = size.Width > stroke && size.Height > stroke ? new Rect(size).Deflate(stroke / 2) : new Rect(size);
-            context.DrawGeometry(null, new Pen(line, stroke), Geometry(inside, Math.Max(0, radius - stroke / 2)));
+            _edge = stroke > 0 ? Geometry(inside, Math.Max(0, radius - stroke / 2)) : null;
         }
+        if (Background is { } fill) context.DrawGeometry(fill, null, _face!);
+        if (BorderBrush is { } line && _edge is not null && !(line is ISolidColorBrush { Color.A: 0 } || line.Opacity <= 0))
+            context.DrawGeometry(null, new Pen(line, stroke), _edge);
     }
+
+    private (Size, double, double)? _drawn;
+    private Geometry? _face, _edge;
 
     /// <summary>The squircle in <paramref name="area"/>; a plain rectangle without a radius.</summary>
     public static Geometry Geometry(Rect area, double radius)
