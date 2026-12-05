@@ -1070,12 +1070,22 @@ final class MiraUITests: XCTestCase {
         if leave.exists { leave.tap() }
         app.navigationBars.buttons.firstMatch.tap()
 
-        // A series from Shows, scrolled to its episodes, the third one started.
-        for _ in 0..<2 where !app.buttons["tab.shows"].exists { app.swipeDown() }
-        app.buttons["tab.shows"].tap()
-        let series = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Arcane'")).firstMatch
+        // A series from Shows, scrolled to its episodes, the third one started. The bar folded by the film's page
+        // unfolds with a spring: a tab touched during it could land on its neighbour (Movies, on the 2026-12-04 runs),
+        // so Shows is touched once still, and again until it is the open tab.
+        let shows = app.buttons["tab.shows"]
+        for _ in 0..<3 where !shows.isSelected {
+            for _ in 0..<2 where !(shows.exists && shows.isHittable) { app.swipeDown() }
+            settle()
+            if shows.exists { shows.tap() }
+            _ = waitFor({ shows.isSelected }, timeout: 3)
+        }
+        XCTAssertTrue(shows.isSelected, "Shows did not open")
+        // In Shows' grid: Home's Continue watching names Arcane too.
+        let series = app.descendants(matching: .any)["library.grid"].buttons.matching(NSPredicate(format: "label BEGINSWITH 'Arcane'")).firstMatch
         XCTAssertTrue(series.waitForExistence(timeout: 15), "No card for Arcane")
         tapCard(app, series)
+        XCTAssertTrue(app.descendants(matching: .any)["title.name"].waitForExistence(timeout: 10), "Arcane's page did not open")
         let third = app.buttons["episode.play.3"]
         // Slow swipes: since a title page goes on with its collection, studio and similar rows, a fast one could carry
         // the episodes past the screen between two looks; one swipe back down if it did.
