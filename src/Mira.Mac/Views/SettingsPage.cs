@@ -153,6 +153,8 @@ public sealed partial class SettingsPage : Page
         // « Extension Mira sur Jellyfin »: installed from here by an administrator of a Jellyfin without it, as Windows' guide does.
         Extension = new ExtensionSection(shell, Section);
         Tab("jellyfin").Children.Add(Extension.Section);
+        // « Déménager vers un autre serveur »: an administrator carries accounts, what they watched and collections to another Jellyfin, as on Windows.
+        Tab("jellyfin").Children.Add(new MoveSection(shell, Section).Section);
 
         // —— L’essentiel: Mira and the account at a glance, the six settings changed most (SettingsPage.Essentials.cs) ——
         Tab("home").Children.Add(Essentials());
