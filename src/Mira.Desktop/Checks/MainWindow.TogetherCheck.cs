@@ -22,7 +22,7 @@ public partial class MainWindow
 {
     /// <summary>What the member plays, as it last wrote it.</summary>
     private sealed record MemberState(long At, bool Listening, string? Group, string? GroupState, int People, string? Item, string? PlaylistItem, bool Loaded, bool Playing,
-        bool Paused, double Position, double Speed, bool Stay, bool Counting, Dictionary<string, int> Sent, Dictionary<string, int> Heard, int Done, string? Error)
+        bool Paused, double Position, double Speed, bool Stay, bool Counting, Dictionary<string, int> Sent, Dictionary<string, int> Heard, int Done, string? Error, string? Note = null)
     {
         /// <summary>Where the member is now, from where it was when it wrote.</summary>
         public double Now(long now) => Position + (Playing && !Paused ? Math.Max(0, now - At) / 1000.0 * Speed : 0);
@@ -199,6 +199,7 @@ public partial class MainWindow
 
             // Its stream opened again (another quality, an audio track): the group waits a moment, never moved by it.
             await Ask("reopen", 60);
+            Info("the member's stream: " + (Member().Note ?? "no note"));
             await Until("the member plays again after its stream opened again", () => Member() is { Playing: true, Paused: false, Loaded: true } && PlaysHere(), 60);
             await Task.Delay(TimeSpan.FromSeconds(4));
             Require(Member().SentOf("Seek") == memberSeeks && Sent("Seek") == hostSeeks && Math.Abs(Gap()) < 0.8,
@@ -230,7 +231,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            var there = member is { } m ? $"member: {m.Item ?? "nothing"} at {m.Position:0.0} s, paused {m.Paused}, group {m.GroupState ?? "none"}, error {m.Error ?? "none"}" : "member: nothing heard";
+            var there = member is { } m ? $"member: {m.Item ?? "nothing"} at {m.Position:0.0} s, paused {m.Paused}, group {m.GroupState ?? "none"}, error {m.Error ?? "none"}, {m.Note ?? "no note"}" : "member: nothing heard";
             var state = $"(step: {step}; playing {_playing}, loaded {_loaded}, item {_session.Item?.Name ?? "none"}, group {_group?.State ?? "none"}, mpv " +
                 (_mpv is { } mpv ? $"time-pos {mpv.Number("time-pos"):0.0}, pause {mpv.Flag("pause")}" : "none") + $"; {there})";
             checks.Add("FAIL " + ex.GetType().Name + ": " + ex.Message + " " + state + "\n" + ex.StackTrace + "\nLast seconds:\n" + string.Join("\n", timeline.TakeLast(30)));
@@ -287,13 +288,13 @@ public partial class MainWindow
         var folder = Path.GetFullPath(_args[Array.IndexOf(_args, "--together-member") + 1]);
         var host = int.TryParse(_args.ElementAtOrDefault(Array.IndexOf(_args, "--host") + 1), out var id) ? id : 0;
         var statePath = Path.Combine(folder, "state.json"); var askPath = Path.Combine(folder, "ask.txt");
-        var done = 0; string? error = null;
+        var done = 0; string? error = null, note = null;
         void Write()
         {
             var mpv = _mpv;
             var state = new MemberState(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _listening, _group?.GroupId, _group?.State, _group?.Participants.Count ?? 0, _playing ? _session.Item?.Id : null,
                 _groupQueue?.PlaylistItemId, _loaded, _playing, mpv?.Flag("pause") ?? true, mpv?.Number("time-pos", _session.Position) ?? _session.Position, mpv?.Number("speed", 1) ?? 1,
-                _skips.Stay, _skips.Counting, new(_groupSent), new(_groupHeard), done, error);
+                _skips.Stay, _skips.Counting, new(_groupSent), new(_groupHeard), done, error, note);
             try { File.WriteAllText(statePath + ".tmp", JsonSerializer.Serialize(state, Json.Options)); File.Move(statePath + ".tmp", statePath, overwrite: true); }
             // The host reading it at that moment: « access denied » on Windows, written again 150 ms later.
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
@@ -360,8 +361,15 @@ public partial class MainWindow
                     _mpv.Set("time-pos", (_mpv.Number("time-pos") + Number()).ToString(System.Globalization.CultureInfo.InvariantCulture));
                     break;
                 case "reopen":
+                {
+                    // Where it was, where it asked mpv to start, and where mpv is once loaded: said with a failure.
+                    var was = _mpv?.Number("time-pos") ?? 0;
                     if (!await ReopenStreamAsync(always: true)) throw new InvalidOperationException("the stream did not open again");
+                    var asked = _session.Position;
+                    for (var timer = Stopwatch.StartNew(); !_loaded && timer.Elapsed.TotalSeconds < 20; await Task.Delay(50)) { }
+                    note = FormattableString.Invariant($"reopened at {was:0.00} s, loaded from {asked:0.00} s, mpv at {_mpv?.Number("time-pos") ?? 0:0.00} s once loaded");
                     break;
+                }
                 // « Cancel » on its countdown, once it shows.
                 case "cancel":
                     for (var timer = Stopwatch.StartNew(); !_skips.Counting; await Task.Delay(100))
