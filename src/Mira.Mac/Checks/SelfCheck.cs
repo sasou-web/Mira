@@ -490,6 +490,8 @@ public static class SelfCheck
                 Check(film.CastShown == 2, "fiche d’un film : distribution en photos", $"{film.CastShown} personnes");
                 // As on Windows, the rail keeps lit the page the title was opened from, never nothing.
                 Check(window.LitRail is { Length: > 0 } and not "settings", "fiche d’un film : le rail garde allumée la page d’où elle vient", window.LitRail ?? "rien");
+                // « Chercher une meilleure version » in « ⋮ » exactly where the rail offers Téléchargements (an account « Can download » too).
+                Check(await Until(() => film.OffersBetterVersion == window.Offers("downloads"), 5), "fiche d’un film : « Chercher une meilleure version » avec Téléchargements", $"rail {window.Offers("downloads")}, fiche {film.OffersBetterVersion}");
                 film.ShowCastForCheck(); await Task.Delay(800); Capture(window, output, "05b-film-cast");
             }
             // —— The menu bar, as a Mac app's (MainWindow.Menu.cs): its items, their keys, and each one doing what its keys do ——

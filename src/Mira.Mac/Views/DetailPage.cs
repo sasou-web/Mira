@@ -220,7 +220,7 @@ public sealed partial class DetailPage : Page
         _ = LoadSizeAsync(session);
         _ = LoadSimilarAsync(session);
         if (_item.Type == "Series") { _ = LoadFollowAsync(session); _ = LoadCalendarAsync(session); _ = LoadMissingAsync(session); }
-        if (!_admin && !_downloader) _ = CheckAdministratorAsync(session);
+        if (!_admin) _ = CheckAdministratorAsync(session);
         if (_item.Type == "Series" && SeriesTarget is { } target && _targetFile?.Id != target.Id) await LoadTargetFileAsync(session, target);
     }
     private static string FavoriteLabel(bool on) => on ? L("Favori", "Favorite") : L("Ajouter aux favoris", "Add to favorites");
@@ -777,25 +777,23 @@ public sealed partial class DetailPage : Page
             await Run(() => session.Client.TorLinkUnfollowAsync(follow.Id, session.Lifetime), null);
         }
     }
-    /// <summary>
-    /// An administrator of Jellyfin: « ⋮ » offers « Identifier… », « Actualiser les métadonnées » and, for a film, « Chercher
-    /// une meilleure version », which an account let download (« Can download », <see cref="_downloader"/>) has too.
-    /// </summary>
-    private bool _admin, _downloader;
+    /// <summary>An administrator of Jellyfin: « ⋮ » offers « Identifier… » and « Actualiser les métadonnées ».</summary>
+    private bool _admin;
     private async Task CheckAdministratorAsync(Session session)
     {
-        bool admin, downloader;
-        try
-        {
-            admin = await session.Client.IsAdministratorAsync(session.Lifetime) == true;
-            downloader = admin || await session.Client.CanUseRelayAsync(session.Lifetime) == true;
-        }
+        try { if (await session.Client.IsAdministratorAsync(session.Lifetime) != true) return; }
         catch (Exception ex) when (Errors.Expected(ex)) { return; }
-        if (!ReferenceEquals(session, Shell.Session) || !downloader || _admin || (_downloader && !admin)) return;
-        _admin = admin; _downloader = true; RenderTop();
+        if (!ReferenceEquals(session, Shell.Session) || _admin) return;
+        _admin = true; RenderTop();
     }
-    /// <summary>« Chercher une meilleure version » of a film: an administrator or « Can download », where Téléchargements is offered.</summary>
-    private bool OffersBetter => _downloader && _item.Type == "Movie" && Shell.Offers("downloads");
+    /// <summary>
+    /// « Chercher une meilleure version » of a film wherever Téléchargements is offered: the rail already asked Jellyfin
+    /// (an administrator or « Can download », with the extension, <see cref="MainWindow.Offers"/>), as an episode's menu
+    /// does. A second question of its own hid the entry from an account let download while the rail showed (2026-12-05).
+    /// </summary>
+    private bool OffersBetter => _item.Type == "Movie" && Shell.Offers("downloads");
+    /// <summary>For the self-check.</summary>
+    public bool OffersBetterVersion => OffersBetter;
     private void FixMenu(Button button)
     {
         if (Shell.Session is not { } session) return;
@@ -840,7 +838,7 @@ public sealed partial class DetailPage : Page
     /// <summary>« Lancer pour le groupe », « Reprendre pour le groupe à 42 min », « Regarder avec le groupe » (Together.GroupPlayLabel); null outside a group.</summary>
     private string? GroupPlayLabel(MediaItem target, string code) =>
         Shell.Group.Active ? Together.GroupPlayLabel(code, PlaybackSession.StartAt(target, remember: Shell.Settings.RememberPosition), Shell.Group.Queue?.ItemId == target.Id) : null;
-    /// <summary>The group changed: the button says so.</summary>
+    /// <summary>The group changed, or the rail's Téléchargements: the buttons say so.</summary>
     public void ShowTogether() => RenderTop();
     /// <summary>« Regarder ensemble »: the group this Mac is in and « Quitter », or the groups to join and « Créer un groupe ».</summary>
     private Task CreateGroupAsync() => Shell.Group.EnterAsync((client, ct) => client.SyncNewAsync(Together.GroupName(client.Connection.UserName), ct), invite: true, made: true);
