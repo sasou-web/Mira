@@ -46,7 +46,7 @@ public partial class MainWindow
         var pill = new Squircle
         {
             Height = 36, CornerRadius = new CornerRadius(18), Background = Palette.Get("Pill"), BorderBrush = Palette.Get("Hairline"), BorderThickness = new Thickness(1),
-            Padding = chip.Kind == GroupChips.Kind.More ? new Thickness(13, 0, 13, 0) : new Thickness(4, 0, 14, 0), Margin = new Thickness(after ? 8 : 0, 0, 0, 0), Child = row,
+            Padding = chip.Kind == GroupChips.Kind.More ? new Thickness(12, 0, 12, 0) : new Thickness(4, 0, 16, 0), Margin = new Thickness(after ? 8 : 0, 0, 0, 0), Child = row,
         };
         if (chip.Kind == GroupChips.Kind.More)
         {
@@ -64,8 +64,8 @@ public partial class MainWindow
         else if (chip.Kind == GroupChips.Kind.Loading) avatar.Children.Add(Spinner(16, 2));
         else avatar.Children.Add(new Icon { Kind = chip.Kind == GroupChips.Kind.Ended ? "user" : "fast", Width = 16, Height = 16, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         row.Children.Add(avatar);
-        row.Children.Add(new TextBlock { Text = chip.Text, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(9, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-        if (chip.Note is { } note) row.Children.Add(new TextBlock { Text = note, FontSize = 13, Foreground = Palette.Get("Muted"), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = chip.Text, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        if (chip.Note is { } note) row.Children.Add(new TextBlock { Text = note, FontSize = 13, Foreground = Palette.Get("Muted"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         NameChip(pill, chip.Note is null ? chip.Text : $"{chip.Text}, {chip.Note}");
         return pill;
     }
