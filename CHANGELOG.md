@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 0.9.20 — 2026-12-05
+
 - **Subtitles synced in one tap (Windows, Mac, iPhone)**: subtitles a bit early or late had to be fixed by hand with “Delay”. Under it, “Sync automatically” now listens to a few minutes of the film around where you are, on your own Jellyfin server through Mira’s extension (another text track of the file when there is one, else its sound), and moves the lines onto the voices, stretching them too when they were made for another frame rate. The result shows over the picture with “Undo”; the file itself is never changed. Nothing leaves your server. Needs the extension of this version. Checked on a real Jellyfin 12.1 with test media; never tried on a real film, PC, Mac or iPhone.
 - **Profile pictures back on “Who’s watching?” (Windows, Mac)**: since 0.9.19 the hall shows at once instead of waiting for the home’s Jellyfin, so on a home reached through its own Tailscale node the pictures could be asked before the node was up; that miss was kept and the tiles stayed on their letters. A picture that didn’t come is now asked again once the hall has reached the home. Checked by the build; never tried on a real PC or Mac.
 - **The delays under their tracks (Windows, Mac)**: “Subtitle delay” and “Audio delay” were in the player’s “⋮”, away from the tracks they shift. They are now in the audio and subtitles menu: “Delay” under the subtitles, after their size and colour, and “Delay” under the audio tracks, after Night sound, as the iPhone already did for the subtitles. “⋮” keeps quality, the sleep timer, watching together and the info. Checked by the builds; never seen on a real PC or Mac.
