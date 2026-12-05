@@ -583,17 +583,33 @@ final class Together {
 
     private func report(_ what: String, _ seconds: Double, _ playing: Bool) {
         guard group != nil, let queue else { return }
-        let when = SyncRules.serverDate(Date().timeIntervalSince1970 * 1000 + offset)
-        send(what, ["When": when, "PositionTicks": Int64(max(0, seconds) * 10_000_000), "IsPlaying": playing, "PlaylistItemId": queue.playlistItemId])
+        // Stamped as it leaves, not when asked: requests go one at a time, and Jellyfin ignores a stamp more than 2 s old
+        // (TimeSyncOffset), reading a Ready queued behind a slow Buffering as a device 3 s behind (together check of
+        // Windows, 2026-12-04). Playing, it is where it is as it leaves.
+        send(what) { [weak self] in
+            let offset = self?.offset ?? 0
+            let player = self?.player
+            let position = playing && player?.groupItemId == queue.itemId && player?.groupPaused == false ? player?.groupPosition ?? seconds : seconds
+            let body: [String: Any] = ["When": SyncRules.serverDate(Date().timeIntervalSince1970 * 1000 + offset), "PositionTicks": Int64(max(0, position) * 10_000_000),
+                                       "IsPlaying": playing, "PlaylistItemId": queue.playlistItemId]
+            return try? JSONSerialization.data(withJSONObject: body)
+        }
     }
 
     /// What this iPhone tells the group, one request at a time, in order: two at once may reach Jellyfin crossed, and a
     /// Buffering taken after the Ready that follows it holds the whole group for this iPhone. A failure lets the next go.
     private func send(_ what: String, _ body: [String: Any] = [:]) {
-        guard let client = app?.client, let json = try? JSONSerialization.data(withJSONObject: body) else { return }
+        guard let json = try? JSONSerialization.data(withJSONObject: body) else { return }
+        send(what) { json }
+    }
+
+    /// The same, its body (JSON) made as it leaves, after the requests before it.
+    private func send(_ what: String, _ body: @escaping @MainActor @Sendable () -> Data?) {
+        guard let client = app?.client else { return }
         let previous = sending
-        sending = Task {
+        sending = Task { @MainActor in
             await previous?.value
+            guard let json = body() else { return }
             _ = try? await client.syncSend(what, json: json)
         }
     }

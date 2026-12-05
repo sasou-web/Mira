@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Mira.Core;
 
@@ -58,6 +59,17 @@ public static class Together
     /// Where the group is now while it plays: <paramref name="position"/> seconds at <paramref name="since"/> (the
     /// server's clock, ms since 1970) plus the time gone since on that clock.
     /// </summary>
+    /// <summary>
+    /// What a device tells the group of its state for the title (Buffering, Ready), stamped as it leaves rather than when
+    /// it was asked (<paramref name="serverNow"/>: Jellyfin's clock, ms since 1970). Requests go one at a time, and
+    /// Jellyfin ignores a stamp more than 2 s old (TimeSyncOffset): a Ready queued behind a slow Buffering was read as a
+    /// device 3 s behind, and the others waited 3 s while it played on, then it jumped back (together check, 2026-12-04).
+    /// </summary>
+    public static JsonObject Report(long serverNow, double seconds, bool playing, string playlistItemId) => new()
+    {
+        ["When"] = DateTimeOffset.FromUnixTimeMilliseconds(serverNow).UtcDateTime.ToString("o", CultureInfo.InvariantCulture),
+        ["PositionTicks"] = (long)Math.Round(Math.Max(0, seconds) * 1e7), ["IsPlaying"] = playing, ["PlaylistItemId"] = playlistItemId,
+    };
     public static double GroupPosition(double position, long since, long now) => position + Math.Max(0, now - since) / 1000.0;
     /// <summary>How fast this device plays to catch up with the group, and whether it jumps to where the group is.</summary>
     public sealed record Catchup(double Speed, bool Jump, int Strikes);

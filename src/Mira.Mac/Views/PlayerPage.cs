@@ -1369,6 +1369,8 @@ public sealed partial class PlayerPage : UserControl
     }
     public void ShowMember(string said) { _groupMember = said; _groupMemberUntil = DateTimeOffset.UtcNow.AddSeconds(4); ShowGroup(); }
     /// <summary>A command of the group, for the title playing here only: the Stop sent on joining names none.</summary>
+    /// <summary>Where the video is while it plays (loaded, neither paused nor waiting for data); null otherwise.</summary>
+    public double? PlayingAt => _mpv is { } mpv && _loaded && !mpv.Flag("pause") && !mpv.Flag("paused-for-cache") ? mpv.Number("time-pos", _session.Position) : null;
     public void GroupCommand(JsonElement data)
     {
         if (_mpv is null || Group.Queue is not { } queue) return;
