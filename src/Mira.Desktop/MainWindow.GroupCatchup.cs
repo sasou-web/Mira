@@ -44,7 +44,7 @@ public partial class MainWindow
         if (plan.Jump || plan.Speed != _catchupSpeed) GroupJournal.Add(GroupJournal.Catchup(_mpv.Number("time-pos", _session.Position) - group, plan));
         SetCatchupSpeed(plan.Speed);
         if (!plan.Jump) return;
-        _catchupJumped = DateTime.UtcNow; _catchupNext = DateTime.UtcNow.AddSeconds(3);
+        _catchupJumped = DateTime.UtcNow; _catchupNext = DateTime.UtcNow.AddSeconds(3); _groupBackUntil = DateTimeOffset.UtcNow + GroupChips.BackFor;
         MoveForGroup(group);
     }
 }
