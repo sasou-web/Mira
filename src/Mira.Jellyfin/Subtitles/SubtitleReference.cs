@@ -43,14 +43,14 @@ public sealed class SubtitleReference(string ffmpeg)
         string[] stretch = start > TimeSpan.Zero ? ["-ss", Seconds(start), "-t", Seconds(duration)] : [];
         if (Track(streams, besides) is { } track)
         {
-            var text = await TextAsync([.. stretch, .. start > TimeSpan.Zero ? new[] { "-copyts" } : [], "-i", videoPath, "-map", $"0:{track.Index}", "-f", "srt", "pipe:1"], ct).ConfigureAwait(false);
+            var text = await TextAsync([.. stretch, .. start > TimeSpan.Zero ? new[] { "-copyts" } : [], "-i", videoPath, "-map", $"0:{FileIndex(streams, track)}", "-f", "srt", "pipe:1"], ct).ConfigureAwait(false);
             var cues = text is null ? [] : SubtitleText.Parse(text);
             if (cues.Count >= (start > TimeSpan.Zero ? 10 : 20)) { Kind = "track"; return SubtitleAlign.Lines(cues, frames, start: start); }
         }
-        var audio = streams.Where(s => s.Type == MediaStreamType.Audio).OrderByDescending(s => s.IsDefault).FirstOrDefault();
+        var audio = streams.Where(s => s.Type == MediaStreamType.Audio && !s.IsExternal).OrderByDescending(s => s.IsDefault).FirstOrDefault();
         if (audio is null) return null;
         var detector = new SpeechDetector();
-        var ok = await RunAsync([.. stretch, "-i", videoPath, "-map", $"0:{audio.Index}", "-vn", "-ac", "1", "-ar", SpeechDetector.Rate.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        var ok = await RunAsync([.. stretch, "-i", videoPath, "-map", $"0:{FileIndex(streams, audio)}", "-vn", "-ac", "1", "-ar", SpeechDetector.Rate.ToString(System.Globalization.CultureInfo.InvariantCulture),
             "-af", "highpass=f=200,lowpass=f=3000", "-f", "s16le", "pipe:1"], async output =>
         {
             var buffer = new byte[1 << 16];
@@ -70,6 +70,14 @@ public sealed class SubtitleReference(string ffmpeg)
         var speech = detector.Speech();
         return speech.Length == frames ? speech : speech.Concat(Enumerable.Repeat(0f, Math.Max(0, frames - speech.Length))).Take(frames).ToArray();
     }
+
+    /// <summary>
+    /// The stream's number inside the file, for ffmpeg's « -map 0:n ». Jellyfin numbers the files beside the video
+    /// (a « .fr.srt ») before the file's own streams (seen on 12.1: the srt 0, the video 1, the audio 2 where ffmpeg
+    /// says 0 and 1), so its Index is ffmpeg's only without them.
+    /// </summary>
+    public static int FileIndex(IEnumerable<MediaStream> streams, MediaStream stream) =>
+        stream.Index - streams.Count(s => s.IsExternal && s.Index < stream.Index);
 
     private async Task<string?> TextAsync(string[] arguments, CancellationToken ct)
     {

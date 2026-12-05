@@ -497,6 +497,12 @@ await part('synchro des sous-titres', async () => {
   check('synchro des sous-titres : une réponse pour qui voit le titre, rien sans session, ni pour un titre inconnu',
     !!film && mine.status === 200 && typeof mine.json?.confident === 'boolean' && mine.json?.changes === false && friends.status === 200 && nobody.status === 401 && missing.status === 404 && empty.status === 400,
     `${film?.Name ?? 'aucun titre avec une piste texte'} : ${mine.status} ${mine.text.slice(0, 120)} ; ami ${friends.status} ; sans session ${nobody.status} ; inconnu ${missing.status} ; vide ${empty.status}`);
+  // A « .fr.srt » beside the video: Jellyfin numbers it before the file's own streams, ffmpeg does not (0.9.20 on the
+  // Dell: « couldn't read this video's sound »). Its track or sound must still be read.
+  const beside = (await items('includeItemTypes=Movie,Episode&fields=MediaStreams')).find((x) => (x.MediaStreams ?? []).some((s) => s.IsExternal) && (x.MediaStreams ?? []).some((s) => s.Type === 'Audio'));
+  const heard = beside ? await call('POST', 'Mira/subtitles/sync', { token: host, body: { itemId: beside.Id, at: 5, subtitles: '1\n00:00:01,000 --> 00:00:03,000\nHello\n\n2\n00:00:05,000 --> 00:00:07,000\nAgain\n' } }) : { status: 0, text: '' };
+  check('synchro des sous-titres : une vidéo avec un fichier de sous-titres à côté est lue (piste ou son)',
+    heard.status === 200 && !!heard.json?.kind && heard.json?.reason !== 'no-reference', `${beside?.Name ?? 'aucun titre avec un fichier à côté'} : ${heard.status} ${heard.text.slice(0, 120)}`);
 });
 
 // « Identifier… »: the posters of the proposals through the extension, from a closed list of hosts only.
