@@ -336,6 +336,7 @@ final class Together {
     /// Out of the group here: the socket closes.
     private func gone(_ text: String? = nil) {
         let was = group
+        if was != nil { Diagnostics.journal("out of the group") }
         group = nil
         queue = nil
         offset = 0
@@ -454,6 +455,8 @@ final class Together {
 
     private func groupUpdate(_ update: [String: Any]) {
         let data = update["Data"]
+        let people = update["Type"] as? String == "GroupJoined" ? ((data as? [String: Any])?["Participants"] as? [Any])?.count : nil
+        Diagnostics.journal(Diagnostics.update(update["Type"] as? String, data, people: people))
         switch update["Type"] as? String {
         case "GroupJoined":
             guard let fields = data as? [String: Any], let json = try? JSONSerialization.data(withJSONObject: fields),
@@ -555,6 +558,7 @@ final class Together {
         let ticks = (data["PositionTicks"] as? NSNumber)?.int64Value
         let now = Date().timeIntervalSince1970 * 1000
         guard let plan = SyncRules.commandPlan(command: data["Command"] as? String, when: data["When"] as? String, positionTicks: ticks, offset: offset, now: now) else { return }
+        Diagnostics.journal(Diagnostics.heard(plan))
         player.groupCommand(plan)
     }
 
@@ -610,6 +614,8 @@ final class Together {
         sending = Task { @MainActor in
             await previous?.value
             guard let json = body() else { return }
+            let fields = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any]
+            Diagnostics.journal(Diagnostics.sent(what, positionTicks: (fields?["PositionTicks"] as? NSNumber)?.int64Value, playing: fields?["IsPlaying"] as? Bool))
             _ = try? await client.syncSend(what, json: json)
         }
     }

@@ -78,6 +78,7 @@ public partial class MainWindow
         if (type == "SyncPlayCommand") { GroupCommand(data); return; }
         var body = data.TryGetProperty("Data", out var d) ? d : default;
         var kind = data.TryGetProperty("Type", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+        GroupJournal.Add(GroupJournal.Update(kind, body, kind == "GroupJoined" && Together.ParseGroup(body) is { } joining ? joining.Participants.Count : null));
         switch (kind)
         {
             case "GroupJoined":
@@ -124,6 +125,7 @@ public partial class MainWindow
     private void GroupGone(string? notice = null)
     {
         var was = _group is not null;
+        if (was) GroupJournal.Add("out of the group");
         _group = null; _groupQueue = null; _groupOffset = 0; _groupAway = false; _groupReadyPending = false; _groupStallSince = null; _groupStalled = false; _groupCompletes = null;
         _groupMade = false; _groupRejoined = false;
         _groupClock.Stop(); _groupSeekSoon.Stop(); _groupPlaySoon.Stop(); EndGroupCatchup();
@@ -231,7 +233,9 @@ public partial class MainWindow
         async Task SendAfterAsync(Task previous)
         {
             await previous;
-            try { await client.SyncSendAsync(what, body(), ct); }
+            var json = body();
+            GroupJournal.Add(GroupJournal.Sent(what, json?["PositionTicks"]?.GetValue<long>(), json?["IsPlaying"]?.GetValue<bool>()));
+            try { await client.SyncSendAsync(what, json, ct); }
             catch (Exception ex) when (IsExpected(ex)) { }
         }
     }
@@ -365,6 +369,7 @@ public partial class MainWindow
         if (!data.TryGetProperty("PlaylistItemId", out var id) || id.ValueKind != JsonValueKind.String || id.GetString() != queue.PlaylistItemId) return;
         if (Together.CommandPlan(data, _groupOffset, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) is not { } plan) return;
         _groupHeard[plan.Action] = _groupHeard.GetValueOrDefault(plan.Action) + 1;
+        GroupJournal.Add(GroupJournal.Heard(plan));
         _groupPlaySoon.Stop();
         switch (plan.Action)
         {

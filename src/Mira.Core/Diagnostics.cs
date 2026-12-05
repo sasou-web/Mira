@@ -52,7 +52,8 @@ public static class RecentPlaybacks
 /// <summary>
 /// Réglages → « Exporter un rapport »: a text file the person saves where they choose and sends by hand (Discord, mail)
 /// when something goes wrong; nothing is ever sent by Mira. Versions, system, the kind of network Jellyfin is reached by
-/// (never its address), Mira's own facts, the last playbacks (<see cref="RecentPlaybacks"/>) and errors.log. In English:
+/// (never its address), Mira's own facts, the last playbacks (<see cref="RecentPlaybacks"/>), what it said to and heard from a « Regarder ensemble »
+/// group (<see cref="GroupJournal"/>) and errors.log. In English:
 /// it is read by whoever looks for the fault. Every line passes <see cref="Redact"/>: no token, key, address, e-mail,
 /// account name nor user folder survives, even from a fact given by mistake.
 /// </summary>
@@ -83,7 +84,7 @@ public static partial class DiagnosticReport
     /// that app's own (settings, engine, built-in Tailscale), a null value written « - »; <paramref name="names"/> are words
     /// that name the person and never leave (the Jellyfin account, this computer's user and name), written « [name] ».
     /// </summary>
-    public static string Build(string app, string? server, string? jellyfin, IEnumerable<(string Name, string? Value)> facts, IReadOnlyList<PlaybackTrace> playbacks, IReadOnlyList<string> errors, DateTimeOffset now, IEnumerable<string?> names)
+    public static string Build(string app, string? server, string? jellyfin, IEnumerable<(string Name, string? Value)> facts, IReadOnlyList<PlaybackTrace> playbacks, IReadOnlyList<string> errors, DateTimeOffset now, IEnumerable<string?> names, IReadOnlyList<string>? group = null)
     {
         var text = new StringBuilder();
         void Line(string name, string? value) => text.Append(name).Append(": ").Append(string.IsNullOrWhiteSpace(value) ? "-" : value.Trim()).Append('\n');
@@ -101,6 +102,12 @@ public static partial class DiagnosticReport
         text.Append("\nLast playbacks (this run of Mira)\n");
         if (playbacks.Count == 0) text.Append("  none\n");
         foreach (var trace in playbacks) text.Append("  ").Append(trace.Line).Append('\n');
+        // Only once this run of Mira was in a group: a report about something else stays as short as before.
+        if (group is { Count: > 0 })
+        {
+            text.Append($"\nWatch together (this run of Mira, newest {GroupJournal.Kept} lines)\n");
+            foreach (var line in group) text.Append("  ").Append(line).Append('\n');
+        }
         text.Append($"\nerrors.log (newest {ErrorLines} lines)\n");
         if (errors.Count == 0) text.Append("  empty\n");
         foreach (var error in errors) text.Append("  ").Append(error).Append('\n');

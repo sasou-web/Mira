@@ -109,6 +109,6 @@ public partial class MainWindow
             ("Interface drawing", System.Windows.Media.RenderCapability.Tier >> 16 == 2 ? "graphics card" : "software or partly"),
         ];
         return DiagnosticReport.Build("Mira for Windows", _client?.Connection.Server, jellyfin, facts, RecentPlaybacks.All,
-            DiagnosticReport.ReadErrors(AppFiles.ProfileDirectory), now, [_client?.Connection.UserName, .. DiagnosticReport.ComputerNames()]);
+            DiagnosticReport.ReadErrors(AppFiles.ProfileDirectory), now, [_client?.Connection.UserName, .. DiagnosticReport.ComputerNames()], GroupJournal.All);
     }
 }

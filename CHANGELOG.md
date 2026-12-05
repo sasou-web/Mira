@@ -18,6 +18,7 @@
 - **Keyboard help in the player (Windows, Mac)**: the keyboard button in the bar, or « ? », shows your whole keyboard (AZERTY or QWERTY, PC or Mac) over the dimmed picture, each key the player reads with what it does.
 - **Capture the picture and step frame by frame (Windows, Mac, iPhone)**: Ctrl+S (⌘S on the Mac) keeps the picture on screen, at the file’s own size and without the controls, subtitles included when they show: copied, and saved as a PNG in Pictures › Mira. Comma and full stop (comma and semicolon on an AZERTY) step one frame back or forward. A right click on the picture offers the same. On the iPhone, ⚙ → “Capture the picture” opens the share sheet.
 - **A device that reloads keeps the group together (Windows, Mac, iPhone)**: when a device reloaded its stream while watching together, its “ready” could leave a few seconds after it was asked, behind a slower request. Jellyfin then ignored its time and resumed the others about 3 s after it, so the group drifted apart. Each report to the group is now timed as it leaves. Found by a new check where two Mira watch together on a real Jellyfin.
+- **What the group did, in “Export a report” (Windows, Mac, iPhone)**: when watching together goes wrong (pausing in a loop, someone always behind), the report now lists what this Mira said to the group and heard from it, with the time of each: pause, play, seeks, who was waiting, catching up. Never a name, a title nor the group's name; only once you were in a group.
 
 ## 0.9.19 — 2026-12-04
 
