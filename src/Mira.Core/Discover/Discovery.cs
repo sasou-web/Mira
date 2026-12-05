@@ -231,6 +231,13 @@ public static class Discovery
     /// </summary>
     public static string Query(DiscoverTitle title) =>
         TorLink.TitleUpgrade.Query(new MediaItem { Type = "Movie", Name = title.Name, OriginalTitle = title.OriginalName, ProductionYear = title.Year });
+    /// <summary>
+    /// « Watch now » of a film Discover shows (<see cref="TorLink.WatchNow"/>): its name, year and original title, its length
+    /// when known (to judge the releases), an anime when it is Japanese animation (searched among anime, as Downloads does).
+    /// </summary>
+    public static TorLink.WatchNowTarget WatchTarget(DiscoverTitle title, DiscoverDetail? detail) =>
+        new(title.Name, title.Year, false, OriginalTitle: title.OriginalName, RuntimeTicks: detail?.Runtime is > 0 and var minutes ? minutes * TimeSpan.TicksPerMinute : null,
+            Anime: title.Genres.Contains(16) && title.Language == "ja");
     /// <summary>The trailer's page on YouTube, opened in the browser at the click: never played in Mira.</summary>
     public static Uri? TrailerLink(string? key) => YouTubeKey(key) ? new Uri("https://www.youtube.com/watch?v=" + key) : null;
     /// <summary>

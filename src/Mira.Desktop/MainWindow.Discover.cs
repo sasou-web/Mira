@@ -196,6 +196,7 @@ public partial class MainWindow
         var coming = title.Coming(today);
         var downloads = _torlinkEnabled && _downloadsOffered;
         DiscoverGet.Visibility = !coming && downloads && MayDownload ? Visibility.Visible : Visibility.Collapsed;
+        DiscoverWatch.Visibility = !coming && downloads && MayDownload && WatchNowAvailable ? Visibility.Visible : Visibility.Collapsed;
         DiscoverNote.Text = coming ? L("Pas encore sorti : « Obtenir » viendra avec sa sortie.", "Not out yet: “Get” comes once it’s released.")
             : downloads && !MayDownload ? L("Pour l’obtenir, demande à l’administrateur de Jellyfin de cocher « Peut télécharger » pour ton compte.", "To get it, ask your Jellyfin administrator to turn on “Can download” for your account.")
             : "";
@@ -246,6 +247,12 @@ public partial class MainWindow
         if (Discovery.TrailerLink(_discoverDetail?.Trailer) is { } link) OpenWebPage(link.AbsoluteUri);
     }
 
+    /// <summary>« Watch now »: played while qBittorrent on the PC of Jellyfin brings it in order (MainWindow.WatchNow.cs).</summary>
+    private async void DiscoverWatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (_discoverShown is not { } title || !MayDownload || !WatchNowAvailable) return;
+        await WatchNowAsync(Discovery.WatchTarget(title, _discoverDetail));
+    }
     /// <summary>
     /// « Get »: Downloads opens with the film searched (its original title in Latin letters, its year), as « Find a
     /// better version » does; the release is chosen there, sent to the PC of Jellyfin, and placed in the library.

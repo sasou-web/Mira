@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Mira.Core;
 using Mira.Core.Discover;
+using Mira.Core.TorLink;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
 
@@ -39,7 +40,7 @@ public sealed class DiscoverPage : Page
     private readonly TextBlock _overview = new() { FontSize = 14, LineHeight = 21, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 12, 0, 0) };
     private readonly TextBlock _directed = new() { FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(0, 8, 0, 0), IsVisible = false };
     private readonly TextBlock _note = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), IsVisible = false };
-    private readonly Button _get, _more, _trailer, _back;
+    private readonly Button _get, _watch, _more, _trailer, _back;
     private readonly StackPanel _rows = new() { Spacing = 34, Margin = new Thickness(MainWindow.RailWidth, 12, 0, 0) };
     private readonly EmptyState _empty = new() { Margin = new Thickness(56 + MainWindow.RailWidth, 140, 56, 40) };
     private readonly TextBlock _attribution = new() { FontSize = 12, LineHeight = 18, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(56 + MainWindow.RailWidth, 24, 56, 48), IsVisible = false };
@@ -51,6 +52,7 @@ public sealed class DiscoverPage : Page
     public IReadOnlyList<string> RowsShown => _page is null || _film is not null ? [] : [.. _page.Rows.Select(x => x.Title)];
     public string? Shown => _shown?.Name;
     public bool GetShown => _get.IsVisible;
+    public bool WatchShown => _watch.IsVisible;
     public EmptyState State => _empty;
     public bool TrailerShown => _trailer.IsVisible;
     public bool NoteShown => _note.IsVisible;
@@ -71,11 +73,13 @@ public sealed class DiscoverPage : Page
         _back.HorizontalAlignment = HorizontalAlignment.Left; _back.VerticalAlignment = VerticalAlignment.Top; _back.Margin = new Thickness(44 + MainWindow.RailWidth, 30 + shell.TitleBarInset, 0, 0);
         _back.Width = _back.Height = 46; _back.IsVisible = false;
         _get = Ui.Action(L("Obtenir", "Get"), "download", "primary", Get);
+        _watch = Ui.Action(WatchNow.Button, "play", "", () => _ = WatchAsync());
+        ToolTip.SetTip(_watch, L("Lu pendant qu’il arrive sur le PC de Jellyfin", "Plays while it arrives on Jellyfin’s PC"));
         _more = Ui.Action(L("Plus d’infos", "More info"), "info", "", () => { if (_shown is { } film) Open(film, RowOf(film)); });
         _trailer = Ui.Action(L("Bande-annonce", "Trailer"), "play", "", OpenTrailer);
         ToolTip.SetTip(_trailer, L("S’ouvre sur YouTube, dans ton navigateur", "Opens YouTube in your browser"));
         _top.Children.Add(_eyebrow); _top.Children.Add(_name); _top.Children.Add(_tagline); _top.Children.Add(_facts); _top.Children.Add(_overview); _top.Children.Add(_directed);
-        var actions = Ui.Row(12, _get, _more, _trailer); actions.Margin = new Thickness(0, 22, 0, 0);
+        var actions = Ui.Row(12, _get, _watch, _more, _trailer); actions.Margin = new Thickness(0, 22, 0, 0);
         _top.Children.Add(actions); _top.Children.Add(_note);
         _hero.Children.Add(_top); _hero.Children.Add(_back);
         var page = new StackPanel();
@@ -221,6 +225,7 @@ public sealed class DiscoverPage : Page
         _trailer.IsVisible = Discovery.TrailerLink(detail?.Trailer) is not null;
         var coming = title.Coming(today); var downloads = Shell.Offers("downloads");
         _get.IsVisible = !coming && downloads && _downloader;
+        _watch.IsVisible = _get.IsVisible && Shell.WatchNowAvailable;
         _note.Text = coming ? L("Pas encore sorti : « Obtenir » viendra avec sa sortie.", "Not out yet: “Get” comes once it’s released.")
             : !_downloader ? L("Pour l’obtenir, demande à l’administrateur de Jellyfin de cocher « Peut télécharger » pour ton compte.", "To get it, ask your Jellyfin administrator to turn on “Can download” for your account.")
             : "";
@@ -250,5 +255,7 @@ public sealed class DiscoverPage : Page
     }
     private void OpenTrailer() { if (Discovery.TrailerLink(_detail?.Trailer) is { } link) Updates.Open(link); }
     /// <summary>« Get »: Téléchargements with the film searched (its original title in Latin letters, its year), as « Find a better version ».</summary>
+    /// <summary>« Watch now »: played while qBittorrent on the PC of Jellyfin brings it in order (MainWindow.WatchNow.cs).</summary>
+    private async Task WatchAsync() { if (_shown is { } title && _downloader && Shell.WatchNowAvailable) await Shell.WatchNowAsync(Discovery.WatchTarget(title, _detail)); }
     private void Get() { if (_shown is { } title && _downloader) Shell.SearchDownloads(Discovery.Query(title)); }
 }

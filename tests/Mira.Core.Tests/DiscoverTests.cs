@@ -116,6 +116,10 @@ internal static class DiscoverTests
             Assert(Discovery.Query(Title("Le Voyage de Chihiro", "千と千尋の神隠し", "2001-07-20")) == "Le Voyage de Chihiro 2001", Discovery.Query(Title("Le Voyage de Chihiro", "千と千尋の神隠し", "2001-07-20")));
             Assert(Discovery.Query(Title("Les Évadés", "The Shawshank Redemption", "1994-09-23")) == "The Shawshank Redemption 1994", Discovery.Query(Title("Les Évadés", "The Shawshank Redemption", "1994-09-23")));
             Assert(Discovery.Query(Title("Dune : Deuxième partie", "Dune: Part Two", null)) == "Dune Part Two", Discovery.Query(Title("Dune : Deuxième partie", "Dune: Part Two", null)));
+            var chihiro = Title("Le Voyage de Chihiro", "千と千尋の神隠し", "2001-07-20") with { Genres = [16, 14], Language = "ja" };
+            var watch = Discovery.WatchTarget(chihiro, new DiscoverDetail(chihiro, 125, [], [], null, null, null, null));
+            Assert(watch == new Mira.Core.TorLink.WatchNowTarget("Le Voyage de Chihiro", 2001, false, OriginalTitle: "千と千尋の神隠し", RuntimeTicks: 125 * TimeSpan.TicksPerMinute, Anime: true), watch.ToString());
+            Assert(Discovery.WatchTarget(Title("Les Évadés", "The Shawshank Redemption", "1994-09-23"), null) is { Anime: false, RuntimeTicks: null, Series: false, Year: 1994 }, "watch now: a film, no length known");
             Assert(Discovery.TrailerLink("ByXuk9QqQkk")?.AbsoluteUri == "https://www.youtube.com/watch?v=ByXuk9QqQkk", "trailer");
             Assert(Discovery.TrailerLink("x\"><script>") is null && Discovery.TrailerLink(null) is null && Discovery.TrailerLink("a/b/../c") is null, "never another address");
             Assert(TmdbPaths.Size(150) == "w185" && TmdbPaths.Size(185) == "w185" && TmdbPaths.Size(300) == "w342" && TmdbPaths.Size(1920) == "w1280" && TmdbPaths.Size(1) == "w92", "sizes");
