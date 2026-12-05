@@ -1,5 +1,5 @@
 {
-  "0.9.20": { "film": "suzume", "shot": "windows-films", "news": ["Discover the films you don’t have", "Watch now, while it downloads", "Your drives under watch"] },
+  "0.9.20": { "film": "suzume", "shot": "windows-film", "news": ["Discover the films you don’t have", "Watch now, while it downloads", "Your drives under watch"] },
   "0.9.19": { "template": "announce", "film": "blade-runner-2049", "shot": "windows-home", "news": ["A Random button", "The chapter list in the player", "One look on Windows, Mac and iPhone"] },
   "0.9.18": { "film": "your-name", "point": 1, "shot": "windows-downloads", "at": [100, 638], "size": [850, 214], "scale": 0.748, "say": "Not only administrators: a profile allowed to download now follows shows and gets their new episodes." },
   "0.9.17": { "film": "arcane", "point": 1, "shot": "windows-season-subtitles", "at": [560, 92], "size": [840, 548], "scale": 0.757 },
