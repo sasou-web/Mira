@@ -1042,14 +1042,14 @@ final class MiraUITests: XCTestCase {
         XCTAssertTrue(waitForSharpBanner(timeout: 60), "Home's banner still shows its blurred placeholder")
         capture("iphone-home")
 
-        app.buttons["tab.movies"].tap()
+        openTab(app, "tab.movies")
         // Any film of the library's first ones, whatever the order.
         let films = NSPredicate(format: "label BEGINSWITH 'Coco' OR label BEGINSWITH 'Dune' OR label BEGINSWITH 'Arrival' OR label BEGINSWITH 'Akira' OR label BEGINSWITH '5 Centimeters'")
-        XCTAssertTrue(app.buttons.matching(films).firstMatch.waitForExistence(timeout: 15), "Movies shows no grid of films")
+        XCTAssertTrue(app.buttons.matching(films).firstMatch.waitForExistence(timeout: 30), "Movies shows no grid of films")
         Thread.sleep(forTimeInterval: 5)
         capture("iphone-movies")
 
-        app.buttons["tab.home"].tap()
+        openTab(app, "tab.home")
         // The film resumed on Home (MIRA_GALLERY_FILM, the start of its name), the one Windows and Mac capture too.
         let filmName = environment["MIRA_GALLERY_FILM"].flatMap { $0.isEmpty ? nil : $0 } ?? "Spider-Man: Across the Spider-Verse"
         // Its Continue watching card plays at a touch: its page is in the long press.
@@ -1082,14 +1082,7 @@ final class MiraUITests: XCTestCase {
         // A series from Shows, scrolled to its episodes, the third one started. The bar folded by the film's page
         // unfolds with a spring: a tab touched during it could land on its neighbour (Movies, on the 2026-12-04 runs),
         // so Shows is touched once still, and again until it is the open tab.
-        let shows = app.buttons["tab.shows"]
-        for _ in 0..<3 where !shows.isSelected {
-            for _ in 0..<2 where !(shows.exists && shows.isHittable) { app.swipeDown() }
-            settle()
-            if shows.exists { shows.tap() }
-            _ = waitFor({ shows.isSelected }, timeout: 3)
-        }
-        XCTAssertTrue(shows.isSelected, "Shows did not open")
+        openTab(app, "tab.shows")
         // In Shows' grid: Home's Continue watching names Arcane too.
         let series = app.descendants(matching: .any)["library.grid"].buttons.matching(NSPredicate(format: "label BEGINSWITH 'Arcane'")).firstMatch
         XCTAssertTrue(series.waitForExistence(timeout: 15), "No card for Arcane")
@@ -1439,6 +1432,20 @@ final class MiraUITests: XCTestCase {
         guard button.waitForExistence(timeout: timeout) else { return }
         button.tap()
         XCTAssertTrue(button.waitForNonExistence(timeout: 10), "« Save Password? » stayed over Mira")
+    }
+
+    /// testGallery's tabs: touched once the bar is still (folded by a page, it unfolds with a spring, and a tab touched
+    /// during it landed on its neighbour), and again until the tab is the open one.
+    @MainActor
+    private func openTab(_ app: XCUIApplication, _ id: String) {
+        let tab = app.buttons[id]
+        for _ in 0..<3 where !tab.isSelected {
+            for _ in 0..<2 where !(tab.exists && tab.isHittable) { app.swipeDown() }
+            settle()
+            if tab.exists { tab.tap() }
+            _ = waitFor({ tab.isSelected }, timeout: 3)
+        }
+        XCTAssertTrue(tab.isSelected, "\(id) did not open")
     }
 
     /// A card's touch, once « Save Password? » is out of its way: iOS may show it more than 20 s after Home.
