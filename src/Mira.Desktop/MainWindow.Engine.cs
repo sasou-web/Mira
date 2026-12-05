@@ -59,16 +59,29 @@ public partial class MainWindow
     /// Mira's own engine older than the build this version pins: the new one is downloaded and checked beside it
     /// ("data\mpv-next"), and replaces it at the next start, before anything loads it (App). An engine chosen in the
     /// settings is left alone. A failed download changes nothing and says nothing: the next start tries again.
+    /// Only another program's engine on this PC (Jellyfin MPV Shim, mpv.net), not chosen: Mira's own is installed beside
+    /// it, and plays from the next playback. Another program's build can be old or built otherwise, and its failures are
+    /// not Mira's to fix (« Can't play this » on a friend's PC until Mira was reinstalled, 2026-12-05).
     /// </summary>
     private async Task RefreshEngineAsync()
     {
         var profile = AppFiles.ProfileDirectory;
-        if (!string.Equals(MpvEngine.FindLibrary(_settings.MpvPath), MpvInstaller.LibraryPath(profile), StringComparison.OrdinalIgnoreCase) || !MpvInstaller.IsOutdated(profile)) return;
+        var own = string.Equals(MpvEngine.FindLibrary(_settings.MpvPath), MpvInstaller.LibraryPath(profile), StringComparison.OrdinalIgnoreCase);
+        var foreign = !own && MpvEngine.UsesAnotherProgram(_settings.MpvPath);
+        if (!foreign && !(own && MpvInstaller.IsOutdated(profile))) return;
         try
         {
             // After the start's own requests: the library and its images come first.
             await Task.Delay(TimeSpan.FromSeconds(30));
-            if (await MpvInstaller.PrepareUpdateAsync(profile) && SettingsOverlay.Visibility == Visibility.Visible) ShowEngineState();
+            if (foreign)
+            {
+                if (_engineInstalling) return;
+                _engineInstalling = true;
+                try { await MpvInstaller.InstallAsync(profile); }
+                finally { _engineInstalling = false; }
+                if (SettingsOverlay.Visibility == Visibility.Visible) { MpvPathBox.Text = MpvEngine.FindLibrary(_settings.MpvPath) ?? ""; ShowEngineState(); }
+            }
+            else if (await MpvInstaller.PrepareUpdateAsync(profile) && SettingsOverlay.Visibility == Visibility.Visible) ShowEngineState();
         }
         catch (Exception ex) when (ex is IOException or HttpRequestException or UnauthorizedAccessException) { }
     }

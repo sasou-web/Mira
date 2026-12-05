@@ -82,6 +82,12 @@ public partial class MainWindow
     }
 
     /// <summary>The report: Jellyfin's version asked with a short wait (an unanswering server must not hold the export).</summary>
+    private static string EngineFolder(string library)
+    {
+        var folder = Path.GetDirectoryName(library) ?? "";
+        var name = Path.GetFileName(folder);
+        return name.StartsWith('_') ? Path.GetFileName(Path.GetDirectoryName(folder) ?? "") : name;
+    }
     private async Task<string> DiagnosticTextAsync(DateTimeOffset now)
     {
         string? jellyfin = null;
@@ -91,8 +97,10 @@ public partial class MainWindow
             try { jellyfin = await client.ServerVersionAsync(wait.Token) ?? "no answer"; }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException) { jellyfin = "no answer (" + ex.GetType().Name + ")"; }
         }
+        // Another program's engine or one chosen: its folder's name only (« Jellyfin MPV Shim », « mpv.net »), never the whole path.
         var engine = MpvEngine.FindLibrary(_settings.MpvPath) is not { } found ? "none"
-            : string.Equals(found, MpvInstaller.LibraryPath(AppFiles.ProfileDirectory), StringComparison.OrdinalIgnoreCase) ? "installed by Mira " + MpvPackage.Current.Version : "found on this PC";
+            : string.Equals(found, MpvInstaller.LibraryPath(AppFiles.ProfileDirectory), StringComparison.OrdinalIgnoreCase) ? "installed by Mira " + MpvPackage.Current.Version
+            : (MpvEngine.Chosen(_settings.MpvPath) is null ? "another program's, found on this PC" : "chosen in Settings") + " (" + EngineFolder(found) + ")";
         (string, string?)[] facts =
         [
             ("Signed in", _client is null ? "no" : "yes"),

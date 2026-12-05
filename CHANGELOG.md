@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- **Mira’s own video engine, even with another player on the PC (Windows)**: with Jellyfin MPV Shim or mpv.net installed, Mira used their mpv instead of its own, and Setup skipped downloading Mira’s. An old or differently built engine there meant “Can’t play this” on a friend’s PC until Mira was reinstalled. Mira now installs its own engine in the background and plays with it from the next title; Settings no longer turns the engine it found into a choice made by hand, and “Export a report” says which program’s engine is in use.
+- **Download menus no longer left above other apps (Windows)**: like the profile menu in 0.9.20, the menu of missing episodes closes when Mira goes behind another app, and the window of a pasted magnet link hides, its reading going on, then comes back with Mira.
+- **Posters back on Downloads after a drop-out (Windows, Mac)**: when Jellyfin did not answer once, the titles being downloaded kept a plain tile until Mira restarted. Their posters are asked again 30 seconds later.
 - **“Sync automatically” on videos with a subtitle file beside them**: with a `.srt` next to the video (one kept on Jellyfin, for example), the extension asked ffmpeg for the wrong stream and answered “Jellyfin couldn’t read this video’s sound”: Jellyfin numbers the files beside a video before the video’s own tracks, ffmpeg doesn’t. The extension now counts them out, for “Sync automatically” and for the alignment of automatic subtitles. Checked on Jellyfin 12.1 with a `.fr.srt` beside a film; never tried on the Dell’s real episode.
 ## 0.9.20 — 2026-12-05
 

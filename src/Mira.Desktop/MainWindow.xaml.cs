@@ -91,7 +91,7 @@ public partial class MainWindow : Window
             UpdateHeroClock(); _textScale = TextScale(); if (UpdateZoom()) FitPages();
             // Jellyfin did not say whether Downloads can work for this account: asked again, at most once a minute.
             if (_client is { } client && !ReferenceEquals(_downloadsKnownFor, client) && DateTimeOffset.UtcNow - _downloadsAskedAt > TimeSpan.FromMinutes(1)) _ = OfferDownloadsAsync();
-        }; Deactivated += (_, _) => { UpdateHeroClock(); ClosePreview(); CloseFamilyMenu(); Accessible.SetFocusRingShown(this, false); };
+        }; Deactivated += (_, _) => { UpdateHeroClock(); ClosePreview(); CloseFamilyMenu(); CloseMissingMenu(); Accessible.SetFocusRingShown(this, false); };
         // Windows' animation effects turned on or off: the banner's rotation follows at once.
         SystemParameters.StaticPropertyChanged += (_, e) => { if (e.PropertyName == nameof(SystemParameters.ClientAreaAnimation)) UpdateHeroClock(); };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Tab) { _keyboardNavigation = true; Accessible.SetFocusRingShown(this, true); } };

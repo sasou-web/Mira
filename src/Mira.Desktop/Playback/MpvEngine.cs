@@ -8,25 +8,42 @@ namespace Mira.Desktop.Playback;
 public sealed class MpvEngine : MpvClient
 {
     /// <summary>
-    /// The library chosen in Réglages (<paramref name="custom"/>), as it is: loading it says what is wrong; otherwise the
-    /// first one found in the known places that is built for x64 (<see cref="PortableExecutable.IsX64"/>): another
-    /// program's may be 32-bit, and loading it would fail.
+    /// The library chosen in Réglages (<paramref name="custom"/>), as it is: loading it says what is wrong; otherwise Mira's
+    /// own, then the first one found in the known places that is built for x64 (<see cref="PortableExecutable.IsX64"/>):
+    /// another program's may be 32-bit, and loading it would fail.
     /// </summary>
     public static string? FindLibrary(string? custom = null)
     {
-        if (!string.IsNullOrWhiteSpace(custom) && File.Exists(custom)) return custom;
-        var candidates = new[] {
-            // Installed by Mira on request (Setup's task or Réglages → Lecture), in the profile that updates never touch.
-            MpvInstaller.LibraryPath(Services.AppFiles.ProfileDirectory),
-            Path.Combine(AppContext.BaseDirectory, "mpv-2.dll"),
-            Path.Combine(AppContext.BaseDirectory, "libmpv-2.dll"),
-            Path.Combine(AppContext.BaseDirectory, "native", "mpv-2.dll"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Jellyfin MPV Shim", "_internal", "mpv-2.dll"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Jellyfin MPV Shim", "_internal", "mpv-2.dll"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "mpv.net", "libmpv-2.dll"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "mpv.net", "libmpv-2.dll") };
-        return candidates.FirstOrDefault(p => File.Exists(p) && PortableExecutable.IsX64(p));
+        if (Chosen(custom) is { } chosen && File.Exists(chosen)) return chosen;
+        return KnownPlaces().FirstOrDefault(p => File.Exists(p) && PortableExecutable.IsX64(p));
     }
+    /// <summary>Where Mira looks for an engine by itself: its own first, then those of other programs.</summary>
+    private static string[] KnownPlaces() => [
+        // Installed by Mira (Setup's task, Réglages → Lecture, or by itself when only another program's was found), in the
+        // profile that updates never touch.
+        MpvInstaller.LibraryPath(Services.AppFiles.ProfileDirectory),
+        Path.Combine(AppContext.BaseDirectory, "mpv-2.dll"),
+        Path.Combine(AppContext.BaseDirectory, "libmpv-2.dll"),
+        Path.Combine(AppContext.BaseDirectory, "native", "mpv-2.dll"),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Jellyfin MPV Shim", "_internal", "mpv-2.dll"),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Jellyfin MPV Shim", "_internal", "mpv-2.dll"),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "mpv.net", "libmpv-2.dll"),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "mpv.net", "libmpv-2.dll")];
+    /// <summary>
+    /// The engine really chosen by hand in Réglages; null for none. A path of one of the known places is not a choice:
+    /// Réglages showed the engine found and saved it as it was, which tied Mira to another program's engine for good, even
+    /// once its own was installed (« Can't play this » on a friend's PC with an old mpv of another program, 2026-12-05).
+    /// </summary>
+    public static string? Chosen(string? custom) =>
+        string.IsNullOrWhiteSpace(custom) || KnownPlaces().Any(p => string.Equals(Path.GetFullPath(p), SafeFullPath(custom.Trim()), StringComparison.OrdinalIgnoreCase)) ? null : custom.Trim();
+    private static string SafeFullPath(string path)
+    {
+        try { return Path.GetFullPath(path); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return path; }
+    }
+    /// <summary>The engine in use is another program's (found on this PC, not chosen): Mira installs its own beside it.</summary>
+    public static bool UsesAnotherProgram(string? custom) =>
+        Chosen(custom) is null && FindLibrary(custom) is { } found && !string.Equals(found, MpvInstaller.LibraryPath(Services.AppFiles.ProfileDirectory), StringComparison.OrdinalIgnoreCase);
     /// <param name="picture">« Image » of this playback (<see cref="PictureQuality"/>): the one chosen, or lighter when this PC could not keep up.</param>
     public MpvEngine(IntPtr window, PlayerSettings settings, bool headless = false, string? picture = null) : this(window, settings, headless ? Use.Headless : Use.Video, FindLibrary(settings.MpvPath), picture ?? settings.Picture) { }
     /// <summary>Sound only, on « Sortie audio »: « Tester » of Réglages.</summary>

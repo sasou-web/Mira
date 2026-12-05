@@ -34,6 +34,10 @@ public partial class MainWindow
         public LinkContents? Contents { get; set; }
         public LinkPlace? Place { get; set; }
         public bool ReadHere { get; set; }
+        /// <summary>Hidden while Mira is behind another app, shown again when it comes back.</summary>
+        public bool Parked { get; set; }
+        /// <summary>What closing does (handlers off, a link read here and not sent forgotten), for one closed while parked.</summary>
+        public Action? End { get; set; }
         /// <summary>When the reading began, for the time left before « No one is sharing ».</summary>
         public DateTime ReadingSince { get; set; } = DateTime.UtcNow;
         // What the library has: null until Jellyfin answered (nothing said rather than a guess).
@@ -98,8 +102,25 @@ public partial class MainWindow
         ScrollChangedEventHandler scrolled = (s, e) => { if (e.OriginalSource is not ScrollViewer v || !ReferenceEquals(v, link.Scroll)) Refit(s, e); };
         SizeChanged += Refit;
         AddHandler(ScrollViewer.ScrollChangedEvent, scrolled);
-        popup.Closed += (_, _) =>
+        // A popup is a topmost window of its own: left open as Mira went behind another app, it stayed alone over it (the
+        // profile menu at a friend's, 2026-12-05). Leaving Mira parks it, the reading going on; coming back shows it again.
+        var ended = false;
+        void Left(object? s, EventArgs e) { if (!popup.IsOpen) return; link.Parked = true; popup.IsOpen = false; }
+        void Back(object? s, EventArgs e)
         {
+            if (!link.Parked) return;
+            link.Parked = false;
+            if (ReferenceEquals(_link, link) && anchor.IsVisible && WindowState != WindowState.Minimized) popup.IsOpen = true; else Ended();
+        }
+        void Minimized(object? s, EventArgs e) { if (WindowState == WindowState.Minimized) Left(s, e); }
+        Deactivated += Left; Activated += Back; StateChanged += Minimized;
+        popup.Closed += (_, _) => { if (!link.Parked) Ended(); };
+        link.End = Ended;
+        void Ended()
+        {
+            if (ended) return;
+            ended = true;
+            Deactivated -= Left; Activated -= Back; StateChanged -= Minimized;
             SizeChanged -= Refit;
             RemoveHandler(ScrollViewer.ScrollChangedEvent, scrolled);
             link.Life.Cancel();
@@ -107,7 +128,7 @@ public partial class MainWindow
             if (link.ReadHere && !link.Sent) { _linksRead.Remove(link.Hash); _ = ForgetLinkAsync(link.Hash); }
             else _linksRead.Remove(link.Hash);
             if (ReferenceEquals(_link, link)) _link = null;
-        };
+        }
         body.KeyDown += (_, e) => { if (e.Key == Key.Escape) { popup.IsOpen = false; e.Handled = true; anchor.Focus(); } };
         popup.IsOpen = true;
         // Already there: what it is doing, never read again.
@@ -120,7 +141,13 @@ public partial class MainWindow
         return link;
     }
 
-    private void CloseLinkWindow() { if (_link is { Popup.IsOpen: true } open) open.Popup.IsOpen = false; }
+    private void CloseLinkWindow()
+    {
+        if (_link is not { } open || !open.Popup.IsOpen && !open.Parked) return;
+        // Parked behind another app: closed for good, as if it had been open.
+        if (open.Parked) { open.Parked = false; open.End?.Invoke(); }
+        else open.Popup.IsOpen = false;
+    }
 
     /// <summary>The link's download among those of the PC (by its info hash), or null.</summary>
     private RelayDownload? Already(LinkWindow link) => _serverStatus?.Downloads.FirstOrDefault(x => string.Equals(x.Id, link.Hash, StringComparison.OrdinalIgnoreCase));
