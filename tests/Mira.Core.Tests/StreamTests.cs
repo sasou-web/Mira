@@ -35,7 +35,7 @@ internal static class StreamTests
             Assert(new PlayerSettings().Quality == StreamQuality.Auto && StreamQuality.Label("1500000") == "1,5 Mb/s" && StreamQuality.Choices.Count == 7, "Default, names");
             return Task.CompletedTask;
         });
-        await Test("Image : niveaux de mpv, « Cinéma » par défaut, niveau en dessous quand le PC perd des images", () =>
+        await Test("Image : niveaux de mpv, « Cinéma » par défaut, niveau en dessous quand le PC perd des images, « Standard » quand l’image court devant le son", () =>
         {
             Assert(new PlayerSettings().Picture == PictureQuality.Cinema && PictureQuality.Known("x") == PictureQuality.Cinema && PictureQuality.Known(null) == PictureQuality.Cinema, "« Cinéma » by default and for an unknown choice");
             Assert(PictureQuality.Lower(PictureQuality.Best) == PictureQuality.Cinema && PictureQuality.Lower(PictureQuality.Cinema) == PictureQuality.Standard && PictureQuality.Lower(PictureQuality.Standard) is null, "Each level has the one below");
@@ -56,6 +56,18 @@ internal static class StreamTests
             Assert(!Feed(15, 200) && !Feed(18, 220), "Then it starts over, after settling");
             Assert(!Feed(19, 0) && !Feed(25, 11), "A new file starts mpv's counter again");
             Assert(!Feed(26, 30, steady: false) && !Feed(30, 30) && !Feed(40, 41) && !Feed(52, 52), "Not steady resets; drops spread out stay under the limit");
+            var clock = new PictureClock();
+            bool Tick(double seconds, double position, double? avsync = 0, bool steady = true) => clock.Off(t.AddSeconds(seconds), position, avsync, steady);
+            Assert(!Tick(100, 0, steady: false) && Enumerable.Range(3, 20).All(i => !Tick(100 + i, i * 1.005, 0.02)), "The film's own pace, mpv resampling by under 1 %: kept");
+            clock.Reset(t.AddSeconds(200));
+            Assert(!Tick(203, 0) && !Tick(205, 2.2) && Tick(209, 7.2), "The picture 20 % faster than the clock over 6 s (a 240 Hz screen misread, 2026-12-05): off");
+            clock.Reset(t.AddSeconds(300));
+            Assert(!Tick(303, 0) && !Tick(306, 2) && !Tick(309, 4.5) && !Tick(312, 6), "Slower than the clock is a stall, not this");
+            clock.Reset(t.AddSeconds(400));
+            Assert(Enumerable.Range(3, 4).All(i => !Tick(400 + i, i - 3, 0.6)) && Tick(407, 4, -0.7), "Picture and sound half a second apart five checks in a row: off");
+            clock.Reset(t.AddSeconds(500));
+            Assert(Enumerable.Range(3, 10).All(i => !Tick(500 + i, i - 3, i % 4 == 0 ? 0.1 : 0.8)) && Enumerable.Range(13, 10).All(i => !Tick(500 + i, i - 3, null)), "A gap broken by a check in step, or no sound at all: kept");
+            Assert(!Tick(523, 20, steady: false) && !Tick(524, 60) && !Tick(525, 61), "A seek or a pause starts over, after settling");
             return Task.CompletedTask;
         });
         await Test("Couleurs : SDR, HDR10, HLG, Dolby Vision et ce qui arrive à l’écran (⋮ → Informations)", () =>
