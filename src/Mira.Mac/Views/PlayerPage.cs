@@ -1399,7 +1399,7 @@ public sealed partial class PlayerPage : UserControl
                 if (plan.Wait > 0) { _groupPlaySoon.Interval = TimeSpan.FromMilliseconds(plan.Wait); _groupPlaySoon.Start(); }
                 else { MoveForGroup(plan.Position); QuietPause(false); AnchorGroupPlay(plan.Position); }
                 break;
-            case "pause": EndGroupCatchup(); QuietPause(true); MoveForGroup(plan.Position); break;
+            case "pause": EndGroupCatchup(); QuietPause(true); MoveForGroup(plan.Position, paused: true); break;
             case "seek": WaitForGroup(plan.Position); break;
             case "stop": _ = _shell.StopPlaybackAsync(); break;
         }
@@ -1418,9 +1418,9 @@ public sealed partial class PlayerPage : UserControl
         _session.LastReport = DateTimeOffset.MinValue;
     }
     /// <summary>To where the group is, when it is far enough to be seen; true when it moves.</summary>
-    private bool MoveForGroup(double seconds, bool ready = false)
+    private bool MoveForGroup(double seconds, bool ready = false, bool paused = false)
     {
-        if (_mpv is null || !_loaded || !Together.NeedsSeek(_mpv.Number("time-pos", _session.Position), seconds)) return false;
+        if (_mpv is null || !_loaded || !Together.NeedsSeek(_mpv.Number("time-pos", _session.Position), seconds, paused)) return false;
         if (!_mpv.TryCommand("seek", seconds.ToString(CultureInfo.InvariantCulture), "absolute+exact")) return false;
         _groupReadyPending |= ready; Hold(seconds);
         return true;

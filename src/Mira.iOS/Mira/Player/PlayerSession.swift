@@ -1805,7 +1805,7 @@ extension PlayerSession: GroupPlayer {
             close()
         case .pause:
             quietPause()
-            if SyncRules.needsSeek(groupPosition, plan.position) { seekQuietly(plan.position) }
+            if SyncRules.needsSeek(groupPosition, plan.position, paused: true) { seekQuietly(plan.position) }
         case .seek:
             quietPause()
             readyPending = true

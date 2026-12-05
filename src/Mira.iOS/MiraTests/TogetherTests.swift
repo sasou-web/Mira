@@ -50,6 +50,7 @@ struct TogetherTests {
             }
         }
         #expect(SyncRules.needsSeek(10, 10.6) && !SyncRules.needsSeek(10, 10.4))
+        #expect(SyncRules.needsSeek(10, 10.4, paused: true) && !SyncRules.needsSeek(10, 10.03, paused: true))
     }
 
     @Test("Rattraper le groupe pendant la lecture (syncplay.json)")
