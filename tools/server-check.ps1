@@ -18,7 +18,8 @@ param(
 # two scripts written here. With -Testnet (mira-testnet.exe of src/Mira.Tailscale), then « Tailscale intégré »
 # (Mira.exe --tailnet-check, run twice on a profile of its own): Mira's own node on a Tailscale network of this PC only,
 # whose « Jellyfin PC » exposes the same Jellyfin. With -Extension (Mira.Jellyfin.dll of src/Mira.Jellyfin), the
-# extension is put in that Jellyfin, and the check ends as the guest of a party of it (MIRA_CHECK_PARTY). ffmpeg, Node.js and 7-Zip on the PATH. Windows PowerShell 5.1 and
+# extension is put in that Jellyfin and in a friend's Jellyfin started here too (port 8097, its own account, library
+# and data), and the check ends as the guest of that friend's party (MIRA_CHECK_PARTY, MIRA_CHECK_PARTY_SERVER). ffmpeg, Node.js and 7-Zip on the PATH. Windows PowerShell 5.1 and
 # PowerShell 7. Then « Watch together » with two Mira (Mira.exe --together-check, then --together-member started by it);
 # with -TogetherMinutes, once more as an evening of that many minutes (MIRA_CHECK_TOGETHER_MINUTES).
 $ErrorActionPreference = 'Stop'
@@ -77,6 +78,21 @@ $env:MIRA_STOP = "`"$powershell`" -NoProfile -ExecutionPolicy Bypass -File `"$st
 & $powershell -NoProfile -ExecutionPolicy Bypass -File $start
 if ($LASTEXITCODE -ne 0) { throw "Jellyfin did not start ($LASTEXITCODE)" }
 
+# A friend's Jellyfin, with the extension: another server on this PC (port 8097 in its network.xml), as the one of a
+# friend whose party Mira joins as a guest while signed in to its own.
+$friendProcess = $null; $friendData = Join-Path $Work 'jellyfin-friend'
+if ($Extension) {
+    if (Test-Path -LiteralPath $friendData) { Remove-Item -LiteralPath $friendData -Recurse -Force }
+    foreach ($folder in 'data', 'cache', 'config', 'log') { New-Item -ItemType Directory -Force -Path (Join-Path $friendData $folder) | Out-Null }
+    Copy-Item -LiteralPath $plugin -Destination (Join-Path $friendData 'data/plugins') -Recurse
+    Set-Content -LiteralPath (Join-Path $friendData 'config/network.xml') -Encoding UTF8 -Value @('<?xml version="1.0" encoding="utf-8"?>',
+        '<NetworkConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">',
+        '  <InternalHttpPort>8097</InternalHttpPort>', '  <PublicHttpPort>8097</PublicHttpPort>', '  <AutoDiscovery>false</AutoDiscovery>', '</NetworkConfiguration>')
+    $friendArguments = @((Join-Path $Jellyfin 'jellyfin.dll'), '--datadir', (Join-Path $friendData 'data'), '--cachedir', (Join-Path $friendData 'cache'), '--configdir', (Join-Path $friendData 'config'),
+        '--logdir', (Join-Path $friendData 'log'), '--nowebclient', '--ffmpeg', $ffmpeg) | ForEach-Object { '"' + $_ + '"' }
+    $friendProcess = Start-Process -FilePath $dotnet -ArgumentList $friendArguments -WindowStyle Hidden -PassThru
+}
+
 # One run of Mira.exe on a check: its lines PASS, INFO and FAIL in the log, a failure when one failed or none passed.
 function Invoke-MiraCheck([string]$Name, [string[]]$Arguments, [string]$Result, [int]$Minutes) {
     if (Test-Path -LiteralPath $Result) { Remove-Item -LiteralPath $Result -Force }
@@ -106,6 +122,12 @@ try {
     Write-Output "Jellyfin at $server ($($ping.StatusCode))"
 
     $env:MIRA_CHECK_SERVER = $server; $env:MIRA_CHECK_USER = $User; $env:MIRA_CHECK_PASSWORD = $Password
+    if ($friendProcess) {
+        & node (Join-Path $PSScriptRoot 'web/setup.mjs') 'http://127.0.0.1:8097' $Media 'alex' 'alex-check'
+        if ($LASTEXITCODE -ne 0) { throw "The friend's Jellyfin setup failed." }
+        $env:MIRA_CHECK_PARTY_SERVER = "http://$($address):8097"; $env:MIRA_CHECK_PARTY_USER = 'alex'; $env:MIRA_CHECK_PARTY_PASSWORD = 'alex-check'
+        Write-Output "A friend's Jellyfin at $env:MIRA_CHECK_PARTY_SERVER"
+    }
     Invoke-MiraCheck 'server check' @('--data', "`"$profilePath`"", '--server-check', "`"$Output`"") (Join-Path $Output 'result.txt') 15
 
     # « Watch together » with two Mira for Windows (Mira.exe --together-check): this account and Sam's, made here, each
@@ -190,6 +212,7 @@ try {
 }
 catch {
     Get-ChildItem -LiteralPath (Join-Path $data 'log') -Filter '*.log' | ForEach-Object { Write-Output "--- $($_.Name)"; Get-Content -LiteralPath $_.FullName -Tail 80 }
+    if ($friendProcess) { Get-ChildItem -LiteralPath (Join-Path $friendData 'log') -Filter '*.log' | ForEach-Object { Write-Output "--- friend's $($_.Name)"; Get-Content -LiteralPath $_.FullName -Tail 60 } }
     if ($testnetProcess) {
         # Mira's node (its log on this PC hides login pages), then the test tailnet.
         $node = Join-Path $Work 'tailnet-profile/tailscale/mira-tailscale.log'
@@ -199,5 +222,6 @@ catch {
 }
 finally {
     if ($testnetProcess -and -not $testnetProcess.HasExited) { Stop-Process -Id $testnetProcess.Id -Force -ErrorAction SilentlyContinue }
+    if ($friendProcess -and -not $friendProcess.HasExited) { Stop-Process -Id $friendProcess.Id -Force -ErrorAction SilentlyContinue }
     & $powershell -NoProfile -ExecutionPolicy Bypass -File $stop
 }
