@@ -41,8 +41,6 @@ struct DiscoverEntry: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 16)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("discover.entry")
     }
 }
