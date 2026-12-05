@@ -108,6 +108,14 @@ struct ShelfTests {
         }
     }
 
+    @Test("Compte de la grille : les titres et les collections, une collection seule sans « 0 films » (comme Windows et Mac)")
+    func gridCount() {
+        #expect(CollectionShelf.gridCount(25, 1, movies: true, french: false) == "25 movies  ·  1 collection")
+        #expect(CollectionShelf.gridCount(0, 2, movies: true, french: false) == "2 collections")
+        #expect(CollectionShelf.gridCount(0, 1, movies: false, french: true) == "1 collection")
+        #expect(CollectionShelf.gridCount(3, 0, movies: false, french: true) == "3 séries")
+    }
+
     @Test("Pas de carte de collection sous un filtre, Favoris ou un tri qui mesure un titre")
     func groups() throws {
         for row in try #require(try fixture()["groups"] as? [[Any]]) {

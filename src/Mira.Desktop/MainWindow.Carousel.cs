@@ -154,7 +154,19 @@ public partial class MainWindow
     private Task<MediaItem?> LoadHeroSeriesAsync(JellyfinClient client, string id)
     {
         if (_heroSeries.TryGetValue(id, out var task)) return task;
-        async Task<MediaItem?> Fetch() { try { return _metadata is { } cache ? await cache.ItemAsync(id) : await client.ItemAsync(id); } catch (Exception ex) when (IsExpected(ex)) { return null; } }
-        return _heroSeries[id] = Fetch();
+        Task<MediaItem?>? fetch = null;
+        async Task<MediaItem?> Fetch()
+        {
+            try { return _metadata is { } cache ? await cache.ItemAsync(id) : await client.ItemAsync(id); }
+            catch (Exception ex) when (IsExpected(ex))
+            {
+                // A failure is not kept (as the filters' choices): the next hero, page or heart asks Jellyfin again,
+                // instead of the episode's own heart and a bare series page until the library changes.
+                if (fetch is not null && _heroSeries.TryGetValue(id, out var kept) && ReferenceEquals(kept, fetch)) _heroSeries.Remove(id);
+                return null;
+            }
+        }
+        fetch = Fetch();
+        return fetch.IsCompletedSuccessfully && fetch.Result is null ? fetch : _heroSeries[id] = fetch;
     }
 }

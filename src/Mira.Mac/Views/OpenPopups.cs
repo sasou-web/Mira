@@ -58,8 +58,15 @@ public static class OpenPopups
     public static void CloseAll()
     {
         foreach (var popup in _open.ToArray())
-            try { popup.IsOpen = false; } catch (Exception ex) when (ex is InvalidOperationException) { }
-        _open.Clear();
+            try
+            {
+                popup.IsOpen = false;
+                // Its closing refused (a flyout still at work): open again as far as Avalonia knows, and still followed.
+                // Left set closed, nothing could close it any more: its flyout's Hide only sets IsOpen false (Avalonia 11.3).
+                if (popup.Host is not null) popup.IsOpen = true;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException) { }
+        _open.RemoveWhere(popup => popup.Host is null);
     }
 
     /// <summary>
