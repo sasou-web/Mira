@@ -220,7 +220,9 @@ public partial class MainWindow
         // Jellyfin waits for the slowest device of the group before it says when to play.
         SendGroup("Ping", new JsonObject { ["Ping"] = Math.Max(1, best.Trip) });
     }
-    private void SendGroup(string what, JsonObject? body = null)
+    private void SendGroup(string what, JsonObject? body = null) => SendGroup(what, () => body);
+    /// <summary>A request to the group, after the ones before it; its body made as it leaves (<see cref="Together.Report"/>).</summary>
+    private void SendGroup(string what, Func<JsonObject?> body)
     {
         if (_group is null || _client is not { } client) return;
         _groupSent[what] = _groupSent.GetValueOrDefault(what) + 1;
@@ -229,7 +231,7 @@ public partial class MainWindow
         async Task SendAfterAsync(Task previous)
         {
             await previous;
-            try { await client.SyncSendAsync(what, body, ct); }
+            try { await client.SyncSendAsync(what, body(), ct); }
             catch (Exception ex) when (IsExpected(ex)) { }
         }
     }
@@ -237,8 +239,9 @@ public partial class MainWindow
     private void GroupReport(string what, double seconds, bool playing)
     {
         if (_groupQueue is not { } queue) return;
-        var when = DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + _groupOffset).UtcDateTime;
-        SendGroup(what, new JsonObject { ["When"] = when.ToString("o", CultureInfo.InvariantCulture), ["PositionTicks"] = Ticks(seconds), ["IsPlaying"] = playing, ["PlaylistItemId"] = queue.PlaylistItemId });
+        // Playing, it is where it is as the request leaves, not where it was when asked.
+        SendGroup(what, () => Together.Report(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + _groupOffset,
+            playing && _loaded && _mpv is { } mpv && !mpv.Flag("pause") && !mpv.Flag("paused-for-cache") && _session.Item?.Id == queue.ItemId ? mpv.Number("time-pos", seconds) : seconds, playing, queue.PlaylistItemId));
     }
     private void SetGroupAway(bool away)
     {

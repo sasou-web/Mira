@@ -166,7 +166,9 @@ public sealed class WatchGroup
         // Jellyfin waits for the slowest device of the group before it says when to play.
         Send("Ping", new JsonObject { ["Ping"] = Math.Max(1, best.Trip) });
     }
-    public void Send(string what, JsonObject? body = null)
+    public void Send(string what, JsonObject? body = null) => Send(what, () => body);
+    /// <summary>A request to the group, after the ones before it; its body made as it leaves (<see cref="Together.Report"/>).</summary>
+    public void Send(string what, Func<JsonObject?> body)
     {
         if (!Active || _session is not { } session) return;
         var ct = session.Lifetime;
@@ -174,7 +176,7 @@ public sealed class WatchGroup
         async Task SendAfterAsync(Task previous)
         {
             await previous;
-            try { await session.Client.SyncSendAsync(what, body, ct); }
+            try { await session.Client.SyncSendAsync(what, body(), ct); }
             catch (Exception ex) when (Errors.Expected(ex)) { }
         }
     }
@@ -182,8 +184,9 @@ public sealed class WatchGroup
     public void Report(string what, double seconds, bool playing)
     {
         if (Queue is not { } queue) return;
-        var when = DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + Offset).UtcDateTime;
-        Send(what, new JsonObject { ["When"] = when.ToString("o", CultureInfo.InvariantCulture), ["PositionTicks"] = Ticks(seconds), ["IsPlaying"] = playing, ["PlaylistItemId"] = queue.PlaylistItemId });
+        // Playing, it is where it is as the request leaves, not where it was when asked.
+        Send(what, () => Together.Report(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + Offset,
+            playing && _shell.Player is { } player && PlaysFor(player) && player.PlayingAt is { } now ? now : seconds, playing, queue.PlaylistItemId));
     }
     public void SetAway(bool away)
     {

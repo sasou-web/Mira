@@ -182,6 +182,10 @@ internal static class PlayerTests
             Assert(Together.InviteServer("http://127.0.0.1:8096/", true, null, "192.168.1.20") == "http://192.168.1.20:8096", "Here, home network");
             Assert(Together.InviteServer("http://192.168.1.20:8096", true, null, "192.168.1.20") == "http://192.168.1.20:8096", "Here, at its address");
             Assert(Together.InviteServer("https://films.example.org/jellyfin/", false, "100.101.102.103", null) == "https://films.example.org/jellyfin", "Elsewhere");
+            // A report to the group: Jellyfin's clock, the position in ticks, never before 0.
+            var report = Together.Report(1_764_892_800_250, 12.34567, true, "p1");
+            Assert((string?)report["When"] == "2025-12-05T00:00:00.2500000Z" && (long?)report["PositionTicks"] == 123_456_700 && (bool?)report["IsPlaying"] == true
+                && (string?)report["PlaylistItemId"] == "p1" && (long?)Together.Report(0, -1, false, "p1")["PositionTicks"] == 0, "Report");
             return Task.CompletedTask;
         });
         await Test("Regarder ensemble : un lien qui reste valable, groupe refait sous le même nom ou attendu, comme Mira web (tests/fixtures/syncplay.json)", async () =>
