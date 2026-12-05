@@ -1273,6 +1273,16 @@ public static class SelfCheck
                     .Select(p => progress.TranslatePoint(new Point(progress.Bounds.Width * p.Item1, p.Item2), window) is { } at && window.InputHitTest(at) is Visual v && (v == progress || progress.IsVisualAncestorOf(v)) ? null : $"{p.Item1:P0}/{p.Item2:0}")
                     .OfType<string>().ToList();
                 Check(progress.Bounds.Height >= 24 && unhit.Count == 0, $"lecteur : la barre répond sur toute sa hauteur ({renderer})", $"{progress.Bounds.Height:0} px de haut, ratés : {(unhit.Count == 0 ? "aucun" : string.Join(", ", unhit))}");
+                if (!software)
+                {
+                    // The keyboard help (maquette « La dalle »): the French Mac keyboard over the dimmed picture, the bars gone; Échap closes it.
+                    MacInputSource.Override(PlayerKeyboard.Layout.MacAzerty);
+                    player.ShowKeysHelpForCheck(); await Task.Delay(500); Capture(window, output, "07k-keys-help");
+                    var helpShown = player.KeysHelpShown;
+                    Key(window, Avalonia.Input.Key.Escape);
+                    Check(helpShown && await Until(() => !player.KeysHelpShown, 3), "lecteur : l’aide aux raccourcis s’ouvre sur l’image, Échap la ferme", $"ouverte {helpShown}, puis {player.KeysHelpShown}");
+                    MacInputSource.Override(null);
+                }
                 var before = player.Position;
                 Key(window, Avalonia.Input.Key.Right);
                 Check(await Until(() => player.Position >= before + 8, 6), $"avance de 10 s ({renderer})", $"{before:0.0} → {player.Position:0.0}");

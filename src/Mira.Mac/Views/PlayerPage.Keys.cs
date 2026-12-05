@@ -46,6 +46,9 @@ public sealed partial class PlayerPage
         if (FailureShown) { if (e.Key == Key.Escape && !again) { _ = LeaveFailureAsync(); e.Handled = true; } return; }
         if (e.Source is TextBox) return;
         var modifiers = e.KeyModifiers;
+        // The keyboard help (PlayerPage.KeysHelp): « ? » opens and closes it, Échap closes it; the other keys go on working.
+        if (KeysShown && e.Key == Key.Escape && modifiers == KeyModifiers.None) { if (!again) CloseKeysHelp(); e.Handled = true; return; }
+        if (e.KeySymbol == "?" && (modifiers & (KeyModifiers.Meta | KeyModifiers.Control | KeyModifiers.Alt)) == 0 && !_mini) { if (!again) ToggleKeysHelp(); e.Handled = true; return; }
         if (e.Key == Key.F && modifiers is KeyModifiers.Meta or (KeyModifiers.Meta | KeyModifiers.Control) && !_mini) { if (!again) ToggleFullscreen(); e.Handled = true; return; }
         // In the mini-player, Échap and ⌘[ are the library's.
         if (e.Key == Key.OemOpenBrackets && modifiers == KeyModifiers.Meta && !_mini) { SetMini(true); e.Handled = true; return; }
