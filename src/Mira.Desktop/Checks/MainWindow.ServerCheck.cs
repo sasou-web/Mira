@@ -308,18 +308,35 @@ public partial class MainWindow
             await UntilServer("Jellyfin forgets the episode and the season", async () => (await client.EpisodePathsAsync(twoTimes.Id)).Items.Any(x => x.Id == second.Id || x.Id == seasonTwo.Id) ? null : client, 120);
             Require(true, "an episode and a season go to the Recycle Bin and Jellyfin takes them out of the library");
 
-            // « Ta party » of another Jellyfin, joined as its guest (MainWindow.Party.cs): its host a second device of the
-            // account, its party this Jellyfin's (the extension put in by server-check.ps1 -Extension). Last: Mira's own
-            // account is let go meanwhile, then comes back.
+            // « Ta party » of a friend's Jellyfin, joined as its guest (MainWindow.Party.cs): another Jellyfin of this PC
+            // (MIRA_CHECK_PARTY_SERVER, its own account and library, the extension in it), its host a device of its
+            // account; without one, this Jellyfin and a second device of this account. Last: Mira's own account is let go
+            // meanwhile, then comes back.
             if (Environment.GetEnvironmentVariable("MIRA_CHECK_PARTY") == "1")
             {
-                friend = await UntilServer("the party's host signs in", async () => await Friend.StartAsync(server, user, password), 60);
+                var (partyServer, partyUser, partyPassword) = Environment.GetEnvironmentVariable("MIRA_CHECK_PARTY_SERVER") is { Length: > 0 } other
+                    ? (other, Environment.GetEnvironmentVariable("MIRA_CHECK_PARTY_USER") ?? "", Environment.GetEnvironmentVariable("MIRA_CHECK_PARTY_PASSWORD") ?? "")
+                    : (server, user, password);
+                friend = await UntilServer("the party's host signs in", async () => await Friend.StartAsync(partyServer, partyUser, partyPassword), 60);
                 await Until("the host listens", () => friend.Listening, 30);
+                if (partyServer != server)
+                {
+                    // The friend's library is its own: the same film there has another id.
+                    var friendClient = friend.Client; var asked = false;
+                    signs = await UntilServer("« Signes Test » on the friend's Jellyfin", async () =>
+                    {
+                        foreach (var film in (await friendClient.BrowseAsync("Movie", limit: 200)).Items)
+                            if (await friendClient.ItemAsync(film.Id) is { Path: { } path, RunTimeTicks: > 0 } full && path.Replace('/', '\\').Contains("\\Signes Test (2022)\\", StringComparison.OrdinalIgnoreCase)) return full;
+                        if (!asked) asked = await friendClient.ScanLibrariesAsync();
+                        return null;
+                    }, 180);
+                    Info($"a friend's Jellyfin at {partyServer}, its own account {partyUser}");
+                }
                 var party = await UntilServer("the host's party link", () => friend.PartyAsync(), 30);
-                await friend.SendAsync("New", new JsonObject { ["GroupName"] = Together.GroupName(user) });
+                await friend.SendAsync("New", new JsonObject { ["GroupName"] = Together.GroupName(partyUser) });
                 await Until("the host's group", () => friend.Joined, 20);
-                await AskPartyAsync(server, party.Code);
-                await Until("who invites, read on the party's page", () => PartyHeading.Text == Together.PartyAsk(user), 20);
+                await AskPartyAsync(partyServer, party.Code);
+                await Until("who invites, read on the party's page", () => PartyHeading.Text == Together.PartyAsk(partyUser), 20);
                 Require(PartyOverlay.Visibility == Visibility.Visible && PartyNameForm.Visibility == Visibility.Visible, "a friend's party: Mira asks the first name the group will see, naming who invites");
                 await CaptureAsync(output, "server-party-name");
                 PartyNameBox.Text = "Léa";
@@ -328,7 +345,7 @@ public partial class MainWindow
                 Require(InParty && _client is { } guest && Together.IsGuest(guest.Connection) && guest.Connection.UserName.StartsWith("Léa", StringComparison.Ordinal),
                     "joined as the party's guest, without an account: Mira's session goes through the extension's gateway");
                 await Until("in the host's group", () => _group is not null && _partyStage == PartyStage.In, 40);
-                Require(PartyMembersText.Text.Contains("Léa", StringComparison.Ordinal) && PartyMembersText.Text.Contains(user, StringComparison.Ordinal), $"the party's page lists who is in the group: {PartyMembersText.Text}");
+                Require(PartyMembersText.Text.Contains("Léa", StringComparison.Ordinal) && PartyMembersText.Text.Contains(partyUser, StringComparison.Ordinal), $"the party's page lists who is in the group: {PartyMembersText.Text}");
                 await CaptureAsync(output, "server-party");
                 await friend.QueueAsync(signs.Id);
                 await Until("the host's title loads for the guest", () => PlayingForGroup && _loaded && _session.Item?.Id == signs.Id, 60);
