@@ -15,7 +15,21 @@ namespace Mira.Core;
 public sealed record SubtitleSyncAnswer(bool Confident, bool Changes, double Shift, double Ratio, string? Kind, double Confidence, string? Reason);
 
 /// <summary>Where the subtitles on screen come from, for « Sync automatically »: a file of this device, an address of Jellyfin, a track of the video.</summary>
-public sealed record SubtitleSyncSource(string? File, Uri? Address, int? Track);
+public sealed record SubtitleSyncSource(string? File, Uri? Address, int? Track)
+{
+    /// <summary>
+    /// A track of the video from mpv's number of it inside the file (« ff-index »), as Jellyfin's index (<see cref="Track"/>).
+    /// Jellyfin numbers the files beside the video first (a .srt kept on Jellyfin), so with one there its index is one more:
+    /// the file's number asked Jellyfin for another track's text, and the extension left the wrong one out (2026-12-05).
+    /// Null when the source does not list that subtitle track.
+    /// </summary>
+    public static SubtitleSyncSource? Embedded(MediaSource? source, int fileIndex)
+    {
+        if (source is null || fileIndex < 0) return null;
+        var index = fileIndex + source.MediaStreams.Count(s => s.IsExternal);
+        return source.MediaStreams.Any(s => !s.IsExternal && s.Type == "Subtitle" && s.Index == index) ? new(null, null, index) : null;
+    }
+}
 
 public sealed partial class JellyfinClient
 {

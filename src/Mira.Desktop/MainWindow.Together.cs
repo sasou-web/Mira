@@ -483,10 +483,15 @@ public partial class MainWindow
         else
         {
             List<Together.Group> groups;
-            try { groups = await client.SyncGroupsAsync(_connectionLifetime.Token); }
+            // A few seconds at most: with Jellyfin silent (away from home, Tailscale off) the click said nothing until the
+            // request ran out of time, and the menu then opened over whatever app was in front by then.
+            var lifetime = _connectionLifetime.Token;
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+            wait.CancelAfter(TimeSpan.FromSeconds(5));
+            try { groups = await client.SyncGroupsAsync(wait.Token); }
             catch (UnauthorizedAccessException) { SetNotice(NoSyncPlay); return; }
-            catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); return; }
-            if (!ReferenceEquals(client, _client) || DetailOverlay.Visibility != Visibility.Visible) return;
+            catch (Exception ex) when (IsExpected(ex)) { if (!lifetime.IsCancellationRequested) SetError(Friendly(ex)); return; }
+            if (!ReferenceEquals(client, _client) || DetailOverlay.Visibility != Visibility.Visible || !IsActive) return;
             foreach (var g in groups)
                 menu.Items.Add(MenuAction(L($"Rejoindre « {g.GroupName} » · {Together.People(Math.Max(1, g.Participants.Count))}", $"Join “{g.GroupName}” · {Together.People(Math.Max(1, g.Participants.Count))}"), "users", () => EnterGroupAsync(c => c.SyncJoinAsync(g.GroupId), invite: false)));
             if (groups.Count > 0) menu.Items.Add(new Separator());
