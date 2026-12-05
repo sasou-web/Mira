@@ -55,7 +55,7 @@ public sealed partial class PlayerPage
         var pill = new Squircle
         {
             Height = 36, CornerRadius = new CornerRadius(18), Background = Ui.Brush("#E0161616"), BorderBrush = Ui.Brush("#30FFFFFF"), BorderThickness = new Thickness(1),
-            Padding = chip.Kind == GroupChips.Kind.More ? new Thickness(13, 0) : new Thickness(4, 0, 14, 0),
+            Padding = chip.Kind == GroupChips.Kind.More ? new Thickness(12, 0) : new Thickness(4, 0, 16, 0),
         };
         if (chip.Kind == GroupChips.Kind.More)
         {
@@ -72,8 +72,8 @@ public sealed partial class PlayerPage
         }
         else if (chip.Kind == GroupChips.Kind.Loading) avatar.Children.Add(Spinner(16, 2));
         else avatar.Children.Add(new Icon(chip.Kind == GroupChips.Kind.Ended ? "user" : "fast", 16) { Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-        var row = Ui.Row(0, avatar, new TextBlock { Text = chip.Text, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, Margin = new Thickness(9, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-        if (chip.Note is { } note) row.Children.Add(new TextBlock { Text = note, FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        var row = Ui.Row(0, avatar, new TextBlock { Text = chip.Text, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        if (chip.Note is { } note) row.Children.Add(new TextBlock { Text = note, FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         row.VerticalAlignment = VerticalAlignment.Center;
         pill.Child = row;
         AutomationProperties.SetName(pill, chip.Note is null ? chip.Text : $"{chip.Text}, {chip.Note}");
