@@ -308,6 +308,11 @@ public partial class MainWindow
         public string? Shown { get; set; }
     }
 
+    /// <summary>
+    /// Mira went behind another app: the menu closes, as a click elsewhere would. A popup is a topmost window of its own,
+    /// and the click on the other app does not always reach WPF's light dismiss (the profile menu at a friend's, 2026-12-05).
+    /// </summary>
+    private void CloseMissingMenu() { if (_missingPopup is { IsOpen: true } open) open.IsOpen = false; }
     private void OpenMissingMenu(Button anchor, MediaItem series, MissingAsk ask, string heading)
     {
         _missingSearch?.Cancel();

@@ -257,7 +257,8 @@ public partial class App : Application
     }
     private static int InstallEngine(string directory)
     {
-        if (Playback.MpvEngine.FindLibrary(new LocalProfile(directory).LoadSettings().MpvPath) is not null) return 0;
+        // An engine chosen by hand stays; another program's found on this PC does not stop Mira's own (Daft, 2026-12-05).
+        if (Playback.MpvEngine.Chosen(new LocalProfile(directory).LoadSettings().MpvPath) is { } chosen && File.Exists(chosen)) return 0;
         try { Task.Run(() => Mira.Core.MpvInstaller.InstallAsync(AppFiles.ProfileDirectory)).GetAwaiter().GetResult(); return 0; }
         // Setup goes on: Mira offers the engine again before the first playback.
         catch (Exception ex) when (ex is IOException or HttpRequestException or UnauthorizedAccessException) { return 1; }

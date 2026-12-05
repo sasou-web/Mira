@@ -37,6 +37,8 @@ public partial class MainWindow
     /// <summary>Titles asked of Jellyfin that it no longer has (removed from the library): left out of « Sorted into your library ».</summary>
     private readonly HashSet<string> _serverGone = new(StringComparer.OrdinalIgnoreCase);
     private bool _serverPostersAsking;
+    /// <summary>Jellyfin did not answer the last request for posters: asked again from then on, not before.</summary>
+    private DateTime _serverPostersAgain;
     /// <summary>What is left on the disks of this PC's libraries, read at most once a minute.</summary>
     private (DateTime At, long? Bytes) _mediaFree = (DateTime.MinValue, null);
 
@@ -659,7 +661,7 @@ public partial class MainWindow
     /// <summary>The titles of Jellyfin the page shows a poster of, asked once each (in one request), then the page drawn again.</summary>
     private async Task FetchServerPostersAsync(IEnumerable<string?> ids)
     {
-        if (_serverPostersAsking || _demo || _client is not { } client) return;
+        if (_serverPostersAsking || DateTime.UtcNow < _serverPostersAgain || _demo || _client is not { } client) return;
         var asked = ids.OfType<string>().Where(RemoteDownloads.IsItemId).Distinct(StringComparer.OrdinalIgnoreCase).Where(x => !_serverPosters.ContainsKey(x)).Take(100).ToList();
         if (asked.Count == 0) return;
         _serverPostersAsking = true;
@@ -673,7 +675,7 @@ public partial class MainWindow
                 if (_serverPosters[id] is null) _serverGone.Add(id);
             }
         }
-        catch (Exception ex) when (IsExpected(ex)) { foreach (var id in asked) _serverPosters[id] = null; }
+        catch (Exception ex) when (IsExpected(ex)) { _serverPostersAgain = DateTime.UtcNow.AddSeconds(30); }
         finally { _serverPostersAsking = false; }
         if (_serverScreen && _serverStatus is { } status) RenderServerStatus(status, DateTimeOffset.UtcNow);
     }

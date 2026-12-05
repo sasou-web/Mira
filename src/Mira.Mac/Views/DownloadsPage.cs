@@ -106,6 +106,8 @@ public sealed partial class DownloadsPage : Page
     /// <summary>Titles asked of Jellyfin that it no longer has (removed from the library): left out of « Sorted into your library ».</summary>
     private readonly HashSet<string> _gone = new(StringComparer.OrdinalIgnoreCase);
     private bool _postersAsking;
+    /// <summary>Jellyfin did not answer the last request for posters: asked again from then on, not before.</summary>
+    private DateTime _postersAgain;
     /// <summary>Results sent from this page (search id / result id): « Envoyé » on their button.</summary>
     private readonly HashSet<string> _sent = [];
     /// <summary>Rows of the page by key, their texts changed in place every 3 s: a button under the pointer stays where it is.</summary>
@@ -972,7 +974,7 @@ public sealed partial class DownloadsPage : Page
     /// <summary>The titles of Jellyfin the page shows a poster of, asked once each (in one request), then the page drawn again.</summary>
     private async Task FetchPostersAsync(IEnumerable<string?> ids)
     {
-        if (_postersAsking || _session is not { } session) return;
+        if (_postersAsking || DateTime.UtcNow < _postersAgain || _session is not { } session) return;
         var asked = ids.OfType<string>().Where(RemoteDownloads.IsItemId).Distinct(StringComparer.OrdinalIgnoreCase).Where(x => !_posters.ContainsKey(x)).Take(100).ToList();
         if (asked.Count == 0) return;
         _postersAsking = true;
@@ -985,7 +987,7 @@ public sealed partial class DownloadsPage : Page
                 if (_posters[id] is null) _gone.Add(id);
             }
         }
-        catch (Exception ex) when (Errors.Expected(ex)) { foreach (var id in asked) _posters[id] = null; }
+        catch (Exception ex) when (Errors.Expected(ex)) { _postersAgain = DateTime.UtcNow.AddSeconds(30); }
         finally { _postersAsking = false; }
         if (IsShowing && _status is { } status) Render(status, DateTimeOffset.UtcNow);
     }
