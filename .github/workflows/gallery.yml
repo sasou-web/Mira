@@ -357,7 +357,8 @@ jobs:
 
   commit:
     # Only on another branch than main: main takes them through a pull request.
-    if: github.ref_name != 'main' && !inputs.windows_only && !inputs.iphone_only && !inputs.audit
+    # Whatever was captured goes in: an app whose job failed keeps its earlier captures.
+    if: always() && !cancelled() && github.ref_name != 'main' && !inputs.windows_only && !inputs.iphone_only && !inputs.audit && contains(needs.*.result, 'success')
     needs: [windows, iphone, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -375,6 +376,7 @@ jobs:
           command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
           mkdir -p docs/screenshots/readme
           for file in .artifacts/gallery/*.png; do
+            [ -f "$file" ] || continue
             ffmpeg -loglevel error -y -i "$file" -q:v 3 "docs/screenshots/readme/$(basename "$file" .png).jpg"
           done
           ls -la docs/screenshots/readme
