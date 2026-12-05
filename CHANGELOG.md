@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- **“Off, asleep or without Internet” when Jellyfin’s PC goes off (Windows, Mac, Built-in Tailscale)**: when the PC went off during a connection Mira kept open, the notice said “The Jellyfin server can’t be reached right now” and stayed so. A connection cut towards a device Tailscale sees offline is now said as that PC being off.
 - **A season’s subtitles and a magnet link no longer left above other apps (Mac)**: as on Windows, the window sending a season’s subtitles to Jellyfin, or reading a pasted magnet link, now hides when Mira goes behind another app or into the Dock, its work going on, and comes back with Mira. The subtitles one could stay over the other app, then no longer close at all; the link one closed and lost its reading.
 - **The group’s menu no longer opens over another app (Windows, Mac)**: the rail’s group button waits up to 3 seconds for the group’s title; gone to another app meanwhile, you found its menu there. Like “Watch together”, it now opens only if Mira is still in front.
 - **The Discord card gets its poster back (Windows, Mac)**: when Jellyfin, or the source of its posters, did not answer in time, the card of that film or series stayed without its poster or library until you changed accounts. It is now read again a minute later, at the next episode or the next playback.
