@@ -12,6 +12,10 @@ on:
         default: en
         type: choice
         options: [en, fr]
+      iphone_only:
+        description: Mira for iPhone's captures alone (committed to the branch as the others)
+        default: false
+        type: boolean
       audit:
         description: "Interface audit of Mira for Windows (--ui-audit at three sizes) instead of the README's captures: committed to the branch under .ui-audit/, never main"
         default: false
@@ -358,7 +362,7 @@ jobs:
   commit:
     # Only on another branch than main: main takes them through a pull request.
     # Whatever was captured goes in: an app whose job failed keeps its earlier captures.
-    if: always() && !cancelled() && github.ref_name != 'main' && !inputs.windows_only && !inputs.iphone_only && !inputs.audit && contains(needs.*.result, 'success')
+    if: always() && !cancelled() && github.ref_name != 'main' && !inputs.windows_only && (!inputs.iphone_only || github.workflow == 'README captures') && !inputs.audit && contains(needs.*.result, 'success')
     needs: [windows, iphone, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 10
