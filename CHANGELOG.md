@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **“Sync automatically” on the right track with a subtitle file beside the video (Windows, Mac)**: for a subtitle track inside the video, Mira gave Jellyfin the track’s number in the file, but Jellyfin counts a `.srt` beside the video first. With one there, Mira synced the text of another track, or Jellyfin found nothing. The iPhone already used Jellyfin’s number.
+- **“Watch together” answers within seconds (Windows, Mac)**: with Jellyfin out of reach, the button said nothing until the request ran out of time, then could open its menu over another app. It now says Jellyfin is taking too long after 5 seconds, and never opens the menu once Mira is behind another app.
 - **Mira’s own video engine, even with another player on the PC (Windows)**: with Jellyfin MPV Shim or mpv.net installed, Mira used their mpv instead of its own, and Setup skipped downloading Mira’s. An old or differently built engine there meant “Can’t play this” on a friend’s PC until Mira was reinstalled. Mira now installs its own engine in the background and plays with it from the next title; Settings no longer turns the engine it found into a choice made by hand, and “Export a report” says which program’s engine is in use.
 - **Download menus no longer left above other apps (Windows)**: like the profile menu in 0.9.20, the menu of missing episodes closes when Mira goes behind another app, and the window of a pasted magnet link hides, its reading going on, then comes back with Mira.
 - **Posters back on Downloads after a drop-out (Windows, Mac)**: when Jellyfin did not answer once, the titles being downloaded kept a plain tile until Mira restarted. Their posters are asked again 30 seconds later.

@@ -842,6 +842,7 @@ public sealed partial class DetailPage : Page
     public void ShowTogether() => RenderTop();
     /// <summary>« Regarder ensemble »: the group this Mac is in and « Quitter », or the groups to join and « Créer un groupe ».</summary>
     private Task CreateGroupAsync() => Shell.Group.EnterAsync((client, ct) => client.SyncNewAsync(Together.GroupName(client.Connection.UserName), ct), invite: true, made: true);
+    private static readonly TimeSpan TogetherWait = TimeSpan.FromSeconds(5);
     private async Task TogetherMenuAsync(Button button)
     {
         if (Shell.Session is not { } session) return;
@@ -857,10 +858,14 @@ public sealed partial class DetailPage : Page
         else
         {
             List<Together.Group> groups;
-            try { groups = await session.Client.SyncGroupsAsync(session.Lifetime); }
+            // A few seconds at most: with Jellyfin silent (away from home, Tailscale off) the click said nothing until the
+            // request ran out of time, and the menu then opened over whatever app was in front by then.
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(session.Lifetime);
+            wait.CancelAfter(TogetherWait);
+            try { groups = await session.Client.SyncGroupsAsync(wait.Token); }
             catch (UnauthorizedAccessException) { Shell.Notice(WatchGroup.NoSyncPlay); return; }
-            catch (Exception ex) when (Errors.Expected(ex)) { Shell.Notice(Errors.Friendly(ex), tone: NoticeTone.Error); return; }
-            if (!ReferenceEquals(session, Shell.Session) || Shell.Current != this) return;
+            catch (Exception ex) when (Errors.Expected(ex)) { if (!session.Lifetime.IsCancellationRequested) Shell.Notice(Errors.Friendly(ex), tone: NoticeTone.Error); return; }
+            if (!ReferenceEquals(session, Shell.Session) || Shell.Current != this || !Shell.IsActive) return;
             // Nothing to join: still the menu, with its one line, as on Windows: a click never makes a group the others see by itself.
             foreach (var g in groups)
                 Add(L($"Rejoindre « {g.GroupName} »", $"Join “{g.GroupName}”") + $" · {Together.People(Math.Max(1, g.Participants.Count))}", "users", () => _ = watch.EnterAsync((client, ct) => client.SyncJoinAsync(g.GroupId, ct)));

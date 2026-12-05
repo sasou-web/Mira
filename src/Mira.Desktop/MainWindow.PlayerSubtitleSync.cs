@@ -30,7 +30,7 @@ public partial class MainWindow
 
     /// <summary>
     /// Where the subtitles on screen come from: a file loaded from this PC, Jellyfin's address mpv was given, or a track of
-    /// the video Jellyfin serves (its index in the file); null for none, pictures (PGS, DVD) or a track of a conversion.
+    /// the video Jellyfin serves (its index in Jellyfin, from its number in the file); null for none, pictures (PGS, DVD) or a track of a conversion.
     /// </summary>
     private SubtitleSyncSource? SubtitleSyncSource()
     {
@@ -40,7 +40,7 @@ public partial class MainWindow
             return Uri.TryCreate(external, UriKind.Absolute, out var address) && address.Scheme is "http" or "https" ? new(null, address, null)
                 : System.IO.File.Exists(external) ? new(external, null, null) : null;
         if (_converted is not null) return null;
-        return int.TryParse(mpv.Get("current-tracks/sub/ff-index"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) ? new(null, null, index) : null;
+        return int.TryParse(mpv.Get("current-tracks/sub/ff-index"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) ? Core.SubtitleSyncSource.Embedded(_session.Source, index) : null;
     }
 
     private void SubtitleSync_Click(object sender, RoutedEventArgs e) => _ = SyncSubtitlesAsync();

@@ -298,6 +298,12 @@ internal static class SubtitleTests
             Assert(asked[0].Path == "/jellyfin/Videos/item-1/source-1/Subtitles/3/0/Stream.srt" && asked[1].Path == "/jellyfin/Mira/subtitles/sync"
                 && (string?)sent["itemId"] == "item-1" && (double?)sent["at"] == 754.25 && (int?)sent["stream"] == 3 && ((string?)sent["subtitles"])!.Contains("Ça va ?"), string.Join(" | ", asked));
             Assert(found is { Confident: true, Shift: 1.4 } && SubtitleSyncText.Moves(found) && SubtitleSyncText.Mpv(found) == ("1.4", "1"), $"{found}");
+            // mpv's number of a track inside the file is Jellyfin's index only without files beside the video: Jellyfin
+            // numbers a .srt kept on it first (video 1, audio 2, subtitles 3 in the file = 2, 3, 4 with one beside).
+            var plain = new MediaSource { MediaStreams = [new() { Index = 0, Type = "Video" }, new() { Index = 1, Type = "Audio" }, new() { Index = 2, Type = "Subtitle" }] };
+            var beside = new MediaSource { MediaStreams = [new() { Index = 0, Type = "Subtitle", IsExternal = true }, new() { Index = 1, Type = "Video" }, new() { Index = 2, Type = "Audio" }, new() { Index = 3, Type = "Subtitle" }] };
+            Assert(SubtitleSyncSource.Embedded(plain, 2)?.Track == 2 && SubtitleSyncSource.Embedded(beside, 2)?.Track == 3
+                && SubtitleSyncSource.Embedded(beside, 1) is null && SubtitleSyncSource.Embedded(null, 2) is null, "Track of the file taken for Jellyfin's index");
             // Jellyfin's address mpv was given: fetched; another server's never (the account's token stays home).
             asked.Clear();
             await client.SyncSubtitlesAsync("item-1", "source-1", TimeSpan.Zero, new SubtitleSyncSource(null, new Uri("http://nas:8096/jellyfin/Videos/item-1/source-1/Subtitles/5/0/Stream.vtt"), null), null);

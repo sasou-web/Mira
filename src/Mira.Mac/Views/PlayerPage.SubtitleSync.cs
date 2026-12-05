@@ -45,7 +45,7 @@ public sealed partial class PlayerPage
 
     /// <summary>
     /// Where the subtitles on screen come from: a file of this Mac, Jellyfin's address mpv was given, or a track of the
-    /// video (its index in the file); null for none, pictures, or a track inside a conversion.
+    /// video (its index in Jellyfin, from its number in the file); null for none, pictures, or a track inside a conversion.
     /// </summary>
     private SubtitleSyncSource? SyncSource()
     {
@@ -55,7 +55,7 @@ public sealed partial class PlayerPage
             return Uri.TryCreate(external, UriKind.Absolute, out var address) && address.Scheme is "http" or "https" ? new(null, address, null)
                 : File.Exists(external) ? new(external, null, null) : null;
         if (_converted is not null) return null;
-        return int.TryParse(mpv.Get("current-tracks/sub/ff-index"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) ? new(null, null, index) : null;
+        return int.TryParse(mpv.Get("current-tracks/sub/ff-index"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) ? SubtitleSyncSource.Embedded(_session.Source, index) : null;
     }
 
     /// <summary>Also for the self-check.</summary>
