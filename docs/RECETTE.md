@@ -71,6 +71,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] The bar half as thick over the intro, recap and end credits (Windows on the Dell at 100 % and 175 %, a Mac): 1.5 px at rest still sharp (otherwise 2 px), the bubble saying “Intro · until 2:35”, “Credits”
 - [ ] The chapter list (Windows on the Dell, a Mac): a file with named chapters, a click on the chapter’s name above the time, the panel above the bar, the one playing raised, a row jumps there; Tab and Enter, Esc back on the name; couch mode
 - [ ] Capture and frame by frame (from the version after 0.9.19): in the player, paused, the comma key (and full stop, or semicolon on an AZERTY) steps one frame; Ctrl+S → “Picture copied and saved in Pictures › Mira”, “Show” opens the folder, paste into Paint and Discord; with subtitles on, they are on the PNG; the PNG is the file's size (1920 × 1080), not the window's; right click on the picture → the four entries; in a group, a frame key while playing pauses everyone
+- [ ] Keyboard help (from the version after 0.9.19): in the player, the keyboard button left of Episodes, then « ? » → the whole AZERTY keyboard over the dimmed picture, the player’s keys lit with their word; Esc, « ? », a click beside it and ✕ close it; the film keeps playing; not offered in the mini player nor in couch mode
 
 ## iPhone 📱
 - [ ] Install through AltStore, refreshed after 7 days of doing nothing
@@ -114,6 +115,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 
 ## A friend’s Mac 🍎
 - [ ] Capture and frame by frame (from the version after 0.9.19): ⌘S in the player → the notice, “Show” reveals the PNG in Pictures › Mira, ⌘V into Messages pastes it; comma and full stop (or semicolon) step one frame; right click on the picture → the four entries
+- [ ] Keyboard help (from the version after 0.9.19): « ? » in the player → the Mac keyboard (French AZERTY if that is the input source) over the picture, ⌘ « + S Capture », fn « + ↑ ↓ Chapters »; Esc closes it
 - [ ] Install from the `.dmg` (“Open Anyway”) and first launch
 - [ ] Automatic update to the next version (“Restart”)
 - [ ] Picture neither gray nor black; otherwise ⋮ → Info, “Repaired” line

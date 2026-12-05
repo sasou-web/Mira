@@ -34,6 +34,41 @@ internal static class PlayerTests
             Assert(PictureCapture.Step(true)[0] == "frame-step" && PictureCapture.Step(false)[0] == "frame-back-step", "Steps");
             return Task.CompletedTask;
         });
+        await Test("Aide aux raccourcis : claviers PC et Mac, AZERTY et QWERTY, touches du lecteur", () =>
+        {
+            Assert(PlayerKeyboard.FromWindowsLayout("0000040C") == PlayerKeyboard.Layout.PcAzerty && PlayerKeyboard.FromWindowsLayout("0001080c") == PlayerKeyboard.Layout.PcAzerty, "French and Belgian AZERTY");
+            Assert(PlayerKeyboard.FromWindowsLayout("00000409") == PlayerKeyboard.Layout.PcQwerty && PlayerKeyboard.FromWindowsLayout("00001009") == PlayerKeyboard.Layout.PcQwerty && PlayerKeyboard.FromWindowsLayout("0000100C") == PlayerKeyboard.Layout.PcQwerty && PlayerKeyboard.FromWindowsLayout(null) == PlayerKeyboard.Layout.PcQwerty, "Others QWERTY");
+            Assert(PlayerKeyboard.FromMacInputSource("com.apple.keylayout.French") == PlayerKeyboard.Layout.MacAzerty && PlayerKeyboard.FromMacInputSource("com.apple.keylayout.Belgian") == PlayerKeyboard.Layout.MacAzerty, "Mac AZERTY");
+            Assert(PlayerKeyboard.FromMacInputSource("com.apple.keylayout.ABC") == PlayerKeyboard.Layout.MacQwerty && PlayerKeyboard.FromMacInputSource("com.apple.keylayout.SwissFrench") == PlayerKeyboard.Layout.MacQwerty && PlayerKeyboard.FromMacInputSource("com.apple.keylayout.Canadian-CSA") == PlayerKeyboard.Layout.MacQwerty, "Mac QWERTY");
+            string[] read = ["Escape", "F", "D0", "D1", "D9", "E", "I", "P", "S", "J", "K", "L", "M", "C", "N", "OemComma", "OemPeriod", "Space", "RightShift", "Up", "Down", "Left", "Right"];
+            foreach (var layout in Enum.GetValues<PlayerKeyboard.Layout>())
+            {
+                var rows = PlayerKeyboard.Rows(layout);
+                Assert(rows.Count == 6, $"{layout}: six rows");
+                // The main block ends at the same place on every row (15 keys on a PC, 14.5 on a Mac), the widest row is the keyboard.
+                var main = PlayerKeyboard.IsMac(layout) ? 14.5 : 15;
+                for (var r = 1; r < rows.Count; r++) Assert(Math.Abs(rows[r].TakeWhile(k => !k.Gap).Sum(k => k.Width) - main) < 1e-9, $"{layout}: row {r} of {rows[r].TakeWhile(k => !k.Gap).Sum(k => k.Width)} keys, not {main}");
+                Assert(Math.Abs(rows.Max(row => row.Sum(k => k.Width)) - PlayerKeyboard.Units(layout)) < 1e-9 && rows.All(row => row.Sum(k => k.Width) <= PlayerKeyboard.Units(layout) + 1e-9), $"{layout}: width");
+                var keys = PlayerKeyboard.Place(layout);
+                foreach (var key in keys)
+                {
+                    Assert(key.X >= 0 && key.Y >= 0 && key.X + key.W <= PlayerKeyboard.Width(layout) + 1e-6 && key.Y + key.H <= PlayerKeyboard.Height(layout) + 1e-6, $"{layout}: {key.Key.Legend} out of the keyboard");
+                    Assert(!keys.Any(o => !ReferenceEquals(o, key) && o.X < key.X + key.W && key.X < o.X + o.W && o.Y < key.Y + key.H && key.Y < o.Y + o.H), $"{layout}: {key.Key.Legend} over another key");
+                }
+                var lit = keys.Where(k => k.Action is not null).Select(k => k.Key.Name).ToHashSet();
+                foreach (var name in read) Assert(lit.Contains(name), $"{layout}: {name} not lit");
+                Assert(lit.Contains(PlayerKeyboard.IsMac(layout) ? "LWin" : "LeftCtrl"), $"{layout}: capture's modifier");
+                Assert(lit.Contains("PageUp") != PlayerKeyboard.IsMac(layout) && lit.Contains("Fn") == PlayerKeyboard.IsMac(layout), $"{layout}: chapters");
+                Assert(keys.Count(k => k.Key.Name == "OemComma") == 1 && keys.Single(k => k.Key.Name == "OemPeriod").Key.Legend == (PlayerKeyboard.IsAzerty(layout) ? ";" : "."), $"{layout}: frame keys");
+                Assert(keys.Single(k => k.Key.Name == "D1").Key.Second == (PlayerKeyboard.IsAzerty(layout) ? "&" : "!"), $"{layout}: digit row");
+                Assert(keys.Any(k => k.Key.Name == "A" && k.Key.Legend == "A"), $"{layout}: letters");
+                Assert(PlayerKeyboard.Combos(layout).Count == 3 && PlayerKeyboard.Combos(layout)[0].Keys[0] == (PlayerKeyboard.IsMac(layout) ? "⌘" : "Ctrl"), $"{layout}: combos");
+            }
+            Assert(PlayerKeyboard.Rows(PlayerKeyboard.Layout.PcAzerty)[2][1].Legend == "A" && PlayerKeyboard.Rows(PlayerKeyboard.Layout.PcQwerty)[2][1].Legend == "Q", "First letter of the top row");
+            Assert(PlayerKeyboard.Action("F11", PlayerKeyboard.Layout.PcAzerty) is not null && PlayerKeyboard.Action("F11", PlayerKeyboard.Layout.MacAzerty) is null, "F11 is Windows'");
+            Assert(PlayerKeyboard.Action("Q", PlayerKeyboard.Layout.PcAzerty) is null && PlayerKeyboard.Action(null, PlayerKeyboard.Layout.PcAzerty) is null, "Keys the player never reads stay dark");
+            return Task.CompletedTask;
+        });
         await Test("Regarder ensemble : horloge du serveur, commandes du groupe, titre et mots, comme Mira web (tests/fixtures/syncplay.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);

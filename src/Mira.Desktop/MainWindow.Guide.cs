@@ -138,7 +138,7 @@ public partial class MainWindow
             (["↑", "↓"], L("volume", "volume")), (["M"], L("couper le son", "mute")),
             (["S"], L("passer l’intro ou le générique", "skip the intro or credits")), (["E"], L("épisodes", "episodes")),
             ([L("Pg préc.", "PgUp"), L("Pg suiv.", "PgDn")], L("chapitre précédent, suivant", "previous, next chapter")),
-            (["Ctrl", "S"], L("capturer l’image", "capture the picture")), ([FrameKey(false), FrameKey(true)], L("image précédente, suivante", "previous, next frame")),
+            (["Ctrl", "S"], L("capturer l’image", "capture the picture")), ([FrameKey(false), FrameKey(true)], L("image précédente, suivante", "previous, next frame")), (["?"], L("tous les raccourcis sur le clavier", "every shortcut on the keyboard")),
             (["I"], L("mini-lecteur", "mini player")), (["N"], L("épisode suivant", "next episode")), (["P"], L("épisode précédent", "previous episode")),
             ([L("Échap", "Esc")], L("revenir en arrière", "go back")), (["Ctrl", ","], L("réglages", "settings")), (["F1"], L("aide", "help")),
         ];

@@ -176,7 +176,10 @@ public sealed partial class PlayerPage : UserControl
         var miniButton = Ui.IconButton("mini", L("Mini-lecteur · I", "Mini player · I"), () => SetMini(true), "player", 22);
         // « Image dans l’image », as on Windows: the video in its own window, above the others (PlayerPage.Pip.cs).
         var pipButton = Ui.IconButton("pip", L("Image dans l’image : la vidéo dans sa propre fenêtre, au-dessus des autres", "Picture in picture: the video in its own window, above the others"), () => _ = EnterPipAsync(), "player", 22, L("Image dans l’image", "Picture in picture"));
-        var right = Ui.Row(6, _episodesButton, _more, _tracks, miniButton, pipButton, fullscreen);
+        // The keyboard help (PlayerPage.KeysHelp), left of the episodes as on Windows; not in couch mode.
+        var keysButton = Ui.IconButton("keyboard", PlayerKeyboard.ButtonTip, ToggleKeysHelp, "player", 22, L("Raccourcis clavier", "Keyboard shortcuts"));
+        keysButton.IsVisible = !_shell.InCouchMode;
+        var right = Ui.Row(6, keysButton, _episodesButton, _more, _tracks, miniButton, pipButton, fullscreen);
         var transport = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(-8, 2, -8, 0), Height = 44 };
         left.VerticalAlignment = right.VerticalAlignment = VerticalAlignment.Center;
         transport.Children.Add(left); Grid.SetColumn(right, 2); transport.Children.Add(right);
@@ -790,7 +793,8 @@ public sealed partial class PlayerPage : UserControl
 
     private void ShowControls()
     {
-        if (FailureShown) return;
+        // The keyboard help stands for the controls while it shows.
+        if (FailureShown || KeysShown) return;
         SetControls(true);
         _hide.Stop();
         _hide.Interval = TimeSpan.FromMilliseconds(_session.Paused ? 4000 : 2600);
@@ -806,7 +810,7 @@ public sealed partial class PlayerPage : UserControl
         _controlsShown = shown;
         _top.Opacity = _bottom.Opacity = shown ? 1 : 0;
         _top.IsHitTestVisible = _bottom.IsHitTestVisible = shown;
-        Cursor = shown ? Cursor.Default : new Cursor(StandardCursorType.None);
+        Cursor = shown || KeysShown ? Cursor.Default : new Cursor(StandardCursorType.None);
         UpdateSkip(); ShowGroup(); LiftSubtitlesOverBar();
     }
     /// <summary>The engine whose subtitles <see cref="_barLift"/> moved, and its own sub-margin-y, put back when the bar goes.</summary>

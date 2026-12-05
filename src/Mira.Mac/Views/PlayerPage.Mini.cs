@@ -84,6 +84,7 @@ public sealed partial class PlayerPage
         if (mini == _mini || _stopped && mini) return;
         if (mini && _shell.WindowState == WindowState.FullScreen && !_shell.InCouchMode) ToggleFullscreen();
         foreach (var button in new[] { _tracks, _more, _episodesButton }) (button.Flyout as Avalonia.Controls.Flyout)?.Hide();
+        if (mini && _keysHelp is not null) _keysHelp.IsVisible = false;
         _mini = mini; _miniDragging = _miniTucked = false; _miniPress = null; Transitions = null; RenderTransform = null;
         _chrome.IsVisible = _skipHost.IsVisible = !mini;
         _miniChrome.IsVisible = _miniProgress.IsVisible = mini;

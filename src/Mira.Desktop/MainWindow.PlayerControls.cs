@@ -112,7 +112,8 @@ public partial class MainWindow
         _lastPlayerInteraction = DateTimeOffset.UtcNow;
         if (!OpenPlayerSurface() || !PlayerInFront) return;
         PlayerSurface.Cursor = Cursors.Arrow;
-        if (_controlsVisible) return;
+        // The keyboard help stands for the controls while it shows.
+        if (_controlsVisible || KeysHelpOpen) return;
         _controlsVisible = true;
         SetPlayerPanels(true, 160);
     }
@@ -121,7 +122,7 @@ public partial class MainWindow
         if (!_controlsVisible) return;
         _controlsVisible = false;
         SetPlayerPanels(false, 240);
-        if (!_miniPlayer) PlayerSurface.Cursor = Cursors.None;
+        if (!_miniPlayer && !KeysHelpOpen) PlayerSurface.Cursor = Cursors.None;
     }
     private bool PlayerInFront => IsActive || _args.Contains("--player-check");
     /// <summary>
@@ -187,6 +188,7 @@ public partial class MainWindow
         // Opened again later, the surface starts as nothing shows it now: controls hidden.
         if (_controlsVisible) { _controlsVisible = false; SetPlayerPanels(false, 0); }
         PlayerOverlayLayer.IsOpen = TransportLayer.IsOpen = PlayerOptionsPopup.IsOpen = false; HidePlayState();
+        if (_keysHelp is not null) _keysHelp.Visibility = Visibility.Collapsed;
         _volumeHide.Stop(); SetVolumeReveal(false);
         PlayerSurface.Cursor = Cursors.Arrow;
     }
@@ -262,6 +264,9 @@ public partial class MainWindow
     private void Player_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Handled || !_playing || PlayerOptionsPopup.IsOpen || FromTorLinkTerminal(e)) return;
+        // The keyboard help (MainWindow.PlayerKeys): « ? » opens and closes it, Esc closes it; the other keys go on working.
+        if (KeysHelpOpen && e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None) { CloseKeysHelp(); e.Handled = true; return; }
+        if (IsHelpKey(e) && !_miniPlayer && !IsTyping(e)) { if (!e.IsRepeat) ToggleKeysHelp(); e.Handled = true; return; }
         // Shift + ← / →: a longer jump (one minute). Ctrl and Alt keep their meaning (Ctrl + 1 to 5 are the rail's pages).
         if (Keyboard.Modifiers == ModifierKeys.Shift && e.Key is Key.Left or Key.Right && !IsTyping(e)) { SeekRelative(e.Key == Key.Left ? -LongJump : LongJump); ShowPlayerControls(); e.Handled = true; return; }
         // Ctrl+S: the picture kept (MainWindow.PlayerCapture), not in the mini-player.
@@ -377,6 +382,10 @@ public partial class MainWindow
             case "mira-fullscreen": ToggleFullscreen(); break;
             // In couch mode, as on a TV: back stops the film.
             case "mira-back" or "mira-backspace" when InCouchMode && !_miniPlayer: _ = LeavePlayerAsync(); break;
+            case "mira-back" when KeysHelpOpen: CloseKeysHelp(); break;
+            case "mira-keys" when !_miniPlayer: ToggleKeysHelp(); break;
+            case "mira-capture" when !_miniPlayer: _ = CapturePictureAsync(); break;
+            case "mira-frame-back" or "mira-frame-forward" when _loaded && !_miniPlayer: StepFrame(message == "mira-frame-forward"); ShowPlayerControls(); break;
             case "mira-back": if (_fullscreen) ToggleFullscreen(); else if (!_miniPlayer) SetMiniPlayerSmoothly(true); break;
             case "mira-mini": SetMiniPlayerSmoothly(!_miniPlayer); break;
             case "mira-pause": Pause_Click(this, new()); break;
@@ -504,6 +513,9 @@ public partial class MainWindow
         PlayerTransport.Height = PlayerTransportSlot.Height = mini ? 36 : 44; PlayerTransportSlot.Margin = new Thickness(-8, mini ? 0 : 2, -8, 0);
         Grid.SetColumnSpan(PlayerLeftGroup, mini ? 3 : 1); PlayerLeftGroup.HorizontalAlignment = mini ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         foreach (var control in new FrameworkElement[] { PlayerBackButton, PlayerVolumeGroup, PlayerRightGroup }) control.Visibility = mini ? Visibility.Collapsed : Visibility.Visible;
+        // No keyboard help in the mini-player, nor in couch mode (a gamepad, a TV).
+        PlayerKeysButton.Visibility = InCouchMode ? Visibility.Collapsed : Visibility.Visible;
+        if (mini && _keysHelp is not null) _keysHelp.Visibility = Visibility.Collapsed;
         NextButton.Visibility = PreviousButton.Visibility = PlayerEpisodesButton.Visibility = !mini && !_demo && _session.Item?.Type == "Episode" ? Visibility.Visible : Visibility.Collapsed;
         PauseButton.Width = PauseButton.Height = mini ? 34 : 40; Motion.SetRadius(PauseButton, new CornerRadius(mini ? 17 : 20));
         PauseIcon.Width = PauseIcon.Height = mini ? 19 : 24;
