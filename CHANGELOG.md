@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- **“Sync automatically” on videos with a subtitle file beside them**: with a `.srt` next to the video (one kept on Jellyfin, for example), the extension asked ffmpeg for the wrong stream and answered “Jellyfin couldn’t read this video’s sound”: Jellyfin numbers the files beside a video before the video’s own tracks, ffmpeg doesn’t. The extension now counts them out, for “Sync automatically” and for the alignment of automatic subtitles. Checked on Jellyfin 12.1 with a `.fr.srt` beside a film; never tried on the Dell’s real episode.
 ## 0.9.20 — 2026-12-05
 
 - **Subtitles synced in one tap (Windows, Mac, iPhone)**: subtitles a bit early or late had to be fixed by hand with “Delay”. Under it, “Sync automatically” now listens to a few minutes of the film around where you are, on your own Jellyfin server through Mira’s extension (another text track of the file when there is one, else its sound), and moves the lines onto the voices, stretching them too when they were made for another frame rate. The result shows over the picture with “Undo”; the file itself is never changed. Nothing leaves your server. Needs the extension of this version. Checked on a real Jellyfin 12.1 with test media; never tried on a real film, PC, Mac or iPhone.
