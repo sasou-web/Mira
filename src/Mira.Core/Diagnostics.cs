@@ -84,7 +84,7 @@ public static partial class DiagnosticReport
     /// that app's own (settings, engine, built-in Tailscale), a null value written « - »; <paramref name="names"/> are words
     /// that name the person and never leave (the Jellyfin account, this computer's user and name), written « [name] ».
     /// </summary>
-    public static string Build(string app, string? server, string? jellyfin, IEnumerable<(string Name, string? Value)> facts, IReadOnlyList<PlaybackTrace> playbacks, IReadOnlyList<string> errors, DateTimeOffset now, IEnumerable<string?> names, IReadOnlyList<string>? group = null)
+    public static string Build(string app, string? server, string? jellyfin, IEnumerable<(string Name, string? Value)> facts, IReadOnlyList<PlaybackTrace> playbacks, IReadOnlyList<string> errors, DateTimeOffset now, IEnumerable<string?> names, IReadOnlyList<string>? group = null, IReadOnlyList<string>? player = null)
     {
         var text = new StringBuilder();
         void Line(string name, string? value) => text.Append(name).Append(": ").Append(string.IsNullOrWhiteSpace(value) ? "-" : value.Trim()).Append('\n');
@@ -102,6 +102,12 @@ public static partial class DiagnosticReport
         text.Append("\nLast playbacks (this run of Mira)\n");
         if (playbacks.Count == 0) text.Append("  none\n");
         foreach (var trace in playbacks) text.Append("  ").Append(trace.Line).Append('\n');
+        // Why mpv gave up on a file, only when it did (PlayerJournal).
+        if (player is { Count: > 0 })
+        {
+            text.Append("\nPlayer failures (this run of Mira)\n");
+            foreach (var line in player) text.Append("  ").Append(line).Append('\n');
+        }
         // Only once this run of Mira was in a group: a report about something else stays as short as before.
         if (group is { Count: > 0 })
         {

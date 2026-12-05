@@ -110,6 +110,6 @@ public sealed partial class MainWindow
             ("Mac", MacHardware.Model()),
         ];
         return DiagnosticReport.Build("Mira for Mac", client?.Connection.Server, jellyfin, facts, RecentPlaybacks.All,
-            DiagnosticReport.ReadErrors(Profile.DirectoryPath), now, [client?.Connection.UserName, .. DiagnosticReport.ComputerNames()], GroupJournal.All);
+            DiagnosticReport.ReadErrors(Profile.DirectoryPath), now, [client?.Connection.UserName, .. DiagnosticReport.ComputerNames()], GroupJournal.All, PlayerJournal.All);
     }
 }

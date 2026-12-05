@@ -20,9 +20,13 @@ public abstract unsafe class MpvClient : IDisposable
     private readonly delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int> _commandAsync;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, void> _free, _destroy;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, double, IntPtr> _wait;
+    private readonly delegate* unmanaged[Cdecl]<int, IntPtr> _errorString;
+    /// <summary>mpv's last warnings and errors (MPV_EVENT_LOG_MESSAGE), told with a failure (<see cref="PlayerJournal"/>).</summary>
+    private readonly Queue<string> _said = new();
     [StructLayout(LayoutKind.Sequential)] private struct MpvEvent { public int Id; public int Error; public ulong Reply; public IntPtr Data; }
     [StructLayout(LayoutKind.Sequential)] private struct EndFile { public int Reason; public int Error; }
     [StructLayout(LayoutKind.Sequential)] private struct ClientMessage { public int Count; public IntPtr Args; }
+    [StructLayout(LayoutKind.Sequential)] private struct LogMessage { public IntPtr Prefix; public IntPtr Level; public IntPtr Text; public int LogLevel; }
     /// <summary>The volume from 0 to 200, and where the part above 100 stands (see <see cref="SetLevel"/>).</summary>
     private double _level;
     private Boost _boost;
@@ -67,6 +71,10 @@ public abstract unsafe class MpvClient : IDisposable
             _destroy = (delegate* unmanaged[Cdecl]<IntPtr, void>)Export("mpv_terminate_destroy");
             _wait = (delegate* unmanaged[Cdecl]<IntPtr, double, IntPtr>)Export("mpv_wait_event");
             _handle = create(); if (_handle == IntPtr.Zero) throw new IOException(L("mpv n’a pas pu démarrer.", "mpv couldn’t start."));
+            // Its warnings and errors, kept to say why a file failed (« Export a report »); an mpv without them says less.
+            if (NativeLibrary.TryGetExport(_library, "mpv_error_string", out var errorString)) _errorString = (delegate* unmanaged[Cdecl]<int, IntPtr>)errorString;
+            if (NativeLibrary.TryGetExport(_library, "mpv_request_log_messages", out var requestLog))
+                using (var level = new Utf8("warn")) ((delegate* unmanaged[Cdecl]<IntPtr, IntPtr, int>)requestLog)(_handle, level);
             Option("config", "no"); Option("terminal", "no"); Option("osc", "no"); Option("idle", "yes");
             Option("keep-open", "no"); Option("input-default-bindings", "no");
             // https://: the server's certificate checked before anything is sent, the token first (mpv checks nothing by
@@ -338,8 +346,20 @@ public abstract unsafe class MpvClient : IDisposable
             {
                 var end = Marshal.PtrToStructure<EndFile>(ev.Data); _open = false;
                 var (ended, failed) = Ending(end.Reason, end.Error, SoundlessEndIsEnd);
-                if (failed) Error?.Invoke(PlaybackFailure);
+                if (failed)
+                {
+                    PlayerJournal.Add(DateTimeOffset.Now, PlayerJournal.Failure(end.Error, _errorString == null ? null : Marshal.PtrToStringUTF8(_errorString(end.Error)), _said));
+                    Error?.Invoke(PlaybackFailure);
+                }
+                _said.Clear();
                 Ended?.Invoke(ended);
+            }
+            // MPV_EVENT_LOG_MESSAGE: « [ffmpeg] tcp: Connection timed out », the newest few kept.
+            else if (ev.Id == 2 && ev.Data != IntPtr.Zero)
+            {
+                var log = Marshal.PtrToStructure<LogMessage>(ev.Data);
+                _said.Enqueue($"[{Marshal.PtrToStringUTF8(log.Prefix)}] {Marshal.PtrToStringUTF8(log.Text)?.TrimEnd()}");
+                while (_said.Count > PlayerJournal.Said) _said.Dequeue();
             }
             else if (ev.Id == 16 && ev.Data != IntPtr.Zero)
             {
