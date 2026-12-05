@@ -1091,8 +1091,16 @@ final class MiraUITests: XCTestCase {
         // In Shows' grid: Home's Continue watching names Arcane too.
         let series = app.descendants(matching: .any)["library.grid"].buttons.matching(NSPredicate(format: "label BEGINSWITH 'Arcane'")).firstMatch
         XCTAssertTrue(series.waitForExistence(timeout: 15), "No card for Arcane")
+        // Further down the grid than the first screen, or under the tab bar: brought up before it is touched.
+        settle()
+        for _ in 0..<6 where !series.isHittable || series.frame.maxY > app.frame.maxY - 160 { app.swipeUp(velocity: .slow) }
         tapCard(app, series)
-        XCTAssertTrue(app.descendants(matching: .any)["title.name"].waitForExistence(timeout: 10), "Arcane's page did not open")
+        if !app.descendants(matching: .any)["title.name"].waitForExistence(timeout: 10) {
+            capture("iphone-series-open-failed")
+            print("MIRA-SHOWS-CARD \(series.debugDescription.prefix(600))")
+            if series.exists && series.isHittable { series.tap() }
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["title.name"].waitForExistence(timeout: 10), "Arcane's page did not open: \(series.frame) in \(app.frame), hittable \(series.isHittable)")
         let third = app.buttons["episode.play.3"]
         // Slow swipes: since a title page goes on with its collection, studio and similar rows, a fast one could carry
         // the episodes past the screen between two looks; one swipe back down if it did.
