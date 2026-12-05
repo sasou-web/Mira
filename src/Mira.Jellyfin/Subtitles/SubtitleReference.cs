@@ -22,24 +22,35 @@ public sealed class SubtitleReference(string ffmpeg)
     /// <summary>What the reference was made from: « track » or « audio ».</summary>
     public string? Kind { get; private set; }
 
-    /// <summary>A text subtitle track of the file that says when people speak: a full one (not forced), the first.</summary>
-    public static MediaStream? Track(IEnumerable<MediaStream> streams) =>
-        streams.FirstOrDefault(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal && !s.IsForced && TextCodecs.Contains(s.Codec ?? ""));
+    /// <summary>
+    /// A text subtitle track of the file that says when people speak: a full one (not forced), the first; never
+    /// <paramref name="besides"/> (the track being aligned, asked from the player).
+    /// </summary>
+    public static MediaStream? Track(IEnumerable<MediaStream> streams, int? besides = null) =>
+        streams.FirstOrDefault(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal && !s.IsForced && s.Index != besides && TextCodecs.Contains(s.Codec ?? ""));
 
-    /// <summary>The speech of the video, one value per frame, or null when neither a track nor the audio could be read.</summary>
-    public async Task<float[]?> ReadAsync(string videoPath, IReadOnlyList<MediaStream> streams, TimeSpan duration, CancellationToken ct)
+    /// <summary>
+    /// The speech of the video, one value per frame, or null when neither a track nor the audio could be read: the
+    /// whole video, or the stretch of <paramref name="duration"/> from <paramref name="start"/> (« Sync automatically »
+    /// of the player: a few minutes around where it is, quick to read; <see cref="SubtitleAlign.Align"/> with that start).
+    /// </summary>
+    public async Task<float[]?> ReadAsync(string videoPath, IReadOnlyList<MediaStream> streams, TimeSpan duration, CancellationToken ct, TimeSpan start = default, int? besides = null)
     {
         var frames = SubtitleAlign.Frames(duration);
-        if (Track(streams) is { } track)
+        string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        // A stretch: ffmpeg seeks there first. Text keeps the file's own times (-copyts: it starts at the cue before),
+        // the audio starts right there.
+        string[] stretch = start > TimeSpan.Zero ? ["-ss", Seconds(start), "-t", Seconds(duration)] : [];
+        if (Track(streams, besides) is { } track)
         {
-            var text = await TextAsync(["-i", videoPath, "-map", $"0:{track.Index}", "-f", "srt", "pipe:1"], ct).ConfigureAwait(false);
+            var text = await TextAsync([.. stretch, .. start > TimeSpan.Zero ? new[] { "-copyts" } : [], "-i", videoPath, "-map", $"0:{track.Index}", "-f", "srt", "pipe:1"], ct).ConfigureAwait(false);
             var cues = text is null ? [] : SubtitleText.Parse(text);
-            if (cues.Count >= 20) { Kind = "track"; return SubtitleAlign.Lines(cues, frames); }
+            if (cues.Count >= (start > TimeSpan.Zero ? 10 : 20)) { Kind = "track"; return SubtitleAlign.Lines(cues, frames, start: start); }
         }
         var audio = streams.Where(s => s.Type == MediaStreamType.Audio).OrderByDescending(s => s.IsDefault).FirstOrDefault();
         if (audio is null) return null;
         var detector = new SpeechDetector();
-        var ok = await RunAsync(["-i", videoPath, "-map", $"0:{audio.Index}", "-vn", "-ac", "1", "-ar", SpeechDetector.Rate.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        var ok = await RunAsync([.. stretch, "-i", videoPath, "-map", $"0:{audio.Index}", "-vn", "-ac", "1", "-ar", SpeechDetector.Rate.ToString(System.Globalization.CultureInfo.InvariantCulture),
             "-af", "highpass=f=200,lowpass=f=3000", "-f", "s16le", "pipe:1"], async output =>
         {
             var buffer = new byte[1 << 16];

@@ -106,6 +106,8 @@ public static class IconPaths
         ["laptop"] = "M6 5H18Q19.5 5 19.5 6.5V15.5H4.5V6.5Q4.5 5 6 5Z M2.5 15.5H21.5Q21.5 19 18.5 19H5.5Q2.5 19 2.5 15.5Z",
         ["download"] = "M12 3.5V14.5 M7.5 10.5L12 15L16.5 10.5 M4 16V17Q4 20.5 7.5 20.5H16.5Q20 20.5 20 17V16",
         ["sparkle"] = "M12 3Q12.9 10.2 20 12Q12.9 13.8 12 21Q11.1 13.8 4 12Q11.1 10.2 12 3Z M19 3V6M17.5 4.5H20.5",
+        // « Sync automatically » of the subtitles: a sound wave, five bars.
+        ["wave"] = "M4 10V14M8 6.5V17.5M12 9V15M16 4.5V19.5M20 10V14",
         // Discover: a compass, its needle pointing up and to the right.
         ["compass"] = "M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12 M15.6 8.4L13.7 13.7L8.4 15.6L10.3 10.3Z",
         ["globe"] = "M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12 M3.5 12H20.5 M12 3Q8 7 8 12Q8 17 12 21 M12 3Q16 7 16 12Q16 17 12 21",

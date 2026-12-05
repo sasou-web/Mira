@@ -55,7 +55,7 @@ public sealed partial class PlayerPage
         {
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(40, 132, 40, 0),
             Padding = new Thickness(16, 9), CornerRadius = new CornerRadius(18), Background = Ui.Brush("#E0161616"), BorderBrush = Ui.Brush("#30FFFFFF"), BorderThickness = new Thickness(1),
-            IsHitTestVisible = false, IsVisible = false, Child = _statusText,
+            IsHitTestVisible = false, IsVisible = false, Child = Ui.Row(12, _statusText, _statusAction),
             Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(200) }]
         };
     }
@@ -64,6 +64,8 @@ public sealed partial class PlayerPage
     {
         _statusHide?.Stop();
         if (_status is null) return;
+        // Any line but « Sync automatically »'s: no button, and clicks go through it.
+        _statusRun = null; _statusAction.IsVisible = false; _status.IsHitTestVisible = false;
         if (text is null) { _status.IsVisible = false; return; }
         _statusText.Text = text; _status.IsVisible = true;
         if (seconds <= 0) return;
@@ -287,7 +289,7 @@ public sealed partial class PlayerPage
             var index = ConvertedTracks.Index(track);
             audio.Children.Add(Entry(track.Label, track.Details, index == stream.Audio, () => _ = ChooseConvertedAsync(audio: index)));
         }
-        AddNightSound(audio); AddAudioDevices(audio);
+        AddNightSound(audio); audio.Children.Add(AudioDelayLine()); AddAudioDevices(audio);
         var subtitles = TrackColumn(L("Sous-titres", "Subtitles"));
         subtitles.Children.Add(Entry(L("Désactivés", "Off"), null, shown is null && !converted.ShowsOther(sid), () => _ = ChooseConvertedAsync(text: -1)));
         foreach (var track in converted.Subtitles)

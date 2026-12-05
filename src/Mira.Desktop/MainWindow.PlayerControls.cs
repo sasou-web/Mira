@@ -618,7 +618,8 @@ public partial class MainWindow
     private void BuildTrackMenu()
     {
         if (_mpv is null) return;
-        AudioTrackList.Children.Clear(); SubtitleTrackList.Children.Clear(); BuildAudioDeviceChoices(); ShowNightSound(); ShowSubtitleLook(); _ = ShowKeepSubtitleAsync();
+        AudioTrackList.Children.Clear(); SubtitleTrackList.Children.Clear(); BuildAudioDeviceChoices(); ShowNightSound(); ShowSubtitleLook(); _ = ShowKeepSubtitleAsync(); _ = ShowSubtitleSyncAsync();
+        SubtitleDelayReset.Content = DelayLabel(_mpv.Number("sub-delay")); AudioDelayReset.Content = DelayLabel(_mpv.Number("audio-delay"));
         if (_converted is { } converted) { BuildConvertedTrackMenu(converted); _ = ShowSubtitleSearchAsync(); return; }
         var tracks = _mpv.Tracks(); var audio = _mpv.Get("aid") ?? ""; var subtitle = _mpv.Get("sid") ?? "no";
         foreach (var track in tracks.Where(t => t.Type == "audio"))
@@ -666,7 +667,6 @@ public partial class MainWindow
     {
         if (_mpv is null) return;
         BuildQualityChoices(); BuildSleepChoices(); ShowGroupSection();
-        SubtitleDelayReset.Content = DelayLabel(_mpv.Number("sub-delay")); AudioDelayReset.Content = DelayLabel(_mpv.Number("audio-delay"));
         // Short names ("H.264", "AAC"): mpv's long codec descriptions wrap over several lines.
         var width = _mpv.Number("width"); var height = _mpv.Number("height");
         var video = string.Join(" · ", new[] { PlayerText.Codec(_mpv.Get("video-format")), width > 0 && height > 0 ? $"{width:0} × {height:0}" : null, _mpv.Get("video-params/pixelformat") is { Length: > 0 } format && format.Contains("10") ? L("10 bits", "10-bit") : null }.Where(x => x is not null));
@@ -810,6 +810,8 @@ public partial class MainWindow
     {
         var delta = double.Parse(((Button)sender).Tag.ToString()!, CultureInfo.InvariantCulture);
         var value = delta == 0 ? 0 : Math.Round((_mpv?.Number("sub-delay") ?? 0) + delta, 1);
+        // Back to 0: the speed « Sync automatically » may have set goes back to the file's own too.
+        if (delta == 0) _mpv?.Set("sub-speed", "1");
         _mpv?.Set("sub-delay", value.ToString(CultureInfo.InvariantCulture)); SubtitleDelayReset.Content = DelayLabel(value);
         ShowPlayerControls();
     }

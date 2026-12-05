@@ -193,7 +193,7 @@ public partial class MainWindow
     /// <summary>A line under the spinner, why the video waits; null hides it, and <paramref name="seconds"/> after that long.</summary>
     private void ShowPlayerStatus(string? text, double seconds = 0)
     {
-        _statusHide?.Stop();
+        _statusHide?.Stop(); ClearStatusAction();
         if (text is null) { PlayerStatus.Visibility = Visibility.Collapsed; return; }
         PlayerStatusText.Text = text;
         if (PlayerStatus.Visibility != Visibility.Visible) Motion.Reveal(PlayerStatus, 200, 6);
