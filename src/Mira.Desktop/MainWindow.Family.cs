@@ -551,5 +551,6 @@ public partial class MainWindow
         return button;
     }
 
+    /// <summary>Also as Mira goes behind another app: a popup is drawn above every window, Mira's or not.</summary>
     private void CloseFamilyMenu() { if (_familyMenu is { IsOpen: true } menu) menu.IsOpen = false; }
 }

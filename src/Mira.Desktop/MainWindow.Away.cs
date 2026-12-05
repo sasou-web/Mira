@@ -166,12 +166,22 @@ public partial class MainWindow
         return true;
     }
 
+    /// <summary>How long the profile menu waits to learn whether the account administers Jellyfin.</summary>
+    private static readonly TimeSpan AdminWait = TimeSpan.FromMilliseconds(800);
+
     private async Task ShowProfileMenuAsync()
     {
-        // Who may see the family and friends: known once, kept for the session.
+        // Who may see the family and friends: known once, kept for the session. Waited for a moment only: with Jellyfin
+        // silent (away from home, Tailscale off), the menu opens at once, as for an account that is not an administrator,
+        // never after the request runs out of time (Daft, 2026-12-05).
         if (_client is { } client)
-            try { await IsAdministratorAsync(client); }
-            catch (Exception ex) when (IsExpected(ex)) { }
+        {
+            var asked = IsAdministratorAsync(client);
+            if (await Task.WhenAny(asked, Task.Delay(AdminWait)) == asked)
+                try { await asked; }
+                catch (Exception ex) when (IsExpected(ex)) { }
+            else _ = asked.ContinueWith(x => _ = x.Exception, TaskScheduler.Default);
+        }
         if (_familyMenu is { IsOpen: true }) return;
         ShowEssentialsAccount();
         var admin = Administers;
