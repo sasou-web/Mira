@@ -179,8 +179,8 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
         if (mira is null) { Queue.Done(wait.ItemId, wait.Language); return Outcome.Quick; }
 
         var ranked = await _provider.RankAsync(video, sources, two, settings.Preferences, false, ct).ConfigureAwait(false);
-        var ffmpeg = _encoder.EncoderPath;
-        var syncing = settings.Sync && !string.IsNullOrEmpty(ffmpeg) && File.Exists(ffmpeg) && video.Path is { Length: > 0 } && File.Exists(video.Path);
+        var ffmpeg = FfmpegPath.Resolve(_encoder.EncoderPath);
+        var syncing = settings.Sync && ffmpeg is not null && video.Path is { Length: > 0 } && File.Exists(video.Path);
         var chosen = SubtitleMatch.Automatic(ranked, syncAvailable: syncing);
         var name = MiraSubtitleProvider.Title(video);
 
@@ -190,7 +190,7 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
         if (syncing && chosen.Any(x => x.Verdict != MatchVerdict.Sure))
         {
             using var watch = WhileNobodyWatches(ct);
-            var reader = new SubtitleReference(ffmpeg);
+            var reader = new SubtitleReference(ffmpeg!);
             try { reference = await reader.ReadAsync(video.Path!, _provider.Streams(video.Id), TimeSpan.FromTicks(video.RunTimeTicks.Value), watch.Token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
             if (watch.IsCancellationRequested && !ct.IsCancellationRequested) return Outcome.Stop;

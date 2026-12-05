@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **“Sync automatically” on a Jellyfin that only knows ffmpeg by its name (extension)**: when Jellyfin is started without a path to ffmpeg (as on a Windows install whose settings never named one), the extension looked for a file called “ffmpeg” in Jellyfin’s folder, found none, and answered “Jellyfin couldn’t read this video’s sound” at once, on every video; automatic subtitles were never aligned either. It now finds ffmpeg where Jellyfin itself starts it: beside Jellyfin, then in the PATH. Seen on the Dell’s Jellyfin 12.4 with Attack on Titan; checked by the Core tests, not yet on the Dell.
+
 ## 0.9.21 — 2026-12-05
 
 - **“Off, asleep or without Internet” when Jellyfin’s PC goes off (Windows, Mac, Built-in Tailscale)**: when the PC went off during a connection Mira kept open, the notice said “The Jellyfin server can’t be reached right now” and stayed so. A connection cut towards a device Tailscale sees offline is now said as that PC being off.

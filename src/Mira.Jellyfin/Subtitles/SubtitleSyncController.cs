@@ -59,8 +59,7 @@ public sealed class SubtitleSyncController : ControllerBase
         // As Jellyfin would answer this account: a title it cannot see is one that does not exist.
         if (!await VisibleAsync(itemId, cancellationToken).ConfigureAwait(false) || _library.GetItemById(itemId) is not Video { Path: { Length: > 0 } path } video
             || video.RunTimeTicks is not > 0 || !System.IO.File.Exists(path)) return NotFound();
-        var ffmpeg = _encoder.EncoderPath;
-        if (string.IsNullOrEmpty(ffmpeg) || !System.IO.File.Exists(ffmpeg)) return Answer(SyncAnswer.Not("no-reference"));
+        if (FfmpegPath.Resolve(_encoder.EncoderPath) is not { } ffmpeg) return Answer(SyncAnswer.Not("no-reference"));
 
         var (start, length) = Window(TimeSpan.FromSeconds(body.At), TimeSpan.FromTicks(video.RunTimeTicks.Value));
         await One.WaitAsync(cancellationToken).ConfigureAwait(false);

@@ -27,6 +27,21 @@ internal static class SubtitleTests
     public static async Task RunAsync(TestRun run)
     {
         var Test = run.Test;
+        await Test("Synchroniser : l'ffmpeg de Jellyfin trouvé même quand Jellyfin ne connaît que son nom (« ffmpeg », sans --ffmpeg ni EncoderAppPath)", () =>
+        {
+            var server = Path.Combine(Path.GetTempPath(), "jellyfin-server"); var bin = Path.Combine(Path.GetTempPath(), "bin"); var other = Path.Combine(Path.GetTempPath(), "other");
+            var path = string.Join(Path.PathSeparator, other, "\"" + bin + "\"", "");
+            string? Find(string? configured, bool windows, params string[] present) => FfmpegPath.Resolve(configured, server, other, path, windows, x => present.Contains(x));
+            // The Dell's Jellyfin 12.4 on Windows: « ffmpeg » beside Jellyfin.exe, File.Exists("ffmpeg") false.
+            Assert(Find("ffmpeg", true, Path.Combine(server, "ffmpeg.exe")) == Path.Combine(server, "ffmpeg.exe"), "Bare name beside Jellyfin, .exe added");
+            Assert(Find("ffmpeg", true, Path.Combine(bin, "ffmpeg.exe")) == Path.Combine(bin, "ffmpeg.exe"), "Bare name in the PATH (quoted folder)");
+            Assert(Find("ffmpeg", false, Path.Combine(bin, "ffmpeg")) == Path.Combine(bin, "ffmpeg") && Find("ffmpeg", false, Path.Combine(server, "ffmpeg")) is null, "Linux: the PATH only, no .exe");
+            Assert(Find("ffmpeg", true) is null && Find("", true) is null && Find(null, true) is null, "None anywhere: null");
+            var full = Path.Combine(bin, "jellyfin-ffmpeg");
+            Assert(Find(full, false, full) == full && Find(full, false) is null, "A full path taken as it is");
+            Assert(Find(Path.Combine("tools", "ffmpeg"), false, Path.Combine(other, "tools", "ffmpeg")) == Path.Combine(other, "tools", "ffmpeg"), "A relative path from the current folder");
+            return Task.CompletedTask;
+        });
         await Test("Sous-titres : un fichier dans l'ancien encodage de sa langue lu dans celui-ci (russe, polonais, turc, arabe, japonais, coréen, chinois…)", () =>
         {
             // Each line as Windows wrote it for its language, as old files still come from the sources: read as Windows-1252
