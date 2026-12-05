@@ -158,6 +158,12 @@ struct EpisodeList: View {
         }
         .onChange(of: chipFrames) { placePill() }
         .onChange(of: ready) { _ = chooseSeason() }
+        // Chosen again here, with the page as it is now: the tasks above keep the copy of this view they started with,
+        // whose `ready` and `next` are those of before the page was read. Seasons answered after the page (a real
+        // Jellyfin, since the series' page asks its item and next episode together) were then never chosen: no
+        // episodes at all (README's gallery, 2026-12-05).
+        .onChange(of: seasonsLoaded) { _ = chooseSeason() }
+        .onChange(of: tvdb.count) { _ = chooseSeason() }
         // A title stopped or marked: the season shown is read again in place (same episodes, same rows).
         .onChange(of: app.playback) { Task { await loadEpisodes() } }
         // The episode to watch next, known after the seasons: its season comes first.

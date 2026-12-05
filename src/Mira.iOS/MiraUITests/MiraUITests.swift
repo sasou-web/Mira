@@ -283,6 +283,24 @@ final class MiraUITests: XCTestCase {
         capture("14b-reglages-bas")
     }
 
+    /// A series' seasons answered after its page (as a real Jellyfin may, the page asking its item and next episode
+    /// together): the season of the next episode is still chosen, its episodes listed (none at all before 2026-12-05).
+    @MainActor
+    func testSeriesSeasonsLate() throws {
+        let app = launch(language: "en", locale: "en_US")
+        signIn(app, password: "mira")
+        XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Home never showed Continue watching")
+        dismissSavePassword(app)
+        mock("/Mock/LateSeasons?ms=3000")
+        app.buttons["tab.shows"].tap()
+        let series = app.buttons["Pioneer One, 2010"].firstMatch
+        XCTAssertTrue(series.waitForExistence(timeout: 15), "No card for Pioneer One")
+        tapCard(app, series)
+        let first = app.buttons["episode.play.1"]
+        for _ in 0..<4 where !first.waitForExistence(timeout: 4) { app.swipeUp() }
+        XCTAssertTrue(first.exists, "Seasons answered after the page: no episodes")
+    }
+
     /// « Keep on this iPhone »: a film kept as its file (Tears of Steel), another as Jellyfin's conversion (Cosmos
     /// Laundromat, an MKV for the stand-in: its HLS segments put end to end), a third in two files (Elephants Dream);
     /// then Jellyfin away, « On this iPhone » plays the copy, and the third's two files one after the other; Jellyfin
