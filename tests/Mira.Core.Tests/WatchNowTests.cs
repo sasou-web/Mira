@@ -139,11 +139,13 @@ internal static class WatchNowTests
             // The agent reports: half the file arrived.
             var pieces = LivePieces.Of([2, 2, 0, 0], 4 * Mb, 0, 16 * Mb);
             var state = new LiveState(id!, LivePhase.Loading, 40, 20, 9 * Mb, 42, 16 * Mb, 8 * Mb, "Arcane.S02E04.1080p", "1080p", 1, 2, null);
-            relay.LiveExchange("pc-1", new LiveAgentReport([new(state, "/data/Arcane.S02E04.1080p.mkv", 4 * Mb, 0, pieces.Bits())]));
+            // A whole path of the PC that runs Jellyfin (Windows on the runner of the Windows tests).
+            var whole = OperatingSystem.IsWindows() ? @"D:\data\Arcane.S02E04.1080p.mkv" : "/data/Arcane.S02E04.1080p.mkv";
+            relay.LiveExchange("pc-1", new LiveAgentReport([new(state, whole, 4 * Mb, 0, pieces.Bits())]));
             Assert(relay.LiveFile(id!, me, false) is { } file && file.Path.EndsWith(".mkv") && file.Pieces.Available(0) == 8 * Mb, "Served from its pieces");
             Assert(relay.LiveFile(id!, other, false) is null && relay.LiveFile(id!, other, true) is not null, "An administrator reads any");
             relay.LiveExchange("pc-1", new LiveAgentReport([new(state, "relative/path.mkv", 4 * Mb, 0, pieces.Bits())]));
-            Assert(relay.LiveFile(id!, me, false)!.Value.Path.StartsWith("/data/"), "A path that isn't whole is ignored");
+            Assert(relay.LiveFile(id!, me, false)!.Value.Path == whole, "A path that isn't whole is ignored");
             // Orders reach the agent once.
             Assert(relay.LiveOrder(id!, me, false, "next") == true && relay.LiveOrder(id!, me, false, "rm -rf") == false && relay.LiveOrder(id!, other, false, "stop") is null, "Orders");
             Assert(relay.LiveExchange("pc-1", new LiveAgentReport([])).Controls is [{ Action: "next" }], "Order handed");
