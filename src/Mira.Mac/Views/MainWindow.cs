@@ -549,7 +549,10 @@ public sealed partial class MainWindow : Window
         if (admin is null || admin == true && extension is null) _rightsAsked = DateTimeOffset.MinValue;
         if (!ReferenceEquals(session, Session)) return;
         var button = _railButtons["downloads"];
+        var was = button.IsVisible;
         button.IsVisible = Mira.Core.TorLink.RemoteDownloads.Offered(thisPc: false, admin, extension, button.IsVisible);
+        // A film's page open meanwhile: its « ⋮ » offers « Chercher une meilleure version » with the rail, or no longer.
+        if (was != button.IsVisible && Current is DetailPage page) page.ShowTogether();
     }
     /// <summary>The account's rights and the extension read again now (the self-check, after changing what its Jellyfin answers).</summary>
     public Task AskRightsAsync() => Session is { } session ? OfferDownloadsAsync(session) : Task.CompletedTask;
