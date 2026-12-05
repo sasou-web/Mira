@@ -7,7 +7,8 @@ param(
     [string]$User = 'mira',
     [string]$Password = 'mira-check',
     [string]$Testnet,
-    [string]$Extension
+    [string]$Extension,
+    [int]$TogetherMinutes = 0
 )
 # Mira for Windows against a real Jellyfin (Mira.exe --server-check, see docs/TESTS.md), run by ci.yml on the Windows
 # runner: $Jellyfin is a published Jellyfin (the folder of jellyfin.dll, run by dotnet), $Media the test media of
@@ -18,7 +19,8 @@ param(
 # (Mira.exe --tailnet-check, run twice on a profile of its own): Mira's own node on a Tailscale network of this PC only,
 # whose « Jellyfin PC » exposes the same Jellyfin. With -Extension (Mira.Jellyfin.dll of src/Mira.Jellyfin), the
 # extension is put in that Jellyfin, and the check ends as the guest of a party of it (MIRA_CHECK_PARTY). ffmpeg, Node.js and 7-Zip on the PATH. Windows PowerShell 5.1 and
-# PowerShell 7. Then « Watch together » with two Mira (Mira.exe --together-check, then --together-member started by it).
+# PowerShell 7. Then « Watch together » with two Mira (Mira.exe --together-check, then --together-member started by it);
+# with -TogetherMinutes, once more as an evening of that many minutes (MIRA_CHECK_TOGETHER_MINUTES).
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Work = [IO.Path]::GetFullPath($Work); $Output = [IO.Path]::GetFullPath($Output); $Media = [IO.Path]::GetFullPath($Media); $Jellyfin = [IO.Path]::GetFullPath($Jellyfin)
@@ -133,6 +135,15 @@ try {
             -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v 1M -c:a aac -b:a 96k (Join-Path $light 'Ensemble Film (2025).mkv')
         if ($LASTEXITCODE -ne 0) { throw "ffmpeg could not make « Ensemble Film » ($LASTEXITCODE)" }
     }
+    # The evening's film: 32 minutes, two audio tracks (one changed during the evening), as light.
+    $evening = Join-Path $Media 'Films/Ensemble Soiree (2025)'
+    if ($TogetherMinutes -gt 0 -and -not (Test-Path -LiteralPath $evening)) {
+        New-Item -ItemType Directory -Force -Path $evening | Out-Null
+        & $ffmpeg -loglevel error -y -f lavfi -i 'testsrc2=size=640x360:rate=24:duration=1920' -f lavfi -i 'sine=frequency=620:sample_rate=48000:duration=1920' -f lavfi -i 'sine=frequency=880:sample_rate=48000:duration=1920' `
+            -map 0:v -map 1:a -map 2:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v 600k -c:a aac -b:a 64k -metadata:s:a:0 language=eng -metadata:s:a:1 language=fra `
+            (Join-Path $evening 'Ensemble Soiree (2025).mkv')
+        if ($LASTEXITCODE -ne 0) { throw "ffmpeg could not make « Ensemble Soiree » ($LASTEXITCODE)" }
+    }
     $authorization = 'MediaBrowser Client="Mira together check", Device="CI", DeviceId="mira-together-check", Version="1.0"'
     $login = Invoke-RestMethod -Method Post -Uri "$server/Users/AuthenticateByName" -Headers @{ Authorization = $authorization } -ContentType 'application/json' -Body (@{ Username = $User; Pw = $Password } | ConvertTo-Json)
     $admin = @{ Authorization = "$authorization, Token=`"$($login.AccessToken)`"" }
@@ -146,6 +157,15 @@ try {
     foreach ($path in $hostProfile, $memberProfile) { & (Join-Path $PSScriptRoot 'mpv-engine.ps1') -Work $Work -ProfileFolder $path }
     $env:MIRA_CHECK_MEMBER_PROFILE = $memberProfile; $env:MIRA_CHECK_MEMBER_USER = $memberUser; $env:MIRA_CHECK_MEMBER_PASSWORD = $memberPassword
     Invoke-MiraCheck 'together check' @('--data', "`"$hostProfile`"", '--together-check', "`"$togetherOutput`"") (Join-Path $togetherOutput 'result.txt') 15
+    if ($TogetherMinutes -gt 0) {
+        # The same two Mira, signed in already, for an evening: what loops shows only after a while.
+        $eveningOutput = Join-Path $Output 'together-evening'
+        if (Test-Path -LiteralPath $eveningOutput) { Remove-Item -LiteralPath $eveningOutput -Recurse -Force }
+        New-Item -ItemType Directory -Force -Path $eveningOutput | Out-Null
+        $env:MIRA_CHECK_TOGETHER_MINUTES = "$TogetherMinutes"
+        try { Invoke-MiraCheck 'evening together' @('--data', "`"$hostProfile`"", '--together-check', "`"$eveningOutput`"") (Join-Path $eveningOutput 'result.txt') ($TogetherMinutes + 12) }
+        finally { Remove-Item Env:MIRA_CHECK_TOGETHER_MINUTES -ErrorAction SilentlyContinue }
+    }
 
     if ($Testnet) {
         # The test tailnet: its coordination server, relay and STUN on 127.0.0.1:18090, its « Jellyfin PC » exposing this
