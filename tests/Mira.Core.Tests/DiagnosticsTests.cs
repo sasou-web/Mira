@@ -72,6 +72,26 @@ internal static class DiagnosticsTests
             return Task.CompletedTask;
         });
 
+        await Test("Rapport de diagnostic : pourquoi mpv a abandonné un fichier, ses derniers messages, sans adresse", () =>
+        {
+            PlayerJournal.Clear();
+            var at = new DateTimeOffset(2026, 12, 5, 13, 14, 0, TimeSpan.Zero);
+            var said = Enumerable.Range(0, 8).Select(i => $"[ffmpeg] old {i}").Append("[stream] Failed to open http://100.114.247.13:8096/Videos/0123456789abcdef0123456789abcdef/stream?static=true\n").Append("[ffmpeg] tcp: Connection timed out\r\n");
+            var line = PlayerJournal.Failure(-13, "loading failed", said);
+            Assert(line.StartsWith("mpv failed: loading failed (-13) · ", StringComparison.Ordinal) && line.EndsWith("[ffmpeg] tcp: Connection timed out", StringComparison.Ordinal), line);
+            Assert(!line.Contains("old 3", StringComparison.Ordinal) && line.Contains("old 4", StringComparison.Ordinal), "The newest " + PlayerJournal.Said + " only: " + line);
+            Assert(PlayerJournal.Failure(-13, null, []) == "mpv failed: error (-13) · mpv said nothing", "Nothing said");
+            PlayerJournal.Add(at, line);
+            var report = DiagnosticReport.Build("Mira for Windows", null, null, [], [], [], at, [], null, PlayerJournal.All);
+            Assert(report.Contains("Player failures (this run of Mira)", StringComparison.Ordinal) && report.Contains("tcp: Connection timed out", StringComparison.Ordinal), report);
+            foreach (var part in new[] { "100.114", "0123456789abcdef" }) Assert(!report.Contains(part, StringComparison.Ordinal), "Leaked: " + part);
+            Assert(!DiagnosticReport.Build("Mira for Windows", null, null, [], [], [], at, []).Contains("Player failures", StringComparison.Ordinal), "No failure, no section");
+            for (var i = 0; i < PlayerJournal.Kept + 3; i++) PlayerJournal.Add(at, "failure " + i);
+            Assert(PlayerJournal.All.Count == PlayerJournal.Kept, "The newest failures kept");
+            PlayerJournal.Clear();
+            return Task.CompletedTask;
+        });
+
         await Test("Rapport de diagnostic : le journal du groupe « Regarder ensemble », sans nom ni titre, seulement s'il y a eu un groupe", () =>
         {
             GroupJournal.Clear();
