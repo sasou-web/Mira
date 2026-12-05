@@ -1,4 +1,5 @@
 {
+  "0.9.22": { "film": "arcane", "shot": "windows-film", "news": ["Sync automatically finds ffmpeg", "Automatic subtitles aligned again"] },
   "0.9.21": { "film": "coco", "shot": "windows-player", "news": ["Subtitles synced on the right track", "Together, the same picture", "Mira’s own player on Windows"] },
   "0.9.20": { "film": "suzume", "shot": "windows-film", "news": ["Discover the films you don’t have", "Watch now, while it downloads", "Your drives under watch"] },
   "0.9.19": { "template": "announce", "film": "blade-runner-2049", "shot": "windows-home", "news": ["A Random button", "The chapter list in the player", "One look on Windows, Mac and iPhone"] },
