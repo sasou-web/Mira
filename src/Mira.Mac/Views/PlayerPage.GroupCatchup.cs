@@ -43,6 +43,7 @@ public sealed partial class PlayerPage
         var group = Together.GroupPosition(anchor.Position, anchor.Since, GroupNow);
         var plan = Together.CatchupPlan(mpv.Number("time-pos", _session.Position) - group, _catchupSpeed, _catchupStrikes, DateTime.UtcNow - _catchupJumped > TimeSpan.FromMinutes(1));
         _catchupStrikes = plan.Strikes;
+        if (plan.Jump || plan.Speed != _catchupSpeed) GroupJournal.Add(GroupJournal.Catchup(mpv.Number("time-pos", _session.Position) - group, plan));
         SetCatchupSpeed(plan.Speed);
         if (!plan.Jump) return;
         _catchupJumped = DateTime.UtcNow; _catchupNext = DateTime.UtcNow.AddSeconds(3);

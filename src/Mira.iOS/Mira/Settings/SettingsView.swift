@@ -289,9 +289,9 @@ struct SettingsView: View {
         ]
         return DiagnosticFile(name: Diagnostics.fileName(Date())) {
             let way = await Way.shared.current()?.kind.rawValue
-            let playbacks = await MainActor.run { Diagnostics.playbacks }
+            let (playbacks, group) = await MainActor.run { (Diagnostics.playbacks, Diagnostics.group) }
             return Diagnostics.build(version: version, server: server, jellyfin: jellyfin, facts: facts + [("Way to Jellyfin", way)], playbacks: playbacks,
-                                     freezes: FreezeWatch.lines(), now: Date(), names: names)
+                                     freezes: FreezeWatch.lines(), now: Date(), names: names, group: group)
         }
     }
 

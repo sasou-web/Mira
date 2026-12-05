@@ -10,7 +10,7 @@ internal static class DiagnosticsTests
     public static async Task RunAsync(TestRun run)
     {
         var Test = run.Test;
-        await Test("Rapport de diagnostic : rien de privé ne sort, réseau nommé par sa sorte (tests/fixtures/diagnostics.json)", () =>
+        await Test("Rapport de diagnostic : rien de privé ne sort, réseau nommé par sa sorte, lignes du groupe (tests/fixtures/diagnostics.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
             using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "diagnostics.json")));
@@ -18,6 +18,16 @@ internal static class DiagnosticsTests
             {
                 var found = DiagnosticReport.Redact(row[0].GetString()!);
                 Assert(found == row[1].GetString(), $"{row[0]} → {found}");
+            }
+            foreach (var row in fixture.RootElement.GetProperty("group").EnumerateArray())
+            {
+                static long? Ticks(JsonElement x) => x.ValueKind == JsonValueKind.Null ? null : x.GetInt64();
+                static bool? Flag(JsonElement x) => x.ValueKind == JsonValueKind.Null ? null : x.GetBoolean();
+                var found = row.TryGetProperty("sent", out var sent) ? GroupJournal.Sent(sent[0].GetString()!, Ticks(sent[1]), Flag(sent[2]))
+                    : row.TryGetProperty("heard", out var heard) ? GroupJournal.Heard(new Together.Plan(heard[0].GetString()!, heard[1].GetInt64(), heard[2].GetDouble()))
+                    : row.TryGetProperty("update", out var update) ? GroupJournal.Update(update[0].GetString(), update[1], update[2].ValueKind == JsonValueKind.Null ? null : update[2].GetInt32())
+                    : row.GetProperty("catchup") is var catchup ? GroupJournal.Catchup(catchup[0].GetDouble(), new Together.Catchup(catchup[1].GetDouble(), catchup[2].GetBoolean(), 0)) : null;
+                Assert(found == row.GetProperty("line").GetString(), $"{row} → {found}");
             }
             foreach (var row in fixture.RootElement.GetProperty("network").EnumerateArray())
             {
@@ -59,6 +69,34 @@ internal static class DiagnosticsTests
                 Assert(!report.Contains(part, StringComparison.Ordinal), "Leaked: " + part);
             Assert(DiagnosticReport.FileName(new DateTimeOffset(2026, 11, 6, 21, 5, 0, TimeSpan.Zero)) == "mira-report-20261106-2105.txt", "File name");
             RecentPlaybacks.Clear();
+            return Task.CompletedTask;
+        });
+
+        await Test("Rapport de diagnostic : le journal du groupe « Regarder ensemble », sans nom ni titre, seulement s'il y a eu un groupe", () =>
+        {
+            GroupJournal.Clear();
+            var at = new DateTimeOffset(2026, 12, 4, 21, 0, 0, TimeSpan.Zero);
+            using (var joined = JsonDocument.Parse("""{"GroupId":"5f2a9c1e8b7d4a3f6e0c9b8a7d6e5f4a","GroupName":"Groupe de ogsas","Participants":["ogsas","Sam"],"State":"Idle"}"""))
+                GroupJournal.Add(at, GroupJournal.Update("GroupJoined", joined.RootElement, 2));
+            using (var who = JsonDocument.Parse("\"Sam\"")) GroupJournal.Add(at, GroupJournal.Update("UserJoined", who.RootElement));
+            using (var state = JsonDocument.Parse("""{"State":"Waiting","Reason":"Buffer"}""")) GroupJournal.Add(at, GroupJournal.Update("StateUpdate", state.RootElement));
+            using (var queue = JsonDocument.Parse("""{"Playlist":[{"ItemId":"a1","PlaylistItemId":"p1"}],"PlayingItemIndex":0,"StartPositionTicks":1200000000,"Reason":"NewPlaylist"}"""))
+                GroupJournal.Add(at, GroupJournal.Update("PlayQueue", queue.RootElement));
+            GroupJournal.Add(at, GroupJournal.Sent("Buffering", 1200000000, false));
+            GroupJournal.Add(at, GroupJournal.Heard(new Together.Plan("play", 412, 120)));
+            GroupJournal.Add(at, GroupJournal.Catchup(0.4, new Together.Catchup(0.95, false, 0)));
+            GroupJournal.Add(at, GroupJournal.Catchup(-5, new Together.Catchup(1, true, 0)));
+            var lines = GroupJournal.All;
+            foreach (var part in new[] { "group GroupJoined, 2 in it", "group UserJoined: someone", "group StateUpdate Waiting (Buffer)", "group PlayQueue starts at 120.0 s (NewPlaylist)",
+                "sent Buffering at 120.0 s paused", "heard play at 120.0 s in 412 ms", "speed 0.95 (+0.40 s off)", "jumped to the group (-5.00 s off)" })
+                Assert(lines.Any(x => x.EndsWith(part, StringComparison.Ordinal)), "Missing: " + part + "\n" + string.Join("\n", lines));
+            var report = DiagnosticReport.Build("Mira for Windows", null, null, [], [], [], at, ["ogsas"], lines);
+            Assert(report.Contains("Watch together (this run of Mira", StringComparison.Ordinal) && report.Contains("heard play at 120.0 s in 412 ms", StringComparison.Ordinal), report);
+            foreach (var part in new[] { "Sam", "ogsas", "Groupe de", "5f2a9c1e" }) Assert(!report.Contains(part, StringComparison.Ordinal), "Leaked: " + part);
+            Assert(!DiagnosticReport.Build("Mira for Windows", null, null, [], [], [], at, [], []).Contains("Watch together", StringComparison.Ordinal), "No group, no section");
+            for (var i = 0; i < GroupJournal.Kept + 5; i++) GroupJournal.Add(at, "line " + i);
+            Assert(GroupJournal.All.Count == GroupJournal.Kept && GroupJournal.All[^1].EndsWith("line " + (GroupJournal.Kept + 4), StringComparison.Ordinal), "The newest lines kept");
+            GroupJournal.Clear();
             return Task.CompletedTask;
         });
 

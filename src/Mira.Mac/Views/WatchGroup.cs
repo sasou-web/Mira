@@ -63,6 +63,7 @@ public sealed class WatchGroup
         if (type == "SyncPlayCommand") { if (_shell.Player is { } player && PlaysFor(player)) player.GroupCommand(data); return; }
         var body = data.TryGetProperty("Data", out var d) ? d : default;
         var kind = data.TryGetProperty("Type", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+        GroupJournal.Add(GroupJournal.Update(kind, body, kind == "GroupJoined" && Together.ParseGroup(body) is { } joining ? joining.Participants.Count : null));
         switch (kind)
         {
             case "GroupJoined":
@@ -146,6 +147,7 @@ public sealed class WatchGroup
     public void Gone(string? notice = null)
     {
         var was = Group is not null;
+        if (was) GroupJournal.Add("out of the group");
         Group = null; Queue = null; Offset = 0; _away = false; _session = null; _listening = false; _made = false; _rejoined = false;
         _clock.Stop(); _joined?.TrySetResult(); _joined = null;
         if (was) Changed?.Invoke();
@@ -176,7 +178,9 @@ public sealed class WatchGroup
         async Task SendAfterAsync(Task previous)
         {
             await previous;
-            try { await session.Client.SyncSendAsync(what, body(), ct); }
+            var json = body();
+            GroupJournal.Add(GroupJournal.Sent(what, json?["PositionTicks"]?.GetValue<long>(), json?["IsPlaying"]?.GetValue<bool>()));
+            try { await session.Client.SyncSendAsync(what, json, ct); }
             catch (Exception ex) when (Errors.Expected(ex)) { }
         }
     }

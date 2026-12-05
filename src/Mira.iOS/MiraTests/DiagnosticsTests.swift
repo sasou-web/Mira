@@ -28,6 +28,38 @@ struct DiagnosticsTests {
         }
     }
 
+    @Test("Les lignes du groupe « Regarder ensemble », comme sur Windows et Mac")
+    func groupLines() throws {
+        let rows = try #require(try fixture()["group"] as? [[String: Any]])
+        for row in rows {
+            let found: String?
+            if let sent = row["sent"] as? [Any] {
+                found = Diagnostics.sent(sent[0] as! String, positionTicks: (sent[1] as? NSNumber)?.int64Value, playing: sent[2] as? Bool)
+            } else if let heard = row["heard"] as? [Any] {
+                let action = try #require(SyncPlan.Action(rawValue: heard[0] as! String))
+                found = Diagnostics.heard(SyncPlan(action: action, wait: (heard[1] as! NSNumber).doubleValue / 1000, position: (heard[2] as! NSNumber).doubleValue))
+            } else if let update = row["update"] as? [Any] {
+                found = Diagnostics.update(update[0] as? String, update[1], people: (update[2] as? NSNumber)?.intValue)
+            } else if let catchup = row["catchup"] as? [Any] {
+                found = Diagnostics.catchup(drift: (catchup[0] as! NSNumber).doubleValue, SyncRules.Catchup(speed: (catchup[1] as! NSNumber).doubleValue, jump: catchup[2] as! Bool, strikes: 0))
+            } else { found = nil }
+            #expect(found == row["line"] as? String, "\(row)")
+        }
+    }
+
+    @Test("Le journal du groupe : dans le rapport seulement après un groupe, sans nom")
+    @MainActor func groupReport() {
+        Diagnostics.clearJournal()
+        for index in 0..<(Diagnostics.groupKept + 5) { Diagnostics.journal("line \(index)") }
+        #expect(Diagnostics.group.count == Diagnostics.groupKept)
+        #expect(Diagnostics.group.last?.hasSuffix("line \(Diagnostics.groupKept + 4)") == true)
+        let text = Diagnostics.build(version: "0.9.20", server: nil, jellyfin: nil, facts: [], playbacks: [], now: Date(), names: ["Sam"],
+                                     group: ["21:00:00.000 group UserJoined: someone", "21:00:01.000 sent Pause"])
+        #expect(text.contains("Watch together (this run of Mira") && text.contains("sent Pause"))
+        #expect(!Diagnostics.build(version: "0.9.20", server: nil, jellyfin: nil, facts: [], playbacks: [], now: Date(), names: []).contains("Watch together"))
+        Diagnostics.clearJournal()
+    }
+
     @Test("Le rapport ne nomme ni le compte ni le serveur")
     func report() {
         let text = Diagnostics.build(version: "0.9.5", server: "http://100.88.12.34:8096", jellyfin: "12.1.0",

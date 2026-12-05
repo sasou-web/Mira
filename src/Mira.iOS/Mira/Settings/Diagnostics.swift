@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// Settings → « Share a report »: a text file the person sends by hand (Messages, Discord, mail) when something goes
 /// wrong; Mira never sends it. As DiagnosticReport of Mira for Windows and Mac: versions, the kind of network Jellyfin is
-/// reached by (never its address), this app's facts and its last playbacks, in English, every line through `redact`
+/// reached by (never its address), this app's facts, its last playbacks and its « Watch together » journal, in English, every line through `redact`
 /// (cases shared in tests/fixtures/diagnostics.json).
 enum Diagnostics {
     /// The last playbacks of this run of Mira, ten at most, never a title nor a path.
@@ -25,6 +25,59 @@ enum Diagnostics {
         playbacks.append(parts.filter { !$0.isEmpty }.joined(separator: " · "))
         if playbacks.count > kept { playbacks.removeFirst(playbacks.count - kept) }
     }
+
+    /// « Watch together »: what this run of Mira said to its group and heard from it, the last `groupKept` lines, in
+    /// memory only (as GroupJournal of Core, cases in tests/fixtures/diagnostics.json). A loop (pause, play, pause…), a
+    /// device that holds the others or a seek nobody asked for read in its times. Never a name, a title nor an id.
+    @MainActor private(set) static var group: [String] = []
+    static let groupKept = 200
+
+    @MainActor static func journal(_ what: String, at date: Date = Date()) {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "HH:mm:ss.SSS"
+        group.append("\(format.string(from: date)) \(what)")
+        if group.count > groupKept { group.removeFirst(group.count - groupKept) }
+    }
+
+    @MainActor static func clearJournal() { group = [] }
+
+    /// A request sent to the group (Pause, Seek, Ready…), with where and whether it plays when it says so.
+    static func sent(_ what: String, positionTicks: Int64? = nil, playing: Bool? = nil) -> String {
+        var line = "sent \(what)"
+        if let positionTicks { line += " at " + seconds(Double(positionTicks) / 10_000_000) }
+        if let playing { line += playing ? " playing" : " paused" }
+        return line
+    }
+
+    /// A command of the group as this iPhone reads it (SyncRules.commandPlan; its wait in seconds, said in milliseconds).
+    static func heard(_ plan: SyncPlan) -> String {
+        let wait = Int((plan.wait * 1000).rounded())
+        return "heard \(plan.action.rawValue) at \(seconds(plan.position))" + (wait > 0 ? " in \(wait) ms" : "")
+    }
+
+    /// A SyncPlayGroupUpdate: its kind, and what may be said of it; never a name nor an id.
+    static func update(_ kind: String?, _ data: Any?, people: Int? = nil) -> String {
+        var line = "group \(kind ?? "?")"
+        let fields = data as? [String: Any]
+        if kind == "StateUpdate", let state = fields?["State"] as? String {
+            line += " \(state)" + ((fields?["Reason"] as? String).map { " (\($0))" } ?? "")
+        } else if kind == "PlayQueue", let fields, let entry = SyncRules.queueItem(fields) {
+            line += " starts at " + seconds(Double(entry.startTicks) / 10_000_000) + ((fields["Reason"] as? String).map { " (\($0))" } ?? "")
+        } else if kind == "UserJoined" || kind == "UserLeft" {
+            line += ": someone"
+        }
+        if let people { line += ", \(people) in it" }
+        return line
+    }
+
+    /// Kept up with the group: the speed asked, or a jump, and how far off it was.
+    static func catchup(drift: Double, _ plan: SyncRules.Catchup) -> String {
+        let off = String(format: "%+.2f s off", drift)
+        return plan.jump ? "jumped to the group (\(off))" : String(format: "speed %.2f (%@)", plan.speed, off)
+    }
+
+    private static func seconds(_ value: Double) -> String { String(format: "%.1f s", value) }
 
     static func fileName(_ now: Date) -> String {
         let format = DateFormatter()
@@ -80,7 +133,7 @@ enum Diagnostics {
 
     /// The report. `names` are words that name the person (the Jellyfin account, this iPhone's name), written « [name] ».
     static func build(version: String, server: String?, jellyfin: String?, facts: [(String, String?)], playbacks: [String], freezes: [String] = [], now: Date,
-                      names: [String?]) -> String {
+                      names: [String?], group: [String] = []) -> String {
         var text = "Mira for iPhone \(version) · diagnostic report\n"
         text += "Written by Mira on this device and sent by nobody but you. No password, token, address, file name nor account name.\n\n"
         func line(_ name: String, _ value: String?) {
@@ -96,6 +149,11 @@ enum Diagnostics {
         text += "\nLast playbacks (this run of Mira)\n"
         if playbacks.isEmpty { text += "  none\n" }
         for playback in playbacks { text += "  \(playback)\n" }
+        // Only once this run of Mira was in a group: a report about something else stays as short as before.
+        if !group.isEmpty {
+            text += "\nWatch together (this run of Mira, newest \(groupKept) lines)\n"
+            for line in group { text += "  \(line)\n" }
+        }
         // When Mira stopped answering (FreezeWatch), across its runs.
         text += "\nFreezes\n"
         if freezes.isEmpty { text += "  none\n" }

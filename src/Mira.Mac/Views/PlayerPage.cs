@@ -1380,6 +1380,7 @@ public sealed partial class PlayerPage : UserControl
         if (_mpv is null || Group.Queue is not { } queue) return;
         if (!data.TryGetProperty("PlaylistItemId", out var id) || id.ValueKind != JsonValueKind.String || id.GetString() != queue.PlaylistItemId) return;
         if (Together.CommandPlan(data, Group.Offset, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) is not { } plan) return;
+        GroupJournal.Add(GroupJournal.Heard(plan));
         _groupPlaySoon.Stop();
         switch (plan.Action)
         {

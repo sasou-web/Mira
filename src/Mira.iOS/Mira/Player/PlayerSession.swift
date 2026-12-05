@@ -1197,6 +1197,7 @@ final class PlayerSession: NSObject {
         let plan = SyncRules.catchup(drift: groupPosition - group, speed: catchupSpeed, strikes: catchupStrikes,
                                      canJump: Date().timeIntervalSince(catchupJumped) > 60)
         catchupStrikes = plan.strikes
+        if plan.jump || plan.speed != catchupSpeed { Diagnostics.journal(Diagnostics.catchup(drift: groupPosition - group, plan)) }
         setCatchupSpeed(plan.speed)
         guard plan.jump else { return }
         catchupJumped = Date()
