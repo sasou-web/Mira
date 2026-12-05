@@ -867,7 +867,7 @@ public sealed partial class PlayerPage : UserControl
             foreach (var track in tracks.Where(x => x.Type == type))
                 list.Children.Add(Entry(track.Label, track.Details, selected == track.Id, () => ChooseTrack(type == "audio" ? "aid" : "sid", track.Id)));
             if (type == "sub") AddSubtitleActions(list);
-            else { AddNightSound(list); AddAudioDevices(list); }
+            else { AddNightSound(list); list.Children.Add(AudioDelayLine()); AddAudioDevices(list); }
             return list;
         }
         return Ui.Row(8, Column("Audio", "audio", current.Audio, false), Column(L("Sous-titres", "Subtitles"), "sub", current.Sub, true));
@@ -879,14 +879,30 @@ public sealed partial class PlayerPage : UserControl
         list.Children.Add(MenuHeading(title));
         return list;
     }
-    /// <summary>Under the subtitles, after a line: « Load a file… », « Keep on Jellyfin » and « Search for subtitles… ».</summary>
+    /// <summary>
+    /// Under the subtitles, after a line: « Load a file… », « Keep on Jellyfin » and « Search for subtitles… »; after another,
+    /// their size, colour and delay (as on Windows).
+    /// </summary>
     private void AddSubtitleActions(StackPanel list)
     {
         list.Children.Add(MenuRule());
         list.Children.Add(MenuAction("plus", L("Charger un fichier…", "Load a file…"), () => _ = LoadSubtitleAsync()));
         if (_canKeepSubtitles) { var on = _shell.Settings.KeepLoadedSubtitles; list.Children.Add(Switch(JellyfinSubtitles.KeepName, JellyfinSubtitles.KeepDetails(on), on, () => { ChooseKeepSubtitles(!on); RefreshMenus(); })); }
         AddSubtitleSearch(list);
-        list.Children.Add(MenuRule()); list.Children.AddRange(SubtitleLookLines());
+        list.Children.Add(MenuRule()); list.Children.AddRange(SubtitleLookLines()); list.Children.Add(SubtitleDelayLine());
+    }
+    /// <summary>« Décalage » of the subtitles, 0.5 s at a time, for this title only (mpv's sub-delay).</summary>
+    private DockPanel SubtitleDelayLine()
+    {
+        Button? value = null;
+        value = Chip(PlayerText.Delay(_mpv?.Number("sub-delay", 0) ?? 0), L("Réinitialiser le décalage des sous-titres", "Reset the subtitle delay"), false, () => Shift(0));
+        void Shift(double change)
+        {
+            if (_mpv is null) return;
+            var shifted = change == 0 ? 0 : Math.Round(_mpv.Number("sub-delay", 0) + change, 1);
+            _mpv.Set("sub-delay", shifted.ToString(CultureInfo.InvariantCulture)); value!.Content = PlayerText.Delay(shifted);
+        }
+        return DelayLine(L("Décalage", "Delay"), value, Shift, 0.5, L("Sous-titres 0,5 s plus tôt", "Subtitles 0.5 s earlier"), L("Sous-titres 0,5 s plus tard", "Subtitles 0.5 s later"));
     }
     /// <summary>A track chosen in the menu, kept for the next episodes of this series (<see cref="SeriesTracks"/>).</summary>
     private void ChooseTrack(string property, string id)
@@ -897,11 +913,11 @@ public sealed partial class PlayerPage : UserControl
     }
     /// <summary>
     /// « ⋮ », laid out as Mira for Windows': one column of 348 px, quality and sleep timer as sliders of choices, the
-    /// group, the subtitle and audio delays between two lines, then the information in two columns.
+    /// group, Discord's status between two lines, then the information in two columns. The delays are in the audio and
+    /// subtitles menu, under their column.
     /// </summary>
     private Control MoreMenu()
     {
-        var delay = _mpv?.Number("sub-delay", 0) ?? 0;
         var menu = new StackPanel { Width = 348 };
         // A copy kept on this Mac plays its own file: no quality to choose.
         if (_stream is { } stream && _playingCopy is null)
@@ -956,23 +972,12 @@ public sealed partial class PlayerPage : UserControl
             line.Children.Add(people);
             menu.Children.Add(line);
         }
-        Button? value = null;
-        value = Chip(PlayerText.Delay(delay), L("Remettre à zéro", "Reset"), false, () => Shift(0));
-        void Shift(double change)
-        {
-            if (_mpv is null) return;
-            var shifted = change == 0 ? 0 : Math.Round(_mpv.Number("sub-delay", 0) + change, 1);
-            _mpv.Set("sub-delay", shifted.ToString(CultureInfo.InvariantCulture)); value!.Content = PlayerText.Delay(shifted);
-        }
-        var delays = new StackPanel();
-        delays.Children.Add(DelayLine(L("Décalage des sous-titres", "Subtitle delay"), value, Shift, 0.5, L("Sous-titres 0,5 s plus tôt", "Subtitles 0.5 s earlier"), L("Sous-titres 0,5 s plus tard", "Subtitles 0.5 s later")));
-        delays.Children.Add(AudioDelayLine());
-        if (DiscordLine() is { } discord) delays.Children.Add(discord);
-        menu.Children.Add(new Border { BorderBrush = Ui.Rule, BorderThickness = new Thickness(0, 1), Margin = new Thickness(0, 14, 0, 6), Padding = new Thickness(0, 8), Child = delays });
+        if (DiscordLine() is { } discord) menu.Children.Add(new Border { BorderBrush = Ui.Rule, BorderThickness = new Thickness(0, 1), Margin = new Thickness(0, 14, 0, 6), Padding = new Thickness(0, 8), Child = discord });
         // Last, as on Windows: what is playing and how.
         if (PlaybackInfo() is { } info)
         {
-            menu.Children.Add(MenuHeading(L("Informations", "Info"))); menu.Children.Add(info);
+            var heading = MenuHeading(L("Informations", "Info")); heading.Margin = new Thickness(12, 16, 12, 8);
+            menu.Children.Add(heading); menu.Children.Add(info);
             if (GreyRepairLine() is { } grey) menu.Children.Add(grey);
         }
         return menu;
@@ -1044,7 +1049,7 @@ public sealed partial class PlayerPage : UserControl
     private DockPanel AudioDelayLine()
     {
         var value = Chip(PlayerText.Delay(_shell.AudioDelay), L("Réinitialiser le décalage de l’audio", "Reset the audio delay"), false, () => ShiftAudio(0));
-        return DelayLine(L("Décalage de l’audio", "Audio delay"), value, ShiftAudio, 0.1, L("Son 0,1 s plus tôt", "Sound 0.1 s earlier"), L("Son 0,1 s plus tard (casque Bluetooth)", "Sound 0.1 s later (Bluetooth headphones)"));
+        return DelayLine(L("Décalage", "Delay"), value, ShiftAudio, 0.1, L("Son 0,1 s plus tôt", "Sound 0.1 s earlier"), L("Son 0,1 s plus tard (casque Bluetooth)", "Sound 0.1 s later (Bluetooth headphones)"));
     }
     /// <summary>The audio delay moved by <paramref name="change"/> seconds, or back to 0 (also for the self-check).</summary>
     public void ShiftAudio(double change)

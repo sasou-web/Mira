@@ -287,7 +287,7 @@ public sealed partial class PlayerPage
             var index = ConvertedTracks.Index(track);
             audio.Children.Add(Entry(track.Label, track.Details, index == stream.Audio, () => _ = ChooseConvertedAsync(audio: index)));
         }
-        AddNightSound(audio); AddAudioDevices(audio);
+        AddNightSound(audio); audio.Children.Add(AudioDelayLine()); AddAudioDevices(audio);
         var subtitles = TrackColumn(L("Sous-titres", "Subtitles"));
         subtitles.Children.Add(Entry(L("Désactivés", "Off"), null, shown is null && !converted.ShowsOther(sid), () => _ = ChooseConvertedAsync(text: -1)));
         foreach (var track in converted.Subtitles)
