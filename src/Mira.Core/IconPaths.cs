@@ -102,6 +102,8 @@ public static class IconPaths
         ["sliders"] = "M3 7H7M11 7H21M3 17H13M17 17H21 M11 7A2 2 0 1 1 7 7A2 2 0 1 1 11 7 M17 17A2 2 0 1 1 13 17A2 2 0 1 1 17 17",
         ["rewind"] = "M4 8A8.5 8.5 0 1 1 3.5 14M3 3V8H8",
         ["forward"] = "M20 8A8.5 8.5 0 1 0 20.5 14M21 3V8H16",
+        // Catching up with the group: two chevrons (« Les prénoms », GroupChips).
+        ["fast"] = "M5 6L11 12L5 18M13 6L19 12L13 18",
         ["skip"] = "M5 5Q3 4 3 6V18Q3 20 5 19L15 13Q17 12 15 11Z M20 5V19",
         ["laptop"] = "M6 5H18Q19.5 5 19.5 6.5V15.5H4.5V6.5Q4.5 5 6 5Z M2.5 15.5H21.5Q21.5 19 18.5 19H5.5Q2.5 19 2.5 15.5Z",
         ["download"] = "M12 3.5V14.5 M7.5 10.5L12 15L16.5 10.5 M4 16V17Q4 20.5 7.5 20.5H16.5Q20 20.5 20 17V16",

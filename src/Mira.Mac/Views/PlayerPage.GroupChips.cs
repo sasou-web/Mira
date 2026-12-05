@@ -1,0 +1,107 @@
+using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Mira.Core;
+using Mira.Mac.Services;
+using Path = Avalonia.Controls.Shapes.Path;
+
+namespace Mira.Mac.Views;
+
+/// <summary>
+/// « Regarder ensemble » in the player, top right (<see cref="GroupChips"/>, « Les prénoms »), as on Windows: a chip per
+/// person of the group with the controls, the group's wait in sight without them, this Mac catching up, back with the
+/// group after a jump (3 s), the group gone (6 s). Never a message.
+/// </summary>
+public sealed partial class PlayerPage
+{
+    private StackPanel? _groupChips;
+    private string? _groupChipsKey;
+    private DateTimeOffset _groupBackUntil;
+    /// <summary>Set by the group when it let this Mac go without its leaving.</summary>
+    public DateTimeOffset GroupEndedUntil { get; set; }
+
+    private void ShowGroupChips()
+    {
+        if (_groupChips is null)
+        {
+            _groupChips = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 20 + _shell.TitleBarInset, 24, 0), Opacity = 0, IsVisible = false,
+                Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(200) }],
+            };
+            _root.Children.Add(_groupChips);
+        }
+        var now = DateTimeOffset.UtcNow;
+        var chips = _mini || FailureShown || _shell.Session is not { } session ? [] : GroupChips.For(Group.Active ? Group.Group : null, session.Connection.UserName,
+            !_loaded || _groupReadyPending || _groupStallSince is not null, _controlsShown, catchingUp: _catchupSpeed != 1, back: now < _groupBackUntil, ended: !Group.Active && now < GroupEndedUntil);
+        var key = string.Join("|", chips);
+        if (key != _groupChipsKey)
+        {
+            _groupChipsKey = key;
+            _groupChips.Children.Clear();
+            foreach (var chip in chips) _groupChips.Children.Add(ChipView(chip));
+        }
+        if (chips.Count > 0) _groupChips.IsVisible = true;
+        _groupChips.Opacity = chips.Count > 0 ? 1 : 0;
+    }
+
+    private static Control ChipView(GroupChips.Chip chip)
+    {
+        var pill = new Squircle
+        {
+            Height = 36, CornerRadius = new CornerRadius(18), Background = Ui.Brush("#E0161616"), BorderBrush = Ui.Brush("#30FFFFFF"), BorderThickness = new Thickness(1),
+            Padding = chip.Kind == GroupChips.Kind.More ? new Thickness(13, 0) : new Thickness(4, 0, 14, 0),
+        };
+        if (chip.Kind == GroupChips.Kind.More)
+        {
+            pill.Child = new TextBlock { Text = chip.Text, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextTertiary, VerticalAlignment = VerticalAlignment.Center };
+            ToolTip.SetTip(pill, chip.Names); AutomationProperties.SetName(pill, chip.Names ?? chip.Text);
+            return pill;
+        }
+        var avatar = new Grid { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center };
+        if (chip.Kind == GroupChips.Kind.Person)
+        {
+            avatar.Children.Add(new Ellipse { Fill = chip.Ring ? Ui.Raised2 : Ui.TrackPill });
+            avatar.Children.Add(new TextBlock { Text = chip.Letter, FontSize = 12, FontWeight = FontWeight.Bold, Foreground = chip.Ring ? Ui.Muted : Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            if (chip.Ring) avatar.Children.Add(Spinner(34, 2));
+        }
+        else if (chip.Kind == GroupChips.Kind.Loading) avatar.Children.Add(Spinner(16, 2));
+        else avatar.Children.Add(new Icon(chip.Kind == GroupChips.Kind.Ended ? "user" : "fast", 16) { Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        var row = Ui.Row(0, avatar, new TextBlock { Text = chip.Text, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, Margin = new Thickness(9, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        if (chip.Note is { } note) row.Children.Add(new TextBlock { Text = note, FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        row.VerticalAlignment = VerticalAlignment.Center;
+        pill.Child = row;
+        AutomationProperties.SetName(pill, chip.Note is null ? chip.Text : $"{chip.Text}, {chip.Note}");
+        return pill;
+    }
+
+    /// <summary>A turning arc on a faint circle; still when motion is reduced.</summary>
+    private static Control Spinner(double size, double thickness)
+    {
+        var radius = (size - thickness) / 2; var middle = size / 2;
+        var arc = new Path
+        {
+            Stroke = Brushes.White, StrokeThickness = thickness, StrokeLineCap = PenLineCap.Round, RenderTransform = new RotateTransform(), RenderTransformOrigin = RelativePoint.Center,
+            Data = Geometry.Parse(FormattableString.Invariant($"M {middle},{middle - radius} A {radius},{radius} 0 0 1 {middle + radius},{middle}")),
+        };
+        var grid = new Grid { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+        grid.Children.Add(new Ellipse { Stroke = Brushes.White, StrokeThickness = thickness, Opacity = .28 });
+        grid.Children.Add(arc);
+        if (!MacMotion.Reduced)
+            arc.AttachedToVisualTree += (_, _) => _ = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(900), IterationCount = IterationCount.Infinite,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Avalonia.Styling.Setter(RotateTransform.AngleProperty, 0d) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Avalonia.Styling.Setter(RotateTransform.AngleProperty, 360d) } },
+                }
+            }.RunAsync(arc);
+        return grid;
+    }
+}

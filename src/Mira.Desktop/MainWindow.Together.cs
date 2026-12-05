@@ -101,7 +101,11 @@ public partial class MainWindow
                 if (body.ValueKind == JsonValueKind.Object && body.TryGetProperty("State", out var state) && state.ValueKind == JsonValueKind.String)
                 { _group = _group with { State = state.GetString()! }; GroupChanged(); }
                 break;
-            case "GroupLeft": GroupGone(); break;
+            // Let go while this PC did not leave (a party's new link, the group closed): said in the player 6 s.
+            case "GroupLeft":
+                if (!_groupLeaving && _playing) _groupEndedUntil = DateTimeOffset.UtcNow + GroupChips.EndedFor;
+                GroupGone();
+                break;
             // Jellyfin let this PC go (its session ended): back in the group, or out of it when there is none to go back to.
             case "NotInGroup" or "GroupDoesNotExist":
                 if (_group is null) GroupGone(); else RecoverGroup(client);
@@ -158,18 +162,18 @@ public partial class MainWindow
         UpdateGroupPill();
     }
     /// <summary>
-    /// The player's pill, top center, as in Mira web (player/group-pill.js): « Ensemble · … » with the controls; a wait
-    /// or a pause for the group, and someone who came or went, in sight whatever they do. Loading here (opening, a seek
-    /// for the group, data awaited): Jellyfin's wait may be for this PC rather than for the others.
+    /// The player's pill, top center: someone who came or went, a pause for the group, a message from another device, in
+    /// sight whatever the controls do. Who is there and the group's wait are the chips', top right (<see cref="UpdateGroupChips"/>).
     /// </summary>
     private void UpdateGroupPill()
     {
-        var status = InGroup && _playing && !_miniPlayer ? Together.GroupStatus(_group!, _client!.Connection.UserName, !_loaded || _groupReadyPending || _groupStallSince is not null) : null;
+        UpdateGroupChips();
+        var paused = InGroup && _playing && !_miniPlayer && _group!.State == "Paused" ? Together.GroupStatus(_group, _client!.Connection.UserName).Text : null;
         // A message from another device (Jellyfin's remote control) goes in the same pill, in or out of a group.
-        var said = _playing && !_miniPlayer && DateTimeOffset.UtcNow < _remoteSaidUntil ? _remoteSaid : status is null ? null : DateTimeOffset.UtcNow < _groupMemberUntil ? _groupMember : null;
-        var text = said ?? status?.Text;
+        var said = _playing && !_miniPlayer && DateTimeOffset.UtcNow < _remoteSaidUntil ? _remoteSaid : InGroup && _playing && !_miniPlayer && DateTimeOffset.UtcNow < _groupMemberUntil ? _groupMember : null;
+        var text = said ?? paused;
         if (text is not null && GroupPillText.Text != text) GroupPillText.Text = text;
-        var show = text is not null && (said is not null || status!.Alert || _controlsVisible);
+        var show = text is not null;
         if (show == _groupPillShown) return;
         _groupPillShown = show;
         if (show) Motion.Reveal(GroupPill, Motion.Normal, 6); else _ = Motion.HideAsync(GroupPill, Motion.Quick);
@@ -519,8 +523,10 @@ public partial class MainWindow
         if (InParty) { await LeavePartyAsync(); return; }
         if (_client is { } client)
         {
+            _groupLeaving = true;
             try { await client.SyncLeaveAsync(_connectionLifetime.Token); }
             catch (Exception ex) when (IsExpected(ex)) { }
+            finally { _groupLeaving = false; }
         }
         GroupGone();
     }

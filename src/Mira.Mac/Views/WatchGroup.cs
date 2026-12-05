@@ -36,6 +36,7 @@ public sealed class WatchGroup
     private bool _listening;
     // In order: a Ready sent after its Buffering must arrive after it.
     private Task _sends = Task.CompletedTask;
+    private bool _leaving;
     /// <summary>The group was made on this Mac: made again if Jellyfin ends it (<see cref="Together.RejoinPlan"/>).</summary>
     private bool _made;
     /// <summary>Back in the group: Jellyfin sends its title again, and holds the others until this Mac is ready.</summary>
@@ -86,7 +87,11 @@ public sealed class WatchGroup
                 if (body.ValueKind == JsonValueKind.Object && body.TryGetProperty("State", out var state) && state.ValueKind == JsonValueKind.String)
                 { Group = Group with { State = state.GetString()! }; Changed?.Invoke(); }
                 break;
-            case "GroupLeft": Gone(); break;
+            // Let go while this Mac did not leave (a party's new link, the group closed): said in the player 6 s.
+            case "GroupLeft":
+                if (!_leaving && _shell.Player is { } player) player.GroupEndedUntil = DateTimeOffset.UtcNow + GroupChips.EndedFor;
+                Gone();
+                break;
             // Jellyfin let this Mac go (its session ended): back in the group, or out of it when there is none to go back to.
             case "NotInGroup" or "GroupDoesNotExist":
                 if (Group is null) Gone(); else Recover(session);
@@ -379,8 +384,10 @@ public sealed class WatchGroup
         if (_shell.InParty) { await _shell.LeavePartyAsync(); return; }
         if (_session is { } session && ReferenceEquals(session, _shell.Session))
         {
+            _leaving = true;
             try { await session.Client.SyncLeaveAsync(session.Lifetime); }
             catch (Exception ex) when (Errors.Expected(ex)) { }
+            finally { _leaving = false; }
         }
         Gone();
     }
