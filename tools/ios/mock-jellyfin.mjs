@@ -48,6 +48,8 @@ const reports = [];
 /** PlaybackInfo's asks: the title, the file named, the tracks asked. */
 const asks = [];
 let slow = 0, down = false, revoked = false, administrator = false, extension = false, discoverOn = false;
+// What the app asked of Discover (/Mira/discover…), with the answer given: read by testDiscover when the page is missing.
+const discoverLog = [];
 // POST /Mock/Pages?size=2: a library's grid in pages of that size, the next page after the first answering 503 once
 // (the grid's « Try again »); size=0 or /Mock/Up go back to Jellyfin's pages.
 let pageSize = 0, pageFails = 0;
@@ -314,7 +316,8 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && path === '/Mock/Pages') { pageSize = Math.max(0, Number(q.get('size') ?? 2)); pageFails = pageSize ? 1 : 0; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Admin') { administrator = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Extension') { extension = true; return send(res, 204, undefined); }
-  if (req.method === 'POST' && path === '/Mock/Discover') { discoverOn = true; return send(res, 204, undefined); }
+  if (req.method === 'POST' && path === '/Mock/Discover') { discoverOn = true; discoverLog.length = 0; return send(res, 204, undefined); }
+  if (path === '/Mock/DiscoverLog') return send(res, 200, discoverLog);
   if (req.method === 'POST' && path === '/Mock/Home') { homeOn = true; homeTries = 5; return send(res, 204, undefined); }
   if (path === '/Mock/HomeLog') return send(res, 200, homeLog);
   if (path === '/Mock/Mark' && req.method === 'POST') { marks.push({ name: q.get('name') ?? '', at: Date.now() }); return send(res, 204, undefined); }
@@ -331,8 +334,10 @@ const server = http.createServer(async (req, res) => {
   // its pictures drawn here, only for the account's token (as the extension serves them). Without /Mock/Discover,
   // Jellyfin's own 404, as on a server with an older extension.
   if (url.pathname === '/Mira/discover' || url.pathname.startsWith('/Mira/discover/')) {
+    const token = (req.headers.authorization ?? '').includes(`Token="${TOKEN}"`);
+    discoverLog.push(`${req.method} ${url.pathname}${url.search} ${!discoverOn ? 404 : token ? 200 : 401}`);
     if (!discoverOn) return send(res, 404, undefined);
-    if (!(req.headers.authorization ?? '').includes(`Token="${TOKEN}"`)) return send(res, 401, undefined);
+    if (!token) return send(res, 401, undefined);
     if (url.pathname === '/Mira/discover') return send(res, 200, { version: 1 });
     if (url.pathname === '/Mira/discover/image') {
       const picture = /^\/t\/p\/w(\d+)\/([A-Za-z0-9_-]+)\.(?:jpg|png)$/.exec(q.get('path') ?? '');

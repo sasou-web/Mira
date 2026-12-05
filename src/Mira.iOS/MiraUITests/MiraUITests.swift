@@ -394,8 +394,9 @@ final class MiraUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Home never showed Continue watching")
         dismissSavePassword(app)
         app.buttons["tab.movies"].tap()
-        let entry = app.buttons["discover.entry"]
-        XCTAssertTrue(entry.waitForExistence(timeout: 15), "Movies has no Discover line, with an extension that has it")
+        let entry = app.descendants(matching: .any)["discover.entry"]
+        let asked = { (try? String(contentsOf: URL(string: "http://\(Self.server)/Mock/DiscoverLog")!, encoding: .utf8)) ?? "nothing" }
+        XCTAssertTrue(entry.waitForExistence(timeout: 15), "Movies has no Discover line, with an extension that has it; the app asked: \(asked())")
         settle()
         capture("58-movies-discover")
 
@@ -404,14 +405,14 @@ final class MiraUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 20), "Discover showed no film at its top")
         XCTAssertEqual(name.label, "Charge")
         XCTAssertTrue(app.staticTexts["COMPLETE: BLENDER OPEN MOVIES"].exists, "The film at the top doesn't say which row it leads")
-        XCTAssertTrue(app.buttons["discover.card.9302"].waitForExistence(timeout: 10), "The rest of the saga isn't offered")
-        XCTAssertFalse(app.buttons["discover.card.45745"].exists, "A film the library has is offered")
-        XCTAssertFalse(app.buttons["discover.get"].exists, "Get offered to an account that may not download")
+        XCTAssertTrue(app.descendants(matching: .any)["discover.card.9302"].waitForExistence(timeout: 10), "The rest of the saga isn't offered")
+        XCTAssertFalse(app.descendants(matching: .any)["discover.card.45745"].exists, "A film the library has is offered")
+        XCTAssertFalse(app.descendants(matching: .any)["discover.get"].exists, "Get offered to an account that may not download")
         settle()
         capture("58b-discover")
 
-        app.buttons["discover.more"].tap()
-        XCTAssertTrue(app.buttons["discover.trailer"].waitForExistence(timeout: 15), "A film's page has no trailer")
+        app.descendants(matching: .any)["discover.more"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["discover.trailer"].waitForExistence(timeout: 15), "A film's page has no trailer")
         XCTAssertTrue(app.staticTexts["An old man defends his oil station."].exists, "A film's page has no tagline")
         XCTAssertTrue(app.staticTexts["discover.note"].exists, "Nothing says why Get isn't there")
         settle()
