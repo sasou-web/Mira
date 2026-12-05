@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO;
 using System.IO.Pipes;
+using System.Net.Http;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
@@ -54,6 +55,38 @@ internal static class DiscordTests
             }
             foreach (var row in fixture["party"]!.AsArray()) Assert(DiscordPresence.PartyButton((string?)row![0]) is not null == (bool)row[1]!, $"Party : {row[0]}");
             return Task.CompletedTask;
+        });
+
+        await Test("Discord : un titre lu en partie (affiche injoignable) est relu une minute après, un titre entier reste", async () =>
+        {
+            var now = new DateTimeOffset(2026, 12, 5, 20, 0, 0, TimeSpan.Zero);
+            var posters = 0; var down = true;
+            var handler = new Handler(request =>
+            {
+                var path = request.RequestUri!.AbsolutePath;
+                if (path.EndsWith("/RemoteImages", StringComparison.Ordinal))
+                {
+                    Interlocked.Increment(ref posters);
+                    return Task.FromResult(down ? new HttpResponseMessage(System.Net.HttpStatusCode.GatewayTimeout) : JsonResponse(new { Images = new[] { new { Url = "https://image.tmdb.org/t/p/original/arcane.jpg" } } }));
+                }
+                if (path.EndsWith("/Ancestors", StringComparison.Ordinal)) return Task.FromResult(JsonResponse(new[] { new { Id = "shows", Name = "Shows", Type = "CollectionFolder" } }));
+                return Task.FromResult(JsonResponse(new { Id = "s", Name = "Arcane", Type = "Series", ProductionYear = 2021 }));
+            });
+            using var client = new JellyfinClient(new Connection("http://jellyfin.test/", "u", "Alex", "t", "device-1"), handler);
+            var titles = new DiscordTitles(() => now);
+            var first = new MediaItem { Id = "ep-1", Type = "Episode", Name = "Pilot", SeriesName = "Arcane", SeriesId = "s" };
+            var second = new MediaItem { Id = "ep-2", Type = "Episode", Name = "Two", SeriesName = "Arcane", SeriesId = "s" };
+            var read = await titles.ReadAsync(client, first, ["shows"], poster: true);
+            Assert(read is { Name: "Arcane", LibraryId: "shows", Poster: null } && posters == 1, $"Affiche injoignable : la carte sans elle ({read.Poster}, {posters})");
+            down = false; now += TimeSpan.FromSeconds(30);
+            read = await titles.ReadAsync(client, second, ["shows"], poster: true);
+            Assert(read.Poster is null && posters == 1, "30 s après : le même titre, rien redemandé");
+            now += DiscordTitles.RetryAfter;
+            read = await titles.ReadAsync(client, second, ["shows"], poster: true);
+            Assert(read.Poster == "https://image.tmdb.org/t/p/w500/arcane.jpg" && posters == 2, $"Une minute après : relu, l’affiche revient ({read.Poster}, {posters})");
+            now += TimeSpan.FromHours(2);
+            read = await titles.ReadAsync(client, first, ["shows"], poster: true);
+            Assert(read.Poster is not null && posters == 2, "Entier : gardé, plus jamais redemandé");
         });
 
         await Test("Discord : la garde refuse une carte qui nomme le serveur, Tailscale, une adresse privée, le compte ou le PC", () =>

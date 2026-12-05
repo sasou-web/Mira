@@ -19,7 +19,7 @@ public sealed partial class DetailPage
 {
     private readonly Button _seasonSubtitles = new() { Classes = { "icon" }, IsVisible = false, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Content = new Icon("subtitles", 18) };
     private static (JellyfinClient Client, Task<bool?> Allowed)? _subtitleRight;
-    private Flyout? _packFlyout;
+    private FlyoutPark? _packFlyout;
     private bool _packWired;
 
     private async Task ShowSeasonSubtitlesAsync(EpisodePage? page)
@@ -58,7 +58,7 @@ public sealed partial class DetailPage
 
     private void OpenPackMenu(Session session, int season, IReadOnlyList<MediaItem> episodes, IReadOnlyList<PackMatch> found)
     {
-        _packFlyout?.Hide();
+        _packFlyout?.Close();
         var anchor = _seasonSubtitles;
         var body = new Border { Width = MissingMenuWidth };
         var flyout = new Flyout { Placement = PlacementMode.Custom, ShowMode = FlyoutShowMode.Standard, Content = body };
@@ -66,7 +66,9 @@ public sealed partial class DetailPage
         FitMissingMenu(anchor, body);
         var sending = false;
         body.KeyDown += (_, e) => { if (e.Key == Key.Escape && !sending) { flyout.Hide(); e.Handled = true; anchor.Focus(); } };
-        flyout.Closing += (_, e) => { if (sending) e.Cancel = true; };
+        // A click beside it while sending keeps it; Mira gone while sending parks it (FlyoutPark), the sending going on.
+        FlyoutPark? park = null;
+        park = new FlyoutPark(flyout, anchor, keep: () => sending, hold: () => sending, ended: () => { if (ReferenceEquals(_packFlyout, park)) _packFlyout = null; });
 
         var chosen = found.ToDictionary(x => x, x => x.Episode);
         var lead = new TextBlock { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
@@ -128,7 +130,7 @@ public sealed partial class DetailPage
             bar.IsVisible = false; result.IsVisible = true; note.Opacity = 0;
             goLabel.Text = SeasonSubtitles.Done; go.IsEnabled = true; sending = false; go.Focus();
         };
-        _packFlyout = flyout;
+        _packFlyout = park;
         flyout.ShowAt(anchor);
     }
 

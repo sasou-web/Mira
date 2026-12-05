@@ -199,7 +199,10 @@ internal static class TailnetTests
             network.Follow(node);
             var timeout = new TaskCanceledException("timeout", new TimeoutException());
             Assert(network.Explain(timeout, "nas") == TailnetCodes.PeerOffline && network.Explain(timeout, "maison-pc") is null, "Out of time towards a device asleep, or awake");
-            Assert(network.Explain(new HttpRequestException("x", reason), "maison-pc") == TailnetCodes.Closed && network.Explain(new IOException("x"), "nas") is null, "The node's own reason");
+            Assert(network.Explain(new HttpRequestException("x", reason), "maison-pc") == TailnetCodes.Closed, "The node's own reason");
+            // A connection kept from before the device went off: cut with no answer, said as the device off.
+            Assert(network.Explain(new IOException("x"), "nas") == TailnetCodes.PeerOffline && network.Explain(new HttpRequestException("x", new IOException("cut")), "nas") == TailnetCodes.PeerOffline, "Cut towards a device asleep");
+            Assert(network.Explain(new HttpRequestException("x", new IOException("cut")), "maison-pc") is null && network.Explain(new HttpRequestException("503", null, HttpStatusCode.ServiceUnavailable), "nas") is null, "Cut towards a device awake, or Jellyfin's own answer");
             Assert(network.Explain(timeout, "192.168.1.42") is null, "The home network");
             node.Status = null; node.Proxy = null; node.Unavailable = TailnetCodes.Starting;
             Assert(network.Explain(timeout, "100.88.12.34") == TailnetCodes.Starting, "Out of time while the node starts");

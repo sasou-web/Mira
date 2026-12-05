@@ -905,7 +905,8 @@ public sealed partial class MainWindow : Window
             try { title = await session.Client.ItemAsync(queue.ItemId, session.Lifetime).WaitAsync(TimeSpan.FromSeconds(3)); }
             catch (Exception ex) when (Errors.Expected(ex)) { }
         }
-        if (!Group.Active || Group.Group is not { } group || !ReferenceEquals(session, Session)) return;
+        // Mira left for another app while Jellyfin answered: no menu over it (as « Watch together »'s list of groups).
+        if (!Group.Active || Group.Group is not { } group || !ReferenceEquals(session, Session) || !IsActive) return;
         var menu = new ContextMenu();
         // Each line with its glyph, as Windows' (GroupNav's menu).
         void Add(string label, string icon, Action? action) => menu.Items.Add(Ui.Entry(label, icon, action));
