@@ -47,7 +47,7 @@ function mp4Seconds(data) {
 const reports = [];
 /** PlaybackInfo's asks: the title, the file named, the tracks asked. */
 const asks = [];
-let slow = 0, down = false, revoked = false, administrator = false, extension = false;
+let slow = 0, down = false, revoked = false, administrator = false, extension = false, discoverOn = false;
 // POST /Mock/Pages?size=2: a library's grid in pages of that size, the next page after the first answering 503 once
 // (the grid's « Try again »); size=0 or /Mock/Up go back to Jellyfin's pages.
 let pageSize = 0, pageFails = 0;
@@ -117,6 +117,9 @@ films[1].SpecialFeatureCount = 1;
 const filmExtras = [{ Id: 'x4'.padEnd(32, '0'), Name: 'Making of Tears of Steel', Type: 'Video', ExtraType: 'Featurette', RunTimeTicks: minutes(9), UserData: { Played: false } }];
 const credit = (index, type, role) => ({ Id: persons[index].Id, Name: persons[index].Name, Type: type, Role: role, PrimaryImageTag: persons[index].ImageTags?.Primary });
 films[0].People = [credit(4, 'Director'), credit(5, 'Actor', 'Sintel')];
+// TMDB's ids, as Jellyfin keeps them: Discover's saga (Sintel and Spring in one collection) and the films never offered.
+films[0].ProviderIds = { Tmdb: '45745', TmdbCollection: '9900' };
+films[2].ProviderIds = { Tmdb: '588187', TmdbCollection: '9900' };
 films[1].People = [credit(3, 'Director'), credit(0, 'Actor', 'Thom'), credit(1, 'Actor', 'Celia'), credit(2, 'Actor', 'Barley'), credit(0, 'Actor', 'Old Thom')];
 const SERIES = 'c9d8e1f0a3b42c5d6e7f8a9b0c1d2e3f';
 const SEASON = 'd0e9f2a1b4c53d6e7f8a9b0c1d2e3f40';
@@ -303,7 +306,7 @@ const server = http.createServer(async (req, res) => {
     if (revoked) for (const socket of sockets) socket.destroy();
     if (down) for (const socket of sockets) socket.destroy();
     if (path === '/Mock/Up') {
-      administrator = extension = homeOn = false; homeTries = 5; homeDevices.clear(); pageSize = pageFails = 0;
+      administrator = extension = homeOn = discoverOn = false; homeTries = 5; homeDevices.clear(); pageSize = pageFails = 0;
       boxSets.splice(0, boxSets.length, ...firstBoxSets());
     }
     return send(res, 204, undefined);
@@ -311,6 +314,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && path === '/Mock/Pages') { pageSize = Math.max(0, Number(q.get('size') ?? 2)); pageFails = pageSize ? 1 : 0; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Admin') { administrator = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Extension') { extension = true; return send(res, 204, undefined); }
+  if (req.method === 'POST' && path === '/Mock/Discover') { discoverOn = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Home') { homeOn = true; homeTries = 5; return send(res, 204, undefined); }
   if (path === '/Mock/HomeLog') return send(res, 200, homeLog);
   if (path === '/Mock/Mark' && req.method === 'POST') { marks.push({ name: q.get('name') ?? '', at: Date.now() }); return send(res, 204, undefined); }
@@ -321,6 +325,40 @@ const server = http.createServer(async (req, res) => {
     if (!extension) return send(res, 404, undefined);
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end('<!doctype html><title>Mira</title>');
+  }
+  // « Discover » (/Mira/discover of the extension, 0.9.20): TMDB's answers as the server relays them, for the saga Sintel
+  // and Spring are part of (TmdbCollection 9900), the genre most of the films have (Animation) and what comes out;
+  // its pictures drawn here, only for the account's token (as the extension serves them). Without /Mock/Discover,
+  // Jellyfin's own 404, as on a server with an older extension.
+  if (url.pathname === '/Mira/discover' || url.pathname.startsWith('/Mira/discover/')) {
+    if (!discoverOn) return send(res, 404, undefined);
+    if (!(req.headers.authorization ?? '').includes(`Token="${TOKEN}"`)) return send(res, 401, undefined);
+    if (url.pathname === '/Mira/discover') return send(res, 200, { version: 1 });
+    if (url.pathname === '/Mira/discover/image') {
+      const picture = /^\/t\/p\/w(\d+)\/([A-Za-z0-9_-]+)\.(?:jpg|png)$/.exec(q.get('path') ?? '');
+      if (!picture) return send(res, 400, undefined);
+      const width = Math.min(800, Number(picture[1])), backdrop = picture[2].endsWith('b');
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000' });
+      return res.end(png('tmdb' + picture[2], width, Math.round(backdrop ? width * 9 / 16 : width * 1.5)));
+    }
+    if (url.pathname !== '/Mira/discover/api') return send(res, 404, undefined);
+    const tmdbFilm = (id, title, date, extra = {}) => ({ id, title, release_date: date, poster_path: `/p${id}.jpg`, backdrop_path: `/p${id}b.jpg`, vote_count: 400,
+      vote_average: 7.1, popularity: 1000 - id / 10, genre_ids: [16], original_language: 'en', overview: `${title}, an open movie of the Blender Studio.`, ...extra });
+    const asked = q.get('path') ?? '';
+    if (asked === '/3/collection/9900') {
+      return send(res, 200, { id: 9900, name: 'Blender Open Movies', parts: [
+        tmdbFilm(45745, 'Sintel', '2010-09-27'), tmdbFilm(9301, 'Charge', '2022-05-10'), tmdbFilm(9302, 'Wing It!', '2023-07-05'), tmdbFilm(9303, 'Next Open Movie', '2031-01-15'),
+      ] });
+    }
+    if (asked === '/3/discover/movie') return send(res, 200, { results: [tmdbFilm(9401, 'Coffee Run', '2020-05-29'), tmdbFilm(9402, 'Hero', '2018-04-16'), tmdbFilm(9302, 'Wing It!', '2023-07-05')] });
+    if (asked === '/3/movie/upcoming') return send(res, 200, { results: [tmdbFilm(9501, 'Gold', '2030-03-01'), tmdbFilm(9401, 'Coffee Run', '2020-05-29')] });
+    const movie = /^\/3\/movie\/(\d+)$/.exec(asked);
+    if (movie) {
+      return send(res, 200, { ...tmdbFilm(Number(movie[1]), movie[1] === '9301' ? 'Charge' : 'Open Movie', '2022-05-10'), runtime: 4, imdb_id: 'tt0000001',
+        tagline: 'An old man defends his oil station.', genres: [{ id: 16, name: 'Animation' }, { id: 28, name: 'Action' }],
+        videos: { results: [{ site: 'YouTube', type: 'Trailer', key: 'mira-check-1', official: true }] }, release_dates: { results: [] } });
+    }
+    return send(res, 404, { status_code: 34 });
   }
   // « Le foyer », the family's side: no Jellyfin session, the home token in X-Mira-Home (HomeController of the extension).
   if (url.pathname === '/Mira/home' || url.pathname.startsWith('/Mira/home/') && !['/Mira/home/settings', '/Mira/home/tailnet'].includes(url.pathname) && !/^\/Mira\/home\/(profiles\/[^/]+|password|devices\/)/.test(url.pathname)) {
@@ -648,6 +686,8 @@ const server = http.createServer(async (req, res) => {
     if (paged && start > 0 && pageFails > 0) { pageFails -= 1; return send(res, 503, undefined); }
     return send(res, 200, { Items: found.slice(start, start + limit), TotalRecordCount: found.length, StartIndex: start });
   }
+  // Discover's read of the library: every film, with its ids, people and genres.
+  if (path === '/Items' && q.get('includeItemTypes') === 'Movie' && q.get('recursive') === 'true' && q.get('fields') === 'ProviderIds,People,Genres') return send(res, 200, list(films));
   if (path === '/Items') {
     if (q.get('sortBy') === 'DatePlayed') return send(res, 200, listed(everything.filter((x) => x.UserData?.LastPlayedDate), q));
     if (q.get('isFavorite') === 'true') return send(res, 200, listed(everything.filter((x) => x.UserData?.IsFavorite && x.Type !== 'Episode'), q));

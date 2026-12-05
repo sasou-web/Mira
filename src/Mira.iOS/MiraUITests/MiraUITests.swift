@@ -383,6 +383,41 @@ final class MiraUITests: XCTestCase {
         capture("72-administration-extension")
     }
 
+    /// « Discover » at the top of Movies, once the server's extension has it (/Mock/Discover): the film at its top named
+    /// by its row, the rest of the saga Sintel and Spring are in, the genre's and what comes out; a film's page with its
+    /// trailer; no « Get » for an account that may not download, and why. Pictures only with the account's token.
+    @MainActor
+    func testDiscover() throws {
+        mock("/Mock/Discover")
+        let app = launch(language: "en", locale: "en_US")
+        signIn(app, password: "mira")
+        XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Home never showed Continue watching")
+        dismissSavePassword(app)
+        app.buttons["tab.movies"].tap()
+        let entry = app.buttons["discover.entry"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 15), "Movies has no Discover line, with an extension that has it")
+        settle()
+        capture("58-movies-discover")
+
+        entry.tap()
+        let name = app.staticTexts["discover.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 20), "Discover showed no film at its top")
+        XCTAssertEqual(name.label, "Charge")
+        XCTAssertTrue(app.staticTexts["COMPLETE: BLENDER OPEN MOVIES"].exists, "The film at the top doesn't say which row it leads")
+        XCTAssertTrue(app.buttons["discover.card.9302"].waitForExistence(timeout: 10), "The rest of the saga isn't offered")
+        XCTAssertFalse(app.buttons["discover.card.45745"].exists, "A film the library has is offered")
+        XCTAssertFalse(app.buttons["discover.get"].exists, "Get offered to an account that may not download")
+        settle()
+        capture("58b-discover")
+
+        app.buttons["discover.more"].tap()
+        XCTAssertTrue(app.buttons["discover.trailer"].waitForExistence(timeout: 15), "A film's page has no trailer")
+        XCTAssertTrue(app.staticTexts["An old man defends his oil station."].exists, "A film's page has no tagline")
+        XCTAssertTrue(app.staticTexts["discover.note"].exists, "Nothing says why Get isn't there")
+        settle()
+        capture("58c-discover-film")
+    }
+
     /// The largest text a person may choose short of the accessibility sizes' last ones, in French (the longer
     /// language): every screen still reads, nothing cut.
     @MainActor

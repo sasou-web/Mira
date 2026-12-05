@@ -172,6 +172,8 @@ targets:
         buildPhase: resources
       - path: ../../tests/fixtures/season-names.json
         buildPhase: resources
+      - path: ../../tests/fixtures/discover.json
+        buildPhase: resources
     dependencies:
       - target: Mira
     settings:

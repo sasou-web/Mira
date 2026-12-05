@@ -21,6 +21,11 @@ struct DownloadsView: View {
     @State private var unfolded: Set<String> = []
     @State private var magnetProblem: String?
     @FocusState private var typing: Bool
+    /// A title to search as soon as the server PC is ready (Discover's « Get »), searched once.
+    private let search: String?
+    @State private var searched = false
+
+    init(search: String? = nil) { self.search = search }
 
     private static let every: Duration = .seconds(3)
     private static let placedShown = 3
@@ -78,6 +83,7 @@ struct DownloadsView: View {
                 try? await Task.sleep(for: Self.every)
             }
         }
+        .onAppear { if let search, query.isEmpty { query = search } }
         .onDisappear { searching?.cancel() }
         .confirmationDialog("Download to the server PC?", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { ask in
             Button("Download") { Task { await send(ask) } }
@@ -413,6 +419,11 @@ struct DownloadsView: View {
         do {
             state = try await client.torLink()
             failure = nil
+            if let search, !searched, line.ready {
+                searched = true
+                query = search
+                start()
+            }
         } catch is CancellationError {
         } catch {
             // A screen already filled keeps what it shows (a hiccup on Tailscale); an empty one says why.
