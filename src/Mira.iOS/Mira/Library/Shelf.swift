@@ -233,10 +233,13 @@ enum CollectionShelf {
         collections == 1 ? L("\(titles) titres regroupés dans une collection.", "Grouped \(titles) titles into a collection.", french)
             : L("\(titles) titres regroupés dans \(collections) collections.", "Grouped \(titles) titles into \(collections) collections.", french)
     }
-    /// « 25 movies · 1 collection » at the top of a grid holding cards of collections.
+    /// « 25 movies · 1 collection » at the top of a grid holding cards of collections; « 1 collection » alone, never
+    /// « 0 movies » (Core's GridCount).
     static func gridCount(_ titles: Int, _ collections: Int, movies: Bool, french: Bool = french) -> String {
         let said = movies ? count(titles, ("film", "films"), ("movie", "movies"), french) : count(titles, ("série", "séries"), ("show", "shows"), french)
-        return collections > 0 ? said + "  ·  " + count(collections, ("collection", "collections"), ("collection", "collections"), french) : said
+        guard collections > 0 else { return said }
+        let boxes = count(collections, ("collection", "collections"), ("collection", "collections"), french)
+        return titles > 0 ? said + "  ·  " + boxes : boxes
     }
     static func words(_ fr: String, _ en: String) -> String { french ? fr : en }
 }

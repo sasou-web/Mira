@@ -281,7 +281,7 @@ public partial class MainWindow
         {
             // The same title put on again by another device: it waits there with the others.
             QuietPause(true);
-            if (!MoveForGroup(start, ready: true)) GroupReport("Ready", start, false);
+            if (!MoveForGroup(start, ready: true, paused: true)) GroupReport("Ready", start, false);
             return;
         }
         try
@@ -385,7 +385,7 @@ public partial class MainWindow
             case "pause": EndGroupCatchup(); QuietPause(true); MoveForGroup(plan.Position, paused: true); break;
             case "seek":
                 EndGroupCatchup(); QuietPause(true);
-                if (!MoveForGroup(plan.Position, ready: true)) GroupReport("Ready", plan.Position, false);
+                if (!MoveForGroup(plan.Position, ready: true, paused: true)) GroupReport("Ready", plan.Position, false);
                 break;
             case "stop": _ = StopForGroupAsync(); break;
         }
@@ -786,8 +786,9 @@ public partial class MainWindow
         {
             try { title = await client.ItemAsync(queue.ItemId, _connectionLifetime.Token).WaitAsync(TimeSpan.FromSeconds(3)); }
             catch (Exception ex) when (ex is TimeoutException || IsExpected(ex)) { }
-            // Left meanwhile, or another account: nothing to show.
-            if (!ReferenceEquals(client, _client) || _group is null) return;
+            // Left meanwhile, or another account: nothing to show. Mira left for another app meanwhile: no menu over it
+            // (as « Watch together »'s list of groups).
+            if (!ReferenceEquals(client, _client) || _group is null || !IsActive) return;
             group = _group;
         }
         var menu = new ContextMenu { PlacementTarget = GroupNav, Placement = PlacementMode.Right, HorizontalOffset = 8 };

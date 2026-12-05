@@ -1408,7 +1408,7 @@ public sealed partial class PlayerPage : UserControl
     public void WaitForGroup(double seconds)
     {
         EndGroupCatchup(); QuietPause(true);
-        if (!MoveForGroup(seconds, ready: true)) Group.Report("Ready", seconds, false);
+        if (!MoveForGroup(seconds, ready: true, paused: true)) Group.Report("Ready", seconds, false);
     }
     /// <summary>Paused or played for the group: not a press of this Mac's to send it back.</summary>
     private void QuietPause(bool pause)

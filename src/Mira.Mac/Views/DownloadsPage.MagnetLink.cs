@@ -31,6 +31,8 @@ public sealed partial class DownloadsPage
         public required Border Body { get; init; }
         public required Button Anchor { get; init; }
         public required CancellationTokenSource Life { get; init; }
+        /// <summary>Hidden while Mira is behind another app, its reading going on; shown again when it comes back.</summary>
+        public FlyoutPark? Park { get; set; }
         /// <summary>reading, ready, name (read from the link's name alone), silent, failed, already.</summary>
         public string Stage { get; set; } = "reading";
         public string? Name { get; set; }
@@ -64,6 +66,9 @@ public sealed partial class DownloadsPage
 
     private LinkWindow? _link;
 
+    /// <summary>Closed for good, also after a wait while Mira was away (sent, resumed): parked, it would come back.</summary>
+    private static void CloseLink(LinkWindow link) { if (link.Park is { } park) park.Close(); else link.Flyout.Hide(); }
+
     /// <summary>For the self-check: opens the window for a link, what it shows, a choice of its options, and Download.</summary>
     public void OpenLinkForCheck(string magnet) => OpenLinkWindow(magnet);
     public string? LinkShown => _link is { IsOpen: true } link ? link.Stage == "ready" ? "ready|" + link.Option : link.Stage : null;
@@ -73,7 +78,7 @@ public sealed partial class DownloadsPage
         if (_link is { Contents: { } read } link) { PickLinkOption(link, read, option); DrawLinkWindow(link); }
     }
     public Task SendLinkForCheck() => _link is { } link ? SendLinkAsync(link, anyway: false) : Task.CompletedTask;
-    public void CloseLinkForCheck() => _link?.Flyout.Hide();
+    public void CloseLinkForCheck() { if (_link is { } link) CloseLink(link); }
 
     /// <summary>« Paste a magnet link »: the link on the clipboard opens its window at once; otherwise the field to paste it in.</summary>
     private async Task PasteLinkAsync()
@@ -101,7 +106,7 @@ public sealed partial class DownloadsPage
     private void OpenLinkWindow(string magnet)
     {
         if (RemoteDownloads.InfoHash(magnet) is not { } hash) return;
-        _link?.Flyout.Hide();
+        if (_link is { } open) CloseLink(open);
         CloseMagnet();
         // The button under which it opens shows again once the field closed: placed after the layout.
         Dispatcher.UIThread.Post(() => ShowLinkWindow(magnet.Trim(), hash), DispatcherPriority.Loaded);
@@ -119,13 +124,14 @@ public sealed partial class DownloadsPage
         void Refit(object? sender, SizeChangedEventArgs e) { if (link.IsOpen) DetailPage.FitMissingMenu(anchor, body); }
         DetailPage.FitMissingMenu(anchor, body);
         if (window is not null) window.SizeChanged += Refit;
-        flyout.Closed += (_, _) =>
+        // Mira gone behind another app: hidden, the reading going on, and shown again on its return (FlyoutPark).
+        link.Park = new FlyoutPark(flyout, anchor, keep: () => true, hold: () => false, ended: () =>
         {
             link.IsOpen = false;
             if (window is not null) window.SizeChanged -= Refit;
             link.Life.Cancel();
             if (ReferenceEquals(_link, link)) _link = null;
-        };
+        });
         body.KeyDown += (_, e) => { if (e.Key == Key.Escape) { flyout.Hide(); e.Handled = true; anchor.Focus(); } };
         // Shift held on a number: from the last one clicked to this one (pointer or keyboard).
         body.AddHandler(PointerPressedEvent, (_, e) => link.Shift = (e.KeyModifiers & KeyModifiers.Shift) != 0, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -302,7 +308,7 @@ public sealed partial class DownloadsPage
         }
         row.Children.Add(words);
         head.Children.Add(row);
-        var close = Ui.IconButton("close", L("Fermer", "Close"), () => { link.Flyout.Hide(); link.Anchor.Focus(); }, "icon", 15);
+        var close = Ui.IconButton("close", L("Fermer", "Close"), () => { CloseLink(link); link.Anchor.Focus(); }, "icon", 15);
         close.Width = close.Height = 32; close.CornerRadius = Ui.RadiusControl; close.Foreground = Ui.TextSecondary;
         close.HorizontalAlignment = HorizontalAlignment.Right; close.VerticalAlignment = VerticalAlignment.Top; close.Margin = new Thickness(0, -4, 0, 0);
         head.Children.Add(close);
@@ -625,7 +631,7 @@ public sealed partial class DownloadsPage
     private Control LinkAlreadyFoot(LinkWindow link)
     {
         var show = LinkQuiet(MagnetLinks.ShowInList);
-        show.Click += (_, _) => { link.Flyout.Hide(); Glide.ToTop(_searchShown ? _queueScroll : _restScroll); };
+        show.Click += (_, _) => { CloseLink(link); Glide.ToTop(_searchShown ? _queueScroll : _restScroll); };
         var bar = Ui.Row(0, show);
         bar.HorizontalAlignment = HorizontalAlignment.Right; bar.Margin = new Thickness(8, 10, 4, 4);
         if (Already(link) is { Status: "paused" or "stopped" } && _session is { } session)
@@ -636,7 +642,7 @@ public sealed partial class DownloadsPage
                 resume.IsEnabled = false;
                 try { await session.Client.TorLinkControlAsync(link.Hash, "resume", session.Lifetime); }
                 catch (Exception ex) when (Errors.Expected(ex)) { Shell.Notice(Errors.Friendly(ex), tone: NoticeTone.Error); resume.IsEnabled = true; return; }
-                link.Flyout.Hide();
+                CloseLink(link);
                 await LoadStatusAsync();
             };
             bar.Children.Add(resume);
@@ -667,7 +673,7 @@ public sealed partial class DownloadsPage
             return;
         }
         link.Sent = true;
-        link.Flyout.Hide();
+        CloseLink(link);
         link.Anchor.Focus();
         await SentAsync();
     }
