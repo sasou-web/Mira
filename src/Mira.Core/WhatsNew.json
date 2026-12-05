@@ -10,7 +10,7 @@
       { "category": "PC de Jellyfin", "text": "Santé des disques, fichiers relus la nuit, catalogue de secours, et Intro Skipper installé pour toi.", "en": { "category": "Jellyfin's PC", "text": "Disk health, files read again at night, a rescue catalog, and Intro Skipper installed for you." } },
       { "category": "Serveur", "text": "« Changer de serveur » emporte vus, reprises, favoris et collections.", "en": { "category": "Server", "text": "“Move to another server” carries watched, progress, favorites and collections." } },
       { "category": "Regarder ensemble", "text": "Un appareil qui recharge reste avec le groupe ; le rapport dit ce que le groupe a fait.", "en": { "category": "Watch together", "text": "A device that reloads stays with the group; the report says what the group did." } },
-      { "category": "Lecteur", "text": "Les films ne passent plus en accéléré avec l’image « Cinéma » sur certains écrans (Windows).", "en": { "category": "Player", "text": "Films no longer play too fast with the “Cinema” picture on some screens (Windows)." } }
+      { "category": "Windows", "text": "Plus de films en accéléré avec l’image « Cinéma » ; le menu du profil s’ouvre tout de suite.", "en": { "category": "Windows", "text": "No more films too fast with the “Cinema” picture; the profile menu opens at once." } }
     ],
     "items": [
       { "icon": "compass", "title": "Découvrir", "text": "Une page de films que ta bibliothèque n’a pas, tirés de tes réalisateurs, tes sagas et tes genres, chaque rangée disant pourquoi.", "en": { "title": "Discover", "text": "A page of films your library lacks, from your directors, sagas and genres, each row saying why." } },
