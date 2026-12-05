@@ -487,6 +487,17 @@ internal static class TorLinkTests
             Make("FILMS/Sintel (2010)/Sintel (2010)-trailer.mkv", 60_000_000);
             var sintel = MediaPlanner.Plan("Sintel.2010.1080p.mkv", null, [Download("Sintel.2010.1080p.mkv", 100)], libraries);
             Assert(dune.Ignored is not null && sintel.Ignored is null && Targets(sintel) == "FILMS/Sintel (2010)/Sintel (2010).mkv", $"Film held: {dune.Ignored} / {Targets(sintel)}");
+            // The same film placed under its English name: Jellyfin's movie.nfo names it in French, with its year one off (2026-12-05).
+            Make("FILMS/Jack and the Cuckoo-Clock Heart (2014)/Jack and the Cuckoo-Clock Heart (2014).mkv", 60_000_000);
+            System.IO.File.WriteAllText(Path.Combine(dir, "FILMS/Jack and the Cuckoo-Clock Heart (2014)/movie.nfo"),
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>\n<movie>\n  <plot><![CDATA[Né le jour le plus froid du monde…]]></plot>\n  <title>Jack et la mécanique du cœur</title>\n  <originaltitle>Jack et la mécanique du cœur</originaltitle>\n  <year>2014</year>\n  <premiered>2014-01-29</premiered>\n</movie>\n");
+            const string Vf = "Jack et la mécanique du coeur (2013) VOF 1080p BluRay DTS-HD MA 5.1 x265-k7.mkv";
+            var jack = MediaPlanner.Plan(Vf, "qbittorrent", [Download(Vf, 100)], libraries);
+            // Another film of the same name, years apart, and one never placed: each its own folder.
+            var remake = MediaPlanner.Plan("Jack.et.la.mecanique.du.coeur.1990.1080p.mkv", null, [Download("Jack.et.la.mecanique.du.coeur.1990.1080p.mkv", 100)], libraries);
+            Assert(jack.Ignored?.Contains("deuxième version") == true && jack.Operations.Count == 0 && Targets(remake) == "FILMS/Jack et la mecanique du coeur (1990)/Jack et la mecanique du coeur (1990).mkv",
+                $"Film under another name: {jack.Ignored} {Targets(jack)} / {Targets(remake)}");
+            Assert(ReleaseName.Key("Jack et la Mécanique du Cœur (2014)") == ReleaseName.Key("Jack.et.la.Mecanique.du.Coeur"), "œ and oe: " + ReleaseName.Key("Jack et la Mécanique du Cœur"));
         });
         await Test("TorLink : noms de l’audit du 2026-11-19 (batch « S2 - 01~11 », « -720p », OVA, « - 00 », « Final Season », collections, homonymes, « Staffel 1 »)", () =>
         {

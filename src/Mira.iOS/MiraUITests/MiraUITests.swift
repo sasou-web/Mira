@@ -283,6 +283,24 @@ final class MiraUITests: XCTestCase {
         capture("14b-reglages-bas")
     }
 
+    /// A series' seasons answered after its page (as a real Jellyfin may, the page asking its item and next episode
+    /// together): the season of the next episode is still chosen, its episodes listed (none at all before 2026-12-05).
+    @MainActor
+    func testSeriesSeasonsLate() throws {
+        let app = launch(language: "en", locale: "en_US")
+        signIn(app, password: "mira")
+        XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Home never showed Continue watching")
+        dismissSavePassword(app)
+        mock("/Mock/LateSeasons?ms=3000")
+        app.buttons["tab.shows"].tap()
+        let series = app.buttons["Pioneer One, 2010"].firstMatch
+        XCTAssertTrue(series.waitForExistence(timeout: 15), "No card for Pioneer One")
+        tapCard(app, series)
+        let first = app.buttons["episode.play.1"]
+        for _ in 0..<4 where !first.waitForExistence(timeout: 4) { app.swipeUp() }
+        XCTAssertTrue(first.exists, "Seasons answered after the page: no episodes")
+    }
+
     /// « Keep on this iPhone »: a film kept as its file (Tears of Steel), another as Jellyfin's conversion (Cosmos
     /// Laundromat, an MKV for the stand-in: its HLS segments put end to end), a third in two files (Elephants Dream);
     /// then Jellyfin away, « On this iPhone » plays the copy, and the third's two files one after the other; Jellyfin
@@ -1024,8 +1042,17 @@ final class MiraUITests: XCTestCase {
         focus(address)
         address.typeText(server)
         app.buttons["login.continue"].tap()
+        // Jellyfin just set up is sometimes slow to answer (« The server was not found » on 2 runs of 5): what the
+        // sign-in said in the log, then Continue once more.
+        if !app.textFields["login.username"].waitForExistence(timeout: 20) {
+            capture("iphone-login-failed")
+            if app.buttons["login.continue"].exists { app.buttons["login.continue"].tap() }
+            _ = app.textFields["login.username"].waitForExistence(timeout: 40)
+        }
         signInAccount(app, user: environment["MIRA_GALLERY_USER"] ?? "", password: environment["MIRA_GALLERY_PASSWORD"] ?? "")
-        XCTAssertTrue(app.staticTexts[french ? "Continuer à regarder" : "Continue watching"].waitForExistence(timeout: 30), "Home never showed Continue watching")
+        // Jellyfin just set up still works on its library: Home may take a while (failed in 30 s on a run of 2026-12-05).
+        if !app.staticTexts[french ? "Continuer à regarder" : "Continue watching"].waitForExistence(timeout: 90) { capture("iphone-home-failed") }
+        XCTAssertTrue(app.staticTexts[french ? "Continuer à regarder" : "Continue watching"].exists, "Home never showed Continue watching")
         dismissSavePassword(app)
         // The posters and backdrops come from the server, at their size in pixels: longer than the stand-in's. The
         // banner's picture waited for (once captured with its blurred placeholder, the README's first picture).
@@ -1033,14 +1060,14 @@ final class MiraUITests: XCTestCase {
         XCTAssertTrue(waitForSharpBanner(timeout: 60), "Home's banner still shows its blurred placeholder")
         capture("iphone-home")
 
-        app.buttons["tab.movies"].tap()
+        openTab(app, "tab.movies")
         // Any film of the library's first ones, whatever the order.
         let films = NSPredicate(format: "label BEGINSWITH 'Coco' OR label BEGINSWITH 'Dune' OR label BEGINSWITH 'Arrival' OR label BEGINSWITH 'Akira' OR label BEGINSWITH '5 Centimeters'")
-        XCTAssertTrue(app.buttons.matching(films).firstMatch.waitForExistence(timeout: 15), "Movies shows no grid of films")
+        XCTAssertTrue(app.buttons.matching(films).firstMatch.waitForExistence(timeout: 30), "Movies shows no grid of films")
         Thread.sleep(forTimeInterval: 5)
         capture("iphone-movies")
 
-        app.buttons["tab.home"].tap()
+        openTab(app, "tab.home")
         // The film resumed on Home (MIRA_GALLERY_FILM, the start of its name), the one Windows and Mac capture too.
         let filmName = environment["MIRA_GALLERY_FILM"].flatMap { $0.isEmpty ? nil : $0 } ?? "Spider-Man: Across the Spider-Verse"
         // Its Continue watching card plays at a touch: its page is in the long press.
@@ -1070,18 +1097,51 @@ final class MiraUITests: XCTestCase {
         if leave.exists { leave.tap() }
         app.navigationBars.buttons.firstMatch.tap()
 
-        // A series from Shows, scrolled to its episodes, the third one started.
-        for _ in 0..<2 where !app.buttons["tab.shows"].exists { app.swipeDown() }
-        app.buttons["tab.shows"].tap()
-        let series = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Arcane'")).firstMatch
+        // A series from Shows, scrolled to its episodes, the third one started. The bar folded by the film's page
+        // unfolds with a spring: a tab touched during it could land on its neighbour (Movies, on the 2026-12-04 runs),
+        // so Shows is touched once still, and again until it is the open tab.
+        openTab(app, "tab.shows")
+        // In Shows' grid: Home's Continue watching names Arcane too.
+        let series = app.descendants(matching: .any)["library.grid"].buttons.matching(NSPredicate(format: "label BEGINSWITH 'Arcane'")).firstMatch
         XCTAssertTrue(series.waitForExistence(timeout: 15), "No card for Arcane")
-        tapCard(app, series)
+        // Further down the grid than the first screen, or under the tab bar: brought up before it is touched.
+        // (Arcane's card was under the bar on the 2026-12-05 runs: its middle touched Shows), so its poster's top is touched.
+        settle()
+        clearSavePassword(app, over: series)
+        for _ in 0..<4 where series.frame.minY > app.frame.maxY - 220 { app.swipeUp(velocity: .slow) }
+        settle()
+        series.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+        // Its own page: Home's tab may still hold the film's (another title.name).
+        let named = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'title.name' AND label CONTAINS 'Arcane'")).firstMatch
+        if !named.waitForExistence(timeout: 10) {
+            capture("iphone-series-open-failed")
+            series.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+        }
+        XCTAssertTrue(named.waitForExistence(timeout: 10), "Arcane's page did not open: \(series.frame) in \(app.frame)")
         let third = app.buttons["episode.play.3"]
         // Slow swipes: since a title page goes on with its collection, studio and similar rows, a fast one could carry
         // the episodes past the screen between two looks; one swipe back down if it did.
-        for _ in 0..<10 where !(third.exists && third.isHittable) { app.swipeUp(velocity: .slow) }
-        for _ in 0..<6 where !(third.exists && third.isHittable) { app.swipeDown(velocity: .slow) }
-        XCTAssertTrue(third.exists, "Arcane's page lists no episodes")
+        // The page's trail, for a failure: whether it is still there, and its episodes, after each swipe.
+        var trail = "opened \(named.exists) seasons \(app.descendants(matching: .any)["series.seasons"].exists)"
+        for i in 0..<10 where !(third.exists && third.isHittable) {
+            app.swipeUp(velocity: .slow)
+            trail += "; up\(i) page \(named.exists) count \(app.descendants(matching: .any)["series.seasonSize"].exists) tiles \(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'episode.play.'")).count)"
+        }
+        for i in 0..<6 where !(third.exists && third.isHittable) {
+            app.swipeDown(velocity: .slow)
+            trail += "; down\(i) page \(named.exists) tiles \(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'episode.play.'")).count)"
+        }
+        if !third.exists {
+            XCTFail("Trail of Arcane's page: " + trail)
+            // What the page shows instead, in the log (MIRA-PREVIEW) and in the failure: its identifiers and labels.
+            capture("iphone-series-failed")
+            let shown = app.descendants(matching: .any).allElementsBoundByIndex.prefix(400)
+                .map { "\($0.elementType.rawValue):\($0.identifier)=\($0.label.prefix(40))" }
+                .filter { !$0.hasSuffix(":=") }
+            print("MIRA-SERIES-PAGE " + shown.joined(separator: " | "))
+            XCTFail("Arcane's page lists no episodes: " + shown.joined(separator: " | "))
+            return
+        }
         Thread.sleep(forTimeInterval: 5)
         capture("iphone-series")
     }
@@ -1403,6 +1463,20 @@ final class MiraUITests: XCTestCase {
         guard button.waitForExistence(timeout: timeout) else { return }
         button.tap()
         XCTAssertTrue(button.waitForNonExistence(timeout: 10), "« Save Password? » stayed over Mira")
+    }
+
+    /// testGallery's tabs: touched once the bar is still (folded by a page, it unfolds with a spring, and a tab touched
+    /// during it landed on its neighbour), and again until the tab is the open one.
+    @MainActor
+    private func openTab(_ app: XCUIApplication, _ id: String) {
+        let tab = app.buttons[id]
+        for _ in 0..<3 where !tab.isSelected {
+            for _ in 0..<2 where !(tab.exists && tab.isHittable) { app.swipeDown() }
+            settle()
+            if tab.exists { tab.tap() }
+            _ = waitFor({ tab.isSelected }, timeout: 3)
+        }
+        XCTAssertTrue(tab.isSelected, "\(id) did not open")
     }
 
     /// A card's touch, once « Save Password? » is out of its way: iOS may show it more than 20 s after Home.

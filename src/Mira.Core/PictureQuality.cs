@@ -90,3 +90,41 @@ public sealed class PictureWatch
     }
     public void Reset(DateTimeOffset now) { _samples.Clear(); _settledAt = now + Settle; }
 }
+
+/// <summary>
+/// Whether the frames timed to the screen (« Cinéma », « Maximale »: <c>video-sync=display-resample</c>) keep the film's
+/// own pace. On some screens (seen on a 4K 240 Hz one, 2026-12-05) mpv misreads the refresh and the picture runs ahead
+/// of the sound: everything faster, the voices out of step, no change of pitch. Two signs over steady playback: the
+/// position moving <see cref="Rate"/> faster than the clock over <see cref="Span"/> (slower is a stall, not this), or the picture and the
+/// sound <see cref="Apart"/> or more apart (mpv's <c>avsync</c>) on <see cref="Seen"/> checks in a row. Then the player
+/// goes back to « Standard », mpv's own timing, which follows the sound.
+/// </summary>
+public sealed class PictureClock
+{
+    public const double Rate = 0.03, Apart = 0.5;
+    public const int Seen = 5;
+    public static readonly TimeSpan Span = TimeSpan.FromSeconds(6);
+    private (DateTimeOffset At, double Position)? _start;
+    private DateTimeOffset _settledAt = DateTimeOffset.MinValue;
+    private int _apart;
+    /// <summary>
+    /// One look at the player (about once a second): <paramref name="position"/> = mpv's <c>time-pos</c>,
+    /// <paramref name="avsync"/> = its <c>avsync</c> (null without sound). Steady = playing at speed 1, with data, no seek.
+    /// True once the picture has lost the film's pace; then it starts over.
+    /// </summary>
+    public bool Off(DateTimeOffset now, double position, double? avsync, bool steady)
+    {
+        if (!steady) { Reset(now); return false; }
+        if (now < _settledAt) { _start = null; _apart = 0; return false; }
+        _apart = avsync is { } gap && Math.Abs(gap) >= Apart ? _apart + 1 : 0;
+        if (_apart >= Seen) { Reset(now); return true; }
+        if (_start is not { } start || position < start.Position) { _start = (now, position); return false; }
+        var seconds = (now - start.At).TotalSeconds;
+        if (seconds < Span.TotalSeconds) return false;
+        var rate = (position - start.Position) / seconds;
+        _start = (now, position);
+        if (rate - 1 < Rate) return false;
+        Reset(now); return true;
+    }
+    public void Reset(DateTimeOffset now) { _start = null; _apart = 0; _settledAt = now + PictureWatch.Settle; }
+}

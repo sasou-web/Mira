@@ -386,6 +386,8 @@ public static partial class MediaPlanner
         var main = mains[0];
         var targets = new List<(string Folder, List<(SourceFile File, string Name, string Role)> Files)>();
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Folders of the same film found under another name (FilmFolder): never this download's own from an earlier attempt.
+        var elsewhere = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         var named = mains.Select(v => (File: v, Movie: ReleaseName.Movie(Path.GetFileName(v.RelativePath)))).ToList();
         // The parts of one film (« cd1 », « part2 »), unless their names say they are different films.
@@ -400,7 +402,7 @@ public static partial class MediaPlanner
         {
             // A collection: each feature becomes its own film, named from its own file.
             foreach (var (file, (title, year)) in parsed)
-                targets.Add((MovieFolder(root, title, year), [(file, "", "video")]));
+                targets.Add((MovieFolder(root, title, year, elsewhere), [(file, "", "video")]));
             var loose = mains.Except(large).Concat(bonus).Count();
             if (loose > 0) context.Notes.Add(Count(loose, "bonus non attribué laissé dans TorLink", "bonus non attribués laissés dans TorLink", "unmatched extra left in TorLink", "unmatched extras left in TorLink"));
         }
@@ -408,7 +410,7 @@ public static partial class MediaPlanner
         {
             var (title, year) = ReleaseName.Movie(context.TorrentName);
             if (title.Length == 0) (title, year) = ReleaseName.Movie(Path.GetFileName(main.RelativePath));
-            var folder = MovieFolder(root, title.Length == 0 ? Path.GetFileNameWithoutExtension(main.RelativePath) : title, year);
+            var folder = MovieFolder(root, title.Length == 0 ? Path.GetFileNameWithoutExtension(main.RelativePath) : title, year, elsewhere);
             var list = new List<(SourceFile File, string Name, string Role)>();
             if (stacked)
                 foreach (var part in mains.OrderBy(v => ReleaseName.StackPart(Path.GetFileName(v.RelativePath))))
@@ -429,7 +431,7 @@ public static partial class MediaPlanner
         }
 
         // Never a second version of a film: a folder that already holds its feature in another file keeps it alone.
-        var owned = targets.Where(t => HeldFeature(Path.Combine(root, t.Folder), t.Files.Where(f => f.Role == "video").Select(f => Path.Combine(root, t.Folder, f.Name.Length == 0 ? t.Folder : f.Name) + Path.GetExtension(f.File.RelativePath).ToLowerInvariant()))).ToList();
+        var owned = targets.Where(t => HeldFeature(Path.Combine(root, t.Folder), elsewhere.Contains(t.Folder) ? [] : t.Files.Where(f => f.Role == "video").Select(f => Path.Combine(root, t.Folder, f.Name.Length == 0 ? t.Folder : f.Name) + Path.GetExtension(f.File.RelativePath).ToLowerInvariant()))).ToList();
         if (owned.Count > 0)
         {
             if (owned.Count == targets.Count) return Ignore(AlreadyOwned, MediaKind.Movie);
@@ -690,8 +692,59 @@ public static partial class MediaPlanner
         return loose ? candidates.FirstOrDefault(x => ReleaseName.FolderYearOf(x) is null) ?? candidates.OrderByDescending(x => ReleaseName.FolderYearOf(x)).First() : null;
     }
 
-    private static string MovieFolder(string root, string title, int? year) =>
-        FindFolder(root, title, year) ?? ReleaseName.SafeName(year is null ? title : $"{title} ({year})");
+    private static string MovieFolder(string root, string title, int? year, HashSet<string> elsewhere)
+    {
+        if (FindFolder(root, title, year) is { } folder) return folder;
+        if (FilmFolder(root, title, year) is { } other) { elsewhere.Add(other); return other; }
+        return ReleaseName.SafeName(year is null ? title : $"{title} ({year})");
+    }
+
+    /// <summary>
+    /// The folder of the same film under another name, as the NFO Jellyfin wrote beside it says (its title, its original title,
+    /// its year one off at most): « Jack et la mécanique du coeur (2013) » finds « Jack and the Cuckoo-Clock Heart (2014) »,
+    /// whose movie.nfo says « Jack et la mécanique du cœur », 2014 (2026-12-05: a VF placed beside the original version).
+    /// Without a year, only a single folder that fits. Null when none does, or when the library keeps no NFO.
+    /// </summary>
+    public static string? FilmFolder(string root, string title, int? year)
+    {
+        var key = Mira.Core.TorLink.ReleaseRanking.TitleKey(title);
+        if (key.Length == 0) return null;
+        var found = new List<string>();
+        foreach (var folder in ExistingFolders(root))
+        {
+            if (FilmNfo(Path.Combine(root, folder)) is not { } nfo) continue;
+            if (!nfo.Titles.Any(t => Mira.Core.TorLink.ReleaseRanking.TitleKey(t) == key)) continue;
+            if (year is { } y && nfo.Year is { } n && Math.Abs(n - y) > 1) continue;
+            found.Add(folder);
+        }
+        return found.Count == 1 || year is not null && found.Count > 0 ? found[0] : null;
+    }
+
+    /// <summary>The titles and the year of a film's NFO (movie.nfo, else one beside its video); null without one, or unreadable.</summary>
+    internal static (List<string> Titles, int? Year)? FilmNfo(string folder)
+    {
+        try
+        {
+            var path = Path.Combine(folder, "movie.nfo");
+            if (!File.Exists(path)) path = Directory.EnumerateFiles(folder, "*.nfo").FirstOrDefault() ?? "";
+            if (path.Length == 0 || new FileInfo(path).Length > 1_000_000) return null;
+            var settings = new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Ignore, XmlResolver = null, IgnoreComments = true };
+            using var reader = System.Xml.XmlReader.Create(path, settings);
+            if (reader.MoveToContent() != System.Xml.XmlNodeType.Element || reader.Name != "movie") return null;
+            var titles = new List<string>(); int? year = null; var depth = reader.Depth;
+            reader.Read();
+            // ReadElementContentAsString moves past its element itself: the next one is never skipped.
+            while (!reader.EOF)
+            {
+                if (reader.NodeType != System.Xml.XmlNodeType.Element || reader.Depth != depth + 1 || reader.Name is not ("title" or "originaltitle" or "year" or "premiered")) { reader.Read(); continue; }
+                var name = reader.Name; var text = reader.ReadElementContentAsString().Trim();
+                if (name is "title" or "originaltitle") { if (text.Length > 0) titles.Add(text); }
+                else if (text.Length >= 4 && int.TryParse(text[..4], out var y) && y > 1800) year ??= y;
+            }
+            return titles.Count == 0 ? null : (titles, year);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Xml.XmlException) { return null; }
+    }
 
     private static List<string> ExistingFolders(string path)
     {

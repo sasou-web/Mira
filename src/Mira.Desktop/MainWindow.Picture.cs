@@ -13,6 +13,7 @@ namespace Mira.Desktop;
 public partial class MainWindow
 {
     private readonly PictureWatch _pictureWatch = new();
+    private readonly PictureClock _pictureClock = new();
     /// <summary>The level of the playback, and the lighter one this PC was put on since Mira started.</summary>
     private string _picture = PictureQuality.Cinema;
     private string? _pictureCap;
@@ -24,7 +25,7 @@ public partial class MainWindow
     {
         var chosen = PictureQuality.Known(_settings.Picture);
         _picture = _pictureCap is { } cap && PictureRank(cap) < PictureRank(chosen) ? cap : chosen;
-        _pictureWatch.Reset(DateTimeOffset.UtcNow); _pictureSize = default;
+        _pictureWatch.Reset(DateTimeOffset.UtcNow); _pictureClock.Reset(DateTimeOffset.UtcNow); _pictureSize = default;
         return _picture;
     }
     /// <summary>Each tick of a loaded playback: steady means playing at normal speed, with data, in a window that kept its size.</summary>
@@ -34,6 +35,15 @@ public partial class MainWindow
         var size = (_mpv.Number("osd-width"), _mpv.Number("osd-height"));
         var steady = !paused && !_seeking && size == _pictureSize && !_mpv.Flag("seeking") && !_mpv.Flag("paused-for-cache") && Math.Abs(_mpv.Number("speed", 1) - 1) < .001;
         _pictureSize = size;
+        if (_picture != PictureQuality.Standard && _pictureClock.Off(DateTimeOffset.UtcNow, _mpv.Number("time-pos", _session.Position), _mpv.Get("avsync") is { } gap && double.TryParse(gap, NumberStyles.Float, CultureInfo.InvariantCulture, out var g) ? g : null, steady))
+        {
+            // Timed to this screen, the picture runs ahead of the sound: mpv's own timing, kept for the next playbacks too.
+            _picture = _pictureCap = _settings.Picture = PictureQuality.Standard; _mpv.Picture(PictureQuality.Standard); TrySaveSettings();
+            if (PictureChoice.Items.Count > 0) SelectChoice(PictureChoice, PictureQuality.Standard);
+            SetNotice(L("Image passée en « Standard » : sur cet écran, l’image allait plus vite que le son (Réglages → Lecture → Image).",
+                "Picture set to “Standard”: on this screen, the picture ran ahead of the sound (Settings → Playback → Picture)."));
+            return;
+        }
         if (!_pictureWatch.Struggling(DateTimeOffset.UtcNow, (long)_mpv.Number("frame-drop-count"), steady)) return;
         _picture = _pictureCap = lower; _mpv.Picture(lower);
         SetNotice(L($"Image passée en « {PictureQuality.Label(lower)} » : ce PC perdait des images. Jusqu’à la fermeture de Mira (Réglages → Lecture → Image).",
