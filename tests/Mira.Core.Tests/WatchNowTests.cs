@@ -1,3 +1,4 @@
+using System.Net.Http;
 using Mira.Core;
 using Mira.Core.TorLink;
 using Mira.Jellyfin;
