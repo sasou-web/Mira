@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.9.22", "date": "2026-12-06",
+    "summary": "« Synchroniser automatiquement » trouve ffmpeg sur ton Jellyfin.",
+    "en": { "summary": "“Sync automatically” finds ffmpeg on your Jellyfin server." },
+    "changes": [
+      { "category": "Sous-titres", "text": "« Synchroniser automatiquement » marche quand Jellyfin ne connaît ffmpeg que par son nom.", "en": { "category": "Subtitles", "text": "“Sync automatically” works when Jellyfin only knows ffmpeg by its name." } },
+      { "category": "Sous-titres auto", "text": "Les sous-titres téléchargés par l’extension sont de nouveau recalés sur ces serveurs.", "en": { "category": "Automatic subtitles", "text": "Subtitles the extension downloads are aligned again on those servers." } }
+    ],
+    "items": [
+      { "icon": "subtitles", "title": "La synchro trouve ffmpeg", "text": "« Synchroniser automatiquement » ne dit plus que Jellyfin n’a pas pu lire le son quand ffmpeg n’a pas de chemin.", "en": { "title": "Sync finds ffmpeg", "text": "“Sync automatically” no longer says Jellyfin couldn’t read the sound when ffmpeg has no path set." } },
+      { "icon": "check", "title": "Sous-titres auto recalés", "text": "Sur ces mêmes serveurs, les sous-titres téléchargés par l’extension sont de nouveau calés sur les voix.", "en": { "title": "Automatic subtitles aligned", "text": "On those same servers, subtitles the extension downloads line up with the voices again." } }
+    ]
+  },
+  {
     "version": "0.9.21", "date": "2026-12-05",
     "summary": "Correctifs : sous-titres sur la bonne piste, regarder ensemble plus juste, plus de menus égarés.",
     "en": { "summary": "Fixes: subtitles synced on the right track, watching together in step, no more stray menus." },
