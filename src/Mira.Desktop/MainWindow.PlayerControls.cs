@@ -150,7 +150,7 @@ public partial class MainWindow
         foreach (var panel in new UIElement[] { PlayerHeader, PlayerControls, PlayerTransport, PlayerWindowChrome })
         { panel.IsHitTestVisible = visible; Motion.Fade(panel, visible ? 1 : 0, duration); }
         if (!visible) { _volumeHide.Stop(); SetVolumeReveal(false); }
-        SeekBar.Live = visible; UpdateSkip(); LiftSubtitlesOverBar();
+        SeekBar.Live = visible; UpdateSkip(); LiftSubtitlesOverBar(); UpdateGroupPill();
     }
     /// <summary>The engine whose subtitles <see cref="_barLift"/> moved, and its own sub-margin-y, put back when the bar goes.</summary>
     private MpvEngine? _barEngine;

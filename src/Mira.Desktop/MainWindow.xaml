@@ -183,6 +183,8 @@
     <v:Squircle x:Name="GroupPill" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="120,44,120,0" Padding="13,8,16,8" CornerRadius="18" Background="{StaticResource Pill}" BorderBrush="{StaticResource Hairline}" BorderThickness="1">
      <StackPanel Orientation="Horizontal"><v:Icon Kind="users" Width="16" Height="16" Foreground="White" VerticalAlignment="Center"/><TextBlock x:Name="GroupPillText" Foreground="White" FontSize="13" Margin="9,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" v:Accessible.Announce="Polite"/></StackPanel>
     </v:Squircle>
+    <!-- « Regarder ensemble »: who is there, top right, a chip each, the group's wait, catching up (UpdateGroupChips). -->
+    <StackPanel x:Name="GroupChipsPanel" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,44,24,0" Visibility="Collapsed"/>
     <!-- The jump just made (+10 s, 40 %) or the subtitles switched with C, in the middle of the picture (ShowSeekPill). -->
     <v:Squircle x:Name="SeekPill" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="18,10" CornerRadius="{StaticResource RadiusSheet}" Background="{StaticResource Pill}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" IsHitTestVisible="False">
      <TextBlock x:Name="SeekPillText" Foreground="White" FontSize="16" FontWeight="SemiBold" v:Accessible.Announce="Polite"/>

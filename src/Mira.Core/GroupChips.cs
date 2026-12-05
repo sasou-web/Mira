@@ -1,0 +1,58 @@
+using System.Globalization;
+using static Mira.Core.Lang;
+
+namespace Mira.Core;
+
+/// <summary>
+/// « Regarder ensemble » in the player, top right (« Les prénoms », chosen on 2026-12-05): one chip per person of the
+/// group, this account left out, with the controls; without them nothing while all is well. A wait stays in sight:
+/// Jellyfin says only that the group waits, never who for (GroupStateUpdate is its state and its reason), so the other
+/// is named only when there is one, its initial ringed; with more, or when this device loads, a chip says it. Catching
+/// up is this device's own (the others' is not known), with the controls; a jump back is said 3 s, the group's end 6 s,
+/// with or without them. The same on Windows and the Mac.
+/// </summary>
+public static class GroupChips
+{
+    public enum Kind { Person, Loading, CatchingUp, Back, Ended, More }
+    /// <summary>A chip: a person (Letter, its ring while the group waits for it, Note) or a sentence with its glyph; More holds the names it hides.</summary>
+    public sealed record Chip(Kind Kind, string Text, string? Letter = null, bool Ring = false, string? Note = null, string? Names = null);
+    /// <summary>How many people show before « +N ».</summary>
+    public const int Shown = 3;
+    /// <summary>How long « Back with the group » and « The group ended » stay.</summary>
+    public static readonly TimeSpan BackFor = TimeSpan.FromSeconds(3), EndedFor = TimeSpan.FromSeconds(6);
+
+    /// <summary>
+    /// The chips for <paramref name="group"/> (null: out of a group), as this account (<paramref name="me"/>) sees it:
+    /// <paramref name="loading"/> while this device loads for the group, <paramref name="controls"/> while the player's
+    /// controls show, <paramref name="catchingUp"/> while it plays faster or slower to keep up, <paramref name="back"/>
+    /// for 3 s after a jump to the group, <paramref name="ended"/> for 6 s after the group let it go.
+    /// </summary>
+    public static List<Chip> For(Together.Group? group, string? me, bool loading, bool controls, bool catchingUp = false, bool back = false, bool ended = false)
+    {
+        if (group is null) return ended ? [new(Kind.Ended, L("Le groupe est terminé", "The group ended"))] : [];
+        var others = group.Participants.Where(x => !string.Equals(x, me, StringComparison.OrdinalIgnoreCase)).ToList();
+        var waiting = group.State == "Waiting";
+        // The one the group waits for, when Mira can tell: this device is ready and only one other is there.
+        var waitedFor = waiting && !loading && others.Count == 1 ? others[0] : null;
+        var chips = new List<Chip>();
+        if (waiting && waitedFor is null)
+            chips.Add(new(Kind.Loading, loading || others.Count == 0 ? L("Chargement pour le groupe…", "Loading for the group…") : L("On attend quelqu’un du groupe…", "Waiting for someone in the group…")));
+        if (back) chips.Add(new(Kind.Back, L("De retour avec le groupe", "Back with the group")));
+        if (!controls)
+        {
+            if (waitedFor is not null) chips.Add(Person(waitedFor, L($"On attend {waitedFor}", $"Waiting for {waitedFor}"), true));
+            return chips;
+        }
+        if (catchingUp && !back) chips.Add(new(Kind.CatchingUp, L("Rattrapage", "Catching up")));
+        var shown = Math.Min(Shown, others.Count);
+        chips.AddRange(others.Take(shown).Select(x => x == waitedFor ? Person(x, x, true) with { Note = L("charge", "loading") } : Person(x, x, false)));
+        if (others.Count > shown) chips.Add(new(Kind.More, "+" + (others.Count - shown).ToString(Culture), Names: Together.NamesText(others.Skip(shown).ToList())));
+        return chips;
+    }
+
+    private static Chip Person(string name, string text, bool ring) => new(Kind.Person, text, Initial(name), ring);
+
+    /// <summary>A name's first letter (an accent or an emoji kept whole), in capitals.</summary>
+    public static string Initial(string name) =>
+        name.Trim() is { Length: > 0 } trimmed ? StringInfo.GetNextTextElement(trimmed).ToUpper(Culture) : "?";
+}

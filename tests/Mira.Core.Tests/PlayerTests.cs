@@ -69,6 +69,28 @@ internal static class PlayerTests
             Assert(PlayerKeyboard.Action("Q", PlayerKeyboard.Layout.PcAzerty) is null && PlayerKeyboard.Action(null, PlayerKeyboard.Layout.PcAzerty) is null, "Keys the player never reads stay dark");
             return Task.CompletedTask;
         });
+        await Test("Regarder ensemble : les prénoms en haut à droite du lecteur, l’attente, le rattrapage et la fin (GroupChips)", () =>
+        {
+            Together.Group Group(string state, params string[] people) => new("g", "Groupe de mira", [.. people], state);
+            string Kinds(List<GroupChips.Chip> chips) => string.Join(" ", chips.Select(x => x.Kind == GroupChips.Kind.Person ? x.Letter + (x.Ring ? "*" : "") : x.Kind.ToString()));
+            var two = Group("Playing", "mira", "Sam");
+            Assert(GroupChips.For(two, "mira", false, controls: false).Count == 0, "all is well, no controls: nothing");
+            Assert(Kinds(GroupChips.For(two, "MIRA", false, controls: true)) == "S", "with the controls: the others only");
+            Assert(GroupChips.For(null, "mira", false, true).Count == 0 && Kinds(GroupChips.For(null, "mira", false, false, ended: true)) == "Ended", "out of the group: nothing, or « The group ended »");
+            var waiting = Group("Waiting", "mira", "Sam");
+            Assert(GroupChips.For(waiting, "mira", false, false) is [{ Kind: GroupChips.Kind.Person, Ring: true, Letter: "S" } alone] && alone.Text == "On attend Sam", "waiting for the only other, no controls: its chip alone, ringed");
+            Assert(GroupChips.For(waiting, "mira", false, true) is [{ Ring: true, Note: "charge" }], "waiting, controls: its ring and « loading »");
+            Assert(Kinds(GroupChips.For(waiting, "mira", true, false)) == "Loading" && GroupChips.For(waiting, "mira", true, false)[0].Text == "Chargement pour le groupe…", "this device loads: « Loading for the group… », nobody ringed");
+            var three = Group("Waiting", "mira", "Sam", "Alex");
+            Assert(Kinds(GroupChips.For(three, "mira", false, false)) == "Loading" && GroupChips.For(three, "mira", false, false)[0].Text == "On attend quelqu’un du groupe…", "three: Jellyfin never says who, nobody named");
+            Assert(Kinds(GroupChips.For(three, "mira", false, true)) == "Loading S A", "three, controls: the sentence then everyone, no ring");
+            Assert(Kinds(GroupChips.For(two, "mira", false, true, catchingUp: true)) == "CatchingUp S" && Kinds(GroupChips.For(two, "mira", false, false, catchingUp: true)) == "", "catching up: with the controls only");
+            Assert(Kinds(GroupChips.For(two, "mira", false, false, catchingUp: true, back: true)) == "Back", "a jump: « Back with the group », even without the controls");
+            var many = Group("Playing", "mira", "Alex", "Sam", "Noa", "Léa", "Zoé", "Éloi");
+            Assert(GroupChips.For(many, "mira", false, true) is [_, _, _, { Kind: GroupChips.Kind.More, Text: "+3", Names: "Léa, Zoé et Éloi" }], "beyond three: « +3 », its names to hover");
+            Assert(GroupChips.Initial(" éloi") == "É" && GroupChips.Initial("") == "?", "initials");
+            return Task.CompletedTask;
+        });
         await Test("Regarder ensemble : horloge du serveur, commandes du groupe, titre et mots, comme Mira web (tests/fixtures/syncplay.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);

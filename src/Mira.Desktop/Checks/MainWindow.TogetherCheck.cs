@@ -228,6 +228,14 @@ public partial class MainWindow
             for (var timer = Stopwatch.StartNew(); timer.Elapsed.TotalSeconds < 12; await Task.Delay(500)) widest = Math.Max(widest, Math.Abs(Gap()));
             Require(widest < 0.6, $"12 s together: never more than {widest:0.00} s apart");
             Require(Sent("Seek") == hostSeeks && Member().SentOf("Seek") == memberSeeks && Sent("Pause") == hostPauses, "12 s together: nobody sends the group a seek or a pause");
+            // Who else is there, top right (« Les prénoms »): with the controls only while all is well.
+            Require(GroupChipsPanel.Children.Count == 0, "all is well and the controls hidden: no chip in the player");
+            _controlsVisible = true; UpdateGroupPill();
+            var memberName = Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_USER");
+            Require(GroupChipsPanel.Children.OfType<FrameworkElement>().Count(x => System.Windows.Automation.AutomationProperties.GetName(x) == memberName) == 1,
+                $"with the controls, the other one's chip, top right: {memberName}");
+            await CaptureAsync(output, "together-chips");
+            _controlsVisible = false; UpdateGroupPill();
 
             // Pause here, play there, a seek there.
             step = "pause from the host";

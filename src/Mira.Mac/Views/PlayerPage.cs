@@ -1342,19 +1342,19 @@ public sealed partial class PlayerPage : UserControl
         RefreshMenus();
     }
     /// <summary>
-    /// The pill, top center, as on Windows and in Mira web: « Ensemble · … » with the controls; a wait or a pause for the
-    /// group, and someone who came or went, in sight whatever they do. Loading here (opening, a seek for the group, data
-    /// awaited): Jellyfin's wait may be for this Mac rather than for the others.
+    /// The pill, top center, as on Windows: someone who came or went, a pause for the group, a message from another
+    /// device, in sight whatever the controls do. Who is there and the group's wait are the chips', top right (<see cref="ShowGroupChips"/>).
     /// </summary>
     public void ShowGroup()
     {
         if (FailureShown) return;
-        var status = Group.Active && Group.Group is { } group && _shell.Session is { } session ? Together.GroupStatus(group, session.Connection.UserName, !_loaded || _groupReadyPending || _groupStallSince is not null) : null;
+        ShowGroupChips();
+        var paused = Group.Active && Group.Group is { State: "Paused" } group && _shell.Session is { } session ? Together.GroupStatus(group, session.Connection.UserName).Text : null;
         // A message from another device (Jellyfin's remote control) goes in the same pill, in or out of a group.
-        var said = DateTimeOffset.UtcNow < _remoteSaidUntil ? _remoteSaid : status is not null && DateTimeOffset.UtcNow < _groupMemberUntil ? _groupMember : null;
-        var text = said ?? status?.Text;
+        var said = DateTimeOffset.UtcNow < _remoteSaidUntil ? _remoteSaid : Group.Active && DateTimeOffset.UtcNow < _groupMemberUntil ? _groupMember : null;
+        var text = said ?? paused;
         if (text is not null) { _groupText.Text = text; _groupPill.IsVisible = true; }
-        _groupPill.Opacity = !_mini && text is not null && (said is not null || status!.Alert || _controlsShown) ? 1 : 0;
+        _groupPill.Opacity = !_mini && text is not null ? 1 : 0;
     }
     /// <summary>
     /// « Annuler »: this episode stays on, and in a group the whole group stays, since every device counts down and the

@@ -149,6 +149,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Already playing, create the group then invite: the guest arrives at the same minute, without restarting
 - [ ] 20 min together through Funnel without a pause or playback looping (seeks, audio track change)
 - [ ] You in Sam’s party (his Jellyfin), from Mira for Windows
+- [ ] Who is there, top right of the player (Windows, then Mac): Sam’s chip with the controls, nothing without them; Sam’s stream reloading: his initial ringed, « Waiting for Sam » alone without the controls; at three, « Waiting for someone in the group… »; « Back with the group » after a jump
 - [ ] Link remade: the old one no longer works
 - [ ] A friend’s server unreachable (a Mira joined by a friend’s link, the friend’s PC off), Windows then Mac: the notice says “Your friend’s PC is off, asleep or without Internet” or “Your friend’s server isn’t answering right now”, never “your Tailscale network” nor “Jellyfin is taking too long”; “Try again” when it shows starts the connection again
 - [ ] The home: set up on the Dell (password, two profiles, one with a PIN), joined from another device, profile opened, switched, device removed (Windows ready; Mac and iPhone when their clients are there)
