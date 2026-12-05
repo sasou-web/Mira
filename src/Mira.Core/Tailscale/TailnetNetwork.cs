@@ -211,12 +211,15 @@ public sealed class TailnetNetwork
     /// Why a connection to <paramref name="host"/> failed, in the node's words (<see cref="TailnetCodes"/>): the reason it
     /// gave (<see cref="Find"/>); for a request that ran out of time, what holds the way now (a node still starting), or
     /// <see cref="TailnetCodes.PeerOffline"/> on the way to a device Tailscale says is offline (the node gives such a
-    /// device a few seconds, at times more than the request had). Null when the node has nothing to say.
+    /// device a few seconds, at times more than the request had). The same for a connection cut with no answer: one
+    /// HttpClient kept from before the device went off ends with a reset or an answer cut short, not a time-out, and the
+    /// notice then said « momentarily unreachable » for good (CI's PC-off check, 2026-12-03 and 2026-12-05). Never for an
+    /// answer of Jellyfin's (a status). Null when the node has nothing to say.
     /// </summary>
     public string? Explain(Exception exception, string host)
     {
         if (Find(exception) is { } failure) return failure.Code;
-        if (exception is not (OperationCanceledException or TimeoutException)) return null;
+        if (exception is not (OperationCanceledException or TimeoutException or IOException or HttpRequestException { StatusCode: null })) return null;
         var choice = Choose(host);
         return choice.Path == TailnetPath.Fail ? choice.Code
             : choice.Path == TailnetPath.Node && Peer(host) is { Online: false } ? TailnetCodes.PeerOffline : null;
