@@ -1,3 +1,4 @@
+using System.IO;
 namespace Mira.Jellyfin;
 
 /// <summary>An HTTP Range of a file being served (one range, bytes); null when it can't be served.</summary>
