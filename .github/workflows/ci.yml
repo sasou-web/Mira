@@ -447,6 +447,13 @@ jobs:
         with:
           path: .artifacts/server-work/libmpv.7z
           key: libmpv-${{ hashFiles('src/Mira.Core/MpvPackage.cs') }}
+      # dotnet-stack: where a Mira of the together check that stopped answering is stuck (its threads in the failure).
+      - name: dotnet-stack
+        shell: pwsh
+        run: |
+          dotnet tool install --global dotnet-stack --verbosity quiet
+          if ($LASTEXITCODE -ne 0) { Write-Output "::warning::dotnet-stack not installed: a stuck Mira will show no stacks." }
+          Join-Path $HOME '.dotnet\tools' >> $env:GITHUB_PATH
       - name: Mira against Jellyfin, two Mira watching together, then through Built-in Tailscale
         shell: pwsh
         run: ./tools/server-check.ps1 -Jellyfin .artifacts/jf -Testnet .artifacts/tailscale/mira-testnet.exe -Extension src/Mira.Jellyfin/bin/Release/net8.0/Mira.Jellyfin.dll

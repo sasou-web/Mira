@@ -35,17 +35,22 @@ public partial class MainWindow
         var checks = new List<string>(); var step = "start";
         void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); checks.Add("PASS " + message); }
         void Info(string message) => checks.Add("INFO " + message);
+        MemberState? member = null;
         async Task Until(string what, Func<bool> test, double seconds)
         {
             step = what;
             for (var timer = Stopwatch.StartNew(); !test(); await Task.Delay(100))
+            {
                 if (timer.Elapsed.TotalSeconds > seconds) throw new TimeoutException($"{what}: not within {seconds} s.");
+                // The member writes a few times a second: silent for 15 s, it is stuck or gone, and waiting on is no use.
+                if (member is not null && Heard() && Now() - Member().At is > 15_000 and var silent)
+                    throw new TimeoutException($"{what}: the member wrote nothing for {silent / 1000} s.");
+            }
         }
         var folder = Path.Combine(output, "member"); Directory.CreateDirectory(folder);
         var statePath = Path.Combine(folder, "state.json"); var askPath = Path.Combine(folder, "ask.txt");
         foreach (var path in new[] { statePath, askPath }) if (File.Exists(path)) File.Delete(path);
         var asked = 0;
-        MemberState? member = null;
         MemberState Member()
         {
             try { if (File.Exists(statePath)) member = JsonSerializer.Deserialize<MemberState>(File.ReadAllText(statePath), Json.Options) ?? member; }
@@ -229,6 +234,11 @@ public partial class MainWindow
             var state = $"(step: {step}; playing {_playing}, loaded {_loaded}, item {_session.Item?.Name ?? "none"}, group {_group?.State ?? "none"}, mpv " +
                 (_mpv is { } mpv ? $"time-pos {mpv.Number("time-pos"):0.0}, pause {mpv.Flag("pause")}" : "none") + $"; {there})";
             checks.Add("FAIL " + ex.GetType().Name + ": " + ex.Message + " " + state + "\n" + ex.StackTrace + "\nLast seconds:\n" + string.Join("\n", timeline.TakeLast(30)));
+            // A member that stopped writing: gone, or its threads where they are stuck (dotnet-stack, when the runner has it).
+            if (second is not null && member is { } last && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - last.At > 5_000)
+                checks.Add("INFO the member " + (second.HasExited ? $"ended ({second.ExitCode})" : $"still runs, responding {second.Responding}:\n" + await StacksAsync(second.Id)));
+            if (Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_PROFILE") is { Length: > 0 } profile && Path.Combine(profile, "errors.log") is var errors && File.Exists(errors))
+                checks.Add("INFO the member's errors.log:\n" + string.Join("\n", File.ReadLines(errors).TakeLast(20)));
             Environment.ExitCode = 1;
         }
         finally
@@ -251,6 +261,21 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>The managed threads of a process where they are (dotnet-stack report), or why not.</summary>
+    private static async Task<string> StacksAsync(int process)
+    {
+        try
+        {
+            using var stacks = Process.Start(new ProcessStartInfo("dotnet-stack", $"report -p {process}") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true })
+                ?? throw new InvalidOperationException("dotnet-stack did not start");
+            var read = stacks.StandardOutput.ReadToEndAsync();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            await stacks.WaitForExitAsync(timeout.Token);
+            return await read + await stacks.StandardError.ReadToEndAsync();
+        }
+        catch (Exception ex) { return "no stacks: " + ex.Message; }
+    }
+
     /// <summary>
     /// The member of the together check: signed in as MIRA_CHECK_MEMBER_USER, it does what ask.txt says (join a group,
     /// pause or play with its own button, seek with its own bar, move its player without telling the group, open its
@@ -270,7 +295,8 @@ public partial class MainWindow
                 _groupQueue?.PlaylistItemId, _loaded, _playing, mpv?.Flag("pause") ?? true, mpv?.Number("time-pos", _session.Position) ?? _session.Position, mpv?.Number("speed", 1) ?? 1,
                 _skips.Stay, _skips.Counting, new(_groupSent), new(_groupHeard), done, error);
             try { File.WriteAllText(statePath + ".tmp", JsonSerializer.Serialize(state, Json.Options)); File.Move(statePath + ".tmp", statePath, overwrite: true); }
-            catch (IOException) { }
+            // The host reading it at that moment: « access denied » on Windows, written again 150 ms later.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
         var writer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         writer.Tick += (_, _) => Write(); writer.Start();
