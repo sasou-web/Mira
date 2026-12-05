@@ -42,6 +42,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [x] Collection cards under filters (from the version after 0.9.18): Movies, Filter → “Unwatched” with a saga watched in part: its unwatched films show one by one, no collection card; sort by Rating: no card; back to “Recently added”: the card is back; Favorites on: titles one by one
 - [x] A favorite collection (from the version after 0.9.18): heart on a collection’s page; it shows in Home’s “Your favorites” and in Your library with Favorites on, as its card; a click opens its page
 - [x] The banner’s mix (from the version after 0.9.18): with 5 titles or more in “Continue watching”, the banner shows 2 of them, then 3 of the latest additions (one per show)
+- [ ] Subtitles synced on demand (from 0.9.20): a film with a `.srt` a second or two off; subtitles → “Sync automatically” under Delay: “Listening to the dialogue…” over the picture, then “Subtitles moved … s later/earlier” with Undo, lines on the voices; Undo puts them back; on a file already right, “Subtitles already match the dialogue.” Same on the Mac and the iPhone (Delay section of the tracks menu)
 - [ ] Mira update offered and done (at the next version)
 - [ ] A series’ extras (“The pill”): on Monogatari Series, “Extras” pill after season 14; a click shows Openings and Endings, one row each, “Show all” expands them; a thumbnail plays the opening/ending; a movie keeps its “Extras” row (Mac and iPhone the same)
 - [ ] Player: “Cinema” picture without stutter on a 4K movie; Info says “Cinema”

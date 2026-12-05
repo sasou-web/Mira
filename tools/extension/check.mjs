@@ -333,7 +333,7 @@ await part('party', async () => {
   // Through Funnel, nothing but the party's page and the gateway: not Jellyfin, not the extension's other parts, not
   // even by a path that Jellyfin's server reads back to its own (« /Mira/%2e%2e/… »), and no WebSocket of another session.
   const outside = [];
-  for (const path of ['/System/Info/Public', '/Mira/%2e%2e/System/Info/Public', '/web/', '/Users/Public', '/Mira/invites', '/Mira/torlink', '/Mira/party', '/Mira/party/new', '/Mira/subtitles', '/Mira/hls/x/master.m3u8']) {
+  for (const path of ['/System/Info/Public', '/Mira/%2e%2e/System/Info/Public', '/web/', '/Users/Public', '/Mira/invites', '/Mira/torlink', '/Mira/party', '/Mira/party/new', '/Mira/subtitles', '/Mira/subtitles/sync', '/Mira/hls/x/master.m3u8']) {
     outside.push([path, await throughFunnel(root + path)]);
   }
   const [door, partyPage, guestSocket, hostSocket, elsewhere] = [await throughFunnel(`${root}/Mira/guest/System/Info/Public`), await throughFunnel(`${root}/Mira/party/${code}`),
@@ -482,6 +482,21 @@ await part('sous-titres', async () => {
   check('sous-titres automatiques : réglages lus, changés, remis ; refusés à un compte qui n’est pas administrateur',
     !!before && changed.status < 300 && now?.languages?.join() === 'fre' && restored.status < 300 && other.status === 403,
     `avant ${before?.languages?.join() || 'aucune langue'} ; après ${now?.languages?.join()} ; remis ${restored.status} ; autre compte ${other.status}`);
+});
+
+// « Sync automatically » of the player: any account that sees the title; its lines aligned on a stretch of the video
+// (the test media have no speech: an answer, never a change of a file's own track), nothing for a title it can't see.
+await part('synchro des sous-titres', async () => {
+  const film = (await items('includeItemTypes=Movie,Episode&fields=MediaStreams,MediaSources')).find((x) => (x.MediaStreams ?? []).some((s) => s.Type === 'Subtitle' && !s.IsExternal && /subrip|srt|ass/i.test(s.Codec ?? '')));
+  const track = film?.MediaStreams.find((s) => s.Type === 'Subtitle' && !s.IsExternal && /subrip|srt|ass/i.test(s.Codec ?? ''));
+  const text = film ? (await call('GET', `Videos/${film.Id}/${film.MediaSources[0].Id}/Subtitles/${track.Index}/0/Stream.srt`, { token: host })).text : '';
+  const body = { itemId: film?.Id, at: 5, subtitles: text, stream: track?.Index };
+  const [mine, friends, nobody, missing, empty] = [await call('POST', 'Mira/subtitles/sync', { token: host, body }), friend ? await call('POST', 'Mira/subtitles/sync', { token: friend, device: 'check-friend', body }) : { status: 0 },
+    await call('POST', 'Mira/subtitles/sync', { body }), await call('POST', 'Mira/subtitles/sync', { token: host, body: { ...body, itemId: '0123456789abcdef0123456789abcdef' } }),
+    await call('POST', 'Mira/subtitles/sync', { token: host, body: { ...body, subtitles: '' } })];
+  check('synchro des sous-titres : une réponse pour qui voit le titre, rien sans session, ni pour un titre inconnu',
+    !!film && mine.status === 200 && typeof mine.json?.confident === 'boolean' && mine.json?.changes === false && friends.status === 200 && nobody.status === 401 && missing.status === 404 && empty.status === 400,
+    `${film?.Name ?? 'aucun titre avec une piste texte'} : ${mine.status} ${mine.text.slice(0, 120)} ; ami ${friends.status} ; sans session ${nobody.status} ; inconnu ${missing.status} ; vide ${empty.status}`);
 });
 
 // « Identifier… »: the posters of the proposals through the extension, from a closed list of hosts only.

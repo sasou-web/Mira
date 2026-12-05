@@ -10164,6 +10164,146 @@
           }
         }
       }
+    },
+    "Couldn’t match these subtitles to the dialogue. Nothing changed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de caler ces sous-titres sur les dialogues. Rien n’a changé."
+          }
+        }
+      }
+    },
+    "Jellyfin couldn’t read this video’s sound. Nothing changed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfin n’a pas pu lire le son de cette vidéo. Rien n’a changé."
+          }
+        }
+      }
+    },
+    "Jellyfin didn’t answer. Nothing changed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfin n’a pas répondu. Rien n’a changé."
+          }
+        }
+      }
+    },
+    "Listening to the dialogue…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écoute des dialogues…"
+          }
+        }
+      }
+    },
+    "Subtitles already match the dialogue.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les sous-titres suivent déjà les dialogues."
+          }
+        }
+      }
+    },
+    "Subtitles back where they were.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sous-titres remis comme avant."
+          }
+        }
+      }
+    },
+    "Subtitles moved %@ s earlier and stretched to fit.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sous-titres avancés de %@ s et étirés pour suivre."
+          }
+        }
+      }
+    },
+    "Subtitles moved %@ s earlier.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sous-titres avancés de %@ s."
+          }
+        }
+      }
+    },
+    "Subtitles moved %@ s later and stretched to fit.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sous-titres décalés de %@ s plus tard et étirés pour suivre."
+          }
+        }
+      }
+    },
+    "Subtitles moved %@ s later.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sous-titres décalés de %@ s plus tard."
+          }
+        }
+      }
+    },
+    "Subtitles stretched to the video’s speed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sous-titres étirés à la vitesse de la vidéo."
+          }
+        }
+      }
+    },
+    "Sync automatically": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchroniser automatiquement"
+          }
+        }
+      }
+    },
+    "These subtitles have no lines to match. Nothing changed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ces sous-titres n’ont aucune ligne à caler. Rien n’a changé."
+          }
+        }
+      }
+    },
+    "Update Mira’s extension on Jellyfin to sync subtitles.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mets à jour l’extension Mira sur Jellyfin pour synchroniser les sous-titres."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

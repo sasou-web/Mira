@@ -84,7 +84,7 @@ Mira.Core (shared by Windows and Mac, no WPF)
   ├─ Tailscale/: “Built-in Tailscale” — TailnetProcess (mira-tailscale launched, checked, restarted after an error, local log), BuiltInTailnet (sign-in through Tailscale’s page, start with the app, sign-out, notices said once; shared by Windows and Mac), TailnetNetwork and TailnetRoute (path of each connection: direct or through the node, shared cases `tests/fixtures/tailnet.json`), TailnetText
   ├─ LibraryStore, AccountData: SQLite cache, local progress and persistent queue; an account’s files
   ├─ SyncService, Cadence: ordered delivery, coalescing, retry after an error; pace of the calls
-  ├─ Subtitles/: automatic subtitles — SubtitleText (SRT, WebVTT, ASS read as cues, guessed encoding, SRT rewrite), SubtitleMatch (score of a subtitle offered by a source for a video file, check of a downloaded file against the video’s length), shared cases `tests/fixtures/subtitle-match.json`
+  ├─ Subtitles/: automatic subtitles — SubtitleText (SRT, WebVTT, ASS read as cues, guessed encoding, SRT rewrite), SubtitleMatch (score of a subtitle offered by a source for a video file, check of a downloaded file against the video’s length), shared cases `tests/fixtures/subtitle-match.json`; SubtitleSync (alignment by FFT, refine, StartGap); `JellyfinClient.SubtitleSync.cs` = the players’ “Sync automatically” (request, texts, mpv values)
   ├─ JellyfinSubtitles: subtitles kept on Jellyfin (language read from the file name, the extension’s results sorted, messages, new track found by its path), shared cases `tests/fixtures/subtitles.json`
   ├─ PlaybackSession: state of a playback without WPF or mpv (position, pending seek, report, end, title watched, resume a little earlier `ResumeBack`, shared cases `tests/fixtures/resume.json`), Windows and Mac
   ├─ MpvClient: libmpv C API shared by Windows and Mac (options, properties, commands, events, volume above 100 %)
@@ -207,7 +207,7 @@ Mira.Jellyfin (Jellyfin extension)
   ├─ ProofController, ProofSecrets: /Mira/proof, the proof asked by ServerMove (never through Funnel)
   ├─ ServerSecrets: the extension’s secrets (OAuth client, subtitle sources’ keys, guests’ codes, proof key) sealed at rest, from Jellyfin’s start
   ├─ DownloadRights, TorLinkAccess: what “Can download” gives a profile: the TorLink relay and Jellyfin’s “Manage subtitles”
-  ├─ Subtitles/: automatic subtitles at /Mira/subtitles (administrators): “Mira” among Jellyfin’s subtitle providers, OpenSubtitles.com and SubDL, the queue tried once a minute when nobody watches, alignment on the speech
+  ├─ Subtitles/: automatic subtitles at /Mira/subtitles (administrators): “Mira” among Jellyfin’s subtitle providers, OpenSubtitles.com and SubDL, the queue tried once a minute when nobody watches, alignment on the speech; `SubtitleSyncController` /Mira/subtitles/sync (any account that can see the title): “Sync automatically” of the players, lines aligned on 8 min of the video around where it is
   ├─ TunnelGuard: what Tailscale Funnel may reach (Mira’s pages and the guests’ gateway only)
   ├─ ExtraStills, TitleNameRepair: missing stills of bonus videos; a title named after a download tool’s code put right
   └─ IdentifyController, IdentifyImages: /Mira/identify/image, posters of the “Identify…” suggestions (HTTPS to a closed list of hosts, 5 MB, images only), administrators only

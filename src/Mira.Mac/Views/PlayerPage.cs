@@ -355,11 +355,14 @@ public sealed partial class PlayerPage : UserControl
             _fileOpen = true;
             // Another try from « Lecture impossible »: its screen leaves as the file opens.
             if (FailureShown) { HideFailure(); ShowControls(); }
+            // A speed « Sync automatically » found was this title's subtitles' only.
+            _mpv.Set("sub-speed", "1");
             _mpv.Load(stream.Location, _session.Position, stream.Authorization, paused: groupStart is not null);
             _session.LastReport = DateTimeOffset.Now;
             _tick.Start();
             _ = LoadMarkersAsync(session, item, generation);
             _ = LoadSubtitleSearchAsync(session, generation);
+            _ = LoadSubtitleSyncAsync(session, generation);
             return true;
         }
         catch (Exception ex) when (Errors.Expected(ex) || ex is InvalidOperationException or DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
@@ -889,7 +892,7 @@ public sealed partial class PlayerPage : UserControl
         list.Children.Add(MenuAction("plus", L("Charger un fichier…", "Load a file…"), () => _ = LoadSubtitleAsync()));
         if (_canKeepSubtitles) { var on = _shell.Settings.KeepLoadedSubtitles; list.Children.Add(Switch(JellyfinSubtitles.KeepName, JellyfinSubtitles.KeepDetails(on), on, () => { ChooseKeepSubtitles(!on); RefreshMenus(); })); }
         AddSubtitleSearch(list);
-        list.Children.Add(MenuRule()); list.Children.AddRange(SubtitleLookLines()); list.Children.Add(SubtitleDelayLine());
+        list.Children.Add(MenuRule()); list.Children.AddRange(SubtitleLookLines()); list.Children.Add(SubtitleDelayLine()); AddSubtitleSync(list);
     }
     /// <summary>« Décalage » of the subtitles, 0.5 s at a time, for this title only (mpv's sub-delay).</summary>
     private DockPanel SubtitleDelayLine()
@@ -900,6 +903,8 @@ public sealed partial class PlayerPage : UserControl
         {
             if (_mpv is null) return;
             var shifted = change == 0 ? 0 : Math.Round(_mpv.Number("sub-delay", 0) + change, 1);
+            // Back to 0: the speed « Sync automatically » may have set goes back to the file's own too.
+            if (change == 0) _mpv.Set("sub-speed", "1");
             _mpv.Set("sub-delay", shifted.ToString(CultureInfo.InvariantCulture)); value!.Content = PlayerText.Delay(shifted);
         }
         return DelayLine(L("Décalage", "Delay"), value, Shift, 0.5, L("Sous-titres 0,5 s plus tôt", "Subtitles 0.5 s earlier"), L("Sous-titres 0,5 s plus tard", "Subtitles 0.5 s later"));

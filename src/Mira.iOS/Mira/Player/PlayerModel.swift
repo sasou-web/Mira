@@ -14,6 +14,9 @@ protocol PlayerActions: AnyObject {
     func selectSubtitles(_ index: Int)
     /// The subtitles later (positive) or earlier, in seconds; 0 for Apple's own drawing of them again.
     func setSubtitleDelay(_ seconds: Double)
+    /// « Sync automatically »: the subtitles aligned on the dialogue by Mira's extension, and « Undo » of it.
+    func syncSubtitles()
+    func undoSubtitleSync()
     /// Held down on the picture: twice as fast while the finger stays.
     func boost(_ on: Bool)
     func setQuality(_ quality: String)
@@ -114,6 +117,12 @@ final class PlayerModel {
     /// The subtitles' delay (seconds, later when positive), and whether the chosen ones can be shifted (text ones).
     var subtitleDelay: Double = 0
     var canShiftSubtitles = false
+    /// The speed « Sync automatically » found for them (1: the file's own): shown at (time − delay) / speed.
+    var subtitleSpeed: Double = 1
+    /// « Sync automatically » offered: text subtitles Mira can read, a server with Mira's extension.
+    var canSyncSubtitles = false
+    /// Its line on the picture, while it listens and after.
+    var syncLine: SyncLine?
     /// The subtitles Mira draws itself (shifted, late in the stream, kept on this iPhone); nil when Apple's player draws them.
     var drawnSubtitles: SubtitleCues?
     var sleep: SleepTimer.Status?

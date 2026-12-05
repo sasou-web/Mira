@@ -29,6 +29,13 @@ final class PlayerSession: NSObject {
     private var miraHls: Bool?
     /// The subtitles' delay chosen in the player (seconds); kept from one episode to the next, until it closes.
     private var subtitleDelay: Double = 0
+    /// The speed « Sync automatically » found for this title's subtitles (1: the file's own).
+    private var subtitleSpeed: Double = 1
+    /// What « Undo » puts back (delay, speed), for the title it was found for.
+    private var syncUndo: (item: String, delay: Double, speed: Double)?
+    private var syncing = false
+    /// Mira's extension on this server (« Sync automatically »): asked once per playback, nil until it answers.
+    private var extensionThere: Bool?
     /// The text subtitle Mira draws itself (shifted, or late in the stream), read once: « item/source/index ».
     private var drawn: (key: String, cues: SubtitleCues)?
     /// AirPlay was on at the last look: the television draws Apple's subtitles, never Mira's.
@@ -488,11 +495,14 @@ final class PlayerSession: NSObject {
 
     /// Mira draws the stream's text subtitle now (PlaybackPlan.drawsSubtitles): shifted, or late, and on this screen.
     private var drawsOwnSubtitles: Bool {
-        PlaybackPlan.drawsSubtitles(delay: subtitleDelay, late: lateSubtitles, pictureInPicture: inPictureInPicture, external: player.isExternalPlaybackActive)
+        PlaybackPlan.drawsSubtitles(delay: subtitlesShifted ? 1 : 0, late: lateSubtitles, pictureInPicture: inPictureInPicture, external: player.isExternalPlaybackActive)
     }
 
     /// The stream's subtitles are Mira's own while on this screen: Picture in Picture and AirPlay switch them to Apple's.
-    private var drawsInband: Bool { inband && (subtitleDelay != 0 || lateSubtitles) }
+    private var drawsInband: Bool { inband && (subtitlesShifted || lateSubtitles) }
+
+    /// Moved or stretched from where the file has them: Mira draws them.
+    private var subtitlesShifted: Bool { subtitleDelay != 0 || subtitleSpeed != 1 }
 
     /// The whole text subtitle, as WebVTT from Jellyfin, read once per track; nil when Jellyfin does not give it.
     private func loadCues(_ index: Int) async -> SubtitleCues? {
@@ -511,10 +521,27 @@ final class PlayerSession: NSObject {
     private func updateShiftable() {
         if let kept {
             model.canShiftSubtitles = kept.subtitles.contains { $0.index == subtitleIndex }
+            offerSync()
             return
         }
         let chosen = source?.subtitles.first { $0.index == subtitleIndex }
         model.canShiftSubtitles = inband && chosen?.isTextSubtitleStream == true
+        offerSync()
+    }
+
+    /// « Sync automatically » under « Subtitle delay »: subtitles Mira can shift, on a server with Mira's extension
+    /// (a party's guest never: its gateway lets no such request through).
+    private func offerSync() {
+        guard model.canShiftSubtitles, !SyncRules.isGuestServer(client.server) else { model.canSyncSubtitles = false; return }
+        if let extensionThere { model.canSyncSubtitles = extensionThere; return }
+        model.canSyncSubtitles = false
+        let client = client
+        Task { [weak self] in
+            let there = await client.miraExtension()
+            guard let self, !self.closed else { return }
+            if let there { self.extensionThere = there }
+            self.model.canSyncSubtitles = there == true && self.model.canShiftSubtitles
+        }
     }
 
     /// A copy kept here, ready: its audio track chosen among the file's, Mira's subtitles.
@@ -839,6 +866,11 @@ final class PlayerSession: NSObject {
         audioIndex = TrackNames.same(audio, in: streams.filter { $0.type == "Audio" })?.index
         subtitleIndex = subtitleIndex == -1 ? -1 : TrackNames.same(subtitle, in: streams.filter { $0.type == "Subtitle" })?.index ?? -1
         item = keptNext?.item ?? next
+        // A speed « Sync automatically » found was that title's subtitles' only.
+        subtitleSpeed = 1
+        model.subtitleSpeed = 1
+        syncUndo = nil
+        model.syncLine = nil
         newTitle(at: 0)
         reopenedAt = nil
         source = nil
@@ -1442,10 +1474,90 @@ extension PlayerSession: PlayerActions {
 
     func setSubtitleDelay(_ seconds: Double) {
         let value = min(60, max(-60, (seconds * 10).rounded() / 10))
-        guard value != subtitleDelay, !closed else { return }
-        subtitleDelay = value
-        model.subtitleDelay = value
+        // Back to 0: the speed « Sync automatically » may have set goes back to the file's own too.
+        let speed = value == 0 ? 1 : subtitleSpeed
+        guard value != subtitleDelay || speed != subtitleSpeed, !closed else { return }
+        shiftSubtitles(delay: value, speed: speed)
+    }
+
+    private func shiftSubtitles(delay: Double, speed: Double) {
+        subtitleDelay = delay
+        subtitleSpeed = speed
+        model.subtitleDelay = delay
+        model.subtitleSpeed = speed
         Task { await chooseSubtitles() }
+    }
+
+    func syncSubtitles() {
+        Task { await runSync() }
+    }
+
+    /// The subtitles on screen (Jellyfin's WebVTT of the track, or the copy kept here) sent to Mira's extension with where
+    /// the video is; its answer drawn by Mira, said over the picture with « Undo ».
+    private func runSync() async {
+        guard !syncing, !closed, model.canSyncSubtitles, let index = subtitleIndex, index >= 0 else { return }
+        syncing = true
+        defer { syncing = false }
+        let title = item.id
+        let before = (delay: subtitleDelay, speed: subtitleSpeed)
+        let at = model.time
+        model.syncLine = SyncLine(text: String(localized: "Listening to the dialogue…"), working: true)
+        var text: String?
+        if let kept, let subtitle = kept.subtitles.first(where: { $0.index == index }), let keeper = app?.keeper {
+            let file = keeper.subtitleURL(kept, subtitle)
+            text = await Task.detached(priority: .userInitiated) { try? String(contentsOf: file, encoding: .utf8) }.value
+        } else if let sourceId = source?.id, let data = try? await client.send("GET", "Videos/\(item.id)/\(sourceId)/Subtitles/\(index)/0/Stream.vtt") {
+            text = String(data: data, encoding: .utf8)
+        }
+        guard !closed, item.id == title else { return }
+        guard let text, !text.isEmpty else {
+            showSyncLine(SyncLine(text: String(localized: "These subtitles have no lines to match. Nothing changed.")))
+            return
+        }
+        // A track inside the video: left out of what the lines are aligned on.
+        let embedded = source?.subtitles.first { $0.index == index }?.isExternal == false
+        var fields: [String: Any] = ["itemId": item.id, "at": at, "subtitles": text]
+        if embedded, kept == nil { fields["stream"] = index }
+        do {
+            let body = try JSONSerialization.data(withJSONObject: fields)
+            let data = try await client.send("POST", "Mira/subtitles/sync", body: body, timeout: 120, refusalEndsSession: false)
+            let answer = try JSON.decoder.decode(SubtitleSyncAnswer.self, from: data)
+            guard !closed, item.id == title, subtitleIndex == index else { return }
+            let said = SubtitleSync.said(answer)
+            guard said.moved else {
+                showSyncLine(SyncLine(text: said.text))
+                return
+            }
+            syncUndo = (title, before.delay, before.speed)
+            shiftSubtitles(delay: min(90, max(-90, answer.shift)), speed: answer.ratio)
+            showSyncLine(SyncLine(text: said.text, undo: true), seconds: 10)
+        } catch JellyfinError.http(404), JellyfinError.http(405) {
+            if !closed { showSyncLine(SyncLine(text: String(localized: "Update Mira’s extension on Jellyfin to sync subtitles."))) }
+        } catch JellyfinError.unreachable, JellyfinError.timeout {
+            if !closed { showSyncLine(SyncLine(text: String(localized: "Jellyfin didn’t answer. Nothing changed."))) }
+        } catch {
+            if !closed { showSyncLine(SyncLine(text: String(localized: "Couldn’t match these subtitles to the dialogue. Nothing changed."))) }
+        }
+    }
+
+    func undoSubtitleSync() {
+        guard let undo = syncUndo, undo.item == item.id, !closed else {
+            model.syncLine = nil
+            return
+        }
+        syncUndo = nil
+        shiftSubtitles(delay: undo.delay, speed: undo.speed)
+        showSyncLine(SyncLine(text: String(localized: "Subtitles back where they were.")), seconds: 4)
+    }
+
+    /// The line over the picture, gone after a while unless another replaced it.
+    private func showSyncLine(_ line: SyncLine, seconds: Double = 8) {
+        model.syncLine = line
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard let self, self.model.syncLine == line else { return }
+            self.model.syncLine = nil
+        }
     }
 
     func boost(_ on: Bool) {

@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Mira.Core;
 using Mira.Core.Subtitles;
 using Mira.Jellyfin;
 using static TestSupport;
@@ -253,6 +254,19 @@ internal static class SubtitleTests
                     $"Audio, {speed:F4} {shift}: {sync.Ratio:F5} {sync.Shift.TotalMilliseconds:F0} ms, error {Error(aligned):F0} ms, z {sync.Confidence:F1}");
             }
 
+            // Asked from the player: a stretch of 8 minutes from 6 min 40 s, the whole file's shift and speed found from it.
+            var start = TimeSpan.FromSeconds(400);
+            var stretch = audio.Skip(SubtitleAlign.Frames(start)).Take(SubtitleAlign.Frames(TimeSpan.FromMinutes(8))).ToArray();
+            foreach (var (speed, shift) in new[] { (1.0, 1400.0), (1.0, -62000.0), (25 / 23.976, -900.0), (23.976 / 25, 2500.0) })
+            {
+                var fetched = Fetched(speed, shift);
+                var sync = SubtitleAlign.Align(stretch, fetched, start)!;
+                var aligned = SubtitleAlign.Apply(fetched, sync);
+                Assert(sync.Confident && Math.Abs(sync.Ratio - speed) < 0.0005 && Error(aligned) < 500,
+                    $"Stretch, {speed:F4} {shift}: {sync.Ratio:F5} {sync.Shift.TotalMilliseconds:F0} ms, error {Error(aligned):F0} ms, z {sync.Confidence:F1}");
+            }
+            Assert(SubtitleAlign.Align(stretch, Pattern(99), start) is { Confident: false }, "Another episode, on a stretch");
+
             // The lines of another episode fit nowhere: not confident, on the track as on the audio.
             var other = Pattern(99);
             Assert(SubtitleAlign.Align(track, other) is { Confident: false } && SubtitleAlign.Align(audio, other) is { Confident: false }, "Another episode");
@@ -266,6 +280,55 @@ internal static class SubtitleTests
                 new SubtitleSync(TimeSpan.FromSeconds(-2.5), 1, 1, 0, 10, true));
             Assert(moved is [{ Text: "b", Start.TotalMilliseconds: 500 }], "Before the start: " + string.Join(", ", moved));
             return Task.CompletedTask;
+        });
+        await Test("Sous-titres : « Sync automatically » envoie les lignes à l’extension, applique sa réponse, se tait sans elle", async () =>
+        {
+            var asked = new List<(string Path, string Body)>();
+            var answer = new { confident = true, changes = true, shift = 1.4, ratio = 1.0, kind = "audio", confidence = 8.2 };
+            var missing = false;
+            using var client = new JellyfinClient(new("http://nas:8096/jellyfin/", "user-1", "Alice", "jeton", "device"), new Handler(async request =>
+            {
+                asked.Add((request.RequestUri!.PathAndQuery, request.Content is null ? "" : await request.Content.ReadAsStringAsync()));
+                if (request.Method == HttpMethod.Get) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Srt, Encoding.UTF8, "text/plain") };
+                return missing ? new HttpResponseMessage(HttpStatusCode.NotFound) : JsonResponse(answer);
+            }));
+            // A track of the video: Jellyfin's SRT of it, then the lines and that track (left out of the reference).
+            var found = await client.SyncSubtitlesAsync("item-1", "source-1", TimeSpan.FromSeconds(754.25), new SubtitleSyncSource(null, null, 3), "fre");
+            var sent = JsonNode.Parse(asked[1].Body)!;
+            Assert(asked[0].Path == "/jellyfin/Videos/item-1/source-1/Subtitles/3/0/Stream.srt" && asked[1].Path == "/jellyfin/Mira/subtitles/sync"
+                && (string?)sent["itemId"] == "item-1" && (double?)sent["at"] == 754.25 && (int?)sent["stream"] == 3 && ((string?)sent["subtitles"])!.Contains("Ça va ?"), string.Join(" | ", asked));
+            Assert(found is { Confident: true, Shift: 1.4 } && SubtitleSyncText.Moves(found) && SubtitleSyncText.Mpv(found) == ("1.4", "1"), $"{found}");
+            // Jellyfin's address mpv was given: fetched; another server's never (the account's token stays home).
+            asked.Clear();
+            await client.SyncSubtitlesAsync("item-1", "source-1", TimeSpan.Zero, new SubtitleSyncSource(null, new Uri("http://nas:8096/jellyfin/Videos/item-1/source-1/Subtitles/5/0/Stream.vtt"), null), null);
+            var elsewhere = await client.SyncSubtitlesAsync("item-1", "source-1", TimeSpan.Zero, new SubtitleSyncSource(null, new Uri("http://autre:8096/jellyfin/sub.srt"), null), null);
+            Assert(asked.Count == 2 && asked[0].Path.EndsWith("/5/0/Stream.vtt") && JsonNode.Parse(asked[1].Body)!["stream"] is null
+                && elsewhere is { Confident: false, Reason: "no-lines" }, string.Join(" | ", asked.Select(x => x.Path)));
+            // A file of this device: read here, in its language's old encoding when it is not UTF-8.
+            var file = Path.Combine(Path.GetTempPath(), $"mira-sync-{Guid.NewGuid():N}.srt");
+            await File.WriteAllBytesAsync(file, Encoding.Latin1.GetBytes("1\n00:00:01,000 --> 00:00:02,000\nDéjà vu\n"));
+            asked.Clear();
+            try { await client.SyncSubtitlesAsync("item-1", null, TimeSpan.Zero, new SubtitleSyncSource(file, null, null), "fre"); }
+            finally { File.Delete(file); }
+            Assert(asked.Count == 1 && ((string?)JsonNode.Parse(asked[0].Body)!["subtitles"])!.Contains("Déjà vu"), asked.FirstOrDefault().Body);
+            // An extension older than 0.9.20 (no such route): nothing to say but to update it.
+            missing = true;
+            Assert(await client.SyncSubtitlesAsync("item-1", "source-1", TimeSpan.Zero, new SubtitleSyncSource(null, null, 3), null) is null, "Older extension");
+
+            // What the picture says.
+            Lang.Use("en", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+            try
+            {
+                SubtitleSyncAnswer Answer(bool confident, double shift, double ratio = 1, string? reason = null) => new(confident, confident, shift, ratio, "audio", 8, reason);
+                Assert(SubtitleSyncText.Said(Answer(true, 1.4)) == ("Subtitles moved 1.4 s later.", true) && SubtitleSyncText.Said(Answer(true, -2.25)).Text == "Subtitles moved 2.3 s earlier."
+                    && SubtitleSyncText.Said(Answer(true, -1.15, 25 / 23.976)).Text == "Subtitles moved 1.2 s earlier and stretched to fit."
+                    && SubtitleSyncText.Said(Answer(true, 0.04)) == ("Subtitles already match the dialogue.", false)
+                    && SubtitleSyncText.Said(Answer(false, 0, reason: "no-reference")).Text.StartsWith("Jellyfin couldn’t read") && !SubtitleSyncText.Said(Answer(false, 3)).Moved,
+                    string.Join(" | ", new[] { Answer(true, 1.4), Answer(true, -2.25), Answer(true, -1.15, 25 / 23.976), Answer(true, 0.04) }.Select(x => SubtitleSyncText.Said(x).Text)));
+                Assert(SubtitleSyncText.IsPicture("hdmv_pgs_subtitle") && SubtitleSyncText.IsPicture("dvd_subtitle") && !SubtitleSyncText.IsPicture("subrip") && !SubtitleSyncText.IsPicture("ass") && !SubtitleSyncText.IsPicture(null), "Pictures");
+                Assert(SubtitleSyncText.Mpv(Answer(true, -1.152, 25 / 23.976)) == ("-1.152", "1.04270938"), $"{SubtitleSyncText.Mpv(Answer(true, -1.152, 25 / 23.976))}");
+            }
+            finally { Lang.Use("fr", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")); }
         });
         await Test("Sous-titres : un ASS recalé reste un ASS, panneaux, karaoké et dessins gardés ; les autres formats deviennent un SRT", () =>
         {
