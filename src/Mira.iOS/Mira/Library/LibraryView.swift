@@ -33,6 +33,8 @@ struct LibraryView: View {
     @State private var drawn: TitleRoute?
     @State private var drawnLast: String?
     @State private var drawing = false
+    /// The server's extension has Discover (0.9.20 or later): its line at the top of Movies.
+    @State private var discover = false
     @Namespace private var zoom
 
     init(kind: Kind, genre: String? = nil) {
@@ -54,6 +56,7 @@ struct LibraryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if kind == .movies, discover, !query.filtered { DiscoverEntry() }
                 if libraries.count > 1 {
                     Picker("Library", selection: $query.library) {
                         Text("All").tag(String?.none)
@@ -116,6 +119,10 @@ struct LibraryView: View {
             if way != nil, failure != nil { Task { await reload() } }
         }
         .task { await loadOptions() }
+        .task(id: app.client?.server) {
+            guard kind == .movies, let client = app.client else { return }
+            discover = (try? await client.discoverAvailable()) == true
+        }
         .onChange(of: app.playback) {
             // The collections' cards say how far their titles are: read again.
             ShelfGrouping.shared.forget()
@@ -133,6 +140,9 @@ struct LibraryView: View {
             ShelfView(route: route).navigationTransition(.zoom(sourceID: route.source, in: zoom))
         }
         .navigationDestination(item: $drawn) { route in TitleView(route: route) }
+        .navigationDestination(for: DiscoverPageRoute.self) { _ in DiscoverView() }
+        .navigationDestination(for: DiscoverRoute.self) { route in DiscoverFilmView(route: route) }
+        .navigationDestination(for: DiscoverGetRoute.self) { route in DownloadsView(search: route.query) }
     }
 
     // MARK: Filters

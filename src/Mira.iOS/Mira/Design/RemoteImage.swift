@@ -13,14 +13,17 @@ actor ImagePipeline {
 
     func cached(_ url: URL) -> UIImage? { memory.object(forKey: url as NSURL) }
 
-    /// The picture at `url`, made `pixels` wide (the picture's own width when smaller).
-    func image(_ url: URL, pixels: CGFloat) async -> UIImage? {
+    /// The picture at `url`, made `pixels` wide (the picture's own width when smaller). `authorization`: Jellyfin's
+    /// header, for the few pictures Jellyfin serves only to an account (Discover's, through Mira's extension).
+    func image(_ url: URL, pixels: CGFloat, authorization: String? = nil) async -> UIImage? {
         if let image = memory.object(forKey: url as NSURL) { return image }
         if let task = running[url] { return await task.value }
         let task = Task<UIImage?, Never> {
             // Kept by its address as signed in, fetched on the way taken now.
             let address = await Way.shared.map(url)
-            guard let (data, response) = try? await JellyfinClient.session.data(from: address),
+            var request = URLRequest(url: address)
+            if let authorization { request.setValue(authorization, forHTTPHeaderField: "Authorization") }
+            guard let (data, response) = try? await JellyfinClient.session.data(for: request),
                   (response as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data) else { return nil }
             guard image.size.width > pixels else { return image.preparingForDisplay() ?? image }
             let target = CGSize(width: pixels, height: pixels * image.size.height / max(1, image.size.width))
@@ -53,6 +56,8 @@ struct RemoteImage: View {
     var blurHash: String?
     var label: String = ""
     var width: CGFloat
+    /// Jellyfin's header, for a picture served only to an account (ImagePipeline).
+    var authorization: String?
 
     @State private var image: UIImage?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -78,7 +83,7 @@ struct RemoteImage: View {
         .task(id: url) {
             guard let url else { image = nil; return }
             if let cached = await ImagePipeline.shared.cached(url) { image = cached; return }
-            let loaded = await ImagePipeline.shared.image(url, pixels: width * displayScale)
+            let loaded = await ImagePipeline.shared.image(url, pixels: width * displayScale, authorization: authorization)
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) { image = loaded }
         }
     }
