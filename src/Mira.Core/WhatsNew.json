@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.9.21", "date": "2026-12-05",
+    "summary": "Des corrections : sous-titres calés sur la bonne piste, regarder ensemble plus juste, plus de menus égarés.",
+    "en": { "summary": "Fixes: subtitles synced on the right track, watching together in step, no more stray menus." },
+    "changes": [
+      { "category": "Sous-titres", "text": "« Synchroniser automatiquement » marche avec un .srt à côté de la vidéo (nouvelle extension).", "en": { "category": "Subtitles", "text": "“Sync automatically” works with a .srt beside the video (needs this version’s extension)." } },
+      { "category": "Regarder ensemble", "text": "En pause, tout le monde voit la même image ; « Regarder ensemble » répond en quelques secondes.", "en": { "category": "Watch together", "text": "Paused, everyone sees the same picture; “Watch together” answers within seconds." } },
+      { "category": "Lecteur", "text": "Mira lit avec son propre mpv, même si Jellyfin MPV Shim ou mpv.net est installé.", "en": { "category": "Player", "text": "Mira plays with its own mpv, even with Jellyfin MPV Shim or mpv.net installed." } },
+      { "category": "Menus", "text": "Menus et fenêtres de Mira ne restent plus au-dessus des autres apps.", "en": { "category": "Menus", "text": "Mira’s menus and small windows no longer stay above other apps." } },
+      { "category": "Affiches", "text": "Downloads et la carte Discord retrouvent leurs affiches après une coupure.", "en": { "category": "Posters", "text": "Downloads and the Discord card get their posters back after a drop-out." } },
+      { "category": "Tailscale intégré", "text": "Un PC de Jellyfin éteint est dit éteint, plus « injoignable pour l’instant ».", "en": { "category": "Built-in Tailscale", "text": "Jellyfin’s PC turned off is said to be off, not “can’t be reached right now”." } }
+    ],
+    "items": [
+      { "icon": "subtitles", "title": "Sous-titres sur la bonne piste", "text": "« Synchroniser automatiquement » marche aussi quand un fichier .srt est à côté de la vidéo.", "en": { "title": "Subtitles on the right track", "text": "“Sync automatically” now works when a .srt file sits beside the video too." } },
+      { "icon": "users", "title": "Ensemble, la même image", "text": "En pause, chaque appareil du groupe montre la même image, et « Regarder ensemble » répond vite.", "en": { "title": "Together, the same picture", "text": "Paused, every device of the group shows the same picture, and “Watch together” answers quickly." } },
+      { "icon": "play", "title": "Le lecteur de Mira", "text": "Sur Windows, Mira lit avec son propre mpv même quand un autre lecteur est installé.", "en": { "title": "Mira’s own player", "text": "On Windows, Mira plays with its own mpv even when another player is installed." } }
+    ]
+  },
+  {
     "version": "0.9.20", "date": "2026-12-05",
     "summary": "Découvrir les films qui te manquent, les regarder tout de suite, et des disques sous surveillance.",
     "en": { "summary": "Discover the films you lack, watch them right away, and drives kept under watch." },

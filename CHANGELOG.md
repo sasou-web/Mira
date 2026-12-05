@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 0.9.21 — 2026-12-05
+
 - **“Off, asleep or without Internet” when Jellyfin’s PC goes off (Windows, Mac, Built-in Tailscale)**: when the PC went off during a connection Mira kept open, the notice said “The Jellyfin server can’t be reached right now” and stayed so. A connection cut towards a device Tailscale sees offline is now said as that PC being off.
 - **A season’s subtitles and a magnet link no longer left above other apps (Mac)**: as on Windows, the window sending a season’s subtitles to Jellyfin, or reading a pasted magnet link, now hides when Mira goes behind another app or into the Dock, its work going on, and comes back with Mira. The subtitles one could stay over the other app, then no longer close at all; the link one closed and lost its reading.
 - **The group’s menu no longer opens over another app (Windows, Mac)**: the rail’s group button waits up to 3 seconds for the group’s title; gone to another app meanwhile, you found its menu there. Like “Watch together”, it now opens only if Mira is still in front.
@@ -17,6 +19,7 @@
 - **Download menus no longer left above other apps (Windows)**: like the profile menu in 0.9.20, the menu of missing episodes closes when Mira goes behind another app, and the window of a pasted magnet link hides, its reading going on, then comes back with Mira.
 - **Posters back on Downloads after a drop-out (Windows, Mac)**: when Jellyfin did not answer once, the titles being downloaded kept a plain tile until Mira restarted. Their posters are asked again 30 seconds later.
 - **“Sync automatically” on videos with a subtitle file beside them**: with a `.srt` next to the video (one kept on Jellyfin, for example), the extension asked ffmpeg for the wrong stream and answered “Jellyfin couldn’t read this video’s sound”: Jellyfin numbers the files beside a video before the video’s own tracks, ffmpeg doesn’t. The extension now counts them out, for “Sync automatically” and for the alignment of automatic subtitles. Checked on Jellyfin 12.1 with a `.fr.srt` beside a film; never tried on the Dell’s real episode.
+
 ## 0.9.20 — 2026-12-05
 
 - **Subtitles synced in one tap (Windows, Mac, iPhone)**: subtitles a bit early or late had to be fixed by hand with “Delay”. Under it, “Sync automatically” now listens to a few minutes of the film around where you are, on your own Jellyfin server through Mira’s extension (another text track of the file when there is one, else its sound), and moves the lines onto the voices, stretching them too when they were made for another frame rate. The result shows over the picture with “Undo”; the file itself is never changed. Nothing leaves your server. Needs the extension of this version. Checked on a real Jellyfin 12.1 with test media; never tried on a real film, PC, Mac or iPhone.
