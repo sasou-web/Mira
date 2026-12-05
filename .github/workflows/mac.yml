@@ -120,7 +120,7 @@ jobs:
           git diff --name-only "$BASE" HEAD | tee "$RUNNER_TEMP/changed.txt"
           if grep -q -i -E 'tail|keychain|profile|tools/mac/|mac\.yml' "$RUNNER_TEMP/changed.txt"; then tailnet=true; else tailnet=false; fi
           echo "tailnet=$tailnet" >> "$GITHUB_OUTPUT"; echo "Built-in Tailscale steps: $tailnet"
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
       # Tried three times: Homebrew's downloads sometimes stall.
@@ -129,7 +129,7 @@ jobs:
       # Go for Built-in Tailscale's node (tools/tailscale/build.mjs, run by tools/mac/package.sh), at the version go.mod
       # names. Its modules and builds are kept between runs, never for a release: it fetches them afresh, checked against
       # Go's checksum database.
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: src/Mira.Tailscale/go.mod
           cache: ${{ inputs.release == '' }}
