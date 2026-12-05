@@ -53,6 +53,8 @@ const discoverLog = [];
 // POST /Mock/Pages?size=2: a library's grid in pages of that size, the next page after the first answering 503 once
 // (the grid's « Try again »); size=0 or /Mock/Up go back to Jellyfin's pages.
 let pageSize = 0, pageFails = 0;
+// POST /Mock/LateSeasons?ms=3000: a series' seasons answered that late (after its page); /Mock/Up back to at once.
+let lateSeasons = 0;
 // « Le foyer »: off until /Mock/Home; its devices by home token.
 const ACCOUNT_ID = 'f0e1d2c3b4a5968778695a4b3c2d1e0f', LINA_ID = 'e2d3c4b5a6978877695a4b3c2d1e0f1a';
 const homeProfiles = [{ id: ACCOUNT_ID, name: 'Sam', imageTag: null, pin: false }, { id: LINA_ID, name: 'Lina', imageTag: null, pin: true }];
@@ -308,12 +310,13 @@ const server = http.createServer(async (req, res) => {
     if (revoked) for (const socket of sockets) socket.destroy();
     if (down) for (const socket of sockets) socket.destroy();
     if (path === '/Mock/Up') {
-      administrator = extension = homeOn = discoverOn = false; homeTries = 5; homeDevices.clear(); pageSize = pageFails = 0;
+      administrator = extension = homeOn = discoverOn = false; homeTries = 5; homeDevices.clear(); pageSize = pageFails = lateSeasons = 0;
       boxSets.splice(0, boxSets.length, ...firstBoxSets());
     }
     return send(res, 204, undefined);
   }
   if (req.method === 'POST' && path === '/Mock/Pages') { pageSize = Math.max(0, Number(q.get('size') ?? 2)); pageFails = pageSize ? 1 : 0; return send(res, 204, undefined); }
+  if (req.method === 'POST' && path === '/Mock/LateSeasons') { lateSeasons = Math.min(30_000, Math.max(0, Number(q.get('ms') ?? 3000))); return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Admin') { administrator = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Extension') { extension = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Discover') { discoverOn = true; discoverLog.length = 0; return send(res, 204, undefined); }
@@ -528,6 +531,7 @@ const server = http.createServer(async (req, res) => {
   const like = /^\/Items\/([0-9a-f]+)\/Similar$/.exec(path);
   if (like) return send(res, 200, listed([...films, series].filter((x) => x.Id !== like[1]).slice(0, Number(q.get('limit') ?? 12)), q));
   if (path === `/Shows/${SERIES}/Seasons`) {
+    if (lateSeasons) await new Promise((resolve) => setTimeout(resolve, lateSeasons));
     return send(res, 200, list([{ Id: SEASON, Name: 'Season 1', Type: 'Season', IndexNumber: 1, SeriesId: SERIES },
       ...(missingToo ? [{ Id: MISSING_SEASON, Name: 'Season 2', Type: 'Season', IndexNumber: 2, SeriesId: SERIES, LocationType: 'Virtual' }] : [])]));
   }
