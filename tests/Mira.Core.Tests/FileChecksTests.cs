@@ -51,7 +51,7 @@ internal static class FileChecksTests
             Assert(FileChecks.Read("{") is null && FileChecks.Read("{\"version\":2}") is null, "Broken or newer");
 
             Assert(FileChecks.Night(new DateTime(2026, 12, 5, 1, 0, 0)) && FileChecks.Night(new DateTime(2026, 12, 5, 6, 59, 0)) && !FileChecks.Night(new DateTime(2026, 12, 5, 7, 0, 0)) && !FileChecks.Night(new DateTime(2026, 12, 5, 0, 59, 0)), "Night");
-            using var stream = new MemoryStream(Encoding.UTF8.GetBytes("abc"));
+            using var stream = new System.IO.MemoryStream(Encoding.UTF8.GetBytes("abc"));
             Assert(FileChecks.Fingerprint(stream) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256");
             Assert(FileChecks.Summary(new FileCheckBook { PassStarted = night, PassTotal = 3912, PassDone = 1284 }, reading: true).StartsWith("Vérification des fichiers · 1", StringComparison.Ordinal)
                 && FileChecks.Summary(new FileCheckBook { PassStarted = night, PassTotal = 3912, PassDone = 1284 }, reading: false).EndsWith("reprend cette nuit", StringComparison.Ordinal), "Summary while reading");
