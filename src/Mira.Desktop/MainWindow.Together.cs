@@ -382,7 +382,7 @@ public partial class MainWindow
                 if (plan.Wait > 0) { _groupPlaySoon.Interval = TimeSpan.FromMilliseconds(plan.Wait); _groupPlaySoon.Start(); }
                 else { MoveForGroup(plan.Position); QuietPause(false); AnchorGroupPlay(plan.Position); }
                 break;
-            case "pause": EndGroupCatchup(); QuietPause(true); MoveForGroup(plan.Position); break;
+            case "pause": EndGroupCatchup(); QuietPause(true); MoveForGroup(plan.Position, paused: true); break;
             case "seek":
                 EndGroupCatchup(); QuietPause(true);
                 if (!MoveForGroup(plan.Position, ready: true)) GroupReport("Ready", plan.Position, false);
@@ -404,9 +404,9 @@ public partial class MainWindow
         SeekBar.SetPlayback(_session.Position, _session.Duration, !pause, _mpv.Number("speed", 1)); UpdateWindowsPlayback();
     }
     /// <summary>To where the group is, when it is far enough to be seen; true when it moves.</summary>
-    private bool MoveForGroup(double seconds, bool ready = false)
+    private bool MoveForGroup(double seconds, bool ready = false, bool paused = false)
     {
-        if (_mpv is null || !_loaded || !Together.NeedsSeek(_mpv.Number("time-pos", _session.Position), seconds)) return false;
+        if (_mpv is null || !_loaded || !Together.NeedsSeek(_mpv.Number("time-pos", _session.Position), seconds, paused)) return false;
         if (!TryCommand("seek", seconds.ToString(CultureInfo.InvariantCulture), "absolute+exact")) return false;
         _groupReadyPending |= ready; HoldPosition(seconds);
         return true;

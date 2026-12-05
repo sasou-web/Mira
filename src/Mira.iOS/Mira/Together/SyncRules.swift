@@ -91,7 +91,8 @@ enum SyncRules {
     }
 
     /// Under half a second apart, a jump would be seen more than the gap.
-    static func needsSeek(_ current: Double, _ target: Double) -> Bool { abs(current - target) >= 0.5 }
+    /// Paused, nothing jumps: each device goes to the group's image (Core's Together.NeedsSeek).
+    static func needsSeek(_ current: Double, _ target: Double, paused: Bool = false) -> Bool { abs(current - target) >= (paused ? 0.05 : 0.5) }
 
     /// Where the group is now while it plays: `position` seconds at `since` on the server's clock (milliseconds since
     /// 1970), plus the time gone since on that clock. As Together.GroupPosition of Core.

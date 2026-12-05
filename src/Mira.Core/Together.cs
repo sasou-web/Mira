@@ -102,8 +102,14 @@ public static class Together
         if (Math.Abs(drift) < CatchupStart) return new(1, false, 0);
         return strikes + 1 >= 2 ? new(drift > 0 ? 1 - CatchupRate : 1 + CatchupRate, false, 0) : new(1, false, strikes + 1);
     }
-    /// <summary>Under half a second apart, a jump would be seen more than the gap.</summary>
-    public static bool NeedsSeek(double current, double target) => Math.Abs(current - target) >= 0.5;
+    /// <summary>
+    /// Under half a second apart, a jump would be seen more than the gap. Paused, nothing jumps: each device goes to the
+    /// group's image, otherwise a pause showed another picture on each screen, up to half a second apart (seen in CI's
+    /// together check, 0,42 s, 2026-12-05).
+    /// </summary>
+    public static bool NeedsSeek(double current, double target, bool paused = false) => Math.Abs(current - target) >= (paused ? PausedGap : 0.5);
+    /// <summary>Paused, about a frame or two: under it, the same image already.</summary>
+    public const double PausedGap = 0.05;
     /// <summary>The title a PlayQueue update puts on; null when it plays nothing.</summary>
     public static Entry? QueueItem(JsonElement data)
     {
