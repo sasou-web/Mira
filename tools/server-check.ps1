@@ -83,8 +83,8 @@ if ($LASTEXITCODE -ne 0) { throw "Jellyfin did not start ($LASTEXITCODE)" }
 $friendProcess = $null; $friendData = Join-Path $Work 'jellyfin-friend'
 if ($Extension) {
     if (Test-Path -LiteralPath $friendData) { Remove-Item -LiteralPath $friendData -Recurse -Force }
-    foreach ($folder in 'data', 'cache', 'config', 'log') { New-Item -ItemType Directory -Force -Path (Join-Path $friendData $folder) | Out-Null }
-    Copy-Item -LiteralPath $plugin -Destination (Join-Path $friendData 'data/plugins') -Recurse
+    foreach ($folder in 'data/plugins', 'cache', 'config', 'log') { New-Item -ItemType Directory -Force -Path (Join-Path $friendData $folder) | Out-Null }
+    Copy-Item -LiteralPath $plugin -Destination (Join-Path $friendData 'data/plugins') -Recurse # into plugins/Mira_x.y.z: copied to a missing folder, it would become that folder
     Set-Content -LiteralPath (Join-Path $friendData 'config/network.xml') -Encoding UTF8 -Value @('<?xml version="1.0" encoding="utf-8"?>',
         '<NetworkConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">',
         '  <InternalHttpPort>8097</InternalHttpPort>', '  <PublicHttpPort>8097</PublicHttpPort>', '  <AutoDiscovery>false</AutoDiscovery>', '</NetworkConfiguration>')
