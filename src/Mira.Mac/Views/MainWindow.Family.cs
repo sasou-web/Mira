@@ -158,8 +158,10 @@ public sealed partial class MainWindow
             if (bytes is { Length: > 0 })
                 try { using var stream = new MemoryStream(bytes); picture = new Bitmap(stream); }
                 catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or NotSupportedException) { picture = null; }
-            _familyFaces[key] = picture;
+            // A picture that did not come (the home's node not up yet at Mira's start, the network) is asked again the
+            // next time the hall is drawn, once it has reached the home: kept, it left letters for good.
             if (picture is null) return;
+            _familyFaces[key] = picture;
             holder.Children.Clear(); holder.Children.Add(FamilyView.Face(profile, size, picture));
         }
     }

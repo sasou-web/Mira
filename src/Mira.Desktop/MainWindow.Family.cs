@@ -183,8 +183,10 @@ public partial class MainWindow
                 if (bytes is { Length: > 0 })
                     try { brush = new ImageBrush(PictureBytes.Decode(bytes, 320)) { Stretch = Stretch.UniformToFill }; brush.Freeze(); }
                     catch (Exception ex) when (ex is NotSupportedException or System.IO.FileFormatException or System.IO.IOException or InvalidOperationException) { brush = null; }
-                _familyFaces[key] = brush;
+                // A picture that did not come (the home's node not up yet at Mira's start, the network) is asked again
+                // the next time the tiles are drawn, once the hall has reached the home: kept, it left letters for good.
                 if (brush is null) return;
+                _familyFaces[key] = brush;
                 face.Background = brush; text.Visibility = Visibility.Collapsed;
             }
         }
