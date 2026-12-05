@@ -459,10 +459,10 @@ public static partial class ReleaseName
     [GeneratedRegex("([aeiou])\\1+")]
     private static partial Regex DoubledVowel();
 
-    /// <summary>Matching key for titles and folders: "JoJo's Bizarre Adventure (2012)" and "JoJos.Bizarre.Adventure" meet.</summary>
+    /// <summary>Matching key for titles and folders: "JoJo's Bizarre Adventure (2012)" and "JoJos.Bizarre.Adventure" meet, « cœur » and « coeur » too.</summary>
     public static string Key(string title)
     {
-        var text = FolderYearSuffix().Replace(title, "").Replace("&", " and ").Normalize(NormalizationForm.FormD);
+        var text = FolderYearSuffix().Replace(title, "").Replace("&", " and ").Replace("œ", "oe").Replace("Œ", "oe").Replace("æ", "ae").Replace("Æ", "ae").Normalize(NormalizationForm.FormD);
         var builder = new StringBuilder(text.Length);
         foreach (var c in text)
         {
