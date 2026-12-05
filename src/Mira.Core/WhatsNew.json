@@ -1,7 +1,7 @@
 [
   {
     "version": "0.9.21", "date": "2026-12-05",
-    "summary": "Des corrections : sous-titres calés sur la bonne piste, regarder ensemble plus juste, plus de menus égarés.",
+    "summary": "Correctifs : sous-titres sur la bonne piste, regarder ensemble plus juste, plus de menus égarés.",
     "en": { "summary": "Fixes: subtitles synced on the right track, watching together in step, no more stray menus." },
     "changes": [
       { "category": "Sous-titres", "text": "« Synchroniser automatiquement » marche avec un .srt à côté de la vidéo (nouvelle extension).", "en": { "category": "Subtitles", "text": "“Sync automatically” works with a .srt beside the video (needs this version’s extension)." } },
