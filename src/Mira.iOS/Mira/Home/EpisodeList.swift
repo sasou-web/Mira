@@ -9,6 +9,11 @@ struct EpisodeList: View {
     /// The series' page read (`next` known): the season shown first waits for it, never Specials first and then a
     /// glide to the season of the episode to watch (audit I6).
     var ready = true
+    /// Bumped by the page when it reads itself again after a playback (a page under another one waits until it shows):
+    /// the season shown is read again in place.
+    var round = 0
+    /// Told once the season's episodes are on screen, or that there are none to show: the series' size waits for it.
+    var episodesShown: (() -> Void)?
     @Environment(AppModel.self) private var app
     @State private var seasons: [Item] = []
     @State private var seasonsLoaded = false
@@ -157,15 +162,18 @@ struct EpisodeList: View {
             placePill()
         }
         .onChange(of: chipFrames) { placePill() }
-        .onChange(of: ready) { _ = chooseSeason() }
+        .onChange(of: ready) {
+            // Nothing to choose (no season, none known to TheTVDB): no episodes to wait for.
+            if !chooseSeason(), season == nil, seasonsLoaded, ready { episodesShown?() }
+        }
         // Chosen again here, with the page as it is now: the tasks above keep the copy of this view they started with,
         // whose `ready` and `next` are those of before the page was read. Seasons answered after the page (a real
         // Jellyfin, since the series' page asks its item and next episode together) were then never chosen: no
         // episodes at all (README's gallery, 2026-12-05).
         .onChange(of: seasonsLoaded) { _ = chooseSeason() }
         .onChange(of: tvdb.count) { _ = chooseSeason() }
-        // A title stopped or marked: the season shown is read again in place (same episodes, same rows).
-        .onChange(of: app.playback) { Task { await loadEpisodes() } }
+        // A title stopped or marked: the season shown is read again in place (same episodes, same rows), with the page.
+        .onChange(of: round) { Task { await loadEpisodes() } }
         // The episode to watch next, known after the seasons: its season comes first.
         .onChange(of: next?.seasonId) { _ = chooseSeason() }
     }
@@ -264,7 +272,10 @@ struct EpisodeList: View {
             seasons = try await client.seasons(series.id)
             seasonsLoaded = true
             if !chooseSeason() { await loadEpisodes() }
-        } catch JellyfinError.unauthorized { app.sessionEnded() } catch { failed = true }
+        } catch JellyfinError.unauthorized { app.sessionEnded() } catch {
+            failed = true
+            episodesShown?()
+        }
     }
 
     /// The season to show, unless one was chosen by hand and is still there: the season of the episode to watch next,
@@ -429,9 +440,13 @@ struct EpisodeList: View {
     }
 
     private func loadEpisodes() async {
-        guard let client = app.client, let season else { return }
+        guard let client = app.client, let season else {
+            // The page read, the seasons too, and none to choose: no episodes to wait for.
+            if seasonsLoaded, ready, season == nil { episodesShown?() }
+            return
+        }
         // A season the library has none of: nothing to ask Jellyfin.
-        if absentSeason != nil || season == Self.extrasId { failed = false; return }
+        if absentSeason != nil || season == Self.extrasId { failed = false; episodesShown?(); return }
         do {
             let found = try await client.episodes(series.id, season: season)
             // Jellyfin's specials « aired during » the season come with it (Display specials within seasons): they stay
@@ -441,8 +456,14 @@ struct EpisodeList: View {
             if self.season == season {
                 onScreen = season
                 failed = false
+                episodesShown?()
             }
-        } catch JellyfinError.unauthorized { app.sessionEnded() } catch is CancellationError {} catch { if self.season == season { failed = true } }
+        } catch JellyfinError.unauthorized { app.sessionEnded() } catch is CancellationError {} catch {
+            if self.season == season {
+                failed = true
+                episodesShown?()
+            }
+        }
     }
 }
 
