@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { ANNOUNCE, BAND, CLOSEUP, FILMS, HUES, NO_GLOW, SHOTS, before, filmOf, glowOf, glowRefused, hueGap, library, longDate, plan, sentence, slug } from './plan.mjs';
+import { ANNOUNCE, BAND, CLOSEUP, FILMS, HUES, NO_GLOW, SHOTS, before, filmOf, glowOf, glowRefused, hueGap, library, longDate, plan, sentence, slug, previousOf } from './plan.mjs';
 
 const point = (title) => ({ icon: 'info', title, en: { title } });
 const news = [
@@ -26,9 +26,11 @@ test('the repository: every entry of scenes.json plans, the newest version of Wh
     const p = plan(version);
     if (p.template === 'film') assert.ok(p.band.length >= 1 && p.band.every((x) => x.caption), `${version}: a caption on every piece`);
   }
-  assert.ok(repo[releases[0].version], `tools/banner/scenes.json has no entry for ${releases[0].version}, the newest version of WhatsNew.json: every release has its own banner (scenes.json, then banner.yml on the preparation branch)`);
+  // A quick fix ("fix": true, release.ps1 -Quick) has no banner: the newest release that is not one has its own.
+  const bannered = releases.filter((x) => !x.fix);
+  assert.ok(repo[bannered[0].version], `tools/banner/scenes.json has no entry for ${bannered[0].version}, the newest version of WhatsNew.json: every release has its own banner (scenes.json, then banner.yml on the preparation branch)`);
   // Its scene is checked against the release before's: keep that entry.
-  assert.ok(releases.length < 2 || repo[releases[1].version], `keep ${releases[1]?.version}'s entry in scenes.json: ${releases[0].version}'s banner is checked against it`);
+  assert.ok(bannered.length < 2 || repo[bannered[1].version], `keep ${bannered[1]?.version}'s entry in scenes.json: ${bannered[0].version}'s banner is checked against it`);
   assert.deepEqual(plan('0.9.5').shots, ['mac-home', 'windows-films', 'iphone-film']);
   assert.equal(plan('0.9.8').iphone, false);
   assert.equal(plan('0.9.5').iphone, true);
@@ -290,4 +292,11 @@ test('announce: a glow with colour, never the hue of the release before', () => 
       assert.equal(glowRefused(chosen, film), null, `${v} after ${film}: ${chosen}`);
     }
   }
+});
+
+test('a quick fix ("fix": true) has no banner: the release before is the one before it that is not a fix', () => {
+  const fixes = [{ version: '0.9.24' }, { version: '0.9.23', fix: true }, { version: '0.9.22' }];
+  assert.equal(previousOf('0.9.24', fixes), '0.9.22');
+  assert.equal(previousOf('0.9.23', fixes), '0.9.22');
+  assert.equal(previousOf('0.9.22', fixes), null);
 });

@@ -124,8 +124,9 @@ internal static class UpdateTests
         {
             var all = WhatsNew.All;
             Assert(all.Count >= 2 && all.Select(x => x.Number).SequenceEqual(all.Select(x => x.Number).OrderDescending()), "Versions not newest first");
+            // A quick fix ("fix": true) may have no highlight; any other version has 2 to 5.
             foreach (var release in all)
-                Assert(release.Summary.Length is > 10 and <= 100 && release.Items.Count is >= 2 and <= 5 && release.Items.All(x => x.Icon.Length > 0 && x.Title.Length is > 3 and <= 50 && x.Text.Length is > 10 and <= 200),
+                Assert(release.Summary.Length is > 10 and <= 100 && (release.Fix ? release.Items.Count <= 5 : release.Items.Count is >= 2 and <= 5) && release.Items.All(x => x.Icon.Length > 0 && x.Title.Length is > 3 and <= 50 && x.Text.Length is > 10 and <= 200),
                     "Highlights of " + release.Version + " are not short");
             // Each version written in English too (its "en" in WhatsNew.json), as short, never the French left in place.
             foreach (var release in all)
@@ -138,7 +139,7 @@ internal static class UpdateTests
             foreach (var release in all)
             {
                 Assert(release.Date is not null, "WhatsNew.json: no date for " + release.Version);
-                Assert(release.Changes is null or { Count: 0 } or { Count: >= 2 and <= 12 } && (release.Changes ?? []).All(x => x.FrenchCategory.Length is > 1 and <= 24 && x.EnglishCategory.Length is > 1 and <= 24
+                Assert((release.Fix ? release.Changes is { Count: >= 1 and <= 12 } : release.Changes is null or { Count: 0 } or { Count: >= 2 and <= 12 }) && (release.Changes ?? []).All(x => x.FrenchCategory.Length is > 1 and <= 24 && x.EnglishCategory.Length is > 1 and <= 24
                     && x.FrenchText.Length is > 10 and <= 140 && x.EnglishText.Length is > 10 and <= 140 && x.EnglishText != x.FrenchText && !System.Text.RegularExpressions.Regex.IsMatch(x.EnglishCategory + x.EnglishText, "[éèêàùçôîœ«»]")),
                     "Changes of " + release.Version + " are missing English, or not short");
                 Assert(release.Lines.Count > 0, "Nothing to list for " + release.Version);
@@ -176,6 +177,11 @@ internal static class UpdateTests
             };
             Assert(decisions.SequenceEqual([StartupScreen.Welcome, StartupScreen.WhatsNew, StartupScreen.WhatsNew, StartupScreen.None, StartupScreen.None, StartupScreen.None, StartupScreen.Welcome]),
                 "Startup screens: " + string.Join(", ", decisions));
+            // A quick fix opens nothing by itself after the update; missed with a full version, the screen opens and lists both.
+            var fixes = WhatsNew.Parse("""[{"version":"0.5.5","summary":"Cinq","items":[]},{"version":"0.5.6","fix":true,"summary":"Six","items":[],"changes":[{"category":"Lecteur","text":"Texte"}]}]""");
+            Assert(fixes[0] is { Fix: true, Items.Count: 0, Lines.Count: 1 } && !fixes[1].Fix, "Quick fix entry");
+            Assert(WhatsNew.Decide("0.5.5", new Version(0, 5, 6), true, fixes) == StartupScreen.None && WhatsNew.Decide("0.5.4", new Version(0, 5, 6), true, fixes) == StartupScreen.WhatsNew
+                && WhatsNew.Recent(new Version(0, 5, 6), fixes).Count == 2, "Quick fix after an update");
             // The versions shown after an update, here and by Mira web (js/whats-new.js), with the points Mira web shows.
             using var shared = JsonDocument.Parse(File.ReadAllText(Path.Combine(Repository() ?? throw new Exception("Repository not found"), "tests", "fixtures", "whats-new.json")));
             var sharedEntries = WhatsNew.Parse(shared.RootElement.GetProperty("entries").GetRawText());

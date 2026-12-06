@@ -31,6 +31,11 @@ on:
         description: "A UI test to film on the simulator (testOpeningFilm): the film is committed to this branch, to fetch, then drop; never on main"
         required: false
         type: string
+      quick:
+        description: "Quick fix release (tools/release.ps1 -Quick): no simulator, tests or captures, which main and pull requests already ran; the French check and the .ipa stay"
+        required: false
+        type: boolean
+        default: false
 # A new push to a pull request cancels its run still going (as mac.yml): the macOS and Windows runners it held go to
 # the next run instead of a commit nobody will merge. Never on main, a release or a run asked by hand.
 concurrency:
@@ -98,6 +103,7 @@ jobs:
             || { grep -E -A3 "error:" .artifacts/localizations.log | head -150; tail -20 .artifacts/localizations.log; exit 1; }
           node tools/ios/strings.mjs .artifacts/localizations
       - name: Simulator
+        if: ${{ !inputs.quick }}
         id: simulator
         # Repeats a check pull requests already passed: in a release, a failure here (a hosted runner's hiccup) is a
         # warning tools/release.ps1 shows, not a stop.
@@ -126,11 +132,13 @@ jobs:
       # Kept between runs (download.blender.org was out on 2026-11-18); when neither the cache nor the site has it, a
       # film of the same length made by ffmpeg, never the 10 s clip: testPlayer needs a film that is still playing.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !inputs.quick }}
         id: trailer
         with:
           path: tools/ios/media/film.mp4
           key: sintel-trailer-720p-v1
       - name: Film for the player's captures
+        if: ${{ !inputs.quick }}
         id: film
         run: |
           echo 'imageio-ffmpeg==0.6.0 --hash=sha256:b1ae3173414b5fc5f538a726c4e48ea97edc0d2cdc11f103afee655c463fa742' > "$RUNNER_TEMP/ffmpeg.txt"
@@ -158,6 +166,7 @@ jobs:
           path: tools/ios/media/film.mp4
           key: sintel-trailer-720p-v1
       - name: Tests on the simulator
+        if: ${{ !inputs.quick }}
         # In a release, the tests pull requests passed are run again for the record: a failure (a missed tap on a slow
         # simulator, 0.9.0 and 0.9.2) is a warning tools/release.ps1 shows, and the .ipa is still built and attached.
         continue-on-error: ${{ inputs.release != '' }}
@@ -188,7 +197,7 @@ jobs:
       # The log Built-in Tailscale kept in the app's folder (testTailscale runs last: no reset after it; read before
       # testOpening may run again), and the stand-in network's: on a failure, the end of each here, all in the artifact.
       - name: Tailscale logs
-        if: always()
+        if: ${{ always() && !inputs.quick }}
         env:
           UDID: ${{ steps.simulator.outputs.udid }}
           STATUS: ${{ job.status }}
@@ -287,7 +296,7 @@ jobs:
           retention-days: 7
       # The captures the UI tests attached, named as they named them.
       - name: Captures
-        if: always()
+        if: ${{ always() && !inputs.quick }}
         run: |
           [ -d .artifacts/tests.xcresult ] || exit 0
           mkdir -p .artifacts/screens .artifacts/attachments
@@ -306,7 +315,7 @@ jobs:
       # Small JPEG copies of the captures, in base64, to review them without downloading the artifact.
       # Lines read: MIRA-PREVIEW <name> <part>/<parts> <base64>.
       - name: Capture previews in the log
-        if: always()
+        if: ${{ always() && !inputs.quick }}
         run: |
           for file in .artifacts/screens/*.png; do
             [ -f "$file" ] || continue
@@ -316,7 +325,7 @@ jobs:
             for ((i = 0; i < parts; i++)); do echo "MIRA-PREVIEW $name $((i + 1))/$parts ${data:$((i * 4000)):4000}"; done
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ always() && !inputs.quick }}
         with:
           name: Mira-ios-check
           # A re-run of this job (tools/release.ps1 re-runs what failed) replaces the earlier attempt's copy.
