@@ -756,6 +756,7 @@ public sealed partial class PlayerPage : UserControl
     {
         if (_mpv is null || !_loaded) return;
         var target = LiveClamp(Math.Clamp(seconds, 0, _session.Duration > 0 ? Math.Max(0, _session.Duration - .5) : double.MaxValue));
+        _seekSettle?.Stop();
         if (!_mpv.TryCommand("seek", target.ToString(CultureInfo.InvariantCulture), exact ? "absolute+exact" : "absolute+keyframes")) return;
         Hold(target);
         // The bar or the trackpad let go (not while they move), « Passer l’intro »: the group follows.
@@ -774,13 +775,30 @@ public sealed partial class PlayerPage : UserControl
         _barSought = Environment.TickCount64;
         SeekTo(seconds, moving: true);
     }
-    private void SeekBy(double seconds)
+    /// <param name="held">The key's repeats, held down (2026-12-06): an exact seek each froze the picture until the key was
+    /// let go. Held: to the keyframe, and the exact seek 150 ms after the last repeat (as on Windows); in a group, exact.</param>
+    private void SeekBy(double seconds, bool held = false)
     {
         if (_mpv is null || !_loaded) return;
         // From the last requested position: repeated presses add up, and the bar moves at once.
         var target = LiveClamp(Math.Clamp(_session.Position + seconds, 0, _session.Duration > 0 ? Math.Max(0, _session.Duration - .5) : double.MaxValue));
-        if (!_mpv.TryCommand("seek", target.ToString(CultureInfo.InvariantCulture), "absolute+exact")) return;
+        var quick = held && !Group.PlaysFor(this);
+        _seekSettle?.Stop();
+        if (!_mpv.TryCommand("seek", target.ToString(CultureInfo.InvariantCulture), quick ? "absolute+keyframes" : "absolute+exact")) return;
         Hold(target); ShowControls(); SeekedForGroup();
+        if (!quick) return;
+        _settleTo = (target, _generation);
+        if (_seekSettle is null) { _seekSettle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) }; _seekSettle.Tick += (_, _) => SettleSeek(); }
+        _seekSettle.Start();
+    }
+    private DispatcherTimer? _seekSettle;
+    private (double Target, int Generation) _settleTo;
+    /// <summary>The held key let go: the frame aimed at, exactly; any other seek meanwhile stopped it.</summary>
+    private void SettleSeek()
+    {
+        _seekSettle?.Stop();
+        if (_mpv is null || !_loaded || _settleTo.Generation != _generation) return;
+        if (_mpv.TryCommand("seek", _settleTo.Target.ToString(CultureInfo.InvariantCulture), "absolute+exact")) Hold(_settleTo.Target);
     }
     private void Hold(double target)
     {
@@ -1470,6 +1488,7 @@ public sealed partial class PlayerPage : UserControl
     private bool MoveForGroup(double seconds, bool ready = false, bool paused = false)
     {
         if (_mpv is null || !_loaded || !Together.NeedsSeek(_mpv.Number("time-pos", _session.Position), seconds, paused)) return false;
+        _seekSettle?.Stop();
         if (!_mpv.TryCommand("seek", seconds.ToString(CultureInfo.InvariantCulture), "absolute+exact")) return false;
         _groupReadyPending |= ready; Hold(seconds);
         return true;

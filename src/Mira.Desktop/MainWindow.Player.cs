@@ -603,13 +603,35 @@ public partial class MainWindow
         var label = paused ? L("Lecture · Espace", "Play · Space") : L("Pause · Espace", "Pause · Space");
         if (!Equals(PauseButton.ToolTip, label)) { PauseButton.ToolTip = label; System.Windows.Automation.AutomationProperties.SetName(PauseButton, paused ? L("Lecture", "Play") : "Pause"); }
     }
-    private void SeekRelative(double seconds)
+    /// <param name="held">The key's repeats, held down (2026-12-06): an exact seek each, mpv decoding from the keyframe to the
+    /// frame thirty times a second, froze the picture until the key was let go. Held: to the keyframe, and the exact seek
+    /// once the repeats stop (<see cref="SeekSettle"/>); in a group, exact as before.</param>
+    private void SeekRelative(double seconds, bool held = false)
     {
         if (_mpv is null || !_loaded) return;
         // Absolute target from the last requested position: repeated presses add up, and the bar moves at once.
         var target = Math.Clamp(_session.Position + seconds, 0, _session.Duration > 0 ? Math.Max(0, _session.Duration - .5) : double.MaxValue);
-        if (!TryCommand("seek", target.ToString(CultureInfo.InvariantCulture), "absolute+exact")) return;
+        var quick = held && !PlayingForGroup;
+        if (!TryCommand("seek", target.ToString(CultureInfo.InvariantCulture), quick ? "absolute+keyframes" : "absolute+exact")) return;
         HoldPosition(target); ShowSeekPill(seconds); SeekedForGroup();
+        if (quick) SettleSeekLater(target);
+    }
+    /// <summary>How long after a held key's last repeat the exact seek comes (a repeat comes every 30 to 50 ms).</summary>
+    private static readonly TimeSpan SeekSettle = TimeSpan.FromMilliseconds(150);
+    private DispatcherTimer? _seekSettle;
+    private (double Target, int Generation) _settleTo;
+    private void SettleSeekLater(double target)
+    {
+        _settleTo = (target, _playGeneration);
+        if (_seekSettle is null) { _seekSettle = new DispatcherTimer { Interval = SeekSettle }; _seekSettle.Tick += (_, _) => SettleSeek(); }
+        _seekSettle.Stop(); _seekSettle.Start();
+    }
+    /// <summary>The held key let go: the frame aimed at, exactly. Any other seek meanwhile stopped it (<see cref="TryCommand"/>).</summary>
+    private void SettleSeek()
+    {
+        _seekSettle?.Stop();
+        if (_mpv is null || !_loaded || _settleTo.Generation != _playGeneration) return;
+        if (TryCommand("seek", _settleTo.Target.ToString(CultureInfo.InvariantCulture), "absolute+exact")) HoldPosition(_settleTo.Target);
     }
     /// <summary>mpv may report the pre-seek time for a poll or two; keep the requested time meanwhile.</summary>
     private void HoldPosition(double target)

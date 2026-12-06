@@ -209,13 +209,13 @@ public partial class MainWindow
     private void PipKey(KeyEventArgs e)
     {
         if (e.Handled || !_playing || _pip is null) return;
-        if (Keyboard.Modifiers == ModifierKeys.Shift && e.Key is Key.Left or Key.Right) { SeekRelative(e.Key == Key.Left ? -LongJump : LongJump); e.Handled = true; return; }
+        if (Keyboard.Modifiers == ModifierKeys.Shift && e.Key is Key.Left or Key.Right) { SeekRelative(e.Key == Key.Left ? -LongJump : LongJump, e.IsRepeat); e.Handled = true; return; }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
         switch (e.Key)
         {
             case Key.Space or Key.K: if (!e.IsRepeat) Pause_Click(this, new()); break;
-            case Key.Left or Key.J: SeekRelative(-10); break;
-            case Key.Right or Key.L: SeekRelative(10); break;
+            case Key.Left or Key.J: SeekRelative(-10, e.IsRepeat); break;
+            case Key.Right or Key.L: SeekRelative(10, e.IsRepeat); break;
             case Key.Up: ChangeVolume(5); break;
             case Key.Down: ChangeVolume(-5); break;
             case Key.M: if (!e.IsRepeat) Mute_Click(this, new()); break;
