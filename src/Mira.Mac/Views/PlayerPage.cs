@@ -196,7 +196,7 @@ public sealed partial class PlayerPage : UserControl
         var chapterLine = Ui.Row(0, _chapterButton, _chapter); chapterLine.HorizontalAlignment = HorizontalAlignment.Right;
         var timeColumn = Ui.Column(0, chapterLine, timeButton); timeColumn.VerticalAlignment = VerticalAlignment.Bottom;
         Grid.SetColumn(timeColumn, 1); info.Children.Add(timeColumn);
-        _timeline.Seek += seconds => SeekTo(seconds);
+        _timeline.Seek += seconds => Scrub(_timeline, seconds);
         var body = Ui.Column(0, info, _timeline, transport);
         _bottom = new Border { VerticalAlignment = VerticalAlignment.Bottom, Padding = new Thickness(24, 110, 24, 14), Child = body, Background = Fade(false) };
         _chrome.Children.Add(_top); _chrome.Children.Add(_bottom);
@@ -751,14 +751,28 @@ public sealed partial class PlayerPage : UserControl
 
     // —— Controls ——
     /// <summary>To a keyframe, quick enough to follow the pointer; exact past a passage, else its last seconds play.</summary>
-    private void SeekTo(double seconds, bool exact = false)
+    /// <param name="moving">A bar still dragged (<see cref="Scrub"/>): the group follows once it is let go.</param>
+    private void SeekTo(double seconds, bool exact = false, bool moving = false)
     {
         if (_mpv is null || !_loaded) return;
         var target = LiveClamp(Math.Clamp(seconds, 0, _session.Duration > 0 ? Math.Max(0, _session.Duration - .5) : double.MaxValue));
         if (!_mpv.TryCommand("seek", target.ToString(CultureInfo.InvariantCulture), exact ? "absolute+exact" : "absolute+keyframes")) return;
         Hold(target);
         // The bar or the trackpad let go (not while they move), « Passer l’intro »: the group follows.
-        if (!_timeline.Dragging && !_scrubbing) SeekedForGroup();
+        if (!moving && !_timeline.Dragging && !_scrubbing) SeekedForGroup();
+    }
+    private long _barSought;
+    /// <summary>
+    /// A place chosen on a bar, the player's or the small window's (2026-12-06): dragged, the time follows at once and mpv
+    /// goes to the nearest keyframe at most every 100 ms (each move started a seek: mpv dropped most of them, the picture
+    /// lagged; Windows: 90 ms, the trackpad: 120); let go, one exact seek, which the group follows.
+    /// </summary>
+    private void Scrub(Timeline bar, double seconds)
+    {
+        if (!bar.Dragging) { _barSought = 0; SeekTo(seconds, exact: true); return; }
+        if (Environment.TickCount64 - _barSought < 100) { ShowTime(seconds); return; }
+        _barSought = Environment.TickCount64;
+        SeekTo(seconds, moving: true);
     }
     private void SeekBy(double seconds)
     {
@@ -1265,23 +1279,28 @@ public sealed partial class PlayerPage : UserControl
     }
     private async Task LoadMarkersAsync(Session session, MediaItem item, int generation)
     {
-        try { var segments = await session.Client.SegmentsAsync(item.Id); if (generation == _generation) _skips.ServerSegments = PlaybackMarkers.FromJellyfin(segments); }
-        catch (Exception ex) when (Errors.Expected(ex)) { }
-        try
-        {
-            var timeline = await session.Client.TimelineAsync(item.Id, _session.Source?.Id);
-            if (generation == _generation) { _skips.ServerChapters = PlaybackMarkers.FromJellyfin(timeline.Chapters); ShowTrickplay(session.Client, timeline.Trickplay); }
-        }
-        catch (Exception ex) when (Errors.Expected(ex)) { }
+        // The three asked together, as on Windows (2026-12-06): one after the other, the next episode's button and the
+        // skips waited for three answers of Jellyfin in a row.
+        var segments = session.Client.SegmentsAsync(item.Id);
+        var timeline = session.Client.TimelineAsync(item.Id, _session.Source?.Id);
         // A part of an episode in several files: the series of its title, and no next episode before its last part.
         var parts = _parts is { } playing && playing.Holds(item.Id) ? playing : null;
         var episode = parts?.Title ?? item;
         var lastPart = parts?.After(item.Id) is null;
-        if (episode.Type == "Episode" && episode.SeriesId is { } series)
+        var series = episode.Type == "Episode" && episode.SeriesId is { } id ? session.EpisodesAsync(id) : null;
+        try { var result = await segments; if (generation == _generation) _skips.ServerSegments = PlaybackMarkers.FromJellyfin(result); }
+        catch (Exception ex) when (Errors.Expected(ex)) { }
+        try
+        {
+            var result = await timeline;
+            if (generation == _generation) { _skips.ServerChapters = PlaybackMarkers.FromJellyfin(result.Chapters); ShowTrickplay(session.Client, result.Trickplay); }
+        }
+        catch (Exception ex) when (Errors.Expected(ex)) { }
+        if (series is not null)
         {
             try
             {
-                var episodes = (await session.EpisodesAsync(series)).Items;
+                var episodes = (await series).Items;
                 if (generation != _generation) return;
                 _episodes = episodes;
                 _skips.Next = lastPart ? EpisodePages.After(episodes, episode.Id) : null;
