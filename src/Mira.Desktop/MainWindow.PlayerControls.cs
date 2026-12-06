@@ -268,7 +268,7 @@ public partial class MainWindow
         if (KeysHelpOpen && e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None) { CloseKeysHelp(); e.Handled = true; return; }
         if (IsHelpKey(e) && !_miniPlayer && !IsTyping(e)) { if (!e.IsRepeat) ToggleKeysHelp(); e.Handled = true; return; }
         // Shift + ← / →: a longer jump (one minute). Ctrl and Alt keep their meaning (Ctrl + 1 to 5 are the rail's pages).
-        if (Keyboard.Modifiers == ModifierKeys.Shift && e.Key is Key.Left or Key.Right && !IsTyping(e)) { SeekRelative(e.Key == Key.Left ? -LongJump : LongJump); ShowPlayerControls(); e.Handled = true; return; }
+        if (Keyboard.Modifiers == ModifierKeys.Shift && e.Key is Key.Left or Key.Right && !IsTyping(e)) { SeekRelative(e.Key == Key.Left ? -LongJump : LongJump, e.IsRepeat); ShowPlayerControls(); e.Handled = true; return; }
         // Ctrl+S: the picture kept (MainWindow.PlayerCapture), not in the mini-player.
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.S && !_miniPlayer && !IsTyping(e)) { if (!e.IsRepeat) _ = CapturePictureAsync(); e.Handled = true; return; }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
@@ -279,8 +279,8 @@ public partial class MainWindow
         {
             case Key.Space or Key.K: if (!e.IsRepeat) Pause_Click(this, new()); break;
             // J, K and L as on the Mac (and on video sites).
-            case Key.Left or Key.J: SeekRelative(-10); break;
-            case Key.Right or Key.L: SeekRelative(10); break;
+            case Key.Left or Key.J: SeekRelative(-10, e.IsRepeat); break;
+            case Key.Right or Key.L: SeekRelative(10, e.IsRepeat); break;
             case Key.Up: ChangeVolume(5); break;
             case Key.Down: ChangeVolume(-5); break;
             case Key.M: if (!e.IsRepeat) Mute_Click(this, new()); break;
@@ -484,6 +484,8 @@ public partial class MainWindow
     }
     private bool TryCommand(params string[] arguments)
     {
+        // Any seek replaces the exact one a held key left to come (SettleSeek).
+        if (arguments is ["seek", ..]) _seekSettle?.Stop();
         try { _mpv?.Command(ClampLiveSeek(arguments)); return _mpv is not null; }
         catch (IOException) { return false; }
     }

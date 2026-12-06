@@ -52,15 +52,15 @@ public sealed partial class PlayerPage
         if (e.Key == Key.F && modifiers is KeyModifiers.Meta or (KeyModifiers.Meta | KeyModifiers.Control) && !_mini) { if (!again) ToggleFullscreen(); e.Handled = true; return; }
         // In the mini-player, Échap and ⌘[ are the library's.
         if (e.Key == Key.OemOpenBrackets && modifiers == KeyModifiers.Meta && !_mini) { SetMini(true); e.Handled = true; return; }
-        if (e.Key is Key.Left or Key.Right && modifiers == KeyModifiers.Shift) { Jump(e.Key == Key.Left ? -LongJump : LongJump); e.Handled = true; return; }
+        if (e.Key is Key.Left or Key.Right && modifiers == KeyModifiers.Shift) { Jump(e.Key == Key.Left ? -LongJump : LongJump, again); e.Handled = true; return; }
         if (CaptureKey(e, again)) { e.Handled = true; return; }
         if (modifiers != KeyModifiers.None) return;
         switch (e.Key)
         {
             case Key.Space or Key.K: if (!again) TogglePause(); break;
             // J, K and L as on video sites.
-            case Key.Left or Key.J: Jump(-10); break;
-            case Key.Right or Key.L: Jump(10); break;
+            case Key.Left or Key.J: Jump(-10, again); break;
+            case Key.Right or Key.L: Jump(10, again); break;
             case Key.Up: ChangeVolume(5); break;
             case Key.Down: ChangeVolume(-5); break;
             case Key.M: if (!again) ToggleMute(); break;
@@ -94,17 +94,18 @@ public sealed partial class PlayerPage
     /// <summary>Mira left the front with a key down: its release went to another app.</summary>
     public void ForgetHeldKeys() { _held.Clear(); _taken.Clear(); }
 
-    /// <summary>← and →, J and L, ⇧← and ⇧→: the jump, and how far it went in the middle of the picture.</summary>
-    private void Jump(double seconds)
+    /// <summary>← and →, J and L, ⇧← and ⇧→: the jump, and how far it went in the middle of the picture; <paramref name="held"/>: a repeat of the key held down.</summary>
+    private void Jump(double seconds, bool held = false)
     {
         if (_mpv is null || !_loaded) return;
-        SeekBy(seconds); ShowSeekPill(seconds);
+        SeekBy(seconds, held); ShowSeekPill(seconds);
     }
     /// <summary>0 to 9: that tenth of the title (0 = the start), to the frame.</summary>
     private void SeekToTenth(int tenth)
     {
         if (_mpv is null || !_loaded || _session.Duration <= 0) return;
         var target = LiveClamp(Math.Min(_session.Duration * tenth / 10, Math.Max(0, _session.Duration - .5)));
+        _seekSettle?.Stop();
         if (!_mpv.TryCommand("seek", target.ToString(CultureInfo.InvariantCulture), "absolute+exact")) return;
         Hold(target); ShowSeekPill($"{tenth * 10} %"); ShowControls(); SeekedForGroup();
     }

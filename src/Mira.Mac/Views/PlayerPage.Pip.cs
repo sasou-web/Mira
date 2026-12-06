@@ -58,7 +58,7 @@ public sealed partial class PlayerPage
         pip.Back += () => _ = ReturnFromPipAsync();
         pip.Stop += () => _ = _shell.StopPlaybackAsync();
         pip.PlayPause += TogglePause;
-        pip.Seek += SeekBy;
+        pip.Seek += seconds => SeekBy(seconds);
         pip.SeekTo += seconds => Scrub(pip.SeekBar, seconds);
         pip.Mute += () => { ToggleMute(); UpdatePip(); };
         pip.Subtitles += () => { ToggleSubtitles(); _pipTracksAt = 0; UpdatePipSubtitles(); };
