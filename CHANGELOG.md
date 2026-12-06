@@ -14,6 +14,8 @@
 
 - **Playback starts sooner (Windows)**: Mira’s own video engine now loads while Jellyfin prepares the stream, instead of after, and stays loaded for the next episodes instead of loading again each time. With the sound on your system’s default output, the players no longer list every sound device as they start (Windows, Mac). An engine of another program, or one chosen in Settings, works as before. Not yet measured on a real PC.
 
+- **A series starts in the language you chose for it (Windows, Mac)**: when you had picked another audio track for a series (the Japanese of an anime, a French dub), its next episodes opened in the language of Settings and only switched a moment later, so the first seconds could play in the wrong language. The player now opens the file in the series’ language straight away, and asks Jellyfin for its subtitle files before anything else. Checked by the tests and with mpv under Linux; not yet tried on a real PC or Mac.
+
 ## 0.9.26 — 2026-12-06
 
 - **“Sync automatically” ready as the episode goes on (extension)**: the stretch prepared in the background was only the one where the playback started; a press 10 or 20 minutes later still waited 7 to 12 s on the Dell (the 8 minutes of picture around the subtitles are read too). The extension now reads the next stretch while you watch, when the player leaves the one it kept or jumps (never while paused), so a press answers in under a second almost anywhere. What the player has just read is usually still in the server’s memory. Checked on Jellyfin 12.1 (a jump to 10:00 answered from the stretch read 5 s later); not yet on the Dell.

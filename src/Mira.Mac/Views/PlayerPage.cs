@@ -332,10 +332,12 @@ public sealed partial class PlayerPage : UserControl
                 film = item; item = trailer; start = 0;
             }
             var kept = _shell.KeptCopy(item.Id);
+            // The series' tracks, read once: Jellyfin's conversion, mpv's audio order before the file opens, then the tracks.
+            var memory = await SeriesMemoryAsync(session, item);
             var stream = kept is not null ? new ServerStream(kept.Source ?? new MediaSource(), Guid.NewGuid().ToString("N"), kept.VideoPath, null, false, null, null, 0, [])
-                : await ServerStreams.OpenAsync(session.Client, _shell.Speed, _shell.Settings.Quality, item, new StreamWish(start, Memory: await SeriesMemoryAsync(session, item)), _shell.Settings.AudioLanguage, FileHere);
+                : await ServerStreams.OpenAsync(session.Client, _shell.Speed, _shell.Settings.Quality, item, new StreamWish(start, Memory: memory), _shell.Settings.AudioLanguage, FileHere);
             if (generation != _generation) return true;
-            UseStream(stream); _playingCopy = kept;
+            UseStream(stream); _playingCopy = kept; _startTracks = memory;
             _session.Begin(item, stream.Source, stream.PlaySessionId, start, stream.PlayMethod); _started = false;
             // The next part after the end of one: the same title goes on, not a new start for « Tu regardes toujours ? ».
             if (!nextPart) _stillWatching.Started(DateTimeOffset.Now, _nextByItself);
@@ -357,6 +359,8 @@ public sealed partial class PlayerPage : UserControl
             if (FailureShown) { HideFailure(); ShowControls(); }
             // A speed « Sync automatically » found was this title's subtitles' only.
             _mpv.Set("sub-speed", "1");
+            // The audio last chosen in the series first: mpv opens the file in it instead of switching once it plays.
+            if (!stream.Converted && memory?.Audio is { } language) _mpv.Set("alang", TrackLanguages.Leading(language, _shell.Settings.AudioLanguage));
             _mpv.Load(stream.Location, _session.Position, stream.Authorization, paused: groupStart is not null);
             _session.LastReport = DateTimeOffset.Now;
             _tick.Start();
@@ -649,30 +653,36 @@ public sealed partial class PlayerPage : UserControl
         // Opened again (another quality, the connection back): the same playback goes on for Jellyfin, told at the next
         // tick under its new session.
         _session.LastReport = reopened ? DateTimeOffset.MinValue : DateTimeOffset.Now;
-        // A « Watch now » isn't in Jellyfin yet: nothing to report of it.
-        if (!reopened && Live is null) { _session.Reported = true; await session.Sync.RecordAsync("start", Report()); }
-        if (generation != _generation || _mpv is null || _stream is not { } stream) return;
-        // Subtitles fetched from Jellyfin take the token in their header too (its file on this Mac opens without it), and
-        // through Built-in Tailscale its proxy's credentials (MpvClient.SetAuthorization keeps them).
-        _mpv.SetAuthorization(session.Client.AuthorizationHeader);
-        // External subtitles supplied by Jellyfin; a conversion's come when chosen.
-        // The subtitle files kept beside a copy.
+        // The tracks before the report (2026-12-06): Jellyfin's subtitle files asked for first, so they come while the
+        // start is written; the series' audio at once, the subtitles once those files are in (ChooseStartTracksAsync).
         _forcedFiles.Clear();
         var fetched = new List<Task>();
-        if (_playingCopy is { } copy && copy.Item.Id == _session.Item.Id)
-            foreach (var subtitle in copy.Subtitles)
-            {
-                var file = Path.Combine(copy.Folder, subtitle.File);
-                if (_mpv.TryCommand("sub-add", file, "auto", subtitle.Title ?? "", subtitle.Language ?? "") && copy.Forced(subtitle)) _forcedFiles.Add(file);
-            }
-        else if (!stream.Converted)
-            foreach (var (track, path) in ServerStreams.Beside(stream.Source, converted: false))
-            {
-                // Sent without waiting: a request to Jellyfin, which mpv answers once the file is open (MpvClient.CommandAsync).
-                var url = session.Client.ServerUri(path).AbsoluteUri;
-                if (track.IsForced) _forcedFiles.Add(url);
-                fetched.Add(_mpv.CommandAsync("sub-add", url, "auto", track.DisplayTitle ?? "", track.Language ?? ""));
-            }
+        if (_stream is { } stream)
+        {
+            // Subtitles fetched from Jellyfin take the token in their header too (its file on this Mac opens without it), and
+            // through Built-in Tailscale its proxy's credentials (MpvClient.SetAuthorization keeps them).
+            mpv.SetAuthorization(session.Client.AuthorizationHeader);
+            // The subtitle files kept beside a copy.
+            if (_playingCopy is { } copy && copy.Item.Id == _session.Item.Id)
+                foreach (var subtitle in copy.Subtitles)
+                {
+                    var file = Path.Combine(copy.Folder, subtitle.File);
+                    if (mpv.TryCommand("sub-add", file, "auto", subtitle.Title ?? "", subtitle.Language ?? "") && copy.Forced(subtitle)) _forcedFiles.Add(file);
+                }
+            // External subtitles supplied by Jellyfin; a conversion's come when chosen.
+            else if (!stream.Converted)
+                foreach (var (track, path) in ServerStreams.Beside(stream.Source, converted: false))
+                {
+                    // Sent without waiting: a request to Jellyfin, which mpv answers once the file is open (MpvClient.CommandAsync).
+                    var url = session.Client.ServerUri(path).AbsoluteUri;
+                    if (track.IsForced) _forcedFiles.Add(url);
+                    fetched.Add(mpv.CommandAsync("sub-add", url, "auto", track.DisplayTitle ?? "", track.Language ?? ""));
+                }
+            if (!reopened && _converted is null && _startTracks is { } memory && SeriesTracks.Choose(mpv.Get("track-list"), memory).Audio is { } audio && audio != mpv.Get("aid")) mpv.Set("aid", audio);
+        }
+        // A « Watch now » isn't in Jellyfin yet: nothing to report of it.
+        if (!reopened && Live is null) { _session.Reported = true; await session.Sync.RecordAsync("start", Report()); }
+        if (generation != _generation || _mpv is null || _stream is null) return;
         // The start tracks are chosen among all of them: mpv never picks one added later.
         if (fetched.Count > 0) { await Task.WhenAll(fetched); if (generation != _generation || _mpv is null) return; }
         await ChooseStartTracksAsync(session, reopened, generation);

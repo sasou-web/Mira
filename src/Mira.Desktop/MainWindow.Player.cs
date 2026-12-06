@@ -106,6 +106,8 @@ public partial class MainWindow
                 opening = _playOpening = new CancellationTokenSource(); _playOpeningCommitted = false; _ = ShowOpeningAsync(opening);
             }
             string location; string? authorization = null; MediaSource? source = null; string session = ""; OfflineCopy? kept = null; ServerStream? stream = null;
+            // The series' tracks, read once: Jellyfin's conversion, mpv's audio order before the file opens, then the tracks.
+            var memory = _demo ? null : await SeriesMemoryAsync(item);
             // A finished title starts over instead of resuming on its last seconds; « Depuis le début » too.
             double StartAt() => groupStart is { } ticks ? ticks / 1e7 : film is not null ? 0 : _live is { Item: { } watched } live && watched.Id == item.Id ? live.ResumeAt : PlaybackSession.StartAt(item, remember: !_demo && _settings.RememberPosition && !fromStart, back: _settings.ResumeBack);
             if (_demo)
@@ -126,7 +128,7 @@ public partial class MainWindow
             {
                 if (_client is null) return;
                 // The file as it is, or Jellyfin's conversion under the quality chosen (MainWindow.PlayerStream.cs).
-                stream = await OpenStreamAsync(_client, item, StartAt(), opening?.Token ?? default);
+                stream = await OpenStreamAsync(_client, item, StartAt(), memory, opening?.Token ?? default);
                 source = stream.Source; session = stream.PlaySessionId; location = stream.Location; authorization = stream.Authorization;
             }
             // The player closed while the stream opened (the next episode, started by itself or by « Suivant »): it stays closed.
@@ -139,7 +141,7 @@ public partial class MainWindow
             _playOpeningCommitted = true;
             await StopPlaybackAsync(completePrevious);
             if (darkening is not null) await darkening;
-            _playingCopy = kept; UseStream(stream);
+            _playingCopy = kept; UseStream(stream); _startTracks = memory;
             // After the previous playback stopped: it may have been this title, now further on or watched.
             _session.Begin(item, source, session, StartAt(), stream?.PlayMethod ?? "DirectPlay"); _loaded = false; _started = false;
             if (!nextPart) _stillWatching.Started(DateTimeOffset.Now, byItself);
@@ -195,6 +197,8 @@ public partial class MainWindow
             if (groupStart is not null) { SetGroupAway(false); GroupReport("Buffering", _session.Position, false); }
             // Not in the mini-player, which shows over the page: there the picture simply arrives.
             if (!keepMini && Shade is not null) { _videoWaits = true; _videoHost.Conceal(true); }
+            // The audio last chosen in the series first: mpv opens the file in it instead of switching once it plays.
+            if (stream is not { Converted: true } && memory?.Audio is { } language) _mpv.Set("alang", TrackLanguages.Leading(language, _settings.AudioLanguage));
             _mpv.Load(location, _session.Position, authorization, paused: groupStart is not null);
             if (_demo && _testMedia is not null && _args.Contains("--loop-test-media")) _mpv.Set("loop-file", "inf");
             SetMiniPlayer(keepMini, preserveFullscreen: true); _playerTimer.Start();
@@ -251,10 +255,8 @@ public partial class MainWindow
         // Reopened (after sleep, another quality, the connection back): the same playback goes on for Jellyfin, told at
         // the next tick under its new session.
         _session.LastReport = reopened ? DateTimeOffset.MinValue : DateTimeOffset.Now;
-        if (!_demo && _sync is not null && !reopened && LivePlaying is null) { _session.Reported = true; await _sync.RecordAsync("start", Report()); }
-        if (generation != _playGeneration || _mpv is null) return;
-        await RememberCurrentPlaybackAsync();
-        if (generation != _playGeneration || _mpv is null) return;
+        // The tracks before the reports (2026-12-06): Jellyfin's subtitle files asked for first, so they come while the
+        // start is written; the series' audio at once, the subtitles once those files are in (ChooseStartTracks).
         _forcedFiles.Clear();
         var fetched = new List<Task>();
         if (!_demo && _client is not null && _stream is { } stream)
@@ -278,28 +280,28 @@ public partial class MainWindow
                 var file = Path.Combine(kept.Folder, subtitle.File);
                 try { _mpv.Command("sub-add", file, "auto", subtitle.Title ?? "", subtitle.Language ?? ""); if (kept.Forced(subtitle)) _forcedFiles.Add(file); } catch (IOException) { }
             }
+        if (!reopened && _converted is null && _startTracks is { } memory) ChooseSeriesAudio(memory);
+        if (!_demo && _sync is not null && !reopened && LivePlaying is null) { _session.Reported = true; await _sync.RecordAsync("start", Report()); }
+        if (generation != _playGeneration || _mpv is null) return;
+        await RememberCurrentPlaybackAsync();
+        if (generation != _playGeneration || _mpv is null) return;
         // Whether « Chercher des sous-titres… » shows, known before the menu opens.
         if (LivePlaying is null) _ = ShowSubtitleSearchAsync();
         // The start tracks are chosen among all of them: mpv never picks one added later.
         if (fetched.Count > 0) { await Task.WhenAll(fetched); if (generation != _playGeneration || _mpv is null) return; }
-        await ChooseStartTracksAsync(reopened, generation);
+        ChooseStartTracks(reopened);
     }
     /// <summary>
     /// The tracks a file starts with: the series' or the settings' languages; opened again, those playing before (by number
     /// on the same file, by language and name on another stream), or those chosen in a conversion's menu, then kept.
     /// </summary>
-    private async Task ChooseStartTracksAsync(bool reopened, int generation)
+    private void ChooseStartTracks(bool reopened)
     {
         if (_converted is { } converted)
-        {
-            var memory = reopened ? _reopenTracks : _session.Item is { } item ? await SeriesMemoryAsync(item) : null;
-            if (generation != _playGeneration || !ReferenceEquals(converted, _converted)) return;
-            ShowConvertedText(reopened && _reopenText is { } chosen ? chosen >= 0 ? chosen : null : converted.StartText(memory, _settings.SubtitleLanguage));
-        }
+            ShowConvertedText(reopened && _reopenText is { } chosen ? chosen >= 0 ? chosen : null : converted.StartText(reopened ? _reopenTracks : _startTracks, _settings.SubtitleLanguage));
         else if (reopened && _reloadTracks is not null) RestoreTracks();
         else if (reopened && _reopenTracks is { } tracks) ChooseTracks(tracks);
-        else await ChooseSeriesTracksAsync(generation);
-        if (generation != _playGeneration) return;
+        else ChooseSeriesTracks();
         if (reopened && _reopenChosen) RememberTracks();
         _reopenText = null; _reopenChosen = false; _reloadTracks = null;
     }

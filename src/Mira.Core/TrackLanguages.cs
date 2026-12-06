@@ -70,6 +70,18 @@ public static class TrackLanguages
     public static bool JapaneseFirst(string? order) => Split(order) is [var first, ..] && Two(first) == Japanese;
     private static List<string> Split(string? order) => (order ?? "").Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
 
+    /// <summary>
+    /// mpv's audio order for an episode of a series whose audio was chosen (<see cref="TrackMemory.Audio"/>): that language
+    /// first, with every code of it, then the settings' order without it. mpv opens the file in that language instead of
+    /// switching to it once it plays (2026-12-06). Undetermined or none: the order as it is.
+    /// </summary>
+    public static string Leading(string? remembered, string order)
+    {
+        if (SeriesTracks.LanguageKey(remembered) is null) return order;
+        var main = remembered!.Trim().Split('-', '_')[0].ToLowerInvariant();
+        var first = Two(main) is { } two ? Codes(two).Split(',') : [main];
+        return string.Join(",", first.Concat(Split(order).Where(x => !first.Contains(x.ToLowerInvariant()))).Distinct(StringComparer.OrdinalIgnoreCase));
+    }
     /// <summary>Whether Settings' choices write this order; otherwise Windows shows it as « Ordre personnalisé ».</summary>
     public static bool IsAudioChoice(string? order) => FirstOf(order) is { } first && Same(order, Audio(first, JapaneseFirst(order)));
     public static bool IsSubtitleChoice(string? order) => FirstOf(order) is { } first && Same(order, Subtitles(first));
