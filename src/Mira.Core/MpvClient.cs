@@ -152,7 +152,8 @@ public abstract unsafe class MpvClient : IDisposable
             if ((value ?? Get($"option-info/{name}/default-value")) is { } text && Get(name) != text) Set(name, text);
         _passthrough = AudioOutput.Codecs(settings.AudioPassthrough) is not null; ApplyLevel();
         _night = settings.NightSound; ApplyNight();
-        var device = AudioOutput.Device(settings.AudioDevice, AudioDevices());
+        // The system's default: no need to list the devices (AudioOutput.Chosen).
+        var device = AudioOutput.Chosen(settings.AudioDevice) ? AudioOutput.Device(settings.AudioDevice, AudioDevices()) : AudioOutput.Default;
         if (Get("audio-device") != device) Set("audio-device", device);
         return device == settings.AudioDevice || settings.AudioDevice is "" or AudioOutput.Default;
     }

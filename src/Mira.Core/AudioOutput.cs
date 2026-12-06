@@ -87,7 +87,12 @@ public static class AudioOutput
     }
     /// <summary>The device to play to: the one chosen while the system has it, else the default.</summary>
     public static string Device(string? chosen, IEnumerable<(string Name, string Label)> present) =>
-        chosen is { Length: > 0 } name && name != Default && present.Any(x => x.Name == name) ? name : Default;
+        Chosen(chosen) && present.Any(x => x.Name == chosen) ? chosen! : Default;
+    /// <summary>
+    /// A device other than the system's default is chosen: only then does a player need mpv's device list, whose reading
+    /// opens every device of the system (wasapi, Core Audio) while the player starts.
+    /// </summary>
+    public static bool Chosen(string? chosen) => chosen is { Length: > 0 } && chosen != Default;
 
     /// <summary>
     /// « Sortie » of the player's ⋮ → Informations: the device, then « to the amplifier » when mpv sends the sound

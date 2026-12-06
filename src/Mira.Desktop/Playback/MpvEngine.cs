@@ -49,7 +49,7 @@ public sealed class MpvEngine : MpvClient
     /// <summary>Sound only, on « Sortie audio »: « Tester » of Réglages.</summary>
     public static MpvEngine Sound(PlayerSettings settings) => new(IntPtr.Zero, settings, Use.Sound, FindLibrary(settings.MpvPath), settings.Picture);
     private enum Use { Video, Headless, Sound }
-    private MpvEngine(IntPtr window, PlayerSettings settings, Use use, string? path, string picture) : base(path ?? "", Load(path), unload: true)
+    private MpvEngine(IntPtr window, PlayerSettings settings, Use use, string? path, string picture) : base(path ?? "", Load(path), unload: path is null || !IsOwn(path))
     {
         try
         {
@@ -87,13 +87,36 @@ public sealed class MpvEngine : MpvClient
     protected override string? AudioDriver => "wasapi";
     /// <summary>
     /// LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR + DEFAULT_DIRS: dependencies beside the chosen DLL, never the current folder or
-    /// the PATH.
+    /// the PATH. Mira's own engine is the one <see cref="Preload"/> loaded, kept for Mira's life.
     /// </summary>
     private static IntPtr Load(string? path)
     {
         if (path is null) throw new FileNotFoundException(L("Moteur mpv introuvable. Indique le fichier mpv-2.dll dans les réglages.", "mpv engine not found. Choose the mpv-2.dll file in Settings."));
-        var library = LoadLibraryEx(path, IntPtr.Zero, 0x100 | 0x1000);
+        var library = IsOwn(path) ? Own(path).GetAwaiter().GetResult() : LoadLibraryEx(path, IntPtr.Zero, SearchFlags);
         return library != IntPtr.Zero ? library : throw new IOException(L("Impossible de charger mpv. Vérifie que la bibliothèque est en 64 bits et que ses dépendances sont présentes.", "Couldn’t load mpv. Check that the library is 64-bit and that its dependencies are there."));
+    }
+    private const uint SearchFlags = 0x100 | 0x1000;
+    /// <summary>
+    /// Mira's own engine (« data\mpv »), loaded in the background as soon as a title is asked for, while Jellyfin answers,
+    /// and never freed (smoothness, 2026-12-06): each playback loaded the library again on the interface's thread, after
+    /// Jellyfin had answered (about 0.1 s for libmpv and its libraries under Linux). Another program's engine or one
+    /// chosen in Settings is loaded with each playback and freed after it, as before: Mira installs its own beside a
+    /// foreign one and plays it from the next playback (2026-12-05). Mira's own is never replaced while Mira runs: a newer
+    /// build waits in « mpv-next » for the next start (<see cref="MpvInstaller.ActivatePrepared"/>), and Setup closes Mira.
+    /// </summary>
+    public static Task Preload(string path) => IsOwn(path) ? Own(path) : Task.CompletedTask;
+    private static bool IsOwn(string path) => string.Equals(path, MpvInstaller.LibraryPath(Services.AppFiles.ProfileDirectory), StringComparison.OrdinalIgnoreCase);
+    private static readonly Lock s_ownLock = new();
+    /// <summary>The load of Mira's own library: its handle, or zero when it failed (tried again by the next playback).</summary>
+    private static Task<IntPtr>? s_own;
+    private static Task<IntPtr> Own(string path)
+    {
+        lock (s_ownLock)
+        {
+            if (s_own is not { } load || load.IsFaulted || load.IsCompletedSuccessfully && load.Result == IntPtr.Zero)
+                s_own = load = Task.Run(() => LoadLibraryEx(path, IntPtr.Zero, SearchFlags));
+            return load;
+        }
     }
     protected override string PlaybackFailure => L("mpv n’a pas pu lire ce média. Vérifie l’accès au fichier et la connexion Jellyfin.", "mpv couldn’t play this media. Check access to the file and the connection to Jellyfin.");
     [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)] private static extern IntPtr LoadLibraryEx(string file, IntPtr fileHandle, uint flags);
