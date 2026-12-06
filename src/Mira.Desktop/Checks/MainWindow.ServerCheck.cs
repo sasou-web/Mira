@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using Mira.Core;
 
@@ -71,13 +72,28 @@ public partial class MainWindow
             _profile.SaveConnection(connection);
             await ActivateConnectionAsync(connection);
             WhatsNewOverlay.Visibility = WelcomeOverlay.Visibility = GuideOverlay.Visibility = LoginOverlay.Visibility = Visibility.Collapsed;
-            // Mira opened before Jellyfin (at sign-in, the network still down): its libraries, genres and languages come
-            // once Jellyfin answers, without opening Mira again. Before, never in that session (night audit, 2026-11-19).
+            // Mira opened before Jellyfin (at sign-in, the network still down). The libraries and genres Jellyfin last said
+            // are kept with the account's Home and offered at once (KeptHome, 2026-12-06). With none kept (a cache from
+            // before), they come once Jellyfin answers, without opening Mira again: before, never in that session (night
+            // audit, 2026-11-19).
             step = "opened before Jellyfin";
-            await Until("the first page", () => !_catalog.Loading && LibraryFilter.Items.Count > 1, 60);
+            await Until("the first page", () => !_catalog.Loading && LibraryFilter.Items.Count > 1 && GenreFilter.Items.Count > 1, 60);
+            // Written behind the page: read back from the account's cache, as the next opening reads them.
+            var cache = _store ?? throw new InvalidOperationException("No library cache after signing in.");
+            await Until("the libraries and genres kept for the next opening",
+                () => cache.Load<List<LibrarySection>>(KeptHome.LibrariesKey) is { Count: > 0 } && cache.Load<LibraryChoices>(KeptHome.ChoicesKey) is { Filters.Genres.Length: > 0 }, 30);
+            static string[] Offered(ComboBox box) => [.. box.Items.OfType<ComboBoxItem>().Select(x => $"{x.Content} ({x.Tag})")];
+            var (libraries, genres, views) = (Offered(LibraryFilter), Offered(GenreFilter), _homeLibraries.Count);
             await RunServerCommandAsync("MIRA_STOP");
             await ActivateConnectionAsync(connection);
-            Require(LibraryFilter.Items.Count == 1 && GenreFilter.Items.Count == 1 && _homeLibraries.Count == 0, "opened while Jellyfin is stopped: no library nor genre offered yet, none kept from before");
+            var (keptLibraries, keptGenres) = (Offered(LibraryFilter), Offered(GenreFilter));
+            Require(keptLibraries.SequenceEqual(libraries) && keptGenres.SequenceEqual(genres) && _homeLibraries.Count == views,
+                $"opened while Jellyfin is stopped: its libraries ({keptLibraries.Length - 1} of {libraries.Length - 1}) and genres ({keptGenres.Length - 1} of {genres.Length - 1}) offered at once, kept as it last said them");
+            // Nothing of them kept: the account's cache as Mira wrote it before 2026-12-06, « Recently added » and the resume row only.
+            var reopened = _store ?? throw new InvalidOperationException("No library cache with Jellyfin stopped.");
+            await Task.Run(() => reopened.Forget(KeptHome.Keys));
+            await ActivateConnectionAsync(connection);
+            Require(LibraryFilter.Items.Count == 1 && GenreFilter.Items.Count == 1 && _homeLibraries.Count == 0, "opened while Jellyfin is stopped, none of them kept: no library nor genre offered yet");
             await RunServerCommandAsync("MIRA_START");
             await UntilServer("the libraries once Jellyfin is back", async () => { await RefreshAsync(quiet: true); return LibraryFilter.Items.Count > 1 && GenreFilter.Items.Count > 1 ? "" : null; }, 180);
             Require(_homeLibraries.Count >= 3, $"Jellyfin back: its libraries ({LibraryFilter.Items.Count - 1}) and genres ({GenreFilter.Items.Count - 1}) offered in the same session");
