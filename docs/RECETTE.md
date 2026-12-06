@@ -132,6 +132,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 
 - [ ] Discover (from the version after 0.9.19): the compass in the rail; rows “More from …” (a director you have 2+ films of), a saga to complete, a genre, “Coming soon”; posters come; a poster opens the film in place, Esc back to the page; “Trailer” opens YouTube; “Get” opens Downloads with the film searched; with an account without “Can download”, no “Get” and the sentence that says why
 ## A friend’s Mac 🍎
+- [ ] Closing the player (from the version after 0.9.26): close a playing film with Esc or ✕: the player leaves without a pause and the library scrolls at once; play the next episode, then quit with ⌘Q right after closing the player: Mira quits without a crash report; a film in picture in picture closed from its window: same.
 - [ ] A series' audio from the first second (from the version after 0.9.26): as on the PC (an anime switched to Japanese under “Audio and subtitles”: the next episode opens in Japanese, never English first), and its subtitles as chosen.
 - [ ] Sound output (from the version after 0.9.26): a title plays with sound on the default output; Settings → Audio and subtitles → Audio output set to headphones: the sound goes there at the next title.
 - [ ] Picture levels (from the version after 0.9.26): a heavy 4K film at Maximum on an older Mac still steps down with its notice (“this Mac was dropping frames”); a 1080p film at Cinema on a recent Mac never does.
