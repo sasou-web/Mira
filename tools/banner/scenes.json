@@ -1,4 +1,5 @@
 {
+  "0.9.23": { "film": "nimona", "shot": "windows-player", "news": ["Sync automatically waits for Jellyfin", "Faster near a video’s start"] },
   "0.9.22": { "film": "arcane", "shot": "windows-film", "news": ["Sync automatically finds ffmpeg", "Automatic subtitles aligned again"] },
   "0.9.21": { "film": "coco", "shot": "windows-player", "news": ["Subtitles synced on the right track", "Together, the same picture", "Mira’s own player on Windows"] },
   "0.9.20": { "film": "suzume", "shot": "windows-film", "news": ["Discover the films you don’t have", "Watch now, while it downloads", "Your drives under watch"] },
