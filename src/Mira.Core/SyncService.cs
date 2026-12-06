@@ -59,38 +59,56 @@ public sealed class SyncService : IAsyncDisposable
         Wake();
         _ = FlushAsync();
     }
+    /// <summary>
+    /// Set by a flush that found another one under way: that one tries once more when it ends. Without it, a wake-up
+    /// that came while a failed flush was ending (its error already written, <see cref="_flush"/> not yet released) was
+    /// lost, and the report waited 3 to 6 s for the retry loop after Jellyfin answered again.
+    /// </summary>
+    private int _again;
     public async Task FlushAsync(CancellationToken ct = default)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.Token);
         ct = linked.Token;
-        if (!await _flush.WaitAsync(0, ct).ConfigureAwait(false)) return;
-        try
+        while (true)
         {
-            // Each title whose reports waited is looked at once a flush (WatchedElsewhereSinceAsync).
-            var looked = new HashSet<string>();
-            while (_store.Peek() is { } next)
+            if (!await _flush.WaitAsync(0, ct).ConfigureAwait(false))
             {
-                try
-                {
-                    if (looked.Add(next.Report.ItemId) && await WatchedElsewhereSinceAsync(next.Report.ItemId, ct).ConfigureAwait(false)) continue;
-                    await _client.ReportAsync(next.Kind, next.Report, ct).ConfigureAwait(false);
-                    _store.Acknowledge(next.Id); LastSynced = DateTimeOffset.Now; Error = null;
-                }
-                catch (HttpRequestException ex) when (IsPermanent(ex.StatusCode))
-                {
-                    // Refused for good (deleted item, rejected report): retrying forever would block every later report.
-                    _store.Acknowledge(next.Id); Discarded++; Error = null;
-                }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or UnauthorizedAccessException)
-                {
-                    Error = ex is UnauthorizedAccessException ? L("Reconnecte ton compte", "Sign in to your account again") : L("En attente de Jellyfin", "Waiting for Jellyfin");
-                    break;
-                }
+                // The one under way tries once more when it ends; taken again in case it ended in between.
+                Interlocked.Exchange(ref _again, 1);
+                if (!await _flush.WaitAsync(0, ct).ConfigureAwait(false)) return;
+            }
+            // This pass starts after every request made so far: it serves them.
+            Interlocked.Exchange(ref _again, 0);
+            try { await SendWaitingAsync(ct).ConfigureAwait(false); }
+            catch (Exception ex) when (IsStorage(ex)) { Error = StorageError; }
+            // Released first: a failing count must not leave every later flush, and the shutdown, waiting for it.
+            finally { _flush.Release(); RefreshPending(); Changed?.Invoke(); }
+            if (Volatile.Read(ref _again) == 0 || ct.IsCancellationRequested) return;
+        }
+    }
+    private async Task SendWaitingAsync(CancellationToken ct)
+    {
+        // Each title whose reports waited is looked at once a flush (WatchedElsewhereSinceAsync).
+        var looked = new HashSet<string>();
+        while (_store.Peek() is { } next)
+        {
+            try
+            {
+                if (looked.Add(next.Report.ItemId) && await WatchedElsewhereSinceAsync(next.Report.ItemId, ct).ConfigureAwait(false)) continue;
+                await _client.ReportAsync(next.Kind, next.Report, ct).ConfigureAwait(false);
+                _store.Acknowledge(next.Id); LastSynced = DateTimeOffset.Now; Error = null;
+            }
+            catch (HttpRequestException ex) when (IsPermanent(ex.StatusCode))
+            {
+                // Refused for good (deleted item, rejected report): retrying forever would block every later report.
+                _store.Acknowledge(next.Id); Discarded++; Error = null;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or UnauthorizedAccessException)
+            {
+                Error = ex is UnauthorizedAccessException ? L("Reconnecte ton compte", "Sign in to your account again") : L("En attente de Jellyfin", "Waiting for Jellyfin");
+                break;
             }
         }
-        catch (Exception ex) when (IsStorage(ex)) { Error = StorageError; }
-        // Released first: a failing count must not leave every later flush, and the shutdown, waiting for it.
-        finally { _flush.Release(); RefreshPending(); Changed?.Invoke(); }
     }
     /// <summary>Reports that waited longer than this (a copy kept here watched without Jellyfin, Jellyfin out of reach) are checked first.</summary>
     public static readonly TimeSpan Late = TimeSpan.FromMinutes(1);

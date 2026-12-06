@@ -220,13 +220,27 @@ internal static class SyncTests
         });
         await Test("Synchronisation : un envoi échoué est réessayé seul, et aussitôt quand Jellyfin répond de nouveau", async () =>
         {
-            var online = false;
-            using var client = new JellyfinClient(new("http://localhost/", "u", "Alice", "token", "device"), new Handler(_ =>
-                Task.FromResult(new HttpResponseMessage(Volatile.Read(ref online) ? HttpStatusCode.NoContent : HttpStatusCode.ServiceUnavailable))));
+            var online = false; TaskCompletionSource? stall = null;
+            using var client = new JellyfinClient(new("http://localhost/", "u", "Alice", "token", "device"), new Handler(async _ =>
+            {
+                // Jellyfin's answer is settled when the request leaves; a stalled one comes back later all the same.
+                var answer = Volatile.Read(ref online) ? HttpStatusCode.NoContent : HttpStatusCode.ServiceUnavailable;
+                if (Interlocked.Exchange(ref stall, null) is { } held) await held.Task;
+                return new HttpResponseMessage(answer);
+            }));
             var store = Store("retry-signal"); await using var sync = new SyncService(client, store);
             await sync.RecordAsync("start", Report()); await WaitUntil(() => sync.Error is not null);
             // Nothing new recorded: the loop tries again by itself, 3 s later.
             Volatile.Write(ref online, true); await WaitUntil(() => store.PendingCount == 0, 6);
+            // A flush that finds another one under way (a wake while a failed send is ending: its error written, its turn
+            // not yet given back) is not lost: the one under way tries once more when it ends, without waiting 3 s for the loop.
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Volatile.Write(ref online, false); Volatile.Write(ref stall, gate);
+            await sync.RecordAsync("progress", Report(4)); await WaitUntil(() => Volatile.Read(ref stall) is null);
+            Volatile.Write(ref online, true); var skipped = Stopwatch.StartNew();
+            await sync.FlushAsync().WaitAsync(TimeSpan.FromSeconds(1)); gate.SetResult();
+            await WaitUntil(() => store.PendingCount == 0, 6);
+            Assert(skipped.Elapsed < TimeSpan.FromSeconds(1.5), "A flush skipped while another failed was lost: " + skipped.Elapsed);
             // Offline again, a failure, then Jellyfin answers: Wake sends at once, without waiting for the next try,
             // even right after the failure, while the loop is still waking up for that report: a wake lost there waited 3 s.
             // Every core kept busy, as on a loaded runner, so that the loop wakes up late.
