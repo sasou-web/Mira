@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **“Sync automatically” from the middle of a video no longer reads to its end (extension)**: on a subtitle track inside the video, the stretch read from inside the video still went on to the end of the file (24 s at 10:00 of an Attack on Titan episode on the Dell, against 0.2 s once kept). It now stops at the end of the 8 minutes. Checked with ffmpeg on a 30-minute test file and on Jellyfin 12.1; not yet on the Dell.
+
 ## 0.9.24 — 2026-12-06
 
 - **“Sync automatically” answers in about a second (extension)**: the slow part is reading the video, not aligning the lines. When you start a film or an episode that has subtitles, the extension now reads, about 20 seconds in and at the lowest priority, the 8 minutes the button would use around where you are, and keeps them in memory (a few titles). A press there answers from them; elsewhere it reads as before and keeps that stretch too. Nothing is written, nothing leaves your server. Checked on Jellyfin 12.1 (30 ms instead of a fresh read); never tried on the Dell.

@@ -37,18 +37,13 @@ public sealed class SubtitleReference(string ffmpeg, bool background = false)
     public async Task<float[]?> ReadAsync(string videoPath, IReadOnlyList<MediaStream> streams, TimeSpan duration, CancellationToken ct, TimeSpan start = default, int? besides = null)
     {
         var frames = SubtitleAlign.Frames(duration);
-        string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-        // A stretch: ffmpeg seeks there first. Text keeps the file's own times (-copyts: it starts at the cue before),
-        // the audio starts right there.
-        // From the start, -t alone: without it ffmpeg read the whole file (35 s for a 25-minute episode on the Dell's USB
-        // drive, 2026-12-06) for the 8 minutes aligned.
-        string[] stretch = start > TimeSpan.Zero ? ["-ss", Seconds(start), "-t", Seconds(duration)] : ["-t", Seconds(duration)];
+        // The audio of a stretch: ffmpeg seeks there first and stops after its length (-t before -i stops an audio
+        // stream; a text track needs its end after -map: SubtitleWindows.TrackArguments).
+        var seconds = SubtitleWindows.Seconds;
+        string[] stretch = start > TimeSpan.Zero ? ["-ss", seconds(start), "-t", seconds(duration)] : ["-t", seconds(duration)];
         if (Track(streams, besides) is { } track)
         {
-            // From the start, -t as an output option: before -i it does not stop a lone subtitle track, and ffmpeg read
-            // the whole file (34 s on the Dell's USB drive, 17 s with -t after -map, 2026-12-06).
-            string[] read = start > TimeSpan.Zero ? [.. stretch, "-copyts", "-i", videoPath, "-map", $"0:{FileIndex(streams, track)}"]
-                : ["-i", videoPath, "-map", $"0:{FileIndex(streams, track)}", "-t", Seconds(duration)];
+            var read = SubtitleWindows.TrackArguments(videoPath, FileIndex(streams, track), start, duration);
             var text = await TextAsync([.. read, "-f", "srt", "pipe:1"], ct).ConfigureAwait(false);
             var cues = text is null ? [] : SubtitleText.Parse(text);
             if (cues.Count >= (start > TimeSpan.Zero ? 10 : 20)) { Kind = "track"; return SubtitleAlign.Lines(cues, frames, start: start); }
