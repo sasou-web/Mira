@@ -98,6 +98,8 @@ public partial class MainWindow
     /// <param name="languages">Audio and subtitle languages offered: Jellyfin 12 or later (<see cref="LibraryFilters.LanguagesSupported"/>).</param>
     /// <summary>This account's libraries, genres, years and languages read from Jellyfin (false until it answered them).</summary>
     private bool _choicesLoaded, _choicesLoading;
+    /// <summary>The genres, years and server version offered: kept from the last start (KeptHome), then as Jellyfin said them.</summary>
+    private LibraryChoices? _choicesKept;
     /// <summary>
     /// The account's libraries, genres, years and languages, read at the first refresh Jellyfin answers: at once, or
     /// only when it comes back (Mira opened at sign-in before Jellyfin, the network still down). Jellyfin silent again:
@@ -114,21 +116,21 @@ public partial class MainWindow
             // Already asked for Home's rows (LibrariesAsync): in at once, shown before the filters come.
             var libraries = await LibrariesAsync(client);
             if (!ReferenceEquals(_client, client)) return;
-            LibrariesPanel.Children.Clear(); _homeLibraries = libraries;
-            _filterBusy = true;
-            var chosen = Choice(LibraryFilter);
-            LibraryFilter.Items.Clear(); LibraryFilter.Items.Add(new ComboBoxItem { Content = L("Toutes les bibliothèques", "All libraries"), Tag = "" }); LibraryFilter.SelectedIndex = 0;
-            // Films, series and mixed libraries only: Musique, Photos or Vidéos perso would open an empty page.
-            foreach (var library in libraries.Where(x => LibrarySection.Browsed(x.CollectionType))) AddLibraryButton(library.Name, library.Id);
-            if (chosen.Length > 0) LibraryFilter.SelectedItem = LibraryFilter.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == chosen) ?? LibraryFilter.Items[0];
-            _filterBusy = false;
+            ShowLibraries(libraries);
+            // For the next start: its « New in … » rows and the filter's choices before Jellyfin answers (KeptHome).
+            if (_store is { } store) _ = Task.Run(() => TryCache(() => store.SaveLibraries(libraries)));
             // Genres and years, and the server's version (languages offered from 12 on), asked together.
             var filtering = client.FiltersAsync(ct: ct);
             string? version = null;
             try { version = await client.ServerVersionAsync(ct); } catch (Exception ex) when (IsExpected(ex)) { }
             var filters = await filtering;
             if (!ReferenceEquals(_client, client)) return;
-            PopulateFilters(filters, LibraryFilters.LanguagesSupported(version));
+            // Its version unread this time: the one kept stays (a server's version does not change in a minute).
+            var choices = new LibraryChoices(filters, version ?? _choicesKept?.ServerVersion);
+            // The same as those kept from the last start, already offered: nothing redrawn, a genre already chosen stays.
+            if (!choices.Same(_choicesKept)) PopulateFilters(filters, LibraryFilters.LanguagesSupported(choices.ServerVersion), keepChosen: _choicesKept is not null);
+            _choicesKept = choices;
+            if (_store is { } kept) _ = Task.Run(() => TryCache(() => kept.SaveChoices(choices)));
             _choicesLoaded = true;
             // The libraries TorLink places into, now that Jellyfin says them.
             _ = RefreshTorLinkLibrariesAsync();
@@ -152,10 +154,31 @@ public partial class MainWindow
         _librariesAsked = (client, asked);
         return asked;
     }
+    /// <summary>The libraries listed in Réglages and offered by the Library filter, as last drawn: the same list is not drawn again.</summary>
+    private List<LibrarySection>? _librariesShown;
+    /// <summary>
+    /// The account's libraries: their « New in … » rows on Home, their line in Réglages and in the Library filter. Kept from
+    /// the last start (<see cref="KeptHome"/>), then as Jellyfin says them: drawn again only when they changed.
+    /// </summary>
+    private void ShowLibraries(List<LibrarySection> libraries)
+    {
+        _homeLibraries = libraries;
+        // Films, series and mixed libraries only: Musique, Photos or Vidéos perso would open an empty page.
+        var shown = libraries.Where(x => LibrarySection.Browsed(x.CollectionType)).ToList();
+        if (_librariesShown is { } known && known.SequenceEqual(shown)) return;
+        _librariesShown = shown;
+        LibrariesPanel.Children.Clear();
+        _filterBusy = true;
+        var chosen = Choice(LibraryFilter);
+        LibraryFilter.Items.Clear(); LibraryFilter.Items.Add(new ComboBoxItem { Content = L("Toutes les bibliothèques", "All libraries"), Tag = "" }); LibraryFilter.SelectedIndex = 0;
+        foreach (var library in shown) AddLibraryButton(library.Name, library.Id);
+        if (chosen.Length > 0) LibraryFilter.SelectedItem = LibraryFilter.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == chosen) ?? LibraryFilter.Items[0];
+        _filterBusy = false;
+    }
     /// <summary>Another account opens: nothing of the previous one's libraries, genres, years or languages stays offered.</summary>
     private void ForgetLibraryChoices()
     {
-        _choicesLoaded = _choicesLoading = false; _homeLibraries = []; _librariesAsked = null;
+        _choicesLoaded = _choicesLoading = false; _homeLibraries = []; _librariesAsked = null; _librariesShown = null; _choicesKept = null;
         _filterBusy = true;
         LibraryFilter.Items.Clear(); LibraryFilter.Items.Add(new ComboBoxItem { Content = L("Toutes les bibliothèques", "All libraries"), Tag = "" }); LibraryFilter.SelectedIndex = 0;
         GenreFilter.SelectedIndex = YearFilter.SelectedIndex = AudioFilter.SelectedIndex = SubtitleFilter.SelectedIndex = 0;
@@ -163,7 +186,8 @@ public partial class MainWindow
         PopulateFilters(new CatalogFilters());
         _filterChoices.Clear(); _choicesShown = "";
     }
-    private void PopulateFilters(CatalogFilters filters, bool languages = false)
+    /// <param name="keepChosen">Jellyfin's choices replacing those kept from the last start: a genre or year already chosen stays (FillChoices).</param>
+    private void PopulateFilters(CatalogFilters filters, bool languages = false, bool keepChosen = false)
     {
         _filterBusy = true;
         Fill(QualityFilter, LibraryFilters.Qualities()); Fill(RatingFilter, LibraryFilters.Ratings());
@@ -171,7 +195,8 @@ public partial class MainWindow
         AudioField.Visibility = languages ? Visibility.Visible : Visibility.Collapsed;
         _filterChoices.Clear(); _filterChoices["Movie,Series"] = Task.FromResult(filters); _choicesShown = "";
         FillChoices(filters, "Movie,Series");
-        GenreFilter.SelectedIndex = YearFilter.SelectedIndex = 0; _filterBusy = false;
+        if (!keepChosen) GenreFilter.SelectedIndex = YearFilter.SelectedIndex = 0;
+        _filterBusy = false;
     }
     /// <summary>The genres and years Jellyfin lists for each page's kind of title (read once per connection).</summary>
     private readonly Dictionary<string, Task<CatalogFilters>> _filterChoices = [];

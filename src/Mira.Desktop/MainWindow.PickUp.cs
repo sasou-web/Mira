@@ -35,7 +35,10 @@ public partial class MainWindow
     private void PickUpBody_SizeChanged(object sender, SizeChangedEventArgs e) => PickUpBody.Clip = new System.Windows.Media.RectangleGeometry(new Rect(e.NewSize), 16, 16);
     private async void PickUpPlay_Click(object sender, RoutedEventArgs e) { if (_pickUp is { } item) await PlayAsync(item, chosen: true); }
     private async void PickUpDetails_Click(object sender, RoutedEventArgs e) { if (_pickUp is { } item) await ShowDetailsAsync(await PageItemAsync(item)); }
-    /// <summary>The genres of Films and of Séries, grouped across languages, most frequent first (read once per connection).</summary>
+    /// <summary>
+    /// The genres of Films and of Séries, grouped across languages, most frequent first: kept from the last start (KeptHome),
+    /// read once per connection behind them.
+    /// </summary>
     private readonly Dictionary<string, IReadOnlyList<GenreGroup>> _pageGenres = [];
     private readonly HashSet<string> _pageGenresAsked = [];
     /// <summary>Chips shown before « Plus de genres », which opens the filters with every genre.</summary>
@@ -43,11 +46,16 @@ public partial class MainWindow
     private async Task LoadPageGenresAsync(string type)
     {
         if (!_pageGenresAsked.Add(type)) return;
+        var client = _demo ? null : _client; var store = client is null ? null : _store;
         try
         {
-            var titles = _demo || _client is null ? (_demoItems ?? DemoLibrary.Items()).Where(x => x.Type == type).Select(x => x.Genres).ToList()
-                : await _client.TitleGenresAsync(type, _connectionLifetime.Token);
-            _pageGenres[type] = GenreGroups.FromTitles(titles);
+            var titles = client is null ? (_demoItems ?? DemoLibrary.Items()).Where(x => x.Type == type).Select(x => x.Genres).ToList()
+                : await client.TitleGenresAsync(type, _connectionLifetime.Token);
+            // Another account meanwhile: these are not its genres.
+            if (client is not null && !ReferenceEquals(client, _client)) return;
+            var genres = _pageGenres[type] = GenreGroups.FromTitles(titles);
+            // Shown at once at the next start, then read again behind them.
+            if (store is not null) _ = Task.Run(() => TryCache(() => store.SaveGenres(type, genres)));
             RenderGenreChips();
         }
         catch (Exception ex) when (ExpectedErrors.Are(ex)) { _pageGenresAsked.Remove(type); }
@@ -56,7 +64,9 @@ public partial class MainWindow
     private void RenderGenreChips()
     {
         var shown = _catalog.View is "Movie" or "Series" && _catalog.Person is null && _catalog.Studio is null && _catalog.Saga is null;
-        if (shown && !_pageGenres.ContainsKey(_catalog.View)) { _ = LoadPageGenresAsync(_catalog.View); shown = false; }
+        // Those kept from the last start show at once; Jellyfin is asked once per connection, the chips redrawn only if they changed.
+        if (shown && !_pageGenresAsked.Contains(_catalog.View)) _ = LoadPageGenresAsync(_catalog.View);
+        if (shown && !_pageGenres.ContainsKey(_catalog.View)) shown = false;
         shown = shown && _pageGenres[_catalog.View].Count > 1;
         GenreChipsScroll.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
         if (!shown) return;

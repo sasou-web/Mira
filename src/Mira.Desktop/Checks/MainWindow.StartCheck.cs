@@ -4,6 +4,7 @@ using System.IO;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Text;
+using System.Windows;
 using System.Windows.Threading;
 using Mira.Checks;
 using Mira.Core;
@@ -18,37 +19,65 @@ public partial class MainWindow
     /// extension silent, refusing, out of reach (no network), or taking the connection and never answering. For each, the
     /// account opened as at the start (<see cref="ShownWithinAsync"/>, then the rest behind the window), and the window's
     /// thread watched every 50 ms from a thread of its own: it must never be held longer than <see cref="StartHoldLimit"/>, the window
-    /// must show within <see cref="StartupWait"/> and a little, and nothing may end on an error (errors.log). report.txt
-    /// and summary.md in the folder. Nothing goes on the network but the WebSocket's name, which does not exist.
+    /// must show within <see cref="StartupWait"/> and a little, and nothing may end on an error (errors.log). Two more
+    /// open under the start's black, its cache opened ahead as at a start (<see cref="OpenStoreAhead"/>): the account whose
+    /// Home the slow case kept, on the same slow Jellyfin, must lift the black on that Home before Jellyfin answers; another
+    /// account must draw nothing of it meanwhile. report.txt (with each step of this run's own start, <see
+    /// cref="StartupTimeline"/>) and summary.md in the folder. Nothing goes on the network but the WebSocket's name, which
+    /// does not exist.
     /// </summary>
     private async Task RunStartCheckAsync()
     {
         var output = Path.GetFullPath(_args[Array.IndexOf(_args, "--start-check") + 1]); Directory.CreateDirectory(output);
         var lines = new List<string>(); var failures = new List<string>();
         var c = CultureInfo.InvariantCulture;
+        // This run's own start (no account: the sign-in), before the cases below time theirs.
+        var ownStart = StartTimes.ToString();
         try
         {
             // Never the user's own profile: its cache would take in a made-up library.
             if (Array.IndexOf(_args, "--data") < 0) throw new InvalidOperationException("--start-check needs --data <folder>, a profile of its own.");
             var log = Path.Combine(AppFiles.ProfileDirectory, "errors.log");
+            static StandInJellyfin Slow() => new() { ListDelay = TimeSpan.FromSeconds(4), ImageDelay = TimeSpan.FromSeconds(1) };
             // Slow first: it fills the cache, so that the others start as a person's Mira does, with a library already seen.
-            (string Name, Func<HttpMessageHandler> Handler, TimeSpan Watched)[] cases =
+            (string Name, Func<HttpMessageHandler> Handler, TimeSpan Watched, StartKind Kind)[] cases =
             [
-                ("Jellyfin slow (4 s per list)", () => new StandInJellyfin { ListDelay = TimeSpan.FromSeconds(4), ImageDelay = TimeSpan.FromSeconds(1) }, TimeSpan.FromSeconds(20)),
-                ("Mira extension silent", () => new SilentJellyfin(new StandInJellyfin(), x => x.StartsWith("/Mira", StringComparison.OrdinalIgnoreCase)), TimeSpan.FromSeconds(20)),
-                ("Jellyfin refusing (stopped)", () => new UnreachableJellyfin(SocketError.ConnectionRefused), TimeSpan.FromSeconds(10)),
-                ("No network", () => new UnreachableJellyfin(SocketError.HostNotFound), TimeSpan.FromSeconds(10)),
-                ("Jellyfin never answering", () => new SilentJellyfin(null, _ => true), TimeSpan.FromSeconds(20)),
+                ("Jellyfin slow (4 s per list)", Slow, TimeSpan.FromSeconds(20), StartKind.Plain),
+                ("Home kept, Jellyfin slow", Slow, TimeSpan.FromSeconds(20), StartKind.KeptHome),
+                ("Another account, Jellyfin slow", Slow, TimeSpan.FromSeconds(20), StartKind.OtherAccount),
+                ("Mira extension silent", () => new SilentJellyfin(new StandInJellyfin(), x => x.StartsWith("/Mira", StringComparison.OrdinalIgnoreCase)), TimeSpan.FromSeconds(20), StartKind.Plain),
+                ("Jellyfin refusing (stopped)", () => new UnreachableJellyfin(SocketError.ConnectionRefused), TimeSpan.FromSeconds(10), StartKind.Plain),
+                ("No network", () => new UnreachableJellyfin(SocketError.HostNotFound), TimeSpan.FromSeconds(10), StartKind.Plain),
+                ("Jellyfin never answering", () => new SilentJellyfin(null, _ => true), TimeSpan.FromSeconds(20), StartKind.Plain),
             ];
-            foreach (var (name, handler, watched) in cases)
+            var account = new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, _profile.DeviceId);
+            foreach (var (name, handler, watched, kind) in cases)
             {
                 var before = File.Exists(log) ? File.ReadAllLines(log).Length : 0;
                 ServerHandler = handler();
+                // An account never opened on this profile: no cache of its own, whatever ran here before.
+                var connection = kind == StartKind.OtherAccount ? account with { UserId = "stand-in-other-" + Guid.NewGuid().ToString("N")[..8], UserName = "Autre" } : account;
+                if (kind != StartKind.Plain)
+                {
+                    // As at a start: the black over the window, the saved account's cache opened beside the node's check.
+                    StartTimes = new StartupTimeline(DateTimeOffset.Now);
+                    _startupComplete = false; _startupRevealTask = null;
+                    StartupVeil.Visibility = Visibility.Visible; StartupVeil.IsHitTestVisible = true; StartupVeil.Opacity = 1;
+                    OpenStoreAhead(account);
+                }
                 using var meter = new HoldMeter(Dispatcher);
                 var clock = Stopwatch.StartNew();
-                var opening = ActivateConnectionAsync(new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, _profile.DeviceId));
+                var opening = ActivateConnectionAsync(connection);
                 var inTime = await ShownWithinAsync(opening);
                 var shown = clock.Elapsed;
+                if (kind == StartKind.OtherAccount)
+                {
+                    // Before its slow Jellyfin's first list (4 s): nothing of the account opened ahead, nor of the one before.
+                    if (_catalog.Items.Count + _catalog.Resume.Count + _catalog.NextUp.Count > 0 || StartTimes.At(StartupTimeline.KeptHome) is not null)
+                        failures.Add($"{name}: {_catalog.Items.Count} titles and {_catalog.Resume.Count} in « Continue watching » drawn before its Jellyfin answered, none of them its own.");
+                }
+                // As the start does once it waited: the black lifts on what is there.
+                if (kind != StartKind.Plain) _ = RevealStartupAsync();
                 // The rest of the opening, watched as the person would use the window meanwhile.
                 await Task.WhenAny(opening, Task.Delay(watched));
                 var done = opening.IsCompleted ? clock.Elapsed.TotalSeconds.ToString("0.0 s", c) : "still going";
@@ -56,6 +85,19 @@ public partial class MainWindow
                 var held = meter.Longest;
                 var errors = File.Exists(log) ? File.ReadAllLines(log).Skip(before).ToList() : [];
                 lines.Add(string.Create(c, $"{name}: window shown after {shown.TotalSeconds:0.0} s ({(inTime ? "opening done" : "opening went on behind it")}), opening ended: {done}, window's thread held at most {held.TotalMilliseconds:0} ms ({meter.Samples} samples), library {(_catalog.Loading ? "loading" : $"{_catalog.Items.Count} titles")}, notice « {NoticeText.Text} »"));
+                if (kind != StartKind.Plain)
+                {
+                    lines.Add("  " + StartTimes);
+                    if (_startupRevealTask is { } reveal) await reveal;
+                }
+                if (kind == StartKind.KeptHome)
+                {
+                    // The black lifts on the Home the slow case kept, before its Jellyfin's first list (4 s), as the Mac's.
+                    var lifting = StartTimes.At(StartupTimeline.Lifting); var jellyfin = StartTimes.At(StartupTimeline.JellyfinHome);
+                    if (StartTimes.At(StartupTimeline.KeptHome) is null) failures.Add($"{name}: the Home kept by the slow case was not drawn.");
+                    else if (lifting is not { } lift || lift > StartupWait || jellyfin is { } answered && answered <= lift)
+                        failures.Add(string.Create(c, $"{name}: the black lifted {(lifting is { } at ? $"after {at.TotalSeconds:0.0} s" : "never")}, Jellyfin's Home {(jellyfin is { } j ? $"drawn after {j.TotalSeconds:0.0} s" : "not drawn")}: not on the Home kept."));
+                }
                 foreach (var line in errors) lines.Add("  errors.log: " + line);
                 if (shown > StartupWait + TimeSpan.FromSeconds(1)) failures.Add(string.Create(c, $"{name}: the window waited {shown.TotalSeconds:0.0} s for the account."));
                 if (held > StartHoldLimit) failures.Add(string.Create(c, $"{name}: the window's thread was held {held.TotalMilliseconds:0} ms (at most {StartHoldLimit.TotalMilliseconds:0})."));
@@ -67,7 +109,7 @@ public partial class MainWindow
         catch (Exception ex) { failures.Add("FAIL " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); }
         finally
         {
-            var header = $"Mira {JellyfinClient.AppVersion}, {Environment.OSVersion.VersionString}, {Environment.ProcessorCount} logical processors";
+            var header = $"Mira {JellyfinClient.AppVersion}, {Environment.OSVersion.VersionString}, {Environment.ProcessorCount} logical processors\nThis run's {ownStart}";
             var text = new StringBuilder().AppendLine(header).AppendLine().AppendJoin('\n', lines).AppendLine().AppendLine()
                 .AppendLine(failures.Count == 0 ? "Every start held." : "Failed:").AppendJoin('\n', failures).AppendLine();
             await File.WriteAllTextAsync(Path.Combine(output, "report.txt"), text.ToString());
@@ -76,6 +118,9 @@ public partial class MainWindow
             Close();
         }
     }
+
+    /// <summary>How a case of <see cref="RunStartCheckAsync"/> opens: as the others, or under the start's black (the Home kept, another account).</summary>
+    private enum StartKind { Plain, KeptHome, OtherAccount }
 
     /// <summary>
     /// The longest the window's thread may be held while an account opens. A real hold (a call waiting on the network,

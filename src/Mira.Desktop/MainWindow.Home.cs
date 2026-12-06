@@ -22,11 +22,10 @@ public partial class MainWindow
     /// <summary>The rows Jellyfin fills beside Continuer à regarder: the favourites, the collections, a library's latest titles.</summary>
     private async Task<Dictionary<string, List<MediaItem>>> LoadShelvesAsync(JellyfinClient client, CancellationToken ct)
     {
-        if (_homeLibraries.Count == 0)
-        {
-            try { _homeLibraries = await LibrariesAsync(client).WaitAsync(ct); }
-            catch (Exception ex) when (IsExpected(ex) && !ct.IsCancellationRequested) { }
-        }
+        // The connection's own answer, asked once (LibrariesAsync): those kept from the last start (KeptHome) drew the rows
+        // until now, and a library added or gone since changes them here. Jellyfin silent: the ones known stay.
+        try { _homeLibraries = await LibrariesAsync(client).WaitAsync(ct); }
+        catch (Exception ex) when (IsExpected(ex) && !ct.IsCancellationRequested) { }
         var rows = HomeRows().Where(x => x.Shown && (x.Key is HomeLayout.Favorites or HomeLayout.Collections || x.LibraryId is not null)).ToList();
         var lists = await Task.WhenAll(rows.Select(async row =>
         {

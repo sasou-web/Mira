@@ -31,6 +31,7 @@ internal static class PortableTests
         await MagnetLinkTests.RunAsync(run);
         await WatchNowTests.RunAsync(run);
         await CollectionShelfTests.RunAsync(run);
+        await StartTests.RunAsync(run);
         await DiscoverTests.RunAsync(run);
         await SeriesExtrasTests.RunAsync(run);
         await UpgradeTests.RunAsync(run);

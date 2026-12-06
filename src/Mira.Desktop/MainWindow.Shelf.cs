@@ -15,11 +15,17 @@ namespace Mira.Desktop;
 // in their watch order (or by release date), each one opening its own page. Home and the search keep the titles.
 public partial class MainWindow
 {
-    /// <summary>The collections grouped for the account of a client, its choices, and when Jellyfin said (read again after <see cref="GroupingAge"/>).</summary>
-    private (JellyfinClient Client, CollectionShelf.Index Index, Dictionary<string, CollectionShelf.Choice> Choices, DateTimeOffset At)? _grouping;
+    /// <summary>
+    /// The collections grouped for the account of a client, its choices, when Jellyfin said them in this session (null: kept
+    /// in its library cache by an earlier start) and whether a change made in Mira since waits for Jellyfin's next answer.
+    /// </summary>
+    private (JellyfinClient Client, CollectionShelf.Index Index, Dictionary<string, CollectionShelf.Choice> Choices, DateTimeOffset? Answered, bool Forgotten)? _grouping;
     private static readonly TimeSpan GroupingAge = TimeSpan.FromMinutes(10);
-    /// <summary>Read again at the next refresh (a title watched: the cards' progress), kept meanwhile should Jellyfin not answer.</summary>
-    private void ForgetGrouping() { if (_grouping is { } known) _grouping = known with { At = DateTimeOffset.MinValue }; }
+    /// <summary>Read again at the next refresh, which waits for it (a title watched: the cards' progress), kept meanwhile should Jellyfin not answer.</summary>
+    private void ForgetGrouping() { ++_groupingTurn; if (_grouping is { } known) _grouping = known with { Forgotten = true }; }
+    /// <summary>Jellyfin asked for the grouping, once at a time (a page's refresh and the prefetch share it), at a turn of <see cref="ForgetGrouping"/>.</summary>
+    private (JellyfinClient Client, int Turn, Task<CollectionShelf.Index> Asked)? _groupingAsked;
+    private int _groupingTurn;
     /// <summary>The collection whose page is open, its titles (in no order), and the order shown.</summary>
     private MediaItem? _shelfBox;
     private List<MediaItem> _shelfTitles = [];
@@ -32,21 +38,42 @@ public partial class MainWindow
 
     /// <summary>
     /// The collections grouped for this account (its choices, then the titles of each one), kept a while: a grid's pages
-    /// and its quiet refreshes ask for it each time. None in the demo, or when Jellyfin does not say: the titles then show
-    /// as they are.
+    /// and its quiet refreshes ask for it each time. Kept from the last start, or older than <see cref="GroupingAge"/>, it
+    /// groups the page at once and Jellyfin is asked behind it (<see cref="RegroupAsync"/>); after a change made in Mira,
+    /// Jellyfin's answer is waited for. None in the demo, or when Jellyfin never said: the titles then show as they are.
     /// </summary>
     private async Task<CollectionShelf.Index> GroupingAsync(JellyfinClient client)
     {
         if (_demo) return CollectionShelf.Index.None;
-        if (_grouping is { } known && ReferenceEquals(known.Client, client) && DateTimeOffset.UtcNow - known.At < GroupingAge) return known.Index;
+        if (_grouping is not { } known || !ReferenceEquals(known.Client, client)) return await AskGroupingAsync(client);
+        var freshness = CollectionShelf.Freshness(known.Answered, known.Forgotten, DateTimeOffset.UtcNow, GroupingAge);
+        if (freshness == CollectionShelf.Known.AsIs) return known.Index;
+        if (freshness == CollectionShelf.Known.ShowThenAsk) { _ = RegroupAsync(client); return known.Index; }
+        return await AskGroupingAsync(client);
+    }
+    /// <summary>
+    /// Jellyfin asked for the collections grouped and this account's choices, once at a time: its answer kept, in memory and
+    /// in the account's library cache (the next start groups with it at once). Jellyfin silent: the grouping known stays.
+    /// </summary>
+    private Task<CollectionShelf.Index> AskGroupingAsync(JellyfinClient client)
+    {
+        if (_groupingAsked is { } asking && ReferenceEquals(asking.Client, client) && asking.Turn == _groupingTurn && !asking.Asked.IsCompleted) return asking.Asked;
+        var asked = AskGroupingCoreAsync(client, _groupingTurn);
+        _groupingAsked = (client, _groupingTurn, asked);
+        return asked;
+    }
+    private async Task<CollectionShelf.Index> AskGroupingCoreAsync(JellyfinClient client, int turn)
+    {
+        var store = ReferenceEquals(client, _client) ? _store : null;
         try
         {
             var ct = _connectionLifetime.Token;
             var choices = await client.ShelfChoicesAsync(ct);
             var index = await client.ShelvesAsync(choices, ct);
-            if (!ReferenceEquals(client, _client)) return index;
-            _grouping = (client, index, choices, DateTimeOffset.UtcNow);
-            TellGroupedOnce(index, choices);
+            // Another account meanwhile, or a change made in Mira since it was asked (its answer may come before it): not kept.
+            if (!ReferenceEquals(client, _client) || turn != _groupingTurn) return index;
+            _grouping = (client, index, choices, DateTimeOffset.UtcNow, false);
+            if (store is not null) _ = Task.Run(() => TryCache(() => store.SaveGrouping(index, choices)));
             return index;
         }
         catch (Exception ex) when (ex is OperationCanceledException || IsExpected(ex))
@@ -55,8 +82,40 @@ public partial class MainWindow
         }
     }
     /// <summary>
-    /// The collections grouped as last known, even older than <see cref="GroupingAge"/> (the refresh reads them again): a
-    /// cached page shows at once as it will stay. Never read yet, Jellyfin is waited for a moment, no longer.
+    /// Jellyfin asked behind a grouping shown before its answer (kept from the last start, older than <see cref="GroupingAge"/>):
+    /// the page shown is grouped again only when the answer differs from what it shows, by a quiet refresh; a refresh under
+    /// way takes it as it draws (<see cref="LatestGrouping"/>).
+    /// </summary>
+    private async Task RegroupAsync(JellyfinClient client)
+    {
+        var fresh = await AskGroupingAsync(client);
+        if (!ReferenceEquals(client, _client) || _demo || InParty || _catalog.Loading || _listRefreshing) return;
+        var search = SearchBox.Text.Trim(); var query = CurrentQuery();
+        if (!_catalog.Groups(search, query) || _catalog.Shown != _catalog.Key(search, query) || CollectionShelf.Same(_catalog.Grouping, fresh)) return;
+        await RefreshAsync(quiet: true);
+    }
+    /// <summary>The newest grouping of this client's account as a page draws: Jellyfin may have answered since the refresh asked.</summary>
+    private CollectionShelf.Index LatestGrouping(JellyfinClient client, CollectionShelf.Index asked) =>
+        _grouping is { } known && ReferenceEquals(known.Client, client) ? known.Index : asked;
+    /// <summary>
+    /// The collections grouped asked once the account's Home is drawn and the start is quiet (a few seconds, the window
+    /// idle): Movies, Shows and Your library then open grouped as they stay, rather than wait for them (<see
+    /// cref="KnownGroupingAsync"/>) or be grouped again behind the grouping kept from the last start. Not while a film plays.
+    /// </summary>
+    private async Task PrefetchGroupingAsync(JellyfinClient client)
+    {
+        try { await Task.Delay(GroupingPrefetch, _connectionLifetime.Token); }
+        catch (OperationCanceledException) { return; }
+        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        if (!ReferenceEquals(client, _client) || _demo || _playing || InParty) return;
+        if (_grouping is { } known && ReferenceEquals(known.Client, client) && CollectionShelf.Freshness(known.Answered, known.Forgotten, DateTimeOffset.UtcNow, GroupingAge) == CollectionShelf.Known.AsIs) return;
+        await RegroupAsync(client);
+    }
+    private static readonly TimeSpan GroupingPrefetch = TimeSpan.FromSeconds(4);
+    /// <summary>
+    /// The collections grouped as last known, even older than <see cref="GroupingAge"/> or kept from the last start (the
+    /// refresh reads them again): a cached page shows at once as it will stay. Never read yet, Jellyfin is waited for a
+    /// moment, no longer.
     /// </summary>
     private async Task<CollectionShelf.Index> KnownGroupingAsync(JellyfinClient client)
     {
@@ -66,13 +125,14 @@ public partial class MainWindow
     }
     private static readonly TimeSpan GroupingWait = TimeSpan.FromMilliseconds(1500);
     /// <summary>
-    /// The first time Mira groups sagas on its own (none chosen by this account): how many titles went where, once,
-    /// with « Annuler », which leaves them as they were (each one « not grouped » for this account).
+    /// The first time Mira groups sagas on its own (none chosen by this account): how many titles went where, once, with
+    /// « Annuler », which leaves them as they were (each one « not grouped » for this account). Said as a grouped page
+    /// shows them, never for the grouping asked behind Home.
     /// </summary>
-    private void TellGroupedOnce(CollectionShelf.Index index, Dictionary<string, CollectionShelf.Choice> choices)
+    private void TellGroupedOnce()
     {
-        if (_settings.CollectionsGroupedTold) return;
-        var automatic = index.Shelves.Where(x => !choices.ContainsKey(x.Box.Id)).ToList();
+        if (_settings.CollectionsGroupedTold || _grouping is not { } known || !ReferenceEquals(known.Client, _client)) return;
+        var automatic = _catalog.Grouping.Shelves.Where(x => !known.Choices.ContainsKey(x.Box.Id)).ToList();
         if (automatic.Count == 0) return;
         _settings.CollectionsGroupedTold = true; AutoSaveSettings();
         SetNotice(CollectionShelf.AutomaticNotice(automatic.Sum(x => x.Titles.Count), automatic.Count), L("Annuler", "Undo"), () => _ = UngroupAllAsync(automatic.Select(x => x.Box).ToList()), sticky: false);

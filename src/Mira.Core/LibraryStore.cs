@@ -81,20 +81,27 @@ public sealed class LibraryStore
     /// <summary>Pages kept for an offline start: each filter, library and sort has its own, so unused ones expire.</summary>
     public static readonly TimeSpan CacheLifetime = TimeSpan.FromDays(30);
     /// <summary>
+    /// What <see cref="Prune"/> never forgets: the home page and what a start draws with it (<see cref="KeptHome"/>), the
+    /// resume row, the playback history, the titles taken out of it, the tracks chosen in each series, the recent searches.
+    /// </summary>
+    public static IReadOnlyList<string> Spared { get; } = ["home", "resume", "recent-playback", "resume-hidden", "series-tracks", Core.RecentSearches.Key, .. KeptHome.Keys];
+    /// <summary>
     /// Forgets cached pages, and local positions already delivered, not updated since <paramref name="before"/>.
-    /// The home page, the resume row, the playback history, the tracks chosen in each series and anything still waiting to be sent stay.
+    /// What is <see cref="Spared"/> and anything still waiting to be sent stay.
     /// </summary>
     public int Prune(DateTimeOffset before)
     {
         lock (_gate)
         {
             using var db = Open(); using var cmd = db.CreateCommand();
-            cmd.CommandText = """
-                DELETE FROM cache WHERE updated < $before AND key NOT IN ('home', 'resume', 'recent-playback', 'resume-hidden', 'series-tracks', 'recent-searches');
+            var spared = string.Join(", ", Spared.Select((_, i) => "$kept" + i));
+            cmd.CommandText = $"""
+                DELETE FROM cache WHERE updated < $before AND key NOT IN ({spared});
                 DELETE FROM progress WHERE updated < $before AND item NOT IN (SELECT item FROM outbox);
                 DELETE FROM completed WHERE updated < $before AND item NOT IN (SELECT item FROM outbox);
                 """;
             cmd.Parameters.AddWithValue("$before", before.ToUniversalTime().ToString("O"));
+            for (var i = 0; i < Spared.Count; i++) cmd.Parameters.AddWithValue("$kept" + i, Spared[i]);
             _known.Clear();
             return cmd.ExecuteNonQuery();
         }
@@ -233,6 +240,50 @@ public sealed class LibraryStore
         }
     }
     public List<MediaItem> RecentPlayback() => Load<List<MediaItem>>("recent-playback") ?? [];
+    /// <summary>
+    /// Home as a refresh that reached Jellyfin draws it, kept for the next start (<see cref="KeptHome"/>): « Recently
+    /// added », the resume row, the next episodes, what the account played lately anywhere (<paramref name="playedLately"/>
+    /// null: Jellyfin did not say, the last answer stays) and the rows above the grid.
+    /// </summary>
+    public void SaveHome(ItemsResult home, List<MediaItem> resume, List<MediaItem> nextUp, List<MediaItem>? playedLately, Dictionary<string, List<MediaItem>> shelves)
+    {
+        Save("home", home); Save("resume", resume); Save(KeptHome.NextUpKey, nextUp); Save(KeptHome.ShelvesKey, shelves);
+        if (playedLately is not null) Save(KeptHome.PlayedLatelyKey, playedLately);
+    }
+    /// <summary>Everything a start draws before Jellyfin answers, read at once (one lock: no refresh writes halfway through).</summary>
+    public KeptHome ReadHome()
+    {
+        lock (_gate)
+        {
+            var grouping = Load<KeptGrouping>(KeptHome.GroupingKey);
+            return new KeptHome
+            {
+                Home = Load<ItemsResult>("home"), Resume = Load<List<MediaItem>>("resume") ?? [], NextUp = Load<List<MediaItem>>(KeptHome.NextUpKey) ?? [],
+                PlayedLately = Load<List<MediaItem>>(KeptHome.PlayedLatelyKey) ?? [], RecentPlayback = RecentPlayback(), HiddenResume = HiddenFromResume(),
+                Shelves = Load<Dictionary<string, List<MediaItem>>>(KeptHome.ShelvesKey) ?? [], Libraries = Load<List<LibrarySection>>(KeptHome.LibrariesKey),
+                Choices = Load<LibraryChoices>(KeptHome.ChoicesKey) is { Filters: not null } choices ? choices : null,
+                Genres = (Load<Dictionary<string, List<GenreGroup>>>(KeptHome.GenresKey) ?? []).ToDictionary(x => x.Key, x => GenreGroups.Kept(x.Value)),
+                Grouping = grouping is { Shelves: { } shelves } ? new(new CollectionShelf.Index(shelves), new Dictionary<string, CollectionShelf.Choice>(grouping.Choices ?? [], StringComparer.OrdinalIgnoreCase)) : null,
+            };
+        }
+    }
+    /// <summary>The account's libraries as Jellyfin last listed them: their « New in … » rows and the filter's choices at the next start.</summary>
+    public void SaveLibraries(IEnumerable<LibrarySection> libraries) => Save(KeptHome.LibrariesKey, libraries.ToList());
+    public void SaveChoices(LibraryChoices choices) => Save(KeptHome.ChoicesKey, choices);
+    /// <summary>The genre chips of one page (« Movie », « Series »), the other's kept.</summary>
+    public void SaveGenres(string type, IEnumerable<GenreGroup> genres)
+    {
+        lock (_gate)
+        {
+            var all = Load<Dictionary<string, List<GenreGroup>>>(KeptHome.GenresKey) ?? [];
+            all[type] = genres.ToList();
+            Save(KeptHome.GenresKey, all);
+        }
+    }
+    /// <summary>The collections grouped in this account's library and its choices, as Jellyfin last said them.</summary>
+    public void SaveGrouping(CollectionShelf.Index index, IReadOnlyDictionary<string, CollectionShelf.Choice> choices) =>
+        Save(KeptHome.GroupingKey, new KeptGrouping([.. index.Shelves], choices.ToDictionary(x => x.Key, x => x.Value)));
+    private sealed record KeptGrouping(List<CollectionShelf.Shelf>? Shelves, Dictionary<string, CollectionShelf.Choice>? Choices);
     /// <summary>This account's last searches on this computer (<see cref="Core.RecentSearches"/>), the newest first.</summary>
     public List<string> RecentSearches() => Load<List<string>>(Core.RecentSearches.Key) ?? [];
     public void SaveRecentSearches(IReadOnlyList<string> searches) => Save(Core.RecentSearches.Key, searches.Take(Core.RecentSearches.Most).ToList());

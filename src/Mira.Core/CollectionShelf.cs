@@ -143,7 +143,31 @@ public static class CollectionShelf
         public Shelf? Of(string titleId) => _byTitle.GetValueOrDefault(titleId);
         /// <summary>The titles of <paramref name="shelf"/> a page of <paramref name="types"/> holds (films on Movies…) that are grouped under it.</summary>
         public int CountIn(Shelf shelf, string types) => shelf.Titles.Count(x => Holds(types, x) && ReferenceEquals(Of(x.Id), shelf));
+        /// <summary>
+        /// What the grid shows of this grouping: each collection (its name, its picture), its titles in their order, how
+        /// far each is watched. Two groupings alike here draw a page the same way (<see cref="Same"/>).
+        /// </summary>
+        public string Signature => string.Join('\n', Shelves.Select(x => string.Join('|', [x.Box.Id, x.Box.Name, x.Box.ImageTags.GetValueOrDefault("Primary") ?? "",
+            .. x.Titles.Select(t => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{t.Id}:{t.ImageTags.GetValueOrDefault("Primary")}:{Progress(t):0.###}"))])));
     }
+    /// <summary>Whether two groupings draw a page the same way (<see cref="Index.Signature"/>): a refresh regroups the page only when they do not.</summary>
+    public static bool Same(Index a, Index b) => ReferenceEquals(a, b) || a.Signature == b.Signature;
+    /// <summary>The grouping kept in the account's library cache (<see cref="LibraryStore.SaveGrouping"/>): its collections and this account's choices.</summary>
+    public sealed record Kept(Index Index, IReadOnlyDictionary<string, Choice> Choices);
+    /// <summary>How a refresh of a grouped page (Movies, Shows, Your library) uses the grouping known before it (Windows).</summary>
+    public enum Known
+    {
+        /// <summary>Jellyfin said it moments ago: the page is grouped with it, nothing asked.</summary>
+        AsIs,
+        /// <summary>Kept from an earlier start, or older than a while: the page is grouped with it at once, Jellyfin asked behind, the page regrouped only when its answer differs.</summary>
+        ShowThenAsk,
+        /// <summary>Something changed in Mira (a title watched, a collection grouped): Jellyfin's answer is waited for, as the change must show.</summary>
+        Wait,
+    }
+    /// <param name="answered">When Jellyfin last said it in this session; null for a grouping kept from an earlier start.</param>
+    /// <param name="forgotten">A change made in Mira since (<see cref="Known.Wait"/>).</param>
+    public static Known Freshness(DateTimeOffset? answered, bool forgotten, DateTimeOffset now, TimeSpan age) =>
+        forgotten ? Known.Wait : answered is { } at && now - at < age ? Known.AsIs : Known.ShowThenAsk;
     /// <summary>
     /// Whether a grouped collection shows as one card (2026-12-02, point 2 of the library analysis): on a place of the
     /// library (<paramref name="place"/>: Movies, Shows or Your library, a library chosen included, without a search, a
