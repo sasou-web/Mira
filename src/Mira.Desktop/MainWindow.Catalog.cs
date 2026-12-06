@@ -658,21 +658,24 @@ public partial class MainWindow
         Dispatcher.BeginInvoke(() => { _artworkScheduled = false; LoadVisibleArtwork(); }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
     /// <summary>
-    /// Asks for the artwork of the posters on screen or within a screen of it, in either direction. The others wait:
-    /// a grid of hundreds of titles (pages loaded as it scrolls) would otherwise download and decode them all at once.
+    /// Asks for the artwork of the posters on screen or within a screen of it, in either direction (<see cref="CardReach.Wanted"/>).
+    /// The others wait: a grid of hundreds of titles (pages loaded as it scrolls) would otherwise download and decode them
+    /// all at once. A poster that let go of its image far from the screen (<see cref="UpdateCardPictures"/>) is asked for again here.
     /// </summary>
     private void LoadVisibleArtwork()
     {
-        if (_images is null || !PosterCards.IsVisible || LibraryScroll.ActualHeight <= 0) return;
+        if (_images is null || !PosterCards.IsVisible || LibraryScroll.ActualHeight <= 0 || !PosterCards.IsDescendantOf(LibraryScroll)) return;
         var margin = LibraryScroll.ActualHeight; var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        // The grid's place found once: the posters far above, which let go of their image, are each looked at again, and
+        // a transform of each to the list cost more than the few milliseconds a turn may take.
+        var grid = PosterCards.TransformToAncestor(LibraryScroll);
         foreach (var card in PosterCards.Children.OfType<MediaCard>())
         {
             if (card.ImageRequested) continue;
-            if (!card.IsDescendantOf(LibraryScroll)) return;
-            var top = card.TransformToAncestor(LibraryScroll).Transform(new Point()).Y;
+            var top = grid.Transform((Point)VisualTreeHelper.GetOffset(card)).Y;
             // In reading order: once a card is past the margin below, so are all the next ones.
-            if (top > LibraryScroll.ActualHeight + margin) return;
-            if (top + card.ActualHeight >= -margin) _ = card.LoadImageAsync(_images, false);
+            if (CardReach.Beyond(top, LibraryScroll.ActualHeight, margin)) return;
+            if (CardReach.Wanted(top, card.ActualHeight, LibraryScroll.ActualHeight, margin)) _ = card.LoadImageAsync(_images, false);
             // A few milliseconds at a time, the rest after: a page scrolling meanwhile keeps its pace. A page coming in takes
             // more at once, its images mostly kept in memory: each time some are set, its picture is drawn again.
             if (System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds > (Environment.TickCount64 < MediaCard.QuietUntil ? 12 : 3)) { ScheduleVisibleArtwork(); return; }

@@ -1302,6 +1302,30 @@ internal static class LibraryTests
             Assert(memory.Bytes == 0, "A request made before emptying was counted: " + memory.Bytes);
             var again = memory.Get("a", () => Fetch(100)); Assert(!ReferenceEquals(again, first) && fetches == 5, "An image let go was not asked again");
         });
+        await Test("Affiches de la grille : image lâchée à deux fenêtres de l’écran, demandée de nouveau à un écran de la liste, jamais lâchée sitôt demandée (CardReach)", () =>
+        {
+            // A 4K window at 175 %.
+            const double W = 2194, H = 1170;
+            CardReach.Box At(double top, double left = 110) => new(left, top, 192, 380);
+            // Its picture: made near the window, let go far from it, left as it is between the two.
+            Assert(CardReach.Pictured(At(0), W, H) == true && CardReach.Pictured(At(-H - 379), W, H) == true && CardReach.Pictured(At(2 * H), W, H) == true, "Near");
+            Assert(CardReach.Pictured(At(2.5 * H), W, H) is null && CardReach.Pictured(At(-1.5 * H - 380), W, H) is null, "Between the two edges");
+            Assert(CardReach.Pictured(At(3 * H + 1), W, H) == false && CardReach.Pictured(At(-2 * H - 381), W, H) == false, "Far");
+            // Its decoded image: let go two windows away, not before, above, below and across.
+            Assert(!CardReach.Releases(At(3 * H), W, H) && CardReach.Releases(At(3 * H + .5), W, H), "Below");
+            Assert(!CardReach.Releases(At(-2 * H - 380), W, H) && CardReach.Releases(At(-2 * H - 380.5), W, H), "Above");
+            Assert(!CardReach.Releases(At(0, 3 * W), W, H) && CardReach.Releases(At(0, 3 * W + 1), W, H), "Across");
+            Assert(!new CardReach.Box(0, 0, -1, 10).Meets(CardReach.Far(W, H)), "A box of no size");
+            // Asked for on screen and within a screen of the list; past the margin below, every next card too.
+            Assert(CardReach.Wanted(0, 380, 1100, 1100) && CardReach.Wanted(2200, 380, 1100, 1100) && !CardReach.Wanted(2200.5, 380, 1100, 1100) && CardReach.Beyond(2200.5, 1100, 1100), "Below the list");
+            Assert(CardReach.Wanted(-1480, 380, 1100, 1100) && !CardReach.Wanted(-1480.5, 380, 1100, 1100) && !CardReach.Beyond(-5000, 1100, 1100), "Above the list");
+            // Never let go as soon as asked for: whatever the list's place in the window, a card it asks for lies within two windows.
+            foreach (var listTop in new[] { 0d, 60, 300 })
+                foreach (var viewport in new[] { H - listTop, H / 2 })
+                    for (var top = -viewport - 380; top <= 2 * viewport; top += 7)
+                        if (CardReach.Wanted(top, 380, viewport, viewport)) Assert(!CardReach.Releases(At(listTop + top), W, H), $"Asked for at {top} (list at {listTop}, {viewport} tall), then let go");
+            return Task.CompletedTask;
+        });
         await Test("Cache de bibliothèque : une page identique n’est pas réécrite, une page changée l’est", () =>
         {
             var folder = Path.Combine(testRoot, "unchanged-pages");

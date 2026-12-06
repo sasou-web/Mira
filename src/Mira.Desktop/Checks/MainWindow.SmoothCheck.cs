@@ -121,6 +121,28 @@ public partial class MainWindow
             await Measure("Réglages : molette", async () => { await Wheel(SettingsScroll, 10, 70, down: true); note += $" ; section {longest}"; }, SettingsScroll);
             await Measure("Réglages : fermeture", async () => { await CloseSettingsAnimatedAsync(); await Task.Delay(500); });
             await Measure("Accueil : retour", async () => { await GoToPageAsync("home"); await Task.Delay(1000); });
+
+            // The whole of Films, every page of it, then back to its top: the posters two windows behind let go of their
+            // image (CardReach.Releases), those that come back near the screen have theirs again (LoadVisibleArtwork).
+            // After the phases above, so that none of them measures a Films page made longer by it.
+            await GoToPageAsync("Movie"); SmoothScroll.Jump(LibraryScroll); await Task.Delay(800);
+            var released = ReleasedPosters;
+            await Measure("Films : long défilement vers le bas", async () =>
+            {
+                await LongWheelAsync(LibraryScroll, down: true);
+                // The pictures' turn (every 60 ms once the page has moved) has come since it stopped.
+                await Task.Delay(300);
+                var (held, near, cards) = HeldPosters();
+                note += $" ; affiches décodées : {held} sur {cards} cartes, {near} à moins de deux fenêtres, {ReleasedPosters - released} lâchées";
+                if (held > near) throw new InvalidOperationException($"{held} posters of {cards} keep their image after a long scroll, {near} lie within two windows of the screen.");
+            }, LibraryScroll);
+            await Measure("Films : long défilement vers le haut", async () =>
+            {
+                await LongWheelAsync(LibraryScroll, down: false);
+                var (shown, missing) = await ShownPostersAsync();
+                note += $" ; affiches à l’écran : {shown}, sans leur image : {missing}";
+                if (missing > 0) throw new InvalidOperationException($"{missing} of the {shown} posters on screen came back without their image.");
+            }, LibraryScroll);
         }
         catch (Exception ex)
         {
@@ -179,6 +201,60 @@ public partial class MainWindow
             await Task.Delay(spacing);
         }
         await SettleAsync(viewer);
+    }
+    /// <summary>
+    /// The wheel turned on, a notch every 40 ms, down to the grid's end once every page of it has come (or up to the
+    /// list's top), 600 notches at most; then until the list stands still.
+    /// </summary>
+    private async Task LongWheelAsync(ScrollViewer viewer, bool down)
+    {
+        var target = viewer.Content as UIElement ?? viewer;
+        bool End() => down ? viewer.VerticalOffset >= viewer.ScrollableHeight - 1 && _growth is null && !_loadingMore && !GridHasMore : viewer.VerticalOffset <= .5;
+        for (var i = 0; i < 600 && !End(); i++)
+        {
+            target.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, down ? -120 : 120) { RoutedEvent = Mouse.PreviewMouseWheelEvent });
+            await Task.Delay(40);
+        }
+        await SettleAsync(viewer);
+    }
+    /// <summary>
+    /// The grid's posters holding a decoded image, those within two windows of the screen (<see cref="CardReach.Releases"/>
+    /// false), and all of them.
+    /// </summary>
+    private (int Held, int Near, int Cards) HeldPosters()
+    {
+        var cards = PosterCards.Children.OfType<MediaCard>().ToList();
+        if (cards.Count == 0 || !PosterCards.IsDescendantOf(this)) return (0, 0, 0);
+        var grid = PosterCards.TransformToAncestor(this);
+        var near = cards.Count(card =>
+        {
+            var bounds = grid.TransformBounds(new Rect((Point)VisualTreeHelper.GetOffset(card), card.RenderSize));
+            return !CardReach.Releases(new CardReach.Box(bounds.X, bounds.Y, bounds.Width, bounds.Height), ActualWidth, ActualHeight);
+        });
+        return (cards.Count(x => x.ImageSource is not null), near, cards.Count);
+    }
+    /// <summary>The grid's posters on screen once their images are asked for and come (10 s at most), and how many of them have none.</summary>
+    private async Task<(int Shown, int Missing)> ShownPostersAsync()
+    {
+        List<MediaCard> OnScreen()
+        {
+            if (!PosterCards.IsDescendantOf(LibraryScroll)) return [];
+            var grid = PosterCards.TransformToAncestor(LibraryScroll);
+            return [.. PosterCards.Children.OfType<MediaCard>().Where(card =>
+            {
+                var top = grid.Transform((Point)VisualTreeHelper.GetOffset(card)).Y;
+                return top < LibraryScroll.ActualHeight && top + card.ActualHeight > 0;
+            })];
+        }
+        // Asked for as the grid does after a scroll, until each has come: a card asked for in the next turn (a turn takes
+        // a few milliseconds of them at a time) would otherwise count as ready without its image.
+        for (var timer = Stopwatch.StartNew(); timer.Elapsed.TotalSeconds < 10; await Task.Delay(50))
+        {
+            await Dispatcher.InvokeAsync(LoadVisibleArtwork, DispatcherPriority.Loaded);
+            if (OnScreen().All(x => x.ImageSource is not null)) break;
+        }
+        var shown = OnScreen();
+        return (shown.Count, shown.Count(x => x.ImageSource is null));
     }
     /// <summary>Until the list has not moved for 300 ms (6 s at most).</summary>
     private static async Task SettleAsync(ScrollViewer viewer)
