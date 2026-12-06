@@ -243,6 +243,11 @@ public abstract unsafe class MpvClient : IDisposable
         if (url?.Scheme == "https") Set("tls-ca-file", Network.Trust.File());
         _proxyAuthorization = url?.Scheme == "http" ? node?.Authorization : null;
         SetAuthorization(authorization);
+        // A file read directly (Jellyfin on this computer, a copy kept, a share; 2026-12-06): mpv's cache is for network
+        // streams only, and without it mpv read one second ahead, so a slow disk or a share made the picture stutter. The
+        // subtitles and covers beside it are left to Mira, which adds Jellyfin's or the copy's (each was listed twice).
+        // A network stream keeps mpv's values, and those a check sets.
+        if (url is null) { Set("demuxer-readahead-secs", "20"); Set("sub-auto", "no"); Set("cover-art-auto", "no"); }
         Set("start", Format(startSeconds)); Set("pause", paused ? "yes" : "no");
         _open = false;
         Command("loadfile", location, "replace");

@@ -22,6 +22,8 @@
 
 - **Holding an arrow moves through the film (Windows, Mac)**: holding ← or → asked for an exact seek at each repeat of the key, and on a heavy film the picture froze until you let go. While the key is held the player now jumps from keyframe to keyframe, then lands exactly where you stopped. A single press, and every seek in a party, are exact as before. Not yet tried on a real PC or Mac.
 
+- **Smoother playback of files on this computer (Windows, Mac)**: when Jellyfin runs on the same computer, Mira reads the film’s file directly, and mpv then read only one second ahead, so a slow or sleeping disk could make the picture stutter; it now reads 20 seconds ahead, as it does for a stream. Subtitles kept beside such a file, or beside a copy kept offline, no longer show twice in the menu. Checked with mpv under Linux; not yet tried on a real PC or Mac.
+
 ## 0.9.26 — 2026-12-06
 
 - **“Sync automatically” ready as the episode goes on (extension)**: the stretch prepared in the background was only the one where the playback started; a press 10 or 20 minutes later still waited 7 to 12 s on the Dell (the 8 minutes of picture around the subtitles are read too). The extension now reads the next stretch while you watch, when the player leaves the one it kept or jumps (never while paused), so a press answers in under a second almost anywhere. What the player has just read is usually still in the server’s memory. Checked on Jellyfin 12.1 (a jump to 10:00 answered from the stretch read 5 s later); not yet on the Dell.
