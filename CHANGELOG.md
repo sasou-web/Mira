@@ -26,6 +26,8 @@
 
 - **Your progress reaches Jellyfin as soon as it answers again (Windows, Mac)**: when Jellyfin came back just as a failed send was ending, the send asked for then was skipped and the progress waited 3 to 6 s more. The send under way now tries once more when it ends. Found by the tests; not yet tried on a real PC or Mac.
 
+- **Smoother browsing (Windows)**: a long scroll through a large library no longer keeps every poster it went by in memory: those far from the screen are let go and come back as you return to them. Coming back to a long Movies or Shows page shows its first rows at once and adds the rest a row at a time, in the same place. A show's page no longer builds its episodes two to four times as it opens, and asks for each episode's picture as you come near it, at its size. A refresh in the background waits for the page to stop scrolling, and Settings, opened by an administrator, reads the server's accounts and devices once instead of twice. Checked by the tests; not yet tried on a real PC.
+
 ## 0.9.26 — 2026-12-06
 
 - **“Sync automatically” ready as the episode goes on (extension)**: the stretch prepared in the background was only the one where the playback started; a press 10 or 20 minutes later still waited 7 to 12 s on the Dell (the 8 minutes of picture around the subtitles are read too). The extension now reads the next stretch while you watch, when the player leaves the one it kept or jumps (never while paused), so a press answers in under a second almost anywhere. What the player has just read is usually still in the server’s memory. Checked on Jellyfin 12.1 (a jump to 10:00 answered from the stretch read 5 s later); not yet on the Dell.
