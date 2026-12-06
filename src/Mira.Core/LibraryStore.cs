@@ -142,6 +142,24 @@ public sealed class LibraryStore
             return JsonSerializer.Deserialize<T>(text, Json.Options);
         }
     }
+    /// <summary>
+    /// Forgets these entries of the cache; saved again, each one is written even with the value this store last wrote.
+    /// --server-check forgets <see cref="KeptHome.Keys"/> to open an account as a cache written before 2026-12-06 does:
+    /// « Recently added » and the resume row only, no libraries nor filters' choices.
+    /// </summary>
+    public void Forget(IEnumerable<string> keys)
+    {
+        var forgotten = keys.Distinct(StringComparer.Ordinal).ToList();
+        if (forgotten.Count == 0) return;
+        lock (_gate)
+        {
+            using var db = Open(); using var cmd = db.CreateCommand();
+            cmd.CommandText = $"DELETE FROM cache WHERE key IN ({string.Join(", ", forgotten.Select((_, i) => "$key" + i))})";
+            for (var i = 0; i < forgotten.Count; i++) cmd.Parameters.AddWithValue("$key" + i, forgotten[i]);
+            cmd.ExecuteNonQuery();
+            foreach (var key in forgotten) _known.Remove(key);
+        }
+    }
     /// <summary>A report to send, kept until Jellyfin has it; <paramref name="recordedAt"/>: now (another time for tests).</summary>
     public void Enqueue(string kind, PlaybackReport report, DateTimeOffset? recordedAt = null)
     {

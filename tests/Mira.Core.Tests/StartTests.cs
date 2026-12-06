@@ -64,6 +64,28 @@ internal static class StartTests
             Assert(other.Home is null && other.Resume.Count == 0 && other.Libraries is null && other.Choices is null, "Another account's cache drew Alice's Home");
             return Task.CompletedTask;
         });
+        await Test("Accueil gardé oublié : le cache redevient celui d'avant le 2026-12-06 (« Ajoutés récemment » et la reprise seuls), puis se remplit de nouveau", () =>
+        {
+            // --server-check opens the account so, Jellyfin stopped: its libraries and genres must then come once it answers.
+            var store = new LibraryStore(Path.Combine(run.Root, "kept-forgotten"), "alice");
+            List<LibrarySection> libraries = [new("lib-movies", "Films", "movies")];
+            var choices = new LibraryChoices(new CatalogFilters { Genres = ["Drame"], Years = [2024] }, "12.1.0");
+            store.SaveHome(new ItemsResult { Items = [Film("dune")], TotalRecordCount = 1 }, [Film("arrival", 40)], [Episode("e5", "s2", null)], [Film("heat")], new() { [HomeLayout.Favorites] = [Film("heat")] });
+            store.SaveLibraries(libraries); store.SaveChoices(choices); store.SaveGenres("Movie", GenreGroups.FromTitles([["Drame"], ["Comédie"]]));
+            store.SaveGrouping(CollectionShelf.Index.None, new Dictionary<string, CollectionShelf.Choice>());
+            store.Save("Movie::::recent", new ItemsResult { Items = [Film("old")] });
+            store.Forget(KeptHome.Keys); store.Forget([]);
+            var kept = store.ReadHome();
+            Assert(kept.Home is { Items: [{ Id: "dune" }] } && kept.Resume is [{ Id: "arrival" }], "« Recently added » or the resume row went with the kept Home");
+            Assert(kept.NextUp.Count == 0 && kept.PlayedLately.Count == 0 && kept.Shelves.Count == 0 && kept.Libraries is null && kept.Choices is null && kept.Genres.Count == 0 && kept.Grouping is null,
+                "Something of the kept Home stayed: the libraries or genres would be offered before Jellyfin answers");
+            Assert(store.Load<ItemsResult>("Movie::::recent") is not null, "A page not named was forgotten");
+            // Jellyfin answers the same libraries and choices: written again, though this store wrote them just before.
+            store.SaveLibraries(libraries); store.SaveChoices(choices);
+            kept = store.ReadHome();
+            Assert(kept.Libraries is [{ Id: "lib-movies" }] && choices.Same(kept.Choices), "The same libraries and choices said again after being forgotten were not written: the next start offers none");
+            return Task.CompletedTask;
+        });
         await Test("Accueil gardé : les puces de genres reviennent dans la langue de Mira, les plus fréquentes d'abord, chaque page les siennes", () =>
         {
             var store = new LibraryStore(Path.Combine(run.Root, "kept-genres"), "alice");
