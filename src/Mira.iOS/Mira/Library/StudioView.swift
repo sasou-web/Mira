@@ -14,9 +14,8 @@ struct StudioView: View {
     @State private var items: [Item] = []
     @State private var total: Int?
     @State private var loading = false
-    /// On screen: a playback reads the grid again at once; under another page, once it shows again.
+    /// On screen: a playback reads the grid again at once; under another page, `.task` reads it when it shows again.
     @State private var shown = false
-    @State private var stale = false
     @State private var failure: Error?
     @State private var width: CGFloat = 402
     @Namespace private var zoom
@@ -47,15 +46,13 @@ struct StudioView: View {
         .onChange(of: app.way) { _, way in
             if way != nil, failure != nil { Task { await load() } }
         }
-        // A title watched or marked from here: its poster says so at once on screen, else when the page shows again
-        // (every page open in every tab read its grid again at each playback).
+        // A title watched or marked from here: its poster says so at once on screen; under another page, the `.task`
+        // above reads the grid again when it shows (it runs at each appearance). Every page open in every tab read its
+        // grid again at each playback.
         .onChange(of: app.playback) {
-            if shown { Task { await refresh() } } else { stale = true }
+            if shown { Task { await refresh() } }
         }
-        .onAppear {
-            shown = true
-            if stale { stale = false; Task { await refresh() } }
-        }
+        .onAppear { shown = true }
         .onDisappear { shown = false }
     }
 

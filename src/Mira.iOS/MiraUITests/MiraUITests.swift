@@ -61,6 +61,14 @@ final class MiraUITests: XCTestCase {
         // stopped, once the player reduced over the tabs is closed.
         app.buttons["title.play"].tap()
         XCUIDevice.shared.orientation = .landscapeLeft
+        // Paused as soon as it plays, as in testTailscale: the stand-in's clip lasts 10 s, and on a slow simulator the
+        // Start report, the wait and the capture took longer, so the clip ended first (a cut closes the player: “The
+        // player shows no Reduce button”, 0.9.21 and PR #832); the taps meant for its picture then fall on the title
+        // page, and the retry began with the film already a favorite.
+        let pause = app.buttons["player.play"]
+        let playing = NSPredicate(format: "label == %@", "Pause")
+        XCTAssertTrue(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: playing, object: pause)], timeout: 30) == .completed, "The player never played")
+        pause.tap()
         XCTAssertTrue(waitForReport("/Start", item: Self.tearsOfSteel, timeout: 30), "Jellyfin never heard that playback started")
         Thread.sleep(forTimeInterval: 1.5)
         capture("05-player")

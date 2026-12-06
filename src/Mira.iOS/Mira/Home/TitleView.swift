@@ -38,10 +38,13 @@ struct TitleView: View {
     @State private var held: HeldProgress?
     /// The rows under the page (its collection, its studio, a film's bonus, more like it), once Jellyfin answered.
     @State private var rows = TitleRows()
-    /// On screen (not under a page opened from it): a title stopped or marked reads it again at once; otherwise once it
-    /// shows again, as Home does (every page open in every tab was read again in full at each playback).
+    /// On screen (not under a page opened from it): a title stopped or marked reads it again at once; a page under
+    /// another one is read again by `.task` when it shows again (every page open in every tab was read again in full at
+    /// each playback).
     @State private var shown = false
-    @State private var stale = false
+    /// Readings started: only the latest one's answer is kept (one after the player closed and one after Favorite can
+    /// cross).
+    @State private var readings = 0
     /// Bumped by each reading after a playback: the season shown is read again with it (EpisodeList).
     @State private var round = 0
     /// A series' season shown with its episodes (or none to show): its size, all its episodes with their files, is
@@ -137,14 +140,11 @@ struct TitleView: View {
         .task { app.collectionRightsNeeded() }
         .task(id: route.item.id) { await load() }
         // A title stopped or marked: read again in place, what is shown stays until the new answer; under another page,
-        // once it shows again.
+        // the `.task` above reads it again when it shows (as it runs at each appearance), its season with it.
         .onChange(of: app.playback) {
-            if shown { Task { await refresh() } } else { stale = true }
+            if shown { Task { await refresh() } }
         }
-        .onAppear {
-            shown = true
-            if stale { stale = false; Task { await refresh() } }
-        }
+        .onAppear { shown = true }
         .onDisappear { shown = false }
         // The season's episodes on screen: a series' size now.
         .onChange(of: episodesShown) { _, on in
@@ -372,28 +372,32 @@ struct TitleView: View {
 
     private func load(sizing: Bool = true) async {
         guard let client = app.client else { return }
+        readings += 1
+        let reading = readings
         do {
             let fresh: Item
+            var start: (item: Item?, again: Bool)?
             if route.item.isSeries {
                 // A series' page: where to start only needs its id, so both are asked together.
                 async let asked = client.item(route.item.id)
                 async let begun = client.seriesStart(series: route.item.id)
                 fresh = try await asked
-                let start = try await begun
-                next = start.item
-                again = start.again
+                start = try await begun
             } else {
                 fresh = try await client.item(route.item.id)
-                if fresh.isSeries {
-                    let start = try await client.seriesStart(series: fresh.id)
-                    next = start.item
-                    again = start.again
-                }
+                if fresh.isSeries { start = try await client.seriesStart(series: fresh.id) }
+            }
+            // A later reading started meanwhile (Favorite touched as the player closed): its answer, not this older one.
+            guard reading == readings else { return }
+            if let start {
+                next = start.item
+                again = start.again
             }
             item = fresh
             loaded = true
             failure = nil
         } catch JellyfinError.unauthorized { app.sessionEnded() } catch is CancellationError {} catch {
+            guard reading == readings else { return }
             failure = error
         }
         // The groups open on Jellyfin (one to join shows under Play), beside the rows; the rows, then the room it takes on
