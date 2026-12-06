@@ -26,8 +26,10 @@ public sealed record Change(string FrenchCategory, string FrenchText, string Eng
 /// <summary>
 /// A version's main points: a one-line summary and a few highlights, never the full changelog; its publication
 /// <paramref name="Date"/>, and its <paramref name="Changes"/>, one line each, that « Nouveautés » lists (since 0.9.4).
+/// <paramref name="Fix"/>: a quick fix release ("fix": true, tools/release.ps1 -Quick), a line or two of changes and no
+/// highlight needed; listed in « Nouveautés », never opened by itself after the update.
 /// </summary>
-public sealed record ReleaseHighlights(string Version, string FrenchSummary, string EnglishSummary, IReadOnlyList<Highlight> Items, DateOnly? Date = null, IReadOnlyList<Change>? Changes = null)
+public sealed record ReleaseHighlights(string Version, string FrenchSummary, string EnglishSummary, IReadOnlyList<Highlight> Items, DateOnly? Date = null, IReadOnlyList<Change>? Changes = null, bool Fix = false)
 {
     public string Summary => L(FrenchSummary, EnglishSummary);
     public Version Number => Mira.Core.Updates.ReleaseFeed.ParseVersion(Version) ?? new(0, 0, 0);
@@ -53,10 +55,10 @@ public static class WhatsNew
         return entries.Select(x => new ReleaseHighlights(x.Version ?? "", x.Summary ?? "", x.En?.Summary ?? x.Summary ?? "",
                 (x.Items ?? []).Select(i => new Highlight(i.Icon ?? "", i.Title ?? "", i.Text ?? "", i.En?.Title ?? i.Title ?? "", i.En?.Text ?? i.Text ?? "", i.Web)).ToList(),
                 DateOnly.TryParseExact(x.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null,
-                (x.Changes ?? []).Select(c => new Change(c.Category ?? "", c.Text ?? "", c.En?.Category ?? c.Category ?? "", c.En?.Text ?? c.Text ?? "")).ToList()))
+                (x.Changes ?? []).Select(c => new Change(c.Category ?? "", c.Text ?? "", c.En?.Category ?? c.Category ?? "", c.En?.Text ?? c.Text ?? "")).ToList(), x.Fix))
             .OrderByDescending(x => x.Number).ToList();
     }
-    private sealed record Entry(string? Version, string? Date, string? Summary, English? En, List<Point>? Items, List<Line>? Changes);
+    private sealed record Entry(string? Version, string? Date, string? Summary, English? En, List<Point>? Items, List<Line>? Changes, bool Fix);
     private sealed record Point(string? Icon, string? Title, string? Text, bool Web, English? En);
     private sealed record Line(string? Category, string? Text, English? En);
     private sealed record English(string? Summary, string? Title, string? Text, string? Category);
@@ -89,15 +91,16 @@ public static class WhatsNew
         (entries ?? All).Where(x => x.Number <= Trim(current) && (seen is null ? x.Number == Trim(current) : x.Number > Trim(seen))).ToList();
     /// <summary>
     /// A profile Mira has never opened gets the welcome; one that was used by an earlier version gets the main points
-    /// of what it has not seen yet. <paramref name="knownProfile"/>: a session or settings already exist, so the
-    /// version that wrote them predates the record of what was seen.
+    /// of what it has not seen yet, unless it only missed quick fixes (<see cref="ReleaseHighlights.Fix"/>: « Nouveautés »
+    /// still lists them). <paramref name="knownProfile"/>: a session or settings already exist, so the version that wrote
+    /// them predates the record of what was seen.
     /// </summary>
     public static StartupScreen Decide(string seenVersion, Version current, bool knownProfile, IReadOnlyList<ReleaseHighlights>? entries = null)
     {
         var seen = Mira.Core.Updates.ReleaseFeed.ParseVersion(seenVersion);
         if (seen is null && !knownProfile) return StartupScreen.Welcome;
         if (seen is not null && Trim(seen) >= Trim(current)) return StartupScreen.None;
-        return Since(seen, current, entries).Count > 0 ? StartupScreen.WhatsNew : StartupScreen.None;
+        return Since(seen, current, entries).Any(x => !x.Fix) ? StartupScreen.WhatsNew : StartupScreen.None;
     }
     /// <summary>The release page's text on GitHub, in English like the README (the French stays in the app, in WhatsNew.json): what Mira is (SignPath Foundation
     /// wants the download page to describe the program), the summary, the highlights, how to install on Windows, on a Mac and on an iPhone, where the details are, and

@@ -20,6 +20,11 @@ on:
         description: "Commit that draft targets (40 hexadecimal characters); set by tools/release.ps1"
         required: false
         type: string
+      quick:
+        description: "Quick fix release (tools/release.ps1 -Quick): only the checks that stop a release (automatic update, self-check); main and pull requests ran the rest"
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 # A new push to a pull request stops its previous Mac run, queued or running: macOS runners are few, and a stale run
@@ -160,6 +165,7 @@ jobs:
         run: tools/mac/package.sh "$VERSION"
       # Mira's icon as this macOS (15) shows it, for its preview below; the job « icon-check » does the same on macOS 26.
       - name: Icon on macOS 15
+        if: ${{ !inputs.quick }}
         continue-on-error: ${{ inputs.release != '' }}
         run: |
           mkdir -p .artifacts/icon
@@ -168,6 +174,7 @@ jobs:
       # The disk image's window as Finder opens it, in dark then light appearance, for its previews below: the picture,
       # the icons' places and the labels Finder writes over the picture (their colour follows the appearance).
       - name: Disk image window
+        if: ${{ !inputs.quick }}
         continue-on-error: ${{ inputs.release != '' }}
         run: |
           mkdir -p .artifacts/dmg
@@ -260,6 +267,7 @@ jobs:
       # (a stand-in helper that says nothing). The black of the start lifts within a few seconds, the interface's thread is
       # never held, nothing ends in errors.log. Its verdict is report.txt: Avalonia's exit code is not the check's.
       - name: Opening an account in trouble
+        if: ${{ !inputs.quick }}
         continue-on-error: ${{ inputs.release != '' }}
         run: |
           app=dist/mac/Mira.app/Contents/MacOS/Mira
@@ -313,7 +321,7 @@ jobs:
         # Repeats a check pull requests already passed: in a release, a failure here (a hosted runner's hiccup) is a
         # warning tools/release.ps1 shows, not a stop.
         continue-on-error: ${{ inputs.release != '' }}
-        if: steps.changes.outputs.tailnet != 'false'
+        if: steps.changes.outputs.tailnet != 'false' && !inputs.quick
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -336,7 +344,7 @@ jobs:
       # node starts with Mira, then « Se déconnecter de Tailscale » erases it.
       - name: Built-in Tailscale in Mira (sign-in, playback, PC off, started again, signed out)
         continue-on-error: ${{ inputs.release != '' }}
-        if: steps.changes.outputs.tailnet != 'false'
+        if: steps.changes.outputs.tailnet != 'false' && !inputs.quick
         run: |
           port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
           "$RUNNER_TEMP/mira-testnet" -addr 127.0.0.1:0 -forward "8096=127.0.0.1:$port" -info "$RUNNER_TEMP/testnet.json" > .artifacts/testnet.log 2>&1 &
@@ -414,7 +422,7 @@ jobs:
     # On a pull request, only when the icon changed (no Assets.car cached for it): otherwise main's run shows it.
     needs: [icon, build]
     # Explicit: icon-car skipped upstream would otherwise skip this job too.
-    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name != 'pull_request' || needs.icon.outputs.hit != 'true') }}
+    if: ${{ !cancelled() && !inputs.quick && needs.build.result == 'success' && (github.event_name != 'pull_request' || needs.icon.outputs.hit != 'true') }}
     runs-on: macos-26
     timeout-minutes: 15
     steps:

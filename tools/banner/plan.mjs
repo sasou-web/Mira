@@ -116,8 +116,7 @@ export function filmOf(version, scenes, news) {
   const own = scenes[version]?.film;
   if (own) return own;
   const names = Object.keys(FILMS).sort();
-  const at = news.findIndex((x) => x.version === version);
-  const before = at >= 0 ? news[at + 1]?.version : null;
+  const before = previousOf(version, news);
   const avoid = before ? scenes[before]?.film ?? scenes[before]?.backdrop ?? names[fnv(before) % names.length] : null;
   const seed = fnv(version);
   const film = names[seed % names.length];
@@ -308,10 +307,15 @@ export function announce(version, entry, release) {
 const cut = (piece) => ({ shot: piece.shot, x: piece.at[0], y: piece.at[1], w: piece.width / piece.scale, h: (BAND.bottom - BAND.top + 2) / piece.scale });
 const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
-// The release before this one (the next entry of WhatsNew.json) and its scene, if scenes.json still has it.
-export function before(version, scenes, news) {
+// The release with a banner before this one: the next entry of WhatsNew.json that is not a quick fix ("fix": true,
+// published by release.ps1 -Quick without a banner).
+export function previousOf(version, news) {
   const at = news.findIndex((x) => x.version === version);
-  const previous = at >= 0 ? news[at + 1]?.version : null;
+  return at >= 0 ? news.slice(at + 1).find((x) => !x.fix)?.version ?? null : null;
+}
+// The release before this one (previousOf) and its scene, if scenes.json still has it.
+export function before(version, scenes, news) {
+  const previous = previousOf(version, news);
   return previous && scenes[previous] ? { version: previous, entry: scenes[previous] } : null;
 }
 

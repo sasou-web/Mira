@@ -8,6 +8,7 @@
 #      The release must come out whole, each failure re-run on its own, the wrong copy attached again by its workflow.
 #   B. ios.yml failed three times: the launch stops; the next one picks up the same draft and runs, re-runs only
 #      ios.yml and publishes, without starting the three other workflows again.
+#   C. -Quick: no banner needed, quick=true for mac.yml and ios.yml only, the same 14 files published.
 # Run by ci.yml in Windows PowerShell 5.1. Writes only in .artifacts and dist (ignored by git) and a temporary folder.
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -164,6 +165,7 @@ function gh {
             $branch = Get-Option $a '--ref'
             if (-not $hub.Branches.ContainsKey($branch)) { throw "Stand-in: no branch $branch." }
             $hub.Dispatches++
+            if ($a -contains 'quick=true') { $hub.Quick += $workflow }
             $run = New-Run $workflow $branch $hub.Branches[$branch] $hub.Plans[$workflow]
             "https://github.com/sasou-web/Mira/actions/runs/$($run.Id)"
             return
@@ -236,14 +238,15 @@ function Start-Sleep { }
 function New-Hub([hashtable]$plans, [string[]]$ci, [int]$pullFailures = 0) {
     $global:MiraHub = [pscustomobject]@{
         Version = $version; Commit = 'c0ffee' + ('0' * 34); Branches = @{ main = 'c0ffee' + ('0' * 34) }; Runs = @{}; Release = $null; NextId = 100
-        Plans = $plans; PullFailures = $pullFailures; Dispatches = 0; Reruns = 0; Bumped = $false; Calls = 0; Log = (New-Object System.Collections.Generic.List[string])
+        Plans = $plans; PullFailures = $pullFailures; Dispatches = 0; Quick = @(); Reruns = 0; Bumped = $false; Calls = 0; Log = (New-Object System.Collections.Generic.List[string])
     }
     [void](New-Run 'ci.yml' 'main' $global:MiraHub.Commit $ci 'in_progress')
 }
-function Invoke-Release {
-    # The banner of the version under preparation comes with banner.yml, after this check's run: without it, -NoBanner.
-    $noBanner = -not (Test-Path -LiteralPath (Join-Path $root "docs/releases/$version.jpg"))
-    try { & $release -Unsigned -NoBanner:$noBanner *>&1 | ForEach-Object { Write-Host "    $_" }; $null }
+function Invoke-Release([switch]$Quick) {
+    # The banner of the version under preparation comes with banner.yml, after this check's run: without it, -NoBanner
+    # (-Quick needs none).
+    $noBanner = -not $Quick -and -not (Test-Path -LiteralPath (Join-Path $root "docs/releases/$version.jpg"))
+    try { & $release -Unsigned -NoBanner:$noBanner -Quick:$Quick *>&1 | ForEach-Object { Write-Host "    $_" }; $null }
     catch { $_.Exception.Message }
 }
 $failures = New-Object System.Collections.Generic.List[string]
@@ -298,6 +301,14 @@ try {
     Assert ($global:MiraHub.Dispatches -eq 4) "B : rien de relancé de zéro ($($global:MiraHub.Dispatches) lancements)"
     Assert ($global:MiraHub.Reruns -eq 3) "B : seul ios.yml relancé, trois fois ($($global:MiraHub.Reruns))"
     Assert-Published 'B'
+
+    Write-Output 'C. Un petit correctif (-Quick)'
+    New-Hub @{ 'windows.yml' = @('success'); 'web.yml' = @('success'); 'mac.yml' = @('success'); 'ios.yml' = @('success') } @('success')
+    $error1 = Invoke-Release -Quick
+    Assert (-not $error1) "C : aucun arrêt, bannière ou pas ($error1)"
+    Assert ((@($global:MiraHub.Quick | Sort-Object) -join ' ') -eq 'ios.yml mac.yml') "C : quick=true pour mac.yml et ios.yml seulement ($($global:MiraHub.Quick -join ' '))"
+    Assert ($global:MiraHub.Dispatches -eq 4) "C : quatre workflows lancés ($($global:MiraHub.Dispatches))"
+    Assert-Published 'C'
 } finally {
     $env:APPDATA = $appData
     Remove-Item -LiteralPath $keyFolder -Recurse -Force -ErrorAction SilentlyContinue

@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **Quick fix releases (publishing, Windows, Mac)**: a small fix comes out as the next version in about 15 minutes instead of 50 (`tools/release.ps1 -Quick`: no banner, the Mac and iPhone builds skip the checks `main` already ran). Its “What’s new” entry can be a single line (`"fix": true`); Mira lists it in What’s new but no longer opens that screen by itself after updating to fixes only.
+
 ## 0.9.23 — 2026-12-06
 
 - **“Sync automatically” waits for the extension (Windows, Mac)**: on a server where the extension takes longer than 12 seconds to listen to the video (40 s on a laptop with its films on a USB drive), Mira gave up and said Jellyfin couldn’t be reached; it now waits up to 2 minutes, as the iPhone does. Near the start of a video, the extension also reads only the 8 minutes it aligns instead of the whole file. Checked by the Core tests; never tried from the button on the Dell.
