@@ -37,6 +37,17 @@ public sealed class SubtitleWindows(int keep = 6)
         return (start, Stretch);
     }
 
+    /// <summary>A stretch kept must still serve the player this far ahead, or the next one is read (<see cref="SubtitlePrefetch"/>).</summary>
+    public static readonly TimeSpan Lead = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// The stretch read in the background for a player at <paramref name="at"/>: the one the button would read 3 minutes
+    /// later, so that it covers the player now and the next minutes (from 0:18 before it to 4:42 after it, inside the
+    /// video): one read every 4 to 5 minutes watched.
+    /// </summary>
+    public static (TimeSpan Start, TimeSpan Length) Ahead(TimeSpan at, TimeSpan duration) =>
+        Window(at + TimeSpan.FromMinutes(3) > duration ? duration : at + TimeSpan.FromMinutes(3), duration);
+
     /// <summary>
     /// Whether the stretch from <paramref name="start"/> serves a player at <paramref name="at"/>: at least
     /// <see cref="Margin"/> inside it on each side, except where it touches the start or the end of the video (there is

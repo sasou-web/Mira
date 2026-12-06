@@ -49,6 +49,17 @@ internal static class SubtitleTests
             Assert(key == SubtitleWindows.Key(item, "/media/aot.mkv", written, 2) && key != SubtitleWindows.Key(item, "/media/aot.mkv", written.AddSeconds(1), 2)
                 && key != SubtitleWindows.Key(item, "/media/aot.mkv", written, -1) && key != SubtitleWindows.Key(item, "/media/other.mkv", written, 2), "Key");
 
+            // In the background, ahead of the player: it covers it now and the next minutes, so one read every 4 to 5 minutes.
+            Assert(SubtitleWindows.Ahead(Min(0), episode) == (Min(0), Min(8)) && SubtitleWindows.Ahead(Min(10), episode) == (Min(13) - Min(8) * 0.6, Min(8))
+                && SubtitleWindows.Ahead(Min(23), episode) == (Min(16), Min(8)), "Ahead");
+            foreach (var at in new[] { Min(0), Min(3), Min(10), Min(19), Min(22), Min(23.9) })
+            {
+                var (from, length) = SubtitleWindows.Ahead(at, episode);
+                Assert(SubtitleWindows.Covers(from, length, episode, at) && SubtitleWindows.Covers(from, length, episode, at + SubtitleWindows.Lead > episode ? episode : at + SubtitleWindows.Lead),
+                    $"Ahead covers the player and the next minute at {at}");
+            }
+            Assert(SubtitleWindows.Covers(SubtitleWindows.Ahead(Min(10), episode).Start, Min(8), episode, Min(14.5)) && !SubtitleWindows.Covers(SubtitleWindows.Ahead(Min(10), episode).Start, Min(8), episode, Min(15)),
+                "Read again past 4:30");
             // A text track: its end after -map (before -i, ffmpeg read the rest of the file: 24 s from 5:12 on the Dell);
             // from inside the video, an end time (-copyts keeps the file's times: -t counted from 0:00).
             Assert(string.Join(" ", SubtitleWindows.TrackArguments("v.mkv", 2, Min(5.2), Min(8))) == "-ss 312 -copyts -i v.mkv -map 0:2 -to 792"
