@@ -17,6 +17,30 @@ public sealed class MpvEngine : MpvClient
         if (Chosen(custom) is { } chosen && File.Exists(chosen)) return chosen;
         return KnownPlaces().FirstOrDefault(p => File.Exists(p) && PortableExecutable.IsX64(p));
     }
+    private static (string? Custom, string Own, FileStamp OwnStamp, string Found, FileStamp Stamp)? _found;
+    /// <summary>
+    /// <see cref="FindLibrary"/> for what Réglages shows (read twice at each opening): the last engine found for the same
+    /// choice, while Mira's own engine (first in line, the one its installs and updates replace) and the one found are
+    /// still the same files. A look at two files instead of every known place and the found library's header. Nothing
+    /// found is never kept. Playback, the engine's refresh and the report always look again (<see cref="FindLibrary"/>).
+    /// </summary>
+    public static string? Found(string? custom)
+    {
+        var own = MpvInstaller.LibraryPath(Services.AppFiles.ProfileDirectory);
+        if (_found is { } last && last.Custom == custom && last.Own == own && last.OwnStamp == FileStamp.Of(own) && last.Stamp == FileStamp.Of(last.Found)) return last.Found;
+        var found = FindLibrary(custom);
+        _found = found is null ? null : (custom, own, FileStamp.Of(own), found, FileStamp.Of(found));
+        return found;
+    }
+    /// <summary>A file as it is now: there or not, its time and its size.</summary>
+    private readonly record struct FileStamp(bool Exists, DateTime Written, long Length)
+    {
+        public static FileStamp Of(string path)
+        {
+            try { var file = new FileInfo(path); return file.Exists ? new(true, file.LastWriteTimeUtc, file.Length) : default; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return default; }
+        }
+    }
     /// <summary>Where Mira looks for an engine by itself: its own first, then those of other programs.</summary>
     private static string[] KnownPlaces() => [
         // Installed by Mira (Setup's task, Réglages → Lecture, or by itself when only another program's was found), in the

@@ -49,6 +49,8 @@ internal sealed class FrameProbe
         probe._dispatcher.Hooks.OperationAborted += probe.Completed;
         _ = probe.EndLaterAsync(ms);
     }
+    /// <summary>A measure is under way: a step timed now goes into it (opening Réglages right after the player, say).</summary>
+    public static bool Measuring => _current is { _done: false };
     /// <summary>A part of Mira's own work, timed while a probe runs; nothing otherwise.</summary>
     public static Step Time(string name) => new(_current is { _done: false } probe ? probe : null, name);
     /// <summary>A moment worth placing among the frames (the fade has ended, Jellyfin has answered).</summary>

@@ -13,7 +13,7 @@ public partial class MainWindow
     /// <summary>Réglages → Mises à jour: where the engine comes from, or the button that installs it.</summary>
     private void ShowEngineState()
     {
-        var found = MpvEngine.FindLibrary(_settings.MpvPath);
+        var found = MpvEngine.Found(_settings.MpvPath);
         if (!_engineInstalling)
             EngineStatus.Text = found is null ? L("Aucun moteur mpv sur ce PC. Mira peut l’installer pour toi (31 Mo, depuis les builds Windows de mpv), ou tu peux choisir une bibliothèque mpv 64 bits ci-dessous.", "No mpv engine on this PC. Mira can install it for you (31 MB, from mpv’s Windows builds), or you can choose a 64-bit mpv library below.")
                 : string.Equals(found, MpvInstaller.LibraryPath(AppFiles.ProfileDirectory), StringComparison.OrdinalIgnoreCase)

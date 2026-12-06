@@ -104,34 +104,46 @@ public partial class MainWindow
         if (Shown(GuideOverlay)) { _settingsOrigin = _guideOrigin; _guideOrigin = null; } else RememberFocus(ref _settingsOrigin, SettingsOverlay);
         // A title's page stays under the window, as it was.
         ClosePreview();
+        // What opening costs, step by step, in the frame probe's line (MIRA_FRAME_PROBE): « settings » on its own, or the
+        // steps of the measure under way.
+        if (!FrameProbe.Measuring) FrameProbe.Begin("settings");
         _settingsBusy = true;
-        HardwareCheck.IsChecked = _settings.HardwareDecoding; AutoNextCheck.IsChecked = _settings.AutoNext; StillWatchingCheck.IsChecked = _settings.StillWatching; TrailerFirstCheck.IsChecked = _settings.TrailerFirst; HideSpoilersCheck.IsChecked = _settings.HideSpoilers; ShowMissingCheck.IsChecked = _settings.ShowMissingEpisodes; AutoSkipCheck.IsChecked = _settings.AutoSkip;
-        SelectChoice(ResumeBackChoice, ResumeShown());
-        if (PictureChoice.Items.Count == 0) foreach (var (key, label, details) in PictureQuality.Choices) PictureChoice.Items.Add(new ComboBoxItem { Content = label, Tag = key, ToolTip = details });
-        SelectChoice(PictureChoice, PictureQuality.Known(_settings.Picture));
-        if (QualityChoice.Items.Count == 0) foreach (var (key, label, _, details) in StreamQuality.Choices) QualityChoice.Items.Add(new ComboBoxItem { Content = label, Tag = key, ToolTip = details });
-        SelectChoice(QualityChoice, StreamQuality.Known(_settings.Quality));
-        ReduceMotionCheck.IsChecked = _settings.ReduceMotion; CouchModeCheck.IsChecked = _settings.CouchMode;
-        HeroAutoPlayCheck.IsChecked = _settings.HeroAutoPlay; EpisodeNoticesCheck.IsChecked = _settings.EpisodeNotices; ShowHomeRowsSetting(); SelectChoice(MiraLanguageChoice, ShownLanguage);
-        AudioLanguageBox.Text = _settings.AudioLanguage; SubtitleLanguageBox.Text = _settings.SubtitleLanguage;
-        ShowLanguageChoices(); SelectChoice(DensityChoice, _settings.PosterDensity);
-        SubtitleSizeSlider.Value = _settings.SubtitleSize; ShowSubtitleStyle(); MpvPathBox.Text = MpvEngine.FindLibrary(_settings.MpvPath) ?? _settings.MpvPath;
-        ShowEngineState();
-        SubtitlePreviewImage.Source = HeroImage.Source;
-        TorLinkAutoImportCheck.IsChecked = _settings.TorLinkAutoImport; TorLinkKeepSharedCheck.IsChecked = _settings.TorLinkKeepShared;
-        TorLinkRemoteCheck.IsChecked = _settings.TorLinkRemote; DescribeTorLinkRemote(); TorLinkMoreSourcesCheck.IsChecked = _settings.TorLinkMoreSources;
-        TorLinkPathBox.Text = _settings.TorLinkPath; TorLinkMoviesBox.Text = _settings.TorLinkMoviesFolder;
-        TorLinkSeriesBox.Text = _settings.TorLinkSeriesFolder; TorLinkAnimeBox.Text = _settings.TorLinkAnimeFolder;
-        TorLinkSettingsNav.Visibility = _torlinkEnabled ? Visibility.Visible : Visibility.Collapsed;
-        WatchSettingsGroups(); ShowSettingsGroups();
+        using (FrameProbe.Time("settings: values"))
+        {
+            HardwareCheck.IsChecked = _settings.HardwareDecoding; AutoNextCheck.IsChecked = _settings.AutoNext; StillWatchingCheck.IsChecked = _settings.StillWatching; TrailerFirstCheck.IsChecked = _settings.TrailerFirst; HideSpoilersCheck.IsChecked = _settings.HideSpoilers; ShowMissingCheck.IsChecked = _settings.ShowMissingEpisodes; AutoSkipCheck.IsChecked = _settings.AutoSkip;
+            SelectChoice(ResumeBackChoice, ResumeShown());
+            if (PictureChoice.Items.Count == 0) foreach (var (key, label, details) in PictureQuality.Choices) PictureChoice.Items.Add(new ComboBoxItem { Content = label, Tag = key, ToolTip = details });
+            SelectChoice(PictureChoice, PictureQuality.Known(_settings.Picture));
+            if (QualityChoice.Items.Count == 0) foreach (var (key, label, _, details) in StreamQuality.Choices) QualityChoice.Items.Add(new ComboBoxItem { Content = label, Tag = key, ToolTip = details });
+            SelectChoice(QualityChoice, StreamQuality.Known(_settings.Quality));
+            ReduceMotionCheck.IsChecked = _settings.ReduceMotion; CouchModeCheck.IsChecked = _settings.CouchMode;
+            HeroAutoPlayCheck.IsChecked = _settings.HeroAutoPlay; EpisodeNoticesCheck.IsChecked = _settings.EpisodeNotices; ShowHomeRowsSetting(); SelectChoice(MiraLanguageChoice, ShownLanguage);
+            AudioLanguageBox.Text = _settings.AudioLanguage; SubtitleLanguageBox.Text = _settings.SubtitleLanguage;
+            ShowLanguageChoices(); SelectChoice(DensityChoice, _settings.PosterDensity);
+            SubtitleSizeSlider.Value = _settings.SubtitleSize; ShowSubtitleStyle();
+        }
+        using (FrameProbe.Time("settings: engine")) { MpvPathBox.Text = MpvEngine.Found(_settings.MpvPath) ?? _settings.MpvPath; ShowEngineState(); }
+        using (FrameProbe.Time("settings: torlink"))
+        {
+            SubtitlePreviewImage.Source = HeroImage.Source;
+            TorLinkAutoImportCheck.IsChecked = _settings.TorLinkAutoImport; TorLinkKeepSharedCheck.IsChecked = _settings.TorLinkKeepShared;
+            TorLinkRemoteCheck.IsChecked = _settings.TorLinkRemote; DescribeTorLinkRemote(); TorLinkMoreSourcesCheck.IsChecked = _settings.TorLinkMoreSources;
+            TorLinkPathBox.Text = _settings.TorLinkPath; TorLinkMoviesBox.Text = _settings.TorLinkMoviesFolder;
+            TorLinkSeriesBox.Text = _settings.TorLinkSeriesFolder; TorLinkAnimeBox.Text = _settings.TorLinkAnimeFolder;
+            TorLinkSettingsNav.Visibility = _torlinkEnabled ? Visibility.Visible : Visibility.Collapsed;
+        }
+        using (FrameProbe.Time("settings: groups")) { WatchSettingsGroups(); ShowSettingsGroups(); }
         // What « Soin de la bibliothèque » holds, read now: its tab is listed only once one of them shows.
-        _ = ShowFailuresAsync(); _ = ShowFixAsync(); _ = ShowAutoSubtitlesAsync(); _ = ShowTvdbAsync(); _ = ShowIntroSkipperAsync(); ShowFileChecksSetting();
-        DescribeTorLinkSettings(); _friendShowing = ShowFriendAsync(); _ = ShowFriendLinesAsync(); _ = ShowPhotoAsync(); _guestShowing = ShowGuestLinksAsync(); _approveShowing = ShowApproveDeviceAsync(); _ = ShowSagasAsync(); _ = ShowTrickplaySettingAsync(); _ = ShowGpuAsync(); _ = ShowAudioSettingsAsync(); _jellyfinHereShowing = ShowJellyfinHereAsync(); ShowSignInStart(); ShowDiskHealth(); ShowOfflineSettings();
-        AutoUpdateCheck.IsChecked = _settings.AutoUpdate; ShowUpdateState(); _ = ShowJellyfinServerAsync(); _ = ReadAwayAsync(again: true); _ = ReadSecurityAsync(again: true);
-        MirrorEssentials(); ShowEssentials();
-        SettingsSearchBox.Clear(); ShowSheet(SettingsOverlay); UpdateHeroClock();
-        _settingsBusy = false; LanguageChoice_Changed(this, null!);
-        SelectSettingsTab("home", animate: false); UpdateNavigation();
+        using (FrameProbe.Time("settings: care")) { _ = ShowFailuresAsync(); _ = ShowFixAsync(); _ = ShowAutoSubtitlesAsync(); _ = ShowTvdbAsync(); _ = ShowIntroSkipperAsync(); ShowFileChecksSetting(); }
+        using (FrameProbe.Time("settings: sections"))
+        {
+            DescribeTorLinkSettings(); _friendShowing = ShowFriendAsync(); _ = ShowFriendLinesAsync(); _ = ShowPhotoAsync(); _guestShowing = ShowGuestLinksAsync(); _approveShowing = ShowApproveDeviceAsync(); _ = ShowSagasAsync(); _ = ShowTrickplaySettingAsync(); _ = ShowGpuAsync(); _ = ShowAudioSettingsAsync(); _jellyfinHereShowing = ShowJellyfinHereAsync(); ShowSignInStart(); ShowDiskHealth(); ShowOfflineSettings();
+        }
+        using (FrameProbe.Time("settings: updates, Jellyfin, away, security")) { AutoUpdateCheck.IsChecked = _settings.AutoUpdate; ShowUpdateState(); _ = ShowJellyfinServerAsync(); _ = ReadAwayAsync(again: true); _ = ReadSecurityAsync(again: true); }
+        using (FrameProbe.Time("settings: essentials")) { MirrorEssentials(); ShowEssentials(); }
+        using (FrameProbe.Time("settings: sheet")) { SettingsSearchBox.Clear(); ShowSheet(SettingsOverlay); UpdateHeroClock(); }
+        using (FrameProbe.Time("settings: languages")) { _settingsBusy = false; LanguageChoice_Changed(this, null!); }
+        using (FrameProbe.Time("settings: section")) { SelectSettingsTab("home", animate: false); UpdateNavigation(); }
         SettingsSaveStatus.Text = SettingsApplyAtOnce;
         _ = Dispatcher.BeginInvoke(() => EssentialsSettingsNav.Focus(), System.Windows.Threading.DispatcherPriority.Input);
     }
