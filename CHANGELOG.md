@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **“Sync automatically” ready as the episode goes on (extension)**: the stretch prepared in the background was only the one where the playback started; a press 10 or 20 minutes later still waited 7 to 12 s on the Dell (the 8 minutes of picture around the subtitles are read too). The extension now reads the next stretch while you watch, when the player leaves the one it kept or jumps (never while paused), so a press answers in under a second almost anywhere. What the player has just read is usually still in the server’s memory. Checked on Jellyfin 12.1 (a jump to 10:00 answered from the stretch read 5 s later); not yet on the Dell.
+
 ## 0.9.25 — 2026-12-06
 
 - **“Sync automatically” from the middle of a video no longer reads to its end (extension)**: on a subtitle track inside the video, the stretch read from inside the video still went on to the end of the file (24 s at 10:00 of an Attack on Titan episode on the Dell, against 0.2 s once kept). It now stops at the end of the 8 minutes. Checked with ffmpeg on a 30-minute test file and on Jellyfin 12.1; not yet on the Dell.
