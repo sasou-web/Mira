@@ -385,13 +385,24 @@ public abstract unsafe class MpvClient : IDisposable
         return true;
     }
     /// <summary>Destroys mpv (on Mac, after the view's render context: VideoView.Release).</summary>
-    public void Dispose()
+    public void Dispose() => Release()();
+    /// <summary>
+    /// <see cref="Dispose"/> in two halves. Here, on the thread that uses the engine: mpv is let go, every later call does
+    /// nothing and the replies still awaited are false. The action returned destroys it, on any thread, once:
+    /// mpv_terminate_destroy waits for mpv's threads and outputs (tens to hundreds of milliseconds), the Mac's player
+    /// does it off the interface's thread (PlayerPage.Destroy).
+    /// </summary>
+    public Action Release()
     {
         foreach (var reply in _replies.Values) reply.TrySetResult(false);
         _replies.Clear();
-        if (_handle != IntPtr.Zero) { var handle = _handle; _handle = IntPtr.Zero; if (_destroy != null) { Calling("destroy"); try { _destroy(handle); } finally { Calling(null); } } }
-        if (_unload && _library != IntPtr.Zero) { NativeLibrary.Free(_library); _library = IntPtr.Zero; }
-        GC.SuppressFinalize(this);
+        var handle = Interlocked.Exchange(ref _handle, IntPtr.Zero);
+        return () =>
+        {
+            if (handle != IntPtr.Zero && _destroy != null) { Calling("destroy"); try { _destroy(handle); } finally { Calling(null); } handle = IntPtr.Zero; }
+            if (_unload && Interlocked.Exchange(ref _library, IntPtr.Zero) is var library && library != IntPtr.Zero) NativeLibrary.Free(library);
+            GC.SuppressFinalize(this);
+        };
     }
 
     /// <summary>A UTF-8 copy of a string for one native call.</summary>

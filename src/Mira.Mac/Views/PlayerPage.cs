@@ -421,6 +421,8 @@ public sealed partial class PlayerPage : UserControl
     {
         var opening = _generation;
         await ReleaseEngineAsync();
+        // The engine before, of this player or another title's, ended first (Destroy).
+        await s_released;
         // Stopped, or another title asked for, meanwhile: that start makes its own engine.
         if (opening != _generation) return;
         var player = new MpvPlayer(_shell.Settings, picture: PictureForPlayback());
@@ -469,7 +471,7 @@ public sealed partial class PlayerPage : UserControl
     {
         if (ReferenceEquals(_mpv, player)) return false;
         await DetachAsync(surface);
-        player.Dispose();
+        Destroy(player);
         return true;
     }
     /// <summary>mpv's view into <paramref name="host"/>: by default the player's place, or the small window while it is open (PlayerPage.Pip.cs).</summary>
@@ -492,7 +494,23 @@ public sealed partial class PlayerPage : UserControl
     {
         _tick.Stop();
         if (_surface is { } surface) await DetachAsync(surface);
-        if (_mpv is { } mpv) { _mpv = null; mpv.Dispose(); }
+        if (_mpv is { } mpv) { _mpv = null; Destroy(mpv); }
+    }
+    /// <summary>
+    /// The engines let go and still ending. mpv_terminate_destroy waits for mpv's threads and its sound output, tens to
+    /// hundreds of milliseconds during which the closing player and the library stood still on the interface's thread
+    /// (smoothness, 2026-12-06): it now runs on the thread pool, as on Windows. Static: each title has its own player
+    /// page, and the next one's engine waits for these (OpenEngineAsync), as quitting does (StopAsync).
+    /// </summary>
+    private static Task s_released = Task.CompletedTask;
+    /// <summary>
+    /// Here, after its view freed the render context (DetachAsync): the engine let go, every later call to it doing
+    /// nothing (<see cref="MpvClient.Release"/>); its end off the interface's thread.
+    /// </summary>
+    private static void Destroy(MpvPlayer mpv)
+    {
+        var destroy = Task.Run(mpv.Release());
+        s_released = s_released.IsCompleted ? destroy : Task.WhenAll(s_released, destroy);
     }
 
     /// <summary>Stops playback, reporting where it stopped (or that it ended) and remembering it for Continuer à regarder.</summary>
@@ -525,6 +543,8 @@ public sealed partial class PlayerPage : UserControl
         // « Now Playing » keeps the title, stopped, until the next one or the player closes.
         TellNowPlaying();
         await ReleaseEngineAsync();
+        // Quitting: mpv ended before the process does.
+        if (_shell.IsClosing) await s_released;
     }
     /// <summary>
     /// macOS quits Mira at once (shutting down, restarting, logging out): what <see cref="StopAsync"/> keeps, without
