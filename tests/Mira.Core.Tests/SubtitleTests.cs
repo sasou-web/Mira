@@ -49,6 +49,11 @@ internal static class SubtitleTests
             Assert(key == SubtitleWindows.Key(item, "/media/aot.mkv", written, 2) && key != SubtitleWindows.Key(item, "/media/aot.mkv", written.AddSeconds(1), 2)
                 && key != SubtitleWindows.Key(item, "/media/aot.mkv", written, -1) && key != SubtitleWindows.Key(item, "/media/other.mkv", written, 2), "Key");
 
+            // A text track: its end after -map (before -i, ffmpeg read the rest of the file: 24 s from 5:12 on the Dell);
+            // from inside the video, an end time (-copyts keeps the file's times: -t counted from 0:00).
+            Assert(string.Join(" ", SubtitleWindows.TrackArguments("v.mkv", 2, Min(5.2), Min(8))) == "-ss 312 -copyts -i v.mkv -map 0:2 -to 792"
+                && string.Join(" ", SubtitleWindows.TrackArguments("v.mkv", 2, TimeSpan.Zero, Min(8))) == "-i v.mkv -map 0:2 -t 480", "Track arguments");
+
             var kept = new SubtitleWindows(keep: 2);
             var reads = 0;
             Task<SubtitleWindows.Speech?> Read(float[]? frames) { reads++; return Task.FromResult<SubtitleWindows.Speech?>(new(frames, "track")); }

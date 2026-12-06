@@ -51,6 +51,20 @@ public sealed class SubtitleWindows(int keep = 6)
         return at >= low && at <= high;
     }
 
+    /// <summary>
+    /// ffmpeg's arguments for a text track of the file (stream <paramref name="stream"/>) over a stretch, up to the
+    /// output's format. The end is always an output option after « -map »: as an input option (« -t » before « -i ») it
+    /// does not stop a lone subtitle track, and ffmpeg read the rest of the file (34 s from the start of an episode on the
+    /// Dell's USB drive, 24 s from 5:12, 2026-12-06). From inside the video, the file's own times are kept (« -copyts »:
+    /// it starts at the cue before), so the end is a time (« -to »), not a length: « -t » there counted from 0:00.
+    /// </summary>
+    public static string[] TrackArguments(string path, int stream, TimeSpan start, TimeSpan duration) => start > TimeSpan.Zero
+        ? ["-ss", Seconds(start), "-copyts", "-i", path, "-map", $"0:{stream}", "-to", Seconds(start + duration)]
+        : ["-i", path, "-map", $"0:{stream}", "-t", Seconds(duration)];
+
+    /// <summary>A time for ffmpeg, in seconds.</summary>
+    public static string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>The key of a title's stretches: its file, the file's date, the reference read (a track's index, -1 = the audio).</summary>
     public static string Key(Guid item, string path, DateTime written, int reference) =>
         $"{item:N}|{path}|{written.Ticks}|{reference}";
