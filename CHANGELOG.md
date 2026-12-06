@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 0.9.24 — 2026-12-06
+
 - **“Sync automatically” answers in about a second (extension)**: the slow part is reading the video, not aligning the lines. When you start a film or an episode that has subtitles, the extension now reads, about 20 seconds in and at the lowest priority, the 8 minutes the button would use around where you are, and keeps them in memory (a few titles). A press there answers from them; elsewhere it reads as before and keeps that stretch too. Nothing is written, nothing leaves your server. Checked on Jellyfin 12.1 (30 ms instead of a fresh read); never tried on the Dell.
 
 - **“Sync automatically” faster near a video’s start (extension)**: on a subtitle track inside the video, the 8-minute limit did not stop ffmpeg, which still read the whole file (about 38 s for a 25-minute episode on the Dell’s USB drive). It now stops at 8 minutes (about 17 s there the first time, 1 s once read). Measured by hand on the Dell with Jellyfin’s ffmpeg; the new extension never tried there.

@@ -203,7 +203,8 @@ internal static class UpdateTests
             Assert(banner == image + unsigned, "Release notes with the banner:\n" + banner);
             // Mira in English: the screen after an update speaks English, the release page is always English (Mira.Release runs in English, and so does the page).
             Lang.Use(Lang.English);
-            var point = all[0].Items[0];
+            // The latest entry with highlights (a quick fix has none).
+            var point = all.First(x => x.Items.Count > 0).Items[0];
             Assert(all[0].Summary == all[0].EnglishSummary && point.Title == point.EnglishTitle && point.Text == point.EnglishText && WhatsNew.ReleaseNotes(all[0]) == notes, "What’s new in English");
             Lang.Use(Lang.French);
             Assert(WhatsNew.ReleaseNotes(all[0]) == notes, "Release notes do not depend on Mira’s language");
