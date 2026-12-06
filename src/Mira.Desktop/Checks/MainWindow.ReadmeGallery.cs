@@ -39,7 +39,9 @@ public partial class MainWindow
             async Task Shot(string name) { Keyboard.ClearFocus(); await ArtworkAsync(); await CaptureAsync(output, name, 2); }
 
             await Shot("windows-home");
-            var film = _catalog.Resume.FirstOrDefault(x => x.Type == "Movie") ?? throw new InvalidOperationException("No film in « Continuer à regarder ».");
+            // A release banner's own title (MIRA_GALLERY_PAGE, its name: tools/banner/plan.mjs's PAGES), else the film resumed.
+            var film = Environment.GetEnvironmentVariable("MIRA_GALLERY_PAGE") is { Length: > 0 } page ? await GalleryTitleAsync(page)
+                : _catalog.Resume.FirstOrDefault(x => x.Type == "Movie") ?? throw new InvalidOperationException("No film in « Continuer à regarder ».");
             await ShowDetailsAsync(film); await Shot("windows-film");
             DetailOverlay.Visibility = Visibility.Collapsed;
             ResetFilters(); _catalog.View = "Series"; await NavigateLibraryAsync();
@@ -182,12 +184,9 @@ public partial class MainWindow
         await shot("windows-discord");
         AutoSaveSettings(); SettingsOverlay.Visibility = Visibility.Collapsed;
 
+        // The film whose video gallery.yml made of its backdrop (MIRA_GALLERY_PLAYING, its name), resumed or not.
+        var film = await GalleryTitleAsync(Environment.GetEnvironmentVariable("MIRA_GALLERY_PLAYING") is { Length: > 0 } named ? named : "Across the Spider-Verse", "Movie");
         _catalog.View = "home"; _catalog.ParentId = null; await NavigateLibraryAsync(); SmoothScroll.Jump(LibraryScroll);
-        // The film whose video gallery.yml made of its backdrop (MIRA_GALLERY_PLAYING, its name without punctuation).
-        static string Letters(string text) => string.Concat(text.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant));
-        var playing = Letters(Environment.GetEnvironmentVariable("MIRA_GALLERY_PLAYING") is { Length: > 0 } named ? named : "Across the Spider-Verse");
-        var film = _catalog.Resume.FirstOrDefault(x => x.Type == "Movie" && Letters(x.Name).Contains(playing, StringComparison.Ordinal))
-            ?? _catalog.Resume.FirstOrDefault(x => x.Type == "Movie") ?? throw new InvalidOperationException("No film in « Continuer à regarder ».");
         _settings.Volume = 0; VolumeSlider.Value = 0;
         // The pointer resting on it, as far as the mini-player knows: it stays out, its controls with it.
         _miniPointerForCheck = () => true;
@@ -298,6 +297,22 @@ public partial class MainWindow
         bitmap.Render(visual);
         var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var output = File.Create(file); encoder.Save(output);
+    }
+    /// <summary>A title of the gallery's library by its name (punctuation aside): in « Continue watching », else on its library's page.</summary>
+    private async Task<MediaItem> GalleryTitleAsync(string name, string? type = null)
+    {
+        static string Letters(string text) => string.Concat(text.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant));
+        var wanted = Letters(name);
+        bool Kind(MediaItem x) => type is null || x.Type == type;
+        // The same name first (« Blade Runner », never « Blade Runner 2049 »), then a name that holds it.
+        if (_catalog.Resume.FirstOrDefault(x => Kind(x) && Letters(x.Name) == wanted) is { } resumed) return resumed;
+        foreach (var view in type is null ? new[] { "Movie", "Series" } : new[] { type })
+        {
+            ResetFilters(); _catalog.View = view; await NavigateLibraryAsync();
+            if (_catalog.Items.FirstOrDefault(x => Kind(x) && Letters(x.Name) == wanted) is { } item) return item;
+        }
+        if (_catalog.Resume.FirstOrDefault(x => Kind(x) && Letters(x.Name).Contains(wanted, StringComparison.Ordinal)) is { } near) return near;
+        throw new InvalidOperationException($"No title named « {name} » in the library (tools/banner/media.sh).");
     }
     /// <summary>Every card on screen and the banner drawn, 20 s at most (a missing poster leaves its card as it is).</summary>
     private async Task ArtworkAsync()
