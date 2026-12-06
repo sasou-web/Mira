@@ -549,8 +549,9 @@ internal static class ConnectionTests
             // The account's policy says who may install Mira web and let Tailscale in.
             foreach (var (user, expected) in new (string, bool?)[] { ("""{"Name":"Alice","Policy":{"IsAdministrator":true}}""", true), ("""{"Policy":{"IsAdministrator":false}}""", false), ("""{"Name":"Alice"}""", null), ("[]", null) })
             {
+                // Another answer each time: read now, not the one kept (exact).
                 stored = user;
-                Assert(await client.IsAdministratorAsync() == expected, $"Administrator read from {user}");
+                Assert(await client.IsAdministratorAsync(exact: true) == expected, $"Administrator read from {user}");
             }
         });
         await Test("Téléchargement : un administrateur, ou un compte que le relais de TorLink laisse entrer (« Can download »), a toutes les options", async () =>

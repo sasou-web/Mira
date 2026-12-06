@@ -40,6 +40,8 @@ public sealed partial class JellyfinClient : IDisposable
     }
     private void SetAuthorization()
     {
+        // Another account or another token: nothing kept of the one before.
+        ForgetMe();
         _http.DefaultRequestHeaders.Remove("Authorization");
         // Mira's own language, so that the TorLink relay of the extension answers in it.
         _http.DefaultRequestHeaders.AcceptLanguage.Clear();
@@ -110,16 +112,42 @@ public sealed partial class JellyfinClient : IDisposable
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException) { return false; }
     }
+    // Off the window's thread from Jellyfin's answer on (ConfigureAwait(false)): the JSON of a page of titles was read on
+    // it, tens of ms for hundreds of titles. The caller comes back to its own thread as always.
     public async Task<T> GetAsync<T>(string path, CancellationToken ct = default)
     {
-        using var response = await _http.GetAsync(path, ct);
-        await CheckAsync(response);
-        return await response.Content.ReadFromJsonAsync<T>(Json.Options, ct) ?? throw new IOException(L("Réponse Jellyfin vide.", "Empty answer from Jellyfin."));
+        using var response = await GetJsonAsync(path, ct).ConfigureAwait(false);
+        await CheckAsync(response).ConfigureAwait(false);
+        return await ReadJsonAsync<T>(response.Content, ct).ConfigureAwait(false) ?? throw new IOException(L("Réponse Jellyfin vide.", "Empty answer from Jellyfin."));
+    }
+    /// <summary>
+    /// A request whose answer is read as JSON, Jellyfin asked to compress it: it does over http too, gzip or Brotli
+    /// (10.9.11 and 12.1, checked on 2026-12-06), a page of titles at about a third of its size. Only these requests ask:
+    /// a download (its <c>Range</c>, its length), a picture, a subtitle, the speed test, the WebSocket and every probe of
+    /// another server go as before, without Accept-Encoding, nothing decompressed.
+    /// </summary>
+    private async Task<HttpResponseMessage> GetJsonAsync(string path, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.AcceptEncoding.Add(new("gzip")); request.Headers.AcceptEncoding.Add(new("br"));
+        return await _http.SendAsync(request, ct).ConfigureAwait(false);
+    }
+    /// <summary>An answer of <see cref="GetJsonAsync"/> read as JSON, decompressed when Jellyfin compressed it.</summary>
+    private static async Task<T?> ReadJsonAsync<T>(HttpContent content, CancellationToken ct)
+    {
+        var codings = content.Headers.ContentEncoding.Where(x => !x.Equals("identity", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (codings.Count == 0) return await content.ReadFromJsonAsync<T>(Json.Options, ct).ConfigureAwait(false);
+        await using var raw = await content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        // Only what was asked; JSON between machines is UTF-8 (RFC 8259), Jellyfin's always is.
+        await using Stream plain = codings is [var coding] && coding.Equals("gzip", StringComparison.OrdinalIgnoreCase) ? new System.IO.Compression.GZipStream(raw, System.IO.Compression.CompressionMode.Decompress)
+            : codings is [var other] && other.Equals("br", StringComparison.OrdinalIgnoreCase) ? new System.IO.Compression.BrotliStream(raw, System.IO.Compression.CompressionMode.Decompress)
+            : throw new IOException(L($"Jellyfin a répondu dans une compression inconnue ({string.Join(", ", codings)}).", $"Jellyfin answered in an unknown compression ({string.Join(", ", codings)})."));
+        return await JsonSerializer.DeserializeAsync<T>(plain, Json.Options, ct).ConfigureAwait(false);
     }
     public Task<ItemsResult> ResumeAsync(CancellationToken ct = default) => GetAsync<ItemsResult>(
-        $"UserItems/Resume?userId={Connection.UserId}&limit=16&mediaTypes=Video&includeItemTypes=Movie,Episode&fields=Overview,Genres&enableImageTypes=Primary,Backdrop,Thumb,Logo", ct);
+        $"UserItems/Resume?userId={Connection.UserId}&limit=16&mediaTypes=Video&includeItemTypes=Movie,Episode&fields=Overview,Genres&enableImageTypes=Primary,Backdrop,Thumb,Logo&enableTotalRecordCount=false", ct);
     public Task<ItemsResult> NextUpAsync(CancellationToken ct = default) => GetAsync<ItemsResult>(
-        $"Shows/NextUp?userId={Connection.UserId}&limit=16&fields=Overview,Genres", ct);
+        $"Shows/NextUp?userId={Connection.UserId}&limit=16&fields=Overview,Genres&enableTotalRecordCount=false", ct);
     /// <summary>
     /// The films and episodes this account played lately, on any device, newest first (Jellyfin's record of each title's
     /// last play, as the iPhone asks it): « Continuer à regarder » puts each film or series where its last activity is,
@@ -142,15 +170,22 @@ public sealed partial class JellyfinClient : IDisposable
     /// Home asks so: a film added to an old collection would never be among « Recently added » or « New in … », and a
     /// collection would come up in its banner with a Play that plays nothing. Movies and Shows follow the server.
     /// </param>
-    public async Task<ItemsResult> BrowseAsync(string types = "Movie,Series", string? parentId = null, string? search = null, int start = 0, bool favorites = false, CancellationToken ct = default, CatalogQuery? filters = null, int limit = PageSize, bool everyTitle = false)
+    /// <param name="counted">
+    /// Whether Jellyfin counts every title the request finds (<see cref="ItemsResult.TotalRecordCount"/>), which a grid
+    /// pages on. Home's rows of 30 read only their titles: without it Jellyfin skips counting the whole library
+    /// (enableTotalRecordCount=false, taken by 10.9.11 and 12.1, checked on 2026-12-06), and its total is then not the
+    /// library's (the titles sent, on 12.1): a full page says there may be more.
+    /// </param>
+    public async Task<ItemsResult> BrowseAsync(string types = "Movie,Series", string? parentId = null, string? search = null, int start = 0, bool favorites = false, CancellationToken ct = default, CatalogQuery? filters = null, int limit = PageSize, bool everyTitle = false, bool counted = true)
     {
         var wanted = Math.Max(1, limit);
-        var result = await BrowsePageAsync(types, parentId, search, start, favorites, filters, Math.Min(wanted, MostPerRequest), everyTitle, ct);
+        var result = await BrowsePageAsync(types, parentId, search, start, favorites, filters, Math.Min(wanted, MostPerRequest), everyTitle, counted, ct);
         var seen = result.Items.Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase); var next = start + result.Items.Count;
-        while (result.Items.Count < wanted && result.Items.Count > 0 && next < result.TotalRecordCount)
+        var full = result.Items.Count >= Math.Min(wanted, MostPerRequest);
+        while (result.Items.Count < wanted && result.Items.Count > 0 && (counted ? next < result.TotalRecordCount : full))
         {
             var asked = Math.Min(wanted - result.Items.Count, MostPerRequest);
-            var page = await BrowsePageAsync(types, parentId, search, next, favorites, filters, asked, everyTitle, ct);
+            var page = await BrowsePageAsync(types, parentId, search, next, favorites, filters, asked, everyTitle, counted, ct);
             next += page.Items.Count;
             var fresh = page.Items.Where(x => seen.Add(x.Id)).ToList(); result.Items.AddRange(fresh);
             result = result with { TotalRecordCount = page.TotalRecordCount };
@@ -165,12 +200,12 @@ public sealed partial class JellyfinClient : IDisposable
     /// </summary>
     public async Task<List<MediaItem>> RandomAsync(string types, string? parentId, bool favorites, CatalogQuery? filters, CancellationToken ct = default) =>
         (await GetAsync<ItemsResult>(RandomTitle.Request(Connection.UserId, types, parentId, favorites, filters), ct)).Items;
-    private Task<ItemsResult> BrowsePageAsync(string types, string? parentId, string? search, int start, bool favorites, CatalogQuery? filters, int limit, bool everyTitle, CancellationToken ct) =>
+    private Task<ItemsResult> BrowsePageAsync(string types, string? parentId, string? search, int start, bool favorites, CatalogQuery? filters, int limit, bool everyTitle, bool counted, CancellationToken ct) =>
         GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&recursive=true&includeItemTypes={types}&limit={limit}&startIndex={start}" +
             "&fields=Overview,Genres,ChildCount,RecursiveItemCount&enableImages=true" + (filters ?? new CatalogQuery()).For(types) +
             (parentId is null ? "" : $"&parentId={Uri.EscapeDataString(parentId)}") +
             (string.IsNullOrWhiteSpace(search) ? "" : $"&searchTerm={Uri.EscapeDataString(search)}") +
-            (favorites ? "&isFavorite=true" : "") + (everyTitle ? "&collapseBoxSetItems=false" : ""), ct);
+            (favorites ? "&isFavorite=true" : "") + (everyTitle ? "&collapseBoxSetItems=false" : "") + (counted ? "" : "&enableTotalRecordCount=false"), ct);
     /// <summary>
     /// « Ton bilan »: the films and episodes played to the end since <paramref name="from"/> (by their last play), newest
     /// first, a few pages at most, and the series of those episodes (their genres, whether all is watched).
@@ -297,12 +332,12 @@ public sealed partial class JellyfinClient : IDisposable
     /// </summary>
     public async Task<Saga?> SagaAsync(string id, CancellationToken ct = default)
     {
-        using var response = await _http.GetAsync($"Items/{Uri.EscapeDataString(id)}/Collections?userId={Connection.UserId}&limit=1", ct);
+        using var response = await GetJsonAsync($"Items/{Uri.EscapeDataString(id)}/Collections?userId={Connection.UserId}&limit=1", ct).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
-        await CheckAsync(response);
-        var found = await response.Content.ReadFromJsonAsync<ItemsResult>(Json.Options, ct);
+        await CheckAsync(response).ConfigureAwait(false);
+        var found = await ReadJsonAsync<ItemsResult>(response.Content, ct).ConfigureAwait(false);
         if (found?.Items.FirstOrDefault(x => x.Type == "BoxSet") is not { } box) return null;
-        return new Saga(box, await CollectionTitlesAsync(box.Id, ct));
+        return new Saga(box, await CollectionTitlesAsync(box.Id, ct).ConfigureAwait(false));
     }
     // Collections made by hand (TitleCollections), beside the sagas: Jellyfin's own, which only list titles.
     /// <summary>
@@ -381,18 +416,18 @@ public sealed partial class JellyfinClient : IDisposable
     /// <summary>The ids of the collections holding a title; null when Jellyfin cannot say (404: older than 12.1).</summary>
     public async Task<HashSet<string>?> CollectionsOfAsync(string id, CancellationToken ct = default)
     {
-        using var response = await _http.GetAsync($"Items/{Uri.EscapeDataString(id)}/Collections?userId={Connection.UserId}&enableImages=false", ct);
+        using var response = await GetJsonAsync($"Items/{Uri.EscapeDataString(id)}/Collections?userId={Connection.UserId}&enableImages=false", ct).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
-        await CheckAsync(response);
-        var found = await response.Content.ReadFromJsonAsync<ItemsResult>(Json.Options, ct);
+        await CheckAsync(response).ConfigureAwait(false);
+        var found = await ReadJsonAsync<ItemsResult>(response.Content, ct).ConfigureAwait(false);
         return (found?.Items ?? []).Where(x => x.Type == "BoxSet").Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
     /// <summary>What this account may do with collections, read from its policy; none when Jellyfin does not say.</summary>
     public async Task<TitleCollections.Rights> CollectionRightsAsync(CancellationToken ct = default)
     {
-        using var response = await _http.GetAsync("Users/Me", ct);
-        if (!response.IsSuccessStatusCode) return TitleCollections.Rights.None;
-        using var user = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        var me = await MeAsync(ct);
+        if (!me.Ok) return TitleCollections.Rights.None;
+        using var user = JsonDocument.Parse(me.Body);
         return user.RootElement.ValueKind == JsonValueKind.Object && user.RootElement.TryGetProperty("Policy", out var policy) ? TitleCollections.Rights.From(policy) : TitleCollections.Rights.None;
     }
     /// <summary>
@@ -445,7 +480,7 @@ public sealed partial class JellyfinClient : IDisposable
     /// A refusal of Jellyfin said as one: this account may not manage collections (its rights changed since they were
     /// read), never « session expirée », which would sign it out.
     /// </summary>
-    private static Task CheckCollectionAsync(HttpResponseMessage response) =>
+    private Task CheckCollectionAsync(HttpResponseMessage response) =>
         response.StatusCode == HttpStatusCode.Forbidden ? throw new UserInputException(TitleCollections.Refused) : CheckAsync(response);
     /// <summary>A collection's details as Jellyfin gives them; refused for anything else.</summary>
     private async Task<JsonObject> CollectionAsync(string collectionId, CancellationToken ct)
@@ -616,13 +651,14 @@ public sealed partial class JellyfinClient : IDisposable
         var known = await SubtitlePolicyAsync(ct);
         if (known != false) return known;
         using (var relay = await _http.GetAsync("Mira/torlink", ct)) { if (!relay.IsSuccessStatusCode) return false; }
-        return await SubtitlePolicyAsync(ct);
+        // The right may have been given just now: read again, never what was kept.
+        return await SubtitlePolicyAsync(ct, exact: true);
     }
-    private async Task<bool?> SubtitlePolicyAsync(CancellationToken ct)
+    private async Task<bool?> SubtitlePolicyAsync(CancellationToken ct, bool exact = false)
     {
-        using var response = await _http.GetAsync("Users/Me", ct);
-        if (!response.IsSuccessStatusCode) return null;
-        if (JsonNode.Parse(await response.Content.ReadAsStringAsync(ct))?["Policy"] is not JsonObject policy) return null;
+        var me = await MeAsync(ct, exact);
+        if (!me.Ok) return null;
+        if (JsonNode.Parse(me.Body)?["Policy"] is not JsonObject policy) return null;
         return Flag(policy, "IsAdministrator") || Flag(policy, "EnableSubtitleManagement");
     }
     /// <summary>The subtitle extensions installed on Jellyfin (« Open Subtitles »); empty without one, or for an account that may not use them.</summary>
@@ -1338,7 +1374,7 @@ public sealed partial class JellyfinClient : IDisposable
         return (answer?.Added ?? 0, answer?.Waiting ?? 0);
     }
     /// <summary>The extension's refusals, in its words ({ error }, in this Mira's language), or in Mira's.</summary>
-    private static async Task CheckInvitesAsync(HttpResponseMessage response, CancellationToken ct)
+    private async Task CheckInvitesAsync(HttpResponseMessage response, CancellationToken ct)
     {
         if (response.IsSuccessStatusCode) return;
         string? error = null;
@@ -1560,7 +1596,7 @@ public sealed partial class JellyfinClient : IDisposable
     /// 403 (not an administrator: never « session expirée ») and 404 (an extension without the relay) in Mira's words;
     /// 400 with the relay's own reason; the rest as any answer of Jellyfin.
     /// </summary>
-    private static async Task CheckRelayAsync(HttpResponseMessage response, CancellationToken ct)
+    private async Task CheckRelayAsync(HttpResponseMessage response, CancellationToken ct)
     {
         if (RemoteLines.Refused(response.StatusCode) is { } refused) throw new RelayRefusedException(refused, response.StatusCode);
         if (response.StatusCode == HttpStatusCode.BadRequest)
@@ -1641,6 +1677,8 @@ public sealed partial class JellyfinClient : IDisposable
                 ?? throw new IOException(L("Jellyfin n’a pas donné les droits du compte créé.", "Jellyfin didn’t return the new account’s permissions."));
             using var content = new StringContent(Friends.Policy(policy, folders).ToJsonString(), Encoding.UTF8, "application/json");
             using var set = await _http.PostAsync($"Users/{Uri.EscapeDataString(user.Id)}/Policy", content, ct);
+            // A policy written (the new account's, never this one's): what was kept of Users/Me goes all the same.
+            ForgetMe();
             await CheckAsync(set);
         }
         catch
@@ -1669,24 +1707,60 @@ public sealed partial class JellyfinClient : IDisposable
         await CheckAsync(response);
     }
     private string ChoicesPath => $"DisplayPreferences/{AccountChoices.DisplayPreferences}?userId={Uri.EscapeDataString(Connection.UserId)}&client={AccountChoices.DisplayPreferences}";
+    // —— This account as Jellyfin says it (Users/Me): its rights, its photo ——
+    /// <summary>How long one answer of Users/Me serves every reader (<see cref="MeAsync"/>).</summary>
+    public TimeSpan MeKept { get; init; } = TimeSpan.FromSeconds(30);
+    private readonly object _meGate = new();
+    private Task<MeAnswer>? _me;
+    /// <summary>An answer of Users/Me: <paramref name="Refused"/> as <see cref="RefusesDevice"/> says; <paramref name="At"/> in <see cref="Environment.TickCount64"/>.</summary>
+    private sealed record MeAnswer(HttpStatusCode Status, bool Refused, string Body, long At)
+    {
+        public bool Ok => (int)Status is >= 200 and <= 299;
+    }
+    /// <summary>
+    /// Users/Me, asked once for all its readers (rights to collections and subtitles, administrator, photo: 4 to 8 times in
+    /// the first seconds before 2026-12-06): one request at a time, a good answer kept <see cref="MeKept"/>. An error is
+    /// never kept; a 401, a sign-in, a photo or a policy changed drop what was. <paramref name="exact"/>: asked again
+    /// whatever was kept (the session's check, the security page, a right just given). The request is not bound to one
+    /// reader: each waits with its own token, and the client's disposal ends it.
+    /// </summary>
+    private Task<MeAnswer> MeAsync(CancellationToken ct, bool exact = false)
+    {
+        Task<MeAnswer> asked;
+        lock (_meGate)
+        {
+            if (exact || _me is not { } kept || kept.IsFaulted || kept.IsCanceled
+                || kept.IsCompletedSuccessfully && (!kept.Result.Ok || Environment.TickCount64 - kept.Result.At >= MeKept.TotalMilliseconds))
+            {
+                _me = ReadMeAsync();
+                // Its readers may all have stopped waiting: a failure nobody awaits is not a fault to write down.
+                _ = _me.ContinueWith(static failed => failed.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            }
+            asked = _me;
+        }
+        return asked.WaitAsync(ct);
+    }
+    private async Task<MeAnswer> ReadMeAsync()
+    {
+        using var response = await _http.GetAsync("Users/Me").ConfigureAwait(false);
+        return new(response.StatusCode, RefusesDevice(response), await response.Content.ReadAsStringAsync().ConfigureAwait(false), Environment.TickCount64);
+    }
+    private void ForgetMe() { lock (_meGate) _me = null; }
+    /// <summary>
+    /// Whether Jellyfin still knows this session's token: false only on its 401 to Users/Me, which any account may ask
+    /// (a 403 elsewhere is a right this account lacks, not a session that ended). Always asked now.
+    /// </summary>
+    public async Task<bool> SessionValidAsync(CancellationToken ct = default) => (await MeAsync(ct, exact: true)).Status != HttpStatusCode.Unauthorized;
     /// <summary>
     /// Whether this account administers Jellyfin (its policy): only an administrator installs Mira web or lets
     /// Tailscale in. Null when Jellyfin does not say.
     /// </summary>
-    /// <summary>
-    /// Whether Jellyfin still knows this session's token: false only on its 401 to Users/Me, which any account may ask
-    /// (a 403 elsewhere is a right this account lacks, not a session that ended).
-    /// </summary>
-    public async Task<bool> SessionValidAsync(CancellationToken ct = default)
+    /// <param name="exact">Asked of Jellyfin now, never what <see cref="MeAsync"/> kept: the security page.</param>
+    public async Task<bool?> IsAdministratorAsync(CancellationToken ct = default, bool exact = false)
     {
-        using var response = await _http.GetAsync("Users/Me", ct);
-        return response.StatusCode != HttpStatusCode.Unauthorized;
-    }
-    public async Task<bool?> IsAdministratorAsync(CancellationToken ct = default)
-    {
-        using var response = await _http.GetAsync("Users/Me", ct);
-        if (!response.IsSuccessStatusCode) return null;
-        using var user = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        var me = await MeAsync(ct, exact);
+        if (!me.Ok) return null;
+        using var user = JsonDocument.Parse(me.Body);
         return user.RootElement.ValueKind == JsonValueKind.Object && user.RootElement.TryGetProperty("Policy", out var policy) && policy.ValueKind == JsonValueKind.Object
             && policy.TryGetProperty("IsAdministrator", out var admin) && admin.ValueKind is JsonValueKind.True or JsonValueKind.False ? admin.GetBoolean() : null;
     }
@@ -2222,9 +2296,9 @@ public sealed partial class JellyfinClient : IDisposable
     /// <summary>This account's photo, at most <paramref name="width"/> pixels wide; null when it has none.</summary>
     public async Task<byte[]?> PhotoAsync(int width, CancellationToken ct = default)
     {
-        using var me = await _http.GetAsync("Users/Me", ct);
-        await CheckAsync(me);
-        var tag = JsonNode.Parse(await me.Content.ReadAsStringAsync(ct))?["PrimaryImageTag"] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+        var me = await MeAsync(ct);
+        if (Failure(me.Status, me.Refused) is { } failure) throw failure;
+        var tag = JsonNode.Parse(me.Body)?["PrimaryImageTag"] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
         if (string.IsNullOrEmpty(tag)) return null;
         using var response = await _http.GetAsync($"Users/{Uri.EscapeDataString(Connection.UserId)}/Images/Primary?maxWidth={width}&tag={Uri.EscapeDataString(tag)}&quality=90", ct);
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
@@ -2240,11 +2314,14 @@ public sealed partial class JellyfinClient : IDisposable
         using var content = new StringContent(Convert.ToBase64String(jpeg), Encoding.ASCII, "image/jpeg");
         content.Headers.ContentType = new("image/jpeg");
         using var response = await _http.PostAsync($"Users/{Uri.EscapeDataString(Connection.UserId)}/Images/Primary", content, ct);
+        // Its tag changes: the photo shown next is read from a new Users/Me.
+        ForgetMe();
         await CheckAsync(response);
     }
     public async Task RemovePhotoAsync(CancellationToken ct = default)
     {
         using var response = await _http.DeleteAsync($"Users/{Uri.EscapeDataString(Connection.UserId)}/Images/Primary", ct);
+        ForgetMe();
         if (response.StatusCode != HttpStatusCode.NotFound) await CheckAsync(response);
     }
     // « Regarder ensemble », Jellyfin's SyncPlay (Together): Unauthorized when Jellyfin does not let this account use it.
@@ -2404,14 +2481,18 @@ public sealed partial class JellyfinClient : IDisposable
             await Task.Delay(TimeSpan.FromSeconds(25), ct);
         }
     }
-    private static Task CheckAsync(HttpResponseMessage response)
+    private Task CheckAsync(HttpResponseMessage response)
     {
-        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            throw new UnauthorizedAccessException(L("Connexion refusée ou session expirée. Reconnecte ton compte Jellyfin ; si Jellyfin refuse encore, son administrateur a peut-être limité ce compte (horaires, compte désactivé).", "Sign-in refused or session expired. Sign in to your Jellyfin account again; if Jellyfin still refuses, its administrator may have limited this account (allowed hours, account disabled)."));
-        if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException(RefusesDevice(response) ? DeviceRefused : StatusMessage(response.StatusCode), null, response.StatusCode);
+        // The session ended: what was kept of this account goes with it.
+        if (response.StatusCode == HttpStatusCode.Unauthorized) ForgetMe();
+        if (Failure(response.StatusCode, RefusesDevice(response)) is { } failure) throw failure;
         return Task.CompletedTask;
     }
+    /// <summary>What <see cref="CheckAsync"/> throws for an answer: null when Jellyfin did what was asked.</summary>
+    private static Exception? Failure(HttpStatusCode status, bool refusesDevice) =>
+        status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+            ? new UnauthorizedAccessException(L("Connexion refusée ou session expirée. Reconnecte ton compte Jellyfin ; si Jellyfin refuse encore, son administrateur a peut-être limité ce compte (horaires, compte désactivé).", "Sign-in refused or session expired. Sign in to your Jellyfin account again; if Jellyfin still refuses, its administrator may have limited this account (allowed hours, account disabled)."))
+            : (int)status is < 200 or > 299 ? new HttpRequestException(refusesDevice ? DeviceRefused : StatusMessage(status), null, status) : null;
     /// <summary>The right password, an account Jellyfin won't let in at this time: allowed hours, disabled, too many sessions.</summary>
     public static string AccountRefused => L("Jellyfin refuse ce compte pour l’instant (heures permises, compte désactivé ou trop de sessions ouvertes) : vois avec l’administrateur du serveur.",
         "Jellyfin won’t let this account in right now (allowed hours, account disabled or too many sessions): check with the server’s administrator.");

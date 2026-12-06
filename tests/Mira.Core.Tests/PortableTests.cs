@@ -9,6 +9,7 @@ internal static class PortableTests
     {
         await ConnectionTests.RunAsync(run);
         await LibraryTests.RunAsync(run);
+        await RequestTests.RunAsync(run);
         await SyncTests.RunAsync(run);
         await PlayerTests.RunAsync(run);
         await PlayerSafetyTests.RunAsync(run);

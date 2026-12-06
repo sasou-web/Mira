@@ -808,7 +808,8 @@ internal static class PlayerTests
                 if (path == "/Items/film/RemoteSearch/Subtitles/fre") return JsonResponse(new object[] { new { Id = "os/2", Name = "Vieux", ProviderName = "Open Subtitles", Format = "srt", DownloadCount = 900 }, new { Id = "os/1", Name = "Exact", ProviderName = "Open Subtitles", Format = "SRT", ThreeLetterISOLanguageName = "fre", IsHashMatch = true, DownloadCount = 3 } });
                 return new(HttpStatusCode.NotFound);
             }
-            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request => Task.FromResult(Answer(request))));
+            // Its rights change from one read to the next here: nothing kept of Users/Me, as once MeKept has passed.
+            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request => Task.FromResult(Answer(request)))) { MeKept = TimeSpan.Zero };
             Assert((await client.SubtitleProvidersAsync()).SequenceEqual(["Open Subtitles"]), "Providers for an administrator");
             var found = await client.SearchSubtitlesAsync("film", "fre");
             Assert(found.Select(x => x.Id).SequenceEqual(["os/1", "os/2"]), "Found: " + string.Join(", ", found.Select(x => x.Id)));

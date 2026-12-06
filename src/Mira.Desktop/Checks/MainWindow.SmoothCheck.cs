@@ -138,7 +138,7 @@ public partial class MainWindow
                 where,
                 string.Create(c, $"Taux de l’écran lu par WPF : {(meter.Phases.Count > 0 ? meter.Phases.Max(x => x.RefreshHz) : meter.RefreshRate):0} Hz ; {meter.Sources}"),
                 string.Create(c, $"Processeur de tout le PC pendant la mesure : {(busy < 0 ? "?" : busy.ToString("P0", c))} ; Mira : {processor:0.00} cœur"),
-                $"Jellyfin de mesure : {standIn.Requests} requêtes, {standIn.Pictures} images" + (standIn.Unknown.IsEmpty ? "" : " ; inconnues : " + string.Join(", ", standIn.Unknown.Select(x => $"{x.Key} ×{x.Value}")))
+                $"Jellyfin de mesure : {standIn.Requests} requêtes (Users/Me ×{standIn.Me}, UserViews ×{standIn.Views}), {standIn.Pictures} images" + (standIn.Unknown.IsEmpty ? "" : " ; inconnues : " + string.Join(", ", standIn.Unknown.Select(x => $"{x.Key} ×{x.Value}")))
             };
             var table = FrameMeter.Table(meter.Phases);
             var text = new StringBuilder().AppendJoin('\n', header).Append("\n\n").Append(table).Append('\n').AppendJoin('\n', lines).Append("\n\n");
