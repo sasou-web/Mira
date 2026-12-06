@@ -29,6 +29,8 @@ public partial class MainWindow
     private TrackMemory? _reopenTracks; private int? _reopenText; private bool _reopenChosen;
     /// <summary>The tracks playing, kept while the file plays: mpv forgets them with a file that stops.</summary>
     private (string? Audio, string? Subtitle) _trackIds; private TrackMemory? _playingTracks;
+    /// <summary>The series' tracks read when this playback was asked for (PlayAsync): its conversion, mpv's audio order, its start tracks.</summary>
+    private TrackMemory? _startTracks;
     /// <summary>The stream opened again after a cut is loading: its failure is the cut going on.</summary>
     private bool _recovering, _recoveryLoad;
     /// <summary>Since when mpv waits for data (paused-for-cache), and whether the spinner says so.</summary>
@@ -41,8 +43,8 @@ public partial class MainWindow
     private DispatcherTimer? _statusHide;
 
     /// <summary>A title from Jellyfin: PlaybackInfo with mpv's profile at the quality chosen, the series' tracks for a conversion.</summary>
-    private async Task<ServerStream> OpenStreamAsync(JellyfinClient client, MediaItem item, double start, CancellationToken ct = default) =>
-        await ServerStreams.OpenAsync(client, _speed, _settings.Quality, item, new StreamWish(start, Memory: await SeriesMemoryAsync(item)), _settings.AudioLanguage, ReachableFileAsync, ct);
+    private Task<ServerStream> OpenStreamAsync(JellyfinClient client, MediaItem item, double start, TrackMemory? memory, CancellationToken ct = default) =>
+        ServerStreams.OpenAsync(client, _speed, _settings.Quality, item, new StreamWish(start, Memory: memory), _settings.AudioLanguage, ReachableFileAsync, ct);
     private async Task<TrackMemory?> SeriesMemoryAsync(MediaItem item) =>
         _store is { } store && item.SeriesId is { Length: > 0 } series ? await Task.Run(() => TryCache(() => store.TracksOf(series))) : null;
 
@@ -51,7 +53,7 @@ public partial class MainWindow
     {
         _stream = stream; _converted = stream is { Converted: true } ? new(stream) : null;
         _recovery.Reset(); _reopenTracks = null; _reopenText = null; _reopenChosen = false; _recoveryLoad = false; ResetQualityCeiling();
-        _trackIds = default; _playingTracks = null;
+        _trackIds = default; _playingTracks = null; _startTracks = null;
         // « C » turns back on this title's subtitles, never those of the one before.
         _subtitlesBeforeOff = null; _convertedBeforeOff = null;
     }

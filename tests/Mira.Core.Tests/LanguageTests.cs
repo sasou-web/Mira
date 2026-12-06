@@ -200,6 +200,15 @@ internal static class LanguageTests
             finally { TrackLanguages.Device = ""; Lang.Use("fr", France); }
             return Task.CompletedTask;
         });
+        await Test("Langues des pistes : l’audio gardé pour une série passe devant l’ordre des réglages, avant que le fichier s’ouvre", () =>
+        {
+            Assert(TrackLanguages.Leading("jpn", "fre,fra,fr,eng,en") == "jpn,ja,fre,fra,fr,eng,en", "Japanese kept for the series: first, every code of it");
+            Assert(TrackLanguages.Leading("fre", "jpn,ja,fre,fra,fr,eng,en") == "fre,fra,fr,jpn,ja,eng,en" && TrackLanguages.Leading(" FR ", "jpn,ja,fre,fra,fr,eng,en") == "fre,fra,fr,jpn,ja,eng,en", "The French dub kept: moved before Japanese, never twice");
+            Assert(TrackLanguages.Leading("eng", "eng,en,fre,fra,fr") == "eng,en,fre,fra,fr" && TrackLanguages.Leading("pt-BR", "eng,en") == "por,pt,eng,en", "Already first: the same order; a region: its language");
+            Assert(TrackLanguages.Leading("tgl", "eng,en") == "tgl,eng,en", "A language Settings does not list: its code first");
+            Assert(TrackLanguages.Leading(null, "jpn,ja,eng,en") == "jpn,ja,eng,en" && TrackLanguages.Leading("und", "eng, en") == "eng, en" && TrackLanguages.Leading(" ", "eng,en") == "eng,en", "No language kept, or undetermined: the settings' order as it is");
+            return Task.CompletedTask;
+        });
         await Test("Langue : Mira dit la sienne à Jellyfin, pour que le relais de TorLink réponde dans celle-ci", async () =>
         {
             var said = new List<string>();

@@ -32,6 +32,8 @@ public sealed partial class PlayerPage
     private TrackMemory? _reopenTracks; private int? _reopenText; private bool _reopenChosen;
     /// <summary>The tracks playing, kept while the file plays: mpv forgets them with a file that stops.</summary>
     private (string? Audio, string? Subtitle) _trackIds; private TrackMemory? _playingTracks;
+    /// <summary>The series' tracks read when this playback was asked for (StartAsync): its conversion, mpv's audio order, its start tracks.</summary>
+    private TrackMemory? _startTracks;
     /// <summary>A file given to mpv whose end is still to come; the ends of files replaced by their reopening are skipped.</summary>
     private bool _fileOpen;
     private int _skipEnds;
@@ -81,7 +83,7 @@ public sealed partial class PlayerPage
     {
         _stream = stream; _converted = stream.Converted ? new(stream) : null;
         _recovery.Reset(); _reloadTracks = null; _reopenTracks = null; _reopenText = null; _reopenChosen = false; ResetQualityCeiling();
-        _trackIds = default; _playingTracks = null; _fileOpen = false; _skipEnds = 0; _reloading = false; _recoveryLoad = false;
+        _trackIds = default; _playingTracks = null; _startTracks = null; _fileOpen = false; _skipEnds = 0; _reloading = false; _recoveryLoad = false;
         // « C » turns back on this title's subtitles, never those of the one before.
         _subtitlesBeforeOff = null; _convertedBeforeOff = null;
         Awake();
@@ -158,7 +160,7 @@ public sealed partial class PlayerPage
         if (_session.Item is not { } item) return;
         if (_converted is { } converted)
         {
-            var memory = reopened ? _reopenTracks : await SeriesMemoryAsync(session, item);
+            var memory = reopened ? _reopenTracks : _startTracks ?? await SeriesMemoryAsync(session, item);
             if (generation != _generation || !ReferenceEquals(converted, _converted)) return;
             ShowConvertedText(reopened && _reopenText is { } chosen ? chosen >= 0 ? chosen : null : converted.StartText(memory, _shell.Settings.SubtitleLanguage));
         }
@@ -167,12 +169,14 @@ public sealed partial class PlayerPage
             if (!string.IsNullOrEmpty(ids.Audio)) _mpv?.Set("aid", ids.Audio);
             if (!string.IsNullOrEmpty(ids.Subtitle)) _mpv?.Set("sid", ids.Subtitle);
         }
-        else if ((reopened ? _reopenTracks : await SeriesMemoryAsync(session, item)) is { } tracks && generation == _generation && _mpv is not null)
+        // « Watch now » reads them here (StartLiveAsync reads none).
+        else if ((reopened ? _reopenTracks : _startTracks ?? await SeriesMemoryAsync(session, item)) is { } tracks && generation == _generation && _mpv is not null)
         {
-            // The audio and subtitles last chosen in this series, where this episode has them.
+            // The audio and subtitles last chosen in this series, where this episode has them; only a change: mpv opened
+            // the file in the series' audio already (alang), and a track set again restarts its decoder.
             var (audio, subtitle) = SeriesTracks.Choose(_mpv.Get("track-list"), tracks);
-            if (audio is not null) _mpv.Set("aid", audio);
-            if (subtitle is not null) _mpv.Set("sid", subtitle);
+            if (audio is not null && audio != _mpv.Get("aid")) _mpv.Set("aid", audio);
+            if (subtitle is not null && subtitle != _mpv.Get("sid")) _mpv.Set("sid", subtitle);
             else if (!reopened) _mpv.ChooseStartSubtitles(_shell.Settings.SubtitleLanguage, _forcedFiles);
         }
         else if (!reopened && generation == _generation) _mpv?.ChooseStartSubtitles(_shell.Settings.SubtitleLanguage, _forcedFiles);

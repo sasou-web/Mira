@@ -641,24 +641,28 @@ public partial class MainWindow
         ChoicesChanged();
     }
     /// <summary>
-    /// An episode starts with the audio and subtitles last chosen in its series, where it has them; otherwise with the
-    /// subtitles of the settings' languages, Jellyfin's external ones included (<see cref="StartSubtitles"/>).
+    /// An episode starts with the audio and subtitles last chosen in its series (<see cref="_startTracks"/>, read when it
+    /// was asked for), where it has them; otherwise with the subtitles of the settings' languages, Jellyfin's external ones
+    /// included (<see cref="StartSubtitles"/>).
     /// </summary>
-    private async Task ChooseSeriesTracksAsync(int generation)
+    private void ChooseSeriesTracks()
     {
-        TrackMemory? tracks = null;
-        if (_store is { } store && _session.Item?.SeriesId is { Length: > 0 } series)
-            tracks = await Task.Run(() => TryCache(() => store.TracksOf(series)));
-        if (generation != _playGeneration || _mpv is null) return;
-        if ((tracks is null ? null : ChooseTracks(tracks)) is null) _mpv.ChooseStartSubtitles(_settings.SubtitleLanguage, _forcedFiles);
+        if (_mpv is null) return;
+        if ((_startTracks is { } tracks ? ChooseTracks(tracks) : null) is null) _mpv.ChooseStartSubtitles(_settings.SubtitleLanguage, _forcedFiles);
+    }
+    /// <summary>The series' audio alone, as soon as the file is open: its subtitles wait for Jellyfin's files.</summary>
+    private void ChooseSeriesAudio(TrackMemory tracks)
+    {
+        if (_mpv is not null && SeriesTracks.Choose(_mpv.Get("track-list"), tracks).Audio is { } audio && audio != _mpv.Get("aid")) _mpv.Set("aid", audio);
     }
     /// <returns>The subtitles set; null where none of this file's matches the memory.</returns>
     private string? ChooseTracks(TrackMemory tracks)
     {
         if (_mpv is null) return null;
         var (audio, subtitle) = SeriesTracks.Choose(_mpv.Get("track-list"), tracks);
-        if (audio is not null) _mpv.Set("aid", audio);
-        if (subtitle is not null) _mpv.Set("sid", subtitle);
+        // Only a change: mpv opened the file in the series' audio already (alang), and a track set again restarts its decoder.
+        if (audio is not null && audio != _mpv.Get("aid")) _mpv.Set("aid", audio);
+        if (subtitle is not null && subtitle != _mpv.Get("sid")) _mpv.Set("sid", subtitle);
         return subtitle;
     }
     /// <summary>The external subtitles given to mpv that Jellyfin marks as forced (mpv cannot tell from their address).</summary>
