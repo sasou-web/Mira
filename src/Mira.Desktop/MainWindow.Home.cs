@@ -24,7 +24,7 @@ public partial class MainWindow
     {
         if (_homeLibraries.Count == 0)
         {
-            try { _homeLibraries = await client.LibrariesAsync(ct); }
+            try { _homeLibraries = await LibrariesAsync(client).WaitAsync(ct); }
             catch (Exception ex) when (IsExpected(ex) && !ct.IsCancellationRequested) { }
         }
         var rows = HomeRows().Where(x => x.Shown && (x.Key is HomeLayout.Favorites or HomeLayout.Collections || x.LibraryId is not null)).ToList();
@@ -33,7 +33,8 @@ public partial class MainWindow
             try
             {
                 if (row.Key == HomeLayout.Collections) return await client.CollectionsAsync(30, ct);
-                return (await (row.LibraryId is { } library ? client.BrowseAsync(parentId: library, limit: 30, ct: ct, everyTitle: true) : client.BrowseAsync(Catalog.FavoriteTypes, favorites: true, limit: 30, ct: ct, everyTitle: true))).Items;
+                // Only their titles are read: Jellyfin counts nothing for them (counted: false).
+                return (await (row.LibraryId is { } library ? client.BrowseAsync(parentId: library, limit: 30, ct: ct, everyTitle: true, counted: false) : client.BrowseAsync(Catalog.FavoriteTypes, favorites: true, limit: 30, ct: ct, everyTitle: true, counted: false))).Items;
             }
             // A row that does not come leaves the others.
             catch (Exception ex) when (IsExpected(ex) && !ct.IsCancellationRequested) { return null; }

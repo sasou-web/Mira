@@ -36,7 +36,8 @@ public sealed partial class MainWindow
         var draw = ++_securityDraw;
         try
         {
-            var report = await session.Client.IsAdministratorAsync(session.Lifetime) == true ? await session.Client.SecurityAsync(session.Lifetime) : null;
+            // Its right read now, never kept (IsAdministratorAsync exact).
+            var report = await session.Client.IsAdministratorAsync(session.Lifetime, exact: true) == true ? await session.Client.SecurityAsync(session.Lifetime) : null;
             // « Your server »: Jellyfin's access from the whole Internet (the firewall's public Wi-Fi is Windows' only).
             if (report is not null)
             {

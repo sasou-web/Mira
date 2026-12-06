@@ -22,7 +22,10 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
     public ConcurrentDictionary<string, int> Unknown { get; } = new();
     public int Requests => _requests;
     public int Pictures => _pictures;
-    private int _requests, _pictures;
+    /// <summary>How many times this account (Users/Me) and its libraries (UserViews) were asked: the report says them.</summary>
+    public int Me => _me;
+    public int Views => _views;
+    private int _requests, _pictures, _me, _views;
     private readonly List<MediaItem> _movies = [], _series = [], _boxes = [], _people = [];
     private readonly List<StudioInfo> _studios = [];
     private readonly Dictionary<string, List<MediaItem>> _episodes = [];
@@ -157,8 +160,11 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
         {
             case ["System", "Info", "Public"] or ["System", "Info"]: return Json(new { Id = "stand-in-server", ServerName = "Jellyfin de mesure", Version = "12.1.0", ProductName = "Jellyfin Server", OperatingSystem = "Linux" });
             case ["System", "Ping"]: return Json("Jellyfin Server");
-            case ["Users", "Me"] or ["Users", UserId]: return Json(new { Id = UserId, Name = UserName, Policy = new { IsAdministrator = false, EnableCollectionManagement = false, EnableSubtitleManagement = false, EnableContentDownloading = false } });
+            case ["Users", "Me"] or ["Users", UserId]:
+                if (parts is [_, "Me"]) Interlocked.Increment(ref _me);
+                return Json(new { Id = UserId, Name = UserName, Policy = new { IsAdministrator = false, EnableCollectionManagement = false, EnableSubtitleManagement = false, EnableContentDownloading = false } });
             case ["UserViews"]:
+                Interlocked.Increment(ref _views);
                 return Items([new MediaItem { Id = "lib-movies", Name = "Films", Type = "CollectionFolder" }, new MediaItem { Id = "lib-series", Name = "Séries", Type = "CollectionFolder" }, new MediaItem { Id = "lib-anime", Name = "Animes", Type = "CollectionFolder" }],
                     views: ["movies", "tvshows", "tvshows"]);
             case ["UserItems", "Resume"]:
@@ -237,7 +243,8 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
         var all = items.ToList();
         var start = int.TryParse(query["startIndex"], out var from) ? from : 0;
         var limit = int.TryParse(query["limit"], out var most) ? most : all.Count;
-        return Items(all.Skip(start).Take(limit), all.Count);
+        // Not counted (enableTotalRecordCount=false, Home's rows): Jellyfin 12.1 then says only the titles it sends.
+        return Items(all.Skip(start).Take(limit), query["enableTotalRecordCount"] == "false" ? null : all.Count);
     }
     private static bool Matches(MediaItem item, string? term) => term is null || item.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase);
     /// <summary>A title as Items/{id} gives it: its file too (a film, an episode), as Mira's page reads its picture and sound from it.</summary>

@@ -111,10 +111,8 @@ public partial class MainWindow
         try
         {
             _ = LearnServerIdAsync(client);
-            var libraries = await client.LibrariesAsync(ct);
-            var filters = await client.FiltersAsync(ct: ct);
-            string? version = null;
-            try { version = await client.ServerVersionAsync(ct); } catch (Exception ex) when (IsExpected(ex)) { }
+            // Already asked for Home's rows (LibrariesAsync): in at once, shown before the filters come.
+            var libraries = await LibrariesAsync(client);
             if (!ReferenceEquals(_client, client)) return;
             LibrariesPanel.Children.Clear(); _homeLibraries = libraries;
             _filterBusy = true;
@@ -124,6 +122,12 @@ public partial class MainWindow
             foreach (var library in libraries.Where(x => LibrarySection.Browsed(x.CollectionType))) AddLibraryButton(library.Name, library.Id);
             if (chosen.Length > 0) LibraryFilter.SelectedItem = LibraryFilter.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == chosen) ?? LibraryFilter.Items[0];
             _filterBusy = false;
+            // Genres and years, and the server's version (languages offered from 12 on), asked together.
+            var filtering = client.FiltersAsync(ct: ct);
+            string? version = null;
+            try { version = await client.ServerVersionAsync(ct); } catch (Exception ex) when (IsExpected(ex)) { }
+            var filters = await filtering;
+            if (!ReferenceEquals(_client, client)) return;
             PopulateFilters(filters, LibraryFilters.LanguagesSupported(version));
             _choicesLoaded = true;
             // The libraries TorLink places into, now that Jellyfin says them.
@@ -133,10 +137,25 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex) || ex is OperationCanceledException || (!ReferenceEquals(_client, client) && ex is ObjectDisposedException)) { }
         finally { if (ReferenceEquals(_client, client)) _choicesLoading = false; }
     }
+    /// <summary>
+    /// The account's libraries (UserViews), asked once for Home's rows and for the choices above (twice per start before
+    /// 2026-12-06): kept for the connection, asked again only after a failure. Cancelled with the connection; each
+    /// caller waits with its own token.
+    /// </summary>
+    private (JellyfinClient Client, Task<List<LibrarySection>> Asked)? _librariesAsked;
+    private Task<List<LibrarySection>> LibrariesAsync(JellyfinClient client)
+    {
+        if (_librariesAsked is { } known && ReferenceEquals(known.Client, client) && !known.Asked.IsFaulted && !known.Asked.IsCanceled) return known.Asked;
+        var asked = client.LibrariesAsync(_connectionLifetime.Token);
+        // A failure its callers no longer wait for (a refresh cancelled meanwhile) is not a fault to write down.
+        _ = asked.ContinueWith(static failed => failed.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        _librariesAsked = (client, asked);
+        return asked;
+    }
     /// <summary>Another account opens: nothing of the previous one's libraries, genres, years or languages stays offered.</summary>
     private void ForgetLibraryChoices()
     {
-        _choicesLoaded = _choicesLoading = false; _homeLibraries = [];
+        _choicesLoaded = _choicesLoading = false; _homeLibraries = []; _librariesAsked = null;
         _filterBusy = true;
         LibraryFilter.Items.Clear(); LibraryFilter.Items.Add(new ComboBoxItem { Content = L("Toutes les bibliothèques", "All libraries"), Tag = "" }); LibraryFilter.SelectedIndex = 0;
         GenreFilter.SelectedIndex = YearFilter.SelectedIndex = AudioFilter.SelectedIndex = SubtitleFilter.SelectedIndex = 0;

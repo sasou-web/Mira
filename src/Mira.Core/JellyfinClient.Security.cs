@@ -76,7 +76,7 @@ public sealed partial class JellyfinClient
         }
         await Refused(response);
 
-        static async Task Refused(HttpResponseMessage response)
+        async Task Refused(HttpResponseMessage response)
         {
             // Jellyfin refuses a wrong current password with 403 (checked on 12.1).
             if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized) throw new UnauthorizedAccessException(SecurityText.WrongCurrent);

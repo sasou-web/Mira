@@ -165,7 +165,8 @@ public sealed class HomePage : Page
         // Every title « Ajoutés récemment » shows, not just its first 30: the grid stays as long under the reader. Home's rows
         // list every film, even in a collection, on a server that groups them (Films and Séries follow it).
         var latest = client.BrowseAsync(limit: Math.Max(LatestPage, _latestShown), everyTitle: true);
-        var favorites = client.BrowseAsync(Catalog.FavoriteTypes, favorites: true, limit: 30, everyTitle: true);
+        // The rows read only their titles: Jellyfin counts nothing for them (counted: false).
+        var favorites = client.BrowseAsync(Catalog.FavoriteTypes, favorites: true, limit: 30, everyTitle: true, counted: false);
         var libraries = TryAsync(() => client.LibrariesAsync());
         // The collections only while their row is shown.
         var collections = HomeLayout.Rows(Shell.Settings.HomeRows, []).Any(x => x.Key == HomeLayout.Collections && x.Shown)
@@ -177,7 +178,7 @@ public sealed class HomePage : Page
         // « Nouveau dans Animes »: only the libraries whose row is shown are asked.
         var views = libraries.Result ?? [];
         var wanted = HomeLayout.Rows(Shell.Settings.HomeRows, views).Where(x => x.Shown && x.LibraryId is not null).Select(x => x.LibraryId!).ToList();
-        var lists = await Task.WhenAll(wanted.Select(id => TryAsync(() => client.BrowseAsync(parentId: id, limit: 30, everyTitle: true))));
+        var lists = await Task.WhenAll(wanted.Select(id => TryAsync(() => client.BrowseAsync(parentId: id, limit: 30, everyTitle: true, counted: false))));
         var shelves = wanted.Zip(lists).ToDictionary(x => x.First, x => x.Second?.Items ?? []);
         if (collections.Result is { } found) shelves[HomeLayout.Collections] = found;
         var seasons = Artwork.Seasons(resume.Result.Items.Concat(next.Result.Items)).ToList();
