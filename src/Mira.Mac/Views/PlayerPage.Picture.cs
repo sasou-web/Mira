@@ -20,6 +20,8 @@ public sealed partial class PlayerPage
     private static string? _pictureCap;
     private static string? _pictureCapFor;
     private (double Width, double Height) _pictureSize;
+    /// <summary>When the picture was last looked at (<see cref="PictureWatch.Look"/>), and whether it was not steady since.</summary>
+    private long _pictureLookAt; private bool _pictureUnsteady;
     private static int PictureRank(string level) => PictureQuality.MacChoices.ToList().FindIndex(x => x.Key == PictureQuality.Known(level));
     private string PictureForPlayback()
     {
@@ -27,15 +29,23 @@ public sealed partial class PlayerPage
         // Chosen again in Réglages since: the person's new choice is tried.
         if (_pictureCapFor != chosen) _pictureCap = null;
         _picture = _pictureCap is { } cap && PictureRank(cap) < PictureRank(chosen) ? cap : chosen;
-        _pictureWatch.Reset(DateTimeOffset.UtcNow); _pictureSize = default;
+        _pictureWatch.Reset(DateTimeOffset.UtcNow); _pictureSize = default; _pictureUnsteady = true;
         return _picture;
     }
-    /// <summary>Each tick of a loaded playback: steady means playing at normal speed, with data, in a view that kept its size.</summary>
+    /// <summary>
+    /// Each tick of a loaded playback, a look once a second (<see cref="PictureWatch.Look"/>), as on Windows. Steady means
+    /// playing at normal speed, with data, in a view that kept its size, with no pause, bar drag or seek since the last look
+    /// (<see cref="_pictureUnsteady"/>, set by mpv's playback-restart too).
+    /// </summary>
     private void WatchPicture(MpvPlayer mpv, bool paused)
     {
         if (PictureQuality.Lower(_picture) is not { } lower) return;
+        if (paused || _timeline.Dragging) _pictureUnsteady = true;
+        if (Environment.TickCount64 - _pictureLookAt < PictureWatch.Look.TotalMilliseconds) return;
+        _pictureLookAt = Environment.TickCount64;
+        var unsteady = _pictureUnsteady; _pictureUnsteady = false;
         var size = (mpv.Number("osd-width"), mpv.Number("osd-height"));
-        var steady = !paused && !_timeline.Dragging && size == _pictureSize && !mpv.Flag("seeking") && !mpv.Flag("paused-for-cache") && Math.Abs(mpv.Number("speed", 1) - 1) < .001;
+        var steady = !unsteady && !paused && !_timeline.Dragging && size == _pictureSize && !mpv.Flag("seeking") && !mpv.Flag("paused-for-cache") && Math.Abs(mpv.Number("speed", 1) - 1) < .001;
         _pictureSize = size;
         if (!_pictureWatch.Struggling(DateTimeOffset.UtcNow, (long)mpv.Number("frame-drop-count"), steady)) return;
         _picture = _pictureCap = lower; _pictureCapFor = PictureQuality.Known(_shell.Settings.Picture);

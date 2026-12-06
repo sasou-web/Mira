@@ -426,7 +426,7 @@ public sealed partial class PlayerPage : UserControl
         if (_shell.Muted) player.Set("mute", "yes");
         player.FileLoaded += FileLoaded;
         var generation = _generation;
-        player.PlaybackRestarted += () => { if (generation == _generation && ReferenceEquals(_mpv, player)) _started = true; _session.LastReport = DateTimeOffset.MinValue; GroupRestarted(); };
+        player.PlaybackRestarted += () => { if (generation == _generation && ReferenceEquals(_mpv, player)) _started = true; _session.LastReport = DateTimeOffset.MinValue; _pictureUnsteady = true; GroupRestarted(); };
         player.Ended += eof =>
         {
             // The stream replaced by its reopening (another quality or track, the connection back): not an end.

@@ -68,6 +68,11 @@ internal static class StreamTests
             clock.Reset(t.AddSeconds(500));
             Assert(Enumerable.Range(3, 10).All(i => !Tick(500 + i, i - 3, i % 4 == 0 ? 0.1 : 0.8)) && Enumerable.Range(13, 10).All(i => !Tick(500 + i, i - 3, null)), "A gap broken by a check in step, or no sound at all: kept");
             Assert(!Tick(523, 20, steady: false) && !Tick(524, 60) && !Tick(525, 61), "A seek or a pause starts over, after settling");
+            // Windows looked ten times a second (2026-12-06): five checks were half a second apart, and « Standard » was saved for good.
+            clock.Reset(t.AddSeconds(600));
+            Assert(Enumerable.Range(30, 35).All(i => !Tick(600 + i / 10.0, i / 10.0 - 3, 0.6)), "Picture and sound apart for 3.4 s, looked at ten times a second: kept");
+            Assert(Enumerable.Range(65, 5).All(i => !Tick(600 + i / 10.0, i / 10.0 - 3, 0.6)) && Tick(607, 4, 0.6), "Apart for 4 s whatever the number of looks: off");
+            Assert(PictureWatch.Look == TimeSpan.FromSeconds(1) && PictureClock.ApartFor == TimeSpan.FromSeconds(4), "The players look once a second; four seconds apart is five looks");
             return Task.CompletedTask;
         });
         await Test("Couleurs : SDR, HDR10, HLG, Dolby Vision et ce qui arrive à l’écran (⋮ → Informations)", () =>
