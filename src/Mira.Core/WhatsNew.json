@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.9.26", "date": "2026-12-06", "fix": true,
+    "summary": "« Synchroniser automatiquement » prêt tout au long de l’épisode.",
+    "en": { "summary": "“Sync automatically” ready all through the episode." },
+    "changes": [
+      { "category": "Extension", "text": "Pendant la lecture, l’extension prépare en fond le passage suivant : le bouton répond en moins d’une seconde presque partout.", "en": { "category": "Extension", "text": "While you watch, the extension prepares the next stretch in the background: the button answers in under a second almost anywhere." } }
+    ]
+  },
+  {
     "version": "0.9.25", "date": "2026-12-06", "fix": true,
     "summary": "« Synchroniser automatiquement » rapide aussi au milieu d’un épisode.",
     "en": { "summary": "“Sync automatically” is quick in the middle of an episode too." },
