@@ -20,7 +20,7 @@ namespace Mira.Desktop;
 public partial class MainWindow
 {
     private SecurityReport? _security;
-    private JellyfinClient? _securityRead;
+    private JellyfinClient? _securityRead, _securityReading;
     private string _securityProblem = "";
     private int _securityDraw;
     private bool _securityAllShown, _securityDevicesShown;
@@ -31,9 +31,11 @@ public partial class MainWindow
     /// </summary>
     private async Task ReadSecurityAsync(bool again = false)
     {
-        if (_demo || InParty || _client is not { } client) { ++_securityDraw; _security = null; _securityRead = null; ShowSecurity(); return; }
-        if (!again && ReferenceEquals(client, _securityRead)) { ShowSecurity(); return; }
-        var draw = ++_securityDraw;
+        if (_demo || InParty || _client is not { } client) { ++_securityDraw; _security = null; _securityRead = _securityReading = null; ShowSecurity(); return; }
+        // Already read, or being read, for this account: told as it is. Réglages opening read it again, then its first
+        // section asked once more: a second read dropped the first one's answer (smoothness lot 6).
+        if (!again && (ReferenceEquals(client, _securityRead) || ReferenceEquals(client, _securityReading))) { ShowSecurity(); return; }
+        var draw = ++_securityDraw; _securityReading = client;
         if (!ReferenceEquals(client, _securityRead)) { _security = null; _securityProblem = ""; ShowSecurity(); }
         try
         {
@@ -47,6 +49,7 @@ public partial class MainWindow
             if (draw != _securityDraw || !ReferenceEquals(client, _client)) return;
             _securityProblem = Friendly(ex);
         }
+        finally { if (draw == _securityDraw) _securityReading = null; }
         ShowSecurity();
     }
 

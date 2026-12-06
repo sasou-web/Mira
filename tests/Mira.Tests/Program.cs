@@ -165,9 +165,13 @@ await Test("Moteur mpv : celui installé par Mira est trouvé, un chemin choisi 
         var shim = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Jellyfin MPV Shim", "_internal", "mpv-2.dll");
         Assert(MpvEngine.Chosen(shim) is null && MpvEngine.Chosen(installed) is null && MpvEngine.Chosen(" ") is null && MpvEngine.Chosen(chosen) == chosen
             && MpvEngine.FindLibrary(shim) == installed && !MpvEngine.UsesAnotherProgram("") && !MpvEngine.UsesAnotherProgram(chosen), "Engine found taken for a choice");
+        // What Réglages shows, kept between openings: the same engine as a full look, for each choice.
+        Assert(MpvEngine.Found(chosen) == chosen && MpvEngine.Found("") == installed && MpvEngine.Found("") == installed, "Engine kept for Réglages");
         // A 32-bit mpv where Mira looks (Jellyfin MPV Shim's older builds): passed over, never loaded.
         File.WriteAllBytes(installed, Pe(0x14C, plus: false));
         Assert(MpvEngine.FindLibrary() != installed, "A 32-bit engine was chosen");
+        // Mira's own engine replaced (an install, an update): Réglages looks again.
+        Assert(MpvEngine.Found("") == MpvEngine.FindLibrary(""), "Engine kept after Mira's own changed");
     }
     finally { AppFiles.ProfileDirectory = saved; }
     return Task.CompletedTask;
