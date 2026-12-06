@@ -170,6 +170,23 @@ public partial class MainWindow
                     throw new InvalidOperationException($"Films found again with {recall.AtOnce} of its {recall.Total} cards at once, {(recall.Padded ? "held" : "not held")} at its height.");
             });
 
+            // A refresh behind the page while it scrolls (the wheel's steps told as they come, NoteScroll): Jellyfin's answer
+            // waits for the page to rest, then is drawn.
+            step = "Films : actualisation pendant le défilement";
+            NoteScroll(); var refreshing = RefreshAsync(quiet: true);
+            // Told more often than the page's rest (100 ms) takes to come: the scroll never pauses meanwhile.
+            for (var asked = Stopwatch.StartNew(); RefreshesHeld == 0 && !refreshing.IsCompleted; await Task.Delay(20))
+            {
+                NoteScroll();
+                if (asked.Elapsed.TotalSeconds > 10) throw new TimeoutException("A refresh behind Films: no answer within 10 s.");
+            }
+            for (var scrolling = Stopwatch.StartNew(); scrolling.ElapsedMilliseconds < 400 && RefreshesHeld > 0; await Task.Delay(20)) NoteScroll();
+            var held = RefreshesHeld > 0;
+            await Until("the refresh drawn once Films rests", () => refreshing.IsCompleted, 10);
+            var unanswered = await refreshing;
+            lines.Add($"Films : actualisation pendant le défilement : {(held ? "tenue tant que la page défilait, dessinée à son arrêt" : "dessinée pendant le défilement")}{(unanswered ? " ; Jellyfin n’a pas répondu" : "")}");
+            if (!held || unanswered) throw new InvalidOperationException(unanswered ? "Jellyfin did not answer the refresh behind Films." : "A refresh behind Films was drawn while the page scrolled.");
+
             // A series' page: its grid of episodes made once as it opens; drawn again with nothing changed (its episodes read
             // again from Jellyfin, as after a playback), not a tile made and the grid left as it was; then another season.
             await GoToPageAsync("Series"); await Task.Delay(800);

@@ -523,6 +523,8 @@ public partial class MainWindow : Window
         catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); }
         finally { _scanning = false; SpinRefresh(false); RefreshLabel.Text = L("Actualiser", "Refresh"); }
     }
+    /// <summary>Refreshes behind the page waiting for it to rest (<see cref="RefreshAsync"/>), for the smoothness check.</summary>
+    internal int RefreshesHeld { get; private set; }
     /// <returns>True when Jellyfin did not answer (the grid's next page then offers « Réessayer »).</returns>
     private async Task<bool> RefreshAsync(bool more = false, bool quiet = false)
     {
@@ -596,6 +598,16 @@ public partial class MainWindow : Window
                 else if (!more && search.Length == 0) store.Save(key, result);
             }), CancellationToken.None);
             ct.ThrowIfCancellationRequested(); if (version != _viewVersion) return false;
+            // Behind the page (every 45 s, back from the player, Jellyfin's « library changed »): drawn once the page rests,
+            // never a few frames into a scroll, where drawing every card again is a jolt (smoothness lot 6). A list the
+            // reader asks for, or its next page, comes at once.
+            if (quiet && !more && PageScrolling)
+            {
+                RefreshesHeld++;
+                try { while (PageScrolling) await Task.Delay(50, ct); }
+                finally { RefreshesHeld--; }
+                if (version != _viewVersion) return false;
+            }
             if (grouping is not null) { var index = await grouping; if (version != _viewVersion) return false; _catalog.Grouping = LatestGrouping(client, index); }
             _catalog.Receive(result, more, search, filters); _catalog.Shown = key;
             if (!more) (_catalog.People, _catalog.Studios, _catalog.Episodes, _catalog.Sagas) = (found, foundStudios, foundEpisodes, foundSagas);
