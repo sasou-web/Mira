@@ -168,6 +168,9 @@ struct PersonView: View {
     @State private var total: Int?
     @State private var loading = false
     @State private var failure: Error?
+    /// On screen: a playback reads the grid again at once; under another page, once it shows again.
+    @State private var shown = false
+    @State private var stale = false
     @State private var width: CGFloat = 402
     /// Scrolled past the name: the bar then shows it.
     @State private var pastName = false
@@ -219,8 +222,16 @@ struct PersonView: View {
         .onChange(of: app.way) { _, way in
             if way != nil, failure != nil { Task { await load() } }
         }
-        // A title watched or marked from here: its poster says so when the page shows again.
-        .onChange(of: app.playback) { Task { await refresh() } }
+        // A title watched or marked from here: its poster says so at once on screen, else when the page shows again
+        // (every page open in every tab read its grid again at each playback).
+        .onChange(of: app.playback) {
+            if shown { Task { await refresh() } } else { stale = true }
+        }
+        .onAppear {
+            shown = true
+            if stale { stale = false; Task { await refresh() } }
+        }
+        .onDisappear { shown = false }
     }
 
     private var name: String { person?.name ?? route.name }

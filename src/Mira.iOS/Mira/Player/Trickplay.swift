@@ -79,9 +79,22 @@ final class TrickplayTiles {
         self.client = client
     }
 
+    /// The tile image of `seconds` asked before any finger is on the timeline (where the title plays: where a scrub
+    /// starts), so that the first thumbnail is there at once.
+    func prefetch(_ seconds: Double) {
+        let tile = set.cell(seconds).tile
+        guard !ready.contains(where: { $0.tile == tile }), !failed.contains(tile), !loading.contains(tile) else { return }
+        loading.insert(tile)
+        load(tile)
+    }
+
     /// The thumbnail of `seconds`; nil while its tile comes (it is asked for then), or when it could not be had.
     func thumbnail(_ seconds: Double) -> UIImage? {
-        let cell = set.cell(seconds)
+        thumbnail(at: set.cell(seconds))
+    }
+
+    /// The thumbnail of `cell`, as `thumbnail(_:)`.
+    func thumbnail(at cell: TrickplayCell) -> UIImage? {
         if let index = ready.firstIndex(where: { $0.tile == cell.tile }) {
             let hit = ready.remove(at: index)
             ready.append(hit)

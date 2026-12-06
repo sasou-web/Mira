@@ -109,6 +109,8 @@ final class PlayerSession: NSObject {
     private var stillWatching = StillWatching()
     private var waitingNext: Item?
     private var trickplay: TrickplayTiles?
+    /// The thumbnail's place shown over the timeline: a finger that stays within it changes nothing on screen.
+    private var previewCell: TrickplayCell?
     /// The copy kept on this iPhone being played (« Keep on this iPhone »): no Jellyfin needed but for the reports.
     private var kept: KeptCopy?
     /// The copy of this title did not play: Jellyfin's stream instead, until another title.
@@ -984,7 +986,10 @@ final class PlayerSession: NSObject {
                     self.showThumbnail(self.model.scrubTime)
                 }
                 trickplay = tiles
+                previewCell = nil
                 model.previewSize = CGSize(width: set.info.width ?? 16, height: set.info.height ?? 9)
+                // The tile of where the title plays, before a finger is on the timeline.
+                tiles.prefetch(model.time)
             }
         }
         // A part of an episode in several files: the episode after its title.
@@ -1006,10 +1011,17 @@ final class PlayerSession: NSObject {
     /// The thumbnail of that moment; the last one stays while the next one's tile comes.
     private func showThumbnail(_ seconds: Double) {
         guard let trickplay else {
+            previewCell = nil
             model.preview = nil
             return
         }
-        if let image = trickplay.thumbnail(seconds) { model.preview = image }
+        // The same thumbnail as the one shown: nothing cut or drawn again (each move of the finger did both).
+        let cell = trickplay.set.cell(seconds)
+        if cell == previewCell, model.preview != nil { return }
+        if let image = trickplay.thumbnail(at: cell) {
+            previewCell = cell
+            model.preview = image
+        }
     }
 
     private var duration: Double {
