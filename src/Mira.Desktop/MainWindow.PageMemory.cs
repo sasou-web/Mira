@@ -51,10 +51,15 @@ public partial class MainWindow
         _filterBusy = false; ShowFavoritesFilter();
         static void Pick(ComboBox box, string tag) => box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == tag) ?? box.Items.OfType<ComboBoxItem>().FirstOrDefault();
     }
-    /// <summary>Back where the list was scrolled to, once its cards are laid out.</summary>
+    /// <summary>
+    /// Back where the list was scrolled to, once its cards are laid out: those down to two screens under that place, the
+    /// grid held at its whole height while the others come (<see cref="FillRecalledGrid"/>).
+    /// </summary>
     private void ScrollBack(double offset)
     {
         LibraryScroll.UpdateLayout();
+        FillRecalledGrid(offset);
+        LastRecall = (PosterCards.Children.Count, _catalog.Items.Count, _growth is { Padded: true }, LibraryScroll.ScrollableHeight);
         SmoothScroll.Jump(LibraryScroll, Math.Min(offset, LibraryScroll.ScrollableHeight));
     }
 }

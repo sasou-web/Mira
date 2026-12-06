@@ -240,6 +240,11 @@ public sealed class MediaCard : Button
         if (_progress is not null) _progress.Width = Math.Max(4, (width - 2 * Inset) * (_share ?? Item.Progress));
         for (var i = 0; i < _pile.Length; i++) { var inset = 7 * (_pile.Length - i); _pile[i].Margin = new Thickness(inset, 0, inset, 0); _pile[i].Height = _visual.Height; }
     }
+    /// <summary>
+    /// A poster <paramref name="width"/> wide from its row's top to the next one's: its picture, the box of its two lines
+    /// under it and their gap above (12 + 42 + 7 + 17), its margin below (30), as the constructor lays it out.
+    /// </summary>
+    internal static double PosterPitch(double width) => width * 1.48 + 12 + 42 + 7 + 17 + 30;
     /// <summary>Its artwork was asked for (posters of the grid wait until they come near the visible part of the page).</summary>
     public bool ImageRequested { get; private set; }
     public Task LoadImageAsync(ImageCache? images, bool wide)
