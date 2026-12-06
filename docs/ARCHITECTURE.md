@@ -76,7 +76,7 @@ Mira.Desktop (WPF)
       └─ JellyfinInstaller, JellyfinAutostart: Jellyfin installer, service and firewall (elevation through Windows PowerShell)
           │
 Mira.Core (shared by Windows and Mac, no WPF)
-  ├─ JellyfinClient: HTTP requests, metadata, playback, WebSocket, extension in Jellyfin, sign-out
+  ├─ JellyfinClient: HTTP requests (JSON asked compressed and read off the window’s thread; Users/Me once for its readers, MeAsync), metadata, playback, WebSocket, extension in Jellyfin, sign-out
   ├─ ServerAddress: typed address → candidate addresses, public info, minimum version, HTTP warning
   ├─ ServerSearch: server offered at sign-in (this PC, Jellyfin discovery on the network, Tailscale devices)
   ├─ ServerMove: server found again by its Id when the router changes its address (this PC, discovery, then each address of the network)
