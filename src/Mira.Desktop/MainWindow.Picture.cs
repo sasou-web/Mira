@@ -18,6 +18,8 @@ public partial class MainWindow
     private string _picture = PictureQuality.Cinema;
     private string? _pictureCap;
     private (double Width, double Height) _pictureSize;
+    /// <summary>When the picture was last looked at (<see cref="PictureWatch.Look"/>), and whether it was not steady since.</summary>
+    private long _pictureLookAt; private bool _pictureUnsteady;
     /// <summary>« Décalage de l’audio » of the player's ⋮ (Bluetooth headphones): kept for the next playbacks until Mira closes.</summary>
     private double _audioDelay;
     private static int PictureRank(string level) => PictureQuality.Choices.ToList().FindIndex(x => x.Key == PictureQuality.Known(level));
@@ -25,15 +27,23 @@ public partial class MainWindow
     {
         var chosen = PictureQuality.Known(_settings.Picture);
         _picture = _pictureCap is { } cap && PictureRank(cap) < PictureRank(chosen) ? cap : chosen;
-        _pictureWatch.Reset(DateTimeOffset.UtcNow); _pictureClock.Reset(DateTimeOffset.UtcNow); _pictureSize = default;
+        _pictureWatch.Reset(DateTimeOffset.UtcNow); _pictureClock.Reset(DateTimeOffset.UtcNow); _pictureSize = default; _pictureUnsteady = true;
         return _picture;
     }
-    /// <summary>Each tick of a loaded playback: steady means playing at normal speed, with data, in a window that kept its size.</summary>
+    /// <summary>
+    /// Each tick of a loaded playback, a look once a second (<see cref="PictureWatch.Look"/>): the rules count in seconds,
+    /// and each look reads eight of mpv’s properties. Steady means playing at normal speed, with data, in a window that kept its size,
+    /// with no pause, bar drag or seek since the last look (<see cref="_pictureUnsteady"/>, set by mpv's playback-restart too).
+    /// </summary>
     private void WatchPicture(bool paused)
     {
         if (_mpv is null || PictureQuality.Lower(_picture) is not { } lower) return;
+        if (paused || _seeking) _pictureUnsteady = true;
+        if (Environment.TickCount64 - _pictureLookAt < PictureWatch.Look.TotalMilliseconds) return;
+        _pictureLookAt = Environment.TickCount64;
+        var unsteady = _pictureUnsteady; _pictureUnsteady = false;
         var size = (_mpv.Number("osd-width"), _mpv.Number("osd-height"));
-        var steady = !paused && !_seeking && size == _pictureSize && !_mpv.Flag("seeking") && !_mpv.Flag("paused-for-cache") && Math.Abs(_mpv.Number("speed", 1) - 1) < .001;
+        var steady = !unsteady && !paused && !_seeking && size == _pictureSize && !_mpv.Flag("seeking") && !_mpv.Flag("paused-for-cache") && Math.Abs(_mpv.Number("speed", 1) - 1) < .001;
         _pictureSize = size;
         if (_picture != PictureQuality.Standard && _pictureClock.Off(DateTimeOffset.UtcNow, _mpv.Number("time-pos", _session.Position), _mpv.Get("avsync") is { } gap && double.TryParse(gap, NumberStyles.Float, CultureInfo.InvariantCulture, out var g) ? g : null, steady))
         {

@@ -175,7 +175,7 @@ public partial class MainWindow
             PublishWindowsTrack(item);
             _mpv.FileLoaded += FileLoaded;
             var generation = ++_playGeneration;
-            _mpv.PlaybackRestarted += () => { if (generation == _playGeneration) _started = true; _session.LastReport = DateTimeOffset.MinValue; GroupRestarted(); RevealVideo(); };
+            _mpv.PlaybackRestarted += () => { if (generation == _playGeneration) _started = true; _session.LastReport = DateTimeOffset.MinValue; _pictureUnsteady = true; GroupRestarted(); RevealVideo(); };
             if (LiveLocation(item) is null) _ = LoadServerMarkersAsync(item, generation);
             _mpv.Ended += eof =>
             {
