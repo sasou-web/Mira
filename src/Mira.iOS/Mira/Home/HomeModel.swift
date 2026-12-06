@@ -149,9 +149,12 @@ final class HomeModel {
     /// Loads started: one that ends after a later one began says nothing (the later one answers).
     @ObservationIgnored private var loads = 0
 
-    /// The account's last Home, shown at once while Jellyfin is asked again.
-    func start(userId: String) {
-        if content == nil { content = HomeCache.load(userId: userId) }
+    /// The account's last Home, shown at once while Jellyfin is asked again: read and decoded off the main thread (a
+    /// Home of long rows is a few hundred kilobytes of JSON, read while Mira's opening draws its « m »).
+    func start(userId: String) async {
+        guard content == nil else { return }
+        let kept = await HomeCache.read(userId: userId)
+        if content == nil { content = kept }
     }
 
     /// `rows`: Home's rows on this iPhone (HomeLayout): only the libraries whose row is shown are asked. `hidden`: the
@@ -162,38 +165,33 @@ final class HomeModel {
         loads += 1
         let mine = loads
         if content == nil { state = .loading }
+        let kept = content
         do {
             async let resume = client.resume()
             async let next = client.nextUp()
             async let history = client.history()
             async let latest = client.browse()
             async let favorites = client.browse(favorites: true)
-            async let libraries = client.homeLibraries()
+            // The libraries' own rows as soon as the libraries answer, beside the rest (they waited for every other row,
+            // then the series and the pictures waited for them).
+            let keptLibraries = kept?.libraries ?? []
+            async let shelves = Self.shelves(client, rows: rows, kept: keptLibraries)
             // The Collections row, when shown (by name, as on Windows and Mac): a failure leaves the one kept.
             let wantsCollections = HomeLayout.rows(rows, libraries: []).contains { $0.key == HomeLayout.collectionsKey && $0.shown }
             async let collections = Self.collections(client, wanted: wantsCollections)
             var fresh = try await HomeContent(resume: resume, next: next, history: history.filter { $0.userData?.lastPlayedDate != nil },
                                               latest: latest, favorites: favorites)
-            fresh.libraries = (try? await libraries) ?? content?.libraries ?? []
-            let foundCollections = await collections
-            fresh.collections = wantsCollections ? (foundCollections ?? content?.collections) : nil
-            let wanted = HomeLayout.rows(rows, libraries: fresh.libraries).compactMap { $0.shown ? $0.library : nil }
-            fresh.libraryRows = await withTaskGroup(of: (String, [Item]?).self) { group in
-                for id in wanted { group.addTask { (id, try? await client.browse(library: id)) } }
-                var found: [String: [Item]] = [:]
-                for await (id, items) in group { if let items { found[id] = items } }
-                return found
-            }
+            // The series of the first titles of Continue watching, in one request (Items?ids=, five Items/{id} before);
+            // those kept from before when Jellyfin does not answer it.
             var seriesIds: [String] = []
             for id in fresh.continueWatching(hidden: hidden).compactMap(\.seriesId) where !seriesIds.contains(id) && seriesIds.count < 5 { seriesIds.append(id) }
-            fresh.series = await withTaskGroup(of: Item?.self) { group in
-                for id in seriesIds { group.addTask { try? await client.item(id) } }
-                var found: [String: Item] = [:]
-                for await item in group { if let item { found[item.id] = item } }
-                return found
+            if let found = try? await client.items(ids: seriesIds) {
+                for item in found where seriesIds.contains(item.id) { fresh.series[item.id] = item }
+            } else {
+                for id in seriesIds { fresh.series[id] = kept?.series[id] }
             }
             // The sizes of the banner's pictures: asked again only for a title whose pictures changed since.
-            let known = content?.pictures ?? [:]
+            let known = kept?.pictures ?? [:]
             var titles: [String: Item] = [:]
             for item in fresh.resume + fresh.next + fresh.latest + Array(fresh.series.values) { titles[item.id] = item }
             let pictureIds = fresh.bannerPictureIds(hidden: hidden), current = titles
@@ -209,11 +207,16 @@ final class HomeModel {
                 for await (id, infos) in group { if let infos { found[id] = infos } }
                 return found
             }
+            let foundCollections = await collections
+            fresh.collections = wantsCollections ? (foundCollections ?? kept?.collections) : nil
+            let shelf = await shelves
+            fresh.libraries = shelf.libraries
+            fresh.libraryRows = shelf.rows
             guard mine == loads else { return false }
             if fresh != content { content = fresh }
             state = .loaded
             loadedAt = .now
-            if let userId = client.userId { HomeCache.save(fresh, userId: userId) }
+            if let userId = client.userId { HomeCache.store(fresh, userId: userId) }
             return true
         } catch is CancellationError {
             return false
@@ -231,6 +234,20 @@ final class HomeModel {
         }
     }
 
+    /// The account's libraries (those kept when Jellyfin does not answer), and the latest titles of those whose row is
+    /// shown (« New in … »).
+    nonisolated private static func shelves(_ client: JellyfinClient, rows: String, kept: [HomeLibrary]) async -> (libraries: [HomeLibrary], rows: [String: [Item]]) {
+        let libraries = (try? await client.homeLibraries()) ?? kept
+        let wanted = HomeLayout.rows(rows, libraries: libraries).compactMap { $0.shown ? $0.library : nil }
+        let found = await withTaskGroup(of: (String, [Item]?).self) { group in
+            for id in wanted { group.addTask { (id, try? await client.browse(library: id)) } }
+            var found: [String: [Item]] = [:]
+            for await (id, items) in group { if let items { found[id] = items } }
+            return found
+        }
+        return (libraries, found)
+    }
+
     /// The Collections row's collections, when it is shown; nil when not wanted or not answered.
     nonisolated private static func collections(_ client: JellyfinClient, wanted: Bool) async -> [Item]? {
         guard wanted else { return nil }
@@ -241,8 +258,22 @@ final class HomeModel {
     var isStale: Bool { loadedAt.map { Date.now.timeIntervalSince($0) > 60 } ?? true }
 }
 
-/// The last Home of each account, in the app's caches: the app opens on it at once, even with the server away.
+/// The last Home of each account, in the app's caches: the app opens on it at once, even with the server away. Read,
+/// written and cleared on a queue of its own, in the order asked (a sign-out's clear after a save still under way).
 enum HomeCache {
+    private static let queue = DispatchQueue(label: "app.miracinema.Mira.home-cache", qos: .utility)
+
+    /// `load`, off the main thread, after the saves asked before.
+    static func read(userId: String) async -> HomeContent? {
+        await withCheckedContinuation { done in queue.async { done.resume(returning: load(userId: userId)) } }
+    }
+
+    /// `save` (encoded and written) off the main thread, after what was asked before: a newer Home is never written over
+    /// by an older one, and a sign-out's clear comes after it.
+    static func store(_ content: HomeContent, userId: String) {
+        queue.async { save(content, userId: userId) }
+    }
+
     private static var folder: URL { URL.cachesDirectory.appending(path: "home", directoryHint: .isDirectory) }
     private static func file(_ userId: String) -> URL { folder.appending(path: "\(userId.filter { $0.isLetter || $0.isNumber }).json") }
 
@@ -257,6 +288,13 @@ enum HomeCache {
         try? data.write(to: file(userId), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    static func clear(userId: String) { try? FileManager.default.removeItem(at: file(userId)) }
-    static func clearAll() { try? FileManager.default.removeItem(at: folder) }
+    static func clear(userId: String) {
+        let file = file(userId)
+        queue.async { try? FileManager.default.removeItem(at: file) }
+    }
+
+    static func clearAll() {
+        let folder = folder
+        queue.async { try? FileManager.default.removeItem(at: folder) }
+    }
 }

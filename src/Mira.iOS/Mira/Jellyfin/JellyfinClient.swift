@@ -218,6 +218,12 @@ struct JellyfinClient: Sendable {
         try await get("Items/\(id)", ["userId": userId])
     }
 
+    /// Several titles in one request (Items?ids=), with what the cards and the banner read; none asked, none sent.
+    func items(ids: [String]) async throws -> [Item] {
+        guard !ids.isEmpty else { return [] }
+        return try await get("Items", cards.merging(["ids": ids.joined(separator: ","), "enableTotalRecordCount": "false"]) { $1 }, as: ItemList.self).items ?? []
+    }
+
     /// The pictures Jellyfin keeps for a title, each with its size in pixels.
     func images(_ id: String) async throws -> [ImageInfo] {
         try await get("Items/\(id)/Images", [:], as: [ImageInfo].self)

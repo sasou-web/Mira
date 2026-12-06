@@ -656,6 +656,11 @@ const server = http.createServer(async (req, res) => {
     const years = [...new Set(everything.filter((x) => kinds.includes(x.Type)).map((x) => x.ProductionYear))].sort((a, b) => b - a);
     return send(res, 200, list(years.map((year) => ({ Id: String(year), Name: String(year), Type: 'Year' }))));
   }
+  // Titles by their ids (Items?ids=: Home's series of Continue watching, the recap's, the new episodes'), in the order asked.
+  if (path === '/Items' && q.has('ids')) {
+    const ids = (q.get('ids') ?? '').split(',').filter(Boolean);
+    return send(res, 200, listed(ids.map((id) => known.find((x) => x.Id === id)).filter(Boolean), q));
+  }
   // « Random » (sortBy=Random): titles of the grid's kinds and favorites, in a random order, as Jellyfin draws them.
   if (path === '/Items' && q.get('sortBy') === 'Random') {
     const kinds = (q.get('includeItemTypes') ?? '').split(',');
