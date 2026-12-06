@@ -114,7 +114,7 @@ struct HomeView: View {
                 .navigationTransition(.zoom(sourceID: route.source, in: zoom))
         }
         .task {
-            if let userId = app.session?.userId { model.start(userId: userId) }
+            if let userId = app.session?.userId { await model.start(userId: userId) }
             app.opening.report(model.content == nil ? .waiting : .kept)
             await load()
         }
