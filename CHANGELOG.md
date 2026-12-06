@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 0.9.25 — 2026-12-06
+
 - **“Sync automatically” from the middle of a video no longer reads to its end (extension)**: on a subtitle track inside the video, the stretch read from inside the video still went on to the end of the file (24 s at 10:00 of an Attack on Titan episode on the Dell, against 0.2 s once kept). It now stops at the end of the 8 minutes. Checked with ffmpeg on a 30-minute test file and on Jellyfin 12.1; not yet on the Dell.
 
 ## 0.9.24 — 2026-12-06
