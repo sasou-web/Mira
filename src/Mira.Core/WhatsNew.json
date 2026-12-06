@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.9.23", "date": "2026-12-06",
+    "summary": "« Synchroniser automatiquement » attend la réponse de ton Jellyfin.",
+    "en": { "summary": "“Sync automatically” waits for your Jellyfin server’s answer." },
+    "changes": [
+      { "category": "Sous-titres", "text": "« Synchroniser automatiquement » attend jusqu’à 2 minutes au lieu d’abandonner après 12 secondes.", "en": { "category": "Subtitles", "text": "“Sync automatically” waits up to 2 minutes instead of giving up after 12 seconds." } },
+      { "category": "Extension", "text": "Au début d’une vidéo, seules les 8 minutes utiles sont lues, pas tout le fichier.", "en": { "category": "Extension", "text": "Near a video’s start, only the 8 minutes it needs are read, not the whole file." } }
+    ],
+    "items": [
+      { "icon": "subtitles", "title": "La synchro attend Jellyfin", "text": "« Synchroniser automatiquement » ne dit plus que Jellyfin met trop de temps quand il écoute encore le film.", "en": { "title": "Sync waits for Jellyfin", "text": "“Sync automatically” no longer says Jellyfin is taking too long while it is still listening to the film." } },
+      { "icon": "clock", "title": "Plus rapide au début", "text": "Au début d’un épisode, l’extension ne lit que les 8 minutes qu’elle compare, plus tout le fichier.", "en": { "title": "Faster near the start", "text": "Near an episode’s start, the extension reads only the 8 minutes it compares, no longer the whole file." } }
+    ]
+  },
+  {
     "version": "0.9.22", "date": "2026-12-06",
     "summary": "« Synchroniser automatiquement » trouve ffmpeg sur ton Jellyfin.",
     "en": { "summary": "“Sync automatically” finds ffmpeg on your Jellyfin server." },
