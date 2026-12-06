@@ -33,6 +33,16 @@ public sealed class SeasonThumbs
         foreach (var item in items)
             if (item.Type == "Episode" && item.SeasonId is { } season && known.TryGetValue(season, out var tag)) item.SeasonThumbImageTag = tag;
     }
+    /// <summary>
+    /// The thumbnails the episodes kept by the last refresh carry (the account's library cache): their seasons are not
+    /// asked again by the start's first refresh, which waited for that answer before drawing Home. A season known without
+    /// a thumbnail is asked again, as before.
+    /// </summary>
+    public void Seed(IEnumerable<MediaItem> items)
+    {
+        foreach (var item in items)
+            if (item.Type == "Episode" && item.SeasonId is { } season && item.SeasonThumbImageTag is { Length: > 0 } tag) _known.TryAdd(season, tag);
+    }
     /// <summary>Another account: nothing known any more.</summary>
     public void Clear() => _known.Clear();
 }

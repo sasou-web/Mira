@@ -54,6 +54,7 @@ public partial class MainWindow : Window
 
     public MainWindow(string[] args)
     {
+        StartTimes.Mark(StartupTimeline.Constructor, DateTimeOffset.Now);
         _args = args;
         var dataArg = Array.IndexOf(args, "--data");
         _profile = new LocalProfile(dataArg >= 0 && dataArg + 1 < args.Length ? args[dataArg + 1] : null);
@@ -63,6 +64,7 @@ public partial class MainWindow : Window
         // Before the pages load: they read these colours once.
         FollowHighContrast(); _textScale = TextScale();
         InitializeComponent();
+        StartTimes.Mark(StartupTimeline.Interface, DateTimeOffset.Now);
         AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(Window_PreviewMouseDownSwallowed), true);
         KeepFootOut(SettingsNavigationScroll, SettingsFoot); KeepFootOut(GuideNavigationScroll, GuideFoot);
         LoginOverlay.SizeChanged += LoginOverlay_SizeChanged;
@@ -110,7 +112,9 @@ public partial class MainWindow : Window
             UpdateMaximizeButtons();
             // Minimized: the artwork kept for reuse goes (what is on the page stays), and comes back from the disk.
             if (WindowState == WindowState.Minimized) _images?.ReleaseMemory();
+            ShownAgain();
         };
+        IsVisibleChanged += (_, _) => ShownAgain();
         PosterCards.IsVisibleChanged += (_, _) => ScheduleVisibleArtwork();
         DpiChanged += (_, _) => { if (_images is { } cache) FitArtwork(cache); };
         LocationChanged += (_, _) => TrackNormalCorner(); SizeChanged += (_, _) => TrackNormalCorner();
@@ -122,7 +126,8 @@ public partial class MainWindow : Window
             // A library change may be a title TorLink just brought in.
             _ = CheckTorLinkAvailabilityAsync();
             EpisodesMayHaveArrived();
-            if (!_playing && !_demo && !InParty) { _metadata?.Clear(); _heroSeries.Clear(); await RefreshAsync(quiet: true); }
+            // Out of sight (in the tray, minimized, started at sign-in): refreshed once, when shown again (HiddenRefresh).
+            if (!_playing && !_demo && !InParty && _hiddenRefresh.Changed(OutOfSight)) await RefreshChangedAsync();
         };
         _fallbackRefresh.Tick += async (_, _) =>
         {
@@ -184,6 +189,9 @@ public partial class MainWindow : Window
     }
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        StartTimes.Mark(StartupTimeline.Loaded, DateTimeOffset.Now);
+        // The saved account's library cache opened and read meanwhile, its Home drawn as soon as its opening comes.
+        if (!ValidationRun && !_args.Contains("--demo") && _profile.LoadConnection() is { } saved) OpenStoreAhead(saved);
         // Signed in to « Tailscale intégré » before: its node starts first, Jellyfin may be reached through it.
         await StartTailnetWithMiraAsync();
         if (!ValidationRun) WatchNetwork();
@@ -253,8 +261,10 @@ public partial class MainWindow : Window
         catch (TimeoutException) { }
         await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
         // The mark winks where it is as the black lifts (MainWindow.Opening.cs), or the veil fades.
+        StartTimes.Mark(StartupTimeline.Lifting, DateTimeOffset.Now);
         await OpenAsync();
-        _startupComplete = true; FrameProbe.Note($"frame probe on: render tier {System.Windows.Media.RenderCapability.Tier >> 16}, reduced motion {Motion.Reduced}, opening {_openingReport}");
+        StartTimes.Mark(StartupTimeline.Lifted, DateTimeOffset.Now);
+        _startupComplete = true; FrameProbe.Note($"frame probe on: render tier {System.Windows.Media.RenderCapability.Tier >> 16}, reduced motion {Motion.Reduced}, opening {_openingReport}; {StartTimes}");
     }
     // The fictional catalogue of the checks and of the gallery (--demo): the app itself offers no demo.
     private async Task ShowDemoAsync()
@@ -263,7 +273,7 @@ public partial class MainWindow : Window
         _demo = true; LoginOverlay.Visibility = Visibility.Collapsed; DemoBadge.Visibility = Visibility.Visible;
         ServerLabel.Text = L("Mode démonstration", "Demo mode"); SyncLabel.Text = L("○  Données fictives · rien n’est envoyé", "○  Made-up data · nothing is sent");
         AvatarLetter.Text = "M"; SetPhoto(null);
-        LibrariesPanel.Children.Clear(); AddLibraryButton(L("Films & séries", "Movies & shows"), null);
+        LibrariesPanel.Children.Clear(); _librariesShown = null; AddLibraryButton(L("Films & séries", "Movies & shows"), null);
         _catalog.View = "home"; _catalog.ParentId = null; SearchBox.Text = "";
         PopulateFilters(new CatalogFilters { Genres = DemoLibrary.Items().SelectMany(x => x.Genres).Distinct().ToArray(), Years = DemoLibrary.Items().Select(x => x.ProductionYear ?? 0).Where(x => x > 0).Distinct().ToArray() });
         RenderDemo();
@@ -332,9 +342,18 @@ public partial class MainWindow : Window
         var client = _client = new JellyfinClient(connection, ServerHandler);
         // Another server, or the same from elsewhere: its connection is measured again (« Automatique »).
         _speed.Forget();
-        LibraryStore store; SyncService sync;
-        // Opened (and checked page by page) off the UI thread: a large cache on a slow disk takes a moment.
-        try { (store, sync) = await Task.Run(() => { var opened = new LibraryStore(_profile.DirectoryPath, AccountData.LibraryProfile(connection)); return (opened, new SyncService(client, opened)); }); }
+        LibraryStore store; SyncService sync; KeptHome? kept;
+        // Opened (and checked page by page) off the UI thread: a large cache on a slow disk takes a moment. What its Home
+        // draws is read with it; at the start, both were begun beside the node's check (OpenStoreAhead).
+        var ahead = TakeStoreAhead(connection); var directory = _profile.DirectoryPath;
+        try
+        {
+            (store, kept, sync) = await Task.Run(async () =>
+            {
+                var (opened, read) = ahead is not null ? await ahead : OpenStore(directory, connection);
+                return (opened, read, new SyncService(client, opened));
+            });
+        }
         // Even a new cache cannot be written (full disk, data folder read-only): no library without it. A damaged one
         // is replaced by LibraryStore itself.
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
@@ -351,7 +370,7 @@ public partial class MainWindow : Window
         _store = store;
         var damaged = _store.DamagedCopy is not null;
         _catalog.Clear(); _pages.Clear(); _episodes = []; _detail = null; _detailTrail.Clear(); _hero = null; _returnToDetail = null; _seasonThumbs.Clear();
-        LibrariesPanel.Children.Clear(); DetailOverlay.Visibility = ShelfOverlay.Visibility = Visibility.Collapsed; _shelfBox = null; _returnToShelf = false; _grouping = null;
+        LibrariesPanel.Children.Clear(); DetailOverlay.Visibility = ShelfOverlay.Visibility = Visibility.Collapsed; _shelfBox = null; _returnToShelf = false; _grouping = null; _groupingAsked = null;
         // Nothing of the previous account in the filters while this one's Jellyfin has not answered yet.
         ForgetLibraryChoices();
         // Never leave the previous account's posters on screen while this one loads.
@@ -385,10 +404,8 @@ public partial class MainWindow : Window
         LoginOverlay.Visibility = Visibility.Collapsed; _catalog.View = "home"; _catalog.ParentId = null; SearchBox.Text = "";
         try
         {
-            var (cached, cachedResume, history, hidden) = await Task.Run(() => TryCache(() => (store.Load<ItemsResult>("home"), store.Load<List<MediaItem>>("resume"), store.RecentPlayback(), store.HiddenFromResume())));
-            // All null when the cache could not be read.
-            if (ReferenceEquals(store, _store)) { _catalog.RecentPlayback = history ?? []; _catalog.HiddenResume = hidden ?? []; }
-            if (cached is not null && ReferenceEquals(store, _store)) { _catalog.Items = cached.Items; _catalog.TotalCount = cached.TotalRecordCount; _catalog.Resume = cachedResume ?? []; _catalog.Loading = false; RenderLibrary(); }
+            // Read with the cache (null when it could not be): the Home its last refresh drew, whole (MainWindow.KeptHome.cs).
+            if (kept is not null && ReferenceEquals(store, _store)) ShowKeptHome(kept);
             // Its libraries, genres and languages come with the first refresh Jellyfin answers (LoadLibraryChoicesAsync),
             // now or once it is back: Mira started before Jellyfin, at sign-in, or with the network still down.
             await RefreshAsync();
@@ -397,6 +414,9 @@ public partial class MainWindow : Window
         catch (Exception ex) when (IsExpected(ex) || (!ReferenceEquals(_client, client) && ex is ObjectDisposedException or OperationCanceledException)) { if (ReferenceEquals(_client, client)) SetError(Friendly(ex)); }
         if (!ReferenceEquals(_client, client)) return;
         SyncChanged();
+        // Jellyfin answered: Movies and Shows grouped before their first visit (MainWindow.Shelf.cs). Not in the checks that
+        // measure the pages or draw them for pictures.
+        if (_lastRefresh != DateTimeOffset.MinValue && !_args.Contains("--visual-check") && !_args.Contains("--smooth-check") && !_args.Contains("--ui-audit")) _ = PrefetchGroupingAsync(client);
         // Said once the first refresh is done, which would otherwise hide it at once.
         if (damaged) SetNotice(L("Le cache local de ce compte était illisible : il a été recréé. Les envois de progression qui n’étaient pas encore partis sont perdus.", "This account’s local cache couldn’t be read: it was rebuilt. Progress reports that hadn’t been sent yet are lost."), null, null, sticky: true);
         _ = RefreshTorLinkLibrariesAsync();
@@ -419,6 +439,18 @@ public partial class MainWindow : Window
         try { await client.ListenAsync(() => Dispatcher.BeginInvoke(Changed), ct, Listening, SyncPlay, steered ? Steered : null); }
         catch (OperationCanceledException) { }
     }
+    /// <summary>What Jellyfin said changed while the window was out of sight, refreshed once when it shows again.</summary>
+    private readonly HiddenRefresh _hiddenRefresh = new();
+    /// <summary>Nobody sees the page: in the tray (hidden), minimized, or started at sign-in and put away.</summary>
+    private bool OutOfSight => !IsVisible || WindowState == WindowState.Minimized;
+    /// <summary>Shown again (from the tray, or no longer minimized): what changed meanwhile, in one quiet refresh.</summary>
+    private async void ShownAgain()
+    {
+        if (OutOfSight || !_hiddenRefresh.Shown() || _playing || _demo || InParty) return;
+        await RefreshChangedAsync();
+    }
+    /// <summary>Jellyfin said the library or a progress changed: the page asked again, its details and hero no longer as known.</summary>
+    private async Task RefreshChangedAsync() { _metadata?.Clear(); _heroSeries.Clear(); await RefreshAsync(quiet: true); }
     /// <summary>Artwork decoded for the sharpest and widest of the screens connected now, and for the pages' zoom.</summary>
     /// <summary>The least scale artwork is decoded for: 2 for the README's captures, drawn at twice the window's size.</summary>
     private double _artworkScale = 1;
@@ -437,7 +469,7 @@ public partial class MainWindow : Window
         _connectionLifetime.Cancel(); _browseCancellation?.Cancel(); StopEpisodeNotices(); _choicesSoon.Stop(); GroupGone(); ForgetOfflineState();
         if (_sync is not null) { _sync.Changed -= SyncChanged; await _sync.DisposeAsync(); _sync = null; }
         _client?.Dispose(); _client = null; _downloadsKnownFor = null; ShowDownloadsEntry(_torlinkEnabled); ForgetDiscover(); ShowDiscoverEntry(); SetPhoto(null); _images = null; _store = null; _listening = false;
-        _catalog.RecentPlayback = []; _catalog.HiddenResume = []; _catalog.Shelves = []; _catalog.Shown = null; _homeLibraries = []; _pages.Clear();
+        _catalog.RecentPlayback = []; _catalog.HiddenResume = []; _catalog.Shelves = []; _catalog.Shown = null; _homeLibraries = []; _pages.Clear(); _hiddenRefresh.Forget();
         // Another account, the demo or none: this one's offline state is not theirs.
         _offlineShown = false; OfflineBadge.Visibility = Visibility.Collapsed;
     }
@@ -548,7 +580,7 @@ public partial class MainWindow : Window
                 return [];
             }
             var found = await Bonus(people); var foundStudios = await Bonus(studios); var foundEpisodes = await Bonus(episodes); var foundSagas = await Bonus(sagas);
-            var playedLately = await Bonus(played);
+            var playedLately = await Bonus(played); var playedKnown = played is { IsCompletedSuccessfully: true };
             if (home) { await Task.WhenAll(resume!, next!, shelving!); await _seasonThumbs.LoadAsync(client, resume!.Result.Items.Concat(next!.Result.Items), ct); }
             ct.ThrowIfCancellationRequested(); if (version != _viewVersion) return false;
             var resumeItems = home ? resume!.Result.Items : null;
@@ -558,15 +590,16 @@ public partial class MainWindow : Window
             await Task.Run(() => TryCache(() =>
             {
                 store.ApplyLocalProgress(result.Items);
-                if (resumeItems is not null) { recent = store.RecentPlayback(); resumeItems = store.MergeResume(resumeItems, recent); _seasonThumbs.Apply(resumeItems, seasonThumbs); store.ApplyLocalProgress(resumeItems); store.ApplyLocalProgress(next!.Result.Items); foreach (var shelf in shelves!.Values) store.ApplyLocalProgress(shelf); store.Save("home", result); store.Save("resume", resumeItems); }
+                if (resumeItems is not null) { recent = store.RecentPlayback(); resumeItems = store.MergeResume(resumeItems, recent); _seasonThumbs.Apply(resumeItems, seasonThumbs); store.ApplyLocalProgress(resumeItems); store.ApplyLocalProgress(next!.Result.Items); foreach (var shelf in shelves!.Values) store.ApplyLocalProgress(shelf); store.SaveHome(result, resumeItems, next.Result.Items, playedKnown ? playedLately : null, shelves); }
                 else if (!more && search.Length == 0) store.Save(key, result);
             }), CancellationToken.None);
             ct.ThrowIfCancellationRequested(); if (version != _viewVersion) return false;
-            if (grouping is not null) { _catalog.Grouping = await grouping; if (version != _viewVersion) return false; }
+            if (grouping is not null) { var index = await grouping; if (version != _viewVersion) return false; _catalog.Grouping = LatestGrouping(client, index); }
             _catalog.Receive(result, more, search, filters); _catalog.Shown = key;
             if (!more) (_catalog.People, _catalog.Studios, _catalog.Episodes, _catalog.Sagas) = (found, foundStudios, foundEpisodes, foundSagas);
             if (home) { _catalog.Resume = resumeItems!; _catalog.NextUp = next!.Result.Items; _catalog.Shelves = shelves!; _catalog.RecentPlayback = ContinueWatching.History(_catalog.RecentPlayback.Concat(recent ?? []).Concat(playedLately)); }
             _catalog.Loading = false; _lastRefresh = started; _offlineSince = null; _moveFruitless = 0; _refreshErrorSaid = null; RenderLibrary(grow: more);
+            if (home) StartTimes.Mark(StartupTimeline.JellyfinHome, DateTimeOffset.Now);
             // Jellyfin answers: its libraries, genres and languages, if they could not be read before.
             _ = LoadLibraryChoicesAsync(client);
             // Jellyfin answers: the reports a failure left waiting go now rather than at their next try.
@@ -575,6 +608,8 @@ public partial class MainWindow : Window
             // Back to the top for a new list, unless the reader has already started scrolling it.
             if (!quiet && !more && Math.Abs(LibraryScroll.VerticalOffset - startOffset) < 1) SmoothScroll.Jump(LibraryScroll, 0);
             if (!quiet) HideNotice(transientOnly: true); SyncChanged();
+            // After the notices of the page before go: the first sagas grouped by Mira itself, said once.
+            if (grouping is not null) TellGroupedOnce();
         }
         // Only a refresh Mira cancelled: a server silent for 12 s ends the same way, and gets the offline notice below.
         // A background refresh keeps the page on screen instead: Jellyfin is often just slow then (a library scan).

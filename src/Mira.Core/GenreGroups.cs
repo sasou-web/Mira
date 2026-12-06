@@ -48,6 +48,14 @@ public static class GenreGroups
         return names.Select(x => Group(x.Key, x.Value, counts.GetValueOrDefault(x.Key)))
             .OrderByDescending(x => x.Count).ThenBy(x => x.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
+    /// <summary>
+    /// Groups kept in the library cache (the chips of Movies and Shows at the next start), labelled again in Mira's language
+    /// of now (« Comédie » kept, « Comedy » shown in English), in the order of <see cref="FromTitles"/>.
+    /// </summary>
+    public static IReadOnlyList<GenreGroup> Kept(IEnumerable<GenreGroup> kept) =>
+        kept.Select(x => (Names: x.Value.Split('|', StringSplitOptions.RemoveEmptyEntries), x.Count)).Where(x => x.Names.Length > 0)
+            .Select(x => Group(Identity(x.Names[0]), x.Names, x.Count))
+            .OrderByDescending(x => x.Count).ThenBy(x => x.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
     /// <summary>A list of genre names (Jellyfin's filters), grouped, by label.</summary>
     public static IReadOnlyList<GenreGroup> FromNames(IEnumerable<string> genres) =>
         FromTitles(genres.Select(x => (IReadOnlyList<string>)[x])).OrderBy(x => x.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
