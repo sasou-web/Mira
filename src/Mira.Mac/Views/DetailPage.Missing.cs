@@ -155,10 +155,11 @@ public sealed partial class DetailPage
     {
         try
         {
-            session.Forget();
+            // The episodes placed are no longer TheTVDB's: both read again, as on Windows (ReloadSeriesEpisodesAsync).
+            session.Forget(); session.ForgetVirtualEpisodes();
             var episodes = await session.EpisodesAsync(_item.Id);
             await Task.Run(() => Errors.TryCache(() => session.Store.ApplyLocalProgress(episodes.Items)));
-            var virtuals = (await session.Client.VirtualEpisodesAsync(session.Lifetime)).Where(x => x.SeriesId == _item.Id).ToList();
+            var virtuals = (await session.VirtualEpisodesAsync()).Where(x => x.SeriesId == _item.Id).ToList();
             if (!ReferenceEquals(session, Shell.Session)) return;
             _allEpisodes = episodes.Items; _virtuals = virtuals;
             FillSeasons(); RenderEpisodes();

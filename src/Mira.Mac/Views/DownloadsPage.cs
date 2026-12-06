@@ -309,7 +309,9 @@ public sealed partial class DownloadsPage : Page
         Showing += shown =>
         {
             if (!shown) { _timer.Stop(); return; }
-            _timer.Start(); Dispatcher.UIThread.Post(() => { if (IsShowing) _query.Focus(); }, DispatcherPriority.Input);
+            _timer.Start();
+            // Not when it comes back from under the player: the keyboard stays where the player left it.
+            if (!Shell.Uncovering) Dispatcher.UIThread.Post(() => { if (IsShowing) _query.Focus(); }, DispatcherPriority.Input);
         };
     }
 

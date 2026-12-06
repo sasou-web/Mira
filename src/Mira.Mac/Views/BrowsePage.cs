@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -27,8 +28,6 @@ public sealed partial class BrowsePage : Page
     private readonly MediaItem? _saga;
     /// <summary>A studio (« Studio Ghibli »): its titles, newest first unless another order is chosen.</summary>
     private readonly StudioInfo? _studio;
-    /// <summary>The genre the grid opens filtered on (a genre clicked on a title page).</summary>
-    private readonly string? _openGenre;
     /// <summary>« Studios »: those a search finds (« Ghibli »), as in Mira web: a title's search never looks at them.</summary>
     private readonly WrapPanel _studios = new() { ItemSpacing = 10, LineSpacing = 10 };
     private readonly StackPanel _studiosSection = new() { Spacing = 16, IsVisible = false, Margin = new Thickness(0, 0, 0, 30) };
@@ -112,7 +111,7 @@ public sealed partial class BrowsePage : Page
 
     public BrowsePage(MainWindow shell, BrowseKind kind, PersonInfo? person = null, bool? director = false, MediaItem? saga = null, StudioInfo? studio = null, string? genre = null) : base(shell)
     {
-        _kind = kind; _person = person; _director = director; _saga = saga; _studio = studio; _openGenre = genre;
+        _kind = kind; _person = person; _director = director; _saga = saga; _studio = studio;
         _shelving.View = person is not null || saga is not null || studio is not null ? "titles" : kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", BrowseKind.All => "library", _ => "search" };
         var title = person is not null ? Catalog.PersonText(person.Name, director) : saga is not null ? saga.Name : studio is not null ? studio.Name
             : kind switch { BrowseKind.Movies => L("Films", "Movies"), BrowseKind.Series => L("Séries", "Shows"), BrowseKind.Search => L("Rechercher", "Search"), _ => L("Bibliothèque", "Library") };
@@ -142,6 +141,9 @@ public sealed partial class BrowsePage : Page
         Fill(_sort, [.. sorts.Where(x => CatalogQuery.Offered(x.Key, Types)).Select(x => x.Label)]);
         _sort.Width = 190;
         FillChoices(languages: false);
+        // Opened on a genre (a title page's): chosen before anything is asked, so the grid's first request already has it
+        // (the genres come with the other choices, together with the grid, and keep it).
+        if (genre is not null) { _genre.Items.Add(L("Tous", "All")); _genre.Items.Add(genre); _genre.SelectedIndex = 1; }
         foreach (var (box, name) in new[] { (_library, L("Bibliothèque", "Library")), (_genre, L("Genre", "Genre")), (_year, L("Année", "Year")), (_state, L("Progression", "Progress")), (_sort, L("Trier par", "Sort by")),
             (_quality, L("Image", "Picture")), (_rating, L("Note", "Rating")), (_audio, L("Langue audio", "Audio language")), (_subtitles, L("Sous-titres", "Subtitles")) })
         {
@@ -211,7 +213,8 @@ public sealed partial class BrowsePage : Page
             Avalonia.Automation.AutomationProperties.SetName(_search, L("Rechercher dans la bibliothèque", "Search the library"));
             page.Children.Add(field); _searchField = field;
             page.Children.Add(RecentRow());
-            Showing += shown => { if (shown) Dispatcher.UIThread.Post(() => { if (IsShowing) _search.Focus(); }, DispatcherPriority.Input); };
+            // Not when it comes back from under the player: the keyboard stays where the player left it.
+            Showing += shown => { if (shown && !Shell.Uncovering) Dispatcher.UIThread.Post(() => { if (IsShowing) _search.Focus(); }, DispatcherPriority.Input); };
         }
         else { page.Children.Add(tools); page.Children.Add(filtersLayer); }
         _genreRow = EdgeFade.Across(new ScrollViewer { Content = _genreChips, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Margin = new Thickness(0, 0, 0, 24), IsVisible = false });
@@ -256,7 +259,7 @@ public sealed partial class BrowsePage : Page
         _sagasSection.Children.Add(_sagas);
         page.Children.Add(_episodesSection); page.Children.Add(_sagasSection);
         _scroll = new ScrollViewer { Content = page };
-        _scroll.ScrollChanged += (_, _) => { if (_scroll.Offset.Y + _scroll.Viewport.Height > _scroll.Extent.Height - 700) _ = MoreAsync(); };
+        _scroll.ScrollChanged += (_, _) => CheckMore();
         Content = _scroll;
     }
     private static void Fill(ComboBox box, params string[] items) { foreach (var item in items) box.Items.Add(item); box.SelectedIndex = 0; }
@@ -327,7 +330,9 @@ public sealed partial class BrowsePage : Page
     /// <summary>Each filter that narrows the list as a chip (Genre has its own chips on Films and Séries).</summary>
     private void ShowActiveFilters()
     {
-        var chosen = FilterBoxes.Where(x => x.SelectedIndex > 0 && x.SelectedItem is string && !(x == _genre && _genreRow is { IsVisible: true })).Select(x => (Box: x, Label: (string)x.SelectedItem!)).ToList();
+        // A page opened on a genre while its chips are still coming: no chip of its own that would go as they come.
+        var chips = _genreRow is { IsVisible: true } || _choicesPending > 0 && _kind is BrowseKind.Movies or BrowseKind.Series;
+        var chosen = FilterBoxes.Where(x => x.SelectedIndex > 0 && x.SelectedItem is string && !(x == _genre && chips)).Select(x => (Box: x, Label: (string)x.SelectedItem!)).ToList();
         if (_active.Children.OfType<Button>().Select(x => x.Tag).SequenceEqual(chosen.Select(x => (object)(x.Box.GetHashCode() + ":" + x.Label)))) return;
         _active.Children.Clear();
         foreach (var (box, label) in chosen)
@@ -364,26 +369,38 @@ public sealed partial class BrowsePage : Page
         ShowTools(); _ = ReloadAsync();
     }
 
+    /// <summary>
+    /// The grid, the title to pick up and the filters' choices asked together, as on Windows: the first titles never wait
+    /// for the libraries, the genres, the years and Jellyfin's version (2026-12-06: the grid came only after all of them).
+    /// What the person chose meanwhile, or the genre the page opened on, stays chosen when the choices come.
+    /// </summary>
     public override async Task LoadAsync()
     {
         if (Shell.Session is null) return;
-        await LoadChoicesAsync();
-        await ReloadAsync();
-        await LoadPickUpAsync();
+        await Task.WhenAll(LoadChoicesAsync(), ReloadAsync(), LoadPickUpAsync());
     }
     public override async Task RefreshAsync()
     {
         // Opened while Jellyfin was silent (Mira opened at sign-in before it, the network still down): its libraries,
         // genres and languages once it answers again.
-        if (!_choicesLoaded) await LoadChoicesAsync();
-        await ReloadAsync(keep: true); await LoadPickUpAsync();
+        await Task.WhenAll(_choicesLoaded ? Task.CompletedTask : LoadChoicesAsync(), ReloadAsync(keep: true), LoadPickUpAsync());
     }
     /// <summary>The libraries, genres, years and languages Jellyfin offers this page (false until it answered them all).</summary>
     private bool _choicesLoaded;
+    /// <summary>The choices being asked (a refresh may ask again while the first answer comes).</summary>
+    private int _choicesPending;
+    /// <summary>For the self-check: the libraries, genres and years still being asked for.</summary>
+    public bool ChoicesPending => _choicesPending > 0;
     private async Task LoadChoicesAsync()
     {
         if (Shell.Session is not { } session || _kind == BrowseKind.Search) { _choicesLoaded = true; return; }
-        // Asked together: the grid waits for both.
+        ++_choicesPending;
+        try { await LoadChoicesAsync(session); }
+        finally { --_choicesPending; ShowActiveFilters(); }
+    }
+    private async Task LoadChoicesAsync(Session session)
+    {
+        // Asked together, and with the grid.
         var libraries = session.Client.LibrariesAsync();
         // The genres and years of this page's titles only: a series' genre on Films gave an empty page.
         var options = session.Client.FiltersAsync(_kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", _ => "Movie,Series" });
@@ -399,23 +416,32 @@ public sealed partial class BrowsePage : Page
                 _ => LibrarySection.Browsed(x.CollectionType)
             }).ToList();
             if (!ReferenceEquals(Shell.Session, session)) return;
+            // The library chosen meanwhile stays chosen; gone from Jellyfin, the list goes back to all of them.
+            var kept = Library is { } id && _saga is null ? id : null;
             _libraries = found;
             _filling = true;
             _library.Items.Clear(); _library.Items.Add(L("Toutes les bibliothèques", "All libraries")); foreach (var library in _libraries) _library.Items.Add(library.Name);
-            _library.SelectedIndex = 0; _libraryField.IsVisible = _person is null && _saga is null && _studio is null && _libraries.Count > 1;
+            _library.SelectedIndex = kept is null ? 0 : _libraries.FindIndex(x => x.Id == kept) + 1;
+            _libraryField.IsVisible = _person is null && _saga is null && _studio is null && _libraries.Count > 1;
             _filling = false;
+            if (kept is not null && _library.SelectedIndex == 0) { ShowTools(); _ = ReloadAsync(); }
         }
         catch (Exception ex) when (Errors.Expected(ex)) { _filling = false; loaded = false; }
         try
         {
             var filters = await options;
             if (!ReferenceEquals(Shell.Session, session)) return;
+            // The genre and the year chosen (or the genre the page opened on) stay chosen, in the list even if Jellyfin no
+            // longer names them: the grid on screen is filtered on them.
+            var genreKept = _genre.SelectedIndex > 0 ? _genre.SelectedItem as string : null;
+            var yearKept = _year.SelectedIndex > 0 ? _year.SelectedItem as string : null;
             _filling = true;
             _genre.Items.Clear(); _year.Items.Clear();
             _genre.Items.Add(L("Tous", "All")); foreach (var genre in filters.Genres.Select(x => x.Trim()).Distinct(StringComparer.CurrentCultureIgnoreCase)) _genre.Items.Add(genre);
             _year.Items.Add(L("Toutes", "All")); foreach (var year in filters.Years.OrderDescending()) _year.Items.Add(year.ToString());
             _genre.SelectedIndex = 0; _year.SelectedIndex = 0;
-            if (_openGenre is { } opened) { if (!_genre.Items.Contains(opened)) _genre.Items.Add(opened); _genre.SelectedItem = opened; }
+            if (genreKept is not null) { if (!_genre.Items.Contains(genreKept)) _genre.Items.Add(genreKept); _genre.SelectedItem = genreKept; }
+            if (yearKept is not null) { if (!_year.Items.Contains(yearKept)) _year.Items.Add(yearKept); _year.SelectedItem = yearKept; }
             _filling = false;
             BuildGenreChips();
         }
@@ -612,9 +638,15 @@ public sealed partial class BrowsePage : Page
         _scroll.Offset = default;
         Count(); _empty.Hide();
     }
+    /// <summary>
+    /// The next page, asked for as the grid's end comes within a screen below the window, as on Windows (LoadMoreIfNear):
+    /// it is in place before the reader gets there, rather than 700 px from the end.
+    /// </summary>
+    private void CheckMore() { if (_scroll.Offset.Y + _scroll.Viewport.Height * 2 > _scroll.Extent.Height) _ = MoreAsync(); }
     private async Task MoreAsync()
     {
-        if (_loading || !_shelving.HasMore || Shell.Session is not { } session) return;
+        // A page still being added: the grid's end is not yet where it will be (asked again once it is, Grow).
+        if (_loading || _growth is not null || !_shelving.HasMore || Shell.Session is not { } session) return;
         _loading = true; var version = _version;
         // A row of the cards' shapes under the last one while the next page comes, as on Windows.
         _grid.Skeleton(1);
@@ -626,14 +658,72 @@ public sealed partial class BrowsePage : Page
             if (version != _version) return;
             // A page whose titles all went into cards already shown adds none, and is not the end.
             _shelving.Receive(result, true, search, Query);
-            foreach (var item in _shelving.Items.Where(x => _items.All(old => old.Id != x.Id)).ToList())
-            { _items.Add(item); _grid.Children.Add(Cards.Keyed(Cards.Poster(item, session.Images, OpenFound, Shell.Menu, CardGrid.Pixels), GridKind, item)); }
+            var known = _items.Select(x => x.Id).ToHashSet();
+            var fresh = _shelving.Items.Where(x => known.Add(x.Id)).ToList();
+            _items.AddRange(fresh);
             _total = result.Items.Count == 0 ? _shelving.Fetched : result.TotalRecordCount;
             if (result.Items.Count == 0) _shelving.TotalCount = _shelving.Fetched;
             Count();
+            if (fresh.Count > 0) { _growth = new Growth(fresh, version, session, _grid.Children.Count - _grid.SkeletonCards); GrowNext(); }
         }
         catch (Exception ex) when (Errors.Expected(ex)) { }
-        finally { if (version == _version) { _loading = false; _grid.Skeleton(0); } }
+        // The row of shapes stays while the page comes in (Grow takes it away card by card).
+        finally { if (version == _version) { _loading = false; if (_growth is null) _grid.Skeleton(0); } }
+    }
+    /// <summary>The grid's next page being added (<see cref="Grow"/>): its titles, the next to add, and the cards shown before it.</summary>
+    private sealed class Growth(List<MediaItem> items, int version, Session session, int shown)
+    {
+        public List<MediaItem> Items { get; } = items;
+        public int Version { get; } = version;
+        public Session Session { get; } = session;
+        public int Next { get; set; }
+        public int Shown { get; set; } = shown;
+        public int Frames { get; set; }
+    }
+    private Growth? _growth;
+    /// <summary>The cards added at each frame: as many as are made in this time (at least one), a row at most, as on Windows.</summary>
+    private const double GrowBudgetMs = 1;
+    /// <summary>For the self-check: the frames the last page took to come in (0 when it came at once).</summary>
+    public int GrowthFrames { get; private set; }
+    /// <summary>For the checks: a page of the grid still being added.</summary>
+    public bool Growing => _growth is not null;
+    /// <summary>For the checks: the cards in the grid, its shapes left out.</summary>
+    public int GridCards => _grid.Children.Count - _grid.SkeletonCards;
+    private void GrowNext()
+    {
+        if (TopLevel.GetTopLevel(this) is { } top) top.RequestAnimationFrame(_ => Grow(all: false));
+        else Grow(all: true);
+    }
+    /// <summary>
+    /// The grid's next page, added as the screen refreshes, as Windows' GrowGrid: at each frame, the cards made in about a
+    /// millisecond (a row at most, laid out in the same frame). Made all at once, the 60 cards of a page and their layout
+    /// held the interface's thread for a few frames while the list moved under the fingers. Each card takes the place of
+    /// one of the shapes under the grid: its height never drops while the page comes in. Another list asked for meanwhile
+    /// (a filter, a refresh) gets the rest at once while this one is still the list shown: its request may fail and keep
+    /// it, and a title of <see cref="_items"/> never goes without its card. Once that list replaced it, nothing more.
+    /// </summary>
+    private void Grow(bool all)
+    {
+        if (_growth is not { } growth) return;
+        if (!ReferenceEquals(growth.Session, Shell.Session)) { _growth = null; return; }
+        var stale = growth.Version != _version;
+        if (stale && (_items.Count == 0 || !ReferenceEquals(_items[^1], growth.Items[^1]))) { _growth = null; return; }
+        // Drawn again from the whole list by something else: its cards are all there.
+        if (_grid.Children.Count - _grid.SkeletonCards != growth.Shown) { _growth = null; _grid.Skeleton(0); return; }
+        all |= stale;
+        var started = Stopwatch.GetTimestamp(); var row = Math.Max(1, _grid.ColumnsShown); var kind = GridKind;
+        for (var added = 0; growth.Next < growth.Items.Count && (all || added < row); added++)
+        {
+            var item = growth.Items[growth.Next++];
+            _grid.Children.Insert(growth.Shown++, Cards.Keyed(Cards.Poster(item, growth.Session.Images, OpenFound, Shell.Menu, CardGrid.Pixels), kind, item));
+            if (_grid.Children.Count > growth.Shown) _grid.Children.RemoveAt(_grid.Children.Count - 1);
+            if (!all && Stopwatch.GetElapsedTime(started).TotalMilliseconds >= GrowBudgetMs) break;
+        }
+        growth.Frames++;
+        if (growth.Next < growth.Items.Count) { GrowNext(); return; }
+        _growth = null; GrowthFrames = all ? 0 : growth.Frames; _grid.Skeleton(0);
+        // The grid's end is now where it stays: the next page, if the window is near it again.
+        Dispatcher.UIThread.Post(CheckMore, DispatcherPriority.Loaded);
     }
     /// <summary>The grid's cards, by the size of their picture (a pinch past 105 % fetches larger ones).</summary>
     private static string GridKind => "grid" + CardGrid.Pixels;

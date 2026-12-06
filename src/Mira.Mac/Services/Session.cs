@@ -54,6 +54,21 @@ public sealed class Session : IAsyncDisposable
     public Task<ItemsResult> SimilarAsync(string id) => Shared("similar:" + id, () => Client.SimilarAsync(id));
     public Task<Saga?> SagaAsync(string id) => Shared("saga:" + id, () => Client.SagaAsync(id));
     public void Forget() => _requests.Clear();
+    /// <summary>
+    /// TheTVDB's episodes of every series (one request for the whole library), kept a minute for this session as on
+    /// Windows (MainWindow.Calendar.cs): a series' page opened, read again or come back to asks for them once a minute at
+    /// most, rather than at each refresh. Not dropped by <see cref="Forget"/>: <see cref="ForgetVirtualEpisodes"/> once the
+    /// library changed under them (an episode placed).
+    /// </summary>
+    public Task<List<MediaItem>> VirtualEpisodesAsync()
+    {
+        if (_virtualEpisodes is { } kept && DateTimeOffset.UtcNow - kept.Asked < TimeSpan.FromMinutes(1) && !kept.Task.IsFaulted && !kept.Task.IsCanceled) return kept.Task;
+        var asked = Client.VirtualEpisodesAsync(Lifetime);
+        _virtualEpisodes = (DateTimeOffset.UtcNow, asked);
+        return asked;
+    }
+    public void ForgetVirtualEpisodes() => _virtualEpisodes = null;
+    private (DateTimeOffset Asked, Task<List<MediaItem>> Task)? _virtualEpisodes;
     private Task<T> Shared<T>(string key, Func<Task<T>> load)
     {
         if (_requests.TryGetValue(key, out var hit) && hit.Expires > DateTimeOffset.UtcNow && hit.Task is Task<T> task && !task.IsFaulted && !task.IsCanceled) return task;

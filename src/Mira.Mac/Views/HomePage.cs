@@ -91,6 +91,11 @@ public sealed class HomePage : Page
         Showing += _ => UpdateClock();
         _scroll.ScrollChanged += (_, _) => { if (_heroRun.IsRunning != Runs) UpdateClock(); };
     }
+    // The window's activation is heard only while the page is in it: a page left behind by a change of account is not kept alive by it.
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); Shell.Activated += ActiveChanged; Shell.Deactivated += ActiveChanged; UpdateClock(); }
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); Shell.Activated -= ActiveChanged; Shell.Deactivated -= ActiveChanged; }
+    // Read once the window's own state has followed the event.
+    private void ActiveChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() => UpdateClock());
     /// <summary>
     /// The banner turns by itself: more than one title, « Animer l’accueil » on (Réglages → Apparence, as on Windows) and
     /// the Mac's « Réduire les animations » off.
@@ -104,8 +109,13 @@ public sealed class HomePage : Page
     public (int Bars, int Titles) HeroBars => (_dots.Children.Count, _heroItems.Count);
     /// <summary>For the self-check: the page scrolled to <paramref name="y"/>.</summary>
     public void ScrollForCheck(double y) => _scroll.Offset = new Vector(0, Math.Clamp(y, 0, Math.Max(0, _scroll.Extent.Height - _scroll.Viewport.Height)));
-    /// <summary>Turning now: Accueil shown, nobody reading or using the banner, the page not scrolled past it.</summary>
-    private bool Runs => Turns && IsShowing && _hero.IsVisible && !Held;
+    /// <summary>Turning now: Accueil shown, Mira the app in front (Windows' <c>IsActive</c>), nobody reading or using the banner, the page not scrolled past it.</summary>
+    private bool Runs => Turns && IsShowing && _hero.IsVisible && !Held && InFront;
+    /// <summary>
+    /// Mira's window in front (Windows' <c>IsActive</c>): behind another app, the bar's transition no longer draws frames
+    /// for nobody. Off macOS (the self-check under Xvfb, without a window manager) no window is ever active: taken as in front.
+    /// </summary>
+    private bool InFront => Shell.IsActive || !OperatingSystem.IsMacOS();
     private bool Held => _heroText.IsPointerOver || _heroSide.IsPointerOver || _dots.IsPointerOver || _scroll.Offset.Y > _hero.Bounds.Height * .65
         || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused && _hero.IsVisualAncestorOf(focused) && focused.Classes.Contains(":focus-visible");
     /// <summary>

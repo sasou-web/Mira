@@ -888,6 +888,14 @@ internal static class LibraryTests
             Assert(found is { Studio.Id: "st1" } titles && titles.Items.Select(x => x.Id).SequenceEqual(["f3"]), "The first studio with other titles, without the title and its saga's");
             Assert(requested.Count == 2 && asked.Contains("sortBy=ProductionYear,SortName&sortOrder=Descending") && asked.Contains("limit=21"), "Requests: " + string.Join(" ; ", requested));
             Assert(await client.StudioTitlesAsync(item, new HashSet<string> { "f2", "f3" }) is { Studio.Id: "st2" } && await client.StudioTitlesAsync(new MediaItem { Id = "x" }, new HashSet<string>()) is null, "The next studio, or none");
+            // Mira for Mac asks them beside the title's collection: asked at once, its titles left out once it is known.
+            requested.Clear();
+            var saga = new TaskCompletionSource<IReadOnlySet<string>>();
+            var later = client.StudioTitlesAsync(item, saga.Task);
+            await Task.Delay(50);
+            Assert(!later.IsCompleted && requested.Count == 2, "Asked before the collection is known: " + string.Join(" ; ", requested));
+            saga.SetResult(new HashSet<string> { "f2" });
+            Assert(await later is { Studio.Id: "st1" } kept && kept.Items.Select(x => x.Id).SequenceEqual(["f3"]), "The collection known later is left out all the same");
         });
         await Test("Actualiser : Jellyfin analyse les dossiers, avancement suivi jusqu’à la fin, refus d’un compte non administrateur", async () =>
         {

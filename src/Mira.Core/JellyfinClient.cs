@@ -244,13 +244,17 @@ public sealed partial class JellyfinClient : IDisposable
     /// « Du même studio »: the other titles of a title's studios (three at most, newest first), from the first studio
     /// that has some beside <paramref name="except"/>; null when none has.
     /// </summary>
-    public async Task<(StudioInfo Studio, List<MediaItem> Items)?> StudioTitlesAsync(MediaItem title, IReadOnlySet<string> except, CancellationToken ct = default)
+    public Task<(StudioInfo Studio, List<MediaItem> Items)?> StudioTitlesAsync(MediaItem title, IReadOnlySet<string> except, CancellationToken ct = default) =>
+        StudioTitlesAsync(title, Task.FromResult(except), ct);
+    /// <param name="except">The titles left out, known after the studio's are asked (a title page's collection, asked beside them: Mira for Mac).</param>
+    public async Task<(StudioInfo Studio, List<MediaItem> Items)?> StudioTitlesAsync(MediaItem title, Task<IReadOnlySet<string>> except, CancellationToken ct = default)
     {
         var studios = title.Studios.Where(x => x.Id is { Length: > 0 }).Take(3).ToList();
         var asked = studios.Select(x => BrowseAsync(ct: ct, filters: new CatalogQuery(Sort: "year", StudioId: x.Id), limit: 21)).ToList();
+        var left = await except;
         for (var i = 0; i < studios.Count; i++)
         {
-            var items = (await asked[i]).Items.Where(x => x.Id != title.Id && !except.Contains(x.Id)).Take(20).ToList();
+            var items = (await asked[i]).Items.Where(x => x.Id != title.Id && !left.Contains(x.Id)).Take(20).ToList();
             if (items.Count > 0) return (studios[i], items);
         }
         return null;
