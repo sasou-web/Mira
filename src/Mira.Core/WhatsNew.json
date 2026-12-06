@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.9.24", "date": "2026-12-06", "fix": true,
+    "summary": "« Synchroniser automatiquement » répond en une seconde environ.",
+    "en": { "summary": "“Sync automatically” answers in about a second." },
+    "changes": [
+      { "category": "Extension", "text": "Au lancement d’un titre sous-titré, l’extension prépare en fond le passage que « Synchroniser automatiquement » utilisera.", "en": { "category": "Extension", "text": "When a title with subtitles starts, the extension prepares in the background the stretch “Sync automatically” will use." } },
+      { "category": "Extension", "text": "Sur une piste de sous-titres de la vidéo, la lecture s’arrête bien à 8 minutes au début d’un épisode.", "en": { "category": "Extension", "text": "On a subtitle track inside the video, reading now really stops at 8 minutes near an episode’s start." } },
+      { "category": "Nouveautés", "text": "Une version de correctifs seuls n’ouvre plus « Nouveautés » toute seule après la mise à jour.", "en": { "category": "What’s new", "text": "A fixes-only version no longer opens “What’s new” by itself after updating." } }
+    ]
+  },
+  {
     "version": "0.9.23", "date": "2026-12-06",
     "summary": "« Synchroniser automatiquement » attend la réponse de ton Jellyfin.",
     "en": { "summary": "“Sync automatically” waits for your Jellyfin server’s answer." },
