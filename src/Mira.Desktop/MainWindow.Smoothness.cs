@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Mira.Core;
 using Mira.Desktop.Views;
 
 namespace Mira.Desktop;
@@ -86,13 +87,16 @@ public partial class MainWindow
     /// <summary>
     /// Each card keeps its picture within a window's height (and width) of the window, and lets it go beyond two, or on
     /// a page put away: a picture takes memory of the graphics card (0.9 MB for a poster at 175 %), and WPF keeps it once
-    /// made, even for a card scrolled far away.
+    /// made, even for a card scrolled far away. A poster of the grid also lets go of its decoded image beyond two windows
+    /// (<see cref="CardReach.Releases"/>): kept, a long scroll through a large library held every poster it went by
+    /// (0.7 MB each at 175 %), never given back. <see cref="LoadVisibleArtwork"/> asks for it again as it comes back
+    /// within a screen of the list; its BlurHash shows meanwhile, as before it first came. Never while a page comes in
+    /// (the timer waits for <see cref="MediaCard.QuietUntil"/>): an image let go draws the page's picture again.
     /// </summary>
     private void UpdateCardPictures()
     {
         if (WindowState == WindowState.Minimized || ActualWidth <= 0 || ActualHeight <= 0) return;
-        var near = new Rect(-ActualWidth, -ActualHeight, 3 * ActualWidth, 3 * ActualHeight);
-        var far = new Rect(-2 * ActualWidth, -2 * ActualHeight, 5 * ActualWidth, 5 * ActualHeight);
+        var (width, height) = (ActualWidth, ActualHeight);
         // The cards of a row or of the grid share their place in the window: found once for each.
         var places = new Dictionary<Visual, GeneralTransform?>();
         foreach (var card in MediaCard.Live)
@@ -107,10 +111,14 @@ public partial class MainWindow
             }
             if (place is null) continue;
             var bounds = place.TransformBounds(new Rect((Point)VisualTreeHelper.GetOffset(card), card.RenderSize));
-            if (bounds.IntersectsWith(near)) card.Pictured = true;
-            else if (!bounds.IntersectsWith(far)) card.Pictured = false;
+            var box = new CardReach.Box(bounds.X, bounds.Y, bounds.Width, bounds.Height);
+            if (CardReach.Pictured(box, width, height) is { } pictured) card.Pictured = pictured;
+            // Only the grid's posters: a row's cards are asked for once, with their row (AddCards), and would not come back.
+            if (card.ImageRequested && ReferenceEquals(parent, PosterCards) && CardReach.Releases(box, width, height) && card.Release()) { FrameEvents.Images++; ReleasedPosters++; }
         }
     }
+    /// <summary>Posters of the grid that let go of their image far from the screen, since Mira started (the smoothness check reads it).</summary>
+    internal static int ReleasedPosters;
 
     /// <summary>Another account: what was kept for the previous one's pages goes.</summary>
     private void ForgetKeptCards()

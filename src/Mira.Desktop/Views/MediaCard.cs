@@ -283,11 +283,21 @@ public sealed class MediaCard : Button
     /// </summary>
     internal void Shelve()
     {
-        _shelved++;
         if (HoverVisible) { HoverVisible = false; BeginAnimation(HoverAmountProperty, null); SetValue(HoverAmountProperty, 0d); }
-        if (!ImageRequested) return;
+        Release();
+    }
+    /// <summary>
+    /// Lets go of its decoded artwork (a poster of the grid two windows from the screen, <see cref="CardReach.Releases"/>,
+    /// or a card put away): its BlurHash shows under it again, and it is asked for again as it comes near the screen
+    /// (MainWindow.LoadVisibleArtwork). An image still on its way for it is not set. True when it held one.
+    /// </summary>
+    internal bool Release()
+    {
+        _shelved++;
+        if (!ImageRequested) return false;
         _image.BeginAnimation(OpacityProperty, null); _image.ClearValue(OpacityProperty); _image.Source = null;
         ImageRequested = false; ImageReady = Task.CompletedTask;
+        return true;
     }
     /// <summary>Decoded placeholders, kept by hash: the same poster comes back on every page, and each takes a few kilobytes.</summary>
     private static readonly Dictionary<string, BitmapSource> Blurs = [];
