@@ -143,6 +143,39 @@ public partial class MainWindow
                 note += $" ; affiches à l’écran : {shown}, sans leur image : {missing}";
                 if (missing > 0) throw new InvalidOperationException($"{missing} of the {shown} posters on screen came back without their image.");
             }, LibraryScroll);
+
+            // A series' page: its grid of episodes made once as it opens; drawn again with nothing changed (its episodes read
+            // again from Jellyfin, as after a playback), not a tile made and the grid left as it was; then another season.
+            await GoToPageAsync("Series"); await Task.Delay(800);
+            await Until("a series on Séries", () => PosterCards.Children.OfType<MediaCard>().Any(), 10);
+            var shows = PosterCards.Children.OfType<MediaCard>().Select(x => x.Item).ToList();
+            var series = shows.FirstOrDefault(x => x.ChildCount >= 2) ?? shows[0];
+            var (made, drawn) = (EpisodeTilesMade, EpisodeGridsDrawn);
+            await Measure("Fiche série : ouverture", async () =>
+            {
+                await ShowDetailsAsync(series);
+                await Until("the series' episodes", () => _episodesRead && _episodeGrid is { Children.Count: > 0 }, 15);
+                await Task.Delay(1200);
+                note = $" ; grille dessinée {EpisodeGridsDrawn - drawn} fois, {EpisodeTilesMade - made} tuiles faites pour {_episodeGrid?.Children.Count ?? 0}";
+            });
+            await Shot("fiche-serie");
+            step = "Fiche série : relue sans changement";
+            var (grid, tiles, kept) = (_episodeGrid, _episodeGrid?.Children.Cast<UIElement>().ToList() ?? [], EpisodeGridsKept);
+            made = EpisodeTilesMade;
+            await RefreshDetailAsync();
+            var same = ReferenceEquals(grid, _episodeGrid) && tiles.SequenceEqual(_episodeGrid?.Children.Cast<UIElement>() ?? []);
+            lines.Add($"Fiche série : relue sans changement : {EpisodeTilesMade - made} tuiles faites, grille {(same ? "gardée telle quelle" : "refaite")} ({EpisodeGridsKept - kept} dessins sans rien à changer)");
+            if (EpisodeTilesMade != made || !same || EpisodeGridsKept == kept)
+                throw new InvalidOperationException($"A series' page read again with nothing changed made {EpisodeTilesMade - made} tiles again, its grid {(same ? "kept" : "changed")}.");
+            var other = SeasonSelector.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag is EpisodePage { Absent: false } && !ReferenceEquals(x, SeasonSelector.SelectedItem));
+            await Measure("Fiche série : autre saison", async () =>
+            {
+                made = EpisodeTilesMade;
+                if (other is not null) SeasonSelector.SelectedItem = other;
+                await Task.Delay(900);
+                note = other is null ? " ; une seule saison" : $" ; {EpisodeTilesMade - made} tuiles faites pour {_episodeGrid?.Children.Count ?? 0}";
+            });
+            await CloseDetailsAsync();
         }
         catch (Exception ex)
         {

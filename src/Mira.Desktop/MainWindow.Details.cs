@@ -88,7 +88,7 @@ public partial class MainWindow
         RenderDetailText(item); EpisodesPanel.Children.Clear(); _seriesVirtuals = []; _shelfOpen.Clear(); _episodesRead = false;
         _seasonBusy = true; SeasonSelector.Items.Clear(); _seasonBusy = false;
         // The previous series' seasons go with it (its pills stayed under a film's buttons); this one's come with its episodes (FillSeasons).
-        _tiles.Clear(); FillSeasonPills([]);
+        _tiles.Clear(); ForgetEpisodeTiles(); FillSeasonPills([]);
         EpisodesHead.Visibility = EpisodeHeading.Visibility = item.Type == "Series" ? Visibility.Visible : Visibility.Collapsed;
         // Not the previous series' count and size while this one's episodes come (seen on the Dell, 2026-11-18).
         EpisodeHeading.Text = L("Épisodes", "Episodes");
@@ -755,26 +755,28 @@ public partial class MainWindow
     private void Season_Changed(object sender, SelectionChangedEventArgs e) { if (!_seasonBusy) { RenderEpisodes(); ShowOfflineButton(); Motion.Reveal(EpisodesPanel, Motion.Normal, 7); } }
     private void RenderEpisodes()
     {
-        EpisodesPanel.Children.Clear(); _episodeCopyLabels.Clear(); _tiles.Clear(); _episodeMeta.Clear(); _missingViews.RemoveAll(x => !x.Pill);
-        if (ExtrasShown) { UpdateSeasonPills(ExtrasPage); RenderExtras(); return; }
+        _episodeCopyLabels.Clear(); _tiles.Clear(); _episodeMeta.Clear(); _missingViews.RemoveAll(x => !x.Pill);
+        // The tiles drawn last, to keep those that would be drawn the same (EpisodeTiles.Key); the others go with this drawing.
+        // Another connection meanwhile: its pictures come from another cache, none kept.
+        var kept = ReferenceEquals(_episodeTileImages, _images) ? _episodeTilePool : []; _episodeTilePool = []; _episodeTileImages = _images;
+        if (ExtrasShown) { ForgetEpisodeTiles(); EpisodesPanel.Children.Clear(); UpdateSeasonPills(ExtrasPage); RenderExtras(); return; }
         var page = (SeasonSelector.SelectedItem as ComboBoxItem)?.Tag as EpisodePage;
         UpdateSeasonPills(page);
-        if (page is { Absent: true }) { RenderAbsentSeason(page); return; }
+        if (page is { Absent: true }) { ForgetEpisodeTiles(); EpisodesPanel.Children.Clear(); RenderAbsentSeason(page); return; }
         var episodes = page is null ? [] : EpisodePages.Episodes(_episodes, page);
         // The whole season's count, also on a slice of a long one, and the room it takes once known.
         EpisodeHeading.Text = EpisodeTiles.Heading(_episodes, page, _episodeSizes);
         ShowSeasonMark(page); ShowSeasonMore(page); _ = ShowSeasonSubtitlesAsync(page);
-        if (episodes.Count == 0) { EpisodesPanel.Children.Add(new TextBlock { Text = L("Aucun épisode disponible dans cette bibliothèque.", "No episodes available in this library."), Foreground = Palette.Get("Muted") }); return; }
+        if (episodes.Count == 0) { ForgetEpisodeTiles(); EpisodesPanel.Children.Clear(); EpisodesPanel.Children.Add(new TextBlock { Text = L("Aucun épisode disponible dans cette bibliothèque.", "No episodes available in this library."), Foreground = Palette.Get("Muted") }); return; }
         // The episode Lecture plays is in another season than the one shown (a long anime opened on its first): a click brings it.
-        if (_detailEpisode is null && _detailNext is { } next && EpisodePages.NextElsewhere(SeasonPages(), _episodes, page, next) is { } elsewhere)
-            EpisodesPanel.Children.Add(NextElsewhereButton(next, elsewhere));
+        var head = _detailEpisode is null && _detailNext is { } next && EpisodePages.NextElsewhere(SeasonPages(), _episodes, page, next) is { } elsewhere ? NextElsewhereButton(next, elsewhere) : null;
         // A grid of stills (EpisodeTiles); those the library lacks at their place (TheTVDB's, EpisodeShelf), hollow.
         var today = EpisodeCalendar.Today();
         var last = page!.Skip + page.Take >= _episodes.Count(x => EpisodePages.Season(x) == page.Season);
-        var grid = TileGrid();
+        var tiles = new List<FrameworkElement>();
         foreach (var line in EpisodeShelf.Lines(episodes, ShelfVirtuals, page.Season, page.Skip == 0, last, today, _settings.ShowMissingEpisodes))
-            AddTiles(grid, line, today);
-        EpisodesPanel.Children.Add(grid);
+            AddTiles(tiles, line, today, kept);
+        PlaceEpisodeGrid(head, tiles);
         LayoutTiles();
     }
     private List<EpisodePage> SeasonPages() => SeasonSelector.Items.OfType<ComboBoxItem>().Select(x => x.Tag).OfType<EpisodePage>().ToList();
@@ -841,9 +843,20 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); if (_detail?.Id == series.Id) await RefreshDetailAsync(); }
         finally { _seasonMarkBusy = false; }
     }
-    private ContextMenu EpisodeMenu(MediaItem episode)
+    /// <summary>
+    /// A tile's right-click menu, made when it opens from the tile's episode then (as the posters', CardMenu): a grid of
+    /// tiles no longer makes a whole menu for each of them.
+    /// </summary>
+    private ContextMenu EpisodeMenu(Button tile)
     {
         var menu = new ContextMenu();
+        menu.Opened += (_, _) => { if (tile.Tag is MediaItem episode) FillEpisodeMenu(menu, episode); };
+        menu.Items.Add(new MenuItem { Header = "…" }); // replaced when opened
+        return menu;
+    }
+    private void FillEpisodeMenu(ContextMenu menu, MediaItem episode)
+    {
+        menu.Items.Clear();
         var resume = episode.Resumable && _settings.RememberPosition;
         menu.Items.Add(MenuAction(resume ? L("Reprendre", "Resume") : L("Regarder", "Watch"), "play", async () => await PlayAsync(episode, chosen: true)));
         if (resume) menu.Items.Add(MenuAction(L("Lire depuis le début", "Play from the beginning"), "refresh", async () => await PlayAsync(episode, fromStart: true, chosen: true)));
@@ -854,10 +867,9 @@ public partial class MainWindow
         {
             var line = new Separator();
             menu.Items.Add(line); menu.Items.Add(upgrade);
-            menu.Opened += (_, _) => line.Visibility = upgrade.Visibility = MayDownload ? Visibility.Visible : Visibility.Collapsed;
+            line.Visibility = upgrade.Visibility = MayDownload ? Visibility.Visible : Visibility.Collapsed;
         }
         AddEpisodeFileActions(menu, episode);
-        return menu;
     }
     private async Task LoadEpisodeImageAsync(Image image, MediaItem item, double width = ImageCache.EpisodeWidth)
     {
