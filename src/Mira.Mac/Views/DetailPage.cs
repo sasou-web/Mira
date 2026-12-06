@@ -97,6 +97,8 @@ public sealed partial class DetailPage : Page
     /// <summary>For the self-check: where the white pill of the seasons goes, and where it stands now.</summary>
     public (double Target, double At) SeasonPillForCheck => (_pills.PillTarget, _pills.PillAt);
     public int TilesShown => _tiles.Count;
+    /// <summary>For the self-check: the first episode tile and the cast's row, the same controls while nothing changed.</summary>
+    public (Control? Tile, Control? Cast) DrawnForCheck => (_tiles.Count > 0 ? _tiles[0].Tile : null, _cast);
     /// <summary>The episodes' heading scrolled into view, with <paramref name="below"/> points under it (a gallery shows the grid too).</summary>
     public void ShowEpisodesForCheck(double below = 0) => Avalonia.Threading.Dispatcher.UIThread.Post(() => _episodeHeading.BringIntoView(new Rect(0, 0, _episodeHeading.Bounds.Width, _episodeHeading.Bounds.Height + below)), Avalonia.Threading.DispatcherPriority.Background);
     public IEnumerable<string> SeasonLabels => _seasons.Items.OfType<ComboBoxItem>().Select(x => x.Content as string ?? "");
@@ -169,17 +171,34 @@ public sealed partial class DetailPage : Page
         // As on Windows, the keyboard on Lecture: Return plays, Tab goes on from it (M9); its ring only after keys.
         Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (IsShowing && Shell.Current == this && Shell.Player is not { IsMini: false } && !IsKeyboardFocusWithin && _play is { IsEffectivelyVisible: true } play) play.Focus(Shell.KeysLast ? Avalonia.Input.NavigationMethod.Tab : Avalonia.Input.NavigationMethod.Unspecified); }, Avalonia.Threading.DispatcherPriority.Loaded);
         // A series: « Chargement des épisodes… » under its picture until Jellyfin gives them, as on Windows (M4).
-        if (_item.Type == "Series") _body.Children.Add(EpisodeSection());
+        if (_item.Type == "Series") _body.Children.Add(_episodeBlock = EpisodeSection());
         await RefreshAsync();
     }
+    /// <summary>
+    /// The title read again (its page opened or come back to, Favori, the player closed, every 45 s). Asked together, as on
+    /// Windows (MainWindow.Details.cs): its details, a series' episodes and next one, TheTVDB's episodes, then its rows as
+    /// soon as its details are in (2026-12-06: one after the other, a series' page waited for the sum of them). Episodes in
+    /// before the details are drawn at once; each part of the page is drawn again only when what it shows changed
+    /// (<see cref="RenderBody"/>).
+    /// </summary>
     public override async Task RefreshAsync()
     {
         if (Shell.Session is not { } session) return;
         session.Forget();
         var started = DateTimeOffset.UtcNow;
+        var series = _item.Type == "Series";
+        var reading = session.ItemAsync(_item.Id);
+        var episodes = series ? ReadEpisodesAsync(session, _item.Id) : null;
+        if (series) _ = LoadCalendarAsync(session);
+        var applied = false;
+        if (episodes is not null && await Task.WhenAny(reading, episodes) == episodes && !reading.IsCompleted)
+        {
+            applied = true;
+            if (ApplyEpisodes(episodes.Result)) { FillSeasons(); RenderEpisodes(); }
+        }
         MediaItem full;
-        try { full = await session.ItemAsync(_item.Id); }
-        catch (Exception ex) when (Errors.Expected(ex) && _item.Type == "Series" && !_episodesRead)
+        try { full = await reading; }
+        catch (Exception ex) when (Errors.Expected(ex) && series && !_episodesRead)
         {
             // Never read: « Réessayer » in place of the episodes, the window saying why (offline, refused…).
             _episodesError = ex; RenderEpisodes();
@@ -198,31 +217,58 @@ public sealed partial class DetailPage : Page
         }
         // Its details name a logo the card did not.
         else if (_logo is null && !_logoPending && _item.ImageTags.ContainsKey("Logo")) _ = LoadLogoAsync(session);
-        if (_item.Type == "Series")
-        {
-            try
-            {
-                var episodes = await session.EpisodesAsync(_item.Id);
-                var next = await session.NextEpisodeAsync(_item.Id);
-                await Task.Run(() => Errors.TryCache(() => session.Store.ApplyLocalProgress(episodes.Items)));
-                _allEpisodes = episodes.Items; _next = next; _episodesRead = true; _episodesError = null;
-                if (_next is not null) _next = _allEpisodes.FirstOrDefault(x => x.Id == _next.Id) ?? _next;
-            }
-            // Jellyfin refused them, or did not answer: as on Windows, why and « Réessayer » in their place, the rest of the
-            // page complete (M4: an empty page under the picture). Read before: the page keeps them as they were.
-            catch (Exception ex) when (Errors.Expected(ex))
-            {
-                if (!_episodesRead) _episodesError = ex;
-                Shell.Unreached(ex);
-            }
-        }
+        // Its rows (collection, studio, bonus, similar) asked now, beside a series' episodes still coming.
+        _ = LoadSimilarAsync(session);
+        if (episodes is not null && !applied) ApplyEpisodes(await episodes);
         RenderTop(); RenderBody(session);
         _ = LoadSizeAsync(session);
-        _ = LoadSimilarAsync(session);
-        if (_item.Type == "Series") { _ = LoadFollowAsync(session); _ = LoadCalendarAsync(session); _ = LoadMissingAsync(session); }
+        if (series) { _ = LoadFollowAsync(session); _ = LoadMissingAsync(session); }
         if (!_admin) _ = CheckAdministratorAsync(session);
         if (_item.Type == "Series" && SeriesTarget is { } target && _targetFile?.Id != target.Id) await LoadTargetFileAsync(session, target);
     }
+    /// <summary>A series' episodes and next one as Jellyfin gave them (with this Mac's progress), or why it did not.</summary>
+    private sealed record EpisodesRead(List<MediaItem> Episodes, MediaItem? Next, Exception? Error, string Said);
+    /// <summary>The episodes and the next one, asked together; never fails (<see cref="EpisodesRead.Error"/> says why).</summary>
+    private static async Task<EpisodesRead> ReadEpisodesAsync(Session session, string id)
+    {
+        var next = session.NextEpisodeAsync(id);
+        try
+        {
+            var episodes = await session.EpisodesAsync(id);
+            // What the episodes show, worded off the interface's thread: the page compares it with what it drew (RenderBody).
+            var said = await Task.Run(() => { Errors.TryCache(() => session.Store.ApplyLocalProgress(episodes.Items)); return Said(episodes.Items); });
+            return new(episodes.Items, await next, null, said);
+        }
+        catch (Exception ex) when (Errors.Expected(ex)) { await next; return new([], null, ex, ""); }
+    }
+    /// <summary>
+    /// The episodes read put on the page (not drawn). Jellyfin refused them, or did not answer: as on Windows, why and
+    /// « Réessayer » in their place, the rest of the page complete (M4: an empty page under the picture). Read before:
+    /// the page keeps them as they were. True when they were taken.
+    /// </summary>
+    private bool ApplyEpisodes(EpisodesRead read)
+    {
+        if (read.Error is { } ex)
+        {
+            if (!_episodesRead) _episodesError = ex;
+            Shell.Unreached(ex);
+            return false;
+        }
+        _allEpisodes = read.Episodes; _next = read.Next; _episodesRead = true; _episodesError = null; _episodesSaid = read.Said;
+        if (_next is not null) _next = _allEpisodes.FirstOrDefault(x => x.Id == _next.Id) ?? _next;
+        return true;
+    }
+    /// <summary>The episodes as Jellyfin gave them, everything a tile shows included, in a few bytes: their JSON's hash.</summary>
+    private static string Said(List<MediaItem> items) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(items)));
+    /// <summary>The episodes read (<see cref="Said"/>), and what the section showed when last drawn (<see cref="EpisodesSignature"/>).</summary>
+    private string _episodesSaid = "", _episodesDrawn = "";
+    /// <summary>
+    /// Everything the episodes' section shows, but what changes it from elsewhere (a season chosen, a copy kept on this Mac,
+    /// the bonus opened, the sizes): those draw it themselves.
+    /// </summary>
+    private string EpisodesSignature() => string.Join('|', _episodesRead, _episodesError?.Message, _episodesSaid, _next?.Id, VirtualsSaid(_virtuals), string.Join(',', _seriesExtras.Select(x => x.Id)),
+        Shell.Settings.ShowMissingEpisodes, Shell.Settings.HideSpoilers, EpisodeCalendar.Today(), _missingOffered);
+    private static string VirtualsSaid(List<MediaItem> episodes) => string.Join('\n', episodes.Select(x => $"{x.Id}|{x.ParentIndexNumber}|{x.IndexNumber}|{x.IndexNumberEnd}|{x.PremiereDate:O}|{x.Name}"));
     private static string FavoriteLabel(bool on) => on ? L("Favori", "Favorite") : L("Ajouter aux favoris", "Add to favorites");
     private static string FavoriteTip(bool on) => on ? L("Dans tes favoris. Clique pour le retirer", "In your favorites. Click to remove it") : FavoriteLabel(false);
     private string WatchedLabel(bool on) => on ? _item.Type == "Series" ? L("Vue", "Watched") : L("Vu", "Watched")
@@ -878,17 +924,40 @@ public sealed partial class DetailPage : Page
     /// <summary>The cast's row after the episodes and the facts, null without a cast.</summary>
     private CardRow? _cast;
     private int _castCount;
+    /// <summary>The episodes' section, made once with the page; the facts; and what the facts and the cast were drawn from.</summary>
+    private Control? _episodeBlock, _facts;
+    private string? _factsShown, _castShown;
+    /// <summary>
+    /// A series' episodes first, right under its buttons; then the facts, two by two, and the cast in one row of smaller
+    /// photos, as on Windows (under the buttons, the cast stood in the way of the episodes). Each drawn again only when what
+    /// it shows changed (2026-12-06: a page read again, back on a title, Favori, the player closed, every 45 s, made all
+    /// three again, the cast's photos and the season's tiles included), and kept in its place. The rows after them (saga,
+    /// studio, bonus, similar) stay as they were until LoadSimilarAsync brings others: taken away meanwhile, the page lost
+    /// its height and its scroll went up with it (M1, M2).
+    /// </summary>
     private void RenderBody(Session session)
     {
-        foreach (var drawn in _body.Children.Where(x => !_rows.Contains(x)).ToList()) _body.Children.Remove(drawn);
-        var at = 0;
-        void Add(Control control) => _body.Children.Insert(at++, control);
-        // Episodes, facts and cast drawn again; the rows after them (saga, studio, bonus, similar) stay as they were until
-        // LoadSimilarAsync brings others: taken away meanwhile, the page lost its height and its scroll went up with it
-        // (M1, M2: back on a title, a click on Favori, the player closed, the refresh every 45 s).
-        // A series' episodes first, right under its buttons; then the facts, two by two, and the cast in one row of
-        // smaller photos, as on Windows (under the buttons, the cast stood in the way of the episodes).
-        if (_item.Type == "Series") Add(EpisodeSection());
+        var parts = new List<Control>();
+        if (_item.Type == "Series")
+        {
+            if (_episodeBlock is null) _episodeBlock = EpisodeSection();
+            else if (EpisodesSignature() != _episodesDrawn) { FillSeasons(); RenderEpisodes(); }
+            parts.Add(_episodeBlock);
+        }
+        var facts = string.Join('\n', _item.Type, string.Join('|', _item.Genres), string.Join('|', _item.DirectorPeople.Select(x => x.Id + ":" + x.Name)), string.Join('|', _item.Studios.Select(x => x.Id + ":" + x.Name)));
+        if (facts != _factsShown) { _factsShown = facts; _facts = Facts(); }
+        if (_facts is not null) parts.Add(_facts);
+        var cast = string.Join('\n', _item.CastPeople.Select(x => $"{x.Id}|{x.Name}|{x.Role}|{x.PrimaryImageTag}"));
+        if (cast != _castShown) { _castShown = cast; _cast = Cast(session); }
+        if (_cast is not null) parts.Add(_cast);
+        foreach (var gone in _body.Children.Where(x => !_rows.Contains(x) && !parts.Contains(x)).ToList()) _body.Children.Remove(gone);
+        // Moved only when out of place: a control taken out and put back is styled again by Avalonia, as a new one is made.
+        for (var i = 0; i < parts.Count; i++)
+            if (_body.Children.IndexOf(parts[i]) != i) { _body.Children.Remove(parts[i]); _body.Children.Insert(i, parts[i]); }
+    }
+    /// <summary>Genres, direction and studios, each one leading to its titles; null when the title names none.</summary>
+    private Control? Facts()
+    {
         var left = new StackPanel { Spacing = 10, Margin = new Thickness(0, 0, 40, 0) };
         var right = new StackPanel { Spacing = 10 }; Grid.SetColumn(right, 1);
         // Each genre: Films or Séries (as the title is) filtered on it, as in Mira web.
@@ -899,29 +968,28 @@ public sealed partial class DetailPage : Page
         var studios = _item.Studios.Where(x => x.Name.Trim().Length > 0).Take(3).ToList();
         if (studios.Count > 0) right.Children.Add(Fact("STUDIO", Links(studios.Select(studio => (studio.Name, L($"Les titres de {studio.Name} dans ta bibliothèque", $"Titles from {studio.Name} in your library"),
             studio.Id is { Length: > 0 } ? () => Shell.OpenStudio(studio) : (Action?)null)))));
-        if (left.Children.Count + right.Children.Count > 0)
+        if (left.Children.Count + right.Children.Count == 0) return null;
+        var facts = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+        facts.Children.Add(left); facts.Children.Add(right);
+        return facts;
+    }
+    /// <summary>The cast with their photos, each one leading to their titles; null without a cast.</summary>
+    private CardRow? Cast(Session session)
+    {
+        _castCount = 0;
+        if (_item.CastPeople.Length == 0) return null;
+        var cards = new List<Control>();
+        foreach (var person in _item.CastPeople)
         {
-            var facts = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
-            facts.Children.Add(left); facts.Children.Add(right);
-            Add(facts);
+            var photo = person.PrimaryImageTag is { } tag ? new Dictionary<string, string> { ["Primary"] = tag } : [];
+            var known = person.Id is { Length: > 0 };
+            var card = Cards.Person(new MediaItem { Id = person.Id ?? "", Name = person.Name, Type = "Person", ImageTags = photo }, known ? session.Images : null, _ => Shell.OpenPerson(person, false), person.Role, 72);
+            if (known) ToolTip.SetTip(card, L($"Les titres avec {person.Name} dans ta bibliothèque", $"Titles with {person.Name} in your library"));
+            else { card.IsHitTestVisible = false; card.Focusable = false; }
+            cards.Add(card);
         }
-        _cast = null; _castCount = 0;
-        if (_item.CastPeople.Length > 0)
-        {
-            var cards = new List<Control>();
-            foreach (var person in _item.CastPeople)
-            {
-                var photo = person.PrimaryImageTag is { } tag ? new Dictionary<string, string> { ["Primary"] = tag } : [];
-                var known = person.Id is { Length: > 0 };
-                var card = Cards.Person(new MediaItem { Id = person.Id ?? "", Name = person.Name, Type = "Person", ImageTags = photo }, known ? session.Images : null, _ => Shell.OpenPerson(person, false), person.Role, 72);
-                if (known) ToolTip.SetTip(card, L($"Les titres avec {person.Name} dans ta bibliothèque", $"Titles with {person.Name} in your library"));
-                else { card.IsHitTestVisible = false; card.Focusable = false; }
-                cards.Add(card);
-            }
-            _castCount = cards.Count;
-            _cast = new CardRow(L("Distribution", "Cast"), cards, sidePadding: 0, people: true);
-            Add(_cast);
-        }
+        _castCount = cards.Count;
+        return new CardRow(L("Distribution", "Cast"), cards, sidePadding: 0, people: true);
     }
     /// <summary>The rows under the cast (saga, studio, bonus, similar), and what they showed, to keep them when nothing changed.</summary>
     private readonly List<Control> _rows = [];
@@ -1007,6 +1075,7 @@ public sealed partial class DetailPage : Page
         _episodes.Children.Clear(); _tiles.Clear(); _tileGrid = null; _episodeMeta.Clear();
         _missingViews.RemoveAll(x => !x.Pill);
         if (Shell.Session is not { } session) return;
+        _episodesDrawn = EpisodesSignature();
         if (!_episodesRead) { DrawEpisodesComing(); return; }
         if (ExtrasShown) { UpdatePills(ExtrasPage); DrawExtras(session); return; }
         var page = (_seasons.SelectedItem as ComboBoxItem)?.Tag as EpisodePage;
@@ -1076,10 +1145,11 @@ public sealed partial class DetailPage : Page
     private async Task LoadCalendarAsync(Session session)
     {
         List<MediaItem> found;
-        try { found = (await session.Client.VirtualEpisodesAsync(session.Lifetime)).Where(x => x.SeriesId == _item.Id).ToList(); }
+        try { found = (await session.VirtualEpisodesAsync()).Where(x => x.SeriesId == _item.Id).ToList(); }
         // Optional, as the similar titles: the episodes say it when Jellyfin is out of reach.
         catch (Exception ex) when (Errors.Expected(ex)) { found = []; }
-        if (found.Count == 0 && _virtuals.Count == 0) return;
+        // The same as those drawn (kept a minute by the session, or unchanged on Jellyfin): the episodes stay as they are.
+        if (VirtualsSaid(found) == VirtualsSaid(_virtuals)) return;
         _virtuals = found;
         FillSeasons(); RenderEpisodes();
     }
@@ -1374,21 +1444,26 @@ public sealed partial class DetailPage : Page
     /// <summary>The collection's row, then the similar titles: a title of the collection is not shown again among them.</summary>
     private async Task LoadSimilarAsync(Session session)
     {
-        var saga = await CollectionRowAsync(session);
+        // The four asked together, as on Windows (2026-12-06: one after the other): the collection's titles are left out
+        // of the studio's and the similar ones once it is known.
+        var item = _item;
+        var sagaAsked = CollectionRowAsync(session);
         // Bonus videos (making-of, deleted scenes, textless credits): played from their card (a film's row, a series' pill), they have no page.
-        var extras = new List<MediaItem>();
-        if (_item.SpecialFeatureCount is > 0)
-        {
-            try { extras = await session.Client.ExtrasAsync(_item.Id); }
-            catch (Exception ex) when (Errors.Expected(ex)) { }
-        }
+        var extrasAsked = item.SpecialFeatureCount is > 0 ? Optional(() => session.Client.ExtrasAsync(item.Id)) : Task.FromResult<List<MediaItem>?>(null);
         // « Du même studio »: its studio's other titles, but those of its saga.
-        (StudioInfo Studio, List<MediaItem> Items)? studio = null;
-        try { studio = await session.Client.StudioTitlesAsync(_item, saga?.Items.Select(x => x.Id).ToHashSet() ?? []); }
-        catch (Exception ex) when (Errors.Expected(ex)) { }
-        var similar = new List<MediaItem>();
-        try { similar = (await session.SimilarAsync(_item.Id)).Items.Where(x => x.Id != _item.Id && saga?.Items.Any(s => s.Id == x.Id) != true).ToList(); }
-        catch (Exception ex) when (Errors.Expected(ex)) { }
+        var studioAsked = Optional(() => session.Client.StudioTitlesAsync(item, SagaTitlesAsync(sagaAsked)));
+        var similarAsked = Optional(() => session.SimilarAsync(item.Id));
+        var saga = await sagaAsked;
+        var extras = await extrasAsked ?? [];
+        var studio = await studioAsked;
+        var similar = (await similarAsked)?.Items.Where(x => x.Id != item.Id && saga?.Items.Any(s => s.Id == x.Id) != true).ToList() ?? [];
+        static async Task<IReadOnlySet<string>> SagaTitlesAsync(Task<CollectionRow?> saga) => (await saga)?.Items.Select(x => x.Id).ToHashSet() ?? [];
+        // Only parts of the page: without them, the rest is complete.
+        static async Task<T?> Optional<T>(Func<Task<T>> ask)
+        {
+            try { return await ask(); }
+            catch (Exception ex) when (Errors.Expected(ex)) { return default; }
+        }
         // A series' bonus: the pill « Extras » after its seasons (DetailPage.SeriesExtras.cs), no row of cards.
         if (_item.Type == "Series") { if (extras.Count > 0 || _seriesExtras.Count > 0) ShowSeriesExtras(extras); extras = []; }
         if (saga is null && studio is null && extras.Count == 0 && similar.Count == 0) return;

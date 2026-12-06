@@ -238,6 +238,7 @@ public sealed class MockJellyfin : HttpMessageHandler
         if (path.Contains("/Images/")) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(await ImageAsync(path)) };
         if (path == "UserItems/Resume") { await Task.Delay(SlowResume, cancellationToken); return Items(_movies.Where(x => Id(x) == "movie-1")); }
         if (path == "Shows/NextUp") return Items(query["seriesId"] is { } series ? _episodes.GetValueOrDefault(series)?.Take(1) ?? [] : _episodes["series-1"].Take(1));
+        if (path is "Items/Filters2" or "Years") await Task.Delay(SlowChoices, cancellationToken);
         if (path == "Items/Filters2") return Json(new { Genres = new[] { new { Name = "Aventure" }, new { Name = "Animation" }, new { Name = "Comédie" } } });
         if (path == "UserViews") return Items(new object[] { new { Id = "view-movies", Name = "Films", CollectionType = "movies" }, new { Id = "view-series", Name = "Séries", CollectionType = "tvshows" } });
         if (path == "Years") return Items(new object[] { new { Id = "y1", Name = "2025" }, new { Id = "y2", Name = "2024" } });
@@ -295,6 +296,7 @@ public sealed class MockJellyfin : HttpMessageHandler
             // aired, and has the next ones coming; it has no season 2, aired, nor its season 3, coming.
             if (query["locationTypes"] == "Virtual")
             {
+                Interlocked.Increment(ref _virtualAsked);
                 var today = DateTime.UtcNow.Date;
                 object Virtual(int season, int number, int days) => new { Id = $"series-2-v{season}-{number}", Name = "", Type = "Episode", LocationType = "Virtual", SeriesId = "series-2", SeriesName = "Longue série", ParentIndexNumber = season, IndexNumber = number, PremiereDate = today.AddDays(days).ToString("yyyy-MM-ddT00:00:00.0000000Z", System.Globalization.CultureInfo.InvariantCulture) };
                 return Items([Virtual(1, 131, -9), Virtual(1, 132, -2), Virtual(1, 133, 3), Virtual(1, 134, 10), Virtual(1, 135, 17), Virtual(2, 1, -30), Virtual(2, 2, -23), Virtual(2, 3, -16), Virtual(3, 1, 5)]);
@@ -369,6 +371,11 @@ public sealed class MockJellyfin : HttpMessageHandler
     private static bool Short(string id) => id.StartsWith("series") || id.StartsWith("trailer") || id.StartsWith("parts");
     /// <summary>The time the library's lists and pictures take: the cards' shapes and soft placeholders while they come.</summary>
     public TimeSpan Slow { get; set; }
+    /// <summary>The time the genres and years take: the grid of Films comes without waiting for them.</summary>
+    public TimeSpan SlowChoices { get; set; }
+    /// <summary>The times TheTVDB's episodes (the virtual ones) were asked for: kept a minute by the session.</summary>
+    public int VirtualAsked => Volatile.Read(ref _virtualAsked);
+    private int _virtualAsked;
     /// <summary>The time the similar titles take: the rows under a title's page while the page is read again.</summary>
     public TimeSpan SlowSimilar { get; set; }
     /// <summary>A series' episodes refused (500) while true: « Réessayer » in their place.</summary>

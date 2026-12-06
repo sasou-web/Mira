@@ -384,7 +384,7 @@ public static class SelfCheck
 
             // —— Films, search ——
             // As on Windows, while Jellyfin answers: the cards' shapes, then Jellyfin's soft placeholder until each poster.
-            if (mock is not null) mock.Slow = TimeSpan.FromSeconds(2.5);
+            if (mock is not null) { mock.Slow = TimeSpan.FromSeconds(2.5); mock.SlowChoices = TimeSpan.FromSeconds(6); }
             window.Go("Movie");
             if (mock is not null)
             {
@@ -392,6 +392,10 @@ public static class SelfCheck
                 var shapes = (window.Current as BrowsePage)?.SkeletonCards ?? 0;
                 await Task.Delay(400); Capture(window, output, "03-films-loading");
                 Check(shaped, "films : la forme des cartes pendant le chargement, comme sous Windows", $"{shapes} cartes");
+                // Asked together: the titles never wait for the genres and years (slower here), as on Windows.
+                Check(await Until(() => window.Current is BrowsePage { Items.Count: > 0, ChoicesPending: true }, 5), "films : la grille sans attendre les genres et les années",
+                    window.Current is BrowsePage { } asked ? $"{asked.Items.Count} films, filtres en route {asked.ChoicesPending}" : "");
+                mock.SlowChoices = default;
                 var blurred = await Until(() => window.Current is BrowsePage { Items.Count: > 0, SkeletonCards: 0 } page && Cards.Blurred(page) > 0, 10);
                 await Task.Delay(300); Capture(window, output, "03-films-blur");
                 Check(blurred, "films : l’aperçu flou de Jellyfin avant chaque affiche", $"{(window.Current is BrowsePage page ? Cards.Blurred(page) : 0)} aperçus");
@@ -743,8 +747,14 @@ public static class SelfCheck
             // Refreshed as after the player or a title marked watched: the episodes stay, and the page with them scrolls.
             if (window.Current is DetailPage seriesPage)
             {
+                var drawn = seriesPage.DrawnForCheck; var virtualAsked = mock?.VirtualAsked ?? 0;
                 await seriesPage.RefreshAsync(); await seriesPage.RefreshAsync();
                 Check(seriesPage.EpisodesShown, "fiche d’une série : épisodes gardés après une actualisation");
+                // Nothing changed on Jellyfin: the same tiles and cast (not made again), TheTVDB's episodes asked once a minute at most.
+                var askedAgain = (mock?.VirtualAsked ?? 0) - virtualAsked; var redrawn = seriesPage.DrawnForCheck;
+                Check(drawn.Tile is not null && ReferenceEquals(drawn.Tile, redrawn.Tile) && ReferenceEquals(drawn.Cast, redrawn.Cast) && askedAgain <= 1,
+                    "fiche d’une série : deux actualisations sans changement ne refont ni les tuiles ni la distribution",
+                    $"tuile gardée {ReferenceEquals(drawn.Tile, redrawn.Tile)}, distribution gardée {ReferenceEquals(drawn.Cast, redrawn.Cast)}, épisodes à venir demandés {askedAgain} fois");
             }
             // Two fingers to the right: the page follows them, the one before (the series grid) under it; let go short of
             // the way, it comes back; past it, the page before; to the left: this page again.
@@ -1446,12 +1456,16 @@ public static class SelfCheck
                         player.TracksButton.Flyout.Hide();
                     }
                     else Check(false, "lecteur : « Chercher des sous-titres… » proposé");
+                    // The page under the player over the whole window sleeps (not drawn, its timers held), as on Windows.
+                    var asleep = window.UnderPlayer && window.Current is { IsShowing: false };
                     // The mini-player, as on Windows: Échap shrinks it to a corner, the rail works around it, I brings it back.
                     Key(window, Avalonia.Input.Key.Escape);
                     window.Go("Movie");
                     await Task.Delay(1200);
                     ScreenColour(Path.Combine(output, "08d-mini-player.png"));
                     Check(player.IsMini && window.Player == player && player.Bounds.Width < 400 && window.Current is BrowsePage, "mini-lecteur : la bibliothèque autour", $"{player.Bounds.Width:0} × {player.Bounds.Height:0}, page {window.Current?.GetType().Name}");
+                    Check(asleep && !window.UnderPlayer && window.Current is { IsShowing: true }, "lecteur sur toute la fenêtre : la page dessous dort, le mini-lecteur la réveille",
+                        $"endormie {asleep}, réveillée {window.Current?.IsShowing}");
                     // Left alone, it tucks itself away against the right edge, a sliver showing; the pointer on it brings it out.
                     var pointerOn = false; player.DockForCheck(() => pointerOn);
                     double Shown() => (player.Parent as Visual)?.Bounds.Width - player.TranslatePoint(new Point(0, 0), (Visual)player.Parent!)?.X ?? 0;

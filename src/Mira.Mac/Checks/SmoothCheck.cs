@@ -85,6 +85,14 @@ public static class SmoothCheck
             await Until("films on Films", () => window.Current is BrowsePage { Items.Count: > 0 } && Cards() > 10, 20);
             await Measure("Films : trackpad rapide vers le bas", () => Swipe(8, down: true));
             await Measure("Films : trackpad vers le haut", () => Swipe(3, down: false));
+            // The pages that came while the list moved were added over frames (BrowsePage.Grow): every title once, each with its card.
+            if (window.Current is BrowsePage films)
+            {
+                await Until("the last page of Films added", () => !films.Growing, 5);
+                lines.Add($"Films : {films.Items.Count} titres, {films.GridCards} cartes, dernière page ajoutée en {films.GrowthFrames} images");
+                if (films.GridCards != films.Items.Count || films.Items.DistinctBy(x => x.Id).Count() != films.Items.Count)
+                    throw new InvalidOperationException($"Films: {films.Items.Count} titles but {films.GridCards} cards in the grid.");
+            }
             await Measure("Séries : ouverture (1re fois)", async () => { await Click(() => window.Go("Series")); await Task.Delay(1200); });
             await Measure("Séries : trackpad vers le bas", () => Swipe(4, down: true));
             await Measure("Films : ouverture (2e fois)", async () => { await Click(() => window.Go("Movie")); await Task.Delay(1000); });

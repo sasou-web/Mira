@@ -55,10 +55,11 @@ public abstract class Page : UserControl
     /// <summary>
     /// A page in a window that cannot be seen (closed into the Dock, minimized) does not show either: its timers stop
     /// asking Jellyfin for what nobody looks at, and start again when the window comes back (<see cref="MainWindow.Away"/>).
+    /// Nor does a page under the player over the whole window (<see cref="MainWindow.CoverPages"/>).
     /// </summary>
     private void UpdateShowing(bool attached)
     {
-        var showing = attached && IsVisible && !Shell.Away;
+        var showing = attached && IsVisible && !Shell.Away && !Shell.UnderPlayer;
         if (showing == IsShowing) return;
         IsShowing = showing; Showing?.Invoke(showing);
     }
@@ -127,7 +128,29 @@ public sealed partial class MainWindow : Window
     private readonly Button _accountRail = new() { Padding = new Thickness(0) };
     private readonly TextBlock _groupCount = new() { FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.Field, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private Action? _toastClick;
-    public PlayerPage? Player { get; private set; }
+    public PlayerPage? Player { get => _player; private set { _player = value; CoverPages(); } }
+    private PlayerPage? _player;
+    /// <summary>The player over the whole window: the pages under it are put away (<see cref="CoverPages"/>).</summary>
+    internal bool UnderPlayer { get; private set; }
+    /// <summary>The pages coming back from under the player: a page that shows again does not take the keyboard for it.</summary>
+    internal bool Uncovering { get; private set; }
+    /// <summary>
+    /// The player over the whole window, or no longer (opened, shrunk, expanded, in picture-in-picture, closed): the pages
+    /// under it count as put away (<see cref="Page.IsShowing"/>: the banner, the skeletons, what loads as it scrolls into
+    /// view and the timers of the pages wait), and are not drawn at all (2026-12-06: Avalonia drew the whole page under each
+    /// frame of the film, the banner turning and fetching its pictures). Shown again in the same frame as the mini-player
+    /// or the player's leaving; Réglages makes the player mini before it opens.
+    /// </summary>
+    internal void CoverPages()
+    {
+        var covered = Watching;
+        if (covered == UnderPlayer) return;
+        UnderPlayer = covered;
+        _host.IsVisible = !covered;
+        Uncovering = !covered;
+        try { foreach (var page in _host.GetVisualDescendants().OfType<Page>().ToList()) page.Recheck(); }
+        finally { Uncovering = false; }
+    }
     /// <summary>The player over the whole window; the mini-player leaves the library usable.</summary>
     public bool Watching => Player is { IsMini: false };
     /// <summary>« Regarder ensemble »: the group this Mac is in, whatever plays.</summary>
@@ -479,16 +502,22 @@ public sealed partial class MainWindow : Window
         JellyfinClient.DeviceName = "Mac";
         // Another server, or the same from elsewhere: its connection is measured again.
         Speed.Forget();
-        try { Session = new Session(connection, Profile, handler); }
+        var turn = ++_sessionTurn;
+        Session made;
+        try { made = await OpenSessionAsync(connection, handler); }
         // Even a new cache cannot be written (full disk, folder without rights): no library without it. A damaged one
         // is replaced by LibraryStore itself.
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
         {
+            if (turn != _sessionTurn) return;
             ShowLogin(L("Mira ne peut pas ouvrir le cache de ce compte dans son dossier de données : disque plein, dossier sans droits d’écriture ou fichier utilisé par un autre programme. Libère de la place si besoin, puis relance Mira : il rouvrira ce compte sans te redemander ton mot de passe.",
                 "Mira can’t open this account’s cache in its data folder: the disk is full, the folder can’t be written to, or another program is using the file. Free up some space if needed, then open Mira again: it will reopen this account without asking for your password."));
             if (Login is { } login) login.Server = connection.Server;
             return;
         }
+        // Another account, a sign-out or a party asked for meanwhile: this one is closed again, never shown over it.
+        if (turn != _sessionTurn || Session is not null) { await made.DisposeAsync(); return; }
+        Session = made;
         if (handler is null)
         {
             var session = Session;
@@ -765,8 +794,17 @@ public sealed partial class MainWindow : Window
         if (_overlay.Children.FirstOrDefault() is LoginPage login) login.Server = session.Connection.Server;
         if (closed) Notice(message!);
     }
+    /// <summary>
+    /// The account's session opened off the interface's thread, as on Windows (ActivateConnectionAsync): its cache is
+    /// opened and checked page by page (SQLite, quick_check, pruning), which takes a moment on a large cache or a slow disk
+    /// (2026-12-06: on the window's thread at each start and each change of account).
+    /// </summary>
+    private Task<Session> OpenSessionAsync(Connection connection, HttpMessageHandler? handler) => Task.Run(() => new Session(connection, Profile, handler));
+    /// <summary>Each session opened or closed: an opening that finds another turn when its session is ready closes it again.</summary>
+    private int _sessionTurn;
     private async Task CloseSessionAsync()
     {
+        ++_sessionTurn;
         Group.Gone(); _listening = false; _choicesSoon.Stop(); StopEpisodeNotices();
         ForgetOfflineState(); ForgetUnanswered();
         if (Session is { } session) { Session = null; await session.DisposeAsync(); }
@@ -994,6 +1032,7 @@ public sealed partial class MainWindow : Window
     internal void MiniChanged(PlayerPage player)
     {
         if (player != Player) return;
+        CoverPages();
         if (player.IsMini) { Focus(); _ = RefreshPagesAsync(); } else LeavePageFocus(player);
     }
     /// <summary>The player over the whole window: the focus is no longer left on a control of the page it covers.</summary>
