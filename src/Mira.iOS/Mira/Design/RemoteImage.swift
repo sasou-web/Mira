@@ -1,39 +1,52 @@
 import SwiftUI
 import UIKit
 
+/// The pictures in memory, by their address: read from any thread (NSCache is), so that a view finds a picture already
+/// there while it is drawn, without a frame of its placeholder.
+final class ImageMemory: @unchecked Sendable {
+    private let cache = NSCache<NSURL, UIImage>()
+
+    init() { cache.totalCostLimit = 160 << 20 }
+
+    func image(_ url: URL) -> UIImage? { cache.object(forKey: url as NSURL) }
+
+    func keep(_ image: UIImage, for url: URL) {
+        cache.setObject(image, forKey: url as NSURL, cost: Int(image.size.width * image.size.height * image.scale * image.scale * 4))
+    }
+}
+
 /// Pictures of Jellyfin, decoded off the main thread at the size they are shown, and kept in memory a while (on disk
-/// too, by the URL cache of `JellyfinClient.session`).
+/// too, by the URL cache of `JellyfinClient.session`). Each picture is fetched and decoded on its own, several at once:
+/// the actor only keeps track of who asks what (it decoded them one after the other before).
 actor ImagePipeline {
     static let shared = ImagePipeline()
-    private let memory = NSCache<NSURL, UIImage>()
+    static let memory = ImageMemory()
     private var running: [URL: Task<UIImage?, Never>] = [:]
     private var tints: [URL: ArtworkAccent.Tint] = [:]
-
-    init() { memory.totalCostLimit = 160 << 20 }
-
-    func cached(_ url: URL) -> UIImage? { memory.object(forKey: url as NSURL) }
 
     /// The picture at `url`, made `pixels` wide (the picture's own width when smaller). `authorization`: Jellyfin's
     /// header, for the few pictures Jellyfin serves only to an account (Discover's, through Mira's extension).
     func image(_ url: URL, pixels: CGFloat, authorization: String? = nil) async -> UIImage? {
-        if let image = memory.object(forKey: url as NSURL) { return image }
+        if let image = Self.memory.image(url) { return image }
         if let task = running[url] { return await task.value }
-        let task = Task<UIImage?, Never> {
-            // Kept by its address as signed in, fetched on the way taken now.
-            let address = await Way.shared.map(url)
-            var request = URLRequest(url: address)
-            if let authorization { request.setValue(authorization, forHTTPHeaderField: "Authorization") }
-            guard let (data, response) = try? await JellyfinClient.session.data(for: request),
-                  (response as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data) else { return nil }
-            guard image.size.width > pixels else { return image.preparingForDisplay() ?? image }
-            let target = CGSize(width: pixels, height: pixels * image.size.height / max(1, image.size.width))
-            return image.preparingThumbnail(of: target) ?? image
-        }
+        let task = Task<UIImage?, Never> { await Self.fetch(url, pixels: pixels, authorization: authorization) }
         running[url] = task
         let image = await task.value
         running[url] = nil
-        if let image { memory.setObject(image, forKey: url as NSURL, cost: Int(image.size.width * image.size.height * image.scale * image.scale * 4)) }
+        if let image { Self.memory.keep(image, for: url) }
         return image
+    }
+
+    /// Fetched on the way taken now (kept by its address as signed in), decoded at its size: off the actor.
+    private static func fetch(_ url: URL, pixels: CGFloat, authorization: String?) async -> UIImage? {
+        let address = await Way.shared.map(url)
+        var request = URLRequest(url: address)
+        if let authorization { request.setValue(authorization, forHTTPHeaderField: "Authorization") }
+        guard let (data, response) = try? await JellyfinClient.session.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data) else { return nil }
+        guard image.size.width > pixels else { return await image.byPreparingForDisplay() ?? image }
+        let target = CGSize(width: pixels, height: pixels * image.size.height / max(1, image.size.width))
+        return await image.byPreparingThumbnail(ofSize: target) ?? image
     }
 }
 
@@ -64,6 +77,9 @@ struct RemoteImage: View {
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
+        // A picture already in memory is drawn with the view's first frame, never after a frame of its placeholder; the
+        // one shown stays until another comes.
+        let image = url.flatMap { ImagePipeline.memory.image($0) } ?? self.image
         ZStack {
             Palette.raised
             if let placeholder = blurHash.flatMap(BlurHash.placeholder) {
@@ -81,10 +97,10 @@ struct RemoteImage: View {
         }
         .clipped()
         .task(id: url) {
-            guard let url else { image = nil; return }
-            if let cached = await ImagePipeline.shared.cached(url) { image = cached; return }
+            guard let url else { self.image = nil; return }
+            if let cached = ImagePipeline.memory.image(url) { self.image = cached; return }
             let loaded = await ImagePipeline.shared.image(url, pixels: width * displayScale, authorization: authorization)
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) { image = loaded }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) { self.image = loaded }
         }
     }
 }

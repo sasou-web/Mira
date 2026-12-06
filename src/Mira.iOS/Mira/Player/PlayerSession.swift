@@ -53,6 +53,8 @@ final class PlayerSession: NSObject {
     private var loop: Task<Void, Never>?
     private var clock: Any?
     private var observers: [NSObjectProtocol] = []
+    /// The status of the item playing, watched: ready, it starts at once rather than at the next tick (up to 0.5 s later).
+    private var statusWatch: NSKeyValueObservation?
     /// The frames of the item playing, read for « Capture the picture »; the last picture made, given again while paused on it.
     private var frames: AVPlayerItemVideoOutput?
     private var captured: (time: Double, image: UIImage)?
@@ -375,6 +377,11 @@ final class PlayerSession: NSObject {
         next.add(output)
         frames = output
         captured = nil
+        // Ready (or refused) told at once, from AVFoundation's thread to the main one: the tick then needs not to see it.
+        let watched = ObjectIdentifier(next)
+        statusWatch = next.observe(\.status, options: [.new]) { @Sendable [weak self] _, _ in
+            Task { @MainActor in self?.statusChanged(watched) }
+        }
         player.replaceCurrentItem(with: next)
         // The subtitles drawn for the stream before are not this one's (a picture subtitle now drawn into the video by
         // Jellyfin, another stream): drawn again once it is ready, if they are to be (chooseSubtitles, showKept).
@@ -406,23 +413,7 @@ final class PlayerSession: NSObject {
             streamFailed()
             return
         case .readyToPlay:
-            if let start = pendingStart {
-                pendingStart = nil
-                if inGroup {
-                    // In a group: there, paused, and ready; Jellyfin says when everyone plays.
-                    quiet(3)
-                    seekQuietly(start)
-                } else {
-                    if start > 0 { player.seek(to: CMTime(seconds: start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
-                    if pendingPaused { player.pause() } else { player.play() }
-                }
-                pendingPaused = false
-                if kept != nil { Task { await showKept() } } else if inband { Task { await chooseSubtitles() } }
-                if !started {
-                    started = true
-                    Task { await report(.start) }
-                }
-            }
+            startWhenReady()
         default:
             return
         }
@@ -435,6 +426,35 @@ final class PlayerSession: NSObject {
         if paused != wasPaused || Date().timeIntervalSince(lastReport) >= 10 {
             wasPaused = paused
             Task { await report(.progress) }
+        }
+    }
+
+    /// The item `watched` changed status: ready, it starts now; the tick does the rest (a refusal, the stalls).
+    private func statusChanged(_ watched: ObjectIdentifier) {
+        guard let current = player.currentItem, ObjectIdentifier(current) == watched, current.status == .readyToPlay else { return }
+        startWhenReady()
+        refresh()
+    }
+
+    /// The stream ready: started where it should, once (paused there in a group, which plays when Jellyfin says), its
+    /// subtitles chosen, and Jellyfin told it started. The seek stays after readyToPlay: Apple's documentation does not
+    /// say a seek before it holds, and a seek right after replaceCurrentItem froze streams on iOS 18.4.
+    private func startWhenReady() {
+        guard !closed, !askingServer, !waitingForServer, player.currentItem?.status == .readyToPlay, let start = pendingStart else { return }
+        pendingStart = nil
+        if inGroup {
+            // In a group: there, paused, and ready; Jellyfin says when everyone plays.
+            quiet(3)
+            seekQuietly(start)
+        } else {
+            if start > 0 { player.seek(to: CMTime(seconds: start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
+            if pendingPaused { player.pause() } else { player.play() }
+        }
+        pendingPaused = false
+        if kept != nil { Task { await showKept() } } else if inband { Task { await chooseSubtitles() } }
+        if !started {
+            started = true
+            Task { await report(.start) }
         }
     }
 

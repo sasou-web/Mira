@@ -844,6 +844,8 @@ struct LogoImage: View {
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
+        // A logo already in memory (the banner fetches the next slide's) is drawn at once, never its name first.
+        let image = ImagePipeline.memory.image(url) ?? self.image
         Group {
             if let image {
                 Image(uiImage: image).resizable().scaledToFit().accessibilityLabel(Text(verbatim: name))
@@ -851,7 +853,10 @@ struct LogoImage: View {
                 Text(verbatim: name).font(MiraFont.extraBold(34, .largeTitle)).foregroundStyle(Palette.ink).lineLimit(2)
             }
         }
-        .task(id: url) { image = await ImagePipeline.shared.image(url, pixels: Self.width * displayScale) }
+        .task(id: url) {
+            if let cached = ImagePipeline.memory.image(url) { self.image = cached; return }
+            self.image = await ImagePipeline.shared.image(url, pixels: Self.width * displayScale)
+        }
     }
 }
 
