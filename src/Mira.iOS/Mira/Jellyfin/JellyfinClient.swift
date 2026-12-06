@@ -181,18 +181,18 @@ struct JellyfinClient: Sendable {
     }
 
     func resume(limit: Int = 16) async throws -> [Item] {
-        try await get("UserItems/Resume", cards.merging(["limit": String(limit), "mediaTypes": "Video", "includeItemTypes": "Movie,Episode", "enableUserData": "true"]) { $1 }, as: ItemList.self).items ?? []
+        try await get("UserItems/Resume", cards.merging(["limit": String(limit), "mediaTypes": "Video", "includeItemTypes": "Movie,Episode", "enableUserData": "true", "enableTotalRecordCount": "false"]) { $1 }, as: ItemList.self).items ?? []
     }
 
     func nextUp(limit: Int = 16) async throws -> [Item] {
-        try await get("Shows/NextUp", cards.merging(["limit": String(limit), "enableResumable": "false", "enableRewatching": "false"]) { $1 }, as: ItemList.self).items ?? []
+        try await get("Shows/NextUp", cards.merging(["limit": String(limit), "enableResumable": "false", "enableRewatching": "false", "enableTotalRecordCount": "false"]) { $1 }, as: ItemList.self).items ?? []
     }
 
     /// What was watched lately, to order Continue watching by the last activity on each film or series.
     func history() async throws -> [Item] {
         try await get("Items", [
             "userId": userId, "recursive": "true", "includeItemTypes": "Movie,Episode", "sortBy": "DatePlayed", "sortOrder": "Descending",
-            "limit": "40", "fields": "SeriesInfo", "enableImages": "false", "enableUserData": "true",
+            "limit": "40", "fields": "SeriesInfo", "enableImages": "false", "enableUserData": "true", "enableTotalRecordCount": "false",
         ], as: ItemList.self).items ?? []
     }
 

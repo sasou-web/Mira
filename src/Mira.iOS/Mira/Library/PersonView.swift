@@ -282,7 +282,7 @@ struct PersonView: View {
                         }
                         .buttonStyle(.plain)
                         .titleMenu(item)
-                        .onAppear { if item.id == items.last?.id { Task { await more() } } }
+                        .onAppear { if GridPaging.asks(item.id, in: items) { Task { await more() } } }
                     }
                 }
                 .padding(.horizontal, 16)

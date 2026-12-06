@@ -122,7 +122,7 @@ extension JellyfinClient {
     func homeCollections() async throws -> [Item] {
         try await get("Items", [
             "userId": userId, "recursive": "true", "includeItemTypes": "BoxSet", "sortBy": "SortName", "limit": "30",
-            "fields": "ChildCount", "enableImageTypes": "Primary,Backdrop,Thumb", "imageTypeLimit": "1",
+            "fields": "ChildCount", "enableImageTypes": "Primary,Backdrop,Thumb", "imageTypeLimit": "1", "enableTotalRecordCount": "false",
         ], as: ItemList.self).items ?? []
     }
 
@@ -130,7 +130,7 @@ extension JellyfinClient {
     func searchCollections(_ text: String) async throws -> [Item] {
         try await get("Items", [
             "userId": userId, "recursive": "true", "includeItemTypes": "BoxSet", "searchTerm": text, "limit": "12",
-            "fields": "ChildCount", "enableImageTypes": "Primary,Backdrop,Thumb", "imageTypeLimit": "1",
+            "fields": "ChildCount", "enableImageTypes": "Primary,Backdrop,Thumb", "imageTypeLimit": "1", "enableTotalRecordCount": "false",
         ], as: ItemList.self).items ?? []
     }
 

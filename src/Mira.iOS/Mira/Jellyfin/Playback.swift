@@ -139,6 +139,7 @@ extension JellyfinClient {
     func seriesStart(series: String) async throws -> (item: Item?, again: Bool) {
         let list: ItemList = try await get("Shows/NextUp", [
             "userId": userId, "seriesId": series, "limit": "1", "enableResumable": "true", "enableRewatching": "false", "fields": "MediaSources",
+            "enableTotalRecordCount": "false",
         ])
         if let next = list.items?.first { return (next, false) }
         let all: ItemList = try await get("Shows/\(series)/Episodes", [
@@ -162,8 +163,12 @@ extension JellyfinClient {
         return URL(string: text)
     }
 
-    /// Jellyfin's version (« 12.2.0 »), from its public information; nil when it does not answer.
-    func serverVersion() async -> String? {
+    /// Jellyfin's version (« 12.2.0 »), from its public information; nil when it does not answer. Read once per server
+    /// while Mira runs (ServerFacts).
+    func serverVersion() async -> String? { await ServerFacts.shared.version(self) }
+
+    /// Jellyfin's version asked now.
+    func askVersion() async -> String? {
         var request = URLRequest(url: await Way.shared.map(server.appending(path: "System/Info/Public")), timeoutInterval: 6)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         guard let answer = try? await Self.session.data(for: request), (answer.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
@@ -176,7 +181,7 @@ extension JellyfinClient {
         // A party's guest reaches Jellyfin through the extension's gateway, which lets its player through to Mira/hls
         // but answers 404 at Mira/ (checked on 12.1): asked there, a guest's subtitles of a conversion came 10 s late.
         if SyncRules.isGuestServer(server) { return true }
-        return await miraExtension() == true
+        return await ServerFacts.shared.miraExtension(self) == true
     }
 
     /// Jellyfin's Mira extension, asked at its page (Mira/, served to anyone): true when it answers, false when Jellyfin
@@ -211,6 +216,57 @@ extension JellyfinClient {
         let started = Date()
         guard let answer = try? await Self.session.data(for: request), (answer.1 as? HTTPURLResponse)?.statusCode == 200, answer.0.count > 100_000 else { return nil }
         return Double(answer.0.count * 8) / max(0.05, Date().timeIntervalSince(started))
+    }
+}
+
+/// What a server says of itself that does not change while Mira runs: whether Mira's extension answers there, and
+/// Jellyfin's version. Each Play asked both again, one after the other, before PlaybackInfo; they are now asked once per
+/// server for the app's life, and forgotten at sign-out. Only an answer is kept: when nothing was said (no way to
+/// Jellyfin), the next look asks again. An extension installed or removed while Mira runs is seen at its next start.
+actor ServerFacts {
+    static let shared = ServerFacts()
+    private var extensions: [String: Bool] = [:]
+    private var versions: [String: String] = [:]
+    private var askingExtension: [String: Task<Bool?, Never>] = [:]
+    private var askingVersion: [String: Task<String?, Never>] = [:]
+    /// Bumped by `forget`: an answer that comes after it is not kept.
+    private var round = 0
+
+    /// Mira's extension on `client`'s server (JellyfinClient.miraExtension): true, false, or nil when nothing said.
+    func miraExtension(_ client: JellyfinClient) async -> Bool? {
+        let key = client.server.absoluteString
+        if let known = extensions[key] { return known }
+        let task = askingExtension[key] ?? Task { await client.miraExtension() }
+        askingExtension[key] = task
+        let asked = round
+        let found = await task.value
+        guard asked == round else { return found }
+        askingExtension[key] = nil
+        if let found { extensions[key] = found }
+        return found
+    }
+
+    /// Jellyfin's version on `client`'s server; nil when it did not answer.
+    func version(_ client: JellyfinClient) async -> String? {
+        let key = client.server.absoluteString
+        if let known = versions[key] { return known }
+        let task = askingVersion[key] ?? Task { await client.askVersion() }
+        askingVersion[key] = task
+        let asked = round
+        let found = await task.value
+        guard asked == round else { return found }
+        askingVersion[key] = nil
+        if let found { versions[key] = found }
+        return found
+    }
+
+    /// Signed out, or the session ended: asked again for the next account.
+    func forget() {
+        round += 1
+        extensions = [:]
+        versions = [:]
+        askingExtension = [:]
+        askingVersion = [:]
     }
 }
 
