@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Mira.Core.Subtitles;
+using Mira.Core.Tailscale;
 using static Mira.Core.Lang;
 
 namespace Mira.Core;
@@ -39,6 +40,9 @@ public sealed partial class JellyfinClient
     /// Jellyfin's address, or Jellyfin's SRT of the video's own track. Throws <see cref="HttpRequestException"/> when the
     /// server or Jellyfin cannot answer.
     /// </summary>
+    /// <summary>How long « Sync automatically » waits for the extension's answer (the iPhone's PlayerSession waits as long).</summary>
+    public static readonly TimeSpan SyncLimit = TimeSpan.FromMinutes(2);
+
     public async Task<SubtitleSyncAnswer?> SyncSubtitlesAsync(string itemId, string? sourceId, TimeSpan at, SubtitleSyncSource source, string? language, CancellationToken ct = default)
     {
         string text;
@@ -53,7 +57,11 @@ public sealed partial class JellyfinClient
             text = SubtitleText.Decode(await response.Content.ReadAsByteArrayAsync(ct), language);
         }
         var body = new { itemId, at = Math.Round(at.TotalSeconds, 3), subtitles = text, stream = source.File is null && source.Address is null ? source.Track : null };
-        using var sync = await _http.PostAsJsonAsync("Mira/subtitles/sync", body, ct);
+        // The extension reads up to 8 minutes of the video with ffmpeg: 40 s on a laptop's Jellyfin with its films on a
+        // USB drive (the Dell, 2026-12-06), beyond this client's 12 s. As long as the iPhone waits (2 minutes).
+        using var http = new HttpClient(_handler ?? TailnetNetwork.Default.Handler, disposeHandler: false) { BaseAddress = _http.BaseAddress, Timeout = SyncLimit };
+        foreach (var header in _http.DefaultRequestHeaders) http.DefaultRequestHeaders.TryAddWithoutValidation(header.Key, header.Value);
+        using var sync = await http.PostAsJsonAsync("Mira/subtitles/sync", body, ct);
         if (sync.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return null;
         await CheckAsync(sync);
         return await sync.Content.ReadFromJsonAsync<SubtitleSyncAnswer>(new JsonSerializerOptions(JsonSerializerDefaults.Web), ct);

@@ -309,6 +309,8 @@ internal static class SubtitleTests
             }));
             // A track of the video: Jellyfin's SRT of it, then the lines and that track (left out of the reference).
             var found = await client.SyncSubtitlesAsync("item-1", "source-1", TimeSpan.FromSeconds(754.25), new SubtitleSyncSource(null, null, 3), "fre");
+            // The extension takes 40 s on the Dell (8 minutes read by ffmpeg): never the client's usual 12 s, as long as the iPhone.
+            Assert(JellyfinClient.SyncLimit >= TimeSpan.FromMinutes(2), "Sync waits as long as the iPhone");
             var sent = JsonNode.Parse(asked[1].Body)!;
             Assert(asked[0].Path == "/jellyfin/Videos/item-1/source-1/Subtitles/3/0/Stream.srt" && asked[1].Path == "/jellyfin/Mira/subtitles/sync"
                 && (string?)sent["itemId"] == "item-1" && (double?)sent["at"] == 754.25 && (int?)sent["stream"] == 3 && ((string?)sent["subtitles"])!.Contains("Ça va ?"), string.Join(" | ", asked));
