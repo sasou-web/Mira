@@ -106,6 +106,8 @@ internal static class StreamTests
             Assert(devices.Count == 2 && devices[0].Label == "Haut-parleurs (Realtek(R) Audio)" && devices[1].Label == "{0.0.0.00000000}.{b2}", "Windows' devices, named by Windows, else by their id; auto, duplicates and other outputs left out");
             Assert(AudioOutput.Devices("not json", "wasapi").Count == 0 && AudioOutput.Devices(null, "wasapi").Count == 0 && AudioOutput.Devices("""{"a":1}""", "wasapi").Count == 0, "An unreadable list: no device");
             Assert(AudioOutput.Device("wasapi/{0.0.0.00000000}.{a1}", devices) == "wasapi/{0.0.0.00000000}.{a1}" && AudioOutput.Device("wasapi/gone", devices) == AudioOutput.Default && AudioOutput.Device("", devices) == AudioOutput.Default, "The device chosen while plugged in, else Windows' default");
+            Assert(!AudioOutput.Chosen(null) && !AudioOutput.Chosen("") && !AudioOutput.Chosen(AudioOutput.Default) && AudioOutput.Chosen("wasapi/gone") && AudioOutput.Device(null, devices) == AudioOutput.Default,
+                "Windows' default: the player starts without listing the devices (2026-12-06)");
             settings.AudioChannels = "5.1,stereo"; settings.AudioPassthrough = AudioOutput.Optical;
             var options = AudioOutput.Options(settings).ToDictionary(x => x.Name, x => x.Value);
             Assert(options["audio-channels"] == "5.1,stereo" && options["audio-spdif"] == "ac3,dts", "5.1 at most; an optical cable carries Dolby Digital and DTS only");

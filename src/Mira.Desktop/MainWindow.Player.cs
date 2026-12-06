@@ -63,11 +63,13 @@ public partial class MainWindow
             // The player closed while the next episode was looked for: it stays closed.
             if (left != _playerLeft) return;
             // Without an engine nothing can play: say so before any request, with the one click that fixes it.
-            if (MpvEngine.FindLibrary(_settings.MpvPath) is null)
+            if (MpvEngine.FindLibrary(_settings.MpvPath) is not { } engine)
             {
                 SetNotice(L("Pour lire tes vidéos, Mira a besoin du moteur mpv (31 Mo).", "To play your videos, Mira needs the mpv video engine (31 MB)."), L("Installer", "Install"), () => _ = InstallEngineThenPlayAsync(item, keepMini, fromStart));
                 return;
             }
+            // Mira's own engine loads in the background while Jellyfin answers, once for Mira's life (MpvEngine.Preload).
+            var engineLoaded = MpvEngine.Preload(engine);
             if (item.Type == "Series" && !_demo && _client is not null)
             {
                 // Jellyfin's own "next up" for the series: the episode in progress, else the one after the last watched.
@@ -164,7 +166,7 @@ public partial class MainWindow
                 VideoContainer.Children.Add(_videoHost); _videoHandle = await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
             }
             ResetMarkers(); _skips.Film = film;
-            await _engineReleased;
+            await _engineReleased; await engineLoaded;
             _mpv = new MpvEngine(_videoHandle, _settings, picture: PictureForPlayback());
             if (_audioDelay != 0) _mpv.Set("audio-delay", _audioDelay.ToString(CultureInfo.InvariantCulture));
             if (_muted) _mpv.Set("mute", "yes");
