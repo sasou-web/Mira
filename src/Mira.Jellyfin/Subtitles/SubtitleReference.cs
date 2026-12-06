@@ -11,9 +11,9 @@ namespace Mira.Jellyfin;
 /// the file itself when there is one (any language, text only: the most exact; never a file beside it, which may be
 /// the badly timed one), else from its audio, decoded
 /// by Jellyfin's own ffmpeg (<see cref="SpeechDetector"/>). Read from the file on the server, never sent anywhere; ffmpeg
-/// runs at a low priority and stops at once when its token is cancelled (someone starts watching).
+/// runs at a low priority (the lowest for a read in the background, while someone watches: <see cref="SubtitlePrefetch"/>) and stops at once when its token is cancelled (someone starts watching).
 /// </summary>
-public sealed class SubtitleReference(string ffmpeg)
+public sealed class SubtitleReference(string ffmpeg, bool background = false)
 {
     private static readonly HashSet<string> TextCodecs = new(StringComparer.OrdinalIgnoreCase) { "subrip", "srt", "ass", "ssa", "webvtt", "vtt", "mov_text", "text" };
     /// <summary>A reference is at most this long to read (a film's audio: a minute or two).</summary>
@@ -100,7 +100,7 @@ public sealed class SubtitleReference(string ffmpeg)
         using var process = new Process { StartInfo = start };
         try { process.Start(); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; }
-        try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
+        try { process.PriorityClass = background ? ProcessPriorityClass.Idle : ProcessPriorityClass.BelowNormal; }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or PlatformNotSupportedException) { }
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(Longest);

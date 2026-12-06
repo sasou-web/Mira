@@ -500,9 +500,18 @@ await part('synchro des sous-titres', async () => {
   // A « .fr.srt » beside the video: Jellyfin numbers it before the file's own streams, ffmpeg does not (0.9.20 on the
   // Dell: « couldn't read this video's sound »). Its track or sound must still be read.
   const beside = (await items('includeItemTypes=Movie,Episode&fields=MediaStreams')).find((x) => (x.MediaStreams ?? []).some((s) => s.IsExternal) && (x.MediaStreams ?? []).some((s) => s.Type === 'Audio'));
+  // Read ahead: the playback started (as the apps report it), the stretch is read in the background after the player's
+  // own start (MIRA_CHECK_TICK_SECONDS: 10 s here, 20 s otherwise), and the press answers from it.
+  const playing = { ItemId: beside?.Id, PositionTicks: 0, PlayMethod: 'DirectPlay', CanSeek: true };
+  if (beside) { await call('POST', 'Sessions/Playing', { token: host, body: playing }); await sleep(25000); }
+  const clock = Date.now();
   const heard = beside ? await call('POST', 'Mira/subtitles/sync', { token: host, body: { itemId: beside.Id, at: 5, subtitles: '1\n00:00:01,000 --> 00:00:03,000\nHello\n\n2\n00:00:05,000 --> 00:00:07,000\nAgain\n' } }) : { status: 0, text: '' };
+  const took = Date.now() - clock;
+  if (beside) await call('POST', 'Sessions/Playing/Stopped', { token: host, body: playing });
   check('synchro des sous-titres : une vidéo avec un fichier de sous-titres à côté est lue (piste ou son)',
     heard.status === 200 && !!heard.json?.kind && heard.json?.reason !== 'no-reference', `${beside?.Name ?? 'aucun titre avec un fichier à côté'} : ${heard.status} ${heard.text.slice(0, 120)}`);
+  check('synchro des sous-titres : le passage lu en fond au début de la lecture sert la demande',
+    heard.json?.kept === true, `${beside?.Name ?? 'aucun titre avec un fichier à côté'} : kept ${heard.json?.kept}, ${took} ms`);
 });
 
 // « Identifier… »: the posters of the proposals through the extension, from a closed list of hosts only.

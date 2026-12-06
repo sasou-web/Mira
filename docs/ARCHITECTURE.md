@@ -207,7 +207,7 @@ Mira.Jellyfin (Jellyfin extension)
   ├─ ProofController, ProofSecrets: /Mira/proof, the proof asked by ServerMove (never through Funnel)
   ├─ ServerSecrets: the extension’s secrets (OAuth client, subtitle sources’ keys, guests’ codes, proof key) sealed at rest, from Jellyfin’s start
   ├─ DownloadRights, TorLinkAccess: what “Can download” gives a profile: the TorLink relay and Jellyfin’s “Manage subtitles”
-  ├─ Subtitles/: automatic subtitles at /Mira/subtitles (administrators): “Mira” among Jellyfin’s subtitle providers, OpenSubtitles.com and SubDL, the queue tried once a minute when nobody watches, alignment on the speech; `SubtitleSyncController` /Mira/subtitles/sync (any account that can see the title): “Sync automatically” of the players, lines aligned on 8 min of the video around where it is
+  ├─ Subtitles/: automatic subtitles at /Mira/subtitles (administrators): “Mira” among Jellyfin’s subtitle providers, OpenSubtitles.com and SubDL, the queue tried once a minute when nobody watches, alignment on the speech; `SubtitleSyncController` /Mira/subtitles/sync (any account that can see the title): “Sync automatically” of the players, lines aligned on 8 min of the video around where it is, `SubtitleWindows` the stretches kept in memory, `SubtitlePrefetch` reads one in the background when a title with subtitles starts
   ├─ TunnelGuard: what Tailscale Funnel may reach (Mira’s pages and the guests’ gateway only)
   ├─ ExtraStills, TitleNameRepair: missing stills of bonus videos; a title named after a download tool’s code put right
   └─ IdentifyController, IdentifyImages: /Mira/identify/image, posters of the “Identify…” suggestions (HTTPS to a closed list of hosts, 5 MB, images only), administrators only
