@@ -76,7 +76,7 @@ public partial class MainWindow
         var grid = TileGrid();
         foreach (var line in EpisodeShelf.Lines([], ShelfVirtuals, page.Season, true, true, today, _settings.ShowMissingEpisodes))
         {
-            if (line.Kind != ShelfKind.Missing) { AddTiles(grid, line, today); continue; }
+            if (line.Kind != ShelfKind.Missing) { var tiles = new List<FrameworkElement>(); AddTiles(tiles, line, today, []); foreach (var tile in tiles) grid.Children.Add(tile); continue; }
             var key = "season-" + line.First.Id;
             EpisodesPanel.Children.Add(AbsentSeasonCard(page.Season, line.Episodes, today, key));
             if (_shelfOpen.Contains(key)) foreach (var episode in line.Episodes) grid.Children.Add(HollowTile(episode, today));

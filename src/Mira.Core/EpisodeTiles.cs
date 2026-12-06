@@ -100,6 +100,23 @@ public static class EpisodeTiles
     /// <summary>A tile's title: « 03  Le nom », the number lighter.</summary>
     public static string Number(MediaItem episode) => episode.IndexNumber is { } number ? $"{number:00}" : "";
 
+    /// <summary>The bar on a tile's picture: whole for one watched, where it stopped for one begun, none otherwise.</summary>
+    public static double Progress(MediaItem episode) => episode.UserData.Played ? 1 : episode.Resumable ? episode.Progress : 0;
+
+    /// <summary>
+    /// What a tile draws once, when it is made (smoothness lot 6, 2026-12-06): its picture, bar, check, tags, title and
+    /// summary. A page drawn again (TheTVDB's episodes, the bonus pill, the download buttons, the episodes read again after
+    /// a playback: two to four times while a series' page opens) keeps every tile whose key has not changed, as it is.
+    /// The line under its title (its length, its day, its size once known) and its copy on this PC are written again on a
+    /// kept tile, as they are while it shows: not part of it. <paramref name="hidden"/>: « Cacher les spoilers » hides it.
+    /// </summary>
+    public static string Key(MediaItem episode, bool next, bool wanted, bool hidden)
+    {
+        var still = Spoilers.Still(episode);
+        return string.Join('\u001f', episode.Id, Number(episode), episode.Name, episode.UserData.Played ? "1" : "0", Progress(episode).ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+            next ? "1" : "0", wanted ? "1" : "0", hidden ? "1" : "0", still.Type, still.Tag, episode.Overview ?? "");
+    }
+
     /// <summary>The tag on the picture of the episode Lecture plays.</summary>
     public static string UpNext => L("À SUIVRE", "UP NEXT");
 

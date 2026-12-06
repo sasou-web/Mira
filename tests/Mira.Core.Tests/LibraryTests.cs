@@ -1786,7 +1786,7 @@ internal static class LibraryTests
             Assert(AbsoluteNumbers.SeriesOf(@"M:\ANIME\Other\x.mkv", folders) is null, "SeriesOf none");
             return Task.CompletedTask;
         });
-        await Test("Épisodes en grille : colonnes, largeur, pastilles des saisons, cases des manquants", () =>
+        await Test("Épisodes en grille : colonnes, largeur, pastilles des saisons, cases des manquants, tuile gardée tant que sa clé ne change pas", () =>
         {
             Assert(EpisodeTiles.Columns(1180) == 4 && EpisodeTiles.Columns(800) == 3 && EpisodeTiles.Columns(600) == 2 && EpisodeTiles.Columns(200) == 1 && EpisodeTiles.Columns(9000) == EpisodeTiles.MaxColumns, "Columns");
             var width = EpisodeTiles.Width(1180);
@@ -1827,6 +1827,27 @@ internal static class LibraryTests
             Assert(EpisodeTiles.Tags(false, true).SequenceEqual([TileTag.Found]), "Found alone");
             Assert(EpisodeTiles.Tags(true, true).SequenceEqual([TileTag.UpNext, TileTag.Found]), "Both, up next first");
             Assert(EpisodeTiles.Text(TileTag.Found) == "TA RECHERCHE" && EpisodeTiles.FoundSaid == ", trouvé par ta recherche", "Found in French");
+            // A tile kept when its page is drawn again: the same episode read again from Jellyfin keeps its key; what the
+            // tile draws once changes it; its size and its copy on this PC (written again on the kept tile) do not.
+            MediaItem Episode(long position = 0, bool played = false) => new()
+            {
+                Id = "e3", Type = "Episode", Name = "Le nom", IndexNumber = 3, ParentIndexNumber = 1, RunTimeTicks = TimeSpan.FromMinutes(24).Ticks, Overview = "Un résumé.",
+                ImageTags = new() { ["Primary"] = "t1" }, UserData = new UserData { Played = played, PlaybackPositionTicks = position }
+            };
+            var key = EpisodeTiles.Key(Episode(), false, false, false);
+            Assert(EpisodeTiles.Key(Episode(), false, false, false) == key, "The same episode read again: the same key");
+            Assert(EpisodeTiles.Key(Episode() with { MediaSources = [new MediaSource { Id = "e3", Size = 1288490189 }] }, false, false, false) == key, "Its size known: the same key (its line is written again)");
+            var begun = Episode(TimeSpan.FromMinutes(8).Ticks);
+            Assert(EpisodeTiles.Progress(begun) == begun.Progress && EpisodeTiles.Progress(Episode(played: true)) == 1 && EpisodeTiles.Progress(Episode()) == 0, "Bar: where it stopped, whole once watched, none before");
+            string[] others =
+            [
+                EpisodeTiles.Key(Episode(played: true), false, false, false), EpisodeTiles.Key(begun, false, false, false), EpisodeTiles.Key(Episode(TimeSpan.FromMinutes(9).Ticks), false, false, false),
+                EpisodeTiles.Key(Episode(), true, false, false), EpisodeTiles.Key(Episode(), false, true, false), EpisodeTiles.Key(Episode(), false, false, true),
+                EpisodeTiles.Key(Episode() with { Name = "Un autre nom" }, false, false, false), EpisodeTiles.Key(Episode() with { IndexNumber = 4 }, false, false, false),
+                EpisodeTiles.Key(Episode() with { Overview = "Un autre résumé." }, false, false, false), EpisodeTiles.Key(Episode() with { ImageTags = new() { ["Primary"] = "t2" } }, false, false, false),
+                EpisodeTiles.Key(Episode() with { Id = "e4" }, false, false, false)
+            ];
+            Assert(others.All(x => x != key) && others.Distinct().Count() == others.Length, "Watched, begun, further, up next, found, hidden, renamed, renumbered, another summary, another still, another episode: each its own key");
             try { Lang.Use("en", System.Globalization.CultureInfo.GetCultureInfo("en-US")); Assert(EpisodeTiles.Text(TileTag.Found) == "YOUR SEARCH" && EpisodeTiles.Text(TileTag.UpNext) == "UP NEXT" && EpisodeTiles.FoundSaid == ", found by your search", "Found in English"); }
             finally { Lang.Use("fr", french); }
             return Task.CompletedTask;

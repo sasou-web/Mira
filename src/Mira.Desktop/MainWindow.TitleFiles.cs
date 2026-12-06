@@ -95,19 +95,19 @@ public partial class MainWindow
         ? season == 0 ? "les épisodes spéciaux" : $"la saison {season}"
         : season == 0 ? "the specials" : $"season {season}";
 
-    /// <summary>An episode's entries of its right-click menu, shown only when the page's « … » holds the files (Jellyfin on this PC).</summary>
+    /// <summary>
+    /// An episode's entries of its right-click menu, shown only when the page's « … » holds the files (Jellyfin on this PC):
+    /// added as the menu opens (<see cref="FillEpisodeMenu"/>), so what the page knows then.
+    /// </summary>
     private void AddEpisodeFileActions(ContextMenu menu, MediaItem episode)
     {
         var line = new Separator();
         var show = MenuAction(L("Afficher dans l’explorateur", "Show in File Explorer"), "folder", () => ShowEpisodeInExplorerAsync(episode));
         var recycle = MenuAction(L("Mettre à la Corbeille…", "Move to the Recycle Bin…"), "trash", () => AskToRecycleAsync(episode));
         menu.Items.Add(line); menu.Items.Add(show); menu.Items.Add(recycle);
-        menu.Opened += (_, _) =>
-        {
-            var files = _detail is { } series && _titleMore is { Files: true } more && more.Id == series.Id && episode.SeriesId == series.Id;
-            line.Visibility = show.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
-            recycle.Visibility = files && _titleMore.Admin ? Visibility.Visible : Visibility.Collapsed;
-        };
+        var files = _detail is { } series && _titleMore is { Files: true } more && more.Id == series.Id && episode.SeriesId == series.Id;
+        line.Visibility = show.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
+        recycle.Visibility = files && _titleMore.Admin ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task ShowEpisodeInExplorerAsync(MediaItem episode)

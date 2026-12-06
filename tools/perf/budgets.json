@@ -6,7 +6,7 @@
     "Windows measured then: scrolling 71-92 % of the refreshes shown; the interface thread held at most 49 ms opening Films the first time, 22 ms Séries, 36 ms Films again, 54 ms a title's page, 34 ms closing it, 76 ms Réglages, 4 ms closing them, 35 ms back to Accueil; a scroll's frame at most 21 ms (a GC). Mac's clicks: Films 1st 21-52 ms (93 at 10 Hz), Séries 3-17, Films 2nd 2-20, title 24-30, back 13-24, Réglages 98-218, Accueil 5-9. At rest: 0-3.4 % of a core (0.13 % but once), 82-93 MB, 0 bytes written.",
     "A fail sits at 2 to 4 times the worst measured, a warning near it: a fail is a step back no runner's noise makes, measured twice. Shown is the share of the screen's refreshes that got a frame; Held the longest the interface's thread was held (Windows: a frame's work or another operation); Click the Mac's own work on a click.",
     "iPhone, added 2026-12-02 from one run of ios.yml (PR #744): Jellyfin never answering, launch to Home 20.3 s (the opening's 15 s limit and the launch); session refused at the start, launch to sign-in 8.8 s; the main thread held at most 1.6-2.0 s at each of the four launches (measured from the start, the first frames and XCTest's own queries included): to set again from more runs.",
-    "Windows, added 2026-12-06 before any run (smoothness lot 6): « Films : long défilement vers le bas » and « … vers le haut » (the whole of Films and back: posters let go of far from the screen, asked for again as they come back). Generous first budgets, to be set again from the first runs of ci.yml (job smooth); the long scroll's own checks (posters holding an image, posters back on screen with theirs) fail the check by themselves.",
+    "Windows, added 2026-12-06 before any run (smoothness lot 6): « Films : long défilement vers le bas » and « … vers le haut » (the whole of Films and back: posters let go of far from the screen, asked for again as they come back), « Fiche série : ouverture » and « Fiche série : autre saison » (a series' page of the stand-in Jellyfin, its episodes' grid made once, then another season). Generous first budgets, to be set again from the first runs of ci.yml (job smooth); the long scroll's own checks (posters holding an image, posters back on screen with theirs) and the series' page read again with nothing changed (no tile made, the grid kept) fail the check by themselves.",
     "Change a budget only with the numbers that justify it, in this note; a phase renamed in a check must be renamed here (a missing phase fails)."
   ],
   "compare": {
@@ -204,6 +204,24 @@
             "warnMax": 120,
             "max": 250
           }
+        },
+        "Fiche série : ouverture": {
+          "Shown": {
+            "min": 0.3
+          },
+          "Held": {
+            "warnMax": 120,
+            "max": 250
+          }
+        },
+        "Fiche série : autre saison": {
+          "Shown": {
+            "min": 0.3
+          },
+          "Held": {
+            "warnMax": 100,
+            "max": 220
+          }
         }
       }
     },
@@ -377,6 +395,24 @@
           "Held": {
             "warnMax": 120,
             "max": 250
+          }
+        },
+        "Fiche série : ouverture": {
+          "Shown": {
+            "min": 0.3
+          },
+          "Held": {
+            "warnMax": 120,
+            "max": 250
+          }
+        },
+        "Fiche série : autre saison": {
+          "Shown": {
+            "min": 0.3
+          },
+          "Held": {
+            "warnMax": 100,
+            "max": 220
           }
         }
       }

@@ -29,22 +29,74 @@ public partial class MainWindow
 
     /// <summary>The ring of a tile under the pointer: the posters' (MediaCard).</summary>
     private static readonly SolidColorBrush HoverRing = Frozen(new SolidColorBrush(Color.FromArgb(235, 245, 245, 245)));
+    /// <summary>Under a watched tile's check and a tile's play button: made once, frozen (one brush each for every tile).</summary>
+    private static readonly SolidColorBrush CheckShade = Frozen(new SolidColorBrush(Color.FromArgb(0xA0, 0, 0, 0))), PlayShade = Frozen(new SolidColorBrush(Color.FromArgb(0x80, 0, 0, 0)));
     private static T Frozen<T>(T value) where T : Freezable { value.Freeze(); return value; }
 
     // The tiles' panel: as wide as the page plus one gap, each tile followed by its gap.
     private static WrapPanel TileGrid() => new() { Margin = new Thickness(0, 0, -EpisodeTiles.Gap, 0) };
 
-    private void AddTiles(WrapPanel grid, ShelfLine line, DateOnly today)
+    /// <summary>An episode's tile and what is written again on it when it is kept (<see cref="EpisodeTiles.Key"/>).</summary>
+    private sealed record EpisodeTileParts(Button Button, Grid Picture, TextBlock Meta, TextBlock? Copy);
+    // The episodes' tiles of the grid drawn last, by key: the next drawing keeps those whose key is the same (smoothness
+    // lot 6: the grid was made again two to four times while a series' page opened, each still asked for again).
+    private Dictionary<string, EpisodeTileParts> _episodeTilePool = [];
+    private WrapPanel? _episodeGrid;
+    private ImageCache? _episodeTileImages;
+    /// <summary>Episode tiles made, grids drawn, and those drawn with nothing to change (left as they were): --smooth-check counts them.</summary>
+    internal static int EpisodeTilesMade, EpisodeGridsDrawn, EpisodeGridsKept;
+
+    private void AddTiles(List<FrameworkElement> tiles, ShelfLine line, DateOnly today, Dictionary<string, EpisodeTileParts> kept)
     {
         switch (line.Kind)
         {
-            case ShelfKind.Episode: grid.Children.Add(EpisodeTile(line.First)); break;
-            case ShelfKind.Coming: grid.Children.Add(HollowTile(line.First, today)); break;
+            case ShelfKind.Episode: tiles.Add(EpisodeTile(line.First, kept)); break;
+            case ShelfKind.Coming: tiles.Add(HollowTile(line.First, today)); break;
             default:
-                grid.Children.Add(GapTile(line, today));
-                if (_shelfOpen.Contains(line.First.Id)) foreach (var episode in line.Episodes) grid.Children.Add(HollowTile(episode, today));
+                tiles.Add(GapTile(line, today));
+                if (_shelfOpen.Contains(line.First.Id)) foreach (var episode in line.Episodes) tiles.Add(HollowTile(episode, today));
                 break;
         }
+    }
+
+    /// <summary>
+    /// The season's grid with these tiles, « À suivre » from another season above it. The grid drawn last stays, and the
+    /// tiles it already holds where they are: the same tiles in the same order, nothing is measured or drawn again.
+    /// </summary>
+    private void PlaceEpisodeGrid(FrameworkElement? head, List<FrameworkElement> tiles)
+    {
+        var grid = _episodeGrid ??= TileGrid(); EpisodeGridsDrawn++;
+        var panel = EpisodesPanel.Children;
+        if (!panel.Contains(grid)) { panel.Clear(); if (head is not null) panel.Add(head); panel.Add(grid); }
+        else
+        {
+            for (var i = panel.Count - 1; i >= 0; i--) if (!ReferenceEquals(panel[i], grid)) panel.RemoveAt(i);
+            if (head is not null) panel.Insert(0, head);
+        }
+        if (PlaceTiles(grid.Children, tiles)) EpisodeGridsKept++;
+    }
+    /// <summary>
+    /// <paramref name="children"/> made <paramref name="tiles"/>, in their order: those no longer shown leave, the others
+    /// move only when out of place. True when nothing had to change.
+    /// </summary>
+    private static bool PlaceTiles(UIElementCollection children, List<FrameworkElement> tiles)
+    {
+        var same = true; var wanted = new HashSet<UIElement>(tiles);
+        for (var i = 0; i < tiles.Count; i++)
+        {
+            while (i < children.Count && !ReferenceEquals(children[i], tiles[i]) && !wanted.Contains(children[i])) { children.RemoveAt(i); same = false; }
+            if (i < children.Count && ReferenceEquals(children[i], tiles[i])) continue;
+            if (tiles[i].Parent is Panel parent) parent.Children.Remove(tiles[i]);
+            children.Insert(i, tiles[i]); same = false;
+        }
+        if (children.Count > tiles.Count) { children.RemoveRange(tiles.Count, children.Count - tiles.Count); same = false; }
+        return same;
+    }
+    /// <summary>No grid of episodes on the page (a film, another series, the bonus, a season the library lacks): its tiles and their stills go.</summary>
+    private void ForgetEpisodeTiles()
+    {
+        _episodeTilePool = [];
+        _episodeGrid?.Children.Clear(); _episodeGrid = null;
     }
 
     /// <summary>The tiles at the page's width: <see cref="EpisodeTiles.Columns"/> a row, pictures in 16:9.</summary>
@@ -58,6 +110,8 @@ public partial class MainWindow
     private void SizeTile(FrameworkElement tile, FrameworkElement picture)
     {
         var width = _tileWidth > 0 ? _tileWidth : 300; var height = Math.Round(width * 9 / 16);
+        // A kept tile already at this size: its clip stays (a new one would draw it again).
+        if (tile.Width == width && picture.Width == width && picture.Height == height && picture.Clip is not null) return;
         tile.Width = width; picture.Width = width; picture.Height = height;
         picture.Clip = new RectangleGeometry(new Rect(0, 0, width, height), 10, 10);
     }
@@ -74,27 +128,39 @@ public partial class MainWindow
         return tile;
     }
 
-    private Button EpisodeTile(MediaItem episode)
+    private Button EpisodeTile(MediaItem episode, Dictionary<string, EpisodeTileParts> kept)
     {
         var isNext = _detailNext?.Id == episode.Id; var wanted = _detailEpisode?.Id == episode.Id;
-        var button = SlidingText.Zone(new Button { Style = (Style)FindResource("Quiet"), Template = TileTemplate, Background = Brushes.Transparent, Padding = new Thickness(0), BorderThickness = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch });
-        var root = new StackPanel { Background = Brushes.Transparent };
-        var picture = new Grid { Background = Palette.Get("Raised2") };
         // « Cacher les spoilers »: an episode not started shows Jellyfin's BlurHash of its still, the still never fetched.
         var hidden = Spoilers.Hides(episode, _settings.HideSpoilers);
+        var key = EpisodeTiles.Key(episode, isNext, wanted, hidden);
+        // Drawn already as it would be now: kept, its episode (the one Jellyfin just gave), its line and its copy written again.
+        if (kept.Remove(key, out var parts))
+        {
+            parts.Button.Tag = episode; NameTile(parts.Button, episode, isNext, wanted);
+            long? bytes = _episodeSizes is { } all && all.TryGetValue(episode.Id, out var read) ? read : null;
+            parts.Meta.Text = EpisodeTiles.Meta(episode, EpisodeCalendar.Today(), bytes); _episodeMeta[episode.Id] = (parts.Meta, episode);
+            if (parts.Copy is { } copied) { copied.Text = CopyState(episode.Id) ?? ""; _episodeCopyLabels[episode.Id] = copied; }
+            _episodeTilePool[key] = parts; _tiles.Add((parts.Button, parts.Picture)); SizeTile(parts.Button, parts.Picture);
+            return parts.Button;
+        }
+        EpisodeTilesMade++;
+        var button = SlidingText.Zone(new Button { Style = (Style)FindResource("Quiet"), Template = TileTemplate, Background = Brushes.Transparent, Padding = new Thickness(0), BorderThickness = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch, Tag = episode });
+        var root = new StackPanel { Background = Brushes.Transparent };
+        var picture = new Grid { Background = Palette.Get("Raised2") };
         // Under the pointer, as a poster (MediaCard): the still zooms gently inside its rounded frame.
         var zoom = new ScaleTransform(1, 1);
         var image = new Image { Stretch = Stretch.UniformToFill, RenderTransformOrigin = new Point(.5, .5), RenderTransform = zoom }; picture.Children.Add(image);
         if (hidden) image.Source = BlurHash.Of(episode, Spoilers.Still(episode)) is { } hash ? MediaCard.Blur(hash, 16 / 9d) : null;
-        var progress = episode.UserData.Played ? 1 : episode.Resumable ? episode.Progress : 0;
+        var progress = EpisodeTiles.Progress(episode);
         if (progress > 0)
         {
             picture.Children.Add(MediaCard.ProgressCapsule(progress, 10));
         }
         if (episode.UserData.Played)
-            picture.Children.Add(new Border { Width = 22, Height = 22, CornerRadius = Palette.Card, Background = Brush("#A0000000"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 8, 0), Child = new Icon { Kind = "check", Width = 13, Height = 13, Foreground = Brushes.White } });
+            picture.Children.Add(new Border { Width = 22, Height = 22, CornerRadius = Palette.Card, Background = CheckShade, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 8, 0), Child = new Icon { Kind = "check", Width = 13, Height = 13, Foreground = Brushes.White } });
         // Play: always on the one to watch, white as the page's Resume; on the others, dark, under the pointer or the keyboard.
-        var play = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(23), Background = isNext ? Palette.Get("Text") : Brush("#80000000"), Child = new Icon { Kind = "play", Width = 20, Height = 20, Foreground = isNext ? Palette.Get("OnAccent") : Brushes.White, Margin = new Thickness(3, 0, 0, 0) }, Visibility = isNext ? Visibility.Visible : Visibility.Hidden };
+        var play = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(23), Background = isNext ? Palette.Get("Text") : PlayShade, Child = new Icon { Kind = "play", Width = 20, Height = 20, Foreground = isNext ? Palette.Get("OnAccent") : Brushes.White, Margin = new Thickness(3, 0, 0, 0) }, Visibility = isNext ? Visibility.Visible : Visibility.Hidden };
         picture.Children.Add(play);
         // « UP NEXT », then « YOUR SEARCH » on the episode a search found (point 10, mock-up B): white tags side by side.
         if (EpisodeTiles.Tags(isNext, wanted) is { Count: > 0 } tags)
@@ -116,13 +182,14 @@ public partial class MainWindow
         var overview = hidden ? Spoilers.HiddenSummary : OverviewText.Plain(episode.Overview, flat: true);
         if (overview.Length > 0)
             root.Children.Add(new TextBlock { Text = overview, FontSize = 12, FontWeight = FontWeights.Normal, FontStyle = hidden ? FontStyles.Italic : FontStyles.Normal, Foreground = Palette.Get("Faint"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.WordEllipsis, MaxHeight = 34, LineHeight = 17, Margin = new Thickness(0, 6, 0, 0) });
-        if (CanKeep(episode)) { var kept = EpisodeCopyLabel(episode); kept.HorizontalAlignment = HorizontalAlignment.Left; kept.Margin = new Thickness(0, 6, 0, 0); root.Children.Add(kept); }
+        TextBlock? copyLabel = null;
+        if (CanKeep(episode)) { copyLabel = EpisodeCopyLabel(episode); copyLabel.HorizontalAlignment = HorizontalAlignment.Left; copyLabel.Margin = new Thickness(0, 6, 0, 0); root.Children.Add(copyLabel); }
         button.Content = root;
-        var keptText = CopyState(episode.Id) is { } copy ? ", " + copy.ToLowerInvariant() : "";
-        AutomationProperties.SetName(button, L($"Épisode {episode.IndexNumber?.ToString() ?? ""} : {episode.Name}, {episode.DurationLabel}{(episode.UserData.Played ? ", vu" : isNext ? ", à suivre" : "")}{keptText}",
-            $"Episode {episode.IndexNumber?.ToString() ?? ""}: {episode.Name}, {episode.DurationLabel}{(episode.UserData.Played ? ", watched" : isNext ? ", up next" : "")}{keptText}") + (wanted ? EpisodeTiles.FoundSaid : ""));
-        button.Click += async (_, _) => await PlayAsync(episode, chosen: true);
-        button.ContextMenu = EpisodeMenu(episode);
+        NameTile(button, episode, isNext, wanted);
+        // The episode of the tile's last drawing (a kept tile gets the one Jellyfin just gave): played, and its menu made from it when it opens.
+        button.Click += async (_, _) => { if (button.Tag is MediaItem shown) await PlayAsync(shown, chosen: true); };
+        button.ContextMenu = EpisodeMenu(button);
+        _episodeTilePool[key] = new EpisodeTileParts(button, picture, meta, copyLabel);
         if (_images is not null && !hidden) _ = LoadEpisodeImageAsync(image, episode, ImageCache.EpisodeTileWidth);
         // The episode found by a search comes into view the first time its season shows, and takes the keyboard from
         // « Resume » (Enter plays the one searched for) unless it went elsewhere meanwhile; the tile is not lit for that.
@@ -137,6 +204,14 @@ public partial class MainWindow
             }, System.Windows.Threading.DispatcherPriority.Loaded);
         }
         return Tile(button, picture);
+    }
+
+    /// <summary>What a screen reader says of a tile: its number, name, length, watched or up next, its copy on this PC, found by a search.</summary>
+    private void NameTile(Button button, MediaItem episode, bool isNext, bool wanted)
+    {
+        var keptText = CopyState(episode.Id) is { } copy ? ", " + copy.ToLowerInvariant() : "";
+        AutomationProperties.SetName(button, L($"Épisode {episode.IndexNumber?.ToString() ?? ""} : {episode.Name}, {episode.DurationLabel}{(episode.UserData.Played ? ", vu" : isNext ? ", à suivre" : "")}{keptText}",
+            $"Episode {episode.IndexNumber?.ToString() ?? ""}: {episode.Name}, {episode.DurationLabel}{(episode.UserData.Played ? ", watched" : isNext ? ", up next" : "")}{keptText}") + (wanted ? EpisodeTiles.FoundSaid : ""));
     }
 
     /// <summary>A white tag on a tile's picture: « UP NEXT », or « YOUR SEARCH » after a magnifier (its left inset 1 px less, so the glass does not float).</summary>
