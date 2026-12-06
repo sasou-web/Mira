@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.9.25", "date": "2026-12-06", "fix": true,
+    "summary": "« Synchroniser automatiquement » rapide aussi au milieu d’un épisode.",
+    "en": { "summary": "“Sync automatically” is quick in the middle of an episode too." },
+    "changes": [
+      { "category": "Extension", "text": "Depuis le milieu d’une vidéo, la piste de sous-titres n’est plus lue jusqu’à la fin du fichier (24 s → moins d’une seconde).", "en": { "category": "Extension", "text": "From the middle of a video, the subtitle track is no longer read to the end of the file (24 s → under a second)." } }
+    ]
+  },
+  {
     "version": "0.9.24", "date": "2026-12-06", "fix": true,
     "summary": "« Synchroniser automatiquement » répond en une seconde environ.",
     "en": { "summary": "“Sync automatically” answers in about a second." },
