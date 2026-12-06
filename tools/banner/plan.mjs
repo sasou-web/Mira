@@ -13,10 +13,13 @@
 // left edge and its rail in, it runs out past the banner's right edge), lit by a soft glow of the release's film.
 //   "0.9.20": { "film": "suzume", "shot": "windows-home", "news": ["A Random button", "The chapter list in the player"] }
 //   - shot: a window that shows pictures (posters, episodes, Home): one of ANNOUNCE.shots, never Settings, Downloads
-//     nor a page of text (ogsas, 2026-12-04: the mock-ups on Settings and Downloads looked dull). windows-home by default.
+//     nor a page of text (ogsas, 2026-12-04: the mock-ups on Settings and Downloads looked dull). From PAGES.from
+//     (0.9.24) windows-film by default: the page of the release's own film (PAGES below), which windows-player and
+//     windows-mini play too (banner.yml gives it to the gallery: « page= » of this script); before, windows-home.
 //   - news: the lines, one to three, each on one line (banner.mjs refuses a longer one: write it shorter, never a
 //     smaller text); by default the English titles of the version's first three points.
-//   - film: as closeup's (a title of the banners' library), else the version's own. Its glow must have a colour (HUES:
+//   - film: on a page (PAGES.shots, from 0.9.24) one of PAGES.titles, never one of the last PAGES.recent banners', by
+//     default the one shown longest ago: leave it out. Otherwise as closeup's (a title of the banners' library), else the version's own. Its glow must have a colour (HUES:
 //     no grey film) and a hue at least ANNOUNCE.hue degrees from the release before's: never twice the same blue.
 //   - glow: { "bright": 1.15, "vivid": 1.5 } as closeup's.
 //   The guards of every release (#568): never the same screen as the release before (what it cut from it), never the
@@ -171,7 +174,9 @@ export function library(script = readFileSync(join(root, 'tools/banner/media.sh'
 const ALIASES = { 'spider-verse': 'spider-man-across-the-spider-verse', 'wild-robot': 'the-wild-robot', 'puss-in-boots': 'puss-in-boots-the-last-wish' };
 const titleOf = (film) => (film ? ALIASES[film] ?? film : null);
 // Titles whose backdrop is no film's colours.
-export const NO_GLOW = { 'spirited-away': 'its first backdrop on TMDb is a photo of Hayao Miyazaki' };
+// (Spirited Away's was a photo of Hayao Miyazaki until TMDb's artwork of 2026-11-15: its page and its backdrop show the
+// film since, and ogsas chose it among PAGES on 2026-12-06.)
+export const NO_GLOW = {};
 
 // Each title's glow: the mean hue of its backdrop (degrees) weighted by its colours, and how strong that colour is
 // (0 = grey). Measured on the backdrops of 2026-11-15 (the gallery's TMDb artwork, 96 × 54, chroma-weighted circular
@@ -196,6 +201,47 @@ export const HUES = {
 // How far apart two hues are, in degrees (0 to 180).
 export const hueGap = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
 
+// The titles whose page a release banner shows, from PAGES.from on (ogsas, 2026-12-06: the banners went round Howl's
+// page and Blade Runner 2049's player; he chose these 40 among every page of the library,
+// /mnt/project-files/banniere-release/films-2026-12-06/). An announce on a page (PAGES.shots: the title's page, the
+// player or the mini-player playing it) shows the release's own film, which lights its glow too: never one of the
+// PAGES.recent banners before, by default the one shown longest ago (never shown first, in this order). Their grey
+// glows are taken (ogsas saw them); two coloured ones still keep ANNOUNCE.hue apart.
+export const PAGES = {
+  from: '0.9.24', recent: 12, shots: ['windows-film', 'windows-player', 'windows-mini'],
+  titles: [
+    'akira', 'your-name', 'kill-bill-vol-1', 'blue-eye-samurai', 'my-neighbor-totoro', 'drive', 'paprika', 'frieren-beyond-journey-s-end',
+    'pulp-fiction', 'kiki-s-delivery-service', 'cyberpunk-edgerunners', 'once-upon-a-time-in-hollywood', 'porco-rosso', 'severance',
+    'wolfwalkers', 'perfect-blue', 'django-unchained', 'princess-mononoke', 'nimona', 'the-wind-rises', 'love-death-robots', 'flow',
+    'samurai-champloo', 'castle-in-the-sky', 'invincible', 'whisper-of-the-heart', 'ghost-in-the-shell', 'coco', 'spirited-away',
+    'nightcrawler', 'interstella-5555-the-5tory-of-the-5ecret-5tar-5ystem', 'the-boy-and-the-heron', 'arcane', 'puss-in-boots-the-last-wish',
+    'in-the-mood-for-love', 'suzume', 'cowboy-bebop', '5-centimeters-per-second', 'ghost-in-the-shell-stand-alone-complex', 'the-wild-robot',
+  ],
+};
+// « 0.9.24 » ≥ « 0.9.3 »: versions compared number by number.
+export const atLeast = (version, from) => {
+  const a = version.split('.').map(Number), b = from.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return true;
+};
+// An announce of PAGES.from on, on a page: it shows its film's page or its film playing.
+const onPage = (version, template, shot) => template === 'announce' && atLeast(version, PAGES.from) && PAGES.shots.includes(shot);
+// The titles of the library as media.sh names their folders, and whether each is a film or a series.
+export function folders(script = readFileSync(join(root, 'tools/banner/media.sh'), 'utf8')) {
+  const out = {};
+  for (const m of script.matchAll(/^\s*(film|series) "([^"]+)"/gm)) out[slug(m[2])] ??= { name: m[2], kind: m[1] };
+  return out;
+}
+// The glows of the banners before this one, the release before's first (titles of the library).
+function shownBefore(version, scenes, news, titles) {
+  const out = [];
+  for (let v = version, last; (last = before(v, scenes, news)); v = last.version) {
+    const t = templateOf(last.version, last.entry);
+    out.push(titleOf(last.entry.film ?? (t === 'closeup' || t === 'announce' ? glowOf(last.version, scenes, news, titles) : filmOf(last.version, scenes, news))));
+  }
+  return out;
+}
+
 // The glow of the release before (any template), as a title of the library, or null.
 function lastGlow(version, scenes, news, titles) {
   const last = before(version, scenes, news);
@@ -208,11 +254,12 @@ export function glowRefused(film, last) {
   const title = titleOf(film), hue = HUES[title];
   if (NO_GLOW[title]) return NO_GLOW[title];
   if (!hue) return `its backdrop has no measured colour (HUES of plan.mjs: measure it)`;
-  if (hue[1] < ANNOUNCE.colour) return `its backdrop is grey (colour ${hue[1]}, ${ANNOUNCE.colour} at least): a dull glow`;
+  const chosen = PAGES.titles.includes(title);
+  if (hue[1] < ANNOUNCE.colour && !chosen) return `its backdrop is grey (colour ${hue[1]}, ${ANNOUNCE.colour} at least): a dull glow`;
   if (!last) return null;
   if (title === last) return `the same film as the release before`;
   const theirs = HUES[last];
-  if (theirs && theirs[1] >= ANNOUNCE.colour && hueGap(hue[0], theirs[0]) < ANNOUNCE.hue) {
+  if (theirs && theirs[1] >= ANNOUNCE.colour && hue[1] >= ANNOUNCE.colour && hueGap(hue[0], theirs[0]) < ANNOUNCE.hue) {
     return `its glow (hue ${hue[0]}°) looks like the release before's, ${last} (${theirs[0]}°): ${ANNOUNCE.hue}° apart at least`;
   }
   return null;
@@ -222,9 +269,24 @@ export function glowRefused(film, last) {
 export function glowOf(version, scenes, news, titles = library()) {
   const own = scenes[version]?.film;
   if (own) return own;
+  // Each version's glow once per scenes and news: a page's choice reads every banner before.
+  const memo = glows.get(scenes) ?? new Map(); glows.set(scenes, memo);
+  const key = `${version}|${news.length}|${titles.length}`;
+  if (!memo.has(key)) memo.set(key, chooseGlow(version, scenes, news, titles));
+  return memo.get(key);
+}
+const glows = new WeakMap();
+function chooseGlow(version, scenes, news, titles) {
   const avoid = lastGlow(version, scenes, news, titles);
   const entry = scenes[version] ?? {};
   const names = titles.filter((x) => !NO_GLOW[x]).sort(), seed = fnv(version);
+  if (onPage(version, templateOf(version, entry), entry.shot ?? 'windows-film')) {
+    // The page shown longest ago (never shown first, in PAGES' order), never one of the last PAGES.recent.
+    const shown = shownBefore(version, scenes, news, titles);
+    const age = (t) => { const i = shown.indexOf(t); return i < 0 ? Infinity : i; };
+    const order = PAGES.titles.filter((x) => !NO_GLOW[x]).map((t, i) => ({ t, i, age: age(t) })).sort((a, b) => b.age - a.age || a.i - b.i);
+    return (order.find((x) => x.age >= PAGES.recent && !glowRefused(x.t, avoid)) ?? order.find((x) => !glowRefused(x.t, avoid)) ?? order[0]).t;
+  }
   if (templateOf(version, entry) === 'announce') {
     for (let i = 0; i < names.length; i++) {
       const film = names[(seed + i) % names.length];
@@ -290,7 +352,7 @@ const shown = () => ({ w: Math.round((1200 - ANNOUNCE.window.left) / ANNOUNCE.wi
 
 // The window shown, checked, and the lines.
 export function announce(version, entry, release) {
-  const shot = entry.shot ?? 'windows-home';
+  const shot = entry.shot ?? (atLeast(version, PAGES.from) ? 'windows-film' : 'windows-home');
   if (!ANNOUNCE.shots.includes(shot)) {
     const plain = platformOf(shot) && SHOTS[platformOf(shot)].includes(shot.slice(platformOf(shot).length + 1));
     throw new Error(`${version}: ${shot} ${plain ? 'is no screen of pictures (posters, episodes, Home): never Settings, Downloads nor a page of text' : 'is taken by no gallery'}; one of ${ANNOUNCE.shots.join(', ')}`);
@@ -320,13 +382,13 @@ export function before(version, scenes, news) {
 }
 
 // What an entry cuts from its captures, film or closeup (null for lineup).
-function cuts(entry, template) {
+function cuts(version, entry, template) {
   if (template === 'film') return (entry.band?.length ? entry.band : WHOLE).map(cut);
   if (template === 'closeup') {
     const t = entry.shot ? entry : HOME;
     return [{ shot: t.shot, x: t.at?.[0] ?? 0, y: t.at?.[1] ?? 0, w: t.size?.[0] ?? 0, h: t.size?.[1] ?? 0 }];
   }
-  if (template === 'announce') return [{ shot: entry.shot ?? 'windows-home', x: 0, y: 0, ...shown() }];
+  if (template === 'announce') return [{ shot: entry.shot ?? (atLeast(version, PAGES.from) ? 'windows-film' : 'windows-home'), x: 0, y: 0, ...shown() }];
   return null;
 }
 const templateOf = (version, entry) => entry.template
@@ -350,9 +412,16 @@ function repeats(version, entry, template, scenes, news, film) {
     const why = glowRefused(film, lastGlow(version, scenes, news, library()));
     if (why) throw new Error(`${version}: not ${film}: ${why}`);
   }
+  const shot = template === 'announce' ? cuts(version, entry, template)[0].shot : null;
+  if (onPage(version, template, shot)) {
+    const at = shownBefore(version, scenes, news, library()).slice(0, PAGES.recent).indexOf(titleOf(film));
+    if (at >= 0) throw new Error(`${version}: not ${film}: shown ${at + 1} banner${at ? 's' : ''} ago, never again before ${PAGES.recent}`);
+    // Another film's page or picture: the same screen, not the same banner.
+    return;
+  }
   if (homeOnly(entry, template) && homeOnly(last.entry, lastTemplate)) throw new Error(`${version}: no ${template === 'film' ? 'band' : 'shot'}, as ${last.version}: show at least one of this version's points`);
-  const theirs = cuts(last.entry, lastTemplate);
-  cuts(entry, template).forEach((a, i) => {
+  const theirs = cuts(last.version, last.entry, lastTemplate);
+  cuts(version, entry, template).forEach((a, i) => {
     for (const b of theirs) {
       if (a.shot === b.shot && overlap(a, b) > 0.5 * Math.min(a.w * a.h, b.w * b.h)) {
         const at = template === 'film' ? (entry.band?.length ? entry.band : WHOLE)[i].at : template === 'announce' ? [0, 0] : (entry.shot ? entry : HOME).at;
@@ -397,10 +466,17 @@ export function plan(version, { template: forced = null, scenes, news } = {}) {
       if (!p || !SHOTS[p].includes(s.slice(p.length + 1))) throw new Error(`${version}: no gallery takes ${s}`);
     }
   }
+  let page = null;
+  if (told && onPage(version, template, told.shot)) {
+    const title = folders()[titleOf(film)];
+    if (!PAGES.titles.includes(titleOf(film)) || !title) throw new Error(`${version}: ${film} is not one of the pages a banner shows (PAGES of plan.mjs: ${PAGES.titles.join(', ')})`);
+    if (told.shot !== 'windows-film' && title.kind !== 'film') throw new Error(`${version}: ${told.shot} plays a film, ${film} is a series: take windows-film`);
+    page = title.name;
+  }
   repeats(version, entry, template, scenes, news, film);
   const shots = [...new Set([...pieces.map((x) => x.shot), close?.shot, told?.shot, lineup?.lead, lineup?.back, lineup?.phone].filter(Boolean))];
   return {
-    version, template, date: longDate(release.date), summary, sentence: sentence(summary), film, still: glows ? titleOf(film) : film, place: FILMS[film] ?? null, band: pieces, closeup: close, announce: told, lineup, shots,
+    version, template, date: longDate(release.date), summary, sentence: sentence(summary), film, still: glows ? titleOf(film) : film, place: FILMS[film] ?? null, band: pieces, closeup: close, announce: told, lineup, shots, page,
     windows: shots.some((s) => platformOf(s) === 'windows'), mac: shots.some((s) => platformOf(s) === 'mac'), iphone: shots.some((s) => platformOf(s) === 'iphone'),
   };
 }
@@ -408,6 +484,6 @@ export function plan(version, { template: forced = null, scenes, news } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const p = plan(process.argv[2]);
-    console.log(`template=${p.template}\nwindows=${p.windows}\nmac=${p.mac}\niphone=${p.iphone}`);
+    console.log(`template=${p.template}\nwindows=${p.windows}\nmac=${p.mac}\niphone=${p.iphone}\npage=${p.page ?? ''}`);
   } catch (e) { console.error(e.message); process.exit(1); }
 }

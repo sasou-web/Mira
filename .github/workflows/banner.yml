@@ -33,6 +33,7 @@ jobs:
       windows: ${{ steps.plan.outputs.windows }}
       mac: ${{ steps.plan.outputs.mac }}
       iphone: ${{ steps.plan.outputs.iphone }}
+      page: ${{ steps.plan.outputs.page }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,6 +54,8 @@ jobs:
     with:
       language: en
       windows_only: true
+      # The release's own film (tools/banner/plan.mjs's PAGES, from 0.9.24): its page, the player and the mini-player show it.
+      page: ${{ needs.plan.outputs.page }}
 
   iphone:
     needs: plan

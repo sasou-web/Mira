@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { ANNOUNCE, BAND, CLOSEUP, FILMS, HUES, NO_GLOW, SHOTS, before, filmOf, glowOf, glowRefused, hueGap, library, longDate, plan, sentence, slug, previousOf } from './plan.mjs';
+import { ANNOUNCE, BAND, CLOSEUP, FILMS, HUES, NO_GLOW, PAGES, SHOTS, atLeast, folders, before, filmOf, glowOf, glowRefused, hueGap, library, longDate, plan, sentence, slug, previousOf } from './plan.mjs';
 
 const point = (title) => ({ icon: 'info', title, en: { title } });
 const news = [
@@ -182,7 +182,6 @@ test('closeup: its refusals say what to change', () => {
   assert.throws(() => planned(thing({ template: 'closeup', point: undefined })), /no point nor title/);
   assert.throws(() => planned(thing({ right: 640 })), /right 640 puts the thing shown at x = -4/);
   assert.throws(() => planned(thing({ also: 'Fixes' })), /also is a list of titles/);
-  assert.throws(() => planned(thing({ film: 'spirited-away' })), /not spirited-away: its first backdrop/);
   assert.throws(() => planned(thing({ film: 'the-matrix' })), /the film the-matrix is not in the banners' library/);
 });
 
@@ -281,7 +280,6 @@ test('announce: a glow with colour, never the hue of the release before', () => 
   assert.throws(() => announced({ shot: 'windows-films', film: 'arcane' }), /not arcane: the same film as the release before/);
   assert.throws(() => announced({ shot: 'windows-films', film: 'arrival' }), /not arrival: its backdrop is grey/);
   assert.throws(() => announced({ shot: 'windows-films', film: 'mad-max' }), /not mad-max: its backdrop has no measured colour/);
-  assert.throws(() => announced({ shot: 'windows-films', film: 'spirited-away' }), /not spirited-away: its first backdrop/);
   // After an old « film » banner: its short name is the library's title.
   assert.throws(() => announced({ shot: 'windows-films', film: 'spider-man-across-the-spider-verse' }, { film: 'spider-verse', band: [] }), /the same film as the release before/);
   // Chosen by the version: always one with colour, far from the release before's.
@@ -299,4 +297,43 @@ test('a quick fix ("fix": true) has no banner: the release before is the one bef
   assert.equal(previousOf('0.9.24', fixes), '0.9.22');
   assert.equal(previousOf('0.9.23', fixes), '0.9.22');
   assert.equal(previousOf('0.9.22', fixes), null);
+});
+
+// ——— pages (from PAGES.from): the release's own film, its page or its picture ———
+test('pages: the 40 titles chosen, each a page of the library, a film or a series', () => {
+  const all = folders();
+  assert.equal(PAGES.titles.length, 40);
+  assert.equal(new Set(PAGES.titles).size, 40);
+  for (const t of PAGES.titles) assert.ok(all[t], `${t}: not in tools/banner/media.sh`);
+  for (const s of PAGES.shots) assert.ok(ANNOUNCE.shots.includes(s), s);
+  assert.equal(atLeast('0.9.24', '0.9.24'), true);
+  assert.equal(atLeast('0.10.0', '0.9.24'), true);
+  assert.equal(atLeast('0.9.3', '0.9.24'), false);
+});
+
+test('pages: every film once before any comes back, never one of the last banners, its page by default', () => {
+  const versions = [], sc = { '0.9.23': { film: 'nimona', shot: 'windows-player' } }, log = [{ version: '0.9.23' }];
+  for (let i = 24; i < 24 + 45; i++) {
+    const v = `0.9.${i}`;
+    log.unshift({ version: v, date: '2026-12-07', summary: 'S', en: { summary: 'S' }, items: [point('One')] }); sc[v] = {};
+    const p = plan(v, { scenes: sc, news: log });
+    assert.equal(p.announce.shot, 'windows-film');
+    assert.equal(p.page, folders()[p.film].name);
+    versions.push(p.film);
+  }
+  assert.equal(new Set(versions.slice(0, 40)).size, 40, 'the first 40 banners, 40 films');
+  assert.ok(!versions.slice(0, 39).includes('nimona'), 'the film of the release before comes last');
+  for (let i = 0; i < versions.length; i++) assert.ok(!versions.slice(Math.max(0, i - PAGES.recent), i).includes(versions[i]), `${i}: ${versions[i]} again`);
+});
+
+test('pages: a film chosen by hand, refused when shown lately or not among the pages; the player only for a film', () => {
+  const log = [{ version: '0.9.25', date: '2026-12-07', summary: 'S', en: { summary: 'S' }, items: [point('One')] }, { version: '0.9.24' }, { version: '0.9.23' }];
+  const sc = (entry) => ({ '0.9.25': entry, '0.9.24': { film: 'your-name', shot: 'windows-film' }, '0.9.23': { film: 'nimona', shot: 'windows-player' } });
+  assert.equal(plan('0.9.25', { scenes: sc({ film: 'kill-bill-vol-1', shot: 'windows-player' }), news: log }).page, 'Kill Bill Vol. 1 (2003)');
+  assert.equal(plan('0.9.25', { scenes: sc({ film: 'blue-eye-samurai' }), news: log }).page, 'Blue Eye Samurai (2023)');
+  assert.throws(() => plan('0.9.25', { scenes: sc({ film: 'nimona' }), news: log }), /not nimona: shown 2 banners ago/);
+  assert.throws(() => plan('0.9.25', { scenes: sc({ film: 'dune' }), news: log }), /dune is not one of the pages/);
+  assert.throws(() => plan('0.9.25', { scenes: sc({ film: 'blue-eye-samurai', shot: 'windows-player' }), news: log }), /plays a film, blue-eye-samurai is a series/);
+  // Another screen than a page: no page, the rules of before.
+  assert.equal(plan('0.9.25', { scenes: sc({ film: 'paprika', shot: 'windows-films' }), news: log }).page, null);
 });

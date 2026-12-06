@@ -32,6 +32,11 @@ on:
       iphone_only:
         type: boolean
         default: false
+      # A release banner's film or series (its folder in tools/banner/media.sh), shown instead of GALLERY_FILM's page and,
+      # a film, instead of GALLERY_PLAYING in the player.
+      page:
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -46,6 +51,7 @@ env:
   # and player play, a video made of its backdrop (its folder in tools/banner/media.sh).
   GALLERY_FILM: Howl
   GALLERY_PLAYING: Blade Runner 2049 (2017)
+  GALLERY_PAGE: ${{ inputs.page }}
 jobs:
   windows:
     if: ${{ !inputs.iphone_only }}
@@ -122,6 +128,8 @@ jobs:
           pwsh -NoProfile -File tools/mpv-engine.ps1 -Work .artifacts/player-work -ProfileFolder .artifacts/gallery-profile
           node tools/banner/stills.mjs http://127.0.0.1:8096 "$GALLERY_USER" "$GALLERY_PASSWORD" .artifacts/stills
           name="$GALLERY_PLAYING"
+          # The banner's own film plays, when it is one (a series' page has no film to play).
+          if [[ -n "$GALLERY_PAGE" && -d ".artifacts/media/Films/$GALLERY_PAGE" ]]; then name="$GALLERY_PAGE"; fi
           slug=$(echo "${name% (*}" | tr 'A-Z' 'a-z' | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g')
           file=".artifacts/media/Films/$name/$name.mkv"
           minutes=$(( $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file" | cut -d. -f1) / 60 ))
@@ -150,7 +158,9 @@ jobs:
           $output = Join-Path $PWD '.artifacts/gallery'
           $profile = Join-Path $PWD '.artifacts/gallery-profile'
           $env:MIRA_GALLERY_USER = $env:GALLERY_USER; $env:MIRA_GALLERY_PASSWORD = $env:GALLERY_PASSWORD
-          $env:MIRA_GALLERY_PLAYING = $env:GALLERY_PLAYING -replace '\s*\(\d{4}\)$', ''
+          $playing = if ($env:GALLERY_PAGE -and (Test-Path -LiteralPath ".artifacts/media/Films/$($env:GALLERY_PAGE)")) { $env:GALLERY_PAGE } else { $env:GALLERY_PLAYING }
+          $env:MIRA_GALLERY_PLAYING = $playing -replace '\s*\(\d{4}\)$', ''
+          $env:MIRA_GALLERY_PAGE = $env:GALLERY_PAGE -replace '\s*\(\d{4}\)$', ''
           # The pointer off the window: a card under it would be captured hovered.
           Add-Type -AssemblyName System.Windows.Forms
           [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(1919, 1079)
