@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **“Sync automatically” faster near a video’s start (extension)**: on a subtitle track inside the video, the 8-minute limit did not stop ffmpeg, which still read the whole file (about 38 s for a 25-minute episode on the Dell’s USB drive). It now stops at 8 minutes (about 17 s there the first time, 1 s once read). Measured by hand on the Dell with Jellyfin’s ffmpeg; the new extension never tried there.
+
 - **Quick fix releases (publishing, Windows, Mac)**: a small fix comes out as the next version in about 15 minutes instead of 50 (`tools/release.ps1 -Quick`: no banner, the Mac and iPhone builds skip the checks `main` already ran). Its “What’s new” entry can be a single line (`"fix": true`); Mira lists it in What’s new but no longer opens that screen by itself after updating to fixes only.
 
 ## 0.9.23 — 2026-12-06

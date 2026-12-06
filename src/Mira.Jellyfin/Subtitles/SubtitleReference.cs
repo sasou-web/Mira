@@ -45,7 +45,11 @@ public sealed class SubtitleReference(string ffmpeg)
         string[] stretch = start > TimeSpan.Zero ? ["-ss", Seconds(start), "-t", Seconds(duration)] : ["-t", Seconds(duration)];
         if (Track(streams, besides) is { } track)
         {
-            var text = await TextAsync([.. stretch, .. start > TimeSpan.Zero ? new[] { "-copyts" } : [], "-i", videoPath, "-map", $"0:{FileIndex(streams, track)}", "-f", "srt", "pipe:1"], ct).ConfigureAwait(false);
+            // From the start, -t as an output option: before -i it does not stop a lone subtitle track, and ffmpeg read
+            // the whole file (34 s on the Dell's USB drive, 17 s with -t after -map, 2026-12-06).
+            string[] read = start > TimeSpan.Zero ? [.. stretch, "-copyts", "-i", videoPath, "-map", $"0:{FileIndex(streams, track)}"]
+                : ["-i", videoPath, "-map", $"0:{FileIndex(streams, track)}", "-t", Seconds(duration)];
+            var text = await TextAsync([.. read, "-f", "srt", "pipe:1"], ct).ConfigureAwait(false);
             var cues = text is null ? [] : SubtitleText.Parse(text);
             if (cues.Count >= (start > TimeSpan.Zero ? 10 : 20)) { Kind = "track"; return SubtitleAlign.Lines(cues, frames, start: start); }
         }
