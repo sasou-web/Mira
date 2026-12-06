@@ -144,6 +144,32 @@ public partial class MainWindow
                 if (missing > 0) throw new InvalidOperationException($"{missing} of the {shown} posters on screen came back without their image.");
             }, LibraryScroll);
 
+            // The whole of Films left a screen and a half down, Séries, then Films found again: its rows down to two screens
+            // under that place at once, the others a row at each frame once it has arrived, the grid at its whole height
+            // meanwhile (GridRecall, FillRecalledGrid); then the list where it was left, every card in its place, as tall as before.
+            SmoothScroll.Jump(LibraryScroll, Math.Min(LibraryScroll.ScrollableHeight, LibraryScroll.ActualHeight * 1.5)); await SettleAsync(LibraryScroll);
+            var (left, extent) = (LibraryScroll.VerticalOffset, LibraryScroll.ScrollableHeight);
+            await GoToPageAsync("Series"); await Task.Delay(800);
+            await Measure("Films : retour sur une longue page", async () =>
+            {
+                await GoToPageAsync("Movie");
+                var recall = LastRecall;
+                await Until("the rest of Films' cards", () => _growth is null, 10);
+                await Task.Delay(600);
+                var (at, height) = (LibraryScroll.VerticalOffset, LibraryScroll.ScrollableHeight);
+                note = string.Create(CultureInfo.InvariantCulture, $" ; {recall.AtOnce} cartes d’un coup sur {recall.Total}, grille {(recall.Padded ? "tenue à sa hauteur" : "sans hauteur")} ; revenue à {at:0} px (laissée à {left:0}), hauteur {height:0} (avant {extent:0})");
+                if (Math.Abs(at - left) > 1) throw new InvalidOperationException($"Films found again at {at:0} px, left at {left:0}.");
+                if (!PosterCards.Children.OfType<MediaCard>().Select(x => x.Item.Id).SequenceEqual(_catalog.Items.Select(x => x.Id)))
+                    throw new InvalidOperationException($"Films found again with {PosterCards.Children.Count} cards for {_catalog.Items.Count} titles, or out of order.");
+                if (PosterCards.ReadLocalValue(MinHeightProperty) != DependencyProperty.UnsetValue) throw new InvalidOperationException("The grid kept the height it was given while it grew.");
+                // As long as it was left while its rows came, and once they all came (unless Jellyfin's answer changed its count meanwhile).
+                if (Math.Abs(recall.Extent - extent) > 1) throw new InvalidOperationException($"Films found again {recall.Extent:0} px long while its rows came, {extent:0} as it was left.");
+                if (_catalog.Items.Count == recall.Total && Math.Abs(height - recall.Extent) > 1) throw new InvalidOperationException($"Films {height:0} px long once its rows came, {recall.Extent:0} while they came.");
+                // A page five screens long or more: not all at once, and held at its height.
+                if (extent > 4 * LibraryScroll.ActualHeight && (recall.AtOnce >= recall.Total || !recall.Padded))
+                    throw new InvalidOperationException($"Films found again with {recall.AtOnce} of its {recall.Total} cards at once, {(recall.Padded ? "held" : "not held")} at its height.");
+            });
+
             // A series' page: its grid of episodes made once as it opens; drawn again with nothing changed (its episodes read
             // again from Jellyfin, as after a playback), not a tile made and the grid left as it was; then another season.
             await GoToPageAsync("Series"); await Task.Delay(800);

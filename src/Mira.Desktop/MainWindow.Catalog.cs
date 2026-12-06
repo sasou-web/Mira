@@ -423,7 +423,7 @@ public partial class MainWindow
         else if (recalled is not null) _catalog.Recall(recalled.Items, recalled.TotalCount, recalled.Fetched, recalled.Absorbed);
         else { _catalog.Items = []; _catalog.TotalCount = 0; }
         if (recalled is not null || cached is not null || _demo) _catalog.Loading = false;
-        RenderLibrary();
+        RenderLibrary(recall: recalled?.Offset);
         if (recalled is not null) ScrollBack(recalled.Offset); else SmoothScroll.Jump(LibraryScroll);
         RevealLibrary();
         // Back to a page left: every title already loaded is asked again, without the spinner, and it stays where it was.
@@ -470,7 +470,8 @@ public partial class MainWindow
         move.X = at.X; move.Y = at.Y; RailIndicator.Opacity = 1;
     }
     /// <param name="grow">The grid's next page arrived: added over the next frames (<see cref="GrowGrid"/>).</param>
-    private void RenderLibrary(bool grow = false)
+    /// <param name="recall">A page found again, scrolled to this place: the grid's rows down to two screens under it now, the rest over the next frames (<see cref="GridRecall"/>).</param>
+    private void RenderLibrary(bool grow = false, double? recall = null)
     {
         using var timed = FrameProbe.Time("RenderLibrary");
         var search = SearchBox.Text.Trim(); var home = _catalog.IsHome(search);
@@ -507,7 +508,7 @@ public partial class MainWindow
             if (_heroLoads.Ask()) ShowHeroCandidate();
             if (previousCandidates != string.Join('|', _heroCandidates.Select(x => x.Id))) BuildHeroDots();
         }
-        AddCards(ResumeCards, row, true); AddCards(PosterCards, _catalog.Items, false, grow: grow);
+        AddCards(ResumeCards, row, true); AddCards(PosterCards, _catalog.Items, false, grow: grow, upTo: recall is { } offset ? RecallCards(offset) : null);
         ResizePosters();
         var empty = grid && !found && !_catalog.Loading && _catalog.Items.Count == 0;
         if (empty) DescribeEmptyState(search);
@@ -602,13 +603,19 @@ public partial class MainWindow
     }
     /// <param name="found">Found by a search: an episode opens its series at it, a saga its titles; neither plays from its card.</param>
     /// <param name="grow">The grid's next page, come while the page scrolls: its new cards come over the next frames (<see cref="GrowGrid"/>).</param>
-    private void AddCards(Panel panel, List<MediaItem> items, bool wide, bool found = false, bool grow = false)
+    /// <param name="upTo">A long page found again: the grid's first cards only, the rest over the next frames (<see cref="FillRecalledGrid"/>).</param>
+    private void AddCards(Panel panel, List<MediaItem> items, bool wide, bool found = false, bool grow = false, int? upTo = null)
     {
-        if (panel == PosterCards) StopGrowingGrid();
+        var growing = panel == PosterCards ? _growth : null;
+        if (panel == PosterCards) StopGrowingGrid(keepPadding: true);
+        // Drawn again while it grows (a quiet refresh, a title watched): it goes on growing from where it is, rather than
+        // adding all the rest in one go; another list's cards are none of these, and come at once as before.
+        if (growing is not null) grow = true;
+        var count = panel == PosterCards && upTo is { } limit ? Math.Clamp(limit, 0, items.Count) : items.Count;
         // One lookup table instead of a scan of every card for every item.
         var existing = new Dictionary<string, MediaCard>(); var made = 0;
         foreach (var known in panel.Children.OfType<MediaCard>()) existing.TryAdd(known.RenderKey, known);
-        for (var i = 0; i < items.Count; i++)
+        for (var i = 0; i < count; i++)
         {
             // Past the cards already there (each in its place), only new ones are left to add: a few at each frame.
             if (grow && panel == PosterCards && i == panel.Children.Count) { StartGrowingGrid(items, i, found); break; }
@@ -624,10 +631,27 @@ public partial class MainWindow
             // come at once, also those of a row of Accueil coming back (put away meanwhile: RenderShelves).
             if (panel != PosterCards && !card.ImageRequested) _ = card.LoadImageAsync(_images, wide);
         }
+        var continued = _growth is not null;
+        // A long page found again: its first rows now, the others over the next frames once it has arrived.
+        if (count < items.Count && _growth is null)
+        {
+            while (panel.Children.Count > count)
+            {
+                var last = panel.Children[^1]; panel.Children.RemoveAt(panel.Children.Count - 1);
+                if (last is MediaCard gone) _cardShelf.Put(gone);
+            }
+            StartGrowingGrid(items, count, found);
+        }
         while (panel.Children.Count > items.Count)
         {
             var last = panel.Children[^1]; panel.Children.RemoveAt(panel.Children.Count - 1);
             if (last is MediaCard gone) _cardShelf.Put(gone);
+        }
+        // A grid held at its height while it grew (a page found again): still so while it goes on, at its new count.
+        if (growing is { Padded: true })
+        {
+            if (continued && _growth is { } growth) PadGrid(growth, growing.Columns, growing.Pitch);
+            else if (_growth is not { Padded: true }) PosterCards.ClearValue(MinHeightProperty);
         }
         if (made > 0) FrameProbe.Mark($"{made} new card{(made > 1 ? "s" : "")} in {panel.Name}");
         RefreshHover();
@@ -820,7 +844,25 @@ public partial class MainWindow
         var columns = Math.Max(3, (int)Math.Round((available + 22) / (target + 22)));
         return (columns, Math.Floor((available - 1) / columns) - 22);
     }
-    private void PosterGrid_SizeChanged(object sender, SizeChangedEventArgs e) { if (e.WidthChanged) ResizePosters(); }
+    private void PosterGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged) return;
+        // Other rows, another height: a page found again no longer keeps the one it was given while it grows.
+        if (_growth is { Padded: true } growth) { growth.Padded = false; PosterCards.ClearValue(MinHeightProperty); }
+        ResizePosters();
+    }
+    /// <summary>
+    /// How many of the grid's cards a page found again adds at once (<see cref="GridRecall"/>), guessed before it is laid
+    /// out: the grid's top taken as the page's (a row or two more rather than fewer), a poster as <see cref="MediaCard"/>
+    /// lays it out. <see cref="FillRecalledGrid"/> counts them again once laid out. Null (all of them) for a grid never laid out.
+    /// </summary>
+    private int? RecallCards(double offset)
+    {
+        var available = PosterCards.ActualWidth;
+        if (PosterCards.Visibility != Visibility.Visible || available < 200 || LibraryScroll.ActualHeight <= 0) return null;
+        var (columns, width) = PosterLayout(available);
+        return GridRecall.Cards(_catalog.Items.Count, columns, 0, MediaCard.PosterPitch(width), offset, LibraryScroll.ActualHeight);
+    }
     private void Library_Scrolled(object sender, ScrollChangedEventArgs e)
     {
         if (Math.Abs(e.VerticalChange) + Math.Abs(e.HorizontalChange) > 0) NoteScroll();
