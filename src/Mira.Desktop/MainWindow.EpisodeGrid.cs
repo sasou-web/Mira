@@ -37,14 +37,18 @@ public partial class MainWindow
     private static WrapPanel TileGrid() => new() { Margin = new Thickness(0, 0, -EpisodeTiles.Gap, 0) };
 
     /// <summary>An episode's tile and what is written again on it when it is kept (<see cref="EpisodeTiles.Key"/>).</summary>
-    private sealed record EpisodeTileParts(Button Button, Grid Picture, TextBlock Meta, TextBlock? Copy);
+    private sealed record EpisodeTileParts(Button Button, Grid Picture, TextBlock Meta, TextBlock? Copy, Image Still)
+    {
+        /// <summary>The width, in pixels, its still was last asked at (<see cref="AskStill"/>); none yet, or never for a still « Cacher les spoilers » hides.</summary>
+        public int StillPixels { get; set; }
+    }
     // The episodes' tiles of the grid drawn last, by key: the next drawing keeps those whose key is the same (smoothness
     // lot 6: the grid was made again two to four times while a series' page opened, each still asked for again).
     private Dictionary<string, EpisodeTileParts> _episodeTilePool = [];
     private WrapPanel? _episodeGrid;
     private ImageCache? _episodeTileImages;
-    /// <summary>Episode tiles made, grids drawn, and those drawn with nothing to change (left as they were): --smooth-check counts them.</summary>
-    internal static int EpisodeTilesMade, EpisodeGridsDrawn, EpisodeGridsKept;
+    /// <summary>Episode tiles made, grids drawn, those drawn with nothing to change (left as they were), stills asked: --smooth-check counts them.</summary>
+    internal static int EpisodeTilesMade, EpisodeGridsDrawn, EpisodeGridsKept, EpisodeStillsAsked;
 
     private void AddTiles(List<FrameworkElement> tiles, ShelfLine line, DateOnly today, Dictionary<string, EpisodeTileParts> kept)
     {
@@ -106,6 +110,54 @@ public partial class MainWindow
         if (width <= 0 || _tiles.Count == 0) return;
         _tileWidth = EpisodeTiles.Width(width);
         foreach (var (tile, picture) in _tiles) SizeTile(tile, picture);
+        ScheduleStills();
+    }
+
+    private bool _stillsScheduled;
+    /// <summary>Once laid out, at most once a frame however often the page scrolls (as the grid's posters, ScheduleVisibleArtwork).</summary>
+    private void ScheduleStills()
+    {
+        if (_stillsScheduled) return; _stillsScheduled = true;
+        Dispatcher.BeginInvoke(() => { _stillsScheduled = false; LoadVisibleStills(); }, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+    /// <summary>
+    /// The stills of the tiles on screen or within a screen of it, in either direction (<see cref="CardReach.Wanted"/>), at
+    /// their tile's width (smoothness lot 6, 2026-12-06): a season of a hundred episodes no longer asks and decodes a hundred
+    /// stills as its page opens, nor at 420 units each whatever its tiles' width. The tiles further down ask for theirs as
+    /// the page scrolls to them; a tile grown wider (the window) asks again for a sharper one when it comes near.
+    /// </summary>
+    private void LoadVisibleStills()
+    {
+        if (_images is null || _episodeGrid is not { IsVisible: true } grid || DetailScroll.ActualHeight <= 0 || !grid.IsDescendantOf(DetailScroll)) return;
+        var place = grid.TransformToAncestor(DetailScroll); var height = DetailScroll.ActualHeight;
+        foreach (var parts in _episodeTilePool.Values)
+        {
+            if (!ReferenceEquals(parts.Button.Parent, grid)) continue;
+            var top = place.Transform((Point)VisualTreeHelper.GetOffset(parts.Button)).Y;
+            if (CardReach.Wanted(top, parts.Button.ActualHeight, height, height)) AskStill(parts);
+        }
+    }
+    /// <summary>
+    /// A tile's still at the width its tile has now, never wider than the one size all were asked at before (<see
+    /// cref="ImageCache.EpisodeTileWidth"/>): asked again only when that takes more pixels than it holds, set without a fade
+    /// over the one it shows. The first fades in when it comes from Jellyfin, as before.
+    /// </summary>
+    private void AskStill(EpisodeTileParts parts)
+    {
+        if (_images is not { } cache || parts.Button.Tag is not MediaItem episode) return;
+        var width = Math.Min(_tileWidth > 0 ? _tileWidth : ImageCache.EpisodeTileWidth, ImageCache.EpisodeTileWidth); var pixels = cache.Pixels(width);
+        if (pixels <= parts.StillPixels) return;
+        parts.StillPixels = pixels; EpisodeStillsAsked++;
+        var request = cache.EpisodeAsync(episode, width); var cached = request.IsCompletedSuccessfully; var first = parts.Still.Source is null;
+        _ = SetAsync();
+        async Task SetAsync()
+        {
+            var still = await request;
+            // A sharper one asked meanwhile sets itself.
+            if (still is null || parts.StillPixels != pixels) return;
+            parts.Still.Source = still;
+            if (first && !cached) Motion.Fade(parts.Still, 1, Motion.Slow, 0, Motion.Soft);
+        }
     }
     private void SizeTile(FrameworkElement tile, FrameworkElement picture)
     {
@@ -189,8 +241,8 @@ public partial class MainWindow
         // The episode of the tile's last drawing (a kept tile gets the one Jellyfin just gave): played, and its menu made from it when it opens.
         button.Click += async (_, _) => { if (button.Tag is MediaItem shown) await PlayAsync(shown, chosen: true); };
         button.ContextMenu = EpisodeMenu(button);
-        _episodeTilePool[key] = new EpisodeTileParts(button, picture, meta, copyLabel);
-        if (_images is not null && !hidden) _ = LoadEpisodeImageAsync(image, episode, ImageCache.EpisodeTileWidth);
+        // Its still asked once it comes within a screen of the page's view, at its tile's width (LoadVisibleStills).
+        _episodeTilePool[key] = new EpisodeTileParts(button, picture, meta, copyLabel, image) { StillPixels = hidden ? int.MaxValue : 0 };
         // The episode found by a search comes into view the first time its season shows, and takes the keyboard from
         // « Resume » (Enter plays the one searched for) unless it went elsewhere meanwhile; the tile is not lit for that.
         if (wanted && !_detailEpisodeShown)

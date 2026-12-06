@@ -205,7 +205,12 @@ public partial class MainWindow
         if (e.WidthChanged) ShowOverviewMore();
     }
     /// <summary>The shade under the window's buttons: none on the picture at the top, whole once the page has gone 160 px down.</summary>
-    private void DetailScroll_ScrollChanged(object sender, ScrollChangedEventArgs e) => DetailTopShade.Opacity = Math.Clamp(DetailScroll.VerticalOffset / 160, 0, 1);
+    /// <remarks>Tiles of episodes may now be near the screen: their stills asked (<see cref="LoadVisibleStills"/>).</remarks>
+    private void DetailScroll_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        DetailTopShade.Opacity = Math.Clamp(DetailScroll.VerticalOffset / 160, 0, 1);
+        if (e.VerticalChange != 0 || e.ViewportHeightChange != 0 || e.ExtentHeightChange != 0) ScheduleStills();
+    }
     private void DetailHeroText_SizeChanged(object sender, SizeChangedEventArgs e) { if (e.HeightChanged) SizeDetailHero(); }
     /// <summary>The summary's three lines: its height in MainWindow.xaml, read once (the design system sets it there).</summary>
     private double? _overviewClamp;
@@ -777,7 +782,7 @@ public partial class MainWindow
         foreach (var line in EpisodeShelf.Lines(episodes, ShelfVirtuals, page.Season, page.Skip == 0, last, today, _settings.ShowMissingEpisodes))
             AddTiles(tiles, line, today, kept);
         PlaceEpisodeGrid(head, tiles);
-        LayoutTiles();
+        LayoutTiles(); ScheduleStills();
     }
     private List<EpisodePage> SeasonPages() => SeasonSelector.Items.OfType<ComboBoxItem>().Select(x => x.Tag).OfType<EpisodePage>().ToList();
     /// <summary>« À suivre : S02 E01 · Le titre », above the episodes of another season; « Saison 2 › » shows its own.</summary>

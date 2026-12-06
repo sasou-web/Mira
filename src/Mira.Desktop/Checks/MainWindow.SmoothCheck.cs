@@ -176,13 +176,13 @@ public partial class MainWindow
             await Until("a series on Séries", () => PosterCards.Children.OfType<MediaCard>().Any(), 10);
             var shows = PosterCards.Children.OfType<MediaCard>().Select(x => x.Item).ToList();
             var series = shows.FirstOrDefault(x => x.ChildCount >= 2) ?? shows[0];
-            var (made, drawn) = (EpisodeTilesMade, EpisodeGridsDrawn);
+            var (made, drawn, stills) = (EpisodeTilesMade, EpisodeGridsDrawn, EpisodeStillsAsked);
             await Measure("Fiche série : ouverture", async () =>
             {
                 await ShowDetailsAsync(series);
                 await Until("the series' episodes", () => _episodesRead && _episodeGrid is { Children.Count: > 0 }, 15);
                 await Task.Delay(1200);
-                note = $" ; grille dessinée {EpisodeGridsDrawn - drawn} fois, {EpisodeTilesMade - made} tuiles faites pour {_episodeGrid?.Children.Count ?? 0}";
+                note = $" ; grille dessinée {EpisodeGridsDrawn - drawn} fois, {EpisodeTilesMade - made} tuiles faites pour {_episodeGrid?.Children.Count ?? 0}, {EpisodeStillsAsked - stills} vignettes demandées";
             });
             await Shot("fiche-serie");
             step = "Fiche série : relue sans changement";
@@ -196,10 +196,10 @@ public partial class MainWindow
             var other = SeasonSelector.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag is EpisodePage { Absent: false } && !ReferenceEquals(x, SeasonSelector.SelectedItem));
             await Measure("Fiche série : autre saison", async () =>
             {
-                made = EpisodeTilesMade;
+                (made, stills) = (EpisodeTilesMade, EpisodeStillsAsked);
                 if (other is not null) SeasonSelector.SelectedItem = other;
                 await Task.Delay(900);
-                note = other is null ? " ; une seule saison" : $" ; {EpisodeTilesMade - made} tuiles faites pour {_episodeGrid?.Children.Count ?? 0}";
+                note = other is null ? " ; une seule saison" : $" ; {EpisodeTilesMade - made} tuiles faites pour {_episodeGrid?.Children.Count ?? 0}, {EpisodeStillsAsked - stills} vignettes demandées";
             });
             await CloseDetailsAsync();
         }
