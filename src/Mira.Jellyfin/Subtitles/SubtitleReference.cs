@@ -40,7 +40,9 @@ public sealed class SubtitleReference(string ffmpeg)
         string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
         // A stretch: ffmpeg seeks there first. Text keeps the file's own times (-copyts: it starts at the cue before),
         // the audio starts right there.
-        string[] stretch = start > TimeSpan.Zero ? ["-ss", Seconds(start), "-t", Seconds(duration)] : [];
+        // From the start, -t alone: without it ffmpeg read the whole file (35 s for a 25-minute episode on the Dell's USB
+        // drive, 2026-12-06) for the 8 minutes aligned.
+        string[] stretch = start > TimeSpan.Zero ? ["-ss", Seconds(start), "-t", Seconds(duration)] : ["-t", Seconds(duration)];
         if (Track(streams, besides) is { } track)
         {
             var text = await TextAsync([.. stretch, .. start > TimeSpan.Zero ? new[] { "-copyts" } : [], "-i", videoPath, "-map", $"0:{FileIndex(streams, track)}", "-f", "srt", "pipe:1"], ct).ConfigureAwait(false);

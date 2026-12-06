@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **“Sync automatically” waits for the extension (Windows, Mac)**: on a server where the extension takes longer than 12 seconds to listen to the video (40 s on a laptop with its films on a USB drive), Mira gave up and said Jellyfin couldn’t be reached; it now waits up to 2 minutes, as the iPhone does. Near the start of a video, the extension also reads only the 8 minutes it aligns instead of the whole file. Checked by the Core tests; never tried from the button on the Dell.
+
 ## 0.9.22 — 2026-12-06
 
 - **“Sync automatically” on a Jellyfin that only knows ffmpeg by its name (extension)**: when Jellyfin is started without a path to ffmpeg (as on a Windows install whose settings never named one), the extension looked for a file called “ffmpeg” in Jellyfin’s folder, found none, and answered “Jellyfin couldn’t read this video’s sound” at once, on every video; automatic subtitles were never aligned either. It now finds ffmpeg where Jellyfin itself starts it: beside Jellyfin, then in the PATH. Seen on the Dell’s Jellyfin 12.4 with Attack on Titan; checked by the Core tests, not yet on the Dell.
