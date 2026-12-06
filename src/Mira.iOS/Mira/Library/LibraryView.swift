@@ -286,7 +286,9 @@ struct LibraryView: View {
                             .titleMenu(item)
                         }
                     }
-                    .onAppear { if item.id == items.last?.id { Task { await more() } } }
+                    // The next page asked a few rows ahead (GridPaging), not once the last poster shows; after a failure,
+                    // only « Try again » or the last poster asks it again, as before.
+                    .onAppear { if GridPaging.asks(item.id, in: items) && (!moreFailed || item.id == items.last?.id) { Task { await more() } } }
                 }
             }
             .padding(.horizontal, 16)
@@ -486,11 +488,17 @@ struct LibraryView: View {
 
     private func loadOptions() async {
         guard let client = app.client else { return }
-        // Its own kind, and mixed libraries on both pages, as Windows and Mac.
-        libraries = (try? await client.libraries())?.filter { Library.holds($0.kind, series: kind == .shows) } ?? []
-        genres = (try? await client.genres(query.types)) ?? []
-        years = (try? await client.years(query.types)) ?? []
-        languages = LibraryFilters.languagesSupported(await client.serverVersion())
+        // Asked together, no longer one after the other. Its own kind, and mixed libraries on both pages, as Windows and Mac.
+        let types = query.types
+        async let views = try? client.libraries()
+        async let foundGenres = try? client.genres(types)
+        async let foundYears = try? client.years(types)
+        async let version = client.serverVersion()
+        let series = kind == .shows
+        libraries = (await views)?.filter { Library.holds($0.kind, series: series) } ?? []
+        genres = (await foundGenres) ?? []
+        years = (await foundYears) ?? []
+        languages = LibraryFilters.languagesSupported(await version)
     }
 
     /// « 4K », « HD », « SD » on the chip; the list says what HD is.

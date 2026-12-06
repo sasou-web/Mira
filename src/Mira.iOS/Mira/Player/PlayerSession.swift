@@ -239,22 +239,30 @@ final class PlayerSession: NSObject {
             // A title known without its files (what Home's lists bring, its banner's Resume among them): read first, for
             // the file's bitrate, the tracks to choose from and the file to name. Jellyfin reads the tracks asked only for
             // the file named (MediaSourceId, 12.1): without it, it played its own audio under the one the menu showed.
-            if source == nil, item.ownSource?.mediaStreams?.isEmpty != false { await loadFiles() }
+            // Asked together, no longer one after the other before PlaybackInfo: the title as Items/{id} gives it (its
+            // files, and the chapters and trickplay the timeline reads), Mira's extension and Jellyfin's version (both
+            // kept per server while Mira runs, ServerFacts).
+            let id = item.id, client = client
+            let needsFiles = source == nil && item.ownSource?.mediaStreams?.isEmpty != false
+            let full: Task<Item?, Never>? = needsFiles || passagesFor != id ? Task { try? await client.item(id) } : nil
+            let knownHls = miraHls, readsVersion = !serverRead
+            async let hls = Self.extensionHere(client, known: knownHls)
+            serverRead = true
+            async let version = Self.version(client, wanted: readsVersion)
+            if needsFiles, let read = await full?.value, read.id == item.id, let files = read.mediaSources, !files.isEmpty { item.mediaSources = files }
             let fileBitrate = source?.bitrate ?? item.ownSource?.bitrate ?? 0
             if bitrate == nil {
                 askedUnder = app?.mobileCap
                 bitrate = await app?.bitrate(for: client, fileBitrate: fileBitrate) ?? PlaybackPlan.fullBitrate
             }
-            if miraHls == nil { miraHls = await client.hasMiraExtension() }
-            if !serverRead {
-                serverRead = true
-                device.dolbyVision8 = PlaybackProfile.dolbyVision8(server: await client.serverVersion())
-            }
+            miraHls = await hls
+            let serverVersion = await version
+            if readsVersion { device.dolbyVision8 = PlaybackProfile.dolbyVision8(server: serverVersion) }
             if !tracksChosen {
                 tracksChosen = true
                 chooseTracks()
             }
-            if passagesFor != item.id { loadPassages() }
+            if passagesFor != item.id { loadPassages(full) }
             guard attempt == opening, !closed else { return }
             func ask(_ limit: Int) async throws -> PlaybackInfo {
                 try await client.playbackInfo(item.id, request: PlaybackRequest(
@@ -335,10 +343,16 @@ final class PlayerSession: NSObject {
         attach(app?.keeper.videoURL(copy) ?? URL.temporaryDirectory, startSeconds: Double(ticks) / Double(ItemText.ticksPerSecond))
     }
 
-    /// The title's files, as Items/{id} gives them, for a title that came without them; kept when Jellyfin does not say.
-    private func loadFiles() async {
-        guard let full = try? await client.item(item.id), full.id == item.id, let files = full.mediaSources, !files.isEmpty else { return }
-        item.mediaSources = files
+    /// Mira's extension on the server, unless already known for this title.
+    nonisolated private static func extensionHere(_ client: JellyfinClient, known: Bool?) async -> Bool {
+        if let known { return known }
+        return await client.hasMiraExtension()
+    }
+
+    /// Jellyfin's version, when it is still to read (`device.dolbyVision8`).
+    nonisolated private static func version(_ client: JellyfinClient, wanted: Bool) async -> String? {
+        guard wanted else { return nil }
+        return await client.serverVersion()
     }
 
     /// Nothing chosen on the title's page: the series' last tracks, else the languages of Settings (TrackChoice, as
@@ -537,7 +551,7 @@ final class PlayerSession: NSObject {
         model.canSyncSubtitles = false
         let client = client
         Task { [weak self] in
-            let there = await client.miraExtension()
+            let there = await ServerFacts.shared.miraExtension(client)
             guard let self, !self.closed else { return }
             if let there { self.extensionThere = there }
             self.model.canSyncSubtitles = there == true && self.model.canShiftSubtitles
@@ -924,12 +938,15 @@ final class PlayerSession: NSObject {
     }
 
     /// Jellyfin's segments, filled by what the file's chapters name; its trickplay pictures; the next episode.
-    private func loadPassages() {
-        let id = item.id, known = kept?.item ?? item
+    /// `read`: the title as Items/{id} gives it, already asked by the opening (else asked here, beside the segments).
+    private func loadPassages(_ read: Task<Item?, Never>? = nil) {
+        let id = item.id, known = kept?.item ?? item, client = client
         passagesFor = id
         Task {
-            let server = await client.passages(id)
-            let full = (try? await client.item(id)) ?? known
+            async let segments = client.passages(id)
+            let asked = await (read ?? Task { try? await client.item(id) }).value
+            let full = asked.flatMap { $0.id == id ? $0 : nil } ?? known
+            let server = await segments
             guard item.id == id, !closed else { return }
             passages = Timeline.passages(server, chapters: full.chapters, totalTicks: full.runTimeTicks ?? source?.runTimeTicks)
             model.barPassages = Timeline.onBar(passages)

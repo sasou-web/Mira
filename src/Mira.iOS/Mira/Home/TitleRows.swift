@@ -70,7 +70,7 @@ extension JellyfinClient {
     func similar(_ id: String) async throws -> [Item] {
         try await get("Items/\(id)/Similar", [
             "userId": userId, "limit": "12", "fields": "ChildCount,RecursiveItemCount",
-            "enableImageTypes": "Primary,Backdrop,Thumb,Logo", "imageTypeLimit": "1",
+            "enableImageTypes": "Primary,Backdrop,Thumb,Logo", "imageTypeLimit": "1", "enableTotalRecordCount": "false",
         ], as: ItemList.self).items ?? []
     }
 
@@ -100,7 +100,7 @@ extension JellyfinClient {
             "userId": userId, "recursive": "true", "includeItemTypes": "Movie,Series", "studioIds": studioId,
             "sortBy": "ProductionYear,SortName", "sortOrder": "Descending,Ascending", "collapseBoxSetItems": "false",
             "startIndex": "0", "limit": "21", "fields": "ChildCount,RecursiveItemCount",
-            "enableImageTypes": "Primary,Backdrop,Thumb,Logo", "imageTypeLimit": "1",
+            "enableImageTypes": "Primary,Backdrop,Thumb,Logo", "imageTypeLimit": "1", "enableTotalRecordCount": "false",
         ], as: ItemList.self).items ?? []
     }
 }

@@ -507,6 +507,7 @@ final class AppModel {
         collectionRights = nil
         collectionRightsAsked = nil
         VirtualEpisodes.forget()
+        Task { await ServerFacts.shared.forget() }
         newEpisodes.dismiss()
         choices.stop()
         // What was kept on this iPhone goes with the account; a profile of the home keeps it for its next time.
@@ -554,6 +555,7 @@ final class AppModel {
         collectionRights = nil
         collectionRightsAsked = nil
         VirtualEpisodes.forget()
+        Task { await ServerFacts.shared.forget() }
         newEpisodes.dismiss()
         choices.stop()
         // The copies stay for the same account signed in again: nothing is fetched meanwhile.

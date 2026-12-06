@@ -141,11 +141,23 @@ enum RandomTitle {
     }
 }
 
+/// When a grid of posters asks its next page: once one of its last `ahead` posters shows (about eight rows of three,
+/// two screens on a phone), rather than when the very last one does, so that scrolling on finds the next ones there.
+enum GridPaging {
+    static let ahead = 24
+
+    /// The poster `id` is among the last `ahead` of `items`.
+    static func asks(_ id: String, in items: [Item]) -> Bool {
+        items.suffix(ahead).contains { $0.id == id }
+    }
+}
+
 extension JellyfinClient {
-    /// One page of titles, with how many there are in all.
+    /// One page of titles; the first with how many there are in all (Jellyfin counts them again for each page asked
+    /// with it, and the next pages only add to the grid).
     func browse(_ query: BrowseQuery, start: Int, limit: Int = 60) async throws -> ItemList {
         try await get("Items", query.parameters.merging([
-            "userId": userId, "startIndex": String(start), "limit": String(limit), "enableTotalRecordCount": "true",
+            "userId": userId, "startIndex": String(start), "limit": String(limit), "enableTotalRecordCount": start == 0 ? "true" : "false",
             "fields": "ChildCount,RecursiveItemCount", "enableImageTypes": "Primary,Backdrop,Thumb,Logo", "imageTypeLimit": "1",
         ]) { $1 })
     }
@@ -154,6 +166,7 @@ extension JellyfinClient {
     func random(_ query: BrowseQuery) async throws -> [Item] {
         let list: ItemList = try await get("Items", RandomTitle.parameters(query).merging([
             "userId": userId, "limit": String(RandomTitle.drawn), "enableImageTypes": "Primary,Backdrop,Thumb,Logo", "imageTypeLimit": "1",
+            "enableTotalRecordCount": "false",
         ]) { $1 })
         return list.items ?? []
     }
@@ -169,7 +182,7 @@ extension JellyfinClient {
 
     /// Studios by their name, for Search (StudiosAsync of Core): 12 at most.
     func studios(_ text: String) async throws -> [Item] {
-        try await get("Studios", ["userId": userId, "searchTerm": text, "limit": "12", "enableImages": "false"], as: ItemList.self).items ?? []
+        try await get("Studios", ["userId": userId, "searchTerm": text, "limit": "12", "enableImages": "false", "enableTotalRecordCount": "false"], as: ItemList.self).items ?? []
     }
 
     /// The genres of the titles of a kind (Items/Filters2).
@@ -196,7 +209,7 @@ extension JellyfinClient {
     func searchEpisodes(_ text: String) async throws -> [Item] {
         try await get("Items", [
             "userId": userId, "recursive": "true", "includeItemTypes": "Episode", "searchTerm": text, "limit": "12", "isMissing": "false",
-            "enableImageTypes": "Primary,Backdrop,Thumb", "imageTypeLimit": "1",
+            "enableImageTypes": "Primary,Backdrop,Thumb", "imageTypeLimit": "1", "enableTotalRecordCount": "false",
         ], as: ItemList.self).items ?? []
     }
 }
