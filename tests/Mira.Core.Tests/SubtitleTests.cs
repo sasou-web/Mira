@@ -27,6 +27,56 @@ internal static class SubtitleTests
     public static async Task RunAsync(TestRun run)
     {
         var Test = run.Test;
+        await Test("Synchroniser : le passage lu d'avance resservi là où il couvre le lecteur, relu ailleurs ou pour un autre fichier", async () =>
+        {
+            TimeSpan Min(double minutes) => TimeSpan.FromMinutes(minutes);
+            var episode = Min(24);
+            // The stretch read for a player: 8 minutes, inside the video.
+            Assert(SubtitleWindows.Window(Min(0), episode) == (Min(0), Min(8)) && SubtitleWindows.Window(Min(10), episode) == (Min(10) - Min(8) * 0.6, Min(8))
+                && SubtitleWindows.Window(Min(23.5), episode) == (Min(16), Min(8)) && SubtitleWindows.Window(Min(2), Min(5)) == (Min(0), Min(5)), "Window");
+            // Read at the start (0 to 8 min): serves a press up to 6:30, not at 10:00 (3.5 s on the Dell: read again).
+            Assert(SubtitleWindows.Covers(Min(0), Min(8), episode, Min(0)) && SubtitleWindows.Covers(Min(0), Min(8), episode, Min(5.11)) && SubtitleWindows.Covers(Min(0), Min(8), episode, Min(6.5)),
+                "From the start: up to 6:30");
+            Assert(!SubtitleWindows.Covers(Min(0), Min(8), episode, Min(7)) && !SubtitleWindows.Covers(Min(0), Min(8), episode, Min(10)), "From the start: not near its end");
+            // In the middle: a margin on both sides; at the end of the video, up to its last second.
+            Assert(SubtitleWindows.Covers(Min(5.2), Min(8), episode, Min(7)) && !SubtitleWindows.Covers(Min(5.2), Min(8), episode, Min(6)) && !SubtitleWindows.Covers(Min(5.2), Min(8), episode, Min(12)),
+                "In the middle");
+            Assert(SubtitleWindows.Covers(Min(16), Min(8), episode, Min(24)) && !SubtitleWindows.Covers(Min(16), Min(8), episode, Min(17)), "At the end");
+            Assert(SubtitleWindows.Covers(Min(0), Min(5), Min(5), Min(4.9)), "A short video: everywhere");
+            // The key: another file date (the file replaced) or another reference (the track shown is the one that was read) = another key.
+            var item = Guid.NewGuid(); var written = new DateTime(2026, 12, 6, 0, 0, 0, DateTimeKind.Utc);
+            var key = SubtitleWindows.Key(item, "/media/aot.mkv", written, 2);
+            Assert(key == SubtitleWindows.Key(item, "/media/aot.mkv", written, 2) && key != SubtitleWindows.Key(item, "/media/aot.mkv", written.AddSeconds(1), 2)
+                && key != SubtitleWindows.Key(item, "/media/aot.mkv", written, -1) && key != SubtitleWindows.Key(item, "/media/other.mkv", written, 2), "Key");
+
+            var kept = new SubtitleWindows(keep: 2);
+            var reads = 0;
+            Task<SubtitleWindows.Speech?> Read(float[]? frames) { reads++; return Task.FromResult<SubtitleWindows.Speech?>(new(frames, "track")); }
+            var first = await kept.Add(key, Min(0), Min(8), episode, () => Read([1f, 0f]));
+            Assert(first?.Kind == "track" && reads == 1, "Read once");
+            Assert(kept.Find(key, Min(5), episode) is { Start: var start } found && start == TimeSpan.Zero && (await found.Read)?.Frames?.Length == 2, "Kept: served at 5:00");
+            Assert(kept.Find(key, Min(10), episode) is null && kept.Find(SubtitleWindows.Key(item, "/media/aot.mkv", written, -1), Min(5), episode) is null && kept.Find(key, Min(5), Min(30)) is null,
+                "Not at 10:00, nor for another reference, nor for another length");
+            // A read that gave nothing is not kept.
+            await kept.Add(key, Min(10) - Min(8) * 0.6, Min(8), episode, () => Read(null));
+            Assert(kept.Find(key, Min(10), episode) is null && kept.Count == 1, "Nothing read: forgotten");
+            // A read still running is shared: whoever asks meanwhile waits for it.
+            var slow = new TaskCompletionSource<SubtitleWindows.Speech?>();
+            var running = kept.Add(key, Min(16), Min(8), episode, () => slow.Task);
+            var waiting = kept.Find(key, Min(20), episode)?.Read;
+            Assert(waiting is { IsCompleted: false }, "Running: found");
+            slow.SetResult(new([0.5f], "audio"));
+            Assert(waiting is not null && (await waiting)?.Kind == "audio" && (await running)?.Kind == "audio", "Running: shared");
+            // A few at most: the least recently used goes.
+            kept.Find(key, Min(20), episode);
+            await kept.Add(SubtitleWindows.Key(item, "/media/other.mkv", written, 2), Min(0), Min(8), episode, () => Read([1f]));
+            Assert(kept.Count == 2 && kept.Find(key, Min(5), episode) is null && kept.Find(key, Min(20), episode) is not null, "Oldest dropped");
+            // A background read stops when the button needs another stretch (the semaphore then goes to the button).
+            var stop = new CancellationTokenSource();
+            var background = kept.Add(key, Min(5.2), Min(8), episode, async () => { await Task.Delay(Timeout.Infinite, stop.Token); return null; }, stop);
+            kept.StopBackground();
+            Assert(await background is null && kept.Find(key, Min(9), episode) is null, "Background read stopped and forgotten");
+        });
         await Test("Synchroniser : l'ffmpeg de Jellyfin trouvé même quand Jellyfin ne connaît que son nom (« ffmpeg », sans --ffmpeg ni EncoderAppPath)", () =>
         {
             var server = Path.Combine(Path.GetTempPath(), "jellyfin-server"); var bin = Path.Combine(Path.GetTempPath(), "bin"); var other = Path.Combine(Path.GetTempPath(), "other");
