@@ -3,7 +3,7 @@
 // its own subtitles, already timed, are sent to the extension moved by known amounts at a few positions, as the apps
 // send them; the answer must find the amount back. Reads only: nothing is written, nothing leaves the server.
 //
-//   MIRA_PW=<password> node tools/extension/sync-survey.mjs <server> <user> [--titles 12] [--include Haikyu] [--only a,b] [--at 8,300,720] [--out survey.json]
+//   MIRA_PW=<password> node tools/extension/sync-survey.mjs <server> <user> [--titles 12] [--include Haikyu] [--only a,b] [--at 8,300,720] [--skip a,b] [--limit 3900000] [--out survey.jsonl]
 //   MIRA_TOKEN=<token> MIRA_DEVICE=<device id of that token> node tools/extension/sync-survey.mjs <server> [options]
 // --include: these series first, then others at random; --only: these series and no other.
 //
@@ -20,6 +20,8 @@ if (!server || !(process.env.MIRA_TOKEN || (user && process.env.MIRA_PW))) {
 const base = server.replace(/\/$/, '');
 const titles = Number(option('titles', '12'));
 const include = option('include', '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+const skip = option('skip', '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+const limit = Number(option('limit', '3900000'));
 const only = option('only', '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 const positions = option('at', '8,300,720').split(',').map(Number);
 const shifts = [0, 3, -2.5];
@@ -61,6 +63,7 @@ const first = (item) => (include.some((o) => groupOf(item).includes(o)) ? 0 : 1)
 for (const item of items.map((x) => [x, Math.random()]).sort((a, b) => first(a[0]) - first(b[0]) || a[1] - b[1]).map(([x]) => x)) {
   const group = (item.SeriesName ?? item.Name ?? '').toLowerCase();
   if (only.length && !only.some((o) => group.includes(o))) continue;
+  if (skip.some((o) => group.includes(o))) continue;
   if (seen.has(group)) continue;
   const subtitle = (item.MediaStreams ?? []).find((s) => s.Type === 'Subtitle' && TEXT.has((s.Codec ?? '').toLowerCase()) && !s.IsForced);
   if (!subtitle || !(item.RunTimeTicks > 0)) continue;
@@ -80,8 +83,12 @@ const parseTime = (t) => { const [h, m, s] = t.replace(',', '.').split(':'); ret
 const moved = (srt, seconds) => srt.replace(/(\d+:\d\d:\d\d[,.]\d+) --> (\d+:\d\d:\d\d[,.]\d+)/g,
   (_, a, b) => `${srtTime(parseTime(a) + seconds * 1000)} --> ${srtTime(parseTime(b) + seconds * 1000)}`);
 
+const fs = await import('node:fs');
 const rows = [];
-for (const { item, subtitle } of chosen) {
+// Each answer written at once (one JSON per line), so that a run stopped halfway keeps what it measured.
+if (out) fs.writeFileSync(out, '');
+const keep = (row) => { rows.push(row); if (out) fs.appendFileSync(out, `${JSON.stringify(row)}\n`); };
+for (const { item, subtitle } of chosen) try {
   const source = item.MediaSources?.[0]?.Id ?? item.Id;
   const name = item.SeriesName ? `${item.SeriesName} S${item.ParentIndexNumber ?? '?'}E${item.IndexNumber ?? '?'}` : item.Name;
   const srt = (await call('GET', `Videos/${item.Id}/${source}/Subtitles/${subtitle.Index}/0/Stream.srt`, undefined, true)).text;
@@ -94,20 +101,27 @@ for (const { item, subtitle } of chosen) {
     for (const shift of shifts) {
       const clock = Date.now();
       const body = { itemId: item.Id, at, subtitles: moved(srt, shift), ...(subtitle.IsExternal ? {} : { stream: subtitle.Index }) };
-      const answer = await call('POST', 'Mira/subtitles/sync', body);
+      const size = Buffer.byteLength(JSON.stringify(body));
+      if (size > limit) {
+        keep({ name, at, made: shift, status: 0, reason: 'too-large', bytes: size, right: false, ms: 0 });
+        console.log(`  at ${String(at).padStart(4)} s, moved ${String(shift).padStart(4)} s → not sent: ${size} bytes (over ${limit})`);
+        continue;
+      }
+      let answer;
+      try { answer = await call('POST', 'Mira/subtitles/sync', body); }
+      catch (error) { answer = { status: 0, text: String(error?.cause?.code ?? error), json: null }; }
       const a = answer.json ?? {};
       // Right: confident, and the shift found undoes the one made (within 0.3 s).
       const right = a.confident === true && Math.abs((a.shift ?? 0) + shift) <= 0.3 && Math.abs((a.ratio ?? 1) - 1) < 0.002;
       const row = { name, codec: subtitle.Codec, beside: !!subtitle.IsExternal, at, made: shift, status: answer.status, ...a, right, ms: Date.now() - clock };
-      rows.push(row);
-      console.log(`  at ${String(at).padStart(4)} s, moved ${String(shift).padStart(4)} s → ${answer.status} ${a.kind ?? '-'} confident ${a.confident} conf ${a.confidence ?? '-'} shift ${a.shift ?? '-'} ratio ${a.ratio ?? '-'}${a.reason ? ` (${a.reason})` : ''}${a.fit !== undefined ? ` fit ${a.fit} lift ${a.lift}` : ''} ${right ? 'RIGHT' : 'WRONG'} ${row.ms} ms`);
+      keep(row);
+      console.log(`  at ${String(at).padStart(4)} s, moved ${String(shift).padStart(4)} s → ${answer.status} ${a.kind ?? '-'} confident ${a.confident} conf ${a.confidence ?? '-'} shift ${a.shift ?? '-'} ratio ${a.ratio ?? '-'}${a.reason ? ` (${a.reason})` : ''}${a.fit !== undefined ? ` fit ${a.fit} chance ${a.chance} gap ${a.gap}` : ''} ${answer.status !== 200 ? ` ${answer.text.slice(0, 80)}` : ''} ${right ? 'RIGHT' : 'WRONG'} ${row.ms} ms`);
     }
   }
-}
+} catch (error) { console.log(`  stopped on this title: ${error?.cause?.code ?? error}`); }
 const right = rows.filter((r) => r.right).length;
 console.log(`\n${right} of ${rows.length} right (${Math.round((100 * right) / Math.max(1, rows.length))} %)`);
 for (const kind of ['track', 'audio']) {
   const some = rows.filter((r) => r.kind === kind);
   if (some.length) console.log(`  from the ${kind}: ${some.filter((r) => r.right).length} of ${some.length}`);
 }
-if (out) (await import('node:fs')).writeFileSync(out, JSON.stringify(rows, null, 2));
