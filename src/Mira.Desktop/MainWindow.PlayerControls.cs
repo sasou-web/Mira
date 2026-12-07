@@ -438,7 +438,10 @@ public partial class MainWindow
     /// </remarks>
     private void UpdateChapterText(double seconds)
     {
-        var chapter = SeekBar.ChapterAt(seconds); var ends = PlayerTime.EndsAt(seconds, _session.Duration, _mpv?.Number("speed", 1) ?? 1, DateTime.Now);
+        // While mpv opens the file (FileLoaded's chapters, Jellyfin's markers), its speed without waiting for its core: a
+        // title starts at 1 (MpvClient.TitleOptions, the group's catch-up ended), as Discord's card takes it (MpvClient.Opening).
+        var speed = _mpv is { Opening: false } mpv ? mpv.Number("speed", 1) : 1;
+        var chapter = SeekBar.ChapterAt(seconds); var ends = PlayerTime.EndsAt(seconds, _session.Duration, speed, DateTime.Now);
         var listed = HasNamedChapters;
         var name = listed ? chapter ?? L("Chapitres", "Chapters") : "";
         var rest = listed ? (string.IsNullOrWhiteSpace(ends) ? "" : " · " + ends) : PlayerTime.Line(chapter, ends);
