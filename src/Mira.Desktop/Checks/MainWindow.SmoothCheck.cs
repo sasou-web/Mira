@@ -111,7 +111,18 @@ public partial class MainWindow
             await Shot("fiche");
             await Measure("Fiche : molette", () => Wheel(DetailScroll, 12, 70, down: true), DetailScroll);
             await Measure("Fiche : fermeture", async () => { await CloseDetailsAsync(); await Task.Delay(500); });
-            await Measure("Réglages : ouverture", async () => { Settings_Click(SettingsNav, new RoutedEventArgs()); await Task.Delay(900); });
+            // Settings_Click's own steps as the frame probe times them on a PC (« settings: values »…, the backdrop and the
+            // way it was made), in the report: what held the thread there is chosen from them (2026-12-07).
+            Services.FrameProbe.Forced = true;
+            try
+            {
+                await Measure("Réglages : ouverture", async () =>
+                {
+                    Settings_Click(SettingsNav, new RoutedEventArgs()); await Task.Delay(900);
+                    Services.FrameProbe.Flush(); note += " ; pas à pas : " + Services.FrameProbe.LastSteps;
+                });
+            }
+            finally { Services.FrameProbe.Forced = false; }
             await Shot("reglages");
             // The section with the most to scroll at this size (Lecture fits on a large screen: nothing would move).
             var longest = "playback"; var most = -1d;

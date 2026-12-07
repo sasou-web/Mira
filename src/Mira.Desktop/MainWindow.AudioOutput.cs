@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using Mira.Core;
 using Mira.Desktop.Playback;
+using Mira.Desktop.Services;
 
 namespace Mira.Desktop;
 
@@ -31,7 +32,16 @@ public partial class MainWindow
         if (_mpv is not null) return;
         var settings = new PlayerSettings { MpvPath = _settings.MpvPath };
         IReadOnlyList<(string Name, string Label)> devices;
-        try { devices = await Task.Run(() => { using var probe = new MpvEngine(IntPtr.Zero, settings, headless: true); return probe.AudioDevices(); }); }
+        // Timed for the frame probe: loading mpv for this list, the first time, may hold Windows' loader lock meanwhile.
+        try
+        {
+            devices = await Task.Run(() =>
+            {
+                var read = System.Diagnostics.Stopwatch.StartNew();
+                try { using var probe = new MpvEngine(IntPtr.Zero, settings, headless: true); return probe.AudioDevices(); }
+                finally { FrameProbe.Finished("audio devices (another thread)", read.Elapsed.TotalMilliseconds); }
+            });
+        }
         // No mpv yet (Réglages → Lecture installs it): only Windows' default to offer.
         catch (Exception ex) when (ex is IOException or EntryPointNotFoundException or BadImageFormatException) { devices = []; }
         if (version != _audioDevicesVersion || SettingsOverlay.Visibility != Visibility.Visible) return;

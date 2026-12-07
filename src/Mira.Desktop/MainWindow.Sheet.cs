@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Mira.Core;
+using Mira.Desktop.Services;
 using Mira.Desktop.Views;
 
 namespace Mira.Desktop;
@@ -46,7 +47,7 @@ public partial class MainWindow
         if (other.Visibility == Visibility.Visible) Motion.Hide(other);
         // Opened again while it fades: back on the picture it has, never one of itself fading.
         if (sheet.Visibility == Visibility.Visible && (sheet == SettingsOverlay ? SettingsBackdrop : GuideBackdrop).Source is not null) { Motion.Reveal(sheet, Motion.Normal, 0); return; }
-        TakeBackdrop();
+        using (FrameProbe.Time("backdrop")) TakeBackdrop();
         if (at) { Motion.Show(sheet); return; }
         // Once the window is laid out and drawn: filled and measured, its first frame is long, and a fade started before it
         // was nearly over by the next one (interface audit, 2026-11-14).
@@ -94,7 +95,7 @@ public partial class MainWindow
     /// </summary>
     private void TakeBackdrop()
     {
-        BitmapSource? picture = null;
+        BitmapSource? picture = null; var how = "none";
         var handle = new WindowInteropHelper(this).Handle;
         if (!SystemParameters.HighContrast && Content is FrameworkElement root && root.ActualWidth >= 1 && root.ActualHeight >= 1
             && handle != IntPtr.Zero && ForegroundWindow() == handle && !IsIconic(handle))
@@ -108,7 +109,7 @@ public partial class MainWindow
                 int screenLeft = GetSystemMetrics(76), screenTop = GetSystemMetrics(77), screenRight = screenLeft + GetSystemMetrics(78), screenBottom = screenTop + GetSystemMetrics(79);
                 if (right > left && bottom > top && left >= screenLeft && top >= screenTop && right <= screenRight && bottom <= screenBottom
                     && CopyScreen(IntPtr.Zero, left, top, right - left, bottom - top, width, height) is { } pixels)
-                    picture = Softened(pixels, width, height);
+                { picture = Softened(pixels, width, height); how = "screen"; }
             }
             // Without its picture, the window still opens: the wash over the page.
             catch (Exception ex) when (ex is COMException or ArgumentException or InvalidOperationException) { picture = null; }
@@ -119,7 +120,7 @@ public partial class MainWindow
         {
             var scale = SheetWindow.BackdropScale;
             int width = Math.Max(1, (int)Math.Ceiling(whole.ActualWidth * scale)), height = Math.Max(1, (int)Math.Ceiling(whole.ActualHeight * scale));
-            if (CopyScreen(handle, 0, 0, client.Right, client.Bottom, width, height) is { } pixels) picture = Softened(pixels, width, height);
+            if (CopyScreen(handle, 0, 0, client.Right, client.Bottom, width, height) is { } pixels) { picture = Softened(pixels, width, height); how = $"window {client.Right}×{client.Bottom}"; }
         }
         // Last, WPF drawing it all again itself (long: a tenth of a second on a runner).
         if (picture is null && !SystemParameters.HighContrast && Content is FrameworkElement drawn && drawn.ActualWidth >= 1 && drawn.ActualHeight >= 1)
@@ -132,11 +133,13 @@ public partial class MainWindow
                 target.Render(drawn);
                 var pixels = new byte[width * height * 4];
                 target.CopyPixels(pixels, width * 4, 0);
-                picture = Softened(pixels, width, height);
+                picture = Softened(pixels, width, height); how = "drawn by WPF";
             }
             catch (Exception ex) when (ex is COMException or ArgumentException or InvalidOperationException) { picture = null; }
         }
         SettingsBackdrop.Source = GuideBackdrop.Source = picture;
+        // Which of the three made it, for the frame probe (MIRA_FRAME_PROBE, the smoothness check): the last is long.
+        FrameProbe.Mark("backdrop: " + how);
     }
     private static BitmapSource Softened(byte[] pixels, int width, int height)
     {

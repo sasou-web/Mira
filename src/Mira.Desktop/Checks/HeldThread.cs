@@ -32,6 +32,6 @@ internal sealed class HeldThread : IDisposable
         if (_running.Count == 0 || _running.Peek().Operation != e.Operation) return;
         var (operation, at) = _running.Pop();
         var ms = Stopwatch.GetElapsedTime(at).TotalMilliseconds;
-        if (ms > Longest) (Longest, LongestName) = (ms, DispatcherWork.Describe(operation));
+        if (ms > Longest) (Longest, LongestName) = (ms, DispatcherWork.Describe(operation, at));
     }
 }
