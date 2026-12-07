@@ -89,7 +89,8 @@ Mira.Core (shared by Windows and Mac, no WPF)
   ├─ Subtitles/: automatic subtitles — SubtitleText (SRT, WebVTT, ASS read as cues, guessed encoding, SRT rewrite), SubtitleMatch (score of a subtitle offered by a source for a video file, check of a downloaded file against the video’s length), shared cases `tests/fixtures/subtitle-match.json`; SubtitleSync (alignment by FFT, refine, StartGap); `JellyfinClient.SubtitleSync.cs` = the players’ “Sync automatically” (request, texts, mpv values)
   ├─ JellyfinSubtitles: subtitles kept on Jellyfin (language read from the file name, the extension’s results sorted, messages, new track found by its path), shared cases `tests/fixtures/subtitles.json`
   ├─ PlaybackSession: state of a playback without WPF or mpv (position, pending seek, report, end, title watched, resume a little earlier `ResumeBack`, shared cases `tests/fixtures/resume.json`), Windows and Mac
-  ├─ MpvClient: libmpv C API shared by Windows and Mac (options, properties, commands, events, volume above 100 %)
+  ├─ MpvClient: libmpv C API shared by Windows and Mac (options, properties, commands, events, volume above 100 %; the file each event is of, what a title leaves put back for the next one)
+  ├─ EngineReuse: whether the next title goes into the engine playing (its signature against a new engine's, the moment), Windows
   ├─ SubtitleStyle: subtitle size, dark background, color, bold and height as mpv options, tolerated by an old mpv; ASS keep their style
   ├─ Catalog: displayed list (page, favorites, library, person), pages received, “Continue watching”, the banner’s mix (two titles you watch, then the latest additions), titles, empty page, demo
   ├─ RandomTitle, RecentSearches: “Random” on Movies, Shows and Your library (a title of the page, never the same twice in a row); the last eight searches
