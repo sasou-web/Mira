@@ -21,6 +21,8 @@ public sealed class SubtitleReference(string ffmpeg, bool background = false)
 
     /// <summary>What the reference was made from: « track » or « audio ».</summary>
     public string? Kind { get; private set; }
+    /// <summary>From the audio, the speech found with the first settings too (<see cref="SpeechDetector.Earlier"/>, for <see cref="SubtitleAlign.AlignEither"/>).</summary>
+    public float[]? Second { get; private set; }
 
     /// <summary>
     /// A text subtitle track of the file that says when people speak: a full one (not forced), the first; never
@@ -69,9 +71,12 @@ public sealed class SubtitleReference(string ffmpeg, bool background = false)
         }, ct).ConfigureAwait(false);
         if (!ok || detector.Frames < frames / 2) return null;
         Kind = "audio";
-        var speech = detector.Speech();
-        return speech.Length == frames ? speech : speech.Concat(Enumerable.Repeat(0f, Math.Max(0, frames - speech.Length))).Take(frames).ToArray();
+        Second = Fit(detector.Earlier(), frames);
+        return Fit(detector.Speech(), frames);
     }
+
+    private static float[] Fit(float[] speech, int frames) =>
+        speech.Length == frames ? speech : speech.Concat(Enumerable.Repeat(0f, Math.Max(0, frames - speech.Length))).Take(frames).ToArray();
 
     /// <summary>
     /// The stream's number inside the file, for ffmpeg's « -map 0:n ». Jellyfin numbers the files beside the video

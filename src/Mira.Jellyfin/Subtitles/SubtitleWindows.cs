@@ -17,7 +17,7 @@ public sealed class SubtitleWindows(int keep = 6)
     public static readonly TimeSpan Margin = TimeSpan.FromMinutes(1.5);
 
     /// <summary>What was read: when people speak, one value per frame (null: nothing could be read), and from what (« track », « audio »).</summary>
-    public sealed record Speech(float[]? Frames, string? Kind);
+    public sealed record Speech(float[]? Frames, string? Kind, float[]? Second = null);
 
     private sealed record Entry(string Key, TimeSpan Start, TimeSpan Length, TimeSpan Duration, Task<Speech?> Read, CancellationTokenSource? Stop)
     {
