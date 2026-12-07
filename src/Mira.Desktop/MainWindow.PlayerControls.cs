@@ -501,6 +501,8 @@ public partial class MainWindow
         var wasMini = _miniPlayer; _miniPlayer = mini;
         _changingPlayerLayout = true;
         if (mini) EnterMiniLayout(keepPlacement: wasMini); else ResetMiniPlacement();
+        // The library under the mini-player as the titles played left it (drawn later behind the full player).
+        if (mini) RenderIfStale();
         LibraryShell.Visibility = NavigationRail.Visibility = mini ? Visibility.Visible : Visibility.Collapsed;
         if (!mini) { AutoSaveSettings(); if (!_morphing) LeavePagesForPlayer(); }
         TitleBar.Visibility = mini ? Visibility.Visible : Visibility.Collapsed;

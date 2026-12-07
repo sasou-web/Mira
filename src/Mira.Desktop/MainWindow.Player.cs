@@ -139,7 +139,7 @@ public partial class MainWindow
             }
             // From here the player comes up whatever happens: Échap waits for it.
             _playOpeningCommitted = true;
-            await StopPlaybackAsync(completePrevious);
+            await StopPlaybackAsync(completePrevious, nextFollows: true);
             if (darkening is not null) await darkening;
             _playingCopy = kept; UseStream(stream); _startTracks = memory;
             // After the previous playback stopped: it may have been this title, now further on or watched.
@@ -357,7 +357,8 @@ public partial class MainWindow
             if (eof && !_started) { eof = false; _session.Failure ??= L("La vidéo s’est arrêtée avant sa première image.", "The video stopped before its first frame."); }
             var previous = _session.Item; var error = _session.Failure; var keepMini = _miniPlayer; var stay = _skips.Stay; var following = _skips.Next; var film = _skips.Film;
             if (eof && _session.Duration > 0) _session.Position = _session.Duration;
-            await StopPlaybackAsync(eof);
+            // Its last writes go on while the next title is looked for and opened; waited for below when none opens.
+            await StopPlaybackAsync(eof, nextFollows: true);
             // Watched to the end: shown as seen right away, and the next play starts from the beginning.
             if (eof && previous is not null) { previous.UserData.Played = true; previous.UserData.PlaybackPositionTicks = 0; }
             if (left != _playerLeft) return;
@@ -374,11 +375,15 @@ public partial class MainWindow
             if (eof && _settings.AutoNext && !last && !_demo && !stay && !wasLive && title?.Type == "Episode")
             {
                 var next = following ?? await GetNextAsync(title);
+                var asks = next is not null && AsksStillWatching();
+                if (next is null || asks) await _stopWrites;
                 if (stoppedGeneration != _playGeneration || _playing || left != _playerLeft) return;
                 // « Tu regardes toujours ? »: three episodes in a row with nothing touched, the next one waits for an answer.
-                if (next is not null && AsksStillWatching()) { ShowStillWatching(next, keepMini); return; }
+                if (next is not null && asks) { ShowStillWatching(next, keepMini); return; }
                 if (next is not null) { _nextByItself = true; await PlayAsync(next, keepMini, since: left); return; }
             }
+            // Nothing opens after it: its last writes are done before the library reads them back, as before 2026-12-07.
+            await _stopWrites;
             if (error is not null) { PlaybackFailed(error, previous, keepMini, RetryText, previous is null || wasLive ? null : () => PlayAsync(previous, keepMini)); return; }
             ReturnToLibrary();
             if (!_demo) await RefreshAsync(quiet: true);
@@ -455,7 +460,9 @@ public partial class MainWindow
         LoadingSpin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, null);
         PlayerLoading.Visibility = Visibility.Collapsed;
     }
-    private async Task StopPlaybackAsync(bool completed = false)
+    /// <param name="nextFollows">Another title opens next in the player (smoothness lot 7): this one's last writes go on
+    /// beside its opening (<see cref="Written"/>), and the library behind the player is drawn when it shows again.</param>
+    private async Task StopPlaybackAsync(bool completed = false, bool nextFollows = false)
     {
         var hadPlayback = _loaded; var live = LivePlaying;
         // Stopped before its first picture: no picture will lift the sheet.
@@ -467,7 +474,7 @@ public partial class MainWindow
         try
         {
             _windows?.Clear(); UpdateDiscord(force: true);
-            if (_session.Reported && _sync is not null) { _session.Reported = false; await _sync.RecordAsync(completed ? "complete" : "stop", Report()); }
+            if (_session.Reported && _sync is not null) { _session.Reported = false; await Written(_sync.RecordAsync(completed ? "complete" : "stop", Report()), nextFollows); }
             if (completed && _session.Item is { } finished)
             {
                 PlaybackSession.MarkWatched(finished, _catalog.Items.Concat(_catalog.Resume).Concat(_catalog.NextUp).Concat(_episodes), _catalog.Resume, _catalog.NextUp);
@@ -476,13 +483,51 @@ public partial class MainWindow
             if (_loaded && _session.Item is { } stopped)
             {
                 if (!completed) stopped.UserData.PlaybackPositionTicks = TimeSpan.FromSeconds(Math.Max(0, _session.Position)).Ticks;
-                await RememberCurrentPlaybackAsync();
+                await Written(RememberCurrentPlaybackAsync(), nextFollows);
             }
+            // Leaving: the writes of the titles before are done too, before the library reads them back.
+            if (!nextFollows) await _stopWrites;
         }
         // Whatever failed above, the engine is released: it would otherwise play on behind the library.
         finally { _loaded = false; if (_mpv is { } engine) { _settings.Volume = engine.Level; _mpv = null; _engineReleased = ReleaseEngineAsync(engine, _releaseWhen); } }
         if (live is not null) LiveClosed(live, completed);
-        if (hadPlayback && !_closing) using (FrameProbe.Time("RenderAfterUserDataChange")) RenderAfterUserDataChange();
+        if (hadPlayback && !_closing) RenderAfterPlayback(nextFollows);
+    }
+    /// <summary>
+    /// The last writes of the titles stopped for the next one (smoothness lot 7): its stop or complete report and its place
+    /// in « Continue watching », done beside the next title's opening instead of before it. Their order holds: the
+    /// reports are written in the order they are asked for (SyncService), the places one after the other
+    /// (<see cref="RememberCurrentPlaybackAsync"/>). Waited for by whatever reads them back: the player left
+    /// (<see cref="StopPlaybackAsync"/>), the end of a title with nothing after it, the library's refresh, the account
+    /// closed. Never fails: a failure is written in the error log.
+    /// </summary>
+    private Task _stopWrites = Task.CompletedTask;
+    private Task Written(Task write, bool beside)
+    {
+        if (!beside) return write;
+        _stopWrites = AfterAsync(_stopWrites, write);
+        return Task.CompletedTask;
+        static async Task AfterAsync(Task before, Task write)
+        {
+            await before;
+            try { await write; } catch (Exception ex) { ErrorLog.Append(AppFiles.ProfileDirectory, ex); }
+        }
+    }
+    /// <summary>
+    /// The library after a playback (progress, « watched »), drawn at once; for the next title in the full player, once
+    /// the library shows again (<see cref="RenderIfStale"/>: the player left, shrunk or in a picture in picture). Drawn
+    /// behind the player, it held the interface's thread in the black between two episodes (smoothness lot 7).
+    /// </summary>
+    private void RenderAfterPlayback(bool nextFollows)
+    {
+        if (nextFollows && LibraryShell.Visibility != Visibility.Visible) { _libraryStale = true; FrameProbe.Mark("library drawn later"); return; }
+        using (FrameProbe.Time("RenderAfterUserDataChange")) RenderAfterUserDataChange();
+    }
+    private bool _libraryStale;
+    private void RenderIfStale()
+    {
+        if (!_libraryStale || _closing) return;
+        using (FrameProbe.Time("RenderAfterUserDataChange")) RenderAfterUserDataChange();
     }
     private static async Task ReleaseEngineAsync(MpvEngine engine, Task when)
     {
@@ -546,6 +591,7 @@ public partial class MainWindow
         if (_fullscreen) ToggleFullscreen(); ClosePlayerPopups(); _miniPlayer = false; ResetMiniPlacement(); _sleep.Clear();
         // The group plays on without this PC.
         SetGroupAway(true);
+        RenderIfStale();
         PlayerShell.Visibility = Visibility.Collapsed; LibraryShell.Visibility = NavigationRail.Visibility = Visibility.Visible;
         TitleBar.Visibility = Visibility.Visible;
         if (reveal) Motion.Reveal(LibraryScroll); RestoreDetailPage(); UpdateHeroClock(); ShowPendingUpdateNotice(); OfferDiscord();

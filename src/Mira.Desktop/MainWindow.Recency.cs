@@ -4,11 +4,16 @@ namespace Mira.Desktop;
 
 public partial class MainWindow
 {
-    private async Task RememberCurrentPlaybackAsync()
+    private Task RememberCurrentPlaybackAsync()
     {
         // The row on screen is already right: a cache that cannot be written only loses it for the next start.
-        if (RecentSnapshot() is { } snapshot && !_demo && _store is { } store) await Task.Run(() => TryCache(() => store.RememberPlayback(snapshot)));
+        if (RecentSnapshot() is not { } snapshot || _demo || _store is not { } store) return Task.CompletedTask;
+        // One after the other, in the order asked: the title stopped, then the next one, whose start may come before the
+        // stop's write is done (StopPlaybackAsync's writes beside the next title, smoothness lot 7).
+        var before = _remembering;
+        return _remembering = Task.Run(async () => { await before.ContinueWith(_ => { }, TaskScheduler.Default); TryCache(() => store.RememberPlayback(snapshot)); });
     }
+    private Task _remembering = Task.CompletedTask;
     /// <summary>The same, waited for <paramref name="limit"/> at most: Mira is closing with Windows (see SessionEnding).</summary>
     private void RememberCurrentPlaybackNow(TimeSpan limit)
     {
