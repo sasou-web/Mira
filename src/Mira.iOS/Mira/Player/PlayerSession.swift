@@ -1584,6 +1584,9 @@ extension PlayerSession: PlayerActions {
             if !closed { showSyncLine(SyncLine(text: String(localized: "Update Mira’s extension on Jellyfin to sync subtitles."))) }
         } catch JellyfinError.unreachable, JellyfinError.timeout {
             if !closed { showSyncLine(SyncLine(text: String(localized: "Jellyfin didn’t answer. Nothing changed."))) }
+        } catch JellyfinError.http(let code) {
+            // Not « couldn't match »: the extension failed (a body over its limit was a 500 until 2026-12-07).
+            if !closed { showSyncLine(SyncLine(text: String(localized: "Jellyfin ran into an error (\(code)). Nothing changed."))) }
         } catch {
             if !closed { showSyncLine(SyncLine(text: String(localized: "Couldn’t match these subtitles to the dialogue. Nothing changed."))) }
         }
