@@ -224,6 +224,20 @@ public static class SubtitleAlign
     }
 
     /// <summary>
+    /// <see cref="Align"/> on the speech found with <see cref="SpeechDetector.Speech()"/>, then, when that is not confident,
+    /// on <paramref name="second"/> (<see cref="SpeechDetector.Earlier"/>): the first confident answer. Both confident but
+    /// apart by more than <see cref="HalfAgreement"/> frames: the second is not taken (two readings of one audio that
+    /// disagree are no answer).
+    /// </summary>
+    public static SubtitleSync? AlignEither(float[] first, float[]? second, IReadOnlyList<SubtitleCue> cues, TimeSpan start = default, bool audio = true)
+    {
+        var one = Align(first, cues, start, audio);
+        if (one is { Confident: true } || second is null) return one;
+        var two = Align(second, cues, start, audio);
+        return two is { Confident: true } ? two : one ?? two;
+    }
+
+    /// <summary>
     /// Once roughly aligned: the start of each line against the nearest start of speech (within 0.6 s), and a straight
     /// line through those gaps over the film (outliers left out), whose slope corrects the speed finer than the listed
     /// ones. Null when too few lines start near speech to tell, or the slope is beyond a speed error (0.2 %).
@@ -343,10 +357,14 @@ public sealed class SpeechDetector
 {
     public const int Rate = 8000;
     private const int PerFrame = Rate * SubtitleAlign.FrameMs / 1000;
-    /// <summary>The background is looked for this far on each side (2.5 s).</summary>
-    private const int Around = 2500 / SubtitleAlign.FrameMs;
-    /// <summary>How far above it speech rises: 5 dB (log10 of the energy).</summary>
-    private const float Rise = 0.6f;
+    /// <summary>
+    /// The background is looked for this far on each side (1 s), and speech rises this far above it (9 dB, log10 of the
+    /// energy). Measured on 14 real titles on the Dell (2026-12-07, tools/sync-lab): the right shift accepted 79 % of the
+    /// time, against 49 % with the first settings (2.5 s, 5 dB: <see cref="Earlier"/>), which heard an anime's music as
+    /// speech 75 to 97 % of the time; never another title's lines with either.
+    /// </summary>
+    private const int Around = 1000 / SubtitleAlign.FrameMs;
+    private const float Rise = 0.9f;
     private readonly List<float> _energy = [];
     private double _sum;
     private int _count;
@@ -367,6 +385,12 @@ public sealed class SpeechDetector
 
     /// <summary>One value per frame, 1 for speech.</summary>
     public float[] Speech() => Speech(Rise, Around);
+
+    /// <summary>
+    /// The first settings (5 dB over the lowest within 2.5 s): right where <see cref="Speech()"/> is unsure on some titles
+    /// (Gurren Lagann, Akame ga Kill on the Dell), tried after it (<see cref="SubtitleAlign.AlignEither"/>).
+    /// </summary>
+    public float[] Earlier() => Speech(0.6f, 2500 / SubtitleAlign.FrameMs);
 
     /// <summary>The same with another rise (log10 of the energy) and another reach of the background (frames on each side): for measuring them (tools/sync-lab).</summary>
     public float[] Speech(float rise, int around)

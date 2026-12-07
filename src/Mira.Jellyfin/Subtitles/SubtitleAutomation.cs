@@ -186,7 +186,7 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
 
         // Aligning needs when people speak in the video: read once for the title, before any download (a download
         // spends the source's quota), and given up for now when someone starts watching.
-        float[]? reference = null; string? referenceKind = null;
+        float[]? reference = null, second = null; string? referenceKind = null;
         if (syncing && chosen.Any(x => x.Verdict != MatchVerdict.Sure))
         {
             using var watch = WhileNobodyWatches(ct);
@@ -194,7 +194,7 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
             try { reference = await reader.ReadAsync(video.Path!, _provider.Streams(video.Id), TimeSpan.FromTicks(video.RunTimeTicks.Value), watch.Token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
             if (watch.IsCancellationRequested && !ct.IsCancellationRequested) return Outcome.Stop;
-            referenceKind = reader.Kind;
+            referenceKind = reader.Kind; second = reader.Second;
         }
 
         foreach (var score in chosen.Take(3))
@@ -217,7 +217,7 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
                 string text;
                 using (var reader = new StreamReader(fetched.Stream, Encoding.UTF8)) text = await reader.ReadToEndAsync(ct).ConfigureAwait(false);
                 var cues = SubtitleText.Parse(text);
-                var sync = reference is null ? null : SubtitleAlign.Align(reference, SubtitleAlign.Dialogue(cues), audio: referenceKind != "track");
+                var sync = reference is null ? null : SubtitleAlign.AlignEither(reference, second, SubtitleAlign.Dialogue(cues), audio: referenceKind != "track");
                 if (sync is not { Confident: true } && score.Verdict == MatchVerdict.IfSynced)
                 {
                     // Only worth taking once found to fit the video: it does not.

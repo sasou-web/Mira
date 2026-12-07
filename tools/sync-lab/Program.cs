@@ -22,7 +22,7 @@ var ffmpeg = Option("ffmpeg", new[] { @"C:\Program Files\Jellyfin\Server\ffmpeg.
 var output = Option("out", "");
 if (output.Length > 0) File.WriteAllText(output, "");
 var shifts = new[] { 0.0, 3.0, -2.5 };
-string[] Kinds = ["track", "audio", "a-rise9", "a-near1s", "a-9-1s"];
+string[] Kinds = ["track", "audio", "a-new", "a-earlier"];
 string[] textCodecs = ["subrip", "srt", "ass", "ssa", "webvtt", "vtt", "mov_text", "text"];
 
 using var http = new HttpClient { BaseAddress = new Uri(server + "/"), Timeout = TimeSpan.FromMinutes(3) };
@@ -96,7 +96,7 @@ for (var n = 0; n < chosen.Count; n++)
         }
         foreach (var kind in Kinds)
         {
-            float[]? reference; double read;
+            float[]? reference, second = null; double read;
             if (kind == "track")
             {
                 if (track is null) continue;
@@ -109,19 +109,20 @@ for (var n = 0; n < chosen.Count; n++)
                 if (audio is null) continue;
                 read = heardIn;
                 reference = heard is null ? null : Fill(Variant(heard, kind), SubtitleAlign.Frames(length));
+                second = kind == "audio" && heard is not null ? Fill(heard.Earlier(), SubtitleAlign.Frames(length)) : null;
             }
             if (reference is null) { Console.WriteLine($"  {at,5} s {kind}: nothing read ({read:F1} s)"); continue; }
             foreach (var shift in shifts)
             {
                 var sent = SubtitleAlign.Dialogue(cues.Select(c => c with { Start = c.Start + TimeSpan.FromSeconds(shift), End = c.End + TimeSpan.FromSeconds(shift) }).ToList());
-                var sync = SubtitleAlign.Align(reference, sent, start, kind != "track");
+                var sync = SubtitleAlign.AlignEither(reference, second, sent, start, kind != "track");
                 var ok = sync is { Confident: true } && Math.Abs(sync.Shift.TotalSeconds + shift) <= 0.3 && Math.Abs(sync.Ratio - 1) < 0.002;
                 Count(kind, ok, false);
                 Report(name, at, kind, shift, sync, ok, read);
             }
             if (other.Count > 0)
             {
-                var wrong = SubtitleAlign.Align(reference, SubtitleAlign.Dialogue(other), start, kind != "track");
+                var wrong = SubtitleAlign.AlignEither(reference, second, SubtitleAlign.Dialogue(other), start, kind != "track");
                 Count(kind, wrong is not { Confident: true }, true);
                 Report(name, at, kind, double.NaN, wrong, wrong is not { Confident: true }, read);
             }
@@ -168,13 +169,8 @@ async Task<float[]?> TrackAsync(string path, int stream, TimeSpan start, TimeSpa
 }
 
 // The extension's settings: a rise of 0.6 (5 dB) over the lowest energy within 2.5 s on each side.
-static float[] Variant(SpeechDetector d, string kind) => kind switch
-{
-    "a-rise9" => d.Speech(0.9f, 125),
-    "a-near1s" => d.Speech(0.6f, 50),
-    "a-9-1s" => d.Speech(0.9f, 50),
-    _ => d.Speech(),
-};
+// « audio »: as the extension does (the new settings, then the earlier ones: AlignEither); the others alone.
+static float[] Variant(SpeechDetector d, string kind) => kind == "a-earlier" ? d.Earlier() : d.Speech();
 
 static float[] Fill(float[] speech, int frames) => speech.Length == frames ? speech : speech.Concat(Enumerable.Repeat(0f, Math.Max(0, frames - speech.Length))).Take(frames).ToArray();
 

@@ -88,7 +88,7 @@ public sealed class SubtitleSyncController : ControllerBase
         }
         cancellationToken.ThrowIfCancellationRequested();
         if (speech?.Frames is not { } reference) return Answer(SyncAnswer.Not("no-reference"));
-        return SubtitleAlign.Align(reference, cues, start, speech.Kind != "track") is { } sync
+        return SubtitleAlign.AlignEither(reference, speech.Second, cues, start, speech.Kind != "track") is { } sync
             ? Answer(new SyncAnswer(sync.Confident, sync.Confident && sync.Changes, Math.Round(sync.Shift.TotalSeconds, 3), sync.Ratio, speech.Kind, Math.Round(sync.Confidence, 2), null)
             { Kept = kept, Fit = Math.Round(sync.Fit, 3), Chance = Math.Round(sync.Chance, 3), Gap = Math.Round(sync.Gap.TotalSeconds, 3), Lines = cues.Count, Halves = sync.Halves })
             : Answer(SyncAnswer.Not("no-speech", speech.Kind) with { Kept = kept });
@@ -110,7 +110,7 @@ public sealed class SubtitleSyncController : ControllerBase
             var reader = new SubtitleReference(ffmpeg, background);
             var frames = await reader.ReadAsync(path, streams, length, cancellationToken, start, besides).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            return new SubtitleWindows.Speech(frames, reader.Kind);
+            return new SubtitleWindows.Speech(frames, reader.Kind, reader.Second);
         }
         finally { One.Release(); }
     }
