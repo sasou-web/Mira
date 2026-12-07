@@ -463,6 +463,7 @@ public partial class MainWindow : Window
     private async Task DisconnectServicesAsync()
     {
         if (_playing) { await StopPlaybackAsync(); ReturnToLibrary(); }
+        await _stopWrites;
         _heroClock.Stop(); _heroClockAttached = false; _heroCandidates = [];
         _heroSeries.Clear();
         // A slide still loading (from a Jellyfin that is not there, often) is left behind, and never holds the banner: it
@@ -537,6 +538,8 @@ public partial class MainWindow : Window
         // « Sur ce PC » asks Jellyfin nothing; a copy waiting for it is tried again.
         if (_catalog.View == "offline") { await ShowOfflinePageAsync(); PumpOffline(); return false; }
         if (_client is null || _store is null) return false;
+        // The last writes of a title stopped for the next one, before the store is read (StopPlaybackAsync).
+        if (!_stopWrites.IsCompleted) { await _stopWrites; if (_client is null || _store is null) return false; }
         _browseCancellation?.Cancel(); _browseCancellation = new CancellationTokenSource();
         var ct = _browseCancellation.Token; var version = ++_viewVersion;
         var search = SearchBox.Text.Trim(); var home = _catalog.IsHome(search);

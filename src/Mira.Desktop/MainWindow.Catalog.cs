@@ -896,6 +896,7 @@ public partial class MainWindow
     /// <summary>Redraws whatever shows watched or favourite state after a change made in Mira.</summary>
     private void RenderAfterUserDataChange()
     {
+        _libraryStale = false;
         if (_demo) { _catalog.Resume = (_demoItems ?? []).Where(x => x.Progress > 0).ToList(); }
         RenderLibrary();
         // Lecture's new words (« Revoir ») and the buttons' glyphs; nothing moves (_detailSettled).
