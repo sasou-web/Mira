@@ -10195,6 +10195,16 @@
         }
       }
     },
+    "Jellyfin ran into an error (%lld). Nothing changed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfin a rencontré une erreur (%lld). Rien n’a changé."
+          }
+        }
+      }
+    },
     "Listening to the dialogue…": {
       "localizations": {
         "fr": {
