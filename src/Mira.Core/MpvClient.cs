@@ -169,6 +169,29 @@ public abstract unsafe class MpvClient : IDisposable
     {
         Calling("initialize");
         try { if (_initialize(_handle) < 0) throw new IOException(failure); } finally { Calling(null); }
+        // As a new engine has them, for the next title in this one (ResetForNextTitle).
+        _fresh = [.. TitleOptions.Select(name => (name, Get(name)))];
+    }
+    /// <summary>
+    /// The options a title may leave on mpv, that a new engine would not have (smoothness lot 7): the subtitles' delay and
+    /// speed (« Sync automatically »), the speed (a group's catch-up), the loop (checks), the read-ahead, external files
+    /// and certificate authorities of the file before (<see cref="Load"/>), the languages (the series' audio first), and
+    /// what the checks set (cache, subtitles hidden). Track choices (aid, sid) are mpv's own again at each file since
+    /// mpv 0.33, and the external subtitles go with their file.
+    /// </summary>
+    public static readonly IReadOnlyList<string> TitleOptions = ["sub-delay", "sub-speed", "speed", "loop-file", "demuxer-readahead-secs", "demuxer-max-bytes", "cache-secs",
+        "sub-auto", "cover-art-auto", "tls-ca-file", "alang", "slang", "sub-visibility"];
+    private (string Name, string? Value)[] _fresh = [];
+    /// <summary>
+    /// Each of <see cref="TitleOptions"/> back to what it was once mpv started, before the next title goes into this
+    /// engine (<see cref="EngineReuse"/>). False when mpv refused one: the next title then gets a new engine.
+    /// </summary>
+    public bool ResetForNextTitle()
+    {
+        var done = _handle != IntPtr.Zero;
+        foreach (var (name, value) in _fresh)
+            if (value is not null && Get(name) != value && !Set(name, value)) done = false;
+        return done;
     }
     public bool Set(string name, string value)
     {
@@ -251,7 +274,22 @@ public abstract unsafe class MpvClient : IDisposable
         Set("start", Format(startSeconds)); Set("pause", paused ? "yes" : "no");
         _open = false;
         Command("loadfile", location, "replace");
+        // Its number in mpv's playlist (mpv 0.33 and later; none before): the events of the file before it are told apart.
+        _loadedEntry = long.TryParse(Get("playlist/0/id"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var entry) ? entry : -1;
     }
+    /// <summary>The playlist entry of the last <see cref="Load"/>, and the one mpv started last (MPV_EVENT_START_FILE); -1: unknown.</summary>
+    private long _loadedEntry = -1, _startedEntry = -1;
+    /// <summary>
+    /// This mpv numbers its files (mpv 0.33 and later): the entry of the last <see cref="Load"/> was read, and mpv said
+    /// which file it started. Then <see cref="OfLastLoad"/> is exact.
+    /// </summary>
+    public bool KnowsFiles => _loadedEntry >= 0 && _startedEntry >= 0;
+    /// <summary>
+    /// The event being read (in <see cref="Poll"/>) is of the file loaded last: a file replaced by « loadfile … replace »
+    /// still sends its end, or a late playback-restart, before the next one starts. Always true with an mpv that does not
+    /// number its files.
+    /// </summary>
+    public bool OfLastLoad => !KnowsFiles || _startedEntry == _loadedEntry;
     /// <summary>
     /// The headers of mpv's requests from now on (subtitles added to the open file too): Jellyfin's token, and the
     /// node's proxy credentials when the file goes through it. Tokens are sent as request headers, never in media URLs,
@@ -346,6 +384,8 @@ public abstract unsafe class MpvClient : IDisposable
             var ev = Marshal.PtrToStructure<MpvEvent>(p); if (ev.Id == 0) break;
             // MPV_EVENT_COMMAND_REPLY: a command of CommandAsync done (error < 0: it failed).
             if (ev.Id == 5) { if (_replies.Remove(ev.Reply, out var reply)) reply.TrySetResult(ev.Error >= 0); }
+            // MPV_EVENT_START_FILE: mpv_event_start_file's playlist_entry_id (mpv 0.33 and later; no data before).
+            else if (ev.Id == 6) _startedEntry = ev.Data != IntPtr.Zero ? Marshal.ReadInt64(ev.Data) : -1;
             else if (ev.Id == 8) { _open = true; ApplyLevel(loading: true); ApplyNight(); FileLoaded?.Invoke(); }
             else if (ev.Id == 21) PlaybackRestarted?.Invoke();
             else if (ev.Id == 7 && ev.Data != IntPtr.Zero)

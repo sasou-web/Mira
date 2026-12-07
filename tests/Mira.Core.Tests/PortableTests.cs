@@ -13,6 +13,7 @@ internal static class PortableTests
         await SyncTests.RunAsync(run);
         await PlayerTests.RunAsync(run);
         await PlayerSafetyTests.RunAsync(run);
+        await EngineReuseTests.RunAsync(run);
         await StreamTests.RunAsync(run);
         await PhoneTests.RunAsync(run);
         await JellyfinCareTests.RunAsync(run);
