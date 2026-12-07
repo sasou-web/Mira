@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// How reliable « Sync automatically » is on a real library: for one episode or film per series (or the titles named),
+// its own subtitles, already timed, are sent to the extension moved by known amounts at a few positions, as the apps
+// send them; the answer must find the amount back. Reads only: nothing is written, nothing leaves the server.
+//
+//   MIRA_PW=<password> node tools/extension/sync-survey.mjs <server> <user> [--titles 12] [--only Haikyu,Shingeki] [--at 8,300,720] [--out survey.json]
+//
+// Each new position makes the server read 8 minutes of the video (10 to 40 s on a USB drive); the moved copies of the
+// same position are answered from that read.
+
+const args = process.argv.slice(2);
+const option = (name, fallback) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : fallback; };
+const [server, user] = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')));
+if (!server || !user || !process.env.MIRA_PW) {
+  console.error('MIRA_PW=<password> node sync-survey.mjs <server> <user> [--titles 12] [--only a,b] [--at 8,300,720] [--out file.json]');
+  process.exit(2);
+}
+const base = server.replace(/\/$/, '');
+const titles = Number(option('titles', '12'));
+const only = option('only', '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+const positions = option('at', '8,300,720').split(',').map(Number);
+const shifts = [0, 3, -2.5];
+const out = option('out', '');
+const TEXT = new Set(['subrip', 'srt', 'ass', 'ssa', 'webvtt', 'vtt', 'mov_text', 'text']);
+
+const authorization = (token) => `MediaBrowser Client="Mira survey", Device="survey", DeviceId="mira-sync-survey", Version="1"${token ? `, Token="${token}"` : ''}`;
+let token = null;
+async function call(method, path, body, raw = false) {
+  const response = await fetch(`${base}/${path}`, {
+    method, headers: { Authorization: authorization(token), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(180000),
+  });
+  const text = await response.text();
+  let json = null;
+  if (!raw) try { json = JSON.parse(text); } catch { }
+  return { status: response.status, text, json };
+}
+
+const signed = await call('POST', 'Users/AuthenticateByName', { Username: user, Pw: process.env.MIRA_PW });
+token = signed.json?.AccessToken;
+const userId = signed.json?.User?.Id;
+if (!token) { console.error(`sign-in refused: ${signed.status}`); process.exit(1); }
+
+// The titles: their text subtitle tracks (a file beside the video or a track of the file), one per series.
+const items = (await call('GET', `Users/${userId}/Items?recursive=true&includeItemTypes=Episode,Movie&fields=MediaStreams,MediaSources,Path&limit=5000`)).json?.Items ?? [];
+const chosen = [];
+const seen = new Set();
+for (const item of items.sort(() => Math.random() - 0.5)) {
+  const group = (item.SeriesName ?? item.Name ?? '').toLowerCase();
+  if (only.length && !only.some((o) => group.includes(o))) continue;
+  if (seen.has(group)) continue;
+  const subtitle = (item.MediaStreams ?? []).find((s) => s.Type === 'Subtitle' && TEXT.has((s.Codec ?? '').toLowerCase()) && !s.IsForced);
+  if (!subtitle || !(item.RunTimeTicks > 0)) continue;
+  seen.add(group);
+  chosen.push({ item, subtitle });
+  if (chosen.length >= titles) break;
+}
+console.log(`${chosen.length} titles, positions ${positions.join(', ')} s, shifts ${shifts.join(', ')} s`);
+
+const srtTime = (ms) => {
+  ms = Math.max(0, Math.round(ms));
+  const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`;
+};
+const parseTime = (t) => { const [h, m, s] = t.replace(',', '.').split(':'); return (Number(h) * 3600 + Number(m) * 60 + Number(s)) * 1000; };
+// The subtitles moved by a few seconds (later when positive), as a badly timed file would be.
+const moved = (srt, seconds) => srt.replace(/(\d+:\d\d:\d\d[,.]\d+) --> (\d+:\d\d:\d\d[,.]\d+)/g,
+  (_, a, b) => `${srtTime(parseTime(a) + seconds * 1000)} --> ${srtTime(parseTime(b) + seconds * 1000)}`);
+
+const rows = [];
+for (const { item, subtitle } of chosen) {
+  const source = item.MediaSources?.[0]?.Id ?? item.Id;
+  const name = item.SeriesName ? `${item.SeriesName} S${item.ParentIndexNumber ?? '?'}E${item.IndexNumber ?? '?'}` : item.Name;
+  const srt = (await call('GET', `Videos/${item.Id}/${source}/Subtitles/${subtitle.Index}/0/Stream.srt`, undefined, true)).text;
+  const lines = (srt.match(/-->/g) ?? []).length;
+  const tracks = (item.MediaStreams ?? []).filter((s) => s.Type === 'Subtitle').map((s) => `${s.Index}:${s.Codec}${s.IsExternal ? '/ext' : ''}${s.IsForced ? '/forced' : ''}${s.Language ? `/${s.Language}` : ''}${s.Title ? `/${s.Title}` : ''}`).join(' ');
+  const audio = (item.MediaStreams ?? []).filter((s) => s.Type === 'Audio').map((s) => `${s.Language ?? '?'}${s.Channels ? `/${s.Channels}ch` : ''}`).join(' ');
+  console.log(`\n${name} — ${subtitle.Codec}${subtitle.IsExternal ? ' (beside)' : ` (track ${subtitle.Index})`}, ${lines} lines; subtitles ${tracks}; audio ${audio}`);
+  for (const at of positions) {
+    if (at * 1e7 > item.RunTimeTicks) continue;
+    for (const shift of shifts) {
+      const clock = Date.now();
+      const body = { itemId: item.Id, at, subtitles: moved(srt, shift), ...(subtitle.IsExternal ? {} : { stream: subtitle.Index }) };
+      const answer = await call('POST', 'Mira/subtitles/sync', body);
+      const a = answer.json ?? {};
+      // Right: confident, and the shift found undoes the one made (within 0.3 s).
+      const right = a.confident === true && Math.abs((a.shift ?? 0) + shift) <= 0.3 && Math.abs((a.ratio ?? 1) - 1) < 0.002;
+      const row = { name, codec: subtitle.Codec, beside: !!subtitle.IsExternal, at, made: shift, status: answer.status, ...a, right, ms: Date.now() - clock };
+      rows.push(row);
+      console.log(`  at ${String(at).padStart(4)} s, moved ${String(shift).padStart(4)} s → ${answer.status} ${a.kind ?? '-'} confident ${a.confident} conf ${a.confidence ?? '-'} shift ${a.shift ?? '-'} ratio ${a.ratio ?? '-'}${a.reason ? ` (${a.reason})` : ''}${a.fit !== undefined ? ` fit ${a.fit} lift ${a.lift}` : ''} ${right ? 'RIGHT' : 'WRONG'} ${row.ms} ms`);
+    }
+  }
+}
+const right = rows.filter((r) => r.right).length;
+console.log(`\n${right} of ${rows.length} right (${Math.round((100 * right) / Math.max(1, rows.length))} %)`);
+for (const kind of ['track', 'audio']) {
+  const some = rows.filter((r) => r.kind === kind);
+  if (some.length) console.log(`  from the ${kind}: ${some.filter((r) => r.right).length} of ${some.length}`);
+}
+if (out) (await import('node:fs')).writeFileSync(out, JSON.stringify(rows, null, 2));
