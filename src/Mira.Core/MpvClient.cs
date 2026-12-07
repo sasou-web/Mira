@@ -205,8 +205,16 @@ public abstract unsafe class MpvClient : IDisposable
         if (_handle == IntPtr.Zero) return false;
         using var n = new Utf8(name); using var v = new Utf8(value);
         Calling("set", name); WhileOpening("set", name);
-        try { return _setProperty(_handle, n, v) >= 0; } finally { Calling(null); }
+        try { var done = _setProperty(_handle, n, v) >= 0; if (done) Asked(name, value); return done; } finally { Calling(null); }
     }
+    /// <summary>
+    /// mpv's pause as Mira last set it (<see cref="Load"/>, a set of « pause »), known without asking mpv. Until the file
+    /// of a load has loaded it is mpv's own: mpv pauses by itself only at a file's end (keep-open, off here) or on a frame
+    /// step (which Mira asks for only once the file is loaded, after pausing it), and its keys are sent to Mira
+    /// (input-default-bindings off). Read where asking mpv would wait for its core (<see cref="Opening"/>).
+    /// </summary>
+    public bool PauseAsked { get; private set; }
+    private void Asked(string name, string value) { if (name == "pause") PauseAsked = value == "yes"; }
     public string? Get(string name)
     {
         if (_handle == IntPtr.Zero) return null;
@@ -295,7 +303,7 @@ public abstract unsafe class MpvClient : IDisposable
         {
             Marshal.WriteIntPtr(slot, v);
             Calling("set-async", name);
-            try { if (_setAsync(_handle, id, n, TextFormat, slot) < 0) { _sets.Remove(id); reply.TrySetResult(false); } } finally { Calling(null); }
+            try { if (_setAsync(_handle, id, n, TextFormat, slot) < 0) { _sets.Remove(id); reply.TrySetResult(false); } else Asked(name, value); } finally { Calling(null); }
         }
         finally { Marshal.FreeHGlobal(slot); }
         return reply.Task;
