@@ -19,6 +19,9 @@ internal static class DispatcherWork
     /// <summary>The backing field of the timer's Tick event (a field-like event).</summary>
     private static readonly FieldInfo? TimerTick = typeof(DispatcherTimer).GetField(nameof(DispatcherTimer.Tick), BindingFlags.Instance | BindingFlags.NonPublic);
 
+    /// <summary>As <see cref="Describe(DispatcherOperation)"/>, with the keyboard focus's moves since the operation <paramref name="started"/> (a Stopwatch timestamp; <see cref="FocusMoves"/>).</summary>
+    public static string Describe(DispatcherOperation operation, long started) => Describe(operation) + (FocusMoves.Since(started) is { } focus ? " [" + focus + "]" : "");
+
     public static string Describe(DispatcherOperation operation)
     {
         var method = OperationMethod?.GetValue(operation) as Delegate;

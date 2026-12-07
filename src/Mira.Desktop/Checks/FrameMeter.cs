@@ -62,6 +62,7 @@ internal sealed class FrameMeter : IDisposable
     {
         _dispatcher = dispatcher;
         try { _context = From?.Invoke(null, [dispatcher]); } catch (TargetInvocationException) { }
+        Services.FocusMoves.Watch();
         CompositionTarget.Rendering += Rendering;
         dispatcher.Hooks.OperationStarted += Started; dispatcher.Hooks.OperationCompleted += Completed; dispatcher.Hooks.OperationAborted += Aborted;
     }
@@ -267,11 +268,11 @@ internal sealed class FrameMeter : IDisposable
         if (_phase is not { } p) return;
         if (_running.Count == 0) p.Busy += ms;
         if (frame) { p.Work.Add(ms); if (p.Frames.Count > 0) p.Frames[^1].Work = ms; }
-        else if (ms > p.Longest) (p.Longest, p.LongestName) = (ms, Describe(operation));
-        if (ms >= 8) p.Slow.Add((frame ? "frame" : Describe(operation), Elapsed(p.Started) - ms, ms));
+        else if (ms > p.Longest) (p.Longest, p.LongestName) = (ms, Describe(operation, at));
+        if (ms >= 8) p.Slow.Add((frame ? "frame" : Describe(operation, at), Elapsed(p.Started) - ms, ms));
     }
-    /// <summary>What held the thread, named as the frame probe names it (<see cref="Services.DispatcherWork"/>).</summary>
-    private static string Describe(DispatcherOperation operation) => Services.DispatcherWork.Describe(operation);
+    /// <summary>What held the thread, named as the frame probe names it, with the focus's moves in it (<see cref="Services.DispatcherWork"/>).</summary>
+    private static string Describe(DispatcherOperation operation, long started) => Services.DispatcherWork.Describe(operation, started);
 
     /// <summary>The phases as a table: what the report and the job's summary show.</summary>
     public static string Table(IEnumerable<Phase> phases)

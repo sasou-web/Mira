@@ -19,6 +19,8 @@ internal sealed class FrameProbe
     /// <summary>The player check measures without a log file.</summary>
     public static bool Forced { get; set; }
     public static string? Last { get; private set; }
+    /// <summary>The steps of the last measure (« settings: values 12.3 at 0 »…): the smoothness check writes them in its report.</summary>
+    public static string? LastSteps { get; private set; }
     private static FrameProbe? _current;
 
     private readonly string _label;
@@ -40,6 +42,7 @@ internal sealed class FrameProbe
     {
         if (LogPath is null && !Forced) return;
         _current?.End();
+        FocusMoves.Watch();
         var probe = _current = new FrameProbe(label, Dispatcher.CurrentDispatcher);
         CompositionTarget.Rendering += probe.Rendering;
         probe._dispatcher.Hooks.OperationStarted += probe.Started;
@@ -81,10 +84,9 @@ internal sealed class FrameProbe
     {
         if (!_started.Remove(e.Operation, out var at)) return;
         var ms = _clock.Elapsed.TotalMilliseconds - at;
-        if (ms >= 8) _work.Add((Describe(e.Operation), at, ms));
+        // With the focus's moves in it (FocusMoves): since the operation started, on the Stopwatch's own clock.
+        if (ms >= 8) _work.Add((DispatcherWork.Describe(e.Operation, Stopwatch.GetTimestamp() - (long)(ms * Stopwatch.Frequency / 1000)), at, ms));
     }
-    /// <summary>The method the operation calls; a timer's interval and handlers, an await's async method (<see cref="DispatcherWork"/>).</summary>
-    private static string Describe(DispatcherOperation operation) => DispatcherWork.Describe(operation);
     private async Task EndLaterAsync(int ms) { await Task.Delay(ms); End(); }
 
     private void End()
@@ -93,7 +95,7 @@ internal sealed class FrameProbe
         if (ReferenceEquals(_current, this)) _current = null;
         CompositionTarget.Rendering -= Rendering;
         _dispatcher.Hooks.OperationStarted -= Started; _dispatcher.Hooks.OperationCompleted -= Completed; _dispatcher.Hooks.OperationAborted -= Completed;
-        Last = Summary(); Write(Last);
+        LastSteps = Steps(); Last = Summary(); Write(Last);
     }
     /// <summary>Ends the measure under way now (Mira closing), written as it is.</summary>
     public static void Flush() => _current?.End();
@@ -104,6 +106,7 @@ internal sealed class FrameProbe
         if (LogPath is { } path) { try { File.AppendAllText(path, line + Environment.NewLine); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
     }
 
+    private string Steps() => string.Join(", ", _steps.OrderBy(x => x.At).Select(x => x.Ms > 0 ? string.Create(CultureInfo.InvariantCulture, $"{x.Name} {x.Ms:0.0} at {x.At:0}") : string.Create(CultureInfo.InvariantCulture, $"{x.Name} at {x.At:0}")));
     private string Summary()
     {
         var c = CultureInfo.InvariantCulture; var text = new StringBuilder();
@@ -115,7 +118,7 @@ internal sealed class FrameProbe
         if (_frames.Count > 0) text.Append(c, $" (first frame at {_frames[0]:0} ms)");
         if (late.Count > 0) text.Append(" [").AppendJoin(", ", late.Select(x => string.Create(c, $"{x.Ms:0} at {x.At:0}"))).Append(']');
         text.Append("; work: ").AppendJoin(", ", _work.OrderByDescending(x => x.Ms).Take(10).Select(x => string.Create(c, $"{x.Name} {x.Ms:0} at {x.At:0}")));
-        text.Append("; steps: ").AppendJoin(", ", _steps.OrderBy(x => x.At).Select(x => x.Ms > 0 ? string.Create(c, $"{x.Name} {x.Ms:0.0} at {x.At:0}") : string.Create(c, $"{x.Name} at {x.At:0}")));
+        text.Append("; steps: ").Append(LastSteps);
         text.Append(c, $"; GC {GC.CollectionCount(0) - _gen0}/{GC.CollectionCount(1) - _gen1}/{GC.CollectionCount(2) - _gen2}, pause {(GC.GetTotalPauseDuration() - _pause).TotalMilliseconds:0} ms");
         text.Append(c, $"; render tier {RenderCapability.Tier >> 16}");
         return text.ToString();
