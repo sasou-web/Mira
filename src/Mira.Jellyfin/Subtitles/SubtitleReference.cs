@@ -45,7 +45,7 @@ public sealed class SubtitleReference(string ffmpeg, bool background = false)
         {
             var read = SubtitleWindows.TrackArguments(videoPath, FileIndex(streams, track), start, duration);
             var text = await TextAsync([.. read, "-f", "srt", "pipe:1"], ct).ConfigureAwait(false);
-            var cues = text is null ? [] : SubtitleText.Parse(text);
+            var cues = text is null ? [] : SubtitleAlign.Dialogue(SubtitleText.Parse(text));
             if (cues.Count >= (start > TimeSpan.Zero ? 10 : 20)) { Kind = "track"; return SubtitleAlign.Lines(cues, frames, start: start); }
         }
         var audio = streams.Where(s => s.Type == MediaStreamType.Audio && !s.IsExternal).OrderByDescending(s => s.IsDefault).FirstOrDefault();

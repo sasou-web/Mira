@@ -44,14 +44,16 @@ public sealed class SubtitleSyncController : ControllerBase
     public sealed record SyncBody(string? ItemId, double At, string? Subtitles, int? Stream);
 
     [HttpPost("")]
-    [RequestSizeLimit(4_000_000)]
+    [RequestSizeLimit(32_000_000)]
     public async Task<IActionResult> Sync(CancellationToken cancellationToken)
     {
         SyncBody? body;
         try { body = await JsonSerializer.DeserializeAsync<SyncBody>(Request.Body, Json, cancellationToken).ConfigureAwait(false); }
         catch (JsonException) { body = null; }
         if (body is null || !Guid.TryParse(body.ItemId, out var itemId) || itemId == Guid.Empty || string.IsNullOrWhiteSpace(body.Subtitles) || !double.IsFinite(body.At)) return BadRequest();
-        var cues = SubtitleText.Parse(body.Subtitles);
+        // Dialogue only: an anime's track carries its signs as thousands of lines a frame long (and over 4 MB: the limit
+        // above was 4 MB until 2026-12-07, Attack on Titan refused with a 500).
+        var cues = SubtitleAlign.Dialogue(SubtitleText.Parse(body.Subtitles));
         if (cues.Count == 0) return Answer(SyncAnswer.Not("no-lines"));
 
         // As Jellyfin would answer this account: a title it cannot see is one that does not exist.
@@ -86,8 +88,9 @@ public sealed class SubtitleSyncController : ControllerBase
         }
         cancellationToken.ThrowIfCancellationRequested();
         if (speech?.Frames is not { } reference) return Answer(SyncAnswer.Not("no-reference"));
-        return SubtitleAlign.Align(reference, cues, start) is { } sync
-            ? Answer(new SyncAnswer(sync.Confident, sync.Confident && sync.Changes, Math.Round(sync.Shift.TotalSeconds, 3), sync.Ratio, speech.Kind, Math.Round(sync.Confidence, 2), null) { Kept = kept })
+        return SubtitleAlign.Align(reference, cues, start, speech.Kind != "track") is { } sync
+            ? Answer(new SyncAnswer(sync.Confident, sync.Confident && sync.Changes, Math.Round(sync.Shift.TotalSeconds, 3), sync.Ratio, speech.Kind, Math.Round(sync.Confidence, 2), null)
+            { Kept = kept, Fit = Math.Round(sync.Fit, 3), Chance = Math.Round(sync.Chance, 3), Gap = Math.Round(sync.Gap.TotalSeconds, 3), Lines = cues.Count, Halves = sync.Halves })
             : Answer(SyncAnswer.Not("no-speech", speech.Kind) with { Kept = kept });
     }
 
@@ -150,6 +153,12 @@ public sealed class SubtitleSyncController : ControllerBase
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason)
     {
         public bool Kept { get; init; }
+        /// <summary>For measuring (tools/extension/sync-survey.mjs), not used by the apps: the share of the lines on speech once aligned, the share of the reference that is speech, what the starts of speech added to the shift (applied on the audio only), the lines aligned.</summary>
+        public double Fit { get; init; }
+        public double Chance { get; init; }
+        public double Gap { get; init; }
+        public int Lines { get; init; }
+        public int Halves { get; init; }
 
         public static SyncAnswer Not(string reason, string? kind = null) => new(false, false, 0, 1, kind, 0, reason);
     }

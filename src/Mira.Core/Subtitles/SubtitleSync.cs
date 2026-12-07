@@ -10,6 +10,12 @@ namespace Mira.Core.Subtitles;
 /// </summary>
 public sealed record SubtitleSync(TimeSpan Shift, double Ratio, double Fit, double FitBefore, double Confidence, bool Confident)
 {
+    /// <summary>The share of the reference that is speech (what chance would give a line); for the answer's diagnostics.</summary>
+    public double Chance { get; init; }
+    /// <summary>What <see cref="SubtitleAlign.StartGap"/> added to the shift found by the correlation.</summary>
+    public TimeSpan Gap { get; init; }
+    /// <summary>How many halves of the lines found the same place on their own (0 to 2, -1: too few lines); for the diagnostics and the verdict.</summary>
+    public int Halves { get; init; }
     /// <summary>Whether applying it changes anything worth changing (more than a frame of the reference, or another speed).</summary>
     public bool Changes => Confident && (Math.Abs(Shift.TotalMilliseconds) >= SubtitleAlign.FrameMs * 2 || Ratio != 1);
     /// <summary>Where a time of the file goes once applied (time × Ratio + Shift), to the millisecond.</summary>
@@ -42,6 +48,51 @@ public static class SubtitleAlign
     /// that is speech): about 2 for the right file, 1.2 for another episode.
     /// </summary>
     public const double MinLift = 1.5;
+    /// <summary>
+    /// Or, where speech fills most of the reference, its lines must fall this far between chance and every line on speech
+    /// ((fit − chance) / (1 − chance)). A reference that is another subtitle track of a talkative episode covers two
+    /// thirds of the time or more, where the lift cannot reach <see cref="MinLift"/> even when every line lands on
+    /// one (Haikyu!! on the Dell, 2026-12-07: the right shift, confidence 8, refused).
+    /// </summary>
+    public const double MinGain = 0.6;
+    /// <summary>
+    /// Where both halves of the lines agree (<see cref="Halves"/>), a lower peak is enough: on real episodes (the Dell,
+    /// 2026-12-07) the right shift came at 3.8 to 10 from the audio, never accepted by <see cref="MinConfidence"/> and
+    /// <see cref="MinLift"/> alone (music and sound effects heard as speech).
+    /// </summary>
+    public const double MinAgreedConfidence = 3.5;
+    public const double MinAgreedGain = 0.15;
+    /// <summary>Each half needs this many lines; they agree within this many frames (0.3 s).</summary>
+    public const int HalfLines = 12;
+    public const int HalfAgreement = 15;
+    /// <summary>A line shorter than this is not dialogue: a sign drawn frame by frame, a karaoke syllable.</summary>
+    public static readonly TimeSpan ShortestLine = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>
+    /// The lines that stand for dialogue, for aligning: typesetting left out (anime fansubs draw a sign over the picture
+    /// as hundreds of lines a frame long, or as vector drawings; Attack on Titan's track on the Dell, 2026-12-07: 4,799
+    /// lines, over 4 MB), and a line cut in pieces (the same text again within a tenth of a second, or the same text at
+    /// the same time on several layers) made one again.
+    /// </summary>
+    public static List<SubtitleCue> Dialogue(IReadOnlyList<SubtitleCue> cues)
+    {
+        var lines = new List<SubtitleCue>();
+        foreach (var cue in cues.Where(c => c.End > c.Start && !Drawing(c.Text)).OrderBy(c => c.Start))
+        {
+            var text = cue.Text.Trim();
+            var same = lines.FindLastIndex(l => l.Text.Trim() == text && cue.Start - l.End <= TimeSpan.FromMilliseconds(100) && cue.Start >= l.Start);
+            if (same >= 0) { if (cue.End > lines[same].End) lines[same] = lines[same] with { End = cue.End }; }
+            else lines.Add(cue);
+        }
+        return lines.Where(l => l.End - l.Start >= ShortestLine && l.Text.Any(char.IsLetterOrDigit)).ToList();
+    }
+
+    /// <summary>An ASS vector drawing left as text once its tags are gone (« m 0 0 l 100 0 100 50 »): no words in it.</summary>
+    private static bool Drawing(string text)
+    {
+        var t = text.Trim();
+        return t.Length > 2 && (t[0] == 'm' || t[0] == 'n') && t[1] == ' ' && t.All(c => c is ' ' or '-' or '.' or 'm' or 'n' or 'l' or 'b' or 's' or 'p' or 'c' || char.IsDigit(c));
+    }
 
     /// <summary>The frames of a duration.</summary>
     public static int Frames(TimeSpan duration) => (int)Math.Ceiling(duration.TotalMilliseconds / FrameMs);
@@ -68,7 +119,9 @@ public static class SubtitleAlign
     /// speech). The reference is as long as the video, or a stretch of it from <paramref name="start"/> (asked from the
     /// player: a few minutes around where it is, quicker to read); shift and speed are the whole file's either way.
     /// </summary>
-    public static SubtitleSync? Align(float[] reference, IReadOnlyList<SubtitleCue> cues, TimeSpan start = default)
+    /// <param name="audio">The reference is speech heard (its starts are where words start); false for another subtitle
+    /// track, whose lines are slid on whole lines already (<see cref="StartGap"/> left out).</param>
+    public static SubtitleSync? Align(float[] reference, IReadOnlyList<SubtitleCue> cues, TimeSpan start = default, bool audio = true)
     {
         // A stretch: only the lines that may land in it, at any speed and shift tried (Refine counts its share of them).
         if (start > TimeSpan.Zero)
@@ -88,12 +141,10 @@ public static class SubtitleAlign
         Fft(spectrum, false);
 
         var before = Fit(reference, Lines(cues, reference.Length, start: start));
-        (double Ratio, int Shift, double Value, double Confidence)? best = null;
-        foreach (var ratio in Ratios)
+        // Where the lines fit the reference best, and how far above the other positions (in standard deviations).
+        (int Top, double Value, double Confidence)? Peak(float[] lines)
         {
-            var lines = Lines(cues, reference.Length, ratio, start: start);
-            var total = lines.Sum();
-            if (total <= 0) continue;
+            if (lines.Sum() <= 0) return null;
             var other = new Complex[size];
             for (var i = 0; i < lines.Length; i++) other[i] = lines[i];
             Fft(other, false);
@@ -110,11 +161,17 @@ public static class SubtitleAlign
             }
             var average = sum / count;
             var deviation = Math.Sqrt(Math.Max(1e-9, squares / count - average * average));
-            var confidence = (topValue - average) / deviation;
+            return (top, topValue, (topValue - average) / deviation);
+        }
+
+        (double Ratio, int Shift, double Value, double Confidence)? best = null;
+        foreach (var ratio in Ratios)
+        {
+            if (Peak(Lines(cues, reference.Length, ratio, start: start)) is not { } peak) continue;
             // Another speed has to win clearly: at the same confidence, the release's own speed is the likelier.
-            var weighted = ratio == 1 ? confidence : confidence * 0.9;
+            var weighted = ratio == 1 ? peak.Confidence : peak.Confidence * 0.9;
             if (best is null || weighted > (best.Value.Ratio == 1 ? best.Value.Confidence : best.Value.Confidence * 0.9))
-                best = (ratio, top, topValue, confidence);
+                best = (ratio, peak.Top, peak.Value, peak.Confidence);
         }
         if (best is not { } found) return null;
         var shift = TimeSpan.FromMilliseconds(found.Shift * (double)FrameMs);
@@ -128,10 +185,36 @@ public static class SubtitleAlign
             if (refinedFit >= fit - 0.02) (speed, shift, fit) = (refined.Ratio, refined.Shift, refinedFit);
         }
         // Whole lines last longer than the voice (a line stays up after the last word): slid on speech, they settle a
-        // little early. Their starts then go where speech starts (the median of the nearest onsets, within 0.6 s).
-        if (StartGap(reference, cues, speed, shift, start) is { } gap) shift += gap;
+        // little early. Their starts then go where speech starts (the median of the nearest onsets, within 0.6 s). Not on
+        // another track: lines on lines have no such lean, and its starts are its own timer's habit, not the voice.
+        var gap = StartGap(reference, cues, speed, shift, start);
+        if (audio && gap is { } g) shift += g;
         var lift = fit / mean;
-        return new SubtitleSync(shift, speed, fit, before, found.Confidence, found.Confidence >= MinConfidence && lift >= MinLift);
+        var gain = mean < 1 ? (fit - mean) / (1 - mean) : 0;
+        // The same answer from each half of the lines on their own: the right file lands both at one place, the lines of
+        // another episode find a peak somewhere for each, rarely the same.
+        var halves = Halves(cues, reference.Length, found.Ratio, found.Shift, start, Peak);
+        var confident = found.Confidence >= MinConfidence && (lift >= MinLift || gain >= MinGain)
+            || halves == 2 && found.Confidence >= MinAgreedConfidence && gain >= MinAgreedGain;
+        return new SubtitleSync(shift, speed, fit, before, found.Confidence, confident) { Chance = mean, Gap = gap ?? TimeSpan.Zero, Halves = halves };
+    }
+
+    /// <summary>
+    /// How many halves of the lines in the reference (the first half of its time, the second) peak at the same place as all
+    /// of them (within <see cref="HalfAgreement"/>) on their own, at the speed found: 0 to 2; -1 when a half has too few
+    /// lines to tell (<see cref="HalfLines"/>).
+    /// </summary>
+    private static int Halves(IReadOnlyList<SubtitleCue> cues, int frames, double ratio, int top, TimeSpan start, Func<float[], (int Top, double Value, double Confidence)?> peak)
+    {
+        var middle = start.TotalMilliseconds + frames * (double)FrameMs / 2;
+        var placed = cues.Where(c => { var at = c.Start.TotalMilliseconds * ratio + top * (double)FrameMs; return at >= start.TotalMilliseconds && at < start.TotalMilliseconds + frames * (double)FrameMs; }).ToList();
+        var first = placed.Where(c => c.Start.TotalMilliseconds * ratio + top * (double)FrameMs < middle).ToList();
+        var second = placed.Except(first).ToList();
+        if (first.Count < HalfLines || second.Count < HalfLines) return -1;
+        var agree = 0;
+        foreach (var half in new[] { first, second })
+            if (peak(Lines(half, frames, ratio, start: start)) is { } p && Math.Abs(p.Top - top) <= HalfAgreement) agree++;
+        return agree;
     }
 
     /// <summary>
