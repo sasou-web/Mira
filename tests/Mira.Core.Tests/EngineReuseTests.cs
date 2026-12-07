@@ -143,7 +143,7 @@ internal static class EngineReuseTests
                 Assert(!mpv.Opening && mpv.Opened.IsCompleted && mpv.Loads == 0, "nothing loaded: nothing opening");
                 var (first, second) = (Path.Combine(folder, "bilingual.mkv"), Path.Combine(folder, "english.mkv"));
                 mpv.Load(first, 1);
-                Assert(mpv.Opening && !mpv.Opened.IsCompleted && mpv.Loads == 1 && mpv.CalledWhileOpening.Count == 0, "loaded: opening, the load's own calls not counted");
+                Assert(mpv.Opening && !mpv.Opened.IsCompleted && mpv.Loads == 1 && mpv.CalledWhileOpening.Count == 0 && !mpv.PauseAsked, "loaded: opening, the load's own calls not counted, not paused");
                 await Until(() => seen.Any(e => e.StartsWith("restart True", StringComparison.Ordinal)), "the first picture");
                 Assert(seen[0] == "loaded opening True calls 0", "the file loaded while still opening, without a call into mpv (the volume unchanged): " + seen[0]);
                 Assert(seen.Contains("restart True opening False") && !mpv.Opening && mpv.Opened.IsCompleted, "its first picture ends the opening, before the handlers: " + string.Join(", ", seen));
@@ -155,13 +155,19 @@ internal static class EngineReuseTests
                     $"set without waiting, read back after it in mpv's order: {back!.Result}");
                 Assert(mpv.CalledWhileOpening.Count == 0, "nothing waited for mpv's core: " + string.Join(", ", mpv.CalledWhileOpening));
 
-                // The next file in this engine: the one before ends while the next opens, and a synchronous call then is noted.
+                // The next file in this engine, paused as a group's: the one before ends while the next opens, and a
+                // synchronous call then is noted. Its pause is known without asking mpv (Windows' FileLoaded): mpv's own.
                 seen.Clear();
-                mpv.Load(second, 0);
+                mpv.Load(second, 0, paused: true);
+                Assert(mpv.PauseAsked, "loaded paused: the pause known at once");
                 mpv.Get("path");
                 Assert(mpv.Opening && mpv.Loads == 2 && mpv.CalledWhileOpening.SequenceEqual(["get path"]), "a call while it opens, named: " + string.Join(", ", mpv.CalledWhileOpening));
                 await Until(() => seen.Any(e => e.StartsWith("restart True", StringComparison.Ordinal)), "the second file's first picture");
                 Assert(seen.Contains("ended False opening True"), "the file before ends, the next one still opening: " + string.Join(", ", seen));
+                await Until(() => read!.IsCompleted, "the second file's answers");
+                Assert((await read!)[1] == "yes" && mpv.Flag("pause") && mpv.PauseAsked, $"the pause asked is mpv's: {(await read!)[1]}");
+                mpv.Set("pause", "no");
+                Assert(!mpv.PauseAsked && !mpv.Flag("pause"), "played: the pause asked follows each set");
 
                 // A file that cannot open: its end ends the opening; an awaited answer is never left hanging.
                 seen.Clear();

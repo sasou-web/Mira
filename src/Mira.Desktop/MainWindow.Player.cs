@@ -250,9 +250,14 @@ public partial class MainWindow
         var reopened = _wake == WakeState.Reloading; _wake = WakeState.None; _recoveryLoad = false; EndGroupCatchup();
         _starvedSince = null; _buffering = false; ShowPlayerStatus(_qualityLowered, 6); _qualityLowered = null;
         _loaded = true; SeekBar.IsEnabled = true; SetPlayerLoading(false); if (!_videoWaits) ShowPlayerControls();
+        // The pause at once, as Mira asked it (mpv's own until the file loaded: MpvClient.PauseAsked), where it was read
+        // before; never from a late answer, which the tick would take for a press, sent to the group (GroupPauseChanged).
+        // Taken from mpv's answer (2026-12-07), it was lost when the answer and the first picture came in one poll: a
+        // group's member, loaded paused, paused the group 50 ms after it started playing (the together check in CI).
+        _session.Paused = mpv.PauseAsked;
         _stallFrom = _session.Position;
-        // Asked now, answered at mpv's next pause (the player's tick brings the answers).
-        var reading = mpv.ReadAsync("pause", "duration", "time-pos", "speed", "chapter-list", "track-list", "aid");
+        // Asked now, answered at mpv's next pause (the player's tick brings the answers); where it was, to see it moved since.
+        var reading = mpv.ReadAsync("duration", "time-pos", "speed", "chapter-list", "track-list", "aid"); var askedAt = _session.Position;
         // Reopened (after sleep, another quality, the connection back): the same playback goes on for Jellyfin, told at
         // the next tick under its new session.
         _session.LastReport = reopened ? DateTimeOffset.MinValue : DateTimeOffset.Now;
@@ -292,15 +297,16 @@ public partial class MainWindow
             // Once the first picture is there, the player's tick has read these afresh: an older answer would undo them.
             if (mpv.Opening)
             {
-                _session.Paused = read[0] == "yes"; _session.Duration = Number(read[1], _session.Duration); _session.Position = Number(read[2], _session.Position);
-                _stallFrom = _session.Position;
-                SeekBar.SetPlayback(_session.Position, _session.Duration, !_session.Paused, Number(read[3], 1));
+                _session.Duration = Number(read[0], _session.Duration);
+                // Moved meanwhile (a seek of the keys, the group or « Passer l’intro »): where it goes is newer than this answer.
+                if (_session.Position == askedAt) _session.Position = _stallFrom = Number(read[1], askedAt);
+                SeekBar.SetPlayback(_session.Position, _session.Duration, !mpv.PauseAsked, Number(read[2], 1));
             }
-            UseFileChapters(read[4]);
+            UseFileChapters(read[3]);
         }
         UpdateWindowsPlayback();
         // The series' audio at once (mpv opened it in its language already, alang): read back only once mpv set it.
-        if (current && !reopened && _converted is null && _startTracks is { } memory && SeriesTracks.Choose(read[5], memory).Audio is { } audio && audio != read[6])
+        if (current && !reopened && _converted is null && _startTracks is { } memory && SeriesTracks.Choose(read[4], memory).Audio is { } audio && audio != read[5])
         {
             await mpv.SetAsync("aid", audio);
             if (generation != _playGeneration || !ReferenceEquals(_mpv, mpv)) return;
