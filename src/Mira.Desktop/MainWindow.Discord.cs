@@ -82,7 +82,8 @@ public partial class MainWindow
         }
         var friends = InGroup && _group is { } group ? Math.Max(0, group.Participants.Count - 1) : 0;
         if (InGroup && settings.JoinParty && !InParty) _ = ReadDiscordPartyAsync();
-        return new(item, _discordTitle, _session.Paused, _session.Position, _session.Duration, _mpv.Number("speed", 1), InGroup, friends,
+        // While mpv opens the file, its speed is read without waiting for its core: none of a title's own yet (MpvClient.Opening).
+        return new(item, _discordTitle, _session.Paused, _session.Position, _session.Duration, _mpv.Opening ? 1 : _mpv.Number("speed", 1), InGroup, friends,
             InGroup && settings.JoinParty && !InParty ? _discordParty : null, InParty, _skips.Film is not null, _settings.HideSpoilers);
     }
 

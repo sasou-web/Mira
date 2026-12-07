@@ -235,16 +235,24 @@ public partial class MainWindow
         try { return await Task.Run(() => File.Exists(path)).WaitAsync(TimeSpan.FromSeconds(2)); }
         catch (TimeoutException) { return false; }
     }
+    /// <summary>
+    /// mpv opened the file (MPV_EVENT_FILE_LOADED), read by the player's tick: its first picture is still to come, and until
+    /// then each synchronous call into mpv waits for its core (<see cref="MpvClient.Opening"/>). The ten made here held the
+    /// window 0.4 to 0.9 s in the black between two episodes on the Dell (2026-12-07): what the start needs from mpv is
+    /// read without waiting (<see cref="MpvClient.ReadAsync"/>), set the same way, and the subtitles are chosen once the
+    /// first picture is there. mpv itself does each of them at the same moment as before: a synchronous call ran at its
+    /// core's next pause, where these now wait in its queue.
+    /// </summary>
     private async void FileLoaded()
     {
-        if (_mpv is null || _session.Item is null) return;
-        var generation = _playGeneration;
+        if (_mpv is not { } mpv || _session.Item is null) return;
+        var generation = _playGeneration; var load = mpv.Loads;
         var reopened = _wake == WakeState.Reloading; _wake = WakeState.None; _recoveryLoad = false; EndGroupCatchup();
         _starvedSince = null; _buffering = false; ShowPlayerStatus(_qualityLowered, 6); _qualityLowered = null;
-        _loaded = true; SeekBar.IsEnabled = true; SetPlayerLoading(false); if (!_videoWaits) ShowPlayerControls(); _session.Paused = _mpv.Flag("pause"); _session.Duration = _mpv.Number("duration", _session.Duration); _session.Position = _mpv.Number("time-pos", _session.Position);
+        _loaded = true; SeekBar.IsEnabled = true; SetPlayerLoading(false); if (!_videoWaits) ShowPlayerControls();
         _stallFrom = _session.Position;
-        SeekBar.SetPlayback(_session.Position, _session.Duration, !_session.Paused, _mpv.Number("speed", 1)); LoadFileChapters();
-        UpdateWindowsPlayback();
+        // Asked now, answered at mpv's next pause (the player's tick brings the answers).
+        var reading = mpv.ReadAsync("pause", "duration", "time-pos", "speed", "chapter-list", "track-list", "aid");
         // Reopened (after sleep, another quality, the connection back): the same playback goes on for Jellyfin, told at
         // the next tick under its new session.
         _session.LastReport = reopened ? DateTimeOffset.MinValue : DateTimeOffset.Now;
@@ -254,8 +262,9 @@ public partial class MainWindow
         var fetched = new List<Task>();
         if (!_demo && _client is not null && _stream is { } stream)
         {
-            // Subtitles fetched from Jellyfin take the token in their header too (its file on this PC opens without it).
-            _mpv.SetAuthorization(_client.AuthorizationHeader);
+            // Subtitles fetched from Jellyfin take the token in their header too (its file on this PC opens without it):
+            // set before the subtitles are asked for, in mpv's queue.
+            _ = mpv.SetAuthorizationAsync(_client.AuthorizationHeader);
             // External subtitles supplied by Jellyfin may not share the video's filename; a conversion's come when chosen.
             // Sent without waiting: each is a request to Jellyfin, which mpv answers once the file is open (MpvClient.CommandAsync).
             if (!stream.Converted)
@@ -263,17 +272,39 @@ public partial class MainWindow
                 {
                     var url = _client.ServerUri(path).AbsoluteUri;
                     if (track.IsForced) _forcedFiles.Add(url);
-                    fetched.Add(_mpv.CommandAsync("sub-add", url, "auto", track.DisplayTitle ?? "", track.Language ?? ""));
+                    fetched.Add(mpv.CommandAsync("sub-add", url, "auto", track.DisplayTitle ?? "", track.Language ?? ""));
                 }
         }
-        // The subtitle files kept beside a copy.
+        // The subtitle files kept beside a copy, the same way (one that cannot be read is simply not added).
         if (_playingCopy is { } kept && kept.Item.Id == _session.Item.Id)
             foreach (var subtitle in kept.Subtitles)
             {
                 var file = Path.Combine(kept.Folder, subtitle.File);
-                try { _mpv.Command("sub-add", file, "auto", subtitle.Title ?? "", subtitle.Language ?? ""); if (kept.Forced(subtitle)) _forcedFiles.Add(file); } catch (IOException) { }
+                fetched.Add(mpv.CommandAsync("sub-add", file, "auto", subtitle.Title ?? "", subtitle.Language ?? ""));
+                if (kept.Forced(subtitle)) _forcedFiles.Add(file);
             }
-        if (!reopened && _converted is null && _startTracks is { } memory) ChooseSeriesAudio(memory);
+        var read = await reading;
+        if (generation != _playGeneration || !ReferenceEquals(_mpv, mpv)) return;
+        // Another file loaded meanwhile (the stream opened again) has its own FileLoaded: these answers are this one's.
+        var current = mpv.Loads == load;
+        if (current)
+        {
+            // Once the first picture is there, the player's tick has read these afresh: an older answer would undo them.
+            if (mpv.Opening)
+            {
+                _session.Paused = read[0] == "yes"; _session.Duration = Number(read[1], _session.Duration); _session.Position = Number(read[2], _session.Position);
+                _stallFrom = _session.Position;
+                SeekBar.SetPlayback(_session.Position, _session.Duration, !_session.Paused, Number(read[3], 1));
+            }
+            UseFileChapters(read[4]);
+        }
+        UpdateWindowsPlayback();
+        // The series' audio at once (mpv opened it in its language already, alang): read back only once mpv set it.
+        if (current && !reopened && _converted is null && _startTracks is { } memory && SeriesTracks.Choose(read[5], memory).Audio is { } audio && audio != read[6])
+        {
+            await mpv.SetAsync("aid", audio);
+            if (generation != _playGeneration || !ReferenceEquals(_mpv, mpv)) return;
+        }
         if (!_demo && _sync is not null && !reopened && LivePlaying is null) { _session.Reported = true; await _sync.RecordAsync("start", Report()); }
         if (generation != _playGeneration || _mpv is null) return;
         await RememberCurrentPlaybackAsync();
@@ -282,7 +313,11 @@ public partial class MainWindow
         if (LivePlaying is null) _ = ShowSubtitleSearchAsync();
         // The start tracks are chosen among all of them: mpv never picks one added later.
         if (fetched.Count > 0) { await Task.WhenAll(fetched); if (generation != _playGeneration || _mpv is null) return; }
+        // Read and set as they always were, once the first picture is there: they no longer wait for mpv's core.
+        while (ReferenceEquals(_mpv, mpv) && mpv.Opening) { await mpv.Opened; if (generation != _playGeneration) return; }
+        if (!ReferenceEquals(_mpv, mpv) || mpv.Loads != load) return;
         ChooseStartTracks(reopened);
+        static double Number(string? text, double fallback) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : fallback;
     }
     /// <summary>
     /// The tracks a file starts with: the series' or the settings' languages; opened again, those playing before (by number
@@ -307,6 +342,10 @@ public partial class MainWindow
         try
         {
             UpdatePlayerControls(); UpdateGroupPill(); _mpv.Poll(); if (_mpv is null || !_loaded || !_playing) return;
+            // mpv still opens the file (until its first picture): each read below would wait for its core, a tenth of a
+            // second or more each (2026-12-07). Nothing they say moves yet (mpv waits for data only once it played), and the
+            // tick after the first picture reads them all; only « Passer les intros » goes on, with what Mira knows.
+            if (_mpv.Opening) { UpdateSkip(); return; }
             ShowBuffering(); WatchStall(); WatchSlowConnection(); KeepTracks();
             _session.Position = ReportedPosition(_mpv.Number("time-pos", _session.Position)); _session.Duration = _mpv.Number("duration", _session.Duration);
             var paused = _mpv.Flag("pause"); ShowPauseState(paused);
@@ -328,7 +367,8 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); }
         finally { _tickBusy = false; }
     }
-    private PlaybackReport Report() => _session.Report(_mpv?.Level ?? _settings.Volume, _mpv?.Flag("mute") ?? false);
+    /// <summary>What Jellyfin is told; while mpv opens the file, the sound cut as Mira last set it (only Mira sets it), without waiting for mpv's core.</summary>
+    private PlaybackReport Report() => _session.Report(_mpv?.Level ?? _settings.Volume, _mpv is { Opening: true } ? _muted : _mpv?.Flag("mute") ?? false);
     /// <param name="interrupted">Ended while the PC slept or before Jellyfin answered again: a broken connection, which
     /// the stream's reopening after sleep replaces, never the end of the title.</param>
     private void PlaybackEnded(bool eof, int generation, bool interrupted = false)
@@ -465,7 +505,8 @@ public partial class MainWindow
         // Stopped before its first picture: no picture will lift the sheet.
         if (_videoWaits) { _videoWaits = false; _videoHost?.Conceal(false); _ = Shade?.LiftAsync(LiftMs); }
         ++_playGeneration; ClosePlayerPopups(); _playerTimer.Stop(); SeekBar.IsEnabled = false; SetPlayerLoading(false);
-        if (_playing && _loaded && _mpv is not null && !completed) _session.Position = ReportedPosition(_mpv.Number("time-pos", _session.Position));
+        // Still opening (no first picture): where it starts, as Mira asked; a read would wait for mpv's core.
+        if (_playing && _loaded && _mpv is { Opening: false } && !completed) _session.Position = ReportedPosition(_mpv.Number("time-pos", _session.Position));
         completed = _session.Completes(_loaded, completed);
         _playing = false; _wake = WakeState.None; _skipEnds = 0; _reloadTracks = null; UpdateGroupPill(); ForgetStream();
         try
@@ -594,6 +635,7 @@ public partial class MainWindow
     {
         if (_audioDelay != 0 || kept) mpv.Set("audio-delay", _audioDelay.ToString(CultureInfo.InvariantCulture));
         if (_muted || kept) mpv.Set("mute", _muted ? "yes" : "no");
+        KnowBarEngine(mpv);
         SayAudioMissing();
     }
     /// <summary>
@@ -634,9 +676,10 @@ public partial class MainWindow
         if (_mpv is not { } mpv) return true;
         // The audio last chosen in the series first: mpv opens the file in it instead of switching once it plays.
         if (_stream is not { Converted: true } && _startTracks?.Audio is { } language) mpv.Set("alang", TrackLanguages.Leading(language, _settings.AudioLanguage));
+        // Before the load, as every option: once loaded, mpv opens the file and a set waits for its core (MpvClient.Opening).
+        if (_demo && _testMedia is not null && _args.Contains("--loop-test-media")) mpv.Set("loop-file", "inf");
         try { mpv.Load(location, _session.Position, authorization, paused); }
         catch (IOException ex) when (kept) { FrameProbe.Note("next title: the kept engine refused it, " + ex.Message); return false; }
-        if (_demo && _testMedia is not null && _args.Contains("--loop-test-media")) mpv.Set("loop-file", "inf");
         return true;
     }
     /// <summary>
@@ -681,7 +724,9 @@ public partial class MainWindow
         if (_nextTitleFrom == 0) return;
         _nextTitleShown = (System.Diagnostics.Stopwatch.GetElapsedTime(_nextTitleFrom).TotalMilliseconds, kept); _nextTitleFrom = 0;
         FrameProbe.Mark(kept ? "playback-restart (engine kept)" : "playback-restart (new engine)");
-        FrameProbe.Note(string.Create(CultureInfo.InvariantCulture, $"next title shown {_nextTitleShown.Value.Ms:0} ms after the one before stopped, engine {(kept ? "kept" : "new")}"));
+        // The calls that waited for mpv's core while it opened the file (none expected since 2026-12-07: MpvClient.Opening).
+        var waited = _mpv?.CalledWhileOpening is { Count: > 0 } calls ? ", waited for mpv while it opened: " + string.Join(", ", calls) : "";
+        FrameProbe.Note(string.Create(CultureInfo.InvariantCulture, $"next title shown {_nextTitleShown.Value.Ms:0} ms after the one before stopped, engine {(kept ? "kept" : "new")}{waited}"));
     }
     private async Task<MediaItem?> GetNextAsync(MediaItem current, bool quiet = false) => (await EpisodeContextAsync(current, quiet)).Next;
     /// <summary>

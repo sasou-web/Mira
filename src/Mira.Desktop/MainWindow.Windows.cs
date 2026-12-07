@@ -136,7 +136,8 @@ public partial class MainWindow
     private void UpdateWindowsPlayback()
     {
         UpdateDiscord();
-        if (!_playing || _mpv is null) return;
+        // mpv still opening the file: each read would wait for its core (MpvClient.Opening); the tick after its first picture tells Windows.
+        if (!_playing || _mpv is null || _mpv.Opening) return;
         _windows?.Update(_loaded, _mpv.Flag("pause"), _skips.Next is not null, _session.Position, _session.Duration, _mpv.Number("speed", 1));
     }
 }
