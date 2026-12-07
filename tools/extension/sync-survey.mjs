@@ -3,7 +3,9 @@
 // its own subtitles, already timed, are sent to the extension moved by known amounts at a few positions, as the apps
 // send them; the answer must find the amount back. Reads only: nothing is written, nothing leaves the server.
 //
-//   MIRA_PW=<password> node tools/extension/sync-survey.mjs <server> <user> [--titles 12] [--only Haikyu,Shingeki] [--at 8,300,720] [--out survey.json]
+//   MIRA_PW=<password> node tools/extension/sync-survey.mjs <server> <user> [--titles 12] [--include Haikyu] [--only a,b] [--at 8,300,720] [--out survey.json]
+//   MIRA_TOKEN=<token> MIRA_DEVICE=<device id of that token> node tools/extension/sync-survey.mjs <server> [options]
+// --include: these series first, then others at random; --only: these series and no other.
 //
 // Each new position makes the server read 8 minutes of the video (10 to 40 s on a USB drive); the moved copies of the
 // same position are answered from that read.
@@ -11,19 +13,20 @@
 const args = process.argv.slice(2);
 const option = (name, fallback) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : fallback; };
 const [server, user] = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')));
-if (!server || !user || !process.env.MIRA_PW) {
-  console.error('MIRA_PW=<password> node sync-survey.mjs <server> <user> [--titles 12] [--only a,b] [--at 8,300,720] [--out file.json]');
+if (!server || !(process.env.MIRA_TOKEN || (user && process.env.MIRA_PW))) {
+  console.error('MIRA_PW=<password> node sync-survey.mjs <server> <user> [options]  or  MIRA_TOKEN=<token> MIRA_DEVICE=<id> node sync-survey.mjs <server> [options]');
   process.exit(2);
 }
 const base = server.replace(/\/$/, '');
 const titles = Number(option('titles', '12'));
+const include = option('include', '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 const only = option('only', '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 const positions = option('at', '8,300,720').split(',').map(Number);
 const shifts = [0, 3, -2.5];
 const out = option('out', '');
 const TEXT = new Set(['subrip', 'srt', 'ass', 'ssa', 'webvtt', 'vtt', 'mov_text', 'text']);
 
-const authorization = (token) => `MediaBrowser Client="Mira survey", Device="survey", DeviceId="mira-sync-survey", Version="1"${token ? `, Token="${token}"` : ''}`;
+const authorization = (token) => `MediaBrowser Client="Mira survey", Device="survey", DeviceId="${process.env.MIRA_DEVICE ?? 'mira-sync-survey'}", Version="1"${token ? `, Token="${token}"` : ''}`;
 let token = null;
 async function call(method, path, body, raw = false) {
   const response = await fetch(`${base}/${path}`, {
@@ -36,16 +39,26 @@ async function call(method, path, body, raw = false) {
   return { status: response.status, text, json };
 }
 
-const signed = await call('POST', 'Users/AuthenticateByName', { Username: user, Pw: process.env.MIRA_PW });
-token = signed.json?.AccessToken;
-const userId = signed.json?.User?.Id;
-if (!token) { console.error(`sign-in refused: ${signed.status}`); process.exit(1); }
+let userId;
+if (process.env.MIRA_TOKEN) {
+  token = process.env.MIRA_TOKEN;
+  const me = await call('GET', 'Users/Me');
+  userId = me.json?.Id;
+  if (!userId) { console.error(`token refused: ${me.status}`); process.exit(1); }
+} else {
+  const signed = await call('POST', 'Users/AuthenticateByName', { Username: user, Pw: process.env.MIRA_PW });
+  token = signed.json?.AccessToken;
+  userId = signed.json?.User?.Id;
+  if (!token) { console.error(`sign-in refused: ${signed.status}`); process.exit(1); }
+}
 
 // The titles: their text subtitle tracks (a file beside the video or a track of the file), one per series.
 const items = (await call('GET', `Users/${userId}/Items?recursive=true&includeItemTypes=Episode,Movie&fields=MediaStreams,MediaSources,Path&limit=5000`)).json?.Items ?? [];
 const chosen = [];
 const seen = new Set();
-for (const item of items.sort(() => Math.random() - 0.5)) {
+const groupOf = (item) => (item.SeriesName ?? item.Name ?? '').toLowerCase();
+const first = (item) => (include.some((o) => groupOf(item).includes(o)) ? 0 : 1);
+for (const item of items.map((x) => [x, Math.random()]).sort((a, b) => first(a[0]) - first(b[0]) || a[1] - b[1]).map(([x]) => x)) {
   const group = (item.SeriesName ?? item.Name ?? '').toLowerCase();
   if (only.length && !only.some((o) => group.includes(o))) continue;
   if (seen.has(group)) continue;
