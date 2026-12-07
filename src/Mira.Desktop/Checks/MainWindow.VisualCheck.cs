@@ -83,7 +83,10 @@ public partial class MainWindow
     private async Task CaptureAsync(string directory, string name, double scale = 1, (FrameworkElement Element, Point At)? popup = null)
     {
         if (!Motion.Reduced) await Task.Delay(440);
-        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); UpdateLayout();
+        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        // The README's and the banners' pictures: the page, never a notice Mira said on its own meanwhile (the other checks capture theirs).
+        if (_args.Contains("--readme-gallery")) CloseNoticeForGallery();
+        UpdateLayout();
         var visual = (FrameworkElement)Content;
         var dpi = VisualTreeHelper.GetDpi(visual);
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(visual.ActualWidth * dpi.DpiScaleX * scale), (int)Math.Ceiling(visual.ActualHeight * dpi.DpiScaleY * scale),
