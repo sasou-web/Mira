@@ -29,7 +29,10 @@ public partial class MainWindow
     private void SetCatchupSpeed(double speed)
     {
         if (speed == _catchupSpeed) return;
-        _catchupSpeed = speed; _mpv?.Set("speed", speed.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        _catchupSpeed = speed;
+        // Back to 1 when the next file loads (FileLoaded): mpv still opens it, a set would wait for its core (MpvClient.Opening).
+        if (_mpv is { Opening: true } opening) _ = opening.SetAsync("speed", speed.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        else _mpv?.Set("speed", speed.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
     /// <summary>Each tick of the player; paused (here or by the group), moved or out of the group: no more catching up.</summary>
     private void WatchGroupDrift()

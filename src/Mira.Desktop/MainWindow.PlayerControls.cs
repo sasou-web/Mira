@@ -166,11 +166,10 @@ public partial class MainWindow
     private void LiftSubtitlesOverBar(bool again = false)
     {
         if (_mpv is not { } mpv || _pip is not null) return;
-        if (!ReferenceEquals(mpv, _barEngine))
-        {
-            _barEngine = mpv; _barLift = null;
-            _barMargin = mpv.Number("sub-margin-y", 22) is var margin and >= 0 and <= 600 ? (int)margin : 22;
-        }
+        KnowBarEngine(mpv);
+        // mpv still opening the file: no subtitle shows yet, and each set would wait for its core (MpvClient.Opening).
+        // The tick after the first picture lifts them, _barLift unchanged until then.
+        if (mpv.Opening) return;
         int? lift = null;
         if (_controlsVisible && !_miniPlayer && PlayerSurface.ActualHeight > 0 && PlayerControlsBody.IsVisible)
         {
@@ -181,6 +180,16 @@ public partial class MainWindow
         if (lift is { } position) { mpv.Set("sub-margin-y", "0"); mpv.Set("sub-pos", position.ToString(CultureInfo.InvariantCulture)); }
         else if (_barLift is not null || again) { mpv.Set("sub-margin-y", _barMargin.ToString(CultureInfo.InvariantCulture)); mpv.Set("sub-pos", SubtitleStyle.Height(_settings.SubtitleHeight).ToString(CultureInfo.InvariantCulture)); }
         _barLift = lift;
+    }
+    /// <summary>
+    /// A new engine's own sub-margin-y, put back when the bar goes: read when it is made, before any file
+    /// (<see cref="PrepareEngine"/>), not at the first tick while it opens one.
+    /// </summary>
+    private void KnowBarEngine(MpvEngine mpv)
+    {
+        if (ReferenceEquals(mpv, _barEngine)) return;
+        _barEngine = mpv; _barLift = null;
+        _barMargin = mpv.Number("sub-margin-y", 22) is var margin and >= 0 and <= 600 ? (int)margin : 22;
     }
     private void ClosePlayerPopups()
     {

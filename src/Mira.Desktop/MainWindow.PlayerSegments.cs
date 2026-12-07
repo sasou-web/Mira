@@ -128,11 +128,8 @@ public partial class MainWindow
         try { return PictureBytes.Decode(bytes, pixelWidth); }
         catch (Exception ex) when (ex is NotSupportedException or FileFormatException or IOException) { return null; }
     }
-    private void LoadFileChapters()
-    {
-        if (_mpv is null) return;
-        _skips.FileChapters = _mpv.Chapters(); RebuildSegments();
-    }
+    /// <summary>The chapters of the file itself, from mpv's chapter-list (read without waiting once the file loaded).</summary>
+    private void UseFileChapters(string? chapterList) { _skips.FileChapters = MpvLists.Chapters(chapterList); RebuildSegments(); }
     /// <summary>File chapters first (the source), Jellyfin's chapter list otherwise; typed server segments win.</summary>
     private void RebuildSegments()
     {
@@ -147,7 +144,10 @@ public partial class MainWindow
         // bar is dragged: the pointer only passes through. Not in a group either: each device would send its own seek.
         if (_playing && _loaded && !_seeking && _skips.AutoSkip(_session.Position, _settings.AutoSkip && !InGroup) is { } passage)
         {
-            if (TryCommand("seek", passage.End.ToString(CultureInfo.InvariantCulture), "absolute+exact")) HoldPosition(passage.End);
+            string[] seek = ["seek", passage.End.ToString(CultureInfo.InvariantCulture), "absolute+exact"];
+            // A passage at the start, skipped while mpv still opens the file: sent without waiting for its core (MpvClient.Opening).
+            if (_mpv is { Opening: true } opening) { _seekSettle?.Stop(); _ = opening.CommandAsync(ClampLiveSeek(seek)); HoldPosition(passage.End); }
+            else if (TryCommand(seek)) HoldPosition(passage.End);
         }
         // Without a credits marker, the next episode during the last seconds. In the mini player and picture in picture too,
         // « as full size » (ogsas, 2026-12-03): the countdown runs and S skips; nothing of it is drawn there yet (mock-ups first).
