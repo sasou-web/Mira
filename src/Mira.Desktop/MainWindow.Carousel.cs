@@ -15,18 +15,27 @@ public partial class MainWindow
     private readonly List<CarouselProgress> _heroSegments = [];
     private readonly Dictionary<string, Task<MediaItem?>> _heroSeries = [];
     private Task _heroReady = Task.CompletedTask;
-    private bool _heroBusy, _heroClockAttached;
+    private bool _heroClockAttached;
+    /// <summary>The slide loading (the banner still meanwhile), the newest winning; left behind by another account (<see cref="HeroLoads"/>).</summary>
+    private readonly HeroLoads _heroLoads = new();
     /// <summary>
     /// The carousel's clock: 30 times a second, enough for a 42-unit bar filled over 6.5 s. Not CompositionTarget.Rendering,
     /// which calls back on every frame (60 to 144 Hz) and keeps WPF drawing them; stopped while the carousel is paused.
     /// </summary>
     private readonly System.Windows.Threading.DispatcherTimer _heroClock = new(System.Windows.Threading.DispatcherPriority.Render) { Interval = TimeSpan.FromSeconds(1 / 30d) };
-    private int _heroVersion;
     private long _heroLastFrame;
     private void RenderHero(MediaItem item) => _heroReady = SelectHeroAsync(item);
+    /// <summary>
+    /// The page's slide in the banner: the one shown if it still is a candidate, else the first. Drawn now, or once the
+    /// slide under way is in (<see cref="HeroLoads.Ask"/>).
+    /// </summary>
+    private void ShowHeroCandidate()
+    {
+        if ((_heroCandidates.FirstOrDefault(x => x.Id == _heroSelectedId) ?? _heroCandidates.FirstOrDefault()) is { } candidate) RenderHero(candidate);
+    }
     private async Task SelectHeroAsync(MediaItem item)
     {
-        var version = ++_heroVersion; _heroBusy = true;
+        var version = _heroLoads.Begin();
         try
         {
             var changed = _hero?.Id != item.Id; var first = _hero is null;
@@ -42,7 +51,7 @@ public partial class MainWindow
             }
             // The accent sampling decodes a thumbnail: do it off the UI thread so the crossfade starts on time.
             var accent = image is Freezable { IsFrozen: false } ? ArtworkAccent.From(image) : await Task.Run(() => ArtworkAccent.From(image));
-            if (version != _heroVersion) return;
+            if (!_heroLoads.Current(version)) return;
             _hero = item; _heroSelectedId = item.Id;
             _heroAccent.BeginAnimation(SolidColorBrush.ColorProperty, new System.Windows.Media.Animation.ColorAnimation(accent, TimeSpan.FromMilliseconds(Motion.Reduced ? 0 : 650)));
             if (changed)
@@ -58,16 +67,31 @@ public partial class MainWindow
                 if (HeroCopy.Opacity > .01 && !Motion.Reduced && !first)
                 {
                     Motion.Fade(HeroCopy, 0, Motion.Quick); Motion.Fade(HeroSynopsis, 0, Motion.Quick);
-                    await Task.Delay(140); if (version != _heroVersion) return;
+                    await Task.Delay(140); if (!_heroLoads.Current(version)) return;
                 }
                 UpdateHeroCopy(item, info, logo); Motion.Reveal(HeroCopy, Motion.Slow, 9); Motion.Reveal(HeroSynopsis, Motion.Banner, 6);
                 if (logo is not null) Motion.Fade(HeroLogo, 1, Motion.Banner, 0, Motion.Soft);
                 HeroSynopsis.Visibility = LayoutWidth >= 1380 ? Visibility.Visible : Visibility.Collapsed;
             }
-            else UpdateHeroCopy(item, info, logo);
+            else
+            {
+                // The same title drawn again (Jellyfin back): its picture and logo, missing when they were first asked, come in.
+                if (HeroImage.Source is null && image is not null) { HeroImage.Source = image; Motion.Fade(HeroImage, 1, 650, 0, Motion.Soft); }
+                if (HeroLogo.Source is null && logo is not null) Motion.Fade(HeroLogo, 1, Motion.Banner, 0, Motion.Soft);
+                UpdateHeroCopy(item, info, logo);
+            }
             foreach (var candidate in _heroCandidates) _ = WarmHeroAsync(candidate);
         }
-        finally { if (version == _heroVersion) { _heroBusy = false; UpdateHeroClock(); } }
+        finally
+        {
+            // Shown, failed or given up, the banner is free again; a page drawn meanwhile draws its slide again (Jellyfin
+            // back: the picture and series that could not come). A load left behind by another account holds nothing.
+            if (_heroLoads.Current(version))
+            {
+                if (_heroLoads.End(version) && _catalog.View == "home") ShowHeroCandidate();
+                UpdateHeroClock();
+            }
+        }
     }
     private void UpdateHeroCopy(MediaItem item, MediaItem? series, ImageSource? logo)
     {
@@ -126,7 +150,7 @@ public partial class MainWindow
         else _heroClock.Stop();
     }
     /// <summary>The banner holds still while it is read or used, and while the page is scrolled past it.</summary>
-    private bool HeroPaused => _heroBusy || HeroCopy.IsMouseOver || HeroSynopsis.IsMouseOver || HeroDots.IsMouseOver || (_keyboardNavigation && Hero.IsKeyboardFocusWithin) || LibraryScroll.VerticalOffset > Hero.ActualHeight * .65;
+    private bool HeroPaused => _heroLoads.Busy || HeroCopy.IsMouseOver || HeroSynopsis.IsMouseOver || HeroDots.IsMouseOver || (_keyboardNavigation && Hero.IsKeyboardFocusWithin) || LibraryScroll.VerticalOffset > Hero.ActualHeight * .65;
     private void InitializeHeroClock()
     {
         _heroClock.Tick += HeroFrame;
@@ -140,7 +164,7 @@ public partial class MainWindow
         var next = _carouselTime.Advance(elapsed, paused); UpdateHeroSegments();
         // Paused by something no event reported: the clock stops until one resumes it.
         if (paused) UpdateHeroClock();
-        if (next && !_heroBusy && _heroCandidates.Count > 1)
+        if (next && !_heroLoads.Busy && _heroCandidates.Count > 1)
         {
             var index = _heroCandidates.FindIndex(x => x.Id == _hero?.Id);
             _heroReady = SelectHeroAsync(_heroCandidates[(index + 1) % _heroCandidates.Count]); await _heroReady;

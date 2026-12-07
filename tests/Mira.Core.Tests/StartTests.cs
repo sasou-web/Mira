@@ -174,6 +174,34 @@ internal static class StartTests
             Assert(rule.Changed(hidden: false) && !rule.Shown(), "A change seen in sight after one missed: refreshed twice");
             return Task.CompletedTask;
         });
+        await Test("Bandeau : un titre laissé en route par l'ouverture d'un compte ne le retient pas, une page dessinée pendant un chargement le redessine", () =>
+        {
+            var loads = new HeroLoads();
+            Assert(!loads.Busy && loads.Ask(), "A free banner does not draw its slide");
+            // The kept Home's slide loading from a stopped Jellyfin, then the account opened again (the server check's sequence).
+            var kept = loads.Begin();
+            Assert(loads.Busy && loads.Current(kept), "A slide loading does not hold the banner");
+            loads.Leave();
+            Assert(!loads.Busy && !loads.Current(kept), "A slide left behind by the account opened again keeps the banner busy: empty and still for the session");
+            Assert(loads.Ask(), "The account opened again cannot draw its banner");
+            var shown = loads.Begin();
+            Assert(!loads.End(kept) && loads.Busy, "The slide left behind, once in, frees the banner under the new one's load or draws again");
+            Assert(!loads.End(shown) && !loads.Busy, "A slide in does not free the banner, or draws again with nothing asked");
+            // Jellyfin back while a slide loads: the page drawn waits, then draws the slide again (its picture and series).
+            var turning = loads.Begin();
+            Assert(!loads.Ask() && !loads.Ask(), "A page drawn while a slide loads starts another");
+            Assert(loads.End(turning) && !loads.Busy, "A page drawn while a slide loaded is never drawn: its picture missing until the next slide");
+            Assert(loads.Ask(), "Drawn again, the banner is still held");
+            // A slide chosen while one loads (a bar pressed): the newest wins, and the page drawn meanwhile is drawn after it.
+            var first = loads.Begin(); loads.Ask(); var pressed = loads.Begin();
+            Assert(!loads.End(first) && loads.Busy, "The slide before the press frees the banner under the pressed one");
+            Assert(loads.End(pressed) && !loads.Busy, "The page drawn before the press is lost");
+            // Signed out with a page waiting for the slide under way: nothing of it for the next account.
+            loads.Begin(); loads.Ask(); loads.Leave();
+            var next = loads.Begin();
+            Assert(!loads.End(next), "The previous account's page is drawn again over the next one's");
+            return Task.CompletedTask;
+        });
         await Test("Démarrage : chaque étape comptée une fois depuis le lancement, dans l'ordre où elle vient", () =>
         {
             var start = new DateTimeOffset(2026, 12, 6, 20, 0, 0, TimeSpan.Zero);

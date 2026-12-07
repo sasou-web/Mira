@@ -92,6 +92,11 @@ public partial class MainWindow
             // Nothing of them kept: the account's cache as Mira wrote it before 2026-12-06, « Recently added » and the resume row only.
             var reopened = _store ?? throw new InvalidOperationException("No library cache with Jellyfin stopped.");
             await Task.Run(() => reopened.Forget(KeptHome.Keys));
+            // Opened again while the banner's title loads from the stopped Jellyfin (a sign-in, « Who's watching? », back
+            // home from Tailscale): the load left behind holds nothing. It kept the banner busy, empty and still for the whole
+            // session (2026-12-06: lot 5's first run of these two openings). Asked here so that one is surely under way.
+            ShowHeroCandidate();
+            if (!_heroLoads.Busy) throw new InvalidOperationException($"No banner title loading as the account opens again ({_heroCandidates.Count} candidates).");
             await ActivateConnectionAsync(connection);
             Require(LibraryFilter.Items.Count == 1 && GenreFilter.Items.Count == 1 && _homeLibraries.Count == 0, "opened while Jellyfin is stopped, none of them kept: no library nor genre offered yet");
             await RunServerCommandAsync("MIRA_START");
@@ -102,6 +107,8 @@ public partial class MainWindow
             Require(LoginOverlay.Visibility == Visibility.Collapsed && client.Connection.UserName == user, $"signs in to Jellyfin as {user}");
             await Until("Home", () => !_catalog.Loading && _catalog.Items.Count > 0, 30);
             Require(_homeLibraries.Count >= 3 && _catalog.Items.Count >= 4, $"Home shows the server's titles ({_catalog.Items.Count}) and libraries ({string.Join(", ", _homeLibraries.Select(x => x.Name))})");
+            await Until("the banner's title once Jellyfin is back", () => _hero is not null && !_heroLoads.Busy, 30);
+            Require(true, $"the account opened again while the banner's title loaded from the stopped Jellyfin: once it is back, the banner shows « {_hero!.DisplayTitle} », free to move on");
             await Shot("server-home");
             step = "the home banner"; await CheckCarouselAsync(checks, Require);
 
