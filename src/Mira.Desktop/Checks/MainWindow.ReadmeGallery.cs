@@ -298,6 +298,17 @@ public partial class MainWindow
         var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var output = File.Create(file); encoder.Save(output);
     }
+    /// <summary>
+    /// No notice in the README's or a banner's pictures (<see cref="CaptureAsync"/>): the gallery's account is new, so Mira says
+    /// what it does on its own, « Grouped 9 titles into 3 collections. [Undo] » the first time Movies groups its sagas
+    /// (TellGroupedOnce), which stays 6 s or more over the page's bottom right (0.9.27's banner: over Kill Bill's buttons).
+    /// Gone at once, its button unused, none left waiting under it.
+    /// </summary>
+    private void CloseNoticeForGallery()
+    {
+        _parkedNotices.Clear(); _noticeTimer.Stop(); _noticeSticky = false; _noticeAction = null;
+        if (Notice.Visibility == Visibility.Visible) Motion.Hide(Notice);
+    }
     /// <summary>A title of the gallery's library by its name (punctuation aside): in « Continue watching », else on its library's page.</summary>
     private async Task<MediaItem> GalleryTitleAsync(string name, string? type = null)
     {
