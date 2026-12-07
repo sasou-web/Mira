@@ -217,7 +217,7 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
                 string text;
                 using (var reader = new StreamReader(fetched.Stream, Encoding.UTF8)) text = await reader.ReadToEndAsync(ct).ConfigureAwait(false);
                 var cues = SubtitleText.Parse(text);
-                var sync = reference is null ? null : SubtitleAlign.Align(reference, cues);
+                var sync = reference is null ? null : SubtitleAlign.Align(reference, SubtitleAlign.Dialogue(cues), audio: referenceKind != "track");
                 if (sync is not { Confident: true } && score.Verdict == MatchVerdict.IfSynced)
                 {
                     // Only worth taking once found to fit the video: it does not.

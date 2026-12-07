@@ -362,6 +362,62 @@ internal static class SubtitleTests
             Assert(moved is [{ Text: "b", Start.TotalMilliseconds: 500 }], "Before the start: " + string.Join(", ", moved));
             return Task.CompletedTask;
         });
+        await Test("Synchroniser : une piste de référence bavarde (deux tiers du temps et plus) acceptée, les incrustations d'un anime laissées de côté", () =>
+        {
+            // An anime episode of 8 minutes where someone speaks most of the time (Haikyu!! on the Dell, 2026-12-07: the
+            // right shift found at confidence 8, refused because the lift cannot reach 1.5 on such a reference).
+            var length = TimeSpan.FromMinutes(8);
+            List<SubtitleCue> Talk(int seed)
+            {
+                var random = new Random(seed);
+                var list = new List<SubtitleCue>();
+                var at = 2000.0;
+                while (at < length.TotalMilliseconds - 3000)
+                {
+                    var spoken = 1200 + random.NextDouble() * 2800;
+                    list.Add(new SubtitleCue(TimeSpan.FromMilliseconds(at), TimeSpan.FromMilliseconds(at + spoken), "Line " + list.Count));
+                    at += spoken + 80 + random.NextDouble() * (random.NextDouble() < 0.05 ? 6000 : 900);
+                }
+                return list;
+            }
+            var english = Talk(11);
+            var reference = SubtitleAlign.Lines(english, SubtitleAlign.Frames(length));
+            var chance = reference.Average();
+            var timer = new Random(12);
+            // The French file: the same lines timed by another hand, some split in two.
+            var french = english.SelectMany(c =>
+            {
+                var moved = c with { Start = c.Start + TimeSpan.FromMilliseconds(timer.Next(-120, 120)), End = c.End + TimeSpan.FromMilliseconds(timer.Next(-200, 300)) };
+                if (timer.NextDouble() > 0.2) return new[] { moved };
+                var middle = moved.Start + (moved.End - moved.Start) / 2;
+                return new[] { moved with { End = middle }, moved with { Start = middle + TimeSpan.FromMilliseconds(40) } };
+            }).ToList();
+            foreach (var shift in new[] { 0.0, 3000.0, -2500.0 })
+            {
+                var sent = french.Select(c => c with { Start = c.Start + TimeSpan.FromMilliseconds(shift), End = c.End + TimeSpan.FromMilliseconds(shift) }).ToList();
+                var sync = SubtitleAlign.Align(reference, SubtitleAlign.Dialogue(sent), audio: false)!;
+                Assert(chance > 0.67 && sync.Confident && Math.Abs(sync.Shift.TotalMilliseconds + shift) <= 200 && sync.Ratio == 1,
+                    $"Moved {shift}: chance {chance:F2}, fit {sync.Fit:F2}, z {sync.Confidence:F1}, shift {sync.Shift.TotalMilliseconds} ms, ratio {sync.Ratio}");
+            }
+            var other = SubtitleAlign.Align(reference, Talk(99), audio: false)!;
+            Assert(!other.Confident, $"Another episode: fit {other.Fit:F2}, z {other.Confidence:F1}");
+
+            // The typesetting of a fansub: a sign drawn as a line per frame, a vector drawing, a karaoke syllable, the same
+            // line on two layers, a line cut in pieces: what is left is dialogue, one line each.
+            var cues = new List<SubtitleCue>();
+            for (var f = 0; f < 120; f++) cues.Add(new(TimeSpan.FromMilliseconds(10000 + f * 41.7), TimeSpan.FromMilliseconds(10000 + (f + 1) * 41.7), "Karasuno High"));
+            cues.Add(new(TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(25), "m 0 0 l 100 0 100 50 0 50"));
+            cues.Add(new(TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30.1), "ka"));
+            cues.Add(new(TimeSpan.FromSeconds(40), TimeSpan.FromSeconds(42), "Hitoka, tu as fini ?"));
+            cues.Add(new(TimeSpan.FromSeconds(40), TimeSpan.FromSeconds(42), "Hitoka, tu as fini ?"));
+            cues.Add(new(TimeSpan.FromSeconds(50), TimeSpan.FromSeconds(51), "On y va."));
+            cues.Add(new(TimeSpan.FromSeconds(51.05), TimeSpan.FromSeconds(52.5), "On y va."));
+            cues.Add(new(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(61), "♪"));
+            var dialogue = SubtitleAlign.Dialogue(cues);
+            Assert(dialogue is [{ Text: "Karasuno High" }, { Text: "Hitoka, tu as fini ?" }, { Text: "On y va.", End.TotalMilliseconds: 52500 }],
+                "Dialogue: " + string.Join(" | ", dialogue.Select(c => $"{c.Text} {c.Start.TotalSeconds}-{c.End.TotalSeconds}")));
+            return Task.CompletedTask;
+        });
         await Test("Sous-titres : « Sync automatically » envoie les lignes à l’extension, applique sa réponse, se tait sans elle", async () =>
         {
             var asked = new List<(string Path, string Body)>();

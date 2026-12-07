@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    « Sync automatically » measured on a real library, on Jellyfin's PC, without installing the extension: Mira.Core's
+    alignment as built here, the reference read by Jellyfin's ffmpeg as the extension reads it (a text track of the file,
+    and the audio), the subtitles from Jellyfin as the apps fetch them, moved by known amounts; and the lines of another
+    title, which must be refused. Never shipped. Usage: see Program.cs.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>mira-sync-lab</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Mira.Core/Mira.Core.csproj" />
+  </ItemGroup>
+</Project>
