@@ -18,12 +18,17 @@ public abstract unsafe class MpvClient : IDisposable
     private readonly delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr> _get;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, IntPtr, int> _command;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int> _commandAsync;
+    private readonly delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int, int> _getAsync;
+    private readonly delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int, IntPtr, int> _setAsync;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, void> _free, _destroy;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, double, IntPtr> _wait;
     private readonly delegate* unmanaged[Cdecl]<int, IntPtr> _errorString;
     /// <summary>mpv's last warnings and errors (MPV_EVENT_LOG_MESSAGE), told with a failure (<see cref="PlayerJournal"/>).</summary>
     private readonly Queue<string> _said = new();
     [StructLayout(LayoutKind.Sequential)] private struct MpvEvent { public int Id; public int Error; public ulong Reply; public IntPtr Data; }
+    [StructLayout(LayoutKind.Sequential)] private struct PropertyEvent { public IntPtr Name; public int Format; public IntPtr Data; }
+    /// <summary>mpv_format's MPV_FORMAT_STRING: a property as text, as <see cref="Get"/> and <see cref="Set"/> give and take it.</summary>
+    private const int TextFormat = 1;
     [StructLayout(LayoutKind.Sequential)] private struct EndFile { public int Reason; public int Error; }
     [StructLayout(LayoutKind.Sequential)] private struct ClientMessage { public int Count; public IntPtr Args; }
     [StructLayout(LayoutKind.Sequential)] private struct LogMessage { public IntPtr Prefix; public IntPtr Level; public IntPtr Text; public int LogLevel; }
@@ -67,6 +72,8 @@ public abstract unsafe class MpvClient : IDisposable
             _get = (delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr>)Export("mpv_get_property_string");
             _command = (delegate* unmanaged[Cdecl]<IntPtr, IntPtr, int>)Export("mpv_command");
             _commandAsync = (delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int>)Export("mpv_command_async");
+            _getAsync = (delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int, int>)Export("mpv_get_property_async");
+            _setAsync = (delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int, IntPtr, int>)Export("mpv_set_property_async");
             _free = (delegate* unmanaged[Cdecl]<IntPtr, void>)Export("mpv_free");
             _destroy = (delegate* unmanaged[Cdecl]<IntPtr, void>)Export("mpv_terminate_destroy");
             _wait = (delegate* unmanaged[Cdecl]<IntPtr, double, IntPtr>)Export("mpv_wait_event");
@@ -107,7 +114,7 @@ public abstract unsafe class MpvClient : IDisposable
         _level = VolumeBoost.Clamp(settings.Volume);
         // Room for mpv's own volume above 100, used only by an mpv without the boost filter.
         Option("volume-max", Format(VolumeBoost.Maximum));
-        Option("volume", Format(VolumeBoost.Split(_level).Volume));
+        Option("volume", _volume = Format(VolumeBoost.Split(_level).Volume));
         Option("alang", settings.AudioLanguage); Option("slang", settings.SubtitleLanguage);
         foreach (var (name, value) in SubtitleStyle.Options(settings))
             if (value is not null) TryOption(name, value);
@@ -197,14 +204,14 @@ public abstract unsafe class MpvClient : IDisposable
     {
         if (_handle == IntPtr.Zero) return false;
         using var n = new Utf8(name); using var v = new Utf8(value);
-        Calling("set", name);
+        Calling("set", name); WhileOpening("set", name);
         try { return _setProperty(_handle, n, v) >= 0; } finally { Calling(null); }
     }
     public string? Get(string name)
     {
         if (_handle == IntPtr.Zero) return null;
         using var n = new Utf8(name);
-        Calling("get", name);
+        Calling("get", name); WhileOpening("get", name);
         IntPtr result;
         try { result = _get(_handle, n); } finally { Calling(null); }
         if (result == IntPtr.Zero) return null;
@@ -248,9 +255,78 @@ public abstract unsafe class MpvClient : IDisposable
             for (var i = 0; i < pointers.Length; i++) Marshal.WriteIntPtr(array, i * IntPtr.Size, pointers[i]);
             Marshal.WriteIntPtr(array, pointers.Length * IntPtr.Size, IntPtr.Zero);
             Calling(reply is null ? "command" : "command-async", arguments.Length > 0 ? arguments[0] : null);
+            if (reply is null) WhileOpening("command", arguments.Length > 0 ? arguments[0] : null);
             try { return (reply is { } id ? _commandAsync(_handle, id, array) : _command(_handle, array)) >= 0; } finally { Calling(null); }
         }
         finally { foreach (var p in pointers) Marshal.FreeCoTaskMem(p); Marshal.FreeHGlobal(array); }
+    }
+    /// <summary>
+    /// A property read without waiting (mpv_get_property_async): mpv reads it at the next pause of its core, where a
+    /// <see cref="Get"/> would have waited for it, and <see cref="Poll"/> brings the answer. Null for a property mpv does
+    /// not have now, or an mpv destroyed before answering. For <see cref="Opening"/>, when each call waits for mpv's core.
+    /// </summary>
+    public Task<string?> GetAsync(string name)
+    {
+        if (_handle == IntPtr.Zero) return Task.FromResult<string?>(null);
+        var id = ++_lastReply;
+        var reply = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _reads[id] = reply;
+        using var n = new Utf8(name);
+        Calling("get-async", name);
+        try { if (_getAsync(_handle, id, n, TextFormat) < 0) { _reads.Remove(id); reply.TrySetResult(null); } } finally { Calling(null); }
+        return reply.Task;
+    }
+    /// <summary>Several properties read without waiting (<see cref="GetAsync"/>), in one pause of mpv's core: their answers in the same order.</summary>
+    public Task<string?[]> ReadAsync(params string[] names) => Task.WhenAll(names.Select(GetAsync));
+    /// <summary>
+    /// A property set without waiting (mpv_set_property_async; mpv copies the value before it returns): done in the order
+    /// asked, with the commands of <see cref="CommandAsync"/>, at the next pause of mpv's core. True once mpv set it.
+    /// A synchronous call made meanwhile goes before it: whatever reads it back waits for this answer first.
+    /// </summary>
+    public Task<bool> SetAsync(string name, string value)
+    {
+        if (_handle == IntPtr.Zero) return Task.FromResult(false);
+        var id = ++_lastReply;
+        var reply = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _sets[id] = reply;
+        using var n = new Utf8(name); using var v = new Utf8(value);
+        var slot = Marshal.AllocHGlobal(IntPtr.Size);
+        try
+        {
+            Marshal.WriteIntPtr(slot, v);
+            Calling("set-async", name);
+            try { if (_setAsync(_handle, id, n, TextFormat, slot) < 0) { _sets.Remove(id); reply.TrySetResult(false); } } finally { Calling(null); }
+        }
+        finally { Marshal.FreeHGlobal(slot); }
+        return reply.Task;
+    }
+    /// <summary>Reads and sets mpv has not answered yet (<see cref="GetAsync"/>, <see cref="SetAsync"/>), by their reply number.</summary>
+    private readonly Dictionary<ulong, TaskCompletionSource<string?>> _reads = [];
+    private readonly Dictionary<ulong, TaskCompletionSource<bool>> _sets = [];
+    /// <summary>
+    /// mpv opens the file of the last <see cref="Load"/>: from the load to its first picture (its first playback-restart),
+    /// its end or the engine's release. Meanwhile its core opens the stream, the decoders and the outputs, decodes up to
+    /// the place asked for, and a synchronous call (<see cref="Get"/>, <see cref="Set"/>, <see cref="Command"/>) waits for
+    /// it between two steps of its loop: up to a tenth of a second each while it decodes (libmpv 0.37 under Linux, a 4K
+    /// HEVC file opened 9.5 s from its keyframe), longer while an output opens. The ten calls Windows made when the file
+    /// loaded held its window 0.4 to 0.9 s between two episodes on the Dell (2026-12-07): what is read then goes through
+    /// <see cref="GetAsync"/>, the rest waits for <see cref="Opened"/>.
+    /// </summary>
+    public bool Opening => _opening is { Task.IsCompleted: false };
+    /// <summary>Done when the file of the last <see cref="Load"/> showed its first picture, ended, was replaced, or mpv was let go.</summary>
+    public Task Opened => _opening?.Task ?? Task.CompletedTask;
+    private TaskCompletionSource? _opening;
+    /// <summary>Files loaded so far (<see cref="Load"/>): an answer read for one file is not another's.</summary>
+    public int Loads { get; private set; }
+    /// <summary>
+    /// The synchronous calls made while the file of the last <see cref="Load"/> opened (« get time-pos »): each one waited
+    /// for mpv's core. The checks require none on Windows' next title; only the first few are named.
+    /// </summary>
+    public IReadOnlyList<string> CalledWhileOpening => _calledWhileOpening;
+    private readonly List<string> _calledWhileOpening = [];
+    private void WhileOpening(string kind, string? name)
+    {
+        if (Opening && _calledWhileOpening.Count < 24) _calledWhileOpening.Add(name is null ? kind : kind + " " + name);
     }
     /// <summary>The way mpv's requests go: Mira's Tailscale node for a device of the tailnet, straight otherwise.</summary>
     public TailnetNetwork Network { get; init; } = TailnetNetwork.Default;
@@ -276,6 +352,9 @@ public abstract unsafe class MpvClient : IDisposable
         Command("loadfile", location, "replace");
         // Its number in mpv's playlist (mpv 0.33 and later; none before): the events of the file before it are told apart.
         _loadedEntry = long.TryParse(Get("playlist/0/id"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var entry) ? entry : -1;
+        // Opening until its first picture (Opening); whatever awaited the file before goes on.
+        _opening?.TrySetResult(); _opening = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _calledWhileOpening.Clear(); Loads++;
     }
     /// <summary>The playlist entry of the last <see cref="Load"/>, and the one mpv started last (MPV_EVENT_START_FILE); -1: unknown.</summary>
     private long _loadedEntry = -1, _startedEntry = -1;
@@ -295,13 +374,16 @@ public abstract unsafe class MpvClient : IDisposable
     /// node's proxy credentials when the file goes through it. Tokens are sent as request headers, never in media URLs,
     /// logs or shell commands.
     /// </summary>
-    public void SetAuthorization(string? authorization)
+    public void SetAuthorization(string? authorization) => Set("http-header-fields", HeaderFields(authorization));
+    /// <summary><see cref="SetAuthorization"/> without waiting (<see cref="SetAsync"/>): before the commands sent after it.</summary>
+    public Task<bool> SetAuthorizationAsync(string? authorization) => SetAsync("http-header-fields", HeaderFields(authorization));
+    private string HeaderFields(string? authorization)
     {
         // A list separated by commas: those of Jellyfin's header are escaped (Base64 has none).
         var fields = new List<string>(2);
         if (authorization is not null) fields.Add("Authorization: " + authorization.Replace(",", "\\,"));
         if (_proxyAuthorization is not null) fields.Add("Proxy-Authorization: " + _proxyAuthorization);
-        Set("http-header-fields", string.Join(",", fields));
+        return string.Join(",", fields);
     }
     /// <summary>The volume as the slider shows it, from 0 to <see cref="VolumeBoost.Maximum"/>.</summary>
     public double Level => _level;
@@ -317,8 +399,8 @@ public abstract unsafe class MpvClient : IDisposable
         var (volume, gain) = VolumeBoost.Split(_level);
         // What goes untouched to an amplifier cannot go through a filter: mpv's own volume, which PCM still follows.
         if (_passthrough && _boost == Boost.Installed && TryCommand("af", "remove", "@" + VolumeBoost.Label)) _boost = Boost.None;
-        if (_boost == Boost.Unavailable || _passthrough) { Set("volume", Format(_level)); return; }
-        Set("volume", Format(volume));
+        if (_boost == Boost.Unavailable || _passthrough) { SetVolume(Format(_level)); return; }
+        SetVolume(Format(volume));
         // Back to 100 or less: a new file starts without the filter; the open one keeps it at gain 1, without a gap.
         if (_boost == Boost.Installed && gain <= 1 && (loading || !_open))
         { if (TryCommand("af", "remove", "@" + VolumeBoost.Label)) _boost = Boost.None; }
@@ -328,9 +410,16 @@ public abstract unsafe class MpvClient : IDisposable
         else if (gain > 1 && _open)
         {
             if (PutBoost(gain)) _boost = Boost.Installed;
-            else { _boost = Boost.Unavailable; Set("volume", Format(_level)); }
+            else { _boost = Boost.Unavailable; SetVolume(Format(_level)); }
         }
     }
+    /// <summary>mpv's volume as last set by Mira, the only one to set it; mpv keeps it from one file to the next.</summary>
+    private string? _volume;
+    /// <summary>
+    /// mpv's volume, set only when it changes. Each file's load set the same volume again, a call that waited for mpv's
+    /// core while it opened the file (<see cref="Opening"/>).
+    /// </summary>
+    private void SetVolume(string value) { if (value != _volume && Set("volume", value)) _volume = value; }
     /// <summary>
     /// The boost at the end of mpv's chain, in place of the one there: « set » would replace the whole chain, « Son de
     /// nuit » with it, and « add » of a label already there is not sure to replace it.
@@ -384,13 +473,19 @@ public abstract unsafe class MpvClient : IDisposable
             var ev = Marshal.PtrToStructure<MpvEvent>(p); if (ev.Id == 0) break;
             // MPV_EVENT_COMMAND_REPLY: a command of CommandAsync done (error < 0: it failed).
             if (ev.Id == 5) { if (_replies.Remove(ev.Reply, out var reply)) reply.TrySetResult(ev.Error >= 0); }
+            // MPV_EVENT_GET_PROPERTY_REPLY: a read of GetAsync, as text (mpv_event_property); an error, a property mpv has not.
+            else if (ev.Id == 3) { if (_reads.Remove(ev.Reply, out var read)) read.TrySetResult(ev.Error >= 0 ? Text(ev.Data) : null); }
+            // MPV_EVENT_SET_PROPERTY_REPLY: a set of SetAsync done (error < 0: refused).
+            else if (ev.Id == 4) { if (_sets.Remove(ev.Reply, out var set)) set.TrySetResult(ev.Error >= 0); }
             // MPV_EVENT_START_FILE: mpv_event_start_file's playlist_entry_id (mpv 0.33 and later; no data before).
             else if (ev.Id == 6) _startedEntry = ev.Data != IntPtr.Zero ? Marshal.ReadInt64(ev.Data) : -1;
             else if (ev.Id == 8) { _open = true; ApplyLevel(loading: true); ApplyNight(); FileLoaded?.Invoke(); }
-            else if (ev.Id == 21) PlaybackRestarted?.Invoke();
+            // The first picture of the file loaded last: no longer opening; then the handlers, which may call mpv as they like.
+            else if (ev.Id == 21) { if (OfLastLoad) _opening?.TrySetResult(); PlaybackRestarted?.Invoke(); }
             else if (ev.Id == 7 && ev.Data != IntPtr.Zero)
             {
                 var end = Marshal.PtrToStructure<EndFile>(ev.Data); _open = false;
+                if (OfLastLoad) _opening?.TrySetResult();
                 var (ended, failed) = Ending(end.Reason, end.Error, SoundlessEndIsEnd);
                 if (failed)
                 {
@@ -413,6 +508,13 @@ public abstract unsafe class MpvClient : IDisposable
                 if (message.Count > 0) Message?.Invoke(Marshal.PtrToStringUTF8(Marshal.ReadIntPtr(message.Args)) ?? "");
             }
         }
+    }
+    /// <summary>The text of a property's answer (mpv_event_property with MPV_FORMAT_STRING: its data points to the text).</summary>
+    private static string? Text(IntPtr data)
+    {
+        if (data == IntPtr.Zero) return null;
+        var property = Marshal.PtrToStructure<PropertyEvent>(data);
+        return property.Format == TextFormat && property.Data != IntPtr.Zero && Marshal.ReadIntPtr(property.Data) is var text && text != IntPtr.Zero ? Marshal.PtrToStringUTF8(text) : null;
     }
     /// <summary>Audio and subtitle tracks, named for the menu: title or language first, then codec and channels.</summary>
     public List<MpvTrack> Tracks() => MpvLists.Tracks(Get("track-list"));
@@ -440,7 +542,9 @@ public abstract unsafe class MpvClient : IDisposable
     public Action Release()
     {
         foreach (var reply in _replies.Values) reply.TrySetResult(false);
-        _replies.Clear();
+        foreach (var read in _reads.Values) read.TrySetResult(null);
+        foreach (var set in _sets.Values) set.TrySetResult(false);
+        _replies.Clear(); _reads.Clear(); _sets.Clear(); _opening?.TrySetResult();
         var handle = Interlocked.Exchange(ref _handle, IntPtr.Zero);
         return () =>
         {
