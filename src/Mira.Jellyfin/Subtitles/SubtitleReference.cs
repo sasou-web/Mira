@@ -24,10 +24,11 @@ public sealed class SubtitleReference(string ffmpeg, bool background = false)
 
     /// <summary>
     /// A text subtitle track of the file that says when people speak: a full one (not forced), the first; never
-    /// <paramref name="besides"/> (the track being aligned, asked from the player).
+    /// <paramref name="besides"/> (the track being aligned, asked from the player), never one of signs and songs only
+    /// (Samurai Champloo's « Signs &amp; Songs » on the Dell, 2026-12-07: 14 % of the time, nothing to align on).
     /// </summary>
     public static MediaStream? Track(IEnumerable<MediaStream> streams, int? besides = null) =>
-        streams.FirstOrDefault(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal && !s.IsForced && s.Index != besides && TextCodecs.Contains(s.Codec ?? ""));
+        streams.FirstOrDefault(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal && !s.IsForced && s.Index != besides && TextCodecs.Contains(s.Codec ?? "") && !SubtitleAlign.SignsOnly(s.Title));
 
     /// <summary>
     /// The speech of the video, one value per frame, or null when neither a track nor the audio could be read: the

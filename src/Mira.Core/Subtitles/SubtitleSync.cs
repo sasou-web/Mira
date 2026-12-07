@@ -56,11 +56,12 @@ public static class SubtitleAlign
     /// </summary>
     public const double MinGain = 0.6;
     /// <summary>
-    /// Where both halves of the lines agree (<see cref="Halves"/>), a lower peak is enough: on real episodes (the Dell,
-    /// 2026-12-07) the right shift came at 3.8 to 10 from the audio, never accepted by <see cref="MinConfidence"/> and
-    /// <see cref="MinLift"/> alone (music and sound effects heard as speech).
+    /// Where both halves of the lines agree (<see cref="Halves"/>), a lower peak is enough; at <see cref="MinConfidence"/>,
+    /// one half agreeing is. Measured on 14 real titles on the Dell (2026-12-07, tools/sync-lab): the right shift came at
+    /// 2 to 10 from the audio, never accepted by the lift (music and sound effects heard as speech: 75 to 97 % of the
+    /// time); another title's lines peaked at 3.9 at most, never with both halves agreeing.
     /// </summary>
-    public const double MinAgreedConfidence = 3.5;
+    public const double MinAgreedConfidence = 3;
     public const double MinAgreedGain = 0.15;
     /// <summary>Each half needs this many lines; they agree within this many frames (0.3 s).</summary>
     public const int HalfLines = 12;
@@ -86,6 +87,11 @@ public static class SubtitleAlign
         }
         return lines.Where(l => l.End - l.Start >= ShortestLine && l.Text.Any(char.IsLetterOrDigit)).ToList();
     }
+
+    /// <summary>A track named for its signs and songs only (« Signs &amp; Songs », « Songs », « Forced », « Karaoke »): no dialogue to align on.</summary>
+    public static bool SignsOnly(string? title) =>
+        title is not null && System.Text.RegularExpressions.Regex.IsMatch(title, @"\b(signs?|songs?|forced|karaok[eé]|s\s*&\s*s|lyrics)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+        && !System.Text.RegularExpressions.Regex.IsMatch(title, @"\b(full|dialogue|complete)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     /// <summary>An ASS vector drawing left as text once its tags are gone (« m 0 0 l 100 0 100 50 »): no words in it.</summary>
     private static bool Drawing(string text)
@@ -194,7 +200,7 @@ public static class SubtitleAlign
         // The same answer from each half of the lines on their own: the right file lands both at one place, the lines of
         // another episode find a peak somewhere for each, rarely the same.
         var halves = Halves(cues, reference.Length, found.Ratio, found.Shift, start, Peak);
-        var confident = found.Confidence >= MinConfidence && (lift >= MinLift || gain >= MinGain)
+        var confident = found.Confidence >= MinConfidence && (lift >= MinLift || gain >= MinGain || halves >= 1)
             || halves == 2 && found.Confidence >= MinAgreedConfidence && gain >= MinAgreedGain;
         return new SubtitleSync(shift, speed, fit, before, found.Confidence, confident) { Chance = mean, Gap = gap ?? TimeSpan.Zero, Halves = halves };
     }
@@ -360,7 +366,10 @@ public sealed class SpeechDetector
     public int Frames => _energy.Count;
 
     /// <summary>One value per frame, 1 for speech.</summary>
-    public float[] Speech()
+    public float[] Speech() => Speech(Rise, Around);
+
+    /// <summary>The same with another rise (log10 of the energy) and another reach of the background (frames on each side): for measuring them (tools/sync-lab).</summary>
+    public float[] Speech(float rise, int around)
     {
         var energy = _energy.ToArray();
         var result = new float[energy.Length];
@@ -369,8 +378,8 @@ public sealed class SpeechDetector
         var smooth = new float[energy.Length];
         for (var i = 0; i < energy.Length; i++)
             smooth[i] = (energy[Math.Max(0, i - 1)] + energy[i] + energy[Math.Min(energy.Length - 1, i + 1)]) / 3;
-        var floor = RollingMinimum(smooth, Around);
-        for (var i = 0; i < energy.Length; i++) result[i] = smooth[i] - floor[i] >= Rise && smooth[i] > 1 ? 1 : 0;
+        var floor = RollingMinimum(smooth, around);
+        for (var i = 0; i < energy.Length; i++) result[i] = smooth[i] - floor[i] >= rise && smooth[i] > 1 ? 1 : 0;
         Close(result, 300 / SubtitleAlign.FrameMs, 1);
         Close(result, 100 / SubtitleAlign.FrameMs, 0);
         return result;

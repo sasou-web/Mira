@@ -22,6 +22,7 @@ var ffmpeg = Option("ffmpeg", new[] { @"C:\Program Files\Jellyfin\Server\ffmpeg.
 var output = Option("out", "");
 if (output.Length > 0) File.WriteAllText(output, "");
 var shifts = new[] { 0.0, 3.0, -2.5 };
+string[] Kinds = ["track", "audio", "a-rise9", "a-near1s", "a-9-1s"];
 string[] textCodecs = ["subrip", "srt", "ass", "ssa", "webvtt", "vtt", "mov_text", "text"];
 
 using var http = new HttpClient { BaseAddress = new Uri(server + "/"), Timeout = TimeSpan.FromMinutes(3) };
@@ -57,7 +58,12 @@ foreach (var (item, subtitle) in chosen)
     catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { texts[(string)item["Id"]!] = []; }
 }
 
-int right = 0, total = 0, falseAccepted = 0, others = 0;
+var tally = new Dictionary<string, (int Right, int Total, int Accepted, int Others)>();
+void Count(string kind, bool ok, bool isOther)
+{
+    var t = tally.GetValueOrDefault(kind);
+    tally[kind] = isOther ? (t.Right, t.Total, t.Accepted + (ok ? 0 : 1), t.Others + 1) : (t.Right + (ok ? 1 : 0), t.Total + 1, t.Accepted, t.Others);
+}
 for (var n = 0; n < chosen.Count; n++)
 {
     var (item, subtitle) = chosen[n];
@@ -69,7 +75,7 @@ for (var n = 0; n < chosen.Count; n++)
     var shownIndex = (int)subtitle["Index"]!;
     var shownExternal = (bool?)subtitle["IsExternal"] == true;
     // The track the extension aligns on: a full text track of the file, not the one shown.
-    var track = streams.FirstOrDefault(s => (string?)s["Type"] == "Subtitle" && (bool?)s["IsExternal"] != true && (bool?)s["IsForced"] != true && Text(s) && (shownExternal || (int)s["Index"]! != shownIndex));
+    var track = streams.FirstOrDefault(s => (string?)s["Type"] == "Subtitle" && (bool?)s["IsExternal"] != true && (bool?)s["IsForced"] != true && Text(s) && !SubtitleAlign.SignsOnly((string?)s["Title"]) && (shownExternal || (int)s["Index"]! != shownIndex));
     var audio = streams.Where(s => (string?)s["Type"] == "Audio" && (bool?)s["IsExternal"] != true).OrderByDescending(s => (bool?)s["IsDefault"] == true).FirstOrDefault();
     int FileIndex(JsonNode s) => (int)s["Index"]! - streams.Count(x => (bool?)x["IsExternal"] == true && (int)x["Index"]! < (int)s["Index"]!);
     var other = texts[(string)chosen[(n + 1) % chosen.Count].Item["Id"]!];
@@ -78,31 +84,54 @@ for (var n = 0; n < chosen.Count; n++)
     {
         if (at > duration.TotalSeconds) continue;
         var (start, length) = Window(TimeSpan.FromSeconds(at), duration);
-        foreach (var kind in new[] { "track", "audio" })
+        // The audio read once; the speech found in it with the extension's settings (« audio ») and others to compare:
+        // a higher rise above the background, a background followed closer (music that swells and fades).
+        SpeechDetector? heard = null;
+        double heardIn = 0;
+        if (audio is not null)
         {
-            if (kind == "track" && track is null || kind == "audio" && audio is null) continue;
             var clock = Stopwatch.StartNew();
-            var reference = kind == "track" ? await TrackAsync((string)item["Path"]!, FileIndex(track!), start, length) : await AudioAsync((string)item["Path"]!, FileIndex(audio!), start, length);
-            var read = clock.Elapsed.TotalSeconds;
+            heard = await AudioAsync((string)item["Path"]!, FileIndex(audio), start, length);
+            heardIn = clock.Elapsed.TotalSeconds;
+        }
+        foreach (var kind in Kinds)
+        {
+            float[]? reference; double read;
+            if (kind == "track")
+            {
+                if (track is null) continue;
+                var clock = Stopwatch.StartNew();
+                reference = await TrackAsync((string)item["Path"]!, FileIndex(track), start, length);
+                read = clock.Elapsed.TotalSeconds;
+            }
+            else
+            {
+                if (audio is null) continue;
+                read = heardIn;
+                reference = heard is null ? null : Fill(Variant(heard, kind), SubtitleAlign.Frames(length));
+            }
             if (reference is null) { Console.WriteLine($"  {at,5} s {kind}: nothing read ({read:F1} s)"); continue; }
             foreach (var shift in shifts)
             {
                 var sent = SubtitleAlign.Dialogue(cues.Select(c => c with { Start = c.Start + TimeSpan.FromSeconds(shift), End = c.End + TimeSpan.FromSeconds(shift) }).ToList());
-                var sync = SubtitleAlign.Align(reference, sent, start, kind == "audio");
+                var sync = SubtitleAlign.Align(reference, sent, start, kind != "track");
                 var ok = sync is { Confident: true } && Math.Abs(sync.Shift.TotalSeconds + shift) <= 0.3 && Math.Abs(sync.Ratio - 1) < 0.002;
-                total++; if (ok) right++;
+                Count(kind, ok, false);
                 Report(name, at, kind, shift, sync, ok, read);
             }
             if (other.Count > 0)
             {
-                var wrong = SubtitleAlign.Align(reference, SubtitleAlign.Dialogue(other), start, kind == "audio");
-                others++; if (wrong is { Confident: true }) falseAccepted++;
+                var wrong = SubtitleAlign.Align(reference, SubtitleAlign.Dialogue(other), start, kind != "track");
+                Count(kind, wrong is not { Confident: true }, true);
                 Report(name, at, kind, double.NaN, wrong, wrong is not { Confident: true }, read);
             }
         }
     }
 }
-Console.WriteLine($"\nRight: {right} of {total} ({100.0 * right / Math.Max(1, total):F0} %). Another title's lines accepted: {falseAccepted} of {others}.");
+Console.WriteLine();
+foreach (var kind in Kinds)
+    if (tally.TryGetValue(kind, out var t))
+        Console.WriteLine($"{kind,-8} right {t.Right} of {t.Total} ({100.0 * t.Right / Math.Max(1, t.Total):F0} %), another title's lines accepted {t.Accepted} of {t.Others}");
 return 0;
 
 void Report(string name, double at, string kind, double shift, SubtitleSync? s, bool ok, double read)
@@ -110,8 +139,8 @@ void Report(string name, double at, string kind, double shift, SubtitleSync? s, 
     var lift = s is null ? 0 : s.Fit / Math.Max(1e-9, s.Chance);
     var gain = s is null || s.Chance >= 1 ? 0 : (s.Fit - s.Chance) / (1 - s.Chance);
     var made = double.IsNaN(shift) ? "other" : shift.ToString("+0.0;-0.0;0", CultureInfo.InvariantCulture);
-    Console.WriteLine(s is null ? $"  {at,5} s {kind,-5} {made,5}: nothing to align" :
-        $"  {at,5} s {kind,-5} {made,5}: {(s.Confident ? "SURE" : "unsure"),-6} shift {s.Shift.TotalSeconds,6:F2} ratio {s.Ratio:F5} z {s.Confidence,5:F2} fit {s.Fit:F2} chance {s.Chance:F2} lift {lift:F2} gain {gain:F2} halves {s.Halves,2} gap {s.Gap.TotalSeconds:F2} {(ok ? "RIGHT" : "WRONG")} (read {read:F1} s)");
+    Console.WriteLine(s is null ? $"  {at,5} s {kind,-8} {made,5}: nothing to align" :
+        $"  {at,5} s {kind,-8} {made,5}: {(s.Confident ? "SURE" : "unsure"),-6} shift {s.Shift.TotalSeconds,6:F2} ratio {s.Ratio:F5} z {s.Confidence,5:F2} fit {s.Fit:F2} chance {s.Chance:F2} lift {lift:F2} gain {gain:F2} halves {s.Halves,2} gap {s.Gap.TotalSeconds:F2} {(ok ? "RIGHT" : "WRONG")} (read {read:F1} s)");
     if (output.Length > 0)
         File.AppendAllText(output, JsonSerializer.Serialize(new { name, at, kind, made = double.IsNaN(shift) ? (double?)null : shift, sure = s?.Confident, shift = s?.Shift.TotalSeconds, ratio = s?.Ratio, z = s?.Confidence, fit = s?.Fit, chance = s?.Chance, lift, gain, halves = s?.Halves, gap = s?.Gap.TotalSeconds, ok, read }) + "\n");
 }
@@ -138,7 +167,18 @@ async Task<float[]?> TrackAsync(string path, int stream, TimeSpan start, TimeSpa
     return cues.Count >= (start > TimeSpan.Zero ? 10 : 20) ? SubtitleAlign.Lines(cues, SubtitleAlign.Frames(length), start: start) : null;
 }
 
-async Task<float[]?> AudioAsync(string path, int stream, TimeSpan start, TimeSpan length)
+// The extension's settings: a rise of 0.6 (5 dB) over the lowest energy within 2.5 s on each side.
+static float[] Variant(SpeechDetector d, string kind) => kind switch
+{
+    "a-rise9" => d.Speech(0.9f, 125),
+    "a-near1s" => d.Speech(0.6f, 50),
+    "a-9-1s" => d.Speech(0.9f, 50),
+    _ => d.Speech(),
+};
+
+static float[] Fill(float[] speech, int frames) => speech.Length == frames ? speech : speech.Concat(Enumerable.Repeat(0f, Math.Max(0, frames - speech.Length))).Take(frames).ToArray();
+
+async Task<SpeechDetector?> AudioAsync(string path, int stream, TimeSpan start, TimeSpan length)
 {
     string[] stretch = start > TimeSpan.Zero ? ["-ss", Seconds(start), "-t", Seconds(length)] : ["-t", Seconds(length)];
     var detector = new SpeechDetector();
@@ -153,10 +193,7 @@ async Task<float[]?> AudioAsync(string path, int stream, TimeSpan start, TimeSpa
             carry = all - even; if (carry > 0) buffer[0] = buffer[even];
         }
     });
-    var frames = SubtitleAlign.Frames(length);
-    if (!ok || detector.Frames < frames / 2) return null;
-    var speech = detector.Speech();
-    return speech.Length == frames ? speech : speech.Concat(Enumerable.Repeat(0f, Math.Max(0, frames - speech.Length))).Take(frames).ToArray();
+    return ok && detector.Frames >= SubtitleAlign.Frames(length) / 2 ? detector : null;
 }
 
 async Task<bool> RunAsync(string[] arguments, Func<Stream, Task> read)
