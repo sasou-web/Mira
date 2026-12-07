@@ -503,8 +503,8 @@ public partial class MainWindow
         {
             var previousCandidates = string.Join('|', _heroCandidates.Select(x => x.Id));
             _heroCandidates = _catalog.HeroCandidates(row);
-            var candidate = _heroCandidates.FirstOrDefault(x => x.Id == _heroSelectedId) ?? _heroCandidates.FirstOrDefault();
-            if (candidate is not null && !_heroBusy) RenderHero(candidate);
+            // A slide loading: drawn again with this page once it is in (HeroLoads).
+            if (_heroLoads.Ask()) ShowHeroCandidate();
             if (previousCandidates != string.Join('|', _heroCandidates.Select(x => x.Id))) BuildHeroDots();
         }
         AddCards(ResumeCards, row, true); AddCards(PosterCards, _catalog.Items, false, grow: grow);

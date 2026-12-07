@@ -15,7 +15,7 @@ public partial class MainWindow
     /// </summary>
     private async Task CheckCarouselAsync(List<string> checks, Action<bool, string> require)
     {
-        string State() => $"candidates {_heroCandidates.Count}, shown {_hero?.DisplayTitle ?? "none"}, busy {_heroBusy}, clock {_heroClockAttached}, progress {_carouselTime.Progress:0.00}, "
+        string State() => $"candidates {_heroCandidates.Count}, shown {_hero?.DisplayTitle ?? "none"}, busy {_heroLoads.Busy}, clock {_heroClockAttached}, progress {_carouselTime.Progress:0.00}, "
             + $"active {IsActive}, view {_catalog.View}, library shown {LibraryShell.IsVisible}, reduced {Motion.Reduced}, auto {_settings.HeroAutoPlay}, playing {_playing}, "
             + $"over copy {HeroCopy.IsMouseOver} synopsis {HeroSynopsis.IsMouseOver} bars {HeroDots.IsMouseOver}, keyboard {_keyboardNavigation && Hero.IsKeyboardFocusWithin}, "
             + $"scrolled {LibraryScroll.VerticalOffset:0}, overlays {string.Join(" ", new FrameworkElement[] { DetailOverlay, SettingsOverlay, TorLinkOverlay, LoginOverlay, PartyOverlay, GuideOverlay, WelcomeOverlay, WhatsNewOverlay }.Where(x => x.Visibility == Visibility.Visible).Select(x => x.Name))}";
