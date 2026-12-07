@@ -416,6 +416,9 @@ internal static class SubtitleTests
             var dialogue = SubtitleAlign.Dialogue(cues);
             Assert(dialogue is [{ Text: "Karasuno High" }, { Text: "Hitoka, tu as fini ?" }, { Text: "On y va.", End.TotalMilliseconds: 52500 }],
                 "Dialogue: " + string.Join(" | ", dialogue.Select(c => $"{c.Text} {c.Start.TotalSeconds}-{c.End.TotalSeconds}")));
+            // A track of signs and songs only is no reference (Samurai Champloo on the Dell: 14 % of the time).
+            Assert(SubtitleAlign.SignsOnly("Signs & Songs") && SubtitleAlign.SignsOnly("Forced") && SubtitleAlign.SignsOnly("S&S [Commie]")
+                && !SubtitleAlign.SignsOnly("Full Subs with Signs & Songs") && !SubtitleAlign.SignsOnly("[Reza] Official Subs w/ GJM TS - Honorifics") && !SubtitleAlign.SignsOnly(null) && !SubtitleAlign.SignsOnly("Dubtitle"), "Signs only");
             return Task.CompletedTask;
         });
         await Test("Sous-titres : « Sync automatically » envoie les lignes à l’extension, applique sa réponse, se tait sans elle", async () =>
