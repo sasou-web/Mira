@@ -1,5 +1,28 @@
 [
   {
+    "version": "0.9.27", "date": "2026-12-07",
+    "summary": "Plus fluide partout : sur Windows, Accueil d’emblée et épisode suivant presque deux fois plus vite.",
+    "en": { "summary": "Smoother everywhere: on Windows, your Home at once and the next episode almost twice as fast." },
+    "changes": [
+      { "category": "Démarrage", "text": "Mira pour Windows s’ouvre sur l’Accueil que tu as laissé, chaque rangée à sa place.", "en": { "category": "Startup", "text": "Mira for Windows opens on the Home you left, every row in place." } },
+      { "category": "Épisode suivant", "text": "Presque deux fois plus rapide sur Windows, sans gel juste avant.", "en": { "category": "Next episode", "text": "Almost twice as fast on Windows, with no freeze before it." } },
+      { "category": "Lecteur", "text": "Une série s’ouvre dans l’audio choisi pour elle dès sa première seconde (Windows, Mac).", "en": { "category": "Player", "text": "A series opens in the audio you chose from its first second (Windows, Mac)." } },
+      { "category": "Lecteur", "text": "Tenir une flèche parcourt le film sans le figer.", "en": { "category": "Player", "text": "Holding an arrow moves through the film without freezing." } },
+      { "category": "Bibliothèque", "text": "Sur Windows, les longues pages prennent moins de mémoire et reviennent aussitôt.", "en": { "category": "Library", "text": "On Windows, long pages use less memory and come back at once." } },
+      { "category": "Jellyfin", "text": "Des requêtes moins nombreuses et plus légères, surtout utile loin de chez toi.", "en": { "category": "Jellyfin", "text": "Fewer, lighter requests, which helps most away from home." } },
+      { "category": "Mac", "text": "Les grilles se remplissent et défilent mieux ; fermer le lecteur ne fige plus rien.", "en": { "category": "Mac", "text": "Grids fill and scroll smoother; closing the player no longer freezes." } },
+      { "category": "iPhone", "text": "Lecture lance la vidéo dès qu’elle est prête ; l’Accueil se remplit plus vite.", "en": { "category": "iPhone", "text": "Play starts the video the moment it’s ready; Home fills faster." } },
+      { "category": "Image", "text": "« Cinéma » ne repasse plus en « Standard » après un bref décalage (Windows).", "en": { "category": "Picture", "text": "“Cinema” no longer drops to “Standard” after a brief gap in sync (Windows)." } }
+    ],
+    "items": [
+      { "icon": "home", "title": "Droit sur ton Accueil", "text": "Mira pour Windows s’ouvre sur l’Accueil que tu as laissé, chaque rangée à sa place, et rien ne bouge quand Jellyfin répond.", "en": { "title": "Straight to your Home", "text": "Mira for Windows opens on the Home you left, every row in place, and nothing moves when Jellyfin answers." } },
+      { "icon": "skip", "title": "L’épisode suivant, presque deux fois plus vite", "text": "Sur Windows, il arrive plus tôt, qu’il démarre tout seul, avec Suivant ou depuis la liste des épisodes, et la fenêtre ne se fige plus dans le noir.", "en": { "title": "The next episode, almost twice as fast", "text": "On Windows it comes sooner, whether it starts by itself, with Next or from the episode list, and the window no longer freezes in the black." } },
+      { "icon": "series", "title": "Chaque série dans sa langue", "text": "Sur Windows et Mac, une série dont tu as changé l’audio (un anime en japonais, un doublage) démarre ses épisodes suivants dans cette langue dès la première seconde.", "en": { "title": "Each series in its language", "text": "On Windows and Mac, a series whose audio you changed (an anime in Japanese, a dub) starts its next episodes in that language from the first second." } },
+      { "icon": "sparkle", "title": "Plus fluide partout", "text": "Tenir une flèche parcourt le film sans le figer, les longues pages prennent moins de mémoire sur Windows, et Mira en demande moins à Jellyfin.", "en": { "title": "Smoother all round", "text": "Holding an arrow moves through the film without freezing, long pages use less memory on Windows, and Mira asks Jellyfin for less." } },
+      { "icon": "laptop", "title": "Un Mac et un iPhone plus fluides", "text": "Sur Mac, les pages se remplissent plus tôt et fermer le lecteur ne fige plus rien ; sur iPhone, Lecture lance la vidéo dès qu’elle est prête.", "en": { "title": "A smoother Mac and iPhone", "text": "On the Mac, pages fill sooner and closing the player no longer freezes; on the iPhone, Play starts the video the moment it’s ready." } }
+    ]
+  },
+  {
     "version": "0.9.26", "date": "2026-12-06", "fix": true,
     "summary": "« Synchroniser automatiquement » prêt tout au long de l’épisode.",
     "en": { "summary": "“Sync automatically” ready all through the episode." },
