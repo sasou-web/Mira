@@ -32,8 +32,6 @@ internal sealed class FrameMeter : IDisposable
     // _displayRefreshRate is only kept when the render thread presents on its own vsync; through the DWM (every Windows
     // since 8), the screen's rate is _animationRenderRate, the rate WPF then paces its frames at.
     private static readonly FieldInfo? PresentedAt = Field("_lastPresentationTime"), Result = Field("_lastPresentationResults"), Refresh = Field("_displayRefreshRate"), Pace = Field("_animationRenderRate");
-    private static readonly FieldInfo? OperationMethod = typeof(DispatcherOperation).GetField("_method", BindingFlags.Instance | BindingFlags.NonPublic);
-    private static readonly FieldInfo? OperationArgs = typeof(DispatcherOperation).GetField("_args", BindingFlags.Instance | BindingFlags.NonPublic);
 
     private readonly Dispatcher _dispatcher;
     private readonly object? _context;
@@ -272,26 +270,8 @@ internal sealed class FrameMeter : IDisposable
         else if (ms > p.Longest) (p.Longest, p.LongestName) = (ms, Describe(operation));
         if (ms >= 8) p.Slow.Add((frame ? "frame" : Describe(operation), Elapsed(p.Started) - ms, ms));
     }
-    private static string Describe(DispatcherOperation operation)
-    {
-        // The method the operation calls, with its class (« MediaContext.RenderMessageHandler »). A lambda says the method
-        // it was written in (« MainWindow.<ScheduleMoreCheck>b__529_0 »); a helper of the compiler's or of WPF that only
-        // calls a delegate given to it (an await's continuation) says that delegate's; a continuation, its async method.
-        var method = OperationMethod?.GetValue(operation) as Delegate;
-        if (method is null) return $"? ({operation.Priority})";
-        if (Generated(method.Method.DeclaringType) && OperationArgs?.GetValue(operation) is Delegate given) method = given;
-        return $"{Name(method)} ({operation.Priority})";
-        static bool Generated(Type? type) => type?.Name.StartsWith('<') == true;
-        static string Name(Delegate method)
-        {
-            // An async method's continuation runs its state machine (« <ShowDetailsAsync>d__81 » in MainWindow).
-            if (method.Target?.GetType() is { IsGenericType: true } box && box.GetGenericArguments().LastOrDefault(t => Generated(t) && t.DeclaringType is not null) is { } machine)
-                return $"{machine.DeclaringType!.Name}.{machine.Name}";
-            var type = method.Method.DeclaringType;
-            while (Generated(type) && type!.DeclaringType is not null) type = type.DeclaringType;
-            return $"{type?.Name}.{method.Method.Name}";
-        }
-    }
+    /// <summary>What held the thread, named as the frame probe names it (<see cref="Services.DispatcherWork"/>).</summary>
+    private static string Describe(DispatcherOperation operation) => Services.DispatcherWork.Describe(operation);
 
     /// <summary>The phases as a table: what the report and the job's summary show.</summary>
     public static string Table(IEnumerable<Phase> phases)

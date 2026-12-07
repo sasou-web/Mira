@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Reflection;
 using System.Text;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -21,7 +20,6 @@ internal sealed class FrameProbe
     public static bool Forced { get; set; }
     public static string? Last { get; private set; }
     private static FrameProbe? _current;
-    private static readonly FieldInfo? OperationMethod = typeof(DispatcherOperation).GetField("_method", BindingFlags.Instance | BindingFlags.NonPublic);
 
     private readonly string _label;
     private readonly Dispatcher _dispatcher;
@@ -85,13 +83,8 @@ internal sealed class FrameProbe
         var ms = _clock.Elapsed.TotalMilliseconds - at;
         if (ms >= 8) _work.Add((Describe(e.Operation), at, ms));
     }
-    private static string Describe(DispatcherOperation operation)
-    {
-        // The method the operation calls, with its class (« MediaContext.RenderMessageHandlerCore »).
-        var method = (OperationMethod?.GetValue(operation) as Delegate)?.Method;
-        var name = method is null ? "?" : $"{method.DeclaringType?.FullName?.Split('.')[^1]}.{method.Name}";
-        return $"{name} ({operation.Priority})";
-    }
+    /// <summary>The method the operation calls; a timer's interval and handlers, an await's async method (<see cref="DispatcherWork"/>).</summary>
+    private static string Describe(DispatcherOperation operation) => DispatcherWork.Describe(operation);
     private async Task EndLaterAsync(int ms) { await Task.Delay(ms); End(); }
 
     private void End()
