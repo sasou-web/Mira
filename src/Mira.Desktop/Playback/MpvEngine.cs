@@ -93,9 +93,20 @@ public sealed class MpvEngine : MpvClient
                 if (pair.Split('=', 2) is [var name, var value]) Option(name.Trim(), value.Trim());
             Initialize(L("Échec de l’initialisation du rendu mpv.", "mpv’s video rendering couldn’t start."));
             if (use != Use.Headless) AudioMissing = !Audio(settings);
+            if (use == Use.Video) Made = Signature(path ?? "", window, picture, settings);
         }
         catch { Dispose(); throw; }
     }
+    /// <summary>What this engine was made with, for the next title (<see cref="EngineReuse"/>); null for one without a picture.</summary>
+    public EngineReuse.Signature? Made { get; }
+    /// <summary>
+    /// The signature of an engine made now for a playback (<see cref="EngineReuse.Signature"/>): with the options above set
+    /// once per engine by Windows' own player, the keys' file and the shaders' folder.
+    /// </summary>
+    public static EngineReuse.Signature Signature(string library, IntPtr window, string picture, PlayerSettings settings) =>
+        EngineReuse.Signature.Of(library, window.ToInt64(), picture, settings, $"vo=gpu-next,gpu;input-conf={Services.AppFiles.InputConf};shaders={ShaderFolder()}");
+    /// <summary>« Sortie audio » checked again for the next title in this engine, as a new engine does once it started.</summary>
+    public void CheckAudio(PlayerSettings settings) => AudioMissing = !Audio(settings);
     /// <summary>
     /// mpv's compiled shaders, kept from one playback to the next: without a folder it compiles them all again each time
     /// (the file's start, then the first time at each size), up to half a second on « Maximale » during which mpv cannot
