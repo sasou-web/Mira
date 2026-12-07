@@ -120,6 +120,7 @@ public partial class MainWindow
             Require(messageSeen && _fullscreen, "native keyboard F reaches the application fullscreen action");
             _mpv.Command("keypress", "ESC"); await Until(() => !_fullscreen);
             Require(!_fullscreen, "native Escape exits fullscreen without stopping playback");
+            await RunNextTitleChecksAsync(checks, Require, Until);
             ToggleFullscreen();
             await PlayAsync(DemoLibrary.Items()[1]); await Until(() => _loaded);
             _mpv!.Set("pause", "yes");

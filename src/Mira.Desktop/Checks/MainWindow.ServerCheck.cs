@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -181,9 +182,28 @@ public partial class MainWindow
             await UntilServer("« Continuer à regarder »", async () => { await RefreshAsync(quiet: true); return _catalog.Resume.FirstOrDefault(x => x.Id == cut.Id); }, 30);
             Require(true, "the film stopped halfway is in « Continuer à regarder »");
 
+            // Two titles back to back in the engine playing (smoothness lot 7): the first one's stop reaches Jellyfin, the
+            // second one's start after it (Jellyfin shows the second playing), the first one's place kept on the server.
+            var later = await FindFilm("Signes Test (2022)") ?? throw new InvalidOperationException("The film « Signes Test » is not in the library.");
+            var left = (await client.ItemAsync(cut.Id)).UserData.PlaybackPositionTicks / 1e7;
+            await PlayAsync(cut); await Until("the film plays again, for the next title", () => _loaded && _started, 40);
+            _mpv!.Command("seek", (left > duration / 2 ? duration * .2 : duration * .6).ToString(CultureInfo.InvariantCulture), "absolute");
+            var stoppedAt = await Advancing("the film plays from elsewhere");
+            var playing = _mpv; _mpv.Set("sub-delay", "0.7");
+            await PlayAsync(later); await Until("the next film plays", () => _loaded && _started && _session.Item?.Id == later.Id, 40);
+            if (_engineRefusal is null) Require(ReferenceEquals(playing, _mpv) && Math.Abs(_mpv!.Number("sub-delay")) < .001, "the next film goes into the engine playing, the first one's subtitle timing put back");
+            else Info("the next film got a new engine: " + _engineRefusal);
+            if (_nextTitleShown is { } shown) Info($"the next film shown {shown.Ms:0} ms after the first one stopped (engine {(shown.Kept ? "kept" : "new")})");
+            await Advancing("the next film plays");
+            await UntilServer("Jellyfin sees the next film playing", async () => (await client.ViewersAsync()).FirstOrDefault(x => x.Own && x.Name == later.Name), 30);
+            Require(true, "Jellyfin sees the next film playing: its start came after the first one's stop");
+            var place = await UntilServer("Jellyfin keeps where the first film stopped", async () =>
+                (await client.ItemAsync(cut.Id)).UserData.PlaybackPositionTicks / 1e7 is var at && Math.Abs(at - stoppedAt) < 10 ? (object)at : null, 30);
+            Require(true, $"the first film's stop reached Jellyfin: its place {place:0} s (stopped near {stoppedAt:0} s, {left:0} s before)");
+            await StopPlaybackAsync(); ReturnToLibrary();
+
             // The next title opening from the player (the next episode by itself, its file just ended), then the player
             // closed while Jellyfin answers: it stays closed. Before, the title started a moment later, the player back.
-            var later = await FindFilm("Signes Test (2022)") ?? throw new InvalidOperationException("The film « Signes Test » is not in the library.");
             await PlayAsync(cut); await Until("the film plays again", () => _loaded, 40);
             await StopPlaybackAsync();
             step = "the player closed while the next title opens";

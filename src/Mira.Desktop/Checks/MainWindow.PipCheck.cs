@@ -121,11 +121,12 @@ public partial class MainWindow
         }
         else checks.Add("INFO picture in picture: real click not tried here (it moves the pointer: only on a CI runner)");
 
-        // The next title plays in the small window, with a new engine sized again.
+        // The next title plays in the small window: in the same engine, its subtitles' size kept (smoothness lot 7), or in a
+        // new engine sized again (an engine made otherwise, the runner's picture lightened meanwhile).
         await PlayAsync(DemoLibrary.Items()[1], keepMini: true); await until(() => _loaded);
         _mpv!.Set("pause", "yes"); await Task.Delay(300);
-        require(_pip == pip && GetParent(video.Handle) == small && !ReferenceEquals(engine, _mpv) && Math.Abs(_mpv.Number("sub-scale") - PictureInPicture.SubtitleScale(_settings.SubtitleSize, pip.VideoHeight)) < .01,
-            "picture in picture: the next title plays in it, its subtitles sized again");
+        require(_pip == pip && GetParent(video.Handle) == small && ReferenceEquals(engine, _mpv) == (_engineRefusal is null) && Math.Abs(_mpv.Number("sub-scale") - PictureInPicture.SubtitleScale(_settings.SubtitleSize, pip.VideoHeight)) < .01,
+            $"picture in picture: the next title plays in it, its subtitles sized for it (engine {(_engineRefusal is null ? "kept" : "new: " + _engineRefusal)})");
         engine = _mpv;
 
         // Back to Mira: the whole player, the same engine, mpv's own subtitle size.
