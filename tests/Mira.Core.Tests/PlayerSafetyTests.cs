@@ -163,7 +163,7 @@ internal static class PlayerSafetyTests
         });
     }
 
-    private static string? Ffmpeg()
+    internal static string? Ffmpeg()
     {
         foreach (var folder in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
             if (File.Exists(Path.Combine(folder, "ffmpeg"))) return Path.Combine(folder, "ffmpeg");
@@ -171,7 +171,7 @@ internal static class PlayerSafetyTests
     }
 
     /// <summary>The films of <see cref="PlayerSafety.TracksAsync"/>, as tools/player-check.ps1 and mac.yml make them.</summary>
-    private static void MakeTrackMedia(string ffmpeg, string folder)
+    internal static void MakeTrackMedia(string ffmpeg, string folder)
     {
         var srt = Path.Combine(folder, "lines.srt");
         File.WriteAllText(srt, "1\n00:00:00,000 --> 00:00:02,500\nA line\n");
@@ -201,7 +201,7 @@ internal static class PlayerSafetyTests
     }
 
     /// <summary>mpv without a window or sound, from the system's libmpv (Linux CI), with Mira's own options.</summary>
-    private sealed class HeadlessMpv : MpvClient
+    internal sealed class HeadlessMpv : MpvClient
     {
         public HeadlessMpv(string library, PlayerSettings? settings = null) : base(library, NativeLibrary.Load(library), unload: true)
         {
