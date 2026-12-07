@@ -23,10 +23,15 @@ public partial class MainWindow
     /// <summary>« Décalage de l’audio » of the player's ⋮ (Bluetooth headphones): kept for the next playbacks until Mira closes.</summary>
     private double _audioDelay;
     private static int PictureRank(string level) => PictureQuality.Choices.ToList().FindIndex(x => x.Key == PictureQuality.Known(level));
-    private string PictureForPlayback()
+    /// <summary>The level a playback starting now gets: the one chosen, or the lighter one this PC was put on.</summary>
+    private string PictureLevel()
     {
         var chosen = PictureQuality.Known(_settings.Picture);
-        _picture = _pictureCap is { } cap && PictureRank(cap) < PictureRank(chosen) ? cap : chosen;
+        return _pictureCap is { } cap && PictureRank(cap) < PictureRank(chosen) ? cap : chosen;
+    }
+    private string PictureForPlayback()
+    {
+        _picture = PictureLevel();
         _pictureWatch.Reset(DateTimeOffset.UtcNow); _pictureClock.Reset(DateTimeOffset.UtcNow); _pictureSize = default; _pictureUnsteady = true;
         return _picture;
     }

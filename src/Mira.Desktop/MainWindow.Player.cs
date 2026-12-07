@@ -47,7 +47,7 @@ public partial class MainWindow
     /// next episode or part, looked for after the end of one. Closed since, nothing opens.</param>
     private async Task PlayAsync(MediaItem item, bool keepMini = false, bool completePrevious = false, bool fromStart = false, long? groupStart = null, bool chosen = false, bool trailerDone = false, int? since = null)
     {
-        ClosePreview(); var asked = item; Task? darkening = null; CancellationTokenSource? opening = null;
+        ClosePreview(); var asked = item; Task? darkening = null; CancellationTokenSource? opening = null; MpvEngine? keep = null;
         // The countdown or the end of the previous episode: started by itself (« Tu regardes toujours ? »).
         var byItself = _nextByItself; _nextByItself = false;
         if (_playBusy) return; _playBusy = true;
@@ -139,7 +139,9 @@ public partial class MainWindow
             }
             // From here the player comes up whatever happens: Échap waits for it.
             _playOpeningCommitted = true;
-            await StopPlaybackAsync(completePrevious, nextFollows: true);
+            // The engine playing, kept for this title when it is the one a new engine would be (smoothness lot 7).
+            keep = EngineToKeep(item, engine, groupStart, keepMini);
+            await StopPlaybackAsync(completePrevious, nextFollows: true, keep);
             if (darkening is not null) await darkening;
             _playingCopy = kept; UseStream(stream); _startTracks = memory;
             // After the previous playback stopped: it may have been this title, now further on or watched.
@@ -168,42 +170,31 @@ public partial class MainWindow
                 VideoContainer.Children.Add(_videoHost); _videoHandle = await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
             }
             ResetMarkers(); _skips.Film = film;
-            await _engineReleased; await engineLoaded;
-            _mpv = new MpvEngine(_videoHandle, _settings, picture: PictureForPlayback());
-            if (_audioDelay != 0) _mpv.Set("audio-delay", _audioDelay.ToString(CultureInfo.InvariantCulture));
-            if (_muted) _mpv.Set("mute", "yes");
-            SayAudioMissing();
+            var picture = PictureForPlayback();
+            // Now owned by _mpv, or released when mpv refused to set an option back.
+            var engineKept = keep is not null && KeepEngine(keep); keep = null;
+            if (!engineKept) { await _engineReleased; await engineLoaded; _mpv = new MpvEngine(_videoHandle, _settings, picture: picture); }
+            PrepareEngine(_mpv!, engineKept);
             // Kept to reopen the stream at its position after the PC slept (MainWindow.Power.cs) or a cut (MainWindow.PlayerStream.cs).
             // Someone starting a playback has the PC awake: no earlier sleep is left to handle.
             _playLocation = location; _playAuthorization = authorization; _fileOpen = false; _asleep = false; _lastTick = DateTime.UtcNow;
             PublishWindowsTrack(item);
-            _mpv.FileLoaded += FileLoaded;
             var generation = ++_playGeneration;
-            _mpv.PlaybackRestarted += () => { if (generation == _playGeneration) _started = true; _session.LastReport = DateTimeOffset.MinValue; _pictureUnsteady = true; GroupRestarted(); RevealVideo(); };
+            HookEngine(_mpv!, generation, engineKept);
             if (LiveLocation(item) is null) _ = LoadServerMarkersAsync(item, generation);
-            _mpv.Ended += eof =>
-            {
-                // The stream replaced by its reopening (after sleep, another quality or track): not an end.
-                if (_skipEnds > 0) { _skipEnds--; return; }
-                _fileOpen = false;
-                // The stream reopened after sleep could not load: an end, never that of the title.
-                PlaybackEnded(eof && _wake != WakeState.Reloading, generation, interrupted: _asleep || _wake == WakeState.Waiting);
-            };
-            _mpv.Error += message => { _session.Failure = message; };
-            _mpv.Message += message => Dispatcher.BeginInvoke(() => { if (generation == _playGeneration) HandlePlayerMessage(message); });
             _playing = true; UpdateHeroClock(); _session.LastReport = DateTimeOffset.Now; SetPlayerLoading(true); _fileOpen = true;
             // In a group: loaded paused, « ready » once there (GroupRestarted), played when Jellyfin says.
             _groupReadyPending = groupStart is not null; _groupStallSince = null; _groupStalled = false;
             if (groupStart is not null) { SetGroupAway(false); GroupReport("Buffering", _session.Position, false); }
             // Not in the mini-player, which shows over the page: there the picture simply arrives.
             if (!keepMini && Shade is not null) { _videoWaits = true; _videoHost.Conceal(true); }
-            // The audio last chosen in the series first: mpv opens the file in it instead of switching once it plays.
-            if (stream is not { Converted: true } && memory?.Audio is { } language) _mpv.Set("alang", TrackLanguages.Leading(language, _settings.AudioLanguage));
-            _mpv.Load(location, _session.Position, authorization, paused: groupStart is not null);
-            if (_demo && _testMedia is not null && _args.Contains("--loop-test-media")) _mpv.Set("loop-file", "inf");
+            // The title before is still open in the kept engine: its end comes first, never this title's.
+            if (engineKept) _skipEnds = 1;
+            var refused = !LoadTitle(location, authorization, paused: groupStart is not null, engineKept);
             SetMiniPlayer(keepMini, preserveFullscreen: true); _playerTimer.Start();
             // The sheet stays until the first picture rises from it; a slow start shows its spinner.
             if (darkening is not null) { darkening = null; _ = LiftForSpinnerAsync(generation); }
+            if (refused) await NewEngineForTitleAsync(generation);
         }
         // Given up with Échap while Jellyfin prepared the stream (GiveUpOpening): the page is back already.
         catch (OperationCanceledException) when (opening?.IsCancellationRequested == true) { }
@@ -221,6 +212,8 @@ public partial class MainWindow
         }
         finally
         {
+            // Kept for this title, which stopped before it went into it: let go, as any engine.
+            if (keep is not null) _engineReleased = ReleaseEngineAsync(keep, _releaseWhen);
             _playBusy = false; Mouse.OverrideCursor = null;
             if (opening is not null)
             {
@@ -462,9 +455,13 @@ public partial class MainWindow
     }
     /// <param name="nextFollows">Another title opens next in the player (smoothness lot 7): this one's last writes go on
     /// beside its opening (<see cref="Written"/>), and the library behind the player is drawn when it shows again.</param>
-    private async Task StopPlaybackAsync(bool completed = false, bool nextFollows = false)
+    /// <param name="keep">The engine kept for the next title (<see cref="EngineToKeep"/>): never released here.</param>
+    private async Task StopPlaybackAsync(bool completed = false, bool nextFollows = false, MpvEngine? keep = null)
     {
         var hadPlayback = _loaded; var live = LivePlaying;
+        // From the end of this title to the next one's first picture (NextTitleShown); leaving, no next title is timed.
+        if (nextFollows && hadPlayback && _nextTitleFrom == 0) { _nextTitleFrom = System.Diagnostics.Stopwatch.GetTimestamp(); FrameProbe.Begin("next title", 8000); }
+        else if (!nextFollows) _nextTitleFrom = 0;
         // Stopped before its first picture: no picture will lift the sheet.
         if (_videoWaits) { _videoWaits = false; _videoHost?.Conceal(false); _ = Shade?.LiftAsync(LiftMs); }
         ++_playGeneration; ClosePlayerPopups(); _playerTimer.Stop(); SeekBar.IsEnabled = false; SetPlayerLoading(false);
@@ -489,7 +486,15 @@ public partial class MainWindow
             if (!nextFollows) await _stopWrites;
         }
         // Whatever failed above, the engine is released: it would otherwise play on behind the library.
-        finally { _loaded = false; if (_mpv is { } engine) { _settings.Volume = engine.Level; _mpv = null; _engineReleased = ReleaseEngineAsync(engine, _releaseWhen); } }
+        finally
+        {
+            _loaded = false;
+            if (_mpv is { } engine)
+            {
+                _settings.Volume = engine.Level; _mpv = null;
+                if (!ReferenceEquals(engine, keep)) { _engineHooks = null; _engineReleased = ReleaseEngineAsync(engine, _releaseWhen); }
+            }
+        }
         if (live is not null) LiveClosed(live, completed);
         if (hadPlayback && !_closing) RenderAfterPlayback(nextFollows);
     }
@@ -533,6 +538,150 @@ public partial class MainWindow
     {
         await when;
         await Task.Run(() => { var released = System.Diagnostics.Stopwatch.StartNew(); engine.Dispose(); FrameProbe.Finished("mpv released", released.Elapsed.TotalMilliseconds); });
+    }
+    /// <summary>The handlers of the engine playing, taken off when the next title goes into it (<see cref="HookEngine"/>).</summary>
+    private (MpvEngine Engine, Action Off)? _engineHooks;
+    /// <summary>Why the last title asked for while another played got a new engine; null when it was kept (read by the checks).</summary>
+    private string? _engineRefusal;
+    /// <summary>
+    /// The engine playing, kept for the title asked for (smoothness lot 7, <see cref="EngineReuse"/>): its title shown and
+    /// settled, outside a group and « Watch now », the player staying where it is, the engine made as a new one would be
+    /// now. Null: a new engine, as for every title before 2026-12-07. Read before the title playing stops.
+    /// </summary>
+    private MpvEngine? EngineToKeep(MediaItem item, string library, long? groupStart, bool keepMini)
+    {
+        if (!_playing) return null;
+        var moment = new EngineReuse.Moment(
+            Playing: _loaded && _fileOpen && _mpv is not null,
+            Started: _started,
+            Settled: _wake == WakeState.None && !_asleep && !_recovering && !_recoveryLoad && !_morphing && !PlayerErrorShown && keepMini == _miniPlayer && _videoHost is not null,
+            KnowsFiles: _mpv?.KnowsFiles == true,
+            Group: InGroup || groupStart is not null || PlayingForGroup,
+            Live: LivePlaying is not null || LiveLocation(item) is not null,
+            Made: _mpv?.Made,
+            Wanted: MpvEngine.Signature(library, _videoHandle, PictureLevel(), _settings));
+        _engineRefusal = EngineReuse.Refusal(moment);
+        FrameProbe.Note(_engineRefusal is null ? "next title: engine kept" : "next title: a new engine, " + _engineRefusal);
+        return _engineRefusal is null ? _mpv : null;
+    }
+    /// <summary>
+    /// The engine kept ready for the next title: the last title's handlers off, what it left on mpv put back
+    /// (<see cref="MpvClient.ResetForNextTitle"/>), « Sortie audio » checked again. False: released, a new engine after all.
+    /// </summary>
+    private bool KeepEngine(MpvEngine engine)
+    {
+        var hooked = _engineHooks is { } hooks && ReferenceEquals(hooks.Engine, engine);
+        if (hooked) _engineHooks!.Value.Off();
+        _engineHooks = null;
+        if (hooked && engine.ResetForNextTitle())
+        {
+            engine.CheckAudio(_settings); _mpv = engine;
+            // The small window reads this title's subtitles at once; its size stays the engine's.
+            _pipTracksAt = 0;
+            FrameProbe.Mark("engine kept");
+            return true;
+        }
+        _engineRefusal = "the kept engine could not be made ready";
+        FrameProbe.Note("next title: " + _engineRefusal);
+        _engineReleased = ReleaseEngineAsync(engine, _releaseWhen);
+        return false;
+    }
+    /// <summary>
+    /// What an engine gets before each title: the audio delay kept since Mira started, the sound cut, an output gone said.
+    /// A kept engine gets them set again; a new one starts without them.
+    /// </summary>
+    private void PrepareEngine(MpvEngine mpv, bool kept)
+    {
+        if (_audioDelay != 0 || kept) mpv.Set("audio-delay", _audioDelay.ToString(CultureInfo.InvariantCulture));
+        if (_muted || kept) mpv.Set("mute", _muted ? "yes" : "no");
+        SayAudioMissing();
+    }
+    /// <summary>
+    /// The playback's handlers on <paramref name="mpv"/> for this title (<paramref name="generation"/>). In an engine kept
+    /// from the title before (<paramref name="kept"/>), what mpv still says of that one never acts on this one
+    /// (<see cref="MpvClient.OfLastLoad"/>): its end is counted in <see cref="_skipEnds"/>, as a stream opened again; its
+    /// late playback-restart or error is left out.
+    /// </summary>
+    private void HookEngine(MpvEngine mpv, int generation, bool kept)
+    {
+        void Loaded() { if (!kept || mpv.OfLastLoad) FileLoaded(); }
+        void Restarted()
+        {
+            if (kept && !mpv.OfLastLoad) return;
+            if (generation == _playGeneration && !_started) NextTitleShown(kept);
+            if (generation == _playGeneration) _started = true; _session.LastReport = DateTimeOffset.MinValue; _pictureUnsteady = true; GroupRestarted(); RevealVideo();
+        }
+        void Ended(bool eof)
+        {
+            // The stream replaced by its reopening (after sleep, another quality or track), or the title before in a kept engine: not an end.
+            if (_skipEnds > 0) { _skipEnds--; return; }
+            if (kept && !mpv.OfLastLoad) return;
+            // Kept for this title, which it could not open: a new engine tries it, as every title opened before (once).
+            if (kept && !eof && !_started && _session.Failure is not null && ReferenceEquals(mpv, _mpv)) { Dispatcher.BeginInvoke(() => _ = NewEngineForTitleAsync(generation)); return; }
+            _fileOpen = false;
+            // The stream reopened after sleep could not load: an end, never that of the title.
+            PlaybackEnded(eof && _wake != WakeState.Reloading, generation, interrupted: _asleep || _wake == WakeState.Waiting);
+        }
+        void Failed(string message) { if (!kept || mpv.OfLastLoad) _session.Failure = message; }
+        void Said(string message) => Dispatcher.BeginInvoke(() => { if (generation == _playGeneration) HandlePlayerMessage(message); });
+        mpv.FileLoaded += Loaded; mpv.PlaybackRestarted += Restarted; mpv.Ended += Ended; mpv.Error += Failed; mpv.Message += Said;
+        _engineHooks = (mpv, () => { mpv.FileLoaded -= Loaded; mpv.PlaybackRestarted -= Restarted; mpv.Ended -= Ended; mpv.Error -= Failed; mpv.Message -= Said; });
+    }
+    /// <summary>The title's file into the engine, at the session's position.</summary>
+    /// <returns>False when mpv refused it in an engine kept for it: a new engine opens it (<see cref="NewEngineForTitleAsync"/>).</returns>
+    private bool LoadTitle(string location, string? authorization, bool paused, bool kept)
+    {
+        if (_mpv is not { } mpv) return true;
+        // The audio last chosen in the series first: mpv opens the file in it instead of switching once it plays.
+        if (_stream is not { Converted: true } && _startTracks?.Audio is { } language) mpv.Set("alang", TrackLanguages.Leading(language, _settings.AudioLanguage));
+        try { mpv.Load(location, _session.Position, authorization, paused); }
+        catch (IOException ex) when (kept) { FrameProbe.Note("next title: the kept engine refused it, " + ex.Message); return false; }
+        if (_demo && _testMedia is not null && _args.Contains("--loop-test-media")) mpv.Set("loop-file", "inf");
+        return true;
+    }
+    /// <summary>
+    /// The engine kept for this title could not open it (mpv refused the file, or ended it in error before its first
+    /// picture): a new engine opens it at the same place, the way every title opened before 2026-12-07. Its own failure is
+    /// the title's, said as before.
+    /// </summary>
+    private async Task NewEngineForTitleAsync(int generation)
+    {
+        if (generation != _playGeneration || !_playing || _mpv is not { } failed || _session.Item is not { } item || _playLocation is not { } location) return;
+        _engineRefusal = "the kept engine could not open it";
+        FrameProbe.Note("next title: " + _engineRefusal + ", a new engine");
+        if (_engineHooks is { } hooks && ReferenceEquals(hooks.Engine, failed)) hooks.Off();
+        _engineHooks = null; _settings.Volume = failed.Level; _mpv = null;
+        _engineReleased = ReleaseEngineAsync(failed, _releaseWhen);
+        var mini = _miniPlayer;
+        try
+        {
+            await _engineReleased;
+            if (generation != _playGeneration || !_playing || _mpv is not null) return;
+            _mpv = new MpvEngine(_videoHandle, _settings, picture: _picture);
+            PrepareEngine(_mpv, kept: false);
+            _session.Failure = null; _skipEnds = 0; _loaded = false; _started = false;
+            HookEngine(_mpv, generation, kept: false);
+            _fileOpen = true;
+            LoadTitle(location, _playAuthorization, paused: false, kept: false);
+        }
+        catch (Exception ex) when (IsExpected(ex) || ex is EntryPointNotFoundException or DllNotFoundException or BadImageFormatException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            await StopPlaybackAsync();
+            PlaybackFailed(L("La lecture n’a pas pu démarrer. ", "Playback couldn’t start. ") + (ex is IOException && FromMira(ex) ? ex.Message : Friendly(ex)), item, mini, RetryText, () => PlayAsync(item, mini));
+        }
+    }
+    /// <summary>
+    /// When the title before stopped for the next one (Stopwatch), until the next one's first picture: the black between two
+    /// titles, said by the checks (<see cref="_nextTitleShown"/>) and in the frame probe's log (MIRA_FRAME_PROBE).
+    /// </summary>
+    private long _nextTitleFrom;
+    private (double Ms, bool Kept)? _nextTitleShown;
+    private void NextTitleShown(bool kept)
+    {
+        if (_nextTitleFrom == 0) return;
+        _nextTitleShown = (System.Diagnostics.Stopwatch.GetElapsedTime(_nextTitleFrom).TotalMilliseconds, kept); _nextTitleFrom = 0;
+        FrameProbe.Mark(kept ? "playback-restart (engine kept)" : "playback-restart (new engine)");
+        FrameProbe.Note(string.Create(CultureInfo.InvariantCulture, $"next title shown {_nextTitleShown.Value.Ms:0} ms after the one before stopped, engine {(kept ? "kept" : "new")}"));
     }
     private async Task<MediaItem?> GetNextAsync(MediaItem current, bool quiet = false) => (await EpisodeContextAsync(current, quiet)).Next;
     /// <summary>
