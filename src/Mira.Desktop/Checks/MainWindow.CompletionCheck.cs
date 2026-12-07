@@ -24,7 +24,7 @@ public partial class MainWindow
         var originalAuto = _settings.AutoNext; _settings.AutoNext = false;
         var partial = Episode("qa-partial"); await At(partial, 3);
         _skips.Segments = []; _skips.Active = null; _skips.ToNext = false; _skips.Next = Episode("qa-after-partial");
-        // The sound cut with M stays cut on the next episode, which plays in a new mpv (the Dell, 2026-11-15).
+        // The sound cut with M stays cut on the next episode, in a new mpv (the Dell, 2026-11-15) or the one kept (lot 7).
         var volume = VolumeSlider.Value; if (volume <= 0) VolumeSlider.Value = 20;
         Mute_Click(this, new());
         Next_Click(this, new()); await Until(() => _session.Item?.Id == "qa-after-partial" && _loaded);
