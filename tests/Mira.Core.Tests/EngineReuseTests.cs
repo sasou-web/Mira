@@ -112,5 +112,81 @@ internal static class EngineReuseTests
             Assert(seen.Count(e => e == "loaded True") == 1 && seen.Count(e => e == "restart True") == 1 && mpv.Get("path") == second,
                 "only the last load's events count: " + string.Join(", ", seen));
         });
+
+        await Test("Lecteur : pendant qu’mpv ouvre un fichier, Mira le lit et le règle sans attendre son cœur (MpvClient.Opening, ReadAsync, SetAsync)", async () =>
+        {
+            var folder = Path.Combine(run.Root, "opening"); Directory.CreateDirectory(folder);
+            PlayerSafetyTests.MakeTrackMedia(ffmpeg, folder);
+            var settings = new PlayerSettings();
+            var mpv = new PlayerSafetyTests.HeadlessMpv(library, settings);
+            try
+            {
+                // Made with the settings' volume (PlayerOptions): the same volume is not set again when the file loads.
+                var seen = new List<string>();
+                Task<string?[]>? read = null; Task<bool>? set = null; Task<string?>? back = null;
+                mpv.FileLoaded += () =>
+                {
+                    seen.Add($"loaded opening {mpv.Opening} calls {mpv.CalledWhileOpening.Count}");
+                    // What Windows' FileLoaded asks for, and a set read back after it (mpv's queue keeps their order).
+                    read = mpv.ReadAsync("duration", "pause", "time-pos", "no-such-property");
+                    set = mpv.SetAsync("sub-delay", "0.25"); back = mpv.GetAsync("sub-delay");
+                };
+                mpv.PlaybackRestarted += () => seen.Add($"restart {mpv.OfLastLoad} opening {mpv.Opening}");
+                mpv.Ended += eof => seen.Add($"ended {mpv.OfLastLoad} opening {mpv.Opening}");
+                mpv.Error += _ => seen.Add("error " + mpv.OfLastLoad);
+                async Task Until(Func<bool> ready, string what)
+                {
+                    var timer = Stopwatch.StartNew();
+                    while (!ready() && timer.Elapsed < TimeSpan.FromSeconds(20)) { mpv.Poll(); await Task.Delay(20); }
+                    Assert(ready(), what + ": " + string.Join(", ", seen));
+                }
+                Assert(!mpv.Opening && mpv.Opened.IsCompleted && mpv.Loads == 0, "nothing loaded: nothing opening");
+                var (first, second) = (Path.Combine(folder, "bilingual.mkv"), Path.Combine(folder, "english.mkv"));
+                mpv.Load(first, 1);
+                Assert(mpv.Opening && !mpv.Opened.IsCompleted && mpv.Loads == 1 && mpv.CalledWhileOpening.Count == 0, "loaded: opening, the load's own calls not counted");
+                await Until(() => seen.Any(e => e.StartsWith("restart True", StringComparison.Ordinal)), "the first picture");
+                Assert(seen[0] == "loaded opening True calls 0", "the file loaded while still opening, without a call into mpv (the volume unchanged): " + seen[0]);
+                Assert(seen.Contains("restart True opening False") && !mpv.Opening && mpv.Opened.IsCompleted, "its first picture ends the opening, before the handlers: " + string.Join(", ", seen));
+                await Until(() => read!.IsCompleted && set!.IsCompleted && back!.IsCompleted, "the answers");
+                var answers = await read!;
+                Assert(double.TryParse(answers[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var duration) && Math.Abs(duration - 3) < .2, "the duration read: " + answers[0]);
+                Assert(answers[1] == "no" && answers[3] is null, $"pause, and a property mpv has not: {string.Join(" | ", answers)}");
+                Assert(await set! && Math.Abs(double.Parse(await back! ?? "nan", System.Globalization.CultureInfo.InvariantCulture) - .25) < .001 && Math.Abs(mpv.Number("sub-delay") - .25) < .001,
+                    $"set without waiting, read back after it in mpv's order: {back!.Result}");
+                Assert(mpv.CalledWhileOpening.Count == 0, "nothing waited for mpv's core: " + string.Join(", ", mpv.CalledWhileOpening));
+
+                // The next file in this engine: the one before ends while the next opens, and a synchronous call then is noted.
+                seen.Clear();
+                mpv.Load(second, 0);
+                mpv.Get("path");
+                Assert(mpv.Opening && mpv.Loads == 2 && mpv.CalledWhileOpening.SequenceEqual(["get path"]), "a call while it opens, named: " + string.Join(", ", mpv.CalledWhileOpening));
+                await Until(() => seen.Any(e => e.StartsWith("restart True", StringComparison.Ordinal)), "the second file's first picture");
+                Assert(seen.Contains("ended False opening True"), "the file before ends, the next one still opening: " + string.Join(", ", seen));
+
+                // A file that cannot open: its end ends the opening; an awaited answer is never left hanging.
+                seen.Clear();
+                mpv.Load(Path.Combine(folder, "missing.mkv"), 0);
+                var opened = mpv.Opened;
+                await Until(() => seen.Any(e => e.StartsWith("ended True", StringComparison.Ordinal)), "the missing file's end");
+                Assert(!mpv.Opening && opened.IsCompleted, "a file that ended in error no longer opens: " + string.Join(", ", seen));
+
+                // Let go while it opens: what was asked answers empty, the opening ends, nothing more is asked.
+                mpv.Load(first, 0);
+                var pending = mpv.ReadAsync("duration"); var pendingSet = mpv.SetAsync("sub-delay", "0");
+                var waiting = mpv.Opened;
+                var destroy = mpv.Release();
+                try
+                {
+                    Assert(!mpv.Opening, "released: no longer opening");
+                    // Their continuations run on the thread pool (RunContinuationsAsynchronously): awaited, never left hanging.
+                    var limit = TimeSpan.FromSeconds(5);
+                    await waiting.WaitAsync(limit);
+                    Assert((await pending.WaitAsync(limit))[0] is null && !await pendingSet.WaitAsync(limit), "the answers awaited are empty");
+                    Assert(await mpv.GetAsync("pause") is null && !await mpv.SetAsync("pause", "yes"), "nothing asked of a released mpv");
+                }
+                finally { destroy(); }
+            }
+            finally { mpv.Dispose(); }
+        });
     }
 }
