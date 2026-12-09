@@ -305,6 +305,12 @@ public sealed record MediaStream
     /// <summary>An audio track's channels (2, 6…).</summary>
     public int? Channels { get; init; }
     public string? Title { get; init; }
+    /// <summary>
+    /// The name mpv gets for a subtitle Mira adds: an external file's own title only (« Signs »), never Jellyfin's
+    /// « 0 - French - SUBRIP - External », where « 0 » came from « .fre.0.srt » (Dell, 2026-12-09): the menu then names it
+    /// by its language, « external file » beside it, as the file's own tracks.
+    /// </summary>
+    [JsonIgnore] public string AddedTitle => !IsExternal ? DisplayTitle ?? "" : Title?.Trim() is { Length: > 0 } title && !title.All(char.IsAsciiDigit) ? title : "";
     public bool IsForced { get; init; }
     /// <summary>The file marks the track as its default one.</summary>
     public bool IsDefault { get; init; }

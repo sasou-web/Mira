@@ -37,7 +37,8 @@ public partial class MainWindow
 
         // Step 1: where, and an administrator there.
         var body = new StackPanel();
-        body.Children.Add(new TextBlock { Text = L("TROUVÉS SUR TON RÉSEAU", "FOUND ON YOUR NETWORK"), Style = (Style)FindResource("ServerCaption"), Margin = new Thickness(0, 0, 0, 10) });
+        // Nothing found: no heading over « Another address » alone (Dell, 2026-12-09).
+        if (found.Count > 0) body.Children.Add(new TextBlock { Text = L("TROUVÉS SUR TON RÉSEAU", "FOUND ON YOUR NETWORK"), Style = (Style)FindResource("ServerCaption"), Margin = new Thickness(0, 0, 0, 10) });
         var choices = new List<(RadioButton Choice, string? Address)>();
         foreach (var server in found.Take(4))
         {

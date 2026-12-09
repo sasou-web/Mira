@@ -280,7 +280,7 @@ public partial class MainWindow
                 {
                     var url = _client.ServerUri(path).AbsoluteUri;
                     if (track.IsForced) _forcedFiles.Add(url);
-                    fetched.Add(mpv.CommandAsync("sub-add", url, "auto", track.DisplayTitle ?? "", track.Language ?? ""));
+                    fetched.Add(mpv.CommandAsync("sub-add", url, "auto", track.AddedTitle, track.Language ?? ""));
                 }
         }
         // The subtitle files kept beside a copy, the same way (one that cannot be read is simply not added).

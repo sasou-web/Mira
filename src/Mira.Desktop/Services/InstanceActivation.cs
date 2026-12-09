@@ -43,10 +43,11 @@ internal sealed class InstanceActivation : IDisposable
         try
         {
             using var pipe = new NamedPipeClientStream(".", "Mira-" + key, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-            pipe.Connect(1500);
+            // Mira waiting by the clock can take a moment to answer (Dell, 2026-12-09: shown, yet « already open » said).
+            pipe.Connect(3000);
             using var reader = new StreamReader(pipe, leaveOpen: true);
             using var writer = new StreamWriter(pipe, leaveOpen: true) { AutoFlush = true };
-            using var timeout = new CancellationTokenSource(1500);
+            using var timeout = new CancellationTokenSource(3000);
             if (!uint.TryParse(reader.ReadLineAsync(timeout.Token).AsTask().GetAwaiter().GetResult(), out var process)) return ActivationAnswer.None;
             AllowSetForegroundWindow(process);
             // Mira 0.7.8 and older ignore a line with a link: their window stays where it is, nothing else happens.

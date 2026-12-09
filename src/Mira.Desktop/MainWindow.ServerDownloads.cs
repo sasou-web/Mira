@@ -56,6 +56,13 @@ public partial class MainWindow
         // The lists that pass under the search field fade there rather than end cut short.
         foreach (var scroll in new[] { ServerRestScroll, ServerResultsScroll, ServerQueueScroll }) ScrollFade.Top(scroll);
         ServerDownloadsPanel.PreviewKeyDown += ServerDownloads_PreviewKeyDown;
+        // TorLink's own columns under the server's page: drawn over, yet the Narrator and UI Automation still read them (« To
+        // Jellyfin »'s rows taken for the queue's on the Dell, 2026-12-09). Hidden while the server's page covers them.
+        ServerDownloadsPanel.IsVisibleChanged += (_, _) =>
+        {
+            foreach (var under in ((Panel)ServerDownloadsPanel.Parent).Children.OfType<UIElement>().Where(x => x != ServerDownloadsPanel))
+                if (under.Visibility != Visibility.Collapsed) under.Visibility = ServerDownloadsPanel.IsVisible ? Visibility.Hidden : Visibility.Visible;
+        };
     }
 
     /// <summary>Jellyfin runs on another PC than this one (an account, not the demo): TorLink is not offered here.</summary>

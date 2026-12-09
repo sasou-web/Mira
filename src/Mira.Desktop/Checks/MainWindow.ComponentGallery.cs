@@ -81,7 +81,8 @@ public partial class MainWindow
             }
         };
         var page = new Border { Background = Palette.Get("Bg"), Width = 1440, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = content };
-        var gallery = new ScrollViewer { Content = page, Background = Palette.Get("Bg"), VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        // Wider than a 1080p-100 window (1297): the scroller lets it be, else its layout cut the picture at 1297 (Dell, 2026-12-09: 142 px left empty).
+        var gallery = new ScrollViewer { Content = page, Background = Palette.Get("Bg"), VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden };
         Grid.SetRowSpan(gallery, 2); Panel.SetZIndex(gallery, 10_000);
         var root = (Panel)Content; root.Children.Add(gallery);
         var faults = new List<string>();

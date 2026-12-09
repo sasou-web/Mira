@@ -556,9 +556,11 @@ public partial class MainWindow
         }
         else
         {
-            var episode = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            // A far date (« airs Thursday, June 24, 2027 ») cut short, never against the next column; whole in its tooltip.
+            var episode = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
             var number = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") };
             var airs = new TextBlock { FontSize = 12, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Tag = "keep" };
+            airs.SetBinding(ToolTipProperty, new System.Windows.Data.Binding(nameof(TextBlock.Text)) { RelativeSource = System.Windows.Data.RelativeSource.Self });
             episode.Children.Add(number); episode.Children.Add(airs);
             Grid.SetColumn(episode, 2); grid.Children.Add(episode);
             var search = new TextBlock { FontSize = 13, Foreground = Palette.Get("TextBody"), VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
