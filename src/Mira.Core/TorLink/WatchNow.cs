@@ -156,6 +156,12 @@ public sealed record LiveAgentWork(List<LiveWork> Starts, List<LiveControl> Cont
 
 public static class WatchNow
 {
+    /// <summary>
+    /// A result's title without the year it ends with when that is the year shown under it: « Night of the Living Dead
+    /// (1968) » then « 1968 » on the curtain and in the player (Dell, 2026-12-09).
+    /// </summary>
+    public static string TitleOf(string title, int? year) =>
+        year is { } y && title.TrimEnd() is var t && t.EndsWith($"({y})", StringComparison.Ordinal) && t[..^6].TrimEnd() is { Length: > 0 } bare ? bare : title;
     /// <summary>Fewer people sharing than this: not tried for « Watch now » (a site that never says, SubsPlease, aside).</summary>
     public const int MinSeeders = 5;
     /// <summary>At most this many releases tried in turn.</summary>

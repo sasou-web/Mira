@@ -138,7 +138,7 @@ public sealed partial class PlayerPage
         if (_mpv is not { } mpv) return false;
         mpv.SetAuthorization(client.AuthorizationHeader);
         // A request to Jellyfin: the window does not wait for it (MpvClient.CommandAsync).
-        if (!await mpv.CommandAsync("sub-add", client.SubtitleUri(itemId, sourceId, subtitle).AbsoluteUri, "select", subtitle.DisplayTitle ?? "", subtitle.Language ?? "")) return false;
+        if (!await mpv.CommandAsync("sub-add", client.SubtitleUri(itemId, sourceId, subtitle).AbsoluteUri, "select", subtitle.AddedTitle, subtitle.Language ?? "")) return false;
         if (generation != _generation || _mpv is null) return false;
         RememberTracks();
         return true;

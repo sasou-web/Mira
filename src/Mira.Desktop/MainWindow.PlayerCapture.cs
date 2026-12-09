@@ -32,7 +32,7 @@ public partial class MainWindow
             // mpv writes it on its own thread: a 4K PNG takes a moment, the window keeps answering.
             if (!await _mpv.CommandAsync(PictureCapture.Command(path)) || !File.Exists(path)) { SetError(PictureCapture.Failed); return; }
             var copied = CopyPicture(path);
-            SetNotice(copied ? PictureCapture.Captured : PictureCapture.SavedOnly, PictureCapture.Show, () => ShowInExplorer(path), tone: NoticeTone.Done);
+            SetNotice(copied ? PictureCapture.Captured : PictureCapture.SavedOnly, PictureCapture.Show, () => ShowInExplorer(path), sticky: false, tone: NoticeTone.Done);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetError(PictureCapture.Failed); }
         finally { _capturing = false; }

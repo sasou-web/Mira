@@ -97,7 +97,7 @@ public partial class App : Application
             _instance.Dispose(); _instance = null;
             if (released) continue;
             MessageBox.Show(answer == ActivationAnswer.Closing ? L("Mira est encore en train de se fermer. Relance-le dans un instant.", "Mira is still closing. Open it again in a moment.")
-                : L("Mira est déjà ouvert. Retrouve sa fenêtre dans la barre des tâches.", "Mira is already open. Find its window in the taskbar."), "Mira");
+                : L("Mira est déjà ouvert. Retrouve-le dans la barre des tâches ou près de l’horloge.", "Mira is already open. Find it in the taskbar or by the clock."), "Mira");
             Shutdown(); return;
         }
         // Listening from now on: a launch while this one starts is answered « starting » instead of « déjà ouvert ».

@@ -76,6 +76,9 @@ internal static class WatchNowTests
             var pack = ReleaseRanking.Group(hits).Single(g => g.Pack);
             Assert(WatchNow.Candidates(pack).Count == 0, "A pack only for a chosen episode");
             Assert(WatchNow.Candidates(pack, episode: 4).Count == 1, "The pack for E4");
+            // The year once: under the title, not also in it (Dell, 2026-12-09).
+            Assert(WatchNow.TitleOf("Night of the Living Dead (1968)", 1968) == "Night of the Living Dead" && WatchNow.TitleOf("Night of the Living Dead (1968)", 1990) == "Night of the Living Dead (1968)"
+                && WatchNow.TitleOf("1917", 2019) == "1917" && WatchNow.TitleOf("(2019)", 2019) == "(2019)" && WatchNow.TitleOf("Arcane", null) == "Arcane", "TitleOf");
             return Task.CompletedTask;
         });
 

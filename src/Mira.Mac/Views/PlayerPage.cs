@@ -696,7 +696,7 @@ public sealed partial class PlayerPage : UserControl
                     // Sent without waiting: a request to Jellyfin, which mpv answers once the file is open (MpvClient.CommandAsync).
                     var url = session.Client.ServerUri(path).AbsoluteUri;
                     if (track.IsForced) _forcedFiles.Add(url);
-                    fetched.Add(mpv.CommandAsync("sub-add", url, "auto", track.DisplayTitle ?? "", track.Language ?? ""));
+                    fetched.Add(mpv.CommandAsync("sub-add", url, "auto", track.AddedTitle, track.Language ?? ""));
                 }
             if (!reopened && _converted is null && _startTracks is { } memory && SeriesTracks.Choose(mpv.Get("track-list"), memory).Audio is { } audio && audio != mpv.Get("aid")) mpv.Set("aid", audio);
         }

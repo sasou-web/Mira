@@ -293,7 +293,7 @@ public partial class MainWindow
     {
         if (_mpv is not { } mpv) return;
         var generation = _playGeneration; bool added;
-        try { added = await mpv.CommandAsync("sub-add", url, "select", track.DisplayTitle ?? "", track.Language ?? ""); }
+        try { added = await mpv.CommandAsync("sub-add", url, "select", track.AddedTitle, track.Language ?? ""); }
         finally { _textFetching.Remove((converted, chosen)); }
         if (!added || generation != _playGeneration || !ReferenceEquals(converted, _converted) || _mpv is null) return;
         if (_mpv.Get("sid") is { } sid && !ConvertedTracks.Off(sid)) converted.Added(chosen, sid);

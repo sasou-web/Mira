@@ -213,7 +213,7 @@ public partial class MainWindow
         if (OwnClient is not { } client) return;
         if (_live is { } running && !running.Lifetime.IsCancellationRequested) { ShowCurtain(running); return; }
         var release = group.Release;
-        var target = new WatchNowTarget(group.Title, release.Year, release.Episode is not null, release.Season, release.Episode, Anime: group.Category == "anime");
+        var target = new WatchNowTarget(WatchNow.TitleOf(group.Title, release.Year), release.Year, release.Episode is not null, release.Season, release.Episode, Anime: group.Category == "anime");
         var live = _live = new LiveWatch(target, client) { Found = new(searchId, WatchNow.Candidates(group)) };
         ShowCurtain(live);
         if (live.Found.Releases.Count == 0) { live.Failure = WatchNow.NothingFound; RenderCurtain(live); return; }
