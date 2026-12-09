@@ -1,4 +1,5 @@
 {
+  "0.9.28": { "news": ["See all on Home", "Your sort, kept", "The Mac catches up"] },
   "0.9.27": { "news": ["Straight to your Home", "The next episode, almost twice as fast", "Smoother on Windows, Mac and iPhone"] },
   "0.9.23": { "film": "nimona", "shot": "windows-player", "news": ["Sync automatically waits for Jellyfin", "Faster near a video’s start"] },
   "0.9.22": { "film": "arcane", "shot": "windows-film", "news": ["Sync automatically finds ffmpeg", "Automatic subtitles aligned again"] },

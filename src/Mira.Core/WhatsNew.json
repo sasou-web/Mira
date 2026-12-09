@@ -1,5 +1,28 @@
 [
   {
+    "version": "0.9.28", "date": "2026-12-10",
+    "summary": "Tout voir sur l’Accueil, tri gardé, et un Mac qui rattrape Windows dans la bibliothèque.",
+    "en": { "summary": "See all on Home, your sort kept, and a Mac that catches up with Windows in the library." },
+    "changes": [
+      { "category": "Accueil", "text": "« Tout voir » sur les rangées qui ne montrent pas tout.", "en": { "category": "Home", "text": "“See all” on rows that don’t show everything." } },
+      { "category": "Bibliothèque", "text": "Chaque page s’ouvre sur le dernier tri que tu y as choisi.", "en": { "category": "Library", "text": "Each page opens on the sort you last chose there." } },
+      { "category": "Fiche", "text": "Une série dit si elle est terminée ; un film vu, quel jour.", "en": { "category": "Title page", "text": "A show says if it ended; a watched film, on which day." } },
+      { "category": "Collections", "text": "« En premier » et « En dernier » pour changer l’ordre de visionnage (Windows, Mac).", "en": { "category": "Collections", "text": "“Move to top” and “Move to bottom” to change the watch order (Windows, Mac)." } },
+      { "category": "Sous-titres", "text": "« Synchroniser automatiquement » réussit sur bien plus de titres et dit le bon décalage.", "en": { "category": "Subtitles", "text": "“Sync automatically” works on far more titles and says the right shift." } },
+      { "category": "Mac", "text": "Réessayer dans les grilles, fiches plus rapides, « Ajoutés récemment » au défilement.", "en": { "category": "Mac", "text": "Try again in grids, faster title pages, “Recently added” as you scroll." } },
+      { "category": "Lecteur", "text": "Les touches répondent encore après l’épisode suivant (Windows).", "en": { "category": "Player", "text": "Keys still answer after the next episode (Windows)." } },
+      { "category": "Mises à jour", "text": "Sur le PC de Jellyfin, une mise à jour n’attend plus indéfiniment près de l’horloge.", "en": { "category": "Updates", "text": "On Jellyfin’s PC, an update no longer waits forever by the clock." } },
+      { "category": "Correctifs", "text": "« Hors connexion » part dès que Jellyfin répond ; aide clavier sans mots coupés.", "en": { "category": "Fixes", "text": "“Offline” goes as soon as Jellyfin answers; keyboard help without cut words." } }
+    ],
+    "items": [
+      { "icon": "home", "title": "Tout voir sur l’Accueil", "text": "Tes favoris et les nouveautés d’une bibliothèque proposent « Tout voir » quand la rangée ne montre pas tout, et « Collections » mène à toutes tes collections.", "en": { "title": "See all on Home", "text": "Your favorites and a library’s new titles offer “See all” when the row doesn’t show everything, and “Collections” leads to every collection." } },
+      { "icon": "sliders", "title": "Ton tri, gardé", "text": "Films, Séries et chaque bibliothèque s’ouvrent sur le tri que tu y as choisi la dernière fois, sur Windows, Mac et iPhone.", "en": { "title": "Your sort, kept", "text": "Movies, Shows and each library open on the sort you last chose there, on Windows, Mac and iPhone." } },
+      { "icon": "calendar", "title": "Terminée ou en cours", "text": "La fiche d’une série dit « 2013 – 2023 · Terminée » ou « Depuis 2019 · En cours », et un film vu dit le jour où tu l’as regardé.", "en": { "title": "Ended or continuing", "text": "A show’s page says “2013 – 2023 · Ended” or “Since 2019 · Continuing”, and a film you watched says the day you watched it." } },
+      { "icon": "subtitles", "title": "La synchro auto plus sûre", "text": "« Synchroniser automatiquement » trouve le bon décalage sur bien plus de titres, et dit de combien il a bougé à l’écran.", "en": { "title": "Surer automatic sync", "text": "“Sync automatically” finds the right shift on far more titles, and says how far it moved on screen." } },
+      { "icon": "laptop", "title": "Le Mac rattrape Windows", "text": "Une grille qui ne se charge plus propose « Réessayer », une fiche survolée s’ouvre aussitôt et « Ajoutés récemment » se remplit au défilement.", "en": { "title": "The Mac catches up", "text": "A grid that stops loading offers “Try again”, a hovered title opens at once, and “Recently added” fills as you scroll." } }
+    ]
+  },
+  {
     "version": "0.9.27", "date": "2026-12-07",
     "summary": "Plus fluide partout : sur Windows, Accueil d’emblée et épisode suivant presque deux fois plus vite.",
     "en": { "summary": "Smoother everywhere: on Windows, your Home at once and the next episode almost twice as fast." },
