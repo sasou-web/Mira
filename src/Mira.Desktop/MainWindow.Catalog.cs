@@ -82,13 +82,15 @@ public partial class MainWindow
     private async void PersonFilter_Click(object sender, RoutedEventArgs e)
     {
         if (_personSearch is not null) { await BackFromPersonAsync(); return; }
-        _catalog.Person = null; _catalog.Studio = null; _catalog.Saga = null; _personFrom = null; ShowPersonFilter(); await RefreshAsync();
+        _catalog.Person = null; _catalog.Studio = null; _catalog.Saga = null; _catalog.AllCollections = false; _personFrom = null; ShowPersonFilter(); await RefreshAsync();
     }
-    /// <summary>The chip of a person's titles, of a studio's or of a saga's: a click takes it off.</summary>
+    /// <summary>The chip of a person's titles, of a studio's, of a saga's or of every collection: a click takes it off.</summary>
     private void ShowPersonFilter()
     {
-        PersonFilter.Visibility = _catalog.Person is null && _catalog.Studio is null && _catalog.Saga is null ? Visibility.Collapsed : Visibility.Visible;
-        PersonFilterText.Text = _catalog.Person is { } person ? Catalog.PersonText(person.Name, person.Directed) : _catalog.Studio is { } studio ? studio.Name : _catalog.Saga is { } saga ? saga.Name : "";
+        PersonFilter.Visibility = _catalog.Person is null && _catalog.Studio is null && _catalog.Saga is null && !_catalog.AllCollections ? Visibility.Collapsed : Visibility.Visible;
+        PersonFilterText.Text = _catalog.Person is { } person ? Catalog.PersonText(person.Name, person.Directed) : _catalog.Studio is { } studio ? studio.Name : _catalog.Saga is { } saga ? saga.Name : _catalog.AllCollections ? L("Collections", "Collections") : "";
+        // « Random » draws a title, never a collection: not on the page of every collection.
+        RandomButton.Visibility = _catalog.AllCollections ? Visibility.Collapsed : Visibility.Visible;
     }
     private void InitializeFilters()
     {
@@ -259,7 +261,7 @@ public partial class MainWindow
     }
     private void ResetFilters()
     {
-        _filterBusy = true; SearchBox.Text = ""; _catalog.ParentId = null; _catalog.Favorites = false; _catalog.Person = null; _catalog.Studio = null; _catalog.Saga = null; _personFrom = null; _personSearch = null;
+        _filterBusy = true; SearchBox.Text = ""; _catalog.ParentId = null; _catalog.Favorites = false; _catalog.Person = null; _catalog.Studio = null; _catalog.Saga = null; _catalog.AllCollections = false; _personFrom = null; _personSearch = null; _seeAllFromHome = false;
         GenreFilter.SelectedIndex = YearFilter.SelectedIndex = WatchedFilter.SelectedIndex = SortFilter.SelectedIndex = LibraryFilter.SelectedIndex = 0;
         QualityFilter.SelectedIndex = RatingFilter.SelectedIndex = AudioFilter.SelectedIndex = SubtitleFilter.SelectedIndex = 0;
         _filterBusy = false; ShowFavoritesFilter(); ShowPersonFilter();

@@ -452,6 +452,8 @@ internal static class LibraryTests
                 var shown = HomeLayout.Show(row[0].GetString(), libraries, row[1].GetString()!, row[2].GetBoolean());
                 Assert(shown == row[3].GetString(), $"« {row[0]} » {row[1]} {row[2]}: {shown}");
             }
+            foreach (var row in fixture.RootElement.GetProperty("seeAll").EnumerateArray())
+                Assert(HomeLayout.SeeAll(row[0].GetString()!, row[1].GetInt32(), row[2].GetInt32()) == row[3].GetBoolean(), $"See all of {row[0]} with {row[1]} of {row[2]}");
             // Libraries not read yet (Jellyfin silent at the start): a row ticked keeps every « New in … » of the settings.
             const string saved = "continue,latest,favorites,library:L1,collections,-library:L2";
             var ticked = HomeLayout.KeepUnread(HomeLayout.Show(saved, [], "favorites", false), saved, []);

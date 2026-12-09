@@ -109,6 +109,7 @@ struct HomeView: View {
         .navigationDestination(for: ShelfRoute.self) { route in
             ShelfView(route: route).navigationTransition(.zoom(sourceID: route.source, in: zoom))
         }
+        .navigationDestination(for: SeeAllRoute.self) { route in SeeAllView(route: route) }
         .navigationDestination(item: $opened) { route in
             TitleView(route: route)
                 .navigationTransition(.zoom(sourceID: route.source, in: zoom))
@@ -255,6 +256,8 @@ struct HomeView: View {
     private struct ShownRow: Identifiable {
         let row: HomeLayout.Row
         let items: [Item]
+        /// « See all » beside its title: the row does not show everything (HomeLayout.seeAll).
+        let seeAll: SeeAllRoute?
         var id: String { row.id }
     }
 
@@ -271,7 +274,11 @@ struct HomeView: View {
                 case HomeLayout.collectionsKey: content.collections ?? []
                 default: row.library.flatMap { content.libraryRows[$0] } ?? []
                 }
-                return items.isEmpty ? nil : ShownRow(row: row, items: items)
+                guard !items.isEmpty else { return nil }
+                // A row asks one title more than it shows: there, its title opens them all.
+                let cut = row.key == HomeLayout.continueKey ? items : Array(items.prefix(HomeLayout.rowShown))
+                let all = HomeLayout.seeAll(row.key, received: items.count, shown: HomeLayout.rowShown) ? SeeAllRoute(key: row.key, title: row.title, library: row.library) : nil
+                return ShownRow(row: row, items: cut, seeAll: all)
             }
     }
 
@@ -298,7 +305,7 @@ struct HomeView: View {
                     .titleMenu(item, inContinueWatching: true) { opened = page }
                 }
             } else {
-                CardRow(title: row.title, items: shown.items) { item in
+                CardRow(title: row.title, items: shown.items, seeAll: shown.seeAll) { item in
                     if item.type == "BoxSet" {
                         // A collection made a favourite: its stacked card, opening its page.
                         NavigationLink(value: ShelfRoute(box: item, source: "\(row.key)-\(item.id)")) {
@@ -334,26 +341,35 @@ struct HomeView: View {
 }
 
 /// A row of cards that scrolls sideways, stopping on a card. `inset`: the page's margin; `link`: the page its title
-/// opens (a collection's, from a title's page).
+/// opens (a collection's, from a title's page); `seeAll`: every title of a row of Home, its title with a chevron as the
+/// section headers of iOS.
 struct CardRow<Card: View>: View {
     let title: String
     let items: [Item]
     var inset: CGFloat = 16
     var link: ShelfRoute? = nil
+    var seeAll: SeeAllRoute? = nil
     @ViewBuilder let card: (Item) -> Card
+
+    private var heading: some View {
+        HStack(spacing: 6) {
+            Text(verbatim: title).lineLimit(1)
+            Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundStyle(Palette.muted).accessibilityHidden(true)
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Group {
                 if let link {
-                    NavigationLink(value: link) {
-                        HStack(spacing: 6) {
-                            Text(verbatim: title).lineLimit(1)
-                            Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundStyle(Palette.muted).accessibilityHidden(true)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(Text("Opens the collection"))
+                    NavigationLink(value: link) { heading }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(Text("Opens the collection"))
+                } else if let seeAll {
+                    NavigationLink(value: seeAll) { heading }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(Text("See all"))
+                        .accessibilityIdentifier("home.seeAll.\(seeAll.key)")
                 } else {
                     Text(verbatim: title)
                 }

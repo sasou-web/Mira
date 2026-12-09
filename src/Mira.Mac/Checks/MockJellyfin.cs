@@ -68,6 +68,8 @@ public sealed class MockJellyfin : HttpMessageHandler
     /// time as Jellyfin does (startIndex, limit). None until the check says so.
     /// </summary>
     public int Fillers { get; set; }
+    /// <summary>Collections of Jellyfin (« Collection 01 »…), by name, a page at a time: Home's « Collections » row and its « See all ».</summary>
+    public int BoxSets { get; set; }
     /// <summary>With <see cref="Fillers"/>: a film just added, on top of « Ajoutés récemment ».</summary>
     public bool LatestAdded { get; set; }
     /// <summary>A grid's next page (startIndex past 0) answered « 502 » this many times: Jellyfin asleep, a tunnel cut for a moment.</summary>
@@ -309,6 +311,17 @@ public sealed class MockJellyfin : HttpMessageHandler
                 return Items(NewEpisodeAt is { } added ? [new { Id = "series-1-e4", Name = "Le retour", Type = "Episode", SeriesId = "series-1", SeriesName = "Petite série", ParentIndexNumber = 1, IndexNumber = 4, DateCreated = added, ImageTags = new Dictionary<string, string>(), UserData = new { Played = false } }] : []);
             if (query["ids"] == "series-1") return Items([new { Id = "series-1", Name = "Petite série", Type = "Series", UserData = new { IsFavorite = true, Played = false } }]);
             if (query["ids"] is { } ids) return Items(ids.Split(',').Select(x => (object)new { Id = x, Name = "Saison 1", Type = "Season", ImageTags = new Dictionary<string, string>() }));
+            if (query["includeItemTypes"] == "BoxSet" && BoxSets > 0)
+            {
+                var boxes = Enumerable.Range(1, BoxSets).Select(i => (object)new
+                {
+                    Id = $"box-{i}", Name = $"Collection {i:00}", Type = "BoxSet", ChildCount = 3, ImageTags = new Dictionary<string, string>(), BackdropImageTags = Array.Empty<string>(),
+                    UserData = new { PlaybackPositionTicks = 0L, Played = false, IsFavorite = false }
+                }).ToList();
+                var from = int.TryParse(query["startIndex"], out var skip) ? skip : 0;
+                var most = int.TryParse(query["limit"], out var take) ? take : boxes.Count;
+                return Json(new { Items = boxes.Skip(from).Take(most).ToList(), TotalRecordCount = boxes.Count });
+            }
             if (query["includeItemTypes"] is { } types) items = items.Where(x => types.Split(',').Contains(Type(x)));
             if (query["searchTerm"] is { } search) items = items.Where(x => Name(x).Contains(search, StringComparison.CurrentCultureIgnoreCase));
             if (query["isFavorite"] == "true") items = items.Where(x => Id(x) == "movie-2");

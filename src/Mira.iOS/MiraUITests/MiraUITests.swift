@@ -911,9 +911,19 @@ final class MiraUITests: XCTestCase {
         signIn(app, password: "mira")
         XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Home never showed Continue watching")
         dismissSavePassword(app)
-        // Home's Collections row, shown on the iPhone too (the stand-in's « Movie nights »).
-        XCTAssertTrue(app.staticTexts["Collections"].waitForExistence(timeout: 10), "Home has no Collections row")
+        // Home's Collections row, shown on the iPhone too (the stand-in's « Movie nights »), its title opening every
+        // collection (« See all », point 16), as on Windows and Mac.
+        let collections = app.buttons["home.seeAll.collections"]
+        XCTAssertTrue(collections.waitForExistence(timeout: 10), "Home has no Collections row, or its title opens nothing")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Movie nights'")).firstMatch.exists, "Home's Collections row has no Movie nights")
+        XCTAssertFalse(app.buttons["home.seeAll.favorites"].exists, "Your favorites offers See all while it shows every favorite")
+        collections.tap()
+        XCTAssertTrue(app.staticTexts["2 collections"].waitForExistence(timeout: 10), "See all of Collections does not count them")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Blender Open Movies'")).firstMatch.exists, "See all of Collections does not list Blender Open Movies")
+        settle()
+        capture("59-all-collections")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(collections.waitForExistence(timeout: 10), "Back from every collection did not return to Home")
         let series = app.buttons["Pioneer One, 2010"].firstMatch
         XCTAssertTrue(series.waitForExistence(timeout: 10), "No card for Pioneer One")
         tapCard(app, series)

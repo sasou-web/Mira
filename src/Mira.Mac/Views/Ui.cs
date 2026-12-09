@@ -723,8 +723,10 @@ public sealed class CardRow : StackPanel
     /// <param name="all">What the row's name and its « See all » open (a title's collection, its page).</param>
     /// <param name="place">« 4 of 9 » after the name, quieter (a title's place in its collection's row).</param>
     /// <param name="first">The card the row opens at, without motion (the one before a title page's own in its collection).</param>
-    public CardRow(string title, IEnumerable<Control> cards, double sidePadding = 56, bool people = false, Action? all = null, string? place = null, int first = 0)
+    /// <param name="allTip">The tip of the row's name when it opens <paramref name="all"/>: « View collection » unless said.</param>
+    public CardRow(string title, IEnumerable<Control> cards, double sidePadding = 56, bool people = false, Action? all = null, string? place = null, int first = 0, string? allTip = null)
     {
+        _all = all;
         Spacing = 16;
         _items.Children.AddRange(cards);
         _items.Margin = new Thickness(sidePadding, 4, sidePadding, 8);
@@ -754,7 +756,7 @@ public sealed class CardRow : StackPanel
         if (all is not null)
         {
             heading.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
-            ToolTip.SetTip(heading, L("Voir la collection", "View collection"));
+            ToolTip.SetTip(heading, allTip ?? L("Voir la collection", "View collection"));
             heading.PointerReleased += (_, e) => { if (e.InitialPressMouseButton == Avalonia.Input.MouseButton.Left) { e.Handled = true; all(); } };
         }
         header.Children.Add(heading);
@@ -790,6 +792,11 @@ public sealed class CardRow : StackPanel
     private double Maximum => Math.Max(0, _scroll.Extent.Width - _scroll.Viewport.Width);
     /// <summary>For the self-check: whether the arrows show, and how far the row has moved.</summary>
     public bool ArrowsShown => _arrows.IsVisible;
+    private readonly Action? _all;
+    /// <summary>For the self-check: the row's « See all », and its press.</summary>
+    public bool SeeAllShown => _all is not null;
+    public void SeeAllForCheck() => _all?.Invoke();
+    public string Heading => ((Children[0] as DockPanel)?.Children.OfType<TextBlock>().LastOrDefault())?.Text ?? "";
     public double Offset => _scroll.Offset.X;
     /// <summary>The arrows only for a row wider than the window; the one at an end dimmed.</summary>
     private void UpdateArrows()

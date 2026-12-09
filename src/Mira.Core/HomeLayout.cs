@@ -28,6 +28,19 @@ public static class HomeLayout
         rows.AddRange(all.Where(x => rows.All(r => r.Key != x.Key)));
         return rows;
     }
+    /// <summary>
+    /// « Tout voir » / « See all » beside a row's title (point 16 of the analysis of 2026-12-02): a row of
+    /// <paramref name="shown"/> titles is asked one more, so that Jellyfin counts nothing; the link shows when that one
+    /// came (the row does not show everything). « Collections » always has it (its page is the only one that lists them
+    /// all); Continue watching and Recently added never (the first is whole, the second goes on as the page scrolls).
+    /// Cases: tests/fixtures/home.json (« seeAll »), shared with the iPhone.
+    /// </summary>
+    public static bool SeeAll(string key, int received, int shown) => key switch
+    {
+        Collections => true,
+        Continue or Latest => false,
+        _ => received > shown
+    };
     /// <summary>What a row shows, for the settings.</summary>
     public static string Detail(Row row) => row.Key switch
     {

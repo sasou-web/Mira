@@ -1,5 +1,5 @@
 {
-  "about": "« Accueil à ta main »: the rows of the home page. Read by tests/Mira.Core.Tests (HomeLayout) and tools/web/unit (home-rows.js): both must agree. libraries: Jellyfin's UserViews; rows: [saved line, rows as « key », « -key » when put away]; moves: [saved line, key, step, saved line after]; shows: [saved line, key, shown, saved line after]",
+  "about": "« Accueil à ta main »: the rows of the home page. Read by tests/Mira.Core.Tests (HomeLayout) and the iPhone's HomeLayoutTests: both must agree. libraries: Jellyfin's UserViews; rows: [saved line, rows as « key », « -key » when put away]; moves: [saved line, key, step, saved line after]; shows: [saved line, key, shown, saved line after]; seeAll: [row key, titles received, titles shown, « See all » beside its title] (the row asks one title more than it shows)",
   "libraries": [
     { "Id": "f1", "Name": "Films", "CollectionType": "movies" },
     { "Id": "s1", "Name": "Séries", "CollectionType": "tvshows" },
@@ -22,6 +22,17 @@
     ["favorites,-latest", "continue", -1, "favorites,continue,-latest,collections,-library:f1,-library:s1,-library:a1"],
     ["", "collections", -1, "continue,latest,collections,favorites,-library:f1,-library:s1,-library:a1"],
     ["", "unknown", 1, "continue,latest,favorites,collections,-library:f1,-library:s1,-library:a1"]
+  ],
+  "seeAll": [
+    ["favorites", 31, 30, true],
+    ["favorites", 30, 30, false],
+    ["favorites", 3, 30, false],
+    ["library:a1", 25, 24, true],
+    ["library:a1", 24, 24, false],
+    ["collections", 2, 30, true],
+    ["collections", 31, 30, true],
+    ["continue", 40, 30, false],
+    ["latest", 31, 30, false]
   ],
   "shows": [
     ["", "library:a1", true, "continue,latest,favorites,collections,-library:f1,-library:s1,library:a1"],
