@@ -135,7 +135,13 @@ public partial class MainWindow
     {
         if (!_playing || _morphing || _pip is not null || WindowState == WindowState.Minimized || (_miniPlayer && !MiniSettled)) return false;
         // Called on every mouse move: layout changes position the overlay themselves, so only a new window needs it.
-        if (!PlayerOverlayLayer.IsOpen) { PositionPlayerControls(); PlayerOverlayLayer.IsOpen = true; TransportLayer.IsOpen = true; }
+        if (!PlayerOverlayLayer.IsOpen)
+        {
+            PositionPlayerControls(); PlayerOverlayLayer.IsOpen = true; TransportLayer.IsOpen = true;
+            // The keyboard was on the controls when they closed (the next title): the player's keys answer again at once.
+            var had = PlayerOverlayLayer.TakeFocusBack() | TransportLayer.TakeFocusBack();
+            if (had && IsActive && !_miniPlayer) Dispatcher.BeginInvoke(() => { if (PlayerOverlayLayer.IsOpen && IsActive && !PlayerSurface.IsKeyboardFocusWithin && !PlayerTransport.IsKeyboardFocusWithin) PlayerSurface.Focus(); }, DispatcherPriority.Input);
+        }
         return true;
     }
     /// <summary>Mira went to the background: its menu closes and the controls fade, the pointer stays visible over it.</summary>

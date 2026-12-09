@@ -19,6 +19,10 @@ public sealed class PlayerOverlay : FrameworkElement
     private FrameworkElement? _child;
     private long _activatedByClickAt = long.MinValue / 2;
     public IntPtr Handle => _source?.Handle ?? IntPtr.Zero;
+    /// <summary>The window had the keyboard when it last closed; cleared by <see cref="TakeFocusBack"/>.</summary>
+    public bool HadFocus { get; private set; }
+    /// <summary>True once after a close that took the keyboard away (<see cref="HadFocus"/>), for the controls to take it again.</summary>
+    public bool TakeFocusBack() { var had = HadFocus; HadFocus = false; return had; }
     public FrameworkElement? Child
     {
         get => _child;
@@ -44,7 +48,19 @@ public sealed class PlayerOverlay : FrameworkElement
         set
         {
             if (value == IsOpen) return;
-            if (!value) { if (_source is { } source) { _source = null; source.RootVisual = null; source.Dispose(); } return; }
+            if (!value)
+            {
+                if (_source is { } source)
+                {
+                    // The keyboard was here (the Pause button, the bar): a window destroyed with the focus leaves the thread
+                    // with none, and every key of the player dead until a click (Dell, 2026-12-09, each next episode).
+                    // Given back to the main window, and said, so that the controls take it again when they reopen.
+                    var focused = GetFocus();
+                    if (focused != IntPtr.Zero && (focused == source.Handle || IsChild(source.Handle, focused))) { HadFocus = true; SetFocus(GetParent(source.Handle)); }
+                    _source = null; source.RootVisual = null; source.Dispose();
+                }
+                return;
+            }
             if (Child is null || PresentationSource.FromVisual(PlacementTarget) is not HwndSource owner) return;
             var rect = Bounds(owner.Handle); _placed = Rect.Empty;
             var parameters = new HwndSourceParameters(L("Mira · commandes de lecture", "Mira · playback controls"))
@@ -128,6 +144,9 @@ public sealed class PlayerOverlay : FrameworkElement
     [DllImport("user32")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32")] private static extern bool ClientToScreen(IntPtr hwnd, ref NativePoint point);
     [DllImport("user32")] private static extern IntPtr GetParent(IntPtr hwnd);
+    [DllImport("user32")] private static extern IntPtr GetFocus();
+    [DllImport("user32")] private static extern IntPtr SetFocus(IntPtr hwnd);
+    [DllImport("user32")] private static extern bool IsChild(IntPtr parent, IntPtr hwnd);
     [DllImport("user32")] private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
     [DllImport("user32")] private static extern IntPtr GetActiveWindow();
 }
