@@ -350,7 +350,7 @@ public partial class MainWindow
         if (_tickBusy) return; _tickBusy = true;
         try
         {
-            UpdatePlayerControls(); UpdateGroupPill(); _mpv.Poll(); if (_mpv is null || !_loaded || !_playing) return;
+            UpdatePlayerControls(); UpdateGroupPill(); KeepPlayerKeys(); _mpv.Poll(); if (_mpv is null || !_loaded || !_playing) return;
             // mpv still opens the file (until its first picture): each read below would wait for its core, a tenth of a
             // second or more each (2026-12-07). Nothing they say moves yet (mpv waits for data only once it played), and the
             // tick after the first picture reads them all; only « Passer les intros » goes on, with what Mira knows.

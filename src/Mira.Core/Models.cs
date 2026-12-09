@@ -308,9 +308,12 @@ public sealed record MediaStream
     /// <summary>
     /// The name mpv gets for a subtitle Mira adds: an external file's own title only (« Signs »), never Jellyfin's
     /// « 0 - French - SUBRIP - External », where « 0 » came from « .fre.0.srt » (Dell, 2026-12-09): the menu then names it
-    /// by its language, « external file » beside it, as the file's own tracks.
+    /// by its language, « external file » beside it, as the file's own tracks. Never empty: mpv then takes the address's
+    /// file name (« Stream.subrip », Dell, 2026-12-09), so a file without a title of its own gets its language's name.
     /// </summary>
-    [JsonIgnore] public string AddedTitle => !IsExternal ? DisplayTitle ?? "" : Title?.Trim() is { Length: > 0 } title && !title.All(char.IsAsciiDigit) ? title : "";
+    [JsonIgnore]
+    public string AddedTitle => !IsExternal ? DisplayTitle ?? "" : Title?.Trim() is { Length: > 0 } title && !title.All(char.IsAsciiDigit) ? title
+        : PlayerText.Language(Language) ?? Lang.L("Sous-titres", "Subtitles");
     public bool IsForced { get; init; }
     /// <summary>The file marks the track as its default one.</summary>
     public bool IsDefault { get; init; }
