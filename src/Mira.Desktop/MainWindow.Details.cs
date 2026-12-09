@@ -678,7 +678,9 @@ public partial class MainWindow
     {
         var name = played ? item.Type == "Series" ? L("Vue", "Watched") : L("Vu", "Watched")
             : item.Type == "Series" ? L("Marquer la série comme vue", "Mark show as watched") : L("Marquer comme vu", "Mark as watched");
-        ShowState(WatchedButton, "watched", played, name, played ? L("Vu. Clique pour le marquer comme non vu", "Watched. Click to mark it as unwatched") : name);
+        // « Watched on November 3 » in its bubble and its name, once Jellyfin kept the day (a film or an episode).
+        if (played && TitleDates.WatchedOn(item) is { } day) name = day;
+        ShowState(WatchedButton, "watched", played, name, played ? name + L(". Clique pour le marquer comme non vu", ". Click to mark it as unwatched") : name);
     }
     /// <summary>A button's icon and label changed where they are (<see cref="ActionRow.Relabel"/>), or its first content.</summary>
     private static void SetActionLabel(Button button, string icon, string label)
@@ -700,8 +702,8 @@ public partial class MainWindow
             "Episode" => item.Subtitle,
             _ => item.DurationLabel,
         };
-        DetailMeta.Text = string.Join("  ·  ", new[] { item.ProductionYear?.ToString() ?? "", kind, item.CommunityRating is { } rating and > 0 ? $"★ {Number(rating, "0.0")}" : "", item.OfficialRating ?? "",
-            TitleStorage.Text(_detailSize) ?? "", file ?? "", MediaQuality.EndsAt(target, DateTime.Now, resume, named: item.Type == "Series") ?? "" }.Where(x => x.Length > 0));
+        DetailMeta.Text = string.Join("  ·  ", TitleDates.Years(item).Concat(new[] { kind, item.CommunityRating is { } rating and > 0 ? $"★ {Number(rating, "0.0")}" : "", item.OfficialRating ?? "",
+            TitleStorage.Text(_detailSize) ?? "", file ?? "", MediaQuality.EndsAt(target, DateTime.Now, resume, named: item.Type == "Series") ?? "" }).Where(x => x.Length > 0));
     }
     /// <summary>
     /// A state button of the page (Favori, Vu, Suivre, Garder sur ce PC): the same rounded square on or off, its glyph

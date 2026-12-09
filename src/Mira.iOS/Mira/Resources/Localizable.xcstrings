@@ -1175,6 +1175,16 @@
         }
       }
     },
+    "Continuing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En cours"
+          }
+        }
+      }
+    },
     "Couldn’t keep it": {
       "localizations": {
         "fr": {
@@ -1318,6 +1328,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fin de l’épisode"
+          }
+        }
+      }
+    },
+    "Ended": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminée"
           }
         }
       }
@@ -1629,6 +1649,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Récap"
+          }
+        }
+      }
+    },
+    "Since %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depuis %@"
+          }
+        }
+      }
+    },
+    "Watched on %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vu le %@"
           }
         }
       }

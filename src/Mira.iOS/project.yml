@@ -107,6 +107,8 @@ targets:
         buildPhase: resources
       - path: ../../tests/fixtures/sorts.json
         buildPhase: resources
+      - path: ../../tests/fixtures/title-dates.json
+        buildPhase: resources
       - path: ../../tests/fixtures/sleep.json
         buildPhase: resources
       - path: ../../tests/fixtures/still-watching.json

@@ -48,6 +48,8 @@ struct Item: Codable, Sendable, Identifiable, Hashable {
     /// A person's birth and death (Items/{id} of a person), and where they were born.
     var premiereDate: String?
     var endDate: String?
+    /// A series' state, « Ended » or « Continuing », with endDate the day it ended (TitleDates): from a metadata provider or a tvshow.nfo.
+    var status: String?
     var productionLocations: [String]?
     /// A bonus video's kind (« Featurette »…, « Unknown » in an Extras folder): SeriesExtras sorts them by it.
     var extraType: String?
@@ -225,11 +227,11 @@ enum ItemText {
         return parts.joined(separator: " · ")
     }
 
-    /// « 1962 · 1 h 24 · ★ 7.7 · FR-TP · 1.2 GB »: what a title is, in one line on its page (its genres come at the
+    /// « 1962 · 1 h 24 · ★ 7.7 · FR-TP · 1.2 GB », « 2013 – 2023 · Ended · 6 seasons »: what a title is, in one line on its page (its genres come at the
     /// end of the page, as links), the room it takes on the server last once known (StorageSize).
     static func facts(_ item: Item, size: Int64? = nil) -> String {
         var parts: [String] = []
-        if let year = item.productionYear { parts.append(String(year)) }
+        parts.append(contentsOf: TitleDates.years(item))
         if item.isSeries, let seasons = item.childCount, seasons > 0 { parts.append(String(localized: "\(seasons) seasons")) }
         else if let ticks = item.runTimeTicks, ticks > 0 { parts.append(duration(seconds: ticks / ticksPerSecond)) }
         let rated = ratings(item)

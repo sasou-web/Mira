@@ -101,6 +101,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Keyboard help (from the version after 0.9.19): in the player, the keyboard button left of Episodes, then « ? » → the whole AZERTY keyboard over the dimmed picture, the player’s keys lit with their word; Esc, « ? », a click beside it and ✕ close it; the film keeps playing; not offered in the mini player nor in couch mode
 - [ ] “See all” on Home (from the version after 0.9.27): with more than 30 favorites, “See all” beside “Your favorites” opens Your library with Favorites on and every favorite; “See all” beside “Collections” opens every collection by name, its count above them; a “New in …” row with more than 30 titles opens that library; Esc (or the mouse’s back button) returns to Home where it was. With 30 favorites or fewer, no “See all”. Keyboard and couch mode reach it.
 - [ ] The sort kept (from the version after 0.9.27): Movies sorted by “Title A → Z”, Shows by “Year”, a library of the rail by “Rating”; quit Mira (tray → Quit) and open it again: each page opens on its own sort; Your library and a person’s page on their default; “Reset” puts the page’s default back for the next launch too.
+- [ ] A show’s years (from the version after 0.9.27): a show that ended (Breaking Bad) says “2008 – 2013 · Ended” on its page, one still airing “Since 20xx · Continuing”; a film you watched: hover Watched, its bubble says “Watched on <day>”.
 
 ## iPhone 📱
 - [ ] Install through AltStore, refreshed after 7 days of doing nothing
@@ -147,6 +148,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Discover (from the version after 0.9.19): the compass in the rail; rows “More from …” (a director you have 2+ films of), a saga to complete, a genre, “Coming soon”; posters come; a poster opens the film in place, Esc back to the page; “Trailer” opens YouTube; “Get” opens Downloads with the film searched; with an account without “Can download”, no “Get” and the sentence that says why
 - [ ] “See all” on Home (from the version after 0.9.27): the title of “Collections” has a chevron and opens every collection, their count at the top, Back returns to Home; “Your favorites” has one only with more than 24 favorites, and opens them all.
 - [ ] The sort kept (from the version after 0.9.27): Movies sorted by “Title”, close Mira from the app switcher, open it again: Movies is still by title, Shows on its own sort.
+- [ ] A show’s years (from the version after 0.9.27): an ended show says “2008 – 2013 · Ended” under its title, one still airing “Since 20xx · Continuing”; a film you watched shows “Watched on <day>” under its facts.
 
 ## A friend’s Mac 🍎
 - [ ] A copy kept on this Mac (from the version after 0.9.26): its subtitles listed once under “Audio and subtitles”, the film plays as before.
@@ -187,6 +189,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] “Recently added” on Home (from the version after 0.9.27): scroll down past its first 30 titles: the next ones come without a button, the count above the grid stays the same.
 - [ ] “See all” on Home (from the version after 0.9.27): “See all” beside “Collections” opens every collection by name, Back returns to Home where it was; beside “Your favorites” only with more than 30 favorites.
 - [ ] The sort kept (from the version after 0.9.27): Movies sorted by “Title A → Z”, quit Mira (⌘Q) and open it again: Movies opens by title, Shows on its own; “Reset” puts the default back for the next launch too.
+- [ ] A show’s years (from the version after 0.9.27): an ended show says “2008 – 2013 · Ended”, one still airing “Since 20xx · Continuing”; a film you watched: hover Watched, its bubble says “Watched on <day>”.
 
 ## Watch together 👥
 - [ ] Your party by the link (Funnel): Sam joins from Windows without an account
