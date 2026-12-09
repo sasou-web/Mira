@@ -107,6 +107,20 @@ public static class Ui
     public static StackPanel Column(double spacing, params Control[] children) => Stack(Orientation.Vertical, spacing, children);
 
     /// <summary>A button with an icon and a label (« Lecture », « Plus d’infos »…).</summary>
+    /// <summary>
+    /// Under a grid whose next titles did not come, as Windows' MoreError: « More titles couldn't be loaded. » and a quiet
+    /// « Try again » (reached with Tab), hidden until the grid says so.
+    /// </summary>
+    public static StackPanel MoreFailed(Action retry)
+    {
+        var again = new Button { Content = L("Réessayer", "Try again"), Classes = { "quiet" }, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
+        again.Click += (_, _) => retry();
+        return new StackPanel
+        {
+            IsVisible = false, Margin = new Thickness(0, 16, 0, 20), HorizontalAlignment = HorizontalAlignment.Center, Classes = { "more-failed" },
+            Children = { new TextBlock { Text = L("La suite n’a pas pu être chargée.", "More titles couldn’t be loaded."), Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Center }, again }
+        };
+    }
     public static Button Action(string label, string? icon, string classes, Action click)
     {
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9 };

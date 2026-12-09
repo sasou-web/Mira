@@ -89,7 +89,7 @@ public sealed class HomePage : Page
         SizeChanged += (_, e) => _hero.Height = Math.Clamp(e.NewSize.Height * 0.7, 440, 760);
         // The banner turns only while Accueil shows (kept hidden behind another page, it waits).
         Showing += _ => UpdateClock();
-        _scroll.ScrollChanged += (_, _) => { if (_heroRun.IsRunning != Runs) UpdateClock(); };
+        _scroll.ScrollChanged += (_, _) => { if (_heroRun.IsRunning != Runs) UpdateClock(); CheckLatest(); };
     }
     // The window's activation is heard only while the page is in it: a page left behind by a change of account is not kept alive by it.
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); Shell.Activated += ActiveChanged; Shell.Deactivated += ActiveChanged; UpdateClock(); }
@@ -245,7 +245,7 @@ public sealed class HomePage : Page
                 HomeLayout.Collections => shelves.GetValueOrDefault(HomeLayout.Collections) ?? [],
                 _ => shelves.GetValueOrDefault(row.LibraryId ?? "") ?? []
             };
-            // « Ajoutés récemment » is the grid under the rows, as on Windows: it goes on with « Afficher plus ».
+            // « Ajoutés récemment » is the grid under the rows, as on Windows: it goes on as the page scrolls.
             if (items.Count == 0 || row.Key == HomeLayout.Latest) continue;
             Add(row.Key + "|" + row.Title + "|" + string.Join('\n', items.Select(Cards.Key)),
                 () => new CardRow(row.Title, row.Key == HomeLayout.Continue ? items.Select(x => (Control)Cards.Wide(x, session.Images, Resume, 320, x => Shell.Menu(x, resume: true))) : items.Select(Poster)));
@@ -265,7 +265,12 @@ public sealed class HomePage : Page
         _heroItems = heroes; ShowHero(0);
         Shell.HomeDrawn();
     }
-    /// <summary>The latest titles in a grid of posters, 30 more at each « Afficher plus de titres » while Jellyfin has more.</summary>
+    /// <summary>
+    /// The latest titles in a grid of posters that goes on by itself, as Windows' grid (GridHasMore, ScheduleMoreCheck):
+    /// the next 30 asked as its end comes within a screen below the window, a row of the cards' shapes while they come,
+    /// and when they do not, « More titles couldn't be loaded » and « Try again » under it (BrowsePage's state), scrolling
+    /// then asking nothing until that button does.
+    /// </summary>
     private Control LatestGrid(Session session, List<MediaItem> latest)
     {
         var grid = new CardGrid { MinItemWidth = 180 };
@@ -273,40 +278,60 @@ public sealed class HomePage : Page
         _latestShown = grid.Children.Count;
         var title = new DockPanel { Margin = new Thickness(0, 0, 6, 22) };
         var count = new TextBlock { FontSize = 12, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
-        void Counted() => count.Text = Lang.Count(Math.Max(_latestTotal, grid.Children.Count), "titre", "titres", "title", "titles");
+        int Shown() => grid.Children.Count - grid.SkeletonCards;
+        void Counted() => count.Text = Lang.Count(Math.Max(_latestTotal, Shown()), "titre", "titres", "title", "titles");
         Counted();
         DockPanel.SetDock(count, Dock.Right); title.Children.Add(count); title.Children.Add(Ui.SectionTitle(L("Ajoutés récemment", "Recently added")));
-        Button? more = null;
-        more = Ui.Action(L("Afficher plus de titres", "Show more titles"), null, "", () => _ = MoreAsync());
-        more.HorizontalAlignment = HorizontalAlignment.Center; more.Margin = new Thickness(0, 26, 0, 0);
-        more.IsVisible = grid.Children.Count < _latestTotal;
+        bool loading = false, failed = false;
+        StackPanel? error = null;
+        error = Ui.MoreFailed(() => { failed = false; error!.IsVisible = false; _ = MoreAsync(); });
         async Task MoreAsync()
         {
-            if (!ReferenceEquals(session, Shell.Session)) return;
-            more!.IsEnabled = false;
+            if (loading || failed || Shown() >= _latestTotal || !ReferenceEquals(session, Shell.Session)) return;
+            loading = true; grid.Skeleton(1);
             try
             {
-                var next = await session.Client.BrowseAsync(start: grid.Children.Count, limit: LatestPage, ct: session.Lifetime, everyTitle: true);
+                var next = await session.Client.BrowseAsync(start: Shown(), limit: LatestPage, ct: session.Lifetime, everyTitle: true);
                 await Task.Run(() => Errors.TryCache(() => session.Store.ApplyLocalProgress(next.Items)));
+                grid.Skeleton(0);
                 foreach (var item in next.Items) grid.Children.Add(Cards.Poster(item, session.Images, Shell.Open, Shell.Menu, CardGrid.Pixels));
-                _latestShown = grid.Children.Count;
-                _latestTotal = next.Items.Count == 0 ? grid.Children.Count : next.TotalRecordCount;
+                _latestShown = Shown();
+                _latestTotal = next.Items.Count == 0 ? Shown() : next.TotalRecordCount;
                 Counted();
-                more.IsVisible = grid.Children.Count < _latestTotal;
             }
             catch (OperationCanceledException) when (session.Lifetime.IsCancellationRequested) { }
-            catch (Exception ex) when (Errors.Expected(ex)) { Shell.Notice(Errors.Friendly(ex), tone: NoticeTone.Error); }
-            finally { more.IsEnabled = true; }
+            catch (Exception ex) when (Errors.Expected(ex)) { failed = true; error!.IsVisible = true; }
+            finally
+            {
+                loading = false; grid.Skeleton(0);
+                // The grid's end is now where it stays: the next page, if the window is near it again (a tall screen).
+                if (!failed) Dispatcher.UIThread.Post(CheckLatest, DispatcherPriority.Loaded);
+            }
         }
-        var section = Ui.Column(0, title, grid, more);
+        _latestMore = MoreAsync;
+        var section = Ui.Column(0, title, grid, error);
         section.Margin = new Thickness(56, 0, 56, 0);
+        _latestGrid = grid;
+        Dispatcher.UIThread.Post(CheckLatest, DispatcherPriority.Loaded);
         return section;
     }
+    /// <summary>« Ajoutés récemment » shown: its grid and the request of its next page.</summary>
+    private CardGrid? _latestGrid;
+    private Func<Task>? _latestMore;
+    /// <summary>As BrowsePage.CheckMore: the grid's end within a screen below the window asks for its next titles.</summary>
+    private void CheckLatest()
+    {
+        if (_latestGrid is not { Parent: not null } grid || _latestMore is not { } more || !grid.IsEffectivelyVisible) return;
+        if (grid.TranslatePoint(new Point(0, grid.Bounds.Height), _scroll) is not { } end || end.Y > _scroll.Viewport.Height * 2) return;
+        _ = more();
+    }
+    /// <summary>For the self-check: « Ajoutés récemment »'s state after a next page that did not come, and its « Try again ».</summary>
+    public bool LatestMoreFailed => _latestGrid?.Parent is Panel section && section.Children.OfType<StackPanel>().Any(x => x.IsEffectivelyVisible && x.Classes.Contains("more-failed"));
     private int _latestTotal;
-    /// <summary>« Ajoutés récemment » at first, and each « Afficher plus de titres ».</summary>
+    /// <summary>« Ajoutés récemment » at first, and each next page asked as the grid's end comes near.</summary>
     private const int LatestPage = 30;
     /// <summary>
-    /// The titles « Ajoutés récemment » shows, 30 more at each « Afficher plus de titres »: a refresh (Home come back to,
+    /// The titles « Ajoutés récemment » shows, 30 more at each page come by scrolling: a refresh (Home come back to,
     /// the player closed, a change on the server) asks for all of them again, as Windows' grid keeps every page loaded.
     /// Asked for the first 30 only, a new title or a mark changed among them drew the grid again with those 30: it
     /// shrank under the reader, who lost their place.
