@@ -70,6 +70,8 @@ public sealed class MockJellyfin : HttpMessageHandler
     public int Fillers { get; set; }
     /// <summary>With <see cref="Fillers"/>: a film just added, on top of « Ajoutés récemment ».</summary>
     public bool LatestAdded { get; set; }
+    /// <summary>A grid's next page (startIndex past 0) answered « 502 » this many times: Jellyfin asleep, a tunnel cut for a moment.</summary>
+    public int FailNextPages { get; set; }
 
     public MockJellyfin(string media, string shortMedia)
     {
@@ -321,6 +323,7 @@ public sealed class MockJellyfin : HttpMessageHandler
                 };
                 var latest = (LatestAdded ? [Filler(0, "Arrivé à l’instant")] : new List<object>()).Concat(items).Concat(Enumerable.Range(1, Fillers).Select(i => Filler(i, $"Titre {i}"))).ToList();
                 var start = int.TryParse(query["startIndex"], out var first) ? first : 0;
+                if (start > 0 && FailNextPages > 0) { FailNextPages--; return new HttpResponseMessage(HttpStatusCode.BadGateway); }
                 var limit = int.TryParse(query["limit"], out var most) ? most : latest.Count;
                 return Json(new { Items = latest.Skip(start).Take(limit).ToList(), TotalRecordCount = latest.Count });
             }

@@ -426,6 +426,27 @@ public static class SelfCheck
                 Check(away && window.Current == left && Math.Abs(leftScroll.Offset.Y - before) < 2, "films : la page revient comme laissée", $"{before:0} px, puis {leftScroll.Offset.Y:0} px, même page {window.Current == left}");
                 leftScroll.Offset = default;
             }
+            // A grid's next page that does not come (point 4), as Windows' MoreError: said under the grid with « Try again »,
+            // never asked again by scrolling alone, and the button brings it.
+            if (mock is not null)
+            {
+                mock.Fillers = 100; mock.FailNextPages = 1;
+                window.Go("library");
+                if (await Until(() => window.Current is BrowsePage { Items.Count: >= JellyfinClient.PageSize, Growing: false }, 15) && window.Current is BrowsePage yours)
+                {
+                    var first = yours.Items.Count;
+                    yours.ScrollToEnd();
+                    var failed = await Until(() => yours.MoreFailedShown, 10);
+                    await Task.Delay(300); yours.ScrollToEnd(); await Task.Delay(500);
+                    Capture(window, output, "03c-grid-more-failed");
+                    Check(failed && yours.MoreFailedShown && yours.Items.Count == first && yours.SkeletonCards == 0, "ta bibliothèque : la suite en échec se voit sous la grille, sans repartir au défilement",
+                        $"{first} titres, puis {yours.Items.Count}, état {yours.MoreFailedShown}");
+                    yours.RetryMoreForCheck();
+                    Check(await Until(() => yours.Items.Count > first && !yours.MoreFailedShown, 10), "ta bibliothèque : « Try again » amène la suite et efface l’état", $"{first} titres, puis {yours.Items.Count}");
+                }
+                else Check(false, "ta bibliothèque : la suite en échec se voit sous la grille, sans repartir au défilement", "pas de première page");
+                mock.Fillers = 0; mock.FailNextPages = 0;
+            }
             window.Go("search");
             await Until(() => window.Current is BrowsePage, 5);
             var word = movie.Name.Split(' ').OrderByDescending(x => x.Length).First();
