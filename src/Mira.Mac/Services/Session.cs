@@ -29,7 +29,7 @@ public sealed class Session : IAsyncDisposable
         Store = new LibraryStore(profile.DirectoryPath, AccountData.LibraryProfile(connection));
         Client = new JellyfinClient(connection, handler);
         Sync = new SyncService(Client, Store);
-        Images = new Images(Client, profile.DirectoryPath);
+        Images = new Images(Client, profile.DirectoryPath) { WarmDetails = WarmDetailsAsync };
         Sizes = new TitleSizes(Client);
         Lifetime = _lifetime.Token;
     }
@@ -48,12 +48,27 @@ public sealed class Session : IAsyncDisposable
         catch (OperationCanceledException) { }
     }
 
-    // Short-lived request sharing for the title pages: opening the same title twice asks Jellyfin once.
+    // Short-lived request sharing for the title pages (2 minutes, as Windows' MetadataCache): a card hovered asks for its
+    // page's details (WarmDetailsAsync), the page opened takes them; a page read again (after a playback, a mark, its
+    // refresh) drops them first (Forget).
     public Task<MediaItem> ItemAsync(string id) => Shared("item:" + id, () => Client.ItemAsync(id));
     public Task<ItemsResult> EpisodesAsync(string id) => Shared("episodes:" + id, () => Client.EpisodesAsync(id));
     public Task<ItemsResult> SimilarAsync(string id) => Shared("similar:" + id, () => Client.SimilarAsync(id));
     public Task<Saga?> SagaAsync(string id) => Shared("saga:" + id, () => Client.SagaAsync(id));
     public void Forget() => _requests.Clear();
+    /// <summary>
+    /// A card hovered a moment, as Windows' WarmItemAsync: its details and, for a series, its episodes asked before the
+    /// click, through the sharing above, so that its page opens on them. Never fails: the page asks again.
+    /// </summary>
+    public async Task WarmDetailsAsync(MediaItem item)
+    {
+        try
+        {
+            await ItemAsync(item.Id);
+            if (item.Type == "Series") await EpisodesAsync(item.Id);
+        }
+        catch (Exception ex) when (Errors.Expected(ex)) { }
+    }
     /// <summary>
     /// TheTVDB's episodes of every series (one request for the whole library), kept a minute for this session as on
     /// Windows (MainWindow.Calendar.cs): a series' page opened, read again or come back to asks for them once a minute at

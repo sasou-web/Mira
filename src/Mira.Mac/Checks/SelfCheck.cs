@@ -631,6 +631,30 @@ public static class SelfCheck
                 mock.SlowSimilar = default;
                 still.Scroll.Offset = default;
             }
+            // A series' page opened after its card was hovered (point 12), as on Windows (WarmItemAsync): its details and
+            // episodes already asked, the page takes them instead of asking again. Measured against a Jellyfin 300 ms away
+            // for each of them; cold = nothing asked before (the page before 2026-12-09 always asked again).
+            if (mock is not null && window.Session is { } warmSession)
+            {
+                mock.SlowDetails = TimeSpan.FromMilliseconds(300);
+                var petite = new MediaItem { Id = "series-1", Name = "Petite série", Type = "Series" };
+                async Task<long> OpenedAsync()
+                {
+                    var clock = Stopwatch.StartNew();
+                    window.Open(petite);
+                    while (clock.ElapsedMilliseconds < 8000 && window.Current is not DetailPage { DetailsRead: true, EpisodesShown: true }) await Task.Delay(10);
+                    var took = clock.ElapsedMilliseconds;
+                    await Task.Delay(300); window.Back(); await Task.Delay(400);
+                    return took;
+                }
+                warmSession.Forget();
+                var cold = await OpenedAsync();
+                warmSession.Forget();
+                await warmSession.WarmDetailsAsync(petite);
+                var warm = await OpenedAsync();
+                Check(warm + 250 < cold, "fiche d’une série : ouverte après le survol de sa carte, sans redemander sa fiche ni ses épisodes", $"{cold} ms sans survol, {warm} ms après (Jellyfin à 300 ms)");
+                mock.SlowDetails = default;
+            }
             // A favourite: « Favori » solid, the same square as off, no words.
             if (mock is not null)
             {

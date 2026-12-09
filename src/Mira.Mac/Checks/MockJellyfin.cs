@@ -253,6 +253,7 @@ public sealed class MockJellyfin : HttpMessageHandler
         if (path.EndsWith("/LocalTrailers"))
             return Json(path.Split('/')[1] == "movie-3" ? new object[] { new { Id = "trailer-3", Name = "Bande-annonce", Type = "Trailer", ExtraType = "Trailer", MediaType = "Video", RunTimeTicks = 6 * TimeSpan.TicksPerSecond, UserData = new { PlaybackPositionTicks = 0L, Played = false } } } : Array.Empty<object>());
         if (path.EndsWith("/Similar")) await Task.Delay(SlowSimilar, cancellationToken);
+        if ((path.StartsWith("Items/") && path.Split('/').Length == 2) || path == "Shows/NextUp" || (path.StartsWith("Shows/") && path.EndsWith("/Episodes"))) await Task.Delay(SlowDetails, cancellationToken);
         if (path.EndsWith("/Similar")) return Items(_movies.Where(x => !path.Contains(Id(x))));
         if (path.EndsWith("/PlaybackInfo"))
         {
@@ -381,6 +382,8 @@ public sealed class MockJellyfin : HttpMessageHandler
     private int _virtualAsked;
     /// <summary>The time the similar titles take: the rows under a title's page while the page is read again.</summary>
     public TimeSpan SlowSimilar { get; set; }
+    /// <summary>A Jellyfin far away for a title page: its details, a series' episodes and next one each come this late.</summary>
+    public TimeSpan SlowDetails { get; set; }
     /// <summary>A series' episodes refused (500) while true: « Réessayer » in their place.</summary>
     public bool RefuseEpisodes { get; set; }
     /// <summary>The name of the collection « Ajouter à une collection » made.</summary>

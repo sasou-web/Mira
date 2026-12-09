@@ -21,6 +21,8 @@ public sealed class Images
     private readonly SemaphoreSlim _warming = new(1);
     /// <summary>Raised by each hover and each page opened: a warm still waiting for its turn and no longer the latest is dropped.</summary>
     private int _warmGeneration;
+    /// <summary>A card hovered: its page's details asked too (<see cref="Session.WarmDetailsAsync"/>), beside its pictures.</summary>
+    public Func<MediaItem, Task>? WarmDetails { get; init; }
     /// <summary>A title page opens: the warms still waiting are dropped (the one under way ends).</summary>
     public void DropWarming() => Interlocked.Increment(ref _warmGeneration);
     /// <summary>Backdrops already put on disk by <see cref="WarmPageAsync"/>, asked once per run.</summary>
