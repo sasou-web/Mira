@@ -7,6 +7,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 ## Jellyfin’s PC 🗄
 - [ ] Extension update without a restart by hand: after a Mira release, on the Dell, Jellyfin's “Update Plugins” task (or Mira) installs the new extension; within 5 minutes with nobody watching, “A new version of Mira’s extension: Jellyfin is restarting…” then “Jellyfin restarted: it serves Mira’s extension x.y.z”; with someone watching, “Restart now” once, with who watches
 - [ ] Settings → Security → “Your server”: on the Dell, “Your home and Tailscale only” and “Private networks only”; if a line says “Too open”, “Close it…” turns it green (public Wi-Fi: one Windows permission prompt), the phone still reaches Jellyfin at home and over 4G through Tailscale, a party by link still works
+- [ ] Update installed by the clock (from the version after 0.9.27): on the Dell, Mira by the clock when the next version comes out; within a few minutes of its download, with nothing playing, Mira runs the new version (Settings → Updates once opened), still by the clock, no Setup window and no Mira window appeared; qBittorrent's downloads went on
 - [ ] Install Jellyfin on a new PC: “Install” greyed out under 10 characters, green gauge beyond
 - [ ] “Set everything up”: a single Windows permission prompt, then every step of the phone card ticked
 - [ ] After “Set everything up”: the phone reaches Jellyfin at home (Wi-Fi) and over 4G through Tailscale

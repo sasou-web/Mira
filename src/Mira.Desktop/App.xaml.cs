@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Markup;
 using Mira.Core;
+using Mira.Core.Updates;
 using Mira.Desktop.Services;
 
 namespace Mira.Desktop;
@@ -71,17 +72,22 @@ public partial class App : Application
         // profile at that moment: this start just ends.
         var atSignIn = args.Contains(SignInStart.Flag);
         if (atSignIn && UpdateLock.Busy(directory, installed)) { Shutdown(); return; }
+        // Opened again by its own update while it was by the clock (ClockInstall): hidden too, but Setup may still be ending.
+        var byTheClock = args.Contains(ClockInstall.Argument);
         // A second round only after a Mira of this profile that was closing has ended: this launch then opens as usual.
         for (var attempt = 0; ; attempt++)
         {
             // The files of this copy are being replaced by an update, or its installer runs: wait rather than start half-replaced.
-            if (!WaitForUpdate(directory, installed, TimeSpan.FromSeconds(30)))
-            { MessageBox.Show(L("Mira est en cours de mise à jour. Relance-le dans un instant.", "Mira is being updated. Open it again in a moment."), "Mira"); Shutdown(); return; }
+            if (!WaitForUpdate(directory, installed, TimeSpan.FromSeconds(byTheClock ? 120 : 30)))
+            {
+                if (byTheClock) { Shutdown(); return; }
+                MessageBox.Show(L("Mira est en cours de mise à jour. Relance-le dans un instant.", "Mira is being updated. Open it again in a moment."), "Mira"); Shutdown(); return;
+            }
             // An update of this folder cut short (power loss): its previous files come back and Mira starts again on them.
             if (UpdateApplier.RecoverAtStartup(directory, args, instance)) { Shutdown(); return; }
             _instance = new Mutex(true, instance, out var created);
             if (created) break;
-            if (atSignIn) { _instance.Dispose(); _instance = null; Shutdown(); return; }
+            if (atSignIn || byTheClock) { _instance.Dispose(); _instance = null; Shutdown(); return; }
             var answer = InstanceActivation.ShowExisting(key, link);
             // Its window comes forward, or shows by itself once it has started.
             if (answer is ActivationAnswer.Shown or ActivationAnswer.Starting) { _instance.Dispose(); _instance = null; Shutdown(); return; }
@@ -129,7 +135,7 @@ public partial class App : Application
         };
         // What went wrong last time (a freeze, an end on an error), said once the window is there: taken before the watchdog
         // starts, which could otherwise say this start's own freeze as last time's. A start at sign-in shows nothing: kept.
-        var trouble = ShellValidation || atSignIn ? ErrorLog.Trouble.None : ErrorLog.TakeTrouble(AppFiles.ProfileDirectory);
+        var trouble = ShellValidation || atSignIn || byTheClock ? ErrorLog.Trouble.None : ErrorLog.TakeTrouble(AppFiles.ProfileDirectory);
         try
         {
             var window = _window = new MainWindow(args) { LastTrouble = trouble };
@@ -164,7 +170,7 @@ public partial class App : Application
         {
             if (CheckFailed(ex)) { Shutdown(1); return; }
             ErrorLog.Append(AppFiles.ProfileDirectory, ex);
-            if (!ShellValidation && !atSignIn) MessageBox.Show(ex is IOException or UnauthorizedAccessException
+            if (!ShellValidation && !atSignIn && !byTheClock) MessageBox.Show(ex is IOException or UnauthorizedAccessException
                 ? L($"Mira ne peut pas écrire dans son dossier de données :\n{AppFiles.ProfileDirectory}\n\nVérifie qu’il reste de la place sur le disque et que ce dossier n’est pas en lecture seule, ou place Mira dans un dossier à toi (Documents, par exemple), puis relance-le.",
                     $"Mira can’t write to its data folder:\n{AppFiles.ProfileDirectory}\n\nCheck that the drive has free space and that this folder isn’t read-only, or put Mira in a folder of your own (Documents, for example), then open it again.")
                 : L("Mira n’a pas pu démarrer. Relance-le dans un instant.", "Mira couldn’t start. Open it again in a moment."), "Mira", MessageBoxButton.OK, MessageBoxImage.Error);
