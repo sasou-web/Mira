@@ -16,6 +16,7 @@
 - **Mac: a title page opens at once after a card was hovered**: as on Windows, resting the pointer on a card now also asks for the title's details and a series' episodes, and the page opening takes them instead of asking Jellyfin again (measured against a Jellyfin 300 ms away: 352 ms before, 14 ms after).
 - **Mac: “Recently added” goes on as you scroll**: as on Windows, the Home grid brings the next titles when its end comes near, with the cards' shapes while they come and “Try again” if they don't; the “Show more titles” button is gone.
 - **“See all” on Home's rows**: on Windows, Mac and iPhone, “Your favorites” and a library's “New in …” row now offer “See all” when they don't show everything (they stopped at 30 titles, 24 on the iPhone, without saying so), and “Collections” always does, opening a page with every collection by name.
+- **The sort you choose is kept**: on Windows, Mac and iPhone, Movies, Shows, Your library and each library open on the sort you last chose there, even after Mira is closed. Filters and Favorites still start empty, so no title is hidden without you knowing why.
 
 ## 0.9.27 — 2026-12-07
 

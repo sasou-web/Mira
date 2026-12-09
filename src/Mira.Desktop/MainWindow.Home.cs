@@ -114,6 +114,8 @@ public partial class MainWindow
         // The collections by name, as their row: the other sorts stay offered.
         if (_catalog.AllCollections) SortFilter.SelectedItem = SortFilter.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == "title") ?? SortFilter.SelectedItem;
         _filterBusy = false;
+        // A library's page, or Your library with Favorites: the sort kept for it.
+        if (!_catalog.AllCollections) ApplySavedSort();
         (_personReturnView, _seeAllFromHome) = ("home", true);
         ShowFavoritesFilter(); ShowPersonFilter();
         await NavigateLibraryAsync();

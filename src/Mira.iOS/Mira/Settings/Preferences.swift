@@ -23,6 +23,8 @@ final class Preferences {
     var showMissingEpisodes: Bool { didSet { defaults.set(showMissingEpisodes, forKey: Keys.showMissingEpisodes) } }
     /// Home's rows in order, « - » before one put away (HomeLayout); empty: as Mira shows them.
     var homeRows: String { didSet { defaults.set(homeRows, forKey: Keys.homeRows) } }
+    /// The sort chosen on Movies and on Shows, kept from one launch to the next (SavedSorts); empty: each page's default.
+    var sorts: String { didSet { defaults.set(sorts, forKey: Keys.sorts) } }
     /// The quality's cap on cellular, a personal hotspot or Low Data Mode: « saver » (by default), « standard », « max »
     /// (PlaybackPlan.mobileCap). This iPhone's: a computer has no mobile data.
     var mobileData: String { didSet { defaults.set(mobileData, forKey: Keys.mobileData) } }
@@ -53,6 +55,9 @@ final class Preferences {
     static let resumeBackChoices = [0, 5, 10, 15]
     static let qualities = ["auto", "max", "20000000", "10000000", "6000000", "3000000", "1500000"]
 
+    /// The line of the sorts kept, as a page opening reads it before the app's model is at hand (LibraryView's init).
+    nonisolated static var savedSorts: String { UserDefaults.standard.string(forKey: "mira.sorts") ?? "" }
+
     init() {
         resume = defaults.object(forKey: Keys.resume) as? Bool ?? true
         resumeBack = defaults.object(forKey: Keys.resumeBack) as? Int ?? 5
@@ -61,6 +66,7 @@ final class Preferences {
         hideSpoilers = defaults.bool(forKey: Keys.hideSpoilers)
         showMissingEpisodes = defaults.object(forKey: Keys.showMissingEpisodes) as? Bool ?? true
         homeRows = defaults.string(forKey: Keys.homeRows) ?? ""
+        sorts = Self.savedSorts
         mobileData = defaults.string(forKey: Keys.mobileData).flatMap { PlaybackPlan.mobileChoices.contains($0) ? $0 : nil } ?? "saver"
         keepOnMobileData = defaults.bool(forKey: Keys.keepOnMobileData)
         quality = defaults.string(forKey: Keys.quality) ?? "auto"
@@ -160,6 +166,7 @@ final class Preferences {
         static let hideSpoilers = "mira.hideSpoilers"
         static let showMissingEpisodes = "mira.showMissingEpisodes"
         static let homeRows = "mira.homeRows"
+        static let sorts = "mira.sorts"
         static let mobileData = "mira.mobileData"
         static let keepOnMobileData = "mira.keepOnMobileData"
         static let quality = "mira.quality"

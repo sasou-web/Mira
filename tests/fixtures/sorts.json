@@ -1,0 +1,39 @@
+{
+  "about": "The sort kept for each page of the library (SavedSorts in Core, Library/SavedSorts.swift on the iPhone): both must agree. pages: [view, library or null, page or null]; reads: [saved line, page, types asked, sort]; writes: [saved line, page, sort chosen, saved line after]",
+  "pages": [
+    ["Movie", null, "Movie"],
+    ["Movie", "abc", "Movie"],
+    ["Series", null, "Series"],
+    ["library", null, "library"],
+    ["library", "abc", "library:abc"],
+    ["home", null, null],
+    ["search", null, null],
+    ["offline", null, null]
+  ],
+  "reads": [
+    ["", "Movie", "Movie", "recent"],
+    ["Movie=title", "Movie", "Movie", "title"],
+    ["Movie=title", "Series", "Series", "recent"],
+    ["Movie=title,Series=played", "Series", "Series", "played"],
+    ["library=played", "library", "Movie,Series", "recent"],
+    ["library:abc=played", "library:abc", "Movie", "played"],
+    ["Movie=random", "Movie", "Movie", "recent"],
+    ["Movie=", "Movie", "Movie", "recent"],
+    ["=title,Movie=year", "Movie", "Movie", "year"],
+    [" Movie = rating ", "Movie", "Movie", "rating"],
+    ["Movie=title,Movie=year", "Movie", "Movie", "year"],
+    ["later-page=title,Movie=runtime", "Movie", "Movie", "runtime"]
+  ],
+  "writes": [
+    ["", "Movie", "title", "Movie=title"],
+    ["Movie=title", "Movie", "recent", ""],
+    ["Movie=title", "Series", "year", "Movie=title,Series=year"],
+    ["Movie=title,Series=year", "Movie", "rating", "Movie=rating,Series=year"],
+    ["Movie=title", "library:abc", "runtime", "Movie=title,library:abc=runtime"],
+    ["Movie=title", "Movie", "unknown", ""],
+    ["Movie=title", "bad,page", "year", "Movie=title"],
+    ["later-page=title", "Movie", "year", "later-page=title,Movie=year"],
+    ["Movie=title,Series=year", "library", "year", "Movie=title,Series=year,library=year"],
+    ["Movie=title,Series=year,Movie=rating", "Series", "recent", "Movie=rating"]
+  ]
+}

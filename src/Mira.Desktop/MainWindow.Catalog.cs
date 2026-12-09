@@ -59,7 +59,7 @@ public partial class MainWindow
     /// <summary>A genre clicked on a title page: Films or Séries (as the title is) filtered on it, as Mira web.</summary>
     private async Task ShowGenreAsync(string genre, string type)
     {
-        KeepPage(); ResetFilters(); _catalog.View = type == "Series" ? "Series" : "Movie";
+        KeepPage(); ResetFilters(); _catalog.View = type == "Series" ? "Series" : "Movie"; ApplySavedSort();
         // Its names in every language Jellyfin knows it by: « Comédie » finds the titles under « Comedy » too.
         var known = GenreFilter.Items.OfType<ComboBoxItem>().SelectMany(x => (x.Tag?.ToString() ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries))
             .Concat(_pageGenres.Values.SelectMany(x => x).SelectMany(x => x.Value.Split('|')));
@@ -297,7 +297,8 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex)) { SetNotice(Friendly(ex)); }
         finally { _randomBusy = false; RandomButton.IsEnabled = _catalog.Items.Count > 0; }
     }
-    private async void ResetFilters_Click(object sender, RoutedEventArgs e) { ResetFilters(); await RefreshAsync(); }
+    // « Réinitialiser » puts the sort back too: the page's default from now on.
+    private async void ResetFilters_Click(object sender, RoutedEventArgs e) { var page = _catalog.SortPage; ResetFilters(); if (page == _catalog.SortPage) KeepSort(); await RefreshAsync(); }
     /// <summary>The genre, year, progress and library choices, folded behind « Filtrer » until asked for (a genre clicked opens them).</summary>
     private bool _filtersOpen;
     private void FiltersToggle_Click(object sender, RoutedEventArgs e)
@@ -390,7 +391,25 @@ public partial class MainWindow
         System.Windows.Automation.AutomationProperties.SetName(FiltersToggle, (count > 0 ? FiltersText.Text : L("Filtrer", "Filter")) + (_filtersOpen ? L(", ouverts", ", open") : ""));
         RenderGenreChips(); RenderActiveFilters();
     }
-    private async void Filter_Changed(object sender, SelectionChangedEventArgs e) { if (!_initializing && !_filterBusy) await RefreshAsync(); }
+    private async void Filter_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_initializing || _filterBusy) return;
+        if (sender == SortFilter) KeepSort();
+        await RefreshAsync();
+    }
+    /// <summary>The sort chosen kept for this page from one launch to the next (SavedSorts), never a filter; not that of a search.</summary>
+    private void KeepSort()
+    {
+        if (_catalog.SortPage is not { } page || SearchBox.Text.Trim().Length > 0) return;
+        var sorts = SavedSorts.With(_settings.Sorts, page, Choice(SortFilter) is { Length: > 0 } sort ? sort : SavedSorts.Default);
+        if (sorts != _settings.Sorts) { _settings.Sorts = sorts; TrySaveSettings(); }
+    }
+    /// <summary>The sort kept for the page about to show (SavedSorts), chosen without a refresh: the page's own asks Jellyfin.</summary>
+    private void ApplySavedSort()
+    {
+        var sort = SavedSorts.Of(_settings.Sorts, _catalog.SortPage, _catalog.Types);
+        _filterBusy = true; SortFilter.SelectedItem = SortFilter.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == sort) ?? SortFilter.Items[0]; _filterBusy = false;
+    }
     private async void LibraryFilter_Changed(object sender, SelectionChangedEventArgs e)
     { if (_initializing || _filterBusy) return; _catalog.ParentId = Choice(LibraryFilter) is { Length: > 0 } id ? id : null; await RefreshAsync(); }
     /// <summary>Recherche, a page of its own: what was typed there stays (Ctrl+K selects it); filters of another page do not follow.</summary>

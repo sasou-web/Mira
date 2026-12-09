@@ -28,7 +28,7 @@ public partial class MainWindow
             LibraryFilter.SelectedItem = LibraryFilter.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == (parentId ?? "")); _filterBusy = false;
         }
         var recalled = _pages.Recall(PageMemory.KeyOf(_catalog));
-        if (recalled is not null) Restore(recalled);
+        if (recalled is not null) Restore(recalled); else if (!keepSearch) ApplySavedSort();
         await NavigateLibraryAsync(recalled);
     }
     /// <summary>The page on screen as it is, before another one replaces it.</summary>

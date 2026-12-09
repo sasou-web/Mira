@@ -425,6 +425,18 @@ internal static class LibraryTests
             Assert(WatchReport.Build([], [], now).Empty, "Nothing watched");
             return Task.CompletedTask;
         });
+        await Test("Tri gardé d’un lancement à l’autre, page par page, le tri par défaut jamais écrit (tests/fixtures/sorts.json)", () =>
+        {
+            var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "sorts.json")));
+            foreach (var row in fixture.RootElement.GetProperty("pages").EnumerateArray())
+                Assert(SavedSorts.Page(row[0].GetString()!, row[1].GetString()) == row[2].GetString(), $"Page of {row[0]} {row[1]}");
+            foreach (var row in fixture.RootElement.GetProperty("reads").EnumerateArray())
+                Assert(SavedSorts.Of(row[0].GetString(), row[1].GetString(), row[2].GetString()!) == row[3].GetString(), $"« {row[0]} » {row[1]}: {SavedSorts.Of(row[0].GetString(), row[1].GetString(), row[2].GetString()!)}");
+            foreach (var row in fixture.RootElement.GetProperty("writes").EnumerateArray())
+                Assert(SavedSorts.With(row[0].GetString(), row[1].GetString(), row[2].GetString()!) == row[3].GetString(), $"« {row[0]} » {row[1]} {row[2]}: {SavedSorts.With(row[0].GetString(), row[1].GetString(), row[2].GetString()!)}");
+            return Task.CompletedTask;
+        });
         await Test("Accueil à ta main : rangées dans l’ordre choisi, masquées, nouvelles bibliothèques à la suite, comme Mira web (tests/fixtures/home.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);

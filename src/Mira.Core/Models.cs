@@ -449,6 +449,8 @@ public sealed class PlayerSettings
     public bool HeroAutoPlay { get; set; } = true;
     /// <summary>« Accueil à ta main »: the home page's rows, in order, « - » before one put away (<see cref="HomeLayout"/>); empty: as Mira shows them.</summary>
     public string HomeRows { get; set; } = "";
+    /// <summary>The sort chosen on each page of the library, kept from one launch to the next (<see cref="SavedSorts"/>); empty: each page's default.</summary>
+    public string Sorts { get; set; } = "";
     /// <summary>Checks GitHub for new versions, downloads them and installs them when Mira closes. On the Mac: asks GitHub at
     /// each launch and says when one is out (« Rechercher les nouvelles versions »).</summary>
     public bool AutoUpdate { get; set; } = true;
