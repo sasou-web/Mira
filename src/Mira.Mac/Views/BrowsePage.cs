@@ -82,6 +82,13 @@ public sealed partial class BrowsePage : Page
     private readonly Catalog _shelving = new();
     private int _total, _version;
     private bool _loading, _filling, _favoritesOnly;
+    /// <summary>
+    /// The grid's next page did not come (Jellyfin asleep, a tunnel cut for a moment), as Windows' <c>_moreFailed</c>:
+    /// « More titles couldn't be loaded » and « Try again » under the grid, and scrolling no longer asks by itself until
+    /// that button does or another list is asked for.
+    /// </summary>
+    private bool _moreFailed;
+    private readonly StackPanel _moreError = new() { IsVisible = false, Margin = new Thickness(0, 15, 0, 20), HorizontalAlignment = HorizontalAlignment.Center };
     private CancellationTokenSource? _request;
     public override void ShowAgain() { base.ShowAgain(); if (_kind == BrowseKind.Search) SelectSearch(); }
     public override string Rail => _person is not null || _saga is not null || _studio is not null ? "" : _kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", BrowseKind.Search => "search", _ => "library" };
@@ -253,6 +260,12 @@ public sealed partial class BrowsePage : Page
         page.Children.Add(_studiosSection);
         if (kind != BrowseKind.Search) page.Children.Add(gridHeader);
         page.Children.Add(_grid);
+        // Under the grid, as Windows' MoreError: the words of Windows, its quiet button, reached with Tab.
+        var moreRetry = new Button { Content = L("Réessayer", "Try again"), Classes = { "quiet" }, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) };
+        moreRetry.Click += (_, _) => RetryMore();
+        _moreError.Children.Add(new TextBlock { Text = L("La suite n’a pas pu être chargée.", "More titles couldn’t be loaded."), Foreground = Ui.Muted, HorizontalAlignment = HorizontalAlignment.Center });
+        _moreError.Children.Add(moreRetry);
+        page.Children.Add(_moreError);
         _episodesSection.Children.Add(Ui.SectionTitle(L("Épisodes", "Episodes")));
         _episodesSection.Children.Add(_episodes);
         _sagasSection.Children.Add(Ui.SectionTitle(L("Collections", "Collections")));
@@ -570,6 +583,8 @@ public sealed partial class BrowsePage : Page
         if (_kind == BrowseKind.Search && search.Length == 0) { _request?.Cancel(); ++_version; _loading = false; _grid.Skeleton(0); _items.Clear(); _grid.Children.Clear(); ShowPeople([]); ShowStudios([]); ShowFound([], []); _count.Text = ""; _empty.Show("search", L("Que veux-tu regarder ?", "What do you want to watch?"), L("Cherche un film, une série, un épisode, une saga, un acteur ou un studio de ta bibliothèque.", "Find a movie, show, episode, collection, actor or studio in your library.")); return; }
         _request?.Cancel(); _request = new CancellationTokenSource();
         var ct = _request.Token; var version = ++_version;
+        // A new list (a filter, a search, a refresh): the grid may go on again.
+        ShowMoreFailed(false);
         _loading = true;
         // Nothing shown yet: the cards' shapes, as on Windows, until the titles come.
         if (_items.Count == 0) _grid.Skeleton(2);
@@ -642,7 +657,7 @@ public sealed partial class BrowsePage : Page
     /// The next page, asked for as the grid's end comes within a screen below the window, as on Windows (LoadMoreIfNear):
     /// it is in place before the reader gets there, rather than 700 px from the end.
     /// </summary>
-    private void CheckMore() { if (_scroll.Offset.Y + _scroll.Viewport.Height * 2 > _scroll.Extent.Height) _ = MoreAsync(); }
+    private void CheckMore() { if (!_moreFailed && _scroll.Offset.Y + _scroll.Viewport.Height * 2 > _scroll.Extent.Height) _ = MoreAsync(); }
     private async Task MoreAsync()
     {
         // A page still being added: the grid's end is not yet where it will be (asked again once it is, Grow).
@@ -666,10 +681,19 @@ public sealed partial class BrowsePage : Page
             Count();
             if (fresh.Count > 0) { _growth = new Growth(fresh, version, session, _grid.Children.Count - _grid.SkeletonCards); GrowNext(); }
         }
-        catch (Exception ex) when (Errors.Expected(ex)) { }
+        // Said under the grid, never by itself again: the reader would believe the library ends there (point 4).
+        catch (Exception ex) when (Errors.Expected(ex)) { if (version == _version) ShowMoreFailed(true); }
         // The row of shapes stays while the page comes in (Grow takes it away card by card).
         finally { if (version == _version) { _loading = false; if (_growth is null) _grid.Skeleton(0); } }
     }
+    /// <summary>« Try again » under the grid: the same page asked again; a success clears the state, a failure leaves it.</summary>
+    private void RetryMore() { ShowMoreFailed(false); _ = MoreAsync(); }
+    private void ShowMoreFailed(bool failed) { _moreFailed = failed; _moreError.IsVisible = failed && _shelving.HasMore; }
+    /// <summary>For the self-check: the next page failed, its state under the grid shown, and its « Try again ».</summary>
+    public bool MoreFailedShown => _moreFailed && _moreError.IsEffectivelyVisible;
+    public void RetryMoreForCheck() => RetryMore();
+    /// <summary>For the self-check: the end of the grid brought into the window, as a reader scrolling to it.</summary>
+    public void ScrollToEnd() => _scroll.Offset = new Vector(0, Math.Max(0, _scroll.Extent.Height - _scroll.Viewport.Height));
     /// <summary>The grid's next page being added (<see cref="Grow"/>): its titles, the next to add, and the cards shown before it.</summary>
     private sealed class Growth(List<MediaItem> items, int version, Session session, int shown)
     {
