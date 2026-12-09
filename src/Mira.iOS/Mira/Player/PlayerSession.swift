@@ -1572,7 +1572,7 @@ extension PlayerSession: PlayerActions {
             let data = try await client.send("POST", "Mira/subtitles/sync", body: body, timeout: 120, refusalEndsSession: false)
             let answer = try JSON.decoder.decode(SubtitleSyncAnswer.self, from: data)
             guard !closed, item.id == title, subtitleIndex == index else { return }
-            let said = SubtitleSync.said(answer)
+            let said = SubtitleSync.said(answer, delay: before.delay, speed: before.speed)
             guard said.moved else {
                 showSyncLine(SyncLine(text: said.text))
                 return

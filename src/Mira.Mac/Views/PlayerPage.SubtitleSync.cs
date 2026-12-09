@@ -71,7 +71,7 @@ public sealed partial class PlayerPage
             var answer = await session.Client.SyncSubtitlesAsync(item.Id, _session.Source?.Id, TimeSpan.FromSeconds(Math.Max(0, mpv.Number("time-pos", _session.Position))), source, mpv.Get("current-tracks/sub/lang"), session.Lifetime);
             if (generation != _generation || _mpv is null) return;
             if (answer is null) { ShowStatus(SubtitleSyncText.NeedsExtension, 8); return; }
-            var (said, moved) = SubtitleSyncText.Said(answer);
+            var (said, moved) = SubtitleSyncText.Said(answer, before.Delay, before.Speed);
             if (!moved) { ShowStatus(said, 8); return; }
             var (delay, speed) = SubtitleSyncText.Mpv(answer);
             _mpv.Set("sub-speed", speed); _mpv.Set("sub-delay", delay);
