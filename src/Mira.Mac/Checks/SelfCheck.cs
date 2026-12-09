@@ -689,6 +689,21 @@ public static class SelfCheck
                 Check(ended && going, "fiche d’une série : ses années et son état (« 2022 – 2024 · Terminée », « Depuis 2022 · En cours »)", $"{endedLine} | {Facts()}");
                 window.Back(); await Task.Delay(300);
             }
+            // A collection's order changed by hand: « Move to top », « Move to bottom » of a row's menu (17 titles: one step, not 16).
+            if (mock is not null)
+            {
+                window.Open(new MediaItem { Id = "box-trio", Name = "Trilogie du large", Type = "BoxSet" });
+                if (await Until(() => window.Current is ShelfPage { TitlesRead: true }, 10) && window.Current is ShelfPage shelf)
+                {
+                    shelf.StartEditingForCheck(); await Task.Delay(200);
+                    var before = shelf.OrderForCheck;
+                    var top = shelf.MoveToForCheck(2, true); await Task.Delay(100);
+                    var bottom = shelf.MoveToForCheck(0, false);
+                    Check(before.Count == 3 && top is { } t && t.SequenceEqual([before[2], before[0], before[1]]) && bottom is { } b && b.SequenceEqual(before), "collection : « En premier » et « En dernier » dans le menu d’une ligne", $"{string.Join(",", before)} → {string.Join(",", top ?? [])} → {string.Join(",", bottom ?? [])}");
+                }
+                else Check(false, "collection : « En premier » et « En dernier » dans le menu d’une ligne", "page de la collection pas ouverte");
+                window.Back(); await Task.Delay(300);
+            }
             // A favourite: « Favori » solid, the same square as off, no words.
             if (mock is not null)
             {

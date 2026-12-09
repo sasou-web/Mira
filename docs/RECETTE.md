@@ -102,6 +102,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] “See all” on Home (from the version after 0.9.27): with more than 30 favorites, “See all” beside “Your favorites” opens Your library with Favorites on and every favorite; “See all” beside “Collections” opens every collection by name, its count above them; a “New in …” row with more than 30 titles opens that library; Esc (or the mouse’s back button) returns to Home where it was. With 30 favorites or fewer, no “See all”. Keyboard and couch mode reach it.
 - [ ] The sort kept (from the version after 0.9.27): Movies sorted by “Title A → Z”, Shows by “Year”, a library of the rail by “Rating”; quit Mira (tray → Quit) and open it again: each page opens on its own sort; Your library and a person’s page on their default; “Reset” puts the page’s default back for the next launch too.
 - [ ] A show’s years (from the version after 0.9.27): a show that ended (Breaking Bad) says “2008 – 2013 · Ended” on its page, one still airing “Since 20xx · Continuing”; a film you watched: hover Watched, its bubble says “Watched on <day>”.
+- [ ] A collection’s order (from the version after 0.9.27): a collection → “…” → “Change the watch order…”, right-click the last title → “Move to top”: it goes first, the others keep their order; Ctrl+End on its arrows sends it back last; while a collection opens, card shapes pulse instead of “Loading titles…”.
 
 ## iPhone 📱
 - [ ] Install through AltStore, refreshed after 7 days of doing nothing
@@ -190,6 +191,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] “See all” on Home (from the version after 0.9.27): “See all” beside “Collections” opens every collection by name, Back returns to Home where it was; beside “Your favorites” only with more than 30 favorites.
 - [ ] The sort kept (from the version after 0.9.27): Movies sorted by “Title A → Z”, quit Mira (⌘Q) and open it again: Movies opens by title, Shows on its own; “Reset” puts the default back for the next launch too.
 - [ ] A show’s years (from the version after 0.9.27): an ended show says “2008 – 2013 · Ended”, one still airing “Since 20xx · Continuing”; a film you watched: hover Watched, its bubble says “Watched on <day>”.
+- [ ] A collection’s order (from the version after 0.9.27): a collection → “…” → “Change the watch order…”, right-click the last title → “Move to top”: it goes first; ⌘↓ on its arrows sends it back last.
 
 ## Watch together 👥
 - [ ] Your party by the link (Funnel): Sam joins from Windows without an account

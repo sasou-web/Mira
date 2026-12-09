@@ -255,7 +255,13 @@ public partial class MainWindow
         if (loading)
         {
             ShelfState.Visibility = Visibility.Collapsed;
-            ShelfCards.Children.Add(new TextBlock { Text = L("Chargement des titres…", "Loading titles…"), Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 10, 0, 10) });
+            // The shapes of the cards to come, pulsing, as the library's grids show them (no line of words).
+            var (columns, shapeWidth) = PosterLayout(ShelfWidth());
+            var shapes = new WrapPanel { Width = ShelfWidth() };
+            for (var i = 0; i < columns; i++) shapes.Children.Add(SkeletonCard(shapeWidth));
+            AutomationProperties.SetName(shapes, L("Chargement des titres…", "Loading titles…"));
+            ShelfCards.Children.Add(shapes);
+            Motion.Pulse(shapes, true, LibraryRevealMs);
             return;
         }
         if (_shelfTitles.Count == 0)
@@ -450,6 +456,19 @@ public partial class MainWindow
             text.Children.Add(new TextBlock { Text = title.DisplayTitle, FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock { Text = "   " + CollectionShelf.TitleLine(title), FontSize = 13, Foreground = Palette.Get("Muted") });
             row.Children.Add(new Squircle { Background = Palette.Get("Surface"), BorderBrush = Palette.Get("Line"), BorderThickness = new Thickness(1), CornerRadius = Palette.Control, Padding = new Thickness(16, 10, 10, 10), Child = text });
+            // Straight to the top or the bottom (17 titles: the last first in one step, not 16): its right-click menu, or
+            // Ctrl+Home and Ctrl+End on its arrows.
+            var menu = new ContextMenu();
+            if (place > 0) menu.Items.Add(MenuAction(L("En premier", "Move to top"), "up", () => { MoveShelfTitleTo(place, true); return Task.CompletedTask; }));
+            if (place < ordered.Count - 1) menu.Items.Add(MenuAction(L("En dernier", "Move to bottom"), "down", () => { MoveShelfTitleTo(place, false); return Task.CompletedTask; }));
+            if (menu.Items.Count > 0) row.ContextMenu = menu;
+            row.PreviewKeyDown += (_, e) =>
+            {
+                if (Keyboard.Modifiers != ModifierKeys.Control || e.Key is not (Key.Home or Key.End)) return;
+                var top = e.Key == Key.Home;
+                if (top ? place > 0 : place < ordered.Count - 1) MoveShelfTitleTo(place, top);
+                e.Handled = true;
+            };
             ShelfCards.Children.Add(row);
         }
     }
@@ -467,6 +486,15 @@ public partial class MainWindow
         // The keyboard follows the title it moved.
         var at = Math.Clamp(index + step, 0, ShelfCards.Children.Count - 1);
         if (ShelfCards.Children[at] is DockPanel row && row.Children.OfType<Button>().FirstOrDefault(x => x.IsEnabled && (string?)x.Tag == (step < 0 ? "up" : "down")) is { } again) again.Focus();
+    }
+
+    private void MoveShelfTitleTo(int index, bool top)
+    {
+        _shelfOrder = CollectionShelf.MoveTo(ShelfOrdered(), index, top);
+        RenderShelf(loading: false);
+        // The keyboard follows the title, at its new place: the arrow that can still move it.
+        var at = top ? 0 : ShelfCards.Children.Count - 1;
+        if (at >= 0 && ShelfCards.Children[at] is DockPanel row && row.Children.OfType<Button>().FirstOrDefault(x => x.IsEnabled) is { } step) step.Focus();
     }
 
     private void ShowShelfState(string icon, string title, string hint, bool retry)

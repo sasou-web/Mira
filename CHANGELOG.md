@@ -18,6 +18,7 @@
 - **“See all” on Home's rows**: on Windows, Mac and iPhone, “Your favorites” and a library's “New in …” row now offer “See all” when they don't show everything (they stopped at 30 titles, 24 on the iPhone, without saying so), and “Collections” always does, opening a page with every collection by name.
 - **The sort you choose is kept**: on Windows, Mac and iPhone, Movies, Shows, Your library and each library open on the sort you last chose there, even after Mira is closed. Filters and Favorites still start empty, so no title is hidden without you knowing why.
 - **When a show ended, and when you watched**: on Windows, Mac and iPhone, a show’s page says “2013 – 2023 · Ended” or “Since 2019 · Continuing” when Jellyfin knows it, and a film or an episode you watched says the day: “Watched on November 3” (in the Watched button’s bubble on Windows and Mac, under the title on the iPhone).
+- **Reorder a collection faster**: on Windows and Mac, while you change a collection’s watch order, right-click a title for “Move to top” or “Move to bottom” (Ctrl+Home and Ctrl+End on Windows, ⌘↑ and ⌘↓ on Mac); a collection still loading shows the shapes of its cards on Windows, as the library does.
 
 ## 0.9.27 — 2026-12-07
 
