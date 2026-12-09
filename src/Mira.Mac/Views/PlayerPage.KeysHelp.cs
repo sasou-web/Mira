@@ -112,13 +112,18 @@ public sealed partial class PlayerPage
         legend.HorizontalAlignment = small ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         legend.VerticalAlignment = small ? VerticalAlignment.Center : VerticalAlignment.Top;
         legend.Margin = small ? new Thickness(0) : new Thickness(9, 7, 4, 0);
-        grid.Children.Add(legend);
+        // A word longer than its key shrinks to fit, never cut (as on Windows: « Full scree » seen on the Dell, 2026-12-09).
+        grid.Children.Add(new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, MaxWidth = Math.Max(1, key.W - (small ? 6 : 13)), HorizontalAlignment = legend.HorizontalAlignment, VerticalAlignment = legend.VerticalAlignment, Margin = legend.Margin, Child = legend });
+        legend.Margin = new Thickness(0);
         if (on && !small)
         {
             var action = Legend(key.Action!, space ? 15 : 13, FontWeight.Bold, space ? Ui.Ink : Ui.TextSecondary, 13);
-            action.VerticalAlignment = VerticalAlignment.Bottom; action.HorizontalAlignment = HorizontalAlignment.Left;
-            action.Margin = new Thickness(9, 0, 3, 8); action.LineHeight = 15;
-            grid.Children.Add(action);
+            action.LineHeight = 15;
+            grid.Children.Add(new Viewbox
+            {
+                Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, MaxWidth = Math.Max(1, key.W - 12),
+                VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(9, 0, 3, 8), Child = action
+            });
         }
         else if (on) ToolTip.SetTip(grid, key.Action!.Replace('\n', ' '));
         return new Border
