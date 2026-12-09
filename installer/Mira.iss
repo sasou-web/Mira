@@ -114,7 +114,11 @@ begin
   if ExpandConstant('{param:RELAUNCH|0}') <> '1' then Exit;
   Exe := ExpandConstant('{param:MIRA|}');
   if (Exe = '') or (CompareText(ExtractFileName(Exe), 'Mira.exe') <> 0) or not FileExists(Exe) then Exit;
-  Exec(Exe, '--updated-from "' + ExpandConstant('{param:FROM|0.0.0}') + '"', ExtractFileDir(Exe), SW_SHOWNORMAL, ewNoWait, Code);
+  { /HIDDEN=1: installed while Mira was by the clock (ClockInstall): it opens again there, without a window. }
+  if ExpandConstant('{param:HIDDEN|0}') = '1' then
+    Exec(Exe, '--updated-from "' + ExpandConstant('{param:FROM|0.0.0}') + '" --by-the-clock', ExtractFileDir(Exe), SW_HIDE, ewNoWait, Code)
+  else
+    Exec(Exe, '--updated-from "' + ExpandConstant('{param:FROM|0.0.0}') + '"', ExtractFileDir(Exe), SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 { Removes a shortcut only when it opens this installation: a portable Mira elsewhere keeps its own. }

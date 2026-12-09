@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using Mira.Core;
+using Mira.Core.Updates;
 
 namespace Mira.Desktop.Services;
 
@@ -64,6 +65,8 @@ internal static class UpdateApplier
             var exe = kind == "folder" ? Path.Combine(target, "Mira.exe") : target;
             var start = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = folder };
             start.ArgumentList.Add("--updated-from"); start.ArgumentList.Add(from);
+            // Installed while Mira was by the clock: it opens again there, hidden.
+            if (args.Contains(ClockInstall.Argument)) start.ArgumentList.Add(ClockInstall.Argument);
             if (Arg("--data") is { } custom)
             {
                 start.ArgumentList.Add("--data"); start.ArgumentList.Add(custom);

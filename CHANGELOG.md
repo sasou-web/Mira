@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- **Updates no longer wait forever by the clock (Windows)**: on the PC that runs Jellyfin, closing the window keeps Mira by the clock, so an update waiting “for Mira to close” never came in (seen on a real PC: two days). Now, once Mira has stayed hidden there for 3 minutes with nothing playing or downloading through it, the new version installs and Mira opens again by the clock, without a window. Not yet tried on a real PC.
 - **“Sync automatically” works on far more titles**: measured on a real library of anime and films, the right shift is now accepted 87 % of the time from the sound (49 % before) and whenever the file has another full subtitle track, while another episode's subtitles are still never accepted. Anime tracks full of typeset signs no longer fail, nor do tracks over 4 MB, and a “Signs & Songs” track is no longer used as the reference. Needs the extension of this version; not yet tried in a real player.
 
 ## 0.9.27 — 2026-12-07

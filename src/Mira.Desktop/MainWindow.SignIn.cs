@@ -11,8 +11,9 @@ namespace Mira.Desktop;
 /// </summary>
 public partial class MainWindow
 {
-    /// <summary>Started by Windows when the person signed in: never in front, never in the taskbar until shown.</summary>
-    private bool AtSignIn => _args.Contains(SignInStart.Flag);
+    /// <summary>Started hidden by the clock, by Windows when the person signed in or by its own update installed there
+    /// (ClockInstall): never in front, never in the taskbar until shown.</summary>
+    private bool AtSignIn => _args.Contains(SignInStart.Flag) || _args.Contains(Mira.Core.Updates.ClockInstall.Argument);
     /// <summary>Where the window goes the first time it shows after a start at sign-in (<see cref="FitToScreen"/>).</summary>
     private ScreenFit.Placement? _placementLater;
     /// <summary>This copy is the one Windows starts at sign-in; null until judged.</summary>

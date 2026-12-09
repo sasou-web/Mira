@@ -320,6 +320,13 @@ internal static class UpdateTests
                 finally { File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
             }
         });
+        await Test("Mises à jour Windows près de l’horloge : installées après quelques minutes cachées, rien en cours, mises à jour automatiques actives", () =>
+        {
+            Assert(!ClockInstall.Installs(TimeSpan.FromMinutes(1), waiting: true, automatic: true, busy: false) && ClockInstall.Installs(ClockInstall.Quiet, waiting: true, automatic: true, busy: false)
+                && !ClockInstall.Installs(TimeSpan.FromHours(1), waiting: true, automatic: true, busy: true) && !ClockInstall.Installs(TimeSpan.FromHours(1), waiting: true, automatic: false, busy: false)
+                && !ClockInstall.Installs(TimeSpan.FromHours(1), waiting: false, automatic: true, busy: false), "By the clock: the wrong moment to install");
+            return Task.CompletedTask;
+        });
         await Test("Mises à jour : la version signée la plus récente est proposée, jamais une antérieure ; téléchargement vérifié", async () =>
         {
             using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256); using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);

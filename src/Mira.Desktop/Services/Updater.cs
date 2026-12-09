@@ -231,7 +231,7 @@ internal sealed class Updater : IDisposable
     /// end before replacing the old files. With <paramref name="relaunch"/>, Mira reopens once it is done, whatever the outcome.
     /// Without it (automatic, at close), a version that already failed twice is left for an explicit restart.
     /// </summary>
-    public async Task<bool> ApplyAsync(bool relaunch)
+    public async Task<bool> ApplyAsync(bool relaunch, bool hidden = false)
     {
         if (State != UpdateState.Ready || Offer is not { } offer || ReadyPath is not { } path) return false;
         var pending = ReadPending(_pendingFile) is { } previous && previous.Version == offer.Version.ToString(3) ? previous : new PendingUpdate(offer.Version.ToString(3), Current.ToString(3), 0, false);
@@ -241,16 +241,18 @@ internal sealed class Updater : IDisposable
         var start = new ProcessStartInfo(path) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(path)! };
         if (Kind == InstallKind.Installer)
         {
-            foreach (var argument in new[] { relaunch ? "/SILENT" : "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/SP-", "/LOG=" + Path.Combine(_staging, "setup.log") })
+            // By the clock (ClockInstall), nobody asked: not even Setup's progress window.
+            foreach (var argument in new[] { relaunch && !hidden ? "/SILENT" : "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/SP-", "/LOG=" + Path.Combine(_staging, "setup.log") })
                 start.ArgumentList.Add(argument);
             // The installer reopens Mira when it ends, installed or not (installer/Mira.iss, DeinitializeSetup).
-            if (relaunch) { start.ArgumentList.Add("/RELAUNCH=1"); start.ArgumentList.Add("/FROM=" + Current.ToString(3)); start.ArgumentList.Add("/MIRA=" + Path.Combine(AppPath, "Mira.exe")); }
+            if (relaunch) { start.ArgumentList.Add("/RELAUNCH=1"); start.ArgumentList.Add("/FROM=" + Current.ToString(3)); start.ArgumentList.Add("/MIRA=" + Path.Combine(AppPath, "Mira.exe")); if (hidden) start.ArgumentList.Add("/HIDDEN=1"); }
         }
         else
         {
             foreach (var argument in new[] { "--apply-update", Kind == InstallKind.Portable ? "portable" : "folder", "--target", AppPath, "--wait", Environment.ProcessId.ToString(), "--from", Current.ToString(3), "--version", offer.Version.ToString(3) })
                 start.ArgumentList.Add(argument);
             if (relaunch) start.ArgumentList.Add("--relaunch");
+            if (relaunch && hidden) start.ArgumentList.Add(ClockInstall.Argument);
             if (_customProfile)
             {
                 start.ArgumentList.Add("--data"); start.ArgumentList.Add(_profile);
@@ -259,7 +261,7 @@ internal sealed class Updater : IDisposable
         }
         // Counted before the start: the next Mira, whatever its version, reads how it went.
         WritePending(_pendingFile, pending with { Attempts = pending.Attempts + 1, Reported = false });
-        try { using var process = Process.Start(start); Log($"installation de {offer.Version.ToString(3)} lancée" + (relaunch ? " avec redémarrage" : " à la fermeture")); return process is not null; }
+        try { using var process = Process.Start(start); Log($"installation de {offer.Version.ToString(3)} lancée" + (relaunch ? hidden ? " avec redémarrage près de l’horloge" : " avec redémarrage" : " à la fermeture")); return process is not null; }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException) { Log("lancement impossible : " + ex.GetType().Name); return false; }
     }
 

@@ -11,7 +11,9 @@ namespace Mira.Desktop;
 public partial class MainWindow
 {
     private Updater? _updater;
-    private bool _restartForUpdate, _sessionEnding, _updateNoticePending, _restartChecking;
+    private bool _restartForUpdate, _restartHidden, _sessionEnding, _updateNoticePending, _restartChecking;
+    /// <summary>Since when the window has been hidden by the clock, read once a minute (<see cref="InstallByTheClock"/>).</summary>
+    private DateTime? _hiddenSince;
     private Version? _announcedUpdate;
     private UpdateResult? _updateResult;
 
@@ -26,6 +28,13 @@ public partial class MainWindow
         {
             updater.Changed += () => Dispatcher.BeginInvoke(ShowUpdateState);
             _ = updater.RunAsync(() => _settings.AutoUpdate);
+            // Kept by the clock, the cross never closes Mira: the update comes in there once nothing goes on (ClockInstall).
+            if (!IsCheckRun)
+            {
+                var clock = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(1) };
+                clock.Tick += (_, _) => { if (_closing) clock.Stop(); else InstallByTheClock(); };
+                clock.Start();
+            }
         }
         ShowUpdateState();
         // The portable's libraries of earlier builds, extracted by .NET and never removed.
@@ -50,7 +59,7 @@ public partial class MainWindow
             UpdateState.Checking => L("Recherche d’une nouvelle version…", "Looking for a new version…"),
             UpdateState.Downloading => L($"Téléchargement de Mira {version}… {Math.Floor(updater.Progress * 100):0} %", $"Downloading Mira {version}… {Math.Floor(updater.Progress * 100):0}%"),
             UpdateState.Ready when updater.AutomaticInstallSuspended => L($"Mira {version} n’a pas pu s’installer deux fois de suite : redémarre pour réessayer. Le détail est dans data\\updates.", $"Mira {version} failed to install twice in a row: restart to try again. The details are in data\\updates."),
-            UpdateState.Ready when _settings.AutoUpdate => L($"Mira {version} est prête : elle s’installera quand tu fermeras Mira, ou tout de suite avec un redémarrage.", $"Mira {version} is ready: it’ll install when you close Mira, or right away with a restart."),
+            UpdateState.Ready when _settings.AutoUpdate => L($"Mira {version} est prête : elle s’installera quand tu fermeras Mira ou après quelques minutes près de l’horloge, ou tout de suite avec un redémarrage.", $"Mira {version} is ready: it’ll install when you close Mira or once it has been by the clock a few minutes, or right away with a restart."),
             UpdateState.Ready => L($"Mira {version} est prête : redémarre pour l’installer.", $"Mira {version} is ready: restart to install it."),
             UpdateState.UpToDate => L("Mira est à jour.", "Mira is up to date.") + checkedAt,
             UpdateState.Failed => updater.Error + checkedAt,
@@ -104,7 +113,20 @@ public partial class MainWindow
         if (current is not null && previous is not null && current > previous) { if (!whatsNewShown) SetNotice(L($"Mira est passée en version {current.ToString(3)}.", $"Mira is now at version {current.ToString(3)}.")); }
         else SetNotice(L($"La mise à jour n’a pas pu s’installer : Mira reste en version {JellyfinClient.AppVersion}. Le détail est dans data\\updates.", $"The update couldn’t be installed: Mira stays at version {JellyfinClient.AppVersion}. The details are in data\\updates."), null, null, sticky: true);
     }
-    private async void RestartForUpdate()
+    /// <summary>
+    /// The window hidden by the clock for <see cref="ClockInstall.Quiet"/>, nothing that a restart would cut: the version
+    /// waiting is installed and Mira opens again hidden there. Seen on the Dell (2026-12-09): 0.9.27 waited two days.
+    /// </summary>
+    private void InstallByTheClock()
+    {
+        if (IsVisible || _closing) { _hiddenSince = null; return; }
+        var now = DateTime.UtcNow; _hiddenSince ??= now;
+        var busy = _playing || InParty || InGroup || LiveBusy || _offlineRunning || _torlinkHeadless.Running || _torlinkTerminal?.Running == true || _restartChecking || _confirm is not null;
+        var waiting = _updater is { State: UpdateState.Ready, AutomaticInstallSuspended: false };
+        if (ClockInstall.Installs(now - _hiddenSince.Value, waiting, _settings.AutoUpdate, busy)) RestartForUpdate(hidden: true);
+    }
+    private void RestartForUpdate() => RestartForUpdate(hidden: false);
+    private async void RestartForUpdate(bool hidden)
     {
         if (_updater is not { State: UpdateState.Ready } updater || _restartChecking) return;
         // Checked before closing, off the interface thread: a download that went missing leaves Mira open.
@@ -112,19 +134,22 @@ public partial class MainWindow
         var intact = await updater.VerifyAsync();
         _restartChecking = false; ShowUpdateState();
         if (!intact) { SetNotice(L("La mise à jour téléchargée n’est plus valable : elle sera téléchargée de nouveau.", "The downloaded update is no longer valid: it’ll be downloaded again.")); _ = updater.CheckAsync(); return; }
-        _restartForUpdate = true; Close();
+        // Shown again meanwhile: someone is there, the restart waits for them.
+        if (hidden && IsVisible) return;
+        _restartForUpdate = true; _restartHidden = hidden; Close();
     }
     /// <summary>Called last when Mira closes, once playback, TorLink and the synchronisation are stopped.</summary>
     private async Task ApplyUpdateAtCloseAsync()
     {
         // Restarted for a new language (RestartMira): a ready update is installed on the way only when Mira installs them by itself.
         var restart = _restartForUpdate || _restartAtClose;
-        var started = _updater is { } updater && !_sessionEnding && updater.State == UpdateState.Ready && (_settings.AutoUpdate || _restartForUpdate) && await updater.ApplyAsync(restart);
+        var started = _updater is { } updater && !_sessionEnding && updater.State == UpdateState.Ready && (_settings.AutoUpdate || _restartForUpdate) && await updater.ApplyAsync(restart, _restartHidden);
         // A restart was asked for and nothing will reopen Mira: start it again once this process has ended.
         if (restart && !started)
         {
             var again = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
             again.ArgumentList.Add("--after"); again.ArgumentList.Add(Environment.ProcessId.ToString());
+            if (_restartHidden) again.ArgumentList.Add(ClockInstall.Argument);
             var data = Array.IndexOf(_args, "--data");
             if (data >= 0 && data + 1 < _args.Length) { again.ArgumentList.Add("--data"); again.ArgumentList.Add(_args[data + 1]); }
             try { using var _ = Process.Start(again); } catch (System.ComponentModel.Win32Exception) { }
