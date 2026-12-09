@@ -191,8 +191,12 @@ done
 
 # 5. Signed ad hoc, from the inside out: Apple Silicon runs no unsigned code, and the bundle's signature covers every
 # file beside the executable (.NET's .dll and .json too, signed in their extended attributes), as Avalonia documents.
-find "$APP/Contents/Frameworks" -type f -name "*.dylib" -print0 | xargs -0 -n 1 codesign --force --sign - --timestamp=none
-find "$APP/Contents/MacOS" -type f ! -name Mira -print0 | xargs -0 -n 1 codesign --force --sign - --timestamp=none
+# Their own signature taken off first: codesign --force checks the one it replaces, and refuses .NET 10.0.16's
+# libclrgc.dylib (Microsoft's signing time and its timestamp 182 s apart: "timestamps differ... check your system clock").
+# A file with no signature (.dll, .json) just says so.
+sign() { for file in "$@"; do codesign --remove-signature "$file" 2>/dev/null || true; codesign --force --sign - --timestamp=none "$file"; done; }
+while IFS= read -r -d '' file; do sign "$file"; done < <(find "$APP/Contents/Frameworks" -type f -name "*.dylib" -print0)
+while IFS= read -r -d '' file; do sign "$file"; done < <(find "$APP/Contents/MacOS" -type f ! -name Mira -print0)
 codesign --force --sign - --timestamp=none "$APP"
 codesign --verify --deep --strict --verbose=1 "$APP"
 # libmpv loaded here from the bundle, as Mira loads it: whatever dyld refuses (a library missing, an rpath twice) stops
