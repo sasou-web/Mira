@@ -91,6 +91,8 @@ public sealed partial class DetailPage : Page
     /// <summary>The series' episodes the library lacks (TheTVDB's, through Jellyfin), once read.</summary>
     public IReadOnlyList<MediaItem> Missing => ShelfVirtuals;
     /// <summary>For the self-check: the list of episodes on the page, as many rows as the season shown.</summary>
+    /// <summary>For the self-check: the title's details read from Jellyfin and drawn.</summary>
+    public bool DetailsRead => _detailsRead;
     public bool EpisodesShown => TopLevel.GetTopLevel(_episodes) is not null && _episodes.Children.Count > 0;
     /// <summary>For the self-check: the seasons as pills, the tiles of the season shown, the top of the grid brought into view.</summary>
     public bool PillsShown => _pills.IsVisible && _pills.Children.Count > 1;
@@ -172,7 +174,7 @@ public sealed partial class DetailPage : Page
         Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (IsShowing && Shell.Current == this && Shell.Player is not { IsMini: false } && !IsKeyboardFocusWithin && _play is { IsEffectivelyVisible: true } play) play.Focus(Shell.KeysLast ? Avalonia.Input.NavigationMethod.Tab : Avalonia.Input.NavigationMethod.Unspecified); }, Avalonia.Threading.DispatcherPriority.Loaded);
         // A series: « Chargement des épisodes… » under its picture until Jellyfin gives them, as on Windows (M4).
         if (_item.Type == "Series") _body.Children.Add(_episodeBlock = EpisodeSection());
-        await RefreshAsync();
+        await ReadAsync(opening: true);
     }
     /// <summary>
     /// The title read again (its page opened or come back to, Favori, the player closed, every 45 s). Asked together, as on
@@ -181,10 +183,16 @@ public sealed partial class DetailPage : Page
     /// before the details are drawn at once; each part of the page is drawn again only when what it shows changed
     /// (<see cref="RenderBody"/>).
     /// </summary>
-    public override async Task RefreshAsync()
+    public override Task RefreshAsync() => ReadAsync(opening: false);
+    /// <param name="opening">
+    /// The page just opened: what a hovered card already asked (<see cref="Session.WarmDetailsAsync"/>) or the same title
+    /// opened moments ago is taken as it is, as Windows' MetadataCache. A read again (Favori, the player closed, the
+    /// 45 s refresh, « Try again ») asks Jellyfin afresh.
+    /// </param>
+    private async Task ReadAsync(bool opening)
     {
         if (Shell.Session is not { } session) return;
-        session.Forget();
+        if (!opening) session.Forget();
         var started = DateTimeOffset.UtcNow;
         var series = _item.Type == "Series";
         var reading = session.ItemAsync(_item.Id);

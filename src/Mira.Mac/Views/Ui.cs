@@ -379,7 +379,7 @@ public static class Cards
             return button;
         }
         Hover(button, ring, [placeholder, image]);
-        if (images is not null && item.Type is "Movie" or "Series") WarmOnRest(button, () => images.WarmPageAsync(item));
+        if (images is not null && item.Type is "Movie" or "Series") WarmOnRest(button, () => Task.WhenAll(images.WarmPageAsync(item), images.WarmDetails?.Invoke(item) ?? Task.CompletedTask));
         button.Click += (_, _) => open(item);
         Menu(button, item, menu);
         Avalonia.Automation.AutomationProperties.SetName(button, string.Join(", ", new[] { number, item.DisplayTitle, line ?? (item.Shelf is { } said ? CollectionShelf.CardLine(said.Count) : Caption(item)), upNext ? L("à suivre", "up next") : null, number is null ? item.EpisodesToWatchText : null }.Where(x => !string.IsNullOrEmpty(x))));
@@ -580,7 +580,7 @@ public static class Cards
     /// </summary>
     /// <summary>
     /// The pointer resting 180 ms on a card (not passing over it): its page's backdrop and logo fetched before the click,
-    /// as on Windows, so that the page opens on them.
+    /// and its details (a series' episodes too), as on Windows, so that the page opens on them.
     /// </summary>
     private static void WarmOnRest(Button button, Func<Task> warm)
     {
