@@ -446,6 +446,10 @@ internal static class SubtitleTests
             var beside = new MediaSource { MediaStreams = [new() { Index = 0, Type = "Subtitle", IsExternal = true }, new() { Index = 1, Type = "Video" }, new() { Index = 2, Type = "Audio" }, new() { Index = 3, Type = "Subtitle" }] };
             Assert(SubtitleSyncSource.Embedded(plain, 2)?.Track == 2 && SubtitleSyncSource.Embedded(beside, 2)?.Track == 3
                 && SubtitleSyncSource.Embedded(beside, 1) is null && SubtitleSyncSource.Embedded(null, 2) is null, "Track of the file taken for Jellyfin's index");
+            // The name mpv gets for an external file: never empty (mpv would show « Stream.subrip »), never Jellyfin's « 0 - French - SUBRIP - External ».
+            static MediaStream Outside(string? title, string? language) => new() { Type = "Subtitle", IsExternal = true, Title = title, Language = language, DisplayTitle = "0 - French - SUBRIP - External" };
+            Assert(Outside("0", "fre").AddedTitle == "Français" && Outside(null, null).AddedTitle == "Sous-titres" && Outside("Signs", "eng").AddedTitle == "Signs"
+                && new MediaStream { Type = "Subtitle", DisplayTitle = "French - ASS" }.AddedTitle == "French - ASS", "Name of an added subtitle");
             // Jellyfin's address mpv was given: fetched; another server's never (the account's token stays home).
             asked.Clear();
             await client.SyncSubtitlesAsync("item-1", "source-1", TimeSpan.Zero, new SubtitleSyncSource(null, new Uri("http://nas:8096/jellyfin/Videos/item-1/source-1/Subtitles/5/0/Stream.vtt"), null), null);

@@ -23,6 +23,15 @@ public sealed class PlayerOverlay : FrameworkElement
     public bool HadFocus { get; private set; }
     /// <summary>True once after a close that took the keyboard away (<see cref="HadFocus"/>), for the controls to take it again.</summary>
     public bool TakeFocusBack() { var had = HadFocus; HadFocus = false; return had; }
+    /// <summary>
+    /// The thread has no keyboard at all (GetFocus 0) while open: given to this window, as a click would. Seen on the Dell
+    /// after the next title (2026-12-09, defect D1 after its first fix): focus 0 from the change on, every key dead.
+    /// </summary>
+    public bool TakeLostKeyboard()
+    {
+        if (_source is not { } source || GetFocus() != IntPtr.Zero) return false;
+        SetFocus(source.Handle); return true;
+    }
     public FrameworkElement? Child
     {
         get => _child;

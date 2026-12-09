@@ -144,6 +144,15 @@ public partial class MainWindow
         }
         return true;
     }
+    /// <summary>
+    /// Mira in front, playing full size, and its thread with no keyboard at all: the player's controls take it, so K, Space
+    /// and the arrows answer without a click. Each tick (100 ms), a single GetFocus when nothing is lost.
+    /// </summary>
+    private void KeepPlayerKeys()
+    {
+        if (!IsActive || _miniPlayer || _pip is not null || !PlayerOverlayLayer.IsOpen || !PlayerOverlayLayer.TakeLostKeyboard()) return;
+        if (!PlayerSurface.IsKeyboardFocusWithin && !PlayerTransport.IsKeyboardFocusWithin) PlayerSurface.Focus();
+    }
     /// <summary>Mira went to the background: its menu closes and the controls fade, the pointer stays visible over it.</summary>
     private void LeavePlayerControls()
     {
