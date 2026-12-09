@@ -150,6 +150,9 @@ public partial class MainWindow
             // "Épisode 3" at once; the total of the season follows with the episode list (LoadServerMarkersAsync).
             var shown = film ?? _parts?.Title ?? item;
             PlayingTitle.Content = MiniTitle.Text = shown.DisplayTitle;
+            // The bar and the time with the title: the one before's 9:44 stayed under « Episode 5 » until its first picture (Dell, 2026-12-09).
+            SeekBar.Reset(); SeekBar.SetPlayback(_session.Position, _session.Duration, false, 1);
+            PositionText.Text = PlayerTime.Position(_session.Position, _session.Duration, _settings.TimeLeft); DurationText.Text = _session.Duration > 0 ? TimeLabel(_session.Duration) : "";
             PlayingSubtitle.Content = _demo ? L("Vidéo locale · mode démonstration", "Local video · demo mode") : film is not null ? Trailers.Playing : _parts is { } parts ? parts.Subtitle(item.Id) : PlayerText.Subtitle(item);
             ShowPlayingLinks(shown);
             // The next episode can start while the settings page is open over the mini-player: it leaves it.
@@ -169,7 +172,7 @@ public partial class MainWindow
                 _videoHost = new VideoHost { Corners = Layers is { } layers ? new VideoCorners(layers) : null }; _videoHost.Ready += hwnd => { _videoHandle = hwnd; ready.TrySetResult(hwnd); };
                 VideoContainer.Children.Add(_videoHost); _videoHandle = await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
             }
-            ResetMarkers(); _skips.Film = film;
+            ResetMarkers(); _skips.Film = film; SeekBar.SetPlayback(_session.Position, _session.Duration, false, 1);
             var picture = PictureForPlayback();
             // Now owned by _mpv, or released when mpv refused to set an option back.
             var engineKept = keep is not null && KeepEngine(keep); keep = null;
