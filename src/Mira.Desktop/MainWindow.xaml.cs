@@ -131,7 +131,8 @@ public partial class MainWindow : Window
         };
         _fallbackRefresh.Tick += async (_, _) =>
         {
-            if (!_demo && !_playing && OwnClient is not null && IsActive && Cadence.RefreshDue(_listening, _lastRefresh, DateTimeOffset.UtcNow)) await RefreshAsync(quiet: true);
+            // Offline, the page on screen tries again behind another app too (the Dell's kiosk in front): « Offline » lifts as Jellyfin answers.
+            if (!_demo && !_playing && OwnClient is not null && (IsActive || _offlineSince is not null && !OutOfSight) && Cadence.RefreshDue(_listening, _lastRefresh, DateTimeOffset.UtcNow)) await RefreshAsync(quiet: true);
         };
         _playerTimer.Tick += PlayerTick;
         InitializeEpisodeNotices(); InitializeTogether(); InitializeChoices(); WatchSettingChanges();
@@ -431,6 +432,9 @@ public partial class MainWindow : Window
             if (ct.IsCancellationRequested) return;
             var reopened = open && !_listening && _lastRefresh != DateTimeOffset.MinValue; _listening = open;
             if (reopened) { Changed(); RejoinGroup(client); }
+            // Jellyfin answers again (its socket open): « Offline » goes now, not at the next refresh that reaches it, which
+            // could be 5 min away (Dell, 2026-12-09, after Jellyfin restarted). The page follows with the refresh above.
+            if (open && _offlineSince is not null) { _offlineSince = null; SyncChanged(); }
             // A party's guest: the host may have taken the link back, which ends its session.
             if (!open && InParty) _ = CheckPartyAsync(client);
         });
