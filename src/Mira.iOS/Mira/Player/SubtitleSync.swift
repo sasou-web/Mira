@@ -15,15 +15,16 @@ struct SubtitleSyncAnswer: Decodable, Sendable, Equatable {
 }
 
 enum SubtitleSync {
-    /// Worth applying: a tenth of a second or more, or another speed.
-    static func moves(_ answer: SubtitleSyncAnswer) -> Bool {
-        answer.confident && (abs(answer.shift) >= 0.1 || abs(answer.ratio - 1) > 1e-6)
+    /// Worth applying: a tenth of a second or more from where they are (`delay`, `speed`), or another speed.
+    static func moves(_ answer: SubtitleSyncAnswer, delay: Double = 0, speed: Double = 1) -> Bool {
+        answer.confident && (abs(answer.shift - delay) >= 0.1 || abs(answer.ratio - speed) > 1e-6)
     }
 
     /// What the picture says of the answer, and whether the subtitles moved (then « Undo » goes with it).
-    static func said(_ answer: SubtitleSyncAnswer) -> (text: String, moved: Bool) {
-        if answer.confident, !moves(answer) { return (String(localized: "Subtitles already match the dialogue."), false) }
-        if answer.confident { return (moved(answer), true) }
+    /// The answer is where the lines belong in the file; said from where the player has them now (Delay already used).
+    static func said(_ answer: SubtitleSyncAnswer, delay: Double = 0, speed: Double = 1) -> (text: String, moved: Bool) {
+        if answer.confident, !moves(answer, delay: delay, speed: speed) { return (String(localized: "Subtitles already match the dialogue."), false) }
+        if answer.confident { return (moved(answer, delay: delay, speed: speed), true) }
         switch answer.reason {
         case "no-reference": return (String(localized: "Jellyfin couldn’t read this video’s sound. Nothing changed."), false)
         case "no-lines": return (String(localized: "These subtitles have no lines to match. Nothing changed."), false)
@@ -32,11 +33,12 @@ enum SubtitleSync {
     }
 
     /// « Subtitles moved 1.4 s later », « … and stretched to fit » for another speed.
-    static func moved(_ answer: SubtitleSyncAnswer) -> String {
-        let stretched = abs(answer.ratio - 1) > 1e-6
-        if abs(answer.shift) < 0.05 { return String(localized: "Subtitles stretched to the video’s speed.") }
-        let seconds = abs(answer.shift).formatted(.number.precision(.fractionLength(1)))
-        switch (answer.shift > 0, stretched) {
+    static func moved(_ answer: SubtitleSyncAnswer, delay: Double = 0, speed: Double = 1) -> String {
+        let shift = answer.shift - delay
+        let stretched = abs(answer.ratio - speed) > 1e-6
+        if abs(shift) < 0.05 { return String(localized: "Subtitles stretched to the video’s speed.") }
+        let seconds = abs(shift).formatted(.number.precision(.fractionLength(1)))
+        switch (shift > 0, stretched) {
         case (true, false): return String(localized: "Subtitles moved \(seconds) s later.")
         case (false, false): return String(localized: "Subtitles moved \(seconds) s earlier.")
         case (true, true): return String(localized: "Subtitles moved \(seconds) s later and stretched to fit.")

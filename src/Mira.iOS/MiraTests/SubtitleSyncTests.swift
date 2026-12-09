@@ -37,4 +37,12 @@ struct SubtitleSyncTests {
         #expect(SubtitleSync.said(stretched).moved)
         #expect(SubtitleSync.moved(stretched) != SubtitleSync.moved(try answer(#"{"confident":true,"changes":true,"shift":-2,"ratio":1}"#)))
     }
+
+    @Test("Dit depuis le décalage déjà mis avec Delay")
+    func saidFromDelay() throws {
+        let found = try answer(#"{"confident":true,"changes":true,"shift":-1.2,"ratio":1}"#)
+        #expect(SubtitleSync.said(found, delay: 2, speed: 1).moved)
+        #expect(SubtitleSync.moved(found, delay: 2, speed: 1) == SubtitleSync.moved(try answer(#"{"confident":true,"changes":true,"shift":-3.2,"ratio":1}"#)))
+        #expect(!SubtitleSync.said(found, delay: -1.2, speed: 1).moved)
+    }
 }

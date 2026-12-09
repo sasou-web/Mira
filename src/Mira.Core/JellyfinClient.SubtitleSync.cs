@@ -82,11 +82,16 @@ public static class SubtitleSyncText
     public static string Undone => L("Sous-titres remis où ils étaient.", "Subtitles back where they were.");
     public static string NeedsExtension => L("Mets à jour l’extension Mira de Jellyfin pour synchroniser les sous-titres.", "Update Mira’s extension on Jellyfin to sync subtitles.");
 
-    /// <summary>What the answer means on screen, and whether it moved the subtitles (then « Undo » goes with it).</summary>
-    public static (string Text, bool Moved) Said(SubtitleSyncAnswer answer)
+    /// <summary>
+    /// What the answer means on screen, and whether it moved the subtitles (then « Undo » goes with it). The answer is where
+    /// the lines belong in the file; <paramref name="delay"/> and <paramref name="speed"/> are where the player has them now
+    /// (Delay already used): said from there (Dell, 2026-12-09: at +2.0 s, « moved 1.2 s earlier » for a move of 3.2 s, and
+    /// again at −1.2 s instead of « already match »).
+    /// </summary>
+    public static (string Text, bool Moved) Said(SubtitleSyncAnswer answer, double delay = 0, double speed = 1)
     {
-        if (answer.Confident && !Moves(answer)) return (L("Les sous-titres suivent déjà les dialogues.", "Subtitles already match the dialogue."), false);
-        if (answer.Confident) return (Moved(answer), true);
+        if (answer.Confident && !Moves(answer, delay, speed)) return (L("Les sous-titres suivent déjà les dialogues.", "Subtitles already match the dialogue."), false);
+        if (answer.Confident) return (Moved(answer, delay, speed), true);
         return answer.Reason switch
         {
             "no-reference" => (L("Jellyfin n’a pas pu lire le son de cette vidéo. Rien n’a changé.", "Jellyfin couldn’t read this video’s sound. Nothing changed."), false),
@@ -95,16 +100,17 @@ public static class SubtitleSyncText
         };
     }
 
-    /// <summary>Worth applying in the player: a tenth of a second or more, or another speed.</summary>
-    public static bool Moves(SubtitleSyncAnswer answer) => answer.Confident && (Math.Abs(answer.Shift) >= 0.1 || Math.Abs(answer.Ratio - 1) > 1e-6);
+    /// <summary>Worth applying in the player: a tenth of a second or more from where they are, or another speed.</summary>
+    public static bool Moves(SubtitleSyncAnswer answer, double delay = 0, double speed = 1) => answer.Confident && (Math.Abs(answer.Shift - delay) >= 0.1 || Math.Abs(answer.Ratio - speed) > 1e-6);
 
     /// <summary>« Subtitles moved 1.4 s later », « … and stretched to fit » for another speed.</summary>
-    public static string Moved(SubtitleSyncAnswer answer)
+    public static string Moved(SubtitleSyncAnswer answer, double delay = 0, double speed = 1)
     {
-        var seconds = Math.Abs(answer.Shift).ToString("0.0", Culture);
-        var stretched = Math.Abs(answer.Ratio - 1) > 1e-6;
-        if (Math.Abs(answer.Shift) < 0.05) return L("Sous-titres ajustés à la vitesse de la vidéo.", "Subtitles stretched to the video’s speed.");
-        var moved = answer.Shift > 0 ? L($"Sous-titres décalés de {seconds} s plus tard", $"Subtitles moved {seconds} s later") : L($"Sous-titres décalés de {seconds} s plus tôt", $"Subtitles moved {seconds} s earlier");
+        var shift = answer.Shift - delay;
+        var seconds = Math.Abs(shift).ToString("0.0", Culture);
+        var stretched = Math.Abs(answer.Ratio - speed) > 1e-6;
+        if (Math.Abs(shift) < 0.05) return L("Sous-titres ajustés à la vitesse de la vidéo.", "Subtitles stretched to the video’s speed.");
+        var moved = shift > 0 ? L($"Sous-titres décalés de {seconds} s plus tard", $"Subtitles moved {seconds} s later") : L($"Sous-titres décalés de {seconds} s plus tôt", $"Subtitles moved {seconds} s earlier");
         return moved + (stretched ? L(", et ajustés à la vitesse de la vidéo.", " and stretched to fit.") : ".");
     }
 

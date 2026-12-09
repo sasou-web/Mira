@@ -473,6 +473,10 @@ internal static class SubtitleTests
                     && SubtitleSyncText.Said(Answer(true, 0.04)) == ("Subtitles already match the dialogue.", false)
                     && SubtitleSyncText.Said(Answer(false, 0, reason: "no-reference")).Text.StartsWith("Jellyfin couldn’t read") && !SubtitleSyncText.Said(Answer(false, 3)).Moved,
                     string.Join(" | ", new[] { Answer(true, 1.4), Answer(true, -2.25), Answer(true, -1.15, 25 / 23.976), Answer(true, 0.04) }.Select(x => SubtitleSyncText.Said(x).Text)));
+                // From where Delay put them (Dell, 2026-12-09): +2.0 s on screen, -1.2 s found = 3.2 s earlier; found again where they are = already right.
+                Assert(SubtitleSyncText.Said(Answer(true, -1.2), 2.0, 1) == ("Subtitles moved 3.2 s earlier.", true) && SubtitleSyncText.Said(Answer(true, -1.2), -1.2, 1) == ("Subtitles already match the dialogue.", false)
+                    && SubtitleSyncText.Said(Answer(true, 0.5, 25 / 23.976), 0.5, 25 / 23.976).Moved == false && SubtitleSyncText.Said(Answer(true, 0.5), 0.5, 25 / 23.976).Text == "Subtitles stretched to the video’s speed.",
+                    $"{SubtitleSyncText.Said(Answer(true, -1.2), 2.0, 1)} | {SubtitleSyncText.Said(Answer(true, -1.2), -1.2, 1)}");
                 Assert(SubtitleSyncText.IsPicture("hdmv_pgs_subtitle") && SubtitleSyncText.IsPicture("dvd_subtitle") && !SubtitleSyncText.IsPicture("subrip") && !SubtitleSyncText.IsPicture("ass") && !SubtitleSyncText.IsPicture(null), "Pictures");
                 Assert(SubtitleSyncText.Mpv(Answer(true, -1.152, 25 / 23.976)) == ("-1.152", "1.04270938"), $"{SubtitleSyncText.Mpv(Answer(true, -1.152, 25 / 23.976))}");
             }
