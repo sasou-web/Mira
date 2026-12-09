@@ -117,6 +117,11 @@ public sealed class Catalog
         if (!CatalogQuery.Offered(chosen, Types)) chosen = "recent";
         return Saga is not null && chosen is "" or "recent" ? "saga" : chosen;
     }
+    /// <summary>
+    /// The page whose sort is kept from one launch to the next (<see cref="SavedSorts"/>): Movies, Shows, Your library,
+    /// a library; null on a person's, a studio's or a collection's titles, every collection, Home and Search.
+    /// </summary>
+    public string? SortPage => Person is null && Studio is null && Saga is null && !AllCollections ? SavedSorts.Page(View, ParentId) : null;
     public string PageTitle => View switch { "Movie" => L("Films", "Movies"), "Series" => L("Séries & animes", "Shows & anime"), "library" => L("Ta bibliothèque", "Your library"), "offline" => L("Sur ce PC", "On this PC"), "search" => L("Rechercher", "Search"), _ => L("Explorer", "Browse") };
     public string Description => AllCollections ? L("Tes collections et les sagas rangées par Jellyfin.", "Your collections, and the ones Jellyfin makes for movie series.") : View == "search" ? L("Un film, une série, un épisode, une collection, un acteur ou un studio de ta bibliothèque.", "A movie, a show, an episode, a collection, an actor or a studio from your library.")
         : Favorites ? L("Les histoires que tu gardes à portée de main.", "The stories you keep close at hand.") : L("Trouve ta prochaine séance dans ta bibliothèque.", "Find your next show in your library.");

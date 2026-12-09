@@ -1222,6 +1222,18 @@ public static class SelfCheck
             Press(window, Avalonia.Input.Key.D1, command);
             Check(byKeys && await Until(() => window.Current is HomePage && window.LitRail == "home", 5), "⌘2 puis ⌘1 : Films puis Accueil", window.Current?.GetType().Name ?? "rien");
 
+            // The sort chosen kept from one launch to the next, page by page, as on Windows (SavedSorts, point 17): a page made
+            // again (as at the next launch) opens on it; Shows keeps its own; the default chosen again is not written.
+            {
+                var before = window.Settings.Sorts; window.Settings.Sorts = "";
+                var movies = new BrowsePage(window, BrowseKind.Movies); movies.SortForCheck("title");
+                var kept = window.Settings.Sorts;
+                var again = new BrowsePage(window, BrowseKind.Movies).SortShown; var shows = new BrowsePage(window, BrowseKind.Series).SortShown;
+                movies.SortForCheck("");
+                Check(kept == "Movie=title" && again == "title" && shows == "" && window.Settings.Sorts == "", "bibliothèque : le tri choisi gardé pour la page, pas pour les autres",
+                    $"« {kept} », Films {again}, Séries « {shows} », défaut « {window.Settings.Sorts} »");
+                window.Settings.Sorts = before;
+            }
             // —— « Mode canapé »: the window full screen, the pages larger, the arrows anywhere, a controller as those keys ——
             window.Go("home");
             await Until(() => window.Current is HomePage { Latest.Count: > 0 }, 10);

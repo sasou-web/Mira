@@ -41,6 +41,8 @@ struct LibraryView: View {
         self.kind = kind
         var query = BrowseQuery(types: kind == .movies ? "Movie" : "Series")
         query.genre = genre
+        // The sort kept for this page from the last launch (SavedSorts), as on Windows and Mac.
+        query.sort = BrowseQuery.Sort(rawValue: SavedSorts.of(Preferences.savedSorts, page: SavedSorts.page(kind), types: query.types)) ?? .recent
         _query = State(initialValue: query)
     }
 
@@ -114,6 +116,10 @@ struct LibraryView: View {
         }
         .refreshable { await reload() }
         .task(id: query) { await reload() }
+        // The sort chosen kept for this page (never a filter).
+        .onChange(of: query.sort) { _, sort in
+            app.preferences.sorts = SavedSorts.with(app.preferences.sorts, page: SavedSorts.page(kind), sort: sort.rawValue)
+        }
         // A way to Jellyfin found again: what failed is asked again.
         .onChange(of: app.way) { _, way in
             if way != nil, failure != nil { Task { await reload() } }

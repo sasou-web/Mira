@@ -161,6 +161,8 @@ public sealed partial class BrowsePage : Page
         _sorts = [.. sorts.Where(x => CatalogQuery.Offered(x.Key, Types)).Select(x => x.Key)];
         Fill(_sort, [.. sorts.Where(x => CatalogQuery.Offered(x.Key, Types)).Select(x => x.Label)]);
         _sort.Width = 190;
+        // The sort kept for this page from the last launch (SavedSorts), as on Windows.
+        if (_sorts.IndexOf(SavedSorts.Of(shell.Settings.Sorts, SortPage, Types)) is > 0 and var kept) _sort.SelectedIndex = kept;
         FillChoices(languages: false);
         // Opened on a genre (a title page's): chosen before anything is asked, so the grid's first request already has it
         // (the genres come with the other choices, together with the grid, and keep it).
@@ -171,6 +173,7 @@ public sealed partial class BrowsePage : Page
             Avalonia.Automation.AutomationProperties.SetName(box, name);
             box.SelectionChanged += (_, _) => { if (!_filling) { ShowTools(); _ = ReloadAsync(); } };
         }
+        _sort.SelectionChanged += (_, _) => { if (!_filling) KeepSort(); };
         var tools = new DockPanel { Margin = new Thickness(0, 0, 0, 18) };
         DockPanel.SetDock(refresh, Dock.Right); DockPanel.SetDock(_favorites, Dock.Right); DockPanel.SetDock(_random, Dock.Right);
         _favorites.Margin = _random.Margin = new Thickness(0, 0, 12, 0);
@@ -383,13 +386,35 @@ public sealed partial class BrowsePage : Page
         if (((StackPanel)_favorites.Content!).Children.OfType<Icon>().FirstOrDefault() is { } heart) heart.Kind = _favoritesOnly ? "heart-filled" : "heart";
         _gridTitle.Text = _collections ? L("Collections", "Collections") : _person is not null ? Catalog.PersonText(_person.Name, _director) : _studio?.Name ?? _saga?.Name ?? (_favoritesOnly ? L("Tes favoris", "Your favorites") : L("Tous les titres", "All titles"));
     }
+    /// <summary>
+    /// The page whose sort is kept from one launch to the next (SavedSorts): Movies, Shows, Library, a library chosen
+    /// there; none on a person's, a studio's or a collection's titles, every collection or Search.
+    /// </summary>
+    private string? SortPage => _person is not null || _saga is not null || _studio is not null || _collections ? null
+        : SavedSorts.Page(_kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", BrowseKind.All => "library", _ => "search" }, Library);
+    /// <summary>The sort chosen kept for this page (never a filter; not that of a search).</summary>
+    private void KeepSort()
+    {
+        if (SortPage is not { } page || (_search.Text ?? "").Trim().Length > 0) return;
+        var chosen = _sort.SelectedIndex > 0 && _sort.SelectedIndex < _sorts.Count ? _sorts[_sort.SelectedIndex] : SavedSorts.Default;
+        var sorts = SavedSorts.With(Shell.Settings.Sorts, page, chosen);
+        if (sorts == Shell.Settings.Sorts) return;
+        Shell.Settings.Sorts = sorts;
+        try { Shell.Profile.SaveSettings(Shell.Settings); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+    /// <summary>For the self-check: the sort shown by its key (« » for the page's default), and a choice as a click makes it.</summary>
+    public string SortShown => _sort.SelectedIndex > 0 && _sort.SelectedIndex < _sorts.Count ? _sorts[_sort.SelectedIndex] : "";
+    public void SortForCheck(string key) => _sort.SelectedIndex = Math.Max(0, _sorts.IndexOf(key));
     private void Reset()
     {
+        var page = SortPage;
         _filling = true;
         if (_library.ItemCount > 0) _library.SelectedIndex = 0;
         _genre.SelectedIndex = 0; _year.SelectedIndex = 0; _state.SelectedIndex = 0; _sort.SelectedIndex = 0;
         _quality.SelectedIndex = 0; _rating.SelectedIndex = 0; _audio.SelectedIndex = 0; _subtitles.SelectedIndex = 0;
         _filling = false; _favoritesOnly = false;
+        // « Reset » puts the sort back too: the page's default from now on (unless the reset left the library chosen).
+        if (page == SortPage) KeepSort();
         ShowTools(); _ = ReloadAsync();
     }
 
