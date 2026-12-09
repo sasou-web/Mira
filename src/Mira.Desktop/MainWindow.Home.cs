@@ -14,10 +14,12 @@ public partial class MainWindow
 {
     /// <summary>The account's libraries, for their « Nouveau dans … ».</summary>
     private List<LibrarySection> _homeLibraries = [];
-    private readonly Dictionary<string, (StackPanel Section, TextBlock Title, ScrollViewer Scroll, StackPanel Cards, FrameworkElement Arrows)> _shelves = [];
+    private readonly Dictionary<string, (StackPanel Section, TextBlock Title, ScrollViewer Scroll, StackPanel Cards, FrameworkElement Arrows, Button SeeAll)> _shelves = [];
 
     private List<HomeLayout.Row> HomeRows() => HomeLayout.Rows(_settings.HomeRows, _homeLibraries);
     private bool HomeShows(string key) => HomeRows().FirstOrDefault(x => x.Key == key)?.Shown != false;
+    /// <summary>The titles a row of Home shows: one more is asked, to know whether « See all » goes beside its title (<see cref="HomeLayout.SeeAll"/>).</summary>
+    private const int ShelfShown = 30;
 
     /// <summary>The rows Jellyfin fills beside Continuer à regarder: the favourites, the collections, a library's latest titles.</summary>
     private async Task<Dictionary<string, List<MediaItem>>> LoadShelvesAsync(JellyfinClient client, CancellationToken ct)
@@ -31,9 +33,9 @@ public partial class MainWindow
         {
             try
             {
-                if (row.Key == HomeLayout.Collections) return await client.CollectionsAsync(30, ct);
-                // Only their titles are read: Jellyfin counts nothing for them (counted: false).
-                return (await (row.LibraryId is { } library ? client.BrowseAsync(parentId: library, limit: 30, ct: ct, everyTitle: true, counted: false) : client.BrowseAsync(Catalog.FavoriteTypes, favorites: true, limit: 30, ct: ct, everyTitle: true, counted: false))).Items;
+                if (row.Key == HomeLayout.Collections) return await client.CollectionsAsync(ShelfShown, ct);
+                // Only their titles are read, one more than shown: Jellyfin counts nothing for them (counted: false).
+                return (await (row.LibraryId is { } library ? client.BrowseAsync(parentId: library, limit: ShelfShown + 1, ct: ct, everyTitle: true, counted: false) : client.BrowseAsync(Catalog.FavoriteTypes, favorites: true, limit: ShelfShown + 1, ct: ct, everyTitle: true, counted: false))).Items;
             }
             // A row that does not come leaves the others.
             catch (Exception ex) when (IsExpected(ex) && !ct.IsCancellationRequested) { return null; }
@@ -51,10 +53,14 @@ public partial class MainWindow
         foreach (var row in shown)
         {
             if (row.Key == HomeLayout.Continue) { order.Add(ResumeSection); continue; }
-            var items = _catalog.Shelves.GetValueOrDefault(row.Key) ?? [];
-            if (!_shelves.TryGetValue(row.Key, out var shelf)) _shelves[row.Key] = shelf = Shelf();
+            var received = _catalog.Shelves.GetValueOrDefault(row.Key) ?? [];
+            var items = received.Count > ShelfShown ? received.GetRange(0, ShelfShown) : received;
+            if (!_shelves.TryGetValue(row.Key, out var shelf)) { _shelves[row.Key] = shelf = Shelf(); var key = row.Key; shelf.SeeAll.Click += async (_, _) => await SeeAllAsync(key); }
             shelf.Title.Text = row.Title;
             shelf.Section.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            // « See all », as « Du même studio » on a title page has it: only where the row does not show everything.
+            shelf.SeeAll.Visibility = HomeLayout.SeeAll(row.Key, received.Count, ShelfShown) ? Visibility.Visible : Visibility.Collapsed;
+            System.Windows.Automation.AutomationProperties.SetName(shelf.SeeAll, L($"Tout voir : {row.Title}", $"See all: {row.Title}"));
             AddCards(shelf.Cards, items, false);
             var width = _settings.PosterDensity == "Compact" ? 161 : 192;
             foreach (var card in shelf.Cards.Children.OfType<MediaCard>()) card.Resize(width);
@@ -72,20 +78,45 @@ public partial class MainWindow
             else foreach (var card in _shelves[key].Cards.Children.OfType<MediaCard>()) card.Shelve();
         }
     }
-    /// <summary>A row of posters as Continuer à regarder is drawn: its title, its arrows when it goes past the window.</summary>
-    private (StackPanel Section, TextBlock Title, ScrollViewer Scroll, StackPanel Cards, FrameworkElement Arrows) Shelf()
+    /// <summary>A row of posters as Continuer à regarder is drawn: its title, « See all » when it does not show everything, its arrows when it goes past the window.</summary>
+    private (StackPanel Section, TextBlock Title, ScrollViewer Scroll, StackPanel Cards, FrameworkElement Arrows, Button SeeAll) Shelf()
     {
         var cards = new StackPanel { Orientation = Orientation.Horizontal };
         Accessible.SetArrowKeys(cards, true);
         var scroll = new ScrollViewer { Style = (Style)FindResource(typeof(ScrollViewer)), HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = cards };
         var title = new TextBlock { FontSize = 24, FontWeight = FontWeights.Normal, Foreground = Palette.Get("TextTertiary"), VerticalAlignment = VerticalAlignment.Center };
         var arrows = RowArrows(scroll);
-        DockPanel.SetDock(arrows, Dock.Right);
+        var seeAll = new Button { Style = (Style)FindResource("Quiet"), Content = L("Tout voir", "See all"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Visibility = Visibility.Collapsed };
+        var tools = new StackPanel { Orientation = Orientation.Horizontal };
+        tools.Children.Add(seeAll); tools.Children.Add(arrows);
+        DockPanel.SetDock(tools, Dock.Right);
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
-        header.Children.Add(arrows); header.Children.Add(title);
+        header.Children.Add(tools); header.Children.Add(title);
         var section = new StackPanel { Margin = new Thickness(0, 0, 0, 30) };
         section.Children.Add(header); section.Children.Add(scroll);
-        return (section, title, scroll, cards, arrows);
+        return (section, title, scroll, cards, arrows, seeAll);
+    }
+
+    /// <summary>Home was left by a row's « See all »: one step back (Esc, the mouse's back button) returns to it, where it was.</summary>
+    private bool _seeAllFromHome;
+    /// <summary>
+    /// « See all » of a row of Home (point 16): « Tes favoris » = Your library with Favorites on, a library's row = that
+    /// library's page, « Collections » = every collection (<see cref="Catalog.AllCollections"/>), each a page of the
+    /// catalogue like a studio's; Home kept as it was left to come back to.
+    /// </summary>
+    private async Task SeeAllAsync(string key)
+    {
+        if (HomeRows().FirstOrDefault(x => x.Key == key) is not { } row) return;
+        KeepPage(); _filtersOpen = false; ResetFilters();
+        _catalog.View = "library"; _catalog.Favorites = key == HomeLayout.Favorites; _catalog.AllCollections = key == HomeLayout.Collections;
+        _filterBusy = true; _catalog.ParentId = row.LibraryId;
+        LibraryFilter.SelectedItem = LibraryFilter.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == (row.LibraryId ?? "")) ?? LibraryFilter.SelectedItem;
+        // The collections by name, as their row: the other sorts stay offered.
+        if (_catalog.AllCollections) SortFilter.SelectedItem = SortFilter.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == "title") ?? SortFilter.SelectedItem;
+        _filterBusy = false;
+        (_personReturnView, _seeAllFromHome) = ("home", true);
+        ShowFavoritesFilter(); ShowPersonFilter();
+        await NavigateLibraryAsync();
     }
 
     /// <summary>

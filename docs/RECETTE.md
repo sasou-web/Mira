@@ -99,6 +99,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Capture and frame by frame (from the version after 0.9.19): in the player, paused, the comma key (and full stop, or semicolon on an AZERTY) steps one frame; Ctrl+S → “Picture copied and saved in Pictures › Mira”, “Show” opens the folder, paste into Paint and Discord; with subtitles on, they are on the PNG; the PNG is the file's size (1920 × 1080), not the window's; right click on the picture → the four entries; in a group, a frame key while playing pauses everyone
 - [ ] Picture ahead of the sound (from the version after 0.9.19, ogsas's 4K 240 Hz PC): Settings → Playback → Picture back to Cinema, play a film → within about 10 s, “Picture set to “Standard”…”, the film at its normal pace and the voices on the lips; Settings shows Standard; on the Dell, Cinema stays (no notice)
 - [ ] Keyboard help (from the version after 0.9.19): in the player, the keyboard button left of Episodes, then « ? » → the whole AZERTY keyboard over the dimmed picture, the player’s keys lit with their word; Esc, « ? », a click beside it and ✕ close it; the film keeps playing; not offered in the mini player nor in couch mode
+- [ ] “See all” on Home (from the version after 0.9.27): with more than 30 favorites, “See all” beside “Your favorites” opens Your library with Favorites on and every favorite; “See all” beside “Collections” opens every collection by name, its count above them; a “New in …” row with more than 30 titles opens that library; Esc (or the mouse’s back button) returns to Home where it was. With 30 favorites or fewer, no “See all”. Keyboard and couch mode reach it.
 
 ## iPhone 📱
 - [ ] Install through AltStore, refreshed after 7 days of doing nothing
@@ -143,6 +144,8 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Capture the picture (from the version after 0.9.19): in the player, ⚙ → “Capture the picture” → the share sheet with the frame on screen; Save Image asks once for Photos (add only), Copy pastes into Messages
 
 - [ ] Discover (from the version after 0.9.19): the compass in the rail; rows “More from …” (a director you have 2+ films of), a saga to complete, a genre, “Coming soon”; posters come; a poster opens the film in place, Esc back to the page; “Trailer” opens YouTube; “Get” opens Downloads with the film searched; with an account without “Can download”, no “Get” and the sentence that says why
+- [ ] “See all” on Home (from the version after 0.9.27): the title of “Collections” has a chevron and opens every collection, their count at the top, Back returns to Home; “Your favorites” has one only with more than 24 favorites, and opens them all.
+
 ## A friend’s Mac 🍎
 - [ ] A copy kept on this Mac (from the version after 0.9.26): its subtitles listed once under “Audio and subtitles”, the film plays as before.
 - [ ] Holding an arrow (from the version after 0.9.26): as on the PC, hold → in a 4K film: the picture moves along and lands on the time shown once let go; a single press goes exactly 10 s.
@@ -180,6 +183,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] A grid that stops loading (from the version after 0.9.27): in Your library or Movies, turn Wi-Fi off and scroll fast to the end: “More titles couldn't be loaded” and “Try again” under the last row, scrolling further asks nothing; Wi-Fi back on, “Try again” brings the next titles.
 - [ ] A title page away from the server (from the version after 0.9.27): on another network than Jellyfin's PC, rest the pointer a moment on a show's card, then click: the page opens with its episodes at once; play an episode, close the player: its tile shows it watched.
 - [ ] “Recently added” on Home (from the version after 0.9.27): scroll down past its first 30 titles: the next ones come without a button, the count above the grid stays the same.
+- [ ] “See all” on Home (from the version after 0.9.27): “See all” beside “Collections” opens every collection by name, Back returns to Home where it was; beside “Your favorites” only with more than 30 favorites.
 
 ## Watch together 👥
 - [ ] Your party by the link (Funnel): Sam joins from Windows without an account

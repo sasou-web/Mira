@@ -15,10 +15,10 @@ public sealed class PageMemory
 
     /// <summary>
     /// The rail page the catalogue shows (« Movie », « library:&lt;id&gt; »…), or null for one the rail does not lead to:
-    /// a person's, a studio's or a collection's titles, and « Sur ce PC » (its own list, read from this PC at once).
+    /// a person's, a studio's or a collection's titles, every collection (Home's « See all »), and « Sur ce PC » (its own list, read from this PC at once).
     /// </summary>
     public static string? KeyOf(Catalog catalog) =>
-        catalog.Person is not null || catalog.Studio is not null || catalog.Saga is not null || catalog.View == "offline" ? null
+        catalog.Person is not null || catalog.Studio is not null || catalog.Saga is not null || catalog.AllCollections || catalog.View == "offline" ? null
         : catalog.View == "library" ? "library:" + catalog.ParentId : catalog.View;
 
     /// <summary>Kept as left; a page still loading (nothing to come back to) is not.</summary>

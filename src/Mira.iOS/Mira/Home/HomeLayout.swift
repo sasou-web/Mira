@@ -13,6 +13,8 @@ struct HomeLibrary: Codable, Sendable, Hashable {
 /// library) come after: the built-in rows shown, a library's own row put away.
 enum HomeLayout {
     static let continueKey = "continue", latestKey = "latest", favoritesKey = "favorites", collectionsKey = "collections", libraryPrefix = "library:"
+    /// The titles a row of Home shows (Your favorites, New in …): one more is asked, for « See all ».
+    static let rowShown = 24
 
     struct Row: Sendable, Hashable, Identifiable {
         let key: String
@@ -57,6 +59,17 @@ enum HomeLayout {
         guard rows.indices.contains(target) else { return save(rows) }
         rows.swapAt(index, target)
         return save(rows)
+    }
+
+    /// « See all » beside a row's title (point 16), as Core's HomeLayout.SeeAll: a row of `shown` titles asks one more,
+    /// so that Jellyfin counts nothing; the link shows when that one came. Collections always has it, Continue watching
+    /// and Recently added never. Cases: « seeAll » of tests/fixtures/home.json.
+    static func seeAll(_ key: String, received: Int, shown: Int) -> Bool {
+        switch key {
+        case collectionsKey: true
+        case continueKey, latestKey: false
+        default: received > shown
+        }
     }
 
     static func show(_ saved: String, libraries: [HomeLibrary], key: String, shown: Bool) -> String {

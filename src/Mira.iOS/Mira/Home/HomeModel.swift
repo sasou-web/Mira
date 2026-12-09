@@ -171,7 +171,8 @@ final class HomeModel {
             async let next = client.nextUp()
             async let history = client.history()
             async let latest = client.browse()
-            async let favorites = client.browse(favorites: true)
+            // One more than a row shows: « See all » beside its title when it came (HomeLayout.seeAll).
+            async let favorites = client.browse(favorites: true, limit: HomeLayout.rowShown + 1)
             // The libraries' own rows as soon as the libraries answer, beside the rest (they waited for every other row,
             // then the series and the pictures waited for them).
             let keptLibraries = kept?.libraries ?? []
@@ -240,7 +241,7 @@ final class HomeModel {
         let libraries = (try? await client.homeLibraries()) ?? kept
         let wanted = HomeLayout.rows(rows, libraries: libraries).compactMap { $0.shown ? $0.library : nil }
         let found = await withTaskGroup(of: (String, [Item]?).self) { group in
-            for id in wanted { group.addTask { (id, try? await client.browse(library: id)) } }
+            for id in wanted { group.addTask { (id, try? await client.browse(library: id, limit: HomeLayout.rowShown + 1)) } }
             var found: [String: [Item]] = [:]
             for await (id, items) in group { if let items { found[id] = items } }
             return found

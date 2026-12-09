@@ -192,6 +192,22 @@ public static class SelfCheck
                     $"{expanded} montrés, {kept} après un titre arrivé en tête");
                 mock.Fillers = 0; mock.LatestAdded = false; await window.RefreshPagesAsync();
                 await Until(() => home.Latest.All(x => !x.Id.StartsWith("filler")), 10);
+                // « See all » beside a row's title (point 16), as on Windows: on « Collections » always, on a row only when
+                // it does not show everything; « Collections » opens every collection, by name, and Back returns to Home.
+                mock.BoxSets = 35; await window.RefreshPagesAsync();
+                CardRow? Row(string fr, string en) => home.GetVisualDescendants().OfType<CardRow>().FirstOrDefault(x => x.Heading == Lang.L(fr, en));
+                await Until(() => Row("Collections", "Collections") is not null, 10);
+                var boxes = Row("Collections", "Collections"); var favoritesRow = Row("Tes favoris", "Your favorites");
+                Check(boxes is { SeeAllShown: true } && favoritesRow is { SeeAllShown: false }, "accueil : « Tout voir » sur Collections, pas sur une rangée qui montre tout",
+                    $"collections {boxes?.SeeAllShown}, favoris {favoritesRow?.SeeAllShown}");
+                boxes?.SeeAllForCheck();
+                var listed = await Until(() => window.Current is BrowsePage { Items.Count: 35 }, 10);
+                await Task.Delay(600); Capture(window, output, "03d-all-collections");
+                Check(listed && window.Current is BrowsePage { Items: var everyBox } && everyBox.All(x => x.Type == "BoxSet") && everyBox[0].Name == "Collection 01",
+                    "accueil : « Tout voir » de Collections les liste toutes, par nom", window.Current is BrowsePage shownPage ? $"{shownPage.Items.Count} cartes" : window.Current?.GetType().Name ?? "aucune page");
+                window.Back();
+                Check(await Until(() => window.Current is HomePage, 5), "accueil : retour depuis toutes les collections", window.Current?.GetType().Name ?? "aucune page");
+                mock.BoxSets = 0; await window.RefreshPagesAsync();
             }
             // « Nouveautés », as on Windows: the last versions, the newest marked;
             // Escape closes it and gives the keys back to the page.

@@ -16,7 +16,7 @@ public enum BrowseKind { Movies, Series, All, Search }
 
 /// <summary>
 /// A grid of the library: films, series, everything, a search, the titles of one actor or director, of a studio, or a
-/// saga's. Filters by genre, year and watched state, sorts, keeps only favourites; more titles load as the grid
+/// saga's, or every collection (Home's « See all »). Filters by genre, year and watched state, sorts, keeps only favourites; more titles load as the grid
 /// scrolls. A search also finds people and studios, above its titles, and episodes and sagas, under them.
 /// </summary>
 public sealed partial class BrowsePage : Page
@@ -28,6 +28,13 @@ public sealed partial class BrowsePage : Page
     private readonly MediaItem? _saga;
     /// <summary>A studio (« Studio Ghibli »): its titles, newest first unless another order is chosen.</summary>
     private readonly StudioInfo? _studio;
+    /// <summary>
+    /// Every collection, by name (« See all » of Home's « Collections » row, as Windows' Catalog.AllCollections): their
+    /// cards, reached from that row alone.
+    /// </summary>
+    private readonly bool _collections;
+    /// <summary>The library a row of Home's « See all » opened the page on, until Jellyfin's libraries fill the list.</summary>
+    private string? _openedLibrary;
     /// <summary>« Studios »: those a search finds (« Ghibli »), as in Mira web: a title's search never looks at them.</summary>
     private readonly WrapPanel _studios = new() { ItemSpacing = 10, LineSpacing = 10 };
     private readonly StackPanel _studiosSection = new() { Spacing = 16, IsVisible = false, Margin = new Thickness(0, 0, 0, 30) };
@@ -91,7 +98,7 @@ public sealed partial class BrowsePage : Page
     private readonly StackPanel _moreError;
     private CancellationTokenSource? _request;
     public override void ShowAgain() { base.ShowAgain(); if (_kind == BrowseKind.Search) SelectSearch(); }
-    public override string Rail => _person is not null || _saga is not null || _studio is not null ? "" : _kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", BrowseKind.Search => "search", _ => "library" };
+    public override string Rail => _person is not null || _saga is not null || _studio is not null || _collections ? "" : _kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", BrowseKind.Search => "search", _ => "library" };
     /// <summary>A person's, a studio's or a collection's titles: a list of the library, lit as such, as on Windows.</summary>
     public override string Lit => Rail.Length == 0 ? "library" : Rail;
     public IReadOnlyList<MediaItem> Items => _items;
@@ -116,11 +123,17 @@ public sealed partial class BrowsePage : Page
     public Button? SearchClear => _searchClear;
     private Button? _searchClear;
 
-    public BrowsePage(MainWindow shell, BrowseKind kind, PersonInfo? person = null, bool? director = false, MediaItem? saga = null, StudioInfo? studio = null, string? genre = null) : base(shell)
+    /// <param name="library">A library chosen at once (« See all » of its row on Home).</param>
+    /// <param name="favorites">Favorites on at once (« See all » of « Your favorites »).</param>
+    /// <param name="collections">Every collection (« See all » of « Collections »).</param>
+    public BrowsePage(MainWindow shell, BrowseKind kind, PersonInfo? person = null, bool? director = false, MediaItem? saga = null, StudioInfo? studio = null, string? genre = null,
+        string? library = null, bool favorites = false, bool collections = false) : base(shell)
     {
         _kind = kind; _person = person; _director = director; _saga = saga; _studio = studio;
+        (_openedLibrary, _favoritesOnly, _collections) = (library, favorites, collections);
         _shelving.View = person is not null || saga is not null || studio is not null ? "titles" : kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", BrowseKind.All => "library", _ => "search" };
-        var title = person is not null ? Catalog.PersonText(person.Name, director) : saga is not null ? saga.Name : studio is not null ? studio.Name
+        _shelving.AllCollections = collections;
+        var title = collections ? L("Collections", "Collections") : person is not null ? Catalog.PersonText(person.Name, director) : saga is not null ? saga.Name : studio is not null ? studio.Name
             : kind switch { BrowseKind.Movies => L("Films", "Movies"), BrowseKind.Series => L("Séries", "Shows"), BrowseKind.Search => L("Rechercher", "Search"), _ => L("Bibliothèque", "Library") };
         // As on Windows: the page's title and a line under it, the tools (« Filtrer », « Trier par », Favoris,
         // Actualiser), the filters folded in a card until asked for, then the grid under its own title and count.
@@ -132,7 +145,8 @@ public sealed partial class BrowsePage : Page
         _favorites = Ui.Action(L("Favoris", "Favorites"), "heart", "quiet", () => { _favoritesOnly = !_favoritesOnly; ShowTools(); _ = ReloadAsync(); });
         ToolTip.SetTip(_favorites, L("Afficher seulement tes favoris", "Show only your favorites"));
         _random = Ui.Action(RandomTitle.Label, "dice", "quiet", () => _ = RandomAsync());
-        ToolTip.SetTip(_random, RandomTitle.Tip); _random.IsEnabled = false;
+        // « Random » draws a title, never a collection: not on the page of every collection.
+        ToolTip.SetTip(_random, RandomTitle.Tip); _random.IsEnabled = false; _random.IsVisible = !collections;
         _reset = Ui.Action(L("Réinitialiser", "Reset"), null, "quiet", Reset);
         _reset.VerticalAlignment = VerticalAlignment.Bottom;
         _filtersToggle = Ui.Action(L("Filtrer", "Filter"), "sliders", "quiet", ToggleFilters);
@@ -142,8 +156,8 @@ public sealed partial class BrowsePage : Page
         Avalonia.Automation.AutomationProperties.SetName(refresh, L("Actualiser la bibliothèque", "Refresh the library"));
         Fill(_state, L("Tout", "All"), L("Non vus", "Unwatched"), L("Déjà vus", "Watched"));
         // « Dernière lecture » only on Movies or Shows (CatalogQuery.Offered): the choices by their key, never by position.
-        (string Key, string Label)[] sorts = [("", saga is not null ? L("Ordre de sortie", "Release order") : studio is not null ? L("Plus récents", "Newest") : L("Ajout récent", "Recently added")),
-            ("title", L("Titre A → Z", "Title A → Z")), ("year", L("Année", "Year")), ("rating", L("Note", "Rating")), ("played", L("Dernière lecture", "Last played")), ("runtime", L("Plus courts d’abord", "Shortest first"))];
+        (string Key, string Label)[] sorts = [("", saga is not null ? L("Ordre de sortie", "Release order") : studio is not null ? L("Plus récents", "Newest") : collections ? L("Titre A → Z", "Title A → Z") : L("Ajout récent", "Recently added")),
+            collections ? ("recent", L("Ajout récent", "Recently added")) : ("title", L("Titre A → Z", "Title A → Z")), ("year", L("Année", "Year")), ("rating", L("Note", "Rating")), ("played", L("Dernière lecture", "Last played")), ("runtime", L("Plus courts d’abord", "Shortest first"))];
         _sorts = [.. sorts.Where(x => CatalogQuery.Offered(x.Key, Types)).Select(x => x.Key)];
         Fill(_sort, [.. sorts.Where(x => CatalogQuery.Offered(x.Key, Types)).Select(x => x.Label)]);
         _sort.Width = 190;
@@ -293,7 +307,7 @@ public sealed partial class BrowsePage : Page
     /// <summary>The key of the choice made in one of those lists, null for « all ».</summary>
     private string? Chosen(ComboBox box) => _choices.TryGetValue(box, out var choices) && box.SelectedIndex > 0 && box.SelectedIndex < choices.Count ? choices[box.SelectedIndex].Key : null;
 
-    private string Types => _kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", _ => "Movie,Series" };
+    private string Types => _collections ? "BoxSet" : _kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", _ => "Movie,Series" };
     /// <summary>Whether this list shows a grouped collection as one card (Catalog.Groups): Favorites, a filter or a sort that measures a title lift it.</summary>
     private bool Grouped(string search) { _shelving.Favorites = _favoritesOnly; return _shelving.Groups(search, Query); }
     /// <summary>The types asked (Catalog.Asked): Your library with Favorites has the collections made favourites too.</summary>
@@ -302,10 +316,10 @@ public sealed partial class BrowsePage : Page
         Genre: _genre.SelectedIndex > 0 ? _genre.SelectedItem as string : null,
         Year: _year.SelectedIndex > 0 && int.TryParse(_year.SelectedItem as string, out var year) ? year : null,
         Played: _state.SelectedIndex switch { 1 => false, 2 => true, _ => null },
-        Sort: _sort.SelectedIndex > 0 && _sort.SelectedIndex < _sorts.Count ? _sorts[_sort.SelectedIndex] : _saga is not null ? "saga" : _studio is not null ? "year" : "recent",
+        Sort: _sort.SelectedIndex > 0 && _sort.SelectedIndex < _sorts.Count ? _sorts[_sort.SelectedIndex] : _saga is not null ? "saga" : _studio is not null ? "year" : _collections ? "title" : "recent",
         PersonId: _person?.Id, StudioId: _studio?.Id,
         Quality: Chosen(_quality), Audio: Chosen(_audio), Subtitles: Chosen(_subtitles), MinRating: int.TryParse(Chosen(_rating), out var rating) ? rating : null);
-    private string? Library => _saga?.Id ?? (_library.SelectedIndex > 0 && _library.SelectedIndex <= _libraries.Count ? _libraries[_library.SelectedIndex - 1].Id : null);
+    private string? Library => _saga?.Id ?? (_library.SelectedIndex > 0 && _library.SelectedIndex <= _libraries.Count ? _libraries[_library.SelectedIndex - 1].Id : _openedLibrary);
     private bool Filtered => _library.SelectedIndex > 0 || _genre.SelectedIndex > 0 || _year.SelectedIndex > 0 || _state.SelectedIndex > 0 || _sort.SelectedIndex > 0 || _favoritesOnly || Query.MoreFilters > 0;
     /// <summary>« Filtres · 2 » while two filters narrow the list (Catalog.FilterCount, as on Windows), Favoris and the card's state.</summary>
     private int FilterCount => (_genre.SelectedIndex > 0 ? 1 : 0) + (_year.SelectedIndex > 0 ? 1 : 0) + (_state.SelectedIndex > 0 ? 1 : 0) + (_library.SelectedIndex > 0 ? 1 : 0) + Query.MoreFilters;
@@ -313,7 +327,7 @@ public sealed partial class BrowsePage : Page
     /// The line under the title, as on Windows (MainWindow.RenderLibrary): none on Movies and Shows (the title, its tools
     /// and its genres, nothing between them), on Search (its field says it), on a person, a collection or a studio.
     /// </summary>
-    private string Description => _person is not null || _saga is not null || _studio is not null || _kind is BrowseKind.Movies or BrowseKind.Series or BrowseKind.Search ? ""
+    private string Description => _collections ? _shelving.Description : _person is not null || _saga is not null || _studio is not null || _kind is BrowseKind.Movies or BrowseKind.Series or BrowseKind.Search ? ""
         : L("Trouve ta prochaine séance dans ta bibliothèque.", "Find your next show in your library.");
     /// <summary>« Filtrer »: the card of filters shown or folded (the self-check).</summary>
     public void ToggleFilters() { _filtersOpen = !_filtersOpen; ShowTools(); if (_filtersOpen) _genre.Focus(); }
@@ -367,7 +381,7 @@ public sealed partial class BrowsePage : Page
         _reset.IsVisible = count > 0;
         _favorites.Classes.Set("on", _favoritesOnly);
         if (((StackPanel)_favorites.Content!).Children.OfType<Icon>().FirstOrDefault() is { } heart) heart.Kind = _favoritesOnly ? "heart-filled" : "heart";
-        _gridTitle.Text = _person is not null ? Catalog.PersonText(_person.Name, _director) : _studio?.Name ?? _saga?.Name ?? (_favoritesOnly ? L("Tes favoris", "Your favorites") : L("Tous les titres", "All titles"));
+        _gridTitle.Text = _collections ? L("Collections", "Collections") : _person is not null ? Catalog.PersonText(_person.Name, _director) : _studio?.Name ?? _saga?.Name ?? (_favoritesOnly ? L("Tes favoris", "Your favorites") : L("Tous les titres", "All titles"));
     }
     private void Reset()
     {
@@ -428,11 +442,11 @@ public sealed partial class BrowsePage : Page
             if (!ReferenceEquals(Shell.Session, session)) return;
             // The library chosen meanwhile stays chosen; gone from Jellyfin, the list goes back to all of them.
             var kept = Library is { } id && _saga is null ? id : null;
-            _libraries = found;
+            _libraries = found; _openedLibrary = null;
             _filling = true;
             _library.Items.Clear(); _library.Items.Add(L("Toutes les bibliothèques", "All libraries")); foreach (var library in _libraries) _library.Items.Add(library.Name);
             _library.SelectedIndex = kept is null ? 0 : _libraries.FindIndex(x => x.Id == kept) + 1;
-            _libraryField.IsVisible = _person is null && _saga is null && _studio is null && _libraries.Count > 1;
+            _libraryField.IsVisible = _person is null && _saga is null && _studio is null && !_collections && _libraries.Count > 1;
             _filling = false;
             if (kept is not null && _library.SelectedIndex == 0) { ShowTools(); _ = ReloadAsync(); }
         }

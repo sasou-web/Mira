@@ -26,6 +26,11 @@ public sealed class Catalog
     public List<MediaItem> Studios { get; set; } = [];
     /// <summary>Only the titles of one saga (a Jellyfin collection) found by a search, in the order they came out.</summary>
     public (string Id, string Name)? Saga { get; set; }
+    /// <summary>
+    /// Every collection of the account, by name (« See all » of Home's « Collections » row, point 16): Your library with
+    /// its collections only, as their stacked cards, reached from that row alone (not in the rail).
+    /// </summary>
+    public bool AllCollections { get; set; }
     /// <summary>The episodes and the sagas whose name matches the search, shown under its titles, as in Mira web.</summary>
     public List<MediaItem> Episodes { get; set; } = [];
     public List<MediaItem> Sagas { get; set; } = [];
@@ -49,7 +54,7 @@ public sealed class Catalog
     /// library, asked for every title (never Jellyfin's own « Group movies into collections »). Home and the search show
     /// the titles themselves.
     /// </summary>
-    public bool Place(string search) => View is "Movie" or "Series" or "library" && search.Length == 0 && Person is null && Studio is null && Saga is null;
+    public bool Place(string search) => View is "Movie" or "Series" or "library" && search.Length == 0 && Person is null && Studio is null && Saga is null && !AllCollections;
     /// <summary>
     /// Where a grouped collection shows as one card: a <see cref="Place"/> without Favorites, a filter or a sort that
     /// measures a title (<see cref="CollectionShelf.Groups"/>). A library chosen is a place, like Movies: it keeps them.
@@ -64,6 +69,7 @@ public sealed class Catalog
         get
         {
             // A collection listed by itself (Your library with Favorites) is a collection too, not a title.
+            if (AllCollections) return Count(TotalCount, "collection", "collections", "collection", "collections");
             var boxes = Items.Count(x => x.Shelf is null && x.Type == "BoxSet");
             var cards = Items.Count(x => x.Shelf is not null) + boxes;
             return cards == 0 ? CountText(TotalCount) : CollectionShelf.GridCount(Math.Max(0, TotalCount - Absorbed - boxes), cards);
@@ -89,7 +95,7 @@ public sealed class Catalog
     /// <summary>The home page, not searched: the banner, « Continuer à regarder » and the latest titles.</summary>
     public bool IsHome(string search) => View == "home" && search.Length == 0;
     /// <summary>Jellyfin's item types for this page.</summary>
-    public string Types => View is "Movie" or "Series" ? View : "Movie,Series";
+    public string Types => AllCollections ? "BoxSet" : View is "Movie" or "Series" ? View : "Movie,Series";
     /// <summary>
     /// What the favourites ask Jellyfin for: films, series and collections (a collection's page has its heart; checked on
     /// Jellyfin 12.1: one request gives them together, with or without collapseBoxSetItems).
@@ -101,7 +107,7 @@ public sealed class Catalog
     /// </summary>
     public string Asked(string search) => View == "library" && Favorites && Place(search) && ParentId is null ? FavoriteTypes : Types;
     /// <summary>Where a list is kept in the library cache.</summary>
-    public string Key(string search, CatalogQuery query) => $"{View}:{(Favorites ? "favorites" : "")}:{Parent}:{search}:{query.CacheKey}";
+    public string Key(string search, CatalogQuery query) => $"{View}:{(Favorites ? "favorites" : "")}{(AllCollections ? "collections" : "")}:{Parent}:{search}:{query.CacheKey}";
     /// <summary>Where Jellyfin's titles are asked from: the saga shown, else the library chosen (or all of them).</summary>
     public string? Parent => Saga?.Id ?? ParentId;
     /// <summary>The order asked: a saga's titles in the order they came out, unless another one is chosen.</summary>
@@ -112,7 +118,7 @@ public sealed class Catalog
         return Saga is not null && chosen is "" or "recent" ? "saga" : chosen;
     }
     public string PageTitle => View switch { "Movie" => L("Films", "Movies"), "Series" => L("Séries & animes", "Shows & anime"), "library" => L("Ta bibliothèque", "Your library"), "offline" => L("Sur ce PC", "On this PC"), "search" => L("Rechercher", "Search"), _ => L("Explorer", "Browse") };
-    public string Description => View == "search" ? L("Un film, une série, un épisode, une collection, un acteur ou un studio de ta bibliothèque.", "A movie, a show, an episode, a collection, an actor or a studio from your library.")
+    public string Description => AllCollections ? L("Tes collections et les sagas rangées par Jellyfin.", "Your collections, and the ones Jellyfin makes for movie series.") : View == "search" ? L("Un film, une série, un épisode, une collection, un acteur ou un studio de ta bibliothèque.", "A movie, a show, an episode, a collection, an actor or a studio from your library.")
         : Favorites ? L("Les histoires que tu gardes à portée de main.", "The stories you keep close at hand.") : L("Trouve ta prochaine séance dans ta bibliothèque.", "Find your next show in your library.");
     /// <summary>The search page before anything is typed: an invitation, not every title (Jellyfin is not asked).</summary>
     public bool AwaitsSearch(string search) => View == "search" && search.Length == 0 && Person is null && Studio is null && Saga is null;
@@ -125,7 +131,7 @@ public sealed class Catalog
     /// <summary>« Filtrer », or « Filtres · 2 » while two of them narrow the list.</summary>
     public static string FiltersLabel(int count) => count == 0 ? L("Filtrer", "Filter") : L($"Filtres · {count}", $"Filters · {count}");
     public string GridTitle(string search) => IsHome(search) ? L("Ajoutés récemment", "Recently added") : View == "offline" ? L("Prêts sans connexion", "Ready offline") : search.Length > 0 ? L($"Résultats pour « {search} »", $"Results for “{search}”")
-        : Person is { } shown ? PersonText(shown.Name, shown.Directed) : Studio is { } studio ? studio.Name : Saga is { } saga ? saga.Name : Favorites ? L("Tes favoris", "Your favorites") : L("Tous les titres", "All titles");
+        : AllCollections ? L("Collections", "Collections") : Person is { } shown ? PersonText(shown.Name, shown.Directed) : Studio is { } studio ? studio.Name : Saga is { } saga ? saga.Name : Favorites ? L("Tes favoris", "Your favorites") : L("Tous les titres", "All titles");
     /// <summary>
     /// « Actualiser » done (Windows, Mac): what Jellyfin's scan found, <paramref name="added"/> titles more on the list it
     /// started from; <paramref name="scanned"/> false: not an administrator, only the list was read again.
@@ -141,7 +147,7 @@ public sealed class Catalog
     /// A search of two letters or more looks for people, studios, episodes and sagas too, as Mira web does; not in a
     /// person's, a studio's or a saga's titles nor « Sur ce PC ».
     /// </summary>
-    public bool SearchesPeople(string search) => search.Length >= 2 && View != "offline" && Person is null && Studio is null && Saga is null;
+    public bool SearchesPeople(string search) => search.Length >= 2 && View != "offline" && Person is null && Studio is null && Saga is null && !AllCollections;
     /// <summary>The search found people, studios, episodes or sagas: without titles, the page shows them rather than « Aucun résultat ».</summary>
     public bool FoundBeside(string search) => SearchesPeople(search) && People.Count + Studios.Count + Episodes.Count + Sagas.Count > 0;
     /// <summary>« KR » for Keanu Reeves: in a person's circle when Jellyfin has no photo, as Mira web.</summary>
@@ -188,7 +194,7 @@ public sealed class Catalog
     /// its own way back in. Only on the whole list (no search, filter, favourites or person), never on Home, which has its row.
     /// </summary>
     public MediaItem? PickUp(string search, CatalogQuery query) =>
-        View is not ("Movie" or "Series") || search.Length > 0 || Favorites || Person is not null || Studio is not null || Saga is not null || FilterCount(query) > 0 ? null
+        View is not ("Movie" or "Series") || AllCollections || search.Length > 0 || Favorites || Person is not null || Studio is not null || Saga is not null || FilterCount(query) > 0 ? null
         : ContinueRow().FirstOrDefault(x => x.Type == (View == "Movie" ? "Movie" : "Episode"));
     /// <summary>« À REPRENDRE », « À SUIVRE » (an episode not begun yet) above its title.</summary>
     public static string PickUpLabel(MediaItem item) => item.Resumable ? L("À REPRENDRE", "PICK UP WHERE YOU LEFT") : L("À SUIVRE", "UP NEXT");

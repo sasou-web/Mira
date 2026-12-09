@@ -41,5 +41,13 @@ struct HomeLayoutTests {
             guard case let .array(x) = show, let saved = x[0].string, let key = x[1].string, let shown = x[2].bool, let after = x[3].string else { continue }
             #expect(HomeLayout.show(saved, libraries: libraries, key: key, shown: shown) == after)
         }
+        guard case let .array(seeAll)? = fixture["seeAll"], !seeAll.isEmpty else {
+            Issue.record("seeAll")
+            return
+        }
+        for row in seeAll {
+            guard case let .array(x) = row, let key = x[0].string, let received = x[1].number, let shown = x[2].number, let expected = x[3].bool else { continue }
+            #expect(HomeLayout.seeAll(key, received: Int(received), shown: Int(shown)) == expected, "\(key) \(received) of \(shown)")
+        }
     }
 }

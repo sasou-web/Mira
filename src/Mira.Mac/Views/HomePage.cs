@@ -175,12 +175,12 @@ public sealed class HomePage : Page
         // Every title « Ajoutés récemment » shows, not just its first 30: the grid stays as long under the reader. Home's rows
         // list every film, even in a collection, on a server that groups them (Films and Séries follow it).
         var latest = client.BrowseAsync(limit: Math.Max(LatestPage, _latestShown), everyTitle: true);
-        // The rows read only their titles: Jellyfin counts nothing for them (counted: false).
-        var favorites = client.BrowseAsync(Catalog.FavoriteTypes, favorites: true, limit: 30, everyTitle: true, counted: false);
+        // The rows read only their titles, one more than shown (« See all »): Jellyfin counts nothing for them (counted: false).
+        var favorites = client.BrowseAsync(Catalog.FavoriteTypes, favorites: true, limit: RowShown + 1, everyTitle: true, counted: false);
         var libraries = TryAsync(() => client.LibrariesAsync());
         // The collections only while their row is shown.
         var collections = HomeLayout.Rows(Shell.Settings.HomeRows, []).Any(x => x.Key == HomeLayout.Collections && x.Shown)
-            ? TryAsync(() => client.CollectionsAsync(30)) : Task.FromResult<List<MediaItem>?>(null);
+            ? TryAsync(() => client.CollectionsAsync(RowShown)) : Task.FromResult<List<MediaItem>?>(null);
         try { await Task.WhenAll(resume, next, latest, favorites, libraries, collections, played); }
         // Jellyfin not answering: said by the window (Unreached); the arc does not turn on forever.
         catch { if (version == _refreshes) _loading.IsVisible = false; throw; }
@@ -188,7 +188,7 @@ public sealed class HomePage : Page
         // « Nouveau dans Animes »: only the libraries whose row is shown are asked.
         var views = libraries.Result ?? [];
         var wanted = HomeLayout.Rows(Shell.Settings.HomeRows, views).Where(x => x.Shown && x.LibraryId is not null).Select(x => x.LibraryId!).ToList();
-        var lists = await Task.WhenAll(wanted.Select(id => TryAsync(() => client.BrowseAsync(parentId: id, limit: 30, everyTitle: true, counted: false))));
+        var lists = await Task.WhenAll(wanted.Select(id => TryAsync(() => client.BrowseAsync(parentId: id, limit: RowShown + 1, everyTitle: true, counted: false))));
         var shelves = wanted.Zip(lists).ToDictionary(x => x.First, x => x.Second?.Items ?? []);
         if (collections.Result is { } found) shelves[HomeLayout.Collections] = found;
         var seasons = Artwork.Seasons(resume.Result.Items.Concat(next.Result.Items)).ToList();
@@ -213,6 +213,14 @@ public sealed class HomePage : Page
         _latestTotal = latest.Result.TotalRecordCount;
         Render(session, row, latest.Result.Items, favorites.Result.Items, views, shelves);
     }
+    /// <summary>The titles a row shows: one more is asked, to know whether « See all » goes beside its title.</summary>
+    private const int RowShown = 30;
+    /// <summary>
+    /// « See all » of a row (point 16): « Your favorites » = Library with Favorites on, a library's row = Library with that
+    /// library chosen, « Collections » = every collection; Home kept under them, « Back » returns to it where it was.
+    /// </summary>
+    private Action SeeAll(HomeLayout.Row row) => () => _ = Shell.NavigateAsync(new BrowsePage(Shell, BrowseKind.All, library: row.LibraryId,
+        favorites: row.Key == HomeLayout.Favorites, collections: row.Key == HomeLayout.Collections));
     private static async Task<T?> TryAsync<T>(Func<Task<T>> load) where T : class
     {
         try { return await load(); } catch (Exception ex) when (Errors.Expected(ex)) { return null; }
@@ -237,7 +245,7 @@ public sealed class HomePage : Page
         }
         foreach (var row in HomeLayout.Rows(Shell.Settings.HomeRows, libraries).Where(x => x.Shown))
         {
-            var items = row.Key switch
+            var received = row.Key switch
             {
                 HomeLayout.Continue => resume,
                 HomeLayout.Latest => latest,
@@ -246,9 +254,12 @@ public sealed class HomePage : Page
                 _ => shelves.GetValueOrDefault(row.LibraryId ?? "") ?? []
             };
             // « Ajoutés récemment » is the grid under the rows, as on Windows: it goes on as the page scrolls.
-            if (items.Count == 0 || row.Key == HomeLayout.Latest) continue;
-            Add(row.Key + "|" + row.Title + "|" + string.Join('\n', items.Select(Cards.Key)),
-                () => new CardRow(row.Title, row.Key == HomeLayout.Continue ? items.Select(x => (Control)Cards.Wide(x, session.Images, Resume, 320, x => Shell.Menu(x, resume: true))) : items.Select(Poster)));
+            if (received.Count == 0 || row.Key == HomeLayout.Latest) continue;
+            var items = row.Key == HomeLayout.Continue || received.Count <= RowShown ? received : received.GetRange(0, RowShown);
+            // « See all » where the row does not show everything (HomeLayout.SeeAll), as on Windows.
+            var all = HomeLayout.SeeAll(row.Key, received.Count, RowShown) ? SeeAll(row) : null;
+            Add(row.Key + "|" + row.Title + "|" + (all is null ? "" : "all") + "|" + string.Join('\n', items.Select(Cards.Key)),
+                () => new CardRow(row.Title, row.Key == HomeLayout.Continue ? items.Select(x => (Control)Cards.Wide(x, session.Images, Resume, 320, x => Shell.Menu(x, resume: true))) : items.Select(Poster), all: all, allTip: L("Tout voir", "See all")));
         }
         if (latest.Count > 0 && HomeLayout.Rows(Shell.Settings.HomeRows, libraries).Any(x => x.Key == HomeLayout.Latest && x.Shown))
             Add("latest|" + string.Join('\n', latest.Select(Cards.Key)), () => LatestGrid(session, latest));
