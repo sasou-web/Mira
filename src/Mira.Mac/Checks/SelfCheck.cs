@@ -163,22 +163,27 @@ public static class SelfCheck
                 MacMotion.Override(null);
             }
             home.ScrollToEnd(); await Task.Delay(800); Capture(window, output, "02b-home-grid"); home.ScrollToHome();
-            // « Ajoutés récemment » goes on with « Afficher plus de titres »: Home refreshed (come back to, the player
-            // closed, a change on the server) keeps every title shown, as Windows' grid keeps its pages. It was asked for
-            // its first 30 only: a title come or a mark changed among them drew it again with those 30, under the reader.
+            // « Ajoutés récemment » goes on as the page scrolls, as Windows' grid (point 15): the next 30 when its end comes
+            // near, no button. A page that does not come says so under it with « Try again ». Home refreshed (come back to,
+            // the player closed, a change on the server) keeps every title shown, as Windows' grid keeps its pages.
             if (mock is not null)
             {
-                mock.Fillers = 100; await window.RefreshPagesAsync();
-                int Shown() => home.GetVisualDescendants().OfType<Mira.Mac.Views.CardGrid>().FirstOrDefault()?.Children.Count ?? 0;
-                Button? More() => home.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => x.IsEffectivelyVisible
-                    && Avalonia.Automation.AutomationProperties.GetName(x) == Lang.L("Afficher plus de titres", "Show more titles"));
-                await Until(() => Shown() >= 30 && More() is not null, 10);
-                for (var i = 0; i < 2 && More() is { } more; i++)
-                {
-                    var before = Shown();
-                    more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                    await Until(() => Shown() > before && More() is { IsEnabled: true }, 10);
-                }
+                mock.Fillers = 100; mock.FailNextPages = 1; await window.RefreshPagesAsync();
+                int Shown() => home.GetVisualDescendants().OfType<Mira.Mac.Views.CardGrid>().FirstOrDefault() is { } latestGrid ? latestGrid.Children.Count - latestGrid.SkeletonCards : 0;
+                bool HasButton(string fr, string en) => home.GetVisualDescendants().OfType<Button>().Any(x => x.IsEffectivelyVisible
+                    && (Avalonia.Automation.AutomationProperties.GetName(x) == Lang.L(fr, en) || x.Content as string == Lang.L(fr, en)));
+                await Until(() => Shown() >= 30, 10);
+                // Scrolled down as a reader would, until the grid's end comes near (laid out after the refresh).
+                var failedShown = await Until(() => { home.ScrollToEnd(); return home.LatestMoreFailed; }, 10);
+                var firstPage = Shown();
+                home.ScrollToEnd(); await Task.Delay(600);
+                Capture(window, output, "02c-home-latest-failed");
+                Check(failedShown && Shown() == firstPage && HasButton("Réessayer", "Try again") && !HasButton("Afficher plus de titres", "Show more titles"),
+                    "accueil : « Ajoutés récemment » en échec le dit sous la grille, sans bouton « Afficher plus »", $"{firstPage} titres, puis {Shown()}, état {home.LatestMoreFailed}");
+                home.GetVisualDescendants().OfType<Button>().First(x => x.IsEffectivelyVisible && x.Content as string == Lang.L("Réessayer", "Try again")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                for (var i = 0; i < 6 && Shown() < 90; i++) { await Until(() => Shown() > firstPage, 5); home.ScrollToEnd(); await Task.Delay(500); }
+                Check(Shown() >= 90 && !home.LatestMoreFailed, "accueil : « Ajoutés récemment » continue au défilement", $"{Shown()} titres");
+                home.ScrollToHome();
                 var expanded = Shown();
                 mock.LatestAdded = true; await window.RefreshPagesAsync();
                 await Until(() => home.Latest.FirstOrDefault()?.Id == "filler-0", 10); await Task.Delay(300);

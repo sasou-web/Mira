@@ -88,7 +88,7 @@ public sealed partial class BrowsePage : Page
     /// that button does or another list is asked for.
     /// </summary>
     private bool _moreFailed;
-    private readonly StackPanel _moreError = new() { IsVisible = false, Margin = new Thickness(0, 16, 0, 20), HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly StackPanel _moreError;
     private CancellationTokenSource? _request;
     public override void ShowAgain() { base.ShowAgain(); if (_kind == BrowseKind.Search) SelectSearch(); }
     public override string Rail => _person is not null || _saga is not null || _studio is not null ? "" : _kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", BrowseKind.Search => "search", _ => "library" };
@@ -260,11 +260,8 @@ public sealed partial class BrowsePage : Page
         page.Children.Add(_studiosSection);
         if (kind != BrowseKind.Search) page.Children.Add(gridHeader);
         page.Children.Add(_grid);
-        // Under the grid, as Windows' MoreError: the words of Windows, its quiet button, reached with Tab.
-        var moreRetry = new Button { Content = L("Réessayer", "Try again"), Classes = { "quiet" }, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
-        moreRetry.Click += (_, _) => RetryMore();
-        _moreError.Children.Add(new TextBlock { Text = L("La suite n’a pas pu être chargée.", "More titles couldn’t be loaded."), Foreground = Ui.Muted, HorizontalAlignment = HorizontalAlignment.Center });
-        _moreError.Children.Add(moreRetry);
+        // Under the grid, as Windows' MoreError (Ui.MoreFailed, shared with Home's « Recently added »).
+        _moreError = Ui.MoreFailed(RetryMore);
         page.Children.Add(_moreError);
         _episodesSection.Children.Add(Ui.SectionTitle(L("Épisodes", "Episodes")));
         _episodesSection.Children.Add(_episodes);

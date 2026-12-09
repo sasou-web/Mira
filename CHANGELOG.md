@@ -9,6 +9,7 @@
 - **“Sync automatically” works on far more titles**: measured on a real library of anime and films, the right shift is now accepted 87 % of the time from the sound (49 % before) and whenever the file has another full subtitle track, while another episode's subtitles are still never accepted. Anime tracks full of typeset signs no longer fail, nor do tracks over 4 MB, and a “Signs & Songs” track is no longer used as the reference. Needs the extension of this version; not yet tried in a real player.
 - **Mac: a library that stops loading says so**: when the next titles of a grid don't come (Jellyfin asleep, a connection cut for a moment), “More titles couldn't be loaded” and “Try again” now show under the grid, as on Windows, instead of the grid silently ending.
 - **Mac: a title page opens at once after a card was hovered**: as on Windows, resting the pointer on a card now also asks for the title's details and a series' episodes, and the page opening takes them instead of asking Jellyfin again (measured against a Jellyfin 300 ms away: 352 ms before, 14 ms after).
+- **Mac: “Recently added” goes on as you scroll**: as on Windows, the Home grid brings the next titles when its end comes near, with the cards' shapes while they come and “Try again” if they don't; the “Show more titles” button is gone.
 
 ## 0.9.27 — 2026-12-07
 
