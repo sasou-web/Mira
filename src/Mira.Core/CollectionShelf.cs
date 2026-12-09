@@ -128,6 +128,19 @@ public static class CollectionShelf
         (ids[index], ids[to]) = (ids[to], ids[index]);
         return ids;
     }
+    /// <summary>
+    /// One title taken to the top or the bottom of the list at once (« Move to top », « Move to bottom »): the last of
+    /// 17 brought first in one step instead of 16. The others keep their order. The ids in their new order.
+    /// </summary>
+    public static List<string> MoveTo(IReadOnlyList<MediaItem> titles, int index, bool top)
+    {
+        var ids = titles.Select(x => x.Id).ToList();
+        if (index < 0 || index >= ids.Count) return ids;
+        var id = ids[index];
+        ids.RemoveAt(index);
+        ids.Insert(top ? 0 : ids.Count, id);
+        return ids;
+    }
 
     /// <summary>Which collection each title is grouped under: a title in two takes the one with more titles (Monogatari over its film saga).</summary>
     public sealed class Index

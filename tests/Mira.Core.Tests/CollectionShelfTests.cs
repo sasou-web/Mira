@@ -167,6 +167,11 @@ internal static class CollectionShelfTests
                 var moved = CollectionShelf.Move(titles, row[0].GetInt32(), row[1].GetInt32());
                 Assert(string.Join(",", moved) == string.Join(",", Ids(row[2])!), $"Déplacé {row[0]} {row[1]} : " + string.Join(",", moved));
             }
+            foreach (var row in x.GetProperty("moveTo").EnumerateArray())
+            {
+                var moved = CollectionShelf.MoveTo(titles, row[0].GetInt32(), row[1].GetString() == "top");
+                Assert(string.Join(",", moved) == string.Join(",", Ids(row[2])!), $"En premier ou en dernier {row[0]} {row[1]} : " + string.Join(",", moved));
+            }
             // A title page's row: the whole collection in order, the title's place, the card « UP NEXT » goes on (never the title's own).
             foreach (var row in x.GetProperty("row").EnumerateArray())
             {

@@ -1,5 +1,5 @@
 {
-  "about": "« L'étagère »: a Jellyfin collection grouped in the library, as CollectionShelf.cs (tests/Mira.Core.Tests) and Shelf.swift (src/Mira.iOS) judge it; both must agree. titles: Jellyfin's items; grouped: [ProviderIds of the collection, this account's choice (true, false or null), grouped]; read: [the preference's text, as written again]; release: the titles by release date; order: [watch order kept (null: none), titles in the watch order]; move: [index in the release order, step, ids after]; row: a title page's collection row (CollectionShelf.RowOf, point 7 of the 2026-12-02 analysis): [the collection's titles, watch order kept (null: none), the page's title, the whole collection in the watch order (null: no row, the title alone), the title's place in it, index of the card with « UP NEXT » (never the page's own title, which says « THIS TITLE »), or null]; upNext: [watch order kept, index of the title « Resume » plays, or null]; share: how far the whole collection is, 0 to 1; facts: [French, English]; collapse: [types of the page, page, collections already given a card, cards and titles shown], shelves being the collections grouped; groups: [a place of the library (Movies, Shows, Your library, without a search, a person, a studio or a saga), Favorites on, a filter on (genre, year, watched, picture, audio, subtitles, rating; never the library chosen), sort, a grouped collection shown as one card].",
+  "about": "« L'étagère »: a Jellyfin collection grouped in the library, as CollectionShelf.cs (tests/Mira.Core.Tests) and Shelf.swift (src/Mira.iOS) judge it; both must agree. titles: Jellyfin's items; grouped: [ProviderIds of the collection, this account's choice (true, false or null), grouped]; read: [the preference's text, as written again]; release: the titles by release date; order: [watch order kept (null: none), titles in the watch order]; move: [index in the release order, step, ids after]; moveTo: [index, « top » or « bottom », ids after] (Windows and Mac; the iPhone drags); row: a title page's collection row (CollectionShelf.RowOf, point 7 of the 2026-12-02 analysis): [the collection's titles, watch order kept (null: none), the page's title, the whole collection in the watch order (null: no row, the title alone), the title's place in it, index of the card with « UP NEXT » (never the page's own title, which says « THIS TITLE »), or null]; upNext: [watch order kept, index of the title « Resume » plays, or null]; share: how far the whole collection is, 0 to 1; facts: [French, English]; collapse: [types of the page, page, collections already given a card, cards and titles shown], shelves being the collections grouped; groups: [a place of the library (Movies, Shows, Your library, without a search, a person, a studio or a saga), Favorites on, a filter on (genre, year, watched, picture, audio, subtitles, rating; never the library chosen), sort, a grouped collection shown as one card].",
   "titles": [
     {"Id": "bake", "Name": "Bakemonogatari", "Type": "Series", "ProductionYear": 2009, "PremiereDate": "2009-07-03T00:00:00.0000000Z", "RecursiveItemCount": 15, "UserData": {"Played": false, "PlayedPercentage": 40}},
     {"Id": "nise", "Name": "Nisemonogatari", "Type": "Series", "ProductionYear": 2012, "PremiereDate": "2012-01-07T00:00:00.0000000Z", "RecursiveItemCount": 11, "UserData": {"Played": false}},
@@ -40,6 +40,14 @@
     [2, -1, ["bake", "kizu1", "nise", "kizu2", "kizu3"]],
     [4, 1, ["bake", "nise", "kizu1", "kizu2", "kizu3"]],
     [0, -1, ["bake", "nise", "kizu1", "kizu2", "kizu3"]]
+  ],
+  "moveTo": [
+    [4, "top", ["kizu3", "bake", "nise", "kizu1", "kizu2"]],
+    [0, "bottom", ["nise", "kizu1", "kizu2", "kizu3", "bake"]],
+    [2, "top", ["kizu1", "bake", "nise", "kizu2", "kizu3"]],
+    [0, "top", ["bake", "nise", "kizu1", "kizu2", "kizu3"]],
+    [4, "bottom", ["bake", "nise", "kizu1", "kizu2", "kizu3"]],
+    [5, "top", ["bake", "nise", "kizu1", "kizu2", "kizu3"]]
   ],
   "row": [
     [["bake", "nise", "kizu1", "kizu2", "kizu3"], null, "bake", ["bake", "nise", "kizu1", "kizu2", "kizu3"], 0, null],

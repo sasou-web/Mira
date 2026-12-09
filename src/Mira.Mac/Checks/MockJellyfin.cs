@@ -251,6 +251,8 @@ public sealed class MockJellyfin : HttpMessageHandler
         if (path == "Years") return Items(new object[] { new { Id = "y1", Name = "2025" }, new { Id = "y2", Name = "2024" } });
         if (path.StartsWith("Shows/") && path.EndsWith("/Episodes") && RefuseEpisodes) return new HttpResponseMessage(HttpStatusCode.InternalServerError);
         if (path.StartsWith("Shows/") && path.EndsWith("/Episodes")) return Items(_episodes.GetValueOrDefault(path.Split('/')[1]) ?? []);
+        // This account's choices in Jellyfin (a collection's watch order…): none kept, a change taken.
+        if (path.StartsWith("DisplayPreferences/")) return request.Method == HttpMethod.Get ? Json(new { CustomPrefs = new Dictionary<string, string>() }) : new HttpResponseMessage(HttpStatusCode.NoContent);
         // Items/{id}/LocalTrailers of Jellyfin 12.1: the trailer of « Ciel ouvert », a short video of its own.
         // « Brume basse » in a collection of the three films (a title page's collection row, point 7 of 2026-12-02).
         if (path == "Items/movie-2/Collections") return Items([new { Id = "box-trio", Name = "Trilogie du large", Type = "BoxSet", ImageTags = new Dictionary<string, string>() }]);

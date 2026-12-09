@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Mira.Core;
@@ -368,6 +369,19 @@ public sealed class ShelfPage : Page
             text.Children.Add(new TextBlock { Text = title.DisplayTitle, FontSize = 16, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock { Text = "   " + CollectionShelf.TitleLine(title), FontSize = 13, Foreground = Ui.Muted });
             row.Children.Add(new Squircle { Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusControl, Padding = new Thickness(16, 10, 10, 10), Child = text });
+            // Straight to the top or the bottom (17 titles: the last first in one step, not 16), as on Windows: its
+            // right-click menu, or ⌘↑ and ⌘↓ on its arrows (Ctrl+Home and Ctrl+End on Windows).
+            var menu = new ContextMenu();
+            if (place > 0) menu.Items.Add(Ui.Entry(L("En premier", "Move to top"), "up", () => MoveTo(place, true)));
+            if (place < ordered.Count - 1) menu.Items.Add(Ui.Entry(L("En dernier", "Move to bottom"), "down", () => MoveTo(place, false)));
+            if (menu.Items.Count > 0) row.ContextMenu = menu;
+            row.AddHandler(KeyDownEvent, (_, e) =>
+            {
+                if (e.KeyModifiers != KeyModifiers.Meta || e.Key is not (Key.Up or Key.Down)) return;
+                var top = e.Key == Key.Up;
+                if (top ? place > 0 : place < ordered.Count - 1) MoveTo(place, top);
+                e.Handled = true;
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
             _rows.Children.Add(row);
         }
     }
@@ -384,6 +398,27 @@ public sealed class ShelfPage : Page
         // The keyboard follows the title it moved.
         var at = Math.Clamp(index + step, 0, _rows.Children.Count - 1);
         if (_rows.Children[at] is DockPanel row && row.Children.OfType<Button>().FirstOrDefault(x => x.IsEnabled && (string?)x.Tag == (step < 0 ? "up" : "down")) is { } again) again.Focus();
+    }
+    private void MoveTo(int index, bool top)
+    {
+        _order = CollectionShelf.MoveTo(Ordered(), index, top);
+        Render(loading: false);
+        // The keyboard follows the title, at its new place: the arrow that can still move it.
+        var at = top ? 0 : _rows.Children.Count - 1;
+        if (at >= 0 && _rows.Children[at] is DockPanel row && row.Children.OfType<Button>().FirstOrDefault(x => x.IsEnabled) is { } step) step.Focus();
+    }
+    /// <summary>For the self-check: « Change the watch order… ».</summary>
+    public void StartEditingForCheck() => StartEditing();
+    /// <summary>For the self-check: the titles' ids in the watch order shown.</summary>
+    public IReadOnlyList<string> OrderForCheck => Ordered().Select(x => x.Id).ToList();
+    /// <summary>For the self-check: « Move to top » or « Move to bottom » of a row's menu, while the order changes; the titles' ids in order.</summary>
+    public IReadOnlyList<string>? MoveToForCheck(int index, bool top)
+    {
+        if (!_editing || index >= _rows.Children.Count || _rows.Children[index] is not DockPanel { ContextMenu: { } menu }) return null;
+        var wanted = top ? L("En premier", "Move to top") : L("En dernier", "Move to bottom");
+        if (menu.Items.OfType<MenuItem>().FirstOrDefault(x => x.Header as string == wanted) is not { } entry) return null;
+        entry.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        return Ordered().Select(x => x.Id).ToList();
     }
     /// <summary>For the self-check: loaded from Jellyfin, at least once.</summary>
     public bool TitlesRead => _loaded;
