@@ -437,6 +437,33 @@ internal static class LibraryTests
                 Assert(SavedSorts.With(row[0].GetString(), row[1].GetString(), row[2].GetString()!) == row[3].GetString(), $"« {row[0]} » {row[1]} {row[2]}: {SavedSorts.With(row[0].GetString(), row[1].GetString(), row[2].GetString()!)}");
             return Task.CompletedTask;
         });
+        await Test("Dates d’une fiche : années d’une série et son état, jour où un film a été vu (tests/fixtures/title-dates.json)", () =>
+        {
+            var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "title-dates.json")));
+            static string? Text(JsonElement x) => x.ValueKind == JsonValueKind.Null ? null : x.GetString();
+            static DateTimeOffset? At(JsonElement x) => x.ValueKind == JsonValueKind.Null ? null : DateTimeOffset.Parse(x.GetString()!, System.Globalization.CultureInfo.InvariantCulture);
+            var was = Lang.Code;
+            try
+            {
+                foreach (var (language, column) in new[] { (Lang.English, 4), (Lang.French, 5) })
+                {
+                    Lang.Use(language);
+                    foreach (var row in fixture.RootElement.GetProperty("years").EnumerateArray())
+                    {
+                        var got = string.Join(" · ", TitleDates.Years(Text(row[0]), row[1].ValueKind == JsonValueKind.Null ? null : row[1].GetInt32(), Text(row[2]), At(row[3])));
+                        Assert(got == row[column].GetString(), $"{language} {row}: « {got} »");
+                    }
+                    foreach (var row in fixture.RootElement.GetProperty("watched").EnumerateArray())
+                    {
+                        var got = TitleDates.WatchedOn(Text(row[0]), row[1].GetBoolean(), At(row[2]), At(row[3])!.Value.DateTime);
+                        Assert(got == Text(row[column]), $"{language} {row}: « {got} »");
+                    }
+                }
+            }
+            finally { Lang.Use(was); }
+            return Task.CompletedTask;
+        });
         await Test("Accueil à ta main : rangées dans l’ordre choisi, masquées, nouvelles bibliothèques à la suite, comme Mira web (tests/fixtures/home.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);

@@ -80,6 +80,11 @@ public sealed record MediaItem
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DateTimeOffset? PremiereDate { get; init; }
+    /// <summary>A series' state, « Ended » or « Continuing », and the day it ended (<see cref="TitleDates.Years(MediaItem)"/>): given by a metadata provider or a tvshow.nfo, absent otherwise.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Status { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? EndDate { get; init; }
     /// <summary>« Virtual » for an episode Jellyfin knows of without its file (TheTVDB's extension); « FileSystem » otherwise.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LocationType { get; init; }

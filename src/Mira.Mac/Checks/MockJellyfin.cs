@@ -101,7 +101,10 @@ public sealed class MockJellyfin : HttpMessageHandler
         ];
         object Series(string id, string name, int seasons) => new
         {
-            Id = id, Name = name, Type = "Series", ProductionYear = 2022, ChildCount = seasons, Overview = $"{name}, la série de démonstration du contrôle de Mira pour Mac.",
+            Id = id, Name = name, Type = "Series", ProductionYear = 2022, ChildCount = seasons,
+            // « 2022 – 2024 · Ended » on the first one's page, « Since 2022 · Continuing » on the second's (TitleDates); the third has none.
+            Status = id switch { "series-1" => "Ended", "series-2" => "Continuing", _ => null }, EndDate = id == "series-1" ? new DateTimeOffset(2024, 5, 1, 12, 0, 0, TimeSpan.Zero) : (DateTimeOffset?)null,
+            Overview = $"{name}, la série de démonstration du contrôle de Mira pour Mac.",
             Genres = new[] { "Comédie" }, ImageTags = new Dictionary<string, string> { ["Primary"] = "p" + id }, ImageBlurHashes = Blurs(id), BackdropImageTags = new[] { "b" + id },
             People = new[] { Person("actor-1", "Jeanne Essai", "Actor") }, UserData = new { PlaybackPositionTicks = 0L, Played = false, IsFavorite = false }
         };

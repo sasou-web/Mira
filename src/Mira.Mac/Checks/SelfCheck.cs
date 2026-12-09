@@ -676,6 +676,19 @@ public static class SelfCheck
                 Check(warm + 250 < cold, "fiche d’une série : ouverte après le survol de sa carte, sans redemander sa fiche ni ses épisodes", $"{cold} ms sans survol, {warm} ms après (Jellyfin à 300 ms)");
                 mock.SlowDetails = default;
             }
+            // A series' years and state in its facts (TitleDates): ended, then continuing.
+            if (mock is not null)
+            {
+                string? Facts() => (window.Current as DetailPage)?.GetVisualDescendants().OfType<TextBlock>().Select(x => x.Text).FirstOrDefault(x => x?.StartsWith("2022") == true || x?.StartsWith(Lang.L("Depuis", "Since")) == true);
+                window.Open(new MediaItem { Id = "series-1", Name = "Petite série", Type = "Series" });
+                var ended = await Until(() => Facts()?.StartsWith("2022 – 2024  ·  " + Lang.L("Terminée", "Ended")) == true, 10);
+                var endedLine = Facts();
+                window.Back(); await Task.Delay(300);
+                window.Open(new MediaItem { Id = "series-2", Name = "Longue série", Type = "Series" });
+                var going = await Until(() => Facts()?.StartsWith(Lang.L("Depuis 2022  ·  En cours", "Since 2022  ·  Continuing")) == true, 10);
+                Check(ended && going, "fiche d’une série : ses années et son état (« 2022 – 2024 · Terminée », « Depuis 2022 · En cours »)", $"{endedLine} | {Facts()}");
+                window.Back(); await Task.Delay(300);
+            }
             // A favourite: « Favori » solid, the same square as off, no words.
             if (mock is not null)
             {

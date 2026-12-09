@@ -1,0 +1,28 @@
+{
+  "_": "A title's dates (TitleDates in Core, Home/TitleDates.swift on the iPhone). years: [type, year, status, end, English, French], the pieces joined by « · ». watched: [type, played, last played, now, English, French]; null = nothing shown. Days at noon UTC: the same day in every time zone of the tests.",
+  "years": [
+    ["Series", 2013, "Ended", "2023-05-01T12:00:00.0000000Z", "2013 – 2023 · Ended", "2013 – 2023 · Terminée"],
+    ["Series", 2013, "Ended", "2013-11-01T12:00:00.0000000Z", "2013 · Ended", "2013 · Terminée"],
+    ["Series", 2013, "Ended", null, "2013 · Ended", "2013 · Terminée"],
+    ["Series", 2013, "Ended", "2010-01-01T12:00:00.0000000Z", "2013 · Ended", "2013 · Terminée"],
+    ["Series", 2013, "Ended", "0001-01-01T00:00:00.0000000Z", "2013 · Ended", "2013 · Terminée"],
+    ["Series", null, "Ended", "2023-05-01T12:00:00.0000000Z", "Ended", "Terminée"],
+    ["Series", 2019, "Continuing", null, "Since 2019 · Continuing", "Depuis 2019 · En cours"],
+    ["Series", 2019, "Continuing", "2023-05-01T12:00:00.0000000Z", "Since 2019 · Continuing", "Depuis 2019 · En cours"],
+    ["Series", null, "Continuing", null, "Continuing", "En cours"],
+    ["Series", 2020, null, null, "2020", "2020"],
+    ["Series", 2020, "Unreleased", null, "2020", "2020"],
+    ["Series", null, null, null, "", ""],
+    ["Movie", 2021, "Ended", "2023-05-01T12:00:00.0000000Z", "2021", "2021"],
+    ["Movie", null, null, null, "", ""]
+  ],
+  "watched": [
+    ["Movie", true, "2026-11-03T12:00:00.0000000Z", "2026-12-09T12:00:00Z", "Watched on November 3", "Vu le 3 novembre"],
+    ["Episode", true, "2026-11-03T12:00:00.0000000Z", "2026-12-09T12:00:00Z", "Watched on November 3", "Vu le 3 novembre"],
+    ["Movie", true, "2025-07-14T12:00:00.0000000Z", "2026-12-09T12:00:00Z", "Watched on July 14, 2025", "Vu le 14 juillet 2025"],
+    ["Movie", false, "2026-11-03T12:00:00.0000000Z", "2026-12-09T12:00:00Z", null, null],
+    ["Movie", true, null, "2026-12-09T12:00:00Z", null, null],
+    ["Movie", true, "0001-01-01T00:00:00.0000000Z", "2026-12-09T12:00:00Z", null, null],
+    ["Series", true, "2026-11-03T12:00:00.0000000Z", "2026-12-09T12:00:00Z", null, null]
+  ]
+}

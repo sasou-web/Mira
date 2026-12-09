@@ -279,9 +279,10 @@ public sealed partial class DetailPage : Page
     private static string VirtualsSaid(List<MediaItem> episodes) => string.Join('\n', episodes.Select(x => $"{x.Id}|{x.ParentIndexNumber}|{x.IndexNumber}|{x.IndexNumberEnd}|{x.PremiereDate:O}|{x.Name}"));
     private static string FavoriteLabel(bool on) => on ? L("Favori", "Favorite") : L("Ajouter aux favoris", "Add to favorites");
     private static string FavoriteTip(bool on) => on ? L("Dans tes favoris. Clique pour le retirer", "In your favorites. Click to remove it") : FavoriteLabel(false);
-    private string WatchedLabel(bool on) => on ? _item.Type == "Series" ? L("Vue", "Watched") : L("Vu", "Watched")
+    // « Watched on November 3 » once Jellyfin kept the day (a film or an episode), in its bubble and its name, as on Windows.
+    private string WatchedLabel(bool on) => on ? on == _item.UserData.Played && TitleDates.WatchedOn(_item) is { } day ? day : _item.Type == "Series" ? L("Vue", "Watched") : L("Vu", "Watched")
         : _item.Type == "Series" ? L("Marquer la série comme vue", "Mark show as watched") : L("Marquer comme vu", "Mark as watched");
-    private string WatchedTip(bool on) => on ? L("Vu. Clique pour le marquer comme non vu", "Watched. Click to mark it as unwatched") : WatchedLabel(false);
+    private string WatchedTip(bool on) => on ? WatchedLabel(true) + L(". Clique pour le marquer comme non vu", ". Click to mark it as unwatched") : WatchedLabel(false);
     /// <summary>
     /// A state button of the page (Favori, Vu, Suivre, Garder sur ce Mac), as on Windows: the same rounded square on or
     /// off, its glyph alone telling which (<see cref="StateIcon"/>: an outline off, solid white on, swapped at once).
@@ -495,7 +496,7 @@ public sealed partial class DetailPage : Page
         if (_item.Taglines?.Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0) is { } tagline)
             Add(new TextBlock { Text = tagline, FontSize = 18, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(1, 12, 0, 0) });
         var meta = new List<string>();
-        if (_item.ProductionYear is { } year) meta.Add(year.ToString());
+        meta.AddRange(TitleDates.Years(_item));
         if (_item.Type == "Series") { if (_item.ChildCount is > 0) meta.Add(Count(_item.ChildCount.Value, "saison", "saisons", "season", "seasons")); }
         else if (_item.DurationLabel.Length > 0) meta.Add(_item.DurationLabel);
         if (_item.CommunityRating is { } rating and > 0) meta.Add("★ " + Number(rating, "0.0"));

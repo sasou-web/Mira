@@ -203,6 +203,9 @@ struct TitleView: View {
             if !meta.isEmpty {
                 Text(meta).font(MiraFont.subheadline).foregroundStyle(Palette.muted)
             }
+            if let watched = TitleDates.watchedOn(item) {
+                Text(watched).font(MiraFont.footnote).foregroundStyle(Palette.muted).accessibilityIdentifier("title.watchedOn")
+            }
             let progress = ItemText.progress(item)
             if progress > 0 || held != nil {
                 let shown = progress > 0 ? HeldProgress(value: progress, left: ItemText.remaining(item)) : held
