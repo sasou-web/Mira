@@ -383,7 +383,12 @@ public partial class MainWindow
         var count = _catalog.FilterCount(CurrentQuery());
         FiltersText.Text = Catalog.FiltersLabel(count);
         // As wide as « Filtres · 8 » from the start: a filter chosen no longer widens the button and pushes « Trier par ».
-        if (FiltersText.MinWidth == 0) FiltersText.MinWidth = Math.Ceiling(Math.Max(TextWidth(FiltersText, Catalog.FiltersLabel(0)), TextWidth(FiltersText, Catalog.FiltersLabel(8))));
+        // The width goes on the button, not the label, so that icon and label stay centered like the other buttons' (a wider label left « Filter » against the left edge).
+        if (FiltersToggle.MinWidth == 0)
+        {
+            var label = Math.Ceiling(Math.Max(TextWidth(FiltersText, Catalog.FiltersLabel(0)), TextWidth(FiltersText, Catalog.FiltersLabel(8))));
+            FiltersToggle.MinWidth = FiltersToggle.Padding.Left + FiltersToggle.Padding.Right + FiltersToggle.BorderThickness.Left + FiltersToggle.BorderThickness.Right + FiltersIcon.Width + FiltersIcon.Margin.Left + FiltersIcon.Margin.Right + label;
+        }
         // « Réinitialiser » only once there is something to reset, as on the Mac.
         FiltersReset.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (count > 0) { FiltersToggle.Background = Palette.Get("Text"); FiltersToggle.Foreground = FiltersIcon.Foreground = Palette.Get("OnAccent"); }
