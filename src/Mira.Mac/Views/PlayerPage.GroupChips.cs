@@ -68,11 +68,14 @@ public sealed partial class PlayerPage
         {
             avatar.Children.Add(new Ellipse { Fill = chip.Ring ? Ui.Raised2 : Ui.TrackPill });
             avatar.Children.Add(new TextBlock { Text = chip.Letter, FontSize = 12, FontWeight = FontWeight.Bold, Foreground = chip.Ring ? Ui.Muted : Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-            if (chip.Ring) avatar.Children.Add(Spinner(34, 2));
         }
         else if (chip.Kind == GroupChips.Kind.Loading) avatar.Children.Add(Spinner(16, 2));
         else avatar.Children.Add(new Icon(chip.Kind == GroupChips.Kind.Ended ? "user" : "fast", 16) { Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-        var row = Ui.Row(0, avatar, new TextBlock { Text = chip.Text, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        // The ring is wider than the 28 initial: a 34 slot of its own that still takes 28 in the row, as on Windows.
+        Control face = chip.Kind == GroupChips.Kind.Person && chip.Ring
+            ? new Grid { Width = 34, Height = 34, Margin = new Thickness(-3), VerticalAlignment = VerticalAlignment.Center, Children = { avatar, Spinner(34, 2) } }
+            : avatar;
+        var row = Ui.Row(0, face, new TextBlock { Text = chip.Text, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         if (chip.Note is { } note) row.Children.Add(new TextBlock { Text = note, FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         row.VerticalAlignment = VerticalAlignment.Center;
         pill.Child = row;
