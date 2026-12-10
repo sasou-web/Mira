@@ -1,0 +1,133 @@
+using System.IO;
+using System.Text.Json;
+using Mira.Core;
+
+/// <summary>The first screen of a film's page (« La une allégée », 2026-12-10): its line in capitals, its facts, « Your copy », its veils and the shade under its right column.</summary>
+internal static class FilmFrontTests
+{
+    private static void Assert(bool value, string message) { if (!value) throw new Exception(message); }
+
+    public static async Task RunAsync(Func<string, Func<Task>, Task> test)
+    {
+        var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+        using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "film-front.json")));
+        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+
+        await test("Fiche d’un film : le surtitre dit son réalisateur et son année (tests/fixtures/film-front.json)", () =>
+        {
+            var was = Lang.Code;
+            try
+            {
+                foreach (var kicker in fixture.RootElement.GetProperty("kickers").EnumerateArray())
+                {
+                    var directors = kicker.GetProperty("directors").EnumerateArray().Select(x => x.GetString() ?? "").ToList();
+                    int? year = kicker.GetProperty("year").ValueKind == JsonValueKind.Null ? null : kicker.GetProperty("year").GetInt32();
+                    foreach (var (code, key) in new[] { (Lang.English, "en"), (Lang.French, "fr") })
+                    {
+                        Lang.Use(code);
+                        var wanted = kicker.GetProperty(key).GetString(); var got = FilmFront.Kicker(directors, year);
+                        Assert(got == wanted, $"{key} {string.Join("|", directors)} {year}: « {got} », expected « {wanted} »");
+                    }
+                }
+            }
+            finally { Lang.Use(was); }
+            return Task.CompletedTask;
+        });
+        await test("Fiche d’un film : « Your copy » dit le fichier et les langues de ses pistes, chacune une fois, dans leur ordre", () =>
+        {
+            var was = Lang.Code; Lang.Use(Lang.English);
+            try
+            {
+                foreach (var copy in fixture.RootElement.GetProperty("copies").EnumerateArray())
+                {
+                    var streams = copy.GetProperty("streams");
+                    var source = streams.ValueKind == JsonValueKind.Null ? null : new MediaSource { Id = "a", MediaStreams = streams.Deserialize<List<MediaStream>>(options)! };
+                    var got = FilmFront.Copy(source);
+                    string[] Wanted(string name) => copy.GetProperty(name).EnumerateArray().Select(x => x.GetString()!).ToArray();
+                    var about = copy.GetProperty("about").GetString();
+                    Assert(got.Labels.SequenceEqual(Wanted("labels")), $"{about}: labels {string.Join(", ", got.Labels)}");
+                    Assert(got.Audio.SequenceEqual(Wanted("audio")), $"{about}: audio {string.Join(", ", got.Audio)}");
+                    Assert(got.Subtitles.SequenceEqual(Wanted("subtitles")), $"{about}: subtitles {string.Join(", ", got.Subtitles)}");
+                    Assert(got.Empty == (source is null), about + ": empty");
+                }
+            }
+            finally { Lang.Use(was); }
+            return Task.CompletedTask;
+        });
+        await test("Fiche d’un film : la ligne d’infos sans l’année ni le fichier (genres, durée, note, âge)", () =>
+        {
+            var was = Lang.Code; Lang.Use(Lang.English);
+            try
+            {
+                var film = new MediaItem { Id = "t", Name = "Taxi Driver", Genres = ["Crime", "Drama", " ", "Thriller", "Noir"], RunTimeTicks = TimeSpan.FromMinutes(114).Ticks, CommunityRating = 8.14f, OfficialRating = " FR-12 ", ProductionYear = 1976 };
+                var facts = FilmFront.Facts(film);
+                Assert(facts == new FilmFront.FactLine("Crime, Drama, Thriller", film.DurationLabel, "8.1", "FR-12"), "Facts: " + facts);
+                Assert(FilmFront.Facts(new MediaItem { Id = "u", Name = "?" }) == new FilmFront.FactLine(null, null, null, null), "Nothing known: nothing said");
+            }
+            finally { Lang.Use(was); }
+            return Task.CompletedTask;
+        });
+        await test("Fiche d’un film : voiles en pente douce, sans palier ni bord", () =>
+        {
+            Assert(FilmFront.Smooth(0, 1, -1) == 0 && FilmFront.Smooth(0, 1, 2) == 1 && Math.Abs(FilmFront.Smooth(0, 1, .5) - .5) < 1e-9, "Smooth");
+            Assert(Math.Abs(FilmFront.LeftVeil(0) - .86) < 1e-9 && FilmFront.LeftVeil(.62) == 0 && FilmFront.LeftVeil(1) == 0, "Left veil");
+            Assert(Math.Abs(FilmFront.VerticalVeil(0) - .4) < 1e-9 && FilmFront.VerticalVeil(.3) == 0 && FilmFront.VerticalVeil(1) == 1, "Vertical veil");
+            Assert(Math.Abs(FilmFront.ShadeVeil(0) - .94) < 1e-9 && FilmFront.ShadeVeil(1) == 0, "Shade");
+            // 96 steps: two neighbours never differ by more than 3.5 % of opacity (no step the eye catches), and the slope never turns sharply.
+            foreach (var veil in new Func<double, double>[] { FilmFront.LeftVeil, FilmFront.VerticalVeil, FilmFront.ShadeVeil })
+            {
+                var stops = FilmFront.Stops(veil);
+                Assert(stops.Count == 97 && stops[0].Offset == 0 && stops[^1].Offset == 1, "Stops from 0 to 1");
+                Assert(stops.Zip(stops.Skip(1)).All(x => Math.Abs(x.First.Alpha - x.Second.Alpha) <= .035), "A step too large");
+            }
+            return Task.CompletedTask;
+        });
+        await test("Fiche d’un film : l’ombre sous la colonne de droite, juste assez forte pour lire son texte", () =>
+        {
+            static byte[] Plain(int width, int height, byte grey) { var pixels = new byte[width * height * 4]; for (var i = 0; i < pixels.Length; i += 4) { pixels[i] = pixels[i + 1] = pixels[i + 2] = grey; pixels[i + 3] = 255; } return pixels; }
+            // The page of ogsas's capture: 1447 × 873, the picture 68 px shorter, the column 330 wide, 44 from its edges, 320 tall.
+            double Strength(byte[] pixels, int width = 64, int height = 36) => FilmFront.Strength(pixels, width, height, 1447, 805, 1073, 441, 1403, 761);
+            Assert(Strength(Plain(64, 36, 0)) == 0, "Black: no shade");
+            var white = Strength(Plain(64, 36, 255)); var grey = Strength(Plain(64, 36, 160)); var dark = Strength(Plain(64, 36, 100));
+            Assert(white > grey && grey > dark && dark > 0, $"Lighter, stronger: white {white}, grey {grey}, dark {dark}");
+            // Light only where the column is not (its left half of the picture): no shade needed.
+            var half = Plain(64, 36, 0);
+            for (var y = 0; y < 36; y++) for (var x = 0; x < 32; x++) { var at = (y * 64 + x) * 4; half[at] = half[at + 1] = half[at + 2] = 255; }
+            Assert(Strength(half) == 0, "Light away from the column: " + Strength(half));
+            // The strength found keeps the column readable: the same grey with a lighter speck on 2 % of the area needs more.
+            var specks = Plain(64, 36, 100);
+            for (var i = 0; i < specks.Length / 4; i += 40) { specks[i * 4] = specks[i * 4 + 1] = specks[i * 4 + 2] = 230; }
+            Assert(Strength(specks) > dark, $"A few bright specks count (99th percentile): {Strength(specks)} vs {dark}");
+            Assert(FilmFront.Strength([], 0, 0, 1447, 805, 1073, 441, 1403, 761) == FilmFront.DefaultStrength, "No picture: the default");
+            return Task.CompletedTask;
+        });
+        await test("Fiche d’un film : un grain fin, toujours le même, à 1 % en moyenne", () =>
+        {
+            var grain = FilmFront.Grain(); var again = FilmFront.Grain();
+            Assert(grain.Length == 256 * 256 * 4 && grain.SequenceEqual(again), "Same tile every time");
+            double mean = 0; for (var i = 3; i < grain.Length; i += 4) mean += grain[i];
+            mean /= 256 * 256 * 255;
+            Assert(mean is > .008 and < .012, "Mean opacity: " + mean);
+            for (var i = 0; i < grain.Length; i += 4) Assert(grain[i] == grain[i + 1] && grain[i] == grain[i + 2] && (grain[i] == 0 || grain[i] == grain[i + 3]), "Black or white, premultiplied");
+            return Task.CompletedTask;
+        });
+        await test("Fiche d’un film : les voiles et le grain en une seule image, pixel pour pixel", () =>
+        {
+            const int width = 1000, height = 600;
+            var veils = FilmFront.Veils(width, height); var grain = FilmFront.Grain();
+            Assert(veils.Length == width * height * 4, "Size");
+            int At(int x, int y) => (y * width + x) * 4;
+            double Wanted(int x, int y) => 1 - (1 - FilmFront.LeftVeil((x + .5) / width)) * (1 - FilmFront.VerticalVeil((y + .5) / height));
+            foreach (var (x, y) in new[] { (0, 0), (10, 300), (500, 50), (950, 200), (999, 599), (300, 580) })
+            {
+                var alpha = veils[At(x, y) + 3] / 255d; var ink = grain[(y % 256 * 256 + x % 256) * 4 + 3] / 255d;
+                Assert(Math.Abs(alpha - (ink + Wanted(x, y) * (1 - ink))) <= .5 / 255 + 1e-9, $"{x},{y}: {alpha} vs {Wanted(x, y)}");
+                Assert(veils[At(x, y)] == grain[(y % 256 * 256 + x % 256) * 4], $"{x},{y}: the grain's ink");
+            }
+            // Where neither veil reaches (right of the left one, between the top and the bottom), the grain alone.
+            Assert(veils[At(950, 200) + 3] <= 5, "Grain alone: " + veils[At(950, 200) + 3]);
+            Assert(veils[At(0, 599) + 3] >= 250, "The bottom left corner, near black: " + veils[At(0, 599) + 3]);
+            return Task.CompletedTask;
+        });
+    }
+}

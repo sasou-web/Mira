@@ -189,20 +189,23 @@ public partial class MainWindow
     private static ImageSource? DetailBlur(MediaItem item) =>
         BlurHash.Of(item, Artwork.Backdrop(item, ownPage: true)) is { } hash ? MediaCard.Blur(hash, 16 / 9d) : null;
     /// <summary>
-    /// The picture as tall as the window for a film, most of it for a series (its episodes lead below the picture); never
+    /// The picture as tall as the window but 68 px for a film, most of it for a series (its episodes lead below the picture); never
     /// shorter than what sits on it (a summary opened, a narrow window).
     /// </summary>
     private void SizeDetailHero()
     {
         var view = DetailScroll.ActualHeight > 0 ? DetailScroll.ActualHeight : LayoutHeight;
-        var wanted = _detail?.Type == "Series" ? Math.Max(470, view * .72) : Math.Max(470, view);
+        // A film's picture stops 68 px short of the window, for the next section's title to show (« La une », 2026-12-10).
+        var wanted = _detail?.Type == "Series" ? Math.Max(470, view * .72) : FilmPage ? Math.Max(470, view - FilmFront.PeekHeight) : Math.Max(470, view);
         DetailHero.Height = Math.Max(wanted, DetailHeroText.ActualHeight + DetailHeroText.Margin.Bottom + 110);
     }
     private void DetailScroll_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (e.HeightChanged) SizeDetailHero();
-        // A wider or narrower page (the window, couch mode's zoom): the summary may now fit, or no longer.
+        // A wider or narrower page (the window, couch mode's zoom): the summary may now fit, or no longer; a film's
+        // right column may come or go, its shade measured again.
         if (e.WidthChanged) ShowOverviewMore();
+        if (FilmPage) { ShapeDetailFront(); MeasureFilmShade(); }
     }
     /// <summary>The shade under the window's buttons: none on the picture at the top, whole once the page has gone 160 px down.</summary>
     /// <remarks>Tiles of episodes may now be near the screen: their stills asked (<see cref="LoadVisibleStills"/>).</remarks>
@@ -212,9 +215,10 @@ public partial class MainWindow
         if (e.VerticalChange != 0 || e.ViewportHeightChange != 0 || e.ExtentHeightChange != 0) ScheduleStills();
     }
     private void DetailHeroText_SizeChanged(object sender, SizeChangedEventArgs e) { if (e.HeightChanged) SizeDetailHero(); }
-    /// <summary>The summary's three lines: its height in MainWindow.xaml, read once (the design system sets it there).</summary>
-    private double? _overviewClamp;
-    private double OverviewClamp => _overviewClamp ??= DetailOverview.MaxHeight;
+    /// <summary>The summary's three lines; a film's under its facts (a window too narrow for its right column), two.</summary>
+    private double OverviewClamp => (FilmPage ? 2 : 3) * DetailOverview.LineHeight;
+    /// <summary>A film's summary in its right column: four lines.</summary>
+    private double AsideClamp => 4 * DetailAsideOverview.LineHeight;
     /// <summary>
     /// « Lire la suite » only when the three lines cut the summary: the whole text measured at the width it has, as the
     /// iPhone's ClampedText does (2026-12-02: a short summary in two paragraphs was cut without it, a long one that fit
@@ -231,7 +235,11 @@ public partial class MainWindow
         };
         whole.Measure(new Size(Math.Max(1, width), double.PositiveInfinity));
         var open = double.IsPositiveInfinity(DetailOverview.MaxHeight);
-        DetailOverviewMore.Visibility = open || whole.DesiredSize.Height > OverviewClamp + 1 ? Visibility.Visible : Visibility.Collapsed;
+        DetailOverviewMore.Visibility = DetailOverview.Visibility == Visibility.Visible && (open || whole.DesiredSize.Height > OverviewClamp + 1) ? Visibility.Visible : Visibility.Collapsed;
+        // A film's right column: its four lines, measured the same way.
+        if (DetailAside.Visibility != Visibility.Visible) { DetailAsideMore.Visibility = Visibility.Collapsed; return; }
+        whole.Measure(new Size(DetailAside.Width, double.PositiveInfinity));
+        DetailAsideMore.Visibility = double.IsPositiveInfinity(DetailAsideOverview.MaxHeight) || whole.DesiredSize.Height > AsideClamp + 1 ? Visibility.Visible : Visibility.Collapsed;
     }
     private bool _overviewMoreWaiting;
     /// <summary>A page not laid out yet (opening): measured once it is.</summary>
@@ -241,20 +249,25 @@ public partial class MainWindow
         _overviewMoreWaiting = true;
         _ = Dispatcher.BeginInvoke(() => { _overviewMoreWaiting = false; if (DetailOverview.Parent is FrameworkElement { ActualWidth: >= 1 }) ShowOverviewMore(); }, DispatcherPriority.Loaded);
     }
-    /// <summary>« Lire la suite »: the whole summary, then three lines again.</summary>
+    /// <summary>« Lire la suite »: the whole summary, then three lines again (a film's: two under its facts, four in its column).</summary>
     private void DetailOverviewMore_Click(object sender, RoutedEventArgs e)
     {
         var open = double.IsPositiveInfinity(DetailOverview.MaxHeight);
         DetailOverview.MaxHeight = open ? OverviewClamp : double.PositiveInfinity;
-        DetailOverviewMore.Content = open ? L("Lire la suite", "Read more") : L("Réduire", "Show less");
+        DetailAsideOverview.MaxHeight = open ? AsideClamp : double.PositiveInfinity;
+        DetailOverviewMore.Content = DetailAsideMore.Content = open ? L("Lire la suite", "Read more") : L("Réduire", "Show less");
+        // The column grows upward over the picture: its shade follows.
+        MeasureFilmShade();
     }
     /// <summary>New artwork fades in over the previous one instead of flashing through black.</summary>
     private void SetDetailBackdrop(ImageSource? image, bool animate)
     {
         if (ReferenceEquals(DetailBackdrop.Source, image)) return;
-        if (!animate || DetailBackdrop.Source is null && image is null) { DetailBackdrop.Source = image; Motion.Fade(DetailBackdrop, 1, 0); return; }
+        if (!animate || DetailBackdrop.Source is null && image is null) { DetailBackdrop.Source = image; Motion.Fade(DetailBackdrop, 1, 0); MeasureFilmShade(); return; }
         DetailBackdropPrevious.Source = DetailBackdrop.Source; DetailBackdrop.Source = image;
         Motion.Fade(DetailBackdrop, 1, Motion.Banner, 0, Motion.Soft);
+        // A film's shade dosed for this picture, with its fade.
+        MeasureFilmShade(fade: true);
     }
     private async Task LoadDetailBackdropAsync(MediaItem item, int version)
     {
@@ -601,10 +614,11 @@ public partial class MainWindow
         {
             DetailProgress.Progress = item.Progress;
             if (DetailProgress.Visibility != Visibility.Visible || DetailProgress.Opacity < 1) { DetailProgress.Visibility = Visibility.Visible; Motion.Fade(DetailProgress, 1, DetailSettled ? 200 : 0); }
+            PlaceFilmFront();
             return;
         }
         if (DetailProgress.Visibility == Visibility.Collapsed) return;
-        if (!DetailSettled) { DetailProgress.Visibility = Visibility.Collapsed; return; }
+        if (!DetailSettled) { DetailProgress.Visibility = Visibility.Collapsed; PlaceFilmFront(); return; }
         if (DetailProgress.Visibility == Visibility.Hidden) return;
         _ = HideKeepingRoomAsync(DetailProgress);
     }
@@ -615,7 +629,7 @@ public partial class MainWindow
     }
     /// <summary>
     /// A film's page leads with its Lecture: a large button (what it plays, then the time left under it) and the
-    /// progress as wide as it, on a taller picture. A series keeps its row as it is, its episodes doing the leading.
+    /// progress, 300 wide, under it. A series keeps its row as it is, its episodes doing the leading.
     /// </summary>
     private void ShapeDetailPlay(bool film)
     {
@@ -625,7 +639,8 @@ public partial class MainWindow
         DetailPlay.MinWidth = Math.Max(film ? 250 : 0, floor);
         // The same corners as the buttons beside it (they were 11 for a film, 6 for a series: tighter than the rest).
         Motion.SetRadius(DetailPlay, ActionRow.Corners);
-        DetailProgress.Width = film ? double.NaN : 300; DetailProgress.HorizontalAlignment = film ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+        // 300 wide under the buttons, a film's too (« La une »: as wide as the page, it ran under its right column).
+        DetailProgress.Width = 300; DetailProgress.HorizontalAlignment = HorizontalAlignment.Left;
     }
     private static StackPanel FilmPlayLabel(string label, string? detail)
     {
@@ -641,8 +656,10 @@ public partial class MainWindow
         KeepPlayWidth(); ShapeDetailPlay(item.Type == "Movie");
         if (item.Type == "Series") { DetailProgress.Visibility = Visibility.Collapsed; UpdateDetailPlayLabel(); return; }
         var resume = item.Resumable && _settings.RememberPosition;
+        // A film: when it would end, rather than its length again (it is in the facts); a film begun, its time left.
+        _filmPlayDetail = item.Type == "Movie" ? FilmPlayDetail(item) : null;
         DetailPlay.Content = FilmPlayLabel(GroupPlayLabel(item, "") ?? (resume ? L("Reprendre", "Resume") : item.UserData.Played ? L("Revoir", "Watch again") : L("Regarder", "Watch")),
-            resume && !InGroup ? MediaQuality.Left(item) : item.DurationLabel is { Length: > 0 } length ? length : null);
+            item.Type == "Movie" ? _filmPlayDetail : resume && !InGroup ? MediaQuality.Left(item) : item.DurationLabel is { Length: > 0 } length ? length : null);
         ShowRestart(resume); ShowDetailProgress(item, resume);
     }
     /// <summary>« Lancer pour le groupe », « Reprendre pour le groupe à 42 min », « Regarder avec le groupe » (Together.GroupPlayLabel); null outside a group.</summary>
@@ -661,6 +678,8 @@ public partial class MainWindow
         ShowOverviewMore();
         var tagline = item.Taglines?.Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0);
         DetailTagline.Text = tagline ?? ""; DetailTagline.Visibility = tagline is null ? Visibility.Collapsed : Visibility.Visible;
+        if (DetailAsideOverview.Text != overview) { DetailAsideOverview.Text = overview; DetailAsideOverview.MaxHeight = AsideClamp; DetailAsideMore.Content = L("Lire la suite", "Read more"); }
+        RenderFilmFront(item); ShapeDetailFront(); PlaceDetailFacts(item); FollowFilmClock();
         ShowGenres(item); ShowCast(item);
         ShowPeople(DetailDirectors, item.DirectorPeople, true); DetailDirectorsBlock.Visibility = item.Directors.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         var studios = item.Studios.Where(x => x.Name.Trim().Length > 0).Take(3).ToList();
@@ -691,6 +710,8 @@ public partial class MainWindow
     private void RenderDetailMeta()
     {
         if (_detail is not { } item) return;
+        // A film: genres, length, rating and age; its year went into the line over its logo, its file into « Your copy ».
+        if (item.Type == "Movie") { RenderFilmFacts(item); return; }
         var target = item.Type == "Series" ? _detailNext : item;
         var file = item.Type != "Series" ? MediaQuality.Label(item) : _detailFile is { } known && known.Id == target?.Id ? MediaQuality.Label(known.Source) : null;
         var resume = target is not null && target.Resumable && _settings.RememberPosition;

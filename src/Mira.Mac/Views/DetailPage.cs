@@ -112,19 +112,25 @@ public sealed partial class DetailPage : Page
         _header.Children.Add(new Border { Background = Ui.Brush("#0F0F0F") });
         _header.Children.Add(_blur);
         _header.Children.Add(_backdrop);
-        // Shaded from the left and the bottom, where the text and the buttons sit, as on Windows.
-        _header.Children.Add(new Border { Background = Gradient(0, 0.5, 1, 0.5, ("#F0000000", 0), ("#C4000000", 0.3), ("#40000000", 0.62), ("#00000000", 0.86)) });
-        _header.Children.Add(new Border { Background = Gradient(0.5, 0, 0.5, 1, ("#66000000", 0), ("#00000000", 0.2), ("#00000000", 0.5), ("#A6000000", 0.8), ("#FF000000", 1)) });
+        // Shaded from the left and the bottom, where the text and the buttons sit, as on Windows; a film's veils are its own (« La une »).
+        if (Film) AddFilmVeils();
+        else
+        {
+            _header.Children.Add(new Border { Background = Gradient(0, 0.5, 1, 0.5, ("#F0000000", 0), ("#C4000000", 0.3), ("#40000000", 0.62), ("#00000000", 0.86)) });
+            _header.Children.Add(new Border { Background = Gradient(0.5, 0, 0.5, 1, ("#66000000", 0), ("#00000000", 0.2), ("#00000000", 0.5), ("#A6000000", 0.8), ("#FF000000", 1)) });
+        }
         var back = Ui.IconButton("back", L("Retour · Échap", "Back · Esc"), () => Shell.Back(), "icon", 24);
         back.HorizontalAlignment = HorizontalAlignment.Left; back.VerticalAlignment = VerticalAlignment.Top; back.Margin = new Thickness(44 + MainWindow.RailWidth, 30 + shell.TitleBarInset, 0, 0);
         back.Width = back.Height = 46;
-        _header.Children.Add(_top); _header.Children.Add(back);
+        _header.Children.Add(_top); _header.Children.Add(_aside); _header.Children.Add(back);
         var page = new StackPanel();
         // The picture runs under the rail, as on Windows; the text keeps clear of it.
         _body.Margin += new Thickness(MainWindow.RailWidth, 0, 0, 0);
         page.Children.Add(_header); page.Children.Add(_body);
         Content = new ScrollViewer { Content = page };
-        SizeChanged += (_, e) => { _viewport = e.NewSize.Height; SizeHero(); };
+        SizeChanged += (_, e) => { _viewport = e.NewSize.Height; SizeHero(); FitFilmFront(e.NewSize); };
+        _aside.SizeChanged += (_, e) => { if (e.HeightChanged) MeasureShade(); };
+        FollowFilmClock();
         _top.SizeChanged += (_, e) => { if (e.HeightChanged) SizeHero(); if (e.WidthChanged) _measureOverview?.Invoke(); };
         _seasons.SelectionChanged += (_, _) => { if (!_filling) { RenderEpisodes(); ShowOffline(); } };
         _episodes.SizeChanged += (_, e) =>
@@ -154,7 +160,8 @@ public sealed partial class DetailPage : Page
     private void SizeHero()
     {
         var view = _viewport > 0 ? _viewport : 760;
-        var wanted = _item.Type == "Series" ? Math.Max(470, view * .72) : Math.Max(470, view);
+        // A film's picture stops 68 short of the window, for the next section's title to show (« La une », 2026-12-10).
+        var wanted = _item.Type == "Series" ? Math.Max(470, view * .72) : Film ? Math.Max(470, view - FilmFront.PeekHeight) : Math.Max(470, view);
         _header.Height = Math.Max(wanted, _top.Bounds.Height + _top.Margin.Bottom + 110 + Shell.TitleBarInset);
     }
 
@@ -419,6 +426,7 @@ public sealed partial class DetailPage : Page
         if (ready) _backdrop.Transitions = null;
         _backdrop.Source = art; _backdrop.Opacity = 1;
         if (ready) _backdrop.Transitions = fade;
+        MeasureShade();
     }
     private async Task LoadLogoAsync(Session session)
     {
@@ -449,13 +457,14 @@ public sealed partial class DetailPage : Page
     {
         if (_logo is { } logo)
         {
-            var image = new Image { Source = logo, MaxWidth = 520, MaxHeight = 160, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform, Margin = new Thickness(0, 2, 0, 4) };
+            // A film's: 112 × 640 at most (92 × 520 on a short window), as on Windows.
+            var image = new Image { Source = logo, MaxWidth = !Film ? 520 : _short ? 520 : 640, MaxHeight = !Film ? 160 : _short ? 92 : 112, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform, Margin = Film ? new Thickness(0) : new Thickness(0, 2, 0, 4) };
             Avalonia.Automation.AutomationProperties.SetName(image, _item.DisplayTitle);
             Avalonia.Automation.AutomationProperties.SetHeadingLevel(image, 1);
             return image;
         }
         // Its own line height: a tighter one (Windows' 70) cuts the letters that go below the line (« g », « p »).
-        _title = new TextBlock { Text = _item.DisplayTitle, FontSize = 68, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, -10, 0, -12), Opacity = _logoPending ? 0 : 1 };
+        _title = new TextBlock { Text = _item.DisplayTitle, FontSize = Film && _short ? 53 : 68, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, -10, 0, -12), Opacity = _logoPending ? 0 : 1 };
         _title.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }];
         Avalonia.Automation.AutomationProperties.SetHeadingLevel(_title, 1);
         return _title;
@@ -491,10 +500,24 @@ public sealed partial class DetailPage : Page
         foreach (var child in _top.Children.Where(x => !ReferenceEquals(x, line) && !ReferenceEquals(x, _progressLine)).ToList()) _top.Children.Remove(child);
         var at = 0;
         void Add(Control control) => _top.Children.Insert(at++, control);
-        // No kicker above the logo (« SERIES · 2021 »): the facts below say the type and the year once, the year first.
+        // No kicker above a series' logo (« SERIES · 2021 »): its facts below say the type and the year once, the year
+        // first. A film's directors and year over its logo (« La une », 2026-12-10).
+        if (Film && FilmKicker() is { } kicker) Add(kicker);
         Add(Title());
+        if (Film) AddFilmWords(Add);
+        else AddSeriesWords(Add);
+        RenderOverview(Add);
+        if (line.Parent is null) _top.Children.Add(line);
+        if (Film) line.Margin = new Thickness(0, 24, 0, 0);
+        ShowActions(); ShowProgress();
+        if (Film) _top.Margin = FilmTopMargin();
+        SizeHero();
+    }
+    /// <summary>A series' tagline and facts, as they were: years, seasons, rating, age, size, the file and when it ends.</summary>
+    private void AddSeriesWords(Action<Control> add)
+    {
         if (_item.Taglines?.Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0) is { } tagline)
-            Add(new TextBlock { Text = tagline, FontSize = 18, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(1, 12, 0, 0) });
+            add(new TextBlock { Text = tagline, FontSize = 18, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(1, 12, 0, 0) });
         var meta = new List<string>();
         meta.AddRange(TitleDates.Years(_item));
         if (_item.Type == "Series") { if (_item.ChildCount is > 0) meta.Add(Count(_item.ChildCount.Value, "saison", "saisons", "season", "seasons")); }
@@ -506,37 +529,43 @@ public sealed partial class DetailPage : Page
         var played = _item.Type == "Series" ? SeriesTarget : _item;
         if ((_item.Type != "Series" ? MediaQuality.Label(_item) : _targetFile is { } known && known.Id == played?.Id ? MediaQuality.Label(known.Source) : null) is { } file) meta.Add(file);
         if (MediaQuality.EndsAt(played, DateTime.Now, played is not null && Resumes(played), named: _item.Type == "Series") is { } end) meta.Add(end);
-        Add(new TextBlock { Text = string.Join("  ·  ", meta), FontSize = 14, Foreground = Ui.TextSecondary, Margin = new Thickness(1, 16, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
-        // The summary on three lines over the picture, « Lire la suite » for the rest.
+        add(new TextBlock { Text = string.Join("  ·  ", meta), FontSize = 14, Foreground = Ui.TextSecondary, Margin = new Thickness(1, 16, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+    }
+    /// <summary>
+    /// The summary on three lines over the picture, « Lire la suite » for the rest; a film's in its right column (four
+    /// lines), or under its facts on two lines when the window is too narrow for the column.
+    /// </summary>
+    private void RenderOverview(Action<Control> add)
+    {
         // « Aucun résumé » only once its details said so: a bare item has none yet (M5); its line kept, unseen, meanwhile.
         var none = string.IsNullOrWhiteSpace(_item.Overview);
         var summary = OverviewText.Plain(none ? L("Aucun résumé disponible pour ce titre.", "No summary available for this title.") : _item.Overview);
-        var overview = new TextBlock { Text = summary, Opacity = none && !_detailsRead ? 0 : 1, FontSize = 16, LineHeight = 26, Foreground = Ui.TextSecondary, TextWrapping = TextWrapping.Wrap, MaxWidth = 660, HorizontalAlignment = HorizontalAlignment.Left, MaxLines = _overviewOpen ? 0 : OverviewLines, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(1, 16, 0, 0) };
-        Add(overview);
+        RenderAside(summary, none);
+        if (Film && _column) { _measureOverview = null; return; }
+        var lines = Film ? 2 : OverviewLines;
+        var overview = new TextBlock { Text = summary, Opacity = none && !_detailsRead ? 0 : 1, FontSize = 16, LineHeight = 26, Foreground = Ui.TextSecondary, TextWrapping = TextWrapping.Wrap, MaxWidth = 660, HorizontalAlignment = HorizontalAlignment.Left, MaxLines = _overviewOpen ? 0 : lines, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(1, 16, 0, 0) };
+        add(overview);
         // « Lire la suite » only when the three lines cut it, measured at the width it has (as the iPhone's ClampedText):
         // a short summary in two paragraphs was cut without one, a long one that fit got one that changed nothing.
         string MoreText() => _overviewOpen ? L("Réduire", "Show less") : L("Lire la suite", "Read more");
         var more = new Button { Classes = { "quiet" }, Content = MoreText(), Padding = new Thickness(0, 4), Margin = new Thickness(1, 4, 0, 0), FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Left, IsVisible = _overviewOpen };
-        more.Click += (_, _) => { _overviewOpen = !_overviewOpen; overview.MaxLines = _overviewOpen ? 0 : OverviewLines; more.Content = MoreText(); };
+        more.Click += (_, _) => { _overviewOpen = !_overviewOpen; overview.MaxLines = _overviewOpen ? 0 : lines; more.Content = MoreText(); };
         void Measure()
         {
             if (overview.Parent is not Control host || host.Bounds.Width < 1) return;
             var width = Math.Max(1, Math.Min(overview.MaxWidth, host.Bounds.Width - overview.Margin.Left - overview.Margin.Right));
             var whole = new TextBlock { Text = overview.Text, TextWrapping = overview.TextWrapping, FontFamily = overview.FontFamily, FontSize = overview.FontSize, FontWeight = overview.FontWeight, FontStyle = overview.FontStyle, LineHeight = overview.LineHeight };
-            var clamped = new TextBlock { Text = overview.Text, TextWrapping = overview.TextWrapping, FontFamily = overview.FontFamily, FontSize = overview.FontSize, FontWeight = overview.FontWeight, FontStyle = overview.FontStyle, LineHeight = overview.LineHeight, MaxLines = OverviewLines };
+            var clamped = new TextBlock { Text = overview.Text, TextWrapping = overview.TextWrapping, FontFamily = overview.FontFamily, FontSize = overview.FontSize, FontWeight = overview.FontWeight, FontStyle = overview.FontStyle, LineHeight = overview.LineHeight, MaxLines = lines };
             whole.Measure(new Size(width, double.PositiveInfinity)); clamped.Measure(new Size(width, double.PositiveInfinity));
             more.IsVisible = _overviewOpen || whole.DesiredSize.Height > clamped.DesiredSize.Height + 1;
         }
-        Add(more);
+        add(more);
         // Measured once laid out, then each time the page gets wider or narrower (_top's SizeChanged).
         _measureOverview = Measure;
         Avalonia.Threading.Dispatcher.UIThread.Post(Measure, Avalonia.Threading.DispatcherPriority.Loaded);
-        if (line.Parent is null) _top.Children.Add(line);
-        ShowActions(); ShowProgress();
-        SizeHero();
     }
     /// <summary>
-    /// How far the film was watched, under its buttons and as wide as the page, as on Windows; on a settled page, a line
+    /// How far the film was watched, under its buttons, 300 wide, as on Windows; on a settled page, a line
     /// that goes fades out and keeps its room.
     /// </summary>
     private void ShowProgress()
@@ -545,7 +574,7 @@ public sealed partial class DetailPage : Page
         {
             if (_progressLine is null)
             {
-                _progressLine = new ProgressLine { Track = Ui.ProgressTrackPage, Height = 5, Margin = new Thickness(2, 18, 0, 0), Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }] };
+                _progressLine = new ProgressLine { Track = Ui.ProgressTrackPage, Height = 5, Width = Film ? 300 : double.NaN, HorizontalAlignment = Film ? HorizontalAlignment.Left : HorizontalAlignment.Stretch, Margin = new Thickness(2, 18, 0, 0), Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }] };
                 _top.Children.Add(_progressLine);
             }
             _progressLine.Value = _item.Progress; _progressLine.IsVisible = true; _progressLine.Opacity = 1; _progressLine.InvalidateVisual();
@@ -625,7 +654,8 @@ public sealed partial class DetailPage : Page
             // A film's page leads with its Lecture: large, what it plays, then the time left (or its length) under it.
             var resume = Resumes(_item);
             var label = GroupPlayLabel(_item, "") ?? (resume ? L("Reprendre", "Resume") : _item.UserData.Played ? L("Revoir", "Watch again") : L("Regarder", "Watch"));
-            var detail = resume && !inGroup ? MediaQuality.Left(_item) : _item.DurationLabel is { Length: > 0 } length ? length : null;
+            // A film: when it would end rather than its length again (it is in the facts); begun, its time left.
+            var detail = resume && !inGroup ? MediaQuality.Left(_item) : !resume && Film ? FilmEnds() : _item.DurationLabel is { Length: > 0 } length ? length : null;
             var text = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = label, FontSize = 18, FontWeight = FontWeight.Bold });
             if (detail is not null) text.Children.Add(new TextBlock { Text = detail, FontSize = 12, FontWeight = FontWeight.SemiBold, Opacity = .72, Margin = new Thickness(0, 1, 0, 0) });
@@ -955,10 +985,12 @@ public sealed partial class DetailPage : Page
         }
         var facts = string.Join('\n', _item.Type, string.Join('|', _item.Genres), string.Join('|', _item.DirectorPeople.Select(x => x.Id + ":" + x.Name)), string.Join('|', _item.Studios.Select(x => x.Id + ":" + x.Name)));
         if (facts != _factsShown) { _factsShown = facts; _facts = Facts(); }
-        if (_facts is not null) parts.Add(_facts);
         var cast = string.Join('\n', _item.CastPeople.Select(x => $"{x.Id}|{x.Name}|{x.Role}|{x.PrimaryImageTag}"));
         if (cast != _castShown) { _castShown = cast; _cast = Cast(session); }
-        if (_cast is not null) parts.Add(_cast);
+        // A film's cast first, its title showing under the picture (« La une »); a series' facts, then its cast.
+        if (Film && _cast is not null) parts.Add(_cast);
+        if (_facts is not null) parts.Add(_facts);
+        if (!Film && _cast is not null) parts.Add(_cast);
         foreach (var gone in _body.Children.Where(x => !_rows.Contains(x) && !parts.Contains(x)).ToList()) _body.Children.Remove(gone);
         // Moved only when out of place: a control taken out and put back is styled again by Avalonia, as a new one is made.
         for (var i = 0; i < parts.Count; i++)

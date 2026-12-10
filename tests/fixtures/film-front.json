@@ -1,0 +1,46 @@
+{
+  "_about": "The first screen of a film's page (« La une allégée », ogsas 2026-12-10; films only): the line in capitals over its logo (before capitals) and « Your copy » (its file's labels and its tracks' languages, each once, in the tracks' order). Read by Core's FilmFront tests; the iPhone may read it when it gets the same page.",
+  "kickers": [
+    { "directors": ["Martin Scorsese"], "year": 1976, "en": "A film by Martin Scorsese · 1976", "fr": "Un film de Martin Scorsese · 1976" },
+    { "directors": ["Lana Wachowski", "Lilly Wachowski"], "year": 1999, "en": "A film by Lana Wachowski & Lilly Wachowski · 1999", "fr": "Un film de Lana Wachowski & Lilly Wachowski · 1999" },
+    { "directors": ["Joel Coen", "Ethan Coen", "Someone Else"], "year": 1996, "en": "A film by Joel Coen & Ethan Coen · 1996", "fr": "Un film de Joel Coen & Ethan Coen · 1996" },
+    { "directors": [], "year": 2004, "en": "2004", "fr": "2004" },
+    { "directors": ["Hayao Miyazaki"], "year": null, "en": "A film by Hayao Miyazaki", "fr": "Un film de Hayao Miyazaki" },
+    { "directors": [" ", "Hayao Miyazaki", "Hayao Miyazaki"], "year": 2004, "en": "A film by Hayao Miyazaki · 2004", "fr": "Un film de Hayao Miyazaki · 2004" },
+    { "directors": [], "year": null, "en": null, "fr": null }
+  ],
+  "copies": [
+    {
+      "about": "4K HDR10, 5.1 by default, two audio languages, subtitles in the tracks' order, a language twice said once",
+      "streams": [
+        { "type": "Video", "width": 3840, "height": 1600, "videoRangeType": "HDR10" },
+        { "type": "Audio", "language": "eng", "channels": 6, "isDefault": true },
+        { "type": "Audio", "language": "fre", "channels": 2 },
+        { "type": "Subtitle", "language": "fre" },
+        { "type": "Subtitle", "language": "eng" },
+        { "type": "Subtitle", "language": "fre", "isForced": true }
+      ],
+      "labels": ["4K", "HDR10", "5.1"], "audio": ["English", "French"], "subtitles": ["French", "English"]
+    },
+    {
+      "about": "1080p, the default track is the second one (7.1); unknown and undetermined languages left out",
+      "streams": [
+        { "type": "Video", "width": 1920, "height": 1080 },
+        { "type": "Audio", "language": "jpn", "channels": 2 },
+        { "type": "Audio", "language": "eng", "channels": 8, "isDefault": true },
+        { "type": "Audio", "language": "und", "channels": 2 },
+        { "type": "Subtitle" }
+      ],
+      "labels": ["1080p", "7.1"], "audio": ["Japanese", "English"], "subtitles": []
+    },
+    {
+      "about": "stereo says nothing; no subtitles",
+      "streams": [
+        { "type": "Video", "width": 1280, "height": 720 },
+        { "type": "Audio", "language": "fre", "channels": 2 }
+      ],
+      "labels": ["720p"], "audio": ["French"], "subtitles": []
+    },
+    { "about": "no file known", "streams": null, "labels": [], "audio": [], "subtitles": [] }
+  ]
+}

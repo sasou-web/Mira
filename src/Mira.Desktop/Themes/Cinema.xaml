@@ -18,6 +18,8 @@
        menu, the mini player), and a pill's, under a badge over a picture. Code: Palette.ShadowPopover, Palette.ShadowPill. -->
   <DropShadowEffect x:Key="ShadowPopover" BlurRadius="28" ShadowDepth="7" Direction="270" Opacity="0.6" Color="Black" RenderingBias="Performance" po:Freeze="True"/>
   <DropShadowEffect x:Key="ShadowPill" BlurRadius="8" ShadowDepth="1.5" Direction="270" Opacity="0.45" Color="Black" po:Freeze="True"/>
+  <!-- Under the letters of text laid over a picture (a film page's right column, 2026-12-10): 1 px down, 3 px of blur, black at 60 %. -->
+  <DropShadowEffect x:Key="ShadowText" BlurRadius="3" ShadowDepth="1" Direction="270" Opacity="0.6" Color="Black" po:Freeze="True"/>
   <!-- Surfaces, darkest first: the window, panels and rows, fields and lists, raised tiles, buttons, lines. -->
   <SolidColorBrush x:Key="Bg" Color="#000000"/>
   <SolidColorBrush x:Key="Surface" Color="#111111"/>

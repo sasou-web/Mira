@@ -526,13 +526,18 @@ public static class SelfCheck
             window.Open(movie);
             Check(await Until(() => window.Current is DetailPage { Item.People.Count: > 0 } or DetailPage { Item.Overview: not null }, 15), "fiche d’un film", movie.Name);
             await Task.Delay(1200); Capture(window, output, "05-film");
-            // As on Windows: the picture fills the window, Lecture and « Regarder ensemble » keep their words, the others are
+            // As on Windows: the picture fills the window but 68 px (« La une »: the cast's title shows under it), Lecture and « Regarder ensemble » keep their words, the others are
             // the same rounded squares on or off (« Favori », « Vu »: their glyph alone changes); the cast with their photos under the picture.
             if (window.Current is DetailPage film)
             {
                 var buttons = film.ActionButtons().ToList();
-                Check(film.HeroHeight >= film.Bounds.Height - 1 && buttons.Count >= 3 && buttons.Count(x => x.Words) == 1,
-                    "fiche d’un film : image de toute la fenêtre, boutons ronds", $"{film.HeroHeight:0}/{film.Bounds.Height:0} px · " + string.Join(", ", buttons.Select(x => (x.Words ? "« " + x.Name + " »" : x.Name) + (x.On ? " (actif)" : ""))));
+                Check(Math.Abs(film.HeroHeight - (film.Bounds.Height - FilmFront.PeekHeight)) <= 1 && buttons.Count >= 3 && buttons.Count(x => x.Words) == 1,
+                    "fiche d’un film : image de la fenêtre moins 68 px, boutons ronds", $"{film.HeroHeight:0}/{film.Bounds.Height:0} px · " + string.Join(", ", buttons.Select(x => (x.Words ? "« " + x.Name + " »" : x.Name) + (x.On ? " (actif)" : ""))));
+                // « La une » (2026-12-10): the right column on a wide window, gone at 960 × 600 (the summary back under the facts).
+                var (wide, wideWidth) = (film.FilmColumnShown, film.Bounds.Width); var (width, height) = (window.Width, window.Height);
+                window.Width = 960; window.Height = 600; await Task.Delay(1200); Capture(window, output, "05k-film-small");
+                Check(wide == (wideWidth >= FilmFront.ColumnWidth) && !film.FilmColumnShown, "fiche d’un film : colonne de droite sur une grande fenêtre, aucune à 960 × 600", $"{wide} à {wideWidth:0} px, puis {film.FilmColumnShown} à {film.Bounds.Width:0} × {film.Bounds.Height:0}");
+                window.Width = width; window.Height = height; await Task.Delay(800);
                 Check(film.CastShown == 2, "fiche d’un film : distribution en photos", $"{film.CastShown} personnes");
                 // As on Windows, the rail keeps lit the page the title was opened from, never nothing.
                 Check(window.LitRail is { Length: > 0 } and not "settings", "fiche d’un film : le rail garde allumée la page d’où elle vient", window.LitRail ?? "rien");

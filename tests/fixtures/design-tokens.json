@@ -57,7 +57,7 @@
     "sheet": { "value": 20, "windows": "RadiusSheet", "mac": "RadiusSheet", "ios": "sheet" }
   },
   "shadows": {
-    "_about": "Two shadows, falling straight down (point 23): a popover's, under what floats over the page (the filters, the tray menu, the mini player), and a pill's, under a badge over a picture. Windows: DropShadowEffect ShadowPopover and ShadowPill in Cinema.xaml (BlurRadius, ShadowDepth, Opacity); Mac: Ui.ShadowPopover and Ui.ShadowPill (BoxShadows \"0 down blur 0 #AA000000\"). No other shadow in the code but the play-state badge's glow over the video (Core's PlayStateBadge). The iPhone draws none: native glass.",
+    "_about": "Two shadows, falling straight down (point 23): a popover's, under what floats over the page (the filters, the tray menu, the mini player), and a pill's, under a badge over a picture. Windows: DropShadowEffect ShadowPopover and ShadowPill in Cinema.xaml (BlurRadius, ShadowDepth, Opacity); Mac: Ui.ShadowPopover and Ui.ShadowPill (BoxShadows \"0 down blur 0 #AA000000\"). No other shadow in the code but the play-state badge's glow over the video (Core's PlayStateBadge) and, under letters only, ShadowText (Windows Cinema.xaml, Mac Ui.ShadowText: 1 down, 3 of blur, black at 60 %, a film page's right column over its picture, 2026-12-10). The iPhone draws none: native glass.",
     "popover": { "blur": 28, "down": 7, "opacity": 0.6, "windows": "ShadowPopover", "mac": "ShadowPopover" },
     "pill": { "blur": 8, "down": 1.5, "opacity": 0.45, "windows": "ShadowPill", "mac": "ShadowPill" }
   },
