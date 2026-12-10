@@ -21,4 +21,23 @@ struct SeasonNamesTests {
         }
         #expect(SeasonNames.label(2, "Season 2", french: true) == "Saison 2")
     }
+
+    @Test("Une série entière : des noms seulement si chaque saison en a un")
+    func series() throws {
+        let url = try #require(Bundle(for: Bundled.self).url(forResource: "season-names", withExtension: "json"))
+        let fixture = try #require(try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url)).object)
+        guard case let .array(cases)? = fixture["series"] else { Issue.record("series"); return }
+        for entry in cases {
+            guard case let .array(x) = entry, x.count >= 5, case let .array(rows) = x[2], case let .array(fr) = x[3], case let .array(en) = x[4] else { Issue.record("case"); continue }
+            let seasons: [(Int, String?)] = rows.compactMap { row in
+                guard case let .array(pair) = row, let number = pair.first?.number else { return nil }
+                return (Int(number), pair.count > 1 ? pair[1].string : nil)
+            }
+            for (french, want) in [(true, fr), (false, en)] {
+                let labels = SeasonNames.labels(seasons, series: x[1].string, french: french)
+                #expect(seasons.map { labels[$0.0] } == want.map(\.string), "\(x[0].string ?? "") (\(french ? "fr" : "en"))")
+            }
+        }
+        #expect(SeasonNames.labels([(1, "Bakemonogatari")], series: nil, french: false, beside: [2]) == [1: "Season 1"])
+    }
 }

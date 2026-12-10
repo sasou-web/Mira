@@ -23,6 +23,32 @@
     ["a title and its year (AniDB, The Apothecary Diaries on the Dell)", 3, "The Apothecary Diaries (2026)", null, null, "The Apothecary Diaries"],
     ["a title in another language and its year", 2, "Les Carnets de l'apothicaire (2025)", null, null, "The Apothecary Diaries"],
     ["the series' own name", 2, "Invincible", null, null, "Invincible"],
-    ["a year inside a name, not at its end", 2, "1999 Arc", "1999 Arc", "1999 Arc"]
+    ["a year inside a name, not at its end", 2, "1999 Arc", "1999 Arc", "1999 Arc"],
+    ["the series, a colon and the season's name (JoJo on the Dell)", 2, "JoJo's Bizarre Adventure: Stardust Crusaders", "Stardust Crusaders", "Stardust Crusaders", "JoJo's Bizarre Adventure"],
+    ["the season's name, a colon and the series, another apostrophe", 6, "Steel Ball Run: JoJo’s Bizarre Adventure", "Steel Ball Run", "Steel Ball Run", "JoJo's Bizarre Adventure"],
+    ["the series, a dash and the season's name", 17, "Bleach - Thousand-Year Blood War", "Thousand-Year Blood War", "Thousand-Year Blood War", "Bleach"],
+    ["the series and its season in brackets (Jujutsu Kaisen on the Dell)", 2, "Jujutsu Kaisen (Saison 2)", null, null, "JUJUTSU KAISEN"],
+    ["a season numbered by its year (Ranma ½ on the Dell)", 2023, "Season 2023", null, null, "Ranma ½"],
+    ["the series' name inside a name, no colon", 3, "Monogatari Series Second Season", "Monogatari Series Second Season", "Monogatari Series Second Season", "Monogatari Series"]
+  ],
+  "seriesAbout": "The pills of a whole series (Windows and Mac EpisodePages.Labels, iPhone SeasonNames.labels): what it is, the series' name, each numbered season and Jellyfin's name, then the pills in French and in English, in season order. Own names only when every season has one; Mira's own words always.",
+  "series": [
+    ["some seasons named, others not (Haikyu!! on the Dell, TMDb)", "Haikyu!!", [[1, "Season 1"], [2, null], [3, "Karasuno High School vs Shiratorizawa Academy"], [4, "TO THE TOP"]],
+      ["Saison 1", "Saison 2", "Saison 3", "Saison 4"], ["Season 1", "Season 2", "Season 3", "Season 4"]],
+    ["every season named (Monogatari)", "Monogatari", [[1, "Bakemonogatari"], [2, "Kizumonogatari"], [3, " Nisemonogatari "]],
+      ["Bakemonogatari", "Kizumonogatari", "Nisemonogatari"], ["Bakemonogatari", "Kizumonogatari", "Nisemonogatari"]],
+    ["Mira's own words beside numbers (Attack on Titan on the Dell)", "Attack on Titan", [[1, null], [2, "L'attaque des Titans saison 2"], [3, "L'Attaque des Titans - Saison 3 Partie 1"], [4, "L'Attaque des Titans - Saison Finale"]],
+      ["Saison 1", "Saison 2", "Saison 3", "Saison finale"], ["Season 1", "Season 2", "Season 3", "Final Season"]],
+    ["names and the final season, no season without a name", "Example", [[1, "Origins"], [2, "Final Season"]],
+      ["Origins", "Saison finale"], ["Origins", "Final Season"]],
+    ["a name beside another season's part", "Example", [[1, "Origins"], [2, null], [3, "Season 2 Part 2"]],
+      ["Saison 1", "Saison 2", "Saison 2 · partie 2"], ["Season 1", "Season 2", "Season 2 · part 2"]],
+    ["every season named after the series (JoJo on the Dell)", "JoJo's Bizarre Adventure", [[1, "Phantom Blood & Battle Tendency"], [2, "JoJo's Bizarre Adventure: Stardust Crusaders"], [6, "Steel Ball Run: JoJo’s Bizarre Adventure"]],
+      ["Phantom Blood & Battle Tendency", "Stardust Crusaders", "Steel Ball Run"], ["Phantom Blood & Battle Tendency", "Stardust Crusaders", "Steel Ball Run"]],
+    ["one season of many named (Jujutsu Kaisen on the Dell)", "JUJUTSU KAISEN", [[1, "Season 1"], [2, "Jujutsu Kaisen (Saison 2)"], [3, "Jujutsu Kaisen: The Culling Game Part 1"], [4, "Season 4"]],
+      ["Saison 1", "Saison 2", "Saison 3", "Saison 4"], ["Season 1", "Season 2", "Season 3", "Season 4"]],
+    ["one season, named", "Example", [[1, "Origins"]], ["Origins"], ["Origins"]],
+    ["only years and the series' name (AniDB)", "The Apothecary Diaries", [[2, "Les Carnets de l'apothicaire (2025)"], [3, "The Apothecary Diaries"]],
+      ["Saison 2", "Saison 3"], ["Season 2", "Season 3"]]
   ]
 }
