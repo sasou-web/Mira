@@ -155,7 +155,7 @@ public sealed partial class DetailPage
             if (names.Count == 0) return;
             if (languages.Inlines!.Count > 0) languages.Inlines.Add(new LineBreak());
             languages.Inlines!.Add(new Run(label + " "));
-            languages.Inlines.Add(new Run(string.Join(", ", names)) { Foreground = Ui.TextBody, FontWeight = FontWeight.SemiBold });
+            languages.Inlines.Add(new Run(FilmFront.Languages(names)) { Foreground = Ui.TextBody, FontWeight = FontWeight.SemiBold });
         }
         Line(L("Audio", "Audio"), copy.Audio); Line(L("Sous-titres", "Subtitles"), copy.Subtitles);
         if (labels.Children.Count == 0 && languages.Inlines!.Count == 0) return;
