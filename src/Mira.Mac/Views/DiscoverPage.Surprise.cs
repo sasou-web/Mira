@@ -289,7 +289,8 @@ public sealed partial class DiscoverPage
         drawing.Children.Add(new TextBlock { Text = Surprise.Picking, FontSize = 32, FontWeight = FontWeight.ExtraBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 48, 0, 0) });
         drawing.Children.Add(_surpriseAmong);
         drawing.Children.Add(_surpriseFiltersHost);
-        _surpriseDrawing = new Grid { Margin = new Thickness(left, Top + Shell.TitleBarInset, Edge, 40), Children = { drawing } };
+        // A small window: the whole draw scaled down to fit, never cut (the reel alone is 1,000 px wide).
+        _surpriseDrawing = new Grid { Margin = new Thickness(left, Top + Shell.TitleBarInset, Edge, 40), Children = { new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = drawing } } };
         _surprise.Children.Add(_surpriseDrawing);
 
         // The title drawn: its words at the bottom left, « Another one », « Not my kind », the earlier draws under them.

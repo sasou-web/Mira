@@ -298,7 +298,8 @@ public partial class MainWindow
         drawing.Children.Add(_surpriseAmong);
         drawing.Children.Add(_surpriseFiltersHost);
         _surpriseDrawing = new Grid { Margin = new Thickness(SurpriseLeft, SurpriseTop, SurpriseRight, 40) };
-        _surpriseDrawing.Children.Add(drawing);
+        // A small window: the whole draw scaled down to fit, never cut (the reel alone is 1,100 px wide and 470 tall).
+        _surpriseDrawing.Children.Add(new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = drawing });
         SurpriseLayer.Children.Add(_surpriseDrawing);
 
         // The title drawn: its words at the bottom left, « Another one », « Not my kind », the earlier draws under them.
