@@ -203,7 +203,7 @@ public sealed partial class DetailPage
         catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException) { return new(false); }
     }).Value;
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Bitmap, Bitmap> WhiteLogos = new();
-    /// <summary>The logo in plain white, its shape kept (FilmFront.Whiten), once per logo.</summary>
+    /// <summary>The logo with its nearly black parts in white, the rest as drawn (FilmFront.WhitenDark), once per logo.</summary>
     private static Bitmap WhiteLogo(Bitmap logo) => WhiteLogos.GetValue(logo, image =>
     {
         try
@@ -211,7 +211,7 @@ public sealed partial class DetailPage
             int width = image.PixelSize.Width, height = image.PixelSize.Height, stride = width * 4; var pixels = new byte[stride * height];
             unsafe { fixed (byte* start = pixels) image.CopyPixels(new PixelRect(0, 0, width, height), (nint)start, pixels.Length, stride); }
             var premultiplied = image.AlphaFormat != AlphaFormat.Unpremul;
-            FilmFront.Whiten(pixels, premultiplied);
+            FilmFront.WhitenDark(pixels, premultiplied);
             unsafe { fixed (byte* start = pixels) return new Bitmap(image.Format ?? PixelFormat.Bgra8888, premultiplied ? AlphaFormat.Premul : AlphaFormat.Unpremul, (nint)start, image.PixelSize, image.Dpi, stride); }
         }
         catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException) { return image; }

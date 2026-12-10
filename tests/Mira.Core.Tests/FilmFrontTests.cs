@@ -73,7 +73,7 @@ internal static class FilmFrontTests
             finally { Lang.Use(was); }
             return Task.CompletedTask;
         });
-        await test("Fiche d’un film : un logo trop sombre pour ses voiles noirs passe en blanc, les autres non", () =>
+        await test("Fiche d’un film : les parties presque noires d’un logo trop sombre passent en blanc, les autres logos non", () =>
         {
             // A logo of 40 × 10: its letters (alpha 255) in one colour over a transparent box, straight or premultiplied.
             static byte[] Logo(byte r, byte g, byte b, byte alpha, bool premultiplied, double letters = .4)
@@ -109,17 +109,21 @@ internal static class FilmFrontTests
             Assert(Dark(Mixed((0xFEEA01, 34), (0x470203, 23), (0x390101, 17), (0xFEF202, 14), (0x550406, 6), (0xFEEA01, 6))), "Les Bronzés: yellow over bordeaux, « font du Ski » all bordeaux: white");
             Assert(!Dark(Mixed((0xBE0100, 89), (0xC30100, 11))), "Taxi Driver: a plain red, kept");
             Assert(!Dark(Mixed((0xF43423, 85), (0x300000, 15))), "Ichi: a bright red, kept");
-            Assert(!Dark(Mixed((0xB92528, 50), (0x262D85, 26), (0x27327B, 24))), "Dr. Strangelove: red and navy, kept");
+            Assert(Dark(Mixed((0xB92528, 59), (0x262D85, 21), (0x27327B, 20))), "Dr. Strangelove: « DOCTEUR » in navy: white");
             Assert(!Dark(Mixed((0xE7E2E2, 73), (0x382B2D, 16), (0x242121, 10), (0x000000, 1))), "Vivre sa vie: light letters, a dark part, kept");
             Assert(!Dark(Mixed((0xDAD9DC, 79), (0x2A2A29, 18), (0x363636, 3))), "American Psycho: kept");
             Assert(!Dark(Mixed((0xE8A759, 80), (0x4A0101, 20))), "Jack: gold, dark red edges, kept");
             Assert(!FilmFront.DarkLogo(new byte[40 * 10 * 4], 40, 10, false), "Nothing opaque: kept");
-            var navy = Logo(0x20, 0x30, 0x60, 255, true, .5); navy[3] = 100; navy[0] = 10;
-            FilmFront.Whiten(navy, premultiplied: true);
-            Assert(navy[0] == 100 && navy[1] == 100 && navy[2] == 100 && navy[3] == 100, "Premultiplied: white at its alpha");
-            Assert(navy[4] == 255 && navy[7] == 255 && navy[^1] == 0 && navy[^4] == 0, "Shape kept: opaque white, transparent stays");
-            var straight = Logo(0x20, 0x30, 0x60, 255, false); FilmFront.Whiten(straight, premultiplied: false);
-            Assert(straight[0] == 255 && straight[3] == 255, "Straight: 255");
+            // Only the nearly black pixels turn white: Les Bronzés' bordeaux, not its yellow; Dr. Strangelove's navy, not its red.
+            var bronzes = Mixed((0x470203, 1), (0xFEEA01, 1), (0x262D85, 1), (0xB92528, 1)); bronzes[19] = 0;
+            FilmFront.WhitenDark(bronzes, premultiplied: false);
+            Assert(bronzes[0] == 255 && bronzes[1] == 255 && bronzes[2] == 255 && bronzes[3] == 255, "Bordeaux: white");
+            Assert(bronzes[4] == 0x01 && bronzes[5] == 0xEA && bronzes[6] == 0xFE, "Yellow: as drawn");
+            Assert(bronzes[8] == 255 && bronzes[9] == 255 && bronzes[10] == 255, "Navy: white");
+            Assert(bronzes[12] == 0x28 && bronzes[13] == 0x25 && bronzes[14] == 0xB9, "Red: as drawn");
+            Assert(bronzes[16] == 0 && bronzes[19] == 0, "Transparent: stays");
+            var edge = new byte[] { 2, 0, 20, 100 }; FilmFront.WhitenDark(edge, premultiplied: true);
+            Assert(edge[0] == 100 && edge[1] == 100 && edge[2] == 100 && edge[3] == 100, "Premultiplied edge: white at its alpha");
             return Task.CompletedTask;
         });
         await test("Fiche d’un film : la ligne d’infos sans l’année ni le fichier (genres, durée, note, âge)", () =>
