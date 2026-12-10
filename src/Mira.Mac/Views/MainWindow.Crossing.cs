@@ -54,7 +54,7 @@ public sealed partial class MainWindow
         _crossingVeil.Data = new RectangleGeometry(new Rect(_host.Bounds.Size));
         var oldKept = old.CrossingKept().ToList();
         CrossingFrames = 0;
-        System.Diagnostics.Stopwatch? clock = null;
+        System.Diagnostics.Stopwatch? clock = null; var ms = 0.0; var then = 0.0;
         // Once Avalonia has laid the new page out (never forced in the click: Films' first layout doubled its time there,
         // measured under Linux), where its rows and tools stand; then a frame draws it, still transparent, and the clock
         // starts with the next one.
@@ -69,8 +69,9 @@ public sealed partial class MainWindow
         void Frame(TimeSpan _)
         {
             if (turn != _crossingTurn) return;
+            // A clock that moves at most 20 ms between two frames (as on Windows): a long frame never eats the movement.
             clock ??= System.Diagnostics.Stopwatch.StartNew();
-            var ms = clock.Elapsed.TotalMilliseconds; CrossingFrames++;
+            var now = clock.Elapsed.TotalMilliseconds; ms += Math.Min(now - then, 20); then = now; CrossingFrames++;
             if (Fades) { page.Opacity = PageCrossing.New(ms); _crossingVeil.Opacity = PageCrossing.Dark(ms); }
             foreach (var row in _crossingRows) row.Move.Y = PageCrossing.Lowered(row.Rank, ms);
             // Nothing of the old page shows any more: it goes, and the veil with it.
