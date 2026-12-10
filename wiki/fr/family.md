@@ -13,7 +13,7 @@ Pour ceux qui vivent avec toi.
 
 1. **Réglages → Famille & profils → Activer le foyer**, et choisis le mot de passe du foyer.
 2. Ajoute chaque personne : chacune est un **profil**, un compte Jellyfin à elle (avec sa progression et ses favoris), avec un code à 4 chiffres si tu veux.
-3. Sur un nouvel appareil, Mira demande une fois le mot de passe du foyer, puis montre **Qui regarde ?** : chacun touche son profil.
+3. Sur un nouvel appareil, Mira demande une fois le mot de passe du foyer, puis montre **Qui regarde ?** : chacun touche son profil. Ensuite, Mira s’ouvre directement sur le dernier profil utilisé sur cet appareil.
 
 Pour faire entrer un appareil de n’importe où sans taper d’adresse, **Ajouter un appareil** fait un lien du foyer. Il marche une fois et expire après 48 heures.
 
@@ -28,7 +28,11 @@ Un profil qui **Peut télécharger** a toutes les options de téléchargement (�
 Un administrateur peut aussi être un profil, mais seulement avec un code, pour que le mot de passe du foyer seul n’ouvre jamais ton serveur. Cinq mauvais codes bloquent un profil 5 minutes, celui d’un administrateur une heure.
 
 > [!TIP]
-> Change de profil depuis ta photo en bas de la barre de gauche, ou avec <kbd>Ctrl</kbd> + <kbd>P</kbd> (<kbd>⌘</kbd> + <kbd>P</kbd> sur Mac).
+> Change de profil depuis ta photo en bas de la barre de gauche, ou avec <kbd>Ctrl</kbd> + <kbd>P</kbd> (<kbd>⌘</kbd> + <kbd>P</kbd> sur Mac). Sur l’iPhone, appuie longuement sur l’onglet Réglages.
+
+### Un appareil que tout le monde partage
+
+Sur un appareil que plusieurs personnes utilisent, comme le PC du salon, active **Demander à chaque ouverture de Mira** en bas de **Qui regarde ?** : Mira montre alors les profils à chaque ouverture au lieu d’aller directement au dernier. Le réglage vaut pour cet appareil seulement, et il est éteint au départ.
 
 ## Les amis
 

@@ -33,6 +33,38 @@ struct FamilyTests {
         #expect(HomeLink.read(made(address: "http://[fd7a:115c:a1e0::1]:8096"))?.host == "fd7a:115c:a1e0::1")
     }
 
+    private final class Bundled {}
+
+    @Test("À l’ouverture, le dernier profil tout droit, le hall seulement quand il le faut (tests/fixtures/home-start.json)")
+    func start() throws {
+        let url = try #require(Bundle(for: Bundled.self).url(forResource: "home-start", withExtension: "json"))
+        let fixture = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let cases = try #require(fixture["cases"] as? [[String: Any]])
+        for row in cases {
+            let why = row["why"] as? String ?? ""
+            let h = try #require(row["home"] as? [String: Any])
+            let server = try #require(URL(string: "http://192.168.1.42:8096/"))
+            var home = HomeMembership(server: server, serverId: nil, name: "Maison", token: "t",
+                                      deviceId: "mira-home-0011", throughTailnet: false,
+                                      profiles: (h["profiles"] as? [String] ?? []).map { HomeProfile(id: $0, name: $0, imageTag: nil, pin: false) },
+                                      current: h["current"] as? String)
+            home.askEveryOpening = h["ask"] as? Bool
+            var session: Session?
+            if let saved = row["saved"] as? [String: Any] {
+                let address = try #require(URL(string: saved["server"] as? String ?? ""))
+                session = Session(server: address, serverId: "", serverName: "Maison",
+                                  userId: saved["user"] as? String ?? "", userName: "x", token: "token", deviceId: saved["device"] as? String)
+            }
+            #expect(HomeStart.at(home, session).rawValue == row["opens"] as? String, "\(why)")
+        }
+        // Kept with the home, off for a home saved before it existed.
+        let old = #"{"server":"http://192.168.1.42:8096/","name":"Maison","token":"t","deviceId":"d","throughTailnet":false,"profiles":[],"current":"sam"}"#
+        var read = try JSONDecoder().decode(HomeMembership.self, from: Data(old.utf8))
+        #expect(!read.asksEveryOpening, "Off at first")
+        read.askEveryOpening = true
+        #expect(try JSONDecoder().decode(HomeMembership.self, from: JSONEncoder().encode(read)).asksEveryOpening, "Kept once on")
+    }
+
     @Test("Rien d’autre n’est pris pour un lien du foyer")
     func nothingElse() {
         #expect(HomeLink.read(made(address: "http://192.168.1.42:8096")) == nil, "An address outside Tailscale's")

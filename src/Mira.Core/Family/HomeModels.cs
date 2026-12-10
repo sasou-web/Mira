@@ -67,6 +67,8 @@ public sealed record HomeMembership
     public IReadOnlyList<HomeProfile> Profiles { get; init; } = [];
     /// <summary>The profile open on this device, as the home last said.</summary>
     public string? Current { get; init; }
+    /// <summary>« Ask every time Mira opens », of this device (off at first): « Who's watching? » at each start, not the last profile (<see cref="HomeStart"/>).</summary>
+    public bool AskEveryOpening { get; init; }
 }
 
 // ---- The administrator's side ----

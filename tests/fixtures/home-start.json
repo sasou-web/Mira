@@ -1,0 +1,15 @@
+{
+  "about": "« Straight to the last profile » (HomeStart of Core, HomeStart.swift on the iPhone): what Mira opens at its start on a device of a home. home.current = the profile the home last said this device has open; saved = the session kept on the device (null: none).",
+  "cases": [
+    { "why": "The last profile, its session kept: straight to its Home", "home": { "current": "sam", "ask": false, "profiles": ["sam", "lina"] }, "saved": { "user": "sam", "server": "http://192.168.1.42:8096", "device": "mira-home-0011" }, "opens": "last-profile" },
+    { "why": "The same Jellyfin, with a final slash and capitals", "home": { "current": "sam", "ask": false, "profiles": ["sam"] }, "saved": { "user": "sam", "server": "HTTP://192.168.1.42:8096/", "device": "mira-home-0011" }, "opens": "last-profile" },
+    { "why": "Ask every time Mira opens: the hall", "home": { "current": "sam", "ask": true, "profiles": ["sam", "lina"] }, "saved": { "user": "sam", "server": "http://192.168.1.42:8096", "device": "mira-home-0011" }, "opens": "hall" },
+    { "why": "The first time: no profile open yet", "home": { "current": null, "ask": false, "profiles": ["sam", "lina"] }, "saved": null, "opens": "hall" },
+    { "why": "A profile open, but no session kept (signed out, unreadable)", "home": { "current": "sam", "ask": false, "profiles": ["sam"] }, "saved": null, "opens": "hall" },
+    { "why": "The session kept is another profile's", "home": { "current": "sam", "ask": false, "profiles": ["sam", "lina"] }, "saved": { "user": "lina", "server": "http://192.168.1.42:8096", "device": "mira-home-0011" }, "opens": "hall" },
+    { "why": "The session kept is on another Jellyfin", "home": { "current": "sam", "ask": false, "profiles": ["sam"] }, "saved": { "user": "sam", "server": "http://192.168.1.50:8096", "device": "mira-home-0011" }, "opens": "hall" },
+    { "why": "The profile is no longer in the home", "home": { "current": "sam", "ask": false, "profiles": ["lina"] }, "saved": { "user": "sam", "server": "http://192.168.1.42:8096", "device": "mira-home-0011" }, "opens": "hall" },
+    { "why": "I have my own account: that account, as without a home", "home": { "current": "sam", "ask": false, "profiles": ["sam"] }, "saved": { "user": "alex", "server": "http://192.168.1.42:8096", "device": "4f1c-own-device" }, "opens": "own-account" },
+    { "why": "My own account, even with Ask every time on", "home": { "current": null, "ask": true, "profiles": ["sam"] }, "saved": { "user": "alex", "server": "http://192.168.1.42:8096", "device": "4f1c-own-device" }, "opens": "own-account" }
+  ]
+}

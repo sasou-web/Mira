@@ -12,7 +12,7 @@
     "focusRing":     { "value": "#F5F5F5", "windows": "FocusRing",     "mac": "FocusRing",     "ios": null },
     "fieldEdge":     { "value": "#666666", "windows": "FieldEdge",     "mac": "FieldEdge",     "ios": null },
     "line":          { "value": "#2A2A2A", "windows": "Line",          "mac": "Line",          "ios": "line" },
-    "lineStrong":    { "value": "#3F3F3F", "windows": "LineStrong",    "mac": "LineStrong",    "ios": null },
+    "lineStrong":    { "value": "#3F3F3F", "windows": "LineStrong",    "mac": "LineStrong",    "ios": "lineStrong" },
     "rule":          { "value": "#222222", "windows": "Rule",          "mac": "Rule",          "ios": null },
     "inset":         { "value": "#0A0A0A", "windows": "Inset",         "mac": "Inset",         "ios": null },
     "text":          { "value": "#F5F5F5", "windows": "Text",          "mac": "Ink",           "ios": "ink" },

@@ -39,6 +39,34 @@ internal static class FamilyTests
             return Task.CompletedTask;
         });
 
+        await Test("Foyer : à l’ouverture, le dernier profil tout droit, le hall seulement quand il le faut (tests/fixtures/home-start.json)", () =>
+        {
+            var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "home-start.json")));
+            foreach (var row in fixture.RootElement.GetProperty("cases").EnumerateArray())
+            {
+                var why = row.GetProperty("why").GetString();
+                var h = row.GetProperty("home");
+                var home = new HomeMembership
+                {
+                    Server = "http://192.168.1.42:8096/", Name = "Maison", Token = "t", DeviceId = "mira-home-0011",
+                    Current = h.GetProperty("current").GetString(), AskEveryOpening = h.GetProperty("ask").GetBoolean(),
+                    Profiles = [.. h.GetProperty("profiles").EnumerateArray().Select(x => new Mira.Core.Family.HomeProfile(x.GetString()!, x.GetString()!, null, false))],
+                };
+                var s = row.GetProperty("saved");
+                Connection? saved = s.ValueKind == JsonValueKind.Null ? null
+                    : new(s.GetProperty("server").GetString()!, s.GetProperty("user").GetString()!, "x", "token", s.GetProperty("device").GetString()!);
+                var opens = HomeStart.At(home, saved) switch { HomeOpening.LastProfile => "last-profile", HomeOpening.OwnAccount => "own-account", _ => "hall" };
+                Assert(opens == row.GetProperty("opens").GetString(), $"{why}: {opens}");
+            }
+            // « Ask every time Mira opens » kept with the home, off for a home saved before it existed.
+            var read = JsonSerializer.Deserialize<HomeMembership>("""{"server":"http://192.168.1.42:8096/","name":"Maison","token":"t","deviceId":"d","current":"sam"}""", Json.Options)!;
+            Assert(!read.AskEveryOpening, "Off at first");
+            var again = JsonSerializer.Deserialize<HomeMembership>(JsonSerializer.Serialize(read with { AskEveryOpening = true }, Json.Options), Json.Options)!;
+            Assert(again.AskEveryOpening, "Kept once on");
+            return Task.CompletedTask;
+        });
+
         await Test("Foyer : rien d’autre n’est pris pour un lien du foyer", () =>
         {
             Assert(HomeLink.Read(Made(address: "http://192.168.1.42:8096")) is null, "An address outside Tailscale's: the home's node reaches only the tailnet");

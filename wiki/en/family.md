@@ -13,7 +13,7 @@ For the people who live with you.
 
 1. **Settings → Family & profiles → Turn on the home**, and choose the home's password.
 2. Add each person: each one is a **profile**, a Jellyfin account of its own (with its own progress and favourites), with an optional 4-digit PIN.
-3. On a new device, Mira asks for the home's password once, then shows **Who’s watching?**: each person taps their profile.
+3. On a new device, Mira asks for the home's password once, then shows **Who’s watching?**: each person taps their profile. After that, Mira opens straight on the last profile used on that device.
 
 To bring a device in from anywhere without typing an address, **Add a device** makes a home link. It works once and ends after 48 hours.
 
@@ -28,7 +28,11 @@ A profile with **Can download** gets every download option (missing episodes, **
 An administrator can be a profile too, but only with a PIN, so that the home's password alone never opens your server. Five wrong PINs lock a profile for 5 minutes, an administrator's for an hour.
 
 > [!TIP]
-> Switch profile from your picture at the bottom of the left bar, or with <kbd>Ctrl</kbd> + <kbd>P</kbd> (<kbd>⌘</kbd> + <kbd>P</kbd> on the Mac).
+> Switch profile from your picture at the bottom of the left bar, or with <kbd>Ctrl</kbd> + <kbd>P</kbd> (<kbd>⌘</kbd> + <kbd>P</kbd> on the Mac). On the iPhone, touch and hold the Settings tab.
+
+### A device everyone shares
+
+On a device several people use, such as the living-room PC, turn on **Ask every time Mira opens** at the bottom of **Who’s watching?**: Mira then shows the profiles at every opening instead of going straight to the last one. It's set for that device only, and off at first.
 
 ## Friends
 

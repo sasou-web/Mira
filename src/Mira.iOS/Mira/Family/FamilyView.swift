@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// « Le foyer » over the app (maquette A « Le hall »): « Who's watching? » on black, the profiles in tiles (a padlock for
-/// a PIN, a ring for the one open on this iPhone), a profile's PIN, or the card that joins a home with its password.
+/// « Le foyer » over the app (maquette A « Le hall », retouched on 2026-12-10): « Who's watching? » on black, the profiles
+/// in tiles (a padlock for a PIN, a ring for the one open on this iPhone, a monogram without a picture), a profile's PIN,
+/// or the card that joins a home with its password.
 struct FamilyView: View {
     @Environment(AppModel.self) private var app
 
@@ -20,19 +21,38 @@ struct FamilyView: View {
     }
 }
 
-/// A profile's face: its Jellyfin picture when it has one (read without a session), else its initial on a tile.
+/// A profile's face: its Jellyfin picture when it has one (read without a session), else its initial on a tile. On the
+/// hall (`monogram`, A « Le hall, retouché »), the initial is a monogram: large, in a quiet grey on `raised` with a `line`
+/// edge, set in the bottom left corner and cut by the tile, as on Windows and the Mac; decoration only, the name under
+/// the tile says whose it is.
 struct ProfileFace: View {
     @Environment(AppModel.self) private var app
     let profile: HomeProfile
     var size: CGFloat
+    var monogram = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+        let initial = String(profile.name.prefix(1)).uppercased()
         ZStack {
-            shape.fill(Palette.raised2)
-            Text(verbatim: String(profile.name.prefix(1)).uppercased())
-                .font(MiraFont.extraBold(size * 0.44, .largeTitle))
-                .foregroundStyle(Palette.ink)
+            if monogram {
+                // Nunito's baseline sits 0.35 of its size above the line's bottom, its capitals 0.70 tall: the letter's
+                // baseline just under the tile, its top at about 40 % of the tile.
+                shape.fill(Palette.raised)
+                Text(verbatim: initial)
+                    .font(MiraFont.extraBold(size * 0.95, .largeTitle))
+                    .foregroundStyle(Palette.lineStrong)
+                    .fixedSize()
+                    .frame(width: size, height: size, alignment: .bottomLeading)
+                    .offset(x: size * 0.12, y: size * 0.42)
+                    .clipShape(shape)
+                shape.strokeBorder(Palette.line, lineWidth: 1)
+            } else {
+                shape.fill(Palette.raised2)
+                Text(verbatim: initial)
+                    .font(MiraFont.extraBold(size * 0.44, .largeTitle))
+                    .foregroundStyle(Palette.ink)
+            }
             if let url = app.family.picture(profile) {
                 RemoteImage(url: url, width: size).clipShape(shape)
             }
@@ -90,10 +110,10 @@ private struct HallPage: View {
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("family.hall")
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120, maximum: 150), spacing: 24)], spacing: 26) {
-                    ForEach(home?.profiles ?? []) { profile in tile(profile, current: profile.id == home?.current && family.isHomeSession(app.session)) }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 3), spacing: 24) {
+                    ForEach(home?.profiles ?? []) { profile in tile(profile, current: profile.id == home?.current) }
                 }
-                .frame(maxWidth: 360)
+                .frame(maxWidth: 340)
                 if let said = family.said {
                     VStack(spacing: 12) {
                         FamilySaid(text: said)
@@ -115,32 +135,47 @@ private struct HallPage: View {
                         Text(verbatim: busy).font(MiraFont.footnote).foregroundStyle(Palette.muted)
                     }
                 }
-                VStack(spacing: 6) {
-                    if app.session != nil, family.isHomeSession(app.session) {
-                        Button { family.closeHall() } label: {
-                            Text("Back to Mira").font(MiraFont.callout).frame(minHeight: 32)
-                        }
-                        .buttonStyle(.glass)
-                        .accessibilityIdentifier("family.close")
-                    }
-                    Button { family.ownAccount() } label: {
-                        Text(verbatim: HomeText.ownAccount).font(MiraFont.footnote).foregroundStyle(Palette.muted).frame(minHeight: 32)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("family.own")
-                    Button { leaving = true } label: {
-                        Text(verbatim: HomeText.leave).font(MiraFont.footnote).foregroundStyle(Palette.muted).frame(minHeight: 32)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("family.leave")
-                }
-                .padding(.top, 8)
                 Spacer(minLength: 24)
             }
             .padding(.horizontal, 20)
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
+        // The foot at the screen's bottom (A « Le hall, retouché »): this iPhone's choice, then the ways out of the hall.
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 6) {
+                // This iPhone's choice (A « Le hall, retouché »): « Who's watching? » at every opening, or the last profile.
+                Toggle(isOn: Binding(get: { family.asksEveryOpening }, set: { family.asksEveryOpening = $0 })) {
+                    Text(verbatim: HomeText.askEveryOpening).font(MiraFont.footnote).foregroundStyle(Palette.muted)
+                }
+                .tint(Palette.accent)
+                .frame(maxWidth: 340)
+                .padding(.bottom, 10)
+                .accessibilityIdentifier("family.ask")
+                if app.session != nil, family.isHomeSession(app.session) {
+                    Button { family.closeHall() } label: {
+                        Text("Back to Mira").font(MiraFont.callout).frame(minHeight: 32)
+                    }
+                    .buttonStyle(.glass)
+                    .accessibilityIdentifier("family.close")
+                }
+                Button { family.ownAccount() } label: {
+                    Text(verbatim: HomeText.ownAccount).font(MiraFont.footnote).foregroundStyle(Palette.muted).frame(minHeight: 32)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("family.own")
+                Button { leaving = true } label: {
+                    Text(verbatim: HomeText.leave).font(MiraFont.footnote).foregroundStyle(Palette.muted).frame(minHeight: 32)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("family.leave")
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 12)
+            .frame(maxWidth: .infinity)
+            .background(Palette.bg)
+        }
         .disabled(family.busy != nil)
         .confirmationDialog(String(localized: "Leave this home?"), isPresented: $leaving, titleVisibility: .visible) {
             Button(HomeText.leave, role: .destructive) { Task { await family.leave() } }
@@ -157,15 +192,17 @@ private struct HallPage: View {
             : String(localized: "To come back, you’ll need the home’s password.")
     }
 
+    /// A tile: the profile open on this iPhone ringed (no « On this device » line under it any more: VoiceOver still says it).
     private func tile(_ profile: HomeProfile, current: Bool) -> some View {
         Button {
             Task { await app.family.choose(profile) }
         } label: {
             VStack(spacing: 10) {
-                ProfileFace(profile: profile, size: 112)
+                ProfileFace(profile: profile, size: 88, monogram: true)
+                    .padding(5)
                     .overlay {
                         if current {
-                            RoundedRectangle(cornerRadius: 112 * 0.28 + 5, style: .continuous).strokeBorder(Palette.ink, lineWidth: 3).padding(-5)
+                            RoundedRectangle(cornerRadius: 88 * 0.28 + 5, style: .continuous).strokeBorder(Palette.ink, lineWidth: 3)
                         }
                     }
                 HStack(spacing: 5) {
@@ -173,9 +210,6 @@ private struct HallPage: View {
                     if profile.pin { Image(systemName: "lock").font(.caption.weight(.semibold)).accessibilityHidden(true) }
                 }
                 .foregroundStyle(current ? Palette.ink : Palette.muted)
-                if current {
-                    Text(verbatim: HomeText.thisDevice).font(MiraFont.footnote).foregroundStyle(Palette.faint)
-                }
             }
             .contentShape(.rect)
         }

@@ -5,9 +5,9 @@ import UIKit
 
 /// « Le foyer » on the iPhone, as on Windows and Mac (ogsas, 2026-11-19: maquette A « Le hall », with the quick switch
 /// of C): the iPhone joins a home with the home's password, at the address of its Jellyfin or from a home link
-/// (mira://home#…, whose key brings the home's own Tailscale node in, HomeNode), then « Who's watching? » at each
-/// opening of Mira, a profile's PIN checked by the extension, and the profiles again from a long press on the Settings
-/// tab. Each profile is a real Jellyfin session of its account, opened by the extension (/Mira/home), under the home's
+/// (mira://home#…, whose key brings the home's own Tailscale node in, HomeNode), then « Who's watching? » the first
+/// time (after that, the last profile opens straight away, HomeStart), a profile's PIN checked by the extension, and the
+/// profiles again from a long press on the Settings tab. Each profile is a real Jellyfin session of its account, opened by the extension (/Mira/home), under the home's
 /// device id. Never an administrator's account.
 @MainActor @Observable
 final class Family {
@@ -48,7 +48,7 @@ final class Family {
     /// The server found at the address typed has a home, and the person chose their own account: not offered again.
     private var declined = false
     /// The device id the extension gives the sessions of a home's profiles (HomeController of Mira.Jellyfin).
-    static let devicePrefix = "mira-home-"
+    static let devicePrefix = HomeStart.devicePrefix
 
     @ObservationIgnored weak var app: AppModel?
     let node = HomeNode()
@@ -83,18 +83,43 @@ final class Family {
 
     // MARK: Opening Mira, and the hall
 
-    /// At Mira's start, in a home: « Who's watching? », its profiles as last read, then as the home says now. The home's
-    /// node carries the profile's Jellyfin when it was joined from a link. Signed in last time with an account of its own
-    /// (« I have my own account »): that account opens, as it would without a home; the hall stays in the switch sheet.
+    /// At Mira's start, in a home (HomeStart, « Tout droit sur le dernier profil », ogsas 2026-12-10): the profile open
+    /// last time goes on with its session, straight to its Home, the home's profiles read again behind it; « Who's
+    /// watching? » the first time, when that profile cannot go on, or at every start once « Ask every time Mira opens »
+    /// is on. The home's node carries the profile's Jellyfin when it was joined from a link. Signed in last time with an
+    /// account of its own (« I have my own account »): that account opens, as it would without a home; the hall stays in
+    /// the switch sheet.
     func start() {
         guard let membership else { return }
-        if let session = app?.session, !isHomeSession(session) {
-            if membership.throughTailnet, WayPlan.same(session.server, membership.server) { node.route(membership.name) }
-            return
+        switch HomeStart.at(membership, app?.session) {
+        case .ownAccount:
+            if let session = app?.session, membership.throughTailnet, WayPlan.same(session.server, membership.server) { node.route(membership.name) }
+        case .lastProfile:
+            guard membership.throughTailnet else {
+                Task { await refresh() }
+                return
+            }
+            node.route(membership.name)
+            // Away from home, the profile's Jellyfin is only reached through the home's node: the hall says why when it cannot.
+            Task {
+                guard await reach(membership, key: nil, hallOnFailure: true) else { return }
+                await refresh()
+            }
+        case .hall:
+            if membership.throughTailnet, isHomeSession(app?.session) { node.route(membership.name) }
+            showHall()
+            Task { await refresh() }
         }
-        if membership.throughTailnet, isHomeSession(app?.session) { node.route(membership.name) }
-        showHall()
-        Task { await refresh() }
+    }
+
+    /// « Ask every time Mira opens », of this iPhone: kept with the home, read at the next start (HomeStart).
+    var asksEveryOpening: Bool {
+        get { membership?.asksEveryOpening ?? false }
+        set {
+            guard var home = membership, home.asksEveryOpening != newValue else { return }
+            home.askEveryOpening = newValue
+            save(home)
+        }
     }
 
     func showHall(_ text: String? = nil, retry: Bool = false) {
@@ -113,8 +138,11 @@ final class Family {
         do {
             let now = try await api.profiles(token: home.token)
             guard membership == home else { return }
-            save(HomeMembership(server: home.server, serverId: home.serverId, name: home.name, token: home.token, deviceId: now.deviceId,
-                                throughTailnet: home.throughTailnet, profiles: now.profiles, current: now.current))
+            var read = home
+            read.deviceId = now.deviceId
+            read.profiles = now.profiles
+            read.current = now.current
+            save(read)
             if stage == .hall { showHall() }
         } catch let refused as HomeRefused where refused.kind == .outOfHome {
             askPasswordAgain(home, refused.message)
@@ -132,8 +160,9 @@ final class Family {
     }
 
     /// The home's Jellyfin reachable: through the home's node when it was joined from a link (the link's key the first
-    /// time, then its saved state). False, said on the page shown, when the node cannot take this iPhone there.
-    private func reach(_ home: HomeMembership, key: String?) async -> Bool {
+    /// time, then its saved state). False, said on the page shown, when the node cannot take this iPhone there; with
+    /// `hallOnFailure` (the last profile opened at Mira's start), said on the hall, shown for it.
+    private func reach(_ home: HomeMembership, key: String?, hallOnFailure: Bool = false) async -> Bool {
         guard home.throughTailnet || key != nil else { return true }
         if node.relay == nil { busy = HomeText.reaching(home.name) }
         let code = await node.start(key: key)
@@ -142,7 +171,7 @@ final class Family {
         let text = HomeText.node(code, name: home.name, withKey: key != nil)
         switch stage {
         case .join: said = text
-        case .none: app?.together.notice = text
+        case .none where !hallOnFailure: app?.together.notice = text
         default: showHall(text, retry: code != "needs-login")
         }
         return false

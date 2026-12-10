@@ -11,6 +11,8 @@ enum Palette {
     static let raised2 = Color(hex: 0x242424)
     /// Edges of cards and menus; 3:1 on black with « Increase Contrast » (the fields' edge, FieldEdge on Windows).
     static let line = Color(hex: 0x2A2A2A, increased: 0x666666)
+    /// The edge of a chosen cell, and the hall's monograms (LineStrong on Windows and the Mac): never for text that must be read.
+    static let lineStrong = Color(hex: 0x3F3F3F)
     // Neutral greys, R = G = B, the values of Windows (ogsas, 2026-10-31: a blue tint shows on an OLED screen).
     static let ink = Color(hex: 0xF5F5F5)
     static let muted = Color(hex: 0xA3A3A3, increased: 0xE5E5E5)

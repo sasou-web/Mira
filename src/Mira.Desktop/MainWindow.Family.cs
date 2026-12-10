@@ -16,9 +16,10 @@ namespace Mira.Desktop;
 /// <summary>
 /// « Le foyer » on Windows (ogsas, 2026-11-19: maquette A « Le hall », with the quick switch of C): a PC joins a home
 /// with the home's password, found on this network or opened from a home link (mira://home#…, whose key brings the
-/// home's own Tailscale node in, <see cref="HomeNode"/>), then « Who's watching? » at each opening of Mira, a profile's
-/// PIN checked by the extension, and the profiles again from the rail's picture (Ctrl+P). Each profile is a real
-/// Jellyfin session of its account, opened by the extension (/Mira/home). Never an administrator's account.
+/// home's own Tailscale node in, <see cref="HomeNode"/>), then « Who's watching? » the first time (after that, the last
+/// profile opens straight away, <see cref="HomeStart"/>), a profile's PIN checked by the extension, and the profiles
+/// again from the rail's picture (Ctrl+P). Each profile is a real Jellyfin session of its account, opened by the
+/// extension (/Mira/home). Never an administrator's account.
 /// </summary>
 public partial class MainWindow
 {
@@ -39,7 +40,7 @@ public partial class MainWindow
     /// <summary>A profile picture by « user id/tag », read once per opening of Mira.</summary>
     private readonly Dictionary<string, ImageBrush?> _familyFaces = [];
 
-    private const string FamilyNodePrefix = "mira-home-";
+    private const string FamilyNodePrefix = HomeStart.DevicePrefix;
 
     /// <summary>The home's own node of this profile, made at the first need.</summary>
     private HomeNode FamilyNode => _homeNode ??= new HomeNode(new()
@@ -58,7 +59,8 @@ public partial class MainWindow
         PasswordReveal.Attach(FamilyPassword, FamilyPasswordPlain, FamilyPasswordEye, FamilyPasswordEyeIcon, FamilyPasswordCaps);
         FamilyHallHeading.Text = HomeText.WhoIsWatching;
         FamilyLeaveText.Text = HomeText.Leave;
-        FamilyOwnAccount.Content = FamilyOwnAccountHall.Content = HomeText.OwnAccount;
+        FamilyOwnAccount.Content = FamilyOwnAccountHallText.Text = HomeText.OwnAccount;
+        FamilyAskText.Text = HomeText.AskEveryOpening;
         FamilyPinNote.Text = HomeText.PinNote;
         FamilyJoinNote.Text = HomeText.Next;
         FamilyPinBoxes.Children.Clear();
@@ -69,9 +71,11 @@ public partial class MainWindow
     // ---- Opening Mira, and the hall ----
 
     /// <summary>
-    /// At Mira's start, in a home: « Who's watching? », its profiles as last read, then as the home says now. Signed in
-    /// last time with an account of its own (« I have my own account »): that account opens, as it would without a
-    /// home, and the hall stays in the rail's menu (false: the saved connection opens).
+    /// At Mira's start, in a home (<see cref="HomeStart"/>, « Tout droit sur le dernier profil », ogsas 2026-12-10): the
+    /// profile open last time goes on with its session, straight to its Home, the home's profiles read again behind it;
+    /// « Who's watching? » the first time, when that profile cannot go on, or at every start once « Ask every time Mira
+    /// opens » is on. Signed in last time with an account of its own (« I have my own account »): that account opens,
+    /// as it would without a home, and the hall stays in the rail's menu (false: the saved connection opens).
     /// </summary>
     private async Task<bool> OpenHomeAtStartAsync()
     {
@@ -80,15 +84,24 @@ public partial class MainWindow
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException) { home = null; }
         if (home is null) return false;
         _home = home;
-        if (_profile.LoadConnection() is { } own && !own.DeviceId.StartsWith(FamilyNodePrefix, StringComparison.Ordinal))
+        var saved = _profile.LoadConnection();
+        switch (HomeStart.At(home, saved))
         {
-            // Its account on the home's Jellyfin, away from home: reached through the home's node, as a profile would be.
-            if (own.Server == home.Server) await ReachHomeAsync(home, null);
-            return false;
+            case HomeOpening.OwnAccount:
+                // Its account on the home's Jellyfin, away from home: reached through the home's node, as a profile would be.
+                if (saved!.Server == home.Server) await ReachHomeAsync(home, null);
+                return false;
+            case HomeOpening.LastProfile:
+                // Away from home, the profile's Jellyfin is only reached through the home's node: the hall says why when it cannot.
+                if (!await ReachHomeAsync(home, null, hallOnFailure: true)) return true;
+                await ActivateConnectionAsync(saved!);
+                _ = RefreshHallAsync();
+                return true;
+            default:
+                ShowHall();
+                _ = RefreshHallAsync();
+                return true;
         }
-        ShowHall();
-        _ = RefreshHallAsync();
-        return true;
     }
 
     /// <summary>The rail's picture: the profile menu (D « Le menu du profil », MainWindow.Away.cs); signed out, the account page as always.</summary>
@@ -108,6 +121,7 @@ public partial class MainWindow
     {
         AttachFamily();
         foreach (var other in new FrameworkElement[] { FamilyJoin, FamilyHall, FamilyPin, FamilyFriend }) other.Visibility = other == page ? Visibility.Visible : Visibility.Collapsed;
+        FamilyHallFoot.Visibility = FamilyHall.Visibility;
         if (FamilyOverlay.Visibility != Visibility.Visible) { FamilyOverlay.Visibility = Visibility.Visible; Motion.Reveal(FamilyOverlay, Motion.Normal, 0); }
         else Motion.Reveal(page, Motion.Normal, 6);
     }
@@ -118,6 +132,7 @@ public partial class MainWindow
         _pinProfile = null;
         FamilyHallHome.Text = HomeText.HomeOf(home.Name);
         FamilyHallStatus.Text = said ?? (home.Profiles.Count == 0 ? HomeText.NoProfiles : "");
+        FamilyAsk.IsChecked = home.AskEveryOpening;
         RenderTiles(home);
         ShowFamilyPage(FamilyHall);
         Dispatcher.BeginInvoke(() => (FamilyTiles.Children.OfType<Button>().FirstOrDefault(x => (x.Tag as HomeProfile)?.Id == home.Current) ?? FamilyTiles.Children.OfType<Button>().FirstOrDefault())?.Focus(), System.Windows.Threading.DispatcherPriority.Loaded);
@@ -129,22 +144,29 @@ public partial class MainWindow
         foreach (var profile in home.Profiles) FamilyTiles.Children.Add(ProfileTile(home, profile));
     }
 
-    /// <summary>A profile's tile: its picture or its letter, its name, a lock when it has a PIN; a ring while focused.</summary>
+    /// <summary>The hall's tile, ring included (A « Le hall, retouché », 2026-12-10), and the gap between two tiles.</summary>
+    internal const double HallTile = 176, HallGap = 20;
+
+    /// <summary>
+    /// A profile's tile: its picture or its monogram, its name, a lock when it has a PIN; a ring while focused, so on the
+    /// profile of this device at the hall's opening (its focus): no « On this device » line under it any more.
+    /// </summary>
     private Button ProfileTile(HomeMembership home, HomeProfile profile)
     {
-        var face = ProfileFace(home, profile, 150, 64);
-        var ring = new Squircle { Width = 164, Height = 164, CornerRadius = new CornerRadius(42), BorderThickness = new Thickness(3), BorderBrush = Brushes.Transparent, Padding = new Thickness(4), Child = face };
-        var name = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
-        name.Children.Add(new TextBlock { Text = profile.Name, FontSize = 18, FontWeight = FontWeights.SemiBold, MaxWidth = 170, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Get("TextBody") });
+        const double ring = 3, inset = 4;
+        var face = ProfileFace(home, profile, HallTile - 2 * (ring + inset), 64, monogram: true);
+        var frame = new Squircle { Width = HallTile, Height = HallTile, CornerRadius = new CornerRadius(HallTile * .26), BorderThickness = new Thickness(ring), BorderBrush = Brushes.Transparent, Padding = new Thickness(inset), Child = face };
+        var name = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
+        name.Children.Add(new TextBlock { Text = profile.Name, FontSize = 18, FontWeight = FontWeights.SemiBold, MaxWidth = HallTile, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Get("TextBody") });
         if (profile.Pin) name.Children.Add(new Icon { Kind = "lock", Width = 15, Height = 15, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Get("TextSecondary") });
-        var stack = new StackPanel { Width = 180 };
-        stack.Children.Add(ring); stack.Children.Add(name);
-        stack.Children.Add(new TextBlock { Text = profile.Id == home.Current ? HomeText.ThisDevice : " ", FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Palette.Get("Faint"), Margin = new Thickness(0, 4, 0, 0) });
-        var button = new Button { Content = stack, Tag = profile, Padding = new Thickness(0), Margin = new Thickness(14, 0, 14, 0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), FocusVisualStyle = null, Cursor = Cursors.Hand };
+        var stack = new StackPanel { Width = HallTile };
+        stack.Children.Add(frame); stack.Children.Add(name);
+        var button = new Button { Content = stack, Tag = profile, Padding = new Thickness(0), Margin = new Thickness(HallGap / 2, 0, HallGap / 2, 12), Background = Brushes.Transparent, BorderThickness = new Thickness(0), FocusVisualStyle = null, Cursor = Cursors.Hand };
         button.Template = BareButton();
         Accessible.SetOwnFocusRing(button, true);
         AutomationProperties.SetName(button, profile.Pin ? L($"{profile.Name}, avec un code", $"{profile.Name}, with a PIN") : profile.Name);
-        void Lit() { var on = button.IsKeyboardFocused || button.IsMouseOver; ring.BorderBrush = on ? Palette.Get("Text") : Brushes.Transparent; ((TextBlock)name.Children[0]).Foreground = Palette.Get(on ? "Text" : "TextBody"); }
+        if (profile.Id == home.Current) AutomationProperties.SetHelpText(button, HomeText.ThisDevice);
+        void Lit() { var on = button.IsKeyboardFocused || button.IsMouseOver; frame.BorderBrush = on ? Palette.Get("Text") : Brushes.Transparent; ((TextBlock)name.Children[0]).Foreground = Palette.Get(on ? "Text" : "TextBody"); }
         button.GotKeyboardFocus += (_, _) => Lit(); button.LostKeyboardFocus += (_, _) => Lit(); button.MouseEnter += (_, _) => Lit(); button.MouseLeave += (_, _) => Lit();
         button.Click += (_, _) => _ = ChooseProfileAsync(profile);
         return button;
@@ -164,16 +186,32 @@ public partial class MainWindow
         return _bareButton;
     }
 
-    /// <summary>A profile's face: its Jellyfin picture when it has one (read without a session), else its letter.</summary>
-    private Squircle ProfileFace(HomeMembership home, HomeProfile profile, double size, double letter)
+    /// <summary>
+    /// A profile's face: its Jellyfin picture when it has one (read without a session), else its letter. On the hall
+    /// (<paramref name="monogram"/>), the letter is a monogram (A « Le hall, retouché »): large, in a quiet grey, set in
+    /// the bottom left corner and cut by the tile; decoration only, the name under the tile says whose it is.
+    /// </summary>
+    private Squircle ProfileFace(HomeMembership home, HomeProfile profile, double size, double letter, bool monogram = false)
     {
         var face = new Squircle { Width = size, Height = size, CornerRadius = new CornerRadius(size * .24), Background = Palette.Get("Raised2"), IsHitTestVisible = false };
-        var text = new TextBlock { Text = profile.Name.Length > 0 ? profile.Name[..1].ToUpperInvariant() : "?", FontSize = letter, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Text"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var initial = profile.Name.Length > 0 ? profile.Name[..1].ToUpper(Lang.Culture) : "?";
+        FrameworkElement text;
+        if (monogram)
+        {
+            // Nunito's baseline sits 0.35 of its size above the line's bottom, its capitals 0.70 tall: the letter's
+            // baseline just under the tile, its top at about 40 % of the tile.
+            var mark = new TextBlock { Text = initial, FontSize = size * .95, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("LineStrong") };
+            Canvas.SetLeft(mark, size * .12); Canvas.SetBottom(mark, -size * .42);
+            text = new Canvas { Children = { mark } };
+            face.Background = Palette.Get("Raised"); face.BorderBrush = Palette.Get("Line"); face.BorderThickness = new Thickness(1); face.ClipContent = true;
+        }
+        else text = new TextBlock { Text = initial, FontSize = letter, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Text"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         face.Child = text;
+        void Show(ImageBrush picture) { face.Background = picture; face.BorderThickness = new Thickness(0); text.Visibility = Visibility.Collapsed; }
         if (profile.ImageTag is { Length: > 0 } tag)
         {
             var key = profile.Id + "/" + tag;
-            if (_familyFaces.TryGetValue(key, out var known)) { if (known is not null) { face.Background = known; text.Visibility = Visibility.Collapsed; } }
+            if (_familyFaces.TryGetValue(key, out var known)) { if (known is not null) Show(known); }
             else _ = LoadFaceAsync();
             async Task LoadFaceAsync()
             {
@@ -187,7 +225,7 @@ public partial class MainWindow
                 // the next time the tiles are drawn, once the hall has reached the home: kept, it left letters for good.
                 if (brush is null) return;
                 _familyFaces[key] = brush;
-                face.Background = brush; text.Visibility = Visibility.Collapsed;
+                Show(brush);
             }
         }
         return face;
@@ -221,11 +259,28 @@ public partial class MainWindow
 
     private async void FamilyRetry_Click(object sender, RoutedEventArgs e) => await RefreshHallAsync();
 
+    /// <summary>« Ask every time Mira opens », of this PC: kept with the home, read at the next start (<see cref="HomeStart"/>).</summary>
+    private void FamilyAsk_Click(object sender, RoutedEventArgs e)
+    {
+        if (_home is not { } home || FamilyAsk.IsChecked == home.AskEveryOpening) return;
+        _home = home with { AskEveryOpening = FamilyAsk.IsChecked == true };
+        SaveHome();
+    }
+
+    /// <summary>Its words, clicked, turn the switch as the switch itself does.</summary>
+    private void FamilyAskText_Click(object sender, MouseButtonEventArgs e)
+    {
+        FamilyAsk.IsChecked = FamilyAsk.IsChecked != true;
+        FamilyAsk_Click(FamilyAsk, new());
+        FamilyAsk.Focus();
+    }
+
     /// <summary>
     /// The home's Jellyfin reachable: through the home's node when it was joined from a link (its key on the first time,
-    /// then its saved state). False, said on the page shown, when the node cannot take this PC there.
+    /// then its saved state). False, said on the page shown, when the node cannot take this PC there; with
+    /// <paramref name="hallOnFailure"/> (the last profile opened at Mira's start), said on the hall, shown for it.
     /// </summary>
-    private async Task<bool> ReachHomeAsync(HomeMembership home, HomeLink? link)
+    private async Task<bool> ReachHomeAsync(HomeMembership home, HomeLink? link, bool hallOnFailure = false)
     {
         if (!home.ThroughTailnet && link is null) return true;
         if (!Uri.TryCreate(home.Server, UriKind.Absolute, out var address)) return false;
@@ -237,7 +292,11 @@ public partial class MainWindow
         // Without a key, signed out means the home's administrator took this device off their network.
         var said = code == TailnetCodes.NeedsLogin && link is null ? HomeText.Removed(home.Name) : HomeText.Node(code, home.Name);
         if (FamilyJoin.Visibility == Visibility.Visible) FamilyJoinError.Text = said;
-        else HallSays(said, retry: code != TailnetCodes.NeedsLogin);
+        else
+        {
+            if (hallOnFailure && (FamilyOverlay.Visibility != Visibility.Visible || FamilyHall.Visibility != Visibility.Visible)) ShowHall(said);
+            HallSays(said, retry: code != TailnetCodes.NeedsLogin);
+        }
         return false;
     }
 
@@ -266,7 +325,7 @@ public partial class MainWindow
     {
         if (_familyBusy || _home is not { } home) return;
         CloseFamilyMenu();
-        if (profile.Id == home.Current && _profile.LoadConnection() is { } saved && saved.UserId == profile.Id && saved.Server == home.Server)
+        if (_profile.LoadConnection() is { } saved && HomeStart.Resumes(home, saved, profile.Id))
         {
             // Away from home, the profile's Jellyfin is only reached through the home's node.
             if (_client is null && !await ReachHomeAsync(home, null)) return;

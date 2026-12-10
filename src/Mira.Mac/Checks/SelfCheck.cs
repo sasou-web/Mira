@@ -1866,6 +1866,24 @@ public static class SelfCheck
                     family.ClickTile("Sam");
                     var sam = await Until(() => window.Session?.Connection.UserName == "Sam" && window.Family is null && window.Current is HomePage, 15);
                     Check(sam && window.Session!.Connection.DeviceId.StartsWith("mira-home-", StringComparison.Ordinal), "foyer : le profil de Sam ouvert", window.Session?.Connection.UserName ?? family.HallStatus ?? "rien");
+                    // Mira opened again: straight to Sam's Home, no hall (« Tout droit sur le dernier profil », HomeStart).
+                    await window.OpenAccountAtStartForCheckAsync();
+                    Check(await Until(() => window.Session?.Connection.UserName == "Sam" && window.Family is null && window.Current is HomePage, 15),
+                        "foyer : rouvert tout droit sur le dernier profil, sans le hall", window.Family?.Shown.ToString() ?? window.Session?.Connection.UserName ?? "rien");
+                    // « Ask every time Mira opens », on the hall: kept with the home, the hall again at the next opening.
+                    window.HallForCheck();
+                    await Until(() => window.Family is { Shown: FamilyView.Stage.Hall }, 5);
+                    family.Ask = true;
+                    Check(await Until(() => window.Profile.LoadHome()?.AskEveryOpening == true, 5), "foyer : « Ask every time Mira opens » gardé");
+                    await Task.Delay(500); Capture(window, output, "21b2-home-hall-ask");
+                    family.PressForCheck("escape");
+                    await Until(() => window.Family is null, 3);
+                    await window.OpenAccountAtStartForCheckAsync();
+                    Check(await Until(() => window.Family is { Shown: FamilyView.Stage.Hall, Ask: true }, 10), "foyer : « Ask every time Mira opens » rend le hall à l’ouverture", window.Family?.Shown.ToString() ?? "rien");
+                    family.Ask = false;
+                    Check(await Until(() => window.Profile.LoadHome()?.AskEveryOpening == false, 5), "foyer : « Ask every time Mira opens » éteint");
+                    family.PressForCheck("escape");
+                    await Until(() => window.Family is null, 3);
                     // ⌘P: the profiles beside the rail's picture; Alex's PIN, wrong then right.
                     Check(window.FamilyShortcut() && await Until(() => window.FamilyMenu is { IsOpen: true }, 3), "foyer : ⌘P ouvre les profils");
                     await Task.Delay(500); CaptureWindow(window, output, "21c-home-menu");
