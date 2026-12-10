@@ -4,7 +4,7 @@
     "summary": "Retrouve tes titres plus vite, et des sous-titres enfin calés sur bien plus de films et d’animés.",
     "en": { "summary": "Find your titles faster, and subtitles that finally line up on far more films and anime." },
     "changes": [
-      { "category": "Sous-titres", "text": "Sous-titres en avance ou en retard ? « Synchroniser automatiquement » les recale sur bien plus de films et d’animés.", "en": { "category": "Subtitles", "text": "Subtitles too early or too late? “Sync automatically” now puts them right on far more films and anime." } },
+      { "category": "Sous-titres", "text": "En avance ou en retard ? « Synchroniser automatiquement » les recale sur bien plus de films et d’animés.", "en": { "category": "Subtitles", "text": "Too early or too late? “Sync automatically” now lines them up on far more films and anime." } },
       { "category": "Accueil", "text": "« Tout voir » ouvre la liste complète quand une rangée de favoris, de nouveautés ou de collections est coupée.", "en": { "category": "Home", "text": "“See all” opens the full list when a row of favorites, new titles or collections is cut short." } },
       { "category": "Bibliothèque", "text": "Tu as trié Films par date d’ajout ? Tu retrouves ce tri la prochaine fois que tu ouvres Mira.", "en": { "category": "Library", "text": "Sorted Movies by date added? They’re still sorted that way the next time you open Mira." } },
       { "category": "Fiche", "text": "Tu vois d’un coup d’œil si une série est terminée, et quel jour tu as regardé un film ou un épisode.", "en": { "category": "Title page", "text": "See at a glance whether a show has ended, and the day you watched a film or an episode." } },
