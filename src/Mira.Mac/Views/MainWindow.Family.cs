@@ -234,11 +234,18 @@ public sealed partial class MainWindow
         return false;
     }
 
+    /// <summary>
+    /// One save of the home at a time, each writing the home as it is when its turn comes: two saves side by side on the
+    /// thread pool could finish out of order and leave an older home on disk (« Ask every time Mira opens » turned on while
+    /// the hall's profiles were saved came back off, seen in the Mac's self-check on 2026-12-10).
+    /// </summary>
+    private readonly SemaphoreSlim _homeSaving = new(1, 1);
     private async Task SaveHomeAsync()
     {
-        if (_home is not { } home) return;
-        try { await Task.Run(() => Profile.SaveHome(home)); }
+        await _homeSaving.WaitAsync();
+        try { if (_home is { } home) await Task.Run(() => Profile.SaveHome(home)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AddNotice(L("Mira n’a pas pu enregistrer le foyer sur ce Mac : disque plein ou dossier sans droits d’écriture.", "Mira couldn’t save the home on this Mac: the disk is full or the folder can’t be written to.")); }
+        finally { _homeSaving.Release(); }
     }
 
     private void Busy(string? text) => _family?.Busy(text);
