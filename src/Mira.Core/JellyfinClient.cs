@@ -1954,8 +1954,25 @@ public sealed partial class JellyfinClient : IDisposable
             start += result.Items.Count;
             var fresh = result.Items.Where(x => seen.Add(x.Id)).ToList(); all.AddRange(fresh);
             // The last page, or a server that gives the same page again: nothing more to ask.
-            if (result.Items.Count < page || fresh.Count == 0 || start >= result.TotalRecordCount) return all;
+            if (result.Items.Count < page || fresh.Count == 0 || start >= result.TotalRecordCount) return await NamedBySeasonAsync(all, ct);
         }
+    }
+
+    /// <summary>
+    /// <paramref name="episodes"/> with their season's own name: a virtual episode keeps the « Season 17 » it was made
+    /// with when its season was named later (Monogatari's « Nademonogatari », JoJo's « Stone Ocean » on the Dell,
+    /// 2026-12-10), the season item is right (<see cref="EpisodePages.NamedBySeason"/>). One request for every virtual
+    /// season; the episodes as they are when it fails.
+    /// </summary>
+    private async Task<List<MediaItem>> NamedBySeasonAsync(List<MediaItem> episodes, CancellationToken ct)
+    {
+        if (episodes.Count == 0) return episodes;
+        try
+        {
+            var seasons = await GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&recursive=true&includeItemTypes=Season&locationTypes=Virtual&enableImages=false&enableUserData=false&limit=10000", ct);
+            return EpisodePages.NamedBySeason(episodes, seasons.Items);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException && !ct.IsCancellationRequested) { return episodes; }
     }
     /// <summary>
     /// Every film and episode with its file, ids and quality (Path, ProviderIds, MediaSources), and every series with its

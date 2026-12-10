@@ -159,9 +159,19 @@ extension JellyfinClient {
             let fresh = items.filter { seen.insert($0.id.lowercased()).inserted }
             all += fresh
             // The last page, or a server that gives the same page again: nothing more to ask.
-            if items.count < page || fresh.isEmpty { return all }
-            if let total = list.totalRecordCount, start >= total { return all }
+            if items.count < page || fresh.isEmpty { return await namedBySeason(all) }
+            if let total = list.totalRecordCount, start >= total { return await namedBySeason(all) }
         }
+    }
+
+    /// The episodes with their season item's name: a virtual episode keeps the « Season 17 » it was made with when its
+    /// season was named later (Monogatari, JoJo on the Dell, 2026-12-10), as Core's NamedBySeason. As they are when it fails.
+    private func namedBySeason(_ episodes: [Item]) async -> [Item] {
+        guard !episodes.isEmpty, let list: ItemList = try? await get("Items", [
+            "userId": userId, "recursive": "true", "includeItemTypes": "Season", "locationTypes": "Virtual",
+            "enableImages": "false", "enableUserData": "false", "limit": "10000",
+        ]) else { return episodes }
+        return SeasonNames.bySeason(episodes, seasons: list.items ?? [])
     }
 }
 

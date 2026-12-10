@@ -828,6 +828,10 @@ internal static class LibraryTests
             named = EpisodePages.From(monogatari, absent: [In(4, 1, "Orokamonogatari")]).Select(x => x.Label).ToList();
             Assert(named.SequenceEqual(["Épisodes spéciaux", "Bakemonogatari", "Nisemonogatari", "Nekomonogatari (Black)"]), "Beside a named absent season: names: " + string.Join(" | ", named));
             Assert(EpisodeTiles.Pill(new EpisodePage(4, 0, 0, "Season 3 · part 2 · not in library", Absent: true)) == ("Season 3 · part 2", "not in library"), "A name holding « · », then its note");
+            // A virtual episode keeps « Season 17 » when its season was named afterwards (Monogatari on the Dell): the season item's name.
+            var stale = new[] { In(17, 1, "Season 17") with { SeasonId = "s17" }, In(18, 1, "Season 18") with { SeasonId = "s18" } };
+            var renamed = EpisodePages.NamedBySeason(stale, [new MediaItem { Id = "S17", Type = "Season", Name = "Nademonogatari" }, new MediaItem { Id = "s18", Type = "Episode", Name = "Not a season" }]);
+            Assert(renamed.Select(x => x.SeasonName).SequenceEqual(["Nademonogatari", "Season 18"]), "Season names from the season items: " + string.Join(" | ", renamed.Select(x => x.SeasonName)));
             var long1 = Enumerable.Range(1, 120).Select(i => In(1, i, "One Piece")).ToList();
             Assert(EpisodePages.From(long1).Select(x => x.Label).SequenceEqual(["One Piece · 1–100", "One Piece · 101–120"]), "A long named season in slices");
             return Task.CompletedTask;

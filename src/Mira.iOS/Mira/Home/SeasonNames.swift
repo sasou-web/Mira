@@ -32,6 +32,21 @@ enum SeasonNames {
         return labels
     }
 
+    /// `episodes` with the name of their season item (by seasonId, a « Season » with a name), else as they are (Core's
+    /// EpisodePages.NamedBySeason): a virtual episode keeps « Season 17 » when its season was named afterwards.
+    static func bySeason(_ episodes: [Item], seasons: [Item]) -> [Item] {
+        var names: [String: String] = [:]
+        for season in seasons where season.type == "Season" {
+            if let name = season.name, !name.trimmingCharacters(in: .whitespaces).isEmpty { names[season.id.lowercased()] = name }
+        }
+        return episodes.map { episode in
+            guard let id = episode.seasonId?.lowercased(), let name = names[id] else { return episode }
+            var named = episode
+            named.seasonName = name
+            return named
+        }
+    }
+
     /// Its own name, or nil for Mira's « Saison N ».
     static func own(_ season: Int, _ name: String?, series: String? = nil, french: Bool) -> String? {
         kind(season, name, series: series, french: french).label

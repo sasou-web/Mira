@@ -44,6 +44,13 @@ struct SeasonNamesTests {
             }
         }
         #expect(SeasonNames.labels([(1, "Bakemonogatari"), (2, nil)], series: nil, french: false) == [1: "Season 1", 2: "Season 2"])
+        var stale = Item(id: "e17")
+        stale.seasonId = "S17"
+        stale.seasonName = "Season 17"
+        var season = Item(id: "s17")
+        season.type = "Season"
+        season.name = "Nademonogatari"
+        #expect(SeasonNames.bySeason([stale], seasons: [season]).first?.seasonName == "Nademonogatari")
         #expect(EpisodeShelf.seasonLabel(15, virtuals: [], today: EpisodeCalendar.Day(number: 0), french: false, name: "Orokamonogatari") == "Orokamonogatari · coming")
     }
 }
