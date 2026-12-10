@@ -1366,10 +1366,10 @@ public static class SelfCheck
                 else Check(engine.NightSoundOn && chain.IndexOf(NightSound.Label, StringComparison.Ordinal) is >= 0 and var night && night < chain.IndexOf(VolumeBoost.Label, StringComparison.Ordinal) && window.Settings.NightSound, $"son de nuit avant l’amplification ({renderer})", chain);
                 player.ChooseNightSound(false);
                 Check(!engine.NightSoundOn && !(engine.Get("af") ?? "").Contains(NightSound.Label, StringComparison.Ordinal) && !window.Settings.NightSound, $"son de nuit coupé ({renderer})", engine.Get("af") ?? "");
-                // « Décalage de l’audio », as on Windows: 0.1 s at a time, to mpv, kept for the next title until Mira quits.
-                player.ShiftAudio(0.1); player.ShiftAudio(0.1);
+                // Réglages → « Sound delay », as on Windows: on the video playing at once, kept for the next title.
+                player.SetAudioDelay(.2);
                 var delayed = engine.Number("audio-delay");
-                player.ShiftAudio(0);
+                player.SetAudioDelay(0);
                 Check(Math.Abs(delayed - .2) < .001 && Math.Abs(engine.Number("audio-delay")) < .001 && window.AudioDelay == 0, $"décalage de l’audio ({renderer})", $"{delayed:0.0} s, puis {engine.Number("audio-delay"):0.0} s");
                 // A click on the picture, as macOS hands it in: to what Avalonia hits there, pausing after the double-click
                 // wait; a second one plays on. mpv's OpenGL view is no target of its own (0.9.7: the click went to the page under it).

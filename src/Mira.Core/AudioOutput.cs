@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -48,6 +49,16 @@ public static class AudioOutput
         PassthroughChoices[0],
         (Optical, L("Dolby Digital et DTS", "Dolby Digital and DTS"), L("Envoyés tels quels à l’ampli, par câble optique ou HDMI ; TrueHD et DTS-HD restent décodés par Mira", "Sent as they are to the amplifier, over optical or HDMI; TrueHD and DTS-HD are still decoded by Mira")),
     ];
+    /// <summary>
+    /// Réglages → « Sound delay » (mpv's audio-delay, out of the player's menu since panel A, 2026-12-10): below zero the
+    /// sound plays earlier, for Bluetooth headphones whose sound comes after the picture. Tenths of a second, ±0.5 s.
+    /// </summary>
+    public static IReadOnlyList<(string Key, string Label)> DelayChoices { get; } = [.. Enumerable.Range(-5, 11).Select(x => (Delay(x / 10.0).ToString(CultureInfo.InvariantCulture), x == 0 ? L("Aucun", "None") : PlayerText.Delay(x / 10.0)))];
+    /// <summary>The delay as the settings keep it: a tenth of a second within ±0.5 s, else none.</summary>
+    public static double Delay(double seconds) => double.IsFinite(seconds) ? Math.Clamp(Math.Round(seconds, 1), -.5, .5) : 0;
+    public static string DelayName => L("Décalage du son", "Sound delay");
+    public static string DelayDetails => L("Si le son arrive après l’image (casque Bluetooth), choisis une valeur sous zéro : il part plus tôt. Gardé d’un film à l’autre.",
+        "If the sound comes after the picture (Bluetooth headphones), pick a value below zero: it plays earlier. Kept from film to film.");
     public static string KnownChannels(string? choice) => ChannelChoices.Any(x => x.Key == choice) ? choice! : AutoChannels;
     public static string KnownPassthrough(string? choice) => PassthroughChoices.Any(x => x.Key == choice) ? choice! : Off;
     /// <summary>mpv's <c>audio-spdif</c>: an optical (S/PDIF) cable carries only Dolby Digital and the DTS core.</summary>

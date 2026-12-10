@@ -217,14 +217,22 @@ enum TrackNames {
         }
     }
 
-    /// « English », « Commentary (English · AAC · Stereo) »: the label and its details.
+    /// « English », « English (Commentary · AAC · Stereo) »: the label and its details, the language first as on Windows and
+    /// the Mac (`PlayerText.Track`, panel A of 2026-12-10). The title goes to the details unless it only says the language
+    /// or the format again (« FLAC 2.0 »); a track of no known language is named by its title, else « Track n ».
     static func text(_ stream: MediaStream, number: Int, locale: Locale = .current) -> (label: String, details: String) {
         let name = language(stream.language, locale: locale)
         let title = (stream.title ?? "").trimmingCharacters(in: .whitespaces)
-        let label = !title.isEmpty ? title : name ?? String(localized: "Track \(number)")
+        let format = stream.codec.flatMap { codecs[$0.lowercased()] }
+        let label = name ?? (!title.isEmpty ? title : String(localized: "Track \(number)"))
         var details: [String] = []
-        if !title.isEmpty, let name, !title.localizedCaseInsensitiveContains(name) { details.append(name) }
-        if let codec = stream.codec.flatMap({ codecs[$0.lowercased()] }) { details.append(codec) }
+        if let name, !title.isEmpty {
+            let english = language(stream.language, locale: Locale(identifier: "en"))
+            let repeats = title.localizedCaseInsensitiveContains(name) || english.map { title.localizedCaseInsensitiveContains($0) } == true
+                || format.map { title.localizedCaseInsensitiveContains($0) } == true
+            if !repeats { details.append(title.prefix(1).uppercased() + title.dropFirst()) }
+        }
+        if let format { details.append(format) }
         if stream.type == "Audio", let count = stream.channels, count > 0 { details.append(channels(count)) }
         if stream.isForced == true { details.append(String(localized: "forced")) }
         if stream.isExternal == true { details.append(String(localized: "external file")) }

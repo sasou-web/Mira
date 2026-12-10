@@ -20,8 +20,8 @@ public partial class MainWindow
     private (double Width, double Height) _pictureSize;
     /// <summary>When the picture was last looked at (<see cref="PictureWatch.Look"/>), and whether it was not steady since.</summary>
     private long _pictureLookAt; private bool _pictureUnsteady;
-    /// <summary>« Décalage de l’audio » of the player's ⋮ (Bluetooth headphones): kept for the next playbacks until Mira closes.</summary>
-    private double _audioDelay;
+    /// <summary>Réglages → « Sound delay » (Bluetooth headphones): saved, given to each new engine (<see cref="PrepareEngine"/>).</summary>
+    private double AudioDelaySeconds => AudioOutput.Delay(_settings.AudioDelay);
     private static int PictureRank(string level) => PictureQuality.Choices.ToList().FindIndex(x => x.Key == PictureQuality.Known(level));
     /// <summary>The level a playback starting now gets: the one chosen, or the lighter one this PC was put on.</summary>
     private string PictureLevel()
@@ -65,11 +65,10 @@ public partial class MainWindow
             $"Picture set to “{PictureQuality.Label(lower)}”: this PC was dropping frames. Until Mira closes (Settings → Playback → Picture)."));
     }
     private string PictureInfo => PictureQuality.Label(_picture) + (_pictureCap == _picture && _picture != PictureQuality.Known(_settings.Picture) ? L(" (allégée)", " (lightened)") : "");
-    private void AudioDelay_Click(object sender, RoutedEventArgs e)
+    /// <summary>The sound's delay set in Réglages: kept, and on the video playing at once.</summary>
+    private void SetAudioDelay(double seconds)
     {
-        var delta = double.Parse(((Button)sender).Tag.ToString()!, CultureInfo.InvariantCulture);
-        _audioDelay = delta == 0 ? 0 : Math.Round((_mpv?.Number("audio-delay") ?? _audioDelay) + delta, 1);
-        _mpv?.Set("audio-delay", _audioDelay.ToString(CultureInfo.InvariantCulture)); AudioDelayReset.Content = DelayLabel(_audioDelay);
-        ShowPlayerControls();
+        _settings.AudioDelay = AudioOutput.Delay(seconds);
+        _mpv?.Set("audio-delay", AudioDelaySeconds.ToString(CultureInfo.InvariantCulture));
     }
 }

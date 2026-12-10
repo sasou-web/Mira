@@ -158,12 +158,11 @@ public static class JellyfinSubtitles
             _ => L("Jellyfin n’a pas pu enregistrer ces sous-titres : il n’a pas le droit d’écrire dans le dossier de ce titre.", "Jellyfin couldn’t save these subtitles: it isn’t allowed to write in this title’s folder."),
         };
     }
-    /// <summary>« Garder sur Jellyfin », the switch under « Charger un fichier… » (<see cref="PlayerSettings.KeepLoadedSubtitles"/>).</summary>
-    public static string KeepName => L("Garder sur Jellyfin", "Keep on Jellyfin");
-    /// <summary>The switch's line: what a file loaded becomes, on or off.</summary>
-    public static string KeepDetails(bool on) => on
-        ? L("Un fichier chargé part aussi sur Jellyfin : tes autres appareils le proposent.", "A file you load goes to Jellyfin too: your other devices offer it.")
-        : L("Un fichier chargé ne vaut que pour cette lecture.", "A file you load is only for this playback.");
+    /// <summary>Réglages → Audio and subtitles (<see cref="PlayerSettings.KeepLoadedSubtitles"/>).</summary>
+    public static string KeepName => L("Garder sur Jellyfin les sous-titres chargés", "Keep loaded subtitles on Jellyfin");
+    /// <summary>The setting's line: what a file loaded in the player becomes.</summary>
+    public static string KeepDetails => L("Un fichier chargé dans le lecteur part aussi sur Jellyfin, si ton compte a le droit d’ajouter des sous-titres : tes autres appareils le proposent. Sinon, il ne vaut que pour cette lecture.",
+        "A file you load in the player goes to Jellyfin too, if your account may add subtitles: your other devices offer it. Otherwise it’s only for that playback.");
     public static string SendingText => L("Envoi des sous-titres à Jellyfin…", "Sending the subtitles to Jellyfin…");
     public static string ReadingText => L("Jellyfin lit le nouveau fichier…", "Jellyfin is reading the new file…");
     public static string NotListedText => L(" Jellyfin ne les montre pas encore : ils seront proposés à la prochaine lecture.", " Jellyfin doesn’t list them yet: they’ll be offered the next time you play this.");

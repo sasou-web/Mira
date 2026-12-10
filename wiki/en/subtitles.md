@@ -17,12 +17,12 @@ The same page sets the size and style of subtitles (dark background, white or ye
 
 ## In the player
 
-The **audio and subtitles** menu shows both lists side by side, the current track ticked, with its language, codec and channels.
+The **audio and subtitles** menu shows both lists side by side, the current track ticked: its language first, then its name, codec and channels. Below a line: **Night sound** under the audio, the subtitles' **Delay** and **Sync automatically** under the subtitles. **Size and color**, beside the Subtitles title, sets their size and color with a preview, kept for the next videos.
 
-- **Load a file…** plays a subtitle file of your own (`.srt`, `.ass`, `.vtt`). With **Keep on Jellyfin** on, just under it (the default), Mira sends it to Jellyfin as soon as you load it, so your other devices have it too; the player says when Jellyfin has it. Turn it off to keep a file for this playback only.
+- **Load a file…** plays a subtitle file of your own (`.srt`, `.ass`, `.vtt`). With **Keep loaded subtitles on Jellyfin** on (Settings → Audio and subtitles, the default), Mira sends it to Jellyfin as soon as you load it, so your other devices have it too; the player says when Jellyfin has it. Turn it off to keep a file for the playback only.
 - **A whole season at once**: on a series' page, the subtitles button beside “x of y watched” takes a `.zip` or several files. Mira puts each file on its episode from its name (`S02E05`, `E05`, `- 05`, or a number counted from the start of the series) and shows it before sending; pick the episode of a file it couldn't place, then **Keep on Jellyfin**.
-- **Search for subtitles…** appears when Jellyfin has a subtitle plugin, like Open Subtitles or Mira's own automatic subtitles. Mira says first what will be sent to the service.
-- **Subtitle delay** (⋮ menu) shifts them if they come too early or too late, until the player closes. On iPhone, it is in the subtitles menu, in steps of 0.5 s.
+- **Search…**, beside it, appears when Jellyfin has a subtitle plugin, like Open Subtitles or Mira's own automatic subtitles. Mira says first what will be sent to the service.
+- **Delay**, under the subtitles, shifts them by 0.5 s if they come too early or too late, for this video only. On iPhone, it is in the subtitles menu too.
 
 ## Automatic subtitles
 

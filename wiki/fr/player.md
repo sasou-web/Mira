@@ -9,7 +9,7 @@ Sous Windows et Mac, Mira lit avec **mpv**, dans sa propre fenêtre : presque to
 
 ## Les commandes
 
-La barre montre le titre et l’épisode à gauche, le chapitre et le temps à droite. Dessous : lecture/pause, épisode suivant et volume à gauche ; **⋮** (qualité, minuterie, **Inviter**, décalage des sous-titres, informations), audio et sous-titres, mini-lecteur, image dans l’image et plein écran à droite. Les commandes se cachent après quelques secondes sans bouger la souris.
+La barre montre le titre et l’épisode à gauche, le chapitre et le temps à droite. Dessous : lecture/pause, épisode suivant et volume à gauche ; **⋮** (qualité, minuterie, **Inviter**, informations), audio et sous-titres, mini-lecteur, image dans l’image et plein écran à droite. Les commandes se cachent après quelques secondes sans bouger la souris.
 
 - La barre de lecture est découpée en chapitres ; le survol montre le temps, le chapitre et, quand Jellyfin les a préparés, un aperçu de l’image.
 - La barre est plus fine sur les passages que Mira peut sauter (intro, récap, générique de fin) ; pointer l’un d’eux dit lequel et où il finit (« Intro · jusqu’à 2:35 »).
@@ -75,8 +75,8 @@ Dans le menu **⋮** du lecteur : pause dans 15, 30, 60, 90 ou 120 minutes, ou �
 - **Image** (Réglages → Lecture, Windows et Mac) : **Standard** (le rendu de mpv, le plus léger), **Cinéma** (par défaut : mouvement fluide sur tout écran, pas de bandes dans les dégradés) et **Maximale** (avec la mise à l’échelle la plus fine). Si l’ordinateur perd des images, Mira descend d’un niveau tout seul et te le dit. Si, sur Windows, l’image court devant le son (tout va plus vite, les voix sont décalées), Mira repasse en Standard pour de bon et te le dit.
 - **Sortie audio** (Windows et Mac, Réglages → Audio & sous-titres) : le périphérique, le nombre de canaux, et **Son envoyé à l’ampli tel quel** pour un ampli ou une barre de son qui décode le Dolby et le DTS. Sous Windows, en HDMI, aussi le Dolby TrueHD, l’Atmos et le DTS-HD ; sur Mac, seulement le Dolby Digital et le DTS (macOS n’envoie rien de plus gros tel quel), le reste décodé par Mira. **Tester la sortie audio** joue un son sur chaque haut-parleur. Dans le lecteur, **Audio** change de sortie, et **⋮ → Informations** dit où part le son et s’il arrive à l’ampli sans décodage.
 - **HDR** (Windows et Mac) : **⋮ → Informations**, ligne **Couleurs**, dit la plage du film (SDR, HDR10, HDR10+, HLG, Dolby Vision) et ce qui arrive à l’écran. Sous Windows, le HDR part tel quel à l’écran quand le HDR de Windows est allumé, sinon il est converti en SDR ; sur Mac, il est toujours converti en SDR ([pourquoi](mac.md#films-en-hdr)).
-- **Son de nuit** (Windows et Mac, dans le menu **Audio et sous-titres** du lecteur, sous les pistes audio) : les passages forts baissent et les voix remontent, pour regarder le soir à volume bas. Effet immédiat, gardé pour les vidéos suivantes. Sans effet quand le son part à l’ampli tel quel, et pas sur iPhone.
-- **Décalage de l’audio** (menu ⋮) : si les lèvres et les voix ne collent pas, par pas de 0,1 s, jusqu’à la fermeture du lecteur.
+- **Son de nuit** (Windows et Mac, dans le menu **Audio et sous-titres** du lecteur, sous le trait, en bas à gauche) : les passages forts baissent et les voix remontent, pour regarder le soir à volume bas. Effet immédiat, gardé pour les vidéos suivantes. Sans effet quand le son part à l’ampli tel quel, et pas sur iPhone.
+- **Décalage du son** (Windows et Mac, Réglages → Audio et sous-titres) : si le son arrive après l’image (casque Bluetooth), une valeur sous zéro le fait partir plus tôt, jusqu’à 0,5 s ; entendu tout de suite et gardé pour les vidéos suivantes.
 
 ## Loin de la maison : la qualité
 

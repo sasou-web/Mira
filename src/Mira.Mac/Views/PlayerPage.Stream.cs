@@ -293,8 +293,7 @@ public sealed partial class PlayerPage
             var index = ConvertedTracks.Index(track);
             audio.Children.Add(Entry(track.Label, track.Details, index == stream.Audio, () => _ = ChooseConvertedAsync(audio: index)));
         }
-        AddNightSound(audio); audio.Children.Add(AudioDelayLine()); AddAudioDevices(audio);
-        var subtitles = TrackColumn(L("Sous-titres", "Subtitles"));
+        var subtitles = SubtitleColumn();
         subtitles.Children.Add(Entry(L("Désactivés", "Off"), null, shown is null && !converted.ShowsOther(sid), () => _ = ChooseConvertedAsync(text: -1)));
         foreach (var track in converted.Subtitles)
         {
@@ -306,8 +305,7 @@ public sealed partial class PlayerPage
         }
         foreach (var track in (_mpv?.Tracks() ?? []).Where(t => t.Type == "sub" && !converted.Fetched(t.Id)))
             subtitles.Children.Add(Entry(track.Label, track.Details, track.Id == sid, () => ChooseTrack("sid", track.Id)));
-        AddSubtitleActions(subtitles);
-        return Ui.Row(8, audio, subtitles);
+        return TwoFloors(audio, subtitles);
     }
     /// <summary>A track of a conversion chosen: text subtitles at once; another audio track or pictures, another conversion from where it is.</summary>
     private async Task ChooseConvertedAsync(int? audio = null, int? text = null, int? burn = null)

@@ -637,12 +637,12 @@ public partial class MainWindow
         return false;
     }
     /// <summary>
-    /// What an engine gets before each title: the audio delay kept since Mira started, the sound cut, an output gone said.
+    /// What an engine gets before each title: the sound delay of Réglages, the sound cut, an output gone said.
     /// A kept engine gets them set again; a new one starts without them.
     /// </summary>
     private void PrepareEngine(MpvEngine mpv, bool kept)
     {
-        if (_audioDelay != 0 || kept) mpv.Set("audio-delay", _audioDelay.ToString(CultureInfo.InvariantCulture));
+        if (AudioDelaySeconds != 0 || kept) mpv.Set("audio-delay", AudioDelaySeconds.ToString(CultureInfo.InvariantCulture));
         if (_muted || kept) mpv.Set("mute", _muted ? "yes" : "no");
         KnowBarEngine(mpv);
         SayAudioMissing();

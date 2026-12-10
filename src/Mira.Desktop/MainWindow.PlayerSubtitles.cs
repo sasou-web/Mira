@@ -29,7 +29,7 @@ public partial class MainWindow
         _subtitleProviders = (client, providers);
         return providers;
     }
-    /// <summary>« Chercher des sous-titres… » under « Charger un fichier… », once Jellyfin says it has an extension to ask.</summary>
+    /// <summary>« Chercher… » beside « Charger un fichier… », once Jellyfin says it has an extension to ask.</summary>
     private async Task ShowSubtitleSearchAsync()
     {
         SubtitleSearchButton.Visibility = Visibility.Collapsed;
@@ -176,24 +176,6 @@ public partial class MainWindow
         if (seconds <= 0) return;
         if (failed) SetError(text); else SetNotice(text);
     }
-    /// <summary>« Garder sur Jellyfin » under « Charger un fichier… »: shown to an account allowed to add subtitles.</summary>
-    private async Task ShowKeepSubtitleAsync()
-    {
-        KeepSubtitleCheck.IsChecked = _settings.KeepLoadedSubtitles;
-        KeepSubtitleDetails.Text = JellyfinSubtitles.KeepDetails(_settings.KeepLoadedSubtitles);
-        AutomationProperties.SetName(KeepSubtitleCheck, JellyfinSubtitles.KeepName + " · " + KeepSubtitleDetails.Text);
-        if (_demo || _client is not { } client) { KeepSubtitleCheck.Visibility = Visibility.Collapsed; return; }
-        if (_subtitleRight is not { } known || known.Client != client) _subtitleRight = (client, client.CanManageSubtitlesAsync(_connectionLifetime.Token));
-        bool? allowed;
-        try { allowed = await _subtitleRight.Value.Allowed; }
-        catch (Exception e) when (IsExpected(e)) { _subtitleRight = null; allowed = null; }
-        KeepSubtitleCheck.Visibility = allowed == false || client != _client ? Visibility.Collapsed : Visibility.Visible;
-    }
+    /// <summary>Whether this account may add subtitles to Jellyfin, asked once per server (the season's subtitles).</summary>
     private (JellyfinClient Client, Task<bool?> Allowed)? _subtitleRight;
-    private void KeepSubtitle_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.KeepLoadedSubtitles = KeepSubtitleCheck.IsChecked == true;
-        if (!TrySaveSettings()) SetNotice(SettingsNotSaved);
-        _ = ShowKeepSubtitleAsync(); ShowPlayerControls();
-    }
 }

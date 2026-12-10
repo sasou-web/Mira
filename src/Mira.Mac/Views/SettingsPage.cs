@@ -60,7 +60,11 @@ public sealed partial class SettingsPage : Page
                 v => { if (TrackLanguages.FirstOf(settings.AudioLanguage) is { } first) settings.AudioLanguage = TrackLanguages.Audio(first, v); }),
             Choice(L("Langue des sous-titres", "Subtitle language"), TrackChoices, Shown(settings.SubtitleLanguage), v => settings.SubtitleLanguage = Order(v, TrackLanguages.Subtitles),
                 L("Puis l’anglais. Choisies parmi les pistes du fichier ; tu peux en changer pendant la lecture.", "Then English. Picked from the file’s tracks; you can change them during playback."), out _subtitleLanguage),
-            SubtitleStyleCard(settings)));
+            SubtitleStyleCard(settings),
+            // Out of the player's menu since panel A (2026-12-10), as on Windows.
+            Toggle(JellyfinSubtitles.KeepName, JellyfinSubtitles.KeepDetails, settings.KeepLoadedSubtitles, v => settings.KeepLoadedSubtitles = v),
+            Choice(AudioOutput.DelayName, [.. AudioOutput.DelayChoices.Select(x => (x.Label, x.Key))], AudioOutput.Delay(settings.AudioDelay).ToString(CultureInfo.InvariantCulture),
+                v => { if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var delay)) { settings.AudioDelay = AudioOutput.Delay(delay); Shell.Player?.SetAudioDelay(settings.AudioDelay); } }, AudioOutput.DelayDetails)));
         // « Sortie audio », as on Windows: the device, its channels, the amplifier, and « Tester ».
         Tab("audio").Children.Add(Advanced(L("Sortie audio et ampli", "Audio output and amplifier"), AudioRows(settings)));
 
