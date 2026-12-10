@@ -432,6 +432,7 @@ public partial class MainWindow
         if (SettingsOverlay.Visibility == Visibility.Visible) AutoSaveSettings();
         // The library alone on screen as the page changes: the old page stays as a still while the new one is drawn (MainWindow.Crossing.cs).
         var crossing = CanCrossLibrary;
+        if (crossing && !FrameProbe.Measuring) FrameProbe.Begin("rail page", 1500);
         ClosePreview(); ++_detailVersion; _returnToDetail = null; ++_shelfVersion; _returnToShelf = false;
         var closing = Task.WhenAll(Motion.HideAsync(ShelfOverlay), Motion.HideAsync(DetailOverlay), Motion.HideAsync(SettingsOverlay), Motion.HideAsync(TorLinkOverlay), Motion.HideAsync(GuideOverlay), Motion.HideAsync(DiscoverOverlay));
         ShelfOverlay.IsHitTestVisible = DetailOverlay.IsHitTestVisible = SettingsOverlay.IsHitTestVisible = TorLinkOverlay.IsHitTestVisible = GuideOverlay.IsHitTestVisible = DiscoverOverlay.IsHitTestVisible = false;
