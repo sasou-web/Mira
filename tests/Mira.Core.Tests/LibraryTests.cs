@@ -814,9 +814,16 @@ internal static class LibraryTests
             Assert(EpisodePages.From(Enumerable.Range(1, 100).Select(i => Episode(1, i)).ToList()).Single().Label == "Saison 1", "100 episodes stay one page");
             // Each season by its own name, as on the iPhone (« Le fondu », Dell 2026-11-19: Monogatari's pills said « Season 1 » to « Season 14 »).
             MediaItem In(int season, int number, string? named) => Episode(season, number) with { SeasonName = named };
-            var monogatari = new[] { In(0, 1, "Specials"), In(1, 1, "Bakemonogatari"), In(2, 1, " Nisemonogatari "), In(3, 1, "Season 3"), In(4, 1, "Saison 04"), In(5, 1, null), In(6, 1, "Season 2"), In(7, 1, "Staffel 7") };
+            var monogatari = new[] { In(0, 1, "Specials"), In(1, 1, "Bakemonogatari"), In(2, 1, " Nisemonogatari "), In(3, 1, "Nekomonogatari (Black)") };
             var named = EpisodePages.From(monogatari).Select(x => x.Label).ToList();
-            Assert(named.SequenceEqual(["Épisodes spéciaux", "Bakemonogatari", "Nisemonogatari", "Saison 3", "Saison 4", "Saison 5", "Season 2", "Saison 7"]), "Names, else Mira's own label: " + string.Join(" | ", named));
+            Assert(named.SequenceEqual(["Épisodes spéciaux", "Bakemonogatari", "Nisemonogatari", "Nekomonogatari (Black)"]), "Every season named: its name: " + string.Join(" | ", named));
+            // Some named, others not (Haikyu!! on the Dell, 2026-12-10): numbers everywhere, never numbers and titles mixed.
+            var mixed = new[] { In(0, 1, "Specials"), In(1, 1, "Bakemonogatari"), In(2, 1, " Nisemonogatari "), In(3, 1, "Season 3"), In(4, 1, "Saison 04"), In(5, 1, null), In(6, 1, "Season 2"), In(7, 1, "Staffel 7") };
+            named = EpisodePages.From(mixed).Select(x => x.Label).ToList();
+            Assert(named.SequenceEqual(["Épisodes spéciaux", "Saison 1", "Saison 2", "Saison 3", "Saison 4", "Saison 5", "Saison 6", "Saison 7"]), "Some named, others not: Mira's labels: " + string.Join(" | ", named));
+            // Every season held named, beside a season shown by its number (TheTVDB's « Season 1 · not in library »): numbers too.
+            named = EpisodePages.From(monogatari, beside: [4]).Select(x => x.Label).ToList();
+            Assert(named.SequenceEqual(["Épisodes spéciaux", "Saison 1", "Saison 2", "Saison 3"]), "Beside an absent season: Mira's labels: " + string.Join(" | ", named));
             var long1 = Enumerable.Range(1, 120).Select(i => In(1, i, "One Piece")).ToList();
             Assert(EpisodePages.From(long1).Select(x => x.Label).SequenceEqual(["One Piece · 1–100", "One Piece · 101–120"]), "A long named season in slices");
             return Task.CompletedTask;
@@ -831,6 +838,18 @@ internal static class LibraryTests
                 var series = row.GetArrayLength() > 5 ? row[5].GetString() : null;
                 var (french, english) = (EpisodePages.Named(season, name, french: true, series), EpisodePages.Named(season, name, french: false, series));
                 Assert(french == row[3].GetString() && english == row[4].GetString(), $"{what}: « {french} », « {english} »");
+            }
+            foreach (var row in fixture.RootElement.GetProperty("series").EnumerateArray())
+            {
+                var (what, series) = (row[0].GetString(), row[1].GetString());
+                var seasons = row[2].EnumerateArray().Select(x => (x[0].GetInt32(), x[1].GetString())).ToList();
+                foreach (var (french, column) in new[] { (true, 3), (false, 4) })
+                {
+                    var labels = EpisodePages.Labels(seasons, series, french);
+                    var got = seasons.Select(x => labels[x.Item1]).ToList();
+                    var want = row[column].EnumerateArray().Select(x => x.GetString()).ToList();
+                    Assert(got.SequenceEqual(want), $"{what} ({(french ? "fr" : "en")}): {string.Join(" | ", got)}");
+                }
             }
             return Task.CompletedTask;
         });

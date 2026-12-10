@@ -83,8 +83,10 @@ public static class EpisodeShelf
     /// </summary>
     public static List<EpisodePage> Pages(IReadOnlyList<EpisodePage> pages, IReadOnlyList<MediaItem> episodes, IReadOnlyList<MediaItem> virtuals, DateOnly today, bool showMissing)
     {
-        var all = pages.ToList();
-        foreach (var season in AbsentSeasons(episodes, virtuals, today, showMissing))
+        var absent = AbsentSeasons(episodes, virtuals, today, showMissing);
+        // Absent seasons are pills by their number: the library's then too, never numbers and titles in one row (EpisodePages.Labels).
+        var all = absent.Count > 0 ? EpisodePages.From(episodes, absent) : pages.ToList();
+        foreach (var season in absent)
         {
             var aired = Dated(virtuals).Any(x => x.ParentIndexNumber == season && EpisodeCalendar.AirDay(x) < today);
             all.Add(new EpisodePage(season, 0, 0, aired ? L($"Saison {season} · absente", $"Season {season} · not in library") : L($"Saison {season} · à venir", $"Season {season} · coming"), Absent: true));

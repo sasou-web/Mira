@@ -34,13 +34,18 @@ public static class EpisodePages
         return null;
     }
 
-    /// <summary>The pages in season order; <paramref name="episodes"/> in Jellyfin's order (season, then number).</summary>
-    public static List<EpisodePage> From(IReadOnlyList<MediaItem> episodes)
+    /// <summary>
+    /// The pages in season order; <paramref name="episodes"/> in Jellyfin's order (season, then number); <paramref name="beside"/>:
+    /// the seasons the row also shows by their number (TheTVDB's « Season 1 · not in library », <see cref="EpisodeShelf.Pages"/>).
+    /// </summary>
+    public static List<EpisodePage> From(IReadOnlyList<MediaItem> episodes, IEnumerable<int>? beside = null)
     {
         var pages = new List<EpisodePage>();
-        foreach (var season in episodes.GroupBy(Season).OrderBy(x => x.Key))
+        var seasons = episodes.GroupBy(Season).OrderBy(x => x.Key).ToList();
+        var labels = Labels(seasons.Where(x => x.Key > 0).Select(x => (x.Key, x.Select(e => e.SeasonName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)))), episodes.FirstOrDefault()?.SeriesName, IsFrench, beside);
+        foreach (var season in seasons)
         {
-            var list = season.ToList(); var name = season.Key == 0 ? L("Épisodes spéciaux", "Specials") : Named(season.Key, list.Select(x => x.SeasonName), list[0].SeriesName) ?? L($"Saison {season.Key}", $"Season {season.Key}");
+            var list = season.ToList(); var name = season.Key == 0 ? L("Épisodes spéciaux", "Specials") : labels[season.Key];
             if (list.Count <= Size) { pages.Add(new(season.Key, 0, list.Count, name)); continue; }
             for (var skip = 0; skip < list.Count; skip += Size)
             {
@@ -69,24 +74,63 @@ public static class EpisodePages
     private static readonly System.Text.RegularExpressions.Regex Year = new(@"\s*\((?:19|20)\d\d\)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     private static readonly System.Text.RegularExpressions.Regex Bare = new(@"^\p{L}+(?:\s\p{L}+)?\s*0*(\d+)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
+    /// <summary>
+    /// The pill of each numbered season of a series, from the names Jellyfin gives them (<see cref="Named(int, string?, bool, string?)"/>),
+    /// decided for the whole series: a season's own name (« Bakemonogatari ») only when every season has one. A series
+    /// where some seasons have a name and others none (Haikyu!! on the Dell, 2026-12-10: TMDb names seasons 3 and 4,
+    /// « Karasuno High School vs Shiratorizawa Academy », « TO THE TOP », not 1 and 2) reads « Season 1 » to « Season 4 »:
+    /// a row of pills never mixes numbers and titles. Mira's own words (« Final Season », « Season 3 · part 2 ») stay,
+    /// they read as numbers do. <paramref name="beside"/>: seasons the row shows by their number too (TheTVDB's absent
+    /// ones). The iPhone's SeasonNames.labels, cases « series » of tests/fixtures/season-names.json.
+    /// </summary>
+    public static Dictionary<int, string> Labels(IEnumerable<(int Season, string? Name)> seasons, string? series, bool french, IEnumerable<int>? beside = null)
+    {
+        var own = seasons.GroupBy(x => x.Season).Select(x => (Season: x.Key, Own: Own(x.Key, x.Select(y => y.Name).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)), french, series))).ToList();
+        var mixed = own.Any(x => x.Own.Free) && (own.Any(x => x.Own.Label is null) || beside?.Any() == true);
+        return own.ToDictionary(x => x.Season, x => (mixed && x.Own.Free ? null : x.Own.Label) ?? (french ? $"Saison {x.Season}" : $"Season {x.Season}"));
+    }
+
     /// <summary><see cref="Named(int, IEnumerable{string?})"/> for one name, in French or English (for the shared cases).</summary>
-    public static string? Named(int season, string? name, bool french, string? series = null)
+    public static string? Named(int season, string? name, bool french, string? series = null) => Own(season, name, french, series).Label;
+
+    /// <summary>The season's name (<see cref="Named(int, string?, bool, string?)"/>); <c>Free</c>: Jellyfin's own words, not Mira's.</summary>
+    private static (string? Label, bool Free) Own(int season, string? name, bool french, string? series)
     {
         name = name?.Trim();
-        if (string.IsNullOrEmpty(name)) return null;
+        if (string.IsNullOrEmpty(name)) return (null, false);
         // A title and its year (« Les Carnets de l'apothicaire (2025) », « The Apothecary Diaries (2026) » on the Dell,
         // 2026-11-20: AniDB's entry for each season, in whatever language it gave) or the series' own name says nothing
         // of the season: Mira's « Saison N ».
-        if (Year.IsMatch(name) || series is not null && string.Equals(name, series.Trim(), StringComparison.OrdinalIgnoreCase)) return null;
+        if (Year.IsMatch(name) || series is not null && Same(name, series)) return (null, false);
+        // The series' name before or after the season's (« JoJo's Bizarre Adventure: Stardust Crusaders », « Steel Ball
+        // Run: JoJo’s Bizarre Adventure », « Bleach: Thousand-Year Blood War » on the Dell, 2026-12-10): the season's alone.
+        name = WithoutSeries(name, series);
         var number = season.ToString(System.Globalization.CultureInfo.InvariantCulture);
         // « Saison 3 Partie 1 » on Jellyfin's season 3 names where it came from (a folder, the provider), not what it holds:
         // the season is all of Jellyfin's season 3, both parts on the Dell (2026-11-20), so Mira's « Saison 3 ». Another
         // season's part (season 4 named « Season 3 Part 2 ») is that part, in Mira's words.
         if (Part.Match(name) is { Success: true } part)
-            return part.Groups[1].Value == number ? null : french ? $"Saison {part.Groups[1].Value} · partie {part.Groups[2].Value}" : $"Season {part.Groups[1].Value} · part {part.Groups[2].Value}";
-        if (Final.IsMatch(name)) return french ? "Saison finale" : "Final Season";
-        if (Ending.Match(name) is { Success: true } ending && ending.Groups[1].Value == number) return null;
-        return Bare.Match(name) is { Success: true } bare && bare.Groups[1].Value == number ? null : name;
+            return (part.Groups[1].Value == number ? null : french ? $"Saison {part.Groups[1].Value} · partie {part.Groups[2].Value}" : $"Season {part.Groups[1].Value} · part {part.Groups[2].Value}", false);
+        if (Final.IsMatch(name)) return (french ? "Saison finale" : "Final Season", false);
+        if (Ending.Match(name) is { Success: true } ending && ending.Groups[1].Value == number) return (null, false);
+        return Bare.Match(name) is { Success: true } bare && bare.Groups[1].Value == number ? (null, false) : (name, true);
+    }
+
+    /// <summary>The same words, whatever their case and apostrophes (’ or ').</summary>
+    private static bool Same(string a, string b) => string.Equals(a.Trim().Replace('’', '\''), b.Trim().Replace('’', '\''), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary><paramref name="name"/> without the series' name and its colon or dash before or after it; itself when it has neither.</summary>
+    private static string WithoutSeries(string name, string? series)
+    {
+        series = series?.Trim().Replace('’', '\'');
+        if (string.IsNullOrEmpty(series)) return name;
+        var flat = name.Replace('’', '\'');
+        var separator = new System.Text.RegularExpressions.Regex(@"^\s*[:\-–—]\s*");
+        if (flat.StartsWith(series, StringComparison.OrdinalIgnoreCase) && separator.Match(name[series.Length..]) is { Success: true } after && name.Length > series.Length + after.Length)
+            return name[(series.Length + after.Length)..].Trim();
+        if (flat.EndsWith(series, StringComparison.OrdinalIgnoreCase) && new System.Text.RegularExpressions.Regex(@"\s*[:\-–—]\s*$").Match(name[..^series.Length]) is { Success: true } before && before.Index > 0)
+            return name[..before.Index].Trim();
+        return name;
     }
 
     /// <summary>The episodes a page shows.</summary>
