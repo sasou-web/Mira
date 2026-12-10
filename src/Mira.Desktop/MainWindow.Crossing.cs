@@ -46,6 +46,13 @@ public partial class MainWindow
     internal static (double Copy, double Picture) LastStillSteps;
     /// <summary>How the last still's pixels were read: « screen » (Mira in front and whole on its screens) or « window » (PrintWindow).</summary>
     internal static string StillHow = "";
+    /// <summary>
+    /// The old page kept as a still while the new one is drawn: off unless MIRA_CROSSING_STILL=1 (2026-12-10). Measured on
+    /// the Dell (1920×1200 at 150 %), the still cost 25 to 40 ms on the UI thread whether read from the window or the
+    /// screen, the first changed frame came 120 to 190 ms later than before, and both pages showed for 1 to 3 frames.
+    /// Without it the new page shows at once, opaque, its rows rising: never black either.
+    /// </summary>
+    private static readonly bool KeepStill = Environment.GetEnvironmentVariable("MIRA_CROSSING_STILL") == "1";
 
     private void InitializeCrossing()
     {
@@ -74,6 +81,7 @@ public partial class MainWindow
     private void HoldLibraryPage()
     {
         StopCrossing();
+        if (!KeepStill) { _crossingFrom = null; LastStill = default; return; }
         _crossingFrom = KeptParts();
         var started = Stopwatch.GetTimestamp();
         BitmapSource? still = null; Rect place = default;
