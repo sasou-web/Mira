@@ -152,23 +152,33 @@ public static class FilmFront
         return opaque == 0 ? 0 : (double)dark / opaque;
     }
     /// <summary>
-    /// A pixel darker than this (about 1.6:1 over black) nearly vanishes into the veils: Swing Girls' black, Les Bronzés'
-    /// bordeaux (0.009 to 0.020, measured on the Dell on 2026-12-10); Taxi Driver's red (0.110) and Dr. Strangelove's navy
-    /// (0.036 to 0.044) stay readable.
+    /// A pixel darker than this (under 2:1 over black) nearly vanishes into the veils: Swing Girls' black, Les Bronzés'
+    /// bordeaux (0.009 to 0.020), Dr. Strangelove's navy (0.036 to 0.044), measured on the Dell on 2026-12-10; Taxi Driver's
+    /// red (0.110) and Ichi's (0.21) stay as drawn.
     /// </summary>
-    public const double DarkPixel = .03;
+    public const double DarkPixel = .05;
     /// <summary>
-    /// A film's logo with at least this share of nearly black pixels is shown in plain white, its shape kept (ogsas,
-    /// 2026-12-10; « SWING » of Swing Girls nearly vanished; a halo looked cheap). Measured on the Dell: Swing Girls 90 %,
-    /// Les Bronzés 49 % (its « font du Ski » all bordeaux); kept as drawn: Vivre sa vie 27 %, Jack 20 %, American Psycho 18 %,
-    /// Taxi Driver 0 %. A whole-logo median judged Taxi Driver's red dark and Les Bronzés' yellow light, both wrong.
+    /// A film's logo with at least this share of nearly black pixels has those pixels shown in white, the rest as drawn
+    /// (WhitenDark; ogsas, 2026-12-10: « SWING » of Swing Girls nearly vanished, a halo looked cheap, the whole logo in white
+    /// made « LES BRONZÉS » one white blot). Measured on the Dell: Swing Girls 90 %, Les Bronzés 49 % (its « font du Ski » all
+    /// bordeaux), Dr. Strangelove about 41 % (« DOCTEUR » in navy); kept as drawn, their dark parts edges and shadows of light
+    /// letters: Vivre sa vie 27 %, American Psycho 21 %, Jack 20 %, Taxi Driver and Ichi 0 %.
     /// </summary>
-    public const double DarkLogoShare = .4;
+    public const double DarkLogoShare = .35;
     public static bool DarkLogo(byte[] bgra, int width, int height, bool premultiplied) => DarkShare(bgra, width, height, premultiplied) >= DarkLogoShare;
-    /// <summary>A logo in plain white, its shape (alpha) kept: BGRA premultiplied (white = alpha) or straight (255).</summary>
-    public static void Whiten(byte[] bgra, bool premultiplied)
+    /// <summary>
+    /// A logo's nearly black pixels (DarkPixel) in white, their alpha kept, every other pixel as drawn: BGRA premultiplied
+    /// (white = alpha) or straight (255).
+    /// </summary>
+    public static void WhitenDark(byte[] bgra, bool premultiplied)
     {
-        for (var i = 0; i + 3 < bgra.Length; i += 4) bgra[i] = bgra[i + 1] = bgra[i + 2] = premultiplied ? bgra[i + 3] : (byte)255;
+        for (var i = 0; i + 3 < bgra.Length; i += 4)
+        {
+            var alpha = bgra[i + 3]; if (alpha == 0) continue;
+            var k = premultiplied ? 1d / alpha : 1d / 255;
+            if (Luminance(Math.Min(1, bgra[i + 2] * k), Math.Min(1, bgra[i + 1] * k), Math.Min(1, bgra[i] * k)) >= DarkPixel) continue;
+            bgra[i] = bgra[i + 1] = bgra[i + 2] = premultiplied ? alpha : (byte)255;
+        }
     }
     private static double Luminance(double r, double g, double b) => .2126 * Linear(r) + .7152 * Linear(g) + .0722 * Linear(b);
     private static double Linear(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4);
