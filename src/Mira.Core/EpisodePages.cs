@@ -99,6 +99,18 @@ public static class EpisodePages
         return Labels(all.GroupBy(Season).Select(x => (x.Key, x.Select(e => e.SeasonName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)))), all.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.SeriesName))?.SeriesName, IsFrench);
     }
 
+    /// <summary>
+    /// <paramref name="episodes"/> with the name of their season item (by <see cref="MediaItem.SeasonId"/>, a « Season »
+    /// with a name), else as they are: Jellyfin leaves a virtual episode's season name as it was made (« Season 17 »)
+    /// when the season was named afterwards (Monogatari, JoJo on the Dell, 2026-12-10).
+    /// </summary>
+    public static List<MediaItem> NamedBySeason(IEnumerable<MediaItem> episodes, IEnumerable<MediaItem> seasons)
+    {
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var season in seasons) if (season.Type == "Season" && !string.IsNullOrWhiteSpace(season.Id) && !string.IsNullOrWhiteSpace(season.Name)) names[season.Id] = season.Name;
+        return episodes.Select(x => x.SeasonId is { } id && names.TryGetValue(id, out var name) ? x with { SeasonName = name } : x).ToList();
+    }
+
     /// <summary>Mira's own « Saison N », « Season N ».</summary>
     public static string Numbered(int season, bool french) => french ? $"Saison {season}" : $"Season {season}";
 
