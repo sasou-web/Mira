@@ -25,6 +25,9 @@ public sealed class HomePage : Page
     /// <summary>Nothing at all to show: where videos go, and a way to look again once they are there.</summary>
     private readonly EmptyState _empty = new() { Margin = new Thickness(56, 120, 56, 60) };
     private readonly Grid _hero = new() { ClipToBounds = true };
+    private readonly StackPanel _page;
+    /// <summary>Its rows under the banner, which stays still as Accueil comes from the rail: the group's line, an empty Accueil's words, each row.</summary>
+    internal override IEnumerable<Control> CrossingRows() => [.. _page.Children.Where(x => x != _hero && x != _rows && x.IsVisible), .. _rows.Children.Where(x => x.IsVisible)];
     /// <summary>Nothing to show yet (a first start, an emptied cache) while Jellyfin answers: a turning arc on the banner, as Windows' library loading.</summary>
     private readonly Playback.LoadingArc _loading = new() { IsVisible = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(MainWindow.RailWidth, 0, 0, 0), IsHitTestVisible = false };
     private readonly Image _heroImage = new() { Stretch = Stretch.UniformToFill, VerticalAlignment = VerticalAlignment.Top };
@@ -86,6 +89,7 @@ public sealed class HomePage : Page
         page.Children.Add(_hero); page.Children.Add(_groupLine); page.Children.Add(_empty); page.Children.Add(_rows);
         _scroll = new ScrollViewer { Content = page };
         Content = _scroll;
+        _page = page;
         SizeChanged += (_, e) => _hero.Height = Math.Clamp(e.NewSize.Height * 0.7, 440, 760);
         // The banner turns only while Accueil shows (kept hidden behind another page, it waits).
         Showing += _ => UpdateClock();

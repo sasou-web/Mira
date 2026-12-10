@@ -39,6 +39,16 @@ public abstract class Page : UserControl
     internal Control? LeftFocus { get; set; }
     /// <summary>The rail entry lit when this page was first shown (<see cref="MainWindow.NavigateAsync"/>).</summary>
     internal string CameFrom { get; set; } = "";
+    /// <summary>
+    /// The rows under the page's top, top to bottom, that rise into place as it comes from the rail (« The frame stays »,
+    /// MainWindow.Crossing.cs); none: the page only fades in.
+    /// </summary>
+    internal virtual IEnumerable<Control> CrossingRows() => [];
+    /// <summary>
+    /// What the page shares with another of its kind where it stands the same (Films and Séries' tools, then the « All »
+    /// chip), each with how it looks: left unveiled while two such pages cross.
+    /// </summary>
+    internal virtual IEnumerable<(Control Part, string Look)> CrossingKept() => [];
     /// <summary>Fills the page; called once, when it first shows.</summary>
     public virtual Task LoadAsync() => Task.CompletedTask;
     /// <summary>Progress, watched or favourite marks changed (after a playback, a menu action): redraw what shows them.</summary>
@@ -856,10 +866,11 @@ public sealed partial class MainWindow : Window
     /// all again (20 to 70 ms of the interface's thread for Accueil or Films, measured by --smooth-check, at each change of
     /// page). The others leave it.
     /// </summary>
-    private void Host(Page? page)
+    /// <param name="keepLeft">The page shown stays shown under the new one while they cross (<see cref="Cross"/>), which puts it away.</param>
+    private void Host(Page? page, bool keepLeft = false)
     {
-        // A page turn under the fingers, stopped where it was: this page shows instead.
-        EndSlide(turn: false);
+        // A page turn under the fingers, stopped where it was: this page shows instead. So does a crossing under way.
+        EndSlide(turn: false); EndCrossing();
         var left = Current;
         if (page is not null && !_host.Children.Contains(page)) _host.Children.Add(page);
         Current = page;
@@ -868,13 +879,13 @@ public sealed partial class MainWindow : Window
             // Never the keyboard's focus in a page put away: what is typed would go to a field nobody sees. Where it was is
             // kept for Back (M9).
             if (left.IsKeyboardFocusWithin) { left.LeftFocus = FocusManager?.GetFocusedElement() as Control; FocusManager?.ClearFocus(); }
-            left.IsVisible = false;
+            if (!keepLeft) left.IsVisible = false;
         }
         if (page is not null) page.IsVisible = true;
         // Réglages and Aide's window covers the rail too, with the picture of the app behind it (MainWindow.Sheet.cs).
         _rail.ZIndex = page is SettingsPage ? -1 : 0;
         if (page is null) { _underSheet = null; SheetBackdrop = null; }
-        foreach (var gone in _host.Children.OfType<Page>().Where(x => x != page && x != _underSheet && x != _leaving && !_kept.ContainsValue(x) && !_history.Contains(x) && !_forward.Contains(x)).ToList())
+        foreach (var gone in _host.Children.OfType<Page>().Where(x => x != page && !(keepLeft && x == left) && x != _underSheet && x != _leaving && !_kept.ContainsValue(x) && !_history.Contains(x) && !_forward.Contains(x)).ToList())
             _host.Children.Remove(gone);
     }
     /// <summary>A page reached from the one shown (a title, a person…): Back returns to the one shown.</summary>
@@ -886,10 +897,13 @@ public sealed partial class MainWindow : Window
         if (!root && Current is { } current && current != page) _history.Add(current);
         _forward.Clear();
         if (page.Rail.Length == 0 && page.CameFrom.Length == 0) page.CameFrom = LitRail ?? "";
-        Host(page);
+        // A page of the rail over the page shown: « The frame stays », as on Windows (MainWindow.Crossing.cs).
+        var old = root && CanCross(page) ? Current : null;
+        Host(page, keepLeft: old is not null);
         Light(page.Lit);
+        if (old is not null) Cross(old, page);
         // As on Windows: faded in while rising into place, a title's page a little further and slower.
-        if (page is DetailPage) Motion.Reveal(page, Motion.Slow, 14); else Motion.Reveal(page);
+        else if (page is DetailPage) Motion.Reveal(page, Motion.Slow, 14); else Motion.Reveal(page);
         try { if (fresh) await page.LoadAsync(); else await page.RefreshAsync(); _unanswered = false; }
         // Jellyfin not answering: said once, what the page had kept on screen (Unreached).
         catch (Exception ex) when (Errors.Expected(ex)) { if (!Unreached(ex)) Say(ex); }

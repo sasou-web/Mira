@@ -430,6 +430,8 @@ public partial class MainWindow
     private async Task NavigateLibraryAsync(PageMemory.State? recalled = null)
     {
         if (SettingsOverlay.Visibility == Visibility.Visible) AutoSaveSettings();
+        // The library alone on screen as the page changes: the old page stays as a still while the new one is drawn (MainWindow.Crossing.cs).
+        var crossing = CanCrossLibrary;
         ClosePreview(); ++_detailVersion; _returnToDetail = null; ++_shelfVersion; _returnToShelf = false;
         var closing = Task.WhenAll(Motion.HideAsync(ShelfOverlay), Motion.HideAsync(DetailOverlay), Motion.HideAsync(SettingsOverlay), Motion.HideAsync(TorLinkOverlay), Motion.HideAsync(GuideOverlay), Motion.HideAsync(DiscoverOverlay));
         ShelfOverlay.IsHitTestVisible = DetailOverlay.IsHitTestVisible = SettingsOverlay.IsHitTestVisible = TorLinkOverlay.IsHitTestVisible = GuideOverlay.IsHitTestVisible = DiscoverOverlay.IsHitTestVisible = false;
@@ -449,9 +451,11 @@ public partial class MainWindow
         else if (recalled is not null) _catalog.Recall(recalled.Items, recalled.TotalCount, recalled.Fetched, recalled.Absorbed);
         else { _catalog.Items = []; _catalog.TotalCount = 0; }
         if (recalled is not null || cached is not null || _demo) _catalog.Loading = false;
+        crossing = crossing && CanCrossLibrary;
+        if (crossing) HoldLibraryPage(); else { StopCrossing(); LastStill = default; }
         RenderLibrary(recall: recalled?.Offset);
         if (recalled is not null) ScrollBack(recalled.Offset); else SmoothScroll.Jump(LibraryScroll);
-        RevealLibrary();
+        if (crossing) CrossLibrary(); else RevealLibrary();
         // Back to a page left: every title already loaded is asked again, without the spinner, and it stays where it was.
         UpdateHeroClock(); await RefreshAsync(quiet: recalled is not null);
         await closing; UpdateNavigation(); UpdateHeroClock();
