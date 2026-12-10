@@ -185,6 +185,23 @@ public sealed partial class DetailPage
     }
 
     /// <summary>The shade's strength measured for the picture shown and the column's place, once laid out.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Bitmap, System.Runtime.CompilerServices.StrongBox<bool>> DarkLogos = new();
+    /// <summary>A film's logo too dark for its black veils (FilmFront.DarkLogo), read on a copy at most 256 wide, once per logo.</summary>
+    private static bool DarkLogo(Bitmap logo) => DarkLogos.GetValue(logo, image =>
+    {
+        try
+        {
+            var scale = Math.Min(1, 256d / image.PixelSize.Width);
+            var width = Math.Max(1, (int)(image.PixelSize.Width * scale)); var height = Math.Max(1, (int)(image.PixelSize.Height * scale));
+            using var small = image.CreateScaledBitmap(new PixelSize(width, height), BitmapInterpolationMode.MediumQuality);
+            var stride = width * 4; var pixels = new byte[stride * height];
+            unsafe { fixed (byte* start = pixels) small.CopyPixels(new PixelRect(0, 0, width, height), (nint)start, pixels.Length, stride); }
+            if (small.Format is { } format && format == PixelFormat.Rgba8888)
+                for (var i = 0; i + 3 < pixels.Length; i += 4) (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
+            return new(FilmFront.DarkLogo(pixels, width, height, premultiplied: small.AlphaFormat != AlphaFormat.Unpremul));
+        }
+        catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException) { return new(false); }
+    }).Value;
     private void MeasureShade() => Avalonia.Threading.Dispatcher.UIThread.Post(ApplyShade, Avalonia.Threading.DispatcherPriority.Background);
     private Bitmap? _measured;
     private (byte[] Bgra, int Width, int Height)? _measuredPixels;

@@ -136,6 +136,28 @@ public static class FilmFront
         for (var step = 0; step < 14; step++) { var mid = (low + high) / 2; if (Readable(mid)) high = mid; else low = mid; }
         return Math.Ceiling(high * 100) / 100;
     }
+    /// <summary>
+    /// How light a logo is: the relative luminance of its lighter part (the 75th percentile of its opaque pixels, alpha at
+    /// least half), from BGRA straight or premultiplied; 1 without an opaque pixel.
+    /// </summary>
+    public static double LogoLight(byte[] bgra, int width, int height, bool premultiplied)
+    {
+        var lights = new List<double>(); var end = Math.Min(bgra.Length, width * height * 4);
+        for (var i = 0; i + 3 < end; i += 4)
+        {
+            var alpha = bgra[i + 3]; if (alpha < 128) continue;
+            var k = premultiplied ? 1d / alpha : 1d / 255;
+            lights.Add(Luminance(Math.Min(1, bgra[i + 2] * k), Math.Min(1, bgra[i + 1] * k), Math.Min(1, bgra[i] * k)));
+        }
+        if (lights.Count == 0) return 1;
+        lights.Sort(); return lights[(int)Math.Floor(.75 * (lights.Count - 1))];
+    }
+    /// <summary>
+    /// A film's logo darker than this, over its black veils (about 3:1, WCAG's floor for a large graphic), gets a discreet
+    /// light halo behind it (ogsas, 2026-12-10: « Halo clair discret derrière »; « SWING » of Swing Girls nearly vanished).
+    /// </summary>
+    public const double LogoFloor = .19;
+    public static bool DarkLogo(byte[] bgra, int width, int height, bool premultiplied) => LogoLight(bgra, width, height, premultiplied) < LogoFloor;
     private static double Luminance(double r, double g, double b) => .2126 * Linear(r) + .7152 * Linear(g) + .0722 * Linear(b);
     private static double Linear(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4);
 

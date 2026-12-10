@@ -216,6 +216,21 @@ public partial class MainWindow
         var picture = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, pixels, w * 4);
         picture.Freeze(); return picture;
     }
+    private static readonly ConditionalWeakTable<BitmapSource, StrongBox<bool>> DarkLogos = new();
+    /// <summary>A film's logo too dark for its black veils (FilmFront.DarkLogo), read on a copy at most 256 wide, once per logo.</summary>
+    private static bool DarkLogo(BitmapSource logo) => DarkLogos.GetValue(logo, image =>
+    {
+        try
+        {
+            var scale = Math.Min(1, 256d / image.PixelWidth);
+            BitmapSource small = scale < 1 ? new TransformedBitmap(image, new ScaleTransform(scale, scale)) : image;
+            var formatted = new FormatConvertedBitmap(small, PixelFormats.Bgra32, null, 0);
+            var bytes = new byte[formatted.PixelWidth * formatted.PixelHeight * 4]; formatted.CopyPixels(bytes, formatted.PixelWidth * 4, 0);
+            return new StrongBox<bool>(FilmFront.DarkLogo(bytes, formatted.PixelWidth, formatted.PixelHeight, premultiplied: false));
+        }
+        catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException or System.IO.IOException) { return new StrongBox<bool>(false); }
+    }).Value;
+
     private sealed record FilmPixels(byte[] Bgra, int Width, int Height);
     private static readonly ConditionalWeakTable<BitmapSource, FilmPixels> MeasuredPictures = new();
     private bool _filmShadeWaiting;

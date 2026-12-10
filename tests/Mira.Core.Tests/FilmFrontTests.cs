@@ -73,6 +73,33 @@ internal static class FilmFrontTests
             finally { Lang.Use(was); }
             return Task.CompletedTask;
         });
+        await test("Fiche d’un film : un logo trop sombre pour ses voiles noirs a un halo clair, les autres non", () =>
+        {
+            // A logo of 40 × 10: its letters (alpha 255) in one colour over a transparent box, straight or premultiplied.
+            static byte[] Logo(byte r, byte g, byte b, byte alpha, bool premultiplied, double letters = .4)
+            {
+                var pixels = new byte[40 * 10 * 4];
+                for (var i = 0; i < 400; i++)
+                {
+                    if (i % 10 >= letters * 10) continue;
+                    double k = premultiplied ? alpha / 255d : 1;
+                    pixels[i * 4] = (byte)Math.Round(b * k); pixels[i * 4 + 1] = (byte)Math.Round(g * k); pixels[i * 4 + 2] = (byte)Math.Round(r * k); pixels[i * 4 + 3] = alpha;
+                }
+                return pixels;
+            }
+            foreach (var premultiplied in new[] { false, true })
+            {
+                Assert(!FilmFront.DarkLogo(Logo(255, 255, 255, 255, premultiplied), 40, 10, premultiplied), "White: no halo");
+                Assert(!FilmFront.DarkLogo(Logo(255, 255, 255, 200, premultiplied), 40, 10, premultiplied), "White at 78 %: no halo");
+                Assert(!FilmFront.DarkLogo(Logo(0xE0, 0xB0, 0x30, 255, premultiplied), 40, 10, premultiplied), "Gold: no halo");
+                Assert(!FilmFront.DarkLogo(Logo(0x80, 0x80, 0x80, 255, premultiplied), 40, 10, premultiplied), "Mid grey (0.22): no halo");
+                Assert(FilmFront.DarkLogo(Logo(0x10, 0x10, 0x10, 255, premultiplied), 40, 10, premultiplied), "Near black: a halo");
+                Assert(FilmFront.DarkLogo(Logo(0x80, 0x18, 0x18, 255, premultiplied), 40, 10, premultiplied), "Deep red: a halo");
+                Assert(FilmFront.DarkLogo(Logo(0x20, 0x30, 0x60, 255, premultiplied), 40, 10, premultiplied), "Navy: a halo");
+            }
+            Assert(!FilmFront.DarkLogo(new byte[40 * 10 * 4], 40, 10, false), "Nothing opaque: no halo");
+            return Task.CompletedTask;
+        });
         await test("Fiche d’un film : la ligne d’infos sans l’année ni le fichier (genres, durée, note, âge)", () =>
         {
             var was = Lang.Code; Lang.Use(Lang.English);
