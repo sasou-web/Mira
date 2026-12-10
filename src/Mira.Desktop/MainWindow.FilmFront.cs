@@ -133,7 +133,7 @@ public partial class MainWindow
             if (names.Count == 0) return;
             if (DetailCopyLanguages.Inlines.Count > 0) DetailCopyLanguages.Inlines.Add(new LineBreak());
             DetailCopyLanguages.Inlines.Add(new Run(label + " "));
-            DetailCopyLanguages.Inlines.Add(new Run(string.Join(", ", names)) { Foreground = Palette.Get("TextBody"), FontWeight = FontWeights.SemiBold });
+            DetailCopyLanguages.Inlines.Add(new Run(FilmFront.Languages(names)) { Foreground = Palette.Get("TextBody"), FontWeight = FontWeights.SemiBold });
         }
         Line(L("Audio", "Audio"), copy.Audio); Line(L("Sous-titres", "Subtitles"), copy.Subtitles);
         DetailCopyLanguages.Visibility = DetailCopyLanguages.Inlines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

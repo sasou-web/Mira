@@ -54,6 +54,25 @@ internal static class FilmFrontTests
             finally { Lang.Use(was); }
             return Task.CompletedTask;
         });
+        await test("Fiche d’un film : « Your copy » dit cinq langues au plus, sinon quatre et combien d’autres", () =>
+        {
+            var was = Lang.Code;
+            try
+            {
+                foreach (var row in fixture.RootElement.GetProperty("languages").EnumerateArray())
+                {
+                    var names = row.GetProperty("names").EnumerateArray().Select(x => x.GetString()!).ToList();
+                    foreach (var (code, key) in new[] { (Lang.English, "en"), (Lang.French, "fr") })
+                    {
+                        Lang.Use(code);
+                        var got = FilmFront.Languages(names); var wanted = row.GetProperty(key).GetString();
+                        Assert(got == wanted, $"{key} {names.Count}: « {got} », expected « {wanted} »");
+                    }
+                }
+            }
+            finally { Lang.Use(was); }
+            return Task.CompletedTask;
+        });
         await test("Fiche d’un film : la ligne d’infos sans l’année ni le fichier (genres, durée, note, âge)", () =>
         {
             var was = Lang.Code; Lang.Use(Lang.English);

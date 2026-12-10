@@ -1,5 +1,5 @@
 {
-  "_about": "The first screen of a film's page (« La une allégée », ogsas 2026-12-10; films only): the line in capitals over its logo (before capitals) and « Your copy » (its file's labels and its tracks' languages, each once, in the tracks' order). Read by Core's FilmFront tests; the iPhone may read it when it gets the same page.",
+  "_about": "The first screen of a film's page (« La une allégée », ogsas 2026-12-10; films only): the line in capitals over its logo (before capitals) and « Your copy » (its file's labels and its tracks' languages, each once, in the tracks' order; five at most, else four and how many more). Read by Core's FilmFront tests; the iPhone may read it when it gets the same page.",
   "kickers": [
     { "directors": ["Martin Scorsese"], "year": 1976, "en": "A film by Martin Scorsese · 1976", "fr": "Un film de Martin Scorsese · 1976" },
     { "directors": ["Lana Wachowski", "Lilly Wachowski"], "year": 1999, "en": "A film by Lana Wachowski & Lilly Wachowski · 1999", "fr": "Un film de Lana Wachowski & Lilly Wachowski · 1999" },
@@ -8,6 +8,13 @@
     { "directors": ["Hayao Miyazaki"], "year": null, "en": "A film by Hayao Miyazaki", "fr": "Un film de Hayao Miyazaki" },
     { "directors": [" ", "Hayao Miyazaki", "Hayao Miyazaki"], "year": 2004, "en": "A film by Hayao Miyazaki · 2004", "fr": "Un film de Hayao Miyazaki · 2004" },
     { "directors": [], "year": null, "en": null, "fr": null }
+  ],
+  "languages": [
+    { "names": [], "en": "", "fr": "" },
+    { "names": ["English", "French"], "en": "English, French", "fr": "English, French" },
+    { "names": ["English", "French", "Spanish", "German", "Italian"], "en": "English, French, Spanish, German, Italian", "fr": "English, French, Spanish, German, Italian" },
+    { "names": ["English", "French", "Spanish", "German", "Italian", "Dutch"], "en": "English, French, Spanish, German and 2 more", "fr": "English, French, Spanish, German et 2 autres" },
+    { "names": ["English", "French", "Spanish", "German", "Italian", "Dutch", "Polish", "Czech", "Greek", "Turkish", "Hebrew", "Arabic", "Thai", "Korean", "Japanese", "Chinese", "Danish", "Finnish", "Swedish", "Norwegian", "Hungarian"], "en": "English, French, Spanish, German and 17 more", "fr": "English, French, Spanish, German et 17 autres" }
   ],
   "copies": [
     {

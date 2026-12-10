@@ -45,8 +45,24 @@ public static class FilmFront
         return new(labels, Names(audio), Names(source.MediaStreams.Where(x => x.Type == "Subtitle")));
     }
 
-    /// <summary>The window narrower than this: no right column, the summary back under the facts (the button row would reach it).</summary>
-    public const double ColumnWidth = 1320;
+    /// <summary>
+    /// A list of languages in « Your copy »: all of them up to <see cref="MostLanguages"/>, else the first ones and how many
+    /// more (« English, French, Spanish, German and 17 more »): a film with 21 subtitle tracks pushed the column up on five lines.
+    /// </summary>
+    public static string Languages(IReadOnlyList<string> names)
+    {
+        if (names.Count <= MostLanguages) return string.Join(", ", names);
+        var more = names.Count - (MostLanguages - 1);
+        return string.Join(", ", names.Take(MostLanguages - 1)) + L($" et {more} autres", $" and {more} more");
+    }
+    public const int MostLanguages = 5;
+
+    /// <summary>
+    /// The page narrower than this: no right column, the summary back under the facts. At 1240 the left column keeps 714
+    /// beside it (112 from the left, the column's 330, 44 and 40 apart): its logo (640), its tagline (610) and its buttons
+    /// fit. 1320 left the column out of every 1920-pixel screen at 150 % (1280 wide), seen on the Dell on 2026-12-10.
+    /// </summary>
+    public const double ColumnWidth = 1240;
     /// <summary>The window lower than this: a smaller logo, title and tagline.</summary>
     public const double ShortHeight = 700;
     /// <summary>What the picture leaves of the window at the bottom, for the next section's title to show (« Cast »).</summary>
