@@ -119,10 +119,8 @@ public partial class MainWindow
         if (still) _crossingVeil.Data = VeilWithHoles();
         var rows = LowerRows();
         MediaCard.QuietUntil = Environment.TickCount64 + 600 + PageCrossing.Landed;
-        // Started once WPF has drawn the page: started in the click, the rows' clock ran through the first frame (147 ms for
-        // Films' first opening on the Dell) and they showed only their last 4 px. Without a still, two frames are enough:
-        // the page shows from the first, its rows lowered, and they rise from the next.
-        await Motion.DrawnAsync(still ? 4 : 2);
+        if (!still) { RaiseRows(turn, rows); return; }
+        await Motion.DrawnAsync();
         if (turn != _crossingTurn) return;
         MediaCard.QuietUntil = Environment.TickCount64 + PageCrossing.Landed;
         if (still)
@@ -138,6 +136,27 @@ public partial class MainWindow
             { BeginTime = TimeSpan.FromMilliseconds(PageCrossing.Wait), EasingFunction = Motion.EaseOut });
         await Task.Delay(PageCrossing.Landed + 30);
         if (turn == _crossingTurn) PutRowsBack();
+    }
+
+    /// <summary>
+    /// The rows rising frame by frame, on a clock that moves at most one frame and a bit (20 ms) between two frames: a
+    /// clock of the wall ran through the page's first, long frame (147 ms for Films' first opening on the Dell, the rows
+    /// showed only their last 4 px), and one started after it (<see cref="Motion.DrawnAsync"/>) held them still for 2 or
+    /// 3 frames first. So the first frame shows them lowered and each one after shows a step.
+    /// </summary>
+    private void RaiseRows(int turn, List<(int Rank, TranslateTransform Move)> rows)
+    {
+        var at = (double)PageCrossing.Wait; var last = TimeSpan.MinValue; var first = true;
+        void Frame(object? sender, EventArgs e)
+        {
+            if (turn != _crossingTurn) { CompositionTarget.Rendering -= Frame; return; }
+            if (e is RenderingEventArgs { RenderingTime: var time }) { if (time == last) return; if (!first) at += Math.Min((time - last).TotalMilliseconds, 20); last = time; }
+            first = false;
+            foreach (var (rank, move) in rows) move.Y = PageCrossing.Lowered(rank, at);
+            if (at < PageCrossing.Landed) return;
+            CompositionTarget.Rendering -= Frame; PutRowsBack();
+        }
+        CompositionTarget.Rendering += Frame;
     }
 
     /// <summary>The crossing under way, if any, ended where it is: the still and the veil gone, every row in its place.</summary>
@@ -178,7 +197,8 @@ public partial class MainWindow
             Rect bounds;
             try { bounds = row.TransformToAncestor(LibraryScroll).TransformBounds(new Rect(row.RenderSize)); }
             catch (InvalidOperationException) { continue; }
-            if (bounds.Bottom <= 0 || bounds.Height <= 0) continue;
+            // A row still empty (its titles come with Jellyfin's answer) rises with the others: only a row above the screen is left.
+            if (bounds.Bottom <= 0 && bounds.Height > 0) continue;
             if (bounds.Top >= height) break;
             rank = Math.Min(rank + 1, PageCrossing.Rows);
             var local = row.ReadLocalValue(RenderTransformProperty);
