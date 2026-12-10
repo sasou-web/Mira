@@ -640,7 +640,7 @@ public partial class MainWindow
     private bool _menuBuilding;
     /// <summary>The open menu came from a key (its own, or Enter on its button), not a click.</summary>
     private bool _menuByKeyboard;
-    private Control? CurrentMenuChoice() => SubtitleLookMenu.Visibility == Visibility.Visible ? SubtitleSizeValue
+    private Control? CurrentMenuChoice() => SubtitleLookMenu.Visibility == Visibility.Visible ? SubtitleSizeDown
         : TracksMenu.Visibility == Visibility.Visible
         ? AudioTrackList.Children.OfType<RadioButton>().FirstOrDefault(IsChosen) ?? SubtitleTrackList.Children.OfType<RadioButton>().FirstOrDefault(IsChosen)
         : EpisodesMenu.Visibility == Visibility.Visible ? CurrentEpisodeRow()
@@ -873,13 +873,13 @@ public partial class MainWindow
         RestyleSubtitles(); ShowSubtitleLook(); ShowPlayerControls();
         if (!TrySaveSettings()) SetNotice(SettingsNotSaved);
     }
-    /// <summary>« Size and color », right of the Subtitles heading: their page in the menu, with a line drawn as mpv will.</summary>
+    /// <summary>« Size and color », right of the Subtitles heading: their page in the menu, with a line drawn as mpv will. Focus starts on « − »: Enter on the size itself would reset it, and its tooltip hid Yellow (Dell, 10/12).</summary>
     private void SubtitleLook_Click(object sender, RoutedEventArgs e)
     {
         TracksMenu.Visibility = Visibility.Collapsed; SubtitleLookMenu.Visibility = Visibility.Visible;
         SubtitleLookImage.Source = DetailBackdrop.Source ?? HeroImage.Source;
         ShowSubtitleLook(); ShowPlayerControls();
-        Dispatcher.BeginInvoke(() => { if (PlayerOptionsPopup.IsOpen) SubtitleSizeValue.Focus(); }, DispatcherPriority.Input);
+        Dispatcher.BeginInvoke(() => { if (PlayerOptionsPopup.IsOpen) SubtitleSizeDown.Focus(); }, DispatcherPriority.Input);
     }
     private void SubtitleLookBack_Click(object sender, RoutedEventArgs e)
     {
