@@ -21,6 +21,8 @@ struct Item: Codable, Sendable, Identifiable, Hashable {
     var seriesId: String?
     @TitleName var seriesName: String?
     var seasonId: String?
+    /// An episode's season as Jellyfin names it (« Orokamonogatari »): TheTVDB's absent seasons by their name (SeasonNames.labels).
+    var seasonName: String?
     var parentIndexNumber: Int?
     var indexNumber: Int?
     var indexNumberEnd: Int?

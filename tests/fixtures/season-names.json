@@ -31,7 +31,7 @@
     ["a season numbered by its year (Ranma ½ on the Dell)", 2023, "Season 2023", null, null, "Ranma ½"],
     ["the series' name inside a name, no colon", 3, "Monogatari Series Second Season", "Monogatari Series Second Season", "Monogatari Series Second Season", "Monogatari Series"]
   ],
-  "seriesAbout": "The pills of a whole series (Windows and Mac EpisodePages.Labels, iPhone SeasonNames.labels): what it is, the series' name, each numbered season and Jellyfin's name, then the pills in French and in English, in season order. Own names only when every season has one; Mira's own words always.",
+  "seriesAbout": "The pills of a whole series (Windows and Mac EpisodePages.Labels, iPhone SeasonNames.labels): what it is, the series' name, each numbered season of the library and Jellyfin's name, then the pills in French and in English, in season order, then (optional) TheTVDB's absent seasons and the name Jellyfin gives their episodes, deciding with the others. Own names only when every season has one; Mira's own words always.",
   "series": [
     ["some seasons named, others not (Haikyu!! on the Dell, TMDb)", "Haikyu!!", [[1, "Season 1"], [2, null], [3, "Karasuno High School vs Shiratorizawa Academy"], [4, "TO THE TOP"]],
       ["Saison 1", "Saison 2", "Saison 3", "Saison 4"], ["Season 1", "Season 2", "Season 3", "Season 4"]],
@@ -47,6 +47,12 @@
       ["Phantom Blood & Battle Tendency", "Stardust Crusaders", "Steel Ball Run"], ["Phantom Blood & Battle Tendency", "Stardust Crusaders", "Steel Ball Run"]],
     ["one season of many named (Jujutsu Kaisen on the Dell)", "JUJUTSU KAISEN", [[1, "Season 1"], [2, "Jujutsu Kaisen (Saison 2)"], [3, "Jujutsu Kaisen: The Culling Game Part 1"], [4, "Season 4"]],
       ["Saison 1", "Saison 2", "Saison 3", "Saison 4"], ["Season 1", "Season 2", "Season 3", "Season 4"]],
+    ["named absent seasons keep the names (Monogatari on the Dell: 15 to 18 not in library)", "Monogatari Series", [[13, "Owarimonogatari"], [14, "Zoku Owarimonogatari"]],
+      ["Owarimonogatari", "Zoku Owarimonogatari"], ["Owarimonogatari", "Zoku Owarimonogatari"], [[15, "Orokamonogatari"], [16, "Wazamonogatari"]]],
+    ["named absent seasons, the series' name cut (JoJo on the Dell: 1 to 5 not in library)", "JoJo's Bizarre Adventure", [[6, "Steel Ball Run: JoJo’s Bizarre Adventure"]],
+      ["Steel Ball Run"], ["Steel Ball Run"], [[1, "Phantom Blood & Battle Tendency"], [2, "JoJo's Bizarre Adventure: Stardust Crusaders"]]],
+    ["absent seasons without a name number the row (Bleach on the Dell: 1 to 16 not in library)", "Bleach", [[17, "Bleach: Thousand-Year Blood War"]],
+      ["Saison 17"], ["Season 17"], [[1, "Season 1"], [16, "Season 16"]]],
     ["one season, named", "Example", [[1, "Origins"]], ["Origins"], ["Origins"]],
     ["only years and the series' name (AniDB)", "The Apothecary Diaries", [[2, "Les Carnets de l'apothicaire (2025)"], [3, "The Apothecary Diaries"]],
       ["Saison 2", "Saison 3"], ["Season 2", "Season 3"]]

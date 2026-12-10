@@ -35,14 +35,14 @@ public static class EpisodePages
     }
 
     /// <summary>
-    /// The pages in season order; <paramref name="episodes"/> in Jellyfin's order (season, then number); <paramref name="beside"/>:
-    /// the seasons the row also shows by their number (TheTVDB's « Season 1 · not in library », <see cref="EpisodeShelf.Pages"/>).
+    /// The pages in season order; <paramref name="episodes"/> in Jellyfin's order (season, then number); <paramref name="absent"/>:
+    /// TheTVDB's episodes of the seasons the row also shows, which the library has none of (<see cref="EpisodeShelf.Pages"/>).
     /// </summary>
-    public static List<EpisodePage> From(IReadOnlyList<MediaItem> episodes, IEnumerable<int>? beside = null)
+    public static List<EpisodePage> From(IReadOnlyList<MediaItem> episodes, IEnumerable<MediaItem>? absent = null)
     {
         var pages = new List<EpisodePage>();
         var seasons = episodes.GroupBy(Season).OrderBy(x => x.Key).ToList();
-        var labels = Labels(seasons.Where(x => x.Key > 0).Select(x => (x.Key, x.Select(e => e.SeasonName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)))), episodes.FirstOrDefault()?.SeriesName, IsFrench, beside);
+        var labels = Labels(episodes, absent);
         foreach (var season in seasons)
         {
             var list = season.ToList(); var name = season.Key == 0 ? L("Épisodes spéciaux", "Specials") : labels[season.Key];
@@ -80,15 +80,27 @@ public static class EpisodePages
     /// where some seasons have a name and others none (Haikyu!! on the Dell, 2026-12-10: TMDb names seasons 3 and 4,
     /// « Karasuno High School vs Shiratorizawa Academy », « TO THE TOP », not 1 and 2) reads « Season 1 » to « Season 4 »:
     /// a row of pills never mixes numbers and titles. Mira's own words (« Final Season », « Season 3 · part 2 ») stay,
-    /// they read as numbers do. <paramref name="beside"/>: seasons the row shows by their number too (TheTVDB's absent
-    /// ones). The iPhone's SeasonNames.labels, cases « series » of tests/fixtures/season-names.json.
+    /// they read as numbers do. <paramref name="seasons"/>: every season of the row, the library's and TheTVDB's absent
+    /// ones with the name Jellyfin gives their episodes (Monogatari's seasons 15 to 18, JoJo's 1 to 5 on the Dell: named,
+    /// so the row keeps its names; Bleach's 1 to 16: « Season N », so its 17th too). The iPhone's SeasonNames.labels,
+    /// cases « series » of tests/fixtures/season-names.json.
     /// </summary>
-    public static Dictionary<int, string> Labels(IEnumerable<(int Season, string? Name)> seasons, string? series, bool french, IEnumerable<int>? beside = null)
+    public static Dictionary<int, string> Labels(IEnumerable<(int Season, string? Name)> seasons, string? series, bool french)
     {
         var own = seasons.GroupBy(x => x.Season).Select(x => (Season: x.Key, Own: Own(x.Key, x.Select(y => y.Name).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)), french, series))).ToList();
-        var mixed = own.Any(x => x.Own.Free) && (own.Any(x => x.Own.Label is null) || beside?.Any() == true);
-        return own.ToDictionary(x => x.Season, x => (mixed && x.Own.Free ? null : x.Own.Label) ?? (french ? $"Saison {x.Season}" : $"Season {x.Season}"));
+        var mixed = own.Any(x => x.Own.Free) && own.Any(x => x.Own.Label is null);
+        return own.ToDictionary(x => x.Season, x => (mixed && x.Own.Free ? null : x.Own.Label) ?? Numbered(x.Season, french));
     }
+
+    /// <summary>The numbered seasons' labels of <paramref name="episodes"/> and of TheTVDB's <paramref name="absent"/> ones, in the app's language.</summary>
+    public static Dictionary<int, string> Labels(IEnumerable<MediaItem> episodes, IEnumerable<MediaItem>? absent = null)
+    {
+        var all = episodes.Concat(absent ?? []).Where(x => Season(x) > 0).ToList();
+        return Labels(all.GroupBy(Season).Select(x => (x.Key, x.Select(e => e.SeasonName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)))), all.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.SeriesName))?.SeriesName, IsFrench);
+    }
+
+    /// <summary>Mira's own « Saison N », « Season N ».</summary>
+    public static string Numbered(int season, bool french) => french ? $"Saison {season}" : $"Season {season}";
 
     /// <summary><see cref="Named(int, IEnumerable{string?})"/> for one name, in French or English (for the shared cases).</summary>
     public static string? Named(int season, string? name, bool french, string? series = null) => Own(season, name, french, series).Label;

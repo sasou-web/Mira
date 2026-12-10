@@ -73,10 +73,13 @@ public static class EpisodeTiles
             ? total == 1 ? L("Vu", "Watched") : L($"Les {total.ToString(Culture)} vus", $"All {total.ToString(Culture)} watched")
             : L($"{Count(seen, "vu", "vus", "", "")} sur {total.ToString(Culture)}", $"{seen.ToString(Culture)} of {total.ToString(Culture)} watched");
 
-    /// <summary>A pill's name and its lighter note: « Saison 2 », « Saison 1 » + « absente », « Saison 1 » + « 1–100 ».</summary>
+    /// <summary>
+    /// A pill's name and its lighter note: « Saison 2 », « Saison 1 » + « absente », « Saison 1 » + « 1–100 »; the last
+    /// « · » only, a name may hold one (« Season 3 · part 2 » + « not in library »).
+    /// </summary>
     public static (string Name, string? Note) Pill(EpisodePage page)
     {
-        var at = page.Label.IndexOf(" · ", StringComparison.Ordinal);
+        var at = page.Label.LastIndexOf(" · ", StringComparison.Ordinal);
         return at < 0 ? (page.Label, null) : (page.Label[..at], page.Label[(at + 3)..]);
     }
 

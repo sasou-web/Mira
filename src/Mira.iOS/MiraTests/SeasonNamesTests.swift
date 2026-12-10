@@ -29,15 +29,21 @@ struct SeasonNamesTests {
         guard case let .array(cases)? = fixture["series"] else { Issue.record("series"); return }
         for entry in cases {
             guard case let .array(x) = entry, x.count >= 5, case let .array(rows) = x[2], case let .array(fr) = x[3], case let .array(en) = x[4] else { Issue.record("case"); continue }
-            let seasons: [(Int, String?)] = rows.compactMap { row in
-                guard case let .array(pair) = row, let number = pair.first?.number else { return nil }
-                return (Int(number), pair.count > 1 ? pair[1].string : nil)
+            func pairs(_ rows: [JSONValue]) -> [(Int, String?)] {
+                rows.compactMap { row in
+                    guard case let .array(pair) = row, let number = pair.first?.number else { return nil }
+                    return (Int(number), pair.count > 1 ? pair[1].string : nil)
+                }
             }
+            let seasons = pairs(rows)
+            var absent: [(Int, String?)] = []
+            if x.count > 5, case let .array(more) = x[5] { absent = pairs(more) }
             for (french, want) in [(true, fr), (false, en)] {
-                let labels = SeasonNames.labels(seasons, series: x[1].string, french: french)
+                let labels = SeasonNames.labels(seasons + absent, series: x[1].string, french: french)
                 #expect(seasons.map { labels[$0.0] } == want.map(\.string), "\(x[0].string ?? "") (\(french ? "fr" : "en"))")
             }
         }
-        #expect(SeasonNames.labels([(1, "Bakemonogatari")], series: nil, french: false, beside: [2]) == [1: "Season 1"])
+        #expect(SeasonNames.labels([(1, "Bakemonogatari"), (2, nil)], series: nil, french: false) == [1: "Season 1", 2: "Season 2"])
+        #expect(EpisodeShelf.seasonLabel(15, virtuals: [], today: EpisodeCalendar.Day(number: 0), french: false, name: "Orokamonogatari") == "Orokamonogatari · coming")
     }
 }

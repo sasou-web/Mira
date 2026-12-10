@@ -821,9 +821,13 @@ internal static class LibraryTests
             var mixed = new[] { In(0, 1, "Specials"), In(1, 1, "Bakemonogatari"), In(2, 1, " Nisemonogatari "), In(3, 1, "Season 3"), In(4, 1, "Saison 04"), In(5, 1, null), In(6, 1, "Season 2"), In(7, 1, "Staffel 7") };
             named = EpisodePages.From(mixed).Select(x => x.Label).ToList();
             Assert(named.SequenceEqual(["Épisodes spéciaux", "Saison 1", "Saison 2", "Saison 3", "Saison 4", "Saison 5", "Saison 6", "Saison 7"]), "Some named, others not: Mira's labels: " + string.Join(" | ", named));
-            // Every season held named, beside a season shown by its number (TheTVDB's « Season 1 · not in library »): numbers too.
-            named = EpisodePages.From(monogatari, beside: [4]).Select(x => x.Label).ToList();
-            Assert(named.SequenceEqual(["Épisodes spéciaux", "Saison 1", "Saison 2", "Saison 3"]), "Beside an absent season: Mira's labels: " + string.Join(" | ", named));
+            // TheTVDB's absent seasons decide with the others (Dell, 2026-12-10): one without a name numbers the row
+            // (Bleach), named ones keep it (Monogatari's 15 to 18).
+            named = EpisodePages.From(monogatari, absent: [In(4, 1, "Season 4")]).Select(x => x.Label).ToList();
+            Assert(named.SequenceEqual(["Épisodes spéciaux", "Saison 1", "Saison 2", "Saison 3"]), "Beside an absent season without a name: Mira's labels: " + string.Join(" | ", named));
+            named = EpisodePages.From(monogatari, absent: [In(4, 1, "Orokamonogatari")]).Select(x => x.Label).ToList();
+            Assert(named.SequenceEqual(["Épisodes spéciaux", "Bakemonogatari", "Nisemonogatari", "Nekomonogatari (Black)"]), "Beside a named absent season: names: " + string.Join(" | ", named));
+            Assert(EpisodeTiles.Pill(new EpisodePage(4, 0, 0, "Season 3 · part 2 · not in library", Absent: true)) == ("Season 3 · part 2", "not in library"), "A name holding « · », then its note");
             var long1 = Enumerable.Range(1, 120).Select(i => In(1, i, "One Piece")).ToList();
             Assert(EpisodePages.From(long1).Select(x => x.Label).SequenceEqual(["One Piece · 1–100", "One Piece · 101–120"]), "A long named season in slices");
             return Task.CompletedTask;
@@ -843,9 +847,10 @@ internal static class LibraryTests
             {
                 var (what, series) = (row[0].GetString(), row[1].GetString());
                 var seasons = row[2].EnumerateArray().Select(x => (x[0].GetInt32(), x[1].GetString())).ToList();
+                var absent = row.GetArrayLength() > 5 ? row[5].EnumerateArray().Select(x => (x[0].GetInt32(), x[1].GetString())).ToList() : [];
                 foreach (var (french, column) in new[] { (true, 3), (false, 4) })
                 {
-                    var labels = EpisodePages.Labels(seasons, series, french);
+                    var labels = EpisodePages.Labels(seasons.Concat(absent), series, french);
                     var got = seasons.Select(x => labels[x.Item1]).ToList();
                     var want = row[column].EnumerateArray().Select(x => x.GetString()).ToList();
                     Assert(got.SequenceEqual(want), $"{what} ({(french ? "fr" : "en")}): {string.Join(" | ", got)}");
