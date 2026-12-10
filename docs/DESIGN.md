@@ -60,13 +60,12 @@ A value kept different on purpose goes in `exceptions` with its reason (none tod
   unless it says otherwise (a sheet's card 16, a title's page 14).
 - **Two curves.** `Enter` (exponential out: answers at once, settles softly), `Exit` (cubic in: leaves quickly).
   Pointer feedback uses `Soft`/`EaseOut`.
-- **A page of the rail replaced by another: « The frame stays »** (Windows and Mac; `PageCrossing` in Core holds every
-  value). The old page stays on screen and goes out in 90 ms (1 − p², no tail), the new one comes in as one piece from
-  20 to 160 ms (`Soft`, one opacity for the whole page, never one per row), opaque black under it; its rows below the
-  top leave together from 15, 22 and 29 units lower and land in 290, 340 and 390 ms (`EaseOut`; past the third, as the
-  third). The top of the page never moves, and what is the same on both pages (Films and Séries' tools, « All ») is
-  not animated at all. Never black (74 % of the light at worst), two pages readable together for about 30 ms. Starts
-  once the new page is drawn. Reduce motion: the page changes at once. The iPhone's tabs stay iOS's.
+- **A page of the rail replaced by another** (Windows and Mac; `PageCrossing` in Core holds every value). The new
+  page replaces the old one at once, opaque, never through black; its rows below the top leave together from 15, 22
+  and 29 units lower and land in 290, 340 and 390 ms (`EaseOut`; past the third, as the third), from the first frame
+  that shows the page, on a clock that moves at most 20 ms a frame (a long first frame never eats the movement). The
+  top of the page never moves. No crossfade with the old page: its still cost too much on Windows (decision of
+  2026-12-10). Reduce motion: the page changes at once. The iPhone's tabs stay iOS's.
 - **Reduce motion is obeyed everywhere.** Windows: `Motion.Reduced` (Mira's setting or Windows'). Mac: `MacMotion.Reduced`
   (macOS's). iPhone: go through `.motion(_:value:)`, `.transition(.arrive(from:))`, `.grow` and `withMotion` instead of
   `.animation`, `.move` and `withAnimation`: with Reduce Motion an animation becomes none and a slide a fade.
