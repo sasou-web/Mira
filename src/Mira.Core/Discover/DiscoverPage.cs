@@ -165,7 +165,7 @@ public static class DiscoverLoader
             .OrderByDescending(x => x.Personal).ThenBy(x => x.Pick.Title.Release).ThenBy(x => x.i).Take(Magazine.MaxComing).Select(x => x.Pick).ToList();
         if (comingKept.Count >= Magazine.MinComing)
             rows.Add(new DiscoverRow(DiscoverReason.Coming, "coming", Magazine.ComingRow, Magazine.ComingWhy, comingKept.Select(x => x.Title).ToList())
-                { Notes = comingKept.ToDictionary(x => x.Title.Key, x => x.Why) });
+            { Notes = comingKept.ToDictionary(x => x.Title.Key, x => x.Why) });
 
         var trends = new List<DiscoverTitle>();
         foreach (var answer in trending) if (await answer is { } week) trends.AddRange(Discovery.Titles(week));
