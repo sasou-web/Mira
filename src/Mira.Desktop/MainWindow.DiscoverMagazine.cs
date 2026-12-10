@@ -298,8 +298,11 @@ public partial class MainWindow
         {
             var tile = new DiscoverTile(pick.Title.Backdrop, "", "", null, width) { Width = width, Height = 225 };
             tile.Words.Children.Clear();
-            var badge = new Border { Background = Palette.Get("Text"), CornerRadius = new CornerRadius(7), Padding = new Thickness(8, 4, 8, 4), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12),
-                Child = new TextBlock { Text = Magazine.Badge(pick.Title), FontSize = 12, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("OnAccent") } };
+            var badge = new Border
+            {
+                Background = Palette.Get("Text"), CornerRadius = new CornerRadius(7), Padding = new Thickness(8, 4, 8, 4), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12),
+                Child = new TextBlock { Text = Magazine.Badge(pick.Title), FontSize = 12, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("OnAccent") }
+            };
             ((Grid)tile.Content).Children.Add(badge);
             var item = new StackPanel { Width = width, Margin = new Thickness(0, 0, 16, 4) };
             item.Children.Add(tile);
