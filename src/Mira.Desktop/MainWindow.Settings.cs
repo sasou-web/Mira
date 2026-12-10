@@ -87,7 +87,7 @@ public partial class MainWindow
         || _settings.TorLinkRemote != (TorLinkRemoteCheck.IsChecked == true) || _settings.TorLinkMoreSources != (TorLinkMoreSourcesCheck.IsChecked == true)
         || _settings.TorLinkPath != TorLinkPathBox.Text.Trim() || _settings.TorLinkMoviesFolder != TorLinkMoviesBox.Text.Trim()
         || _settings.TorLinkSeriesFolder != TorLinkSeriesBox.Text.Trim() || _settings.TorLinkAnimeFolder != TorLinkAnimeBox.Text.Trim()
-        || _settings.AutoUpdate != (AutoUpdateCheck.IsChecked == true) || _settings.EpisodeNotices != (EpisodeNoticesCheck.IsChecked == true)
+        || _settings.KeepLoadedSubtitles != (KeepSubtitleCheck.IsChecked == true) || _settings.AutoUpdate != (AutoUpdateCheck.IsChecked == true) || _settings.EpisodeNotices != (EpisodeNoticesCheck.IsChecked == true)
         || AudioSettingsChanged() || Choice(MiraLanguageChoice) is { Length: > 0 } language && language != ShownLanguage;
     private bool _settingsBusy;
     /// <summary>The gear of the rail: Réglages, or, already shown, its tab back to the top, nothing filled or animated again.</summary>
@@ -120,7 +120,7 @@ public partial class MainWindow
             HeroAutoPlayCheck.IsChecked = _settings.HeroAutoPlay; EpisodeNoticesCheck.IsChecked = _settings.EpisodeNotices; ShowHomeRowsSetting(); SelectChoice(MiraLanguageChoice, ShownLanguage);
             AudioLanguageBox.Text = _settings.AudioLanguage; SubtitleLanguageBox.Text = _settings.SubtitleLanguage;
             ShowLanguageChoices(); SelectChoice(DensityChoice, _settings.PosterDensity);
-            SubtitleSizeSlider.Value = _settings.SubtitleSize; ShowSubtitleStyle();
+            SubtitleSizeSlider.Value = _settings.SubtitleSize; ShowSubtitleStyle(); KeepSubtitleCheck.IsChecked = _settings.KeepLoadedSubtitles;
         }
         using (FrameProbe.Time("settings: engine")) { MpvPathBox.Text = MpvEngine.Found(_settings.MpvPath) ?? _settings.MpvPath; ShowEngineState(); }
         using (FrameProbe.Time("settings: torlink"))
@@ -313,6 +313,7 @@ public partial class MainWindow
     {
         _settings.HardwareDecoding = HardwareCheck.IsChecked == true; _settings.AutoNext = AutoNextCheck.IsChecked == true; _settings.StillWatching = StillWatchingCheck.IsChecked == true; _settings.TrailerFirst = TrailerFirstCheck.IsChecked == true; _settings.AutoSkip = AutoSkipCheck.IsChecked == true;
         // Applied at once: the series' page and Home's cards drawn again without (or with) the episodes' own pictures.
+        _settings.KeepLoadedSubtitles = KeepSubtitleCheck.IsChecked == true;
         var spoilers = _settings.HideSpoilers != (HideSpoilersCheck.IsChecked == true);
         _settings.HideSpoilers = Spoilers.On = HideSpoilersCheck.IsChecked == true;
         // « Montrer les épisodes manquants »: the season list and the episodes drawn again.

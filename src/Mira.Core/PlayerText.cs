@@ -24,20 +24,29 @@ public static class PlayerText
         ["msa"] = ("Malais", "Malay"), ["may"] = ("Malais", "Malay"), ["ms"] = ("Malais", "Malay"), ["fil"] = ("Filipino", "Filipino"), ["tgl"] = ("Tagalog", "Tagalog")
     };
 
-    /// <summary>Menu text of a track: its title, else its language ("Japanese"), else "Track 2". Details: the language
-    /// when a title is shown, the codec, the channel layout of audio, and whether subtitles are forced or external.</summary>
+    /// <summary>Menu text of a track, its language first (panel « A · Deux étages », ogsas 2026-12-10): the language
+    /// ("Japanese"), else its title, else "Track 2". Details: the title when the language leads and the title repeats
+    /// neither the language nor the format (« FLAC 2.0 » says nothing more), then the codec, the channel layout of audio,
+    /// and whether subtitles are forced or external.</summary>
     public static (string Label, string Details) Track(string id, string? title, string? language, string? codec, int channels = 0, bool forced = false, bool external = false)
     {
         var name = Language(language);
-        var hasTitle = !string.IsNullOrWhiteSpace(title);
-        var label = hasTitle ? title!.Trim() : name ?? L($"Piste {id}", $"Track {id}");
+        var shownTitle = string.IsNullOrWhiteSpace(title) ? null : title!.Trim();
+        var format = Codec(codec);
+        var label = name ?? shownTitle ?? L($"Piste {id}", $"Track {id}");
         var details = new List<string>();
-        if (hasTitle && name is not null && !label.Contains(name, StringComparison.CurrentCultureIgnoreCase)) details.Add(name);
-        if (Codec(codec) is { } format) details.Add(format);
+        if (name is not null && shownTitle is not null && !Repeats(shownTitle, language, name, format)) details.Add(Capitalize(shownTitle));
+        if (format is not null) details.Add(format);
         if (channels > 0) details.Add(channels switch { 1 => "mono", 2 => L("stéréo", "stereo"), 6 => "5.1", 8 => "7.1", _ => L($"{channels} canaux", $"{channels} channels") });
         if (forced) details.Add(L("forcés", "forced"));
         if (external) details.Add(L("fichier externe", "external file"));
         return (Capitalize(label), string.Join(" · ", details));
+    }
+    /// <summary>A track's title that says its language (in French or English) or its format again.</summary>
+    private static bool Repeats(string title, string? code, string name, string? format)
+    {
+        var both = !string.IsNullOrWhiteSpace(code) && Languages.TryGetValue(code.Trim().Split('-', '_')[0], out var names) ? new[] { names.French, names.English } : [name];
+        return both.Any(x => title.Contains(x, StringComparison.CurrentCultureIgnoreCase)) || format is not null && title.Contains(format, StringComparison.OrdinalIgnoreCase);
     }
     /// <summary>Name of a bonus video's kind (Jellyfin's ExtraType, as Mira web); null for a video of an Extras folder.</summary>
     public static string? ExtraKind(string? type) => type switch

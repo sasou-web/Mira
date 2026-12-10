@@ -409,10 +409,12 @@ public sealed class PlayerSettings
     public string AudioPassthrough { get; set; } = AudioOutput.Off;
     /// <summary>« Son de nuit » (<see cref="Mira.Core.NightSound"/>): loud passages brought down, quiet ones raised; kept for the next videos.</summary>
     public bool NightSound { get; set; }
+    /// <summary>Réglages → « Sound delay » (mpv's audio-delay, seconds, <see cref="AudioOutput.Delay"/>): kept for the next videos.</summary>
+    public double AudioDelay { get; set; }
     /// <summary>
-    /// « Garder sur Jellyfin » under « Charger un fichier… » in the player's subtitles: a file loaded is sent to Jellyfin at
-    /// once, which every device then offers (<see cref="JellyfinSubtitles"/>). On by default: the switch is in sight of the
-    /// button, and an offer made after the file was chosen was never seen behind the video (ogsas, 2026-11-20).
+    /// Réglages → « Keep loaded subtitles on Jellyfin » (in the player's menu until panel A, 2026-12-10): a file loaded is
+    /// sent to Jellyfin at once, which every device then offers (<see cref="JellyfinSubtitles"/>). On by default: an offer
+    /// made after the file was chosen was never seen behind the video (ogsas, 2026-11-20).
     /// </summary>
     public bool KeepLoadedSubtitles { get; set; } = true;
     /// <summary>Told once that the window's cross keeps Mira by the clock while it works (Windows, <c>MainWindow.Windows.cs</c>).</summary>

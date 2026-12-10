@@ -15,7 +15,7 @@ namespace Mira.Mac.Views;
 public sealed partial class PlayerPage
 {
     private static (JellyfinClient Client, Task<IReadOnlyList<string>> Providers)? _subtitleProviders;
-    private bool _canSearchSubtitles, _canKeepSubtitles, _subtitleView, _keepingSubtitle;
+    private bool _canSearchSubtitles, _subtitleView, _keepingSubtitle;
     private string _subtitleLanguage = "";
     private int _subtitleSearch;
     private IReadOnlyList<RemoteSubtitle>? _subtitlesFound;
@@ -37,16 +37,9 @@ public sealed partial class PlayerPage
     /// <summary>At each title: whether the menu offers the search.</summary>
     private async Task LoadSubtitleSearchAsync(Session session, int generation)
     {
-        _canSearchSubtitles = false; _canKeepSubtitles = false; _subtitleView = false;
-        try { if (await session.Client.CanManageSubtitlesAsync(session.Lifetime) != false && generation == _generation) _canKeepSubtitles = true; }
-        catch (Exception ex) when (Errors.Expected(ex)) { }
+        _canSearchSubtitles = false; _subtitleView = false; _lookView = false;
         try { var providers = await SubtitleProvidersAsync(session); if (generation == _generation) _canSearchSubtitles = providers.Count > 0; }
         catch (Exception ex) when (Errors.Expected(ex)) { }
-    }
-    /// <summary>« Chercher des sous-titres… », under « Charger un fichier… ».</summary>
-    private void AddSubtitleSearch(Panel list)
-    {
-        if (_canSearchSubtitles) list.Children.Add(MenuAction("search", L("Chercher des sous-titres…", "Search for subtitles…"), OpenSubtitleSearch));
     }
     private void OpenSubtitleSearch()
     {

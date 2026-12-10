@@ -40,7 +40,7 @@ public partial class MainWindow
             if (lines is not null && File.Exists(lines)) { engine.Command("sub-add", lines, "select"); await until(() => engine.Get("sid") is not (null or "no" or "")); }
             SubtitleDelay_Click(new Button { Tag = "0.5" }, new());
             engine.Set("sub-speed", "1.2"); engine.Set("speed", "1.25"); engine.Set("loop-file", "inf");
-            AudioDelay_Click(new Button { Tag = "0" }, new()); AudioDelay_Click(new Button { Tag = "0.1" }, new());
+            SetAudioDelay(.1);
             // A seek just before: its playback-restart may come after the next title is asked for.
             engine.Command("seek", "6", "absolute");
             using (held = new HeldThread(Dispatcher)) { await PlayAsync(second); await until(() => _loaded && _started && _session.Item?.Id == second.Id); }
@@ -54,12 +54,12 @@ public partial class MainWindow
         require(Math.Abs(engine.Number("sub-delay")) < .001 && Math.Abs(engine.Number("sub-speed", 1) - 1) < .001 && Math.Abs(engine.Number("speed", 1) - 1) < .001 && engine.Get("loop-file") == "no",
             $"what the title before left is put back: sub-delay {engine.Get("sub-delay")}, sub-speed {engine.Get("sub-speed")}, speed {engine.Get("speed")}, loop-file {engine.Get("loop-file")}");
         require(engine.Get("sid") is "no" or "" && engine.Tracks().All(t => t.Type != "sub"), $"its subtitles went with it: sid {engine.Get("sid")}, {engine.Tracks().Count(t => t.Type == "sub")} subtitle tracks");
-        require(Math.Abs(engine.Number("audio-delay") - .1) < .001 && Math.Abs(_audioDelay - .1) < .001, $"the audio delay stays the person's, as with a new engine: {engine.Get("audio-delay")}");
+        require(Math.Abs(engine.Number("audio-delay") - .1) < .001 && Math.Abs(AudioDelaySeconds - .1) < .001, $"the audio delay stays the person's, as with a new engine: {engine.Get("audio-delay")}");
         checks.Add("INFO next title in the engine playing: shown " + Shown() + ", longest hold " + held);
         await Task.Delay(1500); engine.Poll();
         require(_playing && _skipEnds == 0 && _fileOpen && _session.Item?.Id == second.Id && _session.Failure is null && ReferenceEquals(engine, _mpv),
             "the end of the title before was counted, never this one's: it plays on");
-        AudioDelay_Click(new Button { Tag = "0" }, new());
+        SetAudioDelay(0);
 
         // The switch off: a new engine, as every title before.
         EngineReuse.On = false;

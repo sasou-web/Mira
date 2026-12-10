@@ -586,8 +586,8 @@ public sealed partial class MainWindow : Window
     /// <summary>The account's rights and the extension read again now (the self-check, after changing what its Jellyfin answers).</summary>
     public Task AskRightsAsync() => Session is { } session ? OfferDownloadsAsync(session) : Task.CompletedTask;
     private DateTimeOffset _rightsAsked;
-    /// <summary>« Décalage de l’audio » of the player, in seconds: kept from one title to the next until Mira quits, never saved.</summary>
-    public double AudioDelay { get; set; }
+    /// <summary>Réglages → « Sound delay », in seconds (<see cref="AudioOutput.Delay"/>): saved, given to each new mpv.</summary>
+    public double AudioDelay { get => AudioOutput.Delay(Settings.AudioDelay); set => Settings.AudioDelay = AudioOutput.Delay(value); }
     /// <summary>The sound cut in the player (M): kept from one episode to the next, each played by a new mpv, until Mira quits.</summary>
     public bool Muted { get; set; }
     /// <summary>Mira's extension just installed from the settings: what it brings (Téléchargements) is offered at once.</summary>

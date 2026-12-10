@@ -190,8 +190,13 @@ struct PlaybackTests {
             ]
         }
         #expect(TrackNames.names(file.audio, locale: english) == [1: "Japanese", 2: "French"])
-        #expect(TrackNames.menuNames(file, locale: english) == [3: "French (SRT)", 4: "French (ASS)", 5: "Signs"])
-        #expect(TrackNames.text(file.subtitles[2], number: 3, locale: english).details.hasPrefix("English · SRT · "))
+        #expect(TrackNames.menuNames(file, locale: english) == [3: "French (SRT)", 4: "French (ASS)", 5: "English"])
+        #expect(TrackNames.text(file.subtitles[2], number: 3, locale: english).details.hasPrefix("Signs · SRT · "))
+        // The language first, as on Windows and the Mac: a title that only says the format again is left out.
+        let flac = MediaStream(index: 9, type: "Audio", codec: "flac", language: "jpn", title: "FLAC 2.0", channels: 2)
+        #expect(TrackNames.text(flac, number: 1, locale: english).label == "Japanese" && !TrackNames.text(flac, number: 1, locale: english).details.contains("FLAC 2.0"))
+        let commentary = MediaStream(index: 10, type: "Audio", codec: "aac", title: "Commentary")
+        #expect(TrackNames.text(commentary, number: 2, locale: english).label == "Commentary")
         let next = [MediaStream(index: 7, type: "Subtitle", language: "fre", isForced: true), MediaStream(index: 8, type: "Subtitle", language: "fre")]
         #expect(TrackNames.same(file.subtitles[0], in: next)?.index == 8)
         #expect(TrackNames.same(nil, in: next) == nil)

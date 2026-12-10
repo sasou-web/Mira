@@ -62,8 +62,8 @@ For a PC or Mac plugged into the TV: **Settings → General → Couch mode**. Mi
 
 ## Subtitles
 
-- In the player, the audio and subtitles menu lists the file's tracks, **Off**, and **Load a file…**. With **Keep on Jellyfin** (on by default, just under it), a file you load is sent to Jellyfin, so your other devices offer it too.
-- **Search for subtitles…** asks the subtitle sources set on Jellyfin and says first what goes to that service.
+- In the player, the audio and subtitles menu lists the file's tracks by language, **Off**, then **Load a file…** and **Search…**. With **Keep loaded subtitles on Jellyfin** (Settings → Audio and subtitles, on by default), a file you load is sent to Jellyfin, so your other devices offer it too. **Size and color**, beside the Subtitles title, sets their look with a preview.
+- **Search…** asks the subtitle sources set on Jellyfin and says first what goes to that service.
 - **A whole season at once** (Windows, Mac): on a series' page, the subtitles button beside “x of y watched” takes a `.zip` or several files. Mira puts each file on its episode from its name (`S01E03`, `E03`, `- 03`); a file it cannot place shows in orange with a list to choose its episode. **Keep 12 on Jellyfin** sends them one by one.
 - **Automatic subtitles** (Jellyfin administrator, **Settings → Library care**): Mira's extension looks for subtitles in your languages for each new film or episode, by itself, once a minute and never while someone is watching. It uses OpenSubtitles.com and SubDL, takes only a subtitle that fits the file, and can realign one made for another release. **Settings → Privacy** lists what goes to these services.
 - Size, colour and background of subtitles: **Settings → Audio & subtitles**, with a preview.

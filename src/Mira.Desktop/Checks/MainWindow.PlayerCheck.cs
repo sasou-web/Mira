@@ -91,10 +91,10 @@ public partial class MainWindow
             Require(Math.Abs(_mpv.Number("speed", 1) - 1) < .001, "playback stays at 1×: the player has no speed choice");
             SubtitleDelay_Click(new Button { Tag = "0.5" }, new());
             Require(Math.Abs(_mpv.Number("sub-delay") - .5) < .001 && Equals(SubtitleDelayReset.Content, DelayLabel(.5)), "subtitle timing buttons reach mpv and show the new offset");
-            AudioDelay_Click(new Button { Tag = "0.1" }, new()); AudioDelay_Click(new Button { Tag = "0.1" }, new());
-            Require(Math.Abs(_mpv.Number("audio-delay") - .2) < .001 && Equals(AudioDelayReset.Content, DelayLabel(.2)), "audio timing buttons reach mpv and show the new offset");
-            AudioDelay_Click(new Button { Tag = "0" }, new());
-            Require(Math.Abs(_mpv.Number("audio-delay")) < .001 && _audioDelay == 0, "audio delay reset");
+            SetAudioDelay(.2);
+            Require(Math.Abs(_mpv.Number("audio-delay") - .2) < .001 && AudioDelaySeconds == .2, "Réglages → Sound delay reaches the video playing");
+            SetAudioDelay(0);
+            Require(Math.Abs(_mpv.Number("audio-delay")) < .001 && AudioDelaySeconds == 0, "sound delay back to none");
             // « Sortie audio »: channels and passthrough reach mpv while a video plays; an unplugged device leaves Windows' own.
             _settings.AudioChannels = "5.1,stereo"; _settings.AudioPassthrough = Mira.Core.AudioOutput.Hdmi; _settings.AudioDevice = "wasapi/{unplugged}";
             var plugged = _mpv.Audio(_settings);

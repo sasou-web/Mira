@@ -55,7 +55,7 @@ Mira.Desktop (WPF)
   │   ├─ Security: Settings → Security (see “The home, friends and security”)
   │   ├─ Couch: couch mode (Core’s Couch; controller read by Services/XInput)
   │   ├─ Discord: Discord status (Core’s Discord/), Settings → Discord, “Hide on Discord”
-  │   ├─ PlayerSubtitles, SeasonSubtitles, AutoSubtitles: the player’s subtitle menu and “Keep on Jellyfin”, a season’s subtitles, the extension’s automatic subtitles in Settings → Library care
+  │   ├─ PlayerSubtitles, SeasonSubtitles, AutoSubtitles: the player’s subtitle menu (“Size and color”, keeping a loaded file on Jellyfin), a season’s subtitles, the extension’s automatic subtitles in Settings → Library care
   │   ├─ Diagnostics: Help → “Export a report”, offered at the next start after a crash or a long freeze
   │   ├─ QBittorrent: qBittorrent for private trackers, beside TorLink on the Downloads page
   │   └─ TorLink: Downloads page (list of downloaders, TorLink on or off), finished downloads, “To Jellyfin” list

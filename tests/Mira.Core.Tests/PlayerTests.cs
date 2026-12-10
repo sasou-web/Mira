@@ -876,7 +876,7 @@ internal static class PlayerTests
                 using var refusing = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request => Task.FromResult(request.RequestUri!.AbsolutePath == "/Videos/ep/Subtitles"
                     ? new HttpResponseMessage(HttpStatusCode.Forbidden) : JsonResponse(new { Id = "ep", MediaSources = Array.Empty<object>() }))));
                 Assert(await JellyfinSubtitles.KeepLoadedAsync(refusing, "ep", "src", file, guess, _ => { }, TimeSpan.Zero) is { Failed: true } refusal && refusal.Text == JellyfinSubtitles.KeptText(SubtitleKept.Refused, "fre"), "Refused: a failure");
-                Assert(JellyfinSubtitles.KeepDetails(true) != JellyfinSubtitles.KeepDetails(false), "The switch's line says on and off");
+                Assert(JellyfinSubtitles.KeepDetails.Length > 0 && JellyfinSubtitles.KeepName.Length > 0, "The setting says what it does");
                 using (var stream = File.OpenWrite(file)) stream.SetLength(JellyfinSubtitles.MaxSize + 1);
                 Assert(await JellyfinSubtitles.ReadAsync(file, guess) is null, "Too big");
                 Assert(await JellyfinSubtitles.KeepLoadedAsync(keeper, "ep", "src", file, guess, _ => throw new Exception("No step for a file too big"), TimeSpan.Zero) == (JellyfinSubtitles.TooBigText, true), "Too big: nothing sent");
@@ -1238,8 +1238,15 @@ internal static class PlayerTests
             var gap = new[] { Episode("g1", 1, 1), Episode("g2", 1, 2), Episode("g4", 1, 4) };
             Assert(PlayerText.Subtitle(gap[1], gap) == "Épisode 2 / 4" && PlayerText.Subtitle(gap[2], gap) == "Épisode 4 / 4", "A missing E03 counts to the last number: " + PlayerText.Subtitle(gap[1], gap));
             Assert(PlayerText.Subtitle(new MediaItem { Name = "Your Name", Type = "Movie", ProductionYear = 2016, RunTimeTicks = TimeSpan.FromMinutes(106).Ticks }) == "2016  ·  1 h 46", "Film line changed");
-            Assert(PlayerText.Track("2", null, "jpn", "aac", 2) == ("Japonais", "AAC · stéréo") && PlayerText.Track("3", "Signs & Songs", "fre", "ass", forced: true) == ("Signs & Songs", "Français · ASS · forcés")
-                && PlayerText.Track("4", "", "und", "") == ("Piste 4", "") && PlayerText.Track("5", "japanese", "pt-BR", "eac3", 6) == ("Japanese", "Portugais · Dolby Digital Plus · 5.1"), "Track names");
+            Assert(PlayerText.Track("2", null, "jpn", "aac", 2) == ("Japonais", "AAC · stéréo") && PlayerText.Track("3", "Signs & Songs", "fre", "ass", forced: true) == ("Français", "Signs & Songs · ASS · forcés")
+                && PlayerText.Track("4", "", "und", "") == ("Piste 4", "") && PlayerText.Track("5", "japanese", "pt-BR", "eac3", 6) == ("Portugais", "Japanese · Dolby Digital Plus · 5.1"), "Track names");
+            // The language leads; a title that only says it again, or the format, is left out (« FLAC 2.0 », « English »).
+            Assert(PlayerText.Track("1", "FLAC 2.0", "jpn", "flac", 2) == ("Japonais", "FLAC · stéréo") && PlayerText.Track("6", "English", "eng", "ass") == ("Anglais", "ASS")
+                && PlayerText.Track("7", "Japonais", "jpn", "aac") == ("Japonais", "AAC") && PlayerText.Track("8", "Commentary", null, "aac", 2) == ("Commentary", "AAC · stéréo")
+                && PlayerText.Track("9", "signs", "zzz", "ass") == ("Signs", "ASS"), "Track names, the language first: " + PlayerText.Track("1", "FLAC 2.0", "jpn", "flac", 2));
+            // Réglages → « Sound delay »: tenths of a second within ±0.5 s, none in the middle.
+            Assert(AudioOutput.DelayChoices.Count == 11 && AudioOutput.DelayChoices[5].Key == "0" && AudioOutput.DelayChoices[0] == ("-0.5", "−0,5 s") && AudioOutput.DelayChoices[^1].Key == "0.5"
+                && AudioOutput.Delay(.34) == .3 && AudioOutput.Delay(-3) == -.5 && AudioOutput.Delay(double.NaN) == 0, "Sound delay choices: " + string.Join(", ", AudioOutput.DelayChoices));
             Assert(PlayerText.Delay(.5) == "+0,5 s" && PlayerText.Delay(-1.5) == "−1,5 s" && PlayerText.Delay(0) == "0,0 s", "Offset formatting");
             return Task.CompletedTask;
         });

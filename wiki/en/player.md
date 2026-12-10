@@ -9,7 +9,7 @@ On Windows and Mac, Mira plays with **mpv**, in its own window: almost every fil
 
 ## The controls
 
-The bar shows the title and episode on the left, the chapter and time on the right. Below: play/pause, next episode and volume on the left; **⋮** (quality, sleep timer, **Invite**, subtitle delay, information), audio and subtitles, mini player, picture in picture and full screen on the right. Controls hide after a few seconds without moving the mouse.
+The bar shows the title and episode on the left, the chapter and time on the right. Below: play/pause, next episode and volume on the left; **⋮** (quality, sleep timer, **Invite**, information), audio and subtitles, mini player, picture in picture and full screen on the right. Controls hide after a few seconds without moving the mouse.
 
 - The seek bar is cut into chapters; hovering shows the time, the chapter and, when Jellyfin has prepared them, a preview of the picture.
 - The bar is thinner over the passages Mira can skip (intro, recap, end credits); pointing at one says it and where it ends ("Intro · until 2:35").
@@ -75,8 +75,8 @@ In the player's **⋮** menu: pause in 15, 30, 60, 90 or 120 minutes, or at the 
 - **Picture** (Settings → Playback, Windows and Mac): **Standard** (mpv's own rendering, the lightest), **Cinema** (the default: smooth motion on any screen, no banding in gradients) and **Maximum** (with the finest scaling). If the computer drops frames, Mira steps down one level by itself and tells you. If, on Windows, the picture runs ahead of the sound (everything faster, voices out of step), Mira goes back to Standard for good and tells you.
 - **Audio output** (Windows and Mac, Settings → Audio & subtitles): the output device, the number of channels, and **Sound sent to the amplifier as is** for an amplifier or sound bar that decodes Dolby and DTS. On Windows, over HDMI, Dolby TrueHD, Atmos and DTS-HD too; on a Mac, Dolby Digital and DTS only (macOS sends nothing larger untouched), the rest decoded by Mira. **Test the audio output** plays a tone on each speaker. In the player, **Audio** switches the output, and **⋮ → Info** says where the sound goes and whether it reaches the amplifier undecoded.
 - **HDR** (Windows and Mac): **⋮ → Info**, line **Colours**, says the film's range (SDR, HDR10, HDR10+, HLG, Dolby Vision) and what reaches the screen. On Windows, HDR goes to the screen as it is when Windows' HDR is on, and is converted to SDR otherwise; on a Mac, it is always converted to SDR ([why](mac.md#hdr-films)).
-- **Night sound** (Windows and Mac, in the player's **Audio and subtitles** menu, under the audio tracks): loud passages come down and voices come up, to watch at a low volume late at night. It applies at once and stays on for the next videos. It does nothing while the sound goes to the amplifier as is, and isn't on iPhone.
-- **Audio delay** (⋮ menu): if lips and voices don't match, in steps of 0.1 s, until the player closes.
+- **Night sound** (Windows and Mac, in the player's **Audio and subtitles** menu, below the line, on the left): loud passages come down and voices come up, to watch at a low volume late at night. It applies at once and stays on for the next videos. It does nothing while the sound goes to the amplifier as is, and isn't on iPhone.
+- **Sound delay** (Windows and Mac, Settings → Audio & subtitles): if the sound comes after the picture (Bluetooth headphones), a value below zero plays it earlier, up to 0.5 s; heard at once and kept for the next videos.
 
 ## Away from home: quality
 

@@ -138,7 +138,7 @@ public sealed partial class PlayerPage : UserControl
         _more = Ui.IconButton("more", L("Qualité, sous-titres et minuterie", "Quality, subtitles and sleep timer"), () => { }, "player", 22);
         _tracks.Flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight, ShowMode = FlyoutShowMode.Standard };
         _more.Flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight, ShowMode = FlyoutShowMode.Standard };
-        ((Flyout)_tracks.Flyout).Opening += (_, _) => { _subtitleView = false; ((Flyout)_tracks.Flyout).Content = TracksMenu(); AboveBar((Flyout)_tracks.Flyout, _tracks); };
+        ((Flyout)_tracks.Flyout).Opening += (_, _) => { _subtitleView = false; _lookView = false; ((Flyout)_tracks.Flyout).Content = TracksMenu(); AboveBar((Flyout)_tracks.Flyout, _tracks); };
         ((Flyout)_more.Flyout).Opening += (_, _) => { ((Flyout)_more.Flyout).Content = FitAbove(MoreMenu()); AboveBar((Flyout)_more.Flyout, _more); };
         MarkWhileOpen(_tracks); MarkWhileOpen(_more);
         var play = new Button { Content = _pauseIcon, Classes = { "player" } }; play.Click += (_, _) => TogglePause();
@@ -518,7 +518,7 @@ public sealed partial class PlayerPage : UserControl
     /// The player's menus closed with it: on macOS each is a window of its own, floating above every app, that would
     /// otherwise stay alone on the desktop (« Search for subtitles » still waiting for Jellyfin when the player closed).
     /// </summary>
-    private void CloseMenus() { _subtitleView = false; foreach (var button in new[] { _tracks, _more, _episodesButton, _chapterButton }) button.Flyout?.Hide(); }
+    private void CloseMenus() { _subtitleView = false; _lookView = false; foreach (var button in new[] { _tracks, _more, _episodesButton, _chapterButton }) button.Flyout?.Hide(); }
     public async Task StopAsync(bool completed = false)
     {
         if (_stopped) return;
@@ -922,20 +922,18 @@ public sealed partial class PlayerPage : UserControl
     private Control TracksMenu()
     {
         if (_subtitleView) return SubtitleSearchMenu();
+        if (_lookView) return SubtitleLookMenu();
         if (_converted is { } converted) return ConvertedTracksMenu(converted);
         var tracks = _mpv?.Tracks() ?? [];
         var current = (Audio: _mpv?.Get("aid"), Sub: _mpv?.Get("sid"));
-        Control Column(string title, string type, string? selected, bool off)
-        {
-            var list = TrackColumn(title);
-            if (off) list.Children.Add(Entry(L("Désactivés", "Off"), null, selected is "no" or null, () => ChooseTrack("sid", "no")));
-            foreach (var track in tracks.Where(x => x.Type == type))
-                list.Children.Add(Entry(track.Label, track.Details, selected == track.Id, () => ChooseTrack(type == "audio" ? "aid" : "sid", track.Id)));
-            if (type == "sub") AddSubtitleActions(list);
-            else { AddNightSound(list); list.Children.Add(AudioDelayLine()); AddAudioDevices(list); }
-            return list;
-        }
-        return Ui.Row(8, Column("Audio", "audio", current.Audio, false), Column(L("Sous-titres", "Subtitles"), "sub", current.Sub, true));
+        var audio = TrackColumn("Audio");
+        foreach (var track in tracks.Where(x => x.Type == "audio"))
+            audio.Children.Add(Entry(track.Label, track.Details, current.Audio == track.Id, () => ChooseTrack("aid", track.Id)));
+        var subtitles = SubtitleColumn();
+        subtitles.Children.Add(Entry(L("Désactivés", "Off"), null, current.Sub is "no" or null, () => ChooseTrack("sid", "no")));
+        foreach (var track in tracks.Where(x => x.Type == "sub"))
+            subtitles.Children.Add(Entry(track.Label, track.Details, current.Sub == track.Id, () => ChooseTrack("sid", track.Id)));
+        return TwoFloors(audio, subtitles);
     }
     /// <summary>A column of audio and subtitles: 260 px, its title in sentence case.</summary>
     private static StackPanel TrackColumn(string title)
@@ -944,17 +942,82 @@ public sealed partial class PlayerPage : UserControl
         list.Children.Add(MenuHeading(title));
         return list;
     }
-    /// <summary>
-    /// Under the subtitles, after a line: « Load a file… », « Keep on Jellyfin » and « Search for subtitles… »; after another,
-    /// their size, colour and delay (as on Windows).
-    /// </summary>
-    private void AddSubtitleActions(StackPanel list)
+    /// <summary>The subtitles' column: its title, and « Size and color » on the right of it, a page of the menu (as on Windows).</summary>
+    private StackPanel SubtitleColumn()
     {
-        list.Children.Add(MenuRule());
-        list.Children.Add(MenuAction("plus", L("Charger un fichier…", "Load a file…"), () => _ = LoadSubtitleAsync()));
-        if (_canKeepSubtitles) { var on = _shell.Settings.KeepLoadedSubtitles; list.Children.Add(Switch(JellyfinSubtitles.KeepName, JellyfinSubtitles.KeepDetails(on), on, () => { ChooseKeepSubtitles(!on); RefreshMenus(); })); }
-        AddSubtitleSearch(list);
-        list.Children.Add(MenuRule()); list.Children.AddRange(SubtitleLookLines()); list.Children.Add(SubtitleDelayLine()); AddSubtitleSync(list);
+        var list = new StackPanel { Spacing = 2, Width = 260 };
+        var words = Ui.Row(4, new TextBlock { Text = L("Taille et couleur", "Size and color"), FontSize = 12.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
+            new Icon("next", 12) { VerticalAlignment = VerticalAlignment.Center });
+        var look = new Button { Content = words, Classes = { "menulink" }, Padding = new Thickness(8, 4), MinHeight = 24, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 4, 8, 0) };
+        Avalonia.Automation.AutomationProperties.SetName(look, L("Taille et couleur des sous-titres", "Subtitle size and color"));
+        look.Click += (_, _) => OpenSubtitleLook();
+        var heading = new DockPanel();
+        DockPanel.SetDock(look, Dock.Right); heading.Children.Add(look); heading.Children.Add(MenuHeading(L("Sous-titres", "Subtitles")));
+        list.Children.Add(heading);
+        return list;
+    }
+    /// <summary>
+    /// « A · Deux étages » (ogsas, 2026-12-10), as on Windows: the tracks above, then « Load a file… » and « Search… » side by
+    /// side under the subtitles; one rule; below it, « Night sound » and the output on the left, the subtitles' delay and
+    /// « Sync automatically » on the right. « Keep on Jellyfin » and the sound's delay are in Réglages.
+    /// </summary>
+    private Control TwoFloors(StackPanel audio, StackPanel subtitles)
+    {
+        var load = PairButton("plus", L("Charger un fichier…", "Load a file…"), L("Charger un fichier de sous-titres", "Load a subtitle file"), () => _ = LoadSubtitleAsync());
+        var files = new UniformGrid { Rows = 1, Margin = new Thickness(0, 8, 0, 4) };
+        files.Children.Add(load);
+        if (_canSearchSubtitles) files.Children.Add(PairButton("search", L("Chercher…", "Search…"), L("Chercher des sous-titres avec Jellyfin", "Search for subtitles with Jellyfin"), OpenSubtitleSearch));
+        subtitles.Children.Add(files);
+        var sound = new StackPanel { Spacing = 2, Width = 260 }; AddNightSound(sound); AddAudioDevices(sound);
+        var timing = new StackPanel { Spacing = 2, Width = 260 }; timing.Children.Add(SubtitleDelayLine()); AddSubtitleSync(timing);
+        var rule = MenuRule(); rule.Margin = new Thickness(4, 8);
+        return Ui.Column(0, Ui.Row(8, audio, subtitles), rule, Ui.Row(8, sound, timing));
+    }
+    /// <summary>« Load a file… » or « Search… »: raised, 34 high, its glyph before its words.</summary>
+    private static Button PairButton(string icon, string label, string name, Action act)
+    {
+        var row = Ui.Row(8, new Icon(icon, 15) { Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = label, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+        row.HorizontalAlignment = HorizontalAlignment.Center;
+        var button = new Button { Content = row, Classes = { "menurow", "pair" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Padding = new Thickness(8, 0), Height = 34, MinHeight = 0, Margin = new Thickness(4, 0) };
+        Avalonia.Automation.AutomationProperties.SetName(button, name);
+        button.Click += (_, _) => act();
+        return button;
+    }
+    /// <summary>« Size and color »: its page in the menu, as the subtitle search (also for the self-check).</summary>
+    public void OpenSubtitleLook() { _lookView = true; RefreshMenus(); }
+    private bool _lookView;
+    /// <summary>The page: back to the tracks, a line drawn as mpv will draw it, then the size and the colour.</summary>
+    private Control SubtitleLookMenu()
+    {
+        var menu = new StackPanel { Width = 300 };
+        var back = Ui.IconButton("back", L("Retour aux pistes", "Back to the tracks"), () => { _lookView = false; RefreshMenus(); }, "player", 15);
+        back.Width = back.Height = 32;
+        var title = new TextBlock { Text = L("Taille et couleur", "Size and color"), FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 32, 0) };
+        var header = new DockPanel { Margin = new Thickness(4, 4, 4, 8) };
+        DockPanel.SetDock(back, Dock.Left); header.Children.Add(back); header.Children.Add(title);
+        menu.Children.Add(header);
+        menu.Children.Add(SubtitleSample());
+        menu.Children.AddRange(SubtitleLookLines());
+        return menu;
+    }
+    /// <summary>A subtitle line at the chosen size and colour (bold, box as in Réglages), at the page's scale.</summary>
+    private Control SubtitleSample()
+    {
+        var settings = _shell.Settings; var size = settings.SubtitleSize * .4; var box = settings.SubtitleBackground;
+        // mpv's box around the words, at the sample's size.
+        double side = size * .3, top = size * .08, bottom = size * .12;
+        var text = new TextBlock
+        {
+            Text = L("Encore un épisode ?", "One more episode?"), FontSize = size, FontWeight = settings.SubtitleBold ? FontWeight.Bold : FontWeight.SemiBold,
+            Foreground = new SolidColorBrush(Color.Parse(SubtitleStyle.Color(settings.SubtitleColor))), TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        if (!box) text.Effect = new DropShadowEffect { Color = Colors.Black, OffsetX = 0, OffsetY = 1, BlurRadius = 4, Opacity = 1 };
+        var line = new Border
+        {
+            Child = text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 12, 12),
+            Background = box ? new SolidColorBrush(Color.Parse(SubtitleStyle.Box)) : null, Padding = box ? new Thickness(side, top, side, bottom) : default
+        };
+        return new Squircle { Height = 92, Margin = new Thickness(4, 4, 4, 8), CornerRadius = new CornerRadius(10), Background = Ui.Raised, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), Child = line };
     }
     /// <summary>« Décalage » of the subtitles, 0.5 s at a time, for this title only (mpv's sub-delay).</summary>
     private DockPanel SubtitleDelayLine()
@@ -1065,8 +1128,8 @@ public sealed partial class PlayerPage : UserControl
         return line;
     }
     /// <summary>
-    /// « Taille » and « Couleur » under the subtitles of the tracks menu, as on Windows: a step smaller or larger (the value
-    /// itself: back to the default), white or yellow; on the film at once, kept in Réglages.
+    /// « Taille » and « Couleur » of « Size and color », as on Windows: a step smaller or larger (the value itself: back to
+    /// the default), white or yellow; on the film at once, kept in Réglages.
     /// </summary>
     private Control[] SubtitleLookLines()
     {
@@ -1080,7 +1143,7 @@ public sealed partial class PlayerPage : UserControl
         Button Colour(string label, string colour, bool chosen)
         {
             var chip = Chip(label, label, chosen, () => { settings.SubtitleColor = colour; Changed(); });
-            chip.Classes.Add("step"); chip.Classes.Add("value"); chip.Width = 64;
+            chip.Classes.Add("step"); chip.Classes.Add("value"); chip.Width = 61;
             if (!chosen) { chip.Foreground = Ui.Faint; chip.FontWeight = FontWeight.Normal; }
             return chip;
         }
@@ -1109,21 +1172,11 @@ public sealed partial class PlayerPage : UserControl
         line.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
         return line;
     }
-    /// <summary>
-    /// « Décalage de l’audio », as on Windows: the sound 0.1 s earlier or later (a sound bar, Bluetooth headphones), kept
-    /// for the next titles until Mira quits.
-    /// </summary>
-    private DockPanel AudioDelayLine()
+    /// <summary>Réglages → « Sound delay », as on Windows: kept, and on the video playing at once (also for the self-check).</summary>
+    public void SetAudioDelay(double seconds)
     {
-        var value = Chip(PlayerText.Delay(_shell.AudioDelay), L("Réinitialiser le décalage de l’audio", "Reset the audio delay"), false, () => ShiftAudio(0));
-        return DelayLine(L("Décalage", "Delay"), value, ShiftAudio, 0.1, L("Son 0,1 s plus tôt", "Sound 0.1 s earlier"), L("Son 0,1 s plus tard (casque Bluetooth)", "Sound 0.1 s later (Bluetooth headphones)"));
-    }
-    /// <summary>The audio delay moved by <paramref name="change"/> seconds, or back to 0 (also for the self-check).</summary>
-    public void ShiftAudio(double change)
-    {
-        var shifted = change == 0 ? 0 : Math.Round((_mpv?.Number("audio-delay", _shell.AudioDelay) ?? _shell.AudioDelay) + change, 1);
-        _shell.AudioDelay = shifted;
-        _mpv?.Set("audio-delay", shifted.ToString(CultureInfo.InvariantCulture));
+        _shell.AudioDelay = seconds;
+        _mpv?.Set("audio-delay", _shell.AudioDelay.ToString(CultureInfo.InvariantCulture));
     }
     /// <summary>
     /// Maquette A (2026-11-14), as on Windows: a menu of the bar opens 10 px above the title and time line, its right edge on
@@ -1281,12 +1334,6 @@ public sealed partial class PlayerPage : UserControl
     {
         if (_session.Item is not null && !_mini && (generation is null || generation == _generation)) { ShowStatus(text, seconds); return; }
         if (seconds > 0) _shell.Notice(text, tone: failed ? NoticeTone.Error : NoticeTone.Info);
-    }
-    /// <summary>« Garder sur Jellyfin » under « Charger un fichier… »; for the self-check too.</summary>
-    public void ChooseKeepSubtitles(bool on)
-    {
-        _shell.Settings.KeepLoadedSubtitles = on;
-        _shell.Profile.SaveSettings(_shell.Settings);
     }
 
     // —— Chapters, skippable passages and the next episode ——

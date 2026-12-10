@@ -627,7 +627,7 @@ public partial class MainWindow
         TracksMenu.Visibility = tracks ? Visibility.Visible : Visibility.Collapsed;
         EpisodesMenu.Visibility = episodes ? Visibility.Visible : Visibility.Collapsed;
         ChaptersMenu.Visibility = chapters ? Visibility.Visible : Visibility.Collapsed;
-        SubtitleSearchMenu.Visibility = Visibility.Collapsed;
+        SubtitleSearchMenu.Visibility = Visibility.Collapsed; SubtitleLookMenu.Visibility = Visibility.Collapsed;
         MoreMenu.Visibility = tracks || episodes || chapters ? Visibility.Collapsed : Visibility.Visible;
         _menuBuilding = true;
         try { if (tracks) BuildTrackMenu(); else if (episodes) BuildEpisodesMenu(); else if (chapters) BuildChaptersMenu(); else { BuildMoreMenu(); ShowDiscordInMenus(); } } finally { _menuBuilding = false; }
@@ -640,7 +640,8 @@ public partial class MainWindow
     private bool _menuBuilding;
     /// <summary>The open menu came from a key (its own, or Enter on its button), not a click.</summary>
     private bool _menuByKeyboard;
-    private Control? CurrentMenuChoice() => TracksMenu.Visibility == Visibility.Visible
+    private Control? CurrentMenuChoice() => SubtitleLookMenu.Visibility == Visibility.Visible ? SubtitleSizeValue
+        : TracksMenu.Visibility == Visibility.Visible
         ? AudioTrackList.Children.OfType<RadioButton>().FirstOrDefault(IsChosen) ?? SubtitleTrackList.Children.OfType<RadioButton>().FirstOrDefault(IsChosen)
         : EpisodesMenu.Visibility == Visibility.Visible ? CurrentEpisodeRow()
         : ChaptersMenu.Visibility == Visibility.Visible ? CurrentChapterRow()
@@ -649,8 +650,8 @@ public partial class MainWindow
     private void BuildTrackMenu()
     {
         if (_mpv is null) return;
-        AudioTrackList.Children.Clear(); SubtitleTrackList.Children.Clear(); BuildAudioDeviceChoices(); ShowNightSound(); ShowSubtitleLook(); _ = ShowKeepSubtitleAsync(); _ = ShowSubtitleSyncAsync();
-        SubtitleDelayReset.Content = DelayLabel(_mpv.Number("sub-delay")); AudioDelayReset.Content = DelayLabel(_mpv.Number("audio-delay"));
+        AudioTrackList.Children.Clear(); SubtitleTrackList.Children.Clear(); BuildAudioDeviceChoices(); ShowNightSound(); ShowSubtitleLook(); _ = ShowSubtitleSyncAsync();
+        SubtitleDelayReset.Content = DelayLabel(_mpv.Number("sub-delay"));
         if (_converted is { } converted) { BuildConvertedTrackMenu(converted); _ = ShowSubtitleSearchAsync(); return; }
         var tracks = _mpv.Tracks(); var audio = _mpv.Get("aid") ?? ""; var subtitle = _mpv.Get("sid") ?? "no";
         foreach (var track in tracks.Where(t => t.Type == "audio"))
@@ -824,7 +825,11 @@ public partial class MainWindow
     private void PlayerOptions_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape) return;
-        PlayerOptionsPopup.IsOpen = false; e.Handled = true;
+        e.Handled = true;
+        // A page of the audio and subtitles menu (« Size and color », the search) goes back to the menu first.
+        if (SubtitleLookMenu.Visibility == Visibility.Visible) { SubtitleLookBack_Click(sender, e); return; }
+        if (SubtitleSearchMenu.Visibility == Visibility.Visible) { SubtitleSearchBack_Click(sender, e); return; }
+        PlayerOptionsPopup.IsOpen = false;
         // Back on the button that opened the menu, so the keyboard carries on from there: opened by Tab and Enter, or by
         // its own key (E for the episodes), the ring then shows where it is. A menu opened by a click lets the bar go.
         if (_menuByKeyboard) { _keyboardNavigation = true; Accessible.SetFocusRingShown(this, true); }
@@ -868,7 +873,22 @@ public partial class MainWindow
         RestyleSubtitles(); ShowSubtitleLook(); ShowPlayerControls();
         if (!TrySaveSettings()) SetNotice(SettingsNotSaved);
     }
-    /// <summary>The size and the colour chosen, as the tracks menu shows them: the colour chosen in full ink, the other one faint.</summary>
+    /// <summary>« Size and color », right of the Subtitles heading: their page in the menu, with a line drawn as mpv will.</summary>
+    private void SubtitleLook_Click(object sender, RoutedEventArgs e)
+    {
+        TracksMenu.Visibility = Visibility.Collapsed; SubtitleLookMenu.Visibility = Visibility.Visible;
+        SubtitleLookImage.Source = DetailBackdrop.Source ?? HeroImage.Source;
+        ShowSubtitleLook(); ShowPlayerControls();
+        Dispatcher.BeginInvoke(() => { if (PlayerOptionsPopup.IsOpen) SubtitleSizeValue.Focus(); }, DispatcherPriority.Input);
+    }
+    private void SubtitleLookBack_Click(object sender, RoutedEventArgs e)
+    {
+        SubtitleLookMenu.Visibility = Visibility.Collapsed; TracksMenu.Visibility = Visibility.Visible;
+        ShowPlayerControls();
+        // Back on the link that opened the page, where the keyboard was.
+        Dispatcher.BeginInvoke(() => { if (PlayerOptionsPopup.IsOpen) SubtitleLookButton.Focus(); }, DispatcherPriority.Input);
+    }
+    /// <summary>The size and the colour chosen, as « Size and color » shows them: the colour chosen raised in full ink, the other one faint; the sample line in both.</summary>
     private void ShowSubtitleLook()
     {
         SubtitleSizeValue.Content = _settings.SubtitleSize.ToString(Lang.Culture);
@@ -876,9 +896,20 @@ public partial class MainWindow
         foreach (var (choice, chosen) in new[] { (SubtitleWhiteChoice, !yellow), (SubtitleYellowChoice, yellow) })
         {
             choice.Foreground = (Brush)FindResource(chosen ? "Text" : "Faint"); choice.FontWeight = chosen ? FontWeights.Bold : FontWeights.Normal;
+            choice.Background = chosen ? (Brush)FindResource("Raised2") : Brushes.Transparent;
             System.Windows.Automation.AutomationProperties.SetName(choice, (string)choice.Content + (chosen ? L(", choisi", ", selected") : ""));
         }
+        // The sample as mpv draws a plain text subtitle (PreviewSubtitles of Réglages), at the page's scale.
+        var size = _settings.SubtitleSize * .4; var box = _settings.SubtitleBackground;
+        SubtitleLookSample.FontSize = size; SubtitleLookSample.Foreground = Brush(SubtitleStyle.Color(_settings.SubtitleColor));
+        SubtitleLookSample.FontWeight = _settings.SubtitleBold ? FontWeights.Bold : FontWeights.SemiBold;
+        _subtitleLookOutline ??= SubtitleLookSample.Effect; SubtitleLookSample.Effect = box ? null : _subtitleLookOutline;
+        SubtitleLookBox.Background = box ? Brush(SubtitleStyle.Box) : Brushes.Transparent;
+        // mpv's box around the words, at the sample's size.
+        double side = size * .3, top = size * .08, bottom = size * .12;
+        SubtitleLookBox.Padding = box ? new Thickness(side, top, side, bottom) : new Thickness(0);
     }
+    private System.Windows.Media.Effects.Effect? _subtitleLookOutline;
     /// <summary>
     /// The subtitles' size and style given again to the playing mpv (Réglages or ⋮ changed them): seen at once, never only
     /// at the next film; the small window's scale and the lift over the bar set again over them.

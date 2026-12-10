@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -27,6 +28,8 @@ public partial class MainWindow
         if (AudioChannelsChoice.Items.Count == 0) foreach (var (key, label, details) in AudioOutput.ChannelChoices) AudioChannelsChoice.Items.Add(new ComboBoxItem { Content = label, Tag = key, ToolTip = details });
         if (PassthroughChoice.Items.Count == 0) foreach (var (key, label, details) in AudioOutput.PassthroughChoices) PassthroughChoice.Items.Add(new ComboBoxItem { Content = label, Tag = key, ToolTip = details });
         SelectChoice(AudioChannelsChoice, AudioOutput.KnownChannels(_settings.AudioChannels)); SelectChoice(PassthroughChoice, AudioOutput.KnownPassthrough(_settings.AudioPassthrough));
+        if (AudioDelayChoice.Items.Count == 0) foreach (var (key, label) in AudioOutput.DelayChoices) AudioDelayChoice.Items.Add(new ComboBoxItem { Content = label, Tag = key });
+        SelectChoice(AudioDelayChoice, DelayKey(_settings.AudioDelay));
         var version = ++_audioDevicesVersion;
         ListAudioDevices(_mpv?.AudioDevices() ?? []);
         if (_mpv is not null) return;
@@ -62,7 +65,9 @@ public partial class MainWindow
     private bool AudioSettingsChanged() =>
         AudioDeviceChoice.Items.Count > 0 && Choice(AudioDeviceChoice) != (_settings.AudioDevice is { Length: > 0 } device ? device : AudioOutput.Default)
         || AudioChannelsChoice.Items.Count > 0 && Choice(AudioChannelsChoice) != AudioOutput.KnownChannels(_settings.AudioChannels)
-        || PassthroughChoice.Items.Count > 0 && Choice(PassthroughChoice) != AudioOutput.KnownPassthrough(_settings.AudioPassthrough);
+        || PassthroughChoice.Items.Count > 0 && Choice(PassthroughChoice) != AudioOutput.KnownPassthrough(_settings.AudioPassthrough)
+        || AudioDelayChoice.Items.Count > 0 && Choice(AudioDelayChoice) != DelayKey(_settings.AudioDelay);
+    private static string DelayKey(double seconds) => AudioOutput.Delay(seconds).ToString(CultureInfo.InvariantCulture);
     /// <summary>From the page to the settings, and to the video playing: device and channels at once, passthrough from the next playback.</summary>
     private void ApplyAudioSettings()
     {
@@ -74,6 +79,8 @@ public partial class MainWindow
         }
         if (AudioChannelsChoice.Items.Count > 0) _settings.AudioChannels = AudioOutput.KnownChannels(Choice(AudioChannelsChoice));
         if (PassthroughChoice.Items.Count > 0) _settings.AudioPassthrough = AudioOutput.KnownPassthrough(Choice(PassthroughChoice));
+        // The sound's delay: heard at once on the video playing, and on the next ones.
+        if (AudioDelayChoice.Items.Count > 0 && double.TryParse(Choice(AudioDelayChoice), NumberStyles.Float, CultureInfo.InvariantCulture, out var delay)) SetAudioDelay(delay);
         _mpv?.Audio(_settings);
     }
 

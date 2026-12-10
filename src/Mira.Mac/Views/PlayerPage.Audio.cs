@@ -36,13 +36,12 @@ public sealed partial class PlayerPage
         return AudioOutput.Shown(name, mpv.Get("audio-out-params/format"), mpv.Get("audio-out-params/hr-channels"));
     }
     /// <summary>
-    /// « Son de nuit » (<see cref="NightSound"/>) under the audio tracks, as on Windows: loud passages brought down, quiet
+    /// « Son de nuit » (<see cref="NightSound"/>) under the rule of the audio and subtitles menu, as on Windows: loud passages brought down, quiet
     /// ones raised, at once; kept in the settings for the next videos. Its line says what it does, or why it does nothing.
     /// </summary>
     private void AddNightSound(StackPanel list)
     {
         var settings = _shell.Settings; var chosen = settings.NightSound;
-        list.Children.Add(MenuRule());
         list.Children.Add(Switch(NightSound.Name, NightSound.Details(chosen, settings.AudioPassthrough, refused: chosen && _mpv?.NightSoundRefused == true), chosen, () => { ChooseNightSound(!chosen); RefreshMenus(); }));
     }
     /// <summary>For the self-check too: chosen as the menu does.</summary>
