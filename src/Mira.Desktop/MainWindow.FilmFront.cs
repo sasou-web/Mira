@@ -230,16 +230,16 @@ public partial class MainWindow
         }
         catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException or System.IO.IOException) { return new StrongBox<bool>(false); }
     }).Value;
-    private static readonly ConditionalWeakTable<BitmapSource, BitmapSource> WhiteLogos = new();
-    /// <summary>The logo with its nearly black parts in white, the rest as drawn (FilmFront.WhitenDark), once per logo.</summary>
-    private static BitmapSource WhiteLogo(BitmapSource logo) => WhiteLogos.GetValue(logo, image =>
+    private static readonly ConditionalWeakTable<BitmapSource, BitmapSource> LiftedLogos = new();
+    /// <summary>The logo with its nearly black parts lightened, their colour kept (FilmFront.LiftDark), once per logo.</summary>
+    private static BitmapSource LiftedLogo(BitmapSource logo) => LiftedLogos.GetValue(logo, image =>
     {
         try
         {
             var formatted = new FormatConvertedBitmap(image, PixelFormats.Pbgra32, null, 0);
             int width = formatted.PixelWidth, height = formatted.PixelHeight; var bytes = new byte[width * height * 4];
             formatted.CopyPixels(bytes, width * 4, 0);
-            FilmFront.WhitenDark(bytes, premultiplied: true);
+            FilmFront.LiftDark(bytes, premultiplied: true);
             var white = BitmapSource.Create(width, height, image.DpiX, image.DpiY, PixelFormats.Pbgra32, null, bytes, width * 4);
             white.Freeze(); return white;
         }

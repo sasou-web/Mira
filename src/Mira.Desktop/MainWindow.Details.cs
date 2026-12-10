@@ -158,8 +158,8 @@ public partial class MainWindow
         // Its name already shown (the logo came after DetailLogoWait): it stays, never replaced under the reader's eyes.
         if (version != _detailVersion || DetailLogo.Source is not null || _detailNameShown) return;
         if (logo is null) { ShowDetailTitle(item.Id); return; }
-        // A film's logo too dark for its black veils: its nearly black parts in white.
-        if (item.Type == "Movie" && DarkLogo(logo)) logo = WhiteLogo(logo);
+        // A film's logo too dark for its black veils: its nearly black parts lightened, their colour kept.
+        if (item.Type == "Movie" && DarkLogo(logo)) logo = LiftedLogo(logo);
         DetailLogo.Source = logo; AutomationProperties.SetName(DetailLogo, item.DisplayTitle);
         DetailLogo.Visibility = Visibility.Visible; DetailTitle.Visibility = Visibility.Collapsed;
         Motion.Fade(DetailLogo, 1, ready ? 0 : 320, ready ? null : 0, Motion.Soft);

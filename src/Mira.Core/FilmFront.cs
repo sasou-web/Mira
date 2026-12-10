@@ -158,28 +158,48 @@ public static class FilmFront
     /// </summary>
     public const double DarkPixel = .05;
     /// <summary>
-    /// A film's logo with at least this share of nearly black pixels has those pixels shown in white, the rest as drawn
-    /// (WhitenDark; ogsas, 2026-12-10: « SWING » of Swing Girls nearly vanished, a halo looked cheap, the whole logo in white
-    /// made « LES BRONZÉS » one white blot). Measured on the Dell: Swing Girls 90 %, Les Bronzés 49 % (its « font du Ski » all
+    /// A film's logo with at least this share of nearly black pixels has those pixels lightened, their colour kept, the
+    /// rest as drawn (LiftDark; ogsas, 2026-12-10: « SWING » of Swing Girls nearly vanished, a halo looked cheap, the whole
+    /// logo in white made « LES BRONZÉS » one white blot; « C · Sombre éclairci, couleur gardée » chosen on real logos). Measured on the Dell: Swing Girls 90 %, Les Bronzés 49 % (its « font du Ski » all
     /// bordeaux), Dr. Strangelove about 41 % (« DOCTEUR » in navy); kept as drawn, their dark parts edges and shadows of light
     /// letters: Vivre sa vie 27 %, American Psycho 21 %, Jack 20 %, Taxi Driver and Ichi 0 %.
     /// </summary>
     public const double DarkLogoShare = .35;
     public static bool DarkLogo(byte[] bgra, int width, int height, bool premultiplied) => DarkShare(bgra, width, height, premultiplied) >= DarkLogoShare;
+    /// <summary>The OKLab lightness a nearly black pixel is lifted to, its hue and chroma kept (about Ichi's red, 0.63).</summary>
+    public const double LiftedLight = .66;
     /// <summary>
-    /// A logo's nearly black pixels (DarkPixel) in white, their alpha kept, every other pixel as drawn: BGRA premultiplied
-    /// (white = alpha) or straight (255).
+    /// A logo's nearly black pixels (DarkPixel) lightened to LiftedLight in OKLab, their hue, chroma and alpha kept (Les
+    /// Bronzés' bordeaux to an old rose, Dr. Strangelove's navy to a light blue, black to a light grey), every other pixel
+    /// as drawn: BGRA premultiplied or straight.
     /// </summary>
-    public static void WhitenDark(byte[] bgra, bool premultiplied)
+    public static void LiftDark(byte[] bgra, bool premultiplied)
     {
         for (var i = 0; i + 3 < bgra.Length; i += 4)
         {
             var alpha = bgra[i + 3]; if (alpha == 0) continue;
             var k = premultiplied ? 1d / alpha : 1d / 255;
-            if (Luminance(Math.Min(1, bgra[i + 2] * k), Math.Min(1, bgra[i + 1] * k), Math.Min(1, bgra[i] * k)) >= DarkPixel) continue;
-            bgra[i] = bgra[i + 1] = bgra[i + 2] = premultiplied ? alpha : (byte)255;
+            double r = Math.Min(1, bgra[i + 2] * k), g = Math.Min(1, bgra[i + 1] * k), b = Math.Min(1, bgra[i] * k);
+            if (Luminance(r, g, b) >= DarkPixel) continue;
+            var (light, a, bb) = ToOkLab(Linear(r), Linear(g), Linear(b));
+            var (lr, lg, lb) = FromOkLab(Math.Max(light, LiftedLight), a, bb);
+            var scale = premultiplied ? alpha : 255;
+            bgra[i + 2] = (byte)Math.Round(Gamma(lr) * scale); bgra[i + 1] = (byte)Math.Round(Gamma(lg) * scale); bgra[i] = (byte)Math.Round(Gamma(lb) * scale);
         }
     }
+    private static (double L, double A, double B) ToOkLab(double r, double g, double b)
+    {
+        var l = Math.Cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b);
+        var m = Math.Cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b);
+        var s = Math.Cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+        return (.2104542553 * l + .7936177850 * m - .0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .8086757660 * s);
+    }
+    private static (double R, double G, double B) FromOkLab(double light, double a, double b)
+    {
+        double l = Math.Pow(light + .3963377774 * a + .2158037573 * b, 3), m = Math.Pow(light - .1055613458 * a - .0638541728 * b, 3), s = Math.Pow(light - .0894841775 * a - 1.2914855480 * b, 3);
+        return (4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.7076147010 * s);
+    }
+    private static double Gamma(double c) { c = Math.Clamp(c, 0, 1); return c <= .0031308 ? c * 12.92 : 1.055 * Math.Pow(c, 1 / 2.4) - .055; }
     private static double Luminance(double r, double g, double b) => .2126 * Linear(r) + .7152 * Linear(g) + .0722 * Linear(b);
     private static double Linear(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4);
 
