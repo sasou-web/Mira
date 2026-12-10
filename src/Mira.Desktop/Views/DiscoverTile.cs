@@ -27,6 +27,8 @@ public sealed class DiscoverTile : Button
         Style = (Style)Application.Current.FindResource("Quiet");
         Background = Brushes.Transparent; Padding = new Thickness(0); BorderThickness = new Thickness(0);
         HorizontalContentAlignment = HorizontalAlignment.Stretch; VerticalContentAlignment = VerticalAlignment.Stretch;
+        // The buttons' template centres its content up and down: a tile fills its place, so its own bare presenter.
+        Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };
         System.Windows.Automation.AutomationProperties.SetName(this, line is { Length: > 0 } ? $"{name}, {line}" : name);
         var radius = (CornerRadius)Application.Current.FindResource("RadiusCard");
         radius = new CornerRadius(radius.TopLeft + 6);
