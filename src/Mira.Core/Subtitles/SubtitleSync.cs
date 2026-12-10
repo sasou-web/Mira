@@ -66,6 +66,13 @@ public static class SubtitleAlign
     /// <summary>Each half needs this many lines; they agree within this many frames (0.3 s).</summary>
     public const int HalfLines = 12;
     public const int HalfAgreement = 15;
+    /// <summary>
+    /// A track inside the video is timed for that video: its answer near zero (within this) needs less (<see cref="Align"/>'s
+    /// <c>own</c>). Haikyu!! S2E6 on the Dell (2026-12-10): the English track inside the file, aligned on the sound (its only
+    /// other track is « Signs/Songs »), found +0.1 s, the right answer, at confidence 4.3 with one half agreeing, refused;
+    /// the player kept the −40 s set by hand.
+    /// </summary>
+    public static readonly TimeSpan OwnTrackShift = TimeSpan.FromMilliseconds(500);
     /// <summary>A line shorter than this is not dialogue: a sign drawn frame by frame, a karaoke syllable.</summary>
     public static readonly TimeSpan ShortestLine = TimeSpan.FromMilliseconds(250);
 
@@ -127,7 +134,8 @@ public static class SubtitleAlign
     /// </summary>
     /// <param name="audio">The reference is speech heard (its starts are where words start); false for another subtitle
     /// track, whose lines are slid on whole lines already (<see cref="StartGap"/> left out).</param>
-    public static SubtitleSync? Align(float[] reference, IReadOnlyList<SubtitleCue> cues, TimeSpan start = default, bool audio = true)
+    /// <param name="own">The lines are a track inside the video (<see cref="OwnTrackShift"/>).</param>
+    public static SubtitleSync? Align(float[] reference, IReadOnlyList<SubtitleCue> cues, TimeSpan start = default, bool audio = true, bool own = false)
     {
         // A stretch: only the lines that may land in it, at any speed and shift tried (Refine counts its share of them).
         if (start > TimeSpan.Zero)
@@ -201,7 +209,9 @@ public static class SubtitleAlign
         // another episode find a peak somewhere for each, rarely the same.
         var halves = Halves(cues, reference.Length, found.Ratio, found.Shift, start, Peak);
         var confident = found.Confidence >= MinConfidence && (lift >= MinLift || gain >= MinGain || halves >= 1)
-            || halves == 2 && found.Confidence >= MinAgreedConfidence && gain >= MinAgreedGain;
+            || halves == 2 && found.Confidence >= MinAgreedConfidence && gain >= MinAgreedGain
+            // A track of the file, found where it already is: a chance peak lands that near zero once in 180 at most.
+            || own && found.Ratio == 1 && halves >= 1 && found.Confidence >= MinAgreedConfidence && Math.Abs(shift.TotalMilliseconds) <= OwnTrackShift.TotalMilliseconds;
         return new SubtitleSync(shift, speed, fit, before, found.Confidence, confident) { Chance = mean, Gap = gap ?? TimeSpan.Zero, Halves = halves };
     }
 
@@ -229,11 +239,11 @@ public static class SubtitleAlign
     /// apart by more than <see cref="HalfAgreement"/> frames: the second is not taken (two readings of one audio that
     /// disagree are no answer).
     /// </summary>
-    public static SubtitleSync? AlignEither(float[] first, float[]? second, IReadOnlyList<SubtitleCue> cues, TimeSpan start = default, bool audio = true)
+    public static SubtitleSync? AlignEither(float[] first, float[]? second, IReadOnlyList<SubtitleCue> cues, TimeSpan start = default, bool audio = true, bool own = false)
     {
-        var one = Align(first, cues, start, audio);
+        var one = Align(first, cues, start, audio, own);
         if (one is { Confident: true } || second is null) return one;
-        var two = Align(second, cues, start, audio);
+        var two = Align(second, cues, start, audio, own);
         return two is { Confident: true } ? two : one ?? two;
     }
 

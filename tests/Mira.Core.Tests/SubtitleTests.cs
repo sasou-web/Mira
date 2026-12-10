@@ -421,6 +421,43 @@ internal static class SubtitleTests
                 && !SubtitleAlign.SignsOnly("Full Subs with Signs & Songs") && !SubtitleAlign.SignsOnly("[Reza] Official Subs w/ GJM TS - Honorifics") && !SubtitleAlign.SignsOnly(null) && !SubtitleAlign.SignsOnly("Dubtitle"), "Signs only");
             return Task.CompletedTask;
         });
+        await Test("Synchroniser : la piste de la vidéo, trouvée où elle est sur un son plein de musique, acceptée ; celle d'un autre épisode jamais", () =>
+        {
+            // Haikyu!! S2E6 on the Dell (2026-12-10): the English track inside the file against the sound (the file's other
+            // track is « Signs/Songs »), music and shouting heard as speech 70 % of the time: +0.1 s, the right answer, at a
+            // confidence of 4.3 with one half agreeing, refused. A track of the video is timed for it: near zero, that is enough.
+            var length = TimeSpan.FromMinutes(8);
+            List<SubtitleCue> Talk(int seed)
+            {
+                var random = new Random(seed);
+                var list = new List<SubtitleCue>();
+                var at = 3000.0;
+                while (at < length.TotalMilliseconds - 3000)
+                {
+                    var spoken = 900 + random.NextDouble() * 2500;
+                    list.Add(new SubtitleCue(TimeSpan.FromMilliseconds(at), TimeSpan.FromMilliseconds(at + spoken), "Line " + list.Count));
+                    at += spoken + 300 + random.NextDouble() * (random.NextDouble() < 0.1 ? 9000 : 2500);
+                }
+                return list;
+            }
+            var lines = Talk(21);
+            // The sound: a third of the words missed, music and effects heard as speech in long stretches.
+            var noise = new Random(22);
+            var reference = SubtitleAlign.Lines(lines.Where(_ => noise.NextDouble() > 0.5).ToList(), SubtitleAlign.Frames(length));
+            for (var block = 0; block < reference.Length; block += 50)
+                if (noise.NextDouble() < 0.75) for (var i = block; i < Math.Min(reference.Length, block + 50); i++) reference[i] = 1;
+            var sync = SubtitleAlign.Align(reference, lines)!;
+            var own = SubtitleAlign.Align(reference, lines, own: true)!;
+            Assert(!sync.Confident && own.Confident && Math.Abs(own.Shift.TotalMilliseconds) <= 500 && own.Ratio == 1,
+                $"Own track: chance {own.Chance:F2}, z {own.Confidence:F1}, halves {own.Halves}, shift {own.Shift.TotalMilliseconds} ms, refused without: {!sync.Confident}");
+            // Another episode's lines, even said to be the video's own, never: no peak near zero stands out.
+            for (var seed = 100; seed < 120; seed++)
+            {
+                var other = SubtitleAlign.Align(reference, Talk(seed), own: true)!;
+                Assert(!other.Confident || Math.Abs(other.Shift.TotalMilliseconds) > 500, $"Another episode {seed}: z {other.Confidence:F1}, halves {other.Halves}, shift {other.Shift.TotalMilliseconds} ms");
+            }
+            return Task.CompletedTask;
+        });
         await Test("Sous-titres : « Sync automatically » envoie les lignes à l’extension, applique sa réponse, se tait sans elle", async () =>
         {
             var asked = new List<(string Path, string Body)>();
