@@ -216,7 +216,8 @@ public sealed partial class BrowsePage : Page
         var gridHeader = new DockPanel { Margin = new Thickness(0, 0, 6, 22) };
         DockPanel.SetDock(_count, Dock.Right); gridHeader.Children.Add(_count); gridHeader.Children.Add(_gridTitle);
 
-        var page = new StackPanel { Margin = new Thickness(56, 44 + shell.TitleBarInset, 56, 60) };
+        var page = _stack = new StackPanel { Margin = new Thickness(56, 44 + shell.TitleBarInset, 56, 60) };
+        _tools = tools;
         page.Children.Add(header);
         if (kind == BrowseKind.Search)
         {
@@ -285,9 +286,25 @@ public sealed partial class BrowsePage : Page
         _sagasSection.Children.Add(Ui.SectionTitle(L("Collections", "Collections")));
         _sagasSection.Children.Add(_sagas);
         page.Children.Add(_episodesSection); page.Children.Add(_sagasSection);
+        // The top of the page, which stays still as the page comes from the rail: the rest are its rows (CrossingRows).
+        _top = page.Children.IndexOf(_empty);
         _scroll = new ScrollViewer { Content = page };
         _scroll.ScrollChanged += (_, _) => CheckMore();
         Content = _scroll;
+    }
+    private readonly StackPanel _stack;
+    private readonly DockPanel _tools;
+    /// <summary>How many of the page's first children make its top: title, field or tools, genres, a filter's chip.</summary>
+    private readonly int _top;
+    /// <summary>Its rows: the film or episode to pick up, then each part under the top (as Windows' LibraryRows).</summary>
+    internal override IEnumerable<Control> CrossingRows() => [.. (_pickUp.IsVisible ? [_pickUp] : Array.Empty<Control>()), .. _stack.Children.Skip(_top).Where(x => x.IsVisible)];
+    /// <summary>Films and Séries: the tools, then « All », the same on both when sorted and filtered alike.</summary>
+    internal override IEnumerable<(Control Part, string Look)> CrossingKept()
+    {
+        if (_kind == BrowseKind.Search || !_tools.IsVisible) yield break;
+        yield return (_tools, string.Join('|', _sort.SelectedIndex, _favoritesOnly, FilterCount, _filtersOpen, _random.IsEnabled, _random.IsVisible, _refresh.IsEnabled, _active.Children.Count));
+        if (_genreRow.IsVisible && _genreRow.Offset.X < .5 && _genreChips.Children.OfType<Button>().FirstOrDefault() is { Tag: 0 } all)
+            yield return (all, all.Classes.Contains("on") ? "on" : "off");
     }
     private static void Fill(ComboBox box, params string[] items) { foreach (var item in items) box.Items.Add(item); box.SelectedIndex = 0; }
     /// <summary>

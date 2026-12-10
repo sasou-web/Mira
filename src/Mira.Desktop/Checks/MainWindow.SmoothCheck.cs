@@ -63,6 +63,25 @@ public partial class MainWindow
             await WheelAsync(viewer, notches, spacing, down);
             note = string.Create(CultureInfo.InvariantCulture, $" ; défilé de {from:0} à {viewer.VerticalOffset:0} px (sur {viewer.ScrollableHeight:0})");
         }
+        // The old page kept as a still as the rail's page changed (MainWindow.Crossing.cs): how long Windows took to give it.
+        static string StillNote() => LastStill.Made
+            ? string.Create(CultureInfo.InvariantCulture, $" ; image fixe de l’ancienne page {LastStill.Width}×{LastStill.Height} px en {LastStill.Ms:0.0} ms")
+            : " ; pas d’image fixe (changement direct)";
+        // Ten stills in a row, the page at rest: their cost alone, apart from the page's drawing.
+        async Task StillCostAsync()
+        {
+            var times = new List<double>();
+            for (var i = 0; i < 10; i++)
+            {
+                var started = Stopwatch.GetTimestamp();
+                if (TakeStill(out _) is null) break;
+                times.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+                await Task.Delay(60);
+            }
+            times.Sort();
+            lines.Add(times.Count == 0 ? "Image fixe de l’ancienne page : pas faite (Windows ne l’a pas donnée)"
+                : string.Create(CultureInfo.InvariantCulture, $"Image fixe de l’ancienne page : {_stillPicture?.PixelWidth}×{_stillPicture?.PixelHeight} px, médiane {times[times.Count / 2]:0.0} ms, max {times[^1]:0.0} ms sur {times.Count}"));
+        }
         async Task Shot(string name)
         {
             await Task.Delay(300);
@@ -89,7 +108,7 @@ public partial class MainWindow
             await Measure("Accueil : au repos", () => Task.Delay(1500));
             await Measure("Accueil : molette vers le bas", () => Wheel(LibraryScroll, 10, 75, down: true), LibraryScroll);
             await Measure("Accueil : molette vers le haut", () => Wheel(LibraryScroll, 10, 75, down: false), LibraryScroll);
-            await Measure("Films : ouverture (1re fois)", async () => { await GoToPageAsync("Movie"); await Task.Delay(1200); });
+            await Measure("Films : ouverture (1re fois)", async () => { await GoToPageAsync("Movie"); await Task.Delay(1200); note = StillNote(); });
             await Shot("films");
             await Measure("Films : molette rapide vers le bas", () => Wheel(LibraryScroll, 30, 45, down: true), LibraryScroll);
             await Measure("Films : molette lente vers le haut", () => Wheel(LibraryScroll, 14, 110, down: false), LibraryScroll);
@@ -102,9 +121,10 @@ public partial class MainWindow
             // A wheel that turns freely (high resolution): a twentieth of a notch every 8 ms.
             await Measure("Films : molette fine", () => FineWheel(LibraryScroll, 90, 8, down: true), LibraryScroll);
             SmoothScroll.Jump(LibraryScroll);
-            await Measure("Séries : ouverture (1re fois)", async () => { await GoToPageAsync("Series"); await Task.Delay(1200); });
+            await Measure("Séries : ouverture (1re fois)", async () => { await GoToPageAsync("Series"); await Task.Delay(1200); note = StillNote(); });
             await Measure("Séries : molette vers le bas", () => Wheel(LibraryScroll, 14, 60, down: true), LibraryScroll);
-            await Measure("Films : ouverture (2e fois)", async () => { await GoToPageAsync("Movie"); await Task.Delay(1000); });
+            await Measure("Films : ouverture (2e fois)", async () => { await GoToPageAsync("Movie"); await Task.Delay(1000); note = StillNote(); });
+            await StillCostAsync();
             await Until("a film on Films", () => PosterCards.Children.OfType<MediaCard>().Any(), 10);
             var film = PosterCards.Children.OfType<MediaCard>().First().Item;
             await Measure("Fiche : ouverture", async () => { await ShowDetailsAsync(film); await Task.Delay(1200); });
@@ -131,7 +151,7 @@ public partial class MainWindow
             SelectSettingsTab(longest, animate: false); await Task.Delay(400);
             await Measure("Réglages : molette", async () => { await Wheel(SettingsScroll, 10, 70, down: true); note += $" ; section {longest}"; }, SettingsScroll);
             await Measure("Réglages : fermeture", async () => { await CloseSettingsAnimatedAsync(); await Task.Delay(500); });
-            await Measure("Accueil : retour", async () => { await GoToPageAsync("home"); await Task.Delay(1000); });
+            await Measure("Accueil : retour", async () => { await GoToPageAsync("home"); await Task.Delay(1000); note = StillNote(); });
 
             // The whole of Films, every page of it, then back to its top: the posters two windows behind let go of their
             // image (CardReach.Releases), those that come back near the screen have theirs again (LoadVisibleArtwork).
