@@ -419,7 +419,9 @@ final class MiraUITests: XCTestCase {
         signIn(app, password: "mira")
         XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Home never showed Continue watching")
         dismissSavePassword(app)
-        app.buttons["tab.movies"].tap()
+        // Touched once the bar is still, and again until Movies is open: a tab touched during the bar's spring landed on
+        // its neighbour, and Movies never asked for Discover (« the app asked: [] », 2026-12-10).
+        openTab(app, "tab.movies")
         let entry = app.descendants(matching: .any)["discover.entry"]
         let asked = { (try? String(contentsOf: URL(string: "http://\(Self.server)/Mock/DiscoverLog")!, encoding: .utf8)) ?? "nothing" }
         XCTAssertTrue(entry.waitForExistence(timeout: 15), "Movies has no Discover line, with an extension that has it; the app asked: \(asked())")
@@ -461,8 +463,9 @@ final class MiraUITests: XCTestCase {
         let surprise = app.descendants(matching: .any)["discover.surprise"]
         XCTAssertTrue(surprise.waitForExistence(timeout: 5), "No Surprise me in Discover's bar")
         surprise.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["surprise.drawing"].waitForExistence(timeout: 5), "No draw")
-        Thread.sleep(forTimeInterval: 0.5) // past the push, while the reel still turns (a draw lasts a second)
+        // The reel lasts a second and keeps the app busy: a query waits for it to stop, by then the title is drawn.
+        // The picture is taken past the push, without a query, while the reel still turns.
+        Thread.sleep(forTimeInterval: 0.6)
         capture("58e-surprise-draw")
         let drawn = app.staticTexts["surprise.name"]
         XCTAssertTrue(drawn.waitForExistence(timeout: 15), "Surprise me drew nothing")
