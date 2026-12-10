@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **“Sync automatically” on an anime’s own subtitle track (extension)**: on Haikyu!! S2E6, the English track inside the file could only be checked against the sound (the file’s other track is “Signs/Songs”), full of music and shouting; the right answer, +0.1 s, was refused as unsure, so a delay set by hand (−40 s) stayed. A track inside the video is timed for it: when the alignment lands within half a second of where it already is, a lower peak is now enough, so “Sync automatically” puts it back. Subtitles from a file or the device keep the strict check. Measured on the Dell with the real episode; the new extension not yet tried in a real player.
+
 ## 0.9.28 — 2026-12-10
 
 - **“Sync automatically” says the right move (Windows, Mac, iPhone)**: after you had shifted the subtitles with Delay, it said how far they were from the file's own timing instead of how far they moved on screen, and never said “already match” on subtitles it had just put right. Not yet tried on a real PC, Mac or iPhone.

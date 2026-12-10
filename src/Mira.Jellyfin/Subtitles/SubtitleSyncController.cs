@@ -88,7 +88,9 @@ public sealed class SubtitleSyncController : ControllerBase
         }
         cancellationToken.ThrowIfCancellationRequested();
         if (speech?.Frames is not { } reference) return Answer(SyncAnswer.Not("no-reference"));
-        return SubtitleAlign.AlignEither(reference, speech.Second, cues, start, speech.Kind != "track") is { } sync
+        // The track shown is one inside the video (not a file beside it, nor one from the device): timed for it already.
+        var own = body.Stream is { } shown && streams.Any(s => s.Index == shown && !s.IsExternal && s.Type == MediaBrowser.Model.Entities.MediaStreamType.Subtitle);
+        return SubtitleAlign.AlignEither(reference, speech.Second, cues, start, speech.Kind != "track", own) is { } sync
             ? Answer(new SyncAnswer(sync.Confident, sync.Confident && sync.Changes, Math.Round(sync.Shift.TotalSeconds, 3), sync.Ratio, speech.Kind, Math.Round(sync.Confidence, 2), null)
             { Kept = kept, Fit = Math.Round(sync.Fit, 3), Chance = Math.Round(sync.Chance, 3), Gap = Math.Round(sync.Gap.TotalSeconds, 3), Lines = cues.Count, Halves = sync.Halves })
             : Answer(SyncAnswer.Not("no-speech", speech.Kind) with { Kept = kept });
