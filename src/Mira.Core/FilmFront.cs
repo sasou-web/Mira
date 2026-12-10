@@ -137,27 +137,34 @@ public static class FilmFront
         return Math.Ceiling(high * 100) / 100;
     }
     /// <summary>
-    /// How light a logo is: the relative luminance of its lighter part (the 75th percentile of its opaque pixels, alpha at
-    /// least half), from BGRA straight or premultiplied; 1 without an opaque pixel.
+    /// The share of a logo's opaque pixels (alpha at least half) that are nearly black: relative luminance under DarkPixel,
+    /// from BGRA straight or premultiplied; 0 without an opaque pixel.
     /// </summary>
-    public static double LogoLight(byte[] bgra, int width, int height, bool premultiplied)
+    public static double DarkShare(byte[] bgra, int width, int height, bool premultiplied)
     {
-        var lights = new List<double>(); var end = Math.Min(bgra.Length, width * height * 4);
+        int opaque = 0, dark = 0; var end = Math.Min(bgra.Length, width * height * 4);
         for (var i = 0; i + 3 < end; i += 4)
         {
             var alpha = bgra[i + 3]; if (alpha < 128) continue;
-            var k = premultiplied ? 1d / alpha : 1d / 255;
-            lights.Add(Luminance(Math.Min(1, bgra[i + 2] * k), Math.Min(1, bgra[i + 1] * k), Math.Min(1, bgra[i] * k)));
+            var k = premultiplied ? 1d / alpha : 1d / 255; opaque++;
+            if (Luminance(Math.Min(1, bgra[i + 2] * k), Math.Min(1, bgra[i + 1] * k), Math.Min(1, bgra[i] * k)) < DarkPixel) dark++;
         }
-        if (lights.Count == 0) return 1;
-        lights.Sort(); return lights[(int)Math.Floor(.75 * (lights.Count - 1))];
+        return opaque == 0 ? 0 : (double)dark / opaque;
     }
     /// <summary>
-    /// A film's logo darker than this, over its black veils (about 3:1, WCAG's floor for a large graphic), is shown in plain
-    /// white, its shape kept (ogsas, 2026-12-10; « SWING » of Swing Girls nearly vanished; a halo looked cheap).
+    /// A pixel darker than this (about 1.6:1 over black) nearly vanishes into the veils: Swing Girls' black, Les Bronzés'
+    /// bordeaux (0.009 to 0.020, measured on the Dell on 2026-12-10); Taxi Driver's red (0.110) and Dr. Strangelove's navy
+    /// (0.036 to 0.044) stay readable.
     /// </summary>
-    public const double LogoFloor = .19;
-    public static bool DarkLogo(byte[] bgra, int width, int height, bool premultiplied) => LogoLight(bgra, width, height, premultiplied) < LogoFloor;
+    public const double DarkPixel = .03;
+    /// <summary>
+    /// A film's logo with at least this share of nearly black pixels is shown in plain white, its shape kept (ogsas,
+    /// 2026-12-10; « SWING » of Swing Girls nearly vanished; a halo looked cheap). Measured on the Dell: Swing Girls 90 %,
+    /// Les Bronzés 49 % (its « font du Ski » all bordeaux); kept as drawn: Vivre sa vie 27 %, Jack 20 %, American Psycho 18 %,
+    /// Taxi Driver 0 %. A whole-logo median judged Taxi Driver's red dark and Les Bronzés' yellow light, both wrong.
+    /// </summary>
+    public const double DarkLogoShare = .4;
+    public static bool DarkLogo(byte[] bgra, int width, int height, bool premultiplied) => DarkShare(bgra, width, height, premultiplied) >= DarkLogoShare;
     /// <summary>A logo in plain white, its shape (alpha) kept: BGRA premultiplied (white = alpha) or straight (255).</summary>
     public static void Whiten(byte[] bgra, bool premultiplied)
     {
