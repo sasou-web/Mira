@@ -119,7 +119,10 @@ public partial class MainWindow
         if (still) _crossingVeil.Data = VeilWithHoles();
         var rows = LowerRows();
         MediaCard.QuietUntil = Environment.TickCount64 + 600 + PageCrossing.Landed;
-        if (still) await Motion.DrawnAsync();
+        // Started once WPF has drawn the page: started in the click, the rows' clock ran through the first frame (147 ms for
+        // Films' first opening on the Dell) and they showed only their last 4 px. Without a still, two frames are enough:
+        // the page shows from the first, its rows lowered, and they rise from the next.
+        await Motion.DrawnAsync(still ? 4 : 2);
         if (turn != _crossingTurn) return;
         MediaCard.QuietUntil = Environment.TickCount64 + PageCrossing.Landed;
         if (still)
