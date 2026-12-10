@@ -461,6 +461,7 @@ public sealed partial class DetailPage : Page
             var image = new Image { Source = logo, MaxWidth = !Film ? 520 : _short ? 520 : 640, MaxHeight = !Film ? 160 : _short ? 92 : 112, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform, Margin = Film ? new Thickness(0) : new Thickness(0, 2, 0, 4) };
             Avalonia.Automation.AutomationProperties.SetName(image, _item.DisplayTitle);
             Avalonia.Automation.AutomationProperties.SetHeadingLevel(image, 1);
+            if (Film && DarkLogo(logo)) image.Effect = Ui.HaloLogo;
             return image;
         }
         // Its own line height: a tighter one (Windows' 70) cuts the letters that go below the line (« g », « p »).
