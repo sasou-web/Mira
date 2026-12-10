@@ -168,8 +168,9 @@ struct DiscoverTests {
         func item(_ type: String, _ genres: [String]) throws -> Item {
             try JSON.decoder.decode(Item.self, from: JSONSerialization.data(withJSONObject: ["Id": "i", "Name": "i", "Type": type, "Genres": genres]))
         }
-        #expect(Magazine.hasAnime([try item("Series", ["Animation"])]) && Magazine.hasAnime([try item("Movie", ["Anime"])]) && !Magazine.hasAnime([try item("Movie", ["Animation"])]))
-        #expect(Magazine.topShowGenre([try item("Series", ["Science-Fiction"])])?.id == 10765)
+        let animeShow = try item("Series", ["Animation"]), animeFilm = try item("Movie", ["Anime"]), animation = try item("Movie", ["Animation"]), scifi = try item("Series", ["Science-Fiction"])
+        #expect(Magazine.hasAnime([animeShow]) && Magazine.hasAnime([animeFilm]) && !Magazine.hasAnime([animation]))
+        #expect(Magazine.topShowGenre([scifi])?.id == 10765)
 
         func title(_ id: Int, show: Bool = false, anime: Bool = false, release: String = "2020-01-01") -> DiscoverTitle {
             DiscoverTitle(id: id, name: "t\(id)", originalName: nil, release: release, overview: "Summary", poster: "/p.jpg", backdrop: "/b.jpg", rating: 7.5, votes: 1000,
