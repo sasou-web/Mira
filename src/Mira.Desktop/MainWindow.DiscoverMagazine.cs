@@ -242,10 +242,10 @@ public partial class MainWindow
     private FrameworkElement Focus(DiscoverFocus focus)
     {
         var person = focus.Person;
-        var panel = new Grid { Margin = new Thickness(0, 8, 0, 48) };
+        var panel = new Grid();
         panel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });
         panel.ColumnDefinitions.Add(new ColumnDefinition());
-        var frame = new Squircle { CornerRadius = new CornerRadius(22), Background = Palette.Get("Inset"), BorderBrush = Palette.Get("Line"), BorderThickness = new Thickness(1), Padding = new Thickness(32, 32, 20, 24), Child = panel };
+        var frame = new Squircle { CornerRadius = new CornerRadius(22), Background = Palette.Get("Inset"), BorderBrush = Palette.Get("Line"), BorderThickness = new Thickness(1), Padding = new Thickness(32, 32, 20, 32), Margin = new Thickness(0, 0, 0, 40), Child = panel };
         var about = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 32, 0) };
         var face = new Grid { Width = 104, Height = 104, HorizontalAlignment = HorizontalAlignment.Left };
         face.Children.Add(new System.Windows.Shapes.Ellipse { Fill = Palette.Get("Raised"), Stroke = Palette.Get("Line"), StrokeThickness = 1 });
