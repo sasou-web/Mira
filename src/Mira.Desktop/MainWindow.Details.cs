@@ -78,7 +78,7 @@ public partial class MainWindow
         _extras = []; _extrasOpen.Clear(); ExtrasCards.Children.Clear(); ExtrasSection.Visibility = Visibility.Collapsed;
         // Over Settings or Help (a notification, the mini player's title): the page is what was asked for.
         AutoSaveSettings(); _ = Motion.HideAsync(SettingsOverlay); _ = Motion.HideAsync(GuideOverlay); SmoothScroll.Jump(DetailScroll);
-        DetailBackdropPrevious.Source = null; DetailLogo.Source = null; DetailLogo.Effect = null; DetailLogo.Visibility = Visibility.Collapsed; DetailTitle.Visibility = Visibility.Visible;
+        DetailBackdropPrevious.Source = null; DetailLogo.Source = null; DetailLogo.Visibility = Visibility.Collapsed; DetailTitle.Visibility = Visibility.Visible;
         WaitForDetailLogo(item);
         // Never black while the backdrop comes: the banner's own picture, else Jellyfin's BlurHash of the backdrop, which
         // the backdrop then fades over (2026-11-18: the page opened black, its picture 0.5 s later).
@@ -158,8 +158,9 @@ public partial class MainWindow
         // Its name already shown (the logo came after DetailLogoWait): it stays, never replaced under the reader's eyes.
         if (version != _detailVersion || DetailLogo.Source is not null || _detailNameShown) return;
         if (logo is null) { ShowDetailTitle(item.Id); return; }
+        // A film's logo too dark for its black veils: in plain white, its shape kept.
+        if (item.Type == "Movie" && DarkLogo(logo)) logo = WhiteLogo(logo);
         DetailLogo.Source = logo; AutomationProperties.SetName(DetailLogo, item.DisplayTitle);
-        DetailLogo.Effect = item.Type == "Movie" && DarkLogo(logo) ? (System.Windows.Media.Effects.Effect)FindResource("HaloLogo") : null;
         DetailLogo.Visibility = Visibility.Visible; DetailTitle.Visibility = Visibility.Collapsed;
         Motion.Fade(DetailLogo, 1, ready ? 0 : 320, ready ? null : 0, Motion.Soft);
     }

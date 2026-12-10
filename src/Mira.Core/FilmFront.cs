@@ -153,11 +153,16 @@ public static class FilmFront
         lights.Sort(); return lights[(int)Math.Floor(.75 * (lights.Count - 1))];
     }
     /// <summary>
-    /// A film's logo darker than this, over its black veils (about 3:1, WCAG's floor for a large graphic), gets a discreet
-    /// light halo behind it (ogsas, 2026-12-10: « Halo clair discret derrière »; « SWING » of Swing Girls nearly vanished).
+    /// A film's logo darker than this, over its black veils (about 3:1, WCAG's floor for a large graphic), is shown in plain
+    /// white, its shape kept (ogsas, 2026-12-10; « SWING » of Swing Girls nearly vanished; a halo looked cheap).
     /// </summary>
     public const double LogoFloor = .19;
     public static bool DarkLogo(byte[] bgra, int width, int height, bool premultiplied) => LogoLight(bgra, width, height, premultiplied) < LogoFloor;
+    /// <summary>A logo in plain white, its shape (alpha) kept: BGRA premultiplied (white = alpha) or straight (255).</summary>
+    public static void Whiten(byte[] bgra, bool premultiplied)
+    {
+        for (var i = 0; i + 3 < bgra.Length; i += 4) bgra[i] = bgra[i + 1] = bgra[i + 2] = premultiplied ? bgra[i + 3] : (byte)255;
+    }
     private static double Luminance(double r, double g, double b) => .2126 * Linear(r) + .7152 * Linear(g) + .0722 * Linear(b);
     private static double Linear(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4);
 
