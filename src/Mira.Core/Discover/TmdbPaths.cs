@@ -6,7 +6,8 @@ namespace Mira.Core.Discover;
 
 /// <summary>
 /// What « Discover » may ask TMDB, through Mira's extension on the Jellyfin server (DiscoverController): a closed list of
-/// read-only addresses and of their parameters, so that the extension never becomes a way to reach anything else, and
+/// read-only addresses and of their parameters (films and series: a person's films, a saga, a title and what TMDB recommends
+/// after it, discover by genre, mood or language, upcoming, this week's trends), so that the extension never becomes a way to reach anything else, and
 /// never passes on a parameter nobody checked. Shared with the extension (linked in its project) and with the apps,
 /// which build their requests with it.
 /// </summary>
@@ -15,16 +16,18 @@ public static partial class TmdbPaths
     /// <summary>The picture widths Mira asks for: a card, a large card, a backdrop, a face.</summary>
     public static readonly string[] Widths = ["w92", "w185", "w342", "w500", "w780", "w1280"];
 
-    [GeneratedRegex(@"^/3/(?:person/\d{1,9}(?:/movie_credits)?|collection/\d{1,9}|movie/\d{1,9}|discover/movie|movie/(?:upcoming|now_playing|popular)|trending/movie/(?:day|week))$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^/3/(?:person/\d{1,9}(?:/movie_credits)?|collection/\d{1,9}|(?:movie|tv)/\d{1,9}(?:/recommendations)?|discover/(?:movie|tv)|movie/(?:upcoming|now_playing|popular)|trending/(?:movie|tv|all)/(?:day|week))$", RegexOptions.CultureInvariant)]
     private static partial Regex ApiPath();
     [GeneratedRegex(@"^/t/p/(w92|w185|w342|w500|w780|w1280)/[A-Za-z0-9_-]{1,64}\.(?:jpg|png)$", RegexOptions.CultureInvariant)]
     private static partial Regex ImagePath();
     [GeneratedRegex(@"^[a-z]{2}(?:-[A-Z]{2})?$", RegexOptions.CultureInvariant)] private static partial Regex Language();
     [GeneratedRegex(@"^[A-Z]{2}$", RegexOptions.CultureInvariant)] private static partial Regex Region();
     [GeneratedRegex(@"^\d{1,6}(?:[,|]\d{1,6}){0,4}$", RegexOptions.CultureInvariant)] private static partial Regex Ids();
+    [GeneratedRegex(@"^[a-z]{2}$", RegexOptions.CultureInvariant)] private static partial Regex Spoken();
+    [GeneratedRegex(@"^(?:10|\d)(?:\.\d)?$", RegexOptions.CultureInvariant)] private static partial Regex Score();
 
     private static readonly HashSet<string> Sorts = new(StringComparer.Ordinal) { "popularity.desc", "vote_average.desc", "primary_release_date.desc", "primary_release_date.asc" };
-    private static readonly HashSet<string> Appends = new(StringComparer.Ordinal) { "videos", "release_dates" };
+    private static readonly HashSet<string> Appends = new(StringComparer.Ordinal) { "videos", "release_dates", "content_ratings" };
 
     /// <summary>
     /// The request to send to TMDB for <paramref name="path"/> and <paramref name="query"/> (its parameters, without the key),
@@ -40,7 +43,7 @@ public static partial class TmdbPaths
             kept[key] = value;
         }
         // Never an adult title, whatever the account: Discover is seen by the whole family.
-        if (path == "/3/discover/movie") kept["include_adult"] = "false";
+        if (path is "/3/discover/movie" or "/3/discover/tv") kept["include_adult"] = "false";
         var text = new StringBuilder(path);
         var first = true;
         foreach (var (key, value) in kept)
@@ -59,7 +62,10 @@ public static partial class TmdbPaths
         "with_genres" or "without_genres" => Ids().IsMatch(value),
         "sort_by" => Sorts.Contains(value),
         "primary_release_date.gte" or "primary_release_date.lte" => DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
-        "vote_count.gte" => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var votes) && votes is >= 0 and <= 100000,
+        "vote_count.gte" or "vote_count.lte" => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var votes) && votes is >= 0 and <= 100000,
+        "vote_average.gte" => Score().IsMatch(value),
+        "with_runtime.gte" or "with_runtime.lte" => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) && minutes is >= 0 and <= 600,
+        "with_original_language" => Spoken().IsMatch(value),
         "append_to_response" => value.Split(',').All(Appends.Contains) && value.Split(',').Distinct().Count() == value.Split(',').Length,
         _ => false,
     };

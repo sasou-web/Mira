@@ -71,6 +71,32 @@
     ] }
   },
   "detailExpect": { "runtime": 125, "trailer": "ByXuk9QqQkk", "imdb": "tt0245429", "certificationUS": "PG", "genres": ["Animation", "Family"] },
+  "_magazine": "« La une » (2026-12-10): the paths added for series, recommendations, trends and moods; a series as TMDB gives it. Read by Mira.Core.Tests only, until the iPhone shows « La une ».",
+  "pathsMore": [
+    { "path": "/3/movie/129/recommendations", "query": { "language": "en-US" }, "sent": "/3/movie/129/recommendations?language=en-US" },
+    { "path": "/3/tv/209867/recommendations", "query": { "language": "fr-FR" }, "sent": "/3/tv/209867/recommendations?language=fr-FR" },
+    { "path": "/3/tv/209867", "query": { "language": "en-US", "append_to_response": "videos,content_ratings" }, "sent": "/3/tv/209867?append_to_response=videos%2Ccontent_ratings&language=en-US" },
+    { "path": "/3/discover/tv", "query": { "with_genres": "16", "with_original_language": "ja", "vote_count.gte": "200" }, "sent": "/3/discover/tv?include_adult=false&vote_count.gte=200&with_genres=16&with_original_language=ja" },
+    { "path": "/3/discover/movie", "query": { "with_runtime.gte": "60", "with_runtime.lte": "100" }, "sent": "/3/discover/movie?include_adult=false&with_runtime.gte=60&with_runtime.lte=100" },
+    { "path": "/3/discover/movie", "query": { "vote_average.gte": "7.5", "vote_count.lte": "3000" }, "sent": "/3/discover/movie?include_adult=false&vote_average.gte=7.5&vote_count.lte=3000" },
+    { "path": "/3/trending/all/week", "query": { "page": "2" }, "sent": "/3/trending/all/week?page=2" },
+    { "path": "/3/trending/tv/day", "query": {}, "sent": "/3/trending/tv/day" },
+    { "path": "/3/trending/person/week", "query": {}, "sent": null },
+    { "path": "/3/tv/209867/season/1", "query": {}, "sent": null },
+    { "path": "/3/tv/209867/account_states", "query": {}, "sent": null },
+    { "path": "/3/discover/tv", "query": { "include_adult": "true" }, "sent": null },
+    { "path": "/3/discover/movie", "query": { "vote_average.gte": "11" }, "sent": null },
+    { "path": "/3/discover/movie", "query": { "with_runtime.lte": "601" }, "sent": null },
+    { "path": "/3/discover/tv", "query": { "with_original_language": "jpn" }, "sent": null }
+  ],
+  "show": {
+    "id": 209867, "name": "Frieren: Beyond Journey's End", "original_name": "葬送のフリーレン", "first_air_date": "2023-09-29", "overview": "An elf mage outlives her party.",
+    "poster_path": "/fr.jpg", "backdrop_path": "/frb.jpg", "vote_average": 8.8, "vote_count": 900, "original_language": "ja", "genre_ids": [16, 10765],
+    "episode_run_time": [24], "number_of_seasons": 2, "created_by": [{ "name": "Kanehito Yamada" }],
+    "genres": [{ "id": 16, "name": "Animation" }, { "id": 10765, "name": "Sci-Fi & Fantasy" }],
+    "content_ratings": { "results": [{ "iso_3166_1": "US", "rating": "TV-14" }, { "iso_3166_1": "FR", "rating": "12" }] },
+    "videos": { "results": [{ "site": "YouTube", "type": "Trailer", "key": "qgQRSAxAU4o", "official": true }] }
+  },
   "genres": [
     { "name": "Science Fiction", "id": 878 }, { "name": "Science-Fiction", "id": 878 }, { "name": "Comédie", "id": 35 },
     { "name": "Animation", "id": 16 }, { "name": "Drame", "id": 18 }, { "name": "Anime", "id": null }

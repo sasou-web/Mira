@@ -44,10 +44,13 @@ public sealed partial class JellyfinClient
             ? await response.Content.ReadAsByteArrayAsync(ct) : null;
     }
 
-    /// <summary>Every film this account sees, with what Discover reads (<see cref="Discovery.Fields"/>), without pictures.</summary>
+    /// <summary>
+    /// Every film and series this account sees, with what Discover reads (<see cref="Discovery.Fields"/>) and what it watched
+    /// (« Because you watched »: never sent anywhere but as a title's TMDB id), without pictures.
+    /// </summary>
     public async Task<List<MediaItem>> DiscoverFilmsAsync(CancellationToken ct = default) =>
-        (await GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&recursive=true&includeItemTypes=Movie&fields={Discovery.Fields}" +
-            "&enableImages=false&enableUserData=false&enableTotalRecordCount=false&collapseBoxSetItems=false", ct)).Items;
+        (await GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&recursive=true&includeItemTypes=Movie,Series&fields={Discovery.Fields}" +
+            "&enableImages=false&enableUserData=true&enableTotalRecordCount=false&collapseBoxSetItems=false", ct)).Items;
 
     /// <summary>A person as Jellyfin keeps them (their TMDB id among their ids); null when Jellyfin does not know them.</summary>
     public async Task<MediaItem?> PersonAsync(string name, CancellationToken ct = default)

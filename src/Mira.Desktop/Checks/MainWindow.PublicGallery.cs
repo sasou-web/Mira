@@ -225,6 +225,8 @@ public partial class MainWindow
             foreach (var size in new[] { sizes[0], sizes[3] }) await At(size, "23-player-error", null, PlayerError);
             GoBack();
             if (PlayerErrorShown || PlayerShell.IsVisible || !LibraryShell.IsVisible) throw new InvalidOperationException("« Retour » does not leave the player's error screen.");
+            // « Discover » as « La une », from fictional titles (no server, no TMDB).
+            drawn.Add(await CheckDiscoverGalleryAsync(output));
             // A click on Favori or Vu moves nothing on the title page, during the change and after it.
             drawn.AddRange(await CheckTitleRowStillAsync(output));
             // « Mode canapé »: full screen, zoomed, the arrows and a controller anywhere on the screen.

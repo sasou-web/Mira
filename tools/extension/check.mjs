@@ -539,6 +539,18 @@ await part('découvrir', async () => {
   check('découvrir : TMDB répond avec la clé de Mira (Spirited Away) et son affiche passe par le serveur',
     film.status === 200 && film.json?.title === 'Spirited Away' && !film.text.includes('api_key') && image?.status === 200 && /^image\//.test(image.headers.get('content-type') ?? ''),
     `film ${film.status} ${film.json?.title ?? film.text.slice(0, 80)}, affiche ${image?.status ?? 'aucune'}`);
+  // « La une » (2026-12-10): series, recommendations after a title, this week's trends, a mood, anime; never a person's page.
+  const [show, after, trends, mood, anime, person] = [
+    await call('GET', 'Mira/discover/api?path=%2F3%2Ftv%2F209867&language=en-US&append_to_response=videos%2Ccontent_ratings', { token: host }),
+    await call('GET', 'Mira/discover/api?path=%2F3%2Fmovie%2F129%2Frecommendations&language=en-US', { token: host }),
+    await call('GET', 'Mira/discover/api?path=%2F3%2Ftrending%2Fall%2Fweek&language=en-US', { token: host }),
+    await call('GET', 'Mira/discover/api?path=%2F3%2Fdiscover%2Fmovie&with_runtime.gte=60&with_runtime.lte=100&vote_count.gte=1500&language=en-US', { token: host }),
+    await call('GET', 'Mira/discover/api?path=%2F3%2Fdiscover%2Ftv&with_genres=16&with_original_language=ja&vote_count.gte=200&language=en-US', { token: host }),
+    await call('GET', 'Mira/discover/api?path=%2F3%2Ftrending%2Fperson%2Fweek', { token: host })];
+  check('découvrir : une série (Frieren), les recommandations d’un film, les tendances, une ambiance, l’anime ; jamais une personne',
+    show.status === 200 && show.json?.name?.startsWith('Frieren') && after.status === 200 && after.json?.results?.length > 0 && trends.status === 200 && trends.json?.results?.length > 0
+      && mood.status === 200 && mood.json?.results?.length > 0 && anime.status === 200 && anime.json?.results?.length > 0 && person.status === 400,
+    `série ${show.status} ${show.json?.name ?? ''}, recommandations ${after.status}, tendances ${trends.status}, ambiance ${mood.status}, anime ${anime.status}, personne ${person.status}`);
 });
 
 // « Actualiser les métadonnées » of the apps: through the extension, which never reads all of a title's extras again at

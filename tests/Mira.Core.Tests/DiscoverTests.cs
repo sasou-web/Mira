@@ -30,7 +30,7 @@ internal static class DiscoverTests
 
         await Test("Découvrir : l’extension ne laisse passer vers TMDB qu’une liste fermée d’adresses et de paramètres, jamais la clé d’un autre", () =>
         {
-            foreach (var c in fixture["paths"]!.AsArray())
+            foreach (var c in fixture["paths"]!.AsArray().Concat(fixture["pathsMore"]!.AsArray()))
             {
                 var query = c!["query"]!.AsObject().Select(x => new KeyValuePair<string, string>(x.Key, x.Value!.GetValue<string>()));
                 var sent = TmdbPaths.Api(c["path"]!.GetValue<string>(), query);
@@ -138,12 +138,74 @@ internal static class DiscoverTests
             return Task.CompletedTask;
         });
 
-        await Test("Découvrir : la page faite d’une bibliothèque contre une extension simulée ; extension trop ancienne ; TMDB injoignable", async () =>
+        await Test("Découvrir : une série telle que TMDB la donne (nom, première diffusion, anime), sa page (épisode, saisons, créateurs, classement du pays)", () =>
+        {
+            var answer = JsonSerializer.Deserialize<JsonElement>(fixture["show"]!.ToJsonString());
+            var show = Discovery.Title(answer, true)!;
+            Assert(show is { Show: true, Name: "Frieren: Beyond Journey's End", OriginalName: "葬送のフリーレン", Year: 2023, Key: -209867, Anime: true }, show.ToString());
+            Assert(Discovery.Title(JsonSerializer.Deserialize<JsonElement>("""{"id":7,"name":"A show","media_type":"tv"}"""))?.Show == true
+                && Discovery.Title(JsonSerializer.Deserialize<JsonElement>("""{"id":7,"name":"Someone","media_type":"person"}""")) is null, "media_type");
+            var was = Lang.Code; Lang.Use(Lang.English);
+            try
+            {
+                var detail = Discovery.Detail(answer, "FR", show: true)!;
+                Assert(detail is { Runtime: 24, Seasons: 2, Certification: "12", Trailer: "qgQRSAxAU4o" } && Discovery.DirectedBy(detail) == "Created by Kanehito Yamada", detail.ToString());
+                Assert(Discovery.Facts(show, detail, today) == "2023  ·  2 seasons  ·  Animation, Sci-Fi & Fantasy  ·  12  ·  ★ 8.8", Discovery.Facts(show, detail, today));
+                Assert(Discovery.Query(show) == "Frieren Beyond Journey's End", Discovery.Query(show));
+            }
+            finally { Lang.Use(was); }
+            Assert(Discovery.Owned([Film("f", 129), new MediaItem { Id = "s", Name = "s", Type = "Series", ProviderIds = new Dictionary<string, string> { ["Tmdb"] = "129" } }]).SetEquals([129, -129]),
+                "Le film 129 et la série 129 sont deux titres");
+            return Task.CompletedTask;
+        });
+
+        await Test("Découvrir : le choix de la semaine (connu, sorti, avec un fond et un résumé), le même toute la semaine, un autre le lundi suivant", () =>
+        {
+            DiscoverTitle T(int id, double rating, int votes, string? backdrop = "/b.jpg", string? release = "2020-01-01", bool show = false) =>
+                new(id, "t" + id, null, release is null ? null : DateOnly.ParseExact(release, "yyyy-MM-dd", CultureInfo.InvariantCulture), "Summary", "/p.jpg", backdrop, rating, votes, 10, [], "en", show);
+            var picks = new List<DiscoverPick>
+            {
+                new(T(1, 8.0, 5000), "a"), new(T(2, 7.9, 4800), "b"), new(T(3, 6.0, 4000), "c"), new(T(4, 9.9, 50), "obscure"),
+                new(T(5, 9.0, 9000, backdrop: null), "no picture"), new(T(6, 9.0, 9000, release: "2030-01-01"), "to come"), new(T(7, 4.0, 300, show: true), "a show"),
+            };
+            var monday = new DateOnly(2026, 12, 7);
+            var week = Enumerable.Range(0, 7).Select(d => Magazine.Pick(picks, DiscoverKind.All, monday.AddDays(d))!.Title.Id).Distinct().ToList();
+            Assert(week.Count == 1 && week[0] is 1 or 2, "Une semaine, un choix : " + string.Join(",", week));
+            var next = Magazine.Pick(picks, DiscoverKind.All, monday.AddDays(7))!.Title.Id;
+            Assert(next is 1 or 2 && next != week[0], "Le lundi suivant, l’autre des deux meilleurs : " + next);
+            Assert(Magazine.Pick(picks, DiscoverKind.Shows, monday)?.Title.Id == 7 && Magazine.Pick(picks, DiscoverKind.Anime, monday) is null, "Par onglet");
+            Assert(Magazine.Week(new DateOnly(2026, 12, 13)) == monday && Magazine.Week(monday) == monday, "La semaine commence le lundi");
+            return Task.CompletedTask;
+        });
+
+        await Test("Découvrir : ce que « Parce que tu as regardé » prend (vus ou aimés, le dernier vu d’abord), les ambiances, l’anime de la bibliothèque", () =>
+        {
+            MediaItem Seen(string id, string type, int tmdb, int daysAgo = -1, bool favorite = false, bool played = true) => new()
+            {
+                Id = id, Name = id, Type = type, ProviderIds = new Dictionary<string, string> { ["Tmdb"] = tmdb.ToString(CultureInfo.InvariantCulture) },
+                UserData = new UserData { Played = played, IsFavorite = favorite, LastPlayedDate = daysAgo < 0 ? null : DateTimeOffset.UnixEpoch.AddYears(56).AddDays(-daysAgo) },
+            };
+            var seeds = Magazine.Seeds([Seen("old", "Movie", 1, 30), Seen("liked", "Movie", 2, favorite: true, played: false), Seen("last", "Movie", 3, 1), Seen("unseen", "Movie", 4, played: false),
+                Seen("frieren", "Series", 5, 2), Seen("arcane", "Series", 6, 9)]);
+            Assert(seeds.Select(x => x.Item.Id).SequenceEqual(["last", "old", "frieren"]), string.Join(",", seeds.Select(x => x.Item.Id)));
+            Assert(Magazine.Moods.Count == 5 && Magazine.Moods.All(m => TmdbPaths.Api("/3/discover/movie", m.Query.Append(new("sort_by", "popularity.desc")).Append(new("language", "en-US"))) is not null), "Ambiances : des requêtes permises");
+            Assert(Magazine.HasAnime([new MediaItem { Type = "Series", Genres = ["Animation"] }]) && Magazine.HasAnime([new MediaItem { Type = "Movie", Genres = ["Anime"] }])
+                && !Magazine.HasAnime([new MediaItem { Type = "Movie", Genres = ["Animation"] }]), "Anime");
+            Assert(Magazine.TopShowGenre([new MediaItem { Type = "Series", Genres = ["Science-Fiction"] }]) is { Id: 10765 }, "Genres des séries");
+            return Task.CompletedTask;
+        });
+
+        await Test("Découvrir : « La une » faite d’une bibliothèque contre une extension simulée ; chaque onglet ; extension trop ancienne ; TMDB injoignable", async () =>
         {
             var credits = fixture["credits"]!.ToJsonString();
             var collection = fixture["collection"]!.ToJsonString();
             var calls = new List<string>();
             var failTmdb = false; var old = false;
+            string Films(int from, int count, string extra = "") => string.Join(",", Enumerable.Range(from, count).Select(i =>
+                $$"""{"id":{{i}},"title":"Film {{i}}","poster_path":"/p{{i}}.jpg","backdrop_path":"/b{{i}}.jpg","overview":"About {{i}}","release_date":"2019-03-0{{i % 9 + 1}}","vote_count":{{300 + i}},"vote_average":7.1,"popularity":{{1000 - i}}{{extra}}}"""));
+            string Shows(int from, int count, string language = "en") => string.Join(",", Enumerable.Range(from, count).Select(i =>
+                $$"""{"id":{{i}},"name":"Show {{i}}","poster_path":"/s{{i}}.jpg","backdrop_path":"/sb{{i}}.jpg","first_air_date":"2021-05-01","vote_count":500,"vote_average":8,"original_language":"{{language}}","genre_ids":[16]}"""));
+            const string movie = ",\"media_type\":\"movie\"";
             var handler = new Handler(request =>
             {
                 var path = request.RequestUri!.PathAndQuery;
@@ -151,12 +213,20 @@ internal static class DiscoverTests
                 if (path.StartsWith("/Mira/discover/api", StringComparison.Ordinal) && failTmdb) return new HttpResponseMessage(HttpStatusCode.GatewayTimeout);
                 if (path == "/Mira/discover") return old ? new HttpResponseMessage(HttpStatusCode.NotFound) : JsonResponse(new { version = 1 });
                 if (path.StartsWith("/Items?", StringComparison.Ordinal))
-                    return JsonText("""{"Items":[{"Id":"totoro","Name":"Totoro","Type":"Movie","Genres":["Animation"],"ProviderIds":{"Tmdb":"8392"},"People":[{"Name":"Hayao Miyazaki","Id":"hm","Type":"Director"}]},{"Id":"mononoke","Name":"Mononoke","Type":"Movie","Genres":["Animation"],"ProviderIds":{"Tmdb":"128"},"People":[{"Name":"Hayao Miyazaki","Id":"hm","Type":"Director"}]},{"Id":"into","Name":"Into","Type":"Movie","Genres":["Animation"],"ProviderIds":{"Tmdb":"324857","TmdbCollection":"86311"},"People":[]}]}""");
+                    return JsonText("""{"Items":[{"Id":"totoro","Name":"Totoro","Type":"Movie","Genres":["Animation"],"ProviderIds":{"Tmdb":"8392"},"People":[{"Name":"Hayao Miyazaki","Id":"hm","Type":"Director"}],"UserData":{"Played":true,"LastPlayedDate":"2026-12-01T20:00:00Z"}},{"Id":"mononoke","Name":"Mononoke","Type":"Movie","Genres":["Animation"],"ProviderIds":{"Tmdb":"128"},"People":[{"Name":"Hayao Miyazaki","Id":"hm","Type":"Director"}]},{"Id":"into","Name":"Into","Type":"Movie","Genres":["Animation"],"ProviderIds":{"Tmdb":"324857","TmdbCollection":"86311"},"People":[]},{"Id":"frieren","Name":"Frieren","Type":"Series","Genres":["Animation"],"ProviderIds":{"Tmdb":"209867"},"UserData":{"PlayedPercentage":40}}]}""");
                 if (path.StartsWith("/Persons/Hayao%20Miyazaki", StringComparison.Ordinal)) return JsonText("""{"Id":"hm","Name":"Hayao Miyazaki","Type":"Person","ProviderIds":{"Tmdb":"608"}}""");
                 if (path.Contains("person%2F608%2Fmovie_credits", StringComparison.Ordinal)) return JsonText(credits);
                 if (path.Contains("collection%2F86311", StringComparison.Ordinal)) return JsonText(collection);
-                if (path.Contains("discover%2Fmovie", StringComparison.Ordinal)) return JsonText("""{"results":[{"id":508883,"title":"The Boy and the Heron","poster_path":"/bh.jpg","release_date":"2023-07-14","popularity":50},{"id":4935,"title":"Howl's Moving Castle","poster_path":"/h.jpg","release_date":"2004-09-09","popularity":80}]}""");
-                if (path.Contains("movie%2Fupcoming", StringComparison.Ordinal)) return JsonText("""{"results":[{"id":5000,"title":"Out last week","poster_path":"/o.jpg","release_date":"2026-11-27"},{"id":5001,"title":"Next month","poster_path":"/n.jpg","release_date":"2027-01-10"}]}""");
+                if (path.Contains("movie%2F8392%2Frecommendations", StringComparison.Ordinal)) return JsonText($$"""{"results":[{{Films(600, 5)}}]}""");
+                if (path.Contains("tv%2F209867%2Frecommendations", StringComparison.Ordinal)) return JsonText($$"""{"results":[{{Shows(700, 4, "ja")}}]}""");
+                if (path.Contains("trending%2Fall%2Fweek", StringComparison.Ordinal))
+                    return JsonText(path.Contains("page=2", StringComparison.Ordinal) ? """{"results":[{"id":9,"name":"Someone","media_type":"person"}]}""" : $$"""{"results":[{{Films(800, 6, movie)}},{"id":8392,"title":"Totoro","media_type":"movie","poster_path":"/t.jpg"}]}""");
+                if (path.Contains("discover%2Ftv", StringComparison.Ordinal)) return JsonText($$"""{"results":[{{Shows(900, 3, "ja")}}]}""");
+                if (path.Contains("discover%2Fmovie", StringComparison.Ordinal) && path.Contains("with_genres=16", StringComparison.Ordinal))
+                    return JsonText("""{"results":[{"id":508883,"title":"The Boy and the Heron","poster_path":"/bh.jpg","release_date":"2023-07-14","popularity":50},{"id":4935,"title":"Howl's Moving Castle","poster_path":"/h.jpg","release_date":"2004-09-09","popularity":80}]}""");
+                if (path.Contains("discover%2Fmovie", StringComparison.Ordinal)) return JsonText($$"""{"results":[{{Films(1000, 7)}}]}""");
+                if (path.Contains("movie%2Fupcoming", StringComparison.Ordinal))
+                    return JsonText("""{"results":[{"id":5000,"title":"Out last week","poster_path":"/o.jpg","backdrop_path":"/ob.jpg","release_date":"2026-11-27"},{"id":5001,"title":"Next month","poster_path":"/n.jpg","backdrop_path":"/nb.jpg","release_date":"2027-01-10"},{"id":5002,"title":"No picture","poster_path":"/n.jpg","release_date":"2027-01-11"},{"id":5003,"title":"Next week","poster_path":"/w.jpg","backdrop_path":"/wb.jpg","release_date":"2026-12-11"}]}""");
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
             });
             var was = Lang.Code;
@@ -165,12 +235,27 @@ internal static class DiscoverTests
             {
                 using var client = new JellyfinClient(new Connection("http://jellyfin.test/", "u", "Alex", "t", "device-1"), handler);
                 var page = await DiscoverLoader.LoadAsync(client, today, CancellationToken.None);
-                Assert(page.Rows.Select(x => x.Reason).SequenceEqual([DiscoverReason.Person, DiscoverReason.Collection, DiscoverReason.Genre, DiscoverReason.Coming]), string.Join(",", page.Rows.Select(x => x.Key)));
-                Assert(page.Rows[0] is { Title: "More from Hayao Miyazaki", Why: "You have 2 of their films" } && page.Rows[0].Titles.Select(x => x.Id).SequenceEqual([129, 508883, 79]), string.Join(",", page.Rows[0].Titles.Select(x => x.Id)));
-                // The Boy and the Heron is in Miyazaki's row already: the genre's keeps only Howl.
-                Assert(page.Rows[2].Titles.Select(x => x.Id).SequenceEqual([4935]) && page.Rows[3].Titles.Select(x => x.Id).SequenceEqual([5001]), "Genre et sorties");
-                Assert(page.Hero is { Id: 129 } && page.HeroWhy == "More from Hayao Miyazaki", "Le film en tête : le premier avec un fond, sa rangée au-dessus de son nom");
-                Assert(calls.All(x => !x.Contains("api_key", StringComparison.OrdinalIgnoreCase)) && calls.Count(x => x.Contains("language=en-US", StringComparison.Ordinal)) == 4, string.Join("\n", calls));
+                Assert(page is { Films: 3, Shows: 1 }, "3 films, 1 série");
+                Assert(page.Rows.Select(x => x.Key).SequenceEqual(["person:Hayao Miyazaki", "because:8392", "because-tv:209867", "anime", "coming"]), string.Join(",", page.Rows.Select(x => x.Key)));
+                Assert(page.Rows[0] is { Title: "More from Hayao Miyazaki", Why: "You have 2 of their films", Person.Name: "Hayao Miyazaki" } && page.Rows[0].Titles.Select(x => x.Id).SequenceEqual([129, 508883, 79]),
+                    string.Join(",", page.Rows[0].Titles.Select(x => x.Id)));
+                // The saga lacks two parts, one out: its card, never a row of one poster; the genre's row keeps only Howl: left out too.
+                Assert(page.Sagas is [{ TmdbId: 86311, Owned: 1, Out: 2, Next.Id: 569094 }], string.Join(",", page.Sagas));
+                Assert(page.Rows[1] is { Title: "Because you watched Totoro" } && page.Rows[2].Titles.All(x => x.Show) && page.Rows[3].Titles.Select(x => x.Id).SequenceEqual([900, 901, 902]), "Recommandations et anime");
+                // What comes out: across, so a backdrop and a date are needed (Miyazaki's next one and the saga's have neither), the nearest first.
+                Assert(page.Coming.Select(x => (x.Title.Id, x.Why)).SequenceEqual([(5003, "In cinemas"), (5001, "In cinemas")]) && page.Rows[4].Notes?[5003] == "In cinemas",
+                    "Bientôt : " + string.Join(",", page.Coming.Select(x => (x.Title.Id, x.Why))));
+                Assert(page.Trending.Select(x => x.Id).SequenceEqual(Enumerable.Range(800, 6)), "Tendances sans ce qu’on a ni les personnes : " + string.Join(",", page.Trending.Select(x => x.Id)));
+                Assert(page.Moods.Count == 5 && page.Moods.All(m => m.Titles.Count == 7), "Ambiances");
+                var all = Magazine.Issue(page, DiscoverKind.All, today);
+                Assert(all.Focus is { Person.Name: "Hayao Miyazaki", Left: 2 } && all.Rows.All(x => x.Reason != DiscoverReason.Person) && all.Top.Count == 6 && all.Moods.Count == 5, "Tout");
+                Assert(all.Pick is { } pick && page.Hero?.Id == pick.Title.Id && pick.Title.Votes >= Magazine.PickVotes && pick.Title.Backdrop is not null, "Le choix de la semaine : " + all.Pick);
+                Assert(all.Trending is { } number1 && number1.Title.Id != all.Pick!.Title.Id, "N° 1 à côté, jamais le choix lui-même");
+                var anime = Magazine.Issue(page, DiscoverKind.Anime, today);
+                Assert(anime.Rows.Select(x => x.Key).SequenceEqual(["because-tv:209867", "anime"]) && anime.Top.Count == 0 && anime.Moods.Count == 0 && anime.Focus is null && anime.Saga is null, "Anime : " + string.Join(",", anime.Rows.Select(x => x.Key)));
+                Assert(Magazine.Issue(page, DiscoverKind.Shows, today).Empty, "Séries : rien de non-anime ici");
+                Assert(calls.All(x => !x.Contains("api_key", StringComparison.OrdinalIgnoreCase)) && calls.Where(x => x.Contains("discover/api", StringComparison.Ordinal)).All(x => x.Contains("language=en-US", StringComparison.Ordinal)),
+                    string.Join("\n", calls));
                 failTmdb = true;
                 var unreachable = await Throws<DiscoverException>(() => DiscoverLoader.LoadAsync(client, today, CancellationToken.None));
                 Assert(unreachable.Problem == DiscoverProblem.Unreachable, "Injoignable");

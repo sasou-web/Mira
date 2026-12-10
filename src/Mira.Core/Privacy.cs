@@ -141,9 +141,9 @@ public static class Privacy
             L("Dans le tableau de bord de Jellyfin, Bibliothèques.", "In Jellyfin’s dashboard, Libraries."), PrivacyControl.None, true, ["TMDb"]));
         list.Add(new("discover", L("Découvrir", "Discover"),
             L("TMDB (api.themoviedb.org, image.tmdb.org), par l’extension Mira de Jellyfin, avec la clé de Mira.", "TMDB (api.themoviedb.org, image.tmdb.org), through Jellyfin’s Mira extension, with Mira’s key."),
-            L("Quand tu ouvres Découvrir ou la page d’un film que tu n’as pas ; chaque réponse est gardée 12 heures par le serveur.", "When you open Discover or the page of a film you don’t have; the server keeps each answer 12 hours."),
-            L("Les identifiants TMDB des réalisateurs, acteurs et sagas de tes films, le genre que tu regardes le plus, ta langue, et l’adresse IP du PC de Jellyfin. Ni ton compte, ni tes fichiers, ni ce que tu as vu ; cet appareil ne contacte jamais TMDB.",
-                "The TMDB ids of your films’ directors, actors and sagas, the genre you watch most, your language, and the Jellyfin PC’s IP address. Neither your account, nor your files, nor what you watched; this device never contacts TMDB."),
+            L("Quand tu ouvres Découvrir ou la page d’un titre que tu n’as pas ; chaque réponse est gardée 12 heures par le serveur.", "When you open Discover or the page of a title you don’t have; the server keeps each answer 12 hours."),
+            L("Les identifiants TMDB des réalisateurs, acteurs et sagas de tes films, de deux films et d’une série que tu as vus ou aimés dernièrement (« Parce que tu as regardé »), les genres que tu regardes le plus, ta langue, et l’adresse IP du PC de Jellyfin. Ni ton compte, ni tes fichiers ; cet appareil ne contacte jamais TMDB.",
+                "The TMDB ids of your films’ directors, actors and sagas, of two films and one show you watched or liked lately (“Because you watched”), the genres you watch most, your language, and the Jellyfin PC’s IP address. Neither your account nor your files; this device never contacts TMDB."),
             L("Ne pas ouvrir Découvrir.", "Don’t open Discover."), PrivacyControl.None, true, ["api.themoviedb.org"]));
         list.Add(new("subtitles", L("Sous-titres automatiques", "Automatic subtitles"),
             L("OpenSubtitles et SubDL, par l’extension Mira de Jellyfin.", "OpenSubtitles and SubDL, through Jellyfin’s Mira extension."),
