@@ -202,16 +202,18 @@ public sealed partial class DetailPage
         }
         catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException) { return new(false); }
     }).Value;
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Bitmap, Bitmap> WhiteLogos = new();
-    /// <summary>The logo with its nearly black parts in white, the rest as drawn (FilmFront.WhitenDark), once per logo.</summary>
-    private static Bitmap WhiteLogo(Bitmap logo) => WhiteLogos.GetValue(logo, image =>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Bitmap, Bitmap> LiftedLogos = new();
+    /// <summary>The logo with its nearly black parts lightened, their colour kept (FilmFront.LiftDark), once per logo.</summary>
+    private static Bitmap LiftedLogo(Bitmap logo) => LiftedLogos.GetValue(logo, image =>
     {
         try
         {
             int width = image.PixelSize.Width, height = image.PixelSize.Height, stride = width * 4; var pixels = new byte[stride * height];
             unsafe { fixed (byte* start = pixels) image.CopyPixels(new PixelRect(0, 0, width, height), (nint)start, pixels.Length, stride); }
-            var premultiplied = image.AlphaFormat != AlphaFormat.Unpremul;
-            FilmFront.WhitenDark(pixels, premultiplied);
+            var premultiplied = image.AlphaFormat != AlphaFormat.Unpremul; var rgba = image.Format is { } format && format == PixelFormat.Rgba8888;
+            if (rgba) for (var i = 0; i + 3 < pixels.Length; i += 4) (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
+            FilmFront.LiftDark(pixels, premultiplied);
+            if (rgba) for (var i = 0; i + 3 < pixels.Length; i += 4) (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
             unsafe { fixed (byte* start = pixels) return new Bitmap(image.Format ?? PixelFormat.Bgra8888, premultiplied ? AlphaFormat.Premul : AlphaFormat.Unpremul, (nint)start, image.PixelSize, image.Dpi, stride); }
         }
         catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException) { return image; }
