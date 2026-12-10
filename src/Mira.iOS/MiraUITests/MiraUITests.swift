@@ -1167,7 +1167,7 @@ final class MiraUITests: XCTestCase {
     /// « Le foyer » (the stand-in's /Mira/home): an expired home link says so and lets nothing be typed; then, at home,
     /// the address typed finds a server with a home, which asks only its password (a wrong one said), then « Who's
     /// watching? »; Lina's PIN, wrong then right, opens her profile and Home; Settings switches to Sam without a PIN;
-    /// Settings → Family & profiles for an administrator; « Leave this home » tells the home and comes back to the sign-in.
+    /// Mira opened again goes straight to Sam's profile; Settings → Family & profiles for an administrator; « Leave this home » tells the home and comes back to the sign-in.
     @MainActor
     func testHome() throws {
         mock("/Mock/Home")
@@ -1234,6 +1234,15 @@ final class MiraUITests: XCTestCase {
         capture("84-home-switch")
         sam.tap()
         XCTAssertTrue(waitFor({ self.homeLog().contains { $0["what"] as? String == "open" && $0["profile"] as? String == "Sam" } }, timeout: 15), "Sam's profile was never opened")
+
+        // Mira opened again: Sam's profile straight away, no « Who's watching? » (HomeStart, « Tout droit sur le dernier profil »).
+        settle()
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-mira-reset" }
+        app.launch()
+        XCTAssertTrue(app.buttons["tab.settings"].waitForExistence(timeout: 20), "Mira opened again did not reach the library")
+        XCTAssertFalse(app.staticTexts["family.hall"].exists, "Mira opened again on « Who's watching? », not on the last profile")
+        openSettings(app)
 
         // Settings → Family & profiles, as an administrator.
         // In the Administration section, further down; pulled down first, which reads the account again.

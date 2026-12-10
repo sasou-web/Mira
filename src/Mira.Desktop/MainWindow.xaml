@@ -927,7 +927,8 @@
    </Viewbox>
   </Grid>
   <!-- « Le foyer » (MainWindow.Family.cs, ogsas 2026-11-19, maquette A « Le hall »): joining a home with its password, then
-       « Who's watching? » at each opening, a profile's PIN. Over the sign-in; the window's own caption stays above. -->
+       « Who's watching? » the first time and to switch (the last profile opens straight away after that, HomeStart), a
+       profile's PIN. Over the sign-in; the window's own caption stays above. -->
   <Grid x:Name="FamilyOverlay" Grid.RowSpan="2" Visibility="Collapsed" Background="{StaticResource Bg}" KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="FamilyOverlay_PreviewKeyDown">
    <Viewbox x:Name="FamilyJoin" Margin="24,60,24,20" Stretch="Uniform" StretchDirection="DownOnly" TextOptions.TextFormattingMode="Ideal">
     <v:Squircle Width="440" Padding="34,30" Background="{StaticResource Sheet}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusSheet}">
@@ -951,20 +952,26 @@
      </StackPanel>
     </v:Squircle>
    </Viewbox>
-   <!-- « Who's watching? »: the profiles in tiles, arrows and Enter (couch mode, a gamepad) as a click. -->
-   <Viewbox x:Name="FamilyHall" Visibility="Collapsed" Margin="24,60,24,20" Stretch="Uniform" StretchDirection="DownOnly" TextOptions.TextFormattingMode="Ideal">
+   <!-- « Who's watching? » (A « Le hall, retouché », 2026-12-10): the profiles in tiles, arrows and Enter (couch mode, a
+        gamepad) as a click; what is said and « Try again » under them, the rest at the window's foot (FamilyHallFoot). -->
+   <Viewbox x:Name="FamilyHall" Visibility="Collapsed" Margin="24,60,24,96" Stretch="Uniform" StretchDirection="DownOnly" TextOptions.TextFormattingMode="Ideal">
     <StackPanel Width="1100">
      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><v:Icon Kind="brand" Width="22" Height="22" Foreground="{StaticResource Text}"/><TextBlock x:Name="FamilyHallHome" FontSize="14" Foreground="{StaticResource TextSecondary}" Margin="9,1,0,0" VerticalAlignment="Center"/></StackPanel>
      <TextBlock x:Name="FamilyHallHeading" FontSize="44" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,16,0,40" AutomationProperties.HeadingLevel="Level1"/>
      <WrapPanel x:Name="FamilyTiles" HorizontalAlignment="Center" v:Accessible.ArrowKeys="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
      <TextBlock x:Name="FamilyHallStatus" FontSize="13" LineHeight="19" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" MaxWidth="560" Foreground="{DynamicResource Muted}" Margin="0,26,0,0" v:Accessible.Announce="Polite"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
-     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,40,0,0">
-      <Button x:Name="FamilyRetry" Click="FamilyRetry_Click" Visibility="Collapsed" Margin="0,0,10,0" Padding="16,9" AutomationProperties.Name="{v:L 'Réessayer', 'Try again'}"><StackPanel Orientation="Horizontal"><v:Icon Kind="refresh" Width="15" Height="15" Margin="0,0,8,0"/><TextBlock Text="{v:L 'Réessayer', 'Try again'}"/></StackPanel></Button>
-      <Button x:Name="FamilyOwnAccountHall" Style="{StaticResource Quiet}" Click="FamilyOwnAccount_Click" Padding="14,9" Margin="0,0,6,0"/>
-      <Button x:Name="FamilyLeave" Style="{StaticResource Quiet}" Click="FamilyLeave_Click" Padding="14,9" AutomationProperties.Name="{Binding Text, ElementName=FamilyLeaveText}"><StackPanel Orientation="Horizontal"><v:Icon Kind="exit" Width="15" Height="15" Margin="0,0,8,0"/><TextBlock x:Name="FamilyLeaveText"/></StackPanel></Button>
-     </StackPanel>
+     <Button x:Name="FamilyRetry" Click="FamilyRetry_Click" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,20,0,0" Padding="16,9" AutomationProperties.Name="{v:L 'Réessayer', 'Try again'}"><StackPanel Orientation="Horizontal"><v:Icon Kind="refresh" Width="15" Height="15" Margin="0,0,8,0"/><TextBlock Text="{v:L 'Réessayer', 'Try again'}"/></StackPanel></Button>
     </StackPanel>
    </Viewbox>
+   <!-- The hall's foot, at the window's edge: leaving it for an account of one's own or leaving the home on the left; this PC's choice on the right. -->
+   <DockPanel x:Name="FamilyHallFoot" Visibility="Collapsed" VerticalAlignment="Bottom" Margin="40,0,40,32" LastChildFill="False">
+    <Button x:Name="FamilyOwnAccountHall" DockPanel.Dock="Left" Style="{StaticResource Quiet}" Click="FamilyOwnAccount_Click" Padding="12,8" Margin="0,0,6,0" FontSize="13" AutomationProperties.Name="{Binding Text, ElementName=FamilyOwnAccountHallText}"><StackPanel Orientation="Horizontal"><v:Icon Kind="user" Width="15" Height="15" Margin="0,0,8,0"/><TextBlock x:Name="FamilyOwnAccountHallText"/></StackPanel></Button>
+    <Button x:Name="FamilyLeave" DockPanel.Dock="Left" Style="{StaticResource Quiet}" Click="FamilyLeave_Click" Padding="12,8" FontSize="13" AutomationProperties.Name="{Binding Text, ElementName=FamilyLeaveText}"><StackPanel Orientation="Horizontal"><v:Icon Kind="exit" Width="15" Height="15" Margin="0,0,8,0"/><TextBlock x:Name="FamilyLeaveText"/></StackPanel></Button>
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+     <TextBlock x:Name="FamilyAskText" FontSize="13" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,12,0" Cursor="Hand" MouseLeftButtonUp="FamilyAskText_Click"/>
+     <CheckBox x:Name="FamilyAsk" VerticalAlignment="Center" Click="FamilyAsk_Click" AutomationProperties.Name="{Binding Text, ElementName=FamilyAskText}"/>
+    </StackPanel>
+   </DockPanel>
    <!-- A profile's PIN: four digits, typed anywhere on the page (one hidden box), checked by the extension. -->
    <Viewbox x:Name="FamilyPin" Visibility="Collapsed" Margin="24,60,24,20" Stretch="Uniform" StretchDirection="DownOnly" TextOptions.TextFormattingMode="Ideal">
     <StackPanel Width="460">

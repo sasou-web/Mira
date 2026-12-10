@@ -42,6 +42,12 @@ public sealed class FamilyView : UserControl
     private readonly TextBlock _hallStatus = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 560, Margin = new Thickness(0, 26, 0, 0), IsVisible = false };
     private readonly Button _retry;
     private readonly Control _hallPage;
+    /// <summary>The hall's foot, at the window's edge (A « Le hall, retouché »): own account and leaving on the left, this Mac's choice on the right.</summary>
+    private readonly DockPanel _hallFoot;
+    private readonly ToggleSwitch _ask = new() { OnContent = null, OffContent = null, MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
+    private bool _askQuiet;
+    /// <summary>The hall's tile, ring included, and the gap between two tiles (as on Windows).</summary>
+    public const double HallTile = 176, HallGap = 20;
 
     // —— A profile's PIN ——
     private readonly Panel _pinFace = new() { Width = 96, Height = 96, HorizontalAlignment = HorizontalAlignment.Center };
@@ -70,6 +76,8 @@ public sealed class FamilyView : UserControl
     /// <summary>Four digits typed.</summary>
     public event Action<string>? PinTyped;
     public event Action? Join, OwnAccount, Leave, Retry, PinBack, Escape, FriendStart, FriendNotNow, FriendAddress;
+    /// <summary>« Ask every time Mira opens » turned on or off by the person.</summary>
+    public event Action<bool>? AskChanged;
 
     public FamilyView(MainWindow shell)
     {
@@ -112,18 +120,27 @@ public sealed class FamilyView : UserControl
         card.Width = 420;
         _joinPage = Centered(new Squircle { Child = card, Padding = new Thickness(36, 32), CornerRadius = new CornerRadius(18), Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1) });
 
-        // —— The hall: « Who's watching? », the tiles, then what can be done besides ——
+        // —— The hall (A « Le hall, retouché », 2026-12-10): « Who's watching? », the tiles, what is said and « Try again »
+        // under them; leaving it for an account of one's own, leaving the home and this Mac's choice at the window's foot ——
         _retry = Ui.Action(L("Réessayer", "Try again"), "refresh", "chip", () => Retry?.Invoke());
-        _retry.IsVisible = false;
-        var own = Ui.Action(HomeText.OwnAccount, null, "quiet", () => OwnAccount?.Invoke());
+        _retry.IsVisible = false; _retry.HorizontalAlignment = HorizontalAlignment.Center; _retry.Margin = new Thickness(0, 20, 0, 0);
+        var own = Ui.Action(HomeText.OwnAccount, "user", "quiet", () => OwnAccount?.Invoke());
         var leave = Ui.Action(HomeText.Leave, "exit", "quiet", () => Leave?.Invoke());
-        own.Padding = leave.Padding = new Thickness(14, 9);
+        own.Padding = leave.Padding = new Thickness(12, 8); own.FontSize = leave.FontSize = 13;
+        foreach (var icon in new[] { own, leave }.SelectMany(x => ((Panel)x.Content!).Children.OfType<Icon>())) icon.Width = icon.Height = 15;
         var hallHead = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { new Icon("brand", 22) { Foreground = Ui.Ink }, _hallHome } };
         var hallTitle = Ui.Heading(HomeText.WhoIsWatching, 44, 1, FontWeight.Bold);
         hallTitle.HorizontalAlignment = HorizontalAlignment.Center; hallTitle.TextWrapping = TextWrapping.NoWrap; hallTitle.Margin = new Thickness(0, 16, 0, 40);
-        var hallButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 40, 0, 0), Children = { _retry, own, leave } };
         _tiles.AddHandler(KeyDownEvent, TileKeys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        _hallPage = Centered(new StackPanel { Children = { hallHead, hallTitle, _tiles, _hallStatus, hallButtons } }, card: false);
+        _hallPage = Centered(new StackPanel { Children = { hallHead, hallTitle, _tiles, _hallStatus, _retry } }, card: false, foot: true);
+        var askText = Ui.Text(HomeText.AskEveryOpening, 13, color: Ui.TextSecondary);
+        askText.VerticalAlignment = VerticalAlignment.Center; askText.Cursor = new Cursor(StandardCursorType.Hand);
+        askText.PointerReleased += (_, _) => { _ask.IsChecked = _ask.IsChecked != true; _ask.Focus(); };
+        Avalonia.Automation.AutomationProperties.SetName(_ask, HomeText.AskEveryOpening);
+        _ask.IsCheckedChanged += (_, _) => { if (!_askQuiet) AskChanged?.Invoke(_ask.IsChecked == true); };
+        var askLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center, Children = { askText, _ask } };
+        DockPanel.SetDock(own, Dock.Left); DockPanel.SetDock(leave, Dock.Left); DockPanel.SetDock(askLine, Dock.Right);
+        _hallFoot = new DockPanel { LastChildFill = false, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(40, 0, 40, 32), IsVisible = false, Children = { own, leave, askLine } };
 
         // —— A PIN: four boxes, one hidden field takes the digits typed anywhere on the page ——
         for (var i = 0; i < 4; i++)
@@ -175,16 +192,16 @@ public sealed class FamilyView : UserControl
         Content = new Grid
         {
             Background = Brushes.Black,
-            Children = { _joinPage, _hallPage, _pinPage, _friendPage, _busy },
+            Children = { _joinPage, _hallPage, _pinPage, _friendPage, _hallFoot, _busy },
         };
         Show(Stage.Join);
         AddHandler(KeyDownEvent, (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Escape?.Invoke(); } }, Avalonia.Interactivity.RoutingStrategies.Bubble);
     }
 
-    /// <summary>A page in the middle of the window, scrolled when the window is too small for it.</summary>
-    private Control Centered(Control content, bool card = true) => new ScrollViewer
+    /// <summary>A page in the middle of the window, scrolled when the window is too small for it (above the hall's foot, <paramref name="foot"/>).</summary>
+    private Control Centered(Control content, bool card = true, bool foot = false) => new ScrollViewer
     {
-        HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+        HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Margin = new Thickness(0, 0, 0, foot ? 76 : 0),
         Content = new Border { Child = content, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24, 24 + _shell.TitleBarInset, 24, card ? 24 : 40) },
     };
 
@@ -192,7 +209,7 @@ public sealed class FamilyView : UserControl
     public void Show(Stage stage)
     {
         Shown = stage;
-        _joinPage.IsVisible = stage == Stage.Join; _hallPage.IsVisible = stage == Stage.Hall; _pinPage.IsVisible = stage == Stage.Pin; _friendPage.IsVisible = stage == Stage.Friend;
+        _joinPage.IsVisible = stage == Stage.Join; _hallPage.IsVisible = _hallFoot.IsVisible = stage == Stage.Hall; _pinPage.IsVisible = stage == Stage.Pin; _friendPage.IsVisible = stage == Stage.Friend;
     }
 
     // —— Joining ——
@@ -229,12 +246,13 @@ public sealed class FamilyView : UserControl
     private void ShowCaps() => _caps.IsVisible = _password.IsFocused && MacKeyboard.CapsLock;
 
     // —— The hall ——
-    /// <summary>The home's profiles in tiles; <paramref name="current"/> said « On this device ».</summary>
-    public void ShowHall(string home, IReadOnlyList<HomeProfile> profiles, string? current, Func<HomeProfile, double, Control> face, string? status, bool retry)
+    /// <summary>The home's profiles in tiles, <paramref name="current"/> focused (its ring); « Ask every time Mira opens » as this Mac has it.</summary>
+    public void ShowHall(string home, IReadOnlyList<HomeProfile> profiles, string? current, Func<HomeProfile, double, Control> face, string? status, bool retry, bool ask)
     {
         _hallHome.Text = home;
+        _askQuiet = true; _ask.IsChecked = ask; _askQuiet = false;
         _tiles.Children.Clear();
-        foreach (var profile in profiles) _tiles.Children.Add(Tile(profile, profile.Id == current, face(profile, 150)));
+        foreach (var profile in profiles) _tiles.Children.Add(Tile(profile, profile.Id == current, face(profile, HallTile - 14)));
         HallSays(status, retry);
         var wasHall = Shown == Stage.Hall;
         Show(Stage.Hall);
@@ -248,22 +266,26 @@ public sealed class FamilyView : UserControl
     }
     public string? HallStatus => _hallStatus.IsVisible ? _hallStatus.Text : null;
     public bool RetryShown => _retry.IsVisible;
+    /// <summary>« Ask every time Mira opens » as shown, and turned as a click does (the self-check).</summary>
+    public bool Ask { get => _ask.IsChecked == true; set => _ask.IsChecked = value; }
     /// <summary>The names on the tiles, in order (the self-check).</summary>
     public IReadOnlyList<string> Tiles => [.. _tiles.Children.OfType<Button>().Select(x => ((HomeProfile)x.Tag!).Name)];
     /// <summary>A tile clicked as the person would (the self-check).</summary>
     public void ClickTile(string name) => _tiles.Children.OfType<Button>().FirstOrDefault(x => ((HomeProfile)x.Tag!).Name == name)?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 
-    /// <summary>A profile's tile: its picture or its letter, its name, a lock when it has a PIN; a ring while focused or under the pointer.</summary>
+    /// <summary>
+    /// A profile's tile: its picture or its monogram, its name, a lock when it has a PIN; a ring while focused or under
+    /// the pointer, so on the profile of this Mac at the hall's opening (its focus): no « On this device » line any more.
+    /// </summary>
     private Button Tile(HomeProfile profile, bool current, Control face)
     {
-        var ring = new Squircle { Width = 164, Height = 164, CornerRadius = new CornerRadius(42), BorderThickness = new Thickness(3), BorderBrush = Brushes.Transparent, Padding = new Thickness(4), Child = face };
-        var name = new TextBlock { Text = profile.Name, FontSize = 18, FontWeight = FontWeight.SemiBold, MaxWidth = 170, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center };
-        var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 7, Margin = new Thickness(0, 12, 0, 0), Children = { name } };
+        var ring = new Squircle { Width = HallTile, Height = HallTile, CornerRadius = new CornerRadius(HallTile * .26), BorderThickness = new Thickness(3), BorderBrush = Brushes.Transparent, Padding = new Thickness(4), Child = face };
+        var name = new TextBlock { Text = profile.Name, FontSize = 18, FontWeight = FontWeight.SemiBold, MaxWidth = HallTile, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center };
+        var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 7, Margin = new Thickness(0, 14, 0, 0), Children = { name } };
         if (profile.Pin) line.Children.Add(new Icon("lock", 15) { Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center });
-        var here = new TextBlock { Text = current ? HomeText.ThisDevice : " ", FontSize = 12, Foreground = Ui.Faint, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
         var button = new Button
         {
-            Content = new StackPanel { Width = 180, Children = { ring, line, here } }, Tag = profile, Padding = new Thickness(0), Margin = new Thickness(14, 0, 14, 12),
+            Content = new StackPanel { Width = HallTile, Children = { ring, line } }, Tag = profile, Padding = new Thickness(0), Margin = new Thickness(HallGap / 2, 0, HallGap / 2, 12),
             Background = Brushes.Transparent, BorderThickness = new Thickness(0), Cursor = new Cursor(StandardCursorType.Hand), Classes = { "bare" },
         };
         Avalonia.Automation.AutomationProperties.SetName(button, profile.Pin ? L($"{profile.Name}, avec un code", $"{profile.Name}, with a PIN") : profile.Name);
@@ -286,12 +308,27 @@ public sealed class FamilyView : UserControl
         e.Handled = true;
     }
 
-    /// <summary>A profile's face: its picture when it has one, else its first letter, on Raised2.</summary>
-    public static Squircle Face(HomeProfile profile, double size, Bitmap? picture)
+    /// <summary>
+    /// A profile's face: its picture when it has one, else its first letter, on Raised2. On the hall (<paramref name="monogram"/>,
+    /// A « Le hall, retouché »), the letter is a monogram: large, in a quiet grey on Raised with a Line edge, set in the
+    /// bottom left corner and cut by the tile; decoration only, the name under the tile says whose it is.
+    /// </summary>
+    public static Squircle Face(HomeProfile profile, double size, Bitmap? picture, bool monogram = false)
     {
         var face = new Squircle { Width = size, Height = size, CornerRadius = new CornerRadius(size * .24), Background = Ui.Raised2, ClipToBounds = true, IsHitTestVisible = false };
+        var initial = profile.Name.Length > 0 ? profile.Name[..1].ToUpper(Lang.Culture) : "?";
         if (picture is not null) face.Background = new ImageBrush(picture) { Stretch = Stretch.UniformToFill };
-        else face.Child = new TextBlock { Text = profile.Name.Length > 0 ? profile.Name[..1].ToUpperInvariant() : "?", FontSize = size * .43, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        else if (monogram)
+        {
+            // Nunito's baseline sits 0.35 of its size above the line's bottom, its capitals 0.70 tall: the letter's
+            // baseline just under the tile, its top at about 40 % of the tile (as on Windows).
+            var mark = new TextBlock { Text = initial, FontSize = size * .95, FontWeight = FontWeight.ExtraBold, Foreground = Ui.LineStrong };
+            Canvas.SetLeft(mark, size * .12); Canvas.SetBottom(mark, -size * .42);
+            face.Background = Ui.Raised; face.BorderBrush = Ui.Line; face.BorderThickness = new Thickness(1);
+            face.Child = new Canvas { Children = { mark } };
+            Avalonia.Automation.AutomationProperties.SetAccessibilityView(mark, Avalonia.Automation.AccessibilityView.Raw);
+        }
+        else face.Child = new TextBlock { Text = initial, FontSize = size * .43, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         return face;
     }
 

@@ -31,6 +31,8 @@ public sealed class MockJellyfin : HttpMessageHandler
     /// <summary>What the administrator's side of the home was asked: « PUT Mira/home/password »…</summary>
     public List<string> HomeAdmin { get; } = [];
     private int _pinLeft = 5;
+    /// <summary>The profile this device last opened, as the extension says it in Mira/home/profiles.</summary>
+    private string? _homeCurrent;
     /// <summary>Marc's device at the door (« Laisser entrer »): until the check lets it in.</summary>
     public bool FriendKnocking { get; set; } = true;
     /// <summary>A Jellyfin without Mira's extension (most of them): every Mira/… path answers 404.</summary>
@@ -528,7 +530,9 @@ public sealed class MockJellyfin : HttpMessageHandler
     /// </summary>
     private async Task<HttpResponseMessage> HomeAsync(HttpRequestMessage request, string path, CancellationToken ct)
     {
-        object[] Profiles() => [new { id = "user-sam", name = "Sam", imageTag = (string?)null, pin = false }, new { id = "user-alex", name = "Alex", imageTag = (string?)null, pin = true }];
+        // Sam's profile is the stand-in's own account (UserId), as a profile's id is its Jellyfin account's: Mira opened
+        // again resumes it (HomeStart.Resumes compares the two).
+        object[] Profiles() => [new { id = UserId, name = "Sam", imageTag = (string?)null, pin = false }, new { id = "user-alex", name = "Alex", imageTag = (string?)null, pin = true }];
         var body = request.Content is null ? default : JsonDocument.Parse(await request.Content.ReadAsStringAsync(ct) is { Length: > 0 } text ? text : "{}").RootElement.Clone();
         string? Field(string name) => body.ValueKind == JsonValueKind.Object && body.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
         var token = request.Headers.TryGetValues(Mira.Core.JellyfinClient.HomeHeader, out var tokens) ? tokens.FirstOrDefault() : null;
@@ -538,11 +542,12 @@ public sealed class MockJellyfin : HttpMessageHandler
         {
             if (!HomeOn) return Json(new { error = "This Jellyfin has no home." }, HttpStatusCode.NotFound);
             if (Field("password") != HomePassword) return Json(new { error = "Wrong password." }, HttpStatusCode.Unauthorized);
+            _homeCurrent = null;
             return Json(new { token = HomeToken, profiles = Profiles(), deviceId = "mira-home-check" });
         }
         if (path is "Mira/home/profiles" or "Mira/home/open" or "Mira/home/close" or "Mira/home/leave" && (token != HomeToken || !HomeOn))
             return Json(new { error = "This device is no longer in the home." }, HttpStatusCode.Unauthorized);
-        if (path == "Mira/home/profiles") return Json(new { profiles = Profiles(), current = (string?)null, deviceId = "mira-home-check" });
+        if (path == "Mira/home/profiles") return Json(new { profiles = Profiles(), current = _homeCurrent, deviceId = "mira-home-check" });
         if (request.Method == HttpMethod.Post && path == "Mira/home/open")
         {
             var profile = Field("profile");
@@ -553,7 +558,8 @@ public sealed class MockJellyfin : HttpMessageHandler
                 if (pin != AlexPin) { _pinLeft--; return Json(new { error = "Wrong PIN.", pin = true, left = _pinLeft }, HttpStatusCode.Forbidden); }
                 _pinLeft = 5;
             }
-            else if (profile != "user-sam") return Json(new { error = "This profile is no longer in the home." }, HttpStatusCode.NotFound);
+            else if (profile != UserId) return Json(new { error = "This profile is no longer in the home." }, HttpStatusCode.NotFound);
+            _homeCurrent = profile;
             return Json(new { accessToken = "check-token", userId = UserId, userName = profile == "user-alex" ? "Alex" : "Sam", deviceId = "mira-home-check", serverId = "check-server" });
         }
         if (request.Method == HttpMethod.Post && path is "Mira/home/close" or "Mira/home/leave") { lock (Calls) Calls.Add("POST " + path); return new HttpResponseMessage(HttpStatusCode.NoContent); }

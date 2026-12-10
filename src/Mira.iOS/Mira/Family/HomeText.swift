@@ -12,6 +12,8 @@ enum HomeText {
     static var foundHere: String { String(localized: "Found at this address.") }
     static var next: String { String(localized: "Next: pick your profile. This iPhone stays in the home until it’s removed.") }
     static var ownAccount: String { String(localized: "I have my own account") }
+    /// « Who's watching? » at every start of this iPhone, not the last profile (HomeStart): off at first.
+    static var askEveryOpening: String { String(localized: "Ask every time Mira opens") }
     static var leave: String { String(localized: "Leave this home") }
     static func pinOf(_ name: String) -> String { String(localized: "\(name)’s PIN") }
     static var pinNote: String { String(localized: "Checked by Jellyfin’s Mira plugin, not by this iPhone. 5 wrong tries lock the profile for 5 minutes, an hour for an administrator.") }

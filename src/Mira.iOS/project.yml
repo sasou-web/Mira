@@ -178,6 +178,8 @@ targets:
         buildPhase: resources
       - path: ../../tests/fixtures/discover.json
         buildPhase: resources
+      - path: ../../tests/fixtures/home-start.json
+        buildPhase: resources
     dependencies:
       - target: Mira
     settings:

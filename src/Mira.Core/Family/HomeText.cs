@@ -39,6 +39,8 @@ public static class HomeText
     public static string LeftHere(string name) => L($"Cet appareil a quitté le foyer {name} ici ; le serveur ne l’a pas su : son administrateur peut le retirer dans Réglages → Famille & profils.", $"This device left {name}’s home here; the server didn’t hear it: its administrator can remove it in Settings → Family & profiles.");
     public static string Owner => L("Propriétaire", "Owner");
     public static string ThisDevice => L("Sur cet appareil", "On this device");
+    /// <summary>« Who's watching? » at every start of this device, not the last profile (HomeStart): off at first.</summary>
+    public static string AskEveryOpening => L("Demander à chaque ouverture de Mira", "Ask every time Mira opens");
 
     /// <summary>The name of this device in the home's list of devices.</summary>
     public static string DeviceName(string app, string machine) => L($"{app} sur {machine}", $"{app} on {machine}");

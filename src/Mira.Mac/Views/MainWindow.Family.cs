@@ -17,8 +17,8 @@ namespace Mira.Mac.Views;
 /// « Le foyer » on the Mac, as on Windows (MainWindow.Family.cs there; ogsas, 2026-11-19: maquette A « Le hall », with the
 /// quick switch of C): a Mac joins a home with the home's password, found on this network or opened from a home link
 /// (mira://home#…, whose key brings the home's own Tailscale node in, <see cref="HomeNode"/>), then « Who's watching? »
-/// at each opening of Mira, a profile's PIN checked by the extension, and the profiles again from the rail's picture
-/// (⌘P). Each profile is a real Jellyfin session of its account, opened by the extension (/Mira/home). Never an
+/// the first time (after that, the last profile opens straight away, <see cref="HomeStart"/>), a profile's PIN checked
+/// by the extension, and the profiles again from the rail's picture (⌘P). Each profile is a real Jellyfin session of its account, opened by the extension (/Mira/home). Never an
 /// administrator's account.
 /// </summary>
 public sealed partial class MainWindow
@@ -39,7 +39,7 @@ public sealed partial class MainWindow
     /// <summary>A profile picture by « user id/tag », read once per opening of Mira.</summary>
     private readonly Dictionary<string, Bitmap?> _familyFaces = [];
     /// <summary>The device id the extension gives the sessions of a home's profiles (HomeController of Mira.Jellyfin).</summary>
-    private const string FamilyDevicePrefix = "mira-home-";
+    private const string FamilyDevicePrefix = HomeStart.DevicePrefix;
 
     /// <summary>This Mac's home (the self-check).</summary>
     public HomeMembership? Home
@@ -68,9 +68,11 @@ public sealed partial class MainWindow
     // —— Opening Mira, and the hall ——
 
     /// <summary>
-    /// At Mira's start, in a home: « Who's watching? », its profiles as last read, then as the home says now. Signed in
-    /// last time with an account of its own (« I have my own account »): that account opens, as it would without a
-    /// home, and the hall stays in the rail's menu (false: the saved connection opens).
+    /// At Mira's start, in a home (<see cref="HomeStart"/>, « Tout droit sur le dernier profil », ogsas 2026-12-10): the
+    /// profile open last time goes on with its session, straight to its Home, the home's profiles read again behind it;
+    /// « Who's watching? » the first time, when that profile cannot go on, or at every start once « Ask every time Mira
+    /// opens » is on. Signed in last time with an account of its own (« I have my own account »): that account opens,
+    /// as it would without a home, and the hall stays in the rail's menu (false: the saved connection opens).
     /// </summary>
     private async Task<bool> OpenHomeAtStartAsync()
     {
@@ -80,16 +82,26 @@ public sealed partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { home = null; }
         if (home is null) return false;
         Home = home;
-        if (await Task.Run(Profile.LoadConnection) is { } own && !own.DeviceId.StartsWith(FamilyDevicePrefix, StringComparison.Ordinal))
+        var saved = await Task.Run(Profile.LoadConnection);
+        switch (HomeStart.At(home, saved))
         {
-            // Its account on the home's Jellyfin, away from home: reached through the home's node, as a profile would be
-            // (up to 45 s: said over the window once its black has lifted, StartupWait).
-            if (own.Server == home.Server) { Starting = HomeText.Reaching(home.Name); await ReachHomeAsync(home, null); }
-            return false;
+            case HomeOpening.OwnAccount:
+                // Its account on the home's Jellyfin, away from home: reached through the home's node, as a profile would be
+                // (up to 45 s: said over the window once its black has lifted, StartupWait).
+                if (saved!.Server == home.Server) { Starting = HomeText.Reaching(home.Name); await ReachHomeAsync(home, null); }
+                return false;
+            case HomeOpening.LastProfile:
+                // Away from home, the profile's Jellyfin is only reached through the home's node: the hall says why when it cannot.
+                if (home.ThroughTailnet) Starting = HomeText.Reaching(home.Name);
+                if (!await ReachHomeAsync(home, null, hallOnFailure: true)) return true;
+                await ActivateAsync(saved!, _handler);
+                _ = RefreshHallAsync();
+                return true;
+            default:
+                ShowHall();
+                _ = RefreshHallAsync();
+                return true;
         }
-        ShowHall();
-        _ = RefreshHallAsync();
-        return true;
     }
 
     /// <summary>The home's pages over the window (the rail hidden), above the sign-in or the library, under the player.</summary>
@@ -106,6 +118,7 @@ public sealed partial class MainWindow
             view.Leave += () => _ = LeaveHomeAsync();
             view.Retry += () => _ = RefreshHallAsync();
             view.PinBack += PinBack;
+            view.AskChanged += ask => _ = AskEveryOpeningAsync(ask);
             view.Escape += FamilyEscape;
             view.FriendStart += () => _ = FriendStartAsync();
             view.FriendNotNow += () => _ = LeaveFriendPageAsync();
@@ -135,18 +148,26 @@ public sealed partial class MainWindow
     {
         if (_home is not { } home) return;
         _pinProfile = null;
-        RevealFamily().ShowHall(HomeText.HomeOf(home.Name), home.Profiles, home.Current, (profile, size) => ProfileFace(home, profile, size),
-            said ?? (home.Profiles.Count == 0 ? HomeText.NoProfiles : null), retry);
+        RevealFamily().ShowHall(HomeText.HomeOf(home.Name), home.Profiles, home.Current, (profile, size) => ProfileFace(home, profile, size, monogram: true),
+            said ?? (home.Profiles.Count == 0 ? HomeText.NoProfiles : null), retry, home.AskEveryOpening);
     }
 
-    /// <summary>A profile's face: its Jellyfin picture when it has one (read without a session), else its letter.</summary>
-    private Control ProfileFace(HomeMembership home, HomeProfile profile, double size)
+    /// <summary>« Ask every time Mira opens », of this Mac: kept with the home, read at the next start (<see cref="HomeStart"/>).</summary>
+    private async Task AskEveryOpeningAsync(bool ask)
+    {
+        if (_home is not { } home || home.AskEveryOpening == ask) return;
+        Home = home with { AskEveryOpening = ask };
+        await SaveHomeAsync();
+    }
+
+    /// <summary>A profile's face: its Jellyfin picture when it has one (read without a session), else its letter (on the hall, its monogram).</summary>
+    private Control ProfileFace(HomeMembership home, HomeProfile profile, double size, bool monogram = false)
     {
         var holder = new Panel { Width = size, Height = size };
-        if (profile.ImageTag is not { Length: > 0 } tag) { holder.Children.Add(FamilyView.Face(profile, size, null)); return holder; }
+        if (profile.ImageTag is not { Length: > 0 } tag) { holder.Children.Add(FamilyView.Face(profile, size, null, monogram)); return holder; }
         var key = profile.Id + "/" + tag;
         _familyFaces.TryGetValue(key, out var known);
-        holder.Children.Add(FamilyView.Face(profile, size, known));
+        holder.Children.Add(FamilyView.Face(profile, size, known, monogram));
         if (!_familyFaces.ContainsKey(key)) _ = LoadAsync();
         return holder;
 
@@ -162,7 +183,7 @@ public sealed partial class MainWindow
             // next time the hall is drawn, once it has reached the home: kept, it left letters for good.
             if (picture is null) return;
             _familyFaces[key] = picture;
-            holder.Children.Clear(); holder.Children.Add(FamilyView.Face(profile, size, picture));
+            holder.Children.Clear(); holder.Children.Add(FamilyView.Face(profile, size, picture, monogram));
         }
     }
 
@@ -193,9 +214,10 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// The home's Jellyfin reachable: through the home's node when it was joined from a link (its key on the first time,
-    /// then its saved state). False, said on the page shown, when the node cannot take this Mac there.
+    /// then its saved state). False, said on the page shown, when the node cannot take this Mac there; with
+    /// <paramref name="hallOnFailure"/> (the last profile opened at Mira's start), said on the hall, shown for it.
     /// </summary>
-    private async Task<bool> ReachHomeAsync(HomeMembership home, HomeLink? link)
+    private async Task<bool> ReachHomeAsync(HomeMembership home, HomeLink? link, bool hallOnFailure = false)
     {
         if (!home.ThroughTailnet && link is null) return true;
         if (!Uri.TryCreate(home.Server, UriKind.Absolute, out var address)) return false;
@@ -207,7 +229,7 @@ public sealed partial class MainWindow
         // Without a key, signed out means the home's administrator took this device off their network.
         var said = code == TailnetCodes.NeedsLogin && link is null ? HomeText.Removed(home.Name) : HomeText.Node(code, home.Name);
         if (_family is { Shown: FamilyView.Stage.Join, Parent: not null } view) view.JoinError(said);
-        else if (_family is { Parent: not null }) { ShowHall(said, retry: code != TailnetCodes.NeedsLogin); }
+        else if (_family is { Parent: not null } || hallOnFailure) { ShowHall(said, retry: code != TailnetCodes.NeedsLogin); }
         else Notice(said, tone: NoticeTone.Error);
         return false;
     }
@@ -230,7 +252,7 @@ public sealed partial class MainWindow
     private async Task ChooseProfileAsync(HomeProfile profile)
     {
         if (_familyBusy || _home is not { } home) return;
-        if (profile.Id == home.Current && await Task.Run(Profile.LoadConnection) is { } saved && saved.UserId == profile.Id && saved.Server == home.Server)
+        if (await Task.Run(Profile.LoadConnection) is { } saved && HomeStart.Resumes(home, saved, profile.Id))
         {
             // Away from home, the profile's Jellyfin is only reached through the home's node.
             if (Session is null && !await ReachHomeAsync(home, null)) return;

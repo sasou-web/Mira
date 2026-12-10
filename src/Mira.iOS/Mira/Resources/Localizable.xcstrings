@@ -7123,6 +7123,16 @@
         }
       }
     },
+    "Ask every time Mira opens": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demander à chaque ouverture de Mira"
+          }
+        }
+      }
+    },
     "Ask if you’re still watching": {
       "localizations": {
         "fr": {

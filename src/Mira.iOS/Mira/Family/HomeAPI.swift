@@ -22,6 +22,11 @@ struct HomeMembership: Codable, Sendable, Hashable {
     var profiles: [HomeProfile] = []
     /// The profile open on this iPhone, as the home last said.
     var current: String?
+    /// « Ask every time Mira opens », of this iPhone (off at first, nil in a home saved before it): « Who's watching? » at
+    /// each start, not the last profile (HomeStart).
+    var askEveryOpening: Bool? = nil
+
+    var asksEveryOpening: Bool { askEveryOpening == true }
 }
 
 /// Why the home said no (HomeRefusal of Core).
