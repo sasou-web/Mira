@@ -94,9 +94,25 @@ internal static class FilmFrontTests
                 Assert(!FilmFront.DarkLogo(Logo(0xE0, 0xB0, 0x30, 255, premultiplied), 40, 10, premultiplied), "Gold: kept");
                 Assert(!FilmFront.DarkLogo(Logo(0x80, 0x80, 0x80, 255, premultiplied), 40, 10, premultiplied), "Mid grey (0.22): kept");
                 Assert(FilmFront.DarkLogo(Logo(0x10, 0x10, 0x10, 255, premultiplied), 40, 10, premultiplied), "Near black: white");
-                Assert(FilmFront.DarkLogo(Logo(0x80, 0x18, 0x18, 255, premultiplied), 40, 10, premultiplied), "Deep red: white");
-                Assert(FilmFront.DarkLogo(Logo(0x20, 0x30, 0x60, 255, premultiplied), 40, 10, premultiplied), "Navy: white");
+                Assert(FilmFront.DarkLogo(Logo(0x10, 0x10, 0x10, 200, premultiplied), 40, 10, premultiplied), "Near black at 78 %: white");
             }
+            // Real logos measured on the Dell on 2026-12-10: their main colours and shares of opaque pixels.
+            static byte[] Mixed(params (int Rgb, int Percent)[] colours)
+            {
+                var pixels = new byte[100 * 4]; var at = 0;
+                foreach (var (rgb, percent) in colours)
+                    for (var n = 0; n < percent && at < 100; n++, at++) { pixels[at * 4] = (byte)rgb; pixels[at * 4 + 1] = (byte)(rgb >> 8); pixels[at * 4 + 2] = (byte)(rgb >> 16); pixels[at * 4 + 3] = 255; }
+                return pixels;
+            }
+            static bool Dark(byte[] logo) => FilmFront.DarkLogo(logo, 10, 10, false);
+            Assert(Dark(Mixed((0x000000, 90), (0xFF1F00, 10))), "Swing Girls: black, a red G: white");
+            Assert(Dark(Mixed((0xFEEA01, 34), (0x470203, 23), (0x390101, 17), (0xFEF202, 14), (0x550406, 6), (0xFEEA01, 6))), "Les Bronzés: yellow over bordeaux, « font du Ski » all bordeaux: white");
+            Assert(!Dark(Mixed((0xBE0100, 89), (0xC30100, 11))), "Taxi Driver: a plain red, kept");
+            Assert(!Dark(Mixed((0xF43423, 85), (0x300000, 15))), "Ichi: a bright red, kept");
+            Assert(!Dark(Mixed((0xB92528, 50), (0x262D85, 26), (0x27327B, 24))), "Dr. Strangelove: red and navy, kept");
+            Assert(!Dark(Mixed((0xE7E2E2, 73), (0x382B2D, 16), (0x242121, 10), (0x000000, 1))), "Vivre sa vie: light letters, a dark part, kept");
+            Assert(!Dark(Mixed((0xDAD9DC, 79), (0x2A2A29, 18), (0x363636, 3))), "American Psycho: kept");
+            Assert(!Dark(Mixed((0xE8A759, 80), (0x4A0101, 20))), "Jack: gold, dark red edges, kept");
             Assert(!FilmFront.DarkLogo(new byte[40 * 10 * 4], 40, 10, false), "Nothing opaque: kept");
             var navy = Logo(0x20, 0x30, 0x60, 255, true, .5); navy[3] = 100; navy[0] = 10;
             FilmFront.Whiten(navy, premultiplied: true);
