@@ -462,6 +462,7 @@ final class MiraUITests: XCTestCase {
         XCTAssertTrue(surprise.waitForExistence(timeout: 5), "No Surprise me in Discover's bar")
         surprise.tap()
         XCTAssertTrue(app.descendants(matching: .any)["surprise.drawing"].waitForExistence(timeout: 5), "No draw")
+        Thread.sleep(forTimeInterval: 0.5) // past the push, while the reel still turns (a draw lasts a second)
         capture("58e-surprise-draw")
         let drawn = app.staticTexts["surprise.name"]
         XCTAssertTrue(drawn.waitForExistence(timeout: 15), "Surprise me drew nothing")

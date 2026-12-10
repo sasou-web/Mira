@@ -48,6 +48,8 @@ struct SurpriseView: View {
             }
             if let undo { undoBar(undo) }
         }
+        // Its buttons and the undo bar stop above Mira's tab bar, which floats over the pages.
+        .foldsTabBar()
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .safeAreaInset(edge: .top) {
             Picker(selection: $kind) {
