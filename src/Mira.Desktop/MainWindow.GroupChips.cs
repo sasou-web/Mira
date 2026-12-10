@@ -59,11 +59,14 @@ public partial class MainWindow
         {
             avatar.Children.Add(new Ellipse { Fill = Palette.Get(chip.Ring ? "Raised2" : "TrackPill") });
             avatar.Children.Add(new TextBlock { Text = chip.Letter, FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Palette.Get(chip.Ring ? "Muted" : "Text"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-            if (chip.Ring) avatar.Children.Add(Spinner(34, 2));
         }
         else if (chip.Kind == GroupChips.Kind.Loading) avatar.Children.Add(Spinner(16, 2));
         else avatar.Children.Add(new Icon { Kind = chip.Kind == GroupChips.Kind.Ended ? "user" : "fast", Width = 16, Height = 16, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-        row.Children.Add(avatar);
+        // The ring is wider than the 28 initial: inside its slot WPF would clip it flat on every side, so it gets a 34
+        // slot of its own that still takes 28 in the row (margins of -3).
+        row.Children.Add(chip.Kind == GroupChips.Kind.Person && chip.Ring
+            ? new Grid { Width = 34, Height = 34, Margin = new Thickness(-3), VerticalAlignment = VerticalAlignment.Center, Children = { avatar, Spinner(34, 2) } }
+            : avatar);
         row.Children.Add(new TextBlock { Text = chip.Text, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         if (chip.Note is { } note) row.Children.Add(new TextBlock { Text = note, FontSize = 13, Foreground = Palette.Get("Muted"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         NameChip(pill, chip.Note is null ? chip.Text : $"{chip.Text}, {chip.Note}");

@@ -33,6 +33,12 @@ public partial class MainWindow
             if (Math.Abs(centre.X - button.ActualWidth / 2) > .75 || Math.Abs(centre.Y - button.ActualHeight / 2) > .75) throw new InvalidOperationException($"{button.Name} icon is off-centre: {centre}");
         }
         checks.Add("PASS player icons are laid out uncropped and centred in their buttons");
+        // Watching together, the ring of the one the group waits for is wider than the initial it circles: whole, never cut by its slot.
+        var waiting = ChipView(new GroupChips.Chip(GroupChips.Kind.Person, "Sam", "S", Ring: true), false);
+        waiting.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); waiting.Arrange(new Rect(waiting.DesiredSize));
+        if (Descendants<FrameworkElement>(waiting).FirstOrDefault(x => LayoutInformation.GetLayoutClip(x) is not null) is { } cut)
+            throw new InvalidOperationException($"the waiting ring of a group chip is cut ({cut.GetType().Name} {cut.ActualWidth}×{cut.ActualHeight})");
+        checks.Add("PASS the waiting ring of a group chip is whole");
         if (_args.Contains("--perf-probe"))
         {
             mpv.Set("pause", "yes"); ShowPlayerControls(); _lastPlayerInteraction = DateTimeOffset.UtcNow.AddSeconds(30); await Task.Delay(400);
