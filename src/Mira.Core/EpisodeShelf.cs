@@ -84,12 +84,16 @@ public static class EpisodeShelf
     public static List<EpisodePage> Pages(IReadOnlyList<EpisodePage> pages, IReadOnlyList<MediaItem> episodes, IReadOnlyList<MediaItem> virtuals, DateOnly today, bool showMissing)
     {
         var absent = AbsentSeasons(episodes, virtuals, today, showMissing);
-        // Absent seasons are pills by their number: the library's then too, never numbers and titles in one row (EpisodePages.Labels).
-        var all = absent.Count > 0 ? EpisodePages.From(episodes, absent) : pages.ToList();
+        // The names are decided with the absent seasons' (EpisodePages.Labels): a row never mixes numbers and titles, and
+        // an absent season named like the others reads « Orokamonogatari · not in library ».
+        var theirs = Dated(virtuals).Where(x => absent.Contains(x.ParentIndexNumber!.Value)).ToList();
+        var all = absent.Count > 0 ? EpisodePages.From(episodes, theirs) : pages.ToList();
+        var labels = EpisodePages.Labels(episodes, theirs);
         foreach (var season in absent)
         {
             var aired = Dated(virtuals).Any(x => x.ParentIndexNumber == season && EpisodeCalendar.AirDay(x) < today);
-            all.Add(new EpisodePage(season, 0, 0, aired ? L($"Saison {season} · absente", $"Season {season} · not in library") : L($"Saison {season} · à venir", $"Season {season} · coming"), Absent: true));
+            var name = labels.GetValueOrDefault(season, EpisodePages.Numbered(season, IsFrench));
+            all.Add(new EpisodePage(season, 0, 0, aired ? L($"{name} · absente", $"{name} · not in library") : L($"{name} · à venir", $"{name} · coming"), Absent: true));
         }
         // The specials stay where Jellyfin lists them, first.
         return [.. all.Where(x => x.Season == 0), .. all.Where(x => x.Season != 0).OrderBy(x => x.Season).ThenBy(x => x.Skip)];

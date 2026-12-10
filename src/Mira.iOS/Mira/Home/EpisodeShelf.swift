@@ -77,11 +77,12 @@ enum EpisodeShelf {
         return Array(Set(seasons)).sorted()
     }
 
-    /// In the season list: « Saison 1 · absente », « Saison 3 · à venir ».
-    static func seasonLabel(_ season: Int, virtuals: [Item], today: Day, french: Bool = EpisodeShelf.french) -> String {
+    /// In the season list: « Saison 1 · absente », « Saison 3 · à venir »; `name`: its pill's name when the row has names
+    /// (SeasonNames.labels: « Orokamonogatari · not in library »).
+    static func seasonLabel(_ season: Int, virtuals: [Item], today: Day, french: Bool = EpisodeShelf.french, name: String? = nil) -> String {
         let aired = dated(virtuals).contains { $0.parentIndexNumber == season && EpisodeCalendar.airDay($0)! < today }
-        if french { return "Saison \(season) · " + (aired ? "absente" : "à venir") }
-        return "Season \(season) · " + (aired ? "not in library" : "coming")
+        if french { return (name ?? "Saison \(season)") + " · " + (aired ? "absente" : "à venir") }
+        return (name ?? "Season \(season)") + " · " + (aired ? "not in library" : "coming")
     }
 
     /// The episodes of a season the library has none of, in order.

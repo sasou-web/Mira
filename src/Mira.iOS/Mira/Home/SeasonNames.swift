@@ -16,8 +16,9 @@ enum SeasonNames {
     /// The pill of each numbered season of a series, decided for the whole series (EpisodePages.Labels of Core): a
     /// season's own name only when every season has one; some named and others not (Haikyu!! on the Dell, 2026-12-10)
     /// = « Season N » everywhere, numbers and titles never mixed in one row; Mira's own words (« Final Season ») stay.
-    /// `beside`: seasons the row shows by their number too (TheTVDB's absent ones). Cases « series » of season-names.json.
-    static func labels(_ seasons: [(Int, String?)], series: String?, french: Bool = EpisodeShelf.french, beside: [Int] = []) -> [Int: String] {
+    /// `seasons`: every season of the row, TheTVDB's absent ones included with the name Jellyfin gives their episodes
+    /// (Monogatari's 15 to 18 named: names kept; Bleach's 1 to 16 numbered: numbers). Cases « series » of season-names.json.
+    static func labels(_ seasons: [(Int, String?)], series: String?, french: Bool = EpisodeShelf.french) -> [Int: String] {
         var order: [Int] = []
         for (season, _) in seasons where !order.contains(season) { order.append(season) }
         let own: [(season: Int, label: String?, free: Bool)] = order.map { season in
@@ -25,7 +26,7 @@ enum SeasonNames {
             let found = kind(season, named, series: series, french: french)
             return (season, found.label, found.free)
         }
-        let mixed = own.contains { $0.free } && (own.contains { $0.label == nil } || !beside.isEmpty)
+        let mixed = own.contains { $0.free } && own.contains { $0.label == nil }
         var labels: [Int: String] = [:]
         for x in own { labels[x.season] = (mixed && x.free ? nil : x.label) ?? (french ? "Saison \(x.season)" : "Season \(x.season)") }
         return labels
