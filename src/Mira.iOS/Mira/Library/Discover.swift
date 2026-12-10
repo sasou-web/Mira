@@ -20,8 +20,14 @@ struct DiscoverTitle: Sendable, Hashable, Identifiable {
     let popularity: Double
     let genres: [Int]
     let language: String?
+    /// A series (« La une », 2026-12-10): its TMDB id is a series' (tv/{id}), never a film's of the same number.
+    var show = false
 
     var year: Int? { release.flatMap { Int($0.prefix(4)) } }
+    /// Its identity on the page: a series negative, so film 129 and series 129 are two titles (Core's Key).
+    var key: Int { show ? -id : id }
+    /// Japanese animation, film or series: the « Anime » tab.
+    var anime: Bool { language == "ja" && genres.contains(16) }
     /// Not out yet (or with no date): never « Get ».
     func coming(_ today: String) -> Bool { release.map { $0 > today } ?? true }
 }
@@ -35,9 +41,12 @@ struct DiscoverDetail: Sendable, Hashable {
     let imdb: String?
     let tagline: String?
     let certification: String?
+    /// A series': how many seasons, and who made it.
+    var seasons: Int? = nil
+    var makers: [String] = []
 }
 
-enum DiscoverReason: Sendable, Hashable { case person, collection, genre, coming }
+enum DiscoverReason: Sendable, Hashable { case person, collection, genre, coming, because, trending, mood }
 
 /// A row of the page: its title (« More from Hayao Miyazaki »), the line that says why, its films.
 struct DiscoverRow: Sendable, Hashable, Identifiable {
@@ -45,21 +54,39 @@ struct DiscoverRow: Sendable, Hashable, Identifiable {
     let id: String
     let title: String
     let why: String
-    let titles: [DiscoverTitle]
+    var titles: [DiscoverTitle]
+    /// The person a row is of (« More from … »): the page's « in focus » is one of them.
+    var person: DiscoverPerson? = nil
+    /// What comes out: why each title is there (« By … », « Next in … », « In cinemas »), by its key.
+    var notes: [Int: String] = [:]
 }
 
-/// A person the library has several films of, by name; how many; a director or an actor.
+/// A person the library has several films of, by name; how many; a director or an actor; Jellyfin's record of them
+/// (their id and picture) once asked.
 struct DiscoverPerson: Sendable, Hashable {
     let name: String
     let owned: Int
     let director: Bool
+    var jellyfinId: String? = nil
+    var photo: String? = nil
 }
 
-/// The page: the film at its top and the row it leads, its rows.
+/// The page: the film at its top and the row it leads, its rows; what « La une » adds (Magazine).
 struct DiscoverPage: Sendable, Hashable {
     let hero: DiscoverTitle?
     let heroWhy: String?
     let rows: [DiscoverRow]
+    var picks: [DiscoverPick] = []
+    var sagas: [DiscoverSagaCard] = []
+    var trending: [DiscoverTitle] = []
+    var coming: [DiscoverPick] = []
+    var moods: [DiscoverMood] = []
+    var films = 0
+    var shows = 0
+    /// The TMDB keys the library has (never drawn by « Surprise me »), and the genre of most of its films (said when one is drawn).
+    var owned: Set<Int> = []
+    var genreName: String? = nil
+    var genreId: Int? = nil
 }
 
 /// Why the page cannot show: the server's extension has no Discover, or TMDB (or the server) did not answer.
@@ -72,7 +99,7 @@ struct DiscoverRoute: Hashable {
 }
 
 enum Discovery {
-    static let rowSize = 20, maxPeople = 4, personFrom = 2, minVotes = 50, maxSagas = 3
+    static let rowSize = 20, maxPeople = 4, personFrom = 2, minVotes = 50, maxSagas = 6
     static let fields = "ProviderIds,People,Genres"
 
     static var french: Bool { RemoteLines.french }
@@ -104,7 +131,8 @@ enum Discovery {
         return id
     }
 
-    static func owned(_ films: [Item]) -> Set<Int> { Set(films.compactMap { tmdbId($0) }) }
+    /// The TMDB ids the library has, a series' negative (as `DiscoverTitle.key`).
+    static func owned(_ items: [Item]) -> Set<Int> { Set(items.compactMap { item in tmdbId(item).map { item.type == "Series" ? -$0 : $0 } }) }
 
     /// The people the library has at least two films of, the most first (four at most): directors, then actors billed
     /// among a film's first three. A person on a film twice counts once.
@@ -178,33 +206,35 @@ enum Discovery {
         return value
     }
 
-    /// A film of a list, of a saga's parts or of a person's credits; nil when Mira cannot show it (no title, adult, a series).
-    static func title(_ any: Any?) -> DiscoverTitle? {
+    /// A film or a series of a list, of a saga's parts or of a person's credits; nil when Mira cannot show it (no title,
+    /// adult, a person). `show`: what an answer without « media_type » holds (a series' recommendations).
+    static func title(_ any: Any?, show: Bool? = false) -> DiscoverTitle? {
         guard let x = any as? [String: Any], let id = int(x, "id"), id > 0 else { return nil }
         if x["adult"] as? Bool == true { return nil }
-        if let kind = x["media_type"] as? String, kind != "movie" { return nil }
-        guard let name = text(x, "title") else { return nil }
+        var show = show
+        if let kind = x["media_type"] as? String { show = kind == "movie" ? false : kind == "tv" ? true : nil }
+        guard let series = show, let name = text(x, series ? "name" : "title") else { return nil }
         let genres: [Int]
         if let ids = x["genre_ids"] as? [Any] {
             genres = ids.compactMap { ($0 as? NSNumber).flatMap { CFGetTypeID($0) == CFBooleanGetTypeID() ? nil : $0.intValue } }
         } else if let named = x["genres"] as? [Any] {
             genres = named.compactMap { ($0 as? [String: Any]).flatMap { int($0, "id") } }
         } else { genres = [] }
-        let original = text(x, "original_title")
-        return DiscoverTitle(id: id, name: name, originalName: original != name ? original : nil, release: date(x, "release_date"), overview: text(x, "overview"),
+        let original = text(x, series ? "original_name" : "original_title")
+        return DiscoverTitle(id: id, name: name, originalName: original != name ? original : nil, release: date(x, series ? "first_air_date" : "release_date"), overview: text(x, "overview"),
                              poster: text(x, "poster_path"), backdrop: text(x, "backdrop_path"), rating: number(x, "vote_average") ?? 0, votes: int(x, "vote_count") ?? 0,
-                             popularity: number(x, "popularity") ?? 0, genres: genres, language: text(x, "original_language"))
+                             popularity: number(x, "popularity") ?? 0, genres: genres, language: text(x, "original_language"), show: series)
     }
 
     private static func unique(_ titles: [DiscoverTitle]) -> [DiscoverTitle] {
         var seen = Set<Int>()
-        return titles.filter { seen.insert($0.id).inserted }
+        return titles.filter { seen.insert($0.key).inserted }
     }
 
-    /// The films of a list (« results ») or of a saga (« parts »).
-    static func titles(_ answer: Any?, list: String = "results") -> [DiscoverTitle] {
+    /// The titles of a list (« results ») or of a saga (« parts »); `show`: a list of series without « media_type ».
+    static func titles(_ answer: Any?, list: String = "results", show: Bool = false) -> [DiscoverTitle] {
         guard let x = answer as? [String: Any], let items = x[list] as? [Any] else { return [] }
-        return unique(items.compactMap { title($0) })
+        return unique(items.compactMap { title($0, show: show) })
     }
 
     /// A person's films (TMDB's movie_credits): those they directed, or those they played in among the first billed.
@@ -225,19 +255,29 @@ enum Discovery {
         return key.unicodeScalars.allSatisfy { ($0.isASCII && CharacterSet.alphanumerics.contains($0)) || $0 == "-" || $0 == "_" }
     }
 
-    /// A film's page (movie/{id} with « videos,release_dates »): its official trailer on YouTube first, its rating in the region.
-    static func detail(_ answer: Any?, region: String) -> DiscoverDetail? {
-        guard let x = answer as? [String: Any], let title = title(x) else { return nil }
+    /// A film's page (movie/{id} with « videos,release_dates »), or a series' (tv/{id} with « videos,content_ratings »): its
+    /// official trailer on YouTube first, its rating in the region; a series' episode length, seasons and makers.
+    static func detail(_ answer: Any?, region: String, show: Bool = false) -> DiscoverDetail? {
+        guard let x = answer as? [String: Any], let title = title(x, show: show) else { return nil }
         let genres = (x["genres"] as? [Any] ?? []).compactMap { ($0 as? [String: Any]).flatMap { text($0, "name") } }
         let videos = ((x["videos"] as? [String: Any])?["results"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
             .filter { text($0, "site") == "YouTube" && text($0, "type") == "Trailer" && youTubeKey(text($0, "key")) }
         let trailer = (videos.first { ($0["official"] as? NSNumber)?.boolValue == true } ?? videos.first).flatMap { text($0, "key") }
         let countries = ((x["release_dates"] as? [String: Any])?["results"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
-        let rating = countries.filter { text($0, "iso_3166_1") == region }.flatMap { ($0["release_dates"] as? [Any] ?? []).compactMap { $0 as? [String: Any] } }
+        var rating = countries.filter { text($0, "iso_3166_1") == region }.flatMap { ($0["release_dates"] as? [Any] ?? []).compactMap { $0 as? [String: Any] } }
             .compactMap { text($0, "certification") }.first { $0.count <= 8 }
+        // A series: its rating among « content_ratings », its length that of an episode, who made it in place of who directed it.
+        if show {
+            rating = ((x["content_ratings"] as? [String: Any])?["results"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+                .filter { text($0, "iso_3166_1") == region }.compactMap { text($0, "rating") }.first { $0.count <= 8 }
+        }
+        let runtime = int(x, "runtime").flatMap { $0 > 0 ? $0 : nil }
+            ?? (x["episode_run_time"] as? [Any] ?? []).compactMap { ($0 as? NSNumber).flatMap { CFGetTypeID($0) == CFBooleanGetTypeID() ? nil : $0.intValue } }.first { $0 > 0 }
+        let makers = show ? Array((x["created_by"] as? [Any] ?? []).compactMap { ($0 as? [String: Any]).flatMap { text($0, "name") } }.prefix(2)) : []
+        let seasons = show ? int(x, "number_of_seasons").flatMap { $0 > 0 ? $0 : nil } : nil
         let imdb = text(x, "imdb_id").flatMap { Regex.test(#"^tt\d{1,10}$"#, $0, options: []) ? $0 : nil }
-        return DiscoverDetail(title: title, runtime: int(x, "runtime").flatMap { $0 > 0 ? $0 : nil }, genreNames: genres, trailer: trailer, imdb: imdb,
-                              tagline: text(x, "tagline"), certification: rating)
+        return DiscoverDetail(title: title, runtime: runtime, genreNames: genres, trailer: trailer, imdb: imdb,
+                              tagline: text(x, "tagline"), certification: rating, seasons: seasons, makers: makers)
     }
 
     static func sagaName(_ answer: Any?) -> String? { (answer as? [String: Any]).flatMap { text($0, "name") } }
@@ -248,7 +288,7 @@ enum Discovery {
     /// poster; a saga by date; a person's rated by enough people (or to come), the most known first, those to come
     /// after; a genre's out, the most popular first; at most `rowSize`.
     static func keep(_ titles: [DiscoverTitle], owned: Set<Int>, shown: inout Set<Int>, reason: DiscoverReason, today: String) -> [DiscoverTitle] {
-        var left = titles.filter { !owned.contains($0.id) && !shown.contains($0.id) && $0.poster != nil }
+        var left = titles.filter { !owned.contains($0.key) && !shown.contains($0.key) && $0.poster != nil }
         let late = "9999-99-99"
         switch reason {
         case .collection:
@@ -263,12 +303,15 @@ enum Discovery {
         case .coming:
             left = left.filter { $0.coming(today) }
             left.sort { ($0.release ?? late, $0.id) < ($1.release ?? late, $1.id) }
-        case .genre:
+        case .because, .trending:
+            // TMDB's own order: its recommendations and its trends, best first.
+            left = left.filter { !$0.coming(today) }
+        case .genre, .mood:
             left = left.filter { !$0.coming(today) }
             left.sort { $0.popularity != $1.popularity ? $0.popularity > $1.popularity : $0.id < $1.id }
         }
         let kept = Array(left.prefix(rowSize))
-        for title in kept { shown.insert(title.id) }
+        for title in kept { shown.insert(title.key) }
         return kept
     }
 
@@ -316,7 +359,8 @@ enum Discovery {
     /// The line under a film's name: its year (or when it comes out), its length, two genres, its rating, TMDB's score.
     static func facts(_ title: DiscoverTitle, _ detail: DiscoverDetail?, today: String) -> String {
         var parts = [line(title, today: today)]
-        if let minutes = detail?.runtime, minutes > 0 { parts.append(minutes >= 60 ? "\(minutes / 60) h \(String(format: "%02d", minutes % 60))" : "\(minutes) min") }
+        if let seasons = detail?.seasons, seasons > 0 { parts.append(seasons == 1 ? words("1 saison", "1 season") : words("\(seasons) saisons", "\(seasons) seasons")) }
+        else if let minutes = detail?.runtime, minutes > 0 { parts.append(minutes >= 60 ? "\(minutes / 60) h \(String(format: "%02d", minutes % 60))" : "\(minutes) min") }
         if let names = detail?.genreNames, !names.isEmpty { parts.append(names.prefix(2).joined(separator: ", ")) }
         if let rating = detail?.certification, !rating.isEmpty { parts.append(rating) }
         if title.votes >= minVotes, title.rating > 0 { parts.append("★ " + RemoteLines.decimal(title.rating, 1)) }
@@ -332,6 +376,8 @@ enum Discovery {
             return Regex.replace(#"\s+"#, in: spaced, with: " ", options: []).trimmingCharacters(in: .whitespaces)
         }
         let name = title.originalName.flatMap { latin($0) ? $0 : nil } ?? title.name
+        // A series by its name only: its releases are named by season, never by the year it began.
+        if title.show { return clean(name) }
         return clean(title.year.map { "\(clean(name)) \($0)" } ?? name)
     }
 
@@ -351,64 +397,160 @@ enum Discovery {
 
     // MARK: The page
 
-    /// The rows from the library's films and TMDB's answers, through the server (as Core's DiscoverLoader).
+    /// The page from the library's films and series and TMDB's answers, through the server (as Core's DiscoverLoader):
+    /// its rows, what « La une » picks from (Magazine).
     static func load(_ client: JellyfinClient, today: String) async throws -> DiscoverPage {
         guard try await client.discoverAvailable() else { throw DiscoverProblem.oldExtension }
-        let films = try await client.discoverFilms()
-        let owned = Self.owned(films)
+        let items = try await client.discoverFilms()
+        let films = items.filter { $0.type == "Movie" }, series = items.filter { $0.type == "Series" }
+        let owned = Self.owned(items)
         let language = Self.language, region = String(language.suffix(2))
         let people = Self.people(films), sagas = Array(Self.sagas(films).prefix(maxSagas)), genre = topGenre(films)
+        let seeds = Magazine.seeds(items)
+        let hasAnime = Magazine.hasAnime(items)
+        // Animation among the series of a library with anime: the anime row says it better.
+        let showGenre = Magazine.topShowGenre(series).flatMap { hasAnime && $0.id == 16 ? nil : $0 }
 
         // Every ask at once; each answer kept as it came (Data), read once all are here.
-        enum Ask: Sendable, Hashable { case person(Int), saga(Int), genre, coming }
+        enum Ask: Sendable, Hashable { case person(Int), saga(Int), seed(Int), genre, shows, anime, coming, trending(Int), mood(Int) }
         var asks: [(Ask, String, [String: String])] = []
         for (index, _) in people.enumerated() { asks.append((.person(index), "", [:])) }
         for (index, saga) in sagas.enumerated() { asks.append((.saga(index), "/3/collection/\(saga.id)", [:])) }
+        for (index, seed) in seeds.enumerated() { asks.append((.seed(index), "/3/\(seed.item.type == "Series" ? "tv" : "movie")/\(seed.tmdbId)/recommendations", [:])) }
         if let genre { asks.append((.genre, "/3/discover/movie", ["with_genres": String(genre.id), "sort_by": "popularity.desc", "vote_count.gte": "200"])) }
+        if let showGenre { asks.append((.shows, "/3/discover/tv", ["with_genres": String(showGenre.id), "sort_by": "popularity.desc", "vote_count.gte": "200"])) }
+        if hasAnime { asks.append((.anime, "/3/discover/tv", ["with_genres": "16", "with_original_language": "ja", "sort_by": "popularity.desc", "vote_count.gte": "200"])) }
         asks.append((.coming, "/3/movie/upcoming", ["region": region]))
+        // This week's trends, films and series, two pages: enough left once the library's are out.
+        asks.append((.trending(1), "/3/trending/all/week", [:]))
+        asks.append((.trending(2), "/3/trending/all/week", ["page": "2"]))
+        for (index, mood) in Magazine.moods.enumerated() { asks.append((.mood(index), "/3/discover/movie", mood.query.merging(["sort_by": "popularity.desc"]) { $1 })) }
         let names = people.map(\.name)
-        let answers: [Ask: Data] = await withTaskGroup(of: (Ask, Data?).self) { group in
+        let (answers, found): ([Ask: Data], [Int: Item]) = await withTaskGroup(of: (Ask, Data?, Item?).self) { group in
             for (ask, path, query) in asks {
                 group.addTask {
                     var path = path
+                    var person: Item?
                     if case let .person(index) = ask {
-                        guard let person = try? await client.discoverPerson(names[index]), let id = Discovery.tmdbId(person) else { return (ask, nil) }
+                        guard let known = try? await client.discoverPerson(names[index]), let id = Discovery.tmdbId(known) else { return (ask, nil, nil) }
+                        person = known
                         path = "/3/person/\(id)/movie_credits"
                     }
-                    return (ask, try? await client.tmdb(path, query.merging(["language": language]) { $1 }))
+                    return (ask, try? await client.tmdb(path, query.merging(["language": language]) { $1 }), person)
                 }
             }
-            var found: [Ask: Data] = [:]
-            for await (ask, data) in group { if let data { found[ask] = data } }
-            return found
+            var answers: [Ask: Data] = [:], found: [Int: Item] = [:]
+            for await (ask, data, person) in group {
+                if let data { answers[ask] = data }
+                if case let .person(index) = ask, let person { found[index] = person }
+            }
+            return (answers, found)
         }
         func read(_ ask: Ask) -> Any? { answers[ask].flatMap { try? JSONSerialization.jsonObject(with: $0) } }
 
-        var shown = Set<Int>(), rows: [DiscoverRow] = []
-        func add(_ reason: DiscoverReason, _ key: String, _ title: String, _ why: String, _ titles: [DiscoverTitle]) {
-            let kept = keep(titles, owned: owned, shown: &shown, reason: reason, today: today)
-            if !kept.isEmpty { rows.append(DiscoverRow(reason: reason, id: key, title: title, why: why, titles: kept)) }
+        var shown = Set<Int>(), rows: [DiscoverRow] = [], picks: [DiscoverPick] = [], comingPicks: [DiscoverPick] = []
+        @discardableResult
+        func add(_ reason: DiscoverReason, _ key: String, _ title: String, _ why: String, _ titles: [DiscoverTitle], person: DiscoverPerson? = nil) -> DiscoverRow? {
+            // A title kept by a row too thin to show stays free for the next one.
+            var free = shown
+            let kept = keep(titles, owned: owned, shown: &free, reason: reason, today: today)
+            guard kept.count >= Magazine.minRow else { return nil }
+            shown = free
+            let row = DiscoverRow(reason: reason, id: key, title: title, why: why, titles: kept, person: person)
+            rows.append(row)
+            return row
         }
-        let built = people.enumerated().compactMap { index, person in read(.person(index)).map { (person, credits($0, director: person.director)) } }
-        // A person first, then the sagas (a missing part is the surest wish), the other people, the genre, what comes.
-        for (person, titles) in built.prefix(1) { add(.person, "person:" + person.name, personRow(person.name), personWhy(person.owned, director: person.director), titles) }
+        let built: [(person: DiscoverPerson, titles: [DiscoverTitle])] = people.enumerated().compactMap { index, person in
+            guard let answer = read(.person(index)) else { return nil }
+            var person = person
+            if let known = found[index] { person.jellyfinId = known.id.isEmpty ? nil : known.id; person.photo = known.imageTags?["Primary"] }
+            return (person, credits(answer, director: person.director))
+        }
+        // The person in focus first (a director when one has films left), what was watched, the sagas, the other people, the genres.
+        let directorFirst = built.firstIndex { $0.person.director && $0.titles.filter { !owned.contains($0.key) }.count >= Magazine.minRow }
+        let focusFirst = directorFirst.map { [built[$0]] + built.enumerated().filter { $0.offset != directorFirst }.map(\.element) } ?? built
+        for (person, titles) in focusFirst.prefix(1) {
+            if let row = add(.person, "person:" + person.name, personRow(person.name), personWhy(person.owned, director: person.director), titles, person: person) {
+                picks += row.titles.map { DiscoverPick(title: $0, why: Magazine.by(person)) }
+            }
+        }
+        for (index, seed) in seeds.enumerated() {
+            guard let answer = read(.seed(index)) else { continue }
+            let show = seed.item.type == "Series", name = seed.item.name ?? ""
+            if let row = add(.because, (show ? "because-tv:" : "because:") + String(seed.tmdbId), Magazine.because(name), "", titles(answer, show: show)) {
+                picks += row.titles.prefix(6).map { DiscoverPick(title: $0, why: Magazine.because(name)) }
+            }
+        }
+        // The sagas: one card for the first with a part out to get, every missing part in one row (never a row of one poster).
+        var sagaCards: [DiscoverSagaCard] = [], missing: [DiscoverTitle] = [], sagaCount = 0
         for (index, saga) in sagas.enumerated() {
             guard let answer = read(.saga(index)) else { continue }
-            add(.collection, "saga:\(saga.id)", sagaRow(sagaName(answer) ?? ""), sagaWhy(saga.owned), titles(answer, list: "parts"))
+            let name = sagaName(answer) ?? ""
+            let parts = titles(answer, list: "parts")
+            let lacking = parts.filter { !owned.contains($0.key) && $0.poster != nil }.sorted { ($0.release ?? "9999-99-99") < ($1.release ?? "9999-99-99") }
+            let outParts = parts.filter { owned.contains($0.key) || !$0.coming(today) }.count
+            let out = lacking.filter { !$0.coming(today) }
+            if let next = out.first {
+                let backdrop = (answer as? [String: Any]).flatMap { text($0, "backdrop_path") } ?? next.backdrop
+                sagaCards.append(DiscoverSagaCard(tmdbId: saga.id, name: name, owned: saga.owned, out: max(outParts, saga.owned + 1), next: next, backdrop: backdrop))
+            }
+            if parts.contains(where: { !owned.contains($0.key) && !$0.coming(today) }) { sagaCount += 1 }
+            missing += out
+            picks += out.map { DiscoverPick(title: $0, why: Magazine.partOf(name)) }
+            comingPicks += lacking.filter { $0.coming(today) }.map { DiscoverPick(title: $0, why: Magazine.nextIn(name)) }
         }
-        for (person, titles) in built.dropFirst() { add(.person, "person:" + person.name, personRow(person.name), personWhy(person.owned, director: person.director), titles) }
+        add(.collection, "sagas", Magazine.sagasRow, Magazine.sagasWhy(sagaCount), missing)
+        for (person, titles) in focusFirst.dropFirst() {
+            if let row = add(.person, "person:" + person.name, personRow(person.name), personWhy(person.owned, director: person.director), titles, person: person) {
+                picks += row.titles.prefix(4).map { DiscoverPick(title: $0, why: Magazine.by(person)) }
+            }
+        }
+        for (person, titles) in built {
+            comingPicks += titles.filter { $0.coming(today) && !owned.contains($0.key) }.map { DiscoverPick(title: $0, why: Magazine.by(person)) }
+        }
         if let genre, let answer = read(.genre) { add(.genre, "genre:\(genre.id)", genreRow(genre.name), genreWhy, titles(answer)) }
-        if let answer = read(.coming) { add(.coming, "coming", comingRow, comingWhy, titles(answer)) }
+        if let showGenre, let answer = read(.shows) { add(.genre, "genre-tv:\(showGenre.id)", Magazine.showsRow(showGenre.name), Magazine.showsWhy, titles(answer, show: true)) }
+        if let answer = read(.anime) { add(.genre, "anime", Magazine.animeRow, Magazine.animeWhy, titles(answer, show: true)) }
 
-        if rows.isEmpty, answers.count < asks.count { throw DiscoverProblem.unreachable }
-        let hero = Self.hero(rows, today: today)
-        return DiscoverPage(hero: hero, heroWhy: hero.flatMap { hero in rows.first { $0.titles.contains(hero) }?.title }, rows: rows)
+        // What comes out: the library's people and sagas first, then the country's cinemas; a picture across, so a backdrop.
+        if let answer = read(.coming) { comingPicks += titles(answer).map { DiscoverPick(title: $0, why: Magazine.inCinemas) } }
+        var seenComing = Set<Int>()
+        let comingKept = Array(comingPicks.enumerated()
+            .filter { $0.element.title.coming(today) && !owned.contains($0.element.title.key) && $0.element.title.backdrop != nil && $0.element.title.release != nil && seenComing.insert($0.element.title.key).inserted }
+            .sorted {
+                let a = $0.element.why != Magazine.inCinemas, b = $1.element.why != Magazine.inCinemas
+                if a != b { return a }
+                if $0.element.title.release != $1.element.title.release { return ($0.element.title.release ?? "") < ($1.element.title.release ?? "") }
+                return $0.offset < $1.offset
+            }
+            .prefix(Magazine.maxComing).map(\.element))
+        if comingKept.count >= Magazine.minComing {
+            rows.append(DiscoverRow(reason: .coming, id: "coming", title: Magazine.comingRow, why: Magazine.comingWhy, titles: comingKept.map(\.title),
+                                    notes: Dictionary(comingKept.map { ($0.title.key, $0.why) }) { first, _ in first }))
+        }
+
+        var seenTrend = Set<Int>()
+        let trends = ((read(.trending(1)).map { titles($0) } ?? []) + (read(.trending(2)).map { titles($0) } ?? []))
+            .filter { !owned.contains($0.key) && $0.poster != nil && !$0.coming(today) && seenTrend.insert($0.key).inserted }
+        let moods: [DiscoverMood] = Magazine.moods.enumerated().compactMap { index, mood in
+            guard let answer = read(.mood(index)) else { return nil }
+            let kept = Array(titles(answer).filter { !owned.contains($0.key) && $0.poster != nil && !$0.coming(today) }.prefix(rowSize))
+            return kept.isEmpty ? nil : DiscoverMood(id: mood.key, name: mood.name, titles: kept)
+        }
+
+        if rows.isEmpty, trends.isEmpty, answers.count < asks.count { throw DiscoverProblem.unreachable }
+        var page = DiscoverPage(hero: nil, heroWhy: nil, rows: rows, picks: picks, sagas: sagaCards, trending: trends, coming: comingKept, moods: moods,
+                                films: films.count, shows: series.count, owned: owned, genreName: genre?.name, genreId: genre?.id)
+        let pick = Magazine.issue(page, kind: .all, today: today).pick
+        page = DiscoverPage(hero: pick?.title ?? Self.hero(rows, today: today), heroWhy: pick?.why, rows: rows, picks: picks, sagas: sagaCards, trending: trends,
+                            coming: comingKept, moods: moods, films: films.count, shows: series.count, owned: owned, genreName: genre?.name, genreId: genre?.id)
+        return page
     }
 
     /// A film's page; nil when TMDB does not know it.
-    static func detail(_ client: JellyfinClient, id: Int) async throws -> DiscoverDetail? {
-        let data = try await client.tmdb("/3/movie/\(id)", ["language": language, "append_to_response": "videos,release_dates"])
-        return detail(try? JSONSerialization.jsonObject(with: data), region: String(language.suffix(2)))
+    static func detail(_ client: JellyfinClient, id: Int, show: Bool = false) async throws -> DiscoverDetail? {
+        let data = try await client.tmdb(show ? "/3/tv/\(id)" : "/3/movie/\(id)", ["language": language, "append_to_response": show ? "videos,content_ratings" : "videos,release_dates"])
+        return detail(try? JSONSerialization.jsonObject(with: data), region: String(language.suffix(2)), show: show)
     }
 
     /// The page's words for a problem.
@@ -456,11 +598,11 @@ extension JellyfinClient {
         return url("Mira/discover/image", ["path": "/t/p/\(width)\(file)"])
     }
 
-    /// Every film this account sees, with what Discover reads, without pictures.
+    /// Every film and series this account sees, with what Discover reads (what was watched or liked lately included), without pictures.
     func discoverFilms() async throws -> [Item] {
         let list: ItemList = try await get("Items", [
-            "userId": userId, "recursive": "true", "includeItemTypes": "Movie", "fields": Discovery.fields, "enableImages": "false",
-            "enableUserData": "false", "enableTotalRecordCount": "false", "collapseBoxSetItems": "false",
+            "userId": userId, "recursive": "true", "includeItemTypes": "Movie,Series", "fields": Discovery.fields, "enableImages": "false",
+            "enableUserData": "true", "enableTotalRecordCount": "false", "collapseBoxSetItems": "false",
         ])
         return list.items ?? []
     }

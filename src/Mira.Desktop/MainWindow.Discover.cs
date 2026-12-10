@@ -43,11 +43,13 @@ public partial class MainWindow
     {
         ++_discoverVersion; _discover = null; _discoverTitle = null; _discoverShown = null; _discoverDetail = null;
         DiscoverOverlay.Visibility = Visibility.Collapsed; DiscoverRows.Children.Clear(); DiscoverBackdrop.Source = null;
+        ++_surpriseVersion; _surpriseRefused = null; SurpriseLayer.Visibility = Visibility.Collapsed;
     }
 
     private async void DiscoverNav_Click(object sender, RoutedEventArgs e)
     {
         // Already there: back to the page's top, from a film too.
+        if (DiscoverOpen && SurpriseOpen) { await CloseSurpriseAsync(); return; }
         if (DiscoverOpen) { if (_discoverTitle is not null) await BackToDiscoverAsync(); else SmoothScroll.ToTop(DiscoverScroll); return; }
         await ShowDiscoverAsync();
     }
@@ -60,6 +62,7 @@ public partial class MainWindow
         ++_shelfVersion; _returnToShelf = false; _ = Motion.HideAsync(ShelfOverlay); _ = Motion.HideAsync(TorLinkOverlay);
         _discoverOrigin = Keyboard.FocusedElement;
         _discoverTitle = null;
+        if (SurpriseOpen) { ++_surpriseVersion; SurpriseLayer.Visibility = Visibility.Collapsed; }
         if (!DiscoverOpen) Motion.Reveal(DiscoverOverlay, Motion.Slow, 10);
         UpdateNavigation(); UpdateHeroClock();
         if (_discover is { } known && ReferenceEquals(known.Client, client) && DateTimeOffset.UtcNow - known.At < DiscoverAge) { RenderDiscover(); return; }
@@ -229,6 +232,7 @@ public partial class MainWindow
     /// <summary>Escape: from a film to the page, from the page to the library.</summary>
     private async Task BackFromDiscoverAsync()
     {
+        if (SurpriseOpen) { await CloseSurpriseAsync(); return; }
         if (_discoverTitle is not null) { await BackToDiscoverAsync(); return; }
         if (DiscoverOverlay.IsKeyboardFocusWithin) DiscoverNav.Focus();
         await Motion.HideAsync(DiscoverOverlay, Motion.Normal);

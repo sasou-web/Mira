@@ -27,8 +27,11 @@ public partial class MainWindow
         DiscoverHeading.Text = Magazine.Title;
         DiscoverSubheading.Text = page is null ? "" : Magazine.WeekOf(DiscoverToday) + "  ·  " + Magazine.PickedFrom(page.Films, page.Shows);
         DiscoverKindsBox.Visibility = page is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_surpriseOpen is { } surprise) surprise.Visibility = DiscoverKindsBox.Visibility;
         if (_discoverKindsBuilt) return;
         _discoverKindsBuilt = true;
+        DiscoverHead.Children.Insert(1, SurpriseButton());
+        _surpriseOpen!.Visibility = DiscoverKindsBox.Visibility;
         foreach (var kind in Enum.GetValues<DiscoverKind>())
         {
             var choice = new RadioButton { Style = (Style)FindResource("PlayerSpeedChoice"), GroupName = "DiscoverKind", Content = Magazine.Kind(kind), MinWidth = 76, IsChecked = kind == _discoverKind, Tag = kind };

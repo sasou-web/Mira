@@ -41,7 +41,7 @@ public partial class MainWindow
         var page = new DiscoverPage(pick, Magazine.By(focusPerson), rows, new HashSet<int>())
         {
             Picks = [new(pick, Magazine.By(focusPerson))], Sagas = [new DiscoverSagaCard(1, "The Lines Collection", 2, 3, sagaNext, "/b.jpg")], Trending = top,
-            Coming = coming, Moods = moods, Films = 142, Shows = 38,
+            Coming = coming, Moods = moods, Films = 142, Shows = 38, Genre = ("Drama", 18),
         };
         var was = _demo;
         using var stand = new JellyfinClient(new Connection("http://127.0.0.1:9/", "gallery", "Alex", "", "gallery"));
@@ -71,11 +71,26 @@ public partial class MainWindow
             await CaptureAsync(output, "24-discover-title");
             if (DiscoverHead.Visibility == Visibility.Visible || DiscoverHero.Visibility != Visibility.Visible) throw new InvalidOperationException("A title opened from Discover keeps the page's heading.");
             await BackToDiscoverAsync();
-            return $"24-discover: {blocks} blocks, {ranks} ranks; Anime tab {animeBlocks} blocks; a title opened and back";
+            // « Surprise me »: the draw while it lasts, the title drawn, another one (the earlier draws appear), back to the page.
+            _surpriseRefused = [];
+            var drawing = OpenSurpriseAsync();
+            await Task.Delay(450); UpdateLayout();
+            await CaptureAsync(output, "24-discover-surprise-draw");
+            await drawing; UpdateLayout();
+            await Task.Delay(300);
+            await CaptureAsync(output, "24-discover-surprise");
+            if (_surpriseShown is not { } first || _surpriseResult?.Visibility != Visibility.Visible) throw new InvalidOperationException("Surprise me drew nothing.");
+            await DrawSurpriseAsync(); UpdateLayout();
+            await Task.Delay(300);
+            await CaptureAsync(output, "24-discover-surprise-again");
+            if (_surpriseShown?.Title.Key == first.Title.Key || _surpriseEarlier.Count != 2) throw new InvalidOperationException($"Another one drew {_surpriseShown?.Title.Name} after {first.Title.Name}, {_surpriseEarlier.Count} earlier draws.");
+            await CloseSurpriseAsync();
+            if (SurpriseOpen) throw new InvalidOperationException("Surprise me stays open.");
+            return $"24-discover: {blocks} blocks, {ranks} ranks; Anime tab {animeBlocks} blocks; a title opened and back; surprise {first.Title.Name} then {_surpriseEarlier[^1].Title.Name}";
         }
         finally
         {
-            DiscoverOverlay.Visibility = Visibility.Collapsed; _discover = null; _discoverTitle = null; _demo = was;
+            DiscoverOverlay.Visibility = Visibility.Collapsed; SurpriseLayer.Visibility = Visibility.Collapsed; _discover = null; _discoverTitle = null; _surpriseRefused = null; _demo = was;
         }
     }
 }

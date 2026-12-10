@@ -417,6 +417,20 @@ public sealed partial class JellyfinClient : IDisposable
         await SaveChoicesAsync(preferences, ct);
         return choices;
     }
+    /// <summary>The titles this account said « Not my kind » to on « Surprise me » (<see cref="Discover.Surprise.Preference"/>).</summary>
+    public async Task<List<int>> NotMyKindAsync(CancellationToken ct = default) =>
+        Discover.Surprise.Read((await ChoicesAsync(ct))["CustomPrefs"]?[Discover.Surprise.Preference]);
+    /// <summary>A title refused, or taken back by « Undo »; Mira's other preferences read just before and sent back whole.</summary>
+    public async Task<List<int>> SetNotMyKindAsync(int key, bool refused, CancellationToken ct = default)
+    {
+        var preferences = await ChoicesAsync(ct);
+        var kept = Discover.Surprise.Read(preferences["CustomPrefs"]?[Discover.Surprise.Preference]);
+        if (preferences["CustomPrefs"] is not JsonObject custom) preferences["CustomPrefs"] = custom = [];
+        var text = refused ? Discover.Surprise.Refuse(kept, key) : Discover.Surprise.Forgive(kept, key);
+        custom[Discover.Surprise.Preference] = text;
+        await SaveChoicesAsync(preferences, ct);
+        return Discover.Surprise.Read(JsonValue.Create(text));
+    }
     /// <summary>The ids of the collections holding a title; null when Jellyfin cannot say (404: older than 12.1).</summary>
     public async Task<HashSet<string>?> CollectionsOfAsync(string id, CancellationToken ct = default)
     {

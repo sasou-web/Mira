@@ -1220,13 +1220,13 @@ public static class SelfCheck
             if (mock is not null)
             {
                 window.Go("discover");
-                Check(await Until(() => window.Current is DiscoverPage { RowsShown.Count: >= 3 }, 15), "découvrir : les rangées de la réalisatrice, du genre et des sorties",
-                    string.Join(" | ", (window.Current as DiscoverPage)?.RowsShown ?? []) + " " + ((window.Current as DiscoverPage)?.State.Title ?? ""));
+                Check(await Until(() => window.Current is DiscoverPage { BlocksShown: ["pick", "trending", "top", "focus", .., "coming"] }, 15), "découvrir : la une, la tendance et le Top 10, la réalisatrice à l’honneur, les rangées et les sorties",
+                    string.Join(" | ", (window.Current as DiscoverPage)?.BlocksShown ?? []) + " " + ((window.Current as DiscoverPage)?.State.Title ?? ""));
                 if (window.Current is DiscoverPage discover)
                 {
                     Check(window.LitRail == "discover", "découvrir : son entrée du rail allumée", window.LitRail ?? "aucune");
-                    var rows = discover.RowsShown;
-                    Check(rows.Count == 3 && rows[0].Contains("Réa Lisatrice", StringComparison.Ordinal), "découvrir : la réalisatrice de trois films de la bibliothèque d’abord", string.Join(" | ", rows));
+                    var blocks = discover.BlocksShown;
+                    Check(discover.FocusShown == "Réa Lisatrice" && discover.RowsShown.Count >= 1, "découvrir : la réalisatrice de trois films de la bibliothèque à l’honneur", (discover.FocusShown ?? "personne") + " · " + string.Join(" | ", discover.RowsShown));
                     Check(discover.Shown == "Le Grand Large" && await Until(() => discover.GetShown && discover.TrailerShown, 5), "découvrir : en haut, un film sorti qu’on n’a pas, « Obtenir » et sa bande-annonce", discover.Shown ?? "rien");
                     List<string> asked; lock (mock.DiscoverAsked) asked = [.. mock.DiscoverAsked];
                     Check(asked.Count > 0 && asked.All(x => x.StartsWith("/3/", StringComparison.Ordinal)) && asked.Contains("/3/person/4242/movie_credits"), "découvrir : seulement des chemins de TMDB, par le serveur", string.Join(", ", asked));
@@ -1236,7 +1236,23 @@ public static class SelfCheck
                     Check(discover.ShowsFilm && discover.Shown == "Après la pluie" && !discover.GetShown && discover.NoteShown, "découvrir : un film à venir, sans « Obtenir »", discover.Shown ?? "rien");
                     await Task.Delay(600); Capture(window, output, "07e-discover-coming");
                     window.Back();
-                    Check(window.Current == discover && !discover.ShowsFilm && discover.RowsShown.Count == 3, "découvrir : Retour revient à la page");
+                    Check(window.Current == discover && !discover.ShowsFilm && discover.BlocksShown.SequenceEqual(blocks), "découvrir : Retour revient à la page", string.Join(" | ", discover.BlocksShown));
+                    // The tabs: Shows has nothing the stand-in gives (« Nothing here yet »), All again as it was.
+                    discover.KindForCheck(Mira.Core.Discover.DiscoverKind.Shows);
+                    var showsEmpty = discover.KindShown == Mira.Core.Discover.DiscoverKind.Shows && discover.State.IsVisible && discover.BlocksShown.Count == 0;
+                    discover.KindForCheck(Mira.Core.Discover.DiscoverKind.All);
+                    Check(showsEmpty && discover.KindShown == Mira.Core.Discover.DiscoverKind.All && !discover.State.IsVisible && discover.BlocksShown.SequenceEqual(blocks), "découvrir : l’onglet Séries vide le dit, Tout revient",
+                        string.Join(" | ", discover.BlocksShown));
+                    // « Surprise me »: a title drawn after the reel, another one (the earlier draws appear), Escape back to the page.
+                    var drawing = discover.SurpriseForCheckAsync();
+                    await Task.Delay(400); Capture(window, output, "07f-discover-surprise-draw");
+                    await drawing;
+                    var first = discover.SurpriseShown;
+                    await Task.Delay(600); Capture(window, output, "07g-discover-surprise");
+                    await discover.AnotherForCheckAsync();
+                    Check(first is not null && discover.SurpriseShown is { } second && second != first && discover.SurpriseEarlierCount == 2, "découvrir : « Surprends-moi » tire un titre, puis un autre", $"{first ?? "rien"} puis {discover.SurpriseShown ?? "rien"}");
+                    window.Back();
+                    Check(!discover.SurpriseOpen && window.Current == discover && discover.BlocksShown.SequenceEqual(blocks), "découvrir : Échap ramène de la surprise à la page", string.Join(" | ", discover.BlocksShown));
                     // « Get »: Téléchargements with the film searched, then back to Discover.
                     discover.GetForCheck();
                     Check(await Until(() => window.Current is DownloadsPage { QueryText: { } text } && text.StartsWith("Le Grand Large ", StringComparison.Ordinal), 8), "découvrir : « Obtenir » cherche le film dans Téléchargements",
@@ -1247,7 +1263,7 @@ public static class SelfCheck
                     mock.NoExtension = true; await discover.ReadForCheckAsync(); mock.NoExtension = false;
                     Check(discover.State.IsVisible && discover.State.Title.Contains("0.9.20", StringComparison.Ordinal), "découvrir : une extension trop ancienne le dit", discover.State.Title);
                     await discover.ReadForCheckAsync();
-                    Check(!discover.State.IsVisible && discover.RowsShown.Count == 3, "découvrir : de nouveau ses rangées avec l’extension");
+                    Check(!discover.State.IsVisible && discover.BlocksShown.SequenceEqual(blocks), "découvrir : de nouveau ses rangées avec l’extension", string.Join(" | ", discover.BlocksShown));
                 }
             }
 

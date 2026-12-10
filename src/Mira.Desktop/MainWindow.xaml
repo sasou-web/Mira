@@ -467,6 +467,8 @@
     <!-- TMDB's terms: its name and that Mira is not endorsed by it, on the page that shows its data. -->
     <TextBlock x:Name="DiscoverAttribution" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" LineHeight="18" Margin="112,12,44,44" MaxWidth="760" HorizontalAlignment="Left"/>
    </StackPanel></ScrollViewer>
+   <!-- « Surprise me » (2026-12-10): the draw, then the title drawn across the page; built in code (MainWindow.DiscoverSurprise.cs). -->
+   <Grid x:Name="SurpriseLayer" Visibility="Collapsed" Background="{StaticResource Bg}" KeyboardNavigation.TabNavigation="Cycle"/>
   </Grid>
   <Grid x:Name="DetailOverlay" Grid.RowSpan="2" Visibility="Collapsed" Background="{StaticResource Bg}" KeyboardNavigation.TabNavigation="Cycle">
    <ScrollViewer Style="{StaticResource {x:Type ScrollViewer}}" v:SmoothScroll.Enabled="True" x:Name="DetailScroll" VerticalScrollBarVisibility="Auto" SizeChanged="DetailScroll_SizeChanged" ScrollChanged="DetailScroll_ScrollChanged"><StackPanel>

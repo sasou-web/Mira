@@ -12,12 +12,12 @@ using static Mira.Core.Lang;
 namespace Mira.Mac.Views;
 
 /// <summary>
-/// « Discover », as on Windows (MainWindow.Discover.cs there; DiscoverLoader of Core): films the library lacks, asked to
-/// TMDB by Mira's extension on the Jellyfin server, never by this Mac. A picture at the top (« Not in your library · … »)
-/// with « Get », « More info » and the trailer, then rows that each say why; a poster opens the film in the same place,
-/// its row below it, and Back (Échap, ⌘[) returns to the page. « Get » opens Téléchargements with the film searched.
+/// « Discover », as on Windows (MainWindow.Discover.cs there; DiscoverLoader of Core): titles the library lacks, asked to
+/// TMDB by Mira's extension on the Jellyfin server, never by this Mac. The page is the magazine of the week
+/// (DiscoverPage.Magazine.cs); a title opens at the top in a picture (« Not in your library · … ») with « Get », the
+/// trailer, its row below it, and Back (Échap, ⌘[) returns to the page. « Get » opens Téléchargements with the title searched.
 /// </summary>
-public sealed class DiscoverPage : Page
+public sealed partial class DiscoverPage : Page
 {
     private Mira.Core.Discover.DiscoverPage? _page;
     private DateTimeOffset _readAt;
@@ -42,23 +42,23 @@ public sealed class DiscoverPage : Page
     private readonly TextBlock _note = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), IsVisible = false };
     private readonly Button _get, _watch, _more, _trailer, _back;
     private readonly StackPanel _rows = new() { Spacing = 34, Margin = new Thickness(MainWindow.RailWidth, 12, 0, 0) };
-    private readonly EmptyState _empty = new() { Margin = new Thickness(56 + MainWindow.RailWidth, 140, 56, 40) };
+    private readonly EmptyState _empty = new() { Margin = new Thickness(56 + MainWindow.RailWidth, 40, 56, 40) };
     private readonly TextBlock _attribution = new() { FontSize = 12, LineHeight = 18, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(56 + MainWindow.RailWidth, 24, 56, 48), IsVisible = false };
 
     public override string Rail => "discover";
     /// <summary>A film is open: Back returns to the page (<see cref="MainWindow.Back"/>).</summary>
     public bool ShowsFilm => _film is not null;
-    /// <summary>For the self-check: the rows shown, the film at the top, the state said instead of them.</summary>
-    public IReadOnlyList<string> RowsShown => _page is null || _film is not null ? [] : [.. _page.Rows.Select(x => x.Title)];
-    public string? Shown => _shown?.Name;
-    public bool GetShown => _get.IsVisible;
+    /// <summary>For the self-check: the rows of the tab shown, the title at the top (this week's pick on the page), the state said instead of them.</summary>
+    public IReadOnlyList<string> RowsShown => _page is null || _film is not null || _issue is null ? [] : [.. _issue.Rows.Select(x => x.Title)];
+    public string? Shown => _film is null ? _pickName : _shown?.Name;
+    public bool GetShown => _film is null ? _pickGet?.IsVisible == true : _get.IsVisible;
     public bool WatchShown => _watch.IsVisible;
     public EmptyState State => _empty;
-    public bool TrailerShown => _trailer.IsVisible;
+    public bool TrailerShown => _film is null ? _pickTrailer?.IsVisible == true : _trailer.IsVisible;
     public bool NoteShown => _note.IsVisible;
     /// <summary>For the self-check: a film of the page opened, « Get » pressed, the page read again.</summary>
-    public void OpenForCheck(int id) { if (_page?.Rows.SelectMany(r => r.Titles).FirstOrDefault(x => x.Id == id) is { } film) Open(film, RowOf(film)); }
-    public void GetForCheck() => Get();
+    public void OpenForCheck(int id) { if (_page?.Rows.SelectMany(r => r.Titles).FirstOrDefault(x => x.Id == id && !x.Show) is { } film) Open(film, RowOf(film)); }
+    public void GetForCheck() { if (_film is null && _pickGet is not null) { if (_issue?.Pick?.Title is { } pick) Shell.SearchDownloads(Discovery.Query(pick)); } else Get(); }
     public Task ReadForCheckAsync() => ReadAsync();
 
     public DiscoverPage(MainWindow shell) : base(shell, underRail: true)
@@ -83,7 +83,8 @@ public sealed class DiscoverPage : Page
         _top.Children.Add(actions); _top.Children.Add(_note);
         _hero.Children.Add(_top); _hero.Children.Add(_back);
         var page = new StackPanel();
-        page.Children.Add(_hero); page.Children.Add(_empty); page.Children.Add(_rows); page.Children.Add(_attribution);
+        BuildHead(shell);
+        page.Children.Add(_head); page.Children.Add(_hero); page.Children.Add(_empty); page.Children.Add(_rows); page.Children.Add(_attribution);
         Content = _scroll = new ScrollViewer { Content = page };
         SizeChanged += (_, e) => _hero.Height = Math.Clamp(e.NewSize.Height * 0.62, 420, 680);
         _hero.IsVisible = false;
@@ -99,13 +100,14 @@ public sealed class DiscoverPage : Page
     public override Task LoadAsync() => ReadAsync();
     /// <summary>Back to it from the rail: read again past an hour (the server keeps TMDB's answers 12 h).</summary>
     public override Task RefreshAsync() => DateTimeOffset.UtcNow - _readAt > Age ? ReadAsync() : Task.CompletedTask;
-    public override void ShowAgain() { if (_film is not null) BackToPage(); else Glide.ToTop(_scroll); }
+    public override void ShowAgain() { if (SurpriseOpen) CloseSurprise(); else if (_film is not null) BackToPage(); else Glide.ToTop(_scroll); }
 
     private async Task ReadAsync()
     {
         if (Shell.Session is not { } session) return;
         var version = ++_version;
-        if (_page is null) _empty.Show("compass", L("Recherche de films pour toi…", "Finding films for you…"),
+        if (_page is null) ShowHead(null);
+        if (_page is null) _empty.Show("compass", L("Recherche de titres pour toi…", "Finding titles for you…"),
             L("Ton serveur Jellyfin demande à TMDB les films de tes réalisateurs, de tes acteurs et de tes sagas.", "Your Jellyfin server asks TMDB for the films of your directors, actors and sagas."));
         try
         {
@@ -114,7 +116,7 @@ public sealed class DiscoverPage : Page
             try { downloader = await session.Client.IsAdministratorAsync(session.Lifetime) == true || await session.Client.CanUseRelayAsync(session.Lifetime) == true; }
             catch (Exception ex) when (Errors.Expected(ex)) { downloader = _downloader; }
             if (version != _version || !ReferenceEquals(session, Shell.Session)) return;
-            _page = page; _readAt = DateTimeOffset.UtcNow; _downloader = downloader;
+            _page = page; _readAt = DateTimeOffset.UtcNow; _downloader = downloader; _surpriseRefused = null;
             if (_film is null) Render();
         }
         catch (OperationCanceledException) when (session.Lifetime.IsCancellationRequested) { }
@@ -132,31 +134,29 @@ public sealed class DiscoverPage : Page
     }
     private void Problem(string icon, string title, string text, bool retry)
     {
-        _hero.IsVisible = false; _rows.Children.Clear(); _attribution.IsVisible = false;
+        _hero.IsVisible = false; if (_film is null) ShowHead(null); _rows.Children.Clear(); _attribution.IsVisible = false;
         if (retry) _empty.Show(icon, title, text, L("Réessayer", "Try again"), () => _ = ReadAsync()); else _empty.Show(icon, title, text);
     }
 
-    /// <summary>The page: its picture at the top, then each row with why it is there, TMDB's words at the bottom.</summary>
+    /// <summary>The page: its heading and tabs, the magazine of the tab chosen, TMDB's words at the bottom.</summary>
     private void Render()
     {
         if (_page is not { } page) return;
-        _back.IsVisible = false;
-        if (page.Rows.Count == 0) { var (title, text) = DiscoverLoader.Empty; Problem("compass", title, text, retry: false); return; }
-        _empty.Hide();
-        ShowHero(page.Hero ?? page.Rows[0].Titles[0], page.HeroWhy);
-        _rows.Children.Clear();
-        foreach (var row in page.Rows) _rows.Children.Add(Row(row.Title, row.Why, row.Titles, row.Titles));
+        _back.IsVisible = false; _hero.IsVisible = false;
+        if (Magazine.Issue(page, DiscoverKind.All, Today).Empty) { ShowHead(null); var (title, text) = DiscoverLoader.Empty; Problem("compass", title, text, retry: false); return; }
+        ShowHead(page);
+        RenderMagazine(page);
         _attribution.Text = Discovery.Attribution; _attribution.IsVisible = true;
         var offset = _offset; _offset = 0;
         Avalonia.Threading.Dispatcher.UIThread.Post(() => _scroll.Offset = new Vector(0, offset), Avalonia.Threading.DispatcherPriority.Loaded);
     }
-    private DiscoverRow? RowOf(DiscoverTitle film) => _page?.Rows.FirstOrDefault(r => r.Titles.Any(x => x.Id == film.Id));
+    private DiscoverRow? RowOf(DiscoverTitle film) => _page?.Rows.FirstOrDefault(r => r.Titles.Any(x => x.Key == film.Key));
 
     /// <summary>A row as Home's, why it is there in a softer ink after its name.</summary>
     private CardRow Row(string name, string why, IReadOnlyList<DiscoverTitle> titles, IReadOnlyList<DiscoverTitle> all)
     {
         var today = Today; var images = Shell.Session?.Images;
-        var cards = titles.Select(title => (Control)Card(title, Discovery.Line(title, today), images, () => Open(title, new DiscoverRow(DiscoverReason.Person, name, name, why, all)))).ToList();
+        var cards = titles.Select(title => (Control)Card(title, Magazine.CardLine(title, today), images, () => Open(title, new DiscoverRow(DiscoverReason.Person, name, name, why, all)))).ToList();
         return new CardRow(name, cards, place: why.Length > 0 ? why : null);
     }
 
@@ -185,7 +185,7 @@ public sealed class DiscoverPage : Page
     /// <summary>The picture at the top for a film: what TMDB said in the list now, what its page adds once it answers.</summary>
     private void ShowHero(DiscoverTitle title, string? why)
     {
-        var changed = _shown?.Id != title.Id;
+        var changed = _shown?.Key != title.Key;
         _shown = title; if (changed) _detail = null;
         _hero.IsVisible = true;
         _eyebrow.Text = why is { Length: > 0 } ? Discovery.NotOwned + "  ·  " + why.ToUpper(Lang.Culture) : Discovery.NotOwned;
@@ -209,7 +209,7 @@ public sealed class DiscoverPage : Page
     {
         DiscoverDetail? detail;
         // Without it the film still shows: its year, its summary and « Get ».
-        try { detail = await DiscoverLoader.DetailAsync(session.Client, title.Id, session.Lifetime); }
+        try { detail = await DiscoverLoader.DetailAsync(session.Client, title.Id, session.Lifetime, title.Show); }
         catch (Exception ex) when (ex is OperationCanceledException || Errors.Expected(ex) || ex is System.Text.Json.JsonException) { return; }
         if (version != _heroVersion) return;
         _detail = detail; ShowDetail();
@@ -225,7 +225,7 @@ public sealed class DiscoverPage : Page
         _trailer.IsVisible = Discovery.TrailerLink(detail?.Trailer) is not null;
         var coming = title.Coming(today); var downloads = Shell.Offers("downloads");
         _get.IsVisible = !coming && downloads && _downloader;
-        _watch.IsVisible = _get.IsVisible && Shell.WatchNowAvailable;
+        _watch.IsVisible = _get.IsVisible && Shell.WatchNowAvailable && !title.Show;
         _note.Text = coming ? L("Pas encore sorti : « Obtenir » viendra avec sa sortie.", "Not out yet: “Get” comes once it’s released.")
             : !_downloader ? L("Pour l’obtenir, demande à l’administrateur de Jellyfin de cocher « Peut télécharger » pour ton compte.", "To get it, ask your Jellyfin administrator to turn on “Can download” for your account.")
             : "";
@@ -236,10 +236,10 @@ public sealed class DiscoverPage : Page
     private void Open(DiscoverTitle title, DiscoverRow? from)
     {
         if (_film is null) _offset = _scroll.Offset.Y;
-        _film = title; _back.IsVisible = true; _empty.Hide();
+        _film = title; _back.IsVisible = true; _empty.Hide(); _head.IsVisible = false;
         ShowHero(title, from?.Title);
         _rows.Children.Clear();
-        if (from is not null && from.Titles.Where(x => x.Id != title.Id).ToList() is { Count: > 0 } others) _rows.Children.Add(Row(from.Title, from.Why, others, from.Titles));
+        if (from is not null && from.Titles.Where(x => x.Key != title.Key).ToList() is { Count: > 0 } others) _rows.Children.Add(Row(from.Title, from.Why, others, from.Titles));
         _attribution.Text = Discovery.Attribution; _attribution.IsVisible = true;
         _scroll.Offset = default;
         Motion.Reveal(_top);

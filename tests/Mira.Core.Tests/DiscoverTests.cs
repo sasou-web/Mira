@@ -178,6 +178,40 @@ internal static class DiscoverTests
             return Task.CompletedTask;
         });
 
+        await Test("Découvrir : « Surprends-moi » tire les mieux notés plus souvent, jamais deux fois de suite le même, garde les 4 derniers ; « Moins de 2 h » ; les refus gardés sur Jellyfin", () =>
+        {
+            SurpriseDraw D(int id, double rating, int votes, bool show = false, int[]? genres = null) =>
+                new(new(id, "t" + id, null, new DateOnly(2020, 1, 1), "Summary", "/p.jpg", "/b.jpg", rating, votes, 10, genres ?? [], "en", show), "why");
+            var pool = new List<SurpriseDraw> { D(1, 8.5, 20000), D(2, 8.0, 15000), D(3, 2.0, 15), D(4, 7.0, 3000, show: true) };
+            var random = new Random(7);
+            var counts = new Dictionary<int, int>();
+            var recent = new List<int>();
+            for (var i = 0; i < 400; i++)
+            {
+                var drawn = Surprise.Draw(pool, recent, random)!;
+                Assert(recent.Count == 0 || drawn.Title.Key != recent[^1], "Jamais deux fois de suite");
+                counts[drawn.Title.Id] = counts.GetValueOrDefault(drawn.Title.Id) + 1;
+                recent = [drawn.Title.Key];
+            }
+            Assert(counts[1] > counts[3] && counts[2] > counts[3], "Les mieux notés plus souvent : " + string.Join(",", counts));
+            Assert(Surprise.Draw(pool, [1, 2, 3], random)!.Title.Id == 4, "Pas un titre déjà tiré tant qu’il en reste un autre");
+            Assert(Surprise.Draw(pool, [1, 2, 3, -4], random)!.Title.Key != -4 && Surprise.Draw([], [], random) is null, "Tout tiré : on recommence, sans répéter le dernier");
+            Assert(Surprise.Draw([pool[0]], [1], random)?.Title.Id is null, "Un seul titre, déjà montré : rien d’autre");
+            var earlier = new List<SurpriseDraw>();
+            foreach (var x in pool.Append(pool[0]).Append(pool[1])) earlier = [.. Surprise.Remember(earlier, x)];
+            Assert(earlier.Select(x => x.Title.Key).SequenceEqual([3, -4, 1, 2]), "Les 4 derniers, chacun une fois : " + string.Join(",", earlier.Select(x => x.Title.Key)));
+            DiscoverDetail Detail(SurpriseDraw draw, int? minutes) => new(draw.Title, minutes, [], [], null, null, null, null);
+            Assert(Surprise.Fits(Detail(pool[0], 150), SurpriseLength.Any) && !Surprise.Fits(Detail(pool[0], 150), SurpriseLength.Short) && Surprise.Fits(Detail(pool[0], 120), SurpriseLength.Short)
+                && Surprise.Fits(Detail(pool[3], 300), SurpriseLength.Short) && Surprise.Fits(Detail(pool[0], null), SurpriseLength.Short), "Moins de 2 h ; une série passe toujours");
+            var text = Surprise.Refuse([5, -6], 7);
+            Assert(Surprise.Read(JsonValue.Create(text)).SequenceEqual([5, -6, 7]) && Surprise.Read(JsonValue.Create(Surprise.Forgive([5, -6, 7], -6))).SequenceEqual([5, 7]), text);
+            Assert(Surprise.Read(JsonValue.Create(Surprise.Refuse([.. Enumerable.Range(1, Surprise.MaxRefused)], 9999))) is { Count: Surprise.MaxRefused } kept && kept[0] == 2 && kept[^1] == 9999, "Les plus récents gardés");
+            Assert(Surprise.Read(JsonValue.Create("{oops")).Count == 0 && Surprise.Read(null).Count == 0 && Surprise.Read(JsonNode.Parse("[1,\"x\",0,2]")).SequenceEqual([1, 2]), "Illisible = rien");
+            var page = new DiscoverPage(null, null, [], new HashSet<int>()) { Genre = ("Animation", 16) };
+            Assert(Surprise.Why(page, D(8, 7, 900, genres: [16, 10751]).Title, "By X") == "Animation, comme la plupart de ce que tu regardes" && Surprise.Why(page, pool[0].Title, "By X") == "By X", "La raison");
+            return Task.CompletedTask;
+        });
+
         await Test("Découvrir : ce que « Parce que tu as regardé » prend (vus ou aimés, le dernier vu d’abord), les ambiances, l’anime de la bibliothèque", () =>
         {
             MediaItem Seen(string id, string type, int tmdb, int daysAgo = -1, bool favorite = false, bool played = true) => new()
@@ -254,6 +288,13 @@ internal static class DiscoverTests
                 var anime = Magazine.Issue(page, DiscoverKind.Anime, today);
                 Assert(anime.Rows.Select(x => x.Key).SequenceEqual(["because-tv:209867", "anime"]) && anime.Top.Count == 0 && anime.Moods.Count == 0 && anime.Focus is null && anime.Saga is null, "Anime : " + string.Join(",", anime.Rows.Select(x => x.Key)));
                 Assert(Magazine.Issue(page, DiscoverKind.Shows, today).Empty, "Séries : rien de non-anime ici");
+                var surprise = Surprise.Pool(page, DiscoverKind.All, new HashSet<int>(), today);
+                Assert(surprise.Count > 10 && surprise.DistinctBy(x => x.Title.Key).Count() == surprise.Count && surprise.All(x => !page.Owned.Contains(x.Title.Key) && !x.Title.Coming(today) && x.Title.Backdrop is not null),
+                    "Surprends-moi : chaque titre une fois, sorti, absent de la bibliothèque");
+                Assert(surprise.First(x => x.Title.Id == 600).Why == "Because you watched Totoro" && surprise.First(x => x.Title.Id == 800).Why == "Most watched this week", "La raison de la page");
+                var refusedOne = Surprise.Pool(page, DiscoverKind.All, new HashSet<int> { 600 }, today);
+                Assert(refusedOne.Count == surprise.Count - 1 && refusedOne.All(x => x.Title.Id != 600), "« Pas mon genre » sort le titre du tirage");
+                Assert(Surprise.Pool(page, DiscoverKind.Anime, new HashSet<int>(), today).All(x => x.Title.Anime), "Par onglet");
                 Assert(calls.All(x => !x.Contains("api_key", StringComparison.OrdinalIgnoreCase)) && calls.Where(x => x.Contains("discover/api", StringComparison.Ordinal)).All(x => x.Contains("language=en-US", StringComparison.Ordinal)),
                     string.Join("\n", calls));
                 failTmdb = true;

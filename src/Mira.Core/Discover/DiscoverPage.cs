@@ -19,6 +19,8 @@ public sealed record DiscoverPage(DiscoverTitle? Hero, string? HeroWhy, IReadOnl
     public IReadOnlyList<DiscoverMood> Moods { get; init; } = [];
     public int Films { get; init; }
     public int Shows { get; init; }
+    /// <summary>The genre of most of the library's films (« Surprise me » says so when it draws one), as Jellyfin names it.</summary>
+    public (string Name, int Id)? Genre { get; init; }
 }
 
 /// <summary>Why the page cannot show: the server's extension has no Discover, or TMDB (or the server) did not answer.</summary>
@@ -177,7 +179,7 @@ public static class DiscoverLoader
         if (rows.Count == 0 && trends.Count == 0 && failures.Count > 0) throw new DiscoverException(DiscoverProblem.Unreachable, failures[0]);
         var page = new DiscoverPage(null, null, rows, owned)
         {
-            Picks = picks, Sagas = sagaCards, Trending = trends, Coming = comingKept, Moods = moodsKept, Films = films.Count, Shows = series.Count,
+            Picks = picks, Sagas = sagaCards, Trending = trends, Coming = comingKept, Moods = moodsKept, Films = films.Count, Shows = series.Count, Genre = genre,
         };
         var pick = Magazine.Issue(page, DiscoverKind.All, today).Pick;
         return page with { Hero = pick?.Title ?? rows.SelectMany(x => x.Titles).FirstOrDefault(x => x.Backdrop is not null && !x.Coming(today)), HeroWhy = pick?.Why };

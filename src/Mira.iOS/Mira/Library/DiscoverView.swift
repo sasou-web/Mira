@@ -45,11 +45,13 @@ struct DiscoverEntry: View {
     }
 }
 
-/// « Discover » (maquette A « La vitrine »): a film at the top, with why it is there, then its rows, each saying why;
-/// a poster opens the film's page. Films only; what TMDB says comes through the server (Discover.swift).
+/// « Discover » as the magazine of the week (maquette A « La une », 2026-12-10; DiscoverMagazine.swift): the week and
+/// its tabs, this week's pick, the blocks of the tab chosen; a title opens its page. What TMDB says comes through the
+/// server (Discover.swift).
 struct DiscoverView: View {
     @Environment(AppModel.self) private var app
     @State private var page: DiscoverPage?
+    @State private var kind: DiscoverKind = .all
     @State private var problem: DiscoverProblem?
     @State private var loading = false
     @State private var mayDownload = false
@@ -59,14 +61,10 @@ struct DiscoverView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 if let page, let client = app.client {
-                    if page.rows.isEmpty {
+                    if Magazine.issue(page, kind: .all, today: Discovery.today()).empty {
                         DiscoverState(words: Discovery.empty, retry: nil)
                     } else {
-                        if let hero = page.hero {
-                            DiscoverHero(title: hero, eyebrow: page.heroWhy ?? Discovery.notOwned, detail: nil, film: false,
-                                         row: page.rows.first(where: { $0.titles.contains(hero) }), mayDownload: mayDownload, client: client, width: width)
-                        }
-                        ForEach(page.rows) { row in DiscoverRowView(row: row, titles: row.titles, client: client) }
+                        DiscoverMagazine(page: page, kind: $kind, mayDownload: mayDownload, client: client, width: width)
                         DiscoverAttribution()
                     }
                 } else if let problem {
@@ -74,7 +72,7 @@ struct DiscoverView: View {
                 } else {
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text(verbatim: Discovery.words("Recherche de films pour toi…", "Finding films for you…")).foregroundStyle(Palette.muted)
+                        Text(verbatim: Discovery.words("Recherche de titres pour toi…", "Finding titles for you…")).foregroundStyle(Palette.muted)
                     }
                     .font(MiraFont.body)
                     .frame(maxWidth: .infinity)
@@ -82,18 +80,26 @@ struct DiscoverView: View {
                     .accessibilityIdentifier("discover.loading")
                 }
             }
+            .padding(.top, 4)
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
         .foldsTabBar()
-        .ignoresSafeArea(edges: page?.hero == nil ? [] : .top)
         .background(Palette.bg)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle(Text(verbatim: Discovery.name))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-        // The name stays the page's for the back button's menu, never shown over the picture.
-        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            if let page, !Magazine.issue(page, kind: .all, today: Discovery.today()).empty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink(value: DiscoverSurpriseRoute()) {
+                        Label { Text(verbatim: Surprise.button) } icon: { Image(systemName: "dice") }
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .accessibilityIdentifier("discover.surprise")
+                }
+            }
+        }
         .refreshable { await load(again: true) }
         .task { await load(again: false) }
         // A way to Jellyfin found again: what failed is asked again.
@@ -143,7 +149,7 @@ struct DiscoverFilmView: View {
                     DiscoverHero(title: route.title, eyebrow: route.row?.title ?? Discovery.notOwned, detail: detail, film: true, row: route.row,
                                  mayDownload: DiscoverMemory.mayDownload[DiscoverMemory.key(client)] ?? false, client: client, width: width)
                     if let row = route.row {
-                        let others = row.titles.filter { $0.id != route.title.id }
+                        let others = row.titles.filter { $0.key != route.title.key }
                         if !others.isEmpty { DiscoverRowView(row: row, titles: others, client: client) }
                     }
                     DiscoverAttribution()
@@ -161,9 +167,9 @@ struct DiscoverFilmView: View {
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         // The name stays the page's for the back button's menu, never shown over the picture.
         .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
-        .task(id: route.title.id) {
+        .task(id: route.title.key) {
             guard let client = app.client else { return }
-            detail = try? await Discovery.detail(client, id: route.title.id)
+            detail = try? await Discovery.detail(client, id: route.title.id, show: route.title.show)
         }
     }
 }
@@ -292,12 +298,12 @@ struct DiscoverRowView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: row.title).font(MiraFont.section).foregroundStyle(Palette.ink).lineLimit(2).accessibilityAddTraits(.isHeader)
-                Text(verbatim: row.why).font(MiraFont.footnote).foregroundStyle(Palette.muted)
+                if !row.why.isEmpty { Text(verbatim: row.why).font(MiraFont.footnote).foregroundStyle(Palette.muted) }
             }
             .padding(.horizontal, 20)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 12) {
-                    ForEach(titles) { title in
+                    ForEach(titles, id: \.key) { title in
                         NavigationLink(value: DiscoverRoute(title: title, row: row)) {
                             DiscoverCard(title: title, client: client, width: posterWidth)
                         }
@@ -321,10 +327,12 @@ struct DiscoverCard: View {
     let title: DiscoverTitle
     let client: JellyfinClient
     let width: CGFloat
+    /// The line under its name: its year (or when it comes out) unless said (« 2024 · ★ 8.3 » on « La une »).
+    var line: String? = nil
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        let line = Discovery.line(title, today: Discovery.today())
+        let line = self.line ?? Magazine.cardLine(title, today: Discovery.today())
         VStack(alignment: .leading, spacing: 8) {
             RemoteImage(url: client.tmdbImage(title.poster, width: Discovery.size(width * displayScale)), label: title.name, width: width, authorization: client.authorization)
                 .frame(width: width, height: width * 3 / 2)

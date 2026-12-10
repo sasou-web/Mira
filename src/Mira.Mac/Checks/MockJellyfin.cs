@@ -378,6 +378,8 @@ public sealed class MockJellyfin : HttpMessageHandler
         return asked switch
         {
             "/3/person/4242/movie_credits" => Json(new { cast = Array.Empty<object>(), crew = new[] { Film(9001, "Le Grand Large", -800, 4000, "Director"), Film(9002, "Les Îles", -1600, job: "Director"), Film(9003, "Après la pluie", 60, 0, "Director"), Film(9004, "Le Monteur", -400, job: "Editor") } }),
+            // The week's trends: the number one beside the pick, the Top 10 under it (« La une », its outlined ranks).
+            "/3/trending/all/week" => Json(new { results = Enumerable.Range(9301, 6).Select(id => (object)Film(id, $"Tendance {id - 9300}", -200 - id % 9 * 30)).ToArray() }),
             "/3/movie/upcoming" => Json(new { results = new[] { Film(9101, "Bientôt l’hiver", 30, 0), Film(9102, "Le Retour du phare", 90, 0) } }),
             // The genre's row (and the moods'): three left once « Le Grand Large », in the director's row already, is out.
             "/3/discover/movie" => Json(new { results = new[] { Film(9201, "Les Cerfs-volants", -300), Film(9202, "La Ligne claire", -500), Film(9203, "Un été au port", -900), Film(9001, "Le Grand Large", -800) } }),
