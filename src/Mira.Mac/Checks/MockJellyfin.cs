@@ -377,13 +377,14 @@ public sealed class MockJellyfin : HttpMessageHandler
         };
         return asked switch
         {
-            "/3/person/4242/movie_credits" => Json(new { cast = Array.Empty<object>(), crew = new[] { Film(9001, "Le Grand Large", -800, job: "Director"), Film(9002, "Les Îles", -1600, job: "Director"), Film(9003, "Après la pluie", 60, 0, "Director"), Film(9004, "Le Monteur", -400, job: "Editor") } }),
+            "/3/person/4242/movie_credits" => Json(new { cast = Array.Empty<object>(), crew = new[] { Film(9001, "Le Grand Large", -800, 4000, "Director"), Film(9002, "Les Îles", -1600, job: "Director"), Film(9003, "Après la pluie", 60, 0, "Director"), Film(9004, "Le Monteur", -400, job: "Editor") } }),
             "/3/movie/upcoming" => Json(new { results = new[] { Film(9101, "Bientôt l’hiver", 30, 0), Film(9102, "Le Retour du phare", 90, 0) } }),
-            "/3/discover/movie" => Json(new { results = new[] { Film(9201, "Les Cerfs-volants", -300), Film(9001, "Le Grand Large", -800) } }),
+            // The genre's row (and the moods'): three left once « Le Grand Large », in the director's row already, is out.
+            "/3/discover/movie" => Json(new { results = new[] { Film(9201, "Les Cerfs-volants", -300), Film(9202, "La Ligne claire", -500), Film(9203, "Un été au port", -900), Film(9001, "Le Grand Large", -800) } }),
             "/3/movie/9001" => Json(new
             {
                 id = 9001, title = "Le Grand Large", original_title = "Le Grand Large", release_date = today.AddDays(-800).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-                overview = "Le Grand Large : un film que la bibliothèque du contrôle n’a pas.", poster_path = "/p9001.jpg", backdrop_path = "/b9001.jpg", vote_average = 7.4, vote_count = 400, popularity = 51.0,
+                overview = "Le Grand Large : un film que la bibliothèque du contrôle n’a pas.", poster_path = "/p9001.jpg", backdrop_path = "/b9001.jpg", vote_average = 7.4, vote_count = 4000, popularity = 51.0,
                 runtime = 104, tagline = "La mer, encore.", imdb_id = "tt0000001", genres = new[] { new { id = 12, name = "Aventure" } },
                 videos = new { results = new[] { new { site = "YouTube", type = "Trailer", key = "mira-check-1", official = true } } },
                 release_dates = new { results = new[] { new { iso_3166_1 = "FR", release_dates = new[] { new { certification = "U" } } } } },
