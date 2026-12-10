@@ -23,6 +23,12 @@ public sealed partial class MainWindow
     private readonly List<(Control Row, ITransform? Was, TranslateTransform Move, int Rank)> _crossingRows = [];
     /// <summary>A crossing's frames, counted (the self-check reads them).</summary>
     internal int CrossingFrames { get; private set; }
+    /// <summary>
+    /// The old page fading out under the new one: off unless MIRA_CROSSING_STILL=1, as on Windows, where its still cost
+    /// 25 to 40 ms at each click and both pages showed for 1 to 3 frames (Dell, 2026-12-10). Without it the old page goes
+    /// as the new one shows, opaque, its rows lowered, and they rise: never black either.
+    /// </summary>
+    private static readonly bool Fades = Environment.GetEnvironmentVariable("MIRA_CROSSING_STILL") == "1";
 
     /// <summary>The page shown can hand over to <paramref name="page"/> this way: both pages of the window, on screen, with motion.</summary>
     private bool CanCross(Page page) => !MacMotion.Reduced && Current is { IsVisible: true } shown && shown != page && shown is not SettingsPage && page is not SettingsPage
@@ -55,7 +61,8 @@ public sealed partial class MainWindow
         Dispatcher.UIThread.Post(() =>
         {
             if (turn != _crossingTurn) return;
-            _crossingVeil.Data = Veil(oldKept, page.CrossingKept().ToList());
+            if (Fades) _crossingVeil.Data = Veil(oldKept, page.CrossingKept().ToList());
+            else { page.Opacity = 1; _crossingVeil.IsVisible = false; if (_crossing is { Old: var gone }) PutAway(gone); }
             LowerRows(page);
             RequestAnimationFrame(_ => { if (turn == _crossingTurn) RequestAnimationFrame(Frame); });
         }, DispatcherPriority.Loaded);
@@ -64,8 +71,7 @@ public sealed partial class MainWindow
             if (turn != _crossingTurn) return;
             clock ??= System.Diagnostics.Stopwatch.StartNew();
             var ms = clock.Elapsed.TotalMilliseconds; CrossingFrames++;
-            page.Opacity = PageCrossing.New(ms);
-            _crossingVeil.Opacity = PageCrossing.Dark(ms);
+            if (Fades) { page.Opacity = PageCrossing.New(ms); _crossingVeil.Opacity = PageCrossing.Dark(ms); }
             foreach (var row in _crossingRows) row.Move.Y = PageCrossing.Lowered(row.Rank, ms);
             // Nothing of the old page shows any more: it goes, and the veil with it.
             if (ms >= PageCrossing.Crossed && _crossing is { Old: var gone } && gone.IsVisible) { PutAway(gone); _crossingVeil.IsVisible = false; }
