@@ -73,7 +73,7 @@ internal static class FilmFrontTests
             finally { Lang.Use(was); }
             return Task.CompletedTask;
         });
-        await test("Fiche d’un film : un logo trop sombre pour ses voiles noirs a un halo clair, les autres non", () =>
+        await test("Fiche d’un film : un logo trop sombre pour ses voiles noirs passe en blanc, les autres non", () =>
         {
             // A logo of 40 × 10: its letters (alpha 255) in one colour over a transparent box, straight or premultiplied.
             static byte[] Logo(byte r, byte g, byte b, byte alpha, bool premultiplied, double letters = .4)
@@ -89,15 +89,21 @@ internal static class FilmFrontTests
             }
             foreach (var premultiplied in new[] { false, true })
             {
-                Assert(!FilmFront.DarkLogo(Logo(255, 255, 255, 255, premultiplied), 40, 10, premultiplied), "White: no halo");
-                Assert(!FilmFront.DarkLogo(Logo(255, 255, 255, 200, premultiplied), 40, 10, premultiplied), "White at 78 %: no halo");
-                Assert(!FilmFront.DarkLogo(Logo(0xE0, 0xB0, 0x30, 255, premultiplied), 40, 10, premultiplied), "Gold: no halo");
-                Assert(!FilmFront.DarkLogo(Logo(0x80, 0x80, 0x80, 255, premultiplied), 40, 10, premultiplied), "Mid grey (0.22): no halo");
-                Assert(FilmFront.DarkLogo(Logo(0x10, 0x10, 0x10, 255, premultiplied), 40, 10, premultiplied), "Near black: a halo");
-                Assert(FilmFront.DarkLogo(Logo(0x80, 0x18, 0x18, 255, premultiplied), 40, 10, premultiplied), "Deep red: a halo");
-                Assert(FilmFront.DarkLogo(Logo(0x20, 0x30, 0x60, 255, premultiplied), 40, 10, premultiplied), "Navy: a halo");
+                Assert(!FilmFront.DarkLogo(Logo(255, 255, 255, 255, premultiplied), 40, 10, premultiplied), "White: kept");
+                Assert(!FilmFront.DarkLogo(Logo(255, 255, 255, 200, premultiplied), 40, 10, premultiplied), "White at 78 %: kept");
+                Assert(!FilmFront.DarkLogo(Logo(0xE0, 0xB0, 0x30, 255, premultiplied), 40, 10, premultiplied), "Gold: kept");
+                Assert(!FilmFront.DarkLogo(Logo(0x80, 0x80, 0x80, 255, premultiplied), 40, 10, premultiplied), "Mid grey (0.22): kept");
+                Assert(FilmFront.DarkLogo(Logo(0x10, 0x10, 0x10, 255, premultiplied), 40, 10, premultiplied), "Near black: white");
+                Assert(FilmFront.DarkLogo(Logo(0x80, 0x18, 0x18, 255, premultiplied), 40, 10, premultiplied), "Deep red: white");
+                Assert(FilmFront.DarkLogo(Logo(0x20, 0x30, 0x60, 255, premultiplied), 40, 10, premultiplied), "Navy: white");
             }
-            Assert(!FilmFront.DarkLogo(new byte[40 * 10 * 4], 40, 10, false), "Nothing opaque: no halo");
+            Assert(!FilmFront.DarkLogo(new byte[40 * 10 * 4], 40, 10, false), "Nothing opaque: kept");
+            var navy = Logo(0x20, 0x30, 0x60, 255, true, .5); navy[3] = 100; navy[0] = 10;
+            FilmFront.Whiten(navy, premultiplied: true);
+            Assert(navy[0] == 100 && navy[1] == 100 && navy[2] == 100 && navy[3] == 100, "Premultiplied: white at its alpha");
+            Assert(navy[4] == 255 && navy[7] == 255 && navy[^1] == 0 && navy[^4] == 0, "Shape kept: opaque white, transparent stays");
+            var straight = Logo(0x20, 0x30, 0x60, 255, false); FilmFront.Whiten(straight, premultiplied: false);
+            Assert(straight[0] == 255 && straight[3] == 255, "Straight: 255");
             return Task.CompletedTask;
         });
         await test("Fiche d’un film : la ligne d’infos sans l’année ni le fichier (genres, durée, note, âge)", () =>
