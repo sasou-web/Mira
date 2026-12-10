@@ -115,7 +115,7 @@ internal static class FilmFrontTests
             Assert(!Dark(Mixed((0xE8A759, 80), (0x4A0101, 20))), "Jack: gold, dark red edges, kept");
             Assert(!FilmFront.DarkLogo(new byte[40 * 10 * 4], 40, 10, false), "Nothing opaque: kept");
             // Only the nearly black pixels are lightened, their colour kept: Les Bronzés' bordeaux, not its yellow; Dr.
-            // Strangelove's navy, not its red; Swing Girls' black to a light grey.
+            // Strangelove's navy, not its red; Swing Girls' black to an off-white.
             var logo = Mixed((0x470203, 1), (0xFEEA01, 1), (0x262D85, 1), (0xB92528, 1), (0x000000, 1));
             FilmFront.LiftDark(logo, premultiplied: false);
             static double Light(byte[] p, int at) => .2126 * Lin(p[at + 2]) + .7152 * Lin(p[at + 1]) + .0722 * Lin(p[at]);
@@ -124,10 +124,10 @@ internal static class FilmFrontTests
             Assert(logo[4] == 0x01 && logo[5] == 0xEA && logo[6] == 0xFE, "Yellow: as drawn");
             Assert(Light(logo, 8) > .2 && logo[8] > logo[10] + 40 && logo[8] < 255, $"Navy: a light blue ({logo[10]}, {logo[9]}, {logo[8]})");
             Assert(logo[12] == 0x28 && logo[13] == 0x25 && logo[14] == 0xB9, "Red: as drawn");
-            Assert(logo[16] == logo[17] && logo[17] == logo[18] && logo[16] is > 130 and < 170, $"Black: a light grey ({logo[16]})");
+            Assert(logo[16] == logo[17] && logo[17] == logo[18] && logo[16] is > 205 and < 235, $"Black: an off-white ({logo[16]})");
             Assert(logo[20] == 0 && logo[23] == 0, "Transparent: stays");
             var edge = new byte[] { 0, 0, 0, 100 }; FilmFront.LiftDark(edge, premultiplied: true);
-            Assert(edge[0] == edge[2] && edge[0] is > 50 and < 67 && edge[3] == 100, $"Premultiplied edge: lightened at its alpha ({edge[0]})");
+            Assert(edge[0] == edge[2] && edge[0] is > 80 and < 93 && edge[3] == 100, $"Premultiplied edge: lightened at its alpha ({edge[0]})");
             return Task.CompletedTask;
         });
         await test("Fiche d’un film : la ligne d’infos sans l’année ni le fichier (genres, durée, note, âge)", () =>
