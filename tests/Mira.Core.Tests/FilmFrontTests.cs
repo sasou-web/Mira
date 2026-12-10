@@ -197,5 +197,20 @@ internal static class FilmFrontTests
             Assert(veils[At(0, 599) + 3] >= 250, "The bottom left corner, near black: " + veils[At(0, 599) + 3]);
             return Task.CompletedTask;
         });
+        await test("Lecteur : les ombres derrière les barres se fondent sans ligne là où elles finissent", () =>
+        {
+            Assert(Math.Abs(PlayerShades.Top(0) - .65) < 1e-9 && PlayerShades.Top(1) == 0, "Top shade from .65 at the edge to nothing");
+            Assert(PlayerShades.Bottom(0) == 0 && Math.Abs(PlayerShades.Bottom(1) - .92) < 1e-9 && Math.Abs(PlayerShades.Bottom(.8) - .92) < 1e-9, "Bottom shade from nothing to .92, full from 80 %");
+            foreach (var top in new[] { true, false })
+            {
+                var stops = PlayerShades.Stops(top);
+                Assert(stops[0].Offset == 0 && stops[^1].Offset == 1, "Stops from 0 to 1");
+                // Where the shade meets the picture, its slope eases to nothing: the step there is a small part of the largest one.
+                var steps = stops.Zip(stops.Skip(1), (a, b) => Math.Abs(b.Alpha - a.Alpha)).ToList();
+                var light = top ? steps[^1] : steps[0];
+                Assert(light < steps.Max() / 10, $"{(top ? "Top" : "Bottom")} shade ends on a line: {light:0.0000} against {steps.Max():0.0000}");
+            }
+            return Task.CompletedTask;
+        });
     }
 }
