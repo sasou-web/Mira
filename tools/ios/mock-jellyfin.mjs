@@ -355,10 +355,14 @@ const server = http.createServer(async (req, res) => {
     const asked = q.get('path') ?? '';
     if (asked === '/3/collection/9900') {
       return send(res, 200, { id: 9900, name: 'Blender Open Movies', parts: [
-        tmdbFilm(45745, 'Sintel', '2010-09-27'), tmdbFilm(9301, 'Charge', '2022-05-10'), tmdbFilm(9302, 'Wing It!', '2023-07-05'), tmdbFilm(9303, 'Next Open Movie', '2031-01-15'),
+        tmdbFilm(45745, 'Sintel', '2010-09-27'), tmdbFilm(9301, 'Charge', '2022-05-10', { vote_count: 4000 }), tmdbFilm(9302, 'Wing It!', '2023-07-05'), tmdbFilm(9303, 'Next Open Movie', '2031-01-15'),
       ] });
     }
     if (asked === '/3/discover/movie') return send(res, 200, { results: [tmdbFilm(9401, 'Coffee Run', '2020-05-29'), tmdbFilm(9402, 'Hero', '2018-04-16'), tmdbFilm(9302, 'Wing It!', '2023-07-05')] });
+    // The week's trends (« La une »): the number one beside the pick, the Top 10 under it.
+    if (asked === '/3/trending/all/week') {
+      return send(res, 200, { results: [9601, 9602, 9603, 9604, 9605, 9606].map((id) => ({ ...tmdbFilm(id, `Trend ${id - 9600}`, '2024-02-0' + (id - 9600)), media_type: 'movie' })) });
+    }
     if (asked === '/3/movie/upcoming') return send(res, 200, { results: [tmdbFilm(9501, 'Gold', '2030-03-01'), tmdbFilm(9401, 'Coffee Run', '2020-05-29')] });
     const movie = /^\/3\/movie\/(\d+)$/.exec(asked);
     if (movie) {
@@ -700,8 +704,10 @@ const server = http.createServer(async (req, res) => {
     if (paged && start > 0 && pageFails > 0) { pageFails -= 1; return send(res, 503, undefined); }
     return send(res, 200, { Items: found.slice(start, start + limit), TotalRecordCount: found.length, StartIndex: start });
   }
-  // Discover's read of the library: every film, with its ids, people and genres.
-  if (path === '/Items' && q.get('includeItemTypes') === 'Movie' && q.get('recursive') === 'true' && q.get('fields') === 'ProviderIds,People,Genres') return send(res, 200, list(films));
+  // Discover's read of the library: every film and series, with its ids, people, genres and what was watched.
+  if (path === '/Items' && q.get('includeItemTypes') === 'Movie,Series' && q.get('recursive') === 'true' && q.get('fields') === 'ProviderIds,People,Genres') {
+    return send(res, 200, list(everything.filter((x) => x.Type === 'Movie' || x.Type === 'Series')));
+  }
   if (path === '/Items') {
     if (q.get('sortBy') === 'DatePlayed') return send(res, 200, listed(everything.filter((x) => x.UserData?.LastPlayedDate), q));
     if (q.get('isFavorite') === 'true') return send(res, 200, listed(everything.filter((x) => x.UserData?.IsFavorite && x.Type !== 'Episode'), q));

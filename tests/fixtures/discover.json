@@ -71,7 +71,7 @@
     ] }
   },
   "detailExpect": { "runtime": 125, "trailer": "ByXuk9QqQkk", "imdb": "tt0245429", "certificationUS": "PG", "genres": ["Animation", "Family"] },
-  "_magazine": "« La une » (2026-12-10): the paths added for series, recommendations, trends and moods; a series as TMDB gives it. Read by Mira.Core.Tests only, until the iPhone shows « La une ».",
+  "_magazine": "« La une » (2026-12-10): the paths added for series, recommendations, trends and moods; a series as TMDB gives it. Read by Mira.Core.Tests and the iPhone's MiraTests (DiscoverTests.show).",
   "pathsMore": [
     { "path": "/3/movie/129/recommendations", "query": { "language": "en-US" }, "sent": "/3/movie/129/recommendations?language=en-US" },
     { "path": "/3/tv/209867/recommendations", "query": { "language": "fr-FR" }, "sent": "/3/tv/209867/recommendations?language=fr-FR" },

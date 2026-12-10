@@ -149,6 +149,7 @@ struct LibraryView: View {
         .navigationDestination(for: DiscoverPageRoute.self) { _ in DiscoverView() }
         .navigationDestination(for: DiscoverRoute.self) { route in DiscoverFilmView(route: route) }
         .navigationDestination(for: DiscoverGetRoute.self) { route in DownloadsView(search: route.query) }
+        .navigationDestination(for: DiscoverSurpriseRoute.self) { _ in SurpriseView() }
     }
 
     // MARK: Filters

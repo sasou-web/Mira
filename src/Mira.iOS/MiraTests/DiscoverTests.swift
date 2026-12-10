@@ -63,7 +63,9 @@ struct DiscoverTests {
         #expect(detail.certification == expect["certificationUS"] as? String)
         #expect(detail.genreNames == expect["genres"] as? [String])
         #expect(Discovery.detail(x["detail"], region: "FR")?.certification == "U")
-        #expect(Discovery.title(["id": 1, "title": "Show", "media_type": "tv"]) == nil)
+        #expect(Discovery.title(["id": 1, "title": "Show", "media_type": "tv"]) == nil, "Une série a un « name », jamais un « title »")
+        #expect(Discovery.title(["id": 7, "name": "A show", "media_type": "tv"])?.show == true)
+        #expect(Discovery.title(["id": 7, "name": "Someone", "media_type": "person"]) == nil)
         #expect(Discovery.title(["id": "1", "title": "x"]) == nil)
         #expect(Discovery.title(["id": 2, "title": "   "]) == nil)
         #expect(Discovery.title(["id": 3, "title": "Adult", "adult": true]) == nil)
@@ -112,5 +114,139 @@ struct DiscoverTests {
         #expect(Discovery.size(150) == "w185" && Discovery.size(185) == "w185" && Discovery.size(300) == "w342" && Discovery.size(1920) == "w1280" && Discovery.size(1) == "w92")
         let film = title("Spirited Away", nil, "2001-07-20")
         #expect(film.year == 2001 && !film.coming("2026-12-04") && title("Next", nil, "2027-01-01").coming("2026-12-04") && title("Undated", nil, nil).coming("2026-12-04"))
+    }
+
+    // MARK: « La une » (2026-12-10): Core's Magazine, the same cases
+
+    private func seen(_ id: String, _ type: String, _ tmdb: Int, daysAgo: Int? = nil, favorite: Bool = false, played: Bool = true) throws -> Item {
+        var data: [String: Any] = ["Played": played, "IsFavorite": favorite]
+        if let daysAgo { data["LastPlayedDate"] = String(format: "2026-11-%02dT20:00:00Z", 30 - daysAgo) }
+        let json: [String: Any] = ["Id": id, "Name": id, "Type": type, "ProviderIds": ["Tmdb": String(tmdb)], "UserData": data]
+        return try JSON.decoder.decode(Item.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    @Test("Une série telle que TMDB la donne (nom, première diffusion, anime), sa page (épisode, saisons, créateurs, classement du pays)")
+    func show() throws {
+        let x = try fixture()
+        let show = try #require(Discovery.title(x["show"], show: true))
+        #expect(show.show && show.name == "Frieren: Beyond Journey's End" && show.originalName == "葬送のフリーレン" && show.year == 2023 && show.key == -209867 && show.anime)
+        let detail = try #require(Discovery.detail(x["show"], region: "FR", show: true))
+        #expect(detail.runtime == 24 && detail.seasons == 2 && detail.certification == "12" && detail.trailer == "qgQRSAxAU4o" && detail.makers == ["Kanehito Yamada"])
+        let seasons = Discovery.words("2 saisons", "2 seasons")
+        #expect(Discovery.facts(show, detail, today: "2026-12-10") == "2023  ·  \(seasons)  ·  Animation, Sci-Fi & Fantasy  ·  12  ·  ★ \(RemoteLines.decimal(8.8, 1))")
+        #expect(Discovery.query(show) == "Frieren Beyond Journey's End")
+        let series = try JSON.decoder.decode(Item.self, from: JSONSerialization.data(withJSONObject: ["Id": "s", "Name": "s", "Type": "Series", "ProviderIds": ["Tmdb": "129"]]))
+        #expect(Discovery.owned([try film("f", tmdb: 129), series]) == [129, -129], "Le film 129 et la série 129 sont deux titres")
+    }
+
+    @Test("Le choix de la semaine (connu, sorti, avec un fond et un résumé), le même toute la semaine, un autre le lundi suivant")
+    func pick() throws {
+        func title(_ id: Int, _ rating: Double, _ votes: Int, backdrop: String? = "/b.jpg", release: String = "2020-01-01", show: Bool = false) -> DiscoverTitle {
+            DiscoverTitle(id: id, name: "t\(id)", originalName: nil, release: release, overview: "Summary", poster: "/p.jpg", backdrop: backdrop, rating: rating, votes: votes,
+                          popularity: 10, genres: [], language: "en", show: show)
+        }
+        let picks = [
+            DiscoverPick(title: title(1, 8.0, 5000), why: "a"), DiscoverPick(title: title(2, 7.9, 4800), why: "b"), DiscoverPick(title: title(3, 6.0, 4000), why: "c"),
+            DiscoverPick(title: title(4, 9.9, 50), why: "obscure"), DiscoverPick(title: title(5, 9.0, 9000, backdrop: nil), why: "no picture"),
+            DiscoverPick(title: title(6, 9.0, 9000, release: "2030-01-01"), why: "to come"), DiscoverPick(title: title(7, 4.0, 300, show: true), why: "a show"),
+        ]
+        let days = (7...13).map { String(format: "2026-12-%02d", $0) }
+        let week = Set(days.compactMap { Magazine.pick(picks, kind: .all, today: $0)?.title.id })
+        #expect(week.count == 1 && [1, 2].contains(week.first ?? 0), "Une semaine, un choix : \(week)")
+        let next = Magazine.pick(picks, kind: .all, today: "2026-12-14")?.title.id
+        #expect(next != nil && [1, 2].contains(next!) && next != week.first, "Le lundi suivant, l’autre des deux meilleurs")
+        #expect(Magazine.pick(picks, kind: .shows, today: "2026-12-07")?.title.id == 7 && Magazine.pick(picks, kind: .anime, today: "2026-12-07") == nil, "Par onglet")
+        #expect(Magazine.week("2026-12-13") == Magazine.week("2026-12-07") && Magazine.week("2026-12-14") != Magazine.week("2026-12-13"), "La semaine commence le lundi")
+    }
+
+    @Test("Ce que « Parce que tu as regardé » prend (vus ou aimés, le dernier vu d’abord), les ambiances, l’anime de la bibliothèque, ce que garde chaque onglet")
+    func magazine() throws {
+        let seeds = Magazine.seeds([try seen("old", "Movie", 1, daysAgo: 29), try seen("liked", "Movie", 2, favorite: true, played: false), try seen("last", "Movie", 3, daysAgo: 1),
+                                    try seen("unseen", "Movie", 4, played: false), try seen("frieren", "Series", 5, daysAgo: 2), try seen("arcane", "Series", 6, daysAgo: 9)])
+        #expect(seeds.map(\.item.id) == ["last", "old", "frieren"])
+        #expect(Magazine.moods.count == 5)
+        func item(_ type: String, _ genres: [String]) throws -> Item {
+            try JSON.decoder.decode(Item.self, from: JSONSerialization.data(withJSONObject: ["Id": "i", "Name": "i", "Type": type, "Genres": genres]))
+        }
+        #expect(Magazine.hasAnime([try item("Series", ["Animation"])]) && Magazine.hasAnime([try item("Movie", ["Anime"])]) && !Magazine.hasAnime([try item("Movie", ["Animation"])]))
+        #expect(Magazine.topShowGenre([try item("Series", ["Science-Fiction"])])?.id == 10765)
+
+        func title(_ id: Int, show: Bool = false, anime: Bool = false, release: String = "2020-01-01") -> DiscoverTitle {
+            DiscoverTitle(id: id, name: "t\(id)", originalName: nil, release: release, overview: "Summary", poster: "/p.jpg", backdrop: "/b.jpg", rating: 7.5, votes: 1000,
+                          popularity: 10, genres: anime ? [16] : [], language: anime ? "ja" : "en", show: show)
+        }
+        let person = DiscoverPerson(name: "Hayao Miyazaki", owned: 3, director: true)
+        let films = (1...4).map { title($0) }, shows = (11...13).map { title($0, show: true) }, anime = (21...23).map { title($0, show: true, anime: true) }
+        let page = DiscoverPage(hero: nil, heroWhy: nil, rows: [
+            DiscoverRow(reason: .person, id: "person:hm", title: "More from Hayao Miyazaki", why: "", titles: films, person: person),
+            DiscoverRow(reason: .genre, id: "genre-tv:18", title: "Shows", why: "", titles: shows),
+            DiscoverRow(reason: .genre, id: "anime", title: "Anime", why: "", titles: anime),
+            DiscoverRow(reason: .genre, id: "thin", title: "Two", why: "", titles: Array(films.prefix(2))),
+        ], picks: films.map { DiscoverPick(title: $0, why: Magazine.by(person)) }, trending: (31...36).map { title($0) },
+           coming: [DiscoverPick(title: title(41, release: "2030-01-01"), why: "x"), DiscoverPick(title: title(42, release: "2030-02-01"), why: "y")], films: 3, shows: 2)
+        let all = Magazine.issue(page, kind: .all, today: "2026-12-10")
+        #expect(all.focus?.person.name == "Hayao Miyazaki" && all.focus?.left == 4 && all.rows.map(\.id) == ["genre-tv:18", "anime"] && all.top.count == 6 && all.coming.count == 2)
+        #expect(all.pick != nil && all.trending != nil && all.trending?.title.key != all.pick?.title.key)
+        let shown = Magazine.issue(page, kind: .shows, today: "2026-12-10")
+        #expect(shown.rows.map(\.id) == ["genre-tv:18"] && shown.top.isEmpty && shown.focus == nil && shown.coming.isEmpty && shown.pick == nil)
+        #expect(Magazine.issue(page, kind: .anime, today: "2026-12-10").rows.map(\.id) == ["anime"])
+    }
+    /// The same draws every run: SplitMix64.
+    private struct Seeded: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+    }
+
+    @Test("« Surprends-moi » : ce qu’on peut tirer, les mieux notés plus souvent, jamais deux fois de suite, les 4 derniers, « Moins de 2 h », les refus gardés sur Jellyfin")
+    func surprise() throws {
+        func title(_ id: Int, _ rating: Double = 7.5, _ votes: Int = 1000, show: Bool = false, genres: [Int] = [18], release: String = "2020-01-01", backdrop: String? = "/b.jpg") -> DiscoverTitle {
+            DiscoverTitle(id: id, name: "t\(id)", originalName: nil, release: release, overview: "Summary", poster: "/p.jpg", backdrop: backdrop, rating: rating, votes: votes,
+                          popularity: 10, genres: genres, language: "en", show: show)
+        }
+        let person = DiscoverPerson(name: "Alex Martin", owned: 3, director: true)
+        let page = DiscoverPage(hero: nil, heroWhy: nil, rows: [
+            DiscoverRow(reason: .person, id: "person:am", title: "More from Alex Martin", why: "", titles: [title(1), title(2), title(3, release: "2030-01-01"), title(4, backdrop: nil)], person: person),
+            DiscoverRow(reason: .because, id: "because:9", title: "Because you watched Night Train", why: "", titles: [title(2), title(5), title(6, show: true)]),
+        ], trending: [title(7, genres: [16]), title(8)], owned: [8], genreName: "Animation", genreId: 16)
+        let pool = Surprise.pool(page, kind: .all, refused: [], today: "2026-12-10")
+        #expect(pool.map(\.title.key) == [1, 2, 5, -6, 7], "\(pool.map(\.title.key))")
+        #expect(pool[0].why == Magazine.by(person) && pool[2].why == "Because you watched Night Train" && pool[4].why.hasPrefix("Animation, "))
+        #expect(Surprise.pool(page, kind: .all, refused: [2], today: "2026-12-10").map(\.title.key) == [1, 5, -6, 7])
+        #expect(Surprise.pool(page, kind: .shows, refused: [], today: "2026-12-10").map(\.title.key) == [-6])
+
+        let draws = [SurpriseDraw(title: title(1, 8.5, 20000), why: ""), SurpriseDraw(title: title(2, 8.0, 15000), why: ""), SurpriseDraw(title: title(3, 2.0, 15), why: ""),
+                     SurpriseDraw(title: title(4, 7.0, 3000, show: true), why: "")]
+        var random = Seeded(state: 7)
+        var counts: [Int: Int] = [:], last: [Int] = []
+        for _ in 0..<400 {
+            let drawn = try #require(Surprise.draw(draws, recent: last, using: &random))
+            #expect(drawn.title.key != last.last)
+            counts[drawn.title.id, default: 0] += 1
+            last = [drawn.title.key]
+        }
+        #expect((counts[1] ?? 0) > (counts[3] ?? 0) && (counts[2] ?? 0) > (counts[3] ?? 0), "\(counts)")
+        #expect(Surprise.draw(draws, recent: [1, 2, 3], using: &random)?.title.id == 4)
+        #expect(Surprise.draw([draws[0]], recent: [1], using: &random) == nil && Surprise.draw([], recent: [], using: &random) == nil)
+        var earlier: [SurpriseDraw] = []
+        for draw in draws + [draws[0], draws[1]] { earlier = Surprise.remember(earlier, draw) }
+        #expect(earlier.map(\.title.key) == [3, -4, 1, 2])
+
+        func detail(_ draw: SurpriseDraw, _ minutes: Int?) -> DiscoverDetail {
+            DiscoverDetail(title: draw.title, runtime: minutes, genreNames: [], trailer: nil, imdb: nil, tagline: nil, certification: nil)
+        }
+        #expect(Surprise.fits(detail(draws[0], 150), .any) && !Surprise.fits(detail(draws[0], 150), .short) && Surprise.fits(detail(draws[0], 120), .short)
+                && Surprise.fits(detail(draws[3], 300), .short) && Surprise.fits(detail(draws[0], nil), .short) && Surprise.fits(nil, .short))
+
+        let text = Surprise.refuse([5, -6], 7)
+        #expect(Surprise.read(.string(text)) == [5, -6, 7] && Surprise.read(.string(Surprise.forgive([5, -6, 7], -6))) == [5, 7])
+        let many = Surprise.read(.string(Surprise.refuse(Array(1...Surprise.maxRefused), 9999)))
+        #expect(many.count == Surprise.maxRefused && many.first == 2 && many.last == 9999)
+        #expect(Surprise.read(.string("{oops")).isEmpty && Surprise.read(nil).isEmpty && Surprise.read(.array([.number(1), .string("x"), .number(0), .number(2)])) == [1, 2])
     }
 }

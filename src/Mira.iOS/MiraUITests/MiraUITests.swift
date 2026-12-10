@@ -427,15 +427,52 @@ final class MiraUITests: XCTestCase {
         capture("58-movies-discover")
 
         entry.tap()
+        // « La une »: the week's pick (the best known film of the library's saga), its why, the tabs, the blocks.
         let name = app.staticTexts["discover.name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 20), "Discover showed no film at its top")
+        XCTAssertTrue(name.waitForExistence(timeout: 20), "Discover showed no pick of the week")
         XCTAssertEqual(name.label, "Charge")
-        XCTAssertTrue(app.staticTexts["COMPLETE: BLENDER OPEN MOVIES"].exists, "The film at the top doesn't say which row it leads")
-        XCTAssertTrue(app.descendants(matching: .any)["discover.card.9302"].waitForExistence(timeout: 10), "The rest of the saga isn't offered")
+        let kicker = app.descendants(matching: .any)["discover.kicker"]
+        XCTAssertTrue(kicker.exists && kicker.label.contains("BLENDER OPEN MOVIES"), "The pick doesn't say why it was picked: \(kicker.label)")
+        XCTAssertTrue(app.staticTexts["discover.week"].exists, "No week under Discover's name")
+        XCTAssertTrue(app.descendants(matching: .any)["discover.saga"].exists, "No saga to complete beside the pick")
+        XCTAssertTrue(app.descendants(matching: .any)["discover.trending"].exists, "No number one of the week beside the pick")
+        XCTAssertTrue(app.descendants(matching: .any)["discover.top.1"].waitForExistence(timeout: 10), "No Top 10")
+        XCTAssertTrue(app.descendants(matching: .any)["discover.card.9302"].waitForExistence(timeout: 10), "The genre's row isn't offered")
+        XCTAssertTrue(app.descendants(matching: .any)["discover.coming"].exists, "Nothing says what comes out")
         XCTAssertFalse(app.descendants(matching: .any)["discover.card.45745"].exists, "A film the library has is offered")
         XCTAssertFalse(app.descendants(matching: .any)["discover.get"].exists, "Get offered to an account that may not download")
         settle()
         capture("58b-discover")
+        app.swipeUp()
+        settle()
+        capture("58d-discover-more")
+        app.swipeDown()
+        app.swipeDown()
+
+        // The Shows tab: the stand-in has no show to offer, the page says so; All brings the blocks back.
+        let shows = app.segmentedControls.buttons["Shows"]
+        XCTAssertTrue(shows.waitForExistence(timeout: 5), "No Shows tab")
+        shows.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["discover.state"].waitForExistence(timeout: 5), "An empty tab says nothing")
+        app.segmentedControls.buttons["All"].tap()
+        XCTAssertTrue(app.staticTexts["discover.name"].waitForExistence(timeout: 5), "All doesn't bring the pick back")
+
+        // « Surprise me »: a title drawn after the reel, another one (the earlier draws appear), back to the page.
+        let surprise = app.descendants(matching: .any)["discover.surprise"]
+        XCTAssertTrue(surprise.waitForExistence(timeout: 5), "No Surprise me in Discover's bar")
+        surprise.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["surprise.drawing"].waitForExistence(timeout: 5), "No draw")
+        capture("58e-surprise-draw")
+        let drawn = app.staticTexts["surprise.name"]
+        XCTAssertTrue(drawn.waitForExistence(timeout: 15), "Surprise me drew nothing")
+        let first = drawn.label
+        settle()
+        capture("58f-surprise")
+        app.descendants(matching: .any)["surprise.another"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["surprise.earlier"].waitForExistence(timeout: 15), "Another one shows no earlier draws")
+        XCTAssertNotEqual(app.staticTexts["surprise.name"].label, first, "Another one drew the same title")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["discover.name"].waitForExistence(timeout: 5), "Back from Surprise me doesn't show the page")
 
         app.descendants(matching: .any)["discover.more"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["discover.trailer"].waitForExistence(timeout: 15), "A film's page has no trailer")
