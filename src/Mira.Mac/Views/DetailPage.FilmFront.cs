@@ -1,0 +1,218 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Shapes;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Mira.Core;
+using static Mira.Core.Lang;
+
+namespace Mira.Mac.Views;
+
+/// <summary>
+/// A film's first screen, « La une allégée », as on Windows (MainWindow.FilmFront.cs; ogsas, 2026-12-10, films only):
+/// its directors and year in spaced capitals over its logo, a larger tagline, its facts without the year or the file,
+/// « Ends at » in Lecture; on a wide window a column on the right (summary, three of its cast, its copy) under a shade
+/// dosed for its picture; soft veils and a fine grain against banding; the picture 68 px short of the window.
+/// </summary>
+public sealed partial class DetailPage
+{
+    /// <summary>This page is a film's, laid out as « La une ».</summary>
+    private bool Film => _item.Type == "Movie";
+    /// <summary>Wide enough for the right column (<see cref="FilmFront.ColumnWidth"/>), as laid out last.</summary>
+    private bool _column;
+    /// <summary>Lower than <see cref="FilmFront.ShortHeight"/>: a smaller logo, title and tagline.</summary>
+    private bool _short;
+    private Border? _shade;
+    private Rectangle? _grain;
+    private readonly StackPanel _aside = new()
+    {
+        Width = FilmFront.AsideWidth, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+        Margin = new Thickness(0, 0, FilmFront.AsideMargin, FilmFront.AsideMargin), IsVisible = false, Effect = Ui.ShadowText,
+    };
+    private double _shadeStrength = FilmFront.DefaultStrength;
+    /// <summary>For the self-check: the right column on screen.</summary>
+    public bool FilmColumnShown => _aside.IsVisible;
+
+    /// <summary>A film's veils over its picture: soft slopes from the left and from the top and bottom, the shade under the column, the grain.</summary>
+    private void AddFilmVeils()
+    {
+        static GradientStops Stops(Func<double, double> veil)
+        {
+            var stops = new GradientStops();
+            foreach (var (offset, alpha) in FilmFront.Stops(veil)) stops.Add(new GradientStop(Color.FromArgb((byte)Math.Round(alpha * 255), 0, 0, 0), offset));
+            return stops;
+        }
+        _header.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative), GradientStops = Stops(FilmFront.LeftVeil) }, IsHitTestVisible = false });
+        _shade = new Border
+        {
+            Width = FilmFront.ShadeWidth, Height = FilmFront.ShadeHeight, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, IsVisible = false, Opacity = _shadeStrength,
+            Background = new RadialGradientBrush
+            {
+                Center = new RelativePoint(1, 1, RelativeUnit.Relative), GradientOrigin = new RelativePoint(1, 1, RelativeUnit.Relative),
+                RadiusX = RelativeScalar.Parse("100%"), RadiusY = RelativeScalar.Parse("100%"), GradientStops = Stops(FilmFront.ShadeVeil),
+            },
+            Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Banner) }],
+        };
+        _header.Children.Add(_shade);
+        _header.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = Stops(FilmFront.VerticalVeil) }, IsHitTestVisible = false });
+        _grain = new Rectangle { IsHitTestVisible = false };
+        RenderOptions.SetBitmapInterpolationMode(_grain, BitmapInterpolationMode.None);
+        _header.Children.Add(_grain);
+        AttachedToVisualTree += (_, _) => PaintGrain();
+    }
+    /// <summary>The grain's tile at the screen's own pixels: one grain pixel to one pixel of the screen.</summary>
+    private void PaintGrain()
+    {
+        if (_grain is null) return;
+        var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 2;
+        const int size = 256;
+        var pixels = FilmFront.Grain(size);
+        var tile = new WriteableBitmap(new PixelSize(size, size), new Vector(96 * scale, 96 * scale), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using (var frame = tile.Lock())
+            for (var row = 0; row < size; row++) System.Runtime.InteropServices.Marshal.Copy(pixels, row * size * 4, frame.Address + row * frame.RowBytes, size * 4);
+        _grain.Fill = new ImageBrush(tile) { TileMode = TileMode.Tile, Stretch = Stretch.None, DestinationRect = new RelativeRect(0, 0, size / scale, size / scale, RelativeUnit.Absolute) };
+    }
+
+    /// <summary>The page's layout for its size, drawn again when a film crosses a threshold (its column comes or goes, a short window).</summary>
+    private void FitFilmFront(Size size)
+    {
+        if (!Film) return;
+        var column = size.Width >= FilmFront.ColumnWidth; var low = size.Height > 0 && size.Height < FilmFront.ShortHeight;
+        if (column != _column || low != _short) { _column = column; _short = low; RenderTop(); }
+        MeasureShade();
+    }
+
+    /// <summary>« A FILM BY MARTIN SCORSESE · 1976 »: 12 Bold, spaced 0.14 em; null without a director nor a year.</summary>
+    private Control? FilmKicker() => FilmFront.Kicker(_item) is { } kicker
+        ? new TextBlock { Text = kicker.ToUpper(Lang.Culture), FontSize = 12, FontWeight = FontWeight.Bold, LetterSpacing = 12 * .14, Foreground = Ui.Ink, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, _short ? 12 : 16) }
+        : null;
+    /// <summary>A film's tagline (24/32 in Ink, three lines at most; 18/25 over two on a short window) and its facts.</summary>
+    private void AddFilmWords(Action<Control> add)
+    {
+        if (_item.Taglines?.Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0) is { } tagline)
+            add(new TextBlock { Text = tagline, FontSize = _short ? 18 : 24, LineHeight = _short ? 25 : 32, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap, MaxLines = _short ? 2 : 3, TextTrimming = TextTrimming.WordEllipsis, MaxWidth = 610, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, _short ? 16 : 24, 0, 0) });
+        var facts = FilmFront.Facts(_item);
+        var line = new TextBlock { FontSize = 14, Foreground = Ui.TextSecondary, Margin = new Thickness(1, 16, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        void Dot() { if (line.Inlines!.Count > 0) line.Inlines.Add(new Run("  ·  ") { Foreground = Ui.Muted }); }
+        if (facts.Genres is { } genres) { Dot(); line.Inlines!.Add(new Run(genres)); }
+        if (facts.Length is { } length) { Dot(); line.Inlines!.Add(new Run(length)); }
+        if (facts.Rating is { } rating) { Dot(); line.Inlines!.Add(new Run("★ " + rating)); }
+        if (facts.Age is { } age) { Dot(); line.Inlines!.Add(new InlineUIContainer(FactTag(age, default)) { BaselineAlignment = BaselineAlignment.Center }); }
+        add(line);
+    }
+    /// <summary>A small outlined tag (« FR-12 », « 4K », « 5.1 »), as Windows'.</summary>
+    private static Border FactTag(string text, Thickness margin) => new()
+    {
+        BorderBrush = Ui.HairlineStrong, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusSmall, Padding = new Thickness(4, 0, 4, 0), Margin = margin, VerticalAlignment = VerticalAlignment.Center,
+        Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.TextSecondary },
+    };
+    /// <summary>« STARRING », « YOUR COPY »: 11 Bold capitals, spaced as the line over the logo.</summary>
+    private static TextBlock AsideLabel(string text) => new() { Text = text, FontSize = 11, FontWeight = FontWeight.Bold, LetterSpacing = 11 * .14, Foreground = Ui.TextSecondary };
+    private static Border AsideRule() => new() { Height = 1, Background = Ui.Hairline, Margin = new Thickness(0, 16, 0, 12) };
+
+    /// <summary>The right column: its summary on four lines (« Read more »), three of its cast, its copy; hidden on a narrow window.</summary>
+    private void RenderAside(string summary, bool none)
+    {
+        _aside.Children.Clear();
+        _aside.IsVisible = Film && _column;
+        if (_shade is not null) _shade.IsVisible = _aside.IsVisible;
+        if (!_aside.IsVisible) return;
+        const int lines = 4;
+        var overview = new TextBlock { Text = summary, Opacity = none && !_detailsRead ? 0 : 1, FontSize = 16, LineHeight = 26, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = _overviewOpen ? 0 : lines, TextTrimming = TextTrimming.WordEllipsis };
+        _aside.Children.Add(overview);
+        string MoreText() => _overviewOpen ? L("Réduire", "Show less") : L("Lire la suite", "Read more");
+        var more = new Button { Classes = { "quiet" }, Content = MoreText(), Padding = new Thickness(0, 4), Margin = new Thickness(0, 4, 0, 0), FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Left, IsVisible = _overviewOpen };
+        more.Click += (_, _) => { _overviewOpen = !_overviewOpen; overview.MaxLines = _overviewOpen ? 0 : lines; more.Content = MoreText(); };
+        var whole = new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, FontSize = 16, LineHeight = 26 };
+        var clamped = new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, FontSize = 16, LineHeight = 26, MaxLines = lines };
+        whole.Measure(new Size(FilmFront.AsideWidth, double.PositiveInfinity)); clamped.Measure(new Size(FilmFront.AsideWidth, double.PositiveInfinity));
+        more.IsVisible = _overviewOpen || whole.DesiredSize.Height > clamped.DesiredSize.Height + 1;
+        _aside.Children.Add(more);
+        var cast = _item.CastPeople.Take(3).ToList();
+        if (cast.Count > 0)
+        {
+            _aside.Children.Add(AsideRule()); _aside.Children.Add(AsideLabel(L("AVEC", "STARRING")));
+            var names = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+            foreach (var person in cast)
+            {
+                var name = new Button { Classes = { "quiet" }, Content = person.Name, FontSize = 16, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = person.Id is { Length: > 0 } };
+                ToolTip.SetTip(name, L($"Les titres avec {person.Name} dans ta bibliothèque", $"Titles with {person.Name} in your library"));
+                name.Click += (_, _) => Shell.OpenPerson(person, false);
+                names.Children.Add(name);
+            }
+            _aside.Children.Add(names);
+        }
+        var copy = FilmFront.Copy(_item.OwnSource);
+        var labels = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        foreach (var label in copy.Labels) labels.Children.Add(FactTag(label, new Thickness(0, 0, 4, 0)));
+        if (TitleStorage.Text(_size) is { } size) labels.Children.Add(new TextBlock { Text = size, FontSize = 13, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(copy.Labels.Count > 0 ? 4 : 0, 0, 0, 0) });
+        var languages = new TextBlock { FontSize = 13, LineHeight = 20, Foreground = Ui.TextSecondary, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, labels.Children.Count > 0 ? 8 : 0, 0, 0) };
+        void Line(string label, IReadOnlyList<string> names)
+        {
+            if (names.Count == 0) return;
+            if (languages.Inlines!.Count > 0) languages.Inlines.Add(new LineBreak());
+            languages.Inlines!.Add(new Run(label + " "));
+            languages.Inlines.Add(new Run(string.Join(", ", names)) { Foreground = Ui.TextBody, FontWeight = FontWeight.SemiBold });
+        }
+        Line(L("Audio", "Audio"), copy.Audio); Line(L("Sous-titres", "Subtitles"), copy.Subtitles);
+        if (labels.Children.Count == 0 && languages.Inlines!.Count == 0) return;
+        _aside.Children.Add(AsideRule()); _aside.Children.Add(AsideLabel(L("TON FICHIER", "YOUR COPY")));
+        if (labels.Children.Count > 0) _aside.Children.Add(labels);
+        if (languages.Inlines!.Count > 0) _aside.Children.Add(languages);
+    }
+    /// <summary>The left column's bottom: the buttons' on the right column's, 44 above the picture's, the progress line under them when it shows.</summary>
+    private Thickness FilmTopMargin()
+    {
+        var progress = _progressLine is { IsVisible: true } line ? line.Margin.Top + line.Height : 0;
+        return new Thickness(_top.Margin.Left, 0, _column ? FilmFront.AsideMargin + FilmFront.AsideWidth + 40 : FilmFront.AsideMargin, Math.Max(0, FilmFront.AsideMargin - progress));
+    }
+
+    /// <summary>« Ends at 23:12 » under a film's Lecture, which follows the clock while the page is open.</summary>
+    private string? FilmEnds() { _endsShown = MediaQuality.EndsAt(_item, DateTime.Now, resume: false) ?? (_item.DurationLabel is { Length: > 0 } length ? length : null); return _endsShown; }
+    private string? _endsShown;
+    private Avalonia.Threading.DispatcherTimer? _filmClock;
+    /// <summary>The clock read every 20 s while a film's page is on screen; Lecture's words changed only when the minute did.</summary>
+    private void FollowFilmClock()
+    {
+        if (!Film) return;
+        _filmClock = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+        _filmClock.Tick += (_, _) => { if (_line is not null && !Resumes(_item) && MediaQuality.EndsAt(_item, DateTime.Now, resume: false) != _endsShown) ShowActions(); };
+        AttachedToVisualTree += (_, _) => _filmClock.Start();
+        DetachedFromVisualTree += (_, _) => _filmClock.Stop();
+    }
+
+    /// <summary>The shade's strength measured for the picture shown and the column's place, once laid out.</summary>
+    private void MeasureShade() => Avalonia.Threading.Dispatcher.UIThread.Post(ApplyShade, Avalonia.Threading.DispatcherPriority.Background);
+    private Bitmap? _measured;
+    private (byte[] Bgra, int Width, int Height)? _measuredPixels;
+    private void ApplyShade()
+    {
+        if (!Film || _shade is null || !_aside.IsVisible || _backdrop.Source is not Bitmap picture || _header.Bounds.Width < 1) return;
+        var strength = FilmFront.DefaultStrength;
+        try
+        {
+            if (!ReferenceEquals(picture, _measured) || _measuredPixels is null)
+            {
+                var scale = Math.Min(1, FilmFront.MeasureWidth / (double)picture.PixelSize.Width);
+                var width = Math.Max(1, (int)(picture.PixelSize.Width * scale)); var height = Math.Max(1, (int)(picture.PixelSize.Height * scale));
+                using var small = picture.CreateScaledBitmap(new PixelSize(width, height), BitmapInterpolationMode.MediumQuality);
+                var stride = width * 4; var pixels = new byte[stride * height];
+                unsafe { fixed (byte* start = pixels) small.CopyPixels(new PixelRect(0, 0, width, height), (nint)start, pixels.Length, stride); }
+                // FilmFront reads BGRA: swap red and blue of an RGBA picture.
+                if (small.Format is { } format && format == PixelFormat.Rgba8888)
+                    for (var i = 0; i + 3 < pixels.Length; i += 4) (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
+                _measured = picture; _measuredPixels = (pixels, width, height);
+            }
+            var (bgra, w, h) = _measuredPixels.Value;
+            double heroWidth = _header.Bounds.Width, heroHeight = _header.Bounds.Height;
+            var aside = _aside.Bounds.Height > 0 ? _aside.Bounds.Height : 320;
+            double right = heroWidth - FilmFront.AsideMargin, bottom = heroHeight - FilmFront.AsideMargin;
+            strength = FilmFront.Strength(bgra, w, h, heroWidth, heroHeight, right - FilmFront.AsideWidth, bottom - aside, right, bottom);
+        }
+        catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException) { }
+        _shadeStrength = strength; _shade.Opacity = strength;
+    }
+}

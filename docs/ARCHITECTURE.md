@@ -94,6 +94,7 @@ Mira.Core (shared by Windows and Mac, no WPF)
   ├─ SubtitleStyle: subtitle size, dark background, color, bold and height as mpv options, tolerated by an old mpv; ASS keep their style
   ├─ Catalog: displayed list (page, favorites, library, person), pages received, “Continue watching”, the banner’s mix (two titles you watch, then the latest additions), titles, empty page, demo
   ├─ RandomTitle, RecentSearches: “Random” on Movies, Shows and Your library (a title of the page, never the same twice in a row); the last eight searches
+  ├─ FilmFront: a film's first screen (« La une », 2026-12-10): the line over its logo, its facts, « Your copy », the veils' soft slopes, the shade's strength per picture and the grain, cases in `tests/fixtures/film-front.json`
   ├─ CollectionShelf: a collection grouped into one card (“The shelf”, not under a filter, Favorites or a sort that measures a title) and a title page’s collection row in the collection’s order
   ├─ Together: Watch together’s clock and commands, and the catch-up (5 % faster or slower from 0.25 s off until within 0.05 s, a jump from 3 s), cases in `tests/fixtures/syncplay.json`
   ├─ SkipPlanner: segments of a playback and next episode (offer, skipped intros, countdown), Windows and Mac

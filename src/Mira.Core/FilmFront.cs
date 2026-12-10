@@ -1,0 +1,170 @@
+namespace Mira.Core;
+
+/// <summary>
+/// The first screen of a film's page, « La une allégée » (ogsas, 2026-12-10; films only, a series' page is unchanged):
+/// the line in capitals over its logo, its facts, its copy in the right column, the veils over its picture and how
+/// dark the shade under that column must be for its text to stay readable. Shared by Windows and the Mac.
+/// </summary>
+public static class FilmFront
+{
+    /// <summary>« A FILM BY MARTIN SCORSESE · 1976 » before capitals: its directors (two at most, joined by « & »), then its year; the year alone without a director, null with neither.</summary>
+    public static string? Kicker(IReadOnlyList<string> directors, int? year)
+    {
+        var names = directors.Select(x => x.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.Ordinal).Take(2).ToList();
+        var by = names.Count > 0 ? L("Un film de ", "A film by ") + string.Join(" & ", names) : null;
+        var parts = new[] { by, year is > 0 ? year.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : null }.Where(x => x is not null).ToList();
+        return parts.Count > 0 ? string.Join(" · ", parts) : null;
+    }
+    public static string? Kicker(MediaItem item) => Kicker(item.Directors, item.ProductionYear);
+
+    /// <summary>The line under the tagline: genres (three at most), length, rating and age, each null when unknown. The year went into <see cref="Kicker(MediaItem)"/>, the file into <see cref="Copy"/>.</summary>
+    public sealed record FactLine(string? Genres, string? Length, string? Rating, string? Age);
+    public static FactLine Facts(MediaItem item)
+    {
+        var genres = item.Genres.Select(x => x.Trim()).Where(x => x.Length > 0).Take(3).ToList();
+        return new(genres.Count > 0 ? string.Join(", ", genres) : null, item.DurationLabel is { Length: > 0 } length ? length : null,
+            item.CommunityRating is { } rating and > 0 ? Lang.Number(rating, "0.0") : null, item.OfficialRating?.Trim() is { Length: > 0 } age ? age : null);
+    }
+
+    /// <summary>« Your copy »: the file's labels (« 4K », « HDR10 », « 5.1 ») and the languages of its tracks, each once, in the tracks' order.</summary>
+    public sealed record CopyFacts(IReadOnlyList<string> Labels, IReadOnlyList<string> Audio, IReadOnlyList<string> Subtitles)
+    {
+        public bool Empty => Labels.Count == 0 && Audio.Count == 0 && Subtitles.Count == 0;
+    }
+    public static CopyFacts Copy(MediaSource? source)
+    {
+        if (source is null) return new([], [], []);
+        var labels = new List<string>();
+        if (MediaQuality.Label(source) is { } picture) labels.AddRange(picture.Split('·', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        // The sound of the track played first (the file's default, else its first): « 5.1 », « 7.1 »; stereo says nothing.
+        var audio = source.MediaStreams.Where(x => x.Type == "Audio").ToList();
+        var main = audio.FirstOrDefault(x => x.IsDefault) ?? audio.FirstOrDefault();
+        if (main?.Channels switch { 6 => "5.1", 8 => "7.1", _ => null } is { } layout) labels.Add(layout);
+        static List<string> Names(IEnumerable<MediaStream> tracks) =>
+            tracks.Select(x => PlayerText.Language(x.Language)).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        return new(labels, Names(audio), Names(source.MediaStreams.Where(x => x.Type == "Subtitle")));
+    }
+
+    /// <summary>The window narrower than this: no right column, the summary back under the facts (the button row would reach it).</summary>
+    public const double ColumnWidth = 1320;
+    /// <summary>The window lower than this: a smaller logo, title and tagline.</summary>
+    public const double ShortHeight = 700;
+    /// <summary>What the picture leaves of the window at the bottom, for the next section's title to show (« Cast »).</summary>
+    public const double PeekHeight = 68;
+    /// <summary>The right column: its width and its margin from the right and bottom edges of the picture.</summary>
+    public const double AsideWidth = 330, AsideMargin = 44;
+    /// <summary>The shade under the right column: an ellipse this wide and tall, centred on the picture's bottom right corner.</summary>
+    public const double ShadeWidth = 960, ShadeHeight = 880;
+    /// <summary>The contrast the column's light grey text is given over the lightest point of its area: 5.5:1 at least, with room.</summary>
+    public const double AimedContrast = 6;
+    /// <summary>How wide the copy of the picture measured by <see cref="Strength"/> is.</summary>
+    public const int MeasureWidth = 384;
+    /// <summary>The shade's strength before the picture is measured.</summary>
+    public const double DefaultStrength = .6;
+
+    /// <summary>The soft slope of every veil: 0 before <paramref name="a"/>, 1 after <paramref name="b"/>, no corner between.</summary>
+    public static double Smooth(double a, double b, double x)
+    {
+        var u = Math.Clamp((x - a) / (b - a), 0, 1);
+        return u * u * (3 - 2 * u);
+    }
+    /// <summary>The black veil from the left, at <paramref name="x"/> (0 to 1 across the picture).</summary>
+    public static double LeftVeil(double x) => .86 * (1 - Smooth(0, .62, x));
+    /// <summary>The black veil from the top and the bottom, at <paramref name="y"/> (0 to 1 down the picture).</summary>
+    public static double VerticalVeil(double y) => Math.Max(.4 * (1 - Smooth(0, .2, y)), Smooth(.42, .98, y));
+    /// <summary>The shade under the right column at full strength, at <paramref name="t"/> (0 at the corner, 1 on the ellipse).</summary>
+    public static double ShadeVeil(double t) => .94 * (1 - Smooth(.36, 1, t));
+    /// <summary>A veil's gradient stops: enough of them that the slope shows no step (96, where the mockups drew 24).</summary>
+    public static IReadOnlyList<(double Offset, double Alpha)> Stops(Func<double, double> veil, int count = 96) =>
+        Enumerable.Range(0, count + 1).Select(i => (i / (double)count, Math.Clamp(veil(i / (double)count), 0, 1))).ToList();
+
+    /// <summary>
+    /// How strong the shade under the right column must be (0 to 1): the least for which its light grey text (#C7C7C7)
+    /// keeps a contrast of 5.5:1 on the lightest point of the area it covers (the 99th percentile of luminance, the fixed
+    /// veils included). The picture is drawn as Uniform to Fill, centred, in a hero of <paramref name="heroWidth"/> ×
+    /// <paramref name="heroHeight"/>; the column's area is given in the hero's units.
+    /// </summary>
+    /// <remarks>
+    /// Aimed at <see cref="AimedContrast"/> (6:1) on a copy <see cref="MeasureWidth"/> pixels wide: the mockups ogsas chose
+    /// measured 5.8 to 6.1:1 on full renders, and a smaller copy blurs away the bright specks (Howl's sparks) that count.
+    /// Taxi Driver comes out at 0.60, as in the mockups.
+    /// </remarks>
+    /// <param name="bgra">A small copy of the picture, 4 bytes a pixel (blue, green, red, alpha).</param>
+    public static double Strength(ReadOnlySpan<byte> bgra, int width, int height, double heroWidth, double heroHeight, double left, double top, double right, double bottom)
+    {
+        if (width < 1 || height < 1 || bgra.Length < width * height * 4 || !(heroWidth > 0) || !(heroHeight > 0) || !(right > left) || !(bottom > top)) return DefaultStrength;
+        // Uniform to Fill: the picture's scale that covers the hero, the overflow split on both sides.
+        var scale = Math.Max(heroWidth / width, heroHeight / height);
+        double offsetX = (heroWidth - width * scale) / 2, offsetY = (heroHeight - height * scale) / 2;
+        var samples = new List<(double R, double G, double B, double Veil, double T)>();
+        const int across = 64, down = 64;
+        for (var j = 0; j < down; j++)
+            for (var i = 0; i < across; i++)
+            {
+                double x = left + (right - left) * (i + .5) / across, y = top + (bottom - top) * (j + .5) / down;
+                var px = Math.Clamp((int)((x - offsetX) / scale), 0, width - 1); var py = Math.Clamp((int)((y - offsetY) / scale), 0, height - 1);
+                var at = (py * width + px) * 4;
+                var veil = (1 - LeftVeil(x / heroWidth)) * (1 - VerticalVeil(y / heroHeight));
+                double dx = (heroWidth - x) / ShadeWidth, dy = (heroHeight - y) / ShadeHeight;
+                samples.Add((bgra[at + 2] / 255d, bgra[at + 1] / 255d, bgra[at] / 255d, veil, Math.Sqrt(dx * dx + dy * dy)));
+            }
+        var ceiling = (Luminance(0xC7 / 255d, 0xC7 / 255d, 0xC7 / 255d) + .05) / AimedContrast - .05;
+        bool Readable(double strength)
+        {
+            var lights = samples.Select(s => { var keep = s.Veil * (1 - strength * ShadeVeil(Math.Min(1, s.T))); return Luminance(s.R * keep, s.G * keep, s.B * keep); }).Order().ToList();
+            return lights[(int)Math.Floor(.99 * (lights.Count - 1))] <= ceiling;
+        }
+        if (Readable(0)) return 0;
+        if (!Readable(1)) return 1;
+        double low = 0, high = 1;
+        for (var step = 0; step < 14; step++) { var mid = (low + high) / 2; if (Readable(mid)) high = mid; else low = mid; }
+        return Math.Ceiling(high * 100) / 100;
+    }
+    private static double Luminance(double r, double g, double b) => .2126 * Linear(r) + .7152 * Linear(g) + .0722 * Linear(b);
+    private static double Linear(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4);
+
+    /// <summary>
+    /// The fine grain over the picture and its veils, which breaks the steps of an 8-bit gradient (an OLED shows them):
+    /// <paramref name="size"/> × <paramref name="size"/> pixels, black or white, premultiplied BGRA, about 1 % opaque on
+    /// average; the same tile every time (a fixed seed), drawn one grain pixel to one screen pixel.
+    /// </summary>
+    public static byte[] Grain(int size = 256, int seed = 1976)
+    {
+        var random = new Random(seed); var pixels = new byte[size * size * 4];
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            // 0 to 5 out of 255: 2.5 on average, 1 %.
+            var alpha = (byte)random.Next(0, 6);
+            var ink = random.Next(2) == 0 ? (byte)0 : alpha;
+            pixels[i] = pixels[i + 1] = pixels[i + 2] = ink; pixels[i + 3] = alpha;
+        }
+        return pixels;
+    }
+    private static readonly byte[] GrainTile = Grain();
+
+    /// <summary>
+    /// The left veil, the top-and-bottom veil and the grain as one picture of <paramref name="width"/> ×
+    /// <paramref name="height"/> screen pixels, premultiplied BGRA: black at the two veils together, the grain over them,
+    /// one grain pixel per pixel. One layer to draw where three cost a software renderer a full pass each (Windows).
+    /// </summary>
+    public static byte[] Veils(int width, int height)
+    {
+        const int size = 256;
+        var across = new double[width]; var down = new double[height];
+        for (var x = 0; x < width; x++) across[x] = 1 - Math.Clamp(LeftVeil((x + .5) / width), 0, 1);
+        for (var y = 0; y < height; y++) down[y] = 1 - Math.Clamp(VerticalVeil((y + .5) / height), 0, 1);
+        var pixels = new byte[width * height * 4];
+        Parallel.For(0, height, y =>
+        {
+            int row = y * width * 4, tile = y % size * size * 4; var keep = down[y];
+            for (var x = 0; x < width; x++)
+            {
+                int at = row + x * 4, grain = tile + x % size * 4;
+                var ink = GrainTile[grain + 3] / 255d;
+                pixels[at] = pixels[at + 1] = pixels[at + 2] = GrainTile[grain];
+                pixels[at + 3] = (byte)Math.Round((ink + (1 - across[x] * keep) * (1 - ink)) * 255);
+            }
+        });
+        return pixels;
+    }
+}

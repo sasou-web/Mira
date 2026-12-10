@@ -24,6 +24,8 @@ public static class Ui
     /// <summary>The two shadows of Windows' Cinema.xaml (tests/fixtures/design-tokens.json): a popover's, under what floats over
     /// the page (the filters, the mini player), and a pill's, under a badge over a picture.</summary>
     public static readonly BoxShadows ShadowPopover = BoxShadows.Parse("0 7 28 0 #99000000"), ShadowPill = BoxShadows.Parse("0 1.5 8 0 #73000000");
+    /// <summary>Under the letters of text laid over a picture (a film page's right column, 2026-12-10), as Windows' ShadowText: 1 down, 3 of blur, black at 60 %.</summary>
+    public static DropShadowEffect ShadowText => new() { OffsetX = 0, OffsetY = 1, BlurRadius = 3, Color = Colors.Black, Opacity = .6 };
     public static readonly IBrush Muted = Brush("#A3A3A3"), Faint = Brush("#8C8C8C"), Ink = Brush("#F5F5F5"), Raised = Brush("#1C1C1C"), TextTertiary = Brush("#B9B9B9");
     /// <summary>Glyphs beside a field (the search magnifier), as Windows' Dim: never text, under 4.5:1.</summary>
     public static readonly IBrush Dim = Brush("#757575");
