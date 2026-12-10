@@ -42,8 +42,17 @@ public partial class MainWindow
     private const double VolumeRevealWidth = 174;
     private readonly DispatcherTimer _volumeHide = new() { Interval = TimeSpan.FromMilliseconds(900) };
     private bool _volumeShown;
+    private static LinearGradientBrush ShadeBrush(bool top)
+    {
+        var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+        foreach (var (offset, alpha) in PlayerShades.Stops(top)) brush.GradientStops.Add(new GradientStop(Color.FromArgb((byte)Math.Round(alpha * 255), 0, 0, 0), offset));
+        brush.Freeze(); return brush;
+    }
+
     private void InitializePlayerControls()
     {
+        // The shades behind the bars fade with no line where they end (PlayerShades).
+        PlayerHeaderShade.Background = ShadeBrush(top: true); PlayerControlsShade.Background = ShadeBrush(top: false);
         _fullscreenWindow = new(this);
         _windowFrame = new(this);
         InitializePlayState();

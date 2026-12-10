@@ -277,11 +277,13 @@ public sealed partial class PlayerPage : UserControl
     private bool _clickToggled;
     /// <summary>macOS's double-click interval (System Settings → Accessibility), 0.5 s where it is not known.</summary>
     private ulong DoubleClickTime() => (ulong)(TopLevel.GetTopLevel(this)?.PlatformSettings?.GetDoubleTapTime(PointerType.Mouse).TotalMilliseconds ?? 500);
-    private static LinearGradientBrush Fade(bool top) => new()
+    /// <summary>The shade behind a bar, as on Windows: no line where it ends (<see cref="PlayerShades"/>).</summary>
+    internal static LinearGradientBrush Fade(bool top)
     {
-        StartPoint = new RelativePoint(0, top ? 0 : 1, RelativeUnit.Relative), EndPoint = new RelativePoint(0, top ? 1 : 0, RelativeUnit.Relative),
-        GradientStops = { new GradientStop(Color.Parse(top ? "#B0000000" : "#EB000000"), 0), new GradientStop(Color.Parse(top ? "#00000000" : "#8C000000"), top ? 1 : 0.5), new GradientStop(Color.Parse("#00000000"), 1) }
-    };
+        var brush = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative) };
+        foreach (var (offset, alpha) in PlayerShades.Stops(top)) brush.GradientStops.Add(new GradientStop(Color.FromArgb((byte)Math.Round(alpha * 255), 0, 0, 0), offset));
+        return brush;
+    }
 
     // —— Start and stop ——
     /// <summary>

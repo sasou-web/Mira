@@ -56,11 +56,7 @@ public sealed partial class PlayerPage
         var close = Ui.IconButton("close", L("Fermer le mini-lecteur", "Close the mini player"), () => _ = _shell.StopPlaybackAsync(), "player", 17);
         foreach (var button in new[] { pip, expand, close }) { button.Width = button.Height = 32; button.CornerRadius = new CornerRadius(16); }
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), VerticalAlignment = VerticalAlignment.Top, Height = 52 };
-        top.Background = new LinearGradientBrush
-        {
-            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-            GradientStops = { new GradientStop(Color.Parse("#B0000000"), 0), new GradientStop(Color.Parse("#00000000"), 1) }
-        };
+        top.Background = Fade(true);
         _miniTitle.Margin = new Thickness(14, 0, 8, 6);
         top.Children.Add(_miniTitle);
         pip.Margin = new Thickness(0, 0, 2, 6); expand.Margin = new Thickness(0, 0, 0, 6); close.Margin = new Thickness(2, 0, 8, 6);
