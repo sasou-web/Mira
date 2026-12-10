@@ -166,11 +166,18 @@ public static class FilmFront
     /// </summary>
     public const double DarkLogoShare = .35;
     public static bool DarkLogo(byte[] bgra, int width, int height, bool premultiplied) => DarkShare(bgra, width, height, premultiplied) >= DarkLogoShare;
-    /// <summary>The OKLab lightness a nearly black pixel is lifted to, its hue and chroma kept (about Ichi's red, 0.63).</summary>
+    /// <summary>The OKLab lightness a nearly black pixel with a colour is lifted to, its hue and chroma kept (about Ichi's red, 0.63).</summary>
     public const double LiftedLight = .66;
     /// <summary>
+    /// The OKLab lightness of a nearly black pixel without a colour (chroma under 0.02: black, dark grey), an off-white:
+    /// Swing Girls' « SWING » lifted to 0.66 looked mid grey and faded beside its red G (seen on the Dell; ogsas, 2026-12-10:
+    /// « Blanc cassé pour le noir »). Between 0.02 and 0.06 of chroma, the two blend; Les Bronzés' bordeaux (0.09 to 0.11)
+    /// and Dr. Strangelove's navy (0.12 to 0.15) stay at LiftedLight.
+    /// </summary>
+    public const double LiftedGrey = .9;
+    /// <summary>
     /// A logo's nearly black pixels (DarkPixel) lightened to LiftedLight in OKLab, their hue, chroma and alpha kept (Les
-    /// Bronzés' bordeaux to an old rose, Dr. Strangelove's navy to a light blue, black to a light grey), every other pixel
+    /// Bronzés' bordeaux to an old rose, Dr. Strangelove's navy to a light blue, black to an off-white: LiftedGrey), every other pixel
     /// as drawn: BGRA premultiplied or straight.
     /// </summary>
     public static void LiftDark(byte[] bgra, bool premultiplied)
@@ -182,7 +189,8 @@ public static class FilmFront
             double r = Math.Min(1, bgra[i + 2] * k), g = Math.Min(1, bgra[i + 1] * k), b = Math.Min(1, bgra[i] * k);
             if (Luminance(r, g, b) >= DarkPixel) continue;
             var (light, a, bb) = ToOkLab(Linear(r), Linear(g), Linear(b));
-            var (lr, lg, lb) = FromOkLab(Math.Max(light, LiftedLight), a, bb);
+            var grey = Math.Clamp((.06 - Math.Sqrt(a * a + bb * bb)) / .04, 0, 1);
+            var (lr, lg, lb) = FromOkLab(Math.Max(light, LiftedLight + (LiftedGrey - LiftedLight) * grey), a, bb);
             var scale = premultiplied ? alpha : 255;
             bgra[i + 2] = (byte)Math.Round(Gamma(lr) * scale); bgra[i + 1] = (byte)Math.Round(Gamma(lg) * scale); bgra[i] = (byte)Math.Round(Gamma(lb) * scale);
         }
