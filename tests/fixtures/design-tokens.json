@@ -73,6 +73,6 @@
     "_about": "Margins and paddings of Windows and the Mac (point 22): steps of 4, then 8 above 24; 0 to 2 for hairlines. The screens written before the scale are fixed one by one when they are touched: the ceilings count the values still off the scale (Checks/ left out): a new one fails the test, and a screen fixed lowers its ceiling.",
     "steps": [4, 8, 12, 16, 20, 24, 32, 40, 48, 56, 64],
     "hairlines": [0, 0.5, 1, 1.5, 2],
-    "ceiling": { "windows": 1529, "mac": 743 }
+    "ceiling": { "windows": 1529, "mac": 741 }
   }
 }
