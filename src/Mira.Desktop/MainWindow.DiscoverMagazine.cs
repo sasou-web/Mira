@@ -96,12 +96,12 @@ public partial class MainWindow
             Load(sides);
             return grid;
         }
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
         var feature = Feature(pick);
         grid.Children.Add(feature);
         if (sides.Count > 0)
         {
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(DiscoverSide + DiscoverGap) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MaxWidth = DiscoverSide + DiscoverGap });
             var column = new Grid { Margin = new Thickness(DiscoverGap, 0, 0, 0) };
             for (var i = 0; i < sides.Count; i++)
             {
@@ -147,7 +147,7 @@ public partial class MainWindow
         kicker.Children.Add(new Icon { Kind = "compass", Width = 15, Height = 15, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
         kicker.Children.Add(DiscoverTile.Kicker(Magazine.PickKicker + "  ·  " + pick.Why));
         words.Children.Add(kicker);
-        words.Children.Add(new TextBlock { Text = title.Name, FontSize = 56, LineHeight = 60, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("Text"), TextWrapping = TextWrapping.Wrap, MaxHeight = 124, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 12, 0, 12) });
+        words.Children.Add(new TextBlock { Text = title.Name, FontSize = 56, LineHeight = 60, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("Text"), TextWrapping = TextWrapping.Wrap, MaxHeight = 124, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 12, 0, 12) });
         var facts = new TextBlock { Text = Discovery.Facts(title, null, DiscoverToday), FontSize = 14, Foreground = Palette.Get("TextSecondary"), TextTrimming = TextTrimming.CharacterEllipsis };
         words.Children.Add(facts);
         if (title.Overview is { Length: > 0 } overview)
