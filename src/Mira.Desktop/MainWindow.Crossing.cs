@@ -42,6 +42,10 @@ public partial class MainWindow
     private WriteableBitmap? _stillPicture;
     /// <summary>How long the last still took, its size and whether it was made (the smoothness check reads it).</summary>
     internal static (double Ms, int Width, int Height, bool Made) LastStill;
+    /// <summary>The last still's two steps: Windows giving the pixels (<see cref="StillHow"/>), then the picture filled.</summary>
+    internal static (double Copy, double Picture) LastStillSteps;
+    /// <summary>How the last still's pixels were read: « screen » (Mira in front and whole on its screens) or « window » (PrintWindow).</summary>
+    internal static string StillHow = "";
 
     private void InitializeCrossing()
     {
@@ -226,13 +230,16 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// The library beside the rail as the window shows it now, a picture at the screen's full definition: the window's
-    /// pixels as Windows composed them (PrintWindow, whole content: what covers the window, a tooltip, another app, is
-    /// left out), copied into a picture kept from one change of page to the next. <paramref name="place"/>: where it
-    /// stands in the library. Null if Windows could not give them.
+    /// The library beside the rail as the window shows it now, a picture at the screen's full definition, copied into a
+    /// picture kept from one change of page to the next. Mira in front and whole on its screens (a click on the rail): the
+    /// screen's pixels there (a tooltip already went with the press); otherwise the window's as Windows composed them
+    /// (PrintWindow, whole content), slower: on the Dell (1818 × 1128 px), 23 to 43 ms on the interface's thread at each
+    /// change of page (2026-12-10). <paramref name="place"/>: where it stands in the library. Null if Windows could not
+    /// give them.
     /// </summary>
     private BitmapSource? TakeStill(out Rect place)
     {
+        var started = Stopwatch.GetTimestamp(); var copied = started;
         place = default;
         var handle = new WindowInteropHelper(this).Handle;
         if (handle == IntPtr.Zero || IsIconic(handle) || !ClientArea(handle, out var client) || client.Right <= 0 || client.Bottom <= 0) return null;
@@ -250,13 +257,18 @@ public partial class MainWindow
             if (buffer is null) return null;
             _stillBuffer = buffer;
         }
-        if (!buffer.Print(handle)) return null;
         int width = right - left, height = bottom - top;
+        int screenLeft = GetSystemMetrics(76), screenTop = GetSystemMetrics(77), screenRight = screenLeft + GetSystemMetrics(78), screenBottom = screenTop + GetSystemMetrics(79);
+        var onScreen = ForegroundWindow() == handle && origin.X + left >= screenLeft && origin.Y + top >= screenTop && origin.X + right <= screenRight && origin.Y + bottom <= screenBottom;
+        StillHow = onScreen ? "screen" : "window";
+        if (!(onScreen ? buffer.CopyScreen(origin.X + left, origin.Y + top, left, top, width, height) : buffer.Print(handle))) return null;
+        copied = Stopwatch.GetTimestamp();
         if (_stillPicture is not { } picture || picture.PixelWidth != width || picture.PixelHeight != height)
             _stillPicture = picture = new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgr32, null);
         picture.WritePixels(new Int32Rect(0, 0, width, height), buffer.Bits + top * buffer.Stride + left * 4, buffer.Stride * (height - 1) + width * 4, buffer.Stride);
         var start = LibraryShell.PointFromScreen(new Point(origin.X + left, origin.Y + top)); var end = LibraryShell.PointFromScreen(new Point(origin.X + right, origin.Y + bottom));
         place = new Rect(start, end);
+        LastStillSteps = (Stopwatch.GetElapsedTime(started, copied).TotalMilliseconds, Stopwatch.GetElapsedTime(copied).TotalMilliseconds);
         return picture;
     }
 
@@ -286,6 +298,14 @@ public partial class MainWindow
         }
         /// <summary>PW_CLIENTONLY | PW_RENDERFULLCONTENT: what DWM composed of the window alone, DirectX content included.</summary>
         public bool Print(IntPtr window) { var printed = PrintWholeWindow(window, _context, 3); GdiFlush(); return printed; }
+        /// <summary>The screen's pixels from (<paramref name="fromX"/>, <paramref name="fromY"/>) put at (<paramref name="x"/>, <paramref name="y"/>).</summary>
+        public bool CopyScreen(int fromX, int fromY, int x, int y, int width, int height)
+        {
+            var screen = GetDC(IntPtr.Zero);
+            if (screen == IntPtr.Zero) return false;
+            try { var copied = BitBlt(_context, x, y, width, height, screen, fromX, fromY, 0x00CC0020); GdiFlush(); return copied; }
+            finally { _ = ReleaseDC(IntPtr.Zero, screen); }
+        }
         public void Dispose()
         {
             if (_context == IntPtr.Zero) return;
@@ -295,4 +315,5 @@ public partial class MainWindow
     }
     [StructLayout(LayoutKind.Sequential)] private struct NativePoint { public int X, Y; }
     [DllImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static extern bool ClientToScreen(IntPtr window, ref NativePoint point);
+    [DllImport("gdi32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static extern bool BitBlt(IntPtr target, int x, int y, int width, int height, IntPtr source, int sourceX, int sourceY, uint operation);
 }

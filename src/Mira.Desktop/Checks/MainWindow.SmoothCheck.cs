@@ -65,7 +65,7 @@ public partial class MainWindow
         }
         // The old page kept as a still as the rail's page changed (MainWindow.Crossing.cs): how long Windows took to give it.
         static string StillNote() => LastStill.Made
-            ? string.Create(CultureInfo.InvariantCulture, $" ; image fixe de l’ancienne page {LastStill.Width}×{LastStill.Height} px en {LastStill.Ms:0.0} ms")
+            ? string.Create(CultureInfo.InvariantCulture, $" ; image fixe de l’ancienne page {LastStill.Width}×{LastStill.Height} px en {LastStill.Ms:0.0} ms ({StillHow} {LastStillSteps.Copy:0.0} ms, image {LastStillSteps.Picture:0.0} ms)")
             : " ; pas d’image fixe (changement direct)";
         // Ten stills in a row, the page at rest: their cost alone, apart from the page's drawing.
         async Task StillCostAsync()
@@ -80,7 +80,22 @@ public partial class MainWindow
             }
             times.Sort();
             lines.Add(times.Count == 0 ? "Image fixe de l’ancienne page : pas faite (Windows ne l’a pas donnée)"
-                : string.Create(CultureInfo.InvariantCulture, $"Image fixe de l’ancienne page : {_stillPicture?.PixelWidth}×{_stillPicture?.PixelHeight} px, médiane {times[times.Count / 2]:0.0} ms, max {times[^1]:0.0} ms sur {times.Count}"));
+                : string.Create(CultureInfo.InvariantCulture, $"Image fixe de l’ancienne page : {_stillPicture?.PixelWidth}×{_stillPicture?.PixelHeight} px, médiane {times[times.Count / 2]:0.0} ms, max {times[^1]:0.0} ms sur {times.Count} ({StillHow} ; dernière : copie {LastStillSteps.Copy:0.0} ms, image {LastStillSteps.Picture:0.0} ms)"));
+            // The same size read from the screen (what a click on the rail does with Mira in front): its cost alone, the
+            // window being out of sight here (its pixels are not the page's).
+            if (_stillBuffer is { } buffer && _stillPicture is { } still)
+            {
+                var copies = new List<double>();
+                for (var i = 0; i < 10; i++)
+                {
+                    var started = Stopwatch.GetTimestamp();
+                    if (!buffer.CopyScreen(GetSystemMetrics(76), GetSystemMetrics(77), 0, 0, Math.Min(still.PixelWidth, GetSystemMetrics(78)), Math.Min(still.PixelHeight, GetSystemMetrics(79)))) break;
+                    copies.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+                    await Task.Delay(60);
+                }
+                copies.Sort();
+                if (copies.Count > 0) lines.Add(string.Create(CultureInfo.InvariantCulture, $"Même taille lue sur l’écran : médiane {copies[copies.Count / 2]:0.0} ms, max {copies[^1]:0.0} ms sur {copies.Count}"));
+            }
         }
         async Task Shot(string name)
         {
