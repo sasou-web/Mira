@@ -430,7 +430,7 @@ public partial class MainWindow
     private async Task NavigateLibraryAsync(PageMemory.State? recalled = null)
     {
         if (SettingsOverlay.Visibility == Visibility.Visible) AutoSaveSettings();
-        // The library alone on screen as the page changes: the old page stays as a still while the new one is drawn (MainWindow.Crossing.cs).
+        // The library alone on screen as the page changes: the new page's rows rise (MainWindow.Crossing.cs).
         var crossing = CanCrossLibrary;
         if (crossing && !FrameProbe.Measuring) FrameProbe.Begin("rail page", 1500);
         ClosePreview(); ++_detailVersion; _returnToDetail = null; ++_shelfVersion; _returnToShelf = false;
@@ -453,7 +453,7 @@ public partial class MainWindow
         else { _catalog.Items = []; _catalog.TotalCount = 0; }
         if (recalled is not null || cached is not null || _demo) _catalog.Loading = false;
         crossing = crossing && CanCrossLibrary;
-        if (crossing) HoldLibraryPage(); else { StopCrossing(); LastStill = default; }
+        StopCrossing();
         RenderLibrary(recall: recalled?.Offset);
         if (recalled is not null) ScrollBack(recalled.Offset); else SmoothScroll.Jump(LibraryScroll);
         if (crossing) CrossLibrary(); else RevealLibrary();

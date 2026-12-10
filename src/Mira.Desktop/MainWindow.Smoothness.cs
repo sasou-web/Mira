@@ -37,7 +37,6 @@ public partial class MainWindow
         _picturesTimer.Tick += (_, _) => { if (Environment.TickCount64 >= MediaCard.QuietUntil) { _picturesTimer.Stop(); UpdateCardPictures(); } };
         LayoutUpdated += (_, _) => { if (!_picturesTimer.IsEnabled) _picturesTimer.Start(); };
         RenderCache.Changed += () => { foreach (var card in MediaCard.Live) if (card.Pictured) card.Pictured = true; };
-        InitializeCrossing();
         Loaded += (_, _) => UsePictureScale(); DpiChanged += (_, _) => UsePictureScale();
         // Minimized, the pictures go (memory of the graphics card, for what runs meanwhile): made again on the way back.
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) foreach (var card in MediaCard.Live) card.Pictured = false; };

@@ -40,15 +40,10 @@ public abstract class Page : UserControl
     /// <summary>The rail entry lit when this page was first shown (<see cref="MainWindow.NavigateAsync"/>).</summary>
     internal string CameFrom { get; set; } = "";
     /// <summary>
-    /// The rows under the page's top, top to bottom, that rise into place as it comes from the rail (« The frame stays »,
-    /// MainWindow.Crossing.cs); none: the page only fades in.
+    /// The rows under the page's top, top to bottom, that rise into place as it comes from the rail (MainWindow.Crossing.cs);
+    /// none: the page just shows.
     /// </summary>
     internal virtual IEnumerable<Control> CrossingRows() => [];
-    /// <summary>
-    /// What the page shares with another of its kind where it stands the same (Films and Séries' tools, then the « All »
-    /// chip), each with how it looks: left unveiled while two such pages cross.
-    /// </summary>
-    internal virtual IEnumerable<(Control Part, string Look)> CrossingKept() => [];
     /// <summary>Fills the page; called once, when it first shows.</summary>
     public virtual Task LoadAsync() => Task.CompletedTask;
     /// <summary>Progress, watched or favourite marks changed (after a playback, a menu action): redraw what shows them.</summary>
@@ -866,7 +861,7 @@ public sealed partial class MainWindow : Window
     /// all again (20 to 70 ms of the interface's thread for Accueil or Films, measured by --smooth-check, at each change of
     /// page). The others leave it.
     /// </summary>
-    /// <param name="keepLeft">The page shown stays shown under the new one while they cross (<see cref="Cross"/>), which puts it away.</param>
+    /// <param name="keepLeft">The page shown stays shown until the new one is laid out (<see cref="Cross"/>), which puts it away.</param>
     private void Host(Page? page, bool keepLeft = false)
     {
         // A page turn under the fingers, stopped where it was: this page shows instead. So does a crossing under way.
@@ -897,7 +892,7 @@ public sealed partial class MainWindow : Window
         if (!root && Current is { } current && current != page) _history.Add(current);
         _forward.Clear();
         if (page.Rail.Length == 0 && page.CameFrom.Length == 0) page.CameFrom = LitRail ?? "";
-        // A page of the rail over the page shown: « The frame stays », as on Windows (MainWindow.Crossing.cs).
+        // A page of the rail in place of the page shown: its rows rise, as on Windows (MainWindow.Crossing.cs).
         var old = root && CanCross(page) ? Current : null;
         Host(page, keepLeft: old is not null);
         Light(page.Lit);
