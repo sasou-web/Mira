@@ -105,11 +105,22 @@ public partial class MainWindow
         catch (PlatformNotSupportedException) { }
     }
 
-    /// <summary>A refresh found Jellyfin silent: at another address, it opens there; otherwise said once, as it stops answering.</summary>
+    /// <summary>The failures to reach Jellyfin so far, the one whose words are on screen, and those words.</summary>
+    private int _unansweredTurn, _unansweredSaidTurn;
+    private string? _unansweredSaid;
+    /// <summary>
+    /// A refresh found Jellyfin silent: at another address, it opens there; otherwise said once, as it stops answering,
+    /// and again only when Tailscale now says why in other words (its PC seen off after a time-out said first). An older
+    /// failure, slower to look for Jellyfin elsewhere, says nothing over a later one's words.
+    /// </summary>
     private async Task UnansweredAsync(JellyfinClient client, Exception error, bool wasOffline)
     {
-        if (await FindMovedServerAsync(client) || wasOffline || !ReferenceEquals(client, _client)) return;
+        var turn = ++_unansweredTurn;
+        if (await FindMovedServerAsync(client) || !ReferenceEquals(client, _client) || turn < _unansweredSaidTurn) return;
+        if (wasOffline && (FriendSays(client.Connection, error) is not null || TailnetSays(client.Connection.Server, error) is not { } now || now.Text == _unansweredSaid)) return;
+        _unansweredSaidTurn = turn;
         await SayUnansweredAsync(client, error, Friendly(error) + L(" Les informations déjà chargées restent disponibles.", " What’s already loaded stays available."));
+        if (ReferenceEquals(client, _client)) _unansweredSaid = NoticeText.Text;
     }
 
     /// <summary>

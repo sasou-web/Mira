@@ -224,9 +224,13 @@ public partial class MainWindow
 
             // Playing along: nothing sent back and forth, the two players side by side.
             var (hostSeeks, memberSeeks, hostPauses) = (Sent("Seek"), Member().SentOf("Seek"), Sent("Pause"));
-            var widest = 0.0;
-            for (var timer = Stopwatch.StartNew(); timer.Elapsed.TotalSeconds < 12; await Task.Delay(500)) widest = Math.Max(widest, Math.Abs(Gap()));
-            Require(widest < 0.6, $"12 s together: never more than {widest:0.00} s apart");
+            // Each reading against its neighbours (the middle of three, 1.5 s): one reading alone off by half a second, the
+            // readings before and after it close, is the runner holding up one player or this read, not two players apart
+            // (0,63 s in one reading while the timeline, read every 0.5 s, never passed 0,19 s, 2026-12-06).
+            var readings = new List<double>();
+            for (var timer = Stopwatch.StartNew(); timer.Elapsed.TotalSeconds < 12; await Task.Delay(500)) readings.Add(Math.Abs(Gap()));
+            var widest = readings.Count < 3 ? readings.DefaultIfEmpty().Max() : Enumerable.Range(1, readings.Count - 2).Max(i => new[] { readings[i - 1], readings[i], readings[i + 1] }.Order().ElementAt(1));
+            Require(widest < 0.6, $"12 s together: never more than {widest:0.00} s apart (one reading at most {readings.DefaultIfEmpty().Max():0.00} s)");
             Require(Sent("Seek") == hostSeeks && Member().SentOf("Seek") == memberSeeks && Sent("Pause") == hostPauses, "12 s together: nobody sends the group a seek or a pause");
             // Who else is there, top right (« Les prénoms »): with the controls only while all is well.
             Require(GroupChipsPanel.Children.Count == 0, "all is well and the controls hidden: no chip in the player");
@@ -427,10 +431,25 @@ public partial class MainWindow
                 // Its own bar, released there.
                 case "seek": SeekTo(Number()); break;
                 // The player moved without the group knowing (a stall made up, a player a little fast or slow).
+                // Done once mpv is there: its seek takes a moment, and a state written meanwhile still gave the old place, so
+                // the host saw the member back with the group at once and asked the next thing of a member 5 s behind
+                // (« the member's stream opened again », 8 failures from 2026-12-05 to 12-10).
                 case "nudge":
+                {
                     if (_mpv is null || !_loaded) throw new InvalidOperationException("nothing playing");
-                    _mpv.Set("time-pos", (_mpv.Number("time-pos") + Number()).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    var target = _mpv.Number("time-pos") + Number();
+                    _mpv.Set("time-pos", target.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    // There (it plays on from the target), or its seek seen to end (the group may already have moved it on).
+                    var sought = false;
+                    for (var timer = Stopwatch.StartNew(); ; await Task.Delay(50))
+                    {
+                        if (_mpv is not { } mpv) throw new InvalidOperationException("nothing playing");
+                        var seeking = mpv.Flag("seeking"); sought |= seeking;
+                        if (!seeking && (sought || Math.Abs(mpv.Number("time-pos") - target - timer.Elapsed.TotalSeconds) < Math.Min(0.5, Math.Abs(Number()) / 2))) break;
+                        if (timer.Elapsed.TotalSeconds > 10) throw new TimeoutException(FormattableString.Invariant($"mpv not at {target:0.00} s after 10 s"));
+                    }
                     break;
+                }
                 // Its next audio track, chosen in its menu.
                 case "audio":
                     if (_mpv is null || !_loaded) throw new InvalidOperationException("nothing playing");

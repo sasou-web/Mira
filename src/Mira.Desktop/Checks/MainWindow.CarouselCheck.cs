@@ -39,7 +39,11 @@ public partial class MainWindow
             var work = SystemParameters.WorkArea; var dpi = VisualTreeHelper.GetDpi(this);
             if (spot.X < 0 || spot.Y < 0 || spot.X >= work.Right * dpi.DpiScaleX || spot.Y >= work.Bottom * dpi.DpiScaleY) { checks.Add($"INFO the bars are off the screen ({spot}): no real press"); return; }
             var point = ((int)Math.Round(spot.X), (int)Math.Round(spot.Y));
-            SetCursorPos(point.Item1, point.Item2); await Task.Delay(300);
+            // The pointer moved by Windows reaches WPF as a message: on a busy runner, later than 300 ms (8 failures with the
+            // bar not yet under it, 2026-11-14 to 12-09). Waited for, then the wash given the time it would take to show.
+            SetCursorPos(point.Item1, point.Item2);
+            for (var timer = Stopwatch.StartNew(); !bars[target].IsMouseOver && timer.Elapsed.TotalSeconds < 5; await Task.Delay(100)) System.Windows.Input.Mouse.Synchronize();
+            await Task.Delay(300);
             var wash = bars[target].Template?.FindName("Hover", bars[target]) is UIElement layer ? layer.Opacity : 0;
             require(bars[target].IsMouseOver && wash == 0, $"a bar under the pointer shows no wash (under it {bars[target].IsMouseOver}, wash {wash:0.00})");
             var wanted = _heroCandidates[target].Id;

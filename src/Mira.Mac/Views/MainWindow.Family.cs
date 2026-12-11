@@ -237,7 +237,8 @@ public sealed partial class MainWindow
     /// <summary>
     /// One save of the home at a time, each writing the home as it is when its turn comes: two saves side by side on the
     /// thread pool could finish out of order and leave an older home on disk (« Ask every time Mira opens » turned on while
-    /// the hall's profiles were saved came back off, seen in the Mac's self-check on 2026-12-10).
+    /// the hall's profiles were saved came back off, seen in the Mac's self-check on 2026-12-10). Leaving the home erases
+    /// it in turn too (LeaveHomeAsync).
     /// </summary>
     private readonly SemaphoreSlim _homeSaving = new(1, 1);
     private async Task SaveHomeAsync()
@@ -467,7 +468,12 @@ public sealed partial class MainWindow
                 using (var client = HomeClient(home.Server)) told = await client.HomeLeaveAsync(home.Token);
             if (home.ThroughTailnet) await FamilyNode.LeaveAsync();
             Home = null; _familyFaces.Clear();
-            try { await Task.Run(Profile.ClearHome); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            // In turn with the saves (SaveHomeAsync): one still writing the home would put it back on disk after it was
+            // erased, and Mira would open on the home it left (seen in the Mac's self-check, 5 times from 2026-11-20).
+            await _homeSaving.WaitAsync();
+            try { await Task.Run(Profile.ClearHome); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            finally { _homeSaving.Release(); }
             if (_family is { } view) _overlay.Children.Remove(view);
             // The profile's session was the home's: it ended with the device on the server.
             var homeSession = Session is { } session ? session.Connection.DeviceId.StartsWith(FamilyDevicePrefix, StringComparison.Ordinal)

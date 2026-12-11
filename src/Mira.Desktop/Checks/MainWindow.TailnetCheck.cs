@@ -129,7 +129,7 @@ public partial class MainWindow
                 step = "the Jellyfin PC turned off";
                 (await bench.PostAsync("mira/jellyfin?online=0", null)).EnsureSuccessStatusCode();
                 await Until("the node sees the Jellyfin PC off", () => tailnet.Node?.Status?.Peer(ip) is { Online: false }, 90);
-                HideNotice();
+                // Not hidden first: a request that failed as the PC went off may already have said so, in these words.
                 await RefreshAsync();
                 await Until("the notice of a PC off", () => Notice.Visibility == Visibility.Visible && NoticeText.Text.Contains("éteint, en veille ou sans Internet", StringComparison.Ordinal), 30);
                 Require(NoticeText.Text.StartsWith(name, StringComparison.OrdinalIgnoreCase) && _offlineSince is not null, "the Jellyfin PC off: said as off or asleep, by its name on Tailscale: " + NoticeText.Text);
