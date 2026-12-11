@@ -1,7 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Mira.Core;
 using Mira.Core.Discover;
@@ -23,6 +25,8 @@ public partial class MainWindow
     /// <summary>The film open (null: the page itself), and where the page was scrolled.</summary>
     private DiscoverTitle? _discoverTitle;
     private double _discoverOffset;
+    /// <summary>Which of the page's buttons opened the title shown (<see cref="DiscoverButtons"/>), -1 for none.</summary>
+    private int _discoverOpener = -1;
     /// <summary>What the picture at the top shows now, with what its page adds once TMDB answered.</summary>
     private DiscoverTitle? _discoverShown;
     private DiscoverDetail? _discoverDetail;
@@ -208,7 +212,8 @@ public partial class MainWindow
     /// <summary>A film opened from a row: at the top in place of the page's picture, its row below it.</summary>
     private async Task OpenDiscoveredAsync(DiscoverTitle title, string row, string why, IReadOnlyList<DiscoverTitle> titles)
     {
-        if (_discoverTitle is null) _discoverOffset = DiscoverScroll.VerticalOffset;
+        // Opened from the page: where it was, and which of its buttons (a tile, a mood) Escape brings the focus back to.
+        if (_discoverTitle is null) { _discoverOffset = DiscoverScroll.VerticalOffset; _discoverOpener = Keyboard.FocusedElement is ButtonBase focused ? DiscoverButtons().IndexOf(focused) : -1; }
         _discoverTitle = title;
         DiscoverBack.Visibility = Visibility.Visible; DiscoverState.Visibility = Visibility.Collapsed; DiscoverHead.Visibility = Visibility.Collapsed;
         ShowDiscoverHero(title, row, more: false);
@@ -230,6 +235,31 @@ public partial class MainWindow
         if (_discover is null) { if (_client is { } client) await LoadDiscoverAsync(client); return; }
         RenderDiscover();
         Motion.Reveal(DiscoverHeroText, Motion.Normal, 10);
+        // The page is made again: the focus goes back to the same tile, never to the scrolling area with no name (Dell,
+        // 2026-12-11: Escape from a mood left it there).
+        var opener = _discoverOpener; _discoverOpener = -1;
+        await Dispatcher.InvokeAsync(() =>
+        {
+            var buttons = DiscoverButtons();
+            if (opener >= 0 && opener < buttons.Count) buttons[opener].Focus();
+            else if (DiscoverOverlay.IsKeyboardFocusWithin && Keyboard.FocusedElement is not ButtonBase) (buttons.FirstOrDefault() ?? (UIElement)DiscoverNav).Focus();
+        }, DispatcherPriority.Loaded);
+    }
+    /// <summary>The page's buttons (tiles, moods, tabs of rows) in the order Tab reaches them.</summary>
+    private List<ButtonBase> DiscoverButtons()
+    {
+        var found = new List<ButtonBase>();
+        void Walk(DependencyObject parent)
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is ButtonBase { IsVisible: true, Focusable: true } button) found.Add(button);
+                else Walk(child);
+            }
+        }
+        Walk(DiscoverRows);
+        return found;
     }
     /// <summary>Escape: from a film to the page, from the page to the library.</summary>
     private async Task BackFromDiscoverAsync()
