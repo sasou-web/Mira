@@ -195,12 +195,6 @@ enum Discovery {
         return words(name.0, name.1)
     }
 
-    /// Whether every letter of `text` is a Latin one (accents included), so English or French readers can read it.
-    static func latin(_ text: String) -> Bool {
-        let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
-        return !letters.isEmpty && letters.allSatisfy { $0.value <= 0x024F || (0x1E00...0x1EFF).contains($0.value) }
-    }
-
     /// A person's name in Latin letters (Core's `Discovery.PersonName`): Jellyfin's when it has them, else TMDB's (its name
     /// or one of « also_known_as »), else Jellyfin's after all (« Director in focus » read « 梅津泰臣 » on the Dell, 2026-12-11).
     static func personName(_ name: String, _ answer: Any?) -> String {
