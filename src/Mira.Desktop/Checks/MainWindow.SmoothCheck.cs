@@ -238,12 +238,12 @@ public partial class MainWindow
             ServerHandler = big;
             await ActivateConnectionAsync(new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, _profile.DeviceId));
             await Until("Accueil loaded on the large library", () => !_catalog.Loading && PosterCards.Children.Count > 0, 40);
-            var opened = 0L;
+            var opened = (Private: 0L, Managed: 0L, Images: 0L);
             await Measure("Grande bibliothèque : ouverture de Films", async () =>
             {
                 await GoToPageAsync("Movie"); await Task.Delay(1200);
-                opened = MemoryAtRest();
-                note = string.Create(CultureInfo.InvariantCulture, $" ; {PosterCards.Children.Count} cartes pour {_catalog.Items.Count} titres chargés sur {_catalog.TotalCount}, mémoire privée {opened / 1e6:0} Mo dont {GC.GetGCMemoryInfo().HeapSizeBytes / 1e6:0} gérés");
+                opened = (MemoryAtRest(), GC.GetGCMemoryInfo().HeapSizeBytes, _images?.MemoryBytes ?? 0);
+                note = string.Create(CultureInfo.InvariantCulture, $" ; {PosterCards.Children.Count} cartes pour {_catalog.Items.Count} titres chargés sur {_catalog.TotalCount}, mémoire {MemoryText(opened)}");
             });
             var madeBefore = GridCardsMade; GridCardsMost = 0;
             await Measure("Grande bibliothèque : jusqu’au bout de Films", async () =>
@@ -262,11 +262,11 @@ public partial class MainWindow
             await Measure("Grande bibliothèque : retour en haut", async () =>
             {
                 SmoothScroll.ToTop(LibraryScroll); await SettleAsync(LibraryScroll); await Task.Delay(300);
-                var memory = MemoryAtRest();
-                note = string.Create(CultureInfo.InvariantCulture, $" ; {PosterCards.Children.Count} cartes, mémoire privée {memory / 1e6:0} Mo dont {GC.GetGCMemoryInfo().HeapSizeBytes / 1e6:0} gérés, images gardées {(_images?.MemoryBytes ?? 0) / 1e6:0} Mo (à l’ouverture de Films : {opened / 1e6:0})");
+                var memory = (Private: MemoryAtRest(), Managed: GC.GetGCMemoryInfo().HeapSizeBytes, Images: _images?.MemoryBytes ?? 0);
+                note = $" ; {PosterCards.Children.Count} cartes, mémoire {MemoryText(memory)} (à l’ouverture de Films : {MemoryText(opened)})";
                 CheckGridCards("Films back at its top");
                 // 5,000 titles take some memory of their own (their names, summaries, casts): not the cards that showed them.
-                if (memory - opened > BigMemoryMB * 1_000_000L) throw new InvalidOperationException($"Back at Films' top, {memory / 1e6:0} MB of private memory ({GC.GetGCMemoryInfo().HeapSizeBytes / 1e6:0} managed), {opened / 1e6:0} as it opened.");
+                if (BigMemoryGrowth(opened, memory) is { } growth) throw new InvalidOperationException($"Back at Films' top, {growth / 1e6:0} MB more private memory than as it opened, its images kept aside (a cache {Services.ImageCache.MemoryBudget >> 20} MB at most): {MemoryText(memory)}, then {MemoryText(opened)}.");
             }, LibraryScroll);
         }
         catch (Exception ex)
@@ -344,6 +344,13 @@ public partial class MainWindow
     }
     /// <summary>The large library's films and series (<see cref="StandInJellyfin"/>), and how much more memory its whole Films may leave behind.</summary>
     private const int BigMovies = 5000, BigSeries = 500, BigMemoryMB = 300;
+    /// <summary>
+    /// The private memory gained from Films' opening to its top again, the decoded images kept for reuse aside (their cache
+    /// has a budget of its own, full after a long scroll): null within <see cref="BigMemoryMB"/>.
+    /// </summary>
+    private static long? BigMemoryGrowth((long Private, long Managed, long Images) opened, (long Private, long Managed, long Images) back) =>
+        back.Private - back.Images - (opened.Private - opened.Images) is var growth && growth > BigMemoryMB * 1_000_000L ? growth : null;
+    private static string MemoryText((long Private, long Managed, long Images) memory) => string.Create(CultureInfo.InvariantCulture, $"privée {memory.Private / 1e6:0} Mo, dont {memory.Managed / 1e6:0} gérés et {memory.Images / 1e6:0} d’images gardées");
     /// <summary>Mira's private memory once the garbage collector has run through it (twice: what a finalizer let go too).</summary>
     private static long MemoryAtRest()
     {

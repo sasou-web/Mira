@@ -112,13 +112,13 @@ public static class SmoothCheck
             await window.ActivateAsync(new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, window.Profile.DeviceId), big);
             await Until("Accueil loaded on the large library", () => window.Current is HomePage && Cards() > 10, 40);
             await Task.Delay(1500);
-            var opened = 0L;
+            var opened = (Private: 0L, Managed: 0L, Images: 0L);
             await Measure("Grande bibliothèque : ouverture de Films", async () =>
             {
                 await Click(() => window.Go("Movie")); await Task.Delay(1500);
                 await Until("films on the large Films", () => window.Current is BrowsePage { Items.Count: > 0 } && Cards() > 10, 20);
-                opened = MemoryAtRest();
-                note = string.Create(CultureInfo.InvariantCulture, $" ; {Cards()} cartes pour {((BrowsePage)window.Current!).Items.Count} titres, mémoire privée {opened / 1e6:0} Mo dont {GC.GetGCMemoryInfo().HeapSizeBytes / 1e6:0} gérés");
+                opened = (MemoryAtRest(), GC.GetGCMemoryInfo().HeapSizeBytes, window.Session?.Images.MemoryBytes ?? 0);
+                note = string.Create(CultureInfo.InvariantCulture, $" ; {Cards()} cartes pour {((BrowsePage)window.Current!).Items.Count} titres, mémoire {MemoryText(opened)}");
             });
             var browse = (BrowsePage)window.Current!;
             var most = 0;
@@ -142,10 +142,11 @@ public static class SmoothCheck
             await Measure("Grande bibliothèque : retour en haut", async () =>
             {
                 Scroll().Offset = default; await Task.Delay(800);
-                var memory = MemoryAtRest();
-                note = string.Create(CultureInfo.InvariantCulture, $" ; {Cards()} cartes, mémoire privée {memory / 1e6:0} Mo dont {GC.GetGCMemoryInfo().HeapSizeBytes / 1e6:0} gérés (à l’ouverture de Films : {opened / 1e6:0})");
+                var memory = (Private: MemoryAtRest(), Managed: GC.GetGCMemoryInfo().HeapSizeBytes, Images: window.Session?.Images.MemoryBytes ?? 0);
+                note = $" ; {Cards()} cartes, mémoire {MemoryText(memory)} (à l’ouverture de Films : {MemoryText(opened)})";
                 browse.CheckGrid("Films back at its top");
-                if (memory - opened > BigMemoryMB * 1_000_000L) throw new InvalidOperationException($"Back at Films' top, {memory / 1e6:0} MB of private memory ({GC.GetGCMemoryInfo().HeapSizeBytes / 1e6:0} managed), {opened / 1e6:0} as it opened.");
+                var growth = memory.Private - memory.Images - (opened.Private - opened.Images);
+                if (growth > BigMemoryMB * 1_000_000L) throw new InvalidOperationException($"Back at Films' top, {growth / 1e6:0} MB more private memory than as it opened, its images kept aside: {MemoryText(memory)}, then {MemoryText(opened)}.");
             });
         }
         catch (Exception ex)
@@ -175,6 +176,7 @@ public static class SmoothCheck
     }
     /// <summary>The large library's films and series, and how much more memory its whole Films may leave behind (as Windows').</summary>
     private const int BigMovies = 5000, BigSeries = 500, BigMemoryMB = 300;
+    private static string MemoryText((long Private, long Managed, long Images) memory) => string.Create(CultureInfo.InvariantCulture, $"privée {memory.Private / 1e6:0} Mo, dont {memory.Managed / 1e6:0} gérés et {memory.Images / 1e6:0} d’images gardées");
     /// <summary>Mira's private memory once the garbage collector has run through it (twice: what a finalizer let go too).</summary>
     private static long MemoryAtRest()
     {

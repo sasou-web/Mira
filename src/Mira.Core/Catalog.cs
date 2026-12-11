@@ -189,7 +189,9 @@ public sealed class Catalog
             absorbed += page.Count - shown.Count(x => x.Shelf is null);
             page = shown;
         }
-        if (more) _items.AddRange(page.Where(x => _items.All(old => old.Id != x.Id))); else _items = page;
+        // The titles already there looked up once, not each against every one of them: 5,000 films made it a scan of
+        // hundreds of thousands at each page (2026-12-11).
+        if (more) { var known = _items.Select(x => x.Id).ToHashSet(StringComparer.Ordinal); _items.AddRange(page.Where(x => !known.Contains(x.Id))); } else _items = page;
         (Fetched, Absorbed) = (fetched + result.Items.Count, absorbed);
         TotalCount = result.TotalRecordCount - (result.Items.Count - WithoutTrashed(result.Items).Count); Silent = false;
     }
