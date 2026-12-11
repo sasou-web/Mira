@@ -133,7 +133,7 @@ public static class SmoothCheck
                     if (!end) scroll.Offset = new Vector(0, Math.Min(scroll.Extent.Height - scroll.Viewport.Height, scroll.Offset.Y + 2 * scroll.Viewport.Height));
                 }
                 await Task.Delay(500); most = Math.Max(most, Cards());
-                var memory = Process.GetCurrentProcess().PrivateMemorySize64;
+                var memory = ProcessMemory();
                 note = string.Create(CultureInfo.InvariantCulture, $" ; {browse.Items.Count} titres en {timer.Elapsed.TotalSeconds:0.0} s, {most} cartes au plus à la fois, {Cards()} à la fin, mémoire privée {memory / 1e6:0} Mo");
                 if (browse.Items.Count < BigMovies || browse.MoreToCome) throw new InvalidOperationException($"Films' end not reached: {browse.Items.Count} titles.");
                 browse.CheckGrid("Films at its end");
@@ -177,12 +177,18 @@ public static class SmoothCheck
     /// <summary>The large library's films and series, and how much more memory its whole Films may leave behind (as Windows').</summary>
     private const int BigMovies = 5000, BigSeries = 500, BigMemoryMB = 300;
     private static string MemoryText((long Private, long Managed, long Images) memory) => string.Create(CultureInfo.InvariantCulture, $"privée {memory.Private / 1e6:0} Mo, dont {memory.Managed / 1e6:0} gérés et {memory.Images / 1e6:0} d’images gardées");
-    /// <summary>Mira's private memory once the garbage collector has run through it (twice: what a finalizer let go too).</summary>
+    /// <summary>Mira's memory (<see cref="ProcessMemory"/>) once the garbage collector has run through it (twice: what a finalizer let go too).</summary>
     private static long MemoryAtRest()
     {
         for (var i = 0; i < 2; i++) { System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce; GC.Collect(); GC.WaitForPendingFinalizers(); }
+        return ProcessMemory();
+    }
+    /// <summary>Private memory, or on macOS the resident one: .NET gives no private size there (0 in the CI of 2026-12-11).</summary>
+    private static long ProcessMemory()
+    {
         using var process = Process.GetCurrentProcess();
-        return process.PrivateMemorySize64;
+        var bytes = OperatingSystem.IsMacOS() ? process.WorkingSet64 : process.PrivateMemorySize64;
+        return bytes > 0 ? bytes : throw new InvalidOperationException("The process's memory reads as 0: the memory rule would check nothing.");
     }
     private static string RuntimeInformationText() => System.Runtime.InteropServices.RuntimeInformation.OSDescription;
 
