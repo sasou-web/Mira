@@ -858,7 +858,7 @@ public partial class MainWindow
         if (Math.Abs(e.VerticalChange) + Math.Abs(e.HorizontalChange) > 0) NoteScroll();
         UpdateResumeArrows();
         // The page itself (not the resume row inside it) moved or changed size: other posters may now be near the screen.
-        if (e.OriginalSource == LibraryScroll) { RealizeGrid(); ScheduleVisibleArtwork(); ScheduleMoreCheck(); if (e.VerticalChange != 0 || e.ViewportHeightChange != 0) UpdateHeroClock(); }
+        if (e.OriginalSource == LibraryScroll) { LibraryTopShade.Opacity = Math.Clamp(LibraryScroll.VerticalOffset / 160, 0, 1); RealizeGrid(); ScheduleVisibleArtwork(); ScheduleMoreCheck(); if (e.VerticalChange != 0 || e.ViewportHeightChange != 0) UpdateHeroClock(); }
     }
     /// <summary>The page to open for an item: an episode opens its series.</summary>
     private async Task<MediaItem> PageItemAsync(MediaItem item)
