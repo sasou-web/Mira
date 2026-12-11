@@ -52,14 +52,17 @@ public partial class MainWindow
         static void Pick(ComboBox box, string tag) => box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == tag) ?? box.Items.OfType<ComboBoxItem>().FirstOrDefault();
     }
     /// <summary>
-    /// Back where the list was scrolled to, once its cards are laid out: those down to two screens under that place, the
-    /// grid held at its whole height while the others come (<see cref="FillRecalledGrid"/>).
+    /// Back where the list was scrolled to, once laid out: the grid is as tall as all of its titles at once, with the cards
+    /// of the rows near that place only (<see cref="ShowGridItems"/>), those of the screen it lands on made with it.
     /// </summary>
     private void ScrollBack(double offset)
     {
         LibraryScroll.UpdateLayout();
-        FillRecalledGrid(offset);
-        LastRecall = (PosterCards.Children.Count, _catalog.Items.Count, _growth is { Padded: true }, LibraryScroll.ScrollableHeight);
+        // Its rows near the place left, now that the grid's place on the page is known (drawn before, it was guessed).
+        RealizeGrid(offset, force: true); LibraryScroll.UpdateLayout();
+        LastRecall = (PosterCards.Children.Count, _catalog.Items.Count, LibraryScroll.ScrollableHeight);
         SmoothScroll.Jump(LibraryScroll, Math.Min(offset, LibraryScroll.ScrollableHeight));
     }
+    /// <summary>The last page found again: the grid's cards then, its titles, the list's length (--smooth-check reads it).</summary>
+    internal (int Cards, int Total, double Extent) LastRecall { get; private set; }
 }

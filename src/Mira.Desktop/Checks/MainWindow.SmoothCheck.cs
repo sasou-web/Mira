@@ -155,9 +155,9 @@ public partial class MainWindow
                 if (missing > 0) throw new InvalidOperationException($"{missing} of the {shown} posters on screen came back without their image.");
             }, LibraryScroll);
 
-            // The whole of Films left a screen and a half down, Séries, then Films found again: its rows down to two screens
-            // under that place at once, the others a row at each frame once it has arrived, the grid at its whole height
-            // meanwhile (GridRecall, FillRecalledGrid); then the list where it was left, every card in its place, as tall as before.
+            // The whole of Films left a screen and a half down, Séries, then Films found again: the grid as tall as all of its
+            // titles at once, the cards of the rows near that place only (GridWindow, ShowGridItems); then the list where it
+            // was left, each card at its title's place, as tall as before.
             SmoothScroll.Jump(LibraryScroll, Math.Min(LibraryScroll.ScrollableHeight, LibraryScroll.ActualHeight * 1.5)); await SettleAsync(LibraryScroll);
             var (left, extent) = (LibraryScroll.VerticalOffset, LibraryScroll.ScrollableHeight);
             await GoToPageAsync("Series"); await Task.Delay(800);
@@ -165,20 +165,17 @@ public partial class MainWindow
             {
                 await GoToPageAsync("Movie");
                 var recall = LastRecall;
-                await Until("the rest of Films' cards", () => _growth is null, 10);
                 await Task.Delay(600);
                 var (at, height) = (LibraryScroll.VerticalOffset, LibraryScroll.ScrollableHeight);
-                note = string.Create(CultureInfo.InvariantCulture, $" ; {recall.AtOnce} cartes d’un coup sur {recall.Total}, grille {(recall.Padded ? "tenue à sa hauteur" : "sans hauteur")} ; revenue à {at:0} px (laissée à {left:0}), hauteur {height:0} (avant {extent:0})");
+                note = string.Create(CultureInfo.InvariantCulture, $" ; {recall.Cards} cartes sur {recall.Total} titres ; revenue à {at:0} px (laissée à {left:0}), hauteur {height:0} (avant {extent:0})");
                 if (Math.Abs(at - left) > 1) throw new InvalidOperationException($"Films found again at {at:0} px, left at {left:0}.");
-                if (!PosterCards.Children.OfType<MediaCard>().Select(x => x.Item.Id).SequenceEqual(_catalog.Items.Select(x => x.Id)))
-                    throw new InvalidOperationException($"Films found again with {PosterCards.Children.Count} cards for {_catalog.Items.Count} titles, or out of order.");
-                if (PosterCards.ReadLocalValue(MinHeightProperty) != DependencyProperty.UnsetValue) throw new InvalidOperationException("The grid kept the height it was given while it grew.");
-                // As long as it was left while its rows came, and once they all came (unless Jellyfin's answer changed its count meanwhile).
-                if (Math.Abs(recall.Extent - extent) > 1) throw new InvalidOperationException($"Films found again {recall.Extent:0} px long while its rows came, {extent:0} as it was left.");
-                if (_catalog.Items.Count == recall.Total && Math.Abs(height - recall.Extent) > 1) throw new InvalidOperationException($"Films {height:0} px long once its rows came, {recall.Extent:0} while they came.");
-                // A page five screens long or more: not all at once, and held at its height.
-                if (extent > 4 * LibraryScroll.ActualHeight && (recall.AtOnce >= recall.Total || !recall.Padded))
-                    throw new InvalidOperationException($"Films found again with {recall.AtOnce} of its {recall.Total} cards at once, {(recall.Padded ? "held" : "not held")} at its height.");
+                CheckGridCards("Films found again");
+                // As long as it was left at once, and still so after (unless Jellyfin's answer changed its count meanwhile).
+                if (Math.Abs(recall.Extent - extent) > 1) throw new InvalidOperationException($"Films found again {recall.Extent:0} px long, {extent:0} as it was left.");
+                if (_catalog.Items.Count == recall.Total && Math.Abs(height - recall.Extent) > 1) throw new InvalidOperationException($"Films {height:0} px long a moment later, {recall.Extent:0} as it came back.");
+                // A page five screens long or more: not every card.
+                if (extent > 4 * LibraryScroll.ActualHeight && recall.Cards >= recall.Total)
+                    throw new InvalidOperationException($"Films found again with {recall.Cards} cards for its {recall.Total} titles.");
             });
 
             // A refresh behind the page while it scrolls (the wheel's steps told as they come, NoteScroll): Jellyfin's answer
@@ -230,6 +227,47 @@ public partial class MainWindow
                 note = other is null ? " ; une seule saison" : $" ; {EpisodeTilesMade - made} tuiles faites pour {_episodeGrid?.Children.Count ?? 0}, {EpisodeStillsAsked - stills} vignettes demandées";
             });
             await CloseDetailsAsync();
+
+            // A library of 5,000 films and 500 series (the Dell's « W4 », 2026-12-11: every card of Films a control, 1.6 GB at
+            // its end and 1.5 GB back at its top, inputs held up to a second). The same account on a larger stand-in Jellyfin,
+            // Films opened, scrolled to its last title as fast as a finger flings it (two screens every 50 ms, its pages asked
+            // for as they come), then back to its top: the grid holds the cards near the screen only (GridWindow), the memory
+            // goes back down once they are gone.
+            step = "a library of 5,000 films";
+            var big = new StandInJellyfin(BigMovies, BigSeries);
+            ServerHandler = big;
+            await ActivateConnectionAsync(new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, _profile.DeviceId));
+            await Until("Accueil loaded on the large library", () => !_catalog.Loading && PosterCards.Children.Count > 0, 40);
+            var opened = 0L;
+            await Measure("Grande bibliothèque : ouverture de Films", async () =>
+            {
+                await GoToPageAsync("Movie"); await Task.Delay(1200);
+                opened = MemoryAtRest();
+                note = string.Create(CultureInfo.InvariantCulture, $" ; {PosterCards.Children.Count} cartes pour {_catalog.Items.Count} titres chargés sur {_catalog.TotalCount}, mémoire privée {opened / 1e6:0} Mo");
+            });
+            var madeBefore = GridCardsMade; GridCardsMost = 0;
+            await Measure("Grande bibliothèque : jusqu’au bout de Films", async () =>
+            {
+                var clock = Stopwatch.StartNew();
+                await FlingToGridEndAsync(LibraryScroll, TimeSpan.FromSeconds(120));
+                var memory = Process.GetCurrentProcess().PrivateMemorySize64;
+                note = string.Create(CultureInfo.InvariantCulture, $" ; {_catalog.Items.Count} titres sur {_catalog.TotalCount} en {clock.Elapsed.TotalSeconds:0.0} s, {GridCardsMade - madeBefore} cartes faites, {GridCardsMost} au plus à la fois, {PosterCards.Children.Count} à la fin, mémoire privée {memory / 1e6:0} Mo");
+                if (_catalog.Items.Count < Math.Min(BigMovies, _catalog.TotalCount) || LibraryScroll.VerticalOffset < LibraryScroll.ScrollableHeight - 1)
+                    throw new InvalidOperationException($"Films' end not reached: {_catalog.Items.Count} of {_catalog.TotalCount} titles, at {LibraryScroll.VerticalOffset:0} of {LibraryScroll.ScrollableHeight:0} px.");
+                CheckGridCards("Films at its end");
+                // Three screens of rows and a row more, the one with the focus aside: never the library.
+                var bound = ((int)Math.Ceiling(3 * LibraryScroll.ActualHeight / PosterCards.Pitch) + 2) * PosterCards.Columns + 1;
+                if (GridCardsMost > bound) throw new InvalidOperationException($"The grid held {GridCardsMost} cards at once, its rows near the screen {bound} at most.");
+            }, LibraryScroll);
+            await Measure("Grande bibliothèque : retour en haut", async () =>
+            {
+                SmoothScroll.ToTop(LibraryScroll); await SettleAsync(LibraryScroll); await Task.Delay(300);
+                var memory = MemoryAtRest();
+                note = string.Create(CultureInfo.InvariantCulture, $" ; {PosterCards.Children.Count} cartes, mémoire privée {memory / 1e6:0} Mo (à l’ouverture de Films : {opened / 1e6:0})");
+                CheckGridCards("Films back at its top");
+                // 5,000 titles take some memory of their own (their names, summaries, casts): not the cards that showed them.
+                if (memory - opened > BigMemoryMB * 1_000_000L) throw new InvalidOperationException($"Back at Films' top, {memory / 1e6:0} MB of private memory, {opened / 1e6:0} as it opened.");
+            }, LibraryScroll);
         }
         catch (Exception ex)
         {
@@ -296,13 +334,56 @@ public partial class MainWindow
     private async Task LongWheelAsync(ScrollViewer viewer, bool down)
     {
         var target = viewer.Content as UIElement ?? viewer;
-        bool End() => down ? viewer.VerticalOffset >= viewer.ScrollableHeight - 1 && _growth is null && !_loadingMore && !GridHasMore : viewer.VerticalOffset <= .5;
+        bool End() => down ? viewer.VerticalOffset >= viewer.ScrollableHeight - 1 && !_loadingMore && !GridHasMore : viewer.VerticalOffset <= .5;
         for (var i = 0; i < 600 && !End(); i++)
         {
             target.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, down ? -120 : 120) { RoutedEvent = Mouse.PreviewMouseWheelEvent });
             await Task.Delay(40);
         }
         await SettleAsync(viewer);
+    }
+    /// <summary>The large library's films and series (<see cref="StandInJellyfin"/>), and how much more memory its whole Films may leave behind.</summary>
+    private const int BigMovies = 5000, BigSeries = 500, BigMemoryMB = 300;
+    /// <summary>Mira's private memory once the garbage collector has run through it (twice: what a finalizer let go too).</summary>
+    private static long MemoryAtRest()
+    {
+        for (var i = 0; i < 2; i++) { System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce; GC.Collect(); GC.WaitForPendingFinalizers(); }
+        using var process = Process.GetCurrentProcess();
+        return process.PrivateMemorySize64;
+    }
+    /// <summary>
+    /// The list flung down two screens every 50 ms to the grid's last title, its next pages asked for as they come near
+    /// (LoadMoreIfNear); then until it stands still. <paramref name="limit"/> at most.
+    /// </summary>
+    private async Task FlingToGridEndAsync(ScrollViewer viewer, TimeSpan limit)
+    {
+        for (var timer = Stopwatch.StartNew(); timer.Elapsed < limit; await Task.Delay(50))
+        {
+            var atEnd = viewer.VerticalOffset >= viewer.ScrollableHeight - 1;
+            if (atEnd && !_loadingMore && !GridHasMore) break;
+            if (!atEnd) SmoothScroll.By(viewer, 2 * viewer.ActualHeight);
+        }
+        await SettleAsync(viewer);
+    }
+    /// <summary>
+    /// The grid's cards each at its title's place, in the titles' order, a card for every title of the rows near the
+    /// screen (<see cref="GridRange"/>) and none for the others (the one holding the focus aside).
+    /// </summary>
+    private void CheckGridCards(string where)
+    {
+        LibraryScroll.UpdateLayout();
+        var cards = PosterCards.Children.OfType<MediaCard>().ToList();
+        var indices = cards.Select(PosterGrid.GetIndex).ToList();
+        for (var k = 0; k < cards.Count; k++)
+        {
+            var index = indices[k];
+            if (index < 0 || index >= _catalog.Items.Count || cards[k].Item.Id != _catalog.Items[index].Id) throw new InvalidOperationException($"{where}: the card of “{cards[k].Item.DisplayTitle}” stands for title {index} of {_catalog.Items.Count}.");
+            if (k > 0 && index <= indices[k - 1]) throw new InvalidOperationException($"{where}: cards out of the titles' order ({indices[k - 1]}, then {index}).");
+        }
+        var (first, end) = GridRange(_catalog.Items.Count, null);
+        var wanted = Enumerable.Range(first, end - first).ToList();
+        var shown = indices.Where((x, k) => !(cards[k].IsKeyboardFocusWithin && (x < first || x >= end))).ToList();
+        if (!shown.SequenceEqual(wanted)) throw new InvalidOperationException($"{where}: cards for titles {(shown.Count > 0 ? $"{shown[0]} to {shown[^1]}" : "none")} ({shown.Count}), the rows near the screen hold {first} to {end - 1}.");
     }
     /// <summary>
     /// The grid's posters holding a decoded image, those within two windows of the screen (<see cref="CardReach.Releases"/>

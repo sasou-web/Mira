@@ -1395,27 +1395,36 @@ internal static class LibraryTests
                         if (CardReach.Wanted(top, 380, viewport, viewport)) Assert(!CardReach.Releases(At(listTop + top), W, H), $"Asked for at {top} (list at {listTop}, {viewport} tall), then let go");
             return Task.CompletedTask;
         });
-        await Test("Longue page retrouvée : les rangées jusqu’à deux écrans sous l’endroit laissé d’un coup, la grille à sa hauteur entière (GridRecall)", () =>
+        await Test("Grande bibliothèque : seules les rangées autour de l’écran ont leurs cartes, la grille à sa hauteur entière (GridWindow)", () =>
         {
-            // 240 posters, 10 a row, 392 apart, under 300 of page, in a list 1170 tall (4K at 175 %).
-            const int N = 240, C = 10; const double P = 392, T = 300, V = 1170;
-            Assert(GridRecall.Cards(N, C, T, P, 0, V) == 60 && GridRecall.Cards(N, C, T, P, 1755, V) == 100, "At the top, then a screen and a half down");
-            // Every row that starts above the place plus two screens, and not one more.
-            foreach (var offset in new[] { 0d, 1, 391, 392, 1000, 2200.5, 4000, 6000 })
+            // 5,000 posters, 10 a row, 392 apart, in a list 1170 tall (4K at 175 %), a screen of margin each way.
+            const int N = 5000, C = 10; const double P = 392, V = 1170;
+            // At the top: the screen and the one below it, whole rows; nothing above.
+            Assert(GridWindow.Range(N, C, P, 0, V, V) == (0, 60), $"At the top: {GridWindow.Range(N, C, P, 0, V, V)}");
+            // The grid 300 below the list's top (a page's title above it): its first rows, fewer of them.
+            Assert(GridWindow.Range(N, C, P, -300, V, V) == (0, 60) && GridWindow.Range(N, C, P, -1200, V, V) == (0, 30), "A grid lower on screen");
+            foreach (var top in new[] { 0d, 1, 391, 392, 1000, 2200.5, 40_000, 190_000, 195_600 })
             {
-                var cards = GridRecall.Cards(N, C, T, P, offset, V); var rows = cards / C;
-                Assert(cards % C == 0 || cards == N, $"Whole rows at {offset}");
-                Assert(T + (rows - 1) * P < offset + 2 * V, $"The last row added starts above the edge at {offset}");
-                Assert(cards == N || T + rows * P >= offset + 2 * V, $"The next row starts at or below the edge at {offset}");
-                // The place it was left can be scrolled to with them alone: the list's bottom there lies within them.
-                Assert(cards == N || T + rows * P >= offset + V, $"The place left is reachable at {offset}");
+                var (first, end) = GridWindow.Range(N, C, P, top, V, V);
+                Assert(first % C == 0 && (end % C == 0 || end == N) && first <= end, $"Whole rows at {top}");
+                // Every row that reaches into the screen or its margins is there, and none that does not.
+                Assert(first / C * P <= Math.Max(0, top - V) && (first == 0 || (first / C + 1) * P > top - V), $"The first row at {top}: {first}");
+                Assert(end == N || end / C * P >= top + V + V && (end / C - 1) * P < top + V + V, $"The last row at {top}: {end}");
+                // Never the whole library, wherever the list is: three screens of rows at most, and a row more.
+                Assert(end - first <= (int)Math.Ceiling(3 * V / P + 1) * C, $"Rows kept at {top}: {end - first}");
             }
-            Assert(GridRecall.Cards(N, C, T, P, 1e9, V) == N && GridRecall.Cards(25, C, T, P, 0, V) == 25, "Past the end, or a short grid: all of them");
-            Assert(GridRecall.Cards(N, C, 9000, P, 0, V) == C && GridRecall.Cards(N, C, T, P, -500, V) == 60, "A grid far below: one row; a place above the top counts as the top");
-            Assert(GridRecall.Cards(N, 0, T, P, 0, V) == N && GridRecall.Cards(N, C, T, 0, 0, V) == N && GridRecall.Cards(N, C, T, P, 0, 0) == N && GridRecall.Cards(N, C, T, P, double.NaN, V) == N && GridRecall.Cards(N, C, double.NaN, P, 0, V) == N, "Its shape unknown: all of them");
-            Assert(GridRecall.Cards(0, C, T, P, 0, V) == 0, "None");
+            // Past its end, or the grid far above the screen: none; a grid far below: none either.
+            Assert(GridWindow.Range(N, C, P, 1e9, V, V) is var past && past.First == past.End, "Past the end");
+            Assert(GridWindow.Range(N, C, P, -10_000, V, V) == (0, 0), "A grid far below the screen");
+            Assert(GridWindow.Range(25, C, P, 0, V, V) == (0, 25), "A short grid: all of it");
+            Assert(GridWindow.Range(N, C, P, 0, V, 0) == (0, 30), "No margin: the screen's rows");
+            // Its shape unknown (not laid out): the first cards, enough for a screen.
+            Assert(GridWindow.Range(N, 0, P, 0, V, V) == (0, GridWindow.Guess) && GridWindow.Range(N, C, 0, 0, V, V) == (0, GridWindow.Guess)
+                && GridWindow.Range(N, C, P, double.NaN, V, V) == (0, GridWindow.Guess) && GridWindow.Range(N, C, P, 0, 0, V) == (0, GridWindow.Guess)
+                && GridWindow.Range(10, 0, P, 0, V, V) == (0, 10), "Its shape unknown");
+            Assert(GridWindow.Range(0, C, P, 0, V, V) == (0, 0), "None");
             // Its whole height: every row, the last one even when short.
-            Assert(GridRecall.Height(N, C, P) == 24 * P && GridRecall.Height(N + 1, C, P) == 25 * P && GridRecall.Height(0, C, P) == 0 && GridRecall.Height(N, 0, P) == 0 && GridRecall.Height(N, C, double.NaN) == 0, "Height");
+            Assert(GridWindow.Height(N, C, P) == 500 * P && GridWindow.Height(N + 1, C, P) == 501 * P && GridWindow.Height(0, C, P) == 0 && GridWindow.Height(N, 0, P) == 0 && GridWindow.Height(N, C, double.NaN) == 0, "Height");
             return Task.CompletedTask;
         });
         await Test("Cache de bibliothèque : une page identique n’est pas réécrite, une page changée l’est", () =>
