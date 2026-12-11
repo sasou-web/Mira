@@ -85,13 +85,12 @@ public static class SmoothCheck
             await Until("films on Films", () => window.Current is BrowsePage { Items.Count: > 0 } && Cards() > 10, 20);
             await Measure("Films : trackpad rapide vers le bas", () => Swipe(8, down: true));
             await Measure("Films : trackpad vers le haut", () => Swipe(3, down: false));
-            // The pages that came while the list moved were added over frames (BrowsePage.Grow): every title once, each with its card.
+            // The pages that came while the list moved: every title once, the cards near the screen each at its title's place (CardGrid.Show).
             if (window.Current is BrowsePage films)
             {
-                await Until("the last page of Films added", () => !films.Growing, 5);
-                lines.Add($"Films : {films.Items.Count} titres, {films.GridCards} cartes, dernière page ajoutée en {films.GrowthFrames} images");
-                if (films.GridCards != films.Items.Count || films.Items.DistinctBy(x => x.Id).Count() != films.Items.Count)
-                    throw new InvalidOperationException($"Films: {films.Items.Count} titles but {films.GridCards} cards in the grid.");
+                lines.Add($"Films : {films.Items.Count} titres, {films.GridCards} cartes");
+                if (films.Items.DistinctBy(x => x.Id).Count() != films.Items.Count) throw new InvalidOperationException($"Films: {films.Items.Count} titles, some twice.");
+                films.CheckGrid("Films");
             }
             await Measure("Séries : ouverture (1re fois)", async () => { await Click(() => window.Go("Series")); await Task.Delay(1200); });
             await Measure("Séries : trackpad vers le bas", () => Swipe(4, down: true));
@@ -103,6 +102,51 @@ public static class SmoothCheck
             await Measure("Fiche : retour", async () => { await Click(() => window.Back()); await Task.Delay(800); });
             await Measure("Réglages : ouverture", async () => { await Click(() => window.Go("settings")); await Task.Delay(900); });
             await Measure("Accueil : retour", async () => { await Click(() => window.Go("home")); await Task.Delay(1000); });
+
+            // A library of 5,000 films and 500 series (Windows' « W4 » on the Dell, 2026-12-11: every card of Films a
+            // control, 1.6 GB at its end): the same account on a larger stand-in Jellyfin, Films opened, flung to its last
+            // title (two screens every 50 ms, its pages asked for as they come), then back to its top. The grid holds the
+            // cards near the screen only (CardGrid, GridWindow), and the memory goes back down once they are gone.
+            step = "a library of 5,000 films";
+            var big = new StandInJellyfin(BigMovies, BigSeries) { KeepPictures = false };
+            await window.ActivateAsync(new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, window.Profile.DeviceId), big);
+            await Until("Accueil loaded on the large library", () => window.Current is HomePage && Cards() > 10, 40);
+            await Task.Delay(1500);
+            var opened = 0L;
+            await Measure("Grande bibliothèque : ouverture de Films", async () =>
+            {
+                await Click(() => window.Go("Movie")); await Task.Delay(1500);
+                await Until("films on the large Films", () => window.Current is BrowsePage { Items.Count: > 0 } && Cards() > 10, 20);
+                opened = MemoryAtRest();
+                note = string.Create(CultureInfo.InvariantCulture, $" ; {Cards()} cartes pour {((BrowsePage)window.Current!).Items.Count} titres, mémoire privée {opened / 1e6:0} Mo dont {GC.GetGCMemoryInfo().HeapSizeBytes / 1e6:0} gérés");
+            });
+            var browse = (BrowsePage)window.Current!;
+            var most = 0;
+            await Measure("Grande bibliothèque : jusqu’au bout de Films", async () =>
+            {
+                var scroll = Scroll(); var timer = Stopwatch.StartNew();
+                for (; timer.Elapsed.TotalSeconds < 150; await Task.Delay(50))
+                {
+                    most = Math.Max(most, Cards());
+                    var end = scroll.Offset.Y >= scroll.Extent.Height - scroll.Viewport.Height - 1;
+                    if (end && !browse.MoreToCome) break;
+                    if (!end) scroll.Offset = new Vector(0, Math.Min(scroll.Extent.Height - scroll.Viewport.Height, scroll.Offset.Y + 2 * scroll.Viewport.Height));
+                }
+                await Task.Delay(500); most = Math.Max(most, Cards());
+                var memory = Process.GetCurrentProcess().PrivateMemorySize64;
+                note = string.Create(CultureInfo.InvariantCulture, $" ; {browse.Items.Count} titres en {timer.Elapsed.TotalSeconds:0.0} s, {most} cartes au plus à la fois, {Cards()} à la fin, mémoire privée {memory / 1e6:0} Mo");
+                if (browse.Items.Count < BigMovies || browse.MoreToCome) throw new InvalidOperationException($"Films' end not reached: {browse.Items.Count} titles.");
+                browse.CheckGrid("Films at its end");
+                if (most > browse.GridBound) throw new InvalidOperationException($"The grid held {most} cards at once, its rows near the screen {browse.GridBound} at most.");
+            });
+            await Measure("Grande bibliothèque : retour en haut", async () =>
+            {
+                Scroll().Offset = default; await Task.Delay(800);
+                var memory = MemoryAtRest();
+                note = string.Create(CultureInfo.InvariantCulture, $" ; {Cards()} cartes, mémoire privée {memory / 1e6:0} Mo dont {GC.GetGCMemoryInfo().HeapSizeBytes / 1e6:0} gérés (à l’ouverture de Films : {opened / 1e6:0})");
+                browse.CheckGrid("Films back at its top");
+                if (memory - opened > BigMemoryMB * 1_000_000L) throw new InvalidOperationException($"Back at Films' top, {memory / 1e6:0} MB of private memory ({GC.GetGCMemoryInfo().HeapSizeBytes / 1e6:0} managed), {opened / 1e6:0} as it opened.");
+            });
         }
         catch (Exception ex)
         {
@@ -128,6 +172,15 @@ public static class SmoothCheck
             Console.WriteLine(text.ToString());
             window.Close();
         }
+    }
+    /// <summary>The large library's films and series, and how much more memory its whole Films may leave behind (as Windows').</summary>
+    private const int BigMovies = 5000, BigSeries = 500, BigMemoryMB = 300;
+    /// <summary>Mira's private memory once the garbage collector has run through it (twice: what a finalizer let go too).</summary>
+    private static long MemoryAtRest()
+    {
+        for (var i = 0; i < 2; i++) { System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce; GC.Collect(); GC.WaitForPendingFinalizers(); }
+        using var process = Process.GetCurrentProcess();
+        return process.PrivateMemorySize64;
     }
     private static string RuntimeInformationText() => System.Runtime.InteropServices.RuntimeInformation.OSDescription;
 

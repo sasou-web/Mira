@@ -18,6 +18,9 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
     /// <summary>A Jellyfin on the same network: a list comes after this long, a picture after the other.</summary>
     public TimeSpan ListDelay { get; init; } = TimeSpan.FromMilliseconds(30);
     public TimeSpan ImageDelay { get; init; } = TimeSpan.FromMilliseconds(12);
+    /// <summary>Each picture drawn kept for the next time it is asked (its own allocations caused the GCs measured); not for a
+    /// library of thousands, whose pictures would count as Mira's memory.</summary>
+    public bool KeepPictures { get; init; } = true;
     /// <summary>What it did not know (« GET path » and how many times): the report lists them.</summary>
     public ConcurrentDictionary<string, int> Unknown { get; } = new();
     public int Requests => _requests;
@@ -142,7 +145,8 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
             Interlocked.Increment(ref _pictures);
             await Task.Delay(ImageDelay, cancellationToken).ConfigureAwait(false);
             var width = int.TryParse(query["maxWidth"] ?? query["fillWidth"], out var asked) ? Math.Clamp(asked, 16, 3840) : 400;
-            var bytes = await _images.GetOrAdd($"{pictured}|{type}|{width}", _ => Task.Run(() => Picture(pictured, type, width))).ConfigureAwait(false);
+            var bytes = KeepPictures ? await _images.GetOrAdd($"{pictured}|{type}|{width}", _ => Task.Run(() => Picture(pictured, type, width))).ConfigureAwait(false)
+                : await Task.Run(() => Picture(pictured, type, width)).ConfigureAwait(false);
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) { Headers = { ContentType = new(type == "Logo" ? "image/png" : "image/jpeg") } } };
         }
         if (request.Method != HttpMethod.Get)

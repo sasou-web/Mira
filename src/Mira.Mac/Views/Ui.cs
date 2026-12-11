@@ -291,7 +291,12 @@ public sealed class EmptyState : StackPanel
     public void Hide() => IsVisible = false;
 }
 
-/// <summary>Columns of equal width that fill the page, as many as fit: the library grid.</summary>
+/// <summary>
+/// Columns of equal width that fill the page, as many as fit: the library grid. Given its titles (<see cref="Show"/>,
+/// Films, Séries, a library, a search), it is as tall as all of them and holds the cards of the rows on screen and a
+/// screen above and below only (<see cref="GridWindow"/>), as Windows' PosterGrid: a library of 5,000 films made every
+/// card a control (2026-12-11, 5.9 GB under Linux at the end of Films). Its other uses add their cards themselves.
+/// </summary>
 public sealed class CardGrid : Panel
 {
     public double MinItemWidth { get; set; } = 168;
@@ -316,10 +321,100 @@ public sealed class CardGrid : Panel
         for (var i = 0; i < rows * ColumnsShown; i++) Children.Add(new SkeletonCard());
     }
     public int SkeletonCards => Children.OfType<SkeletonCard>().Count();
+
+    /// <summary>The title a card of a grid given its titles stands for: its place.</summary>
+    public static readonly AttachedProperty<int> IndexProperty = AvaloniaProperty.RegisterAttached<CardGrid, Control, int>("Index", -1);
+    public static int GetIndex(Control card) => card.GetValue(IndexProperty);
+    private IReadOnlyList<MediaItem>? _items;
+    private string _kind = "";
+    private Func<MediaItem, Control>? _make;
+    /// <summary>Where the grid lies under its list's window, in its own place (Avalonia tells it at each scroll).</summary>
+    private Rect _viewport;
+    private (int First, int End, int Count) _range = (-1, -1, -1);
+    private bool _realizeAsked;
+    /// <summary>From a row's top to the next one's: a card's height and the gap under it, once a card was measured.</summary>
+    public double Pitch { get; private set; }
+    private int _columns;
+    /// <summary>For the checks: the most cards a grid given its titles held at once, since Mira started.</summary>
+    public static int MostCards { get; set; }
+
+    public CardGrid() => EffectiveViewportChanged += (_, e) => { _viewport = e.EffectiveViewport; if (_items is not null) Realize(); };
+
+    /// <summary>
+    /// The grid shows <paramref name="items"/>: its height for all of them at once, the cards of the rows near the screen
+    /// made by <paramref name="make"/> or kept (a card that shows the same, <see cref="Cards.Key"/> with <paramref name="kind"/>,
+    /// wherever its title moved), the others let go.
+    /// </summary>
+    public void Show(IReadOnlyList<MediaItem> items, string kind, Func<MediaItem, Control> make)
+    {
+        (_items, _kind, _make) = (items, kind, make);
+        InvalidateMeasure(); Realize(force: true);
+    }
+
+    /// <summary>The cards of the rows within a screen of the list's window (<see cref="GridWindow.Range"/>); the focused one stays wherever the list goes.</summary>
+    private void Realize(bool force = false)
+    {
+        if (_items is not { } items || _make is not { } make) return;
+        var range = _viewport.Height > 0 && _columns > 0 && Pitch > 0
+            ? GridWindow.Range(items.Count, _columns, Pitch, _viewport.Top, _viewport.Height, _viewport.Height)
+            : GridWindow.Range(items.Count, 0, 0, 0, 0, 0);
+        if (!force && (range.First, range.End, items.Count) == _range) return;
+        _range = (range.First, range.End, items.Count);
+        var existing = new Dictionary<string, Control>();
+        Control? focused = null;
+        foreach (var child in Children)
+        {
+            if (child is SkeletonCard || child.Tag is not string key) continue;
+            existing.TryAdd(key, child);
+            if (child.IsKeyboardFocusWithin) focused = child;
+        }
+        string KeyOf(int index) => _kind + "|" + Cards.Key(items[index]);
+        var kept = -1;
+        if (focused is not null)
+        {
+            var index = GetIndex(focused);
+            kept = index >= 0 && index < items.Count && KeyOf(index) == (string)focused.Tag! ? index : -1;
+        }
+        var wanted = new List<Control>(range.End - range.First + 1);
+        void Want(int index)
+        {
+            if (!existing.Remove(KeyOf(index), out var card)) card = Cards.Keyed(make(items[index]), _kind, items[index]);
+            card.SetValue(IndexProperty, index); wanted.Add(card);
+        }
+        if (kept >= 0 && kept < range.First) Want(kept);
+        for (var i = range.First; i < range.End; i++) Want(i);
+        if (kept >= range.End) Want(kept);
+        foreach (var gone in existing.Values) Children.Remove(gone);
+        // In the titles' order (Tab, VoiceOver), the shapes of a page coming after them.
+        for (var k = 0; k < wanted.Count; k++)
+        {
+            if (k < Children.Count && ReferenceEquals(Children[k], wanted[k])) continue;
+            var was = Children.IndexOf(wanted[k]);
+            if (was >= 0) Children.Move(was, k); else Children.Insert(k, wanted[k]);
+        }
+        MostCards = Math.Max(MostCards, wanted.Count);
+    }
+    /// <summary>Asked again once the layout is done: the grid's columns or rows' height changed.</summary>
+    private void RealizeLater()
+    {
+        if (_realizeAsked || _items is null) return; _realizeAsked = true;
+        Dispatcher.UIThread.Post(() => { _realizeAsked = false; Realize(); }, DispatcherPriority.Loaded);
+    }
+
     protected override Size MeasureOverride(Size available)
     {
         var width = double.IsInfinity(available.Width) ? 1200 : available.Width;
         var columns = Columns(width); var item = (width - Gap * (columns - 1)) / columns;
+        if (_items is { } items)
+        {
+            double tallest = 0;
+            foreach (var child in Children) { child.Measure(new Size(item, double.PositiveInfinity)); if (child is not SkeletonCard) tallest = Math.Max(tallest, child.DesiredSize.Height); }
+            if (tallest <= 0) tallest = Children.OfType<SkeletonCard>().Select(x => x.DesiredSize.Height).DefaultIfEmpty(0).Max();
+            var pitch = tallest > 0 ? tallest + RowGap : Pitch;
+            if (columns != _columns || Math.Abs(pitch - Pitch) > .01) { (_columns, Pitch) = (columns, pitch); RealizeLater(); }
+            var slots = items.Count + SkeletonCards;
+            return new Size(width, Pitch > 0 ? Math.Max(0, GridWindow.Height(slots, columns, Pitch) - RowGap) : tallest);
+        }
         double height = 0, row = 0; var index = 0;
         foreach (var child in Children)
         {
@@ -333,6 +428,18 @@ public sealed class CardGrid : Panel
     protected override Size ArrangeOverride(Size final)
     {
         var columns = Columns(final.Width); var item = (final.Width - Gap * (columns - 1)) / columns;
+        if (_items is { } items)
+        {
+            var shape = items.Count;
+            foreach (var child in Children)
+            {
+                // The shapes of a page coming: after the last title.
+                var index = child is SkeletonCard ? shape++ : GetIndex(child);
+                if (index < 0) continue;
+                child.Arrange(new Rect(index % columns * (item + Gap), index / columns * Pitch, item, child.DesiredSize.Height));
+            }
+            return final;
+        }
         double y = 0;
         for (var start = 0; start < Children.Count; start += columns)
         {

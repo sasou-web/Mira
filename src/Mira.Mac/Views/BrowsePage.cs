@@ -623,7 +623,7 @@ public sealed partial class BrowsePage : Page
         var search = _search.Text?.Trim() ?? "";
         // The search cleared while its answer comes: that answer is dropped, never shown under an empty field (M3).
         ShowRecent(_kind == BrowseKind.Search && search.Length == 0);
-        if (_kind == BrowseKind.Search && search.Length == 0) { _request?.Cancel(); ++_version; _loading = false; _grid.Skeleton(0); _items.Clear(); _grid.Children.Clear(); ShowPeople([]); ShowStudios([]); ShowFound([], []); _count.Text = ""; _empty.Show("search", L("Que veux-tu regarder ?", "What do you want to watch?"), L("Cherche un film, une série, un épisode, une saga, un acteur ou un studio de ta bibliothèque.", "Find a movie, show, episode, collection, actor or studio in your library.")); return; }
+        if (_kind == BrowseKind.Search && search.Length == 0) { _request?.Cancel(); ++_version; _loading = false; _grid.Skeleton(0); _items.Clear(); _grid.Show(_items, GridKind, _ => new Control()); ShowPeople([]); ShowStudios([]); ShowFound([], []); _count.Text = ""; _empty.Show("search", L("Que veux-tu regarder ?", "What do you want to watch?"), L("Cherche un film, une série, un épisode, une saga, un acteur ou un studio de ta bibliothèque.", "Find a movie, show, episode, collection, actor or studio in your library.")); return; }
         _request?.Cancel(); _request = new CancellationTokenSource();
         var ct = _request.Token; var version = ++_version;
         // A new list (a filter, a search, a refresh): the grid may go on again.
@@ -662,7 +662,7 @@ public sealed partial class BrowsePage : Page
             _items.Clear(); _items.AddRange(_shelving.Items); _total = result.TotalRecordCount;
             var offset = _scroll.Offset;
             // A refresh that brings the same titles (a page come back to) keeps their cards as they are.
-            Cards.Update(_grid, _items, GridKind, item => Cards.Poster(item, session.Images, OpenFound, Shell.Menu, CardGrid.Pixels));
+            _grid.Show(_items, GridKind, Poster(session));
             if (keep) _scroll.Offset = offset; else _scroll.Offset = default;
             Count();
             if (_items.Count == 0 && _found.Count + _foundStudios.Count + _foundEpisodes.Count + _foundSagas.Count == 0)
@@ -692,7 +692,7 @@ public sealed partial class BrowsePage : Page
         if (version != _version || kept is null || kept.Items.Count == 0) return;
         _shelving.Favorites = _favoritesOnly; _shelving.Receive(kept, false, _search.Text?.Trim() ?? "", Query);
         _items.Clear(); _items.AddRange(_shelving.Items); _total = kept.TotalRecordCount;
-        Cards.Update(_grid, _items, GridKind, item => Cards.Poster(item, session.Images, OpenFound, Shell.Menu, CardGrid.Pixels));
+        _grid.Show(_items, GridKind, Poster(session));
         _scroll.Offset = default;
         Count(); _empty.Hide();
     }
@@ -703,8 +703,7 @@ public sealed partial class BrowsePage : Page
     private void CheckMore() { if (!_moreFailed && _scroll.Offset.Y + _scroll.Viewport.Height * 2 > _scroll.Extent.Height) _ = MoreAsync(); }
     private async Task MoreAsync()
     {
-        // A page still being added: the grid's end is not yet where it will be (asked again once it is, Grow).
-        if (_loading || _growth is not null || !_shelving.HasMore || Shell.Session is not { } session) return;
+        if (_loading || !_shelving.HasMore || Shell.Session is not { } session) return;
         _loading = true; var version = _version;
         // A row of the cards' shapes under the last one while the next page comes, as on Windows.
         _grid.Skeleton(1);
@@ -722,12 +721,20 @@ public sealed partial class BrowsePage : Page
             _total = result.Items.Count == 0 ? _shelving.Fetched : result.TotalRecordCount;
             if (result.Items.Count == 0) _shelving.TotalCount = _shelving.Fetched;
             Count();
-            if (fresh.Count > 0) { _growth = new Growth(fresh, version, session, _grid.Children.Count - _grid.SkeletonCards); GrowNext(); }
+            // Its cards come as they near the screen (CardGrid.Show): the grid only gets longer.
+            if (fresh.Count > 0) _grid.Show(_items, GridKind, Poster(session));
         }
         // Said under the grid, never by itself again: the reader would believe the library ends there (point 4).
         catch (Exception ex) when (Errors.Expected(ex)) { if (version == _version) ShowMoreFailed(true); }
-        // The row of shapes stays while the page comes in (Grow takes it away card by card).
-        finally { if (version == _version) { _loading = false; if (_growth is null) _grid.Skeleton(0); } }
+        finally
+        {
+            if (version == _version)
+            {
+                _loading = false; _grid.Skeleton(0);
+                // The grid's end is now where it stays: the next page, if the window is near it again.
+                Dispatcher.UIThread.Post(CheckMore, DispatcherPriority.Loaded);
+            }
+        }
     }
     /// <summary>« Try again » under the grid: the same page asked again; a success clears the state, a failure leaves it.</summary>
     private void RetryMore() { ShowMoreFailed(false); _ = MoreAsync(); }
@@ -737,61 +744,28 @@ public sealed partial class BrowsePage : Page
     public void RetryMoreForCheck() => RetryMore();
     /// <summary>For the self-check: the end of the grid brought into the window, as a reader scrolling to it.</summary>
     public void ScrollToEnd() => _scroll.Offset = new Vector(0, Math.Max(0, _scroll.Extent.Height - _scroll.Viewport.Height));
-    /// <summary>The grid's next page being added (<see cref="Grow"/>): its titles, the next to add, and the cards shown before it.</summary>
-    private sealed class Growth(List<MediaItem> items, int version, Session session, int shown)
-    {
-        public List<MediaItem> Items { get; } = items;
-        public int Version { get; } = version;
-        public Session Session { get; } = session;
-        public int Next { get; set; }
-        public int Shown { get; set; } = shown;
-        public int Frames { get; set; }
-    }
-    private Growth? _growth;
-    /// <summary>The cards added at each frame: as many as are made in this time (at least one), a row at most, as on Windows.</summary>
-    private const double GrowBudgetMs = 1;
-    /// <summary>For the self-check: the frames the last page took to come in (0 when it came at once).</summary>
-    public int GrowthFrames { get; private set; }
-    /// <summary>For the checks: a page of the grid still being added.</summary>
-    public bool Growing => _growth is not null;
+    /// <summary>For the checks: a page of titles still to come (asked for, or on Jellyfin).</summary>
+    public bool MoreToCome => _loading || _shelving.HasMore;
     /// <summary>For the checks: the cards in the grid, its shapes left out.</summary>
     public int GridCards => _grid.Children.Count - _grid.SkeletonCards;
-    private void GrowNext()
+    /// <summary>For the checks: the most cards the grid may hold, three screens of rows and a row more, the focused one aside.</summary>
+    public int GridBound => ((int)Math.Ceiling(3 * _scroll.Viewport.Height / Math.Max(1, _grid.Pitch)) + 2) * _grid.ColumnsShown + 1;
+    /// <summary>For the checks: each card of the grid at its title's place, in order, and no more than <see cref="GridBound"/>.</summary>
+    public void CheckGrid(string where)
     {
-        if (TopLevel.GetTopLevel(this) is { } top) top.RequestAnimationFrame(_ => Grow(all: false));
-        else Grow(all: true);
-    }
-    /// <summary>
-    /// The grid's next page, added as the screen refreshes, as Windows' GrowGrid: at each frame, the cards made in about a
-    /// millisecond (a row at most, laid out in the same frame). Made all at once, the 60 cards of a page and their layout
-    /// held the interface's thread for a few frames while the list moved under the fingers. Each card takes the place of
-    /// one of the shapes under the grid: its height never drops while the page comes in. Another list asked for meanwhile
-    /// (a filter, a refresh) gets the rest at once while this one is still the list shown: its request may fail and keep
-    /// it, and a title of <see cref="_items"/> never goes without its card. Once that list replaced it, nothing more.
-    /// </summary>
-    private void Grow(bool all)
-    {
-        if (_growth is not { } growth) return;
-        if (!ReferenceEquals(growth.Session, Shell.Session)) { _growth = null; return; }
-        var stale = growth.Version != _version;
-        if (stale && (_items.Count == 0 || !ReferenceEquals(_items[^1], growth.Items[^1]))) { _growth = null; return; }
-        // Drawn again from the whole list by something else: its cards are all there.
-        if (_grid.Children.Count - _grid.SkeletonCards != growth.Shown) { _growth = null; _grid.Skeleton(0); return; }
-        all |= stale;
-        var started = Stopwatch.GetTimestamp(); var row = Math.Max(1, _grid.ColumnsShown); var kind = GridKind;
-        for (var added = 0; growth.Next < growth.Items.Count && (all || added < row); added++)
+        var cards = _grid.Children.Where(x => x is not SkeletonCard).ToList();
+        var last = -1;
+        foreach (var card in cards)
         {
-            var item = growth.Items[growth.Next++];
-            _grid.Children.Insert(growth.Shown++, Cards.Keyed(Cards.Poster(item, growth.Session.Images, OpenFound, Shell.Menu, CardGrid.Pixels), kind, item));
-            if (_grid.Children.Count > growth.Shown) _grid.Children.RemoveAt(_grid.Children.Count - 1);
-            if (!all && Stopwatch.GetElapsedTime(started).TotalMilliseconds >= GrowBudgetMs) break;
+            var index = CardGrid.GetIndex(card);
+            if (index <= last || index >= _items.Count || card.Tag is not string key || !key.EndsWith("|" + Cards.Key(_items[index]), StringComparison.Ordinal))
+                throw new InvalidOperationException($"{where}: a card stands for title {index} of {_items.Count}, after {last}.");
+            last = index;
         }
-        growth.Frames++;
-        if (growth.Next < growth.Items.Count) { GrowNext(); return; }
-        _growth = null; GrowthFrames = all ? 0 : growth.Frames; _grid.Skeleton(0);
-        // The grid's end is now where it stays: the next page, if the window is near it again.
-        Dispatcher.UIThread.Post(CheckMore, DispatcherPriority.Loaded);
+        if (cards.Count > GridBound) throw new InvalidOperationException($"{where}: {cards.Count} cards in the grid, {GridBound} at most.");
     }
+    /// <summary>A poster of the grid for <paramref name="session"/>'s titles.</summary>
+    private Func<MediaItem, Control> Poster(Session session) => item => Cards.Poster(item, session.Images, OpenFound, Shell.Menu, CardGrid.Pixels);
     /// <summary>The grid's cards, by the size of their picture (a pinch past 105 % fetches larger ones).</summary>
     private static string GridKind => "grid" + CardGrid.Pixels;
     /// <summary>The cards' shapes shown while titles come: for the self-check.</summary>
