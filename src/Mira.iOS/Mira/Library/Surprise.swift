@@ -23,11 +23,13 @@ enum Surprise {
     private static func words(_ fr: String, _ en: String) -> String { Discovery.words(fr, en) }
 
     /// What can be drawn for a tab: each title once, with the first reason the page gave it.
-    static func pool(_ page: DiscoverPage, kind: DiscoverKind, refused: Set<Int>, today: String) -> [SurpriseDraw] {
+    static func pool(_ page: DiscoverPage, kind: DiscoverKind, refused: Set<Int>, today: String, length: SurpriseLength = .any) -> [SurpriseDraw] {
         var pool: [SurpriseDraw] = []
         var seen = Set<Int>()
         func add(_ title: DiscoverTitle, _ why: String) {
             guard Magazine.matches(title, kind), !title.coming(today), title.backdrop != nil, !(title.overview ?? "").isEmpty else { return }
+            // Under 2 hr: films only, never a series (Dell, 2026-12-11: 15 seasons drawn under « Under 2 hr »).
+            if length == .short, title.show { return }
             guard !page.owned.contains(title.key), !refused.contains(title.key), seen.insert(title.key).inserted else { return }
             pool.append(SurpriseDraw(title: title, why: Self.why(page, title, why)))
         }
@@ -65,10 +67,21 @@ enum Surprise {
         return draw(pool, recent: recent, using: &random)
     }
 
-    /// Whether a drawn title's page fits the length asked; a film whose length TMDB does not know fits.
+    /// Whether a drawn title's page fits the length asked: under 2 hr, a film whose length TMDB does not know fits, a series never.
     static func fits(_ detail: DiscoverDetail?, _ length: SurpriseLength) -> Bool {
-        guard length == .short, let detail, !detail.title.show, let runtime = detail.runtime else { return true }
+        guard length == .short, let detail else { return true }
+        if detail.title.show { return false }
+        guard let runtime = detail.runtime else { return true }
         return runtime <= shortMinutes
+    }
+
+    /// The posters that go by while a title is drawn: under 2 hr, only films « Under 100 minutes » holds when the pool has
+    /// some (The Godfather Part II went by under « Under 2 hr » on the Dell, 2026-12-11), else the whole pool.
+    static func reel(_ pool: [SurpriseDraw], _ page: DiscoverPage, _ length: SurpriseLength) -> [SurpriseDraw] {
+        guard length == .short else { return pool }
+        let short = Set(page.moods.filter { $0.id == "short" }.flatMap(\.titles).map(\.key))
+        let kept = pool.filter { short.contains($0.title.key) }
+        return kept.isEmpty ? pool : kept
     }
 
     /// The earlier draws after a new one: the newest last, `earlier` at most, each once.

@@ -39,6 +39,8 @@ struct DiscoverMood: Sendable, Hashable, Identifiable {
     let id: String
     let name: String
     let titles: [DiscoverTitle]
+    /// The title whose picture the mood's tile shows (`Magazine.issue`): never a picture already higher on the page.
+    var cover: DiscoverTitle? = nil
 }
 
 /// The page as one tab shows it: this week's pick, a saga to complete and the week's number one, the Top 10, the person
@@ -149,7 +151,16 @@ enum Magazine {
         }
         var coming = Array(page.coming.filter { matches($0.title, kind) }.prefix(maxComing))
         if coming.count < minComing { coming = [] }
-        let moods = kind == .all || kind == .movies ? page.moods.filter { $0.titles.count >= minMood } : []
+        var moods = kind == .all || kind == .movies ? page.moods.filter { $0.titles.count >= minMood } : []
+        // Each mood's picture: one the page above does not already show (the pick, the saga, the week's number one, what
+        // comes out) nor another mood (Dell, 2026-12-11: « Mind-bending » showed the pick's picture again).
+        var used = Set([pick?.title.backdrop, saga?.backdrop, saga?.next.backdrop, trending?.title.backdrop].compactMap { $0 } + coming.compactMap(\.title.backdrop))
+        for index in moods.indices {
+            let titles = moods[index].titles
+            let cover = titles.first { title in title.backdrop.map { !used.contains($0) } ?? false } ?? titles.first { $0.backdrop != nil } ?? titles[0]
+            if let taken = cover.backdrop { used.insert(taken) }
+            moods[index].cover = cover
+        }
         return DiscoverIssue(kind: kind, pick: pick, saga: saga, trending: trending, top: top, focus: focus, rows: rows, coming: coming, moods: moods)
     }
 
@@ -177,7 +188,7 @@ enum Magazine {
     private static let showGenres: [Int: Int] = [28: 10759, 12: 10759, 878: 10765, 14: 10765, 10752: 10768]
     /// The genre of most of the library's series, as TMDB numbers series' genres; nil when none is known.
     static func topShowGenre(_ series: [Item]) -> (name: String, id: Int)? {
-        Discovery.topGenre(series).map { (name: $0.name, id: showGenres[$0.id] ?? $0.id) }
+        Discovery.topGenre(series).map { genre in showGenres[genre.id].map { (name: Discovery.genreName($0, genre.name), id: $0) } ?? genre }
     }
 
     /// Whether the library has anime: a series or a film Jellyfin files under « Anime », or animated series.

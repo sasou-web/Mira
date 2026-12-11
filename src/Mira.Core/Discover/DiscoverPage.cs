@@ -19,7 +19,7 @@ public sealed record DiscoverPage(DiscoverTitle? Hero, string? HeroWhy, IReadOnl
     public IReadOnlyList<DiscoverMood> Moods { get; init; } = [];
     public int Films { get; init; }
     public int Shows { get; init; }
-    /// <summary>The genre of most of the library's films (« Surprise me » says so when it draws one), as Jellyfin names it.</summary>
+    /// <summary>The genre of most of the library's films (« Surprise me » says so when it draws one), named in Mira's language.</summary>
     public (string Name, int Id)? Genre { get; init; }
 }
 
@@ -74,7 +74,10 @@ public static class DiscoverLoader
                 }
             }
             catch (Exception ex) when (ex is HttpRequestException or JsonException && !ct.IsCancellationRequested) { lock (failures) failures.Add(ex); }
-            return (Person: person, Answer: id is { } tmdb ? await Ask($"/3/person/{tmdb}/movie_credits", []) : null);
+            if (id is not { } tmdb) return (Person: person, Answer: (JsonElement?)null);
+            // A name Jellyfin keeps in Japanese (« 梅津泰臣 »): TMDB's, in Latin letters, for « Director in focus ».
+            if (!Discovery.Latin(person.Name)) person = person with { Name = Discovery.PersonName(person.Name, await Ask($"/3/person/{tmdb}", [])) };
+            return (Person: person, Answer: await Ask($"/3/person/{tmdb}/movie_credits", []));
         }).ToList();
         var sagas = Discovery.Sagas(films).Take(MaxSagas).Select(async saga => (Saga: saga, Answer: await Ask($"/3/collection/{saga.TmdbId}", []))).ToList();
         var seeds = Magazine.Seeds(items).Select(async seed => (Seed: seed, Answer: await Ask($"/3/{(seed.Item.Type == "Series" ? "tv" : "movie")}/{seed.TmdbId}/recommendations", []))).ToList();

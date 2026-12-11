@@ -130,7 +130,7 @@ enum SeriesExtras {
     private static func duration(_ seconds: Double, _ french: Bool) -> String {
         let minutes = max(1, Int((seconds / 60).rounded(.toNearestOrAwayFromZero)))
         if minutes < 60 { return "\(minutes) min" }
-        return french ? String(format: "%d h %02d", minutes / 60, minutes % 60) : "\(minutes / 60) hr \(minutes % 60) min"
+        return french ? String(format: "%d h %02d", minutes / 60, minutes % 60) : minutes % 60 == 0 ? "\(minutes / 60) hr" : "\(minutes / 60) hr \(minutes % 60) min"
     }
 
     /// Over the bonus: « Bonus · 48 · 1 h 12 », their count and their whole length.

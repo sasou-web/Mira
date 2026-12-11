@@ -64,7 +64,7 @@ struct DiscoverRow: Sendable, Hashable, Identifiable {
 /// A person the library has several films of, by name; how many; a director or an actor; Jellyfin's record of them
 /// (their id and picture) once asked.
 struct DiscoverPerson: Sendable, Hashable {
-    let name: String
+    var name: String
     let owned: Int
     let director: Bool
     var jellyfinId: String? = nil
@@ -168,7 +168,8 @@ enum Discovery {
         return count.map { (id: $0.key, owned: $0.value) }.sorted { $0.owned != $1.owned ? $0.owned > $1.owned : $0.id < $1.id }
     }
 
-    /// The genre of most of the library's films, as TMDB numbers it; nil when none is known.
+    /// The genre of most of the library's films, as TMDB numbers it, named in Mira's language (`genreName`: never
+    /// Jellyfin's « Drame » in Mira in English); nil when none is known.
     static func topGenre(_ films: [Item]) -> (name: String, id: Int)? {
         var count: [Int: (name: String, count: Int)] = [:]
         for film in films {
@@ -178,7 +179,37 @@ enum Discovery {
                 count[id] = (count[id]?.name ?? genre, (count[id]?.count ?? 0) + 1)
             }
         }
-        return count.sorted { $0.value.count != $1.value.count ? $0.value.count > $1.value.count : $0.key < $1.key }.first.map { ($0.value.name, $0.key) }
+        return count.sorted { $0.value.count != $1.value.count ? $0.value.count > $1.value.count : $0.key < $1.key }.first.map { (genreName($0.key, $0.value.name), $0.key) }
+    }
+
+    /// A TMDB genre's name in Mira's language, as TMDB names it in English and in French (Core's `Discovery.GenreName`).
+    static func genreName(_ id: Int, _ fallback: String) -> String {
+        let names: [Int: (String, String)] = [
+            28: ("Action", "Action"), 12: ("Aventure", "Adventure"), 16: ("Animation", "Animation"), 35: ("Comédie", "Comedy"), 80: ("Crime", "Crime"),
+            99: ("Documentaire", "Documentary"), 18: ("Drame", "Drama"), 10751: ("Familial", "Family"), 14: ("Fantastique", "Fantasy"),
+            36: ("Histoire", "History"), 27: ("Horreur", "Horror"), 10402: ("Musique", "Music"), 9648: ("Mystère", "Mystery"), 10749: ("Romance", "Romance"),
+            878: ("Science-Fiction", "Science Fiction"), 10770: ("Téléfilm", "TV Movie"), 53: ("Thriller", "Thriller"), 10752: ("Guerre", "War"), 37: ("Western", "Western"),
+            10759: ("Action & Aventure", "Action & Adventure"), 10765: ("Science-Fiction & Fantastique", "Sci-Fi & Fantasy"), 10768: ("Guerre & Politique", "War & Politics"),
+        ]
+        guard let name = names[id] else { return fallback }
+        return words(name.0, name.1)
+    }
+
+    /// Whether every letter of `text` is a Latin one (accents included), so English or French readers can read it.
+    static func latin(_ text: String) -> Bool {
+        let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
+        return !letters.isEmpty && letters.allSatisfy { $0.value <= 0x024F || (0x1E00...0x1EFF).contains($0.value) }
+    }
+
+    /// A person's name in Latin letters (Core's `Discovery.PersonName`): Jellyfin's when it has them, else TMDB's (its name
+    /// or one of « also_known_as »), else Jellyfin's after all (« Director in focus » read « 梅津泰臣 » on the Dell, 2026-12-11).
+    static func personName(_ name: String, _ answer: Any?) -> String {
+        guard !latin(name), let found = answer as? [String: Any] else { return name }
+        if let tmdb = text(found, "name"), latin(tmdb) { return tmdb }
+        for other in found["also_known_as"] as? [Any] ?? [] {
+            if let other = (other as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !other.isEmpty, latin(other) { return other }
+        }
+        return name
     }
 
     /// TMDB's number of a genre named by Jellyfin (« Science Fiction », « Comédie »); nil when unknown.
@@ -356,11 +387,17 @@ enum Discovery {
         title.coming(today) ? coming(title) : title.year.map(String.init) ?? ""
     }
 
+    /// A length as Core's `FormatDuration`: « 1 h 05 », « 2 hr », « 2 hr 5 min » (never « 2 hr 0 min »), « 45 min ».
+    static func duration(_ minutes: Int) -> String {
+        guard minutes >= 60 else { return "\(minutes) min" }
+        return words("\(minutes / 60) h \(String(format: "%02d", minutes % 60))", minutes % 60 == 0 ? "\(minutes / 60) hr" : "\(minutes / 60) hr \(minutes % 60) min")
+    }
+
     /// The line under a film's name: its year (or when it comes out), its length, two genres, its rating, TMDB's score.
     static func facts(_ title: DiscoverTitle, _ detail: DiscoverDetail?, today: String) -> String {
         var parts = [line(title, today: today)]
         if let seasons = detail?.seasons, seasons > 0 { parts.append(seasons == 1 ? words("1 saison", "1 season") : words("\(seasons) saisons", "\(seasons) seasons")) }
-        else if let minutes = detail?.runtime, minutes > 0 { parts.append(minutes >= 60 ? "\(minutes / 60) h \(String(format: "%02d", minutes % 60))" : "\(minutes) min") }
+        else if let minutes = detail?.runtime, minutes > 0 { parts.append(duration(minutes)) }
         if let names = detail?.genreNames, !names.isEmpty { parts.append(names.prefix(2).joined(separator: ", ")) }
         if let rating = detail?.certification, !rating.isEmpty { parts.append(rating) }
         if title.votes >= minVotes, title.rating > 0 { parts.append("★ " + RemoteLines.decimal(title.rating, 1)) }
@@ -426,25 +463,32 @@ enum Discovery {
         asks.append((.trending(2), "/3/trending/all/week", ["page": "2"]))
         for (index, mood) in Magazine.moods.enumerated() { asks.append((.mood(index), "/3/discover/movie", mood.query.merging(["sort_by": "popularity.desc"]) { $1 })) }
         let names = people.map(\.name)
-        let (answers, found): ([Ask: Data], [Int: Item]) = await withTaskGroup(of: (Ask, Data?, Item?).self) { group in
+        let (answers, found, latinNames): ([Ask: Data], [Int: Item], [Int: String]) = await withTaskGroup(of: (Ask, Data?, Item?, String?).self) { group in
             for (ask, path, query) in asks {
                 group.addTask {
                     var path = path
                     var person: Item?
+                    var latinName: String?
                     if case let .person(index) = ask {
-                        guard let known = try? await client.discoverPerson(names[index]), let id = Discovery.tmdbId(known) else { return (ask, nil, nil) }
+                        guard let known = try? await client.discoverPerson(names[index]), let id = Discovery.tmdbId(known) else { return (ask, nil, nil, nil) }
                         person = known
                         path = "/3/person/\(id)/movie_credits"
+                        // A name Jellyfin keeps in Japanese (« 梅津泰臣 »): TMDB's, in Latin letters, for « Director in focus ».
+                        if !Discovery.latin(names[index]) {
+                            let info = try? await client.tmdb("/3/person/\(id)", ["language": language])
+                            latinName = Discovery.personName(names[index], info.flatMap { try? JSONSerialization.jsonObject(with: $0) })
+                        }
                     }
-                    return (ask, try? await client.tmdb(path, query.merging(["language": language]) { $1 }), person)
+                    return (ask, try? await client.tmdb(path, query.merging(["language": language]) { $1 }), person, latinName)
                 }
             }
-            var answers: [Ask: Data] = [:], found: [Int: Item] = [:]
-            for await (ask, data, person) in group {
+            var answers: [Ask: Data] = [:], found: [Int: Item] = [:], latinNames: [Int: String] = [:]
+            for await (ask, data, person, latinName) in group {
                 if let data { answers[ask] = data }
                 if case let .person(index) = ask, let person { found[index] = person }
+                if case let .person(index) = ask, let latinName { latinNames[index] = latinName }
             }
-            return (answers, found)
+            return (answers, found, latinNames)
         }
         func read(_ ask: Ask) -> Any? { answers[ask].flatMap { try? JSONSerialization.jsonObject(with: $0) } }
 
@@ -464,6 +508,7 @@ enum Discovery {
             guard let answer = read(.person(index)) else { return nil }
             var person = person
             if let known = found[index] { person.jellyfinId = known.id.isEmpty ? nil : known.id; person.photo = known.imageTags?["Primary"] }
+            if let latinName = latinNames[index] { person.name = latinName }
             return (person, credits(answer, director: person.director))
         }
         // The person in focus first (a director when one has films left), what was watched, the sagas, the other people, the genres.

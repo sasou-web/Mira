@@ -221,6 +221,8 @@ public partial class MainWindow
         await Dispatcher.InvokeAsync(() => (DiscoverGet.IsVisible ? DiscoverGet : (UIElement)DiscoverBack).Focus(), DispatcherPriority.Input);
     }
     private async void DiscoverBack_Click(object sender, RoutedEventArgs e) => await BackToDiscoverAsync();
+    /// <summary>The shade under the window's buttons: none at the top of the page, whole once it has gone 160 px down (as a title page's).</summary>
+    private void DiscoverScroll_ScrollChanged(object sender, ScrollChangedEventArgs e) => DiscoverTopShade.Opacity = Math.Clamp(DiscoverScroll.VerticalOffset / 160, 0, 1);
     /// <summary>From a film back to the page, where it was.</summary>
     private async Task BackToDiscoverAsync()
     {

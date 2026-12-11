@@ -162,7 +162,7 @@ struct DiscoverMagazine: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 12) {
                     ForEach(moods) { mood in
-                        let first = mood.titles.first { $0.backdrop != nil } ?? mood.titles[0]
+                        let first = mood.cover ?? mood.titles.first { $0.backdrop != nil } ?? mood.titles[0]
                         NavigationLink(value: route(first, mood.name, Magazine.moodCount(mood), mood.titles)) {
                             DiscoverTile(backdrop: first.backdrop, kicker: "", name: mood.name, line: Magazine.moodCount(mood), client: client, width: 200, nameFont: MiraFont.headline) { EmptyView() }
                         }

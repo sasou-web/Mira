@@ -124,10 +124,62 @@ public static class Discovery
         films.Select(x => TmdbId(x, "TmdbCollection")).OfType<int>().GroupBy(x => x)
             .Select(g => new DiscoverSaga(g.Key, g.Count(), null)).OrderByDescending(x => x.Owned).ThenBy(x => x.TmdbId).ToList();
 
-    /// <summary>The genre of most of the library's films, as TMDB numbers it; null when none is known.</summary>
+    /// <summary>
+    /// The genre of most of the library's films, as TMDB numbers it, named in Mira's language (<see cref="GenreName"/>: never
+    /// Jellyfin's « Drame » in Mira in English); null when none is known.
+    /// </summary>
     public static (string Name, int Id)? TopGenre(IEnumerable<MediaItem> films) =>
         films.SelectMany(x => x.Genres.Distinct(StringComparer.OrdinalIgnoreCase)).Select(x => (Name: x, Id: GenreId(x))).Where(x => x.Id is not null)
-            .GroupBy(x => x.Id).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => ((string, int)?)(g.First().Name, g.Key!.Value)).FirstOrDefault();
+            .GroupBy(x => x.Id).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => ((string, int)?)(GenreName(g.Key!.Value, g.First().Name), g.Key!.Value)).FirstOrDefault();
+
+    /// <summary>
+    /// A TMDB genre's name in Mira's language, as TMDB names it in English and in French (films' and series' genres);
+    /// <paramref name="fallback"/> for one it does not list.
+    /// </summary>
+    public static string GenreName(int id, string fallback) => id switch
+    {
+        28 => L("Action", "Action"),
+        12 => L("Aventure", "Adventure"),
+        16 => L("Animation", "Animation"),
+        35 => L("Comédie", "Comedy"),
+        80 => L("Crime", "Crime"),
+        99 => L("Documentaire", "Documentary"),
+        18 => L("Drame", "Drama"),
+        10751 => L("Familial", "Family"),
+        14 => L("Fantastique", "Fantasy"),
+        36 => L("Histoire", "History"),
+        27 => L("Horreur", "Horror"),
+        10402 => L("Musique", "Music"),
+        9648 => L("Mystère", "Mystery"),
+        10749 => L("Romance", "Romance"),
+        878 => L("Science-Fiction", "Science Fiction"),
+        10770 => L("Téléfilm", "TV Movie"),
+        53 => L("Thriller", "Thriller"),
+        10752 => L("Guerre", "War"),
+        37 => L("Western", "Western"),
+        10759 => L("Action & Aventure", "Action & Adventure"),
+        10765 => L("Science-Fiction & Fantastique", "Sci-Fi & Fantasy"),
+        10768 => L("Guerre & Politique", "War & Politics"),
+        _ => fallback,
+    };
+
+    /// <summary>
+    /// A person's name in letters Mira's languages read: Jellyfin's when it has them, else TMDB's (person/{id}: its name or one
+    /// of « also_known_as »), else Jellyfin's after all (Dell, 2026-12-11: « Director in focus » read « 梅津泰臣 » in Mira in English).
+    /// </summary>
+    public static string PersonName(string name, JsonElement? answer)
+    {
+        if (Latin(name) || answer is not { ValueKind: JsonValueKind.Object } found) return name;
+        if (Text(found, "name") is { } tmdb && Latin(tmdb)) return tmdb;
+        if (found.TryGetProperty("also_known_as", out var others) && others.ValueKind == JsonValueKind.Array)
+            foreach (var other in others.EnumerateArray())
+                if (other.ValueKind == JsonValueKind.String && other.GetString() is { } text && text.Trim().Length > 0 && Latin(text)) return text.Trim();
+        return name;
+    }
+
+    /// <summary>Whether every letter of <paramref name="text"/> is a Latin one (accents included), so English or French readers can read it.</summary>
+    public static bool Latin(string text) =>
+        text.Any(char.IsLetter) && text.Where(char.IsLetter).All(c => c <= '\u024F' || c is >= '\u1E00' and <= '\u1EFF');
 
     /// <summary>TMDB's number of a genre named by Jellyfin (« Science Fiction », « Comédie »); null when unknown.</summary>
     public static int? GenreId(string name) => GenreIds.TryGetValue(Plain(name), out var id) ? id : null;

@@ -340,14 +340,14 @@ public sealed partial class DiscoverPage
         return new CardRow(Magazine.ComingRow, cards, place: Magazine.ComingWhy);
     }
 
-    /// <summary>« Pick a mood »: a picture of each mood's first film, its name and how many titles; a click opens its films.</summary>
+    /// <summary>« Pick a mood »: a picture of each mood (one the page above does not show), its name and how many titles; a click opens its films.</summary>
     private Control MoodRow(IReadOnlyList<DiscoverMood> moods)
     {
         const double width = 300;
         var cards = new List<Control>();
         foreach (var mood in moods)
         {
-            var first = mood.Titles.FirstOrDefault(x => x.Backdrop is not null) ?? mood.Titles[0];
+            var first = mood.Cover ?? mood.Titles.FirstOrDefault(x => x.Backdrop is not null) ?? mood.Titles[0];
             var tile = Tile(first.Backdrop, "", mood.Name, Magazine.MoodCount(mood), width, 18, () => OpenFrom(first, mood.Name, Magazine.MoodCount(mood), mood.Titles));
             tile.Width = width; tile.Height = 150;
             cards.Add(tile);

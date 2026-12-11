@@ -84,13 +84,14 @@ public partial class MainWindow
         if (_discover is not { } known) return;
         var client = known.Client;
         var version = ++_surpriseVersion;
-        var pool = Surprise.Pool(known.Page, _surpriseKind, new HashSet<int>(_surpriseRefused ?? []), DiscoverToday);
-        _surpriseAmong!.Text = Surprise.Among(pool.Count, _surpriseKind);
+        var pool = Surprise.Pool(known.Page, _surpriseKind, new HashSet<int>(_surpriseRefused ?? []), DiscoverToday, _surpriseLength);
+        // Under 2 hr, films only: « Among 40 films ».
+        _surpriseAmong!.Text = Surprise.Among(pool.Count, _surpriseLength == SurpriseLength.Short && _surpriseKind == DiscoverKind.All ? DiscoverKind.Movies : _surpriseKind);
         ShowSurpriseStage(drawing: true);
         _surpriseShown = null;
         if (pool.Count == 0 && again is null) { ShowSurpriseNothing(); return; }
         var reel = Task.Delay(Motion.Reduced ? 250 : 1000);
-        _ = SpinReelAsync(pool, version);
+        _ = SpinReelAsync(Surprise.Reel(pool, known.Page, _surpriseLength), version);
         SurpriseDraw? drawn = again;
         DiscoverDetail? detail = null;
         var recent = _surpriseEarlier.Select(x => x.Title.Key).ToList();

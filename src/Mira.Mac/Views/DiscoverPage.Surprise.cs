@@ -84,13 +84,14 @@ public sealed partial class DiscoverPage
     {
         if (_page is not { } page || Shell.Session is not { } session) return;
         var version = ++_surpriseVersion;
-        var pool = Surprise.Pool(page, _surpriseKind, new HashSet<int>(_surpriseRefused ?? []), Today);
-        _surpriseAmong!.Text = Surprise.Among(pool.Count, _surpriseKind);
+        var pool = Surprise.Pool(page, _surpriseKind, new HashSet<int>(_surpriseRefused ?? []), Today, _surpriseLength);
+        // Under 2 hr, films only: « Among 40 films ».
+        _surpriseAmong!.Text = Surprise.Among(pool.Count, _surpriseLength == SurpriseLength.Short && _surpriseKind == DiscoverKind.All ? DiscoverKind.Movies : _surpriseKind);
         ShowSurpriseStage(drawing: true);
         _surpriseShown = null;
         if (pool.Count == 0 && again is null) { ShowSurpriseNothing(); return; }
         var reel = Task.Delay(MacMotion.Reduced ? 250 : 1000);
-        _ = SpinReelAsync(session, pool, version);
+        _ = SpinReelAsync(session, Surprise.Reel(pool, page, _surpriseLength), version);
         var drawn = again;
         DiscoverDetail? detail = null;
         var recent = _surpriseEarlier.Select(x => x.Title.Key).ToList();

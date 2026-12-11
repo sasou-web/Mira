@@ -319,7 +319,7 @@ public partial class MainWindow
         return row.Section;
     }
 
-    /// <summary>« Pick a mood »: a picture of each mood's first film, its name and how many titles; a click opens its films.</summary>
+    /// <summary>« Pick a mood »: a picture of each mood (one the page above does not show), its name and how many titles; a click opens its films.</summary>
     private FrameworkElement MoodRow(IReadOnlyList<DiscoverMood> moods)
     {
         var row = Shelf();
@@ -327,7 +327,7 @@ public partial class MainWindow
         const double width = 300;
         foreach (var mood in moods)
         {
-            var first = mood.Titles.FirstOrDefault(x => x.Backdrop is not null) ?? mood.Titles[0];
+            var first = mood.Cover ?? mood.Titles.FirstOrDefault(x => x.Backdrop is not null) ?? mood.Titles[0];
             var tile = new DiscoverTile(first.Backdrop, "", mood.Name, Magazine.MoodCount(mood), width, nameSize: 18) { Width = width, Height = 150, Margin = new Thickness(0, 0, 16, 4) };
             tile.Click += (_, _) => _ = OpenDiscoveredAsync(first, mood.Name, Magazine.MoodCount(mood), mood.Titles);
             row.Cards.Children.Add(tile);
