@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace Mira.Core.Discover;
 
-/// <summary>« Surprise me »: any length, or titles under two hours (a series always fits: its episodes are short).</summary>
+/// <summary>« Surprise me »: any length, or films under two hours (never a series: Dell, 2026-12-11, « Under 2 hr » drew 15 seasons of one).</summary>
 public enum SurpriseLength { Any, Short }
 
 /// <summary>A drawn title and the line that says why it was offered (« Animation, like most of what you watch »).</summary>
@@ -24,13 +24,14 @@ public static class Surprise
     public const int ShortMinutes = 120;
 
     /// <summary>What can be drawn for a tab: each title once, with the first reason the page gave it.</summary>
-    public static IReadOnlyList<SurpriseDraw> Pool(DiscoverPage page, DiscoverKind kind, IReadOnlySet<int> refused, DateOnly today)
+    public static IReadOnlyList<SurpriseDraw> Pool(DiscoverPage page, DiscoverKind kind, IReadOnlySet<int> refused, DateOnly today, SurpriseLength length = SurpriseLength.Any)
     {
         var pool = new List<SurpriseDraw>();
         var seen = new HashSet<int>();
         void Add(DiscoverTitle title, string why)
         {
             if (!Magazine.Matches(title, kind) || title.Coming(today) || title.Backdrop is null || title.Overview is not { Length: > 0 }) return;
+            if (length == SurpriseLength.Short && title.Show) return;
             if (page.Owned.Contains(title.Key) || refused.Contains(title.Key) || !seen.Add(title.Key)) return;
             pool.Add(new SurpriseDraw(title, Why(page, title, why)));
         }
@@ -67,9 +68,21 @@ public static class Surprise
         return left[^1];
     }
 
-    /// <summary>Whether a drawn title's page fits the length asked; a film whose length TMDB does not know fits.</summary>
+    /// <summary>Whether a drawn title's page fits the length asked: under 2 hr, a film whose length TMDB does not know fits, a series never.</summary>
     public static bool Fits(DiscoverDetail? detail, SurpriseLength length) =>
-        length == SurpriseLength.Any || detail is null || detail.Title.Show || detail.Runtime is not > ShortMinutes;
+        length == SurpriseLength.Any || detail is null || !detail.Title.Show && detail.Runtime is not > ShortMinutes;
+
+    /// <summary>
+    /// The posters that go by while a title is drawn: under 2 hr, only films « Under 100 minutes » holds when the pool has
+    /// some (Dell, 2026-12-11: The Godfather Part II went by under « Under 2 hr »), else the whole pool.
+    /// </summary>
+    public static IReadOnlyList<SurpriseDraw> Reel(IReadOnlyList<SurpriseDraw> pool, DiscoverPage page, SurpriseLength length)
+    {
+        if (length == SurpriseLength.Any) return pool;
+        var shortOnes = page.Moods.Where(x => x.Key == "short").SelectMany(x => x.Titles).Select(x => x.Key).ToHashSet();
+        var kept = pool.Where(x => shortOnes.Contains(x.Title.Key)).ToList();
+        return kept.Count > 0 ? kept : pool;
+    }
 
     /// <summary>The earlier draws after a new one: the newest last, <see cref="Earlier"/> at most, each once.</summary>
     public static IReadOnlyList<SurpriseDraw> Remember(IReadOnlyList<SurpriseDraw> earlier, SurpriseDraw shown) =>

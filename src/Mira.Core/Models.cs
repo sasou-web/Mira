@@ -160,7 +160,8 @@ public sealed record MediaItem
     public static string FormatDuration(TimeSpan span)
     {
         var minutes = Math.Max(1, (int)Math.Round(span.TotalMinutes, MidpointRounding.AwayFromZero));
-        return minutes >= 60 ? L($"{minutes / 60} h {minutes % 60:00}", $"{minutes / 60} hr {minutes % 60} min") : $"{minutes} min";
+        // « 2 hr » on the hour, never « 2 hr 0 min » (French keeps « 2 h 00 », as it is written).
+        return minutes >= 60 ? L($"{minutes / 60} h {minutes % 60:00}", minutes % 60 == 0 ? $"{minutes / 60} hr" : $"{minutes / 60} hr {minutes % 60} min") : $"{minutes} min";
     }
 }
 

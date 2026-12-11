@@ -18,7 +18,11 @@ public sealed record DiscoverSagaCard(int TmdbId, string Name, int Owned, int Ou
 public sealed record DiscoverFocus(DiscoverPerson Person, IReadOnlyList<DiscoverTitle> Titles, int Left);
 
 /// <summary>A mood (« Hidden gems », « Under 100 minutes »): TMDB's films for it, those the library has left out.</summary>
-public sealed record DiscoverMood(string Key, string Name, IReadOnlyList<DiscoverTitle> Titles);
+public sealed record DiscoverMood(string Key, string Name, IReadOnlyList<DiscoverTitle> Titles)
+{
+    /// <summary>The title whose picture the mood's tile shows (<see cref="Magazine.Issue"/>): never a picture already higher on the page.</summary>
+    public DiscoverTitle? Cover { get; init; }
+}
 
 /// <summary>
 /// The page as one tab shows it (ogsas, maquette A « La une », 2026-12-10): this week's pick, a saga to complete and the
@@ -99,6 +103,17 @@ public static class Magazine
         var coming = page.Coming.Where(x => Matches(x.Title, kind)).Take(MaxComing).ToList();
         if (coming.Count < MinComing) coming = [];
         var moods = kind is DiscoverKind.All or DiscoverKind.Movies ? page.Moods.Where(x => x.Titles.Count >= MinMood).ToList() : [];
+        // Each mood's picture: one the page above does not already show (the pick, the saga, the week's number one, what
+        // comes out) nor another mood (Dell, 2026-12-11: « Mind-bending » showed the pick's picture again).
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var picture in new[] { pick?.Title.Backdrop, saga?.Backdrop, saga?.Next.Backdrop, trending?.Title.Backdrop }.Concat(coming.Select(x => x.Title.Backdrop)))
+            if (picture is not null) used.Add(picture);
+        moods = moods.Select(mood =>
+        {
+            var cover = mood.Titles.FirstOrDefault(x => x.Backdrop is { } b && !used.Contains(b)) ?? mood.Titles.FirstOrDefault(x => x.Backdrop is not null) ?? mood.Titles[0];
+            if (cover.Backdrop is { } taken) used.Add(taken);
+            return mood with { Cover = cover };
+        }).ToList();
         return new DiscoverIssue(kind, pick, saga, trending, top, focus, rows, coming, moods);
     }
 
@@ -123,7 +138,7 @@ public static class Magazine
     private static readonly Dictionary<int, int> ShowGenres = new() { [28] = 10759, [12] = 10759, [878] = 10765, [14] = 10765, [10752] = 10768 };
     /// <summary>The genre of most of the library's series, as TMDB numbers series' genres; null when none is known.</summary>
     public static (string Name, int Id)? TopShowGenre(IEnumerable<MediaItem> series) =>
-        Discovery.TopGenre(series) is { } genre ? (genre.Name, ShowGenres.TryGetValue(genre.Id, out var id) ? id : genre.Id) : null;
+        Discovery.TopGenre(series) is { } genre ? ShowGenres.TryGetValue(genre.Id, out var id) ? (Discovery.GenreName(id, genre.Name), id) : genre : null;
 
     /// <summary>Whether the library has anime: a series or a film Jellyfin files under « Anime », or animated series.</summary>
     public static bool HasAnime(IEnumerable<MediaItem> items) =>

@@ -126,13 +126,14 @@ struct SurpriseView: View {
         guard let page, let client = app.client else { return }
         if refused == nil { refused = (try? await client.notMyKind()) ?? [] }
         let today = Discovery.today()
-        let pool = Surprise.pool(page, kind: kind, refused: Set(refused ?? []), today: today)
+        let pool = Surprise.pool(page, kind: kind, refused: Set(refused ?? []), today: today, length: length)
         let chosen = again
         again = nil
-        among = Surprise.among(pool.count, kind)
+        // Under 2 hr, films only: « Among 40 films ».
+        among = Surprise.among(pool.count, length == .short && kind == .all ? .movies : kind)
         withAnimation(.easeOut(duration: 0.2)) { drawing = true; nothing = false }
         if pool.isEmpty, chosen == nil { nothing = true; return }
-        reel = pool.compactMap(\.title.poster).shuffled().prefix(12).map { $0 }
+        reel = Surprise.reel(pool, page, length).compactMap(\.title.poster).shuffled().prefix(12).map { $0 }
         let started = Date()
         let spin = Task { @MainActor in
             while !Task.isCancelled {

@@ -202,13 +202,39 @@ internal static class DiscoverTests
             Assert(earlier.Select(x => x.Title.Key).SequenceEqual([3, -4, 1, 2]), "Les 4 derniers, chacun une fois : " + string.Join(",", earlier.Select(x => x.Title.Key)));
             DiscoverDetail Detail(SurpriseDraw draw, int? minutes) => new(draw.Title, minutes, [], [], null, null, null, null);
             Assert(Surprise.Fits(Detail(pool[0], 150), SurpriseLength.Any) && !Surprise.Fits(Detail(pool[0], 150), SurpriseLength.Short) && Surprise.Fits(Detail(pool[0], 120), SurpriseLength.Short)
-                && Surprise.Fits(Detail(pool[3], 300), SurpriseLength.Short) && Surprise.Fits(Detail(pool[0], null), SurpriseLength.Short), "Moins de 2 h ; une série passe toujours");
+                && !Surprise.Fits(Detail(pool[3], 30), SurpriseLength.Short) && Surprise.Fits(Detail(pool[3], 300), SurpriseLength.Any) && Surprise.Fits(Detail(pool[0], null), SurpriseLength.Short),
+                "Moins de 2 h : des films seulement, jamais une série (Dell, 2026-12-11)");
             var text = Surprise.Refuse([5, -6], 7);
             Assert(Surprise.Read(JsonValue.Create(text)).SequenceEqual([5, -6, 7]) && Surprise.Read(JsonValue.Create(Surprise.Forgive([5, -6, 7], -6))).SequenceEqual([5, 7]), text);
             Assert(Surprise.Read(JsonValue.Create(Surprise.Refuse([.. Enumerable.Range(1, Surprise.MaxRefused)], 9999))) is { Count: Surprise.MaxRefused } kept && kept[0] == 2 && kept[^1] == 9999, "Les plus récents gardés");
             Assert(Surprise.Read(JsonValue.Create("{oops")).Count == 0 && Surprise.Read(null).Count == 0 && Surprise.Read(JsonNode.Parse("[1,\"x\",0,2]")).SequenceEqual([1, 2]), "Illisible = rien");
             var page = new DiscoverPage(null, null, [], new HashSet<int>()) { Genre = ("Animation", 16) };
             Assert(Surprise.Why(page, D(8, 7, 900, genres: [16, 10751]).Title, "By X") == "Animation, comme la plupart de ce que tu regardes" && Surprise.Why(page, pool[0].Title, "By X") == "By X", "La raison");
+            var picked = page with { Picks = pool.Select(x => new DiscoverPick(x.Title, x.Why)).ToList() };
+            Assert(Surprise.Pool(picked, DiscoverKind.All, new HashSet<int>(), today).Any(x => x.Title.Show)
+                && Surprise.Pool(picked, DiscoverKind.All, new HashSet<int>(), today, SurpriseLength.Short).Select(x => x.Title.Key).SequenceEqual([1, 2, 3]), "Moins de 2 h : la série sort du tirage");
+            return Task.CompletedTask;
+        });
+
+        await Test("Découvrir : genres et noms dans la langue de Mira, « 2 hr » sans « 0 min » (Dell, 2026-12-11)", () =>
+        {
+            MediaItem[] drama = [new() { Type = "Movie", Genres = ["Drame"] }, new() { Type = "Movie", Genres = ["Drame", "Crime"] }];
+            Assert(Discovery.TopGenre(drama) is ("Drame", 18) && Discovery.GenreName(10765, "x") == "Science-Fiction & Fantastique" && Discovery.GenreName(4242, "Kids") == "Kids", "Français");
+            var was = Lang.Code; Lang.Use(Lang.English);
+            try
+            {
+                Assert(Discovery.TopGenre(drama) is ("Drama", 18) && Discovery.GenreRow(Discovery.TopGenre(drama)!.Value.Name) == "Popular in Drama", "Jellyfin’s « Drame » in Mira in English: " + Discovery.TopGenre(drama));
+                Assert(Magazine.TopShowGenre([new MediaItem { Type = "Series", Genres = ["Science-Fiction"] }]) is ("Sci-Fi & Fantasy", 10765), "Series’ genre by its TMDB number");
+                Assert(MediaItem.FormatDuration(TimeSpan.FromMinutes(120)) == "2 hr" && MediaItem.FormatDuration(TimeSpan.FromMinutes(125)) == "2 hr 5 min" && MediaItem.FormatDuration(TimeSpan.FromMinutes(59)) == "59 min",
+                    MediaItem.FormatDuration(TimeSpan.FromMinutes(120)));
+            }
+            finally { Lang.Use(was); }
+            Assert(Discovery.Latin("Pedro Almodóvar") && Discovery.Latin("Bong Joon-ho") && Discovery.Latin("Nguyễn") && !Discovery.Latin("梅津泰臣") && !Discovery.Latin("Хабенский"), "Latin letters");
+            JsonElement Person(string json) => JsonSerializer.Deserialize<JsonElement>(json);
+            Assert(Discovery.PersonName("Hayao Miyazaki", null) == "Hayao Miyazaki" && Discovery.PersonName("梅津泰臣", null) == "梅津泰臣", "Kept when nothing better");
+            Assert(Discovery.PersonName("梅津泰臣", Person("""{"name":"Yasuomi Umetsu","also_known_as":["梅津泰臣"]}""")) == "Yasuomi Umetsu", "TMDB’s name");
+            Assert(Discovery.PersonName("梅津泰臣", Person("""{"name":"梅津泰臣","also_known_as":["うめつ やすおみ"," Yasuomi Umetsu "]}""")) == "Yasuomi Umetsu", "One of its other names");
+            Assert(Discovery.PersonName("梅津泰臣", Person("""{"name":"梅津泰臣","also_known_as":[]}""")) == "梅津泰臣", "None in Latin letters");
             return Task.CompletedTask;
         });
 
@@ -295,6 +321,13 @@ internal static class DiscoverTests
                 var refusedOne = Surprise.Pool(page, DiscoverKind.All, new HashSet<int> { 600 }, today);
                 Assert(refusedOne.Count == surprise.Count - 1 && refusedOne.All(x => x.Title.Id != 600), "« Pas mon genre » sort le titre du tirage");
                 Assert(Surprise.Pool(page, DiscoverKind.Anime, new HashSet<int>(), today).All(x => x.Title.Anime), "Par onglet");
+                var shortPool = Surprise.Pool(page, DiscoverKind.All, new HashSet<int>(), today, SurpriseLength.Short);
+                Assert(shortPool.Count > 0 && shortPool.All(x => !x.Title.Show), "Moins de 2 h : aucune série dans le tirage " + shortPool.Count + "/" + surprise.Count(x => x.Title.Show));
+                var reel = Surprise.Reel(shortPool, page, SurpriseLength.Short);
+                var shortMood = page.Moods.First(x => x.Key == "short").Titles.Select(x => x.Key).ToHashSet();
+                Assert(reel.Count > 0 && reel.All(x => shortMood.Contains(x.Title.Key)) && Surprise.Reel(surprise, page, SurpriseLength.Any) == surprise, "Le défilé de « Moins de 2 h » : des films courts connus");
+                Assert(all.Moods.All(m => m.Cover is { } cover && m.Titles.Contains(cover)) && all.Moods.All(m => m.Cover!.Backdrop != all.Pick!.Title.Backdrop && m.Cover.Backdrop != all.Trending?.Title.Backdrop),
+                    "Ambiances : jamais l’image du choix de la semaine ni du n° 1 : " + string.Join(",", all.Moods.Select(m => m.Cover?.Id)));
                 Assert(calls.All(x => !x.Contains("api_key", StringComparison.OrdinalIgnoreCase)) && calls.Where(x => x.Contains("discover/api", StringComparison.Ordinal)).All(x => x.Contains("language=en-US", StringComparison.Ordinal)),
                     string.Join("\n", calls));
                 failTmdb = true;

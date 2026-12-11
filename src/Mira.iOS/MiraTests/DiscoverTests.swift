@@ -97,6 +97,15 @@ struct DiscoverTests {
         #expect(people.map(\.owned) == [3, 2, 2] && people.map(\.director) == [true, false, false])
         #expect(Discovery.sagas(films).map { $0.id } == [86311] && Discovery.sagas(films).map { $0.owned } == [2])
         #expect(Discovery.topGenre(films)?.id == 16)
+        // Named in Mira's language, never as Jellyfin keeps it (« Drame » in Mira in English, Dell, 2026-12-11).
+        let drama = [try film("d1", tmdb: 11, genres: ["Drame"], []), try film("d2", tmdb: 12, genres: ["Drame", "Crime"], [])]
+        #expect(Discovery.topGenre(drama)?.id == 18 && Discovery.topGenre(drama)?.name == Discovery.words("Drame", "Drama"))
+        #expect(Discovery.genreName(10765, "x") == Discovery.words("Science-Fiction & Fantastique", "Sci-Fi & Fantasy") && Discovery.genreName(4242, "Kids") == "Kids")
+        #expect(Discovery.duration(120) == Discovery.words("2 h 00", "2 hr") && Discovery.duration(125) == Discovery.words("2 h 05", "2 hr 5 min") && Discovery.duration(59) == "59 min")
+        #expect(Discovery.latin("Pedro Almodóvar") && Discovery.latin("Bong Joon-ho") && !Discovery.latin("梅津泰臣") && !Discovery.latin("Хабенский"))
+        #expect(Discovery.personName("Hayao Miyazaki", nil) == "Hayao Miyazaki" && Discovery.personName("梅津泰臣", nil) == "梅津泰臣")
+        #expect(Discovery.personName("梅津泰臣", ["name": "Yasuomi Umetsu"]) == "Yasuomi Umetsu")
+        #expect(Discovery.personName("梅津泰臣", ["name": "梅津泰臣", "also_known_as": ["うめつ やすおみ", " Yasuomi Umetsu "]]) == "Yasuomi Umetsu")
         #expect(Discovery.owned(films) == [8392, 16859, 128, 324857, 569094, 1])
     }
 
@@ -242,7 +251,9 @@ struct DiscoverTests {
             DiscoverDetail(title: draw.title, runtime: minutes, genreNames: [], trailer: nil, imdb: nil, tagline: nil, certification: nil)
         }
         #expect(Surprise.fits(detail(draws[0], 150), .any) && !Surprise.fits(detail(draws[0], 150), .short) && Surprise.fits(detail(draws[0], 120), .short)
-                && Surprise.fits(detail(draws[3], 300), .short) && Surprise.fits(detail(draws[0], nil), .short) && Surprise.fits(nil, .short))
+                && !Surprise.fits(detail(draws[3], 30), .short) && Surprise.fits(detail(draws[3], 300), .any) && Surprise.fits(detail(draws[0], nil), .short) && Surprise.fits(nil, .short))
+        // Under 2 hr: films only, the series out of the draw (Dell, 2026-12-11).
+        #expect(Surprise.pool(page, kind: .all, refused: [], today: "2026-12-10", length: .short).map(\.title.key) == [1, 2, 5, 7])
 
         let text = Surprise.refuse([5, -6], 7)
         #expect(Surprise.read(.string(text)) == [5, -6, 7] && Surprise.read(.string(Surprise.forgive([5, -6, 7], -6))) == [5, 7])
