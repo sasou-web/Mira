@@ -234,7 +234,7 @@ public partial class MainWindow
             // for as they come), then back to its top: the grid holds the cards near the screen only (GridWindow), the memory
             // goes back down once they are gone.
             step = "a library of 5,000 films";
-            var big = new StandInJellyfin(BigMovies, BigSeries);
+            var big = new StandInJellyfin(BigMovies, BigSeries) { KeepPictures = false };
             ServerHandler = big;
             await ActivateConnectionAsync(new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, _profile.DeviceId));
             await Until("Accueil loaded on the large library", () => !_catalog.Loading && PosterCards.Children.Count > 0, 40);
@@ -243,7 +243,7 @@ public partial class MainWindow
             {
                 await GoToPageAsync("Movie"); await Task.Delay(1200);
                 opened = MemoryAtRest();
-                note = string.Create(CultureInfo.InvariantCulture, $" ; {PosterCards.Children.Count} cartes pour {_catalog.Items.Count} titres chargés sur {_catalog.TotalCount}, mémoire privée {opened / 1e6:0} Mo");
+                note = string.Create(CultureInfo.InvariantCulture, $" ; {PosterCards.Children.Count} cartes pour {_catalog.Items.Count} titres chargés sur {_catalog.TotalCount}, mémoire privée {opened / 1e6:0} Mo dont {GC.GetGCMemoryInfo().HeapSizeBytes / 1e6:0} gérés");
             });
             var madeBefore = GridCardsMade; GridCardsMost = 0;
             await Measure("Grande bibliothèque : jusqu’au bout de Films", async () =>
@@ -263,10 +263,10 @@ public partial class MainWindow
             {
                 SmoothScroll.ToTop(LibraryScroll); await SettleAsync(LibraryScroll); await Task.Delay(300);
                 var memory = MemoryAtRest();
-                note = string.Create(CultureInfo.InvariantCulture, $" ; {PosterCards.Children.Count} cartes, mémoire privée {memory / 1e6:0} Mo (à l’ouverture de Films : {opened / 1e6:0})");
+                note = string.Create(CultureInfo.InvariantCulture, $" ; {PosterCards.Children.Count} cartes, mémoire privée {memory / 1e6:0} Mo dont {GC.GetGCMemoryInfo().HeapSizeBytes / 1e6:0} gérés, images gardées {(_images?.MemoryBytes ?? 0) / 1e6:0} Mo (à l’ouverture de Films : {opened / 1e6:0})");
                 CheckGridCards("Films back at its top");
                 // 5,000 titles take some memory of their own (their names, summaries, casts): not the cards that showed them.
-                if (memory - opened > BigMemoryMB * 1_000_000L) throw new InvalidOperationException($"Back at Films' top, {memory / 1e6:0} MB of private memory, {opened / 1e6:0} as it opened.");
+                if (memory - opened > BigMemoryMB * 1_000_000L) throw new InvalidOperationException($"Back at Films' top, {memory / 1e6:0} MB of private memory ({GC.GetGCMemoryInfo().HeapSizeBytes / 1e6:0} managed), {opened / 1e6:0} as it opened.");
             }, LibraryScroll);
         }
         catch (Exception ex)

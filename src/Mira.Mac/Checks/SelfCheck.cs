@@ -453,7 +453,7 @@ public static class SelfCheck
             {
                 mock.Fillers = 100; mock.FailNextPages = 1;
                 window.Go("library");
-                if (await Until(() => window.Current is BrowsePage { Items.Count: >= JellyfinClient.PageSize, Growing: false }, 15) && window.Current is BrowsePage yours)
+                if (await Until(() => window.Current is BrowsePage { Items.Count: >= JellyfinClient.PageSize, MoreToCome: true }, 15) && window.Current is BrowsePage yours)
                 {
                     var first = yours.Items.Count;
                     yours.ScrollToEnd();
