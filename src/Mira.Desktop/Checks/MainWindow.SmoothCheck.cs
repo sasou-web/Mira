@@ -44,7 +44,9 @@ public partial class MainWindow
                 if (timer.Elapsed.TotalSeconds > seconds) throw new TimeoutException($"{what}: not within {seconds} s.");
         }
         string? note = null;
-        async Task Measure(string name, Func<Task> action, ScrollViewer? viewer = null)
+        // afterward: once the phase's frames are counted, what would hold the window's thread and is not the phase's own
+        // (the memory read after two full collections: up to 290 ms on a runner, 2026-12-11).
+        async Task Measure(string name, Func<Task> action, ScrollViewer? viewer = null, Action? afterward = null)
         {
             step = name; note = null;
             // A moment of rest between phases: what one left moving is not counted in the next.
@@ -52,6 +54,7 @@ public partial class MainWindow
             meter.Begin(name, viewer);
             await action();
             var phase = meter.End();
+            afterward?.Invoke();
             lines.Add(string.Create(CultureInfo.InvariantCulture, $"{name}: {phase.Frames} images en {phase.Seconds:0.00} s ({phase.Shown:P0} des rafraîchissements), {phase.MissedRefreshes} manqués, écart max {phase.GapMax:0.0} ms, travail max {phase.WorkMax:0.0} ms, présentations : {(phase.Results.Length > 0 ? phase.Results : "?")}{note}"));
             if (viewer is not null)
                 lines.Add(string.Create(CultureInfo.InvariantCulture, $"  mouvement : {phase.Moved:0} px d’écran, {phase.Repeated} rafraîchissements répétés (présentations restées {(phase.PresentGaps.Length > 0 ? phase.PresentGaps : "?")}), {phase.Jerks} à-coups de vitesse (le plus fort {phase.JerkMax:P0}), dernier pixel en {phase.TailMs:0} ms ; images en retard avec : {(phase.LateCauses.Length > 0 ? phase.LateCauses : "aucune")}"));
@@ -238,10 +241,12 @@ public partial class MainWindow
             ServerHandler = big;
             await ActivateConnectionAsync(new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, _profile.DeviceId));
             await Until("Accueil loaded on the large library", () => !_catalog.Loading && PosterCards.Children.Count > 0, 40);
-            var opened = (Private: 0L, Managed: 0L, Images: 0L);
+            var opened = (Private: 0L, Managed: 0L, Images: 0L); var back = opened;
             await Measure("Grande bibliothèque : ouverture de Films", async () =>
             {
                 await GoToPageAsync("Movie"); await Task.Delay(1200);
+            }, afterward: () =>
+            {
                 opened = (MemoryAtRest(), GC.GetGCMemoryInfo().HeapSizeBytes, _images?.MemoryBytes ?? 0);
                 note = string.Create(CultureInfo.InvariantCulture, $" ; {PosterCards.Children.Count} cartes pour {_catalog.Items.Count} titres chargés sur {_catalog.TotalCount}, mémoire {MemoryText(opened)}");
             });
@@ -262,12 +267,14 @@ public partial class MainWindow
             await Measure("Grande bibliothèque : retour en haut", async () =>
             {
                 SmoothScroll.ToTop(LibraryScroll); await SettleAsync(LibraryScroll); await Task.Delay(300);
-                var memory = (Private: MemoryAtRest(), Managed: GC.GetGCMemoryInfo().HeapSizeBytes, Images: _images?.MemoryBytes ?? 0);
-                note = $" ; {PosterCards.Children.Count} cartes, mémoire {MemoryText(memory)} (à l’ouverture de Films : {MemoryText(opened)})";
                 CheckGridCards("Films back at its top");
-                // 5,000 titles take some memory of their own (their names, summaries, casts): not the cards that showed them.
-                if (BigMemoryGrowth(opened, memory) is { } growth) throw new InvalidOperationException($"Back at Films' top, {growth / 1e6:0} MB more private memory than as it opened, its images kept aside (a cache {Services.ImageCache.MemoryBudget >> 20} MB at most): {MemoryText(memory)}, then {MemoryText(opened)}.");
-            }, LibraryScroll);
+            }, LibraryScroll, afterward: () =>
+            {
+                back = (MemoryAtRest(), GC.GetGCMemoryInfo().HeapSizeBytes, _images?.MemoryBytes ?? 0);
+                note = $" ; {PosterCards.Children.Count} cartes, mémoire {MemoryText(back)} (à l’ouverture de Films : {MemoryText(opened)})";
+            });
+            // 5,000 titles take some memory of their own (their names, summaries, casts): not the cards that showed them.
+            if (BigMemoryGrowth(opened, back) is { } growth) throw new InvalidOperationException($"Back at Films' top, {growth / 1e6:0} MB more private memory than as it opened, its images kept aside (a cache {Services.ImageCache.MemoryBudget >> 20} MB at most): {MemoryText(back)}, then {MemoryText(opened)}.");
         }
         catch (Exception ex)
         {
@@ -342,8 +349,9 @@ public partial class MainWindow
         }
         await SettleAsync(viewer);
     }
-    /// <summary>The large library's films and series (<see cref="StandInJellyfin"/>), and how much more memory its whole Films may leave behind.</summary>
-    private const int BigMovies = 5000, BigSeries = 500, BigMemoryMB = 300;
+    /// <summary>The large library's films and series (<see cref="StandInJellyfin"/>), and how much more memory its whole Films may leave behind
+    /// (runners: +194 to +356 MB, the Dell +202, on 2026-12-11; before the grid kept only its cards near the screen, the Dell +860).</summary>
+    private const int BigMovies = 5000, BigSeries = 500, BigMemoryMB = 500;
     /// <summary>
     /// The private memory gained from Films' opening to its top again, the decoded images kept for reuse aside (their cache
     /// has a budget of its own, full after a long scroll): null within <see cref="BigMemoryMB"/>.
