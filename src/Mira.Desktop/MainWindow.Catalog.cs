@@ -500,9 +500,8 @@ public partial class MainWindow
         move.BeginAnimation(TranslateTransform.XProperty, null); move.BeginAnimation(TranslateTransform.YProperty, null);
         move.X = at.X; move.Y = at.Y; RailIndicator.Opacity = 1;
     }
-    /// <param name="grow">The grid's next page arrived: added over the next frames (<see cref="GrowGrid"/>).</param>
-    /// <param name="recall">A page found again, scrolled to this place: the grid's rows down to two screens under it now, the rest over the next frames (<see cref="GridRecall"/>).</param>
-    private void RenderLibrary(bool grow = false, double? recall = null)
+    /// <param name="recall">A page found again, scrolled to this place: the grid's cards for the rows near it (<see cref="ShowGridItems"/>).</param>
+    private void RenderLibrary(double? recall = null)
     {
         using var timed = FrameProbe.Time("RenderLibrary");
         var search = SearchBox.Text.Trim(); var home = _catalog.IsHome(search);
@@ -539,7 +538,7 @@ public partial class MainWindow
             if (_heroLoads.Ask()) ShowHeroCandidate();
             if (previousCandidates != string.Join('|', _heroCandidates.Select(x => x.Id))) BuildHeroDots();
         }
-        AddCards(ResumeCards, row, true); AddCards(PosterCards, _catalog.Items, false, grow: grow, upTo: recall is { } offset ? RecallCards(offset) : null);
+        AddCards(ResumeCards, row, true); ShowGridItems(_catalog.Items, false, recall);
         ResizePosters();
         var empty = grid && !found && !_catalog.Loading && _catalog.Items.Count == 0;
         if (empty) DescribeEmptyState(search);
@@ -632,24 +631,16 @@ public partial class MainWindow
         ResumeArrows.Visibility = ResumeScroll.ScrollableWidth > 1 ? Visibility.Visible : Visibility.Collapsed;
         ResumePreviousButton.IsEnabled = ResumeScroll.HorizontalOffset > 1; ResumeNextButton.IsEnabled = ResumeScroll.HorizontalOffset < ResumeScroll.ScrollableWidth - 1;
     }
+    /// <summary>A row's cards (Continuer à regarder, a search's episodes and sagas): every one of them; the grid's are <see cref="ShowGridItems"/>.</summary>
     /// <param name="found">Found by a search: an episode opens its series at it, a saga its titles; neither plays from its card.</param>
-    /// <param name="grow">The grid's next page, come while the page scrolls: its new cards come over the next frames (<see cref="GrowGrid"/>).</param>
-    /// <param name="upTo">A long page found again: the grid's first cards only, the rest over the next frames (<see cref="FillRecalledGrid"/>).</param>
-    private void AddCards(Panel panel, List<MediaItem> items, bool wide, bool found = false, bool grow = false, int? upTo = null)
+    private void AddCards(Panel panel, List<MediaItem> items, bool wide, bool found = false)
     {
-        var growing = panel == PosterCards ? _growth : null;
-        if (panel == PosterCards) StopGrowingGrid(keepPadding: true);
-        // Drawn again while it grows (a quiet refresh, a title watched): it goes on growing from where it is, rather than
-        // adding all the rest in one go; another list's cards are none of these, and come at once as before.
-        if (growing is not null) grow = true;
-        var count = panel == PosterCards && upTo is { } limit ? Math.Clamp(limit, 0, items.Count) : items.Count;
+        var count = items.Count;
         // One lookup table instead of a scan of every card for every item.
         var existing = new Dictionary<string, MediaCard>(); var made = 0;
         foreach (var known in panel.Children.OfType<MediaCard>()) existing.TryAdd(known.RenderKey, known);
         for (var i = 0; i < count; i++)
         {
-            // Past the cards already there (each in its place), only new ones are left to add: a few at each frame.
-            if (grow && panel == PosterCards && i == panel.Children.Count) { StartGrowingGrid(items, i, found); break; }
             var item = items[i]; var key = MediaCard.Key(item, _settings);
             if (!existing.Remove(key, out var card))
             {
@@ -658,35 +649,17 @@ public partial class MainWindow
                 // Page navigation already animates the page. Refreshing progress must not animate it again per card.
             }
             else if (panel.Children.IndexOf(card) != i) { panel.Children.Remove(card); panel.Children.Insert(i, card); }
-            // The grid's posters wait until they come near the visible part of the page (LoadVisibleArtwork); a row's
-            // come at once, also those of a row of Accueil coming back (put away meanwhile: RenderShelves).
-            if (panel != PosterCards && !card.ImageRequested) _ = card.LoadImageAsync(_images, wide);
-        }
-        var continued = _growth is not null;
-        // A long page found again: its first rows now, the others over the next frames once it has arrived.
-        if (count < items.Count && _growth is null)
-        {
-            while (panel.Children.Count > count)
-            {
-                var last = panel.Children[^1]; panel.Children.RemoveAt(panel.Children.Count - 1);
-                if (last is MediaCard gone) _cardShelf.Put(gone);
-            }
-            StartGrowingGrid(items, count, found);
+            // A row's images come at once, also those of a row of Accueil coming back (put away meanwhile: RenderShelves);
+            // the grid's wait until they come near the visible part of the page (LoadVisibleArtwork).
+            if (!card.ImageRequested) _ = card.LoadImageAsync(_images, wide);
         }
         while (panel.Children.Count > items.Count)
         {
             var last = panel.Children[^1]; panel.Children.RemoveAt(panel.Children.Count - 1);
             if (last is MediaCard gone) _cardShelf.Put(gone);
         }
-        // A grid held at its height while it grew (a page found again): still so while it goes on, at its new count.
-        if (growing is { Padded: true })
-        {
-            if (continued && _growth is { } growth) PadGrid(growth, growing.Columns, growing.Pitch);
-            else if (_growth is not { Padded: true }) PosterCards.ClearValue(MinHeightProperty);
-        }
         if (made > 0) FrameProbe.Mark($"{made} new card{(made > 1 ? "s" : "")} in {panel.Name}");
         RefreshHover();
-        if (panel == PosterCards) ScheduleVisibleArtwork();
     }
     /// <summary>The card of <paramref name="item"/>: the one of a page shown before (Films, Séries, Films again) as it was left, else a new one.</summary>
     private MediaCard CardFor(MediaItem item, string key, bool wide, bool found, int index, ref int made)
@@ -878,28 +851,14 @@ public partial class MainWindow
     private void PosterGrid_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged) return;
-        // Other rows, another height: a page found again no longer keeps the one it was given while it grows.
-        if (_growth is { Padded: true } growth) { growth.Padded = false; PosterCards.ClearValue(MinHeightProperty); }
         ResizePosters();
-    }
-    /// <summary>
-    /// How many of the grid's cards a page found again adds at once (<see cref="GridRecall"/>), guessed before it is laid
-    /// out: the grid's top taken as the page's (a row or two more rather than fewer), a poster as <see cref="MediaCard"/>
-    /// lays it out. <see cref="FillRecalledGrid"/> counts them again once laid out. Null (all of them) for a grid never laid out.
-    /// </summary>
-    private int? RecallCards(double offset)
-    {
-        var available = PosterCards.ActualWidth;
-        if (PosterCards.Visibility != Visibility.Visible || available < 200 || LibraryScroll.ActualHeight <= 0) return null;
-        var (columns, width) = PosterLayout(available);
-        return GridRecall.Cards(_catalog.Items.Count, columns, 0, MediaCard.PosterPitch(width), offset, LibraryScroll.ActualHeight);
     }
     private void Library_Scrolled(object sender, ScrollChangedEventArgs e)
     {
         if (Math.Abs(e.VerticalChange) + Math.Abs(e.HorizontalChange) > 0) NoteScroll();
         UpdateResumeArrows();
         // The page itself (not the resume row inside it) moved or changed size: other posters may now be near the screen.
-        if (e.OriginalSource == LibraryScroll) { ScheduleVisibleArtwork(); ScheduleMoreCheck(); if (e.VerticalChange != 0 || e.ViewportHeightChange != 0) UpdateHeroClock(); }
+        if (e.OriginalSource == LibraryScroll) { RealizeGrid(); ScheduleVisibleArtwork(); ScheduleMoreCheck(); if (e.VerticalChange != 0 || e.ViewportHeightChange != 0) UpdateHeroClock(); }
     }
     /// <summary>The page to open for an item: an episode opens its series.</summary>
     private async Task<MediaItem> PageItemAsync(MediaItem item)

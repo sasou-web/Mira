@@ -115,7 +115,9 @@ public partial class MainWindow : Window
             ShownAgain();
         };
         IsVisibleChanged += (_, _) => ShownAgain();
-        PosterCards.IsVisibleChanged += (_, _) => ScheduleVisibleArtwork();
+        // The grid's shape from its width (PosterLayout), its cards for the rows near the screen once it is laid out.
+        PosterCards.Shape = PosterLayout; PosterCards.ShapeChanged += GridShapeChanged;
+        PosterCards.IsVisibleChanged += (_, _) => { GridShapeChanged(); ScheduleVisibleArtwork(); };
         DpiChanged += (_, _) => { if (_images is { } cache) FitArtwork(cache); };
         LocationChanged += (_, _) => TrackNormalCorner(); SizeChanged += (_, _) => TrackNormalCorner();
         SettingsVersion.Text = $"Mira {JellyfinClient.AppVersion} · Jellyfin + mpv";
@@ -619,7 +621,7 @@ public partial class MainWindow : Window
             _catalog.Receive(result, more, search, filters); _catalog.Shown = key;
             if (!more) (_catalog.People, _catalog.Studios, _catalog.Episodes, _catalog.Sagas) = (found, foundStudios, foundEpisodes, foundSagas);
             if (home) { _catalog.Resume = resumeItems!; _catalog.NextUp = next!.Result.Items; _catalog.Shelves = shelves!; _catalog.RecentPlayback = ContinueWatching.History(_catalog.RecentPlayback.Concat(recent ?? []).Concat(playedLately)); }
-            _catalog.Loading = false; _lastRefresh = started; _offlineSince = null; _moveFruitless = 0; _refreshErrorSaid = null; RenderLibrary(grow: more);
+            _catalog.Loading = false; _lastRefresh = started; _offlineSince = null; _moveFruitless = 0; _refreshErrorSaid = null; RenderLibrary();
             if (home) StartTimes.Mark(StartupTimeline.JellyfinHome, DateTimeOffset.Now);
             // Jellyfin answers: its libraries, genres and languages, if they could not be read before.
             _ = LoadLibraryChoicesAsync(client);
