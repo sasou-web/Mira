@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.9.29", "date": "2026-12-11",
+    "summary": "Trouve vite quoi regarder avec le nouveau Découvrir, et Mira s’ouvre direct sur ton profil.",
+    "en": { "summary": "Find what to watch next in the new Discover, and Mira now opens straight on your profile." },
+    "changes": [
+      { "category": "Découvrir", "text": "Un film choisi pour toi chaque semaine, le Top 10 que tu n’as pas et ce qui sort bientôt.", "en": { "category": "Discover", "text": "A film picked for you each week, the Top 10 you don’t have, and what’s coming soon." } },
+      { "category": "Découvrir", "text": "Tu hésites ? « Surprends-moi » tire un titre que tu n’as pas et te dit pourquoi.", "en": { "category": "Discover", "text": "Can’t choose? “Surprise me” picks a title you don’t have and says why." } },
+      { "category": "Profils", "text": "Mira s’ouvre sur ton profil sans repasser par « Qui regarde ? » à chaque fois.", "en": { "category": "Profiles", "text": "Mira opens on your profile, without “Who’s watching?” every time." } },
+      { "category": "Fiche", "text": "La fiche d’un film s’ouvre comme une couverture de magazine (Windows, Mac).", "en": { "category": "Title page", "text": "A film’s page opens like a magazine cover (Windows, Mac)." } },
+      { "category": "Lecteur", "text": "Le menu audio et sous-titres est plus clair : chaque piste dit d’abord sa langue (Windows, Mac).", "en": { "category": "Player", "text": "A clearer audio and subtitles menu: each track says its language first (Windows, Mac)." } },
+      { "category": "Séries", "text": "Les saisons d’une série ne mélangent plus numéros et titres dans leurs noms.", "en": { "category": "Shows", "text": "A show’s seasons no longer mix numbers and titles in their names." } },
+      { "category": "Sous-titres", "text": "« Synchroniser automatiquement » recale aussi les sous-titres intégrés aux animés.", "en": { "category": "Subtitles", "text": "“Sync automatically” now also fixes the subtitles built into an anime’s file." } },
+      { "category": "Correctifs", "text": "Plus d’écran noir en passant de Films à Séries ; les barres du lecteur s’estompent sans trait (Windows, Mac).", "en": { "category": "Fixes", "text": "No black flash from Movies to Shows; the player’s bars fade out with no line (Windows, Mac)." } }
+    ],
+    "items": [
+      { "icon": "compass", "title": "Découvrir, le magazine de la semaine", "text": "Un film choisi pour toi chaque lundi, une saga à finir, le Top 10 que tu n’as pas, « Parce que tu as regardé… » et ce qui sort bientôt, en films, séries et animés.", "en": { "title": "Discover, the magazine of the week", "text": "A film picked for you every Monday, a saga to finish, the Top 10 you don’t have, “Because you watched…” and what’s coming soon, across films, shows and anime." } },
+      { "icon": "dice", "title": "Surprends-moi", "text": "Tu hésites ? Une seconde d’affiches, puis un titre que tu n’as pas, avec pourquoi il te plaira. « Un autre » pour un nouveau tirage, « Pas mon genre » pour ne plus le revoir.", "en": { "title": "Surprise me", "text": "Can’t decide? A second of posters, then one title you don’t have, with why you’ll like it. “Another one” to draw again, “Not my kind” so it never comes back." } },
+      { "icon": "user", "title": "Direct sur ton profil", "text": "Dans un foyer, Mira s’ouvre sur le dernier profil de l’appareil, droit sur son Accueil. Sur un appareil partagé, « Qui regarde ? » peut encore demander à chaque ouverture.", "en": { "title": "Straight to your profile", "text": "In a home, Mira opens on the last profile used on the device, right on its Home. On a device everyone shares, “Who’s watching?” can still ask every time." } },
+      { "icon": "film", "title": "La fiche d’un film en couverture", "text": "Son logo, qui l’a fait et sa phrase d’accroche en grand ; sur une grande fenêtre, le résumé, le casting et ta copie dans une colonne à côté (Windows, Mac).", "en": { "title": "A film’s page like a cover", "text": "Its logo, who made it and its tagline up front; on a wide window, the story, the cast and your copy in a column beside it (Windows, Mac)." } },
+      { "icon": "subtitles", "title": "Audio et sous-titres, plus clair", "text": "Les pistes en haut, chacune avec sa langue d’abord, et ce que tu règles pendant le film en dessous. Taille et couleur s’ouvrent avec un aperçu (Windows, Mac).", "en": { "title": "Audio and subtitles, clearer", "text": "The tracks on top, each with its language first, and what you adjust during the film below. Size and color open with a preview (Windows, Mac)." } }
+    ]
+  },
+  {
     "version": "0.9.28", "date": "2026-12-10",
     "summary": "Retrouve tes titres plus vite, et des sous-titres enfin calés sur bien plus de films et d’animés.",
     "en": { "summary": "Find your titles faster, and subtitles that finally line up on far more films and anime." },
