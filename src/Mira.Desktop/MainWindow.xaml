@@ -91,6 +91,8 @@
      </StackPanel>
     </StackPanel>
    </ScrollViewer>
+   <!-- Home, Movies, Shows and a library scrolled down: the same shade as a title page's, so a title never passes bare under the window's buttons. -->
+   <Border x:Name="LibraryTopShade" VerticalAlignment="Top" Height="72" IsHitTestVisible="False" Opacity="0"><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#B8000000" Offset="0"/><GradientStop Color="#66000000" Offset=".5"/><GradientStop Color="#00000000" Offset="1"/></LinearGradientBrush></Border.Background></Border>
   </v:CoverableGrid>
   <!-- Mini-player backdrop: rounded shape and soft shadow behind the native video surface. -->
   <Border x:Name="MiniFrame" Grid.RowSpan="2" Panel.ZIndex="29" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Black" CornerRadius="{StaticResource RadiusCard}" IsHitTestVisible="False" Effect="{StaticResource ShadowPopover}"/>
