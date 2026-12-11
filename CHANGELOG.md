@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- **Large libraries stay smooth (Windows, Mac)**: with thousands of films, Movies, Shows and your libraries made a poster for every title you scrolled past: with 5,000 films, reaching the end took over a minute, the app answered late (up to a second) and kept more than 1.5 GB of memory even back at the top. Only the posters near the screen are now made, so scrolling stays quick to the very end and the memory goes back down. Nothing changes on screen. Measured in the checks on GitHub with 5,000 films; not yet on a real PC or Mac.
 - **Mira no longer runs as an administrator (Windows)**: opened with administrator rights (“Run as administrator”, or from a window that had them), Mira kept them, gave them to everything it opened and kept them through each update it installed by itself. It now starts again at once with your usual rights; Windows still asks you when Mira needs more, for Jellyfin's service or firewall. Not yet tried on a real PC.
 
 ## 0.9.29 — 2026-12-11

@@ -29,6 +29,8 @@ public sealed class Images
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _warmed = new();
     /// <summary>128 MB of decoded bitmaps kept for reuse, as on Windows; bitmaps on screen keep their own reference.</summary>
     private readonly ImageMemory<Bitmap> _memory = new(ImageMemory<Bitmap>.DefaultLimit, ImageMemory<Bitmap>.DefaultTarget, bitmap => (long)bitmap.PixelSize.Width * bitmap.PixelSize.Height * 4);
+    /// <summary>The decoded images kept for reuse, by their estimated size (the smoothness check reads it).</summary>
+    internal long MemoryBytes => _memory.Bytes;
 
     public Images(JellyfinClient client, string profileDirectory)
     {
