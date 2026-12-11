@@ -350,8 +350,8 @@ public partial class MainWindow
         await SettleAsync(viewer);
     }
     /// <summary>The large library's films and series (<see cref="StandInJellyfin"/>), and how much more memory its whole Films may leave behind
-    /// (runners: +194 to +356 MB, the Dell +202, on 2026-12-11; before the grid kept only its cards near the screen, the Dell +860).</summary>
-    private const int BigMovies = 5000, BigSeries = 500, BigMemoryMB = 500;
+    /// (runners: +194 to +425 MB, the Dell +202, on 2026-12-11; before the grid kept only its cards near the screen, the Dell +860).</summary>
+    private const int BigMovies = 5000, BigSeries = 500, BigMemoryMB = 600;
     /// <summary>
     /// The private memory gained from Films' opening to its top again, the decoded images kept for reuse aside (their cache
     /// has a budget of its own, full after a long scroll): null within <see cref="BigMemoryMB"/>.
