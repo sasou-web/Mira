@@ -98,6 +98,8 @@ public sealed partial class DetailPage : Page
     public bool PillsShown => _pills.IsVisible && _pills.Children.Count > 1;
     /// <summary>For the self-check: where the white pill of the seasons goes, and where it stands now.</summary>
     public (double Target, double At) SeasonPillForCheck => (_pills.PillTarget, _pills.PillAt);
+    /// <summary>For the self-check: where the white pill stood <paramref name="seconds"/> after the season was chosen.</summary>
+    public double SeasonPillAfterShown(double seconds) => _pills.PillAfterShown(seconds);
     public int TilesShown => _tiles.Count;
     /// <summary>For the self-check: the first episode tile and the cast's row, the same controls while nothing changed.</summary>
     public (Control? Tile, Control? Cast) DrawnForCheck => (_tiles.Count > 0 ? _tiles[0].Tile : null, _cast);

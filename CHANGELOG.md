@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **Leaving a home stays left (Mac)**: leaving the home while Mira was still saving its profiles could write the home back to disk right after it was erased, so the next opening showed the home you had left. Leaving now waits for that save, then erases it. Seen in the Mac self-check; not yet on a real Mac.
+- **The reason Jellyfin isn't answering, once Tailscale knows it (Windows, Mac)**: when Jellyfin's PC went off, Mira could say “momentarily unreachable” and keep those words even after Built-in Tailscale saw the PC off; after signing out of Built-in Tailscale, it could keep saying the node was stopped. It now says it again in Tailscale's words when they change, still only once. Seen in the checks on GitHub; not yet on a real PC or Mac.
 - **Smoother page changes from the side bar (Windows, Mac)**: going from Movies to Shows no longer passes through a black screen. The new page shows at once and its rows settle from top to bottom, while the title, Filter, Sort by and the genres stay still. With “Reduce animations”, the page changes at once. Not yet tried on a real Mac or a 4K screen.
 - **Softer shades behind the player's bars (Windows, Mac)**: the dark shade behind the back button at the top and behind the title and buttons at the bottom stopped on a visible line over a light picture; both now fade out with no edge. Not yet seen on a real PC or Mac.
 - **The waiting ring whole (Windows)**: watching together, the turning ring around the initial of the one the group waits for was cut flat on its edges; it now shows whole around the initial. Not yet seen on a real PC.

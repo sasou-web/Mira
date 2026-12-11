@@ -84,6 +84,8 @@ They’re in `src/Mira.Desktop/Checks` and only run with an isolated profile (`-
 ffmpeg -i .artifacts/lecture-test.mp4 -i .artifacts/chapitres.txt -map_metadata 1 -map_chapters 1 -c copy .artifacts/lecture-chapitres.mkv
 ```
 
+Writing a harness check for a shared runner (2026-12-11, the six checks that made half of CI's false failures): a `Task.Delay` on the UI thread can come back much later than asked, so read a motion on its own curve (`SeasonRow.PillAfterShown`) rather than at a clock time; a pointer moved by `SetCursorPos` reaches WPF later still (wait for `IsMouseOver`); a request to the together check's member is done once mpv is there, not once asked (`nudge`); a reading of two players apart is held against its neighbours. When a check keeps failing on a runner, look for what the app itself did first: the Mac's “leave this home” and the Tailscale notices were real races.
+
 Screenshots are taken on the window’s background (opaque). What needs a real Windows (elevation, Restart Manager, sleep, multiple screens, Narrator) is still to be tried by hand: see [RECETTE.md](RECETTE.md).
 
 ## Results

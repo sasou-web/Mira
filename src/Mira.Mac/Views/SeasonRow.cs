@@ -30,7 +30,7 @@ public sealed class SeasonRow : Control
     private readonly List<PillRow.Opener> _open = [];
     private readonly HashSet<Control> _quiet = [];
     private Rect[] _cells = [];
-    private double _height, _pillTop, _fadeSince = double.NegativeInfinity;
+    private double _height, _pillTop, _fadeSince = double.NegativeInfinity, _shownAt = double.NegativeInfinity;
     private int _chosen = -1;
     private bool _compact, _snap = true, _framed;
 
@@ -47,6 +47,11 @@ public sealed class SeasonRow : Control
     /// <summary>For the self-check: where the white pill goes and where it stands now.</summary>
     public double PillTarget => _pill.TargetLeft;
     public double PillAt => _pill.At(Now).Left;
+    /// <summary>
+    /// For the self-check: where the white pill stood <paramref name="seconds"/> after it was last sent, on its own curve
+    /// rather than the clock's (a runner's UI thread held up for half a second read it already landed).
+    /// </summary>
+    public double PillAfterShown(double seconds) => _pill.At(_shownAt + seconds).Left;
 
     /// <summary>A season watched to its end or one the library lacks: its number quieter.</summary>
     public void SetQuiet(Control pill, bool quiet) { if (quiet) _quiet.Add(pill); else _quiet.Remove(pill); }
@@ -65,6 +70,7 @@ public sealed class SeasonRow : Control
         }
         if (!go) { _snap = true; _framed = false; InvalidateMeasure(); InvalidateArrange(); return; }
         var target = Target(Bounds.Width);
+        _shownAt = now;
         if (Math.Abs(target.Top - _pillTop) < .5) _pill.Go(target.Left, target.Right, now);
         else { _pill.Put(target.Left, target.Right); _pillTop = target.Top; _fadeSince = now; }
         Start();

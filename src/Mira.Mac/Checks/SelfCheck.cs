@@ -832,9 +832,11 @@ public static class SelfCheck
                     shelfPage.CloseMissingForCheck(); mock.MissingPacks = true;
                 }
                 // Back to the first season with motion: the white pill goes there as a jelly (maquette A « La gelée »), then still.
+                // Where it stood 40 ms on is read on its own curve: the grid of 100 tiles laid out after the choice held a
+                // runner's UI thread long enough for a clock reading to find it landed (14 failures, 2026-11-20 to 12-10).
                 MacMotion.Override(reduced: false);
                 shelfPage.ShowSeasonForCheck(shelfPage.SeasonLabels.First());
-                await Task.Delay(40); var going = shelfPage.SeasonPillForCheck;
+                var going = (shelfPage.SeasonPillForCheck.Target, At: shelfPage.SeasonPillAfterShown(.04));
                 await Task.Delay(1200); var landed = shelfPage.SeasonPillForCheck;
                 MacMotion.Override(null);
                 Check(Math.Abs(going.At - going.Target) > 1 && Math.Abs(landed.At - landed.Target) < .5, "pastilles des saisons : la pastille blanche glisse vers la saison choisie, puis se pose",

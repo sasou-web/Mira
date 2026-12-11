@@ -107,13 +107,23 @@ public sealed partial class MainWindow
         SyncChanged();
         return true;
     }
+    /// <summary>The failures to reach Jellyfin so far, and the one whose words are on screen (<see cref="UnansweredAsync"/>).</summary>
+    private int _unansweredTurn, _unansweredSaidTurn;
     private async Task UnansweredAsync(Session session, Exception error, bool wasOffline)
     {
-        if (await FindMovedServerAsync(session) || wasOffline || InParty || !ReferenceEquals(session, Session)) return;
+        var turn = ++_unansweredTurn;
+        // A later failure already said why: this older one, slower to look for Jellyfin elsewhere, says nothing over it.
+        if (await FindMovedServerAsync(session) || InParty || !ReferenceEquals(session, Session) || turn < _unansweredSaidTurn) return;
         // A friend's server, or the home's through its node: said for them (MainWindow.Friend.cs).
-        if (FamilySays(session.Connection, error) is { } family) { _unansweredSaid = family.Text; Notice(family.Text, family.Action, family.Act, sticky: family.Action is not null, tone: NoticeTone.Error); return; }
+        var family = FamilySays(session.Connection, error);
         // Through « Tailscale intégré »: why, with what helps (its PC off, the node signed out).
-        if (Tailnet.Says(session.Connection.Server, error) is { } said) { _unansweredSaid = said.Text; Notice(said.Text, said.Action, said.Act, sticky: said.Action is not null); }
+        var said = family is null ? Tailnet.Says(session.Connection.Server, error) : null;
+        // Said once as Jellyfin stops answering, not at each try; again only when Tailscale now says why in other words:
+        // its PC seen off after a time-out said first, the node signed out after its last words while stopping.
+        if (wasOffline && (family is not null || said is not { } now || now.Text == _unansweredSaid)) return;
+        _unansweredSaidTurn = turn;
+        if (family is { } f) { _unansweredSaid = f.Text; Notice(f.Text, f.Action, f.Act, sticky: f.Action is not null, tone: NoticeTone.Error); }
+        else if (said is { } t) { _unansweredSaid = t.Text; Notice(t.Text, t.Action, t.Act, sticky: t.Action is not null); }
         else Notice(_unansweredSaid = Errors.Friendly(error) + L(" Les informations déjà chargées restent disponibles.", " What’s already loaded stays available."), tone: NoticeTone.Error);
     }
 
