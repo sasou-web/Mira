@@ -21,6 +21,10 @@ public partial class App : Application
     private volatile string? _pendingLink;
     internal static string ShellAppId { get; private set; } = WindowsIdentity.AppId;
     internal static bool ShellValidation { get; private set; }
+    /// <summary>Options of the validation harnesses: refused by a package, never handed over to an unelevated start.</summary>
+    private static readonly string[] ValidationOptions = ["--visual-check", "--player-check", "--windows-check", "--torlink-check", "--public-gallery",
+        "--readme-gallery", "--server-check", "--together-check", "--together-member", "--tailnet-check", "--smooth-check", "--start-check", "--ui-audit",
+        "--qa-window", "--perf-probe", "--test-media", "--colour-media", "--loop-test-media", "--tailnet-control"];
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -28,12 +32,13 @@ public partial class App : Application
         // A mira:// link (« Ouvrir dans Mira » of Mira web, registered by WindowsIdentity): a web page wrote it, so nothing
         // else of that command line is read, and the link itself only ever offers to join a group or a home, the person
         // deciding (MainWindow.OpenLink; a home asks its password).
-        var args = e.Args; string? link = null;
+        // Started again without administrator rights (Unelevated): the marker comes off before anything reads the arguments.
+        var original = Unelevated.WithoutMarker(e.Args, out var handedOver);
+        var args = original; string? link = null;
         if (args.FirstOrDefault() == "--open") { link = args.Length == 2 ? args[1] : null; args = []; }
 #if !MIRA_VALIDATION
         // A package: the validation harnesses are not in it (Mira.Desktop.csproj), and their options open nothing.
-        if (args.Any(x => x is "--visual-check" or "--player-check" or "--windows-check" or "--torlink-check" or "--public-gallery"
-            or "--readme-gallery" or "--server-check" or "--together-check" or "--together-member" or "--tailnet-check" or "--smooth-check" or "--start-check" or "--ui-audit" or "--qa-window" or "--perf-probe" or "--test-media" or "--colour-media" or "--loop-test-media" or "--tailnet-control")) { Shutdown(2); return; }
+        if (args.Any(ValidationOptions.Contains)) { Shutdown(2); return; }
 #endif
         // The downloaded version replacing the old files: no window, no profile, no single-instance lock.
         if (args.FirstOrDefault() == "--apply-update") { Shutdown(UpdateApplier.Run(args)); return; }
@@ -61,6 +66,15 @@ public partial class App : Application
         AppFiles.ProfileDirectory = Path.GetFullPath(directory);
         // Setup's "Télécharger le moteur vidéo mpv" task: no window, and an engine already on this PC is kept.
         if (args.Contains("--install-engine")) { Shutdown(InstallEngine(directory)); return; }
+        // Elevated (« Run as administrator », or opened by an elevated window or Setup): Mira hands over to a start with the
+        // person's own rights, so that nothing it opens, updates or reopens by the clock stays elevated (Unelevated).
+        var harness = args.Any(ValidationOptions.Contains) || args.Contains("--demo") || (dataArg >= 0 && args.Contains("--offscreen"));
+        if (Unelevated.ShouldRestart(UnelevatedStart.Elevation(), handedOver, harness, AppContext.BaseDirectory,
+            [Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetFolderPath(Environment.SpecialFolder.Windows)]))
+        {
+            if (UnelevatedStart.Start(Environment.ProcessPath!, original, AppContext.BaseDirectory) is not { } why) { Shutdown(); return; }
+            ErrorLog.Note(AppFiles.ProfileDirectory, "Started as an administrator, could not start again without: " + why);
+        }
         var installed = Updater.Detect(AppContext.BaseDirectory, !File.Exists(Path.Combine(AppContext.BaseDirectory, "Mira.dll"))) == InstallKind.Installer;
         UseLanguage(args, dataArg >= 0, installed);
         // Same key as the update lock of this profile.

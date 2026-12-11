@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **Mira no longer runs as an administrator (Windows)**: opened with administrator rights (“Run as administrator”, or from a window that had them), Mira kept them, gave them to everything it opened and kept them through each update it installed by itself. It now starts again at once with your usual rights; Windows still asks you when Mira needs more, for Jellyfin's service or firewall. Not yet tried on a real PC.
+
 ## 0.9.29 — 2026-12-11
 
 - **Leaving a home stays left (Mac)**: leaving the home while Mira was still saving its profiles could write the home back to disk right after it was erased, so the next opening showed the home you had left. Leaving now waits for that save, then erases it. Seen in the Mac self-check; not yet on a real Mac.
