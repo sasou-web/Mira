@@ -174,11 +174,13 @@ public sealed partial class BrowsePage : Page
             box.SelectionChanged += (_, _) => { if (!_filling) { ShowTools(); _ = ReloadAsync(); } };
         }
         _sort.SelectionChanged += (_, _) => { if (!_filling) KeepSort(); };
-        var tools = new DockPanel { Margin = new Thickness(0, 0, 0, 18) };
-        DockPanel.SetDock(refresh, Dock.Right); DockPanel.SetDock(_favorites, Dock.Right); DockPanel.SetDock(_random, Dock.Right);
+        // Columns added left to right, so that Tab goes as the eye does: Filter, Sort by, the filters on, Random, Favorites,
+        // Refresh (a dock panel docked from the right reversed it, as on Windows: Dell, 2026-12-11).
+        var tools = new Grid { Margin = new Thickness(0, 0, 0, 18), ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto") };
         _favorites.Margin = _random.Margin = new Thickness(0, 0, 12, 0);
-        tools.Children.Add(refresh); tools.Children.Add(_favorites); tools.Children.Add(_random);
-        tools.Children.Add(Ui.Row(0, _filtersToggle, new TextBlock { Text = L("Trier par", "Sort by"), Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 10, 0) }, _sort, _active));
+        var left = Ui.Row(0, _filtersToggle, new TextBlock { Text = L("Trier par", "Sort by"), Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 10, 0) }, _sort, _active);
+        Grid.SetColumn(_random, 1); Grid.SetColumn(_favorites, 2); Grid.SetColumn(refresh, 3);
+        tools.Children.Add(left); tools.Children.Add(_random); tools.Children.Add(_favorites); tools.Children.Add(refresh);
         Control Labelled(string label, ComboBox box)
         {
             box.HorizontalAlignment = HorizontalAlignment.Stretch;
