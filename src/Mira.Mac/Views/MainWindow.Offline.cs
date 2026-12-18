@@ -114,7 +114,8 @@ public sealed partial class MainWindow
     /// <summary>Fetches the copies waiting, one at a time, while this account stays and Jellyfin answers.</summary>
     private async void PumpOffline()
     {
-        if (_offlineRunning || Session is not { } session) return;
+        // Nothing waiting: no « changed » either (Reached calls this at each page Jellyfin answers; the title page would redraw its episodes).
+        if (_offlineRunning || _offlinePending.Count == 0 || Session is not { } session) return;
         _offlineRunning = true;
         try
         {
