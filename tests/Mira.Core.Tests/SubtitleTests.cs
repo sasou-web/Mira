@@ -525,6 +525,93 @@ internal static class SubtitleTests
             }
             finally { Lang.Use("fr", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")); }
         });
+        await Test("Sous-titres : « Sync the season » garde chaque piste sur Jellyfin et les lecteurs la retrouvent", async () =>
+        {
+            // The extension's file: a track by its number in the video or its file's name, replaced by a new run, read back after a restart.
+            var store = Path.Combine(Path.GetTempPath(), $"mira-sync-kept-{Guid.NewGuid():N}.json");
+            try
+            {
+                var title = Guid.NewGuid();
+                var kept = new SubtitleSyncKept(store);
+                Assert(SubtitleSyncKept.InFile(2) == "in:2" && SubtitleSyncKept.Beside(Path.Combine("media", "Show.S01E03.fr.srt")) == "file:Show.S01E03.fr.srt"
+                    && SubtitleSyncKept.Stamp(new DateTime(2026, 12, 18, 0, 0, 0, DateTimeKind.Utc), 42) == $"{new DateTime(2026, 12, 18).Ticks}-42", "Keys");
+                kept.Keep(title, new("in:2", "1-1", 0.2, 1));
+                kept.Keep(title, new("file:a.srt", "2-2", -1.4, 1));
+                kept.Keep(title, new("file:a.srt", "3-3", -1.5, 25 / 23.976));
+                var again = new SubtitleSyncKept(store).Of(title);
+                Assert(again.Count == 2 && again.Single(x => x.Key == "file:a.srt") is { Stamp: "3-3", Shift: -1.5 } && new SubtitleSyncKept(store).Of(Guid.NewGuid()).Count == 0, string.Join(" | ", again));
+            }
+            finally { File.Delete(store); }
+
+            // Jellyfin's index of the track on screen: the video's own, or a file of Jellyfin from its address; none for a file of this PC.
+            Assert(new SubtitleSyncSource(null, null, 4).Index == 4 && new SubtitleSyncSource(null, new Uri("http://nas:8096/jellyfin/Videos/i/s/Subtitles/7/0/Stream.srt"), null).Index == 7
+                && new SubtitleSyncSource("C:/a.srt", null, null).Index is null && new SubtitleSyncSource(null, new Uri("http://nas:8096/x.srt"), null).Index is null, "Index of the track on screen");
+
+            // The episode: a file beside it, a picture track (left out), an ASS of its own; each text track synced with « keep », a third into it.
+            var asked = new List<(string Path, string Body)>();
+            var answers = new Queue<object>();
+            var refuse = false;
+            var episode = new
+            {
+                Id = "ep-1", Type = "Episode", RunTimeTicks = TimeSpan.FromMinutes(24).Ticks,
+                MediaSources = new[] { new { Id = "ep-1", MediaStreams = new object[] {
+                    new { Index = 0, Type = "Subtitle", Codec = "subrip", IsExternal = true, Language = "fre" },
+                    new { Index = 1, Type = "Video", Codec = "h264", IsExternal = false, Language = (string?)null },
+                    new { Index = 2, Type = "Audio", Codec = "aac", IsExternal = false, Language = "jpn" },
+                    new { Index = 3, Type = "Subtitle", Codec = "hdmv_pgs_subtitle", IsExternal = false, Language = "eng" },
+                    new { Index = 4, Type = "Subtitle", Codec = "ass", IsExternal = false, Language = "eng" } } } }
+            };
+            var kepts = new Dictionary<string, object> { ["ep-1"] = new[] { new { stream = 0, shift = -1.4, ratio = 1.0 } } };
+            using var client = new JellyfinClient(new("http://nas:8096/jellyfin/", "user-1", "Alice", "jeton", "device"), new Handler(async request =>
+            {
+                var path = request.RequestUri!.PathAndQuery;
+                asked.Add((path, request.Content is null ? "" : await request.Content.ReadAsStringAsync()));
+                if (path.StartsWith("/jellyfin/Items/ep-1")) return JsonResponse(episode);
+                if (path.StartsWith("/jellyfin/Mira/subtitles/sync/kept")) return JsonResponse(kepts);
+                if (request.Method == HttpMethod.Get) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Srt, Encoding.UTF8, "text/plain") };
+                return refuse ? new HttpResponseMessage(HttpStatusCode.Forbidden) : JsonResponse(answers.Dequeue());
+            }));
+            var item = new MediaItem { Id = "ep-1", RunTimeTicks = TimeSpan.FromMinutes(24).Ticks };
+            answers.Enqueue(new { confident = true, changes = true, shift = -1.4, ratio = 1.0, kind = "track", confidence = 8, stored = true });
+            answers.Enqueue(new { confident = true, changes = false, shift = 0.02, ratio = 1.0, kind = "audio", confidence = 6, stored = true });
+            var state = await SeasonSubtitleSync.SyncAsync(client, item);
+            var posts = asked.Where(x => x.Path == "/jellyfin/Mira/subtitles/sync").Select(x => JsonNode.Parse(x.Body)!).ToList();
+            Assert(state == EpisodeSyncState.Synced && posts.Count == 2 && posts.All(x => (bool?)x["keep"] == true && (double?)x["at"] == 480)
+                && (int?)posts[0]["stream"] == 0 && (int?)posts[1]["stream"] == 4, $"{state}: {string.Join(" | ", asked.Select(x => x.Path))}");
+            answers.Enqueue(new { confident = true, changes = false, shift = 0.02, ratio = 1.0, kind = "track", confidence = 8 });
+            answers.Enqueue(new { confident = false, changes = false, shift = 0.0, ratio = 1.0, kind = "audio", confidence = 1 });
+            Assert(await SeasonSubtitleSync.SyncAsync(client, item) == EpisodeSyncState.AlreadyRight, "Already right");
+            answers.Enqueue(new { confident = false, changes = false, shift = 0.0, ratio = 1.0, kind = "track", confidence = 1 });
+            answers.Enqueue(new { confident = false, changes = false, shift = 0.0, ratio = 1.0, reason = "no-speech" });
+            Assert(await SeasonSubtitleSync.SyncAsync(client, item) == EpisodeSyncState.Failed, "Couldn't match");
+            // « Sync automatically » of the player keeps nothing.
+            asked.Clear(); answers.Enqueue(new { confident = true, changes = true, shift = 1.0, ratio = 1.0 });
+            await client.SyncSubtitlesAsync("ep-1", "ep-1", TimeSpan.Zero, new SubtitleSyncSource(null, null, 4), null);
+            Assert(JsonNode.Parse(asked.Last().Body)!["keep"] is null, asked.Last().Body);
+            // An account that may not manage subtitles: stopped at once, said as such (not as a session refused).
+            refuse = true;
+            Exception? refused = null;
+            try { await SeasonSubtitleSync.SyncAsync(client, item); }
+            catch (Exception ex) { refused = ex; }
+            Assert(refused is HttpRequestException { StatusCode: HttpStatusCode.Forbidden } && refused.Message == SubtitleSyncText.Refused, $"{refused}");
+
+            // What the players read when a title opens, and the series page for its season.
+            var found = await client.KeptSubtitleSyncAsync(["ep-1", "ep-2"]);
+            Assert(found is not null && found["ep-1"].Single() is { Stream: 0, Shift: -1.4 } && found["ep-2"].Count == 0
+                && SeasonSubtitleSync.FromKept(found["ep-1"]) == EpisodeSyncState.Synced && SeasonSubtitleSync.FromKept(found["ep-2"]) is null
+                && SeasonSubtitleSync.FromKept([new(0, 0.03, 1)]) == EpisodeSyncState.AlreadyRight, $"{found?.Count}");
+            Assert(asked.Last().Path == "/jellyfin/Mira/subtitles/sync/kept?ids=ep-1,ep-2", asked.Last().Path);
+
+            Lang.Use("en", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+            try
+            {
+                Assert(SeasonSubtitleSync.Result([EpisodeSyncState.Synced, EpisodeSyncState.Synced, EpisodeSyncState.AlreadyRight, EpisodeSyncState.Failed]) == "2 episodes synced, 1 already right, 1 couldn’t be matched."
+                    && SeasonSubtitleSync.Go(3) == "Sync 3 episodes" && SeasonSubtitleSync.Go(0) == "Sync all again" && SeasonSubtitleSync.ButtonName(2) == "Sync the subtitles of Season 2",
+                    SeasonSubtitleSync.Result([EpisodeSyncState.Synced, EpisodeSyncState.Synced, EpisodeSyncState.AlreadyRight, EpisodeSyncState.Failed]));
+            }
+            finally { Lang.Use("fr", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")); }
+            Assert(SeasonSubtitleSync.ButtonName(0) == "Synchroniser les sous-titres des épisodes spéciaux" && SeasonSubtitleSync.Go(1) == "Synchroniser 1 épisode", SeasonSubtitleSync.Go(1));
+        });
         await Test("Sous-titres : un ASS recalé reste un ASS, panneaux, karaoké et dessins gardés ; les autres formats deviennent un SRT", () =>
         {
             // The fansub of an anime: a sign placed on the picture, a drawing (« \p1 »: shape commands, not words), two

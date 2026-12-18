@@ -320,6 +320,8 @@ public partial class MainWindow
         if (generation != _playGeneration || _mpv is null) return;
         // Whether « Chercher des sous-titres… » shows, known before the menu opens.
         if (LivePlaying is null) _ = ShowSubtitleSearchAsync();
+        // What « Sync the season » kept for this title: its subtitles timed by themselves.
+        if (LivePlaying is null) _ = LoadKeptSyncAsync();
         // The start tracks are chosen among all of them: mpv never picks one added later.
         if (fetched.Count > 0) { await Task.WhenAll(fetched); if (generation != _playGeneration || _mpv is null) return; }
         // Read and set as they always were, once the first picture is there: they no longer wait for mpv's core.

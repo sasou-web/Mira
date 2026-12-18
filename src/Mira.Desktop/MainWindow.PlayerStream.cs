@@ -122,8 +122,10 @@ public partial class MainWindow
     {
         if (_mpv is null) return;
         var ids = (_mpv.Get("aid"), _mpv.Get("sid"));
-        if (ids == _trackIds) return;
+        if (ids == _trackIds) { if (_keptDue) ApplyKeptSync(); return; }
         _trackIds = ids; _playingTracks = CurrentTracks();
+        // The subtitles timed as « Sync the season » kept them (MainWindow.PlayerSubtitleSync.cs).
+        ApplyKeptSync();
     }
 
     /// <summary>
