@@ -152,6 +152,13 @@ public partial class MainWindow
                 await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded && !_videoWaits); await Task.Delay(300);
                 _ = LeavePlayerAsync(); await Task.Delay(60); _ = LeavePlayerAsync(); await Task.Delay(2700);
                 Require(!_playing && !_morphing && LibraryShell.IsVisible && Shade is not { Over: true }, "Back twice in a row: the page back, no black sheet left over it");
+                // Back at once while the title opens, out of couch mode (Dell, 2026-12-18): reduced before its first picture,
+                // the opening's sheet lifted from the page, and never laid over it again when the picture comes.
+                await PlayAsync(DemoLibrary.Items()[0]); var awaited = _videoWaits; SetMiniPlayerSmoothly(true); await Task.Delay(LiftMs + 200);
+                Require(_miniPlayer && LibraryShell.IsVisible && Shade is not { Over: true }, $"reduced while the title opens: no black sheet over the page (first picture awaited {awaited})");
+                await Until(() => _loaded && !_videoWaits);
+                Require(Shade is not { Over: true }, "reduced while the title opens: its first picture lays no sheet over the page");
+                StopPlayer_Click(this, new()); await Task.Delay(1200); await _engineReleased; await Task.Delay(300);
                 await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded && !_videoWaits); SetMiniPlayerSmoothly(true); await Task.Delay(700);
                 var watch = new VideoWatch(_videoHost!.Handle, new System.Windows.Interop.WindowInteropHelper(this).Handle);
                 StopPlayer_Click(this, new()); await Task.Delay(1200); await _engineReleased; await Task.Delay(300); watch.Stop();

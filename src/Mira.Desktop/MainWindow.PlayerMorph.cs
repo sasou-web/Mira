@@ -258,14 +258,15 @@ public partial class MainWindow
     private async Task LiftForSpinnerAsync(int generation)
     {
         await Task.Delay(SpinnerAfterMs);
-        if (_videoWaits && generation == _playGeneration && Shade is { } shade) await shade.LiftAsync(140);
+        if (_videoWaits && !_miniPlayer && generation == _playGeneration && Shade is { } shade) await shade.LiftAsync(140);
     }
     /// <summary>mpv's first picture is there: the video shows under the sheet, which lifts, and the controls with it.</summary>
     private async void RevealVideo()
     {
         if (!_videoWaits) return;
         _videoWaits = false;
-        if (Shade is not { } shade) { _videoHost?.Conceal(false); ShowPlayerControls(); return; }
+        // In the mini-player the page shows around the picture: it simply arrives there, no sheet over the window.
+        if (Shade is not { } shade || _miniPlayer) { _videoHost?.Conceal(false); ShowPlayerControls(); return; }
         await shade.CoverAsync();
         _videoHost?.Conceal(false);
         if (_playing) ShowPlayerControls();
