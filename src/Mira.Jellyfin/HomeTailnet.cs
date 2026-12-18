@@ -217,20 +217,39 @@ public sealed class HomeTailnet
     }
 
     /// <summary>
-    /// The nodes of the tag to delete now: those at an address that left, all of them when the home was turned off, and
-    /// those that never joined the home within <see cref="Unjoined"/> (a link's key used by someone who never typed the
-    /// password). Never a node without the tag.
+    /// The nodes of the tag to delete now: those at an address that left, all of the home's when the home was turned off,
+    /// and those that never joined within <see cref="Unjoined"/> (a link's key used by someone who never typed the
+    /// password). Never a node without the tag, and never a friend's who got in (<paramref name="friends"/>, their
+    /// devices' addresses, also in <paramref name="joined"/>) because the home was turned off: friends are invited by
+    /// link, apart from the home, and stay.
     /// </summary>
-    public IReadOnlyList<TailnetDevice> ToDelete(IEnumerable<TailnetDevice> nodes, IEnumerable<string> joined)
+    public IReadOnlyList<TailnetDevice> ToDelete(IEnumerable<TailnetDevice> nodes, IEnumerable<string> joined, IEnumerable<string> friends)
     {
         var (leaving, all) = Leaving();
-        var inHome = new HashSet<string>(joined.Select(x => Canonical(x)!).Where(x => x is not null), StringComparer.OrdinalIgnoreCase);
+        var inHome = Addresses(joined);
+        var friendly = Addresses(friends);
         var now = _now();
         return nodes.Where(x => x.Tagged).Where(x =>
-            all
+            (all && !Friendly(x, friendly))
             || x.Addresses.Any(a => leaving.Contains(a, StringComparer.OrdinalIgnoreCase))
             || (!x.Addresses.Any(inHome.Contains) && x.Created is { } created && now - created >= Unjoined)).ToList();
     }
+
+    /// <summary>
+    /// Whether turning the home off is done with: no node of the home's tag left among <paramref name="left"/> but a
+    /// friend's (<see cref="ToDelete"/> keeps those).
+    /// </summary>
+    public static bool AllLeft(IEnumerable<TailnetDevice> left, IEnumerable<string> friends)
+    {
+        var friendly = Addresses(friends);
+        return !left.Any(x => x.Tagged && !Friendly(x, friendly));
+    }
+
+    // A friend's node: of friends' tag, or on the home's (Tailscale refused friends' tag) at a friend's device's address.
+    private static bool Friendly(TailnetDevice node, HashSet<string> friends) => node.Friend || node.Addresses.Any(friends.Contains);
+
+    private static HashSet<string> Addresses(IEnumerable<string> addresses) =>
+        new(addresses.Select(x => Canonical(x)!).Where(x => x is not null), StringComparer.OrdinalIgnoreCase);
 
     // ---- Addresses ----
 

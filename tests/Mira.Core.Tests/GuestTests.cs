@@ -127,6 +127,11 @@ internal static class GuestTests
             Assert(Titles($"Shows/{Item}/Episodes", seasonId: Source) is [var e, var f] && e == item && f == Guid.Parse(Source)
                 && Titles("Shows/NextUp", seriesId: Dashed) is [var g] && g == item, "And those of the query Jellyfin reads");
             Assert(Titles($"Shows/{Item}/Episodes", seasonId: "../Users") is null, "A value of the query that is no id: refused");
+            // The trickplay's list reads the title of « mediaSourceId » (Jellyfin's TrickplayController): checked too there.
+            static IReadOnlyList<Guid>? WithSource(string path, string? source) => GuestRoutes.Titles(path, name => name == "mediaSourceId" ? source : null);
+            Assert(WithSource($"Videos/{Item}/Trickplay/320/tiles.m3u8", Source) is [var t1, var t2] && t1 == item && t2 == Guid.Parse(Source)
+                && WithSource($"videos/{Item}/trickplay/320/0.jpg", Dashed) is [_, _] && WithSource($"Videos/{Item}/Trickplay/320/0.jpg", "x") is null
+                && WithSource($"Videos/{Item}/stream", Source) is [var t3] && t3 == item, "A trickplay's source checked as a title; elsewhere it names no other title");
 
             // A film playing (1); a series (10) with its seasons (11, 12) and episodes (111, 112, 121); another series (20).
             var seriesOf = new Dictionary<Guid, Guid> { [G(11)] = G(10), [G(12)] = G(10), [G(111)] = G(10), [G(112)] = G(10), [G(121)] = G(10), [G(21)] = G(20), [G(211)] = G(20) };
@@ -316,6 +321,11 @@ internal static class GuestTests
             var marc = invites.Add("Marc", Dashed, "host-id", "ogsas");
             invites.Opened(marc.Id, "device-m", "Android", "token-m");
             Assert(invites.Remove(marc.Id) is { Name: "Marc" } && invites.ByToken("token-m") is null && invites.Remove(marc.Id) is null && invites.Sweep().SequenceEqual([Dashed]), "Taken back");
+            // Its session no longer opens the gateway, but stays a guest's (never Jellyfin's API outside it) until its
+            // account is deleted there, through a restart too.
+            Assert(invites.IsGuestToken("token-m") && new GuestInvites(file, () => now).IsGuestToken("token-m") && !File.ReadAllText(file).Contains("token-m", StringComparison.Ordinal), "Still a guest's until deleted");
+            invites.Deleted(Dashed);
+            Assert(!invites.IsGuestToken("token-m") && invites.Sweep().Count == 0 && !new GuestInvites(file, () => now).IsGuestToken("token-m"), "Deleted: a token of nobody");
 
             // Too many tries: from one address, then from all.
             var tries = new GuestInvites(null, () => now);
@@ -383,6 +393,7 @@ internal static class GuestTests
             // Made again: the old link stops, its guests' accounts go.
             var again = invites.NewParty("host-id", "ogsas");
             Assert(again.Code != party.Code && invites.Party(party.Code) is null && invites.ByToken("token-a") is null && invites.Guests(again.Code).Count == 0, "Old link and guests gone");
+            Assert(invites.IsGuestToken("token-a"), "Their sessions still a guest's until their accounts are deleted");
             Assert(invites.Sweep().Count == GuestInvites.MaxPartyGuests + 3 && invites.Sweep().Contains(Item), "Their accounts to delete");
             Assert(invites.PartyOf("host-id", "ogsas-renamed") is { HostName: "ogsas-renamed" } p && p.Code == again.Code, "A host renamed keeps the link");
 
@@ -390,10 +401,11 @@ internal static class GuestTests
             var hosts = new GuestInvites(Path.Combine(run.Root, "party-gone", "Mira.invites.json"), () => now);
             string alex = Guid.NewGuid().ToString("N"), sam = Guid.NewGuid().ToString("N"), guest = Guid.NewGuid().ToString("N");
             var alexParty = hosts.PartyOf(alex, "Alex"); var samParty = hosts.PartyOf(sam, "Sam");
-            hosts.Add("Léa", guest, alex, "Alex", alexParty.Code, "device-a");
+            var lea2 = hosts.Add("Léa", guest, alex, "Alex", alexParty.Code, "device-a");
+            hosts.Opened(lea2.Id, "device-a", "iPhone", "token-l");
             Assert(hosts.HostsGone([]) == 0 && hosts.Party(alexParty.Code) is not null, "Accounts unread: nothing goes");
             Assert(hosts.HostsGone([Guid.Parse(sam).ToString(), Guid.NewGuid().ToString("N")]) == 1 && hosts.Party(alexParty.Code) is null && hosts.Party(samParty.Code) is not null, "The host gone: their party only");
-            Assert(hosts.Guests(alexParty.Code).Count == 0 && hosts.Sweep().Contains(guest), "Their guests' accounts to delete");
+            Assert(hosts.Guests(alexParty.Code).Count == 0 && hosts.Sweep().Contains(guest) && hosts.IsGuestToken("token-l"), "Their guests' accounts to delete, their sessions still a guest's");
             Assert(hosts.HostGone(sam) && hosts.Party(samParty.Code) is null && !hosts.HostGone(sam), "One host, once");
             return Task.CompletedTask;
         });

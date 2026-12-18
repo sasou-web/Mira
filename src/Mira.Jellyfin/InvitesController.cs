@@ -185,6 +185,27 @@ internal static class GuestCleanup
 {
     private static int _running;
 
+    /// <summary>
+    /// Swept now, in the background, with the plugin's API key: after a host gone, whose guests' accounts would otherwise
+    /// wait for the next sweep (an administrator's list of links, a party made again, or the half-hourly one).
+    /// </summary>
+    public static void SweepLater(IHttpClientFactory clients, IEnumerable<string> roots, string key)
+    {
+        var list = roots.ToList();
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var client = clients.CreateClient();
+                await SweepAsync(client, list, GuestAccounts.WithKey(key), CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception error) when (error is HttpRequestException or InvalidOperationException or OperationCanceledException)
+            {
+                // Swept again by the next one.
+            }
+        }, CancellationToken.None);
+    }
+
     /// <summary>Deletes each account still to delete; one Jellyfin no longer has counts as deleted.</summary>
     public static async Task SweepAsync(HttpClient client, IEnumerable<string> roots, IReadOnlyList<(string, string)> admin, CancellationToken cancellationToken)
     {

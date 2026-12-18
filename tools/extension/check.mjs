@@ -47,6 +47,20 @@ const host = await signIn(user, password, 'check-host');
 if (!host) { console.error(`Sign-in refused for ${user}`); process.exit(1); }
 const me = (await call('GET', 'Users/Me', { token: host })).json;
 const items = async (query) => (await call('GET', `Items?userId=${me.Id}&recursive=true&${query}`, { token: host })).json?.Items ?? [];
+// Trickplay thumbnails made for these titles by Jellyfin's own task, every library allowed to make them: whether each has them.
+async function trickplay(ids) {
+  for (const folder of (await call('GET', 'Library/VirtualFolders', { token: host })).json ?? []) {
+    if (folder.LibraryOptions?.EnableTrickplayImageExtraction) continue;
+    await call('POST', 'Library/VirtualFolders/LibraryOptions', { token: host, body: { Id: folder.ItemId, LibraryOptions: { ...folder.LibraryOptions, EnableTrickplayImageExtraction: true } } });
+  }
+  const has = async () => (await Promise.all(ids.map(async (id) => Object.keys((await call('GET', `Items/${id}?userId=${me.Id}&fields=Trickplay`, { token: host })).json?.Trickplay ?? {}).length > 0))).every(Boolean);
+  if (await has()) return true;
+  const task = ((await call('GET', 'ScheduledTasks', { token: host })).json ?? []).find((t) => t.Key === 'RefreshTrickplayImages');
+  if (!task) return false;
+  await call('POST', `ScheduledTasks/Running/${task.Id}`, { token: host });
+  for (const limit = Date.now() + 180_000; Date.now() < limit; await sleep(2000)) if (await has()) return true;
+  return false;
+}
 // Another account, not an administrator: made when it is missing (an earlier run may have made it).
 const friendName = 'Ami Extension', friendPassword = 'ami-extension-check';
 let friend = await signIn(friendName, friendPassword, 'check-friend');
@@ -306,6 +320,21 @@ await part('party', async () => {
       && [asEpisode.film, asEpisode.otherSeries, asEpisode.otherSeason].every((s) => s === 404)
       && Object.values(direct).every((s) => s === 404),
     `film ${JSON.stringify(asFilm)} ; épisode ${JSON.stringify(asEpisode)} ; sans la passerelle ${JSON.stringify(direct)}`);
+
+  // The trickplay thumbnails of another title, asked through « mediaSourceId » on the group's film: Jellyfin serves the
+  // list and the tiles of the title it names (12.1, 2026-12-18), so the extension checks it as a title. Thumbnails made
+  // for the two films first (Jellyfin's own task, the Films library allowed to).
+  const thumbnails = await trickplay([film?.Id, other?.Id]);
+  await queue(film?.Id);
+  const tiles = {
+    list: (await gateway('GET', `Videos/${film?.Id}/Trickplay/320/tiles.m3u8`)).status, tile: (await gateway('GET', `Videos/${film?.Id}/Trickplay/320/0.jpg?mediaSourceId=${film?.Id}`)).status,
+    otherList: (await gateway('GET', `Videos/${film?.Id}/Trickplay/320/tiles.m3u8?mediaSourceId=${other?.Id}`)).status,
+    otherTile: (await gateway('GET', `Videos/${film?.Id}/Trickplay/320/0.jpg?mediaSourceId=${other?.Id}`)).status,
+  };
+  const otherTile = (await call('GET', `Videos/${other?.Id}/Trickplay/320/0.jpg`, { token: host })).status;
+  check('party : les vignettes de défilement du film du groupe, jamais celles d’un autre titre nommé par « mediaSourceId »',
+    thumbnails && otherTile === 200 && tiles.list === 200 && tiles.tile === 200 && tiles.otherList === 404 && tiles.otherTile === 404,
+    `vignettes faites ${thumbnails}, celles de l’autre film pour l’hôte ${otherTile} ; ${JSON.stringify(tiles)}`);
 
   // « Cancel » on the countdown to the next episode: the whole group stays, said through its repeat mode (Together.StayModes).
   const stays = [(await gateway('POST', 'SyncPlay/SetRepeatMode', { Mode: 'RepeatOne' })).status, (await gateway('POST', 'SyncPlay/SetRepeatMode', { Mode: 'RepeatNone' })).status];

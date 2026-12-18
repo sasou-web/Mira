@@ -118,7 +118,7 @@ public sealed class SubtitlePrefetch : IHostedService, IDisposable
         var at = TimeSpan.FromTicks(Math.Clamp(session.PlayState?.PositionTicks ?? 0, 0, duration.Ticks));
         var key = SubtitleWindows.Key(video.Id, path, System.IO.File.GetLastWriteTimeUtc(path), SubtitleReference.Track(streams)?.Index ?? -1);
         var kept = SubtitleSyncController.Kept;
-        if (kept.Find(key, at, duration) is not null && kept.Find(key, at + SubtitleWindows.Lead, duration) is not null) return;
+        if (kept.Serves(key, at, duration)) return;
         var (start, length) = SubtitleWindows.Ahead(at, duration);
         using var own = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var clock = Stopwatch.StartNew();

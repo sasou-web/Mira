@@ -77,8 +77,11 @@ internal static class GuestAccounts
             return (Made.BadName, null, null);
         }
 
+        // From here on, never cancelled by the request (a guest who closed the app, a phone's 20 s): an account Jellyfin
+        // made must get its guest's policy and mark, or go again, or it would stay an ordinary account no sweep finds.
+        // Each call keeps its own time limit (JellyfinLoopback).
         var password = GuestRoutes.NewPassword();
-        var (madeStatus, madeText) = await JellyfinLoopback.CallAsync(client, roots, HttpMethod.Post, "Users/New", admin, JsonSerializer.Serialize(new { Name = name, Password = password }), cancellationToken).ConfigureAwait(false);
+        var (madeStatus, madeText) = await JellyfinLoopback.CallAsync(client, roots, HttpMethod.Post, "Users/New", admin, JsonSerializer.Serialize(new { Name = name, Password = password }), CancellationToken.None).ConfigureAwait(false);
         var userId = madeStatus == (int)HttpStatusCode.OK ? Text(Parse(madeText)?["Id"]) : null;
         if (userId is null)
         {
@@ -89,10 +92,10 @@ internal static class GuestAccounts
         Plugin.Invites.Made(userId);
 
         // A new account sees every library and downloads (Jellyfin 12.1): its policy is read, made a guest's, sent back whole.
-        var (userStatus, userText) = await JellyfinLoopback.CallAsync(client, roots, HttpMethod.Get, $"Users/{userId}", admin, null, cancellationToken).ConfigureAwait(false);
+        var (userStatus, userText) = await JellyfinLoopback.CallAsync(client, roots, HttpMethod.Get, $"Users/{userId}", admin, null, CancellationToken.None).ConfigureAwait(false);
         var policy = userStatus == (int)HttpStatusCode.OK ? Parse(userText)?["Policy"] as JsonObject : null;
         var (policyStatus, _) = policy is null ? ((int)HttpStatusCode.BadGateway, "")
-            : await JellyfinLoopback.CallAsync(client, roots, HttpMethod.Post, $"Users/{userId}/Policy", admin, GuestRoutes.Policy(policy).ToJsonString(), cancellationToken).ConfigureAwait(false);
+            : await JellyfinLoopback.CallAsync(client, roots, HttpMethod.Post, $"Users/{userId}/Policy", admin, GuestRoutes.Policy(policy).ToJsonString(), CancellationToken.None).ConfigureAwait(false);
         if (policyStatus is not ((int)HttpStatusCode.OK or (int)HttpStatusCode.NoContent))
         {
             await JellyfinLoopback.CallAsync(client, roots, HttpMethod.Delete, $"Users/{userId}", admin, null, CancellationToken.None).ConfigureAwait(false);

@@ -291,15 +291,20 @@ internal static class HomeTailnetTests
             Assert(new HomeTailnet(file, () => now).Client == ("kAbC123CNTRL", "tskey-client-kAbC123CNTRL-secret"), "Read back after a restart");
 
             TailnetDevice Node(string id, string address, bool tagged = true, int days = 1) => new(id, id, [address, "fd7a:115c:a1e0::" + id.Length], tagged, now - TimeSpan.FromDays(days), now);
-            var nodes = new[] { Node("salon", "100.101.1.2"), Node("jellyfin", Server, tagged: false, days: 400), Node("inconnu", "100.101.9.9", days: 8), Node("recent", "100.101.7.7", days: 2), Node("ami", "100.101.8.8", tagged: false, days: 30) };
-            var joined = home.Devices().Select(x => x.Tailnet).OfType<string>().ToList();
-            Assert(tailnet.ToDelete(nodes, joined).Select(x => x.Id).SequenceEqual(["inconnu"]), "A key used by someone who never joined, after a week; never a device without the tag");
+            // Friends invited by link: one on friends' tag, one on the home's (Tailscale refused friends' tag).
+            var nodes = new[] { Node("salon", "100.101.1.2"), Node("jellyfin", Server, tagged: false, days: 400), Node("inconnu", "100.101.9.9", days: 8), Node("recent", "100.101.7.7", days: 2), Node("ami", "100.101.8.8", tagged: false, days: 30),
+                Node("alex", "100.101.4.4", days: 20) with { Friend = true }, Node("sam", "100.101.5.5", days: 20) };
+            string[] friends = ["100.101.4.4", "100.101.5.5"];
+            var joined = home.Devices().Select(x => x.Tailnet).OfType<string>().Concat(friends).ToList();
+            Assert(tailnet.ToDelete(nodes, joined, friends).Select(x => x.Id).SequenceEqual(["inconnu"]), "A key used by someone who never joined, after a week; never a device without the tag");
             tailnet.Remove("100.101.1.2");
             tailnet.Remove("192.168.1.42");
-            Assert(tailnet.Leaving() is ({ Count: 1 }, false) && tailnet.ToDelete(nodes, joined).Select(x => x.Id).SequenceEqual(["salon", "inconnu"]), "The device that left");
+            Assert(tailnet.Leaving() is ({ Count: 1 }, false) && tailnet.ToDelete(nodes, joined, friends).Select(x => x.Id).SequenceEqual(["salon", "inconnu"]), "The device that left");
             tailnet.Left(["100.101.1.2"], false);
             tailnet.RemoveAll();
-            Assert(tailnet.ToDelete(nodes, joined).Select(x => x.Id).SequenceEqual(["salon", "inconnu", "recent"]), "The home turned off: every node of the tag");
+            Assert(tailnet.ToDelete(nodes, joined, friends).Select(x => x.Id).SequenceEqual(["salon", "inconnu", "recent"]), "The home turned off: every node of the home's tag, never a friend's who got in");
+            var left = nodes.Where(x => x.Id is "jellyfin" or "ami" or "alex" or "sam").ToList();
+            Assert(HomeTailnet.AllLeft(left, friends) && !HomeTailnet.AllLeft([.. left, nodes[3]], friends) && !HomeTailnet.AllLeft(left, []), "Done with once only friends' nodes are left");
             tailnet.Left([], true);
             Assert(new HomeTailnet(file, () => now).Leaving() is ({ Count: 0 }, false), "Done with");
 

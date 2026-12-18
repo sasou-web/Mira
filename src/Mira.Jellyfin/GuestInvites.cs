@@ -173,8 +173,7 @@ public sealed partial class GuestInvites
                 return null;
             }
 
-            _store.Invites.Remove(invite);
-            _store.Gone.Add(invite.UserId);
+            Retire(invite);
             Save();
             return invite.Copy();
         }
@@ -189,8 +188,7 @@ public sealed partial class GuestInvites
             var old = _store.Invites.Where(x => now - x.Used >= Unused).ToList();
             foreach (var invite in old)
             {
-                _store.Invites.Remove(invite);
-                _store.Gone.Add(invite.UserId);
+                Retire(invite);
             }
 
             if (old.Count > 0)
@@ -258,6 +256,21 @@ public sealed partial class GuestInvites
         }
     }
 
+    /// <summary>
+    /// A link out of the list, its account to delete. Its session stays a guest's (<see cref="IsGuestToken"/>) until the
+    /// account is deleted (<see cref="Deleted"/>): Jellyfin keeps serving that session until then, and it must never reach
+    /// Jellyfin's API outside the gateway meanwhile (a sweep that failed, or ran before; a host gone).
+    /// </summary>
+    private void Retire(GuestInvite invite)
+    {
+        _store.Invites.Remove(invite);
+        _store.Gone.Add(invite.UserId);
+        if (invite.Token is { } token)
+        {
+            _store.GoneTokens[token] = invite.UserId;
+        }
+    }
+
     private static bool SameId(string a, string b) =>
         string.Equals(a.Replace("-", "", StringComparison.Ordinal), b.Replace("-", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
 
@@ -272,7 +285,7 @@ public sealed partial class GuestInvites
         var hash = GuestRoutes.TokenHash(token);
         lock (_gate)
         {
-            return _store.Invites.Any(x => x.Token is not null && Same(x.Token, hash));
+            return _store.Invites.Any(x => x.Token is not null && Same(x.Token, hash)) || _store.GoneTokens.Keys.Any(x => Same(x, hash));
         }
     }
 
@@ -296,7 +309,13 @@ public sealed partial class GuestInvites
     {
         lock (_gate)
         {
-            if (_store.Gone.Remove(userId))
+            var tokens = _store.GoneTokens.Where(x => SameId(x.Value, userId)).Select(x => x.Key).ToList();
+            foreach (var token in tokens)
+            {
+                _store.GoneTokens.Remove(token);
+            }
+
+            if (_store.Gone.Remove(userId) | tokens.Count > 0)
             {
                 Save();
             }
@@ -342,8 +361,7 @@ public sealed partial class GuestInvites
                 _store.Parties.Remove(old);
                 foreach (var guest in _store.Invites.Where(x => x.Party is not null && Same(x.Party, old.Code)).ToList())
                 {
-                    _store.Invites.Remove(guest);
-                    _store.Gone.Add(guest.UserId);
+                    Retire(guest);
                 }
             }
 
@@ -394,8 +412,7 @@ public sealed partial class GuestInvites
             var guests = _store.Invites.Where(x => gone(x.HostId)).ToList();
             foreach (var guest in guests)
             {
-                _store.Invites.Remove(guest);
-                _store.Gone.Add(guest.UserId);
+                Retire(guest);
             }
 
             if (parties + guests.Count == 0)
@@ -599,10 +616,15 @@ public sealed partial class GuestInvites
             var text = File.ReadAllText(_file);
             _store = JsonSerializer.Deserialize<Store>(text, Json) ?? new Store();
             _store.Gone.RemoveAll(x => !GuestRoutes.IsId(x));
-            // A link whose code no longer opens (sealed by another Windows account) goes, its account with it.
-            foreach (var lost in _store.Invites.Where(x => !string.IsNullOrEmpty(x.Id) && GuestRoutes.IsId(x.UserId) && !GuestRoutes.IsCode(x.Code)))
+            foreach (var stale in _store.GoneTokens.Where(x => !GuestRoutes.IsId(x.Value)).Select(x => x.Key).ToList())
             {
-                _store.Gone.Add(lost.UserId);
+                _store.GoneTokens.Remove(stale);
+            }
+
+            // A link whose code no longer opens (sealed by another Windows account) goes, its account with it.
+            foreach (var lost in _store.Invites.Where(x => !string.IsNullOrEmpty(x.Id) && GuestRoutes.IsId(x.UserId) && !GuestRoutes.IsCode(x.Code)).ToList())
+            {
+                Retire(lost);
             }
 
             _store.Invites.RemoveAll(x => string.IsNullOrEmpty(x.Id) || !GuestRoutes.IsId(x.UserId) || !GuestRoutes.IsCode(x.Code));
@@ -701,6 +723,8 @@ public sealed partial class GuestInvites
         public List<GuestParty> Parties { get; set; } = [];
         /// <summary>Accounts of links taken back or gone unused, still on Jellyfin until deleted there.</summary>
         public List<string> Gone { get; set; } = [];
+        /// <summary>The session of each of those accounts (its hash, <see cref="GuestRoutes.TokenHash"/>), still a guest's until the account is deleted.</summary>
+        public Dictionary<string, string> GoneTokens { get; set; } = new(StringComparer.Ordinal);
     }
 }
 

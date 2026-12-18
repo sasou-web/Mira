@@ -144,13 +144,15 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
         if (now < _pausedUntil) return;
         PausedUntil = null;
         // Titles that need no search (already there, gone, not read yet) do not count: a whole library goes through fast.
+        // The quick ones written once at the end, not the whole file for each; a search's outcome at once.
         var searched = 0;
+        using var held = Queue.Hold();
         foreach (var wait in Queue.Due(200))
         {
             if (searched >= PerTick || Watching() || ct.IsCancellationRequested) return;
             var outcome = await TryAsync(wait, settings, ct).ConfigureAwait(false);
             if (outcome == Outcome.Stop) return;
-            if (outcome == Outcome.Searched) searched++;
+            if (outcome == Outcome.Searched) { searched++; Queue.Flush(); }
         }
     }
 
@@ -168,7 +170,7 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
             Queue.Done(wait.ItemId, wait.Language);
             return Outcome.Quick;
         }
-        if (video.RunTimeTicks is null || video is Episode && MiraSubtitleProvider.Numbers(video).Episode is null) { Queue.Postpone(wait.ItemId, wait.Language, DateTimeOffset.UtcNow + NotReadYet); return Outcome.Quick; }
+        if (video.RunTimeTicks is null || video is Episode && MiraSubtitleProvider.Numbers(video).Episode is null) { Queue.NotReady(wait.ItemId, wait.Language, DateTimeOffset.UtcNow + NotReadYet); return Outcome.Quick; }
         foreach (var other in OtherVersions(video)) Queue.Add(other, wait.Language, wait.Backlog);
         if (Has(video, two)) { Queue.Done(wait.ItemId, wait.Language); return Outcome.Quick; }
         var sources = _provider.Sources(settings);
@@ -191,9 +193,18 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
         {
             using var watch = WhileNobodyWatches(ct);
             var reader = new SubtitleReference(ffmpeg!);
-            try { reference = await reader.ReadAsync(video.Path!, _provider.Streams(video.Id), TimeSpan.FromTicks(video.RunTimeTicks.Value), watch.Token).ConfigureAwait(false); }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
-            if (watch.IsCancellationRequested && !ct.IsCancellationRequested) return Outcome.Stop;
+            try
+            {
+                try { reference = await reader.ReadAsync(video.Path!, _provider.Streams(video.Id), TimeSpan.FromTicks(video.RunTimeTicks.Value), watch.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+                if (watch.IsCancellationRequested && !ct.IsCancellationRequested) return Outcome.Stop;
+            }
+            finally
+            {
+                // Its watch ends with the reading: disposed alone, it would go on reading the sessions every 2 s until
+                // someone watches, one more for each title read.
+                watch.Cancel();
+            }
             referenceKind = reader.Kind; second = reader.Second;
         }
 

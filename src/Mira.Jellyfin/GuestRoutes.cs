@@ -122,6 +122,11 @@ public static partial class GuestRoutes
     // reads the season it names, whatever the series in the path).
     private static readonly string[] TitleQuery = ["seriesId", "seasonId", "parentId", "startItemId", "adjacentTo"];
 
+    // The trickplay's list reads the title of « mediaSourceId » when it is given, not the path's (Jellyfin 10.9 to
+    // 12.1, TrickplayController): checked as a title there too. Elsewhere Jellyfin looks the source up among the path's
+    // title's own, so it names no other title.
+    private static readonly string[] TrickplayQuery = [.. TitleQuery, "mediaSourceId"];
+
     /// <summary>
     /// Every title a request of <see cref="Access.Title"/> names: the first id of its path (a media source's after it is
     /// that title's), and those of its query Jellyfin reads as a title. Null when a value there is no id: refused.
@@ -135,7 +140,7 @@ public static partial class GuestRoutes
             named.Add(Guid.Parse(first.Value));
         }
 
-        foreach (var name in TitleQuery)
+        foreach (var name in TrickplayPath().IsMatch(path) ? TrickplayQuery : TitleQuery)
         {
             if (query(name) is not { Length: > 0 } value)
             {
@@ -152,6 +157,9 @@ public static partial class GuestRoutes
 
         return named;
     }
+
+    [GeneratedRegex("^videos/[^/]+/trickplay/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TrickplayPath();
 
     [GeneratedRegex("(?<=/)(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?=/|\\.|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex FirstId();

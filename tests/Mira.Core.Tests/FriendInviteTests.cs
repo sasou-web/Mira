@@ -44,7 +44,14 @@ internal static class FriendInviteTests
             Assert(friends.Approve(knock.Device!.Id) is { Approved: true } && friends.Approve("inconnu") is null, "Let in");
             Assert(new FriendInvites(file, () => now).Waiting(wait) is { Approved: true }, "Let in, after a restart too");
             friends.Delivered(knock.Device!.Id);
-            Assert(friends.Waiting(wait) is null && friends.Devices().Any(x => x.Id == knock.Device!.Id), "The session given once, the device stays");
+            // Its answer lost on the way: asked again soon after, the session again (under the same Jellyfin device ID,
+            // which ends the one before); later, spent, not « refused ».
+            now += FriendInvites.Redeliver - TimeSpan.FromMinutes(1);
+            friends.Delivered(knock.Device!.Id);
+            Assert(friends.Waiting(wait) is { Approved: true } && new FriendInvites(file, () => now).Waiting(wait) is { Approved: true }, "Asked again soon after: given again");
+            now += TimeSpan.FromMinutes(1);
+            Assert(friends.Waiting(wait, out var notRefused, out var tokenSpent) is null && tokenSpent && notRefused is null && friends.Waiting(wait, out _, out var spentAgain) is null && !spentAgain
+                && friends.Devices().Any(x => x.Id == knock.Device!.Id), "Ten minutes after it was first handed over: spent, the device stays");
             var (tokenLate, _) = friends.Invite(Sam, "Sam", "kKey8", HomeTailnet.FriendTag, now + FriendInvites.Life)!.Value;
             var nobody = friends.Redeem(tokenLate, "device-sam-tab", "Tablette", "100.101.4.5", out var waitLate);
             Assert(new FriendInvites(file, () => now + FriendInvites.Life + TimeSpan.FromMinutes(1)).Waiting(waitLate) is null, "Never let in before the link's end: gone");
@@ -200,10 +207,11 @@ internal static class FriendInviteTests
             var (token, _) = friends.Invite(Alex, "Alex", "kFriend", HomeTailnet.FriendTag, now + FriendInvites.Life)!.Value;
             var alex = friends.Redeem(token, "device-alex", "iPhone d’Alex", "100.101.8.8").Device!;
             var joined = new[] { "100.101.1.2" }.Concat(friends.Devices().Select(x => x.Tailnet).OfType<string>());
-            Assert(tailnet.ToDelete(nodes, joined).Select(x => x.Id).SequenceEqual(["n3"]), "Friends' devices kept, the stranger gone");
+            var friendly = friends.Devices().Select(x => x.Tailnet).OfType<string>().ToList();
+            Assert(tailnet.ToDelete(nodes, joined, friendly).Select(x => x.Id).SequenceEqual(["n3"]), "Friends' devices kept, the stranger gone");
             friends.RemoveDevice(alex.Id);
             tailnet.Remove(alex.Tailnet!);
-            Assert(tailnet.ToDelete(nodes, new[] { "100.101.1.2" }).Select(x => x.Id).SequenceEqual(["n1", "n3"]), "A friend's device taken out leaves the tailnet");
+            Assert(tailnet.ToDelete(nodes, new[] { "100.101.1.2" }, []).Select(x => x.Id).SequenceEqual(["n1", "n3"]), "A friend's device taken out leaves the tailnet");
 
             // Never through Funnel.
             foreach (var path in new[] { "/Mira/friend/redeem", "/Mira/friend/wait", "/Mira/friend", "/Mira/friend/invite" })

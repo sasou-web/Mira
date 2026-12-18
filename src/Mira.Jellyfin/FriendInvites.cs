@@ -209,9 +209,16 @@ public sealed class FriendInvites
     }
 
     /// <summary>As <see cref="Waiting(string?)"/>; <paramref name="refused"/> is the device refused, now told, whose node goes next.</summary>
-    public FriendDevice? Waiting(string? wait, out FriendDevice? refused)
+    public FriendDevice? Waiting(string? wait, out FriendDevice? refused) => Waiting(wait, out refused, out _);
+
+    /// <summary>
+    /// As <see cref="Waiting(string?, out FriendDevice?)"/>; <paramref name="spent"/>: the wait token of a device whose
+    /// session was handed over more than <see cref="Redeliver"/> ago, no longer good for anything.
+    /// </summary>
+    public FriendDevice? Waiting(string? wait, out FriendDevice? refused, out bool spent)
     {
         refused = null;
+        spent = false;
         if (string.IsNullOrEmpty(wait) || wait.Length > 128)
         {
             return null;
@@ -231,6 +238,17 @@ public sealed class FriendInvites
                 _store.Devices.Remove(device);
                 Save();
                 refused = device;
+                return null;
+            }
+
+            // Handed over already: asked again soon after, its answer was lost on the way (the app in the background, the
+            // network changing); later, spent.
+            if (device.Delivered is { } delivered && _now() - delivered >= Redeliver)
+            {
+                device.Wait = null;
+                device.Delivered = null;
+                Save();
+                spent = true;
                 return null;
             }
 
@@ -264,14 +282,24 @@ public sealed class FriendInvites
         }
     }
 
-    /// <summary>The session of a device let in was handed over: its wait token stops working.</summary>
+    /// <summary>
+    /// A wait token still gives the session this long after it was handed over: the device asks again when the answer
+    /// was lost on the way, and gets a new session under the same Jellyfin device ID, which ends the one before (never
+    /// two at once). Before, a lost answer read « your friend didn't let this device in », and the device gave up.
+    /// </summary>
+    public static readonly TimeSpan Redeliver = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// The session of a device let in was handed over: its wait token stops working <see cref="Redeliver"/> later (or at
+    /// its next ask after that).
+    /// </summary>
     public void Delivered(string id)
     {
         lock (_gate)
         {
-            if (_store.Devices.FirstOrDefault(x => x.Id == id) is { } device)
+            if (_store.Devices.FirstOrDefault(x => x.Id == id) is { } device && device.Wait is not null)
             {
-                device.Wait = null;
+                device.Delivered ??= _now();
                 Save();
             }
         }
@@ -551,8 +579,10 @@ public sealed class FriendDevice
     /// <summary>Let in by the administrator (« Laisser entrer »): only then is its session opened.</summary>
     public bool Approved { get; set; }
     public DateTimeOffset? Approval { get; set; }
-    /// <summary>The hash of the token it asks with while it waits, until its session is handed over.</summary>
+    /// <summary>The hash of the token it asks with while it waits, until its session is handed over (and <see cref="FriendInvites.Redeliver"/> after).</summary>
     public string? Wait { get; set; }
+    /// <summary>When its session was first handed over, while its wait token still works (<see cref="FriendInvites.Redeliver"/>).</summary>
+    public DateTimeOffset? Delivered { get; set; }
     /// <summary>
     /// Refused while it waited (« Refuser »): kept, its node with it, until it hears so (its next ask) or
     /// <see cref="FriendInvites.RefusalKept"/> has passed; deleting the node at once left it asking a server it could no
