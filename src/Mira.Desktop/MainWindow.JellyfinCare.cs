@@ -131,7 +131,8 @@ public partial class MainWindow
         var now = DateTimeOffset.Now;
         // Jellyfin asks TMDb for what is missing: once a week at most, for the titles that still have no NFO.
         var ask = !(now - _settings.MetadataBesideAskedAt < TimeSpan.FromDays(7));
-        var pass = await MetadataBeside.CatchUpAsync(client, ask, ct);
+        // Off the window's thread: thousands of files looked at on a library's disk (it touches no control).
+        var pass = await Task.Run(() => MetadataBeside.CatchUpAsync(client, ask, ct), ct);
         if (pass.Refreshed > 0) _settings.MetadataBesideAskedAt = now;
         if (pass.Done) _settings.MetadataBesideDoneFor = server;
         if (pass.Refreshed > 0 || pass.Done) TrySaveSettings();

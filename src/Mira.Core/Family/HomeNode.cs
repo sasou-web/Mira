@@ -53,11 +53,12 @@ public sealed class HomeNode : IAsyncDisposable
     /// </summary>
     public async Task<string?> StartAsync(string host, string? key, CancellationToken ct = default)
     {
-        TailnetProcess? node;
+        TailnetProcess? node; bool stopped;
         // Two pages asking at once (the hall at Mira's start, a profile chosen): one node, never two helpers.
         await _making.WaitAsync(ct);
-        try { node = await MakeAsync(host, key, ct); }
+        try { (node, stopped) = await MakeAsync(host, key, ct); }
         finally { _making.Release(); }
+        if (stopped) return TailnetCodes.Stopped;
         if (node is null) return TailnetCodes.Helper;
         try { await node.StartAsync(ct); }
         catch (TailnetException ex) { return ex.Code; }
@@ -79,22 +80,30 @@ public sealed class HomeNode : IAsyncDisposable
     }
 
     private readonly SemaphoreSlim _making = new(1, 1);
+    /// <summary>Counts the stops: a node being made when one came (the device left the home meanwhile) is never started.</summary>
+    private int _stops;
 
-    /// <summary>The node for this host: the one already there, or a new one (with the link's key) in its place; null without the helper.</summary>
-    private async Task<TailnetProcess?> MakeAsync(string host, string? key, CancellationToken ct)
+    /// <summary>
+    /// The node for this host: the one already there, or a new one (with the link's key) in its place; null without the helper.
+    /// Stopped: <see cref="StopAsync"/> came while it was being made (leaving the home), nothing started, nothing published.
+    /// </summary>
+    private async Task<(TailnetProcess? Node, bool Stopped)> MakeAsync(string host, string? key, CancellationToken ct)
     {
         // A new link's key for a node signed out (the device removed, then a new link): a new node, the key used.
         if (Node is { Helper: TailnetHelper.Running or TailnetHelper.Starting } running && _options.Network.HomeHost == TailnetRoute.Clean(host)
-            && !(key is not null && running.Status?.State == TailnetStates.NeedsLogin)) return running;
+            && !(key is not null && running.Status?.State == TailnetStates.NeedsLogin)) return (running, false);
         await StopAsync();
+        var stops = Volatile.Read(ref _stops);
         var (path, _) = await Task.Run(() =>
         {
             var found = _options.Locate();
-            if (found.Path is null) return found;
+            if (found.Path is null || Volatile.Read(ref _stops) != stops) return found;
             try { System.IO.Directory.CreateDirectory(_options.Directory); return found; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (null, ex.Message); }
         }, ct);
-        if (path is null) return null;
+        // Left the home while the helper was looked for: its state is gone, the home's Jellyfin goes nowhere, nothing starts again.
+        if (Volatile.Read(ref _stops) != stops) return (null, true);
+        if (path is null) return (null, false);
         var node = new TailnetProcess(new()
         {
             Executable = path, Arguments = _options.Arguments, Directory = _options.Directory, Hostname = _options.Hostname, AppVersion = _options.AppVersion,
@@ -106,12 +115,13 @@ public sealed class HomeNode : IAsyncDisposable
         Node = node;
         _options.Network.UseHome(node, host);
         Changed?.Invoke();
-        return node;
+        return (node, false);
     }
 
     /// <summary>The home's Jellyfin goes nowhere any more, the helper ends; its state stays for the next start.</summary>
     public async Task StopAsync()
     {
+        Interlocked.Increment(ref _stops);
         var node = Node;
         Node = null;
         if (node is null) return;

@@ -1190,8 +1190,9 @@ public sealed partial class DetailPage : Page
     {
         List<MediaItem> found;
         try { found = (await session.VirtualEpisodesAsync()).Where(x => x.SeriesId == _item.Id).ToList(); }
-        // Optional, as the similar titles: the episodes say it when Jellyfin is out of reach.
-        catch (Exception ex) when (Errors.Expected(ex)) { found = []; }
+        // Optional, as the similar titles: the episodes say it when Jellyfin is out of reach. Failed, those already drawn
+        // stay (a page starts with none): never gone then back at the next refresh.
+        catch (Exception ex) when (Errors.Expected(ex)) { return; }
         // The same as those drawn (kept a minute by the session, or unchanged on Jellyfin): the episodes stay as they are.
         if (VirtualsSaid(found) == VirtualsSaid(_virtuals)) return;
         _virtuals = found;
