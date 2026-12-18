@@ -63,8 +63,19 @@ public static class SmoothScroll
     public static void By(ScrollViewer viewer, double pixels, bool horizontal = false) => Drivers.GetValue(viewer, v => new Driver(v)).Add(pixels, horizontal);
     public static void Cancel(ScrollViewer viewer) { if (Drivers.TryGetValue(viewer, out var driver)) driver.Stop(); }
     public static void Jump(ScrollViewer viewer, double offset = 0) { Cancel(viewer); viewer.ScrollToVerticalOffset(offset); }
-    /// <summary>Eased back to the top, as the wheel moves it (at once when animations are reduced); nothing at the top already.</summary>
-    public static void ToTop(ScrollViewer viewer) { if (viewer.VerticalOffset > .5) By(viewer, -viewer.VerticalOffset - viewer.ExtentHeight); }
+    /// <summary>
+    /// Eased back to the top, as the wheel moves it (at once when animations are reduced); nothing at the top already.
+    /// From far down (a long grid), straight to a screen from the top, then that last screen glides: eased all the way,
+    /// each frame of the trip made the cards of a screen shown once, a quarter-second stutter on a large library
+    /// (ogsas, 2026-12-18, GPT-F01).
+    /// </summary>
+    public static void ToTop(ScrollViewer viewer)
+    {
+        if (viewer.VerticalOffset <= .5) return;
+        var glide = viewer.ViewportHeight;
+        if (glide > 0 && viewer.VerticalOffset > 2 * glide && !Motion.Reduced) { Jump(viewer, glide); viewer.UpdateLayout(); }
+        By(viewer, -viewer.VerticalOffset - viewer.ExtentHeight);
+    }
     /// <summary>Steps made by the wheel, the keys or <see cref="By"/> so far: a list placed by a page that comes in makes none.</summary>
     public static long Steps { get; private set; }
     private sealed class Driver

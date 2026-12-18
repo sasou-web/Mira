@@ -188,6 +188,13 @@ internal static class AccessibilityTests
             var row = new List<CardGrid.Box> { new(0, 0, 300, 170), new(320, 0, 300, 170) };
             Assert(CardGrid.Neighbour(row, 0, CardGrid.Direction.Down) is null && CardGrid.Neighbour(row, 1, CardGrid.Direction.Up) is null, "A row has no row below");
             Assert(CardGrid.Neighbour(row, 5, CardGrid.Direction.Right) is null && CardGrid.Neighbour([], 0, CardGrid.Direction.Up) is null, "Out of range");
+            // The focused card left far above by the wheel (GPT-C08): an arrow starts again from the first card shown.
+            var tall = new List<CardGrid.Box>();
+            for (var i = 0; i < 30; i++) tall.Add(new(i % 3 * 120, i / 3 * 170, 100, 150));
+            var view = new CardGrid.Box(0, 1000, 360, 400);
+            Assert(CardGrid.FirstShown(tall, 0, view) == 18, $"From the first card shown: {CardGrid.FirstShown(tall, 0, view)}");
+            Assert(CardGrid.FirstShown(tall, 19, view) is null && CardGrid.FirstShown(tall, 24, view) is null, "A card in view, even in part: the arrow moves from it");
+            Assert(CardGrid.FirstShown(tall, 0, new(0, 9000, 360, 400)) is null && CardGrid.FirstShown(tall, 0, new(0, 0, 0, 0)) is null, "None shown, or no view: as usual");
             return Task.CompletedTask;
         });
         await test("Messages : une erreur de Jellyfin est dite en mots, avec ce que tu peux faire", () =>
