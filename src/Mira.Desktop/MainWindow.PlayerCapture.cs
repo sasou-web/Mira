@@ -66,8 +66,10 @@ public partial class MainWindow
     {
         if (_mpv is null || !_loaded) return;
         if (!_mpv.Flag("pause")) Pause_Click(this, new());
-        _mpv.TryCommand(PictureCapture.Step(forward));
+        if (_mpv.TryCommand(PictureCapture.Step(forward))) _steppingUntil = Environment.TickCount64 + PictureCapture.StepHoldMs;
     }
+    /// <summary>Until when mpv's pause, lifted by a frame step, is still a pause (<see cref="PictureCapture.PausedThrough"/>).</summary>
+    private long _steppingUntil;
     /// <summary>The comma's and full stop's keys, as the keyboard writes them (« ; » for the second on an AZERTY).</summary>
     private static string FrameKey(bool forward)
     {

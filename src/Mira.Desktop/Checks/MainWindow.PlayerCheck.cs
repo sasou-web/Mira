@@ -148,6 +148,10 @@ public partial class MainWindow
                 await CloseDetailsAsync(); SetMiniPlayerSmoothly(false); await Task.Delay(800);
                 StopPlayer_Click(this, new()); await Task.Delay(2700); checks.Add("INFO transition " + FrameProbe.Last);
                 Require(!_playing && _mpv is null && !_morphing && LibraryShell.IsVisible, "closed smoothly: the page back");
+                // Esc twice in a row in couch mode (W2-2): the second Back while the first darkens left the sheet over everything.
+                await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded && !_videoWaits); await Task.Delay(300);
+                _ = LeavePlayerAsync(); await Task.Delay(60); _ = LeavePlayerAsync(); await Task.Delay(2700);
+                Require(!_playing && !_morphing && LibraryShell.IsVisible && Shade is not { Over: true }, "Back twice in a row: the page back, no black sheet left over it");
                 await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded && !_videoWaits); SetMiniPlayerSmoothly(true); await Task.Delay(700);
                 var watch = new VideoWatch(_videoHost!.Handle, new System.Windows.Interop.WindowInteropHelper(this).Handle);
                 StopPlayer_Click(this, new()); await Task.Delay(1200); await _engineReleased; await Task.Delay(300); watch.Stop();

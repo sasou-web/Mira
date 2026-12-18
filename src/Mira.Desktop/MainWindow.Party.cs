@@ -148,7 +148,7 @@ public partial class MainWindow
             _partyBusy = false;
             if (_partyAsked?.Code != asked.Code) return;
             // Taken back or made anew by its host: nothing more to try with this link.
-            if (ex is HttpRequestException { StatusCode: HttpStatusCode.NotFound } && ex is RelayRefusedException) { _partyAsked = null; ShowParty(PartyStage.Ended); return; }
+            if (PartyGuest.LinkGone(ex)) { _partyAsked = null; ShowParty(PartyStage.Ended); return; }
             ShowParty(PartyStage.Name);
             PartyError.Text = ex is RelayRefusedException ? ex.Message : Friendly(ex);
             return;

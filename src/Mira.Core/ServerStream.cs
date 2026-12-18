@@ -343,9 +343,26 @@ public sealed class StreamRecovery
     /// moved: the connection may be gone without mpv ever ending the file (a PC that goes off), so Mira decides.
     /// </summary>
     public static bool Stuck(TimeSpan waiting, bool moved) => waiting >= (moved ? StallLimit : StartLimit);
+    /// <summary>
+    /// Reopenings that may fail in a row while Jellyfin answers its ping, before « Lecture impossible »: the title deleted or
+    /// moved, the account's access taken away, no source left to play. Each was taken for a lost connection and tried again
+    /// every few seconds, without end, under « Connexion au serveur perdue » (analysis of 2026-12-17, GPT-L01); a short
+    /// refusal (Jellyfin busy for a moment) still gets its retries.
+    /// </summary>
+    public const int RefusedLimit = 3;
     private double? _reopenedAt;
     /// <summary>An end at <paramref name="position"/> before <see cref="LibraryStore.WatchedThreshold"/> of the title: a cut.</summary>
     public static bool CutShort(double position, double duration) => duration > 0 && position < duration * LibraryStore.WatchedThreshold;
+    /// <summary>
+    /// A file read directly (Jellyfin on this computer, a copy kept) whose end came before <see cref="CutShort"/>: never the
+    /// end of the title. mpv calls a cut file's last byte the end of the file (a Matroska file cut at 30 %: « eof », its
+    /// full length still read from its header, libmpv 0.37, 2026-12-18): it was marked watched and the next episode
+    /// started (analysis of 2026-12-17, W2-3). A file whose length is said a little longer than it plays still ends.
+    /// </summary>
+    public static bool FileCut(bool eof, bool stream, bool live, double position, double duration) => eof && !stream && !live && CutShort(position, duration);
+    /// <summary>« Lecture impossible » for <see cref="FileCut"/>; « Réessayer » picks it up where it was.</summary>
+    public static string FileCutText => L("La vidéo s’est arrêtée avant sa fin : le fichier est peut-être incomplet, ou son disque n’est plus branché.",
+        "The video stopped before its end: the file may be incomplete, or its drive is no longer connected.");
     /// <summary>Where it plays now: far enough past the last reopening, it worked.</summary>
     public void Played(double position) { if (_reopenedAt is { } at && position > at + Forgiven) _reopenedAt = null; }
     public RecoveryStep Step(bool serverUp) => !serverUp ? RecoveryStep.Wait : _reopenedAt is null ? RecoveryStep.Reopen : RecoveryStep.Fail;

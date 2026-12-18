@@ -166,4 +166,15 @@ public sealed record PartyLink(
 /// A party of another Jellyfin, joined as its guest (<see cref="JellyfinClient.OpenPartyAsync"/>): the guest's session,
 /// whose server is that Jellyfin's gateway for guests (<see cref="Together.GuestServer"/>), and who invited.
 /// </summary>
-public sealed record PartyGuest(Connection Connection, string Host);
+public sealed record PartyGuest(Connection Connection, string Host)
+{
+    /// <summary>
+    /// The party's link taken back or made anew by its host (the extension's 404, in its words): nothing more to try with
+    /// it. Not an extension without the gateway (<see cref="NoGuestGatewayException"/>), also a 404: its own words say
+    /// what to do (analysis of 2026-12-17, W2-5).
+    /// </summary>
+    public static bool LinkGone(Exception error) => error is TorLink.RelayRefusedException { StatusCode: HttpStatusCode.NotFound } and not NoGuestGatewayException;
+}
+
+/// <summary>A Jellyfin whose extension has no gateway for guests (older, or none): « whoever invites you needs to update Mira ».</summary>
+public sealed class NoGuestGatewayException(string message) : TorLink.RelayRefusedException(message, HttpStatusCode.NotFound);

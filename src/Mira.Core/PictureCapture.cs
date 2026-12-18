@@ -68,6 +68,15 @@ public static class PictureCapture
     public static string[] Command(string path) => ["screenshot-to-file", path, "subtitles"];
     /// <summary>One frame forward or back. mpv pauses on it; Mira pauses first through its own pause, so that a group hears it.</summary>
     public static string[] Step(bool forward) => [forward ? "frame-step" : "frame-back-step"];
+    /// <summary>
+    /// How long after a step mpv's pause, read false, is still the step's and not a resume: mpv lifts its pause to show the
+    /// next frame, then sets it again. Taken for a resume, it sent « Unpause » then « Pause » to the whole group at each
+    /// frame, a burst of them with the key held (analysis of 2026-12-17, M2-4). « frame-step 1 seek » keeps the pause, but
+    /// only from mpv 0.40 (the Linux preview's is older), and mpv calls it less reliable.
+    /// </summary>
+    public const int StepHoldMs = 400;
+    /// <summary>Paused as far as the player and its group go: mpv's <paramref name="paused"/>, or a step under way.</summary>
+    public static bool PausedThrough(bool paused, bool wasPaused, long now, long steppingUntil) => paused || wasPaused && now < steppingUntil;
 
     public static string Captured => L("Image copiée et enregistrée dans Images › Mira.", "Picture copied and saved in Pictures › Mira.");
     public static string SavedOnly => L("Image enregistrée dans Images › Mira (le presse-papiers n’a pas répondu).", "Picture saved in Pictures › Mira (the clipboard didn’t answer).");
