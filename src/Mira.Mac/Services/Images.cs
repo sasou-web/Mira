@@ -132,16 +132,22 @@ public sealed class Images
         try
         {
             byte[]? bytes;
-            if (File.Exists(file)) { bytes = await File.ReadAllBytesAsync(file); DiskCache.Touch(file); }
+            var kept = File.Exists(file);
+            if (kept) { bytes = await File.ReadAllBytesAsync(file); DiskCache.Touch(file); }
             else
             {
                 await lane.WaitAsync();
                 try { bytes = await download(); }
                 finally { lane.Release(); }
                 if (bytes is null) return null;
-                Keep(file, bytes);
             }
-            return Decode(bytes, width);
+            // Kept on disk only once it reads: a 200 that is not a picture (a captive portal, a proxy, an error page) was
+            // written first and read back at every ask, the poster empty for good (GPT-C05). One already kept that no longer
+            // reads goes, as on Windows (ImageCache.TryDelete): asked again next time.
+            var bitmap = Decode(bytes, width);
+            if (bitmap is null) { if (kept) Forget(file); }
+            else if (!kept) Keep(file, bytes);
+            return bitmap;
         }
         // ObjectDisposedException: the account changed (or Mira signed out) while the picture was on its way; its client is
         // gone, and so is the page that asked. Left out, each was a failed task nobody waited for (Windows' --start-check).
@@ -153,6 +159,11 @@ public sealed class Images
         var temporary = file + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
         try { File.WriteAllBytes(temporary, bytes); File.Move(temporary, file, true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { try { File.Delete(temporary); } catch (Exception again) when (again is IOException or UnauthorizedAccessException) { } }
+    }
+    private static void Forget(string file)
+    {
+        try { File.Delete(file); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
     /// <summary>Null for data Skia cannot read (an error page, a damaged file), whatever it throws for it.</summary>
     private static Bitmap? Decode(byte[] bytes, int width)

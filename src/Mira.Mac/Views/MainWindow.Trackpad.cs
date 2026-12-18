@@ -69,7 +69,9 @@ public sealed partial class MainWindow
         var next = _forward[^1]; _forward.RemoveAt(_forward.Count - 1);
         if (Current is { } current) _history.Add(current);
         Host(next); Light(next.Lit);
-        _ = next.RefreshAsync();
+        // As Back(): Jellyfin's silence said once (the badge), and the keyboard back on the card the page was left from.
+        _ = RefreshPageAsync(next, say: false);
+        FocusWhereLeft(next);
         return true;
     }
     /// <summary>For the gestures and the self-check: a page to go back (-1) or forward (1) to.</summary>

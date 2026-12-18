@@ -265,8 +265,14 @@ public sealed class HomePage : Page
             Add(row.Key + "|" + row.Title + "|" + (all is null ? "" : "all") + "|" + string.Join('\n', items.Select(Cards.Key)),
                 () => new CardRow(row.Title, row.Key == HomeLayout.Continue ? items.Select(x => (Control)Cards.Wide(x, session.Images, Resume, 320, x => Shell.Menu(x, resume: true))) : items.Select(Poster), all: all, allTip: L("Tout voir", "See all")));
         }
+        // « Ajoutés récemment » made once per account, its titles given again at each refresh: only the cards that changed
+        // are made again (CardGrid.Show), not the whole grid for a title watched or a favorite (M1-1).
         if (latest.Count > 0 && HomeLayout.Rows(Shell.Settings.HomeRows, libraries).Any(x => x.Key == HomeLayout.Latest && x.Shown))
-            Add("latest|" + string.Join('\n', latest.Select(Cards.Key)), () => LatestGrid(session, latest));
+        {
+            _latestItems = [.. latest];
+            Add("latest|" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(session), () => LatestGrid(session));
+            _latestShow?.Invoke();
+        }
         _drawn = drawn;
         Ui.Place(_rows, rows);
         if (resume.Count == 0 && latest.Count == 0 && favorites.Count == 0 && shelves.Values.All(x => x.Count == 0))
@@ -286,16 +292,20 @@ public sealed class HomePage : Page
     /// and when they do not, « More titles couldn't be loaded » and « Try again » under it (BrowsePage's state), scrolling
     /// then asking nothing until that button does.
     /// </summary>
-    private Control LatestGrid(Session session, List<MediaItem> latest)
+    private Control LatestGrid(Session session)
     {
+        // As Films and Séries: as tall as every title, the cards near the screen only (CardGrid.Show, GridWindow).
         var grid = new CardGrid { MinItemWidth = 180 };
-        foreach (var item in latest) grid.Children.Add(Cards.Poster(item, session.Images, Shell.Open, Shell.Menu, CardGrid.Pixels));
-        _latestShown = grid.Children.Count;
         var title = new DockPanel { Margin = new Thickness(0, 0, 6, 22) };
         var count = new TextBlock { FontSize = 12, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
-        int Shown() => grid.Children.Count - grid.SkeletonCards;
+        int Shown() => _latestItems.Count;
         void Counted() => count.Text = Lang.Count(Math.Max(_latestTotal, Shown()), "titre", "titres", "title", "titles");
-        Counted();
+        void Show()
+        {
+            grid.Show(_latestItems, "latest", item => Cards.Poster(item, session.Images, Shell.Open, Shell.Menu, CardGrid.Pixels));
+            _latestShown = Shown(); Counted();
+        }
+        _latestShow = Show;
         DockPanel.SetDock(count, Dock.Right); title.Children.Add(count); title.Children.Add(Ui.SectionTitle(L("Ajoutés récemment", "Recently added")));
         bool loading = false, failed = false;
         StackPanel? error = null;
@@ -304,15 +314,17 @@ public sealed class HomePage : Page
         {
             if (loading || failed || Shown() >= _latestTotal || !ReferenceEquals(session, Shell.Session)) return;
             loading = true; grid.Skeleton(1);
+            var asked = _latestItems;
             try
             {
                 var next = await session.Client.BrowseAsync(start: Shown(), limit: LatestPage, ct: session.Lifetime, everyTitle: true);
                 await Task.Run(() => Errors.TryCache(() => session.Store.ApplyLocalProgress(next.Items)));
                 grid.Skeleton(0);
-                foreach (var item in next.Items) grid.Children.Add(Cards.Poster(item, session.Images, Shell.Open, Shell.Menu, CardGrid.Pixels));
-                _latestShown = Shown();
-                _latestTotal = next.Items.Count == 0 ? Shown() : next.TotalRecordCount;
-                Counted();
+                // A refresh came meanwhile with the titles anew: this page would go after the wrong ones.
+                if (!ReferenceEquals(asked, _latestItems)) return;
+                _latestItems = [.. asked, .. next.Items];
+                _latestTotal = next.Items.Count == 0 ? asked.Count : next.TotalRecordCount;
+                Show();
             }
             catch (OperationCanceledException) when (session.Lifetime.IsCancellationRequested) { }
             catch (Exception ex) when (Errors.Expected(ex)) { failed = true; error!.IsVisible = true; }
@@ -352,6 +364,12 @@ public sealed class HomePage : Page
     /// shrank under the reader, who lost their place.
     /// </summary>
     private int _latestShown;
+    /// <summary>The titles « Ajoutés récemment » has, the pages come by scrolling included; its grid holds cards for those near the screen only.</summary>
+    private List<MediaItem> _latestItems = [];
+    /// <summary>The grid of « Ajoutés récemment » given <see cref="_latestItems"/> again.</summary>
+    private Action? _latestShow;
+    /// <summary>For the self-check: the titles « Ajoutés récemment » has (its cards are only those near the screen).</summary>
+    public int LatestShown => _latestItems.Count;
     /// <summary>Down to the grid (the self-check's capture).</summary>
     public void ScrollToEnd() => _scroll.ScrollToEnd();
     public void ScrollToHome() => _scroll.ScrollToHome();
@@ -401,9 +419,31 @@ public sealed class HomePage : Page
     }
     private static Control Sized(Control card) { card.Width = 176; return card; }
 
+    /// <summary>The banner's button that has the keyboard, by its role (« play », « info », « heart », « dot 2 »): none when the keyboard is elsewhere.</summary>
+    private string? HeroFocus()
+    {
+        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Control focused || !_hero.IsVisualAncestorOf(focused)) return null;
+        for (Control? at = focused; at is not null && at != _hero; at = at.Parent as Control)
+            if (at.Tag is string role && role.StartsWith("hero ", StringComparison.Ordinal)) return role;
+        return null;
+    }
+    /// <summary>
+    /// The banner drawn again (a refresh, a favourite, the next title): the keyboard goes back to the button of the same
+    /// role, rather than to the window's top, and couch mode's ring stays on it (M1-3).
+    /// </summary>
+    private void FocusHero(string role) => Dispatcher.UIThread.Post(() =>
+    {
+        if (TopLevel.GetTopLevel(this)?.FocusManager is not { } focus || focus.GetFocusedElement() is Control now and not TopLevel && !_hero.IsVisualAncestorOf(now) && now.IsEffectivelyVisible) return;
+        if (_hero.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => Equals(x.Tag, role) && x.IsEffectivelyVisible) is { } button) button.Focus(NavigationMethod.Tab);
+    }, DispatcherPriority.Loaded);
+
+    /// <summary>For the self-check: a button of the banner by its role.</summary>
+    internal Button? HeroButtonForCheck(string role) => _hero.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => Equals(x.Tag, role));
+
     private void ShowHero(int index, bool animate = true)
     {
         if (Shell.Session is not { } session) return;
+        if (HeroFocus() is { } focused) FocusHero(focused);
         _heroText.Children.Clear(); _heroSide.Children.Clear(); _dots.Children.Clear();
         // Without a banner, the group's line keeps clear of the window's buttons.
         _hero.IsVisible = _heroItems.Count > 0; _groupLine.Margin = new Thickness(56 + MainWindow.RailWidth, _hero.IsVisible ? 0 : 44 + Shell.TitleBarInset, 56, 30);
@@ -433,7 +473,7 @@ public sealed class HomePage : Page
         bool Favorite() => series is null ? item.UserData.IsFavorite : series.IsCompletedSuccessfully && series.Result.UserData.IsFavorite;
         var heart = Ui.IconButton(Favorite() ? "heart-filled" : "heart", ContinueWatching.FavoriteLabel(series is not null, Favorite()),
             () => _ = series is null ? Shell.SetFavoriteAsync(item, !item.UserData.IsFavorite) : Shell.FavoriteSeriesAsync(series), "icon", 24);
-        heart.Width = heart.Height = 46;
+        heart.Width = heart.Height = 46; heart.Tag = "hero heart";
         // A full heart, not only a tint close to white, says the title is a favourite (Windows).
         if (Favorite()) heart.Foreground = _heroTint;
         if (series is { IsCompleted: false }) _ = series.ContinueWith(_ => Dispatcher.UIThread.Post(() =>
@@ -443,9 +483,10 @@ public sealed class HomePage : Page
             var tip = ContinueWatching.FavoriteLabel(true, Favorite());
             ToolTip.SetTip(heart, tip); Avalonia.Automation.AutomationProperties.SetName(heart, tip);
         }), TaskScheduler.Default);
-        _heroText.Children.Add(Ui.Row(12,
-            Ui.Action(resume ? L("Reprendre", "Resume") : L("Lecture", "Play"), "play", "primary", () => _ = Shell.PlayAsync(item)),
-            Ui.Action(L("Plus d’infos", "More info"), "info", "", () => Shell.Open(item)), heart));
+        var play = Ui.Action(resume ? L("Reprendre", "Resume") : L("Lecture", "Play"), "play", "primary", () => _ = Shell.PlayAsync(item));
+        var info = Ui.Action(L("Plus d’infos", "More info"), "info", "", () => Shell.Open(item));
+        play.Tag = "hero play"; info.Tag = "hero info";
+        _heroText.Children.Add(Ui.Row(12, play, info, heart));
         // An episode without a summary of its own, or one hidden (Spoilers), says its series', with the series' genres,
         // as on Windows (UpdateHeroCopy): read again when Jellyfin sends the series.
         void Synopsis()
@@ -471,7 +512,7 @@ public sealed class HomePage : Page
             var fill = new Border { CornerRadius = new CornerRadius(2.5), Background = _heroTint, RenderTransformOrigin = new RelativePoint(0, .5, RelativeUnit.Relative), RenderTransform = Fill(i < _heroIndex && Turns || i == _heroIndex ? 1 : 0) };
             if (i == _heroIndex) _heroFill = fill;
             var bar = new Grid { Width = 34, Height = 5, IsHitTestVisible = false, Children = { new Border { CornerRadius = new CornerRadius(2.5), Background = Ui.Brush("#73B2B2B2") }, fill } };
-            var dot = new Button { Width = 44, Height = 32, Padding = new Thickness(0), Background = Brushes.Transparent, Content = bar, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
+            var dot = new Button { Width = 44, Height = 32, Padding = new Thickness(0), Background = Brushes.Transparent, Content = bar, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Tag = "hero dot " + i };
             // The bar alone, no wash or tooltip under the pointer, as on Windows.
             dot.Classes.Add("bare");
             Avalonia.Automation.AutomationProperties.SetName(dot, L($"Afficher « {_heroItems[i].DisplayTitle} »{(i == _heroIndex ? ", affiché" : "")}", $"Show “{_heroItems[i].DisplayTitle}”{(i == _heroIndex ? ", shown" : "")}"));

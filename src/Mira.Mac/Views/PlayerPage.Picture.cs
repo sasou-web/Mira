@@ -82,6 +82,15 @@ public sealed partial class PlayerPage
         if (level >= 2) mpv.Set("hwdec", "no");
     }
     /// <summary>
+    /// « Décodage matériel » changed in Réglages while a film plays (mini player, picture in picture): applied at once, as on
+    /// Windows, not at the next film. Never turned back on over the repair's step 2, which turned it off.
+    /// </summary>
+    public void SetHardwareDecoding(bool on)
+    {
+        if (on && _shell.Settings.VideoRepair >= 2) return;
+        _mpv?.Set("hwdec", on ? "auto-safe" : "no");
+    }
+    /// <summary>
     /// The next step, at once: four flat looks in a row (<paramref name="asked"/> false), or « Réparer » of ⋮ when the
     /// picture stays grey or black on the screen while the frame mpv drew is not (macOS composing the window, which no
     /// look can see), each click one step further, said each time.

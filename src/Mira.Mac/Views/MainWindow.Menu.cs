@@ -103,6 +103,8 @@ public sealed partial class MainWindow
     /// <summary>A rail entry from the menu: the player first reduced, as « Précédent » does. Never one the rail hides.</summary>
     private void GoFromMenu(string key)
     {
+        // The window closed into the Dock: it comes back with the page, as the Help items do.
+        Reopen();
         if (CurrentSheet is not null) return;
         if (key == "downloads" && !_railButtons[key].IsVisible) return;
         if (Player is { IsMini: false } player) player.SetMini(true);

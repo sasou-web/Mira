@@ -231,6 +231,11 @@ public sealed partial class PlayerPage : UserControl
         _dockTimer.Tick += (_, _) => DockTick();
         AttachedToVisualTree += (_, _) => FollowPointer(true);
         DetachedFromVisualTree += (_, _) => { FollowPointer(false); _dockTimer.Stop(); CloseMenus(); };
+        // On a Mac the player's full screen is the window's: its button follows the window (⌃⌘F, the green button), and a
+        // window already full screen before the player stays so after it (M2-1).
+        _fullScreenBefore = shell.WindowState == WindowState.FullScreen;
+        AttachedToVisualTree += (_, _) => { _shell.PropertyChanged += WindowStateChanged; ShowFullScreenState(); };
+        DetachedFromVisualTree += (_, _) => _shell.PropertyChanged -= WindowStateChanged;
         _groupSeekSoon.Tick += (_, _) => { _groupSeekSoon.Stop(); if (Group.PlaysFor(this)) Group.Send("Seek", new JsonObject { ["PositionTicks"] = WatchGroup.Ticks(_session.Position) }); };
         _groupPlaySoon.Tick += (_, _) => { _groupPlaySoon.Stop(); if (Group.PlaysFor(this)) { MoveForGroup(_groupPlayAt); QuietPause(false); AnchorGroupPlay(_groupPlayAt); } };
         _videoHost.PointerPressed += (_, e) =>
@@ -256,6 +261,7 @@ public sealed partial class PlayerPage : UserControl
         PointerMoved += (_, _) => ShowControls();
         _videoHost.PointerMoved += (_, e) => { if (_mini) MiniMoved(e); };
         _videoHost.PointerReleased += (_, e) => { if (_mini) MiniReleased(e); };
+        _videoHost.PointerCaptureLost += (_, _) => { if (_mini) MiniLost(); };
         AttachCaptureMenu();
         PointerExited += (_, _) => { if (_mini) ShowMiniControls(false); };
         _initializing = true; _volume.Value = VolumeBoost.Clamp(shell.Settings.Volume); _initializing = false;
@@ -847,6 +853,22 @@ public sealed partial class PlayerPage : UserControl
         _volumeText.Text = VolumeBoost.Text(_volume.Value);
         _volumeText.Foreground = boosted ? Brushes.White : Ui.TextTertiary;
         _volumeText.FontWeight = boosted ? FontWeight.SemiBold : FontWeight.Normal;
+    }
+    /// <summary>
+    /// The window was already full screen when this player opened: closing it, shrinking it or a failure leaves it so.
+    /// Forgotten once the window leaves full screen: from then on, full screen is the player's.
+    /// </summary>
+    private bool _fullScreenBefore;
+    /// <summary>For the self-check: the full screen button's icon (« collapse » says a click leaves full screen).</summary>
+    internal string FullScreenIconForCheck => _fullscreenIcon.Kind;
+    /// <summary>The window is full screen for this player alone: closing, shrinking or failing takes it out (never in couch mode, the TV's).</summary>
+    internal bool LeavesFullScreen => _shell.WindowState == WindowState.FullScreen && !_shell.InCouchMode && !_fullScreenBefore;
+    private void WindowStateChanged(object? sender, AvaloniaPropertyChangedEventArgs e) { if (e.Property == Window.WindowStateProperty) ShowFullScreenState(); }
+    private void ShowFullScreenState()
+    {
+        var full = _shell.WindowState == WindowState.FullScreen;
+        if (!full) _fullScreenBefore = false;
+        _fullscreenIcon.Kind = full || _shell.InCouchMode ? "collapse" : "fullscreen";
     }
     /// <summary>F, ⌘F, ⌃⌘F and the menu bar's « Plein écran ».</summary>
     public void ToggleFullscreen()

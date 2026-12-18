@@ -216,6 +216,16 @@ public sealed partial class FamilySection
 
     // —— The profiles ——
 
+    /// <summary>
+    /// A profile offered or taken back: the count beside « Famille & profils » (the list, « L’essentiel ») follows at once,
+    /// the cards are not drawn again (the switch keeps the keyboard).
+    /// </summary>
+    private void TellOffered(string id, bool offered)
+    {
+        if (_shell.AwayFamily is not { } family) return;
+        _shell.TellAway(family with { Profiles = [.. family.Profiles.Select(x => x.Id == id ? x with { Offered = offered } : x)] }, _shell.AwayHome);
+    }
+
     private Control ProfilesCard(JellyfinClient client, HomeSettings settings)
     {
         var status = Note("");
@@ -235,7 +245,7 @@ public sealed partial class FamilySection
             {
                 if (busy) return;
                 if (account.Admin && !account.Pin && offered.IsChecked == true) { busy = true; offered.IsChecked = false; busy = false; AskPin(account, row, offer: true); return; }
-                try { await client.HomeOfferAsync(account.Id, offered.IsChecked == true); Say(status, "", false); }
+                try { await client.HomeOfferAsync(account.Id, offered.IsChecked == true); Say(status, "", false); TellOffered(account.Id, offered.IsChecked == true); }
                 catch (Exception ex) when (Expected(ex)) { busy = true; offered.IsChecked = !offered.IsChecked; busy = false; Say(status, Words(ex), true); }
             };
             var switches = Ui.Column(8, Labelled(HomeText.InHome, offered));

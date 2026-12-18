@@ -30,6 +30,10 @@ public sealed class FriendsSection
     private readonly TextBlock _linesStatus = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
     private Avalonia.Threading.DispatcherTimer? _linesWatch;
     private bool _linesReading;
+    /// <summary>The lines, or the link being made, on screen: Réglages open on this tab (<see cref="Page.WhileShown"/>).</summary>
+    private bool _linesShown, _sectionShown;
+    /// <summary>For the self-check: the lines are read again every 5 s.</summary>
+    internal bool LinesWatching => _linesWatch?.IsEnabled == true;
     /// <summary>For the self-check: the friends' lines as shown (name, then each device or wait).</summary>
     public IReadOnlyList<string> LinesText => [.. _lines.Children.OfType<Decorator>().Select(x => string.Join(" | ", Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(x).OfType<TextBlock>().Select(t => t.Text)))];
     /// <summary>For the self-check: the libraries offered.</summary>
@@ -51,6 +55,10 @@ public sealed class FriendsSection
         Section.IsVisible = false;
         Lines = section(L("Amis", "Friends"), [Ui.Column(10, Note(L("Chaque ami invité par un lien, avec ses appareils. Un appareil qui ouvre un lien attend que tu le laisses entrer.", "Each friend invited by a link, with their devices. A device that opens a link waits for you to let it in.")), _lines, _linesStatus)]);
         Lines.IsVisible = false;
+        // A control out of the window stays « effectively visible » in Avalonia: Réglages closed kept reading every 5 s,
+        // one more reader at each opening (M3-5). Shown again: read at once.
+        Page.WhileShown(Lines, shown => { _linesShown = shown; if (shown) _ = ShowLinesAsync(); });
+        Page.WhileShown(Section, shown => _sectionShown = shown);
         _ = LoadAsync();
         _ = ShowLinesAsync();
     }
@@ -458,7 +466,7 @@ public sealed class FriendsSection
                 _linesWatch = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
                 _linesWatch.Tick += (_, _) =>
                 {
-                    if (!Lines.IsEffectivelyVisible && _guide is null) { _linesWatch.Stop(); return; }
+                    if (!_linesShown && !(_sectionShown && _guide is not null)) { _linesWatch.Stop(); return; }
                     _ = ShowLinesAsync();
                 };
             }
