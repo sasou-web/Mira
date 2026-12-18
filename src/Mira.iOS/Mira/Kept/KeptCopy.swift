@@ -224,6 +224,12 @@ enum KeptRules {
         return ranges
     }
 
+    /// Where the piece of a 206 starts (« bytes 1024-2047/52428800 »: 1024).
+    static func rangeStart(_ header: String?) -> Int64? {
+        guard let header, let space = header.firstIndex(of: " "), let dash = header.firstIndex(of: "-"), space < dash else { return nil }
+        return Int64(header[header.index(after: space)..<dash].trimmingCharacters(in: .whitespaces))
+    }
+
     /// The total size a 206 tells (« bytes 0-1023/52428800 »).
     static func rangeTotal(_ header: String?) -> Int64? {
         guard let header, let slash = header.lastIndex(of: "/") else { return nil }

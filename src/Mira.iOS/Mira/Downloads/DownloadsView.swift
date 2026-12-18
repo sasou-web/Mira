@@ -84,7 +84,11 @@ struct DownloadsView: View {
             }
         }
         .onAppear { if let search, query.isEmpty { query = search } }
-        .onDisappear { searching?.cancel() }
+        .onDisappear {
+            // Its tab left: the search stops, and Search can be touched again on return (audit I2-8).
+            searching?.cancel()
+            looking = nil
+        }
         .confirmationDialog("Download to the server PC?", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { ask in
             Button("Download") { Task { await send(ask) } }
         } message: { ask in

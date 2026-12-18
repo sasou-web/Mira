@@ -13,6 +13,9 @@ enum KeepError: Error, Equatable {
     case cannotPlay
     /// 404: no longer on Jellyfin.
     case gone
+    /// A piece of the file that is not the one asked (no size, another start, another length): something between the
+    /// iPhone and Jellyfin changes its answers.
+    case incomplete
 
     var text: String {
         switch self {
@@ -24,6 +27,8 @@ enum KeepError: Error, Equatable {
             String(localized: "Jellyfin has no stream this iPhone can play for this title.")
         case .gone:
             String(localized: "This title is no longer on Jellyfin.")
+        case .incomplete:
+            String(localized: "Jellyfin’s answer for this title came back incomplete. Try again later.")
         }
     }
 }
@@ -266,7 +271,8 @@ final class Keeper {
                 try await fetch(next, client)
                 failures[next.id] = nil
             } catch {
-                current = nil
+                // Taken off meanwhile, the next one may already be fetched by a new loop: only this one's mark goes.
+                if current == next.id { current = nil }
                 // Taken off meanwhile: the next one.
                 guard copies.contains(where: { $0.id == next.id }) else { continue }
                 if Task.isCancelled || error is CancellationError { return }
@@ -460,15 +466,20 @@ final class Keeper {
             let range = copy.total > 0 && copy.pieces < ranges.count ? ranges[copy.pieces] : 0...(KeptRules.chunk - 1)
             let (piece, response) = try await Self.download(address, range: range, authorization: client.authorization, folder: part.deletingLastPathComponent())
             if response.statusCode == 200 {
-                // Sent whole (no range): that is the file.
-                copy.bytes = try Self.append(piece, to: part, at: 0)
+                // Sent whole (no range): that is the file, moved in place rather than copied.
+                copy.bytes = try await Self.place(piece, at: part)
                 copy.size = copy.bytes
                 copy.pieces = 1
                 copy.total = 1
                 save(copy)
                 return copy
             }
-            let size = KeptRules.rangeTotal(response.value(forHTTPHeaderField: "Content-Range")) ?? 0
+            // A range with no size, or not the one asked, would go round on the same piece or leave a hole of zeros.
+            let header = response.value(forHTTPHeaderField: "Content-Range")
+            guard let size = KeptRules.rangeTotal(header), size > 0, KeptRules.rangeStart(header) == range.lowerBound else {
+                try? FileManager.default.removeItem(at: piece)
+                throw KeepError.incomplete
+            }
             if size != copy.size || copy.total == 0 {
                 // Its size known now, or the file changed on Jellyfin since: from the start.
                 copy.size = size
@@ -484,7 +495,11 @@ final class Keeper {
                     continue
                 }
             }
-            copy.bytes = try Self.append(piece, to: part, at: range.lowerBound)
+            guard Self.length(piece) == min(range.upperBound, size - 1) - range.lowerBound + 1 else {
+                try? FileManager.default.removeItem(at: piece)
+                throw KeepError.incomplete
+            }
+            copy.bytes = try await Self.append(piece, to: part, at: range.lowerBound)
             copy.pieces += 1
             save(copy)
         }
@@ -517,7 +532,7 @@ final class Keeper {
             try roomLeft(copy)
             // Jellyfin converts as the segments are asked: a slow one is not a lost connection.
             let (piece, _) = try await Self.download(pieces[copy.pieces], range: nil, authorization: client.authorization, folder: part.deletingLastPathComponent(), timeout: 180)
-            copy.bytes = try Self.append(piece, to: part, at: copy.bytes)
+            copy.bytes = try await Self.append(piece, to: part, at: copy.bytes)
             copy.pieces += 1
             if copy.pieces > 1 { copy.size = max(copy.bytes, copy.bytes / Int64(copy.pieces) * Int64(copy.total)) }
             save(copy)
@@ -639,7 +654,8 @@ final class Keeper {
 
     /// The piece written after the first `offset` bytes of the part (what came after them, from a piece cut short, is
     /// dropped); the part's new length.
-    nonisolated private static func append(_ piece: URL, to part: URL, at offset: Int64) throws -> Int64 {
+    /// Off the main thread (async and nonisolated): 16 MiB copied there at every piece made the app stutter (audit I2-4).
+    nonisolated private static func append(_ piece: URL, to part: URL, at offset: Int64) async throws -> Int64 {
         defer { try? FileManager.default.removeItem(at: piece) }
         if !FileManager.default.fileExists(atPath: part.path), !FileManager.default.createFile(atPath: part.path, contents: nil) {
             throw CocoaError(.fileNoSuchFile)
@@ -652,6 +668,17 @@ final class Keeper {
         defer { try? input.close() }
         while let data = try input.read(upToCount: 4 << 20), !data.isEmpty { try output.write(contentsOf: data) }
         return Int64(try output.offset())
+    }
+
+    /// A file sent whole: it becomes the copy's file, with no copy of its bytes.
+    nonisolated private static func place(_ piece: URL, at part: URL) async throws -> Int64 {
+        try? FileManager.default.removeItem(at: part)
+        try FileManager.default.moveItem(at: piece, to: part)
+        return length(part)
+    }
+
+    nonisolated private static func length(_ file: URL) -> Int64 {
+        ((try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? NSNumber)?.int64Value ?? -1
     }
 
     // MARK: What was watched here

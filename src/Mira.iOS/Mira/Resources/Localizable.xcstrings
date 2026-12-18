@@ -1553,6 +1553,16 @@
         }
       }
     },
+    "Jellyfin’s answer for this title came back incomplete. Try again later.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La réponse de Jellyfin pour ce titre est arrivée incomplète. Réessaie plus tard."
+          }
+        }
+      }
+    },
     "Keep on this iPhone": {
       "localizations": {
         "fr": {
@@ -1659,6 +1669,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Depuis %@"
+          }
+        }
+      }
+    },
+    "The season is on its way to this iPhone": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La saison arrive sur cet iPhone"
           }
         }
       }
