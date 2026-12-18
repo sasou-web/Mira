@@ -366,6 +366,9 @@ public partial class MainWindow
         foreach (var (panel, nav) in SettingsSections)
         {
             var count = 0;
+            // The section's own name (« Security », « Playback »): every setting of it is found, not only those whose words say it.
+            var title = AutomationProperties.GetName(nav) is { Length: > 0 } named ? named : nav.Content?.ToString() ?? "";
+            var whole = Found((title, ""), query);
             // « Ton bilan » is not in the list (it opens from the account card) but is found all the same.
             if (nav.Visibility == Visibility.Visible || panel == ReportSettings)
                 foreach (var child in panel.Children.OfType<FrameworkElement>())
@@ -375,14 +378,14 @@ public partial class MainWindow
                         var any = false;
                         foreach (var row in inside.Children.OfType<FrameworkElement>())
                         {
-                            var hit = row.Visibility == Visibility.Visible && Found(Words(row), query);
+                            var hit = row.Visibility == Visibility.Visible && (whole || Found(Words(row), query));
                             Fold(row, !hit); if (hit) { any = true; count++; }
                         }
                         Fold(expander, !any);
                         if (any && !_searchOpened.ContainsKey(expander)) { _searchOpened[expander] = expander.IsExpanded; expander.IsExpanded = true; }
                         continue;
                     }
-                    var match = SettingRow(panel, child) && child.Visibility == Visibility.Visible && Found(Words(child), query);
+                    var match = SettingRow(panel, child) && child.Visibility == Visibility.Visible && (whole || Found(Words(child), query));
                     Fold(child, !match); if (match) count++;
                 }
             panel.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;

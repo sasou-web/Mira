@@ -637,8 +637,12 @@ public partial class MainWindow
     {
         var count = items.Count;
         // One lookup table instead of a scan of every card for every item.
-        var existing = new Dictionary<string, MediaCard>(); var made = 0; MediaCard? focused = null;
-        foreach (var known in panel.Children.OfType<MediaCard>()) { existing.TryAdd(known.RenderKey, known); if (known.IsKeyboardFocusWithin) focused = known; }
+        var existing = new Dictionary<string, MediaCard>(); var made = 0; MediaCard? focused = null; var focusedAt = -1;
+        foreach (var known in panel.Children.OfType<MediaCard>())
+        {
+            existing.TryAdd(known.RenderKey, known);
+            if (known.IsKeyboardFocusWithin) (focused, focusedAt) = (known, panel.Children.IndexOf(known));
+        }
         for (var i = 0; i < count; i++)
         {
             var item = items[i]; var key = MediaCard.Key(item, _settings);
@@ -658,7 +662,7 @@ public partial class MainWindow
             var last = panel.Children[^1]; panel.Children.RemoveAt(panel.Children.Count - 1);
             if (last is MediaCard gone) _cardShelf.Put(gone);
         }
-        FocusAgain(focused, panel.Children.OfType<MediaCard>());
+        FocusAgain(focused, panel.Children.OfType<MediaCard>(), focusedAt);
         if (made > 0) FrameProbe.Mark($"{made} new card{(made > 1 ? "s" : "")} in {panel.Name}");
         RefreshHover();
     }
