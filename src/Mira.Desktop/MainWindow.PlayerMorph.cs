@@ -226,10 +226,12 @@ public partial class MainWindow
     /// A stream slow to open: the player's black and its spinner come under the sheet, which lifts, as on the Mac. Before,
     /// the window stayed black, nothing turning, until Jellyfin answered.
     /// </summary>
-    private async Task ShowOpeningAsync(CancellationTokenSource opening)
+    /// <param name="left">The player's closings counted when this playback was decided: closed since (Back while Jellyfin
+    /// still prepares the next title), the player never comes up again over the library.</param>
+    private async Task ShowOpeningAsync(CancellationTokenSource opening, int left)
     {
         await Task.Delay(SpinnerAfterMs);
-        if (_playOpening != opening || opening.IsCancellationRequested || _playing || Shade is not { } shade) return;
+        if (_playOpening != opening || opening.IsCancellationRequested || _playing || left != _playerLeft || Shade is not { } shade) return;
         // Another try from « Lecture impossible »: its « Trying again… » says it already.
         if (!PlayerErrorShown)
         {
