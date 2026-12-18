@@ -237,6 +237,47 @@ internal static class FamilyTests
             }
             finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
         });
+
+        await Test("Foyer : un profil ouvert pendant que le hall relit les profils reste ouvert", () =>
+        {
+            var home = new HomeMembership { Server = "http://192.168.1.42:8096", Name = "Maison", Token = "t1", DeviceId = "d1" };
+            var read = home with { Profiles = [new Mira.Core.Family.HomeProfile("u1", "Alex", null, false)], Current = "u1", DeviceId = "d2" };
+            Assert(read.SameHome(home) && home.SameHome(read with { AskEveryOpening = true }), "Read again, still the same home");
+            Assert(!home.SameHome(null) && !home.SameHome(home with { Token = "t2" }) && !home.SameHome(home with { Server = "http://100.88.12.34:8096" }), "Left, joined again or another home: not the same");
+            return Task.CompletedTask;
+        });
+
+        await Test("Foyer : quitter le foyer pendant que son nœud démarre, il ne repart pas", async () =>
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "mira-home-node-" + Guid.NewGuid().ToString("N"));
+            var (executable, arguments) = FakeTailnet.Command();
+            var network = new TailnetNetwork(() => [], computer: null);
+            using var looking = new ManualResetEventSlim(); using var found = new ManualResetEventSlim();
+            var node = new HomeNode(new()
+            {
+                Locate = () => { looking.Set(); found.Wait(TimeSpan.FromSeconds(20)); return (executable, null); },
+                Arguments = arguments, Directory = folder, StateKey = () => new byte[32], AppVersion = "test", Network = network,
+                Forget = () => { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }, JoinWait = TimeSpan.FromSeconds(20),
+            });
+            try
+            {
+                // A Retry, or the hall at Mira's start, is starting the node while the person leaves the home.
+                var starting = node.StartAsync("100.64.0.2", "tskey-auth-good");
+                Assert(looking.Wait(TimeSpan.FromSeconds(20)), "The node is being made");
+                await node.LeaveAsync();
+                found.Set();
+                Assert(await starting == TailnetCodes.Stopped, "Its start says it was stopped");
+                Assert(node.Node is null && network.HomeHost is null, "No helper running, the home's Jellyfin goes nowhere");
+                Assert(!Directory.Exists(folder), "Its state stays gone");
+                Assert(await node.StartAsync("100.64.0.2", "tskey-auth-good") is null, "Joined again later: it starts as before");
+            }
+            finally
+            {
+                found.Set();
+                await node.DisposeAsync();
+                if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+            }
+        });
     }
 
     private sealed class StandIn : ITailnetNode

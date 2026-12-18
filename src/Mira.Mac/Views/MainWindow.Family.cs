@@ -282,8 +282,9 @@ public sealed partial class MainWindow
             if (!await ReachHomeAsync(home, null)) { if (Family is null) { ShowHall(); await RefreshHallAsync(); } return; }
             Connection connection;
             using (var client = HomeClient(home.Server)) connection = await client.HomeOpenAsync(home.Token, profile.Id, pin);
-            if (!ReferenceEquals(_home, home)) return;
-            Home = home with { Current = profile.Id, DeviceId = connection.DeviceId };
+            // The hall may have read the profiles again meanwhile (a new membership, the same home): the profile is open, keep it.
+            if (_home is not { } now || !now.SameHome(home)) return;
+            Home = now with { Current = profile.Id, DeviceId = connection.DeviceId };
             await SaveHomeAsync();
             var previous = await Task.Run(Profile.LoadConnection);
             await Task.Run(() => Profile.SaveConnection(connection));

@@ -36,8 +36,9 @@ public partial class MainWindow
         if (_client is not { } client) return;
         List<MediaItem> found;
         try { found = (await VirtualEpisodesAsync(client)).Where(x => x.SeriesId == series.Id).ToList(); }
-        // Optional, as the similar titles: the episodes say it when Jellyfin is out of reach.
-        catch (Exception ex) when (IsExpected(ex)) { found = []; }
+        // Optional, as the similar titles: the episodes say it when Jellyfin is out of reach. Failed, those already drawn
+        // stay (the first read starts with none): never gone then back at the next refresh.
+        catch (Exception ex) when (IsExpected(ex)) { return; }
         if (version != _detailVersion || found.Count == 0 && _seriesVirtuals.Count == 0) return;
         _seriesVirtuals = found;
         if (_episodesRead) { FillSeasons(); RenderEpisodes(); }
