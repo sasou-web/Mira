@@ -240,7 +240,8 @@ public sealed partial class MainWindow
                 return;
             }
         }
-        if (!InCouchMode) return;
+        // Couch mode turned off with the controller still there: back to looking for it every 2 s, not 60 times a second.
+        if (!InCouchMode) { _pad.Interval = TimeSpan.FromSeconds(2); return; }
         _pad.Interval = TimeSpan.FromMilliseconds(16);
         foreach (var button in _padReader.Read(state, _padClock.Elapsed))
             if (Couch.For(button, playing: Player is { IsMini: false }) is { } action) Do(action);

@@ -23,6 +23,8 @@ public static class Updates
     public static readonly Uri Project = new("https://github.com/sasou-web/Mira");
     private const string FailedName = "mac-failed";
     private static readonly TimeSpan Every = TimeSpan.FromHours(6);
+    /// <summary>After a search that did not go through (network, GitHub, a download cut): again in an hour, as on Windows.</summary>
+    private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromHours(1);
 
     public static Version Current => typeof(Updates).Assembly.GetName().Version is { } v ? new Version(v.Major, v.Minor, Math.Max(0, v.Build)) : new Version(0, 0, 0);
 
@@ -48,14 +50,18 @@ public static class Updates
 
     private static string Folder(MainWindow window) => Path.Combine(window.Profile.DirectoryPath, "updates");
 
-    /// <summary>At launch: what the last quit installed, then the first check and the next ones every six hours.</summary>
+    /// <summary>
+    /// At launch: what the last quit installed, then the first check and the next ones every six hours (an hour after a
+    /// failed one). No failure ends the loop, as on Windows (<c>Updater.RunAsync</c>): it is written in errors.log.
+    /// </summary>
     public static async Task StartAsync(MainWindow window)
     {
         Report(window);
         while (!window.IsClosing)
         {
-            await CheckAsync(window);
-            await Task.Delay(Every);
+            try { await CheckAsync(window); }
+            catch (Exception ex) when (ex is not OperationCanceledException) { SearchFailed = true; Changed?.Invoke(); ErrorLog.Append(window.Profile.DirectoryPath, ex); }
+            await Task.Delay(SearchFailed ? RetryAfterFailure : Every);
         }
     }
 

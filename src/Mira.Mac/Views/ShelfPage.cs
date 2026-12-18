@@ -24,6 +24,8 @@ public sealed class ShelfPage : Page
     /// <summary>What « Reprendre » plays: an episode of the series under way, or a film.</summary>
     private MediaItem? _target;
     private int _version;
+    /// <summary>The cards on screen, by what they show: a refresh that changes nothing leaves them (and a menu open on one) alone.</summary>
+    private string _drawn = "";
 
     private readonly Image _backdrop = new() { Stretch = Stretch.UniformToFill, Opacity = 0 };
     private readonly Grid _header = new() { ClipToBounds = true };
@@ -147,19 +149,22 @@ public sealed class ShelfPage : Page
             var chosen = await choices;
             if (version != _version) return;
             _titles = read; _order = chosen.GetValueOrDefault(_box.Id)?.Order; _loaded = true;
-            Render(loading: false);
+            // A card's menu open: drawn once it closes (Avalonia closes a menu whose card leaves the window).
+            Menus.WhenClosed(RenderLoaded);
             await LoadTargetAsync(session, version);
         }
         catch (OperationCanceledException) when (session.Lifetime.IsCancellationRequested) { }
         catch (Exception ex) when (Errors.Expected(ex))
         {
             if (version != _version) return;
+            // The titles of the card, if it had them, still show: only their order and progress may be older. The window
+            // says it, as for the other pages: Jellyfin's silence once, with « Hors connexion », not a notice at each try (M1-5).
+            if (_titles.Count > 0) throw;
             Shell.NotAnswered(ex);
-            // The titles of the card, if it had them, still show: only their order and progress may be older.
-            if (_titles.Count > 0) { Render(loading: false); Shell.Notice(Errors.Friendly(ex), tone: NoticeTone.Error); }
-            else ShowProblem(Errors.Friendly(ex));
+            ShowProblem(Errors.Friendly(ex));
         }
     }
+    private void RenderLoaded() => Render(loading: false);
     /// <summary>The titles in the watch order: this account's, the titles added since after it by release date.</summary>
     private List<MediaItem> Ordered() => CollectionShelf.InOrder(_titles, _order);
     private void Render(bool loading)
@@ -176,7 +181,11 @@ public sealed class ShelfPage : Page
         ShowWatched(_titles);
         RenderSteps(ordered);
         ShowPlayLabel(up, ordered);
-        _grid.Children.Clear(); _rows.Children.Clear();
+        // Numbered in the watch order, whichever order the page shows.
+        var drawn = loading || _editing || _titles.Count == 0 ? "" : string.Join('\n', shown.Select(x => Cards.Key(x) + "#" + ordered.IndexOf(x) + (ReferenceEquals(x, up) ? "^" : "")));
+        var same = drawn.Length > 0 && drawn == _drawn && _grid.Children.Count > 0;
+        if (!same) _grid.Children.Clear();
+        _drawn = drawn; _rows.Children.Clear();
         _grid.IsVisible = !_editing; _rows.IsVisible = _editing;
         if (loading) { _state.Hide(); _grid.Skeleton(1); return; }
         if (_titles.Count == 0)
@@ -187,17 +196,17 @@ public sealed class ShelfPage : Page
         }
         _state.Hide();
         if (_editing) { RenderEditing(ordered); return; }
+        if (same) return;
         var images = Shell.Session?.Images;
         foreach (var title in shown)
         {
-            // Numbered in the watch order, whichever order the page shows.
             var place = ordered.IndexOf(title);
             _grid.Children.Add(Cards.Poster(title, images, Shell.Open, Shell.Menu, CardGrid.Pixels, CollectionShelf.Number(place), CollectionShelf.TitleLine(title), upNext: ReferenceEquals(title, up)));
         }
     }
     private void ShowProblem(string why)
     {
-        _grid.Children.Clear(); _rows.Children.Clear(); _head.IsVisible = false; _steps.IsVisible = false;
+        _grid.Children.Clear(); _rows.Children.Clear(); _drawn = ""; _head.IsVisible = false; _steps.IsVisible = false;
         _facts.Text = ""; _actions.IsVisible = false;
         _state.Show("warning", L("Jellyfin ne répond pas", "Jellyfin isn’t answering"), why, L("Réessayer", "Try again"), () => { var version = ++_version; Render(loading: true); _ = LoadTitlesAsync(version); });
     }

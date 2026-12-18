@@ -48,7 +48,7 @@ public sealed partial class SettingsPage : Page
             Choice(L("Image", "Picture"), [.. PictureQuality.MacChoices.Select(x => (x.Label, x.Key))], PictureQuality.Known(settings.Picture), v => { settings.Picture = v; settings.VideoRepair = 0; },
                 L("« Maximale » ajoute la mise à l’échelle la plus fine. Si ce Mac ne suit pas, Mira baisse d’un cran jusqu’à ce que tu le quittes.", "“Maximum” adds the finest scaling. If this Mac can’t keep up, Mira steps down a level until you quit it.")),
             Toggle(L("Décodage matériel", "Hardware decoding"), L("La puce du Mac lit la vidéo : plus fluide, moins de chauffe. À couper seulement si l’image saute ou reste noire.", "The Mac’s chip plays the video: smoother, cooler. Turn it off only if the picture stutters or stays black."),
-                settings.HardwareDecoding, v => settings.HardwareDecoding = v)));
+                settings.HardwareDecoding, v => { settings.HardwareDecoding = v; Shell.Player?.SetHardwareDecoding(v); })));
 
         // —— Audio & sous-titres: the languages, the subtitles' look; the output under « Sortie audio et ampli » ——
         Tab("audio").Children.Add(Section(null,

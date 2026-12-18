@@ -191,7 +191,9 @@ public sealed partial class MainWindow
     /// </summary>
     private async Task RefreshPageAsync(Page page, bool say)
     {
+        var asked = Session;
         try { await page.RefreshAsync(); }
+        catch (Exception ex) when (LeftBehind(asked, ex)) { }
         catch (Exception ex) when (Errors.Expected(ex)) { if (!Unreached(ex) && say) Say(ex); }
     }
     /// <summary>« Synchroniser maintenant » (Réglages → Compte et serveur), as on Windows: the reports waiting sent, Jellyfin asked again.</summary>

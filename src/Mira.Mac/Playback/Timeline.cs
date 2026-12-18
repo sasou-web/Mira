@@ -65,6 +65,9 @@ public sealed class Timeline : Control
     {
         base.OnPointerMoved(e);
         _hover = e.GetPosition(this).X;
+        // The release went elsewhere (⌘Tab, Mission Control, a capture given back by MainWindow.Unstick): the drag ends
+        // where it was, rather than the film jumping as soon as the pointer comes back over the bar (M2-3).
+        if (_dragging && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { EndDrag(); if (e.Pointer.Captured == this) e.Pointer.Capture(null); }
         if (_dragging) { var target = TimeAt(_hover); if (Math.Abs(target - _position) > 0.25) { _position = target; Seek?.Invoke(target); } }
         InvalidateVisual();
     }
@@ -74,6 +77,15 @@ public sealed class Timeline : Control
         if (!_dragging) return;
         _dragging = false; e.Pointer.Capture(null);
         Seek?.Invoke(TimeAt(e.GetPosition(this).X));
+    }
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e) { base.OnPointerCaptureLost(e); EndDrag(); }
+    /// <summary>A drag that lost its release: over at the place last chosen, which the group then follows.</summary>
+    private void EndDrag()
+    {
+        if (!_dragging) return;
+        _dragging = false;
+        Seek?.Invoke(_position);
+        InvalidateVisual();
     }
     protected override void OnPointerExited(PointerEventArgs e) { base.OnPointerExited(e); _hover = -1; InvalidateVisual(); }
 

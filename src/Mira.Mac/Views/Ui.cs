@@ -194,11 +194,13 @@ public static class Ui
     /// <summary>
     /// Loads <paramref name="load"/>'s image into <paramref name="image"/> once it first comes into view. Avalonia works out
     /// where each card waiting for it lies at every layout pass (each frame of a scroll): a card listens only until its
-    /// image is asked, and only while its page shows (a page kept hidden behind another one waits).
+    /// image is asked, and only while its page shows (a page kept hidden behind another one waits). An image that did not
+    /// come (Jellyfin away a moment, the Mac waking up) is asked once more a few seconds later, then again each time its
+    /// page shows: never in a loop, and never left blurred until Mira is opened again (M1-2).
     /// </summary>
     public static void LoadWhenVisible(Control host, Image image, Func<Task<Bitmap?>> load)
     {
-        var started = false; var listening = false;
+        var started = false; var listening = false; var shown = false; var retried = false;
         void Seen(object? sender, EffectiveViewportChangedEventArgs e)
         {
             if (started || e.EffectiveViewport.Width <= 0 || e.EffectiveViewport.Height <= 0 || !e.EffectiveViewport.Intersects(new Rect(host.Bounds.Size))) return;
@@ -217,12 +219,18 @@ public static class Ui
             // Already in memory (a page come back to): there at once, as on Windows; fetched: it fades in over its placeholder.
             if (loading.IsCompletedSuccessfully) image.Transitions = null;
             var bitmap = await loading;
-            if (bitmap is null) return;
+            if (bitmap is null)
+            {
+                // Listened to again when the page shows next; meanwhile one more try, if the card still shows then.
+                started = false;
+                if (!retried) { retried = true; DispatcherTimer.RunOnce(() => { if (shown && !started) { started = true; Listen(false); _ = SetAsync(); } }, TimeSpan.FromSeconds(5)); }
+                return;
+            }
             image.Source = bitmap; image.Opacity = 1;
         }
         image.Opacity = 0;
         image.Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }];
-        Page.WhileShown(host, Listen);
+        Page.WhileShown(host, on => { shown = on; if (on) retried = false; Listen(on); });
     }
 
     /// <summary>

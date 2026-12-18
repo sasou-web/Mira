@@ -123,6 +123,15 @@ public static class SelfCheck
             }
             if (mock is not null) Check(home.Continue.Any(x => x.Id == "movie-1"), "accueil : continuer à regarder", string.Join(", ", home.Continue.Select(x => x.Name)));
             await Task.Delay(1500); Capture(window, output, "02-home");
+            // The banner drawn again (a refresh, a favourite): the keyboard stays on its button, not sent to the window's top (M1-3).
+            if (home.HeroButtonForCheck("hero play") is { } heroPlay)
+            {
+                heroPlay.Focus(Avalonia.Input.NavigationMethod.Tab);
+                await window.RefreshPagesAsync(); await Task.Delay(300);
+                var kept = TopLevel.GetTopLevel(home)?.FocusManager?.GetFocusedElement() as Control;
+                Check(kept is Button { Tag: "hero play" } && !ReferenceEquals(kept, heroPlay), "accueil : bannière redessinée, le clavier reste sur « Lecture »", kept?.GetType().Name + " " + kept?.Tag);
+                TopLevel.GetTopLevel(home)?.FocusManager?.ClearFocus();
+            }
             // Mira's opening (« Le clin d'œil »), drawn again on this Home page moment by moment, its clock held: the page
             // takes clicks from the first moment, the mark shuts where it stood into a line and goes out with the black,
             // the rail's mark shown all along, then all as before.
@@ -169,7 +178,8 @@ public static class SelfCheck
             if (mock is not null)
             {
                 mock.Fillers = 100; mock.FailNextPages = 1; await window.RefreshPagesAsync();
-                int Shown() => home.GetVisualDescendants().OfType<Mira.Mac.Views.CardGrid>().FirstOrDefault() is { } latestGrid ? latestGrid.Children.Count - latestGrid.SkeletonCards : 0;
+                // The titles the grid has: its cards are only those near the screen (CardGrid.Show, M1-1).
+                int Shown() => home.LatestShown;
                 bool HasButton(string fr, string en) => home.GetVisualDescendants().OfType<Button>().Any(x => x.IsEffectivelyVisible
                     && (Avalonia.Automation.AutomationProperties.GetName(x) == Lang.L(fr, en) || x.Content as string == Lang.L(fr, en)));
                 await Until(() => Shown() >= 30, 10);
@@ -1072,6 +1082,12 @@ public static class SelfCheck
                     var inside = await Until(() => withFriend.Friend.LinesText.Any(x => x.Contains(Mira.Core.Family.FriendText.In)) && !withFriend.Friend.LinesText.Any(x => x.Contains(Mira.Core.Family.FriendText.LetIn)), 10);
                     Check(approved && inside, "réglages : « Laisser entrer » l’appareil de l’ami", string.Join(" / ", withFriend.Friend.LinesText));
                 }
+                // The friends' lines read every 5 s only while they show: another section shown, the reading stops (M3-5:
+                // Réglages closed went on reading, one more reader at each opening).
+                var linesRead = withFriend.Friend.LinesWatching;
+                withFriend.Show("playback");
+                Check(await Until(() => !withFriend.Friend.LinesWatching, 8), "réglages : les lignes des amis ne sont plus relues une fois cachées", $"relues avant : {linesRead}, après : {withFriend.Friend.LinesWatching}");
+                withFriend.Show("sharing");
             }
             else if (mock is not null) Check(false, "réglages : ajouter un ami", "section absente");
             // « Foyer », as on Windows: off at first (its password asked), then on: the link and its QR code, the profiles, the devices.
@@ -1635,6 +1651,20 @@ public static class SelfCheck
 
             // —— A start overtaken before its picture: stopped, or another title asked for, while the view waits for OpenGL ——
             await OvertakenStartsAsync(window, movie, Check);
+
+            // —— The window full screen before the player stays so after it, its button saying « Exit full screen » (M2-1) ——
+            {
+                window.WindowState = WindowState.FullScreen;
+                var before = await Until(() => window.WindowState == WindowState.FullScreen, 3);
+                await window.PlayAsync(movie, fromStart: true);
+                var opened = await Until(() => window.Player is { IsFileLoaded: true }, 30);
+                var kind = window.Player?.FullScreenIconForCheck;
+                await window.StopPlaybackAsync();
+                var stayed = window.WindowState == WindowState.FullScreen;
+                window.WindowState = WindowState.Normal; await Until(() => window.WindowState != WindowState.FullScreen, 3);
+                Check(before && opened && kind == "collapse" && stayed, "lecteur : une fenêtre déjà en plein écran le reste après le lecteur",
+                    $"avant {before}, lu {opened}, bouton {kind}, après : {(stayed ? "plein écran" : "fenêtre")}");
+            }
 
             // —— « Lecture impossible », as on Windows: its screen, another try in the same player, Échap back to the library ——
             if (mock is not null)

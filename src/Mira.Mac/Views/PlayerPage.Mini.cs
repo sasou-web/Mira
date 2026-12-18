@@ -78,7 +78,7 @@ public sealed partial class PlayerPage
         // The video in the small window: expanding brings it back first (PlayerPage.Pip.cs), which comes here again.
         if (!mini && _pip is not null && !_pipMoving) { _ = ReturnFromPipAsync(); return; }
         if (mini == _mini || _stopped && mini) return;
-        if (mini && _shell.WindowState == WindowState.FullScreen && !_shell.InCouchMode) ToggleFullscreen();
+        if (mini && LeavesFullScreen) ToggleFullscreen();
         foreach (var button in new[] { _tracks, _more, _episodesButton }) (button.Flyout as Avalonia.Controls.Flyout)?.Hide();
         if (mini && _keysHelp is not null) _keysHelp.IsVisible = false;
         _mini = mini; _miniDragging = _miniTucked = false; _miniPress = null; Transitions = null; RenderTransform = null;
@@ -178,7 +178,10 @@ public sealed partial class PlayerPage
     private void MiniMoved(PointerEventArgs e)
     {
         if (_miniPress is not { } press) return;
+        // The release went elsewhere (⌘Tab, Mission Control): let go where it is, never following a pointer with no button down (M2-3).
+        if (!e.GetCurrentPoint(_videoHost).Properties.IsLeftButtonPressed) { MiniLost(); if (e.Pointer.Captured == _videoHost) e.Pointer.Capture(null); return; }
         var point = e.GetPosition(_shell);
+        _miniLast = point;
         if (!_miniDragging && Math.Abs(point.X - press.X) + Math.Abs(point.Y - press.Y) < 6) return;
         if (!_miniDragging) { _miniDragging = true; _click.Stop(); _miniTucked = false; Transitions = null; ShowMiniControls(false); }
         // Up and down freely; across, only towards the edge it rests against, and not past it.
@@ -193,8 +196,22 @@ public sealed partial class PlayerPage
         _miniPress = null; e.Pointer.Capture(null);
         if (!_miniDragging) { ExpandMiniByClick(); return; }
         _miniDragging = false;
+        Land(press, e.GetPosition(_shell));
+    }
+    /// <summary>Where the pointer last was while the small player was dragged: where it lands if the release never comes.</summary>
+    private Point _miniLast;
+    /// <summary>The capture lost before the release: a press is forgotten (no click), a drag lands where it was.</summary>
+    private void MiniLost()
+    {
+        if (_miniPress is not { } press) return;
+        _miniPress = null;
+        if (!_miniDragging) return;
+        _miniDragging = false;
+        Land(press, _miniLast);
+    }
+    private void Land(Point press, Point point)
+    {
         // Let go: against the right edge again, at that height, gliding there from where it was let go.
-        var point = e.GetPosition(_shell);
         var top = MiniDock.Top(_miniShare, MiniTop, ShellHeight);
         var x = Math.Clamp(point.X - press.X, -(ShellWidth - MainWindow.RailWidth - 2 * MiniGap - MiniWidth), TuckShift);
         var landed = Math.Clamp(top + point.Y - press.Y, MiniTop, Math.Max(MiniTop, ShellHeight - MiniGap - MiniHeight));

@@ -62,7 +62,7 @@ public sealed partial class PlayerPage
             item.Classes.Set("on", playing);
             Avalonia.Automation.AutomationProperties.SetName(item, $"{name}, {Playback.Timeline.Clock(chapter.Start)}");
             var target = chapter.Start;
-            item.Click += (_, _) => { _chapterButton.Flyout?.Hide(); SeekTo(target); };
+            item.Click += (_, _) => { _chapterButton.Flyout?.Hide(); SeekTo(target, exact: true); };
             list.Children.Add(item);
         }
         var scroll = new ScrollViewer { Content = list, MaxHeight = 304, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };

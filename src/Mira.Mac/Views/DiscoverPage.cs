@@ -120,6 +120,11 @@ public sealed partial class DiscoverPage : Page
             if (_film is null) Render();
         }
         catch (OperationCanceledException) when (session.Lifetime.IsCancellationRequested) { }
+        // A magazine already on screen stays when its read again fails (M1-7): TMDB not reached, kept as it was (read again
+        // next time); Jellyfin not answering, said by the window as for the other pages (« Hors connexion », once). Only an
+        // extension too old still replaces it.
+        catch (DiscoverException ex) when (_page is not null && ex.Problem != DiscoverProblem.OldExtension) { }
+        catch (Exception ex) when (_page is not null && ex is not DiscoverException && Errors.Expected(ex) && version == _version) { throw; }
         catch (DiscoverException ex)
         {
             if (version != _version) return;

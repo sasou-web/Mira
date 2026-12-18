@@ -899,7 +899,9 @@ public sealed partial class MainWindow : Window
         if (old is not null) Cross(old, page);
         // As on Windows: faded in while rising into place, a title's page a little further and slower.
         else if (page is DetailPage) Motion.Reveal(page, Motion.Slow, 14); else Motion.Reveal(page);
+        var asked = Session;
         try { if (fresh) await page.LoadAsync(); else await page.RefreshAsync(); _unanswered = false; }
+        catch (Exception ex) when (LeftBehind(asked, ex)) { }
         // Jellyfin not answering: said once, what the page had kept on screen (Unreached).
         catch (Exception ex) when (Errors.Expected(ex)) { if (!Unreached(ex)) Say(ex); }
     }
@@ -928,10 +930,14 @@ public sealed partial class MainWindow : Window
         if (Current is { } current) _forward.Add(current);
         Host(previous); Light(previous.Lit);
         _ = RefreshPageAsync(previous, say: false);
-        // After keys, the card the page was left from has the keyboard again, as on Windows (M9).
-        if (KeysLast && previous.LeftFocus is { } was)
-            Dispatcher.UIThread.Post(() => { if (Current == previous && previous.IsVisualAncestorOf(was) && was.IsEffectivelyVisible && FocusManager?.GetFocusedElement() is null) was.Focus(NavigationMethod.Tab); }, DispatcherPriority.Loaded);
+        FocusWhereLeft(previous);
         return true;
+    }
+    /// <summary>After keys, the card a page was left from has the keyboard again, as on Windows (M9): back and forward alike.</summary>
+    private void FocusWhereLeft(Page page)
+    {
+        if (KeysLast && page.LeftFocus is { } was)
+            Dispatcher.UIThread.Post(() => { if (Current == page && page.IsVisualAncestorOf(was) && was.IsEffectivelyVisible && FocusManager?.GetFocusedElement() is null) was.Focus(NavigationMethod.Tab); }, DispatcherPriority.Loaded);
     }
     /// <summary>The rail's group button: shown with its count while this Mac is in a group, what it says in its tooltip.</summary>
     private void ShowGroupRail()
@@ -1063,8 +1069,8 @@ public sealed partial class MainWindow : Window
         Group.SetAway(true);
         _overlay.Children.Remove(player);
         ReleasePointer();
-        // In couch mode the window stays full screen: it is the TV's.
-        if (WindowState == WindowState.FullScreen && !InCouchMode) WindowState = WindowState.Normal;
+        // In couch mode the window stays full screen: it is the TV's; full screen before the player too (M2-1).
+        if (player.LeavesFullScreen) WindowState = WindowState.Normal;
         Profile.SaveSettings(Settings);
         Focus();
         await RefreshPagesAsync();
@@ -1096,10 +1102,19 @@ public sealed partial class MainWindow : Window
         Session?.Forget();
         if (Current is { } page)
         {
+            var asked = Session;
             try { await page.RefreshAsync(); _unanswered = false; }
+            catch (Exception ex) when (LeftBehind(asked, ex)) { }
             catch (Exception ex) when (Errors.Expected(ex)) { if (!Unreached(ex) && !fromServer) Say(ex); }
         }
     }
+    /// <summary>
+    /// A failure of the account left (signed out, another profile of the home) while its page was asked: its client is
+    /// gone, so the ask ends in a cancel. Neither said (« Jellyfin takes too long » on the sign-in page) nor marked on the
+    /// account now open (M1-4).
+    /// </summary>
+    private bool LeftBehind(Session? asked, Exception error) =>
+        asked is not null && !ReferenceEquals(asked, Session) && (Errors.Expected(error) || error is ObjectDisposedException);
     /// <summary>A page Jellyfin did not answer since: « Tailscale intégré » joining the tailnet brings it again (<see cref="TailnetJoined"/>).</summary>
     private bool _unanswered;
     /// <summary>The page shown could not load from Jellyfin, since it last did (the checks).</summary>
