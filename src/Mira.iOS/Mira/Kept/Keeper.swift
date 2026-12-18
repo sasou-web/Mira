@@ -49,7 +49,7 @@ final class Keeper {
     /// data): a copy is the whole film, gigabytes. They go on by themselves on Wi-Fi again.
     private(set) var waitingForWiFi = false
     @ObservationIgnored weak var app: AppModel?
-    @ObservationIgnored private var account: String?
+    @ObservationIgnored private(set) var account: String?
     @ObservationIgnored private var task: Task<Void, Never>?
     /// Bumped by each run: an older one stopping does not end the one after it.
     @ObservationIgnored private var round = 0
@@ -278,7 +278,8 @@ final class Keeper {
                 case let error as KeepError:
                     fail(next.id, error.text)
                 case JellyfinError.unauthorized:
-                    app?.sessionEnded()
+                    // Jellyfin refused this account's token: its session ends, unless another one was opened since.
+                    if let token = client.token { app?.refused(token) }
                     return
                 case JellyfinError.forbidden:
                     fail(next.id, KeepError.refused.text)

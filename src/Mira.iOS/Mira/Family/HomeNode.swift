@@ -17,6 +17,8 @@ final class HomeNode {
     private(set) var relay: URL?
     private(set) var state = "off"
     private var watching: Task<Void, Never>?
+    /// The stop begun as Mira left the screen, until it ends.
+    private var stopping: Task<Void, Never>?
 
     /// How long a key may take to bring the node on the tailnet.
     var joinWait: Duration = .seconds(45)
@@ -53,6 +55,12 @@ final class HomeNode {
 
     /// Mira back on screen: the node started again (its saved state logs it in), or its relay checked.
     func foreground() async {
+        // A stop begun as Mira left, still on its way: waited for, so that the node is started again rather than checked
+        // while it stops (audit I1-6).
+        if let stopping {
+            self.stopping = nil
+            await stopping.value
+        }
         guard HomeNode.routing.withLock({ $0 }) != nil else { return }
         if state == "off" { _ = await start(key: nil) } else { apply(await TailscaleLibrary.homeCheck()) }
         push()
@@ -63,7 +71,7 @@ final class HomeNode {
     func background(playing: Bool) {
         guard state != "off", !playing else { return }
         let task = UIApplication.shared.beginBackgroundTask(withName: "Home") {}
-        Task {
+        stopping = Task {
             await stop()
             UIApplication.shared.endBackgroundTask(task)
         }

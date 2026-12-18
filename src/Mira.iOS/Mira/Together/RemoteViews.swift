@@ -111,7 +111,6 @@ struct PlayOnSheet: View {
             failure = nil
         } catch is CancellationError {
         } catch JellyfinError.unauthorized {
-            app.sessionEnded()
         } catch {
             failure = Messages.text(error)
         }
@@ -126,7 +125,6 @@ struct PlayOnSheet: View {
             failure = nil
             steering = target
         } catch JellyfinError.unauthorized {
-            app.sessionEnded()
         } catch JellyfinError.forbidden {
             failure = String(localized: "Jellyfin refused: this account can’t steer that device.")
         } catch {
@@ -259,7 +257,6 @@ struct RemoteView: View {
             }
         } catch is CancellationError {
         } catch JellyfinError.unauthorized {
-            app.sessionEnded()
         } catch {
             failure = Messages.text(error)
         }
@@ -283,7 +280,6 @@ struct RemoteView: View {
             try? await Task.sleep(for: .seconds(0.7))
             await load()
         } catch JellyfinError.unauthorized {
-            app.sessionEnded()
         } catch JellyfinError.forbidden {
             failure = String(localized: "Jellyfin refused: this account can’t steer that device.")
         } catch JellyfinError.http(404) {

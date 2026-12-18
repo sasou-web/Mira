@@ -388,19 +388,22 @@ final class AppModel {
     }
 
     /// Marks a title watched or not, or a favorite or not, then has every page read Jellyfin again; says why when
-    /// Jellyfin refuses.
-    func set(_ item: Item, played: Bool? = nil, favorite: Bool? = nil) async {
-        guard let client else { return }
+    /// Jellyfin refuses. True when Jellyfin took it.
+    @discardableResult
+    func set(_ item: Item, played: Bool? = nil, favorite: Bool? = nil) async -> Bool {
+        guard let client else { return false }
+        var done = true
         do {
             if let played { try await client.setPlayed(item.id, played) }
             if let favorite { try await client.setFavorite(item.id, favorite) }
         } catch JellyfinError.unauthorized {
-            sessionEnded()
-            return
+            return false
         } catch {
             actionMessage = Messages.text(error)
+            done = false
         }
         playback += 1
+        return done
     }
 
     /// Takes a film or series out of Continue watching until it is played again; its resume point goes to 0 on
@@ -523,13 +526,16 @@ final class AppModel {
         Task {
             await client?.signOut()
             if let serverId, !homeSession { await Way.shared.forget(serverId) }
-            Way.select(nil, id: nil)
+            // Another profile opened while Jellyfin was told: its way stays (audit I1-11).
+            if self.session == nil { Way.select(nil, id: nil) }
         }
     }
 
     /// Jellyfin refused this token (401) to any request: its session has ended, from whichever screen asked (before,
     /// a recap, Now on Jellyfin, Downloads or joining a group said « Wrong username or password. » and kept the session).
-    /// The guest's token of a friend's party: the party is over. A token of before (signed in again since) changes nothing.
+    /// The guest's token of a friend's party: the party is over. A token of before (signed in again since) changes nothing:
+    /// a page that catches the refusal itself (JellyfinError.unauthorized) only stops, since a late answer to the account
+    /// left (a home profile opened after a sign-in of one's own) would otherwise end the new session (GPT-I02).
     func refused(_ token: String) {
         if let guest = party.guest {
             if guest.token == token { sessionEnded() }
@@ -539,7 +545,7 @@ final class AppModel {
     }
 
     /// Jellyfin no longer knows the token (401): back to the sign-in screen, which says why.
-    func sessionEnded() {
+    private func sessionEnded() {
         // A friend's party's guest that Jellyfin no longer knows: the party is over, this iPhone's account stays.
         if party.guest != nil {
             party.ended()
@@ -562,6 +568,8 @@ final class AppModel {
         keeper.stop()
         SessionStore.delete()
         let homeSession = family.isHomeSession(session)
+        // A friend's Jellyfin: its node stops carrying the way, as at a sign-out (audit I1-10).
+        if friend.isFriendSession(session) { friend.signedOut() }
         notice = String(localized: "Your session on Jellyfin has ended. Sign in again.")
         self.session = nil
         // A profile of the home: its session closed on the server (another device opened it, the administrator…): the hall.

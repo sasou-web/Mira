@@ -166,6 +166,6 @@ enum BannerText {
 
     /// Play's words, as on Windows: Resume when begun, Watch otherwise.
     static func playLabel(_ play: Item) -> String {
-        ItemText.progress(play) > 0 ? String(localized: "Resume") : String(localized: "Watch")
+        ItemText.resumable(play) ? String(localized: "Resume") : String(localized: "Watch")
     }
 }

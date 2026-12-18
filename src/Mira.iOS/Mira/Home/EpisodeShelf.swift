@@ -224,7 +224,6 @@ extension EpisodeShelf {
         do {
             return try await VirtualEpisodes.of(series: series.id, client: client)
         } catch JellyfinError.unauthorized {
-            app.sessionEnded()
         } catch {}
         return []
     }

@@ -167,10 +167,9 @@ enum PlaybackPlan {
     }
 
     /// Where a title starts (ticks): where it was left, `back` seconds before, unless asked from the start, resuming
-    /// is off, or it was nearly done.
+    /// is off, or it is not worth resuming (ItemText.resumable: its first minute, its last 10 %; StartAt of Core).
     static func startTicks(_ item: Item, fromStart: Bool, resume: Bool = true, back: Int = 0) -> Int64 {
-        let progress = ItemText.progress(item)
-        guard !fromStart, resume, progress > 0, progress < 0.95, let position = item.userData?.playbackPositionTicks else { return 0 }
+        guard !fromStart, resume, ItemText.resumable(item), let position = item.userData?.playbackPositionTicks else { return 0 }
         let seconds = Double(position) / Double(ItemText.ticksPerSecond)
         let at = resumeBack(seconds, back: Double(back))
         return at == seconds ? position : Int64((at * Double(ItemText.ticksPerSecond)).rounded())

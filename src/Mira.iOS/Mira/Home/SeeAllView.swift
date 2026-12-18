@@ -19,8 +19,9 @@ struct SeeAllView: View {
     @State private var items: [Item] = []
     @State private var total: Int?
     @State private var loading = false
-    /// On screen: a playback reads the grid again at once; under another page, `.task` reads it when it shows again.
+    /// On screen: a playback reads the grid again at once; under another page, when it shows again (`stale`).
     @State private var shown = false
+    @State private var stale = false
     @State private var failure: Error?
     /// The next page failed: said under the grid with Try again (never asked again by itself).
     @State private var moreFailed = false
@@ -54,14 +55,21 @@ struct SeeAllView: View {
         .navigationTitle(Text(verbatim: route.title))
         .navigationBarTitleDisplayMode(.large)
         .refreshable { await load() }
-        .task(id: route) { await load() }
+        // SwiftUI runs it again at each appearance: the grid is read there the first time only, never cut back to its
+        // first page when it shows again (audit I1-1).
+        .task(id: route) { if items.isEmpty { await load() } }
         .onChange(of: app.way) { _, way in
             if way != nil, failure != nil { Task { await load() } }
         }
+        // A title watched or marked from here: its poster says so at once on screen; under another page, in place when
+        // it shows again, as far as it was scrolled.
         .onChange(of: app.playback) {
-            if shown { Task { await refresh() } }
+            if shown { Task { await refresh() } } else { stale = true }
         }
-        .onAppear { shown = true }
+        .onAppear {
+            shown = true
+            if stale { stale = false; Task { await refresh() } }
+        }
         .onDisappear { shown = false }
     }
 
@@ -159,7 +167,6 @@ struct SeeAllView: View {
             failure = nil
             moreFailed = false
         } catch JellyfinError.unauthorized {
-            app.sessionEnded()
         } catch is CancellationError {
         } catch {
             if items.isEmpty { failure = error }

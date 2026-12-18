@@ -17,6 +17,8 @@ struct HomeView: View {
     /// On screen: Continue watching follows a title stopped at once; otherwise once Home shows again.
     @State private var shown = false
     @State private var stale = false
+    /// Home first asked (its `.task`, which SwiftUI runs again at each appearance).
+    @State private var started = false
     /// No way to Jellyfin found while Home was first asked for: asked again as soon as one is.
     @State private var lostAtStart = false
     /// Built-in Tailscale's sheet, offered when it is what Jellyfin can't be reached without.
@@ -114,7 +116,12 @@ struct HomeView: View {
             TitleView(route: route)
                 .navigationTransition(.zoom(sourceID: route.source, in: zoom))
         }
+        // SwiftUI runs it again at each appearance (back from a page, the tab shown again): Home is read there the first
+        // time only, then by onAppear when something changed (audit I1-2: every return asked Jellyfin for all of Home,
+        // twice after a title played).
         .task {
+            guard !started else { return }
+            started = true
             if let userId = app.session?.userId { await model.start(userId: userId) }
             app.opening.report(model.content == nil ? .waiting : .kept)
             await load()
@@ -130,7 +137,11 @@ struct HomeView: View {
         .onChange(of: app.preferences.homeRows) { stale = true }
         .onAppear {
             shown = true
-            if stale { stale = false; Task { await load() } }
+            // Back on Home: read again when a title played meanwhile, Home failed, or it is a minute old.
+            if stale || failed || model.loadedAt != nil && model.isStale {
+                stale = false
+                Task { await load() }
+            }
         }
         .onDisappear { shown = false }
         // A way to Jellyfin found again (back home, Built-in Tailscale connected): what failed is asked again.
@@ -157,6 +168,12 @@ struct HomeView: View {
         case .tailscaleOff, .signedOut, .expired, .approval: true
         default: false
         }
+    }
+
+    /// Home's last reading failed.
+    private var failed: Bool {
+        if case .failed = model.state { return true }
+        return false
     }
 
     /// Why Home can't be asked for: Jellyfin's failure, or no way to it found (said at once: the first request may wait
@@ -188,7 +205,7 @@ struct HomeView: View {
     private func load() async {
         guard let client = app.client else { return }
         // Replaced by a later load, or cancelled: that one says what came.
-        guard await model.load(client, rows: app.preferences.homeRows, hidden: app.preferences.hidden, onUnauthorized: { app.sessionEnded() }) else { return }
+        guard await model.load(client, rows: app.preferences.homeRows, hidden: app.preferences.hidden) else { return }
         guard app.opening.waitsForHome else {
             await app.together.refresh()
             return
@@ -529,7 +546,7 @@ struct BannerView: View {
     @State private var clock = BannerClock()
     /// The tint of each slide, from its picture (ArtworkAccent).
     @State private var tints: [String: ArtworkAccent.Tint] = [:]
-    /// Favorites changed here, shown at once while Jellyfin is told.
+    /// Favorites changed here, shown at once while Jellyfin is told, until Home is read again.
     @State private var favorites: [String: Bool] = [:]
     @State private var touched = 0
 
@@ -585,6 +602,8 @@ struct BannerView: View {
         .accessibilityLabel(Text("Featured"))
         .onAppear { shown = true }
         .onDisappear { shown = false }
+        // Home read again: each heart says what Jellyfin keeps (changed on a title's page, or elsewhere).
+        .onChange(of: entries) { favorites = [:] }
         .sensoryFeedback(.selection, trigger: touched)
         // The next one when the bar is full, its pictures fetched meanwhile: turned to, a slide never shows its blurred
         // placeholder (a slow way to Jellyfin only makes the banner turn later). Paused, the bar keeps where it was.
@@ -768,7 +787,11 @@ struct BannerView: View {
         return Button {
             favorites[item.id] = !on
             touched += 1
-            Task { await app.set(item, favorite: !on) }
+            Task {
+                // Refused: back to what Jellyfin keeps (the heart stayed full under the alert before, audit I1-7).
+                let done = await app.set(item, favorite: !on)
+                if !done { favorites[item.id] = nil }
+            }
         } label: {
             Image(systemName: on ? "heart.fill" : "heart")
                 .font(.headline)

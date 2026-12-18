@@ -9,6 +9,12 @@ struct LibraryView: View {
     @Environment(AppModel.self) private var app
     @State private var query: BrowseQuery
     @State private var items: [Item] = []
+    /// The query whose titles the grid holds (nil: none yet, or they were for a query that failed since).
+    @State private var shownQuery: BrowseQuery?
+    /// The filters' options asked (once: Movies and Shows live as long as the account).
+    @State private var optionsAsked = false
+    /// The server « Discover » was asked about.
+    @State private var discoverAsked: URL?
     @State private var total: Int?
     @State private var loading = false
     @State private var failure: Error?
@@ -115,7 +121,12 @@ struct LibraryView: View {
             }
         }
         .refreshable { await reload() }
-        .task(id: query) { await reload() }
+        // SwiftUI runs it again at each appearance (back from a title, the tab shown again): a grid that already holds
+        // this query's titles stays as far as it was scrolled, read in place only after a playback (onAppear), never cut
+        // back to its first page (audit I1-1); a new query (filter, sort, library) reads its first page.
+        .task(id: query) {
+            if query != shownQuery || items.isEmpty { await reload() }
+        }
         // The sort chosen kept for this page (never a filter).
         .onChange(of: query.sort) { _, sort in
             app.preferences.sorts = SavedSorts.with(app.preferences.sorts, page: SavedSorts.page(kind), sort: sort.rawValue)
@@ -126,8 +137,10 @@ struct LibraryView: View {
         }
         .task { await loadOptions() }
         .task(id: app.client?.server) {
-            guard kind == .movies, let client = app.client else { return }
-            discover = (try? await client.discoverAvailable()) == true
+            guard kind == .movies, let client = app.client, discoverAsked != client.server else { return }
+            let found = try? await client.discoverAvailable()
+            discover = found == true
+            if found != nil { discoverAsked = client.server }
         }
         .onChange(of: app.playback) {
             // The collections' cards say how far their titles are: read again.
@@ -445,22 +458,34 @@ struct LibraryView: View {
             guard wanted == query, !Task.isCancelled else { return }
             items = receive(page.items ?? [], more: false)
             total = page.totalRecordCount ?? fetched
+            shownQuery = wanted
             failure = nil
         } catch JellyfinError.unauthorized {
-            app.sessionEnded()
         } catch is CancellationError {
         } catch {
-            if items.isEmpty, wanted == query { failure = error }
+            guard wanted == query else { return }
+            // The same titles read again: those on screen stay. Another filter or sort: its failure is said, never the
+            // titles of the one before under its chip (audit I1-5).
+            if items.isEmpty || shownQuery != wanted {
+                items = []
+                total = nil
+                fetched = 0
+                shownQuery = nil
+                failure = error
+            }
         }
     }
 
     /// The grid read again in place, as far as it was scrolled, without a wheel: progress and marks change, nothing jumps.
     private func refresh() async {
-        guard let client = app.client, !loading, !items.isEmpty else { return await reload() }
+        guard let client = app.client, !loading else { return }
+        guard !items.isEmpty, shownQuery == query else { return await reload() }
         let asked = query
         let asking = askGrouping(client)
         guard let page = try? await client.browse(asked, start: 0, limit: max(60, fetched)), asked == query else { return }
         await apply(asking, client)
+        // A filter changed while the collections were read: that page is the one before's (GPT-I04).
+        guard asked == query else { return }
         items = receive(page.items ?? [], more: false)
         total = page.totalRecordCount ?? fetched
     }
@@ -477,7 +502,7 @@ struct LibraryView: View {
             do {
                 page = try await client.browse(asked, start: fetched)
             } catch JellyfinError.unauthorized {
-                return app.sessionEnded()
+                return
             } catch is CancellationError {
                 return
             } catch {
@@ -494,7 +519,7 @@ struct LibraryView: View {
     }
 
     private func loadOptions() async {
-        guard let client = app.client else { return }
+        guard let client = app.client, !optionsAsked else { return }
         // Asked together, no longer one after the other. Its own kind, and mixed libraries on both pages, as Windows and Mac.
         let types = query.types
         async let views = try? client.libraries()
@@ -502,7 +527,10 @@ struct LibraryView: View {
         async let foundYears = try? client.years(types)
         async let version = client.serverVersion()
         let series = kind == .shows
-        libraries = (await views)?.filter { Library.holds($0.kind, series: series) } ?? []
+        let found = await views
+        // Asked again at the next appearance only when Jellyfin did not answer.
+        optionsAsked = found != nil
+        libraries = found?.filter { Library.holds($0.kind, series: series) } ?? []
         genres = (await foundGenres) ?? []
         years = (await foundYears) ?? []
         languages = LibraryFilters.languagesSupported(await version)

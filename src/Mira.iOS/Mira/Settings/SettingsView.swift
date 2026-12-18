@@ -317,7 +317,8 @@ struct SettingsView: View {
         let miraExtension = await found
         if allowed == false, miraExtension == true, await client.torLinkAllowed() == true { allowed = true }
         downloadsOffered = RemoteLines.offered(administrator: allowed, miraExtension: miraExtension, before: downloadsOffered)
-        me = mine
+        // Not read this time: the account known stays (its photo and Administration no longer went, audit I1-12).
+        if let mine { me = mine }
         jellyfinVersion = await info?.version
         quickConnect = await quick
     }
@@ -334,9 +335,9 @@ struct SettingsView: View {
                 return
             }
             try await client.setPhoto(jpeg)
-            me = try? await client.me()
+            if let mine = try? await client.me() { me = mine }
         } catch {
-            photoFailure = error.localizedDescription
+            photoFailure = Messages.text(error)
         }
     }
 

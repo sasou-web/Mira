@@ -136,6 +136,8 @@ struct JellyfinTests {
 
 @Suite("Accueil")
 struct HomeTests {
+    let minute = 60 * ItemText.ticksPerSecond
+
     func item(_ id: String, series: String? = nil, position: Int64 = 0, played: Bool = false, last: String? = nil) -> Item {
         var item = Item(id: id, type: series == nil ? "Movie" : "Episode")
         item.seriesId = series
@@ -146,7 +148,7 @@ struct HomeTests {
 
     @Test("Continuer à regarder : une reprise l'emporte sur l'épisode suivant, ordre de la dernière activité")
     func orderContinue() {
-        let resume = [item("film", position: 100, last: "2026-10-20T10:00:00Z"), item("e3", series: "s", position: 50, last: "2026-10-21T10:00:00.5Z")]
+        let resume = [item("film", position: 10 * minute, last: "2026-10-20T10:00:00Z"), item("e3", series: "s", position: 5 * minute, last: "2026-10-21T10:00:00.5Z")]
         let next = [item("e4", series: "s"), item("x2", series: "x")]
         let history = [item("x1", series: "x", played: true, last: "2026-10-22T10:00:00Z")]
         let ordered = HomeContent.orderContinue(resume: resume, next: next, history: history).map(\.id)
@@ -163,12 +165,12 @@ struct HomeTests {
         }
         // Checked on Jellyfin 12.1: S01E02 left at 30 %, then S01E03 and S01E04 watched (on another device, say): E02
         // stays in UserItems/Resume, Shows/NextUp says E05.
-        let left = episode("e2", 2, position: 100, last: "2026-11-10T20:00:00Z")
-        let film = item("film", position: 100, last: "2026-10-22T20:00:00Z")
+        let left = episode("e2", 2, position: 10 * minute, last: "2026-11-10T20:00:00Z")
+        let film = item("film", position: 10 * minute, last: "2026-10-22T20:00:00Z")
         let history = [episode("e4", 4, played: true, last: "2026-11-11T20:30:00Z"), episode("e3", 3, played: true, last: "2026-11-11T20:00:00Z"), left, film]
         #expect(HomeContent.orderContinue(resume: [left, film], next: [episode("e5", 5)], history: history).map(\.id) == ["e5", "film"])
         // Gone back to it after the later ones, nothing played after it, or nothing after it to watch: it stays.
-        let back = episode("e2", 2, position: 100, last: "2026-11-11T22:00:00Z")
+        let back = episode("e2", 2, position: 10 * minute, last: "2026-11-11T22:00:00Z")
         #expect(HomeContent.orderContinue(resume: [back], next: [episode("e5", 5)], history: [back] + history).map(\.id) == ["e2"])
         #expect(HomeContent.orderContinue(resume: [left], next: [episode("e5", 5)], history: [left]).map(\.id) == ["e2"])
         #expect(HomeContent.orderContinue(resume: [left], next: [], history: history).map(\.id) == ["e2"])
@@ -176,25 +178,38 @@ struct HomeTests {
 
     @Test("Continuer à regarder : jamais un bonus (génériques d'un dossier Extras, bande-annonce)")
     func noExtras() {
-        var opening = item("ncop", position: 100, last: "2026-11-19T04:00:00Z")
+        var opening = item("ncop", position: 10 * minute, last: "2026-11-19T04:00:00Z")
         opening.type = "Video"
         opening.extraType = "Unknown"
-        var trailer = item("trailer", position: 100, last: "2026-11-19T04:10:00Z")
+        var trailer = item("trailer", position: 10 * minute, last: "2026-11-19T04:10:00Z")
         trailer.type = "Trailer"
         trailer.extraType = "Trailer"
-        var marked = item("marked", position: 100, last: "2026-11-19T04:20:00Z")
+        var marked = item("marked", position: 10 * minute, last: "2026-11-19T04:20:00Z")
         marked.extraType = "Featurette"
-        let film = item("film", position: 100, last: "2026-11-18T20:00:00Z")
+        let film = item("film", position: 10 * minute, last: "2026-11-18T20:00:00Z")
         #expect(HomeContent.orderContinue(resume: [opening, trailer, marked, film], next: [], history: [opening, trailer, marked]).map(\.id) == ["film"])
     }
 
     @Test("Un titre sans position n'est pas repris ; revu et laissé en cours, il l'est (Jellyfin 12 le garde vu)")
     func notResumed() {
-        let resume = [item("revu", position: 100, played: true), item("vu", played: true), item("zero")]
+        let resume = [item("revu", position: 10 * minute, played: true), item("vu", played: true), item("zero")]
         #expect(HomeContent.orderContinue(resume: resume, next: [], history: []).map(\.id) == ["revu"])
     }
 
-    @Test("Dates de Jellyfin à sept décimales")
+        @Test("Continuer à regarder : ni quelques secondes ni les 10 derniers pour cent (Resumable de Core)")
+    func resumable() {
+        let resume = [item("secondes", position: 20 * ItemText.ticksPerSecond), item("fin", position: 55 * minute), item("milieu", position: 30 * minute)]
+        #expect(HomeContent.orderContinue(resume: resume, next: [], history: []).map(\.id) == ["milieu"])
+        // A title under 20 min: 5 % of it is enough.
+        var short = item("court", position: 40 * ItemText.ticksPerSecond)
+        short.runTimeTicks = 10 * minute
+        #expect(ItemText.resumable(short))
+        short.userData?.playbackPositionTicks = 20 * ItemText.ticksPerSecond
+        #expect(!ItemText.resumable(short))
+        #expect(PlaybackPlan.startTicks(item("secondes", position: 20 * ItemText.ticksPerSecond), fromStart: false) == 0)
+    }
+
+@Test("Dates de Jellyfin à sept décimales")
     func dates() throws {
         let date = try #require(HomeContent.parseDate("2026-10-27T21:14:03.1234567Z"))
         let expected = try Date("2026-10-27T21:14:03Z", strategy: .iso8601)

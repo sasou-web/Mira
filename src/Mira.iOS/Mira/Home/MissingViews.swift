@@ -424,7 +424,6 @@ struct MissingSheet: View {
             picks = result
         } catch is CancellationError {
         } catch JellyfinError.unauthorized {
-            app.sessionEnded()
         } catch {
             self.error = Messages.text(error)
             picks = MissingDownloads.Picks(packs: [], episodes: [], notFound: [])
@@ -445,7 +444,6 @@ struct MissingSheet: View {
                 sent += 1
             }
         } catch JellyfinError.unauthorized {
-            app.sessionEnded()
         } catch {
             self.error = Messages.text(error)
         }

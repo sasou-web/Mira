@@ -86,7 +86,7 @@ struct HomeContent: Codable, Sendable, Equatable {
         var activity: [String: Date] = [:]
         for item in history { activity[group(item)] = max(activity[group(item)] ?? .distantPast, played(item)) }
         let upNext = next.filter { $0.userData?.played != true && $0.counts }
-        let resumed = resume.filter { ($0.userData?.playbackPositionTicks ?? 0) > 0 && $0.counts && !leftBehind($0, next: upNext, history: history) }
+        let resumed = resume.filter { ItemText.resumable($0) && $0.counts && !leftBehind($0, next: upNext, history: history) }
             .enumerated().sorted { played($0.element) > played($1.element) || played($0.element) == played($1.element) && $0.offset < $1.offset }.map(\.element)
         var seen = Set<String>(), candidates: [Item] = []
         for item in resumed + upNext where seen.insert(group(item)).inserted {
@@ -161,7 +161,7 @@ final class HomeModel {
     /// titles taken out of Continue watching (the banner leaves them out too). True when this load said where Home is
     /// (loaded or failed); false when a later load replaced it, or it was cancelled.
     @discardableResult
-    func load(_ client: JellyfinClient, rows: String, hidden: [String: Double] = [:], onUnauthorized: () -> Void) async -> Bool {
+    func load(_ client: JellyfinClient, rows: String, hidden: [String: Double] = [:]) async -> Bool {
         loads += 1
         let mine = loads
         if content == nil { state = .loading }
@@ -214,15 +214,18 @@ final class HomeModel {
             fresh.libraries = shelf.libraries
             fresh.libraryRows = shelf.rows
             guard mine == loads else { return false }
-            if fresh != content { content = fresh }
             state = .loaded
             loadedAt = .now
-            if let userId = client.userId { HomeCache.store(fresh, userId: userId) }
+            // Kept for the next opening only when it changed (encoded and written each time before).
+            if fresh != content {
+                content = fresh
+                if let userId = client.userId { HomeCache.store(fresh, userId: userId) }
+            }
             return true
         } catch is CancellationError {
             return false
         } catch JellyfinError.unauthorized {
-            onUnauthorized()
+            // Ended by JellyfinClient (AppModel.refused), unless the token was of an account left since.
             return false
         } catch let error as JellyfinError {
             guard mine == loads else { return false }

@@ -14,8 +14,9 @@ struct StudioView: View {
     @State private var items: [Item] = []
     @State private var total: Int?
     @State private var loading = false
-    /// On screen: a playback reads the grid again at once; under another page, `.task` reads it when it shows again.
+    /// On screen: a playback reads the grid again at once; under another page, when it shows again (`stale`).
     @State private var shown = false
+    @State private var stale = false
     @State private var failure: Error?
     @State private var width: CGFloat = 402
     @Namespace private var zoom
@@ -42,17 +43,21 @@ struct StudioView: View {
         .navigationTitle(Text(verbatim: route.name))
         .navigationBarTitleDisplayMode(.large)
         .refreshable { await load() }
-        .task(id: route.id) { await load() }
+        // SwiftUI runs it again at each appearance: the grid is read there the first time only, never cut back to its
+        // first page when it shows again (audit I1-1).
+        .task(id: route.id) { if items.isEmpty { await load() } }
         .onChange(of: app.way) { _, way in
             if way != nil, failure != nil { Task { await load() } }
         }
-        // A title watched or marked from here: its poster says so at once on screen; under another page, the `.task`
-        // above reads the grid again when it shows (it runs at each appearance). Every page open in every tab read its
-        // grid again at each playback.
+        // A title watched or marked from here: its poster says so at once on screen; under another page, in place when
+        // it shows again, as far as it was scrolled.
         .onChange(of: app.playback) {
-            if shown { Task { await refresh() } }
+            if shown { Task { await refresh() } } else { stale = true }
         }
-        .onAppear { shown = true }
+        .onAppear {
+            shown = true
+            if stale { stale = false; Task { await refresh() } }
+        }
         .onDisappear { shown = false }
     }
 
@@ -117,7 +122,6 @@ struct StudioView: View {
             total = page.totalRecordCount ?? items.count
             failure = nil
         } catch JellyfinError.unauthorized {
-            app.sessionEnded()
         } catch is CancellationError {
         } catch {
             if items.isEmpty { failure = error }
