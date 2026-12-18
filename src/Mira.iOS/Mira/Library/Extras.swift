@@ -64,9 +64,22 @@ enum SeriesExtras {
         }
     }
 
-    /// A bonus of one of Jellyfin's own kinds (a featurette, a trailer) is never read as an opening or an ending.
+    /// A bonus of one of Jellyfin's own kinds (a featurette, a trailer) is never read as an opening or an ending. Its name
+    /// first, then its file's: Jellyfin names a bonus by the title written inside the file, often the series' own
+    /// (as SeriesExtras.cs).
     static func reading(_ extra: Item, show: String?) -> Reading {
-        kinds.contains(extra.extraType ?? "") ? Reading() : reading(extra.name, show: show)
+        if kinds.contains(extra.extraType ?? "") { return Reading() }
+        let read = reading(extra.name, show: show)
+        if read.kind == nil, let file = fileName(extra.path) { return reading(file, show: show) }
+        return read
+    }
+
+    /// A file's name without its folders nor its extension, whichever system wrote the path; nil without one.
+    static func fileName(_ path: String?) -> String? {
+        guard let path, !path.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        var name = String(path[(path.lastIndex(where: { $0 == "/" || $0 == "\\" }).map { path.index(after: $0) } ?? path.startIndex)...])
+        if let dot = name.lastIndex(of: "."), dot > name.startIndex { name = String(name[..<dot]) }
+        return name.isEmpty ? nil : name
     }
 
     private static let leadingPattern = #"^(?:\[[^\]]*\]\s*)+"#

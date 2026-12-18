@@ -1,5 +1,5 @@
 {
-  "about": "« La pastille »: a series' bonus videos on its page, as SeriesExtras.cs (tests/Mira.Core.Tests) and Extras.swift (src/Mira.iOS) read them; both must agree. read: [Jellyfin's name, ExtraType, the series, kind (null: neither opening nor ending), number, title it belongs to, copy]; title: [name, ExtraType, series, tile title]; meta: [name, series, RunTimeTicks, French line, English line]; extras: Jellyfin's items of a series « Monogatari Series »; groups: [key, French name, English name, ids in order]; heading: [French, English]; pills: [season pages, extras, pills shown].",
+  "about": "« La pastille »: a series' bonus videos on its page, as SeriesExtras.cs (tests/Mira.Core.Tests) and Extras.swift (src/Mira.iOS) read them; both must agree. read: [Jellyfin's name, ExtraType, the series, kind (null: neither opening nor ending), number, title it belongs to, copy]; paths: [Jellyfin's name, its file, the series, then as read: the file's name read when the name says nothing (Jellyfin names a bonus by the title inside its file)]; title: [name, ExtraType, series, tile title]; meta: [name, series, RunTimeTicks, French line, English line]; extras: Jellyfin's items of a series « Monogatari Series »; groups: [key, French name, English name, ids in order]; heading: [French, English]; pills: [season pages, extras, pills shown].",
   "read": [
     ["Bakemonogatari - NCOP01", "Unknown", "Monogatari Series", "opening", 1, "Bakemonogatari", null],
     ["Monogatari Series - NCOP03.2", "Unknown", "Monogatari Series", "opening", 3, null, 2],
@@ -17,6 +17,13 @@
     ["Show - Opening", "Unknown", "Show", "opening", null, null, null],
     ["Ending", "Unknown", "Show", "ending", null, null, null],
     ["Behind the scenes", "BehindTheScenes", "Show", null, null, null, null]
+  ],
+  "paths": [
+    ["Jujutsu Kaisen", "D:\\Media\\Anime\\Jujutsu Kaisen\\extras\\NCOP01.mkv", "Jujutsu Kaisen", "opening", 1, null, null],
+    ["Jujutsu Kaisen", "/media/anime/Jujutsu Kaisen/extras/Jujutsu Kaisen - NCED02.mkv", "Jujutsu Kaisen", "ending", 2, null, null],
+    ["Bakemonogatari - NCOP01", "/media/anime/Monogatari/extras/opening.mkv", "Monogatari Series", "opening", 1, "Bakemonogatari", null],
+    ["Jujutsu Kaisen", "/media/anime/Jujutsu Kaisen/extras/Interview with the cast.mkv", "Jujutsu Kaisen", null, null, null, null],
+    ["Jujutsu Kaisen", null, "Jujutsu Kaisen", null, null, null, null]
   ],
   "title": [
     ["Bakemonogatari - NCOP01", "Unknown", "Monogatari Series", "Opening 1"],

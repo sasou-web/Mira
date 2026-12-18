@@ -89,8 +89,27 @@ public static partial class SeriesExtras
         return new Reading(kind, number, from.Length == 0 || Same(from, show) ? null : from, copy);
     }
 
-    /// <summary>A bonus of one of Jellyfin's own kinds (a featurette, a trailer) is never read as an opening or an ending.</summary>
-    public static Reading Read(MediaItem extra, string? show) => Kinds.Contains(extra.ExtraType) ? new Reading(null, null, null, null) : Read(extra.Name, show);
+    /// <summary>
+    /// A bonus of one of Jellyfin's own kinds (a featurette, a trailer) is never read as an opening or an ending. Its name
+    /// first, then its file's: Jellyfin names a bonus by the title written inside the file, often the series' own
+    /// (Dell, 2026-12-18: Jujutsu Kaisen's « NCOP01.mkv » named « Jujutsu Kaisen », under « Other »).
+    /// </summary>
+    public static Reading Read(MediaItem extra, string? show)
+    {
+        if (Kinds.Contains(extra.ExtraType)) return new Reading(null, null, null, null);
+        var read = Read(extra.Name, show);
+        return read.Kind is null && FileName(extra.Path) is { } file ? Read(file, show) : read;
+    }
+
+    /// <summary>A file's name without its folders nor its extension, whichever system wrote the path; null without one.</summary>
+    public static string? FileName(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        var name = path[(path.LastIndexOfAny(['/', '\\']) + 1)..];
+        var dot = name.LastIndexOf('.');
+        name = dot > 0 ? name[..dot] : name;
+        return name.Length == 0 ? null : name;
+    }
 
     private static bool Same(string a, string? b) => b is not null && Key(a) == Key(b);
     private static string Key(string text) => new(text.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());

@@ -50,22 +50,25 @@ public sealed partial class JellyfinClient
     /// </summary>
     /// <remarks>
     /// By pages of <see cref="DiscoverPageSize"/>: with « People », Jellyfin builds each title's whole cast, and a library of
-    /// thousands of titles in one answer could pass this client's 12 s, the page in error at each try. In a fixed order
-    /// (name, year, date added) so that no title falls between two pages.
+    /// thousands of titles in one answer could pass this client's 12 s, the page in error at each try: about 0.1 s a series
+    /// on the Dell (2026-12-18), so 50 titles a page keep a slow server far from it. In a fixed order (name, year, date
+    /// added) so that no title falls between two pages; a page with nothing new ends it (a server that ignored startIndex).
     /// </remarks>
     public async Task<List<MediaItem>> DiscoverFilmsAsync(CancellationToken ct = default)
     {
         var all = new List<MediaItem>();
+        var seen = new HashSet<string>();
         for (var start = 0; ; start += DiscoverPageSize)
         {
             var page = (await GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&recursive=true&includeItemTypes=Movie,Series&fields={Discovery.Fields}" +
                 $"&enableImages=false&enableUserData=true&enableTotalRecordCount=false&collapseBoxSetItems=false&sortBy=SortName,ProductionYear,DateCreated&sortOrder=Ascending&startIndex={start}&limit={DiscoverPageSize}", ct)).Items;
-            all.AddRange(page);
-            if (page.Count < DiscoverPageSize) return all.DistinctBy(x => x.Id).ToList();
+            var fresh = page.Where(x => seen.Add(x.Id)).ToList();
+            all.AddRange(fresh);
+            if (page.Count < DiscoverPageSize || fresh.Count == 0) return all;
         }
     }
     /// <summary>Titles per request of <see cref="DiscoverFilmsAsync"/>.</summary>
-    public const int DiscoverPageSize = 500;
+    public const int DiscoverPageSize = 50;
 
     /// <summary>A person as Jellyfin keeps them (their TMDB id among their ids); null when Jellyfin does not know them.</summary>
     public async Task<MediaItem?> PersonAsync(string name, CancellationToken ct = default)

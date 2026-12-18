@@ -20,6 +20,12 @@ struct SeriesExtrasTests {
             let read = SeriesExtras.reading(extra, show: row[2] as? String)
             #expect(read == SeriesExtras.Reading(kind: row[3] as? String, number: row[4] as? Int, from: row[5] as? String, copy: row[6] as? Int), "\(row[0])")
         }
+        // A bonus named by the title inside its file (the series'): its file's name is read.
+        for row in try #require(try fixture()["paths"] as? [[Any]]) {
+            let extra = Item(id: "x", name: row[0] as? String, extraType: "Unknown", path: row[1] as? String)
+            let read = SeriesExtras.reading(extra, show: row[2] as? String)
+            #expect(read == SeriesExtras.Reading(kind: row[3] as? String, number: row[4] as? Int, from: row[5] as? String, copy: row[6] as? Int), "\(row[1])")
+        }
     }
 
     @Test("Titre et ligne d'une vignette")
