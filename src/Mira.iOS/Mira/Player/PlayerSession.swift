@@ -14,6 +14,8 @@ final class PlayerSession: NSObject {
     private(set) var item: Item
     private let client: JellyfinClient
     private weak var app: AppModel?
+    /// The account whose copies this player tells where it is (Keeper.account when it opened).
+    private let keptAccount: String?
     private var audioIndex: Int?
     private var subtitleIndex: Int?
     private var stage = 0
@@ -124,6 +126,7 @@ final class PlayerSession: NSObject {
         self.app = app
         self.audioIndex = audioIndex
         self.subtitleIndex = subtitleIndex
+        keptAccount = app.keeper.account
         device = PlaybackProfile.Device.read()
         let player = AVPlayer(), model = PlayerModel()
         self.player = player
@@ -306,9 +309,9 @@ final class PlayerSession: NSObject {
         } catch JellyfinError.unauthorized {
             // The session ended meanwhile (signed out from Jellyfin's dashboard, password changed, a party's link taken
             // back while its guest watched): said as everywhere else, never as a wrong password.
+            // Ended by JellyfinClient (`refused`), unless the token was of an account left since.
             guard attempt == opening, !closed else { return }
             close()
-            app?.sessionEnded()
         } catch {
             guard attempt == opening, !closed else { return }
             Diagnostics.record(item, source: source ?? item.ownSource, server: client.server, how: "not opened", error: error is PlayerError ? String(describing: error) : String(describing: type(of: error)))
@@ -1316,7 +1319,9 @@ final class PlayerSession: NSObject {
     /// Told to Jellyfin, and to the copy kept here: played from it, where it was is kept at once and Jellyfin told
     /// without waiting (later, if it can't hear it now); played from Jellyfin, the copy follows what Jellyfin heard.
     private func tell(_ kind: JellyfinClient.Report, _ state: PlaybackState) async {
-        guard let keeper = app?.keeper else {
+        // Another profile of the home opened meanwhile (this player closing as it does): its copies never take this
+        // account's position (GPT-I01); Jellyfin hears it with this player's own session.
+        guard let keeper = app?.keeper, keeper.account == keptAccount else {
             await client.report(kind, state)
             return
         }

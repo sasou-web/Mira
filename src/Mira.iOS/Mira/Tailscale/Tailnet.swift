@@ -25,6 +25,8 @@ final class Tailnet {
     @ObservationIgnored private var watching: Task<Void, Never>?
     @ObservationIgnored private var page: SignInPage?
     @ObservationIgnored private var leftAt: Date?
+    /// The stop begun as Mira left the screen, until it ends.
+    @ObservationIgnored private var stopping: Task<Void, Never>?
     /// When the node began connecting, while it does.
     @ObservationIgnored private var startingSince: Date?
     /// What Way was last told, in order: a newer state never goes before an older one.
@@ -85,6 +87,12 @@ final class Tailnet {
     func foreground(playing: Bool) async {
         let away = leftAt.map { Date().timeIntervalSince($0) } ?? 0
         leftAt = nil
+        // A stop begun as Mira left, still on its way: waited for, so that the state read below is where it ended (off,
+        // started again), never the « running » of before it, which left the node off with no Try again (audit I1-6).
+        if let stopping {
+            self.stopping = nil
+            await stopping.value
+        }
         guard enabled else { return }
         if status.state == "off" {
             await start()
@@ -105,7 +113,7 @@ final class Tailnet {
         leftAt = Date()
         guard enabled, status.state != "off", !playing, !signingIn else { return }
         let task = UIApplication.shared.beginBackgroundTask(withName: "Tailscale") {}
-        Task {
+        stopping = Task {
             await stop()
             UIApplication.shared.endBackgroundTask(task)
         }

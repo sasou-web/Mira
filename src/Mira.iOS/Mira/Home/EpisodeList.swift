@@ -267,7 +267,6 @@ struct EpisodeList: View {
         do {
             for id in mark.ids { try await client.setPlayed(id, !mark.played) }
         } catch JellyfinError.unauthorized {
-            app.sessionEnded()
         } catch {
             app.actionMessage = Messages.text(error)
         }
@@ -279,8 +278,10 @@ struct EpisodeList: View {
         do {
             seasons = try await client.seasons(series.id)
             seasonsLoaded = true
-            if !chooseSeason() { await loadEpisodes() }
-        } catch JellyfinError.unauthorized { app.sessionEnded() } catch {
+            // The season unchanged and already read (the page shown again): `.task(id: season)` reads it again, once
+            // (audit I1-2).
+            if !chooseSeason(), season.map({ loaded[$0] == nil }) ?? true { await loadEpisodes() }
+        } catch JellyfinError.unauthorized {} catch {
             failed = true
             episodesShown?()
         }
@@ -466,7 +467,7 @@ struct EpisodeList: View {
                 failed = false
                 episodesShown?()
             }
-        } catch JellyfinError.unauthorized { app.sessionEnded() } catch is CancellationError {} catch {
+        } catch JellyfinError.unauthorized {} catch is CancellationError {} catch {
             if self.season == season {
                 failed = true
                 episodesShown?()
@@ -710,10 +711,10 @@ enum SeriesStart {
         return ordered[at + 1]
     }
 
-    /// One left halfway (short of its last 10 %, as Resumable of Core), else the first not watched; nil when all are.
+    /// One left halfway (ItemText.resumable, as Resumable of Core), else the first not watched; nil when all are.
     static func unfinished(_ episodes: [Item]) -> Item? {
         let ordered = numbered(episodes)
-        return ordered.first { ($0.userData?.playbackPositionTicks ?? 0) > 0 && ItemText.progress($0) < 0.9 }
+        return ordered.first(where: ItemText.resumable)
             ?? ordered.first { $0.userData?.played != true }
     }
 

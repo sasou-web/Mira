@@ -312,7 +312,6 @@ struct SearchView: View {
             failure = nil
             searched = asked
         } catch JellyfinError.unauthorized {
-            app.sessionEnded()
         } catch is CancellationError {
         } catch {
             guard asked == term else { return }

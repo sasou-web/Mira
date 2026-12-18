@@ -74,6 +74,14 @@ struct CodeSignIn: View {
         .task(id: attempt) { await run() }
     }
 
+    /// A failure of the way, not Jellyfin's answer: the next look may go through.
+    private static func passing(_ error: JellyfinError) -> Bool {
+        switch error {
+        case .unreachable, .timeout, .tailscale: true
+        default: false
+        }
+    }
+
     /// A code, then a look every 3 s until it is authorized, forgotten by Jellyfin, or the card closed.
     private func run() async {
         code = nil
@@ -83,9 +91,17 @@ struct CodeSignIn: View {
             let started = try await client.quickConnectStart()
             guard let secret = started.secret, let shown = started.code else { throw JellyfinError.notJellyfin }
             code = shown
+            // A look that fails on the way (the network hesitating, Mira back from Safari before its way to Jellyfin)
+            // keeps the code, still good on Jellyfin: only five failures in a row end it (audit I1-9).
+            var missed = 0
             while !Task.isCancelled {
                 try await Task.sleep(for: .seconds(3))
-                if try await client.quickConnectState(secret).authenticated == true { break }
+                do {
+                    if try await client.quickConnectState(secret).authenticated == true { break }
+                    missed = 0
+                } catch let error as JellyfinError where Self.passing(error) && missed < 4 {
+                    missed += 1
+                }
             }
             let result = try await client.signIn(quickConnect: secret)
             app.signedIn(Session(server: server.address, serverId: result.serverId ?? server.id, serverName: server.name,

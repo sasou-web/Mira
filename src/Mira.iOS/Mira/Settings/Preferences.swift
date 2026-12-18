@@ -83,17 +83,36 @@ final class Preferences {
 
     // MARK: The account's
 
-    /// The account signed in: its series' tracks and its titles removed, read from this iPhone.
+    /// The account signed in: its series' tracks and its titles removed, read from this iPhone; and its settings when
+    /// the ones here were another account's.
     func use(account: String?) {
         self.account = account
         applying = true
         defer { applying = false }
         seriesTracks = []
         hidden = [:]
-        guard let account, let doc = defaults.string(forKey: Keys.document(account)) else { return }
-        let applied = AccountChoices.apply(.string(doc))
-        seriesTracks = applied.tracks
-        hidden = applied.hidden
+        guard let account else { return }
+        let applied = defaults.string(forKey: Keys.document(account)).map { AccountChoices.apply(.string($0)) }
+        // The settings kept on Jellyfin are this iPhone's for one account at a time: another account opened here (a
+        // profile of the home, another sign-in) takes its own, as this iPhone last kept them, or Mira's when it has none
+        // here yet; never those the account before left, which its next look at Jellyfin sent as its own (audit I1-3).
+        let owner = defaults.string(forKey: Keys.settingsAccount)
+        defaults.set(account, forKey: Keys.settingsAccount)
+        if let owner, owner != account { take(applied?.settings ?? [:]) }
+        seriesTracks = applied?.tracks ?? []
+        hidden = applied?.hidden ?? [:]
+    }
+
+    /// An account's settings on this iPhone (Mira's for those it never changed).
+    private func take(_ settings: [String: JSONValue]) {
+        audioLanguages = settings["audioLanguages"]?.string
+        subtitleLanguages = settings["subtitleLanguages"]?.string
+        autoSkip = settings["autoSkip"]?.bool ?? false
+        switch settings["quality"] {
+        case let .string(value)?: quality = value
+        case let .number(value)?: quality = String(Int(value))
+        default: quality = "auto"
+        }
     }
 
     /// The tracks last chosen for a series.
@@ -173,6 +192,8 @@ final class Preferences {
         static let audio = "mira.audioLanguages"
         static let subtitles = "mira.subtitleLanguages"
         static let autoSkip = "mira.autoSkip"
+        /// The account whose settings this iPhone holds now.
+        static let settingsAccount = "mira.settingsAccount"
         static func document(_ account: String) -> String { "mira.choices.\(account)" }
     }
 }

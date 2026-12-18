@@ -171,3 +171,45 @@ struct ResumeBackTests {
         }
     }
 }
+
+@Suite("Réglages d’un compte à l’autre")
+struct AccountSettingsTests {
+    /// Another account opened on this iPhone (a profile of the home) never takes the settings the one before left, which
+    /// its next look at Jellyfin would send as its own (audit I1-3); each finds its own again.
+    @Test("Un profil ne prend jamais les réglages du précédent") @MainActor
+    func profiles() {
+        let defaults = UserDefaults.standard
+        let keys = ["mira.quality", "mira.audioLanguages", "mira.subtitleLanguages", "mira.autoSkip", "mira.settingsAccount",
+                    "mira.choices.test-a", "mira.choices.test-b"]
+        let before = keys.map { defaults.object(forKey: $0) }
+        defer { for (key, value) in zip(keys, before) { if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) } } }
+        for key in keys { defaults.removeObject(forKey: key) }
+
+        let preferences = Preferences()
+        preferences.use(account: "test-a")
+        preferences.quality = "3000000"
+        preferences.subtitleLanguages = "fre,fra,fr"
+        preferences.autoSkip = true
+        preferences.keep(AccountChoices.capture(preferences.document(), preferences.local, now: 1000))
+
+        // B, never opened here: Mira's own settings, and nothing of A's in what B sends.
+        preferences.use(account: "test-b")
+        #expect(preferences.quality == "auto")
+        #expect(preferences.subtitleLanguages == nil)
+        #expect(!preferences.autoSkip)
+        let sent = AccountChoices.capture(preferences.document(), preferences.local, now: 2000)
+        #expect(sent["settings"]?.object?["quality"] == nil)
+        #expect(sent["settings"]?.object?["autoSkip"] == nil)
+
+        // Back to A: its own, as this iPhone kept them.
+        preferences.use(account: "test-a")
+        #expect(preferences.quality == "3000000")
+        #expect(preferences.subtitleLanguages == "fre,fra,fr")
+        #expect(preferences.autoSkip)
+
+        // The same account opened again keeps what this iPhone has, even a change not sent yet.
+        preferences.quality = "max"
+        preferences.use(account: "test-a")
+        #expect(preferences.quality == "max")
+    }
+}

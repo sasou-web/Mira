@@ -221,6 +221,15 @@ enum ItemText {
         return min(1, Double(done) / Double(total))
     }
 
+    /// Worth « Resume » (Resumable of Core): started, past its first minute (5 % of a title under 20 min: a few seconds
+    /// watched start over, as Jellyfin keeps no position under its own floor), short of its last 10 % (it starts over).
+    /// Continue watching, a series' episode to resume and the player's start all go by it, as on Windows and the Mac.
+    static func resumable(_ item: Item) -> Bool {
+        let position = item.userData?.playbackPositionTicks ?? 0
+        let minute = 60 * ticksPerSecond, total = item.runTimeTicks ?? 0
+        return position > 0 && position >= min(minute, total > 0 ? total / 20 : minute) && progress(item) < 0.9
+    }
+
     /// « ★ 7.8 · PG-13 »: Jellyfin's community rating and the age rating, on a title's page.
     static func ratings(_ item: Item) -> String {
         var parts: [String] = []

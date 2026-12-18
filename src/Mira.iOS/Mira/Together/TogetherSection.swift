@@ -68,7 +68,7 @@ struct TogetherSection: View {
         failure = nil
         Task {
             defer { working = false }
-            do { try await work() } catch JellyfinError.unauthorized { app.sessionEnded() } catch { failure = Messages.text(error) }
+            do { try await work() } catch JellyfinError.unauthorized {} catch { failure = Messages.text(error) }
         }
     }
 }
@@ -147,7 +147,7 @@ struct TogetherSheet: View {
         failure = nil
         Task {
             defer { working = false }
-            do { try await work() } catch JellyfinError.unauthorized { app.sessionEnded() } catch { failure = Messages.text(error) }
+            do { try await work() } catch JellyfinError.unauthorized {} catch { failure = Messages.text(error) }
         }
     }
 }
@@ -163,7 +163,7 @@ struct TogetherOpen: View {
                 working = true
                 Task {
                     defer { working = false }
-                    do { try await app.together.join(group.groupId) } catch JellyfinError.unauthorized { app.sessionEnded() } catch {
+                    do { try await app.together.join(group.groupId) } catch JellyfinError.unauthorized {} catch {
                         app.actionMessage = Messages.text(error)
                     }
                 }

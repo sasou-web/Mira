@@ -286,7 +286,6 @@ struct CollectionSheet: View {
             if holding == nil, !collections.isEmpty { say(String(localized: "Your Jellyfin doesn’t say which collections it’s already in.")) }
         } catch JellyfinError.unauthorized {
             dismiss()
-            app.sessionEnded()
         } catch {
             loaded = true
             say(Messages.text(error), failed: true)
@@ -346,7 +345,6 @@ struct CollectionSheet: View {
         case let failure as JellyfinError where failure == .forbidden: say(TitleCollections.refused, failed: true)
         case let failure as JellyfinError where failure == .unauthorized:
             dismiss()
-            app.sessionEnded()
         default: say(Messages.text(error), failed: true)
         }
     }

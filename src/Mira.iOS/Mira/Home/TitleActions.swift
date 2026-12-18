@@ -16,21 +16,8 @@ struct TitleActions: View {
         let favorite = item.userData?.isFavorite == true
         let played = item.userData?.played == true
         HStack(spacing: 8) {
-            Button {
-                update(favorite: !favorite)
-            } label: {
-                Image(systemName: favorite ? "heart.fill" : "heart")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Palette.ink)
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: side, height: side)
-                    .contentShape(.circle)
-            }
-            .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .circle)
-            .accessibilityLabel(Text(favorite ? "In favorites" : "Favorite"))
-            .accessibilityIdentifier("title.favorite")
-            .accessibilityAddTraits(favorite ? .isSelected : [])
+            // No heart on an episode's page, as in a card's menu: no list of favorites shows an episode (audit I1-8).
+            if !item.isEpisode { favoriteButton(favorite) }
             Button {
                 update(played: !played)
             } label: {
@@ -48,6 +35,24 @@ struct TitleActions: View {
             .accessibilityAddTraits(played ? .isSelected : [])
         }
         .sensoryFeedback(.selection, trigger: touched)
+    }
+
+    private func favoriteButton(_ favorite: Bool) -> some View {
+        Button {
+            update(favorite: !favorite)
+        } label: {
+            Image(systemName: favorite ? "heart.fill" : "heart")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Palette.ink)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: side, height: side)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel(Text(favorite ? "In favorites" : "Favorite"))
+        .accessibilityIdentifier("title.favorite")
+        .accessibilityAddTraits(favorite ? .isSelected : [])
     }
 
     private func update(played: Bool? = nil, favorite: Bool? = nil) {

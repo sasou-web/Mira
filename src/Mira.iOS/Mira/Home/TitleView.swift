@@ -243,7 +243,7 @@ struct TitleView: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "play.fill")
-                    Text(playLabel(playable, resume: ItemText.progress(playable) > 0)).font(MiraFont.headline).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(playLabel(playable, resume: ItemText.resumable(playable))).font(MiraFont.headline).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .foregroundStyle(Palette.onAccent)
                 .frame(maxWidth: .infinity, minHeight: 36)
@@ -272,7 +272,7 @@ struct TitleView: View {
     /// « … »: what a title does less often, in one menu.
     private var moreMenu: some View {
         Menu {
-            if let playable, ItemText.progress(playable) > 0 {
+            if let playable, ItemText.resumable(playable) {
                 Button {
                     start(playable, fromStart: true)
                 } label: {
@@ -344,7 +344,7 @@ struct TitleView: View {
         guard let client = app.client else { return }
         do {
             if let trailer = try await client.localTrailers(item.id).first { app.play(trailer, fromStart: true) }
-        } catch JellyfinError.unauthorized { app.sessionEnded() } catch {
+        } catch JellyfinError.unauthorized {} catch {
             app.actionMessage = Messages.text(error)
         }
     }
@@ -399,7 +399,7 @@ struct TitleView: View {
             item = fresh
             loaded = true
             failure = nil
-        } catch JellyfinError.unauthorized { app.sessionEnded() } catch is CancellationError {} catch {
+        } catch JellyfinError.unauthorized {} catch is CancellationError {} catch {
             guard reading == readings else { return }
             failure = error
         }
