@@ -88,6 +88,8 @@ public sealed partial class MainWindow
         if (Session is not { } session) return;
         _offlineSince = null; _moveFruitless = 0;
         if (session.Sync.PendingCount > 0) session.Sync.Wake();
+        // Copies a cut left waiting go on (GPT-L06), as on Windows: nothing else wakes them.
+        PumpOffline();
         if (session.Connection.ServerId is null || session.Connection.ServerProof is null) _ = LearnServerIdAsync(session);
         SyncChanged();
     }

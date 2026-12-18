@@ -131,6 +131,38 @@ internal static class SyncTests
             Assert(!reset.UserData.Played && reset.Progress == 0, "Manual unwatched retains a local completion override");
             return Task.CompletedTask;
         });
+        await Test("Non vu à la main : un « vu » d'une fin encore en attente ne repart plus (GPT-G02), l'arrêt oui", () =>
+        {
+            var store = Store("unwatched-pending"); var runtime = 1_000 * TimeSpan.TicksPerSecond;
+            store.Enqueue("complete", Report(runtime));
+            // The stop went, the « watched » waits (Jellyfin out of reach at the end).
+            var stop = store.Peek()!; Assert(stop.Kind == "stop", "Stop first"); store.Acknowledge(stop.Id);
+            Assert(store.Peek() is { Kind: "watched" }, "Watched waiting");
+            store.ForgetProgress("item-1");
+            Assert(store.Peek() is null && store.PendingCount == 0, "Marked unwatched by hand: the old « watched » would undo it");
+            // A stop still waiting stays: it is the playback, not the mark.
+            store.Enqueue("stop", Report(runtime / 3)); store.ForgetProgress("item-1");
+            Assert(store.Peek() is { Kind: "stop" }, "The stop of a playback still goes");
+            return Task.CompletedTask;
+        });
+        await Test("Revu après une fin en attente : la nouvelle position gagne (GPT-G05) ; une copie gardée garde la position de ce PC (GPT-G04)", () =>
+        {
+            var store = Store("watched-again"); var runtime = 3_600 * TimeSpan.TicksPerSecond; var now = DateTimeOffset.UtcNow;
+            store.Enqueue("complete", Report(runtime) with { ItemId = "again" }, now.AddMinutes(-30));
+            store.Enqueue("stop", Report(1_200 * TimeSpan.TicksPerSecond) with { ItemId = "again" }, now.AddMinutes(-5));
+            var item = new MediaItem { Id = "again", RunTimeTicks = runtime };
+            store.ApplyLocalProgress([item]);
+            Assert(!item.UserData.Played && item.UserData.PlaybackPositionTicks == 1_200 * TimeSpan.TicksPerSecond, $"Watched again: {item.UserData.Played} {item.UserData.PlaybackPositionTicks}");
+            // A film stopped at 20 min two days ago, delivered: the library goes by Jellyfin; the copy kept here by this PC.
+            store.Enqueue("stop", Report(1_200 * TimeSpan.TicksPerSecond) with { ItemId = "kept", PlaySessionId = "session-2" }, now.AddDays(-2));
+            while (store.Peek() is { } entry) store.Acknowledge(entry.Id);
+            var library = new MediaItem { Id = "kept", RunTimeTicks = runtime }; var copy = new MediaItem { Id = "kept", RunTimeTicks = runtime };
+            var older = new MediaItem { Id = "kept", RunTimeTicks = runtime, UserData = new() { LastPlayedDate = now.AddDays(-1), PlaybackPositionTicks = 60 * TimeSpan.TicksPerSecond } };
+            store.ApplyLocalProgress([library]); store.ApplyLocalProgress([copy, older], kept: true);
+            Assert(library.UserData.PlaybackPositionTicks == 0 && copy.UserData.PlaybackPositionTicks == 1_200 * TimeSpan.TicksPerSecond, $"Kept copy: {library.UserData.PlaybackPositionTicks} {copy.UserData.PlaybackPositionTicks}");
+            Assert(older.UserData.PlaybackPositionTicks == 60 * TimeSpan.TicksPerSecond, "A later play elsewhere wins");
+            return Task.CompletedTask;
+        });
         await Test("Marquage vu : échec puis reprise sans renvoyer l’arrêt déjà livré", async () =>
         {
             var online = false; var stops = 0; var marks = 0;

@@ -121,7 +121,11 @@ public static class OfflineCopies
             if (!System.IO.File.Exists(path)) return null;
             var copy = JsonSerializer.Deserialize<OfflineCopy>(System.IO.File.ReadAllText(path), Options);
             // A name from the disk stays in its folder.
-            return copy is null || copy.Item.Id.Length == 0 || SafeName(copy.File) != copy.File || copy.Subtitles.Any(x => SafeName(x.File) != x.File) ? null : copy with { Folder = folder };
+            if (copy is null || copy.Item.Id.Length == 0 || SafeName(copy.File) != copy.File || copy.Subtitles.Any(x => SafeName(x.File) != x.File)) return null;
+            copy = copy with { Folder = folder };
+            // A whole video since cut or grown from outside (GPT-G06): fetched again. A file that isn't there (a drive
+            // unplugged) stays as it is: Jellyfin streams it meanwhile.
+            return copy is { Complete: true, Size: > 0 } && new FileInfo(copy.VideoPath) is { Exists: true } video && video.Length != copy.Size ? copy with { Complete = false } : copy;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
@@ -208,6 +212,8 @@ public static class OfflineCopies
                 if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
                 {
                     response.Dispose();
+                    // The part goes first (GPT-G01): cut again before the new start, its old bytes would be taken for this file's.
+                    StartOver(copy);
                     copy = await ReadAgainAsync(client, copy, ct);
                     response = await client.DownloadAsync(copy.Item.Id, 0, ct);
                 }
@@ -217,6 +223,7 @@ public static class OfflineCopies
             else if (done > 0 && before > 0 && response.Content.Headers.ContentRange?.Length is { } now && now != before)
             {
                 response.Dispose(); done = 0;
+                StartOver(copy);
                 copy = await ReadAgainAsync(client, copy, ct);
                 response = await client.DownloadAsync(copy.Item.Id, 0, ct);
             }
@@ -247,6 +254,12 @@ public static class OfflineCopies
         System.IO.File.Move(copy.PartPath, copy.VideoPath, overwrite: true);
         progress?.Report((done, done));
         return await FetchSubtitlesAsync(client, copy, ct);
+    }
+    /// <summary>A part of another file than Jellyfin's now: deleted before the new size is written down.</summary>
+    private static void StartOver(OfflineCopy copy)
+    {
+        try { System.IO.File.Delete(copy.PartPath); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
     /// <summary>The copy with the file Jellyfin describes now (its tracks, its external subtitles), when it changed since.</summary>
     private static async Task<OfflineCopy> ReadAgainAsync(JellyfinClient client, OfflineCopy copy, CancellationToken ct)
