@@ -62,6 +62,7 @@ public sealed class LibraryStore
             CREATE TABLE IF NOT EXISTS progress (item TEXT PRIMARY KEY, ticks INTEGER NOT NULL, updated TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS completed (item TEXT PRIMARY KEY, updated TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, session TEXT NOT NULL, item TEXT NOT NULL, json TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS outbox_item ON outbox(item);
             """;
         cmd.ExecuteNonQuery();
     }
@@ -116,14 +117,15 @@ public sealed class LibraryStore
     private static readonly TimeSpan Rewrite = TimeSpan.FromDays(1);
     public void Save<T>(string key, T value)
     {
-        var json = JsonSerializer.Serialize(value, Json.Options);
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(json)); var now = DateTimeOffset.UtcNow;
+        // The bytes once (GPT-F06): a page the same as on disk costs no text of megabytes to find it out.
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(value, Json.Options);
+        var hash = SHA256.HashData(bytes); var now = DateTimeOffset.UtcNow;
         lock (_gate)
         {
             if (_known.TryGetValue(key, out var known) && known.Hash.AsSpan().SequenceEqual(hash) && now - known.Written < Rewrite) return;
             using var db = Open(); using var cmd = db.CreateCommand();
             cmd.CommandText = "INSERT OR REPLACE INTO cache VALUES ($key,$json,$at)";
-            cmd.Parameters.AddWithValue("$key", key); cmd.Parameters.AddWithValue("$json", json);
+            cmd.Parameters.AddWithValue("$key", key); cmd.Parameters.AddWithValue("$json", Encoding.UTF8.GetString(bytes));
             cmd.Parameters.AddWithValue("$at", now.ToString("O")); cmd.ExecuteNonQuery();
             _known[key] = (hash, now);
         }
@@ -246,12 +248,17 @@ public sealed class LibraryStore
             cmd.ExecuteNonQuery();
         }
     }
-    /// <summary>Drops the local resume point, e.g. after marking a title watched or unwatched from Mira.</summary>
+    /// <summary>
+    /// Drops the local resume point, e.g. after marking a title watched or unwatched from Mira, and a « watched » of an
+    /// earlier end still waiting to be sent: sent later, it would undo the « unwatched » just marked (GPT-G02). Its
+    /// reports of the playback itself (« stop ») still go.
+    /// </summary>
     public void ForgetProgress(string itemId)
     {
         lock (_gate)
         {
-            using var db = Open(); using var cmd = db.CreateCommand(); cmd.CommandText = "DELETE FROM progress WHERE item=$item; DELETE FROM completed WHERE item=$item";
+            using var db = Open(); using var cmd = db.CreateCommand();
+            cmd.CommandText = "DELETE FROM progress WHERE item=$item; DELETE FROM completed WHERE item=$item; DELETE FROM outbox WHERE item=$item AND kind='watched'";
             cmd.Parameters.AddWithValue("$item", itemId); cmd.ExecuteNonQuery();
             Save("recent-playback", RecentPlayback().Where(x => x.Id != itemId && x.SeriesId != itemId).ToList());
             Save("resume", (Load<List<MediaItem>>("resume") ?? []).Where(x => x.Id != itemId && x.SeriesId != itemId).ToList());
@@ -382,34 +389,47 @@ public sealed class LibraryStore
         get { lock (_gate) { using var db = Open(); using var cmd = db.CreateCommand(); cmd.CommandText = "SELECT COUNT(*) FROM outbox"; return Convert.ToInt32(cmd.ExecuteScalar()); } }
     }
     /// <summary>
-    /// What this PC played and Jellyfin may not know yet (the last minute, or a report still waiting) over Jellyfin's
-    /// answer. Those few rows are read once, then each title looked up among them: a query per title made a quiet
-    /// refresh of thousands of titles loaded (a long scroll down) as many queries (GPT-F04).
+    /// Where this device left each title, over what Jellyfin last said when this device is more recent: a position
+    /// recorded in the last minute or still waiting to be sent. <paramref name="kept"/>: titles kept on this device, whose
+    /// details were saved when they were kept: every position this device still has counts (GPT-G04: a film watched 20 min
+    /// at home, opened later offline, resumes there; an episode watched there shows watched).
     /// </summary>
-    public void ApplyLocalProgress(IEnumerable<MediaItem> items)
+    public void ApplyLocalProgress(IEnumerable<MediaItem> items, bool kept = false)
     {
         lock (_gate)
         {
-            using var db = Open();
-            var local = new Dictionary<string, (long Ticks, bool Completed, DateTimeOffset PlayedAt)>(StringComparer.Ordinal);
+            // The few positions that can count, read once (GPT-F04, F05), not one query per title.
+            var cutoff = DateTimeOffset.UtcNow.AddMinutes(-1);
+            var local = new Dictionary<string, (long Ticks, DateTimeOffset At, bool Completed)>(StringComparer.Ordinal);
+            using (var db = Open())
             using (var cmd = db.CreateCommand())
             {
-                cmd.CommandText = "SELECT p.item, p.ticks, EXISTS(SELECT 1 FROM completed c WHERE c.item=p.item AND (c.updated > $cutoff OR EXISTS(SELECT 1 FROM outbox o WHERE o.item=p.item AND o.kind='watched'))), p.updated FROM progress p WHERE p.updated > $cutoff OR EXISTS(SELECT 1 FROM outbox o WHERE o.item=p.item)";
-                cmd.Parameters.AddWithValue("$cutoff", DateTimeOffset.UtcNow.AddMinutes(-1).ToString("O"));
+                cmd.CommandText = """
+                    SELECT p.item, p.ticks, p.updated, c.updated, EXISTS(SELECT 1 FROM outbox o WHERE o.item=p.item AND o.kind='watched')
+                    FROM progress p LEFT JOIN completed c ON c.item=p.item
+                    WHERE $all OR p.updated > $cutoff OR p.item IN (SELECT item FROM outbox)
+                    """;
+                cmd.Parameters.AddWithValue("$all", kept ? 1 : 0); cmd.Parameters.AddWithValue("$cutoff", cutoff.ToString("O"));
                 using var reader = cmd.ExecuteReader();
-                while (reader.Read()) local[reader.GetString(0)] = (reader.GetInt64(1), reader.GetBoolean(2), DateTimeOffset.Parse(reader.GetString(3), System.Globalization.CultureInfo.InvariantCulture));
+                while (reader.Read())
+                {
+                    var at = Moment(reader.GetString(2));
+                    // An end counts until a later playback of the same title (GPT-G05: watched again from the start, its new position kept).
+                    var completed = !reader.IsDBNull(3) && Moment(reader.GetString(3)) is var ended && ended >= at && (kept || ended > cutoff || reader.GetBoolean(4));
+                    local[reader.GetString(0)] = (reader.GetInt64(1), at, completed);
+                }
             }
             if (local.Count == 0) return;
             foreach (var item in items)
             {
-                if (!local.TryGetValue(item.Id, out var kept)) continue;
-                var (ticks, completed, playedAt) = kept;
-                if (item.UserData.LastPlayedDate > playedAt) continue;
-                item.UserData.LastPlayedDate = playedAt;
+                if (!local.TryGetValue(item.Id, out var here)) continue;
+                if (item.UserData.LastPlayedDate > here.At) continue;
+                item.UserData.LastPlayedDate = here.At;
                 // Like Jellyfin, a stop past 90 % means watched: resuming there would only replay the credits.
-                if (completed || item.RunTimeTicks is > 0 && ticks >= item.RunTimeTicks.Value * WatchedThreshold) { item.UserData.PlaybackPositionTicks = 0; item.UserData.Played = true; }
-                else item.UserData.PlaybackPositionTicks = ticks;
+                if (here.Completed || item.RunTimeTicks is > 0 && here.Ticks >= item.RunTimeTicks.Value * WatchedThreshold) { item.UserData.PlaybackPositionTicks = 0; item.UserData.Played = true; }
+                else item.UserData.PlaybackPositionTicks = here.Ticks;
             }
         }
     }
+    private static DateTimeOffset Moment(string value) => DateTimeOffset.Parse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind);
 }

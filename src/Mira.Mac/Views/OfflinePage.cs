@@ -38,8 +38,8 @@ public sealed class OfflinePage : Page
     {
         _summary.Text = Shell.OfflineSummary();
         var items = OfflineCopies.Ordered(Shell.OfflineCopiesKept).Select(x => x.Item with { UserData = x.Item.UserData with { } }).ToList();
-        // The progress made since the copy was taken, as the rest of the library shows it.
-        if (Shell.Session is { } session) Errors.TryCache(() => session.Store.ApplyLocalProgress(items));
+        // The progress made since the copy was taken, every position this Mac kept since (GPT-G04), not only the last minute's.
+        if (Shell.Session is { } session) Errors.TryCache(() => session.Store.ApplyLocalProgress(items, kept: true));
         _empty.IsVisible = items.Count == 0;
         if (items.Count == 0) _empty.Show("laptop", L("Rien sur ce Mac", "Nothing on this Mac"), L("Sur la fiche d’un film ou d’une série, « Garder sur ce Mac » garde son fichier d’origine ici, pour le regarder sans connexion.", "On a movie’s or a show’s page, “Keep on this Mac” keeps its original file here, to watch it offline."));
         // Redrawn only when the copies changed: a card under the pointer stays where it is.

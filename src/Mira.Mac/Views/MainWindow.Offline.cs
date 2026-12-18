@@ -18,6 +18,8 @@ public sealed partial class MainWindow
     private (string Id, long Done, long Total)? _offlineProgress;
     private CancellationTokenSource? _offlineCancel;
     private bool _offlineRunning;
+    /// <summary>Titles being kept (asked, not yet planned): a second click meanwhile adds nothing (GPT-G07).</summary>
+    private readonly HashSet<string> _offlineKeeping = [];
     /// <summary>Changes to the copies: the page « Sur ce Mac », the title page and the settings redraw what shows them.</summary>
     public event Action? OfflineUpdated;
     /// <summary>A few times a second while a file comes: only the words that say how far it is.</summary>
@@ -38,7 +40,7 @@ public sealed partial class MainWindow
     {
         if (KeptCopy(title.Id) is not { Parts.Count: > 0 } kept) return null;
         var parts = kept.Parts.Select(x => x.Item with { UserData = x.Item.UserData with { } }).ToList();
-        if (Session is { } session) await Task.Run(() => Errors.TryCache(() => session.Store.ApplyLocalProgress(parts)));
+        if (Session is { } session) await Task.Run(() => Errors.TryCache(() => session.Store.ApplyLocalProgress(parts, kept: true)));
         return new MovieParts(title, parts);
     }
     public static bool CanKeep(MediaItem item) => item.Type is "Movie" or "Episode" && item.ExtraType is null;
@@ -64,9 +66,10 @@ public sealed partial class MainWindow
     public async Task KeepOfflineAsync(IReadOnlyList<MediaItem> items)
     {
         if (Session is not { } session) return;
-        var wanted = items.Where(x => CanKeep(x) && CopyOf(x.Id) is null).DistinctBy(x => x.Id).ToList();
+        var wanted = items.Where(x => CanKeep(x) && CopyOf(x.Id) is null && !_offlineKeeping.Contains(x.Id)).DistinctBy(x => x.Id).ToList();
         if (wanted.Count == 0) return;
         var folder = OfflineFolder; var sources = new List<(MediaItem Item, MediaSource Source, List<(MediaItem Item, MediaSource Source)> Parts)>();
+        foreach (var item in wanted) _offlineKeeping.Add(item.Id);
         try
         {
             foreach (var item in wanted)
@@ -87,13 +90,14 @@ public sealed partial class MainWindow
                 return;
             }
             var now = DateTimeOffset.Now; var connection = session.Connection;
-            var planned = await Task.Run(() => sources.Select((x, i) => OfflineCopies.Plan(folder, connection, x.Item, x.Source, now.AddTicks(-i), x.Parts)).ToList());
+            var planned = await Task.Run(() => sources.Select((x, i) => OfflineCopies.Plan(folder, connection, x.Item, x.Source, now.AddTicks(i), x.Parts)).ToList());
             if (!ReferenceEquals(session, Session)) return;
             RememberOfflineFolder(folder);
             foreach (var copy in planned) { _offline.Insert(0, copy); _offlinePending.Enqueue(copy.Item.Id); }
             Notice(planned.Count == 1 ? L($"« {planned[0].Item.DisplayTitle} » arrive sur ce Mac. Tu le retrouveras dans « Sur ce Mac », dans la barre de gauche.", $"“{planned[0].Item.DisplayTitle}” is coming to this Mac. You’ll find it under “On this Mac” in the sidebar.") : L($"{planned.Count} épisodes arrivent sur ce Mac, l’un après l’autre. Tu les retrouveras dans « Sur ce Mac », dans la barre de gauche.", $"{planned.Count} episodes are coming to this Mac, one after the other. You’ll find them under “On this Mac” in the sidebar."));
         }
         catch (Exception ex) when (Errors.Expected(ex)) { Notice(OfflineFailure(ex)); }
+        finally { foreach (var item in wanted) _offlineKeeping.Remove(item.Id); }
         OfflineChanged(); PumpOffline();
     }
     private void RememberOfflineFolder(string folder)
@@ -142,7 +146,7 @@ public sealed partial class MainWindow
                     await Task.Run(() => { foreach (var gone in refused) OfflineCopies.Delete(gone); });
                     return;
                 }
-                // Jellyfin out of reach, or the connection cut: it goes on once Jellyfin answers again (ResumeOffline).
+                // Jellyfin out of reach, or the connection cut: it goes on once Jellyfin answers again (Reached).
                 catch (Exception ex) when (ex is HttpIOException or OperationCanceledException or HttpRequestException { StatusCode: null }) { return; }
                 // An answer that will not change by itself (an error of Jellyfin, a full disk): said, and this copy waits for a click.
                 catch (Exception ex) when (Errors.Expected(ex))

@@ -22,6 +22,8 @@ public partial class MainWindow
     private (string Id, long Done, long Total)? _offlineProgress;
     private CancellationTokenSource? _offlineCancel;
     private bool _offlineRunning;
+    /// <summary>Titles being kept (asked, not yet planned): a second click meanwhile adds nothing (GPT-G07).</summary>
+    private readonly HashSet<string> _offlineKeeping = [];
     /// <summary>The copy the player opened, for its subtitle files (FileLoaded).</summary>
     private OfflineCopy? _playingCopy;
     /// <summary>The episode rows' « Sur ce PC » line, updated as a copy progresses without drawing the list again.</summary>
@@ -56,9 +58,10 @@ public partial class MainWindow
     private async Task KeepOfflineAsync(IReadOnlyList<MediaItem> items)
     {
         if (_demo || _client is not { } client) return;
-        var wanted = items.Where(x => CanKeep(x) && CopyOf(x.Id) is null).DistinctBy(x => x.Id).ToList();
+        var wanted = items.Where(x => CanKeep(x) && CopyOf(x.Id) is null && !_offlineKeeping.Contains(x.Id)).DistinctBy(x => x.Id).ToList();
         if (wanted.Count == 0) return;
         var folder = OfflineFolder; var sources = new List<(MediaItem Item, MediaSource Source, List<(MediaItem Item, MediaSource Source)> Parts)>();
+        foreach (var item in wanted) _offlineKeeping.Add(item.Id);
         try
         {
             foreach (var item in wanted)
@@ -79,13 +82,14 @@ public partial class MainWindow
                 return;
             }
             var now = DateTimeOffset.Now; var connection = client.Connection;
-            var planned = await Task.Run(() => sources.Select((x, i) => OfflineCopies.Plan(folder, connection, x.Item, x.Source, now.AddTicks(-i), x.Parts)).ToList());
+            var planned = await Task.Run(() => sources.Select((x, i) => OfflineCopies.Plan(folder, connection, x.Item, x.Source, now.AddTicks(i), x.Parts)).ToList());
             if (!ReferenceEquals(client, _client)) return;
             RememberOfflineFolder(folder);
             foreach (var copy in planned) { _offline.Insert(0, copy); _offlinePending.Enqueue(copy.Item.Id); }
             SetNotice(planned.Count == 1 ? L($"« {planned[0].Item.DisplayTitle} » arrive sur ce PC. Tu le retrouveras dans « Sur ce PC », dans la barre de gauche.", $"“{planned[0].Item.DisplayTitle}” is coming to this PC. You’ll find it under “On this PC” in the sidebar.") : L($"{planned.Count} épisodes arrivent sur ce PC, l’un après l’autre. Tu les retrouveras dans « Sur ce PC », dans la barre de gauche.", $"{planned.Count} episodes are coming to this PC, one after the other. You’ll find them under “On this PC” in the sidebar."), null, null, sticky: false);
         }
         catch (Exception ex) when (IsExpected(ex)) { SetNotice(OfflineFailure(ex)); }
+        finally { foreach (var item in wanted) _offlineKeeping.Remove(item.Id); }
         OfflineChanged(); PumpOffline();
     }
     private void RememberOfflineFolder(string folder)
@@ -214,7 +218,8 @@ public partial class MainWindow
     private async Task ShowOfflinePageAsync()
     {
         var items = OfflineCopies.Ordered(_offline).Select(x => x.Item with { UserData = x.Item.UserData with { } }).ToList();
-        if (_store is { } store) await Task.Run(() => TryCache(() => store.ApplyLocalProgress(items)));
+        // Every position this PC kept since (GPT-G04), not only the last minute's: the copy's own details date from when it was kept.
+        if (_store is { } store) await Task.Run(() => TryCache(() => store.ApplyLocalProgress(items, kept: true)));
         if (_catalog.View != "offline") return;
         _catalog.Items = items; _catalog.TotalCount = items.Count; _catalog.Loading = false;
         RenderLibrary();

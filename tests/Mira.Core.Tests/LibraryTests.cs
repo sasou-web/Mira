@@ -2404,7 +2404,7 @@ internal static class LibraryTests
             var root = Path.Combine(testRoot, "offline"); var other = Path.Combine(testRoot, "offline-usb");
             var connection = new Connection("http://nas:8096/", "user-1", "Alice", "token", "device-1");
             var video = Enumerable.Range(0, 300_000).Select(x => (byte)(x % 251)).ToArray();
-            var ranges = new List<string>(); var cut = true; var ignoreRange = false; var refuse = false; var slowSubtitle = false; var served = video;
+            var ranges = new List<string>(); var cut = true; var ignoreRange = false; var refuse = false; var slowSubtitle = false; var served = video; var downFromStart = false;
             using var client = new JellyfinClient(connection, new Handler(request =>
             {
                 var path = request.RequestUri!.PathAndQuery;
@@ -2412,6 +2412,7 @@ internal static class LibraryTests
                 {
                     if (refuse) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
                     var from = ignoreRange ? 0 : request.Headers.Range?.Ranges.Single().From ?? 0; ranges.Add(request.Headers.Range?.ToString() ?? "");
+                    if (downFromStart && from == 0) return Task.FromException<HttpResponseMessage>(new HttpRequestException("Connection lost"));
                     // The first answer stops halfway: the connection was cut.
                     var body = served[(int)from..(cut ? 150_000 : served.Length)];
                     var response = new HttpResponseMessage(from > 0 ? HttpStatusCode.PartialContent : HttpStatusCode.OK) { Content = new ByteArrayContent(body) };
@@ -2468,6 +2469,23 @@ internal static class LibraryTests
             Assert(ranges.SequenceEqual(["bytes=120000-", ""]) && File.ReadAllBytes(changed.VideoPath).SequenceEqual(served) && changed is { Complete: true, Size: 320_000 }
                 && changed.Subtitles.Single() is { File: "subtitle-4.srt", Language: "eng" } && OfflineCopies.Read(changed.Folder)?.Source?.MediaStreams.Single().Index == 4,
                 "File changed on Jellyfin: from the start, its tracks read again: " + string.Join(" | ", ranges));
+            // Changed again, and the connection lost between the answer that shows it and the new start (GPT-G01): the old
+            // part goes at once, never resumed as the start of the new file.
+            var twice = OfflineCopies.Plan(root, connection, film, source, DateTimeOffset.UnixEpoch);
+            File.Delete(twice.VideoPath); File.WriteAllBytes(twice.PartPath, video[..120_000]);
+            downFromStart = true;
+            try { await OfflineCopies.FetchAsync(client, twice, null, CancellationToken.None); Assert(false, "Cut"); }
+            catch (HttpRequestException) { }
+            Assert(!File.Exists(twice.PartPath) && OfflineCopies.Read(twice.Folder) is { Size: 320_000, Complete: false }, "The old part stayed");
+            downFromStart = false;
+            twice = await OfflineCopies.FetchAsync(client, OfflineCopies.Read(twice.Folder)!, null, CancellationToken.None);
+            Assert(File.ReadAllBytes(twice.VideoPath).SequenceEqual(served), "Mixed copy");
+            // A whole video cut from outside is fetched again; one not there (a drive unplugged) is left as it is (GPT-G06).
+            File.WriteAllBytes(twice.VideoPath, new byte[10]);
+            Assert(OfflineCopies.Read(twice.Folder) is { Complete: false }, "Cut from outside: still complete");
+            File.Move(twice.VideoPath, twice.VideoPath + ".away");
+            Assert(OfflineCopies.Read(twice.Folder) is { Complete: true }, "Not there: left as it is");
+            File.Delete(twice.VideoPath + ".away"); File.WriteAllBytes(twice.VideoPath, served);
             served = video;
             refuse = true;
             var refused = OfflineCopies.Plan(other, connection, film, source, DateTimeOffset.UnixEpoch);
