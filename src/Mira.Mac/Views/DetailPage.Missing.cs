@@ -322,7 +322,10 @@ public sealed partial class DetailPage
         public required string Heading { get; init; }
         public required Border Body { get; init; }
         public required Flyout Flyout { get; init; }
+        /// <summary>The name typed in « Search » (null: the series' own names, each search).</summary>
         public string? Query { get; set; }
+        /// <summary>The first name the last search went out under, said in « Nothing found » (W4-3: never the next search's only one).</summary>
+        public string? Searched { get; set; }
         public MissingPicks? Picks { get; set; }
         // What goes: one release per episode (null: unchecked), or the pack chosen.
         public Dictionary<int, MissingOption?> Chosen { get; } = [];
@@ -399,7 +402,7 @@ public sealed partial class DetailPage
         _missingSearch?.Cancel();
         var cts = _missingSearch = CancellationTokenSource.CreateLinkedTokenSource(session.Lifetime);
         var ct = cts.Token;
-        menu.Picks = null; menu.Error = null; menu.Chosen.Clear(); menu.Pack = null;
+        menu.Picks = null; menu.Error = null; menu.Chosen.Clear(); menu.Pack = null; menu.Searched = null;
         DrawMissingMenu(menu);
         var season = menu.Ask.Season;
         var known = new MissingSeries(_item.Name, _item.OriginalTitle, _item.ProductionYear, MissingDownloads.Before(AbsoluteNumbers.Seasonal(_allEpisodes, _virtuals).Concat(ShelfVirtuals), season), menu.Query);
@@ -412,7 +415,7 @@ public sealed partial class DetailPage
             string? failure = null;
             foreach (var query in MissingDownloads.Queries(known, season))
             {
-                menu.Query ??= query;
+                menu.Searched ??= query;
                 var (found, error, names) = await MissingDownloads.SearchAsync(session.Client, query, MissingDownloads.Categories(anime), ct);
                 // An anime's releases under the other names the PC of Jellyfin searched it under (AniList's).
                 if (names.Count > 0) known = known with { Also = [.. known.Also ?? [], .. names] };
@@ -641,9 +644,9 @@ public sealed partial class DetailPage
     private Control MissingNothing(MissingMenu menu)
     {
         var panel = new StackPanel();
-        panel.Children.Add(new TextBlock { Text = MissingDownloads.NothingFound(menu.Query ?? _item.Name), FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = MissingDownloads.NothingFound(menu.Searched ?? menu.Query ?? _item.Name), FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(new TextBlock { Text = MissingDownloads.NothingHelp, FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10) });
-        var box = new TextBox { Text = menu.Query ?? _item.Name, FontSize = 13 };
+        var box = new TextBox { Text = menu.Searched ?? menu.Query ?? _item.Name, FontSize = 13 };
         AutomationProperties.SetName(box, L("Nom à chercher", "Name to search"));
         panel.Children.Add(box);
         void Again() { if (RemoteDownloads.CleanQuery(box.Text) is { } typed) { menu.Query = typed; _ = SearchMissingAsync(menu); } }

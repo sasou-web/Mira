@@ -377,7 +377,7 @@ internal static class TorLinkTests
         {
             var dir = Path.Combine(testRoot, "torlink-sturdy");
             var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
-            foreach (var folder in new[] { "SERIES/Breaking Bad/Saison 1", "ANIME/Overlord/Season 03", "ANIME/Mob Psycho 100/Season 02", "SERIES/Show Name 2019/Season 01" })
+            foreach (var folder in new[] { "SERIES/Breaking Bad/Saison 1", "ANIME/Overlord/Season 03", "ANIME/Mob Psycho 100/Season 02", "SERIES/Show Name 2019/Season 01", "SERIES/Planet Earth (2006)/Season 01" })
                 Directory.CreateDirectory(Path.Combine(dir, folder));
             SourceFile File(string path, long size) => new(Path.Combine(dir, "downloads", path), path, size);
             string Targets(ImportPlan plan) => string.Join(" | ", plan.Operations.Select(x => Path.GetRelativePath(dir, x.Destination).Replace('\\', '/')));
@@ -414,6 +414,12 @@ internal static class TorLinkTests
             var lupin = Pack("[Group] Lupin III - 05 [1080p].mkv", "nyaa", "[Group] Lupin III - 05 [1080p].mkv");
             Assert(Targets(overlord) == "ANIME/Overlord/Season 04/Overlord - S04E03.mkv" && Targets(mob) == "ANIME/Mob Psycho 100/Season 03/Mob Psycho 100 - S03E07.mkv"
                 && Targets(lupin) == "ANIME/Lupin III/Season 01/Lupin III - S01E05.mkv", $"Sequels: {Targets(overlord)} {Targets(mob)} {Targets(lupin)}");
+            // A season said in the name: another show beside the first one, never an episode of it (W4-1).
+            var earth2 = Pack("Planet.Earth.II.S01E03.1080p.BluRay.x264-GROUP.mkv", null, "Planet.Earth.II.S01E03.1080p.BluRay.x264-GROUP.mkv");
+            var overlord2 = Pack("[Group] Overlord II S01E01 [1080p].mkv", "nyaa", "[Group] Overlord II S01E01 [1080p].mkv");
+            var earthPack = Pack("Planet.Earth.II.S01.1080p.BluRay", null, "Planet.Earth.II.S01.1080p.BluRay/Planet.Earth.II.S01E01.mkv", "Planet.Earth.II.S01.1080p.BluRay/Planet.Earth.II.S01E02.mkv");
+            Assert(Targets(earth2) == "SERIES/Planet Earth II/Season 01/Planet Earth II - S01E03.mkv" && Targets(overlord2) == "ANIME/Overlord II/Season 01/Overlord II - S01E01.mkv"
+                && Targets(earthPack).StartsWith("SERIES/Planet Earth II/Season 01/Planet Earth II - S01E01.mkv", StringComparison.Ordinal), $"A season said: {Targets(earth2)} {Targets(overlord2)} {Targets(earthPack)}");
             // A new season named as the others; the year before a dash; an old « Show Name 2019 » folder kept.
             var bad = Pack("Breaking.Bad.S02E04.FRENCH.1080p.WEB.x264-FRATERNiTY.mkv", null, "Breaking.Bad.S02E04.FRENCH.1080p.WEB.x264-FRATERNiTY.mkv");
             var hunter = Pack("Hunter x Hunter (2011) - Complete [BD 1080p]", "nyaa", "Hunter x Hunter (2011)/Hunter x Hunter (2011) - 001.mkv", "Hunter x Hunter (2011)/Hunter x Hunter (2011) - 148.mkv");
@@ -713,6 +719,29 @@ internal static class TorLinkTests
                 Placed('1', English.Replace("S06E04", "S06E03"), Path.Combine(show, "Season 06", "a.mkv"), 1), Placed('2', English, Path.Combine(show, "Season 06", "b.mkv"), 2),
                 Placed('3', Romaji, Path.Combine(stray, "c.mkv"), 3)]);
             Assert(known.Single(x => x.Key == ReleaseName.Key("JoJo no Kimyou na Bouken Steel Ball Run")) is { Folder: "JoJo's Bizarre Adventure (2012)", Season: 6 }, "The stray folder won: " + string.Join(" | ", known));
+        });
+        await Test("TorLink : le disque de la bibliothèque débranché un moment, le téléchargement rangé dès son retour (W4-2)", async () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-unplugged"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));
+            var downloads = Path.Combine(dir, "downloads"); var shows = Path.Combine(dir, "SERIES");
+            foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, downloads }) Directory.CreateDirectory(folder);
+            File.WriteAllText(state.ConfigFile, JsonSerializer.Serialize(new { downloadDir = downloads }));
+            var importer = new TorLinkImporter(Path.Combine(dir, "profile"));
+            const string Name = "Breaking.Bad.S02E04.1080p.WEB.x264-GROUP.mkv";
+            File.WriteAllBytes(Path.Combine(downloads, Name), new byte[10]);
+            File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { new { id = new string('c', 40), name = Name, source = "knaben", sizeBytes = 10, dir = downloads, completedAt = importer.Baseline.AddSeconds(5).ToUnixTimeMilliseconds() } }));
+            // The folder chosen in Settings, its drive unplugged: blocked, said as such, not « choose your folders ».
+            var libraries = new MediaLibraries(null, shows, null);
+            await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true);
+            var entry = importer.Entries.Single();
+            Assert(entry is { State: TorLinkImportState.Blocked, LibraryRoot: { } root } && root == shows && !TorLinkImporter.RootBack(entry), "Blocked: " + entry);
+            Assert(TorLinkPlacement.StatusOf(entry) == "dossier de bibliothèque introuvable", TorLinkPlacement.StatusOf(entry));
+            // Same folders, the drive back: tried again at once, and placed.
+            Directory.CreateDirectory(shows);
+            Assert(TorLinkImporter.RootBack(importer.Entries.Single()), "Back");
+            await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true);
+            Assert(importer.Entries.Single().State == TorLinkImportState.Imported && File.Exists(Path.Combine(shows, "Breaking Bad", "Season 02", "Breaking Bad - S02E04.mkv")),
+                "Not placed once back: " + importer.Entries.Single());
         });
         await Test("TorLink : une plateforme entre parenthèses (« (WKN) ») n’est pas un autre nom de série", () =>
         {

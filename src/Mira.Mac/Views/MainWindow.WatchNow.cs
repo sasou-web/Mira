@@ -33,6 +33,12 @@ public sealed partial class MainWindow
         public PlayerPage? Player { get; set; }
         public bool Switching { get; set; }
         public double ResumeAt { get; set; }
+        /// <summary>The player closed on the way: it downloads on into the library, never reopened on its own.</summary>
+        public bool Ended { get; set; }
+        /// <summary>Each close, so that the « keep » of an earlier one doesn't end a watch taken up again.</summary>
+        public int Closes { get; set; }
+        /// <summary>The stall said on screen, withdrawn once it moves again.</summary>
+        public string? StalledNotice { get; set; }
     }
 
     private LiveWatch? _live;
@@ -77,7 +83,7 @@ public sealed partial class MainWindow
     public async Task WatchNowAsync(WatchNowTarget target)
     {
         if (Session is not { } session) return;
-        if (_live is { } running && !running.Lifetime.IsCancellationRequested) { ShowCurtain(running); return; }
+        if (Running(target) is { } running) { ShowCurtain(running); return; }
         var live = _live = new LiveWatch(target, session);
         ShowCurtain(live);
         try
@@ -94,15 +100,29 @@ public sealed partial class MainWindow
     internal async Task WatchGroupAsync(string searchId, ReleaseGroup group)
     {
         if (Session is not { } session) return;
-        if (_live is { } running && !running.Lifetime.IsCancellationRequested) { ShowCurtain(running); return; }
         var release = group.Release;
         var target = new WatchNowTarget(WatchNow.TitleOf(group.Title, release.Year), release.Year, release.Episode is not null, release.Season, release.Episode, Anime: group.Category == "anime");
+        if (Running(target) is { } running) { ShowCurtain(running); return; }
         var live = _live = new LiveWatch(target, session) { Found = new(searchId, WatchNow.Candidates(group)) };
         ShowCurtain(live);
         if (live.Found.Releases.Count == 0) { live.Failure = WatchNow.NothingFound; RenderCurtain(live); return; }
         try { await StartLiveAsync(live, searchId, live.Found.Releases); }
         catch (OperationCanceledException) when (live.Lifetime.IsCancellationRequested) { }
         catch (Exception ex) when (Errors.Expected(ex)) { live.Failure = (L("Impossible de le lancer", "Couldn’t start it"), Errors.Friendly(ex)); RenderCurtain(live); }
+    }
+
+    /// <summary>
+    /// The « Watch now » under way that a new ask meets: the same, shown again. One closed on the way (still downloading
+    /// into the library for a minute) is watched again when it is this very title; another title lets it go on alone.
+    /// </summary>
+    private LiveWatch? Running(WatchNowTarget target)
+    {
+        if (_live is not { } running || running.Lifetime.IsCancellationRequested) return null;
+        if (!running.Ended) return running;
+        if (WatchNow.Same(running.Target, target) && running.Failure is null) { running.Ended = false; return running; }
+        // Its minute's « keep » still goes: it downloads on into the library.
+        _live = null;
+        return null;
     }
 
     private async Task StartLiveAsync(LiveWatch live, string searchId, List<RankedRelease> releases)
@@ -134,15 +154,24 @@ public sealed partial class MainWindow
             {
                 case LivePhase.Failed when state.Failure == LiveFailure.Cancelled: EndLive(live, show: false); return;
                 case LivePhase.Failed: live.Failure = WatchNow.Words(state); EndLive(live, show: true); return;
-                case LivePhase.Ready or LivePhase.Done when !playing || live.Switching:
+                // Closed on the way, it downloads on into the library: never opened again on its own.
+                case LivePhase.Ready or LivePhase.Done when !live.Ended && (!playing || live.Switching):
                     await OpenLiveAsync(live);
                     playing = true;
                     break;
                 case LivePhase.Stalled when playing && !live.Switching:
+                    // Said once each time it stalls (with « Switch and continue » when there is a next release), not every second.
                     var (title, detail) = WatchNow.Words(state);
-                    Notice($"{title}. {detail}", state.Next is not null ? WatchNow.SwitchAndContinue : null, state.Next is null ? null : () => _ = SwitchLiveAsync(live), sticky: true, tone: NoticeTone.Error);
+                    var stalled = $"{title}. {detail}";
+                    if (live.StalledNotice != stalled)
+                    {
+                        live.StalledNotice = stalled;
+                        Notice(stalled, state.Next is not null ? WatchNow.SwitchAndContinue : null, state.Next is null ? null : () => _ = SwitchLiveAsync(live), sticky: true, tone: NoticeTone.Error);
+                    }
                     break;
             }
+            // It came back (or switched): the stall no longer holds.
+            if (state.Phase != LivePhase.Stalled && live.StalledNotice is { } said) { WithdrawNotice(said); live.StalledNotice = null; }
             if (playing) live.Player?.ShowLive(state);
             else RenderCurtain(live);
             await Task.Delay(1000, ct);
@@ -203,7 +232,9 @@ public sealed partial class MainWindow
     private void LiveClosed(LiveWatch live, PlayerPage page)
     {
         if (!ReferenceEquals(live.Player, page) || ReferenceEquals(Player, page)) return;
-        live.Player = null;
+        live.Player = null; live.Ended = true; live.Switching = false;
+        var close = ++live.Closes;
+        if (live.StalledNotice is { } said) { WithdrawNotice(said); live.StalledNotice = null; }
         if (live.State?.Phase == LivePhase.Done || live.Id is not { } id) { ForgetLive(live); return; }
         var title = live.Target.Series ? $"{live.Target.Title} · {MissingDownloads.EpisodeLabel(live.Target.Episode ?? 0)}" : live.Target.Title;
         var stopped = false;
@@ -214,6 +245,8 @@ public sealed partial class MainWindow
         }, sticky: false);
         DispatcherTimer.RunOnce(() =>
         {
+            // Watched again meanwhile (the same title asked once more): still its own, nothing to let go.
+            if (live.Closes != close || !live.Ended) return;
             if (!stopped) _ = live.Session.Client.LiveOrderAsync(id, "keep", CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
             ForgetLive(live);
         }, TimeSpan.FromMinutes(1));

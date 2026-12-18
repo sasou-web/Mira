@@ -159,6 +159,51 @@ internal static class WatchNowTests
             return Task.CompletedTask;
         });
 
+        await Test("Regarder maintenant : le relais, ce qui est lâché, l'autre épisode d'un pack, une remise perdue, la bibliothèque visée", () =>
+        {
+            var now = DateTimeOffset.Parse("2026-12-18T21:00:00Z");
+            var relay = new TorLinkRelay(() => now);
+            const string me = "0123456789abcdef0123456789abcdef";
+            relay.Exchange("pc-1", new AgentReport("SALON-PC", true, null, [], [], null, null, null, QBittorrent: true));
+            var (searchId, _) = relay.Search("Frieren", "anime");
+            var work = relay.Exchange("pc-1", new AgentReport("SALON-PC", true, null, [], [], null, null, null, QBittorrent: true));
+            var pack = new string('c', 40);
+            AgentHit Hit(string hash, string name) => new(hash, name, 16_000 * Mb, 42, 3, "nyaa", $"magnet:?xt=urn:btih:{hash}&dn={name}", null);
+            relay.Exchange("pc-1", new AgentReport("SALON-PC", true, null, [], [], [new(work.Searches[0].Id, "done", [Hit(pack, "[Group] Frieren S01 1080p")], null)], null, null, QBittorrent: true));
+            relay.LiveExchange("pc-1", new LiveAgentReport([]));
+            // Two episodes of the same pack: two « Watch now », each its own episode (GPT-L03).
+            var (e4, _) = relay.LiveStart(me, searchId, [pack], 1, 4, null, null);
+            var (e5, _) = relay.LiveStart(me, searchId, [pack], 1, 5, null, null);
+            Assert(e4 is not null && e5 is not null && e4 != e5, "E4 and E5 of one pack: two");
+            var taken = relay.LiveExchange("pc-1", new LiveAgentReport([]));
+            Assert(taken.Starts.Select(x => x.Episode).Order().SequenceEqual([4, 5]) && taken.Starts.All(x => x.Kind == "anime"), "Each its episode, found among anime: " + string.Join(", ", taken.Starts.Select(x => $"{x.Episode} {x.Kind}")));
+            // Closed on the way (« keep »): handed to the agent, then no longer a « Watch now » (GPT-L02).
+            Assert(relay.LiveOrder(e4!, me, false, "keep") == true, "Keep");
+            Assert(relay.LiveExchange("pc-1", new LiveAgentReport([])).Controls is [{ Action: "keep" }], "Keep handed");
+            var (again, error) = relay.LiveStart(me, searchId, [pack], 1, 4, null, null);
+            Assert(again is not null && again != e4 && error is null, "Asked again after « keep »: a new one, not the old id");
+            // Let go, it takes no place: four more can be asked (MaxLive counts those under way only).
+            relay.LiveOrder(e5!, me, false, "keep"); relay.LiveOrder(again!, me, false, "keep");
+            relay.LiveExchange("pc-1", new LiveAgentReport([]));
+            var room = Enumerable.Range(6, TorLinkRelay.MaxLive).Select(e => relay.LiveStart(me, searchId, [pack], 1, e, null, null)).ToList();
+            Assert(room.All(x => x.Id is not null), "Room after « keep »: " + string.Join(" | ", room.Select(x => x.Error)));
+            // Handed out, but the answer lost on the way: handed out again once the agent stays silent about it.
+            var handed = relay.LiveExchange("pc-1", new LiveAgentReport([])).Starts.Select(x => x.Id).ToList();
+            Assert(handed.Count == TorLinkRelay.MaxLive, "Handed: " + handed.Count);
+            now += TorLinkRelay.LiveSilent;
+            var redo = relay.LiveExchange("pc-1", new LiveAgentReport([]));
+            Assert(redo.Starts.Select(x => x.Id).Order().SequenceEqual(handed.Order()), "Lost on the way: handed again");
+            Assert(relay.LiveExchange("pc-1", new LiveAgentReport([])).Starts.Count == 0, "Then once");
+            // Releases found on the PC of Jellyfin itself: the library its app said, once there is room.
+            LiveRelease Film() => new($"magnet:?xt=urn:btih:{new string('d', 40)}&dn=Film", "Film.2024.1080p", 1, 9, "yts");
+            Assert(relay.LiveStartReleases(me, true, [Film()], null, null, null, null, "movies").Id is null, "Four under way: the fifth refused");
+            relay.LiveOrder(room[0].Id!, me, false, "keep");
+            relay.LiveExchange("pc-1", new LiveAgentReport([]));
+            Assert(relay.LiveStartReleases(me, true, [Film()], null, null, null, null, "movies").Id is not null
+                && relay.LiveExchange("pc-1", new LiveAgentReport([])).Starts is [{ Kind: "movies" }], "Found here among films");
+            return Task.CompletedTask;
+        });
+
         await Test("Regarder maintenant : la version choisie pour un titre, le bon film ou le bon épisode, rien d'autre", () =>
         {
             RelayHit Hit(string name, int seeders = 40, long size = 1600 * Mb) => new(name, name, size, seeders, 0, "knaben", null);
@@ -267,6 +312,15 @@ internal static class WatchNowTests
             qb.Arrive(hash, 0, 16);
             await agent.StepAsync(CancellationToken.None);
             Assert(agent.Reports.Single().State.Phase == LivePhase.Done && !agent.Busy, "Whole: " + agent.Reports.Single().State);
+            // Already half here: only what is still to come needs room (GPT-L07).
+            var half = new string('f', 40);
+            qb.Torrents[half] = new FakeTorrent { Files = [("Half.2001.mkv", 64 * Mb)], PieceSize = 4 * Mb };
+            qb.Arrive(half, 0, 8);
+            const string idHalf = "00000000000000000000000000000004";
+            var roomy = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(client), (_, _) => Task.FromResult<LiveAgentWork?>(new(
+                [new(idHalf, [new($"magnet:?xt=urn:btih:{half}&dn=H", "Half.2001.1080p-X", 64 * Mb, 40, "knaben")], null, null, null, null)], [], [idHalf], 1)), () => "/data", () => now, _ => 40 * Mb);
+            await roomy.StepAsync(CancellationToken.None);
+            Assert(roomy.Reports.Single().State is { Phase: not LivePhase.Failed }, "32 MB to come, 40 MB free: " + roomy.Reports.Single().State);
             // Stop on one that was there before: never deleted.
             var hash2 = new string('d', 40);
             qb.Torrents[hash2] = new FakeTorrent { Files = [("Other.mkv", 64 * Mb)], PieceSize = 4 * Mb };
