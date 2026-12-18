@@ -804,7 +804,7 @@ public partial class MainWindow
         var today = EpisodeCalendar.Today();
         var last = page!.Skip + page.Take >= _episodes.Count(x => EpisodePages.Season(x) == page.Season);
         var tiles = new List<FrameworkElement>();
-        foreach (var line in EpisodeShelf.Lines(episodes, ShelfVirtuals, page.Season, page.Skip == 0, last, today, _settings.ShowMissingEpisodes))
+        foreach (var line in EpisodeShelf.Lines(episodes, ShelfVirtuals, page.Season, page.Skip == 0, last, today, _settings.ShowMissingEpisodes, _episodes))
             AddTiles(tiles, line, today, kept);
         PlaceEpisodeGrid(head, tiles);
         LayoutTiles(); ScheduleStills();

@@ -59,7 +59,10 @@ public static class LibraryFilters
 
     /// <summary>The Items parameters of these filters (none for « all »), as <see cref="CatalogQuery.Parameters"/> adds them.</summary>
     public static string Parameters(string? quality, string? audio, string? subtitles, int? minRating) =>
-        (quality switch { "4k" => "&is4K=true", "hd" => "&isHd=true", "sd" => "&isHd=false&is4K=false", _ => "" }) +
+        // What is right on every Jellyfin: before 10.11 isHd and is4K only set a minimum or maximum width, the later
+        // overriding the earlier (« isHd=false&is4K=false » kept 720p and 1080p, « isHd=true » alone took 4K too);
+        // from 10.11 they are three separate bands.
+        (quality switch { "4k" => "&is4K=true", "hd" => "&isHd=true&is4K=false", "sd" => "&isHd=false", _ => "" }) +
         (Codes(audio) is { } spoken ? "&audioLanguages=" + spoken : "") +
         (subtitles switch { "any" => "&hasSubtitles=true", "none" => "&hasSubtitles=false", _ => Codes(subtitles) is { } written ? "&subtitleLanguages=" + written : "" }) +
         (minRating is { } rating ? "&minCommunityRating=" + rating : "");

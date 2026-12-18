@@ -35,7 +35,9 @@ public static class GenreGroups
         foreach (var c in words.Normalize(NormalizationForm.FormD))
             if (char.IsLetterOrDigit(c) && CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) text.Append(char.ToLowerInvariant(c));
         var key = text.ToString();
-        return key switch { "scifi" => "sciencefiction", _ => key };
+        // Other sources' names of a same genre (TheTVDB « Children », AniList « Sports », « Reality-TV », Allociné
+        // « Épouvante-horreur »), so they do not make a second chip.
+        return key switch { "scifi" => "sciencefiction", "children" => "kids", "sports" => "sport", "realitytv" => "reality", "epouvantehorreur" => "horreur", _ => key };
     }
     private static string Identity(string genre) => PairOf.TryGetValue(Key(genre), out var pair) ? "#" + pair : Key(genre);
     /// <summary>The genres of these titles (each title's list), grouped, most frequent first, then by label.</summary>

@@ -263,7 +263,7 @@ public static class Together
     public static string AtText(double seconds)
     {
         var s = (long)Math.Floor(Math.Max(0, seconds)); var m = s / 60;
-        return m < 1 ? L($"à {s} s", $"at {s} s") : m < 60 ? L($"à {m} min", $"at {m} min") : L($"à {m / 60} h {m % 60:00}", $"at {m / 60} hr {m % 60} min");
+        return m < 1 ? L($"à {s} s", $"at {s} s") : m < 60 ? L($"à {m} min", $"at {m} min") : L($"à {m / 60} h {m % 60:00}", m % 60 == 0 ? $"at {m / 60} hr" : $"at {m / 60} hr {m % 60} min");
     }
     /// <summary>
     /// Lecture's label in a group, which starts the title for everyone: « Lancer pour le groupe », « Reprendre pour le

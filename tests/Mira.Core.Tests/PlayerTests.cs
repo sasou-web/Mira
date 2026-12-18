@@ -1239,6 +1239,13 @@ internal static class PlayerTests
             Assert(PlayerText.Subtitle(Episode("e30", 1, 30), single.Take(10).ToList()) == "Épisode 30", "A partial list claims a total");
             var gap = new[] { Episode("g1", 1, 1), Episode("g2", 1, 2), Episode("g4", 1, 4) };
             Assert(PlayerText.Subtitle(gap[1], gap) == "Épisode 2 / 4" && PlayerText.Subtitle(gap[2], gap) == "Épisode 4 / 4", "A missing E03 counts to the last number: " + PlayerText.Subtitle(gap[1], gap));
+            // A season without its first episodes counts to its last number too (E02 to E06: « 5 / 6 », then « 6 / 6 »);
+            // absolute numbering (E26 to E37 for a season of 12) keeps no total.
+            var late = Enumerable.Range(2, 5).Select(n => Episode($"l{n}", 1, n)).ToList();
+            var later = Enumerable.Range(5, 8).Select(n => Episode($"m{n}", 1, n)).ToList();
+            var absolute = Enumerable.Range(26, 12).Select(n => Episode($"a{n}", 2, n)).ToList();
+            Assert(PlayerText.Subtitle(late[3], late) == "Épisode 5 / 6" && PlayerText.Subtitle(late[4], late) == "Épisode 6 / 6" && PlayerText.Subtitle(later[^1], later) == "Épisode 12 / 12"
+                && PlayerText.Subtitle(absolute[4], absolute) == "Saison 2 · Épisode 30", "A season without its first episodes: " + PlayerText.Subtitle(late[4], late) + " | " + PlayerText.Subtitle(absolute[4], absolute));
             Assert(PlayerText.Subtitle(new MediaItem { Name = "Your Name", Type = "Movie", ProductionYear = 2016, RunTimeTicks = TimeSpan.FromMinutes(106).Ticks }) == "2016  ·  1 h 46", "Film line changed");
             Assert(PlayerText.Track("2", null, "jpn", "aac", 2) == ("Japonais", "AAC · stéréo") && PlayerText.Track("3", "Signs & Songs", "fre", "ass", forced: true) == ("Français", "Signs & Songs · ASS · forcés")
                 && PlayerText.Track("4", "", "und", "") == ("Piste 4", "") && PlayerText.Track("5", "japanese", "pt-BR", "eac3", 6) == ("Portugais", "Japanese · Dolby Digital Plus · 5.1"), "Track names");
@@ -1246,6 +1253,9 @@ internal static class PlayerTests
             Assert(PlayerText.Track("1", "FLAC 2.0", "jpn", "flac", 2) == ("Japonais", "FLAC · stéréo") && PlayerText.Track("6", "English", "eng", "ass") == ("Anglais", "ASS")
                 && PlayerText.Track("7", "Japonais", "jpn", "aac") == ("Japonais", "AAC") && PlayerText.Track("8", "Commentary", null, "aac", 2) == ("Commentary", "AAC · stéréo")
                 && PlayerText.Track("9", "signs", "zzz", "ass") == ("Signs", "ASS"), "Track names, the language first: " + PlayerText.Track("1", "FLAC 2.0", "jpn", "flac", 2));
+            // Every language of a WEB-DL is named (bul, hrv, per…); an unknown code still shows, never « Piste 14 ».
+            Assert(PlayerText.Track("14", null, "bul", "subrip") == ("Bulgare", "SRT") && PlayerText.Track("15", null, "per", "subrip") == ("Persan", "SRT") && PlayerText.Track("16", "", "slo", "subrip") == ("Slovaque", "SRT")
+                && PlayerText.Track("17", null, "kal", "subrip") == ("KAL", "SRT") && PlayerText.Track("18", null, "und", "subrip") == ("Piste 18", "SRT"), "More languages: " + PlayerText.Track("17", null, "kal", "subrip"));
             // Réglages → « Sound delay »: tenths of a second within ±0.5 s, none in the middle.
             Assert(AudioOutput.DelayChoices.Count == 11 && AudioOutput.DelayChoices[5].Key == "0" && AudioOutput.DelayChoices[0] == ("-0.5", "−0,5 s") && AudioOutput.DelayChoices[^1].Key == "0.5"
                 && AudioOutput.Delay(.34) == .3 && AudioOutput.Delay(-3) == -.5 && AudioOutput.Delay(double.NaN) == 0, "Sound delay choices: " + string.Join(", ", AudioOutput.DelayChoices));

@@ -105,7 +105,7 @@ public static class RemoteLines
         if (n < 60) return L("moins d’une minute", "less than a minute");
         var minutes = Round(n / 60);
         if (minutes < 60) return $"{minutes} min";
-        if (minutes < 1440) return L($"{minutes / 60} h {minutes % 60:00}", $"{minutes / 60} hr {minutes % 60} min");
+        if (minutes < 1440) return L($"{minutes / 60} h {minutes % 60:00}", minutes % 60 == 0 ? $"{minutes / 60} hr" : $"{minutes / 60} hr {minutes % 60} min");
         var days = Round(n / 86400);
         return Count(days, "jour", "jours", "day", "days");
     }

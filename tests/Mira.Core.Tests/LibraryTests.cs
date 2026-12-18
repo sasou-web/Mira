@@ -48,6 +48,10 @@ internal static class LibraryTests
             Assert(GenreGroups.Has(["Comedy"], "Comedy|Comédie") && !GenreGroups.Has(["Drama"], "Comedy|Comédie"), "Filtre d’un groupe.");
             Assert(GenreGroups.Of("Horreur", ["Horror", "Drama"]) is { Value: "Horreur|Horror", Label: "Horreur" } && GenreGroups.Of("Isekai", []) is { Value: "Isekai", Label: "Isekai" }, "Genre d’une fiche.");
             Assert(GenreGroups.FromNames(["Western", "Action", "Action"]).Select(x => x.Label).SequenceEqual(["Action", "Western"]), "Liste des filtres, par nom.");
+            // The names other sources give a same genre make one chip (TheTVDB « Children », AniList « Sports »…).
+            var synonyms = GenreGroups.FromTitles([["Children"], ["Kids"], ["Sport"], ["Sports"], ["Reality"], ["Reality-TV"], ["Horreur"], ["Épouvante-horreur"]]);
+            Assert(synonyms.Count == 4 && synonyms.All(x => x.Count == 2) && synonyms.Single(x => x.Label == "Enfants").Value.Split('|').Order().SequenceEqual(["Children", "Kids"]),
+                "Genre synonyms: " + string.Join(", ", synonyms.Select(x => $"{x.Label}={x.Value}({x.Count})")));
             return Task.CompletedTask;
         });
         await Test("Fiches : Retour d’un titre similaire à la fiche d’avant, à sa place ; un titre déjà ouvert n’est pas empilé deux fois", () =>
@@ -720,6 +724,15 @@ internal static class LibraryTests
                 && MediaItem.FormatDuration(TimeSpan.Parse("01:59:40")) == "2 h 00" && MediaItem.FormatDuration(TimeSpan.FromSeconds(10)) == "1 min"
                 && MediaQuality.Left(TimeSpan.Parse("00:24:07")) == "24 min restantes" && MediaQuality.Left(TimeSpan.FromSeconds(20)) == "1 min restantes" && MediaQuality.Left(TimeSpan.Zero) is null,
                 $"Rounded: {short24.DurationLabel}, {MediaQuality.Left(TimeSpan.Parse("00:24:07"))}");
+            // On the hour, English says « 2 hr left », never « 2 hr 0 min left » (French keeps « 2 h 00 restantes »).
+            var wasLanguage = Lang.Code; Lang.Use(Lang.English);
+            try
+            {
+                Assert(MediaQuality.Left(TimeSpan.FromMinutes(120)) == "2 hr left" && MediaQuality.Left(TimeSpan.FromMinutes(61)) == "1 hr 1 min left"
+                    && Together.AtText(3600) == "at 1 hr" && Mira.Core.TorLink.RemoteLines.Remaining(7200) == "2 hr", "On the hour: " + MediaQuality.Left(TimeSpan.FromMinutes(120)));
+            }
+            finally { Lang.Use(wasLanguage); }
+            Assert(MediaQuality.Left(TimeSpan.FromMinutes(120)) == "2 h 00 restantes", "On the hour, French: " + MediaQuality.Left(TimeSpan.FromMinutes(120)));
             // A few seconds watched start over (« Regarder »); a minute in, or 5 % of a short title, it resumes.
             Assert(!(short24 with { UserData = new() { PlaybackPositionTicks = TimeSpan.FromSeconds(3).Ticks } }).Resumable
                 && (short24 with { UserData = new() { PlaybackPositionTicks = TimeSpan.FromSeconds(61).Ticks } }).Resumable
@@ -1829,6 +1842,15 @@ internal static class LibraryTests
                 };
                 Assert(text == row[2].GetString(), $"{text} ≠ {row[2].GetString()}");
             }
+            // An episode missing between two slices of a long season (E101 between « 1–100 » and « 102–201 ») shows at the
+            // end of the first, once.
+            MediaItem Held(int n) => new() { Id = $"h{n}", Type = "Episode", ParentIndexNumber = 1, IndexNumber = n };
+            var longSeason = Enumerable.Range(1, 100).Concat(Enumerable.Range(102, 100)).Select(Held).ToList();
+            MediaItem[] gap = [new() { Id = "v101", Type = "Episode", ParentIndexNumber = 1, IndexNumber = 101, LocationType = "Virtual", PremiereDate = new DateTimeOffset(today.AddDays(-30).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) }];
+            var firstSlice = EpisodeShelf.Lines(longSeason.Take(100).ToList(), gap, 1, true, false, today, true, longSeason);
+            var lastSlice = EpisodeShelf.Lines(longSeason.Skip(100).ToList(), gap, 1, false, true, today, true, longSeason);
+            Assert(firstSlice[^1] is { Kind: ShelfKind.Missing } && firstSlice[^1].First.Id == "v101" && lastSlice.All(x => x.Kind == ShelfKind.Episode),
+                "A missing episode between two slices: " + string.Join(", ", firstSlice.TakeLast(2).Select(x => $"{x.Kind} {x.First.Id}")));
             Assert(EpisodeShelf.Show(1, false) == "Voir" && EpisodeShelf.Show(25, false) == "Voir les 25" && EpisodeShelf.Show(25, true) == "Masquer", "The buttons");
             Assert(EpisodeShelf.Name(Find("S4E1")) == "Épisode 1", "A coming episode without a name");
             return Task.CompletedTask;

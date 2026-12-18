@@ -62,7 +62,7 @@ public static class MediaQuality
         if (left <= TimeSpan.Zero) return null;
         var minutes = Math.Max(1, (int)Math.Round(left.TotalMinutes, MidpointRounding.AwayFromZero));
         return minutes >= 60
-            ? L($"{minutes / 60} h {minutes % 60:00} restantes", $"{minutes / 60} hr {minutes % 60} min left")
+            ? L($"{minutes / 60} h {minutes % 60:00} restantes", minutes % 60 == 0 ? $"{minutes / 60} hr left" : $"{minutes / 60} hr {minutes % 60} min left")
             : L($"{minutes} min restantes", $"{minutes} min left");
     }
 }
