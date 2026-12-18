@@ -327,7 +327,8 @@ struct KeptShelf: View {
     }
 }
 
-/// « Keep the season on this iPhone », under a series' episodes: those not kept yet, in their order.
+/// « Keep the season on this iPhone », under a series' episodes: those not kept yet, in their order, and those that
+/// failed again. It says the season is here only once every episode is (audit I2-9), and that it is on its way before.
 struct KeepSeasonButton: View {
     let episodes: [Item]
     @Environment(AppModel.self) private var app
@@ -335,13 +336,18 @@ struct KeepSeasonButton: View {
     var body: some View {
         let keeper = app.keeper
         let left = episodes.filter { keeper.state($0.id) == .notKept }
+        let failed = episodes.filter { if case .failed = keeper.state($0.id) { true } else { false } }
+        let here = episodes.allSatisfy { keeper.state($0.id) == .kept }
         if app.party.guest == nil, !episodes.isEmpty {
             Button {
                 keeper.keep(left)
+                for episode in failed { keeper.retry(episode.id) }
             } label: {
                 Group {
-                    if left.isEmpty {
+                    if here {
                         Label("The season is on this iPhone", systemImage: "arrow.down.circle.fill")
+                    } else if left.isEmpty && failed.isEmpty {
+                        Label("The season is on its way to this iPhone", systemImage: "arrow.down.circle")
                     } else {
                         Label("Keep the season on this iPhone", systemImage: "arrow.down.circle")
                     }
@@ -350,7 +356,7 @@ struct KeepSeasonButton: View {
                 .foregroundStyle(Palette.ink)
             }
             .buttonStyle(.plain)
-            .disabled(left.isEmpty)
+            .disabled(left.isEmpty && failed.isEmpty)
             .accessibilityIdentifier("series.keepSeason")
         }
     }

@@ -47,6 +47,10 @@ struct KeptTests {
         #expect(KeptRules.rangeTotal("bytes 0-1023/52428800") == 52_428_800)
         #expect(KeptRules.rangeTotal("bytes 0-1023/*") == nil)
         #expect(KeptRules.rangeTotal(nil) == nil)
+        #expect(KeptRules.rangeStart("bytes 16777216-33554431/52428800") == 16_777_216)
+        #expect(KeptRules.rangeStart("bytes 0-1023/*") == 0)
+        #expect(KeptRules.rangeStart("bytes */52428800") == nil)
+        #expect(KeptRules.rangeStart(nil) == nil)
     }
 
     @Test("La place : la copie et la réserve, ou rien quand la place ne se lit pas")
