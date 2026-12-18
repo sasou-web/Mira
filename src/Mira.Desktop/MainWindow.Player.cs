@@ -103,7 +103,7 @@ public partial class MainWindow
                 darkening = shade.DarkenAsync(DarkenMs);
                 // Until the player is up, Échap gives the opening up (never the page hidden under the sheet), and a slow
                 // stream shows the spinner instead of a black window (ShowOpeningAsync).
-                opening = _playOpening = new CancellationTokenSource(); _playOpeningCommitted = false; _ = ShowOpeningAsync(opening);
+                opening = _playOpening = new CancellationTokenSource(); _playOpeningCommitted = false; _ = ShowOpeningAsync(opening, left);
             }
             string location; string? authorization = null; MediaSource? source = null; string session = ""; OfflineCopy? kept = null; ServerStream? stream = null;
             // The series' tracks, read once: Jellyfin's conversion, mpv's audio order before the file opens, then the tracks.
