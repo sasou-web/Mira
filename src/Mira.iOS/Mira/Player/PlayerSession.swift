@@ -39,6 +39,12 @@ final class PlayerSession: NSObject {
     private var subtitleSpeed: Double = 1
     /// What « Undo » puts back (delay, speed), for the title it was found for.
     private var syncUndo: (item: String, delay: Double, speed: Double)?
+    /// What « Sync the season » of Windows and the Mac kept on Jellyfin for the title playing: where each of its tracks
+    /// (Jellyfin's index) belongs, applied as the Delay and speed of Mira's drawing when that track shows.
+    private var seasonSync: (item: String, tracks: [Int: SubtitleSyncAnswer])?
+    private var seasonSyncAsked: String?
+    /// The track and the values applied from what was kept: taken back when another track or title shows, unless Delay moved them since.
+    private var seasonSyncApplied: (item: String, index: Int, delay: Double, speed: Double)?
     private var syncing = false
     /// Mira's extension on this server (« Sync automatically »): asked once per playback, nil until it answers.
     private var extensionThere: Bool?
@@ -1587,13 +1593,6 @@ extension PlayerSession: PlayerActions {
     func syncSubtitles() {
         Task { await runSync() }
     }
-
-    /// What « Sync the season » of Windows and the Mac kept on Jellyfin for the title playing: where each of its tracks
-    /// (Jellyfin's index) belongs, applied as the Delay and speed of Mira's drawing when that track shows.
-    private var seasonSync: (item: String, tracks: [Int: SubtitleSyncAnswer])?
-    private var seasonSyncAsked: String?
-    /// The track and the values applied from what was kept: taken back when another track or title shows, unless Delay moved them since.
-    private var seasonSyncApplied: (item: String, index: Int, delay: Double, speed: Double)?
 
     /// Asked once per title (nothing without it: an older extension, none kept); applied at once when known.
     private func loadSeasonSync() {
