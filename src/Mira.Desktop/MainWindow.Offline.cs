@@ -100,7 +100,8 @@ public partial class MainWindow
     /// <summary>Fetches the copies waiting, one at a time, while this account stays and Jellyfin answers.</summary>
     private async void PumpOffline()
     {
-        if (_offlineRunning || _demo || _client is not { } client) return;
+        // Nothing waiting: no « changed » either (each refresh Jellyfin answers calls this).
+        if (_offlineRunning || _offlinePending.Count == 0 || _demo || _client is not { } client) return;
         _offlineRunning = true;
         try
         {
