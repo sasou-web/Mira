@@ -31,6 +31,9 @@ public sealed class SubtitleQueue
     private readonly string? _file;
     private readonly Func<DateTimeOffset> _now;
     private List<SubtitleWait> _waits = [];
+    // While held (Hold), changes are written once, when released or flushed, not each one.
+    private int _held;
+    private bool _dirty;
 
     public SubtitleQueue(string? file, Func<DateTimeOffset>? now = null)
     {
@@ -132,6 +135,51 @@ public sealed class SubtitleQueue
     /// <summary>Not tried (a source's quota spent, nothing set to ask): tried at <paramref name="until"/>, the try not counted.</summary>
     public void Postpone(string itemId, string language, DateTimeOffset until) => Change(itemId, language, w => w with { Next = until });
 
+    /// <summary>
+    /// Not tried because Jellyfin has not read the title yet (no length, an episode without its number): tried at
+    /// <paramref name="until"/>, given up <see cref="GiveUpAfter"/> after it arrived, as any title (a file Jellyfin never
+    /// reads would wait forever, counted as waiting). True while it still waits.
+    /// </summary>
+    public bool NotReady(string itemId, string language, DateTimeOffset until)
+    {
+        var waits = false;
+        Change(itemId, language, w => (waits = until - w.FirstSeen <= GiveUpAfter) ? w with { Next = until } : null);
+        return waits;
+    }
+
+    /// <summary>
+    /// Changes written once, when the returned scope ends (or at <see cref="Flush"/>), not each one: a whole library
+    /// going through quickly (titles already there, gone) would otherwise write the whole file for each title.
+    /// </summary>
+    public IDisposable Hold()
+    {
+        lock (_gate) _held++;
+        return new Release(this);
+    }
+
+    /// <summary>What changed while held, written now.</summary>
+    public void Flush()
+    {
+        lock (_gate)
+        {
+            if (!_dirty) return;
+            _dirty = false;
+            Write();
+        }
+    }
+
+    private sealed class Release(SubtitleQueue queue) : IDisposable
+    {
+        private int _done;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _done, 1) == 1) return;
+            lock (queue._gate) queue._held--;
+            queue.Flush();
+        }
+    }
+
     private void Change(string itemId, string language, Func<SubtitleWait, SubtitleWait?> change)
     {
         lock (_gate)
@@ -145,6 +193,12 @@ public sealed class SubtitleQueue
     }
 
     private void Save()
+    {
+        if (_held > 0) { _dirty = true; return; }
+        Write();
+    }
+
+    private void Write()
     {
         if (_file is null) return;
         try

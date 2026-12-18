@@ -207,7 +207,11 @@ public sealed class PartyController : ControllerBase
             return party;
         }
 
-        Invites.HostGone(party.HostId);
+        if (Invites.HostGone(party.HostId))
+        {
+            GuestCleanup.SweepLater(_clients, Roots(), key);
+        }
+
         return null;
     }
 

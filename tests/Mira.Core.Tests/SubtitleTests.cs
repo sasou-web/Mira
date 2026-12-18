@@ -55,7 +55,7 @@ internal static class SubtitleTests
             foreach (var at in new[] { Min(0), Min(3), Min(10), Min(19), Min(22), Min(23.9) })
             {
                 var (from, length) = SubtitleWindows.Ahead(at, episode);
-                Assert(SubtitleWindows.Covers(from, length, episode, at) && SubtitleWindows.Covers(from, length, episode, at + SubtitleWindows.Lead > episode ? episode : at + SubtitleWindows.Lead),
+                Assert(SubtitleWindows.Covers(from, length, episode, at) && SubtitleWindows.Covers(from, length, episode, SubtitleWindows.Ahead(at, episode, SubtitleWindows.Lead)),
                     $"Ahead covers the player and the next minute at {at}");
             }
             Assert(SubtitleWindows.Covers(SubtitleWindows.Ahead(Min(10), episode).Start, Min(8), episode, Min(14.5)) && !SubtitleWindows.Covers(SubtitleWindows.Ahead(Min(10), episode).Start, Min(8), episode, Min(15)),
@@ -87,6 +87,8 @@ internal static class SubtitleTests
             kept.Find(key, Min(20), episode);
             await kept.Add(SubtitleWindows.Key(item, "/media/other.mkv", written, 2), Min(0), Min(8), episode, () => Read([1f]));
             Assert(kept.Count == 2 && kept.Find(key, Min(5), episode) is null && kept.Find(key, Min(20), episode) is not null, "Oldest dropped");
+            // The last minute: the stretch that reaches the end serves, nothing more is read (it was read again every 5 s).
+            Assert(kept.Serves(key, Min(23), episode) && kept.Serves(key, Min(23.5), episode) && kept.Serves(key, Min(24), episode) && !kept.Serves(key, Min(15), episode), "Served up to the end");
             // A background read stops when the button needs another stretch (the semaphore then goes to the button).
             var stop = new CancellationTokenSource();
             var background = kept.Add(key, Min(5.2), Min(8), episode, async () => { await Task.Delay(Timeout.Infinite, stop.Token); return null; }, stop);
@@ -800,6 +802,32 @@ internal static class SubtitleTests
             var versions = new SubtitleQueue(null, () => now);
             versions.Add("v", "fre", backlog: true); versions.Add("w", "fre"); versions.Add("v", "fre");
             Assert(versions.Count == 2 && !versions.Retry("v", "fre") && versions.Retry("w", "fre") && versions.Count == 1, "Versions: once with the backlog, again when new");
+
+            // A title Jellyfin never reads (no length, an episode without its number): waits, then given up a month after
+            // it arrived, like any title, instead of « waiting » forever.
+            var unread = new SubtitleQueue(null, () => now);
+            unread.Add("x", "fre", backlog: true);
+            var seen = now;
+            Assert(unread.NotReady("x", "fre", now + TimeSpan.FromMinutes(10)) && unread.Count == 1 && unread.Due(10).Count == 0, "Not read yet: tried again later");
+            now = seen + SubtitleQueue.GiveUpAfter;
+            Assert(unread.NotReady("x", "fre", now + TimeSpan.FromMinutes(10)) is false && unread.Count == 0 && !unread.NotReady("y", "fre", now), "Never read within a month: given up");
+
+            // Held (a whole library going through quickly): written once at the end, not once per title.
+            var batch = Path.Combine(run.Root, "batch", "Mira.subtitles-queue.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(batch)!);
+            var held = new SubtitleQueue(batch, () => now);
+            held.Add("m", "fre"); held.Add("n", "fre"); held.Add("o", "fre");
+            using (held.Hold())
+            {
+                held.Done("m", "fre"); held.Postpone("n", "fre", now + TimeSpan.FromHours(1));
+                Assert(new SubtitleQueue(batch).Count == 3, "Not written while held");
+                held.Flush();
+                Assert(new SubtitleQueue(batch).Count == 2, "Written when flushed (a search's outcome)");
+                held.Done("o", "fre");
+            }
+            Assert(new SubtitleQueue(batch).Count == 1 && held.Count == 1, "Written once released");
+            held.Add("p", "fre");
+            Assert(new SubtitleQueue(batch).Count == 2, "Written each time again");
             return Task.CompletedTask;
         });
         await Test("Sous-titres : réglages gardés par l'extension, secrets jamais renvoyés", () =>

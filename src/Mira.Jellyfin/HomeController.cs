@@ -829,9 +829,10 @@ public sealed class HomeController : ControllerBase
         var tailnet = Plugin.HomeTailnet;
         var nodes = await api.DevicesAsync(cancellationToken).ConfigureAwait(false);
         var gone = new List<TailnetDevice>();
-        // Friends' devices (FriendInvites) joined too: their nodes stay.
-        var joined = Home.Devices().Select(x => x.Tailnet).Concat(Plugin.Friends.Devices().Select(x => x.Tailnet)).OfType<string>();
-        foreach (var node in tailnet.ToDelete(nodes, joined))
+        // Friends' devices (FriendInvites) joined too: their nodes stay, even when the home is turned off.
+        var friends = Plugin.Friends.Devices().Select(x => x.Tailnet).OfType<string>().ToList();
+        var joined = Home.Devices().Select(x => x.Tailnet).OfType<string>().Concat(friends);
+        foreach (var node in tailnet.ToDelete(nodes, joined, friends))
         {
             if (await api.DeleteAsync(node, cancellationToken).ConfigureAwait(false))
             {
@@ -842,7 +843,7 @@ public sealed class HomeController : ControllerBase
         var left = nodes.Except(gone).ToList();
         var (leaving, all) = tailnet.Leaving();
         // An address no node of the tag has any more is done with; all of them when none is left.
-        tailnet.Left(leaving.Where(a => !left.Any(n => n.Tagged && n.Addresses.Contains(a, StringComparer.OrdinalIgnoreCase))), all && !left.Any(n => n.Tagged));
+        tailnet.Left(leaving.Where(a => !left.Any(n => n.Tagged && n.Addresses.Contains(a, StringComparer.OrdinalIgnoreCase))), all && HomeTailnet.AllLeft(left, friends));
         return left;
     }
 

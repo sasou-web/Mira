@@ -106,8 +106,14 @@ public sealed class FriendController : ControllerBase
     public async Task<IActionResult> Wait(CancellationToken cancellationToken)
     {
         var body = await ReadAsync<WaitBody>(cancellationToken).ConfigureAwait(false);
-        if (Friends.Waiting(body?.Wait, out var refused) is not { } entry)
+        if (Friends.Waiting(body?.Wait, out var refused, out var spent) is not { } entry)
         {
+            // Handed over long ago (the device asks again after more than 10 minutes): not a refusal.
+            if (spent)
+            {
+                return Refuse(StatusCodes.Status410Gone, "ended", L("Cet appareil a déjà reçu sa séance avec cette invitation. Demande à ton ami une nouvelle invitation.", "This device already got in with this invite. Ask your friend for a new invite."));
+            }
+
             // Refused: told now, its node deleted once the answer is on its way (the answer goes through that node).
             if (refused is not null)
             {

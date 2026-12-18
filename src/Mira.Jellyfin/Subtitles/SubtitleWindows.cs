@@ -40,6 +40,9 @@ public sealed class SubtitleWindows(int keep = 6)
     /// <summary>A stretch kept must still serve the player this far ahead, or the next one is read (<see cref="SubtitlePrefetch"/>).</summary>
     public static readonly TimeSpan Lead = TimeSpan.FromMinutes(1);
 
+    /// <summary>Where the player will be <see cref="Lead"/> from <paramref name="at"/>: never past the end of the video.</summary>
+    public static TimeSpan Ahead(TimeSpan at, TimeSpan duration, TimeSpan lead) => at + lead > duration ? duration : at + lead;
+
     /// <summary>
     /// The stretch read in the background for a player at <paramref name="at"/>: the one the button would read 3 minutes
     /// later, so that it covers the player now and the next minutes (from 0:18 before it to 4:42 after it, inside the
@@ -79,6 +82,14 @@ public sealed class SubtitleWindows(int keep = 6)
     /// <summary>The key of a title's stretches: its file, the file's date, the reference read (a track's index, -1 = the audio).</summary>
     public static string Key(Guid item, string path, DateTime written, int reference) =>
         $"{item:N}|{path}|{written.Ticks}|{reference}";
+
+    /// <summary>
+    /// Whether what is kept of <paramref name="key"/> serves a player at <paramref name="at"/> now and <see cref="Lead"/>
+    /// later (up to the end of the video: in its last minute, the stretch that reaches the end serves; nothing more is
+    /// read): otherwise <see cref="SubtitlePrefetch"/> reads the next stretch.
+    /// </summary>
+    public bool Serves(string key, TimeSpan at, TimeSpan duration) =>
+        Find(key, at, duration) is not null && Find(key, Ahead(at, duration, Lead), duration) is not null;
 
     /// <summary>The kept or running read of <paramref name="key"/> that covers <paramref name="at"/>, with its start; null when none.</summary>
     public (Task<Speech?> Read, TimeSpan Start)? Find(string key, TimeSpan at, TimeSpan duration)
