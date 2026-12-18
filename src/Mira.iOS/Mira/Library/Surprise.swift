@@ -132,9 +132,14 @@ enum Surprise {
     static var another: String { words("Un autre", "Another one") }
     static var notMyKind: String { words("Pas mon genre", "Not my kind") }
     static var earlierDraws: String { words("Tirés avant", "Earlier draws") }
-    static var nothing: (title: String, text: String) {
-        (words("Plus rien à tirer", "Nothing left to draw"),
-         words("Essaie un autre filtre, ou reviens la semaine prochaine : Découvrir aura changé.", "Try another filter, or come back next week: Discover will have changed."))
+    /// « Shows » with « Under 2 hr » is always empty (never a series under two hours): said as such, as Surprise.cs.
+    static func nothing(_ kind: DiscoverKind, _ length: SurpriseLength) -> (title: String, text: String) {
+        if kind == .shows, length == .short {
+            return (words("Aucune série en moins de 2 h", "No series under 2 hr"),
+                    words("« Moins de 2 h » ne tire que des films : enlève-le pour tirer une série.", "“Under 2 hr” only draws films: take it off to draw a series."))
+        }
+        return (words("Plus rien à tirer", "Nothing left to draw"),
+                words("Essaie un autre filtre, ou reviens la semaine prochaine : Découvrir aura changé.", "Try another filter, or come back next week: Discover will have changed."))
     }
     static func refused(_ name: String) -> String { words("\(name) ne sera plus proposé sur ce compte", "\(name) won’t be offered to this account again") }
     static var undo: String { words("Annuler", "Undo") }

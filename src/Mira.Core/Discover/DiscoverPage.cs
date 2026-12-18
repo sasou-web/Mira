@@ -52,11 +52,15 @@ public static class DiscoverLoader
         var region = language[^2..];
         var failures = new List<Exception>();
 
+        // A row whose answer fails is left out, its answer too slow as well (the client's 12 s passed while TMDB or the
+        // extension's queue was slow: a TaskCanceledException though nobody cancelled); only the page's own cancellation
+        // (another page, a closed connection) stops everything.
+        bool Lost(Exception ex) => ex is HttpRequestException or JsonException or IOException or OperationCanceledException && !ct.IsCancellationRequested;
         async Task<JsonElement?> Ask(string path, Dictionary<string, string> query)
         {
             query["language"] = language;
             try { return await client.TmdbAsync(path, query, ct); }
-            catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException && !ct.IsCancellationRequested) { lock (failures) failures.Add(ex); return null; }
+            catch (Exception ex) when (Lost(ex)) { lock (failures) failures.Add(ex); return null; }
         }
         static string Number(int n) => n.ToString(CultureInfo.InvariantCulture);
 
@@ -73,7 +77,7 @@ public static class DiscoverLoader
                     person = person with { JellyfinId = found.Id is { Length: > 0 } known ? known : person.JellyfinId, Photo = found.ImageTags.GetValueOrDefault("Primary") };
                 }
             }
-            catch (Exception ex) when (ex is HttpRequestException or JsonException && !ct.IsCancellationRequested) { lock (failures) failures.Add(ex); }
+            catch (Exception ex) when (Lost(ex)) { lock (failures) failures.Add(ex); }
             if (id is not { } tmdb) return (Person: person, Answer: (JsonElement?)null);
             // A name Jellyfin keeps in Japanese (« 梅津泰臣 »): TMDB's, in Latin letters, for « Director in focus ».
             if (!Discovery.Latin(person.Name)) person = person with { Name = Discovery.PersonName(person.Name, await Ask($"/3/person/{tmdb}", [])) };

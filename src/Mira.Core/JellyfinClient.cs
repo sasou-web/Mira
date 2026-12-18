@@ -408,13 +408,16 @@ public sealed partial class JellyfinClient : IDisposable
     /// <summary>One collection's choice changed, the others and Mira's other preferences read just before and sent back whole.</summary>
     public async Task<Dictionary<string, CollectionShelf.Choice>> SetShelfChoiceAsync(string collectionId, Func<CollectionShelf.Choice, CollectionShelf.Choice> change, CancellationToken ct = default)
     {
-        var preferences = await ChoicesAsync(ct);
-        var choices = CollectionShelf.Read(preferences["CustomPrefs"]?[CollectionShelf.Preference]);
-        var changed = change(choices.GetValueOrDefault(collectionId) ?? new());
-        if (changed.Empty) choices.Remove(collectionId); else choices[collectionId] = changed;
-        if (preferences["CustomPrefs"] is not JsonObject custom) preferences["CustomPrefs"] = custom = [];
-        custom[CollectionShelf.Preference] = CollectionShelf.Write(choices);
-        await SaveChoicesAsync(preferences, ct);
+        Dictionary<string, CollectionShelf.Choice> choices = [];
+        await ChangeChoicesAsync(preferences =>
+        {
+            choices = CollectionShelf.Read(preferences["CustomPrefs"]?[CollectionShelf.Preference]);
+            var changed = change(choices.GetValueOrDefault(collectionId) ?? new());
+            if (changed.Empty) choices.Remove(collectionId); else choices[collectionId] = changed;
+            if (preferences["CustomPrefs"] is not JsonObject custom) preferences["CustomPrefs"] = custom = [];
+            custom[CollectionShelf.Preference] = CollectionShelf.Write(choices);
+            return true;
+        }, ct);
         return choices;
     }
     /// <summary>The titles this account said « Not my kind » to on « Surprise me » (<see cref="Discover.Surprise.Preference"/>).</summary>
@@ -423,12 +426,15 @@ public sealed partial class JellyfinClient : IDisposable
     /// <summary>A title refused, or taken back by « Undo »; Mira's other preferences read just before and sent back whole.</summary>
     public async Task<List<int>> SetNotMyKindAsync(int key, bool refused, CancellationToken ct = default)
     {
-        var preferences = await ChoicesAsync(ct);
-        var kept = Discover.Surprise.Read(preferences["CustomPrefs"]?[Discover.Surprise.Preference]);
-        if (preferences["CustomPrefs"] is not JsonObject custom) preferences["CustomPrefs"] = custom = [];
-        var text = refused ? Discover.Surprise.Refuse(kept, key) : Discover.Surprise.Forgive(kept, key);
-        custom[Discover.Surprise.Preference] = text;
-        await SaveChoicesAsync(preferences, ct);
+        var text = "";
+        await ChangeChoicesAsync(preferences =>
+        {
+            var kept = Discover.Surprise.Read(preferences["CustomPrefs"]?[Discover.Surprise.Preference]);
+            if (preferences["CustomPrefs"] is not JsonObject custom) preferences["CustomPrefs"] = custom = [];
+            text = refused ? Discover.Surprise.Refuse(kept, key) : Discover.Surprise.Forgive(kept, key);
+            custom[Discover.Surprise.Preference] = text;
+            return true;
+        }, ct);
         return Discover.Surprise.Read(JsonValue.Create(text));
     }
     /// <summary>The ids of the collections holding a title; null when Jellyfin cannot say (404: older than 12.1).</summary>
@@ -1724,6 +1730,23 @@ public sealed partial class JellyfinClient : IDisposable
         using var response = await _http.PostAsync(ChoicesPath, content, ct);
         await CheckAsync(response);
     }
+    /// <summary>
+    /// Mira's preferences read, changed by <paramref name="change"/> (false: nothing to send) and sent back whole, one change
+    /// at a time on this client: two changes crossing each other (« Not my kind » twice quickly, a collection's choice while
+    /// the choices are synced) each sent back what it had read, and the second erased the first (C1-3). Two devices writing
+    /// at the same instant still can: Jellyfin has no conditional write.
+    /// </summary>
+    public async Task ChangeChoicesAsync(Func<JsonObject, bool> change, CancellationToken ct = default)
+    {
+        await _choicesGate.WaitAsync(ct);
+        try
+        {
+            var preferences = await ChoicesAsync(ct);
+            if (change(preferences)) await SaveChoicesAsync(preferences, ct);
+        }
+        finally { _choicesGate.Release(); }
+    }
+    private readonly SemaphoreSlim _choicesGate = new(1, 1);
     private string ChoicesPath => $"DisplayPreferences/{AccountChoices.DisplayPreferences}?userId={Uri.EscapeDataString(Connection.UserId)}&client={AccountChoices.DisplayPreferences}";
     // —— This account as Jellyfin says it (Users/Me): its rights, its photo ——
     /// <summary>How long one answer of Users/Me serves every reader (<see cref="MeAsync"/>).</summary>

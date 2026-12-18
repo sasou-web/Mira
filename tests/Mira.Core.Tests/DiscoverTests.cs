@@ -260,7 +260,7 @@ internal static class DiscoverTests
             var credits = fixture["credits"]!.ToJsonString();
             var collection = fixture["collection"]!.ToJsonString();
             var calls = new List<string>();
-            var failTmdb = false; var old = false;
+            var failTmdb = false; var old = false; var slow = false;
             string Films(int from, int count, string extra = "") => string.Join(",", Enumerable.Range(from, count).Select(i =>
                 $$"""{"id":{{i}},"title":"Film {{i}}","poster_path":"/p{{i}}.jpg","backdrop_path":"/b{{i}}.jpg","overview":"About {{i}}","release_date":"2019-03-0{{i % 9 + 1}}","vote_count":{{300 + i}},"vote_average":7.1,"popularity":{{1000 - i}}{{extra}}}"""));
             string Shows(int from, int count, string language = "en") => string.Join(",", Enumerable.Range(from, count).Select(i =>
@@ -271,6 +271,9 @@ internal static class DiscoverTests
                 var path = request.RequestUri!.PathAndQuery;
                 lock (calls) calls.Add(path);
                 if (path.StartsWith("/Mira/discover/api", StringComparison.Ordinal) && failTmdb) return new HttpResponseMessage(HttpStatusCode.GatewayTimeout);
+                // The client's 12 s passed (HttpClient's timeout: a TaskCanceledException nobody asked for) on one row and on a person.
+                if (slow && (path.Contains("movie%2Fupcoming", StringComparison.Ordinal) || path.StartsWith("/Persons/", StringComparison.Ordinal)))
+                    throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 12 seconds elapsing.", new TimeoutException());
                 if (path == "/Mira/discover") return old ? new HttpResponseMessage(HttpStatusCode.NotFound) : JsonResponse(new { version = 1 });
                 if (path.StartsWith("/Items?", StringComparison.Ordinal))
                     return JsonText("""{"Items":[{"Id":"totoro","Name":"Totoro","Type":"Movie","Genres":["Animation"],"ProviderIds":{"Tmdb":"8392"},"People":[{"Name":"Hayao Miyazaki","Id":"hm","Type":"Director"}],"UserData":{"Played":true,"LastPlayedDate":"2026-12-01T20:00:00Z"}},{"Id":"mononoke","Name":"Mononoke","Type":"Movie","Genres":["Animation"],"ProviderIds":{"Tmdb":"128"},"People":[{"Name":"Hayao Miyazaki","Id":"hm","Type":"Director"}]},{"Id":"into","Name":"Into","Type":"Movie","Genres":["Animation"],"ProviderIds":{"Tmdb":"324857","TmdbCollection":"86311"},"People":[]},{"Id":"frieren","Name":"Frieren","Type":"Series","Genres":["Animation"],"ProviderIds":{"Tmdb":"209867"},"UserData":{"PlayedPercentage":40}}]}""");
@@ -326,10 +329,26 @@ internal static class DiscoverTests
                 var reel = Surprise.Reel(shortPool, page, SurpriseLength.Short);
                 var shortMood = page.Moods.First(x => x.Key == "short").Titles.Select(x => x.Key).ToHashSet();
                 Assert(reel.Count > 0 && reel.All(x => shortMood.Contains(x.Title.Key)) && Surprise.Reel(surprise, page, SurpriseLength.Any) == surprise, "Le défilé de « Moins de 2 h » : des films courts connus");
+                // « Shows » with « Under 2 hr »: always empty, and said so (never « come back next week », GPT-C07).
+                Assert(Surprise.Pool(page, DiscoverKind.Shows, new HashSet<int>(), today, SurpriseLength.Short).Count == 0
+                    && Surprise.Nothing(DiscoverKind.Shows, SurpriseLength.Short).Title == "No series under 2 hr" && !Surprise.Nothing(DiscoverKind.Shows, SurpriseLength.Short).Text.Contains("next week", StringComparison.Ordinal)
+                    && Surprise.Nothing(DiscoverKind.Movies, SurpriseLength.Short).Title == "Nothing left to draw", "Shows under 2 hr: " + Surprise.Nothing(DiscoverKind.Shows, SurpriseLength.Short));
                 Assert(all.Moods.All(m => m.Cover is { } cover && m.Titles.Contains(cover)) && all.Moods.All(m => m.Cover!.Backdrop != all.Pick!.Title.Backdrop && m.Cover.Backdrop != all.Trending?.Title.Backdrop),
                     "Ambiances : jamais l’image du choix de la semaine ni du n° 1 : " + string.Join(",", all.Moods.Select(m => m.Cover?.Id)));
                 Assert(calls.All(x => !x.Contains("api_key", StringComparison.OrdinalIgnoreCase)) && calls.Where(x => x.Contains("discover/api", StringComparison.Ordinal)).All(x => x.Contains("language=en-US", StringComparison.Ordinal)),
                     string.Join("\n", calls));
+                Assert(calls.Count(x => x.StartsWith("/Items?", StringComparison.Ordinal)) == 1 && calls.First(x => x.StartsWith("/Items?", StringComparison.Ordinal)).Contains("startIndex=0&limit=500", StringComparison.Ordinal),
+                    "The library by pages of 500, one page here");
+                // One row too slow leaves only that row out (GPT-C03): the page stays.
+                slow = true;
+                var slowPage = await DiscoverLoader.LoadAsync(client, today, CancellationToken.None);
+                Assert(slowPage.Coming.Count == 0 && slowPage.Trending.Count == 6 && slowPage.Rows.All(x => x.Reason != DiscoverReason.Person), "A slow row is left out: " + string.Join(",", slowPage.Rows.Select(x => x.Key)));
+                using (var gone = new CancellationTokenSource())
+                {
+                    gone.Cancel();
+                    await Throws<OperationCanceledException>(() => DiscoverLoader.LoadAsync(client, today, gone.Token));
+                }
+                slow = false;
                 failTmdb = true;
                 var unreachable = await Throws<DiscoverException>(() => DiscoverLoader.LoadAsync(client, today, CancellationToken.None));
                 Assert(unreachable.Problem == DiscoverProblem.Unreachable, "Injoignable");
@@ -338,6 +357,34 @@ internal static class DiscoverTests
             }
             finally { Lang.Use(was); }
         });
+        await Test("Choix gardés sur Jellyfin : deux « Pas mon genre » et un regroupement croisés gardent tous les trois", CrossedChoicesAsync);
+    }
+
+    /// <summary>Two « Not my kind » at once, and a collection's choice: each keeps what the others wrote (C1-3).</summary>
+    public static async Task CrossedChoicesAsync()
+    {
+        var stored = """{"Id":"mira","CustomPrefs":{"mira.choices":"{}"}}""";
+        var reads = 0;
+        var handler = new AsyncHandler(async request =>
+        {
+            if (request.Method == HttpMethod.Post) { var sent = await request.Content!.ReadAsStringAsync(); lock (handlerGate) stored = sent; return new HttpResponseMessage(HttpStatusCode.NoContent); }
+            string answer; lock (handlerGate) answer = stored;
+            // The first read answers late, as far from home: the second change used to start meanwhile from the same document.
+            if (Interlocked.Increment(ref reads) == 1) await Task.Delay(300);
+            return JsonText(answer);
+        });
+        using var client = new JellyfinClient(new Connection("http://jellyfin.test/", "u", "Alex", "t", "device-1"), handler);
+        await Task.WhenAll(client.SetNotMyKindAsync(101, true), client.SetNotMyKindAsync(202, true), client.SetShelfChoiceAsync("box", x => x with { Grouped = false }));
+        var kept = await client.NotMyKindAsync();
+        var shelves = await client.ShelfChoicesAsync();
+        Assert(kept.Contains(101) && kept.Contains(202) && shelves.ContainsKey("box") && stored.Contains("mira.choices", StringComparison.Ordinal),
+            "Crossed changes: " + stored);
+    }
+    private static readonly object handlerGate = new();
+
+    private sealed class AsyncHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => answer(request);
     }
 
     private static HttpResponseMessage JsonText(string json) => new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
