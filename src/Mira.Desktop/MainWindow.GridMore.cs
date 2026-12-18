@@ -151,11 +151,17 @@ public partial class MainWindow
     /// <summary>
     /// The card that had the keyboard's focus, made anew because what it shows changed (« Mark as watched » from its menu,
     /// Shift+F10): its new card takes the focus, or Tab and the arrows started again from the top of the window (W1-4).
+    /// In « Continuer à regarder », an episode marked watched gives way to the next one, often at the row's end: the
+    /// focus follows its series there, else the card now in its place (<paramref name="at"/>; the Dell, 2026-12-18).
     /// </summary>
-    private static void FocusAgain(MediaCard? focused, IEnumerable<MediaCard> cards)
+    private static void FocusAgain(MediaCard? focused, IEnumerable<MediaCard> cards, int at = -1)
     {
         if (focused is null || VisualTreeHelper.GetParent(focused) is not null) return;
-        if (cards.FirstOrDefault(x => x.Item.Id == focused.Item.Id) is { } again) Keyboard.Focus(again);
+        var list = cards.ToList();
+        var again = list.FirstOrDefault(x => x.Item.Id == focused.Item.Id)
+            ?? (focused.Item.SeriesId is { Length: > 0 } series ? list.FirstOrDefault(x => x.Item.SeriesId == series || x.Item.Id == series) : null)
+            ?? (at >= 0 && list.Count > 0 ? list[Math.Min(at, list.Count - 1)] : null);
+        if (again is not null) Keyboard.Focus(again);
     }
     /// <summary>The cards the grid needs for <paramref name="count"/> titles, from where it lies in the list (<see cref="GridWindow.Range"/>).</summary>
     private (int First, int End) GridRange(int count, double? at)
