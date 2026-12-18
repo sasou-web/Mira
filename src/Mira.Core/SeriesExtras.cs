@@ -72,8 +72,16 @@ public static partial class SeriesExtras
         var text = Leading().Replace(name ?? "", "").Trim();
         text = Bracketed().Replace(text, " ").Trim();
         var m = Creditless().Match(text);
-        // A bare « OP » or « ED » with neither NC, a number nor « Creditless » is a word of a title (« Ed »), not a clip.
-        if (!m.Success || m.Groups["p"].Length == 0 && m.Groups["n"].Length == 0 && m.Groups["k"].Length <= 2) return new Reading(null, null, null, null);
+        // A bare « OP » or « ED » with neither NC, a number nor « Creditless » is a word of a title (« Ed »), not a clip;
+        // a bare « Opening » or « Ending » is one only alone or after « Show - », at the end of the name: « Alternate
+        // Ending », « Opening Night » or « Behind the Opening » keep their name (decision of 2026-11-18: NCOP, NCED, Creditless).
+        if (!m.Success) return new Reading(null, null, null, null);
+        if (m.Groups["p"].Length == 0 && m.Groups["n"].Length == 0)
+        {
+            var before = text[..m.Index].TrimEnd();
+            if (m.Groups["k"].Length <= 2 || m.Index + m.Length < text.Length || before.Length > 0 && !before.EndsWith('-') && !before.EndsWith('–') && !before.EndsWith('_'))
+                return new Reading(null, null, null, null);
+        }
         var kind = m.Groups["k"].Value.ToUpperInvariant() is "OP" or "OPENING" ? "opening" : "ending";
         int? number = m.Groups["n"].Length > 0 ? int.Parse(m.Groups["n"].Value, Culture) : null;
         int? copy = m.Groups["c"].Length > 0 ? int.Parse(m.Groups["c"].Value, Culture) : null;

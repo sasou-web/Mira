@@ -11,6 +11,11 @@
     ["Ed's Interview", "Unknown", "Show", null, null, null, null],
     ["Monogatari Series - 7.5", "Unknown", "Monogatari Series", null, null, null, null],
     ["Opening Night", "Featurette", "Show", null, null, null, null],
+    ["Opening Night", "Unknown", "Show", null, null, null, null],
+    ["Alternate Ending", "Unknown", "Show", null, null, null, null],
+    ["Behind the Opening", "Unknown", "Show", null, null, null, null],
+    ["Show - Opening", "Unknown", "Show", "opening", null, null, null],
+    ["Ending", "Unknown", "Show", "ending", null, null, null],
     ["Behind the scenes", "BehindTheScenes", "Show", null, null, null, null]
   ],
   "title": [

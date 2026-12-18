@@ -3,8 +3,8 @@
   "queries": [
     { "choices": {}, "parameters": {} },
     { "choices": { "quality": "4k" }, "parameters": { "is4K": "true" } },
-    { "choices": { "quality": "hd" }, "parameters": { "isHd": "true" } },
-    { "choices": { "quality": "sd" }, "parameters": { "isHd": "false", "is4K": "false" } },
+    { "choices": { "quality": "hd" }, "parameters": { "isHd": "true", "is4K": "false" } },
+    { "choices": { "quality": "sd" }, "parameters": { "isHd": "false" } },
     { "choices": { "audio": "fr" }, "parameters": { "audioLanguages": "fre,fra,fr-ca" } },
     { "choices": { "audio": "ja" }, "parameters": { "audioLanguages": "jpn" } },
     { "choices": { "audio": "de" }, "parameters": { "audioLanguages": "ger,deu" } },

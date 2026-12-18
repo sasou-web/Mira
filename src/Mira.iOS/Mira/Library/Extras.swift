@@ -88,9 +88,15 @@ enum SeriesExtras {
             return String(text[r])
         }
         let k = group("k") ?? ""
-        if group("p") == nil, group("n") == nil, k.count <= 2 { return Reading() }
-        let kind = ["OP", "OPENING"].contains(k.uppercased()) ? "opening" : "ending"
         let before = Range(NSRange(location: 0, length: m.range.location), in: text).map { String(text[$0]) } ?? ""
+        // A bare « Opening » or « Ending » is one only alone or after « Show - », at the end of the name (« Alternate
+        // Ending », « Opening Night » keep their name), as SeriesExtras.cs.
+        if group("p") == nil, group("n") == nil {
+            let lead = before.trimmingCharacters(in: .whitespaces)
+            let ends = m.range.location + m.range.length >= (text as NSString).length
+            if k.count <= 2 || !ends || !lead.isEmpty && !(lead.hasSuffix("-") || lead.hasSuffix("–") || lead.hasSuffix("_")) { return Reading() }
+        }
+        let kind = ["OP", "OPENING"].contains(k.uppercased()) ? "opening" : "ending"
         var from = before.trimmingCharacters(in: .whitespaces)
         while let last = from.last, "-_– ".contains(last) { from.removeLast() }
         from = from.trimmingCharacters(in: .whitespaces)

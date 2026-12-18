@@ -1151,7 +1151,7 @@ public sealed partial class DetailPage : Page
         if (_found is null && _next is { } next && EpisodePages.NextElsewhere(pages, _allEpisodes, page, next) is { } elsewhere) { var row = NextElsewhereRow(next, elsewhere); row.Margin = new Thickness(0, 0, 0, 16); _episodes.Children.Add(row); }
         // A grid of stills (EpisodeTiles); those the library lacks at their place (TheTVDB's, EpisodeShelf), hollow.
         var last = page!.Skip + page.Take >= _allEpisodes.Count(x => EpisodePages.Season(x) == page.Season);
-        foreach (var line in EpisodeShelf.Lines(episodes, ShelfVirtuals, page.Season, page.Skip == 0, last, today, showMissing))
+        foreach (var line in EpisodeShelf.Lines(episodes, ShelfVirtuals, page.Season, page.Skip == 0, last, today, showMissing, _allEpisodes))
             AddTiles(session, grid, line, today);
         _episodes.Children.Add(grid);
         LayoutTiles();

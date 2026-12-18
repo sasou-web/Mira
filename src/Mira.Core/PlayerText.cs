@@ -21,7 +21,27 @@ public static class PlayerText
         ["ukr"] = ("Ukrainien", "Ukrainian"), ["uk"] = ("Ukrainien", "Ukrainian"), ["ces"] = ("Tchèque", "Czech"), ["cze"] = ("Tchèque", "Czech"), ["cs"] = ("Tchèque", "Czech"),
         ["hun"] = ("Hongrois", "Hungarian"), ["hu"] = ("Hongrois", "Hungarian"), ["ell"] = ("Grec", "Greek"), ["gre"] = ("Grec", "Greek"), ["el"] = ("Grec", "Greek"),
         ["ron"] = ("Roumain", "Romanian"), ["rum"] = ("Roumain", "Romanian"), ["ro"] = ("Roumain", "Romanian"), ["cat"] = ("Catalan", "Catalan"), ["ca"] = ("Catalan", "Catalan"),
-        ["msa"] = ("Malais", "Malay"), ["may"] = ("Malais", "Malay"), ["ms"] = ("Malais", "Malay"), ["fil"] = ("Filipino", "Filipino"), ["tgl"] = ("Tagalog", "Tagalog")
+        ["msa"] = ("Malais", "Malay"), ["may"] = ("Malais", "Malay"), ["ms"] = ("Malais", "Malay"), ["fil"] = ("Filipino", "Filipino"), ["tgl"] = ("Tagalog", "Tagalog"),
+        // The rest of the languages a WEB-DL lists (20 or 30 subtitle tracks), so none falls back to « Track 14 ».
+        ["bul"] = ("Bulgare", "Bulgarian"), ["bg"] = ("Bulgare", "Bulgarian"), ["hrv"] = ("Croate", "Croatian"), ["hr"] = ("Croate", "Croatian"), ["srp"] = ("Serbe", "Serbian"), ["sr"] = ("Serbe", "Serbian"),
+        ["bos"] = ("Bosnien", "Bosnian"), ["bs"] = ("Bosnien", "Bosnian"), ["slk"] = ("Slovaque", "Slovak"), ["slo"] = ("Slovaque", "Slovak"), ["sk"] = ("Slovaque", "Slovak"), ["slv"] = ("Slovène", "Slovenian"),
+        ["sl"] = ("Slovène", "Slovenian"), ["est"] = ("Estonien", "Estonian"), ["et"] = ("Estonien", "Estonian"), ["lav"] = ("Letton", "Latvian"), ["lv"] = ("Letton", "Latvian"), ["lit"] = ("Lituanien", "Lithuanian"),
+        ["lt"] = ("Lituanien", "Lithuanian"), ["isl"] = ("Islandais", "Icelandic"), ["ice"] = ("Islandais", "Icelandic"), ["is"] = ("Islandais", "Icelandic"), ["fas"] = ("Persan", "Persian"), ["per"] = ("Persan", "Persian"),
+        ["fa"] = ("Persan", "Persian"), ["urd"] = ("Ourdou", "Urdu"), ["ur"] = ("Ourdou", "Urdu"), ["ben"] = ("Bengali", "Bengali"), ["bn"] = ("Bengali", "Bengali"), ["tam"] = ("Tamoul", "Tamil"),
+        ["ta"] = ("Tamoul", "Tamil"), ["tel"] = ("Télougou", "Telugu"), ["te"] = ("Télougou", "Telugu"), ["mal"] = ("Malayalam", "Malayalam"), ["ml"] = ("Malayalam", "Malayalam"), ["kan"] = ("Kannada", "Kannada"),
+        ["kn"] = ("Kannada", "Kannada"), ["mar"] = ("Marathi", "Marathi"), ["mr"] = ("Marathi", "Marathi"), ["pan"] = ("Pendjabi", "Punjabi"), ["pa"] = ("Pendjabi", "Punjabi"), ["guj"] = ("Gujarati", "Gujarati"),
+        ["gu"] = ("Gujarati", "Gujarati"), ["sqi"] = ("Albanais", "Albanian"), ["alb"] = ("Albanais", "Albanian"), ["sq"] = ("Albanais", "Albanian"), ["mkd"] = ("Macédonien", "Macedonian"), ["mac"] = ("Macédonien", "Macedonian"),
+        ["mk"] = ("Macédonien", "Macedonian"), ["bel"] = ("Biélorusse", "Belarusian"), ["be"] = ("Biélorusse", "Belarusian"), ["kat"] = ("Géorgien", "Georgian"), ["geo"] = ("Géorgien", "Georgian"), ["ka"] = ("Géorgien", "Georgian"),
+        ["hye"] = ("Arménien", "Armenian"), ["arm"] = ("Arménien", "Armenian"), ["hy"] = ("Arménien", "Armenian"), ["aze"] = ("Azéri", "Azerbaijani"), ["az"] = ("Azéri", "Azerbaijani"), ["kaz"] = ("Kazakh", "Kazakh"),
+        ["kk"] = ("Kazakh", "Kazakh"), ["mon"] = ("Mongol", "Mongolian"), ["mn"] = ("Mongol", "Mongolian"), ["khm"] = ("Khmer", "Khmer"), ["km"] = ("Khmer", "Khmer"), ["lao"] = ("Lao", "Lao"),
+        ["lo"] = ("Lao", "Lao"), ["mya"] = ("Birman", "Burmese"), ["bur"] = ("Birman", "Burmese"), ["my"] = ("Birman", "Burmese"), ["eus"] = ("Basque", "Basque"), ["baq"] = ("Basque", "Basque"),
+        ["eu"] = ("Basque", "Basque"), ["glg"] = ("Galicien", "Galician"), ["gl"] = ("Galicien", "Galician"), ["cym"] = ("Gallois", "Welsh"), ["wel"] = ("Gallois", "Welsh"), ["cy"] = ("Gallois", "Welsh"),
+        ["gle"] = ("Irlandais", "Irish"), ["ga"] = ("Irlandais", "Irish"), ["afr"] = ("Afrikaans", "Afrikaans"), ["af"] = ("Afrikaans", "Afrikaans"), ["swa"] = ("Swahili", "Swahili"), ["sw"] = ("Swahili", "Swahili"),
+        ["nno"] = ("Norvégien", "Norwegian"), ["nn"] = ("Norvégien", "Norwegian"), ["tl"] = ("Tagalog", "Tagalog"), ["yue"] = ("Cantonais", "Cantonese"), ["lat"] = ("Latin", "Latin"), ["la"] = ("Latin", "Latin"),
+        ["ltz"] = ("Luxembourgeois", "Luxembourgish"), ["lb"] = ("Luxembourgeois", "Luxembourgish"), ["mlt"] = ("Maltais", "Maltese"), ["mt"] = ("Maltais", "Maltese"), ["sin"] = ("Cingalais", "Sinhala"), ["si"] = ("Cingalais", "Sinhala"),
+        ["nep"] = ("Népalais", "Nepali"), ["ne"] = ("Népalais", "Nepali"), ["mri"] = ("Maori", "Maori"), ["mao"] = ("Maori", "Maori"), ["mi"] = ("Maori", "Maori"), ["bre"] = ("Breton", "Breton"),
+        ["br"] = ("Breton", "Breton"), ["cos"] = ("Corse", "Corsican"), ["co"] = ("Corse", "Corsican"), ["oci"] = ("Occitan", "Occitan"), ["oc"] = ("Occitan", "Occitan"), ["epo"] = ("Espéranto", "Esperanto"),
+        ["eo"] = ("Espéranto", "Esperanto")
     };
 
     /// <summary>Menu text of a track, its language first (panel « A · Deux étages », ogsas 2026-12-10): the language
@@ -33,7 +53,10 @@ public static class PlayerText
         var name = Language(language);
         var shownTitle = string.IsNullOrWhiteSpace(title) ? null : title!.Trim();
         var format = Codec(codec);
-        var label = name ?? shownTitle ?? L($"Piste {id}", $"Track {id}");
+        // An unnamed code is still shown (« KAL »), rather than « Track 14 » which says nothing.
+        var code = language?.Trim().Split('-', '_')[0];
+        var shownCode = code is { Length: 2 or 3 } && code.All(char.IsAsciiLetter) && code.ToLowerInvariant() is not ("und" or "zxx" or "mis" or "mul") ? code.ToUpperInvariant() : null;
+        var label = name ?? shownTitle ?? shownCode ?? L($"Piste {id}", $"Track {id}");
         var details = new List<string>();
         if (name is not null && shownTitle is not null && !Repeats(shownTitle, language, name, format)) details.Add(Capitalize(shownTitle));
         if (format is not null) details.Add(format);
@@ -122,9 +145,10 @@ public static class PlayerText
         else if (season is > 0 && (seasons > 1 || season > 1)) parts.Add(L($"Saison {season}", $"Season {season}"));
         var episode = number is null ? L("Épisode", "Episode") : L($"Épisode {number}", $"Episode {number}");
         // A partial list must not claim "Episode 30 / 12"; a season numbered from 1 with a gap counts to its last number
-        // (E01, E02, E04: "Episode 2 / 4", not "/ 3").
+        // (E01, E02, E04: "Episode 2 / 4", not "/ 3"), and so does one that lacks its first episodes (E02 to E06:
+        // "Episode 5 / 6", not "5 / 5" then "Episode 6"). Absolute numbering (E26 to E37 for a season of 12) has no total.
         var total = sameSeason.Count;
-        if (sameSeason.Count > 0 && sameSeason.Min(x => x.IndexNumber ?? int.MaxValue) == 1) total = Math.Max(total, sameSeason.Max(x => x.IndexNumber ?? 0));
+        if (sameSeason.Count > 0 && sameSeason.Min(x => x.IndexNumber ?? int.MaxValue) <= sameSeason.Count) total = Math.Max(total, sameSeason.Max(x => x.IndexNumber ?? 0));
         if (number is not null && total >= number) episode += $" / {total}";
         parts.Add(episode);
         var name = item.Name.Trim();

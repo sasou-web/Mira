@@ -89,8 +89,9 @@ enum LibraryFilters {
         var asked: [String: String] = [:]
         switch quality {
         case "4k": asked["is4K"] = "true"
-        case "hd": asked["isHd"] = "true"
-        case "sd": asked["isHd"] = "false"; asked["is4K"] = "false"
+        // Right on every Jellyfin: before 10.11 isHd and is4K only set a width bound, the later overriding the earlier.
+        case "hd": asked["isHd"] = "true"; asked["is4K"] = "false"
+        case "sd": asked["isHd"] = "false"
         default: break
         }
         if let spoken = codes(audio) { asked["audioLanguages"] = spoken }

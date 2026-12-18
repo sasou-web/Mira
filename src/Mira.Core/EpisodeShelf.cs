@@ -33,13 +33,22 @@ public static class EpisodeShelf
     /// <summary>
     /// The lines of a season's page: <paramref name="shown"/> (its episodes of the library, in Jellyfin's order), with the
     /// series' virtual episodes of this season at their place by number. A slice of a long season (<see cref="EpisodePages"/>)
-    /// takes those between its first and last episode, the first slice those before, the last those after.
+    /// takes those between its first and last episode, the first slice those before, the last those after; given the
+    /// library's episodes of the whole season (<paramref name="seasonEpisodes"/>), a slice also takes those between its last
+    /// episode and the next slice's first, which no slice showed (E101 missing between « 1–100 » and « 102–201 »).
     /// </summary>
-    public static List<ShelfLine> Lines(IReadOnlyList<MediaItem> shown, IEnumerable<MediaItem> virtuals, int season, bool firstPage, bool lastPage, DateOnly today, bool showMissing)
+    public static List<ShelfLine> Lines(IReadOnlyList<MediaItem> shown, IEnumerable<MediaItem> virtuals, int season, bool firstPage, bool lastPage, DateOnly today, bool showMissing,
+        IEnumerable<MediaItem>? seasonEpisodes = null)
     {
         var numbers = shown.Select(x => x.IndexNumber).OfType<int>().ToList();
         var low = firstPage || numbers.Count == 0 ? int.MinValue : numbers.Min();
         var high = lastPage || numbers.Count == 0 ? int.MaxValue : numbers.Max();
+        if (high != int.MaxValue && seasonEpisodes is not null)
+        {
+            var top = high;
+            var nextFirst = seasonEpisodes.Where(x => EpisodePages.Season(x) == season).Select(x => x.IndexNumber).OfType<int>().Where(x => x > top).DefaultIfEmpty(int.MaxValue).Min();
+            high = nextFirst == int.MaxValue ? int.MaxValue : nextFirst - 1;
+        }
         var held = numbers.ToHashSet();
         var absent = Dated(virtuals).Where(x => x.ParentIndexNumber == season && x.IndexNumber is { } n && n >= low && n <= high && !held.Contains(n))
             .GroupBy(x => x.IndexNumber).Select(x => x.First()).OrderBy(x => x.IndexNumber).ToList();
