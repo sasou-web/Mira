@@ -129,9 +129,13 @@ public static class Surprise
     public static string Another => L("Un autre", "Another one");
     public static string NotMyKind => L("Pas mon genre", "Not my kind");
     public static string EarlierDraws => L("Tirés avant", "Earlier draws");
-    /// <summary>Nothing left to draw with these filters.</summary>
-    public static (string Title, string Text) Nothing => (L("Plus rien à tirer", "Nothing left to draw"),
-        L("Essaie un autre filtre, ou reviens la semaine prochaine : Découvrir aura changé.", "Try another filter, or come back next week: Discover will have changed."));
+    /// <summary>
+    /// Nothing left to draw with these filters. « Shows » with « Under 2 hr » is always empty (never a series under two
+    /// hours, decision of 2026-12-11): said as such, not « come back next week », which would change nothing.
+    /// </summary>
+    public static (string Title, string Text) Nothing(DiscoverKind kind, SurpriseLength length) => kind == DiscoverKind.Shows && length == SurpriseLength.Short
+        ? (L("Aucune série en moins de 2 h", "No series under 2 hr"), L("« Moins de 2 h » ne tire que des films : enlève-le pour tirer une série.", "“Under 2 hr” only draws films: take it off to draw a series."))
+        : (L("Plus rien à tirer", "Nothing left to draw"), L("Essaie un autre filtre, ou reviens la semaine prochaine : Découvrir aura changé.", "Try another filter, or come back next week: Discover will have changed."));
     /// <summary>The notice after « Not my kind » (the title goes from the screen; where the refusal is kept is not visible).</summary>
     public static string Refused(string name) => L($"{name} ne sera plus proposé sur ce compte", $"{name} won’t be offered to this account again");
     public static string Undo => L("Annuler", "Undo");

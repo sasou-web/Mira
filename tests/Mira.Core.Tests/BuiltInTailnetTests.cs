@@ -37,6 +37,14 @@ internal static class BuiltInTailnetTests
             });
             return (tailnet, network, opened, () => Volatile.Read(ref located));
         }
+        await run.Test("Tailscale intégré : sans nœud, chaque chemin est direct sans relire les cartes réseau (C1-1)", () =>
+        {
+            var reads = 0;
+            var bare = new TailnetNetwork(() => { Interlocked.Increment(ref reads); return [IPAddress.Parse("192.168.1.20")]; }, "mira-pc");
+            var hosts = new[] { "192.168.1.42", "100.88.12.34", "maison-pc.tail1234.ts.net", "localhost", "192.168.1.20" };
+            Assert(hosts.All(x => bare.Choose(x).Path == TailnetPath.Direct) && Volatile.Read(ref reads) == 0, $"Without the node: {reads} reads of the adapters");
+            return Task.CompletedTask;
+        });
         var now = DateTimeOffset.UtcNow;
 
         await run.Test("Tailscale intégré : rien ne part avant « Se connecter », la page s’ouvre, puis connecté, utilisé, gardé", async () =>

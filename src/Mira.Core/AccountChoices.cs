@@ -262,9 +262,14 @@ public static class AccountChoices
         if (Differs(merged, remote))
         {
             var shared = (JsonObject)merged.DeepClone(); shared.Remove("seen");
-            if (preferences["CustomPrefs"] is not JsonObject custom) preferences["CustomPrefs"] = custom = [];
-            custom[Preference] = shared.ToJsonString();
-            await client.SaveChoicesAsync(preferences, ct);
+            // Read again just before sending: what another change wrote meanwhile (a collection's choice, « Not my
+            // kind ») stays (C1-3).
+            await client.ChangeChoicesAsync(fresh =>
+            {
+                if (fresh["CustomPrefs"] is not JsonObject custom) fresh["CustomPrefs"] = custom = [];
+                custom[Preference] = shared.ToJsonString();
+                return true;
+            }, ct);
         }
         return new(Text("audioLanguages", current.Audio), Text("subtitleLanguages", current.Subtitles), Flag("autoSkip", current.AutoSkip), hiddenChanged ? usedHidden : null);
     }

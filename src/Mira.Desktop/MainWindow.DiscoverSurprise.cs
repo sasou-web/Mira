@@ -268,7 +268,7 @@ public partial class MainWindow
     {
         ++_surpriseVersion;
         _surpriseReel!.Visibility = Visibility.Collapsed;
-        var (title, text) = Surprise.Nothing;
+        var (title, text) = Surprise.Nothing(_surpriseKind, _surpriseLength);
         _surpriseAmong!.Text = title + "  ·  " + text;
     }
 

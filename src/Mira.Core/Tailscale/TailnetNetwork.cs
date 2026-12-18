@@ -153,9 +153,12 @@ public sealed class TailnetNetwork
                 : (TailnetChoice.Fail(TailnetRoute.Failure(state, home.Unavailable)), null);
         }
         var node = Volatile.Read(ref _node);
-        var status = node?.Status;
+        // Without the node every way is straight (TailnetRoute.Choose): this computer's adapters are not read for nothing.
+        // They were, every 5 seconds, on the thread of the request: the window's, for a picture or a page (C1-1).
+        if (node is null) return (TailnetChoice.Direct, null);
+        var status = node.Status;
         if (status?.Peers.Count > 0) Volatile.Write(ref _known, status);
-        var choice = TailnetRoute.Choose(host, node is not null, status, node?.Proxy is not null, Local(), node?.Unavailable, Volatile.Read(ref _known), _computer);
+        var choice = TailnetRoute.Choose(host, true, status, node.Proxy is not null, Local(), node.Unavailable, Volatile.Read(ref _known), _computer);
         return (choice, choice.Path == TailnetPath.Node ? node : null);
     }
 

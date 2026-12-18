@@ -638,12 +638,25 @@ extension JellyfinClient {
     }
 
     /// Every film and series this account sees, with what Discover reads (what was watched or liked lately included), without pictures.
+    /// By pages of 500, as Windows and Mac: with « People », Jellyfin builds each title's whole cast, and thousands of
+    /// titles in one answer could pass the request's limit; in a fixed order, so no title falls between two pages.
     func discoverFilms() async throws -> [Item] {
-        let list: ItemList = try await get("Items", [
-            "userId": userId, "recursive": "true", "includeItemTypes": "Movie,Series", "fields": Discovery.fields, "enableImages": "false",
-            "enableUserData": "true", "enableTotalRecordCount": "false", "collapseBoxSetItems": "false",
-        ])
-        return list.items ?? []
+        let size = 500
+        var all: [Item] = []
+        var start = 0
+        while true {
+            let list: ItemList = try await get("Items", [
+                "userId": userId, "recursive": "true", "includeItemTypes": "Movie,Series", "fields": Discovery.fields, "enableImages": "false",
+                "enableUserData": "true", "enableTotalRecordCount": "false", "collapseBoxSetItems": "false",
+                "sortBy": "SortName,ProductionYear,DateCreated", "sortOrder": "Ascending", "startIndex": String(start), "limit": String(size),
+            ])
+            let page = list.items ?? []
+            all += page
+            if page.count < size { break }
+            start += size
+        }
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.id).inserted }
     }
 
     /// A person as Jellyfin keeps them (their TMDB id among their ids); nil when Jellyfin does not know them.

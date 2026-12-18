@@ -48,9 +48,24 @@ public sealed partial class JellyfinClient
     /// Every film and series this account sees, with what Discover reads (<see cref="Discovery.Fields"/>) and what it watched
     /// (« Because you watched »: never sent anywhere but as a title's TMDB id), without pictures.
     /// </summary>
-    public async Task<List<MediaItem>> DiscoverFilmsAsync(CancellationToken ct = default) =>
-        (await GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&recursive=true&includeItemTypes=Movie,Series&fields={Discovery.Fields}" +
-            "&enableImages=false&enableUserData=true&enableTotalRecordCount=false&collapseBoxSetItems=false", ct)).Items;
+    /// <remarks>
+    /// By pages of <see cref="DiscoverPageSize"/>: with « People », Jellyfin builds each title's whole cast, and a library of
+    /// thousands of titles in one answer could pass this client's 12 s, the page in error at each try. In a fixed order
+    /// (name, year, date added) so that no title falls between two pages.
+    /// </remarks>
+    public async Task<List<MediaItem>> DiscoverFilmsAsync(CancellationToken ct = default)
+    {
+        var all = new List<MediaItem>();
+        for (var start = 0; ; start += DiscoverPageSize)
+        {
+            var page = (await GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&recursive=true&includeItemTypes=Movie,Series&fields={Discovery.Fields}" +
+                $"&enableImages=false&enableUserData=true&enableTotalRecordCount=false&collapseBoxSetItems=false&sortBy=SortName,ProductionYear,DateCreated&sortOrder=Ascending&startIndex={start}&limit={DiscoverPageSize}", ct)).Items;
+            all.AddRange(page);
+            if (page.Count < DiscoverPageSize) return all.DistinctBy(x => x.Id).ToList();
+        }
+    }
+    /// <summary>Titles per request of <see cref="DiscoverFilmsAsync"/>.</summary>
+    public const int DiscoverPageSize = 500;
 
     /// <summary>A person as Jellyfin keeps them (their TMDB id among their ids); null when Jellyfin does not know them.</summary>
     public async Task<MediaItem?> PersonAsync(string name, CancellationToken ct = default)

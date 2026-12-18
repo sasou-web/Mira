@@ -106,11 +106,11 @@ struct SurpriseView: View {
                     .foregroundStyle(Palette.ink)
                     .padding(.top, 24)
             } else {
-                Text(verbatim: Surprise.nothing.title)
+                Text(verbatim: Surprise.nothing(kind, length).title)
                     .font(MiraFont.title)
                     .foregroundStyle(Palette.ink)
             }
-            Text(verbatim: nothing ? Surprise.nothing.text : among)
+            Text(verbatim: nothing ? Surprise.nothing(kind, length).text : among)
                 .font(MiraFont.callout)
                 .foregroundStyle(Palette.muted)
                 .multilineTextAlignment(.center)
