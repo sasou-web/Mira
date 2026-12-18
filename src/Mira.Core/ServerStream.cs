@@ -358,8 +358,12 @@ public sealed class StreamRecovery
     /// end of the title. mpv calls a cut file's last byte the end of the file (a Matroska file cut at 30 %: « eof », its
     /// full length still read from its header, libmpv 0.37, 2026-12-18): it was marked watched and the next episode
     /// started (analysis of 2026-12-17, W2-3). A file whose length is said a little longer than it plays still ends.
+    /// Only a position to trust says so (<paramref name="steady"/>: playing, nothing sought for <see cref="SeekSettled"/>):
+    /// right after a seek or a drag to the end, the time last read is still the one before it, and the end is real.
     /// </summary>
-    public static bool FileCut(bool eof, bool stream, bool live, double position, double duration) => eof && !stream && !live && CutShort(position, duration);
+    public static bool FileCut(bool eof, bool stream, bool live, bool steady, double position, double duration) => eof && !stream && !live && steady && CutShort(position, duration);
+    /// <summary>How long after a seek the time read from mpv is trusted again by <see cref="FileCut"/>.</summary>
+    public static readonly TimeSpan SeekSettled = TimeSpan.FromSeconds(3);
     /// <summary>« Lecture impossible » for <see cref="FileCut"/>; « Réessayer » picks it up where it was.</summary>
     public static string FileCutText => L("La vidéo s’est arrêtée avant sa fin : le fichier est peut-être incomplet, ou son disque n’est plus branché.",
         "The video stopped before its end: the file may be incomplete, or its drive is no longer connected.");

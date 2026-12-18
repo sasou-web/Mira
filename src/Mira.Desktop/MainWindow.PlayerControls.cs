@@ -520,8 +520,8 @@ public partial class MainWindow
     }
     private bool TryCommand(params string[] arguments)
     {
-        // Any seek replaces the exact one a held key left to come (SettleSeek).
-        if (arguments is ["seek", ..]) _seekSettle?.Stop();
+        // Any seek replaces the exact one a held key left to come (SettleSeek); the time mpv reports is the old one for a moment.
+        if (arguments is ["seek", ..]) { _seekSettle?.Stop(); _lastSeek = DateTimeOffset.UtcNow; }
         try { _mpv?.Command(ClampLiveSeek(arguments)); return _mpv is not null; }
         catch (IOException) { return false; }
     }
