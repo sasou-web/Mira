@@ -1,5 +1,25 @@
 [
   {
+    "version": "0.9.30", "date": "2026-12-19",
+    "summary": "Cale les sous-titres de toute une saison d’un clic, et profite d’un Mira plus solide partout.",
+    "en": { "summary": "Sync a whole season’s subtitles in one click, and enjoy a steadier Mira everywhere." },
+    "changes": [
+      { "category": "Sous-titres", "text": "Sur la fiche d’une série, un bouton cale d’un coup les sous-titres de toute une saison (Windows, Mac).", "en": { "category": "Subtitles", "text": "A button on a show’s page syncs the subtitles of a whole season at once (Windows, Mac)." } },
+      { "category": "Lecteur", "text": "Avancer pendant « Épisode suivant dans 10 s » ne saute plus à l’épisode suivant (Windows, Mac).", "en": { "category": "Player", "text": "Skipping ahead during “Next episode in 10 s” no longer jumps to the next episode (Windows, Mac)." } },
+      { "category": "Regarder maintenant", "text": "Si le lecteur se rouvrait tout seul après l’avoir fermé, c’est réglé (Windows, Mac).", "en": { "category": "Watch now", "text": "If the player opened again by itself after you closed it, that’s fixed (Windows, Mac)." } },
+      { "category": "Hors ligne", "text": "Un film gardé sur ton ordi reprend là où tu t’étais arrêté, même sans connexion (Windows, Mac).", "en": { "category": "Offline", "text": "A film kept on your computer resumes where you stopped, even with no connection (Windows, Mac)." } },
+      { "category": "Bibliothèque", "text": "Même avec des milliers de films, la liste défile sans à-coups jusqu’au bout (Windows, Mac).", "en": { "category": "Library", "text": "Even with thousands of films, the list scrolls smoothly to the very end (Windows, Mac)." } },
+      { "category": "Profils", "text": "Changer de profil dans un foyer montre toujours le bon Accueil et les bons réglages (iPhone).", "en": { "category": "Profiles", "text": "Switching profiles in a home always shows the right Home and settings (iPhone)." } },
+      { "category": "Correctifs", "text": "Chaque langue a son nom dans les menus audio et sous-titres, plus de « Piste 14 ».", "en": { "category": "Fixes", "text": "Every language has its name in the audio and subtitle menus, no more “Track 14”." } }
+    ],
+    "items": [
+      { "icon": "subtitles", "title": "Toute une saison calée d’un clic", "text": "Sur la fiche d’une série (Windows, Mac), un bouton cale les sous-titres de chaque épisode sur ses dialogues. Ensuite, ils passent à l’heure sur tous tes appareils, iPhone compris.", "en": { "title": "A whole season’s subtitles, synced", "text": "On a show’s page (Windows, Mac), one button lines up every episode’s subtitles with its dialogue. After that, they play on time on all your devices, iPhone included." } },
+      { "icon": "play", "title": "Un lecteur plus sûr", "text": "Avancer pendant « Épisode suivant » relance le compte à rebours, la fermeture refond au noir, et un fichier qui s’arrête trop tôt n’est plus marqué vu (Windows, Mac).", "en": { "title": "A steadier player", "text": "Skipping during “Next episode” starts the countdown over, closing fades to black again, and a file that stops early is no longer marked watched (Windows, Mac)." } },
+      { "icon": "download", "title": "Regarder maintenant et copies hors ligne", "text": "Le lecteur ne se rouvre plus tout seul, les épisodes arrivent dans la bonne série, et un film gardé reprend où tu l’as laissé (Windows, Mac).", "en": { "title": "Watch now and offline copies", "text": "The player no longer opens again by itself, episodes land in the right show, and a kept film resumes where you left it (Windows, Mac)." } },
+      { "icon": "phone", "title": "Une app iPhone plus solide", "text": "Chaque profil garde son Accueil et ses réglages, +10 s touché vite s’additionne, et tu retrouves la grille comme tu l’as laissée en revenant d’une fiche.", "en": { "title": "A sturdier iPhone app", "text": "Each profile keeps its own Home and settings, quick taps on +10 s add up, and coming back from a title shows the grid as you left it." } }
+    ]
+  },
+  {
     "version": "0.9.29", "date": "2026-12-11",
     "summary": "Trouve vite quoi regarder avec le nouveau Découvrir, et Mira s’ouvre direct sur ton profil.",
     "en": { "summary": "Find what to watch next in the new Discover, and Mira now opens straight on your profile." },
