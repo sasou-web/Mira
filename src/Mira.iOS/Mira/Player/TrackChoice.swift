@@ -47,13 +47,35 @@ enum TrackChoice {
             }?.0
     }
 
+    /// The same name, whatever its case and spaces (SameTitle of Core).
+    static func sameTitle(_ a: String?, _ b: String?) -> Bool {
+        let a = a?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "", b = b?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return !a.isEmpty && !b.isEmpty && a.localizedCaseInsensitiveCompare(b) == .orderedSame
+    }
+
+    /// The track of a series' last choice in this file (Best of SeriesTracks in Core): the same language (or, without
+    /// one, the same name); among them the same name first (« Full » rather than « Signs & Songs », both English), then
+    /// forced or not alike, then the order given.
+    private static func remembered(_ streams: [MediaStream], language: String?, title: String?, forced: Bool?) -> MediaStream? {
+        let wanted = key(language)
+        let alike = streams.filter { wanted != nil ? key($0.language) == wanted : title != nil && key($0.language) == nil && sameTitle($0.title, title) }
+        return alike.enumerated().min { a, b in
+            let ta = sameTitle(a.element.title, title), tb = sameTitle(b.element.title, title)
+            if ta != tb { return ta }
+            let fa = forced.map { (a.element.isForced == true) == $0 } ?? true, fb = forced.map { (b.element.isForced == true) == $0 } ?? true
+            if fa != fb { return fa }
+            return a.offset < b.offset
+        }?.element
+    }
+
     /// Jellyfin's indexes of the audio and subtitles to start with (-1: no subtitles). `memory` is the series' last
-    /// choice (AccountChoices.track).
+    /// choice (AccountChoices.track): its tracks found again by language and name, as on Windows and the Mac (audit
+    /// I2-2: the first of two tracks of the same language came back, whatever had been chosen).
     static func choose(_ source: MediaSource?, memory: JSONValue?, audioOrder: String, subtitleOrder: String) -> (audio: Int?, subtitle: Int) {
         let audios = source?.audio ?? [], subtitles = source?.subtitles ?? []
         let fallback = audios.first { $0.index == source?.defaultAudioStreamIndex } ?? audios.first
         let remembered = memory?.object
-        let audio = remembered?["audio"]?.string.flatMap { language in audios.first { same($0.language, language) } }
+        let audio = remembered.flatMap { Self.remembered(audios, language: $0["audio"]?.string, title: $0["audioTitle"]?.string, forced: nil) }
             ?? best(audios, audioOrder) ?? fallback
         // Text before pictures: pictures need a conversion that draws them into the video.
         let readable = subtitles.enumerated().sorted { a, b in
@@ -67,14 +89,14 @@ enum TrackChoice {
             if remembered["subtitles"]?.bool != true {
                 subtitle = -1
             } else {
-                let language = remembered["subtitle"]?.string
+                let title = remembered["subtitleTitle"]?.string
                 let wantForced = remembered["forced"]?.bool == true
-                let alike = readable.first { same($0.language, language) && ($0.isForced == true) == wantForced }
+                let found = Self.remembered(readable, language: remembered["subtitle"]?.string, title: title, forced: wantForced)
                 // Signs only (forced) chosen: an episode without them shows none, never its full subtitles in their place.
-                if wantForced, alike == nil, readable.contains(where: { same($0.language, language) }) {
+                if wantForced, let found, found.isForced != true, !sameTitle(found.title, title) {
                     subtitle = -1
                 } else {
-                    subtitle = (alike ?? readable.first { same($0.language, language) })?.index
+                    subtitle = found?.index
                 }
             }
         }

@@ -83,6 +83,8 @@ final class AppModel {
     private(set) var cost = NetworkWatch.Cost()
     @ObservationIgnored private var costSettling: Task<Void, Never>?
     @ObservationIgnored private var inBackground = false
+    /// Players closed whose stop Jellyfin has not heard yet (Built-in Tailscale stays on for it).
+    @ObservationIgnored private var closing = 0
     /// Mira froze for long last time (FreezeWatch): said once the opening has gone.
     @ObservationIgnored var frozeLastTime = false
 
@@ -187,14 +189,16 @@ final class AppModel {
         inBackground = true
         FreezeWatch.shared.stop()
         keeper.background()
-        tailnet.background(playing: player != nil || keeper.busy)
-        family.background(playing: player != nil || keeper.busy)
-        friend.background(playing: player != nil || keeper.busy)
+        // A player closing still tells Jellyfin where it stopped, on the way it has.
+        let busy = player != nil || closing > 0 || keeper.busy
+        tailnet.background(playing: busy)
+        family.background(playing: busy)
+        friend.background(playing: busy)
     }
 
     /// The copies all fetched (or stopped) while Mira is off screen: Built-in Tailscale stops now.
     func keepingEnded() {
-        if inBackground, player == nil { tailnet.background(playing: false) }
+        if inBackground, player == nil, closing == 0 { tailnet.background(playing: false) }
     }
 
     /// What is new in the series followed: at the start, and back after 15 minutes away.
@@ -382,8 +386,14 @@ final class AppModel {
     func playForGroup(_ itemId: String, startTicks: Int64) {
         guard let client else { return }
         Task {
-            guard let item = try? await client.item(itemId), together.queue?.itemId == itemId else { return }
-            play(item, groupStart: startTicks)
+            do {
+                let item = try await PlayerSession.groupTitle(itemId, client)
+                guard together.queue?.itemId == itemId else { return }
+                play(item, groupStart: startTicks)
+            } catch {
+                guard !(error is CancellationError), together.queue?.itemId == itemId else { return }
+                together.titleMissed(error)
+            }
         }
     }
 
@@ -414,14 +424,22 @@ final class AppModel {
         playback += 1
     }
 
-    func playerClosed(_ session: PlayerSession) {
+    /// A player closing: gone at once from the screen and the bar over the tabs, before Jellyfin hears where it stopped
+    /// (audit I2-7: with Jellyfin not answering, the reduced bar stayed 10 to 15 s, its buttons dead).
+    func playerLeft(_ session: PlayerSession) {
         if player === session {
             player = nil
             sleep.clear()
-            // Closed from Picture in Picture with Mira off screen: Built-in Tailscale stops now.
-            if inBackground { tailnet.background(playing: false) }
+            closing += 1
         }
         if minimizedPlayer === session { minimizedPlayer = nil }
+    }
+
+    /// Jellyfin told where the player stopped (or given up on): the pages read it again.
+    func playerClosed(_ session: PlayerSession, left: Bool) {
+        if left { closing -= 1 }
+        // Closed from Picture in Picture with Mira off screen: Built-in Tailscale stops now that Jellyfin heard it.
+        if left, inBackground, player == nil, closing == 0, !keeper.busy { tailnet.background(playing: false) }
         playback += 1
     }
 

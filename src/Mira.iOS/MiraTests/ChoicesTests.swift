@@ -120,6 +120,28 @@ struct TrackChoiceTests {
         ])
         #expect(TrackChoice.choose(noSigns, memory: memory, audioOrder: "", subtitleOrder: "").subtitle == -1)
     }
+
+    @Test("Deux pistes de la même langue : celle du même nom revient (SeriesTracks de Core)")
+    func sameLanguage() {
+        let episode = MediaSource(defaultAudioStreamIndex: 1, mediaStreams: [
+            MediaStream(index: 0, type: "Video"),
+            MediaStream(index: 1, type: "Audio", codec: "aac", language: "jpn", title: "Japanese", channels: 2),
+            MediaStream(index: 2, type: "Audio", codec: "aac", language: "jpn", title: "Commentary", channels: 2),
+            MediaStream(index: 3, type: "Subtitle", codec: "ass", language: "eng", title: "Signs & Songs", isTextSubtitleStream: true),
+            MediaStream(index: 4, type: "Subtitle", codec: "ass", language: "eng", title: " full ", isTextSubtitleStream: true),
+            MediaStream(index: 5, type: "Subtitle", codec: "ass", title: "Karaoke", isTextSubtitleStream: true),
+        ])
+        let full = AccountChoices.track(.object(["audio": .string("jpn"), "audioTitle": .string("Commentary"), "subtitles": .bool(true),
+                                                 "subtitle": .string("eng"), "subtitleTitle": .string("Full")]))
+        let chosen = TrackChoice.choose(episode, memory: full, audioOrder: "jpn,ja", subtitleOrder: "eng,en")
+        #expect(chosen.audio == 2 && chosen.subtitle == 4)
+        // A track whose language the file does not say: found again by its name.
+        let karaoke = AccountChoices.track(.object(["audio": .string("jpn"), "subtitles": .bool(true), "subtitleTitle": .string("karaoke")]))
+        #expect(TrackChoice.choose(episode, memory: karaoke, audioOrder: "", subtitleOrder: "").subtitle == 5)
+        // No name kept: the file's order, as before.
+        let english = AccountChoices.track(.object(["audio": .string("jpn"), "subtitles": .bool(true), "subtitle": .string("eng")]))
+        #expect(TrackChoice.choose(episode, memory: english, audioOrder: "", subtitleOrder: "").subtitle == 3)
+    }
 }
 
 /// The subtitles a title starts with by the settings' order: tests/fixtures/subtitle-start.json, shared with Mira for
