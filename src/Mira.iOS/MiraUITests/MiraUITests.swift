@@ -197,8 +197,15 @@ final class MiraUITests: XCTestCase {
         capture("07c-movies-random")
         random.tap()
         XCTAssertTrue(app.buttons["title.play"].waitForExistence(timeout: 10), "Random did not open a title page")
+        // Back from a title page, the grid stays as it was: no page asked again from the first title (audit I1-1,
+        // SwiftUI runs `.task` again at each appearance).
+        settle()
+        mock("/Mock/Grid")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["3 movies"].waitForExistence(timeout: 10), "Back from Random did not lead to the favorite films")
+        settle()
+        let asked = (try? String(contentsOf: URL(string: "http://\(Self.server)/Mock/Grid")!, encoding: .utf8)) ?? "nothing"
+        XCTAssertEqual(asked, "[]", "Back from a title page, Movies asked its grid again")
         // The next page that fails is said under the grid, and Try again asks it again (Windows' _moreFailed): the
         // stand-in gives pages of 2, the second answering 503 once.
         mock("/Mock/Pages?size=2")

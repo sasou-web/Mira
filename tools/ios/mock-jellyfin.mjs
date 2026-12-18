@@ -47,6 +47,9 @@ function mp4Seconds(data) {
 const reports = [];
 /** PlaybackInfo's asks: the title, the file named, the tracks asked. */
 const asks = [];
+// The library grid's asks (start, limit, kinds) that GET /Mock/Grid gives, POST /Mock/Grid empties: read by testScreens
+// coming back from a title page, where Movies asks nothing again.
+const gridLog = [];
 let slow = 0, down = false, revoked = false, administrator = false, extension = false, discoverOn = false;
 // What the app asked of Discover (/Mira/discover…), with the answer given: read by testDiscover when the page is missing.
 const discoverLog = [];
@@ -316,6 +319,7 @@ const server = http.createServer(async (req, res) => {
     return send(res, 204, undefined);
   }
   if (req.method === 'POST' && path === '/Mock/Pages') { pageSize = Math.max(0, Number(q.get('size') ?? 2)); pageFails = pageSize ? 1 : 0; return send(res, 204, undefined); }
+  if (path === '/Mock/Grid') { if (req.method === 'POST') gridLog.length = 0; return send(res, req.method === 'POST' ? 204 : 200, req.method === 'POST' ? undefined : gridLog); }
   if (req.method === 'POST' && path === '/Mock/LateSeasons') { lateSeasons = Math.min(30_000, Math.max(0, Number(q.get('ms') ?? 3000))); return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Admin') { administrator = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Extension') { extension = true; return send(res, 204, undefined); }
@@ -701,6 +705,7 @@ const server = http.createServer(async (req, res) => {
     // /Mock/Pages: Movies' or Shows' grid only (never a collection's titles, the calendar or the report).
     const paged = pageSize && !term && kinds.every((k) => k === 'Movie' || k === 'Series');
     const start = Number(q.get('startIndex') ?? 0), limit = paged ? pageSize : Number(q.get('limit') ?? 60);
+    if (!term && kinds.every((k) => k === 'Movie' || k === 'Series')) gridLog.push({ start, limit: Number(q.get('limit') ?? 0), kinds: kinds.join(',') });
     if (paged && start > 0 && pageFails > 0) { pageFails -= 1; return send(res, 503, undefined); }
     return send(res, 200, { Items: found.slice(start, start + limit), TotalRecordCount: found.length, StartIndex: start });
   }
