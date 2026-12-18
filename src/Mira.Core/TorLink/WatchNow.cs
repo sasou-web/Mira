@@ -132,8 +132,12 @@ public sealed record WatchNowFound(string? SearchId, List<RankedRelease> Release
 /// <summary>A « Watch now » asked by an app: results of a search (ids the relay keeps the magnets of), best first.</summary>
 public sealed record LiveAsk(List<string> Hits, int? Season = null, int? Episode = null, long? Runtime = null, string? SeriesId = null);
 
-/// <summary>What the agent gets: the releases to try in turn, the episode wanted in a pack, the film's length when Jellyfin knows it.</summary>
-public sealed record LiveWork(string Id, List<LiveRelease> Releases, int? Season, int? Episode, long? Runtime, string? SeriesId);
+/// <summary>
+/// What the agent gets: the releases to try in turn, the episode wanted in a pack, the film's length when Jellyfin knows it,
+/// and where it was found (<paramref name="Kind"/>: « movies », « tv » or « anime », as a search's category) so that it is
+/// sorted like « Get » once finished: an episode into its series' folder (<paramref name="SeriesId"/>), the rest by kind.
+/// </summary>
+public sealed record LiveWork(string Id, List<LiveRelease> Releases, int? Season, int? Episode, long? Runtime, string? SeriesId, string? Kind = null);
 public sealed record LiveRelease(string Magnet, string Name, long Size, int Seeders, string Source);
 
 /// <summary>An order from the apps to the agent: switch to the next release, stop and delete, or let it download on (closed on the way).</summary>
@@ -156,6 +160,12 @@ public sealed record LiveAgentWork(List<LiveWork> Starts, List<LiveControl> Cont
 
 public static class WatchNow
 {
+    /// <summary>The same title asked again (the same film, or the same episode of the same series).</summary>
+    public static bool Same(WatchNowTarget a, WatchNowTarget b) =>
+        a.Series == b.Series && a.Season == b.Season && a.Episode == b.Episode && a.Year == b.Year
+        && string.Equals(a.Title.Trim(), b.Title.Trim(), StringComparison.OrdinalIgnoreCase);
+    /// <summary>The search's category of a title: where it is sorted once finished (<see cref="LiveWork.Kind"/>).</summary>
+    public static string Category(WatchNowTarget target) => target.Anime ? "anime" : target.Series ? "tv" : "movies";
     /// <summary>
     /// A result's title without the year it ends with when that is the year shown under it: « Night of the Living Dead
     /// (1968) » then « 1968 » on the curtain and in the player (Dell, 2026-12-09).

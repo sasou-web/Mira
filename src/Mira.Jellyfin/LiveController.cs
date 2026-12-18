@@ -37,7 +37,7 @@ public sealed class LiveController : ControllerBase
     {
         var body = await ReadAsync<StartBody>(cancellationToken).ConfigureAwait(false);
         var (id, error) = body?.Releases is { } releases
-            ? Relay.LiveStartReleases(Account, Administrator, releases, body.Season, body.Episode, body.Runtime, body.SeriesId)
+            ? Relay.LiveStartReleases(Account, Administrator, releases, body.Season, body.Episode, body.Runtime, body.SeriesId, body.Kind)
             : Relay.LiveStart(Account, body?.Search, body?.Hits, body?.Season, body?.Episode, body?.Runtime, body?.SeriesId);
         return id is null ? Refuse(error) : Answer(new { id });
     }
@@ -170,5 +170,5 @@ public sealed class LiveController : ControllerBase
         return result;
     }
 
-    private sealed record StartBody(string? Search, List<string>? Hits, int? Season, int? Episode, long? Runtime, string? SeriesId, List<LiveRelease>? Releases = null);
+    private sealed record StartBody(string? Search, List<string>? Hits, int? Season, int? Episode, long? Runtime, string? SeriesId, List<LiveRelease>? Releases = null, string? Kind = null);
 }

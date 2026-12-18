@@ -295,6 +295,9 @@ public static partial class MediaPlanner
     private static bool IsBonus(SourceFile file) =>
         ReleaseName.InExtrasFolder(file.RelativePath) || ReleaseName.CreditlessLabel(Path.GetFileName(file.RelativePath), bare: false) is not null;
 
+    /// <summary>A name that says its season (« S01 », « S01E03 », « 1x03 », « Season 2 »), not only an episode's number.</summary>
+    private static bool SaysSeason(string name) => ReleaseName.Season(name) is not null || ReleaseName.Episode(name, allowAbsolute: false) is { Absolute: false };
+
     private static EpisodeNumber? EpisodeOf(SourceFile file, Context context, bool single)
     {
         if (context.Target is { } target && file == context.Main) return new(target.Season, target.Episode);
@@ -486,8 +489,10 @@ public static partial class MediaPlanner
             }
             else alias = null;
         }
-        // « Overlord IV », « Mob Psycho 100 III » beside a show « Overlord » already there: its season 4, in its folder.
-        if (animeFolder is null && seriesFolder is null && alias is null && context.Target is null && !context.Franchise && ReleaseName.Sequel(title) is { } sequel)
+        // « Overlord IV », « Mob Psycho 100 III » beside a show « Overlord » already there: its season 4, in its folder. Never
+        // when a season is said (« Planet Earth II S01E03 », « Overlord II S01E01 »): another show, numbered on its own (W4-1).
+        if (animeFolder is null && seriesFolder is null && alias is null && context.Target is null && !context.Franchise && !SaysSeason(context.TorrentName)
+            && !videos.Any(v => !IsBonus(v) && SaysSeason(Path.GetFileName(v.RelativePath))) && ReleaseName.Sequel(title) is { } sequel)
         {
             var sequelAnime = FindFolder(context.Libraries.Anime, sequel.Title, year);
             var sequelSeries = string.Equals(context.Libraries.Series, context.Libraries.Anime, StringComparison.OrdinalIgnoreCase) ? null : FindFolder(context.Libraries.Series, sequel.Title, year);

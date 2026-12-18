@@ -150,6 +150,13 @@ public sealed class TorLinkImporter
     /// <summary>An entry Mira tries again by itself once <see cref="TorLinkImportEntry.RetryAt"/> has come (without one: at once, as before).</summary>
     public static bool RetryDue(TorLinkImportEntry entry, DateTimeOffset now) =>
         entry.Attempts < MaxAttempts && (entry.RetryAt is null ? entry.State is TorLinkImportState.Waiting : entry.State is TorLinkImportState.Waiting or TorLinkImportState.Partial or TorLinkImportState.Failed && entry.RetryAt <= now);
+    /// <summary>Blocked by a library folder that was missing (a drive unplugged) and is there again: tried again at once.</summary>
+    public static bool RootBack(TorLinkImportEntry entry)
+    {
+        if (entry.State is not TorLinkImportState.Blocked || entry.LibraryRoot is not { Length: > 0 } root) return false;
+        try { return Directory.Exists(root); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+    }
     /// <summary>Its download's files are still wanted: waiting for them, or a new attempt planned.</summary>
     public static bool NeedsFiles(TorLinkImportEntry entry) =>
         entry.State is TorLinkImportState.Waiting or TorLinkImportState.Importing || entry.RetryAt is not null && entry.State is TorLinkImportState.Partial or TorLinkImportState.Failed && entry.Attempts < MaxAttempts;
@@ -261,7 +268,7 @@ public sealed class TorLinkImporter
                 // A download blocked by a missing library folder is tried again once the folders change.
                 var due = asked || (entry is null
                     ? automatic && completion.CompletedAt >= baseline || target is not null
-                    : RetryDue(entry, DateTimeOffset.UtcNow) || entry.State is TorLinkImportState.Blocked && !Equals(libraries, _blockedWith));
+                    : RetryDue(entry, DateTimeOffset.UtcNow) || entry.State is TorLinkImportState.Blocked && (!Equals(libraries, _blockedWith) || RootBack(entry)));
                 if (!due) continue;
                 await ImportAsync(completion, entry, state, libraries, mode, target, ct);
                 processed++;
@@ -302,7 +309,16 @@ public sealed class TorLinkImporter
         if (plan.Problem is not null || !Directory.Exists(plan.LibraryRoot))
         {
             _blockedWith = libraries;
-            Update(entry with { State = TorLinkImportState.Blocked, Kind = plan.Kind, Message = plan.Problem ?? L($"Dossier de bibliothèque introuvable : {plan.LibraryRoot}", $"Library folder not found: {plan.LibraryRoot}"), UpdatedAt = DateTimeOffset.UtcNow });
+            // A folder chosen whose drive is unplugged (W4-2): its root kept, tried again as soon as it is back.
+            var gone = plan.Problem is null && plan.LibraryRoot is { Length: > 0 } ? plan.LibraryRoot : null;
+            Update(entry with
+            {
+                State = TorLinkImportState.Blocked,
+                Kind = plan.Kind,
+                LibraryRoot = gone,
+                UpdatedAt = DateTimeOffset.UtcNow,
+                Message = plan.Problem ?? L($"Dossier de bibliothèque introuvable : {plan.LibraryRoot}. Rangé dès qu’il revient.", $"Library folder not found: {plan.LibraryRoot}. Sorted as soon as it’s back.")
+            });
             return;
         }
         // A few extras at once: Jellyfin analyses every new extra of a title together (ExtrasBatches).

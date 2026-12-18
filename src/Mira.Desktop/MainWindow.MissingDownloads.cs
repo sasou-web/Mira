@@ -293,7 +293,10 @@ public partial class MainWindow
         public required MissingAsk Ask { get; init; }
         public required string Heading { get; init; }
         public required Squircle Body { get; init; }
+        /// <summary>The name typed in « Search » (null: the series' own names, each search).</summary>
         public string? Query { get; set; }
+        /// <summary>The first name the last search went out under, said in « Nothing found » (W4-3: never the next search's only one).</summary>
+        public string? Searched { get; set; }
         public MissingPicks? Picks { get; set; }
         // What goes: one release per episode (null: unchecked), or the pack chosen.
         public Dictionary<int, MissingOption?> Chosen { get; } = [];
@@ -383,7 +386,7 @@ public partial class MainWindow
         _missingSearch?.Cancel();
         var cts = _missingSearch = CancellationTokenSource.CreateLinkedTokenSource(_connectionLifetime.Token);
         var ct = cts.Token;
-        menu.Picks = null; menu.Error = null; menu.Chosen.Clear(); menu.Pack = null;
+        menu.Picks = null; menu.Error = null; menu.Chosen.Clear(); menu.Pack = null; menu.Searched = null;
         DrawMissingMenu(menu, popup);
         var series = menu.Series; var season = menu.Ask.Season;
         var known = new MissingSeries(series.Name, series.OriginalTitle, series.ProductionYear, MissingDownloads.Before(AbsoluteNumbers.Seasonal(_episodes, _seriesVirtuals).Concat(ShelfVirtuals), season), menu.Query);
@@ -396,7 +399,7 @@ public partial class MainWindow
             string? failure = null;
             foreach (var query in MissingDownloads.Queries(known, season))
             {
-                menu.Query ??= query;
+                menu.Searched ??= query;
                 var (found, error, names) = await MissingDownloads.SearchAsync(client, query, MissingDownloads.Categories(anime), ct);
                 hits.AddRange(found); failure ??= error;
                 // An anime's releases under the other names the PC of Jellyfin searched it under (AniList's).
@@ -632,9 +635,9 @@ public partial class MainWindow
     private FrameworkElement MissingNothing(MissingMenu menu, Popup popup)
     {
         var panel = new StackPanel();
-        panel.Children.Add(new TextBlock { Text = MissingDownloads.NothingFound(menu.Query ?? menu.Series.Name), FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = MissingDownloads.NothingFound(menu.Searched ?? menu.Query ?? menu.Series.Name), FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(new TextBlock { Text = MissingDownloads.NothingHelp, FontSize = 12, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10) });
-        var box = new TextBox { Text = menu.Query ?? menu.Series.Name, FontSize = 13, Padding = new Thickness(10, 7, 10, 7) };
+        var box = new TextBox { Text = menu.Searched ?? menu.Query ?? menu.Series.Name, FontSize = 13, Padding = new Thickness(10, 7, 10, 7) };
         AutomationProperties.SetName(box, L("Nom à chercher", "Name to search"));
         panel.Children.Add(box);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };

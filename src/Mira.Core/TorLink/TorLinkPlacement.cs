@@ -41,7 +41,7 @@ public sealed class TorLinkPlacement : IDisposable
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException) { }
     }
     /// <summary>The safety net for missed file events: the history changed since the last round, or a download still waits.</summary>
-    public bool PlacementDue() => HistoryStamp() != _historyStamp || Importer.Entries.Any(x => TorLinkImporter.RetryDue(x, DateTimeOffset.UtcNow));
+    public bool PlacementDue() => HistoryStamp() != _historyStamp || Importer.Entries.Any(x => TorLinkImporter.RetryDue(x, DateTimeOffset.UtcNow) || TorLinkImporter.RootBack(x));
     private (DateTime, long) HistoryStamp()
     {
         try { var file = new FileInfo(State.HistoryFile); return file.Exists ? (file.LastWriteTimeUtc, file.Length) : default; }
@@ -322,6 +322,7 @@ public sealed class TorLinkPlacement : IDisposable
         TorLinkImportState.Partial => L($"« {TitleOf(entry)} » : une partie des fichiers est rangée. Détails dans TorLink.", $"“{TitleOf(entry)}”: some of the files are in place. Details in TorLink."),
         TorLinkImportState.Conflict => L($"« {TitleOf(entry)} » est déjà dans la bibliothèque : rien n’a été remplacé.", $"“{TitleOf(entry)}” is already in the library: nothing was replaced."),
         TorLinkImportState.Failed => L($"« {TitleOf(entry)} » n’a pas pu être rangé. Détails dans TorLink.", $"“{TitleOf(entry)}” couldn’t be put in place. Details in TorLink."),
+        TorLinkImportState.Blocked when entry.LibraryRoot is { } root => L($"« {TitleOf(entry)} » attend le dossier {root} (disque débranché ?) : rangé dès qu’il revient.", $"“{TitleOf(entry)}” is waiting for the folder {root} (drive unplugged?): sorted as soon as it’s back."),
         TorLinkImportState.Blocked => L("TorLink : choisis les dossiers de ta bibliothèque dans Réglages → Téléchargements.", "TorLink: choose your library folders in Settings → Downloads."),
         _ => null
     };
@@ -342,6 +343,7 @@ public sealed class TorLinkPlacement : IDisposable
         TorLinkImportState.Imported when entry.Replaced is not null => L("meilleure version en place, l’ancienne dans la Corbeille", "better version in place, the old one in the Recycle Bin"),
         TorLinkImportState.Failed when entry.Replaced is not null => L($"pas remplacé : {entry.Message}", $"not replaced: {entry.Message}"),
         TorLinkImportState.Waiting => L("en attente des fichiers", "waiting for the files"),
+        TorLinkImportState.Blocked when entry.LibraryRoot is not null => L("dossier de bibliothèque introuvable", "library folder not found"),
         TorLinkImportState.Blocked => L("dossier de bibliothèque à choisir", "library folder to choose"),
         TorLinkImportState.Importing => L("rangement en cours…", "sorting…"),
         TorLinkImportState.Imported => entry.JellyfinId is not null ? L("disponible dans Jellyfin", "available in Jellyfin") : entry.Notified ? L("Jellyfin l’ajoute", "Jellyfin is adding it") : L("rangé", "in place"),

@@ -53,7 +53,9 @@ public sealed partial class TorLinkRelay
                 if (found.FirstOrDefault(x => x.Id == id) is not { } hit) return (null, "Ce résultat n’est plus là : cherche de nouveau.");
                 releases.Add(new LiveRelease(hit.Magnet, hit.Name, hit.Size, hit.Seeders, hit.Source));
             }
-            return Begin(user, releases, season, episode, runtime, seriesId, now);
+            // Found among anime, only among films, or among shows: the library it goes to once finished, as « Get ».
+            var kind = RemoteDownloads.KindOf(_searches.SelectMany(Units).Where(x => x.Results.Any(r => r.Id == hits[0])).Select(x => x.Category));
+            return Begin(user, releases, season, episode, runtime, seriesId, kind, now);
         }
     }
 
@@ -61,7 +63,7 @@ public sealed partial class TorLinkRelay
     /// A « Watch now » of releases an administrator's Mira found itself (searched on the PC of Jellyfin, its magnets kept
     /// there): the same trust as a pasted magnet link, never anyone else's.
     /// </summary>
-    public (string? Id, string? Error) LiveStartReleases(string? user, bool administrator, IReadOnlyList<LiveRelease>? releases, int? season, int? episode, long? runtime, string? seriesId)
+    public (string? Id, string? Error) LiveStartReleases(string? user, bool administrator, IReadOnlyList<LiveRelease>? releases, int? season, int? episode, long? runtime, string? seriesId, string? kind = null)
     {
         lock (_gate)
         {
@@ -75,19 +77,20 @@ public sealed partial class TorLinkRelay
             if (now - _liveSeen >= LiveOnline)
                 return (null, "« Regarder maintenant » a besoin de Mira ouvert sur le PC de Jellyfin, avec qBittorrent.");
             var clean = releases.Select(x => new LiveRelease(x.Magnet, Text(x.Name)!, Math.Max(0, x.Size), Math.Max(0, x.Seeders), Text(x.Source) ?? "")).ToList();
-            return Begin(user, clean, season, episode, runtime, seriesId, now);
+            return Begin(user, clean, season, episode, runtime, seriesId, RemoteDownloads.KindOf(kind is null ? [] : [kind]), now);
         }
     }
 
-    private (string? Id, string? Error) Begin(string user, List<LiveRelease> releases, int? season, int? episode, long? runtime, string? seriesId, DateTimeOffset now)
+    private (string? Id, string? Error) Begin(string user, List<LiveRelease> releases, int? season, int? episode, long? runtime, string? seriesId, string? kind, DateTimeOffset now)
     {
         {
             // The same release asked again (a second click, another device of the same account): the same « Watch now ».
+            // Never one let go (closed on the way, it downloads on as a plain download), never another episode of the pack.
             var first = RemoteDownloads.InfoHash(releases[0].Magnet);
-            if (_live.FirstOrDefault(x => x.User == user && x.Phase is not (LivePhase.Failed or LivePhase.Done) && RemoteDownloads.InfoHash(x.Work.Releases[0].Magnet) == first) is { } same)
+            if (_live.FirstOrDefault(x => x.User == user && Active(x) && RemoteDownloads.InfoHash(x.Work.Releases[0].Magnet) == first && x.Work.Season == season && x.Work.Episode == episode) is { } same)
                 return (same.Id, null);
-            if (_live.Count(x => x.Phase is not (LivePhase.Failed or LivePhase.Done)) >= MaxLive) return (null, "Trop de « Regarder maintenant » en cours sur le PC de Jellyfin.");
-            var live = new Live(NewId() + NewId(), user, new LiveWork("", releases, season, episode, runtime, seriesId?.ToLowerInvariant()), now);
+            if (_live.Count(Active) >= MaxLive) return (null, "Trop de « Regarder maintenant » en cours sur le PC de Jellyfin.");
+            var live = new Live(NewId() + NewId(), user, new LiveWork("", releases, season, episode, runtime, seriesId?.ToLowerInvariant(), kind), now);
             live.Work = live.Work with { Id = live.Id };
             _live.Add(live);
             return (live.Id, null);
@@ -120,6 +123,8 @@ public sealed partial class TorLinkRelay
             if (Find(id, user, administrator) is not { } live) return null;
             if (live.Phase is LivePhase.Failed || live.Phase is LivePhase.Done && action != "stop") return false;
             live.Orders.Add(action);
+            // Let go: a plain download from now on, no longer a « Watch now » (asked again, it is a new one).
+            if (action == "keep") live.Kept = true;
             if (action == "stop" && live.State is null) { live.Phase = LivePhase.Failed; live.State = Cancelled(live); }
             return true;
         }
@@ -173,15 +178,23 @@ public sealed partial class TorLinkRelay
                     (live.Path, live.Pieces) = (null, null);
             }
             _live.RemoveAll(x => now - x.Created > LiveKept && (x.Phase is LivePhase.Done or LivePhase.Failed || now - x.Read > LiveKept));
-            var starts = _live.Where(x => x.Device is null && x.Phase == LivePhase.Waiting && !x.Handed).ToList();
+            // Handed out and never reported (the answer that carried it was lost on the way): handed out again.
+            foreach (var lost in _live.Where(x => x.Handed && !x.Kept && x.State is null && now - x.Reported >= LiveSilent))
+                (lost.Handed, lost.Device) = (false, null);
+            var starts = _live.Where(x => x.Device is null && x.Phase == LivePhase.Waiting && !x.Handed && !x.Kept).ToList();
             foreach (var s in starts) { s.Handed = true; s.Device = device; s.Reported = now; }
             var orders = _live.Where(x => x.Device == device && x.Orders.Count > 0).SelectMany(x => x.Orders.Select(o => new LiveControl(x.Id, o))).ToList();
             foreach (var l in _live) l.Orders.Clear();
+            // Let go and told to its agent: nothing more to keep of it.
+            _live.RemoveAll(x => x.Kept && (x.Device == device || x.Device is null));
             var read = _live.Where(x => x.Device == device && now - x.Read < WatchNow.Forgotten).Select(x => x.Id).ToList();
-            var busy = _live.Any(x => x.Device == device && x.Phase is not (LivePhase.Done or LivePhase.Failed));
+            var busy = _live.Any(x => x.Device == device && Active(x));
             return new(starts.Select(x => x.Work).ToList(), orders, read, busy ? 1 : Hurry);
         }
     }
+
+    /// <summary>Still a « Watch now »: neither finished, failed, nor let go.</summary>
+    private static bool Active(Live live) => live.Phase is not (LivePhase.Failed or LivePhase.Done) && !live.Kept;
 
     private Live? Find(string id, string? user, bool administrator) =>
         _live.FirstOrDefault(x => x.Id == id && (x.User == user || administrator));
@@ -196,6 +209,8 @@ public sealed partial class TorLinkRelay
         public LiveState? State { get; set; }
         public string? Device { get; set; }
         public bool Handed { get; set; }
+        /// <summary>Closed on the way (« keep »): a plain download once its agent has the order.</summary>
+        public bool Kept { get; set; }
         public DateTimeOffset Reported { get; set; }
         public DateTimeOffset Read { get; set; } = created;
         public List<string> Orders { get; } = [];

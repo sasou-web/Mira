@@ -8,9 +8,11 @@ namespace Mira.Core.TorLink;
 /// (<see cref="WatchNow.Stall"/>) gives way to the next on its own, removed with its files; once playing, a stall is said
 /// (<see cref="LivePhase.Stalled"/>) and the app offers the next one. Finished, the download is a plain one of Mira's
 /// category: sorted into the library like any other. Never touches a download it didn't add, except putting it in order.
+/// <paramref name="adding"/>: told of each release before it is added (its work and its hash), so that it is sorted as
+/// « Get » sorts it (an episode into its series' folder, the rest by where it was found).
 /// </summary>
 public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> qbittorrent, Func<LiveAgentReport, CancellationToken, Task<LiveAgentWork?>> exchange,
-    Func<string?> savePath, Func<DateTimeOffset>? clock = null, Func<string, long?>? freeSpace = null)
+    Func<string?> savePath, Func<DateTimeOffset>? clock = null, Func<string, long?>? freeSpace = null, Func<LiveWork, string, CancellationToken, Task>? adding = null)
 {
     private readonly Func<DateTimeOffset> _now = clock ?? (() => DateTimeOffset.UtcNow);
     private readonly Func<string, long?> _free = freeSpace ?? Free;
@@ -102,6 +104,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
             return;
         }
         if (savePath() is not { Length: > 0 } folder) { session.Fail(LiveFailure.Refused, L("Le dossier de téléchargement de qBittorrent est introuvable.", "qBittorrent’s download folder can’t be found.")); return; }
+        if (adding is not null) await adding(session.Work, hash, ct);
         session.Ours = await qb.AddAsync(release.Magnet, null, folder, ct, live: true);
         if (!session.Ours) await StartAsync(qb, session, source + 1, now, ct);
         else await qb.OrderAsync(hash, on: true, ct);
@@ -181,7 +184,9 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
             session.Offset = offset;
             session.PieceSize = pieceSize;
             session.Path = System.IO.Path.GetFullPath(System.IO.Path.Combine(torrent.SavePath, file.Path.Replace('/', System.IO.Path.DirectorySeparatorChar)));
+            // What is still to come: a torrent already on this PC may have most of the file (GPT-L07).
             var missing = file.Size;
+            if (!session.Ours) missing = Math.Max(0, file.Size - LivePieces.Of(await qb.PieceStatesAsync(hash, ct), pieceSize, offset, file.Size).Bytes);
             if (_free(torrent.SavePath) is { } free && free < missing)
             {
                 await DropAsync(qb, session, ct);
