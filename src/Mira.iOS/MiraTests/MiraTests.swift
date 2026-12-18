@@ -223,7 +223,7 @@ struct HomeTests {
     func banner() {
         var series = Item(id: "s", type: "Series")
         series.backdropImageTags = ["b"]
-        var episode = item("e1", series: "s", position: 10, last: "2026-10-27T10:00:00Z")
+        var episode = item("e1", series: "s", position: 10 * minute, last: "2026-10-27T10:00:00Z")
         episode.parentBackdropItemId = "s"
         episode.parentBackdropImageTags = ["b"]
         let latest = (0..<8).map { index -> Item in
@@ -240,7 +240,7 @@ struct HomeTests {
     @Test("Bandeau en mélange : deux de Continuer à regarder, les ajouts, puis la suite de la rangée")
     func bannerMix() {
         let resume = (0..<4).map { index -> Item in
-            var film = item("r\(index)", position: 10, last: "2026-10-2\(5 - index)T10:00:00Z")
+            var film = item("r\(index)", position: 10 * minute, last: "2026-10-2\(5 - index)T10:00:00Z")
             film.backdropImageTags = ["r"]
             return film
         }
