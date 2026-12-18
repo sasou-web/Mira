@@ -357,7 +357,7 @@ public partial class MainWindow
             if (_mpv.Opening) { UpdateSkip(); return; }
             ShowBuffering(); WatchStall(); WatchSlowConnection(); KeepTracks();
             _session.Position = ReportedPosition(_mpv.Number("time-pos", _session.Position)); _session.Duration = _mpv.Number("duration", _session.Duration);
-            var paused = _mpv.Flag("pause"); ShowPauseState(paused);
+            var paused = PictureCapture.PausedThrough(_mpv.Flag("pause"), _session.Paused, Environment.TickCount64, _steppingUntil); ShowPauseState(paused);
             // The timeline interpolates between these polls on every frame.
             if (!_seeking) { SeekBar.SetPlayback(_session.Position, _session.Duration, !paused, _mpv.Number("speed", 1)); PositionText.Text = PlayerTime.Position(_session.Position, _session.Duration, _settings.TimeLeft); UpdateChapterText(_session.Position); }
             SeekBar.SetBuffered(_mpv.Number("demuxer-cache-time", 0)); DurationText.Text = TimeLabel(_session.Duration);
@@ -397,6 +397,8 @@ public partial class MainWindow
             // An end of file before mpv ever played it (black, at 0:00): the file could not play, never its end. Taken for
             // one, it was marked watched and the next episode started, which ended the same way: five in a row on the Dell.
             if (eof && !_started) { eof = false; _session.Failure ??= L("La vidéo s’est arrêtée avant sa première image.", "The video stopped before its first frame."); }
+            // A file read here that ends long before its length (incomplete, its drive gone): never its end either.
+            if (StreamRecovery.FileCut(eof, IsStream(_playLocation), LivePlaying is not null, _session.Position, _session.Duration)) { eof = false; _session.Failure ??= StreamRecovery.FileCutText; }
             var previous = _session.Item; var error = _session.Failure; var keepMini = _miniPlayer; var stay = _skips.Stay; var following = _skips.Next; var film = _skips.Film;
             if (eof && _session.Duration > 0) _session.Position = _session.Duration;
             // Its last writes go on while the next title is looked for and opened; waited for below when none opens.
@@ -782,6 +784,16 @@ public partial class MainWindow
     /// <summary>Leaving the player for the library: the picture shrinks and fades over the page (<see cref="ClosePlayerSmoothlyAsync"/>).</summary>
     private async Task LeavePlayerAsync()
     {
+        // Back twice in a row (couch mode, the gamepad's B): the first departure is already darkening the player and ends
+        // it; a second one stopped it under the sheet, which then stayed black over the library (W2-2).
+        if (_leavingPlayer) return;
+        _leavingPlayer = true;
+        try { await LeaveNowAsync(); }
+        finally { _leavingPlayer = false; }
+    }
+    private bool _leavingPlayer;
+    private async Task LeaveNowAsync()
+    {
         _playerLeft++;
         FrameProbe.Begin("stop");
         if (await ClosePlayerSmoothlyAsync()) return;
@@ -834,6 +846,7 @@ public partial class MainWindow
     private void Pause_Click(object sender, RoutedEventArgs e)
     {
         if (_mpv is null) return;
+        _steppingUntil = 0;
         var pause = !_mpv.Flag("pause");
         if (_loaded) ShowPlayState(pause);
         // In a group, play waits for Jellyfin, which starts every device at the same moment.
@@ -886,6 +899,8 @@ public partial class MainWindow
     private void HoldPosition(double target)
     {
         _session.Hold(target, DateTimeOffset.UtcNow); SeekBar.Hold(target); PositionText.Text = PlayerTime.Position(target, _session.Duration, _settings.TimeLeft); _stallFrom = target;
+        // During the next episode's countdown, it starts over from the new place (SkipPlanner.Seeked).
+        _skips.Seeked(target);
     }
     private double ReportedPosition(double reported) => _session.Settled(reported, DateTimeOffset.UtcNow);
     private void Volume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { ShowVolumeLevel(); if (_initializing) return; _settings.Volume = e.NewValue; _mpv?.SetLevel(e.NewValue); if (e.NewValue > 0) { _lastAudibleVolume = e.NewValue; _mpv?.Set("mute", "no"); _muted = false; } }

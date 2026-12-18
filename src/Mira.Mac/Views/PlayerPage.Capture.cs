@@ -36,8 +36,10 @@ public sealed partial class PlayerPage
     {
         if (_mpv is null || !_loaded) return;
         if (!_mpv.Flag("pause")) TogglePause();
-        _mpv.TryCommand(PictureCapture.Step(forward));
+        if (_mpv.TryCommand(PictureCapture.Step(forward))) _steppingUntil = Environment.TickCount64 + PictureCapture.StepHoldMs;
     }
+    /// <summary>Until when mpv's pause, lifted by a frame step, is still a pause (<see cref="PictureCapture.PausedThrough"/>).</summary>
+    private long _steppingUntil;
     /// <summary>⌘S and the frame keys, read before the player's other keys (PlayerPage.Keys). True when taken.</summary>
     private bool CaptureKey(KeyEventArgs e, bool again)
     {

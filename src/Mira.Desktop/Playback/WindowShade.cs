@@ -18,6 +18,8 @@ internal sealed class WindowShade
     private readonly SpriteVisual _sheet;
     private readonly CompositionEasingFunction _ease;
     private int _fade;
+    /// <summary>Over the window (darkened, or on its way): for the player's checks.</summary>
+    public bool Over { get; private set; }
     public WindowShade(WindowLayers layers)
     {
         _layers = layers; _compositor = layers.Compositor;
@@ -28,7 +30,7 @@ internal sealed class WindowShade
     /// <summary>Over the window at once, and on screen when this ends.</summary>
     public async Task CoverAsync()
     {
-        ++_fade; _sheet.StopAnimation("Opacity"); _sheet.Opacity = 1; _layers.Show(_sheet, top: true);
+        ++_fade; _sheet.StopAnimation("Opacity"); _sheet.Opacity = 1; _layers.Show(_sheet, top: true); Over = true;
         // Off this thread: the compositor commits on it. Three of the screen's frames, then the sheet is on screen.
         await Task.Run(() => { DwmFlush(); DwmFlush(); DwmFlush(); });
     }
@@ -39,11 +41,11 @@ internal sealed class WindowShade
     {
         var fade = _fade + 1;
         await FadeAsync(0, ms);
-        if (fade == _fade) _layers.Hide(_sheet);
+        if (fade == _fade) { _layers.Hide(_sheet); Over = false; }
     }
     private Task FadeAsync(float to, int ms)
     {
-        ++_fade; _layers.Show(_sheet, top: true);
+        ++_fade; _layers.Show(_sheet, top: true); Over = true;
         var animation = _compositor.CreateScalarKeyFrameAnimation();
         animation.InsertExpressionKeyFrame(0, "this.StartingValue"); animation.InsertKeyFrame(1, to, _ease);
         animation.Duration = TimeSpan.FromMilliseconds(ms);

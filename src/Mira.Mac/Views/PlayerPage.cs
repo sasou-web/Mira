@@ -592,6 +592,8 @@ public sealed partial class PlayerPage : UserControl
         // An end of file before mpv ever played it (black, at 0:00): the file could not play, never its end. Taken for one
         // on Windows, it was marked watched and the next episode started, which ended the same way: five in a row.
         if (eof && !_started) { eof = false; _session.Failure ??= L("La vidéo s’est arrêtée avant sa première image.", "The video stopped before its first frame."); }
+        // A file read here that ends long before its length (incomplete, its drive gone): never its end either.
+        if (StreamRecovery.FileCut(eof, Streaming, Live is not null, _session.Position, _session.Duration)) { eof = false; _session.Failure ??= StreamRecovery.FileCutText; }
         var error = _session.Failure; var next = _skips.Next; var stay = _skips.Stay; var film = _skips.Film;
         if (eof && _session.Duration > 0) _session.Position = _session.Duration;
         // A title in several files: its next part right away, in the same player (« Arrêter à la fin » waits for its last part).
@@ -734,7 +736,7 @@ public sealed partial class PlayerPage : UserControl
             ShowBuffering(mpv); WatchStall(); WatchSlowConnection(); KeepTracks(mpv);
             _session.Position = Reported(mpv.Number("time-pos", _session.Position)); _session.Duration = mpv.Number("duration", _session.Duration);
             _recovery.Played(_session.Position);
-            var paused = mpv.Flag("pause");
+            var paused = PictureCapture.PausedThrough(mpv.Flag("pause"), _session.Paused, Environment.TickCount64, _steppingUntil);
             SleepGuard.Set(!paused);
             if (paused != _session.Paused) { _session.Paused = paused; _pauseIcon.Kind = paused ? "play" : "pause"; if (paused) ShowControls(); _session.LastReport = DateTimeOffset.MinValue; GroupPauseChanged(paused); }
             WatchGroupStall(mpv); WatchGroupDrift(mpv); WatchPicture(mpv, paused); WatchGrey(mpv, paused);
@@ -812,10 +814,13 @@ public sealed partial class PlayerPage : UserControl
     {
         _session.Hold(target, DateTimeOffset.UtcNow); _stallFrom = target;
         _timeline.Hold(target); ShowTime(target);
+        // During the next episode's countdown, it starts over from the new place (SkipPlanner.Seeked).
+        _skips.Seeked(target);
     }
     private void TogglePause()
     {
         if (_mpv is null) return;
+        _steppingUntil = 0;
         var pause = !_mpv.Flag("pause");
         if (_loaded) ShowPlayState(pause);
         // In a group, play waits for Jellyfin, which starts every device at the same moment.
@@ -1443,8 +1448,9 @@ public sealed partial class PlayerPage : UserControl
             _skipText.Text = _skips.Label(_session.Item?.Type == "Episode");
             ToolTip.SetTip(_skip, _skipText.Text + " · S");
         }
-        // Playback time drives the countdown, so pausing pauses it too.
-        if (_skips.Due(_session.Position) is { } next) { _nextByItself = true; _ = PlayNextAsync(next, completed: true); return; }
+        // Playback time drives the countdown, so pausing pauses it too. Not while a bar or the trackpad moves the
+        // playhead: it only passes through, and the release starts the countdown over (SkipPlanner.Seeked).
+        if (!_timeline.Dragging && !_scrubbing && _skips.Due(_session.Position) is { } next) { _nextByItself = true; _ = PlayNextAsync(next, completed: true); return; }
         // The pill keeps the width of « … 10 s » while it counts down: otherwise « Annuler », beside it, moves at 10 → 9.
         var counting = _skips.Counting;
         _skipText.MinWidth = counting && _skipCounted ? Math.Max(_skipText.MinWidth, _skipText.Bounds.Width) : 0;

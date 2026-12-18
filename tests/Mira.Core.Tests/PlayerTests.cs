@@ -32,6 +32,8 @@ internal static class PlayerTests
             Assert(PictureCapture.Folder(Path.Combine("home", "Pictures")) == Path.Combine("home", "Pictures", "Mira"), "Folder");
             Assert(PictureCapture.Command("p.png").SequenceEqual(["screenshot-to-file", "p.png", "subtitles"]), "Command: subtitles drawn, at the file's size");
             Assert(PictureCapture.Step(true)[0] == "frame-step" && PictureCapture.Step(false)[0] == "frame-back-step", "Steps");
+            Assert(PictureCapture.PausedThrough(false, wasPaused: true, now: 1000, steppingUntil: 1400) && PictureCapture.PausedThrough(true, false, 0, 0)
+                && !PictureCapture.PausedThrough(false, wasPaused: true, now: 1400, steppingUntil: 1400) && !PictureCapture.PausedThrough(false, wasPaused: false, now: 1000, steppingUntil: 1400), "A step's lifted pause taken for a resume (or a resume held back)");
             return Task.CompletedTask;
         });
         await Test("Aide aux raccourcis : claviers PC et Mac, AZERTY et QWERTY, touches du lecteur", () =>
@@ -1334,6 +1336,17 @@ internal static class PlayerTests
             skips.Segments = [new(SkipKind.Outro, 1290, 1380), new(SkipKind.Preview, 1380, 1410)];
             Assert(skips.Offer(1300, 1410, offering: true, autoNext: true) && skips.ToNext && skips.Label(episode: true) == "Épisode suivant" && skips.CountdownEnd == 1310, "Credits then a preview lead to the next episode, with a countdown");
             Assert(skips.CountdownText(1302.5) == "Épisode suivant dans 8 s" && skips.CountdownDone(1302.5) == .25 && skips.CountdownDone(1290) == 0 && skips.Due(1309.5) is null && skips.Due(1310) == skips.Next && skips.CountdownEnd is null, "Countdown text or end");
+            skips.Active = null; skips.Offer(1300, 1410, offering: true, autoNext: true);
+            skips.Seeked(1311);
+            Assert(skips.CountdownEnd == 1321 && skips.Due(1311.1) is null && skips.CountdownText(1311) == "Épisode suivant dans 10 s", "A seek forward during the countdown started the next episode");
+            skips.Seeked(1305);
+            Assert(skips.CountdownEnd == 1315 && skips.Due(1310) is null, "A seek back during the countdown did not start it over");
+            skips.Seeked(1250); skips.Seeked(double.NaN);
+            Assert(skips.CountdownEnd == 1315, "A seek out of the passage moved the countdown");
+            Assert(skips.Offer(1250, 1410, offering: true, autoNext: true) && !skips.Counting, "Out of the passage, the countdown stops");
+            var still = new SkipPlanner { Next = skips.Next, Segments = skips.Segments };
+            still.Seeked(1300);
+            Assert(still.CountdownEnd is null, "A seek with no countdown started one");
             skips.Active = null; skips.Offer(1300, 1410, offering: true, autoNext: true);
             Assert(skips.Cancel() == "Épisode suivant" && skips.Stay && !skips.Counting, "Cancelling stops the countdown");
             skips.Active = null; skips.Offer(1300, 1410, offering: true, autoNext: true);

@@ -161,8 +161,9 @@ public partial class MainWindow
                 SkipButton.ToolTip = SkipText.Text + " · S";
             }
         }
-        // Playback time drives the countdown, so pausing pauses it too.
-        if (_skips.Due(_session.Position) is { } next) { _nextByItself = true; _ = PlayAsync(next, _miniPlayer, completePrevious: true); return; }
+        // Playback time drives the countdown, so pausing pauses it too. Not while the bar is dragged: the pointer only
+        // passes through, and the release starts the countdown over (SkipPlanner.Seeked).
+        if (!_seeking && _skips.Due(_session.Position) is { } next) { _nextByItself = true; _ = PlayAsync(next, _miniPlayer, completePrevious: true); return; }
         var counting = _skips.Counting;
         // The pill keeps the width of « … 10 s » while it counts down: otherwise « Annuler », beside it, moves at 10 → 9.
         SkipText.MinWidth = counting && _skipCounted ? Math.Max(SkipText.MinWidth, SkipText.ActualWidth) : 0;

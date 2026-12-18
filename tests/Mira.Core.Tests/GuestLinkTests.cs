@@ -70,10 +70,10 @@ internal static class GuestLinkTests
             // The extension's refusal in its words; an extension without the gateway; a code that is not one.
             status = HttpStatusCode.NotFound; body = """{"error":"Ce lien ne marche plus."}""";
             var refused = await Throws<HttpRequestException>(() => client.OpenPartyAsync("AbCdEfGhIjKlMnOpQr_-12", "Léa"));
-            Assert(refused.Message == "Ce lien ne marche plus." && refused.StatusCode == HttpStatusCode.NotFound, "refus : " + refused.Message);
+            Assert(refused.Message == "Ce lien ne marche plus." && refused.StatusCode == HttpStatusCode.NotFound && PartyGuest.LinkGone(refused), "refus : " + refused.Message);
             body = ""; type = "text/plain";
             var older = await Throws<HttpRequestException>(() => client.OpenPartyAsync("AbCdEfGhIjKlMnOpQr_-12", "Léa"));
-            Assert(older.Message.Contains("mettre Mira à jour", StringComparison.Ordinal), "extension ancienne : " + older.Message);
+            Assert(older.Message.Contains("mettre Mira à jour", StringComparison.Ordinal) && !PartyGuest.LinkGone(older), "extension ancienne : " + older.Message);
             await Throws<UserInputException>(() => client.OpenPartyAsync("court", "Léa"));
         });
     }

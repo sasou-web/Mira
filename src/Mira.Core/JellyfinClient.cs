@@ -1322,7 +1322,7 @@ public sealed partial class JellyfinClient : IDisposable
         using var response = await _http.PostAsync("Mira/guest/open", new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), ct);
         // An older extension, or none: no gateway, nothing of this Jellyfin opens without an account.
         if (response.StatusCode == HttpStatusCode.NotFound && response.Content.Headers.ContentType?.MediaType != "application/json")
-            throw new RelayRefusedException(L("Ce Jellyfin n’accueille pas encore d’invités : la personne qui t’invite doit mettre Mira à jour.", "This Jellyfin doesn’t welcome guests yet: whoever invites you needs to update Mira."), response.StatusCode);
+            throw new NoGuestGatewayException(L("Ce Jellyfin n’accueille pas encore d’invités : la personne qui t’invite doit mettre Mira à jour.", "This Jellyfin doesn’t welcome guests yet: whoever invites you needs to update Mira."));
         await CheckInvitesAsync(response, ct);
         using var answer = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         var root = answer.RootElement;

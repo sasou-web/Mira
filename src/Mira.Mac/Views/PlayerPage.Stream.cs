@@ -110,11 +110,15 @@ public sealed partial class PlayerPage
     private async Task<bool> ReopenStreamAsync(int? audio = null, int? burn = null, int? text = null, bool chosen = false, bool always = false, bool? paused = null)
     {
         if (_shell.Session is not { } session || _mpv is null || _session.Item is not { } item || _stream is not { } before) return false;
-        var generation = _generation; var keepPaused = paused ?? _mpv.Flag("pause");
+        var generation = _generation; var request = ++_reopenRequest;
         var memory = _loaded ? CurrentTracks() : _playingTracks; var ids = _loaded ? (_mpv.Get("aid"), _mpv.Get("sid")) : _trackIds;
         _spinner.IsVisible = true;
         var stream = await ServerStreams.OpenAsync(session.Client, _shell.Speed, _shell.Settings.Quality, item, new StreamWish(_session.Position, audio, burn, memory, _qualityCeiling), _shell.Settings.AudioLanguage, FileHere);
-        if (generation != _generation || _stopped || _mpv is null || !ReferenceEquals(before, _stream)) return false;
+        // A newer choice asked meanwhile (two qualities in a row on a slow connection): the last one wins, whichever answers
+        // first; the first to answer won, and the menu said the other (analysis of 2026-12-17, W2-4).
+        if (generation != _generation || _stopped || _mpv is null || request != _reopenRequest || !ReferenceEquals(before, _stream)) return false;
+        // Paused or played on while Jellyfin answered: as it is now, not as it was when asked (GPT-L05).
+        var keepPaused = paused ?? _mpv.Flag("pause");
         if (!always && !stream.Converted && !before.Converted && stream.Location == before.Location) { EndReopenLoading(); return false; }
         // The way to it closed meanwhile (Mira's Tailscale node signed out, its device gone): thrown before anything here changes.
         if (Uri.TryCreate(stream.Location, UriKind.Absolute, out var url)) _mpv.Network.ForPlayer(url);
@@ -132,6 +136,8 @@ public sealed partial class PlayerPage
         _mpv.Load(stream.Location, position, stream.Authorization, keepPaused);
         return true;
     }
+    /// <summary>The last <see cref="ReopenStreamAsync"/> asked: only its answer opens the stream.</summary>
+    private int _reopenRequest;
     /// <summary>Nothing opened again: the spinner goes, unless the video waits for data.</summary>
     private void EndReopenLoading() { if (_loaded && !_buffering) _spinner.IsVisible = false; }
     /// <summary>The tracks playing, as a series keeps them.</summary>
@@ -177,7 +183,9 @@ public sealed partial class PlayerPage
             var (audio, subtitle) = SeriesTracks.Choose(_mpv.Get("track-list"), tracks);
             if (audio is not null && audio != _mpv.Get("aid")) _mpv.Set("aid", audio);
             if (subtitle is not null && subtitle != _mpv.Get("sid")) _mpv.Set("sid", subtitle);
-            else if (!reopened) _mpv.ChooseStartSubtitles(_shell.Settings.SubtitleLanguage, _forcedFiles);
+            // The settings' languages only where none of this file's matches the series' (as on Windows): its choice, « no »
+            // included, already set by mpv, was replaced by them (analysis of 2026-12-17, GPT-L05).
+            else if (subtitle is null && !reopened) _mpv.ChooseStartSubtitles(_shell.Settings.SubtitleLanguage, _forcedFiles);
         }
         else if (!reopened && generation == _generation) _mpv?.ChooseStartSubtitles(_shell.Settings.SubtitleLanguage, _forcedFiles);
         if (generation != _generation) return;
@@ -209,21 +217,26 @@ public sealed partial class PlayerPage
         {
             _loaded = false; _recoveryLoad = false; _session.Failure = null; _spinner.IsVisible = true;
             // Back after Jellyfin was silent: a new start, not a stream that failed again.
-            var waited = false;
+            var waited = false; var refused = 0;
             while (generation == _generation && !_stopped)
             {
                 var up = _shell.Session is { } session && await AnswersAsync(session.Client);
                 if (generation != _generation || _stopped) return;
                 var step = up && waited ? RecoveryStep.Reopen : _recovery.Step(up);
                 if (step == RecoveryStep.Fail) { await GiveUpStreamAsync(); return; }
-                if (step == RecoveryStep.Wait) { waited = true; ShowStatus(StreamRecovery.LostText); await Task.Delay(LostRetry); continue; }
+                if (step == RecoveryStep.Wait) { waited = true; refused = 0; ShowStatus(StreamRecovery.LostText); await Task.Delay(LostRetry); continue; }
                 if (!waited) _recovery.Reopening(_session.Position);
                 try
                 {
                     if (await ReopenStreamAsync(always: true)) _recoveryLoad = true;
                     return;
                 }
-                catch (Exception ex) when (Errors.Expected(ex)) { waited = true; ShowStatus(StreamRecovery.LostText); await Task.Delay(LostRetry); }
+                catch (Exception ex) when (Errors.Expected(ex))
+                {
+                    // Jellyfin answers but will not give the stream: after a few tries, the title cannot play from here.
+                    if (up && ++refused >= StreamRecovery.RefusedLimit) { await GiveUpStreamAsync(); return; }
+                    waited = true; ShowStatus(StreamRecovery.LostText); await Task.Delay(LostRetry);
+                }
             }
         }
         finally { _recovering = false; }

@@ -327,6 +327,9 @@ internal static class StreamTests
         await Test("Coupure : un flux arrêté avant la fin est attendu puis rouvert une fois, jamais « vu »", () =>
         {
             Assert(StreamRecovery.CutShort(27.4, 40) && !StreamRecovery.CutShort(39.2, 40) && !StreamRecovery.CutShort(10, 0), "Before 90 % of the title: a cut");
+            Assert(StreamRecovery.FileCut(eof: true, stream: false, live: false, 18, 60) && !StreamRecovery.FileCut(true, false, false, 59.8, 60) && !StreamRecovery.FileCut(true, false, false, 18, 0)
+                && !StreamRecovery.FileCut(true, stream: true, false, 18, 60) && !StreamRecovery.FileCut(true, false, live: true, 18, 60) && !StreamRecovery.FileCut(eof: false, false, false, 18, 60), "A file read here that ends at 30 %: not its end");
+            Assert(StreamRecovery.FileCutText.Length > 0, "The text of a file cut short");
             var recovery = new StreamRecovery();
             Assert(recovery.Step(serverUp: false) == RecoveryStep.Wait && recovery.Step(serverUp: true) == RecoveryStep.Reopen, "Silent: waited for; answering: reopened");
             recovery.Reopening(600);

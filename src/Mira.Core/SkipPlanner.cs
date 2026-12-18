@@ -97,6 +97,17 @@ public sealed class SkipPlanner
         if (!Counting || Math.Ceiling(CountdownEnd!.Value - position) > 0 || Next is not { } next) return null;
         CountdownEnd = null; return next;
     }
+    /// <summary>
+    /// A seek the viewer asked for (a key, the bar let go, a chapter) landing at <paramref name="position"/>: during the
+    /// countdown, it starts over from there for its full length. Its end is a playback time, so a jump forward went past
+    /// it at once and the next episode started without the card or « Annuler » ever showing (analysis of 2026-12-17,
+    /// W2-1). A seek out of the passage stops it at the next <see cref="Offer"/>.
+    /// </summary>
+    public void Seeked(double position)
+    {
+        if (!Counting || !double.IsFinite(position) || Active is not { } segment || position < segment.Start || position >= segment.End) return;
+        CountdownEnd = PlaybackMarkers.CountdownEnd(position, segment);
+    }
     /// <summary>The pill during the countdown, null without one.</summary>
     public string? CountdownText(double position) =>
         Counting ? L("Épisode suivant dans ", "Next episode in ") + $"{Math.Max(1, (int)Math.Ceiling(CountdownEnd!.Value - position))} s" : null;

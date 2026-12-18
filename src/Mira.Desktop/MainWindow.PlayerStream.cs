@@ -78,11 +78,15 @@ public partial class MainWindow
     private async Task<bool> ReopenStreamAsync(int? audio = null, int? burn = null, int? text = null, bool chosen = false, bool always = false, bool? paused = null)
     {
         if (_client is not { } client || _mpv is null || _session.Item is not { } item || _stream is not { } before) return false;
-        var generation = _playGeneration; var keepPaused = paused ?? _mpv.Flag("pause");
+        var generation = _playGeneration; var request = ++_reopenRequest;
         var memory = _loaded ? CurrentTracks() : _playingTracks; var ids = _loaded ? (_mpv.Get("aid"), _mpv.Get("sid")) : _trackIds;
         SetPlayerLoading(true);
         var stream = await ServerStreams.OpenAsync(client, _speed, _settings.Quality, item, new StreamWish(_session.Position, audio, burn, memory, _qualityCeiling), _settings.AudioLanguage, ReachableFileAsync);
-        if (generation != _playGeneration || !_playing || _mpv is null || !ReferenceEquals(before, _stream)) return false;
+        // A newer choice asked meanwhile (two qualities in a row on a slow connection): the last one wins, whichever answers
+        // first; the first to answer won, and the menu said the other (analysis of 2026-12-17, W2-4).
+        if (generation != _playGeneration || !_playing || _mpv is null || request != _reopenRequest || !ReferenceEquals(before, _stream)) return false;
+        // Paused or played on while Jellyfin answered: as it is now, not as it was when asked (GPT-L05).
+        var keepPaused = paused ?? _mpv.Flag("pause");
         if (!always && !stream.Converted && !before.Converted && stream.Location == before.Location) { EndReopenLoading(); return false; }
         // The way to it closed meanwhile (Mira's Tailscale node signed out, its device gone): thrown before anything here changes.
         if (Uri.TryCreate(stream.Location, UriKind.Absolute, out var url)) _mpv.Network.ForPlayer(url);
@@ -102,6 +106,8 @@ public partial class MainWindow
         _mpv.Load(stream.Location, position, stream.Authorization, keepPaused);
         return true;
     }
+    /// <summary>The last <see cref="ReopenStreamAsync"/> asked: only its answer opens the stream.</summary>
+    private int _reopenRequest;
     /// <summary>Nothing opened again: the spinner goes, unless the video waits for data.</summary>
     private void EndReopenLoading() { if (_loaded && !_buffering) SetPlayerLoading(false); }
     /// <summary>The tracks playing, as a series keeps them.</summary>
@@ -138,21 +144,26 @@ public partial class MainWindow
         {
             _loaded = false; _recoveryLoad = false; _session.Failure = null; SeekBar.IsEnabled = false; SetPlayerLoading(true);
             // Back after Jellyfin was silent: a new start, not a stream that failed again.
-            var waited = false;
+            var waited = false; var refused = 0;
             while (generation == _playGeneration && _playing && !_closing)
             {
                 var up = _client is { } client && await AnswersAsync(client);
                 if (generation != _playGeneration || !_playing || _closing) return;
                 var step = up && waited ? RecoveryStep.Reopen : _recovery.Step(up);
                 if (step == RecoveryStep.Fail) { await GiveUpStreamAsync(); return; }
-                if (step == RecoveryStep.Wait) { waited = true; _wake = WakeState.Waiting; ShowPlayerStatus(StreamRecovery.LostText); await Task.Delay(LostRetry); continue; }
+                if (step == RecoveryStep.Wait) { waited = true; refused = 0; _wake = WakeState.Waiting; ShowPlayerStatus(StreamRecovery.LostText); await Task.Delay(LostRetry); continue; }
                 if (!waited) _recovery.Reopening(_session.Position);
                 try
                 {
                     if (await ReopenStreamAsync(always: true)) _recoveryLoad = true;
                     return;
                 }
-                catch (Exception ex) when (IsExpected(ex)) { waited = true; _wake = WakeState.Waiting; ShowPlayerStatus(StreamRecovery.LostText); await Task.Delay(LostRetry); }
+                catch (Exception ex) when (IsExpected(ex))
+                {
+                    // Jellyfin answers but will not give the stream: after a few tries, the title cannot play from here.
+                    if (up && ++refused >= StreamRecovery.RefusedLimit) { await GiveUpStreamAsync(); return; }
+                    waited = true; _wake = WakeState.Waiting; ShowPlayerStatus(StreamRecovery.LostText); await Task.Delay(LostRetry);
+                }
             }
         }
         finally { _recovering = false; }

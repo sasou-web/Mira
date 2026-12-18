@@ -143,7 +143,14 @@ public partial class MainWindow
         try
         {
             await (shade?.DarkenAsync(DarkenMs) ?? DismissMiniAsync());
-            if (version != _morphVersion) return true;
+            if (version != _morphVersion)
+            {
+                // Another departure ended the player meanwhile, with no movement of its own (analysis of 2026-12-17,
+                // W2-2): the sheet is lifted here, or it stays black over the whole window. Another movement or the next
+                // playback lifts it itself.
+                if (shade is not null && !_morphing && PlayerShell.Visibility != Visibility.Visible) _ = shade.LiftAsync(LiftMs);
+                return true;
+            }
             // Out of the window or under the sheet: put away now, never seen again where it was (EndMorph puts it back there).
             _videoHost?.PutAway();
             await StopPlaybackAsync(); FrameProbe.Mark("stopped");
