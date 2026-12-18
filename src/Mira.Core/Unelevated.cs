@@ -44,6 +44,19 @@ public static class Unelevated
     }
 
     /// <summary>
+    /// The arguments handed over, a profile folder given by <c>--data</c> as the full path this start read it as
+    /// (<paramref name="profile"/>): the unelevated start begins in Mira's own folder, where a relative one named
+    /// another profile, without a word (GPT-S06).
+    /// </summary>
+    public static string[] WithProfile(string[] args, string profile)
+    {
+        var at = Array.IndexOf(args, "--data");
+        if (at < 0 || at + 1 >= args.Length) return args;
+        var handed = (string[])args.Clone(); handed[at + 1] = profile;
+        return handed;
+    }
+
+    /// <summary>
     /// The command line of the unelevated start: the executable, the <see cref="Marker"/> then the same arguments, each quoted
     /// the way Windows splits them again (<c>CommandLineToArgvW</c>): a mira:// link or a profile path arrives unchanged.
     /// </summary>

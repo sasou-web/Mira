@@ -91,26 +91,34 @@ public partial class MainWindow
         _surpriseShown = null;
         if (pool.Count == 0 && again is null) { ShowSurpriseNothing(); return; }
         var reel = Task.Delay(Motion.Reduced ? 250 : 1000);
-        _ = SpinReelAsync(Surprise.Reel(pool, known.Page, _surpriseLength), version);
-        SurpriseDraw? drawn = again;
-        DiscoverDetail? detail = null;
-        var recent = _surpriseEarlier.Select(x => x.Title.Key).ToList();
-        var aside = new HashSet<int>();
-        for (var i = 0; drawn is null && i < Surprise.Tries; i++)
+        // The reel turns while this draw lasts, never behind its result: it asked for five posters every tenth of a
+        // second for as long as the page stayed open (GPT-C06).
+        using var spinning = new CancellationTokenSource();
+        _ = SpinReelAsync(Surprise.Reel(pool, known.Page, _surpriseLength), version, spinning.Token);
+        try
         {
-            var candidate = Surprise.Draw(pool.Where(x => !aside.Contains(x.Title.Key)).ToList(), recent, Random.Shared);
-            if (candidate is null) break;
-            detail = await SurpriseDetailAsync(client, candidate.Title);
+            SurpriseDraw? drawn = again;
+            DiscoverDetail? detail = null;
+            var recent = _surpriseEarlier.Select(x => x.Title.Key).ToList();
+            var aside = new HashSet<int>();
+            for (var i = 0; drawn is null && i < Surprise.Tries; i++)
+            {
+                var candidate = Surprise.Draw(pool.Where(x => !aside.Contains(x.Title.Key)).ToList(), recent, Random.Shared);
+                if (candidate is null) break;
+                detail = await SurpriseDetailAsync(client, candidate.Title);
+                if (version != _surpriseVersion) return;
+                if (Surprise.Fits(detail, _surpriseLength)) drawn = candidate; else aside.Add(candidate.Title.Key);
+            }
+            if (again is not null) detail = await SurpriseDetailAsync(client, again.Title);
+            await reel;
             if (version != _surpriseVersion) return;
-            if (Surprise.Fits(detail, _surpriseLength)) drawn = candidate; else aside.Add(candidate.Title.Key);
+            spinning.Cancel();
+            if (drawn is null) { ShowSurpriseNothing(); return; }
+            _surpriseShown = drawn; _surpriseDetail = detail;
+            _surpriseEarlier = Surprise.Remember(_surpriseEarlier, drawn);
+            await ShowSurpriseTitleAsync(drawn, version);
         }
-        if (again is not null) detail = await SurpriseDetailAsync(client, again.Title);
-        await reel;
-        if (version != _surpriseVersion) return;
-        if (drawn is null) { ShowSurpriseNothing(); return; }
-        _surpriseShown = drawn; _surpriseDetail = detail;
-        _surpriseEarlier = Surprise.Remember(_surpriseEarlier, drawn);
-        await ShowSurpriseTitleAsync(drawn, version);
+        finally { spinning.Cancel(); }
     }
 
     private async Task<DiscoverDetail?> SurpriseDetailAsync(JellyfinClient client, DiscoverTitle title)
@@ -120,19 +128,19 @@ public partial class MainWindow
     }
 
     /// <summary>Five posters of the pool, the middle one large and ringed, changing every tenth of a second while the draw lasts.</summary>
-    private async Task SpinReelAsync(IReadOnlyList<SurpriseDraw> pool, int version)
+    private async Task SpinReelAsync(IReadOnlyList<SurpriseDraw> pool, int version, CancellationToken stop)
     {
         if (_images is not { } images || pool.Count == 0) return;
         var posters = pool.Where(x => x.Title.Poster is not null).OrderBy(_ => Random.Shared.Next()).Take(14).ToList();
         if (posters.Count == 0) return;
         var shown = _surpriseReel!.Children.OfType<FrameworkElement>().Select(x => (Image)((Grid)((Squircle)x).Child).Children[0]).ToList();
-        for (var turn = 0; version == _surpriseVersion && SurpriseOpen; turn++)
+        for (var turn = 0; version == _surpriseVersion && SurpriseOpen && !stop.IsCancellationRequested; turn++)
         {
             for (var i = 0; i < shown.Count; i++)
             {
                 var poster = posters[(turn + i) % posters.Count].Title.Poster;
                 var bitmap = await images.TmdbAsync(poster, i == 2 ? 320 : 200);
-                if (version != _surpriseVersion) return;
+                if (version != _surpriseVersion || stop.IsCancellationRequested) return;
                 shown[i].Source = bitmap;
             }
             await Task.Delay(Motion.Reduced ? 400 : 110);

@@ -27,7 +27,9 @@ public static class GridWindow
         var first = (int)Math.Floor((top - margin) / pitch);
         var end = (int)Math.Ceiling((top + viewport + margin) / pitch);
         first = Math.Clamp(first, 0, rows); end = Math.Clamp(end, first, rows);
-        return (first * columns, Math.Min(total, end * columns));
+        // Both within the count: a list cut short far down (a last row half full, read at the old place) gave a first
+        // card past the end, and the grid's code an empty range of negative length (GPT-G03).
+        return (Math.Min(total, first * columns), Math.Min(total, end * columns));
     }
 
     /// <summary>The cards made before the grid has a shape (not laid out yet): enough for a first screen at any size.</summary>

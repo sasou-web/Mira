@@ -95,6 +95,10 @@ internal static class LibraryTests
             var items = new List<MediaItem> { new() { Id = "x" } };
             memory.Keep("Series", Left(10) with { Items = items }, loading: false); items.Clear();
             Assert(memory.Recall("Series")?.Items.Count == 1, "Titres copiés, pas partagés avec la page.");
+            var found = new List<MediaItem> { new() { Id = "keanu", Name = "Keanu Reeves", Type = "Person" } };
+            memory.Keep("Movie", Left(0) with { Search = "Keanu", Items = [], TotalCount = 0, People = found }, loading: false); found.Clear();
+            var back = new Catalog { View = "Movie" }; back.Recall(memory.Recall("Movie")!);
+            Assert(back.People.Count == 1 && back.Studios.Count == 0 && back.FoundBeside("Keanu"), "Retour d’une personne trouvée par la recherche : la rangée Personnes revient avec la page, jamais « Aucun résultat ».");
             memory.Clear();
             Assert(memory.Recall("Series") is null, "Autre compte : tout oublié.");
             return Task.CompletedTask;
@@ -1415,6 +1419,12 @@ internal static class LibraryTests
             }
             // Past its end, or the grid far above the screen: none; a grid far below: none either.
             Assert(GridWindow.Range(N, C, P, 1e9, V, V) is var past && past.First == past.End, "Past the end");
+            // A list cut short far down, its last row not full (11 cards, 5 a row; 19 then 12, 10 a row): never a first card past the end.
+            foreach (var (total, columns) in new[] { (11, 5), (19, 10), (12, 10), (1, 10) })
+            {
+                var (first, end) = GridWindow.Range(total, columns, 300, 1500, 600, 600);
+                Assert(first <= end && end <= total, $"Past the end of {total} cards, {columns} a row: {first}, {end}");
+            }
             Assert(GridWindow.Range(N, C, P, -10_000, V, V) == (0, 0), "A grid far below the screen");
             Assert(GridWindow.Range(25, C, P, 0, V, V) == (0, 25), "A short grid: all of it");
             Assert(GridWindow.Range(N, C, P, 0, V, 0) == (0, 30), "No margin: the screen's rows");
@@ -2623,6 +2633,15 @@ internal static class LibraryTests
             // Episodes of a season sent from Mira: out of the series' page Jellyfin sends meanwhile, the others kept.
             catalog.Forget("s1e1"); catalog.Forget("s1e2");
             Assert(catalog.WithoutTrashed([new() { Id = "s1e1", SeriesId = "j" }, new() { Id = "s1e2", SeriesId = "j" }, new() { Id = "s6e1", SeriesId = "j" }]).Single().Id == "s6e1", "A season sent to the Recycle Bin: not back on the series' page");
+            // 61 titles, a page of 60, one of them sent to the Recycle Bin, then the first page asked again (Jellyfin still lists it):
+            // the 61st is still to come, never out of reach (GPT-C02).
+            List<MediaItem> Titles(int from, int count) => [.. Enumerable.Range(from, count).Select(i => new MediaItem { Id = $"t{i}" })];
+            var paged = new Catalog(); paged.Receive(new ItemsResult { Items = Titles(1, 60), TotalRecordCount = 61 }, false);
+            paged.Forget("t5");
+            paged.Receive(new ItemsResult { Items = Titles(1, 60), TotalRecordCount = 61 }, false);
+            Assert(paged.Items.Count == 59 && paged.TotalCount == 60 && paged.HasMore, $"The last title still reachable: {paged.Items.Count} shown, {paged.TotalCount} counted, more {paged.HasMore}");
+            paged.Receive(new ItemsResult { Items = Titles(61, 1), TotalRecordCount = 61 }, true);
+            Assert(paged.Items.Count == 60 && !paged.HasMore, "Then the end of the list");
             return Task.CompletedTask;
         });
         await Test("Corbeille : un épisode et ses fichiers du même nom, une saison et son dossier, un film et ses sous-titres, jamais le dossier d’une série pour moins qu’elle (tests/fixtures/recycle.json)", () =>

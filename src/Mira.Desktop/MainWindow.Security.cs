@@ -67,7 +67,9 @@ public partial class MainWindow
         MarkSettingsNav(SecuritySettingsNav, null, report is null ? null : nagging.Count > 0 ? "Warning" : "Success",
             report is null ? null : nagging.Count > 0 ? SecurityText.Headline(nagging.Count) : SecurityText.Headline(0));
         ShowEssentialsSecurity(nagging);
-        if (_settingsTab == "security" || SecuritySettings.Children.Count == 0) DrawSecurity();
+        // Drawn anew during a search of Réglages too, then searched again: its rows are found like any other (W3-3).
+        if (_settingsTab == "security" || _settingsSearching || SecuritySettings.Children.Count == 0) DrawSecurity();
+        if (_settingsSearching && SettingsSearchBox.Text.Trim() is { Length: > 0 } query) SearchSettings(query);
         if (_settingsTab == "security" && report is null && _securityProblem.Length == 0 && SecuritySettingsNav.Visibility != Visibility.Visible) SelectSettingsTab("home");
     }
 

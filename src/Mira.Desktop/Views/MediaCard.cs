@@ -247,10 +247,19 @@ public sealed class MediaCard : Button
     internal static double PosterPitch(double width) => width * 1.48 + 12 + 42 + 7 + 17 + 30;
     /// <summary>Its artwork was asked for (posters of the grid wait until they come near the visible part of the page).</summary>
     public bool ImageRequested { get; private set; }
+    /// <summary>Its artwork was asked for and did not come: its BlurHash stays until <see cref="RetryImage"/>.</summary>
+    public bool ImageMissed { get; private set; }
+    /// <summary>A picture that did not come is to be asked for again (Jellyfin answers again). True when it was one.</summary>
+    internal bool RetryImage()
+    {
+        if (!ImageMissed) return false;
+        ImageMissed = false; ImageRequested = false; ImageReady = Task.CompletedTask;
+        return true;
+    }
     public Task LoadImageAsync(ImageCache? images, bool wide)
     {
         if (images is null) return Task.CompletedTask;
-        ImageRequested = true; return ImageReady = LoadArtworkAsync(images, wide);
+        ImageRequested = true; ImageMissed = false; return ImageReady = LoadArtworkAsync(images, wide);
     }
     private async Task LoadArtworkAsync(ImageCache images, bool wide)
     {
@@ -258,7 +267,10 @@ public sealed class MediaCard : Button
         var width = images.Pixels(Width); var shelved = _shelved;
         var request = wide ? images.LandscapeAsync(Item, width) : images.GetAsync(Item, false, width); var cached = request.IsCompletedSuccessfully;
         var bitmap = await request;
-        if (bitmap is null || shelved != _shelved) return;
+        if (shelved != _shelved) return;
+        // Asked but not received (Jellyfin out of reach): asked again once it answers (W1-5), never at each scroll. A title
+        // without a picture to ask for answers at once, and is not asked again.
+        if (bitmap is null) { ImageMissed = !cached; return; }
         // Coming with a page: set with the others, without a fade of its own.
         if (!cached && Environment.TickCount64 < QuietUntil) { await ArrivalsAsync(); if (shelved != _shelved) return; cached = true; }
         var initial = _image.Source is null; _image.Source = bitmap; FrameEvents.Images++;
@@ -301,7 +313,7 @@ public sealed class MediaCard : Button
         _shelved++;
         if (!ImageRequested) return false;
         _image.BeginAnimation(OpacityProperty, null); _image.ClearValue(OpacityProperty); _image.Source = null;
-        ImageRequested = false; ImageReady = Task.CompletedTask;
+        ImageRequested = false; ImageMissed = false; ImageReady = Task.CompletedTask;
         return true;
     }
     /// <summary>Decoded placeholders, kept by hash: the same poster comes back on every page, and each takes a few kilobytes.</summary>

@@ -41,8 +41,14 @@ public sealed class Catalog
         set { _items = value; Fetched = value.Count; Absorbed = 0; }
     }
     private List<MediaItem> _items = [];
-    /// <summary>How many titles the list has on Jellyfin, beyond the pages loaded.</summary>
-    public int TotalCount { get; set; }
+    /// <summary>How many titles the list has on Jellyfin, beyond the pages loaded (those sent to the Recycle Bin left out).</summary>
+    public int TotalCount { get => _total; set => _total = _listed = value; }
+    private int _total;
+    /// <summary>
+    /// How many Jellyfin itself counts in the list, a title just sent to the Recycle Bin included until its scan: where
+    /// paging stops. Measured against the shown count, a title trashed from the last page hid the list's last one (GPT-C02).
+    /// </summary>
+    private int _listed;
     /// <summary>How many titles Jellyfin sent for this list: where its next page starts (a collection's card stands for several).</summary>
     public int Fetched { get; private set; }
     /// <summary>Titles sent that a collection's card took the place of.</summary>
@@ -62,7 +68,7 @@ public sealed class Catalog
     public bool Groups(string search, CatalogQuery query) =>
         CollectionShelf.Groups(Place(search), Favorites, query.Genre is not null || query.Year is not null || query.Played is not null || query.MoreFilters > 0, query.Sort);
     /// <summary>Jellyfin may have more of this list than it sent.</summary>
-    public bool HasMore => Fetched > 0 && Fetched < TotalCount;
+    public bool HasMore => Fetched > 0 && Fetched < _listed;
     /// <summary>« 25 titles · 1 collection »: the titles a card stands for are not counted again.</summary>
     public string CountLine
     {
@@ -176,6 +182,12 @@ public sealed class Catalog
     {
         _items = items; TotalCount = total; (Fetched, Absorbed) = (Math.Max(fetched, items.Count), Math.Max(0, absorbed)); Silent = false;
     }
+    /// <summary>A page kept as it was left, with what its search found beside the titles (people, studios, episodes, sagas).</summary>
+    public void Recall(PageMemory.State page)
+    {
+        Recall(page.Items, page.TotalCount, page.Fetched, page.Absorbed);
+        (People, Studios, Episodes, Sagas) = (page.People ?? [], page.Studios ?? [], page.Episodes ?? [], page.Sagas ?? []);
+    }
     /// <summary>A page from Jellyfin: the first replaces the list, the next ones (loaded as the grid scrolls) add what is new.</summary>
     /// <param name="search">The list's search: a collection's titles are grouped only where <see cref="Groups"/> says, with <paramref name="query"/>.</param>
     public void Receive(ItemsResult result, bool more, string search = "", CatalogQuery? query = null)
@@ -193,7 +205,7 @@ public sealed class Catalog
         // hundreds of thousands at each page (2026-12-11).
         if (more) { var known = _items.Select(x => x.Id).ToHashSet(StringComparer.Ordinal); _items.AddRange(page.Where(x => !known.Contains(x.Id))); } else _items = page;
         (Fetched, Absorbed) = (fetched + result.Items.Count, absorbed);
-        TotalCount = result.TotalRecordCount - (result.Items.Count - WithoutTrashed(result.Items).Count); Silent = false;
+        TotalCount = result.TotalRecordCount - (result.Items.Count - WithoutTrashed(result.Items).Count); _listed = result.TotalRecordCount; Silent = false;
     }
     /// <summary>« Continuer à regarder »: Jellyfin's resume and next-up rows with what this PC played, without what was taken out.</summary>
     /// <summary>
@@ -272,7 +284,7 @@ public sealed class Catalog
         _trashed[id] = (now ?? DateTimeOffset.UtcNow) + TrashedFor;
         bool Of(MediaItem x) => x.Id == id || x.SeriesId == id;
         // Out of Jellyfin's list too: the next page starts one place earlier, or a title would be skipped.
-        var removed = Items.RemoveAll(Of); TotalCount -= removed; Fetched = Math.Max(0, Fetched - removed);
+        var removed = Items.RemoveAll(Of); (_total, _listed) = (_total - removed, _listed - removed); Fetched = Math.Max(0, Fetched - removed);
         Resume.RemoveAll(Of); NextUp.RemoveAll(Of); RecentPlayback.RemoveAll(Of); Episodes.RemoveAll(Of);
         foreach (var shelf in Shelves.Values) shelf.RemoveAll(Of);
     }
@@ -289,7 +301,7 @@ public sealed class Catalog
         }
         if (!Favorites || favorite) return false;
         var removed = Items.RemoveAll(x => x.Id == item.Id);
-        TotalCount = Math.Max(0, TotalCount - 1); Fetched = Math.Max(0, Fetched - removed);
+        (_total, _listed) = (Math.Max(0, _total - 1), Math.Max(0, _listed - 1)); Fetched = Math.Max(0, Fetched - removed);
         return true;
     }
 
