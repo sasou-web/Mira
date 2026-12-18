@@ -16,7 +16,7 @@ struct ShelfView: View {
     @State private var box: Item
     @State private var titles: [Item]
     /// Read from Jellyfin once (the card's titles show until then).
-    @State private var read = false
+    @State private var fetched = false
     @State private var order: [String]?
     @State private var byRelease = false
     @State private var loading = true
@@ -92,7 +92,7 @@ struct ShelfView: View {
             ToolbarItem(placement: .topBarTrailing) { more }
         }
         // SwiftUI runs it again at each appearance: read there the first time only, then after a playback (onAppear).
-        .task { if !read { await load() } }
+        .task { if !fetched { await load() } }
         .refreshable { await load() }
         .onChange(of: app.playback) {
             ShelfGrouping.shared.forget()
@@ -282,7 +282,7 @@ struct ShelfView: View {
             order = (try? await chosen)?[box.id]?.order
             if let fresh = try? await own { box.userData = fresh.userData; box.name = fresh.name ?? box.name }
             failure = nil
-            read = true
+            fetched = true
         } catch JellyfinError.unauthorized {
             return
         } catch is CancellationError {
