@@ -294,7 +294,7 @@ public partial class MainWindow
             _randomLast = pick.Id;
             await ShowDetailsAsync(pick);
         }
-        catch (Exception ex) when (IsExpected(ex)) { SetNotice(Friendly(ex)); }
+        catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); }
         finally { _randomBusy = false; RandomButton.IsEnabled = _catalog.Items.Count > 0; }
     }
     // « Réinitialiser » puts the sort back too: the page's default from now on.
@@ -449,7 +449,7 @@ public partial class MainWindow
             if (navigation != _navigationVersion) { await closing; return; }
         }
         if (recalled is null && cached is not null) _catalog.Receive(cached, false, SearchBox.Text.Trim(), CurrentQuery());
-        else if (recalled is not null) _catalog.Recall(recalled.Items, recalled.TotalCount, recalled.Fetched, recalled.Absorbed);
+        else if (recalled is not null) _catalog.Recall(recalled);
         else { _catalog.Items = []; _catalog.TotalCount = 0; }
         if (recalled is not null || cached is not null || _demo) _catalog.Loading = false;
         crossing = crossing && CanCrossLibrary;
@@ -637,8 +637,8 @@ public partial class MainWindow
     {
         var count = items.Count;
         // One lookup table instead of a scan of every card for every item.
-        var existing = new Dictionary<string, MediaCard>(); var made = 0;
-        foreach (var known in panel.Children.OfType<MediaCard>()) existing.TryAdd(known.RenderKey, known);
+        var existing = new Dictionary<string, MediaCard>(); var made = 0; MediaCard? focused = null;
+        foreach (var known in panel.Children.OfType<MediaCard>()) { existing.TryAdd(known.RenderKey, known); if (known.IsKeyboardFocusWithin) focused = known; }
         for (var i = 0; i < count; i++)
         {
             var item = items[i]; var key = MediaCard.Key(item, _settings);
@@ -658,6 +658,7 @@ public partial class MainWindow
             var last = panel.Children[^1]; panel.Children.RemoveAt(panel.Children.Count - 1);
             if (last is MediaCard gone) _cardShelf.Put(gone);
         }
+        FocusAgain(focused, panel.Children.OfType<MediaCard>());
         if (made > 0) FrameProbe.Mark($"{made} new card{(made > 1 ? "s" : "")} in {panel.Name}");
         RefreshHover();
     }
@@ -708,6 +709,21 @@ public partial class MainWindow
             // more at once, its images mostly kept in memory: each time some are set, its picture is drawn again.
             if (System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds > (Environment.TickCount64 < MediaCard.QuietUntil ? 12 : 3)) { ScheduleVisibleArtwork(); return; }
         }
+    }
+    /// <summary>
+    /// Posters left blurred by a failure (Jellyfin out of reach as they were asked): asked again once it answers, rather
+    /// than only when the page is left and come back to (W1-5). Every card of the page, its rows and its grid.
+    /// </summary>
+    private void RetryMissedArtwork()
+    {
+        var missed = 0; var pending = new Stack<DependencyObject>(); pending.Push(LibraryScroll);
+        while (pending.Count > 0)
+        {
+            var node = pending.Pop();
+            if (node is MediaCard card) { if (card.RetryImage()) missed++; continue; }
+            for (var i = VisualTreeHelper.GetChildrenCount(node) - 1; i >= 0; i--) pending.Push(VisualTreeHelper.GetChild(node, i));
+        }
+        if (missed > 0) ScheduleVisibleArtwork();
     }
     /// <summary>Right click (or Shift+F10 / menu key) on a card.</summary>
     private ContextMenu CardMenu(MediaCard card, bool wide)
@@ -878,7 +894,8 @@ public partial class MainWindow
             _catalog.MarkPlayed(item, played, _episodes, _similar); ForgetGrouping();
             _metadata?.Clear();
             RenderAfterUserDataChange();
-            if (!_demo) await RefreshAsync(quiet: true);
+            // The list read again behind: the title page's Play (RefreshDetailAsync) does not wait for the whole library.
+            if (!_demo) _ = RefreshAsync(quiet: true);
             return true;
         }
         catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); return false; }

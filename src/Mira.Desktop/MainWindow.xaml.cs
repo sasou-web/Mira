@@ -540,6 +540,9 @@ public partial class MainWindow : Window
         if (InParty) return false;
         // A new list, or the same one asked again: its grid may go on loading as it scrolls.
         if (!more) { ResetGridMore(); _listRefreshing = false; }
+        // The demo and « Sur ce PC » ask Jellyfin nothing, but a list asked before them must not land on their page
+        // when it answers (Movies' titles drawn on « Sur ce PC »): cancelled, and its version left behind.
+        if (_demo || _catalog.View == "offline") { _browseCancellation?.Cancel(); ++_viewVersion; SpinRefresh(false); }
         if (_demo) { RenderDemo(); return false; }
         // « Sur ce PC » asks Jellyfin nothing; a copy waiting for it is tried again.
         if (_catalog.View == "offline") { await ShowOfflinePageAsync(); PumpOffline(); return false; }
@@ -580,11 +583,14 @@ public partial class MainWindow : Window
             var studios = !more && _catalog.SearchesPeople(search) ? client.StudiosAsync(search, ct) : null;
             var episodes = !more && _catalog.SearchesPeople(search) ? client.SearchOthersAsync("Episode", search, ct) : null;
             var sagas = !more && _catalog.SearchesPeople(search) ? client.SearchOthersAsync("BoxSet", search, ct) : null;
-            Task<ItemsResult>? resume = home ? client.ResumeAsync(ct) : null;
-            Task<ItemsResult>? next = home ? client.NextUpAsync(ct) : null;
+            // Home's rows with its first page only: the next pages of « Ajoutés récemment » ask for nothing else, and never
+            // stand for the whole of Home in its cache (GPT-C01).
+            var homeRows = home && !more;
+            Task<ItemsResult>? resume = homeRows ? client.ResumeAsync(ct) : null;
+            Task<ItemsResult>? next = homeRows ? client.NextUpAsync(ct) : null;
             // What this account played lately on any device (the iPhone, a TV…): where each film or series stands in « Continuer à regarder ».
-            var played = home ? client.HistoryAsync(ct) : null;
-            var shelving = home ? LoadShelvesAsync(client, ct) : null;
+            var played = homeRows ? client.HistoryAsync(ct) : null;
+            var shelving = homeRows ? LoadShelvesAsync(client, ct) : null;
             var result = await browse;
             // The people, studios, episodes, sagas and plays elsewhere are a bonus: the titles show even if Jellyfin does not answer for them.
             async Task<List<MediaItem>> Bonus(Task<List<MediaItem>>? asked)
@@ -594,16 +600,32 @@ public partial class MainWindow : Window
             }
             var found = await Bonus(people); var foundStudios = await Bonus(studios); var foundEpisodes = await Bonus(episodes); var foundSagas = await Bonus(sagas);
             var playedLately = await Bonus(played); var playedKnown = played is { IsCompletedSuccessfully: true };
-            if (home) { await Task.WhenAll(resume!, next!, shelving!); await _seasonThumbs.LoadAsync(client, resume!.Result.Items.Concat(next!.Result.Items), ct); }
+            // « Continuer à regarder » and « À suivre » too: one of them refused no longer empties the whole of Home (a first
+            // start with no cache showed nothing at all, GPT-C09). The row refused keeps what it showed, and is said below.
+            Exception? rowRefused = null;
+            async Task<List<MediaItem>?> Row(Task<ItemsResult>? asked)
+            {
+                if (asked is not null) try { return (await asked).Items; } catch (Exception ex) when (!ct.IsCancellationRequested && IsExpected(ex)) { rowRefused ??= ex; }
+                return null;
+            }
+            var resumeAnswer = await Row(resume); var nextAnswer = await Row(next);
+            if (homeRows) { await shelving!; await _seasonThumbs.LoadAsync(client, (resumeAnswer ?? []).Concat(nextAnswer ?? []), ct); }
             ct.ThrowIfCancellationRequested(); if (version != _viewVersion) return false;
-            var resumeItems = home ? resume!.Result.Items : null;
-            var shelves = home ? shelving!.Result : null;
+            var resumeItems = resumeAnswer; var nextItems = homeRows ? nextAnswer ?? [.. _catalog.NextUp] : null;
+            var shelves = homeRows ? shelving!.Result : null;
             List<MediaItem>? recent = null; var seasonThumbs = _seasonThumbs.Snapshot();
             // SQLite work stays off the UI thread; the page only redraws when it is done.
             await Task.Run(() => TryCache(() =>
             {
                 store.ApplyLocalProgress(result.Items);
-                if (resumeItems is not null) { recent = store.RecentPlayback(); resumeItems = store.MergeResume(resumeItems, recent); _seasonThumbs.Apply(resumeItems, seasonThumbs); store.ApplyLocalProgress(resumeItems); store.ApplyLocalProgress(next!.Result.Items); foreach (var shelf in shelves!.Values) store.ApplyLocalProgress(shelf); store.SaveHome(result, resumeItems, next.Result.Items, playedKnown ? playedLately : null, shelves); }
+                if (homeRows)
+                {
+                    recent = store.RecentPlayback();
+                    if (resumeItems is not null) { resumeItems = store.MergeResume(resumeItems, recent); _seasonThumbs.Apply(resumeItems, seasonThumbs); store.ApplyLocalProgress(resumeItems); }
+                    store.ApplyLocalProgress(nextItems!); foreach (var shelf in shelves!.Values) store.ApplyLocalProgress(shelf);
+                    // Never a row emptied by a refusal over the one kept: Home is kept whole, or not at all.
+                    if (resumeItems is not null && nextAnswer is not null) store.SaveHome(result, resumeItems, nextItems!, playedKnown ? playedLately : null, shelves);
+                }
                 else if (!more && search.Length == 0) store.Save(key, result);
             }), CancellationToken.None);
             ct.ThrowIfCancellationRequested(); if (version != _viewVersion) return false;
@@ -620,9 +642,14 @@ public partial class MainWindow : Window
             if (grouping is not null) { var index = await grouping; if (version != _viewVersion) return false; _catalog.Grouping = LatestGrouping(client, index); }
             _catalog.Receive(result, more, search, filters); _catalog.Shown = key;
             if (!more) (_catalog.People, _catalog.Studios, _catalog.Episodes, _catalog.Sagas) = (found, foundStudios, foundEpisodes, foundSagas);
-            if (home) { _catalog.Resume = resumeItems!; _catalog.NextUp = next!.Result.Items; _catalog.Shelves = shelves!; _catalog.RecentPlayback = ContinueWatching.History(_catalog.RecentPlayback.Concat(recent ?? []).Concat(playedLately)); }
+            if (homeRows) { _catalog.Resume = resumeItems ?? _catalog.Resume; _catalog.NextUp = nextItems!; _catalog.Shelves = shelves!; _catalog.RecentPlayback = ContinueWatching.History(_catalog.RecentPlayback.Concat(recent ?? []).Concat(playedLately)); }
+            // Jellyfin answers: the posters a failure left blurred are asked for again as the page is drawn.
+            RetryMissedArtwork();
+            var saidBefore = _refreshErrorSaid;
             _catalog.Loading = false; _lastRefresh = started; _offlineSince = null; _moveFruitless = 0; _refreshErrorSaid = null; RenderLibrary();
-            if (home) StartTimes.Mark(StartupTimeline.JellyfinHome, DateTimeOffset.Now);
+            if (homeRows) StartTimes.Mark(StartupTimeline.JellyfinHome, DateTimeOffset.Now);
+            // A row Jellyfin refused (a 500): said as any answered error, once and not at each quiet try.
+            if (rowRefused is not null && !Unanswered(rowRefused)) { var said = Friendly(rowRefused); if (!quiet || said != saidBefore) SetError(said); _refreshErrorSaid = said; }
             // Jellyfin answers: its libraries, genres and languages, if they could not be read before.
             _ = LoadLibraryChoicesAsync(client);
             // Jellyfin answers: the reports a failure left waiting go now rather than at their next try.
@@ -652,7 +679,9 @@ public partial class MainWindow : Window
             }
             else
             {
-                var cached = more ? null : await Task.Run(() => TryCache(() => { var page = store.Load<ItemsResult>(home ? "home" : key); if (page is not null) TryCache(() => store.ApplyLocalProgress(page.Items)); return page; }));
+                // A quiet refresh of the list on screen keeps it as it is: the cache may hold fewer titles than were
+                // scrolled through, and the grid shrank behind the reader (W1-7).
+                var cached = more || quiet && _catalog.Shown == key ? null : await Task.Run(() => TryCache(() => { var page = store.Load<ItemsResult>(home ? "home" : key); if (page is not null) TryCache(() => store.ApplyLocalProgress(page.Items)); return page; }));
                 if (version != _viewVersion) return false;
                 if (cached is not null) { _catalog.Receive(cached, false, home ? "" : search, filters); _catalog.Shown = key; }
                 else if (!more && !quiet && _catalog.Shown != key)
@@ -969,8 +998,8 @@ public partial class MainWindow : Window
         if (e.Key == Key.Escape && SearchBox.Text.Length > 0) { SearchBox.Clear(); e.Handled = true; }
         // Entrée keeps the search among the recent ones (MainWindow.RecentSearches.cs), then goes on as before.
         if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None) RememberSearch();
-        // ↓ or Entrée: to the first result (a person, a title), its ring shown, as a list under a search field does.
-        else if (e.Key is Key.Down or Key.Enter && Keyboard.Modifiers == ModifierKeys.None && SearchBox.Text.Trim().Length > 0 && FirstResult(LibraryRows) is { } first)
+        // ↓ or Entrée (never an « else » of the line above: Entrée would stay in the field): to the first result (a person, a title), its ring shown, as a list under a search field does.
+        if (e.Key is Key.Down or Key.Enter && Keyboard.Modifiers == ModifierKeys.None && SearchBox.Text.Trim().Length > 0 && FirstResult(LibraryRows) is { } first)
         {
             _keyboardNavigation = true; Accessible.SetFocusRingShown(this, true);
             first.BringIntoView(); Keyboard.Focus(first); e.Handled = true;

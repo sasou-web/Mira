@@ -381,20 +381,29 @@ public sealed class LibraryStore
     {
         get { lock (_gate) { using var db = Open(); using var cmd = db.CreateCommand(); cmd.CommandText = "SELECT COUNT(*) FROM outbox"; return Convert.ToInt32(cmd.ExecuteScalar()); } }
     }
+    /// <summary>
+    /// What this PC played and Jellyfin may not know yet (the last minute, or a report still waiting) over Jellyfin's
+    /// answer. Those few rows are read once, then each title looked up among them: a query per title made a quiet
+    /// refresh of thousands of titles loaded (a long scroll down) as many queries (GPT-F04).
+    /// </summary>
     public void ApplyLocalProgress(IEnumerable<MediaItem> items)
     {
         lock (_gate)
         {
             using var db = Open();
+            var local = new Dictionary<string, (long Ticks, bool Completed, DateTimeOffset PlayedAt)>(StringComparer.Ordinal);
+            using (var cmd = db.CreateCommand())
+            {
+                cmd.CommandText = "SELECT p.item, p.ticks, EXISTS(SELECT 1 FROM completed c WHERE c.item=p.item AND (c.updated > $cutoff OR EXISTS(SELECT 1 FROM outbox o WHERE o.item=p.item AND o.kind='watched'))), p.updated FROM progress p WHERE p.updated > $cutoff OR EXISTS(SELECT 1 FROM outbox o WHERE o.item=p.item)";
+                cmd.Parameters.AddWithValue("$cutoff", DateTimeOffset.UtcNow.AddMinutes(-1).ToString("O"));
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read()) local[reader.GetString(0)] = (reader.GetInt64(1), reader.GetBoolean(2), DateTimeOffset.Parse(reader.GetString(3), System.Globalization.CultureInfo.InvariantCulture));
+            }
+            if (local.Count == 0) return;
             foreach (var item in items)
             {
-                using var cmd = db.CreateCommand();
-                cmd.CommandText = "SELECT ticks, EXISTS(SELECT 1 FROM completed WHERE item=$item AND (updated > $cutoff OR EXISTS(SELECT 1 FROM outbox WHERE item=$item AND kind='watched'))), updated FROM progress WHERE item=$item AND (updated > $cutoff OR EXISTS(SELECT 1 FROM outbox WHERE item=$item))";
-                cmd.Parameters.AddWithValue("$item", item.Id); cmd.Parameters.AddWithValue("$cutoff", DateTimeOffset.UtcNow.AddMinutes(-1).ToString("O"));
-                using var reader = cmd.ExecuteReader();
-                if (!reader.Read()) continue;
-                var ticks = reader.GetInt64(0); var completed = reader.GetBoolean(1);
-                var playedAt = DateTimeOffset.Parse(reader.GetString(2), System.Globalization.CultureInfo.InvariantCulture);
+                if (!local.TryGetValue(item.Id, out var kept)) continue;
+                var (ticks, completed, playedAt) = kept;
                 if (item.UserData.LastPlayedDate > playedAt) continue;
                 item.UserData.LastPlayedDate = playedAt;
                 // Like Jellyfin, a stop past 90 % means watched: resuming there would only replay the credits.

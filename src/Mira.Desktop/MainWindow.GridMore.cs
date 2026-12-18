@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using Mira.Core;
 using Mira.Desktop.Services;
@@ -116,6 +117,8 @@ public partial class MainWindow
             var index = PosterGrid.GetIndex(focused);
             if (index >= 0 && index < items.Count && MediaCard.Key(items[index], _settings) == focused.RenderKey) kept = index;
             else kept = items.FindIndex(x => x.Id == focused.Item.Id && MediaCard.Key(x, _settings) == focused.RenderKey);
+            // Changed (marked watched, a favourite): its new card, made in its place, takes the focus over below (W1-4).
+            if (kept < 0) kept = items.FindIndex(x => x.Id == focused.Item.Id);
         }
         var wanted = new List<MediaCard>(range.End - range.First + 1); var made = 0;
         void Want(int index)
@@ -139,11 +142,21 @@ public partial class MainWindow
             children.Insert(k, card);
         }
         while (children.Count > wanted.Count) children.RemoveAt(children.Count - 1);
+        FocusAgain(focused, wanted);
         GridCardsMade += made; GridCardsMost = Math.Max(GridCardsMost, children.Count);
         if (made > 0) FrameProbe.Mark($"{made} new card{(made > 1 ? "s" : "")} in {PosterCards.Name}");
         RefreshHover(); ScheduleVisibleArtwork();
     }
 
+    /// <summary>
+    /// The card that had the keyboard's focus, made anew because what it shows changed (« Mark as watched » from its menu,
+    /// Shift+F10): its new card takes the focus, or Tab and the arrows started again from the top of the window (W1-4).
+    /// </summary>
+    private static void FocusAgain(MediaCard? focused, IEnumerable<MediaCard> cards)
+    {
+        if (focused is null || VisualTreeHelper.GetParent(focused) is not null) return;
+        if (cards.FirstOrDefault(x => x.Item.Id == focused.Item.Id) is { } again) Keyboard.Focus(again);
+    }
     /// <summary>The cards the grid needs for <paramref name="count"/> titles, from where it lies in the list (<see cref="GridWindow.Range"/>).</summary>
     private (int First, int End) GridRange(int count, double? at)
     {

@@ -34,6 +34,10 @@ internal static class UnelevatedTests
             var back = Split(line[(exe.Length + 3)..]);
             Assert(back.SequenceEqual([Unelevated.Marker, .. args]), "Split again by Windows: " + string.Join(" | ", back));
             Assert(Unelevated.Quote("plain") == "plain" && Unelevated.Quote("") == "\"\"", "Quoted only when needed");
+            // A relative profile (« --data profile », run as administrator from another folder): handed over as the full path read.
+            string[] relative = ["--open", "mira://x", "--data", "profile"];
+            Assert(Unelevated.WithProfile(relative, @"D:\Work\profile").SequenceEqual(["--open", "mira://x", "--data", @"D:\Work\profile"]) && relative[3] == "profile", "The profile as read, the arguments left as they were");
+            Assert(Unelevated.WithProfile(["--open", "mira://x"], @"D:\Mira\data").SequenceEqual(["--open", "mira://x"]) && Unelevated.WithProfile(["--data"], "x").SequenceEqual(["--data"]), "No profile given: nothing added");
             return Task.CompletedTask;
         });
     }

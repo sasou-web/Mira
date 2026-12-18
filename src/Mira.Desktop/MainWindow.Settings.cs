@@ -58,9 +58,16 @@ public partial class MainWindow
     }
     /// <summary>Mira's language as the settings show it: the one chosen, else the one Mira speaks (Windows' or the installer's).</summary>
     private string ShownLanguage => Lang.Known(_settings.Language) ?? Lang.Code;
-    /// <summary>Said in the language chosen, which Mira reads only when it starts (App.UseLanguage).</summary>
-    private void SayLanguage(string language) => SetNotice(language == Lang.French ? "Mira sera en français à sa prochaine ouverture." : "Mira will be in English the next time it opens.",
-        language == Lang.French ? "Relancer maintenant" : "Restart now", RestartMira, sticky: false);
+    /// <summary>
+    /// Said in the language chosen, which Mira reads only when it starts (App.UseLanguage). Back to the language Mira
+    /// speaks now: no restart to offer, and the one offered for the other goes (W3-2).
+    /// </summary>
+    private void SayLanguage(string language)
+    {
+        const string french = "Mira sera en français à sa prochaine ouverture.", english = "Mira will be in English the next time it opens.";
+        if (language == Lang.Code) { WithdrawNotice(french); WithdrawNotice(english); return; }
+        SetNotice(language == Lang.French ? french : english, language == Lang.French ? "Relancer maintenant" : "Restart now", RestartMira, sticky: false);
+    }
     private bool _restartAtClose;
     private void RestartMira() { _restartAtClose = true; Close(); }
     /// <summary>

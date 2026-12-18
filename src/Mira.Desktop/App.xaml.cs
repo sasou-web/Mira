@@ -72,7 +72,7 @@ public partial class App : Application
         if (Unelevated.ShouldRestart(UnelevatedStart.Elevation(), handedOver, harness, AppContext.BaseDirectory,
             [Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetFolderPath(Environment.SpecialFolder.Windows)]))
         {
-            if (UnelevatedStart.Start(Environment.ProcessPath!, original, AppContext.BaseDirectory) is not { } why) { Shutdown(); return; }
+            if (UnelevatedStart.Start(Environment.ProcessPath!, Unelevated.WithProfile(original, AppFiles.ProfileDirectory), AppContext.BaseDirectory) is not { } why) { Shutdown(); return; }
             ErrorLog.Note(AppFiles.ProfileDirectory, "Started as an administrator, could not start again without: " + why);
         }
         var installed = Updater.Detect(AppContext.BaseDirectory, !File.Exists(Path.Combine(AppContext.BaseDirectory, "Mira.dll"))) == InstallKind.Installer;

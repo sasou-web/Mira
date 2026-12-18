@@ -7,9 +7,14 @@ namespace Mira.Core;
 /// </summary>
 public sealed class PageMemory
 {
-    /// <summary>The choices of « Filtrer » by their tags, what was typed in Recherche, the titles and where the list was scrolled to.</summary>
+    /// <summary>
+    /// The choices of « Filtrer » by their tags, what was typed in Recherche, the titles and where the list was scrolled to;
+    /// a search's people, studios, episodes and sagas too: without them, back from a person found by it, a search with
+    /// no title read « Aucun résultat » until Jellyfin answered again.
+    /// </summary>
     public sealed record State(string Genre, string GenreLabel, string Year, string Watched, string Sort, string Library, bool Favorites, bool FiltersOpen, string Search,
-        List<MediaItem> Items, int TotalCount, double Offset, string Quality = "", string Rating = "", string Audio = "", string Subtitles = "", int Fetched = 0, int Absorbed = 0);
+        List<MediaItem> Items, int TotalCount, double Offset, string Quality = "", string Rating = "", string Audio = "", string Subtitles = "", int Fetched = 0, int Absorbed = 0,
+        List<MediaItem>? People = null, List<MediaItem>? Studios = null, List<MediaItem>? Episodes = null, List<MediaItem>? Sagas = null);
 
     private readonly Dictionary<string, State> _pages = [];
 
@@ -25,7 +30,7 @@ public sealed class PageMemory
     public void Keep(string? key, State state, bool loading)
     {
         if (key is null || loading) return;
-        _pages[key] = state with { Items = [.. state.Items] };
+        _pages[key] = state with { Items = [.. state.Items], People = [.. state.People ?? []], Studios = [.. state.Studios ?? []], Episodes = [.. state.Episodes ?? []], Sagas = [.. state.Sagas ?? []] };
     }
 
     /// <summary>The page as it was left.</summary>

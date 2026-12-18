@@ -337,8 +337,14 @@ public partial class MainWindow
     [
         (PlaybackSettings, PlaybackSettingsNav), (SubtitleSettings, SubtitleSettingsNav), (LibrarySettings, LibrarySettingsNav), (GeneralSettings, GeneralSettingsNav), (DiscordPage, DiscordSettingsNav),
         (ServerSettings, ServerSettingsNav), (PrivacySettings, PrivacySettingsNav), (UpdateSettings, UpdateSettingsNav), (ReportSettings, ReportSettingsNav),
-        (FamilySettings, FamilySettingsNav), (SharingSettings, SharingSettingsNav), (CareSettings, CareSettingsNav), (JellyfinSettings, JellyfinSettingsNav), (TorLinkSettings, TorLinkSettingsNav)
+        (FamilySettings, FamilySettingsNav), (SharingSettings, SharingSettingsNav), (AwaySettings, AwaySettingsNav), (SecuritySettings, SecuritySettingsNav),
+        (CareSettings, CareSettingsNav), (JellyfinSettings, JellyfinSettingsNav), (TorLinkSettings, TorLinkSettingsNav)
     ];
+    /// <summary>
+    /// A setting as the search finds it: a card, or one of « Loin de chez toi »'s ways in (a heading and what is under
+    /// it): without them, « Funnel » or a friend's link were never found there (W3-3).
+    /// </summary>
+    private bool SettingRow(StackPanel section, FrameworkElement row) => row is Border or Squircle || section == AwaySettings && row is StackPanel;
 
     private void SettingsSearch_Changed(object sender, TextChangedEventArgs e)
     {
@@ -376,7 +382,7 @@ public partial class MainWindow
                         if (any && !_searchOpened.ContainsKey(expander)) { _searchOpened[expander] = expander.IsExpanded; expander.IsExpanded = true; }
                         continue;
                     }
-                    var match = child is Border or Squircle && child.Visibility == Visibility.Visible && Found(Words(child), query);
+                    var match = SettingRow(panel, child) && child.Visibility == Visibility.Visible && Found(Words(child), query);
                     Fold(child, !match); if (match) count++;
                 }
             panel.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -416,7 +422,7 @@ public partial class MainWindow
         {
             if (panel.Visibility != Visibility.Visible) continue;
             var row = panel.Children.OfType<FrameworkElement>().SelectMany(x => x is Expander { Content: Panel inside } ? inside.Children.OfType<FrameworkElement>() : new[] { x })
-                .FirstOrDefault(x => x.Visibility == Visibility.Visible && !_folded.ContainsKey(x) && x is Border or Squircle);
+                .FirstOrDefault(x => x.Visibility == Visibility.Visible && !_folded.ContainsKey(x) && SettingRow(panel, x));
             _settingsTab = nav.Tag?.ToString() ?? _settingsTab;
             SettingsSearchBox.Clear();
             if (row is null) return;
