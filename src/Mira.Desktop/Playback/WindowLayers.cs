@@ -22,7 +22,7 @@ internal sealed class WindowLayers
         // A compositor needs a dispatcher queue on its thread; WPF's message loop serves it.
         if (_queue == IntPtr.Zero) Marshal.ThrowExceptionForHR(CreateDispatcherQueueController(new QueueOptions { Size = Marshal.SizeOf<QueueOptions>(), ThreadType = CurrentThread }, out _queue));
         Compositor = new Compositor();
-        Compositor.As<IDesktopInterop>().CreateDesktopWindowTarget(window, true, out var target);
+        var target = CreateTarget(Compositor, window);
         _target = DesktopWindowTarget.FromAbi(target); Marshal.Release(target);
         _root = Compositor.CreateContainerVisual(); _root.RelativeSizeAdjustment = System.Numerics.Vector2.One;
     }
@@ -45,11 +45,28 @@ internal sealed class WindowLayers
         if (visual.Parent is not null) _root.Children.Remove(visual);
         if (_root.Children.Count == 0 && _target.Root is not null) _target.Root = null;
     }
-    [ComImport, Guid("29E691FA-4567-4DCA-B319-D0F207EB6807"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IDesktopInterop
+    /// <summary>
+    /// ICompositorDesktopInterop::CreateDesktopWindowTarget, called through the compositor's own table. C#/WinRT's
+    /// <c>As&lt;T&gt;()</c> to a <c>[ComImport]</c> interface threw InvalidCastException on the Dell (2026-12-18) although
+    /// Windows answers the interface (S_OK natively): the layer was never made, so no fade to black and the mini-player's
+    /// corners always cut by the window region (found while checking lot 5 of the review of 2026-12-17).
+    /// </summary>
+    private static IntPtr CreateTarget(Compositor compositor, IntPtr window)
     {
-        void CreateDesktopWindowTarget(IntPtr window, [MarshalAs(UnmanagedType.Bool)] bool topmost, out IntPtr target);
+        var self = ((IWinRTObject)compositor).NativeObject.ThisPtr;
+        var iid = DesktopInterop;
+        Marshal.ThrowExceptionForHR(Marshal.QueryInterface(self, in iid, out var interop));
+        try
+        {
+            // IUnknown's three, then CreateDesktopWindowTarget.
+            var create = Marshal.GetDelegateForFunctionPointer<CreateDesktopWindowTarget>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(interop), 3 * IntPtr.Size));
+            Marshal.ThrowExceptionForHR(create(interop, window, 1, out var target));
+            return target;
+        }
+        finally { Marshal.Release(interop); }
     }
+    private static readonly Guid DesktopInterop = new("29E691FA-4567-4DCA-B319-D0F207EB6807");
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int CreateDesktopWindowTarget(IntPtr self, IntPtr window, int topmost, out IntPtr target);
     private const int CurrentThread = 2;
     [StructLayout(LayoutKind.Sequential)] private struct QueueOptions { public int Size, ThreadType, Apartment; }
     [DllImport("CoreMessaging")] private static extern int CreateDispatcherQueueController(QueueOptions options, out IntPtr controller);
