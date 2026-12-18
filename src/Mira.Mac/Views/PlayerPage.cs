@@ -593,7 +593,8 @@ public sealed partial class PlayerPage : UserControl
         // on Windows, it was marked watched and the next episode started, which ended the same way: five in a row.
         if (eof && !_started) { eof = false; _session.Failure ??= L("La vidéo s’est arrêtée avant sa première image.", "The video stopped before its first frame."); }
         // A file read here that ends long before its length (incomplete, its drive gone): never its end either.
-        if (StreamRecovery.FileCut(eof, Streaming, Live is not null, _session.Position, _session.Duration)) { eof = false; _session.Failure ??= StreamRecovery.FileCutText; }
+        var steady = !_session.Paused && !_timeline.Dragging && !_scrubbing && DateTimeOffset.UtcNow - _lastSeek > StreamRecovery.SeekSettled;
+        if (StreamRecovery.FileCut(eof, Streaming, Live is not null, steady, _session.Position, _session.Duration)) { eof = false; _session.Failure ??= StreamRecovery.FileCutText; }
         var error = _session.Failure; var next = _skips.Next; var stay = _skips.Stay; var film = _skips.Film;
         if (eof && _session.Duration > 0) _session.Position = _session.Duration;
         // A title in several files: its next part right away, in the same player (« Arrêter à la fin » waits for its last part).
@@ -815,8 +816,10 @@ public sealed partial class PlayerPage : UserControl
         _session.Hold(target, DateTimeOffset.UtcNow); _stallFrom = target;
         _timeline.Hold(target); ShowTime(target);
         // During the next episode's countdown, it starts over from the new place (SkipPlanner.Seeked).
-        _skips.Seeked(target);
+        _skips.Seeked(target); _lastSeek = DateTimeOffset.UtcNow;
     }
+    /// <summary>The last seek asked: the time mpv reports is the old one for a moment (StreamRecovery.FileCut).</summary>
+    private DateTimeOffset _lastSeek;
     private void TogglePause()
     {
         if (_mpv is null) return;
