@@ -67,8 +67,10 @@ public partial class MainWindow
         MarkSettingsNav(SecuritySettingsNav, null, report is null ? null : nagging.Count > 0 ? "Warning" : "Success",
             report is null ? null : nagging.Count > 0 ? SecurityText.Headline(nagging.Count) : SecurityText.Headline(0));
         ShowEssentialsSecurity(nagging);
-        // Drawn anew during a search of Réglages too, then searched again: its rows are found like any other (W3-3).
-        if (_settingsTab == "security" || _settingsSearching || SecuritySettings.Children.Count == 0) DrawSecurity();
+        // Drawn anew during a search of Réglages too, then searched again: its rows are found like any other (W3-3). And
+        // whenever what was read changed since it was drawn: read while another section showed, the page kept « Reading
+        // the accounts and devices… », and a search found only that line (the Dell, 2026-12-18).
+        if (_settingsTab == "security" || _settingsSearching || SecuritySettings.Children.Count == 0 || _securityDrawn != (report, _securityProblem)) DrawSecurity();
         if (_settingsSearching && SettingsSearchBox.Text.Trim() is { Length: > 0 } query) SearchSettings(query);
         if (_settingsTab == "security" && report is null && _securityProblem.Length == 0 && SecuritySettingsNav.Visibility != Visibility.Visible) SelectSettingsTab("home");
     }
@@ -96,8 +98,11 @@ public partial class MainWindow
 
     // ---- The page ----
 
+    /// <summary>What the page was last drawn with: drawn again once it changes, whichever section shows.</summary>
+    private (SecurityReport? Report, string Problem) _securityDrawn;
     private void DrawSecurity()
     {
+        _securityDrawn = (Security, _securityProblem);
         var page = SecuritySettings;
         page.Children.Clear();
         var report = Security;
