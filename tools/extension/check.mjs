@@ -526,6 +526,17 @@ await part('synchro des sous-titres', async () => {
   check('synchro des sous-titres : une réponse pour qui voit le titre, rien sans session, ni pour un titre inconnu',
     !!film && mine.status === 200 && typeof mine.json?.confident === 'boolean' && mine.json?.changes === false && friends.status === 200 && nobody.status === 401 && missing.status === 404 && empty.status === 400,
     `${film?.Name ?? 'aucun titre avec une piste texte'} : ${mine.status} ${mine.text.slice(0, 120)} ; ami ${friends.status} ; sans session ${nobody.status} ; inconnu ${missing.status} ; vide ${empty.status}`);
+  // « Sync the season »: kept for every player by an account that may manage subtitles (that friend may not since
+  // « Can download » was taken back), for a track Jellyfin lists; what was kept read back by any signed-in account.
+  const keeping = film ? [await call('POST', 'Mira/subtitles/sync', { token: host, body: { ...body, keep: true } }),
+    friend ? await call('POST', 'Mira/subtitles/sync', { token: friend, device: 'check-friend', body: { ...body, keep: true } }) : { status: 403 },
+    await call('POST', 'Mira/subtitles/sync', { token: host, body: { ...body, stream: 999, keep: true } }),
+    await call('GET', `Mira/subtitles/sync/kept?ids=${film.Id},nothing`, { token: friend ?? host, device: 'check-friend' }),
+    await call('GET', `Mira/subtitles/sync/kept?ids=${film.Id}`, {})] : [];
+  check('synchro de la saison : gardée par qui gère les sous-titres, refusée à un autre compte, relue par tout compte connecté',
+    keeping.length === 5 && keeping[0].status === 200 && typeof keeping[0].json?.stored === 'boolean' && keeping[1].status === 403 && keeping[2].status === 400
+      && keeping[3].status === 200 && keeping[3].json && typeof keeping[3].json === 'object' && !Array.isArray(keeping[3].json) && keeping[4].status === 401,
+    keeping.map((r) => `${r.status} ${r.text?.slice(0, 80) ?? ''}`).join(' ; ') || 'aucun titre avec une piste texte');
   // A « .fr.srt » beside the video: Jellyfin numbers it before the file's own streams, ffmpeg does not (0.9.20 on the
   // Dell: « couldn't read this video's sound »). Its track or sound must still be read.
   const beside = (await items('includeItemTypes=Movie,Episode&fields=MediaStreams')).find((x) => (x.MediaStreams ?? []).some((s) => s.IsExternal) && (x.MediaStreams ?? []).some((s) => s.Type === 'Audio'));

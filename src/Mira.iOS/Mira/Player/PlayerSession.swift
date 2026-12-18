@@ -658,6 +658,7 @@ final class PlayerSession: NSObject {
         model.audioIndex = audioIndex
         model.subtitleIndex = subtitleIndex ?? -1
         updateShiftable()
+        loadSeasonSync()
         if kept != nil {
             model.qualityNow = String(localized: "On this iPhone")
             return
@@ -1543,6 +1544,7 @@ extension PlayerSession: PlayerActions {
         model.subtitleIndex = index
         rememberTracks()
         updateShiftable()
+        applySeasonSync()
         if kept != nil {
             Task { await showKeptSubtitles() }
             return
@@ -1584,6 +1586,44 @@ extension PlayerSession: PlayerActions {
 
     func syncSubtitles() {
         Task { await runSync() }
+    }
+
+    /// What « Sync the season » of Windows and the Mac kept on Jellyfin for the title playing: where each of its tracks
+    /// (Jellyfin's index) belongs, applied as the Delay and speed of Mira's drawing when that track shows.
+    private var seasonSync: (item: String, tracks: [Int: SubtitleSyncAnswer])?
+    private var seasonSyncAsked: String?
+    /// The track and the values applied from what was kept: taken back when another track or title shows, unless Delay moved them since.
+    private var seasonSyncApplied: (item: String, index: Int, delay: Double, speed: Double)?
+
+    /// Asked once per title (nothing without it: an older extension, none kept); applied at once when known.
+    private func loadSeasonSync() {
+        let title = item.id, client = client
+        guard seasonSyncAsked != title else {
+            applySeasonSync()
+            return
+        }
+        seasonSyncAsked = title
+        Task {
+            guard let data = try? await client.send("GET", "Mira/subtitles/sync/kept", ["ids": title], refusalEndsSession: false),
+                  let found = try? JSONDecoder().decode([String: [KeptSubtitleSync]].self, from: data),
+                  !closed, item.id == title else { return }
+            let tracks = found.first { $0.key.caseInsensitiveCompare(title) == .orderedSame }?.value ?? []
+            seasonSync = (title, Dictionary(tracks.map { ($0.stream, $0.answer) }, uniquingKeysWith: { first, _ in first }))
+            applySeasonSync()
+        }
+    }
+
+    private func applySeasonSync() {
+        guard !closed else { return }
+        let index = subtitleIndex ?? -1
+        if let applied = seasonSyncApplied {
+            if applied.item == item.id, applied.index == index { return }
+            seasonSyncApplied = nil
+            if abs(subtitleDelay - applied.delay) < 0.001 { shiftSubtitles(delay: 0, speed: 1) }
+        }
+        guard let kept = seasonSync, kept.item == item.id, let answer = kept.tracks[index], SubtitleSync.moves(answer) else { return }
+        shiftSubtitles(delay: min(90, max(-90, answer.shift)), speed: answer.ratio)
+        seasonSyncApplied = (item.id, index, subtitleDelay, subtitleSpeed)
     }
 
     /// The subtitles on screen (Jellyfin's WebVTT of the track, or the copy kept here) sent to Mira's extension with where

@@ -14,6 +14,16 @@ struct SubtitleSyncAnswer: Decodable, Sendable, Equatable {
     let reason: String?
 }
 
+/// Where « Sync the season » (Windows and the Mac) found a track of a title belongs, kept on Jellyfin by Mira's extension
+/// (`GET Mira/subtitles/sync/kept`): Jellyfin's index of the track, time × ratio + shift.
+struct KeptSubtitleSync: Decodable, Sendable {
+    let stream: Int
+    let shift: Double
+    let ratio: Double
+
+    var answer: SubtitleSyncAnswer { SubtitleSyncAnswer(confident: true, changes: true, shift: shift, ratio: ratio, kind: nil, reason: nil) }
+}
+
 enum SubtitleSync {
     /// Worth applying: a tenth of a second or more from where they are (`delay`, `speed`), or another speed.
     static func moves(_ answer: SubtitleSyncAnswer, delay: Double = 0, speed: Double = 1) -> Bool {

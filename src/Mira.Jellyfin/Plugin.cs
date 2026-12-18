@@ -30,6 +30,7 @@ public sealed class Plugin : BasePlugin<BasePluginConfiguration>
         _subtitlesFile = Path.Combine(applicationPaths.PluginConfigurationsPath, "Mira.subtitles.json");
         _journalFile = Path.Combine(applicationPaths.PluginConfigurationsPath, "Mira.subtitles-journal.json");
         _queueFile = Path.Combine(applicationPaths.PluginConfigurationsPath, "Mira.subtitles-queue.json");
+        _syncKeptFile = Path.Combine(applicationPaths.PluginConfigurationsPath, "Mira.subtitles-sync.json");
         TvdbOrders.File = Path.Combine(applicationPaths.PluginConfigurationsPath, "Mira.tvdb-orders.json");
         _proofFile = Path.Combine(applicationPaths.PluginConfigurationsPath, "Mira.proof.key");
         _homeFile = Path.Combine(applicationPaths.PluginConfigurationsPath, "Mira.home.json");
@@ -52,7 +53,15 @@ public sealed class Plugin : BasePlugin<BasePluginConfiguration>
         get { lock (Gate) return _friends ??= new FriendInvites(_friendsFile, () => DateTimeOffset.UtcNow); }
     }
 
-    private static string? _subtitlesFile, _journalFile, _queueFile;
+    private static string? _subtitlesFile, _journalFile, _queueFile, _syncKeptFile;
+    private static Mira.Core.Subtitles.SubtitleSyncKept? _syncKept;
+
+    /// <summary>« Sync the season »: where each subtitle track belongs, kept for every player (<see cref="SubtitleSyncController"/>).</summary>
+    public static Mira.Core.Subtitles.SubtitleSyncKept SyncKept
+    {
+        get { lock (Gate) return _syncKept ??= new Mira.Core.Subtitles.SubtitleSyncKept(_syncKeptFile); }
+    }
+
     private static string? _proofFile;
     private static string? _homeFile;
     private static HomeFamily? _home;

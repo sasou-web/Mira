@@ -25,7 +25,7 @@ public sealed partial class DetailPage
     private async Task ShowSeasonSubtitlesAsync(EpisodePage? page)
     {
         if (!_packWired) { _packWired = true; _seasonSubtitles.Click += (_, _) => _ = PickSeasonSubtitlesAsync(); }
-        _seasonSubtitles.IsVisible = false;
+        _seasonSubtitles.IsVisible = _seasonSync.IsVisible = false;
         if (page is not { Absent: false } || Shell.Session is not { } session || !SeasonEpisodes(page.Season).Any()) return;
         var name = SeasonSubtitles.ButtonName(page.Season);
         ToolTip.SetTip(_seasonSubtitles, name); Avalonia.Automation.AutomationProperties.SetName(_seasonSubtitles, name);
@@ -33,7 +33,11 @@ public sealed partial class DetailPage
         bool? allowed;
         try { allowed = await _subtitleRight.Value.Allowed; }
         catch (Exception ex) when (Errors.Expected(ex)) { _subtitleRight = null; return; }
-        if (allowed != false && (_seasons.SelectedItem as ComboBoxItem)?.Tag is EpisodePage { Absent: false } shown && shown.Season == page.Season && !ExtrasShown) _seasonSubtitles.IsVisible = true;
+        if (allowed != false && (_seasons.SelectedItem as ComboBoxItem)?.Tag is EpisodePage { Absent: false } shown && shown.Season == page.Season && !ExtrasShown)
+        {
+            _seasonSubtitles.IsVisible = true;
+            _ = ShowSeasonSyncAsync(session, page.Season);
+        }
     }
     private IEnumerable<MediaItem> SeasonEpisodes(int season) =>
         _allEpisodes.Where(x => EpisodePages.Season(x) == season && x.IndexNumber is not null && x.LocationType != "Virtual").OrderBy(x => x.IndexNumber);

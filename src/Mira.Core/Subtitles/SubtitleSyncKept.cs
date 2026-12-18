@@ -1,0 +1,69 @@
+using System.Text.Json;
+
+namespace Mira.Core.Subtitles;
+
+/// <summary>
+/// « Sync the season » (the series page, Windows and Mac, ogsas 2026-12-18): where each subtitle track of a title belongs,
+/// found by Mira's extension and kept on the server, so that every player of every account applies it when that track
+/// shows (mpv's sub-delay and sub-speed, the iPhone's offset); no subtitle file is ever written. A track is known by what
+/// stays when another file is added beside the video (Jellyfin then numbers its tracks again): one of the video's own by
+/// its number in the file (« in:2 »), a file beside it by its name (« file:Show.S01E03.fr.srt »). Each goes with the date
+/// and size of the file it was read from: a video or a subtitle file replaced is no longer matched, and is synced again.
+/// One file on the server (the extension's), read once, written whole at each change.
+/// </summary>
+public sealed class SubtitleSyncKept(string? file)
+{
+    /// <summary>A track's place: its key (<see cref="InFile"/>, <see cref="Beside"/>), the file's stamp, time × Ratio + Shift.</summary>
+    public sealed record Track(string Key, string Stamp, double Shift, double Ratio);
+
+    private readonly object _gate = new();
+    private Dictionary<string, List<Track>>? _items;
+
+    /// <summary>One of the video's own tracks, by its number in the file (ffmpeg's, not Jellyfin's).</summary>
+    public static string InFile(int fileIndex) => $"in:{fileIndex}";
+    /// <summary>A subtitle file beside the video, by its name.</summary>
+    public static string Beside(string path) => "file:" + Path.GetFileName(path);
+    /// <summary>A file as it was read: its date and its size.</summary>
+    public static string Stamp(DateTime writtenUtc, long length) => $"{writtenUtc.Ticks}-{length}";
+
+    private static string Id(Guid item) => item.ToString("N");
+
+    /// <summary>The tracks kept for a title.</summary>
+    public IReadOnlyList<Track> Of(Guid item)
+    {
+        lock (_gate) return Items().TryGetValue(Id(item), out var tracks) ? [.. tracks] : [];
+    }
+
+    /// <summary>Keeps where a track belongs (the one with the same key replaced).</summary>
+    public void Keep(Guid item, Track track)
+    {
+        lock (_gate)
+        {
+            var items = Items();
+            if (!items.TryGetValue(Id(item), out var tracks)) items[Id(item)] = tracks = [];
+            tracks.RemoveAll(x => x.Key == track.Key);
+            tracks.Add(track);
+            Save();
+        }
+    }
+
+    private Dictionary<string, List<Track>> Items()
+    {
+        if (_items is not null) return _items;
+        try { _items = file is not null && File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string, List<Track>>>(File.ReadAllText(file)) ?? [] : []; }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { _items = []; }
+        return _items;
+    }
+
+    private void Save()
+    {
+        if (file is null) return;
+        try
+        {
+            var temp = file + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(_items));
+            File.Move(temp, file, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+}

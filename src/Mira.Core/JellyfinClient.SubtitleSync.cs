@@ -13,10 +13,21 @@ namespace Mira.Core;
 /// (Confident), worth applying (Changes), as time × Ratio + Shift (mpv's sub-speed and sub-delay), what they were aligned
 /// on (« track », « audio »), or why nothing was found (« no-lines », « no-reference », « no-speech »).
 /// </summary>
-public sealed record SubtitleSyncAnswer(bool Confident, bool Changes, double Shift, double Ratio, string? Kind, double Confidence, string? Reason);
+public sealed record SubtitleSyncAnswer(bool Confident, bool Changes, double Shift, double Ratio, string? Kind, double Confidence, string? Reason)
+{
+    /// <summary>Kept on Jellyfin for every player (asked with keep: « Sync the season »).</summary>
+    public bool Stored { get; init; }
+}
+
+/// <summary>Where « Sync the season » found a subtitle track of a title belongs (Jellyfin's index of it), applied by the players when it shows.</summary>
+public sealed record KeptSubtitleSync(int Stream, double Shift, double Ratio)
+{
+    /// <summary>As an answer of « Sync automatically », for <see cref="SubtitleSyncText.Moves"/> and <see cref="SubtitleSyncText.Mpv"/>.</summary>
+    public SubtitleSyncAnswer Answer => new(true, true, Shift, Ratio, null, 0, null);
+}
 
 /// <summary>Where the subtitles on screen come from, for « Sync automatically »: a file of this device, an address of Jellyfin, a track of the video.</summary>
-public sealed record SubtitleSyncSource(string? File, Uri? Address, int? Track)
+public sealed partial record SubtitleSyncSource(string? File, Uri? Address, int? Track)
 {
     /// <summary>
     /// A track of the video from mpv's number of it inside the file (« ff-index »), as Jellyfin's index (<see cref="Track"/>).
@@ -30,6 +41,15 @@ public sealed record SubtitleSyncSource(string? File, Uri? Address, int? Track)
         var index = fileIndex + source.MediaStreams.Count(s => s.IsExternal);
         return source.MediaStreams.Any(s => !s.IsExternal && s.Type == "Subtitle" && s.Index == index) ? new(null, null, index) : null;
     }
+
+    /// <summary>
+    /// Jellyfin's index of the track: the video's own, or a file of Jellyfin read from its address
+    /// (« …/Subtitles/3/0/Stream.srt »); null for a file of this device.
+    /// </summary>
+    public int? Index => Track ?? (Address is { } address && AddressIndex().Match(address.AbsolutePath) is { Success: true } found
+        && int.TryParse(found.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var index) ? index : null);
+    [System.Text.RegularExpressions.GeneratedRegex(@"/Subtitles/(\d{1,4})/", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex AddressIndex();
 }
 
 public sealed partial class JellyfinClient
@@ -43,7 +63,8 @@ public sealed partial class JellyfinClient
     /// <summary>How long « Sync automatically » waits for the extension's answer (the iPhone's PlayerSession waits as long).</summary>
     public static readonly TimeSpan SyncLimit = TimeSpan.FromMinutes(2);
 
-    public async Task<SubtitleSyncAnswer?> SyncSubtitlesAsync(string itemId, string? sourceId, TimeSpan at, SubtitleSyncSource source, string? language, CancellationToken ct = default)
+    /// <param name="keep">« Sync the season »: kept on Jellyfin for every player when sure (a track of Jellyfin, an account that may manage subtitles).</param>
+    public async Task<SubtitleSyncAnswer?> SyncSubtitlesAsync(string itemId, string? sourceId, TimeSpan at, SubtitleSyncSource source, string? language, CancellationToken ct = default, bool keep = false)
     {
         string text;
         if (source.File is { } file) text = SubtitleText.Decode(await File.ReadAllBytesAsync(file, ct), language);
@@ -56,15 +77,36 @@ public sealed partial class JellyfinClient
             await CheckAsync(response);
             text = SubtitleText.Decode(await response.Content.ReadAsByteArrayAsync(ct), language);
         }
-        var body = new { itemId, at = Math.Round(at.TotalSeconds, 3), subtitles = text, stream = source.File is null && source.Address is null ? source.Track : null };
+        var body = new { itemId, at = Math.Round(at.TotalSeconds, 3), subtitles = text, stream = source.File is null && source.Address is null ? source.Track : null, keep = keep ? true : (bool?)null };
         // The extension reads up to 8 minutes of the video with ffmpeg: 40 s on a laptop's Jellyfin with its films on a
         // USB drive (the Dell, 2026-12-06), beyond this client's 12 s. As long as the iPhone waits (2 minutes).
         using var http = new HttpClient(_handler ?? TailnetNetwork.Default.Handler, disposeHandler: false) { BaseAddress = _http.BaseAddress, Timeout = SyncLimit };
         foreach (var header in _http.DefaultRequestHeaders) http.DefaultRequestHeaders.TryAddWithoutValidation(header.Key, header.Value);
         using var sync = await http.PostAsJsonAsync("Mira/subtitles/sync", body, ct);
         if (sync.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return null;
+        // Kept for everyone: refused to an account that may not manage subtitles (not a session refused).
+        if (keep && sync.StatusCode == HttpStatusCode.Forbidden) throw new HttpRequestException(SubtitleSyncText.Refused, null, HttpStatusCode.Forbidden);
         await CheckAsync(sync);
         return await sync.Content.ReadFromJsonAsync<SubtitleSyncAnswer>(new JsonSerializerOptions(JsonSerializerDefaults.Web), ct);
+    }
+
+    /// <summary>
+    /// What « Sync the season » kept on Jellyfin for these titles: each one's subtitle tracks with where they belong (empty
+    /// for a title with none); null when this server's extension cannot (none, or older than 0.9.30).
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, IReadOnlyList<KeptSubtitleSync>>?> KeptSubtitleSyncAsync(IReadOnlyCollection<string> itemIds, CancellationToken ct = default)
+    {
+        var kept = new Dictionary<string, IReadOnlyList<KeptSubtitleSync>>(StringComparer.OrdinalIgnoreCase);
+        // In batches: an address stays short.
+        foreach (var batch in itemIds.Distinct(StringComparer.OrdinalIgnoreCase).Chunk(60))
+        {
+            using var response = await _http.GetAsync($"Mira/subtitles/sync/kept?ids={string.Join(',', batch.Select(Uri.EscapeDataString))}", ct);
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return null;
+            await CheckAsync(response);
+            var found = await response.Content.ReadFromJsonAsync<Dictionary<string, List<KeptSubtitleSync>>>(new JsonSerializerOptions(JsonSerializerDefaults.Web), ct) ?? [];
+            foreach (var id in batch) kept[id] = found.FirstOrDefault(x => string.Equals(x.Key, id, StringComparison.OrdinalIgnoreCase)).Value ?? [];
+        }
+        return kept;
     }
 
     /// <summary>An address on this Jellyfin (scheme, host, port, under its base): the only kind the account's token goes to.</summary>
@@ -80,6 +122,7 @@ public static class SubtitleSyncText
     public static string Listening => L("Écoute des dialogues…", "Listening to the dialogue…");
     public static string Undo => L("Annuler", "Undo");
     public static string Undone => L("Sous-titres remis où ils étaient.", "Subtitles back where they were.");
+    public static string Refused => L("Ton compte ne peut pas gérer les sous-titres sur ce Jellyfin.", "Your account can’t manage subtitles on this Jellyfin.");
     public static string NeedsExtension => L("Mets à jour l’extension Mira de Jellyfin pour synchroniser les sous-titres.", "Update Mira’s extension on Jellyfin to sync subtitles.");
 
     /// <summary>

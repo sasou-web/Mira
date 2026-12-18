@@ -23,7 +23,7 @@ public partial class MainWindow
     /// <summary>The button on a season the library has, once Jellyfin says this account may add subtitles; never in the demo.</summary>
     private async Task ShowSeasonSubtitlesAsync(EpisodePage? page)
     {
-        SeasonSubtitlesButton.Visibility = Visibility.Collapsed;
+        SeasonSubtitlesButton.Visibility = SeasonSyncButton.Visibility = Visibility.Collapsed;
         if (_demo || page is not { Absent: false } || _client is not { } client || !SeasonEpisodes(page.Season).Any()) return;
         var name = SeasonSubtitles.ButtonName(page.Season);
         SeasonSubtitlesButton.ToolTip = name; AutomationProperties.SetName(SeasonSubtitlesButton, name);
@@ -32,7 +32,10 @@ public partial class MainWindow
         try { allowed = await _subtitleRight.Value.Allowed; }
         catch (Exception e) when (IsExpected(e)) { _subtitleRight = null; return; }
         if (allowed != false && client == _client && (SeasonSelector.SelectedItem as ComboBoxItem)?.Tag is EpisodePage { Absent: false } shown && shown.Season == page.Season && !ExtrasShown)
+        {
             SeasonSubtitlesButton.Visibility = Visibility.Visible;
+            _ = ShowSeasonSyncAsync(client, page.Season);
+        }
     }
     /// <summary>A season's episodes the library has (TheTVDB's missing ones left out), by their numbers.</summary>
     private IEnumerable<MediaItem> SeasonEpisodes(int season) =>
@@ -53,11 +56,18 @@ public partial class MainWindow
         OpenPackPopup(client, series, page.Season, episodes, matches);
     }
 
-    private void OpenPackPopup(JellyfinClient client, MediaItem series, int season, IReadOnlyList<MediaItem> episodes, IReadOnlyList<PackMatch> found)
+    /// <summary>
+    /// The window under one of a season's buttons (its subtitles, « Sync the season »), one at a time, kept under its
+    /// button as the page moves. Closed by hand, not by StaysOpen = false: a file's episode list is a popup of its own,
+    /// and closing it (or a click on « Keep » while it was open) closed the whole window, the sending then going on unseen
+    /// (seen on the Dell, 2026-11-21). A click in the window or leaving it closes it, never while <paramref name="busy"/>.
+    /// A popup that stays open is a topmost window of its own: left open while sending when Mira went behind another app
+    /// (or into the taskbar), it stayed alone over Discord, still (Dafty, 0.9.18). So leaving Mira while busy hides it
+    /// (parked), the work going on, and coming back shows it again, with the result once done.
+    /// </summary>
+    private Popup SeasonPopover(Button anchor, Squircle body, Func<bool> busy)
     {
         if (_packPopup is { IsOpen: true }) _packPopup.IsOpen = false;
-        var anchor = SeasonSubtitlesButton;
-        var body = new Squircle { Style = (Style)FindResource("PopoverWindow"), Width = MissingMenuWidth };
         TextElement.SetFontFamily(body, (FontFamily)FindResource("AppFont")); TextElement.SetForeground(body, Palette.Get("Text"));
         var popup = new Popup { PlacementTarget = anchor, Placement = PlacementMode.Custom, StaysOpen = true, AllowsTransparency = true, Child = body, PopupAnimation = PopupAnimation.None };
         popup.CustomPopupPlacementCallback = (size, _, _) => [new CustomPopupPlacement(MissingMenuPlace(anchor, size), PopupPrimaryAxis.None)];
@@ -65,16 +75,9 @@ public partial class MainWindow
         void Refit(object? s, EventArgs e) { if (!popup.IsOpen) return; FitMissingMenu(anchor, body); NudgeMissingMenu(popup); }
         ScrollChangedEventHandler scrolled = Refit;
         SizeChanged += Refit; AddHandler(ScrollViewer.ScrollChangedEvent, scrolled);
-        var sending = false;
-        // Closed by hand, not by StaysOpen = false: a file's episode list is a popup of its own, and closing it (or a click on
-        // « Keep » while it was open) closed the whole window, the sending then going on unseen (seen on the Dell, 2026-11-21).
-        // A click in the window or leaving it closes it, never while sending.
-        // A popup that stays open is a topmost window of its own: left open while sending when Mira went behind another
-        // app (or into the taskbar), it stayed alone over Discord, still (Dafty, 0.9.18). So leaving Mira while sending
-        // hides it (parked), the sending going on, and coming back shows it again, with the result once done.
         var parked = false;
-        void Outside(object? s, EventArgs e) { if (!sending) popup.IsOpen = false; }
-        void Left(object? s, EventArgs e) { if (!sending) { popup.IsOpen = false; return; } if (!popup.IsOpen) return; parked = true; popup.IsOpen = false; }
+        void Outside(object? s, EventArgs e) { if (!busy()) popup.IsOpen = false; }
+        void Left(object? s, EventArgs e) { if (!busy()) { popup.IsOpen = false; return; } if (!popup.IsOpen) return; parked = true; popup.IsOpen = false; }
         void Back(object? s, EventArgs e)
         {
             if (!parked) return;
@@ -86,7 +89,17 @@ public partial class MainWindow
         void Ended() { SizeChanged -= Refit; RemoveHandler(ScrollViewer.ScrollChangedEvent, scrolled); PreviewMouseDown -= pressed; Deactivated -= Left; Activated -= Back; StateChanged -= Minimized; if (ReferenceEquals(_packPopup, popup)) _packPopup = null; }
         PreviewMouseDown += pressed; Deactivated += Left; Activated += Back; StateChanged += Minimized;
         popup.Closed += (_, _) => { if (!parked) Ended(); };
-        body.KeyDown += (_, e) => { if (e.Key == Key.Escape && !sending) { popup.IsOpen = false; e.Handled = true; anchor.Focus(); } };
+        body.KeyDown += (_, e) => { if (e.Key == Key.Escape && !busy()) { popup.IsOpen = false; e.Handled = true; anchor.Focus(); } };
+        _packPopup = popup;
+        return popup;
+    }
+
+    private void OpenPackPopup(JellyfinClient client, MediaItem series, int season, IReadOnlyList<MediaItem> episodes, IReadOnlyList<PackMatch> found)
+    {
+        var anchor = SeasonSubtitlesButton;
+        var body = new Squircle { Style = (Style)FindResource("PopoverWindow"), Width = MissingMenuWidth };
+        var sending = false;
+        var popup = SeasonPopover(anchor, body, () => sending);
 
         // Each file and its episode, as chosen now: a file without one goes once one is chosen in its list.
         var chosen = found.ToDictionary(x => x, x => x.Episode);
@@ -157,7 +170,6 @@ public partial class MainWindow
             Accessible.Say(result);
             _metadata?.Clear();
         };
-        _packPopup = popup;
         popup.IsOpen = true;
         Dispatcher.BeginInvoke(() => go.Focus(), System.Windows.Threading.DispatcherPriority.Input);
     }

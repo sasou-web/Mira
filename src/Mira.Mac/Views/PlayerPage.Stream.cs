@@ -151,8 +151,10 @@ public sealed partial class PlayerPage
     private void KeepTracks(MpvPlayer mpv)
     {
         var ids = (mpv.Get("aid"), mpv.Get("sid"));
-        if (ids == _trackIds) return;
+        if (ids == _trackIds) { if (_keptDue) ApplyKeptSync(mpv); return; }
         _trackIds = ids; _playingTracks = CurrentTracks();
+        // The subtitles timed as « Sync the season » kept them (PlayerPage.SubtitleSync.cs).
+        ApplyKeptSync(mpv);
     }
     /// <summary>The external subtitles given to mpv that Jellyfin marks as forced (mpv cannot tell from their address).</summary>
     private readonly List<string> _forcedFiles = [];

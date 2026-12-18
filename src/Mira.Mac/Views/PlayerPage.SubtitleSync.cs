@@ -4,12 +4,14 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Mira.Core;
 using Mira.Mac.Services;
+using Mira.Mac.Playback;
 
 namespace Mira.Mac.Views;
 
 // « Sync automatically » under « Delay », as on Windows (MainWindow.PlayerSubtitleSync.cs, mockup A, ogsas 2026-12-05):
 // the subtitles on screen aligned by Mira's extension on a few minutes of the video around where it is; the answer to
-// mpv's sub-delay and sub-speed, said on the picture with « Undo ».
+// mpv's sub-delay and sub-speed, said on the picture with « Undo ». What « Sync the season » kept on Jellyfin for a track
+// (DetailPage.SeasonSync.cs) is applied the same way as soon as that track shows (ApplyKeptSync).
 public sealed partial class PlayerPage
 {
     private static (JellyfinClient Client, Task<bool?> Has)? _syncExtension;
@@ -34,6 +36,46 @@ public sealed partial class PlayerPage
         if (_syncExtension is not { } known || known.Client != session.Client || known.Has.IsFaulted) _syncExtension = (session.Client, session.Client.HasExtensionAsync(session.Lifetime));
         try { if (await _syncExtension.Value.Has == true && generation == _generation) _canSyncSubtitles = true; }
         catch (Exception ex) when (Errors.Expected(ex)) { _syncExtension = null; }
+    }
+
+    /// <summary>What « Sync the season » kept on Jellyfin for the title playing (its generation).</summary>
+    private (int Generation, IReadOnlyList<KeptSubtitleSync> Tracks)? _keptSync;
+    /// <summary>The track (Jellyfin's index) and the values applied from what was kept, taken back when another track shows.</summary>
+    private (int Generation, int Stream, double Delay, double Speed)? _keptApplied;
+    /// <summary>Kept arrived, or the file opened again: applied at the next tick.</summary>
+    private bool _keptDue;
+
+    /// <summary>At each title: what « Sync the season » kept for it; nothing without it (an older extension, none kept).</summary>
+    private async Task LoadKeptSyncAsync(Session session, MediaItem item, int generation)
+    {
+        _keptApplied = null; _keptDue = false;
+        IReadOnlyDictionary<string, IReadOnlyList<KeptSubtitleSync>>? kept;
+        try { kept = await session.Client.KeptSubtitleSyncAsync([item.Id], session.Lifetime); }
+        catch (Exception ex) when (Errors.Expected(ex)) { return; }
+        if (generation != _generation || kept?.GetValueOrDefault(item.Id) is not { Count: > 0 } tracks) return;
+        _keptSync = (generation, tracks); _keptDue = true;
+    }
+
+    /// <summary>
+    /// The subtitles on screen timed as « Sync the season » kept them on Jellyfin (mpv's sub-delay and sub-speed, the Delay
+    /// of the menu showing it); another track afterwards goes back to the player's own timing, unless Delay or « Sync
+    /// automatically » moved it since. Called by the tick when the track changes, or when kept arrives.
+    /// </summary>
+    private void ApplyKeptSync(MpvPlayer mpv)
+    {
+        if (_keptSync is not { } kept || kept.Generation != _generation || !_loaded) return;
+        _keptDue = false;
+        var index = SyncSource()?.Index;
+        if (_keptApplied is { } applied && applied.Generation == _generation)
+        {
+            if (applied.Stream == index) return;
+            if (Math.Abs(mpv.Number("sub-delay") - applied.Delay) < 0.001 && Math.Abs(mpv.Number("sub-speed", 1) - applied.Speed) < 1e-6) { mpv.Set("sub-speed", "1"); mpv.Set("sub-delay", "0"); }
+            _keptApplied = null;
+        }
+        if (index is not { } stream || kept.Tracks.FirstOrDefault(x => x.Stream == stream) is not { } track || !SubtitleSyncText.Moves(track.Answer)) return;
+        var (delay, speed) = SubtitleSyncText.Mpv(track.Answer);
+        mpv.Set("sub-speed", speed); mpv.Set("sub-delay", delay);
+        _keptApplied = (_generation, stream, mpv.Number("sub-delay"), mpv.Number("sub-speed", 1));
     }
 
     /// <summary>The line under « Delay », for text subtitles on screen.</summary>

@@ -375,6 +375,7 @@ public sealed partial class PlayerPage : UserControl
             _ = LoadMarkersAsync(session, item, generation);
             _ = LoadSubtitleSearchAsync(session, generation);
             _ = LoadSubtitleSyncAsync(session, generation);
+            _ = LoadKeptSyncAsync(session, item, generation);
             return true;
         }
         catch (Exception ex) when (Errors.Expected(ex) || ex is InvalidOperationException or DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
@@ -676,6 +677,8 @@ public sealed partial class PlayerPage : UserControl
         var generation = _generation;
         var reopened = _reloading; _reloading = false; _recoveryLoad = false; EndGroupCatchup(); _starvedSince = null; _buffering = false; ShowStatus(_qualityLowered, 6); _qualityLowered = null;
         _loaded = true; _spinner.IsVisible = false;
+        // A file opened again may be in a new engine: what « Sync the season » kept, applied again.
+        _keptApplied = null; _keptDue = true;
         SayAudioMissing();
         _session.Paused = mpv.Flag("pause"); _session.Duration = mpv.Number("duration", _session.Duration); _session.Position = mpv.Number("time-pos", _session.Position);
         _stallFrom = _session.Position;
