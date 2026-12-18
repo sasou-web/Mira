@@ -337,8 +337,8 @@ internal static class DiscoverTests
                     "Ambiances : jamais l’image du choix de la semaine ni du n° 1 : " + string.Join(",", all.Moods.Select(m => m.Cover?.Id)));
                 Assert(calls.All(x => !x.Contains("api_key", StringComparison.OrdinalIgnoreCase)) && calls.Where(x => x.Contains("discover/api", StringComparison.Ordinal)).All(x => x.Contains("language=en-US", StringComparison.Ordinal)),
                     string.Join("\n", calls));
-                Assert(calls.Count(x => x.StartsWith("/Items?", StringComparison.Ordinal)) == 1 && calls.First(x => x.StartsWith("/Items?", StringComparison.Ordinal)).Contains("startIndex=0&limit=500", StringComparison.Ordinal),
-                    "The library by pages of 500, one page here");
+                Assert(calls.Count(x => x.StartsWith("/Items?", StringComparison.Ordinal)) == 1 && calls.First(x => x.StartsWith("/Items?", StringComparison.Ordinal)).EndsWith("startIndex=0&limit=50", StringComparison.Ordinal),
+                    "The library by pages of 50, one page here");
                 // One row too slow leaves only that row out (GPT-C03): the page stays.
                 slow = true;
                 var slowPage = await DiscoverLoader.LoadAsync(client, today, CancellationToken.None);
@@ -358,6 +358,28 @@ internal static class DiscoverTests
             finally { Lang.Use(was); }
         });
         await Test("Choix gardés sur Jellyfin : deux « Pas mon genre » et un regroupement croisés gardent tous les trois", CrossedChoicesAsync);
+        await Test("Découvrir lit la bibliothèque par pages de 50, et s'arrête si Jellyfin ignore startIndex", PagedLibraryAsync);
+    }
+
+    /// <summary>120 titles in pages of 50 (three asks, each title once); a server that ignores startIndex ends the read.</summary>
+    public static async Task PagedLibraryAsync()
+    {
+        foreach (var ignores in new[] { false, true })
+        {
+            var asks = new List<string>();
+            var handler = new Handler(request =>
+            {
+                var query = request.RequestUri!.Query;
+                lock (asks) asks.Add(query);
+                var start = ignores ? 0 : int.Parse(System.Text.RegularExpressions.Regex.Match(query, "startIndex=(\\d+)").Groups[1].Value, CultureInfo.InvariantCulture);
+                var items = Enumerable.Range(start, Math.Max(0, Math.Min(50, 120 - start))).Select(i => $$"""{"Id":"t{{i}}","Name":"Title {{i}}","Type":"Movie"}""");
+                return JsonText("{\"Items\":[" + string.Join(",", items) + "]}");
+            });
+            using var client = new JellyfinClient(new Connection("http://jellyfin.test/", "u", "Alex", "t", "device-1"), handler);
+            var all = await client.DiscoverFilmsAsync();
+            Assert(ignores ? all.Count == 50 && asks.Count == 2 : all.Count == 120 && asks.Count == 3 && all.Select(x => x.Id).Distinct().Count() == 120 && asks[2].Contains("startIndex=100&limit=50", StringComparison.Ordinal),
+                $"{(ignores ? "startIndex ignored" : "three pages")}: {all.Count} titles, {asks.Count} asks");
+        }
     }
 
     /// <summary>Two « Not my kind » at once, and a collection's choice: each keeps what the others wrote (C1-3).</summary>

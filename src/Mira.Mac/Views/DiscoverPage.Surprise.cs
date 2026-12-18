@@ -31,7 +31,7 @@ public sealed partial class DiscoverPage
     private Image? _surpriseBackdrop;
     private StackPanel? _surpriseReel, _surpriseFilters, _surpriseActions, _surpriseEarlierRow;
     private Border? _surpriseFiltersHost, _surpriseFiltersTop;
-    private TextBlock? _surpriseAmong, _surpriseWhy, _surpriseName, _surpriseFacts, _surpriseOverview;
+    private TextBlock? _surpriseHeading, _surpriseAmong, _surpriseWhy, _surpriseName, _surpriseFacts, _surpriseOverview;
     private Button? _surpriseAnother;
 
     /// <summary>Under the bar at the top (back, the filters).</summary>
@@ -86,6 +86,7 @@ public sealed partial class DiscoverPage
         var version = ++_surpriseVersion;
         var pool = Surprise.Pool(page, _surpriseKind, new HashSet<int>(_surpriseRefused ?? []), Today, _surpriseLength);
         // Under 2 hr, films only: « Among 40 films ».
+        _surpriseHeading!.Text = Surprise.Picking;
         _surpriseAmong!.Text = Surprise.Among(pool.Count, _surpriseLength == SurpriseLength.Short && _surpriseKind == DiscoverKind.All ? DiscoverKind.Movies : _surpriseKind);
         ShowSurpriseStage(drawing: true);
         _surpriseShown = null;
@@ -246,7 +247,8 @@ public sealed partial class DiscoverPage
         ++_surpriseVersion;
         _surpriseReel!.IsVisible = false;
         var (title, text) = Surprise.Nothing(_surpriseKind, _surpriseLength);
-        _surpriseAmong!.Text = title + "  ·  " + text;
+        _surpriseHeading!.Text = title;
+        _surpriseAmong!.Text = text;
     }
 
     /// <summary>The layer's pieces, built the first time it opens.</summary>
@@ -287,7 +289,7 @@ public sealed partial class DiscoverPage
         _surpriseFiltersHost = new Border { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 32, 0, 0) };
         var drawing = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         drawing.Children.Add(_surpriseReel);
-        drawing.Children.Add(new TextBlock { Text = Surprise.Picking, FontSize = 32, FontWeight = FontWeight.ExtraBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 48, 0, 0) });
+        drawing.Children.Add(_surpriseHeading = new TextBlock { Text = Surprise.Picking, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 900, FontSize = 32, FontWeight = FontWeight.ExtraBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 48, 0, 0) });
         drawing.Children.Add(_surpriseAmong);
         drawing.Children.Add(_surpriseFiltersHost);
         // A small window: the whole draw scaled down to fit, never cut (the reel alone is 1,000 px wide).

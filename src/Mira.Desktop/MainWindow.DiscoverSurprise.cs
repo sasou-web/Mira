@@ -30,7 +30,7 @@ public partial class MainWindow
     private Grid? _surpriseDrawing, _surpriseResult;
     private StackPanel? _surpriseReel, _surpriseFilters, _surpriseActions, _surpriseEarlierRow;
     private Border? _surpriseFiltersHost, _surpriseFiltersTop;
-    private TextBlock? _surpriseAmong, _surpriseWhy, _surpriseName, _surpriseFacts, _surpriseOverview;
+    private TextBlock? _surpriseHeading, _surpriseAmong, _surpriseWhy, _surpriseName, _surpriseFacts, _surpriseOverview;
     private Button? _surpriseAnother, _surpriseRefuse;
 
     /// <summary>The page's edges (as DiscoverRows': past the rail), and under the bar at the top.</summary>
@@ -86,6 +86,7 @@ public partial class MainWindow
         var version = ++_surpriseVersion;
         var pool = Surprise.Pool(known.Page, _surpriseKind, new HashSet<int>(_surpriseRefused ?? []), DiscoverToday, _surpriseLength);
         // Under 2 hr, films only: « Among 40 films ».
+        _surpriseHeading!.Text = Surprise.Picking;
         _surpriseAmong!.Text = Surprise.Among(pool.Count, _surpriseLength == SurpriseLength.Short && _surpriseKind == DiscoverKind.All ? DiscoverKind.Movies : _surpriseKind);
         ShowSurpriseStage(drawing: true);
         _surpriseShown = null;
@@ -263,13 +264,14 @@ public partial class MainWindow
         if (drawing) { _surpriseBackdrop!.Source = null; _surpriseAmong!.Visibility = Visibility.Visible; }
     }
 
-    /// <summary>Nothing left with these filters: said under the reel, the filters still there.</summary>
+    /// <summary>Nothing left with these filters: said in place of « Picking one for you… », the filters still there (Dell, 2026-12-18: the heading stayed).</summary>
     private void ShowSurpriseNothing()
     {
         ++_surpriseVersion;
         _surpriseReel!.Visibility = Visibility.Collapsed;
         var (title, text) = Surprise.Nothing(_surpriseKind, _surpriseLength);
-        _surpriseAmong!.Text = title + "  ·  " + text;
+        _surpriseHeading!.Text = title;
+        _surpriseAmong!.Text = text;
     }
 
     /// <summary>The layer's pieces, built the first time it opens (in the language of the time).</summary>
@@ -303,7 +305,7 @@ public partial class MainWindow
         _surpriseFiltersHost = new Border { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 32, 0, 0) };
         var drawing = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         drawing.Children.Add(_surpriseReel);
-        drawing.Children.Add(new TextBlock { Text = Surprise.Picking, FontSize = 32, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("Text"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 56, 0, 0) });
+        drawing.Children.Add(_surpriseHeading = new TextBlock { Text = Surprise.Picking, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 900, FontSize = 32, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("Text"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 56, 0, 0) });
         drawing.Children.Add(_surpriseAmong);
         drawing.Children.Add(_surpriseFiltersHost);
         _surpriseDrawing = new Grid { Margin = new Thickness(SurpriseLeft, SurpriseTop, SurpriseRight, 40) };

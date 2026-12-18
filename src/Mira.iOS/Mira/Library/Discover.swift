@@ -638,11 +638,13 @@ extension JellyfinClient {
     }
 
     /// Every film and series this account sees, with what Discover reads (what was watched or liked lately included), without pictures.
-    /// By pages of 500, as Windows and Mac: with « People », Jellyfin builds each title's whole cast, and thousands of
-    /// titles in one answer could pass the request's limit; in a fixed order, so no title falls between two pages.
+    /// By pages of 50, as Windows and Mac: with « People », Jellyfin builds each title's whole cast (about 0.1 s a series),
+    /// and thousands of titles in one answer could pass the request's limit; in a fixed order, so no title falls between
+    /// two pages; a page with nothing new ends it (a server that ignored startIndex).
     func discoverFilms() async throws -> [Item] {
-        let size = 500
+        let size = 50
         var all: [Item] = []
+        var seen = Set<String>()
         var start = 0
         while true {
             let list: ItemList = try await get("Items", [
@@ -651,12 +653,12 @@ extension JellyfinClient {
                 "sortBy": "SortName,ProductionYear,DateCreated", "sortOrder": "Ascending", "startIndex": String(start), "limit": String(size),
             ])
             let page = list.items ?? []
-            all += page
-            if page.count < size { break }
+            let fresh = page.filter { seen.insert($0.id).inserted }
+            all += fresh
+            if page.count < size || fresh.isEmpty { break }
             start += size
         }
-        var seen = Set<String>()
-        return all.filter { seen.insert($0.id).inserted }
+        return all
     }
 
     /// A person as Jellyfin keeps them (their TMDB id among their ids); nil when Jellyfin does not know them.

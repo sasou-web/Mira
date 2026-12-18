@@ -21,6 +21,12 @@ internal static class SeriesExtrasTests
                 var read = SeriesExtras.Read(new MediaItem { Id = "x", Name = row[0].GetString()!, ExtraType = S(row[1]) }, row[2].GetString());
                 Assert(read == new SeriesExtras.Reading(S(row[3]), I(row[4]), S(row[5]), I(row[6])), $"{row[0]} → {read}");
             }
+            // A bonus named by the title inside its file (the series'): its file's name is read (Dell, 2026-12-18).
+            foreach (var row in x.GetProperty("paths").EnumerateArray())
+            {
+                var read = SeriesExtras.Read(new MediaItem { Id = "x", Name = row[0].GetString()!, ExtraType = "Unknown", Path = S(row[1]) }, row[2].GetString());
+                Assert(read == new SeriesExtras.Reading(S(row[3]), I(row[4]), S(row[5]), I(row[6])), $"{row[1]} → {read}");
+            }
             foreach (var row in x.GetProperty("title").EnumerateArray())
             {
                 var title = SeriesExtras.Title(new MediaItem { Id = "x", Name = row[0].GetString()!, ExtraType = S(row[1]) }, row[2].GetString());

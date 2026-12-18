@@ -677,6 +677,12 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { Items: found.slice(0, Number(q.get('limit') ?? 2)), TotalRecordCount: found.length });
   }
   // A library's grid (startIndex) and Search (searchTerm): filtered, sorted and cut as Jellyfin does.
+  // Discover's read of the library: every film and series, with its ids, people, genres and what was watched, by pages
+  // (startIndex, limit); before the grid's, which would log it and cut it to /Mock/Pages' size.
+  if (path === '/Items' && q.get('includeItemTypes') === 'Movie,Series' && q.get('recursive') === 'true' && q.get('fields') === 'ProviderIds,People,Genres') {
+    const start = Number(q.get('startIndex') ?? 0), limit = Number(q.get('limit') ?? 100000);
+    return send(res, 200, list(everything.filter((x) => x.Type === 'Movie' || x.Type === 'Series').slice(start, start + limit)));
+  }
   if (path === '/Items' && (q.has('startIndex') || q.has('searchTerm'))) {
     const kinds = (q.get('includeItemTypes') ?? '').split(',');
     const term = (q.get('searchTerm') ?? '').toLowerCase();
@@ -708,10 +714,6 @@ const server = http.createServer(async (req, res) => {
     if (!term && kinds.every((k) => k === 'Movie' || k === 'Series')) gridLog.push({ start, limit: Number(q.get('limit') ?? 0), kinds: kinds.join(',') });
     if (paged && start > 0 && pageFails > 0) { pageFails -= 1; return send(res, 503, undefined); }
     return send(res, 200, { Items: found.slice(start, start + limit), TotalRecordCount: found.length, StartIndex: start });
-  }
-  // Discover's read of the library: every film and series, with its ids, people, genres and what was watched.
-  if (path === '/Items' && q.get('includeItemTypes') === 'Movie,Series' && q.get('recursive') === 'true' && q.get('fields') === 'ProviderIds,People,Genres') {
-    return send(res, 200, list(everything.filter((x) => x.Type === 'Movie' || x.Type === 'Series')));
   }
   if (path === '/Items') {
     if (q.get('sortBy') === 'DatePlayed') return send(res, 200, listed(everything.filter((x) => x.UserData?.LastPlayedDate), q));
