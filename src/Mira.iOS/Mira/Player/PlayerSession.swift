@@ -19,6 +19,10 @@ final class PlayerSession: NSObject {
     private var audioIndex: Int?
     private var subtitleIndex: Int?
     private var stage = 0
+    /// Where the title was as its stream opens again (another audio track, quality, connection), until the new one starts.
+    private var reopening: Double?
+    /// Where the jump under way lands (`land`), until the player is there.
+    private var landing: Double?
     private var source: MediaSource?
     private var playSessionId: String?
     private var playMethod = "DirectPlay"
@@ -235,7 +239,9 @@ final class PlayerSession: NSObject {
     private func open(at ticks: Int64) async {
         opening += 1
         let attempt = opening
-        if started { await report(.progress) }
+        // Opened again (another audio track, quality, connection): Jellyfin hears where it was, without the new stream
+        // waiting for its answer (up to 10 s of black screen before, GPT-I05).
+        if started { Task { await report(.progress) } }
         // Kept on this iPhone: played from there, whatever the connection.
         if !keptRefused, let copy = app?.keeper.playable(item.id) {
             openKept(copy, at: ticks)
@@ -392,6 +398,8 @@ final class PlayerSession: NSObject {
         // Jellyfin, another stream): drawn again once it is ready, if they are to be (chooseSubtitles, showKept).
         model.drawnSubtitles = nil
         pendingStart = startSeconds
+        reopening = nil
+        landing = nil
         look = StallWatch()
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: next, queue: .main) { [weak self] _ in
@@ -452,7 +460,7 @@ final class PlayerSession: NSObject {
             quiet(3)
             seekQuietly(start)
         } else {
-            if start > 0 { player.seek(to: CMTime(seconds: start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
+            if start > 0 { land(start) }
             if pendingPaused { player.pause() } else { player.play() }
         }
         pendingPaused = false
@@ -466,8 +474,8 @@ final class PlayerSession: NSObject {
     /// What the controls show: where the title is, what came already, playing or not, loading, AirPlay.
     private func refresh() {
         guard !closed else { return }
-        let now = player.currentTime().seconds
-        if !model.scrubbing { model.set(\.time, pendingStart ?? (now.isFinite ? max(0, now) : 0)) }
+        let now = playhead
+        if !model.scrubbing { model.set(\.time, pendingStart ?? reopening ?? (now.isFinite ? max(0, now) : 0)) }
         model.set(\.duration, duration)
         if let range = player.currentItem?.loadedTimeRanges.last?.timeRangeValue {
             let end = range.end.seconds
@@ -731,8 +739,8 @@ final class PlayerSession: NSObject {
 
     /// Where the title is, in seconds: where it was asked to start while it opens.
     private var resumeSeconds: Double {
-        let now = player.currentTime().seconds
-        return pendingStart ?? max(0, now.isFinite ? now : 0)
+        let now = playhead
+        return pendingStart ?? reopening ?? max(0, now.isFinite ? now : 0)
     }
 
     private func reopen(_ at: Double, paused: Bool = false) {
@@ -743,6 +751,9 @@ final class PlayerSession: NSObject {
             together.buffering(at, playing: true)
         }
         pendingPaused = paused && !inGroup
+        // Where it was, until the new stream is there: what Jellyfin hears meanwhile (a stop if it fails to open) is that
+        // place, never the 0 of a player emptied (GPT-I05: the resume point was lost).
+        reopening = at
         Task { await open(at: Int64(at * Double(ItemText.ticksPerSecond))) }
     }
 
@@ -950,6 +961,8 @@ final class PlayerSession: NSObject {
     /// Another title in the same player: its own timeline.
     private func newTitle(at seconds: Double) {
         keptRefused = false
+        reopening = nil
+        landing = nil
         passages = []
         passagesFor = nil
         skipped = []
@@ -1043,7 +1056,7 @@ final class PlayerSession: NSObject {
         // In a group, skips are the person's: the group follows them (never by themselves).
         if !inGroup, Timeline.skipsItself(passage, autoSkip: app?.preferences.autoSkip == true, skipped: skipped), let passage {
             skipped.insert(passage)
-            player.seek(to: CMTime(seconds: passage.end, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+            land(passage.end)
             return
         }
         guard end > 0, playingTitle.isEpisode else {
@@ -1080,12 +1093,13 @@ final class PlayerSession: NSObject {
 
     // MARK: The end, Picture in Picture, the bar over the tabs
 
-    /// The rest of the episode is credits: watched, and the next one now.
-    private func goToNext(automatic: Bool = false) {
+    /// The next episode now: this one watched when the rest of it is credits (`ended`); otherwise where it stopped, as on
+    /// Windows, and Jellyfin decides past 90 % (audit I2-1: « Next episode » touched halfway marked it watched).
+    private func goToNext(automatic: Bool = false, ended: Bool = true) {
         guard !closed, !stopped, nextItem != nil else { return }
         stopped = true
         showPassage(nil)
-        let finished = state(position: max(item.runTimeTicks ?? 0, position))
+        let finished = state(position: ended ? max(item.runTimeTicks ?? 0, position) : position)
         let encoding = playMethod != "DirectPlay" ? playSessionId : nil
         player.pause()
         Task {
@@ -1131,10 +1145,12 @@ final class PlayerSession: NSObject {
         nowPlaying = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         let client = client
+        let left = app?.player === self
+        app?.playerLeft(self)
         Task {
             if report { await self.tell(.stop, last) }
             if let encoding { await client.stopEncoding(encoding) }
-            self.app?.playerClosed(self)
+            self.app?.playerClosed(self, left: left)
         }
     }
 
@@ -1174,10 +1190,34 @@ final class PlayerSession: NSObject {
     private func seekQuietly(_ seconds: Double) {
         quiet(3)
         groupTarget = seconds
-        player.seek(to: CMTime(seconds: max(0, seconds), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-            Task { @MainActor in self?.checkReady() }
+        let target = max(0, seconds)
+        landing = target
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            Task { @MainActor in
+                self?.landed(target)
+                self?.checkReady()
+            }
         }
     }
+
+    /// A jump of the player, kept as `landing` until it ends: AVPlayer's `currentTime()` stays at the old place until an
+    /// exact seek is done (seen on the CI's simulator, audit I2-3), so two quick +10 s went to the same place, the bar
+    /// came back during a jump and a close right after resuming told Jellyfin 0. Windows and Mac: `PlaybackSession.Hold`.
+    private func land(_ seconds: Double) {
+        let target = max(0, seconds)
+        landing = target
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            Task { @MainActor in self?.landed(target) }
+        }
+    }
+
+    /// A jump ended, done or given up: a later jump has its own target and stays.
+    private func landed(_ target: Double) {
+        if landing == target { landing = nil }
+    }
+
+    /// Where the title is: where the jump under way lands, else the player's time.
+    private var playhead: Double { landing ?? player.currentTime().seconds }
 
     private func checkReady() {
         guard readyPending, inGroup, !closed, player.currentItem?.status == .readyToPlay else { return }
@@ -1301,7 +1341,7 @@ final class PlayerSession: NSObject {
     // MARK: Reports
 
     private var position: Int64 {
-        let seconds = pendingStart ?? player.currentTime().seconds
+        let seconds = pendingStart ?? reopening ?? playhead
         return seconds.isFinite ? Int64(max(0, seconds) * Double(ItemText.ticksPerSecond)) : 0
     }
 
@@ -1451,7 +1491,7 @@ extension PlayerSession: PlayerActions {
     }
 
     func skip(_ seconds: Double) {
-        let now = player.currentTime().seconds
+        let now = playhead
         guard !closed, now.isFinite, player.currentItem?.status == .readyToPlay else { return }
         let end = duration
         seek(to: min(max(0, now + seconds), end > 0 ? end - 1 : now + seconds))
@@ -1461,7 +1501,7 @@ extension PlayerSession: PlayerActions {
         guard !closed, player.currentItem?.status == .readyToPlay else { return }
         model.time = seconds
         groupTarget = nil
-        player.seek(to: CMTime(seconds: max(0, seconds), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        land(seconds)
         model.touched()
     }
 
@@ -1663,7 +1703,7 @@ extension PlayerSession: PlayerActions {
     }
 
     func passageTapped() {
-        let at = player.currentTime().seconds
+        let at = playhead
         guard !closed, at.isFinite else { return }
         if model.passageIsNext {
             goToNext()
@@ -1671,12 +1711,13 @@ extension PlayerSession: PlayerActions {
             skipped.insert(passage)
             showPassage(nil)
             groupTarget = nil
-            player.seek(to: CMTime(seconds: passage.end, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+            land(passage.end)
         }
     }
 
+    /// « Next episode » at the bottom, shown at any moment of an episode: watched only from its credits on.
     func playNext() {
-        goToNext()
+        goToNext(ended: model.passageIsNext)
     }
 
     /// « Cancel » on the countdown: the episode goes on, « Next episode » stays without counting (SkipPlanner.Cancel).
@@ -1807,7 +1848,7 @@ extension PlayerSession: GroupPlayer {
     var groupItemId: String? { closed ? nil : item.id }
 
     var groupPosition: Double {
-        let seconds = pendingStart ?? player.currentTime().seconds
+        let seconds = pendingStart ?? playhead
         return seconds.isFinite ? max(0, seconds) : 0
     }
 
@@ -1823,13 +1864,36 @@ extension PlayerSession: GroupPlayer {
         if pendingStart != nil { pendingStart = seconds } else { seekQuietly(seconds) }
     }
 
+    /// A title the group put on, asked again once a second later: a moment's failure (Wi-Fi to cellular) no longer holds
+    /// the whole group.
+    static func groupTitle(_ itemId: String, _ client: JellyfinClient) async throws -> Item {
+        do {
+            return try await client.item(itemId)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try await Task.sleep(for: .seconds(1))
+            return try await client.item(itemId)
+        }
+    }
+
     func groupSwitch(to itemId: String, startTicks: Int64) {
         guard !closed else { return }
         groupPlay?.cancel()
         endGroupCatchup()
         quietPause()
         Task {
-            guard let next = try? await client.item(itemId), !closed else { return }
+            let next: Item
+            do {
+                next = try await Self.groupTitle(itemId, client)
+            } catch {
+                guard !closed, !(error is CancellationError), together?.queue?.itemId == itemId else { return }
+                together?.titleMissed(error)
+                close()
+                return
+            }
+            // Two titles put on quickly (B, then C): B's late answer never opens it over C (GPT-I05).
+            guard !closed, together?.queue?.itemId == itemId else { return }
             let streams = next.ownSource?.mediaStreams ?? []
             let audio = source?.audio.first { $0.index == audioIndex }
             let subtitle = source?.subtitles.first { $0.index == subtitleIndex }

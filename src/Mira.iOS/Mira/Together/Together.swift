@@ -578,6 +578,13 @@ final class Together {
         send("Ping", ["Ping": max(1, Int(best.trip))])
     }
 
+    /// The group's new title could not be read here, asked twice: the group no longer waits for this iPhone, which says
+    /// why (audit I2-6: after its « Buffering », everyone stayed on « Waiting for … »).
+    func titleMissed(_ error: Error) {
+        notice = Messages.text(error)
+        setAway(true)
+    }
+
     /// Out of the player, the group plays on: without this, Jellyfin would hold every seek until this iPhone is ready.
     private func setAway(_ value: Bool) {
         guard group != nil, away != value else { return }
