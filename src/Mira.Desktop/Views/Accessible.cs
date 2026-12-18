@@ -138,7 +138,22 @@ public static class Accessible
         var current = cards.FindIndex(card => ReferenceEquals(card, source) || source is Visual visual && visual.IsDescendantOf(card));
         if (current < 0) return;
         var boxes = cards.Select(card => card.TransformToAncestor(panel).TransformBounds(new Rect(card.RenderSize))).Select(x => new CardGrid.Box(x.Left, x.Top, x.Width, x.Height)).ToList();
+        // The focused card far out of sight (the wheel moved the list away from it): from the first card shown instead.
+        if (Shown(panel) is { } view && CardGrid.FirstShown(boxes, current, new(view.Left, view.Top, view.Width, view.Height)) is { } shown)
+        { cards[shown].Focus(); cards[shown].BringIntoView(); e.Handled = true; return; }
         if (CardGrid.Neighbour(boxes, current, way) is not { } next) return;
         cards[next].Focus(); cards[next].BringIntoView(); e.Handled = true;
+    }
+    /// <summary>The part of <paramref name="panel"/> its lists show, in its own coordinates; null when no list holds it.</summary>
+    private static Rect? Shown(Panel panel)
+    {
+        Rect? shown = null;
+        for (var node = VisualTreeHelper.GetParent(panel); node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is not ScrollViewer { ViewportWidth: > 0, ViewportHeight: > 0 } viewer || !panel.IsDescendantOf(viewer)) continue;
+            var part = viewer.TransformToDescendant(panel).TransformBounds(new Rect(0, 0, viewer.ViewportWidth, viewer.ViewportHeight));
+            shown = shown is { } before ? Rect.Intersect(before, part) : part;
+        }
+        return shown is { IsEmpty: false } ? shown : null;
     }
 }

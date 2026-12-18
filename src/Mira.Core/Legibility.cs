@@ -73,4 +73,21 @@ public static class CardGrid
         var row = direction == Direction.Up ? beyond.Max(x => x.Box.Top) : beyond.Min(x => x.Box.Top);
         return beyond.Where(x => Math.Abs(x.Box.Top - row) < Math.Max(1, from.Height / 2)).MinBy(x => Math.Abs(x.Box.CenterX - from.CenterX)).Index;
     }
+    /// <summary>
+    /// The card with the focus wholly out of <paramref name="view"/> (the list scrolled far from it by the wheel): an arrow
+    /// starts again from the first card shown, its middle in view, in reading order, rather than from a card the reader no
+    /// longer sees (ogsas, 2026-12-18, GPT-C08). Null when the focused card is in view or none is shown: the arrow moves as usual.
+    /// </summary>
+    public static int? FirstShown(IReadOnlyList<Box> cards, int current, Box view)
+    {
+        if (current < 0 || current >= cards.Count || !(view.Width > 0) || !(view.Height > 0)) return null;
+        var from = cards[current];
+        if (from.Top + from.Height > view.Top && from.Top < view.Top + view.Height && from.Left + from.Width > view.Left && from.Left < view.Left + view.Width) return null;
+        for (var i = 0; i < cards.Count; i++)
+        {
+            var box = cards[i];
+            if (box.CenterX >= view.Left && box.CenterX <= view.Left + view.Width && box.CenterY >= view.Top && box.CenterY <= view.Top + view.Height) return i;
+        }
+        return null;
+    }
 }
