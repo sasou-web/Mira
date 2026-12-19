@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Mira.Core;
@@ -66,6 +67,9 @@ public sealed partial class DiscoverPage
             DockPanel.SetDock(_kinds, Dock.Right);
             _head.Children.Insert(0, _kinds);
             _head.Children.Insert(1, SurpriseButton());
+            // « Surprise me » is left of the tabs: first for Tab too (Windows' recette W-c, 2026-12-19).
+            KeyboardNavigation.SetTabNavigation(_head, KeyboardNavigationMode.Local); KeyboardNavigation.SetTabNavigation(_kinds, KeyboardNavigationMode.Local);
+            KeyboardNavigation.SetTabIndex(_surpriseButton!, 0); KeyboardNavigation.SetTabIndex(_kinds, 1);
         }
         if (_kinds is not null) _kinds.IsVisible = page is not null;
         if (_surpriseButton is not null) _surpriseButton.IsVisible = page is not null;

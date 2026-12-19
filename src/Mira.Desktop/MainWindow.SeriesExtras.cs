@@ -55,7 +55,7 @@ public partial class MainWindow
                 label.Children.Add(new TextBlock { Text = SeriesExtras.Toggle(open), FontWeight = FontWeights.SemiBold });
                 label.Children.Add(new Icon { Kind = open ? "up" : "down", Width = 12, Height = 12, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
                 toggle.Content = label;
-                AutomationProperties.SetName(toggle, $"{SeriesExtras.Toggle(open)} : {group.Name}");
+                AutomationProperties.SetName(toggle, L($"{SeriesExtras.Toggle(open)} : {group.Name}", $"{SeriesExtras.Toggle(open)}: {group.Name}"));
                 toggle.Click += (_, _) => { if (!_extrasOpen.Remove(group.Key)) _extrasOpen.Add(group.Key); RenderEpisodes(); };
                 DockPanel.SetDock(toggle, Dock.Right); head.Children.Add(toggle);
             }

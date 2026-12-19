@@ -53,6 +53,8 @@ public partial class MainWindow
     /// <summary>An episode a search found, on its series' page: its season shows, and the page scrolls to it once.</summary>
     private MediaItem? _detailEpisode;
     private bool _detailEpisodeShown;
+    /// <summary>The page's version whose keyboard the episode a search found took (<see cref="HoldFoundEpisode"/>).</summary>
+    private int _detailFocusTaken = -1;
     /// <param name="atEpisode">The series' page opened at this episode (found by a search).</param>
     /// <param name="returnTo">Coming back to this page with « Retour » (<see cref="_detailTrail"/>): scrolled back there once it is drawn.</param>
     private async Task ShowDetailsAsync(MediaItem item, MediaItem? atEpisode = null, double? returnTo = null)
@@ -102,7 +104,8 @@ public partial class MainWindow
         else Motion.Reveal(DetailOverlay, Motion.Slow, 14);
         UpdateHeroClock();
         // Focus moves into the page: Enter plays, Tab stays inside, Escape goes back.
-        _ = Dispatcher.BeginInvoke(() => { if (version == _detailVersion) DetailPlay.Focus(); }, System.Windows.Threading.DispatcherPriority.Input);
+        // Not when the episode a search found already took it (HoldFoundEpisode): « Resume » would scroll the page back to its top.
+        _ = Dispatcher.BeginInvoke(() => { if (version == _detailVersion && _detailFocusTaken != version) DetailPlay.Focus(); }, System.Windows.Threading.DispatcherPriority.Input);
         var tasks = new List<Task>();
         if (_images is not null) { tasks.Add(LoadDetailBackdropAsync(item, version)); tasks.Add(LoadDetailLogoAsync(item, version)); }
         if (_metadata is not null)

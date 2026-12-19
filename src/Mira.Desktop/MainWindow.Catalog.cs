@@ -40,6 +40,7 @@ public partial class MainWindow
         (_catalog.Person, _personFrom, _personSearch, _personReturnView, _catalog.View) = ((id, person.Name, directed), from, search, view, "library");
         ShowPersonFilter();
         await NavigateLibraryAsync();
+        if (search is not null) KeyboardOntoPage(FirstPoster);
     }
     /// <summary>
     /// A studio clicked on a title page, or found by a search (<paramref name="search"/>): the library with its titles,
@@ -55,6 +56,7 @@ public partial class MainWindow
         _filterBusy = true; SortFilter.SelectedItem = SortFilter.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == "year") ?? SortFilter.SelectedItem; _filterBusy = false;
         ShowPersonFilter();
         await NavigateLibraryAsync();
+        if (search is not null) KeyboardOntoPage(FirstPoster);
     }
     /// <summary>A genre clicked on a title page: Films or Séries (as the title is) filtered on it, as Mira web.</summary>
     private async Task ShowGenreAsync(string genre, string type)
@@ -71,6 +73,7 @@ public partial class MainWindow
     private async Task BackFromPersonAsync()
     {
         var title = _personFrom; var search = _personSearch; var view = _personReturnView;
+        var person = _catalog.Person?.Id; var studio = _catalog.Studio?.Id;
         ResetFilters(); _catalog.View = view;
         // The list the title was found in, scrolled where it was.
         var recalled = _pages.Recall(PageMemory.KeyOf(_catalog));
@@ -78,6 +81,26 @@ public partial class MainWindow
         if (search is not null) { _filterBusy = true; SearchBox.Text = search; _filterBusy = false; }
         await NavigateLibraryAsync(recalled);
         if (title is not null) { _detailTrail.Replace(_personFromPlace.Trail); await ShowDetailsAsync(title, returnTo: _personFromPlace.Offset); }
+        // Back on the search: the keyboard on the person or the studio it opened, else in the search box.
+        else if (search is not null)
+            KeyboardOntoPage(() => PeopleCards.Children.OfType<PersonCard>().FirstOrDefault(x => x.Person.Id == person && x.IsVisible)
+                ?? StudioButtons.Children.OfType<Button>().FirstOrDefault(x => x.Tag as string == studio && x.IsVisible) ?? (UIElement)SearchBox);
+    }
+    /// <summary>The first poster of the page shown, else the chip that takes the person's or studio's titles away.</summary>
+    private UIElement? FirstPoster() => PosterCards.Children.OfType<MediaCard>().FirstOrDefault(x => x.IsVisible && x.Focusable) ?? (PersonFilter.IsVisible ? PersonFilter : null);
+    /// <summary>
+    /// The keyboard onto the page just shown, once drawn, when it was left on nothing: the card that had it went with the
+    /// search's results (recette W-h, the Dell, 2026-12-19: a person opened from a search, and back, left the keyboard on
+    /// the window, the next Tab starting from Home). Never moved from a control the person already reached meanwhile.
+    /// </summary>
+    private void KeyboardOntoPage(Func<UIElement?> pick)
+    {
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            if (FocusManager.GetFocusedElement(this) is UIElement { IsVisible: true } focused && !ReferenceEquals(focused, this)) return;
+            if (pick() is not { } target) return;
+            target.Focus(); FocusManager.SetFocusedElement(this, target); (target as FrameworkElement)?.BringIntoView();
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
     private async void PersonFilter_Click(object sender, RoutedEventArgs e)
     {
