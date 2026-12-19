@@ -23,14 +23,28 @@ export function metric(phase, name) {
   return typeof phase[name] === 'number' ? phase[name] : undefined;
 }
 
+/**
+ * The metrics counted in the screen's refreshes (Shown, OnTime), and the highest rate they are judged at. Past it WPF
+ * paces its frames below the screen (about 90 a second on a 239 Hz screen, all of them on time: GPT-F03, 2026-12-17),
+ * so a share of the refreshes says nothing of Mira there; Held and the longest gap still judge the phase.
+ */
+export const perRefresh = ['Shown', 'OnTime'];
+export const judgedUpToHz = 75;
+const judged = (phase, name) => !(perRefresh.includes(name) && phase.RefreshHz > judgedUpToHz);
+/** The rates the phase was measured at, as a text (« 64 Hz », « 64, 239 Hz »), empty when no report says. */
+function rates(reports, phaseName) {
+  const hz = [...new Set(reports.map((r) => r.phases?.find((p) => p.Name === phaseName)?.RefreshHz).filter((x) => typeof x === 'number').map((x) => Math.round(x)))];
+  return hz.length ? `${hz.join(', ')} Hz` : '';
+}
+
 /** Whether a larger value is worse: limits with "max" are ceilings, with "min" floors. */
 const ceiling = (limit) => limit.max !== undefined || limit.warnMax !== undefined;
 
-/** The best value of a metric across several runs of the same check (undefined when none has it). */
+/** The best value of a metric across several runs of the same check (undefined when none has it, or none at a rate it is judged at). */
 export function best(reports, phaseName, name, limit) {
   const values = reports
     .map((report) => report.phases?.find((p) => p.Name === phaseName))
-    .filter(Boolean)
+    .filter((phase) => phase && judged(phase, name))
     .map((phase) => metric(phase, name))
     .filter((x) => x !== undefined);
   if (!values.length) return undefined;
@@ -38,9 +52,10 @@ export function best(reports, phaseName, name, limit) {
 }
 
 /**
- * Each budgeted metric's verdict: ok, warn (past "warnMax"/"warnMin", or clearly worse than main) or fail (past
- * "max"/"min", or its phase missing). Comparison with main: a ceiling worse by more than both its ratio and its slack,
- * a floor lower by more than its drop (defaults in budgets.json "compare").
+ * Each budgeted metric's verdict: ok, warn (past "warnMax"/"warnMin", or clearly worse than main), fail (past
+ * "max"/"min", or its phase missing) or skip (a metric of the refreshes measured only on a screen faster than
+ * judgedUpToHz). Comparison with main: a ceiling worse by more than both its ratio and its slack, a floor lower by
+ * more than its drop (defaults in budgets.json "compare"). A metric of the refreshes says the rate in its reason.
  */
 export function judge(budget, reports, baseline, compare = {}) {
   const rows = [];
@@ -48,10 +63,17 @@ export function judge(budget, reports, baseline, compare = {}) {
     for (const [name, limit] of Object.entries(metrics)) {
       const value = best(reports, phaseName, name, limit);
       const row = { phase: phaseName, metric: name, value, limit, verdict: 'ok', why: '' };
-      if (value === undefined) { Object.assign(row, { verdict: 'fail', why: 'phase or metric missing from the report' }); rows.push(row); continue; }
+      const at = perRefresh.includes(name) && rates(reports, phaseName) ? ` at ${rates(reports, phaseName)}` : '';
+      if (value === undefined) {
+        const measured = reports.some((r) => metric(r.phases?.find((p) => p.Name === phaseName) ?? {}, name) !== undefined);
+        Object.assign(row, measured
+          ? { verdict: 'skip', why: `not judged${at}: above ${judgedUpToHz} Hz, WPF draws below the screen's rate` }
+          : { verdict: 'fail', why: 'phase or metric missing from the report' });
+        rows.push(row); continue;
+      }
       const up = ceiling(limit);
-      if (up ? value > limit.max : value < limit.min) Object.assign(row, { verdict: 'fail', why: `${up ? 'over' : 'under'} ${fmt(up ? limit.max : limit.min, name)}` });
-      else if (up ? value > limit.warnMax : value < limit.warnMin) Object.assign(row, { verdict: 'warn', why: `${up ? 'over' : 'under'} ${fmt(up ? limit.warnMax : limit.warnMin, name)}` });
+      if (up ? value > limit.max : value < limit.min) Object.assign(row, { verdict: 'fail', why: `${up ? 'over' : 'under'} ${fmt(up ? limit.max : limit.min, name)}${at}` });
+      else if (up ? value > limit.warnMax : value < limit.warnMin) Object.assign(row, { verdict: 'warn', why: `${up ? 'over' : 'under'} ${fmt(up ? limit.warnMax : limit.warnMin, name)}${at}` });
       const base = baseline ? best([baseline], phaseName, name, limit) : undefined;
       if (base !== undefined) {
         row.base = base;
@@ -82,7 +104,7 @@ const label = { Shown: 'shown', OnTime: 'on time', Held: 'thread held', GapMax: 
 
 /** The verdicts as a Markdown table, for the log and the job's summary. */
 export function table(rows, title) {
-  const mark = { ok: '✅', warn: '⚠️', fail: '❌' };
+  const mark = { ok: '✅', warn: '⚠️', fail: '❌', skip: '➖' };
   const lines = [`#### ${title}`, '', '| | Phase | Metric | Measured | Main | Warn | Fail | |', '|---|---|---|---|---|---|---|---|'];
   for (const r of rows) {
     const up = ceiling(r.limit);
@@ -107,7 +129,7 @@ function main(argv) {
   const text = table(rows, `${title}${reports.length > 1 ? ` (best of ${reports.length} runs)` : ''}`);
   console.log(text);
   for (const r of rows.filter((x) => x.verdict !== 'ok'))
-    console.log(`::${r.verdict === 'fail' ? 'error' : 'warning'} title=Performance (${source})::${r.phase}, ${label[r.metric] ?? r.metric}: ${fmt(r.value, r.metric)}, ${r.why}`);
+    console.log(`::${{ fail: 'error', warn: 'warning', skip: 'notice' }[r.verdict]} title=Performance (${source})::${r.phase}, ${label[r.metric] ?? r.metric}: ${fmt(r.value, r.metric)}, ${r.why}`);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + '\n');
   return rows.some((x) => x.verdict === 'fail') ? 1 : 0;
 }
