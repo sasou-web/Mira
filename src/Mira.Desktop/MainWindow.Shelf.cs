@@ -201,6 +201,15 @@ public partial class MainWindow
         Motion.Reveal(ShelfOverlay, Motion.Slow, 14); UpdateHeroClock();
         _ = Dispatcher.BeginInvoke(() => { if (version == _shelfVersion) ShelfPlay.Focus(); }, DispatcherPriority.Input);
         await LoadShelfAsync(box, version);
+        // Opened from a search, its titles still unknown: « Resume » was not there to take the keyboard, left on the card
+        // under the page (recette W-q, the Dell, 2026-12-19). Now that they are drawn, the page takes it, unless the person
+        // already put it somewhere that shows.
+        if (version == _shelfVersion) _ = Dispatcher.BeginInvoke(() =>
+        {
+            if (version != _shelfVersion || ShelfOverlay.Visibility != Visibility.Visible || ShelfOverlay.IsKeyboardFocusWithin) return;
+            if (FocusManager.GetFocusedElement(this) is UIElement { IsVisible: true } focused && !focused.IsDescendantOf(LibraryShell) && !ReferenceEquals(focused, this)) return;
+            if (ShelfPlay.IsVisible) ShelfPlay.Focus(); else ShelfOverlay.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        }, DispatcherPriority.Loaded);
     }
     /// <summary>The collection's titles from Jellyfin (nested collections flattened), this account's order, then the page drawn again.</summary>
     private async Task LoadShelfAsync(MediaItem box, int version)

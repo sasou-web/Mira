@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 
 namespace Mira.Desktop;
 
@@ -30,5 +31,8 @@ public partial class MainWindow
         var gap = full <= room ? RailButtonGap : Math.Clamp(Math.Floor((room - mark - heights) / (2 * buttons.Count)), 0, RailButtonGap);
         if (RailMarkBox.Height != mark) RailMarkBox.Height = mark;
         foreach (var button in buttons) if (button.Margin.Top != gap) button.Margin = new Thickness(0, gap, 0, gap);
+        // The page's tile follows its button once laid out (it stayed at its old place, over « Downloads » at 600 units:
+        // recette W-p, the Dell, 2026-12-19).
+        _ = Dispatcher.BeginInvoke(() => MoveRailIndicator(_railActive), DispatcherPriority.Loaded);
     }
 }
