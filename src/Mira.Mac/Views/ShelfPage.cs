@@ -372,6 +372,8 @@ public sealed class ShelfPage : Page
             var down = Step("down", L($"Descendre « {title.DisplayTitle} »", $"Move “{title.DisplayTitle}” down"), place < ordered.Count - 1, () => Move(place, 1));
             var up = Step("up", L($"Monter « {title.DisplayTitle} »", $"Move “{title.DisplayTitle}” up"), place > 0, () => Move(place, -1));
             DockPanel.SetDock(down, Dock.Right); DockPanel.SetDock(up, Dock.Right);
+            // « Move up » first for Tab, as on screen (Windows' recette W-d, 2026-12-19).
+            KeyboardNavigation.SetTabNavigation(row, KeyboardNavigationMode.Local); KeyboardNavigation.SetTabIndex(up, 0); KeyboardNavigation.SetTabIndex(down, 1);
             row.Children.Add(down); row.Children.Add(up);
             var text = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = CollectionShelf.Number(place), FontSize = 16, FontWeight = FontWeight.Bold, Foreground = Ui.Muted, Width = 40 });

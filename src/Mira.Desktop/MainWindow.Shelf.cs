@@ -450,6 +450,8 @@ public partial class MainWindow
             var up = ShelfStep("up", L($"Monter « {title.DisplayTitle} »", $"Move “{title.DisplayTitle}” up"), place > 0, () => MoveShelfTitle(place, -1));
             var down = ShelfStep("down", L($"Descendre « {title.DisplayTitle} »", $"Move “{title.DisplayTitle}” down"), place < ordered.Count - 1, () => MoveShelfTitle(place, 1));
             DockPanel.SetDock(down, Dock.Right); DockPanel.SetDock(up, Dock.Right);
+            // « Move up » first for Tab, as on screen (recette W-d, the Dell, 2026-12-19: « Move down » came first).
+            KeyboardNavigation.SetTabNavigation(row, KeyboardNavigationMode.Local); KeyboardNavigation.SetTabIndex(up, 0); KeyboardNavigation.SetTabIndex(down, 1);
             row.Children.Add(down); row.Children.Add(up);
             var text = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = CollectionShelf.Number(place), FontSize = 16, FontWeight = FontWeights.Bold, Foreground = Palette.Get("Muted"), Width = 40 });

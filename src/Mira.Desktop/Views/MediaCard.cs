@@ -69,8 +69,11 @@ public sealed class MediaCard : Button
     internal bool Found
     {
         get;
-        init { field = value; if (value) System.Windows.Automation.AutomationProperties.SetName(this, L("Ouvrir ", "Open ") + Item.DisplayTitle); }
+        init { field = value; if (value) System.Windows.Automation.AutomationProperties.SetName(this, L("Ouvrir ", "Open ") + Item.DisplayTitle + FoundEpisodeSaid(Item)); }
     }
+    /// <summary>An episode found by a search: its number and name after its series', which alone said nothing of which one.</summary>
+    private static string FoundEpisodeSaid(MediaItem item) =>
+        item.Type != "Episode" ? "" : $", S{item.ParentIndexNumber ?? 1:00} E{item.IndexNumber ?? 0:00}" + (item.Name is { Length: > 0 } name && name != item.DisplayTitle ? " " + name : "");
     /// <summary>Counts the times the card was put away: an image that arrives for an earlier time is not kept.</summary>
     private int _shelved;
     private readonly Border? _progress;

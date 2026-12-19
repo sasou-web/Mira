@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -1083,6 +1084,9 @@ public sealed partial class DetailPage : Page
         // the heading too, or adding it again throws and the page is left without its episodes, nothing to scroll.
         foreach (var kept in new Control[] { _seasons, _seasonMark, _seasonSubtitles, _seasonSync, _episodeHeading, Strip, _episodes }) (kept.Parent as Panel)?.Children.Remove(kept);
         header.Children.Add(_seasons); header.Children.Add(_seasonMark); header.Children.Add(_seasonSubtitles); header.Children.Add(_seasonSync); header.Children.Add(_episodeHeading);
+        // Tab from left to right, as on screen: the docked buttons come in the panel from the right edge (Windows' recette W-d, 2026-12-19).
+        KeyboardNavigation.SetTabNavigation(header, KeyboardNavigationMode.Local);
+        KeyboardNavigation.SetTabIndex(_seasonSync, 0); KeyboardNavigation.SetTabIndex(_seasonSubtitles, 1); KeyboardNavigation.SetTabIndex(_seasonMark, 2); KeyboardNavigation.SetTabIndex(_seasons, 3);
         return Ui.Column(14, header, Strip, _episodes);
     }
     /// <summary>

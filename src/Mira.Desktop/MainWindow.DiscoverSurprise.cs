@@ -45,7 +45,8 @@ public partial class MainWindow
         content.Children.Add(new Icon { Kind = "dice", Width = 16, Height = 16, Margin = new Thickness(0, 0, 8, 0) });
         content.Children.Add(new TextBlock { Text = Surprise.Button, VerticalAlignment = VerticalAlignment.Center });
         var button = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(16, 12, 16, 12), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, Content = content };
-        DockPanel.SetDock(button, Dock.Right);
+        // Left of the tabs on screen, so first for Tab too (recette W-c, the Dell, 2026-12-19: it came after Anime).
+        DockPanel.SetDock(button, Dock.Right); KeyboardNavigation.SetTabIndex(button, 0);
         button.Click += (_, _) => _ = OpenSurpriseAsync();
         return _surpriseOpen = button;
     }

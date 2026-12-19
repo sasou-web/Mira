@@ -36,6 +36,36 @@ public partial class MainWindow
     // The tiles' panel: as wide as the page plus one gap, each tile followed by its gap.
     private static WrapPanel TileGrid() => new() { Margin = new Thickness(0, 0, -EpisodeTiles.Gap, 0) };
 
+    /// <summary>
+    /// The episodes' grid, its arrows card by card as the library's (<see cref="Accessible.SetArrowKeys"/>): at a row's end
+    /// they stay, ↑ from the first row goes back to the season's pill. Left to WPF, → on a row's last tile went to the
+    /// rail's « Getting started », then ← to a card of the library hidden under the page (recette W-f, the Dell, 2026-12-19).
+    /// </summary>
+    private WrapPanel KeyedTileGrid()
+    {
+        var grid = TileGrid(); Accessible.SetArrowKeys(grid, true);
+        grid.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Handled || Keyboard.Modifiers != ModifierKeys.None) return;
+            if (e.Key is Key.Left or Key.Right) e.Handled = true;
+            else if (e.Key == Key.Up && ShownSeasonPill() is { } pill) { pill.Focus(); e.Handled = true; }
+        };
+        return grid;
+    }
+    /// <summary>The pill of the season shown, when the season line is there.</summary>
+    private Button? ShownSeasonPill() =>
+        SeasonStrip.IsVisible ? SeasonPills.Children.OfType<Button>().FirstOrDefault(x => AutomationProperties.GetItemStatus(x).Length > 0 && x.IsVisible) : null;
+    /// <summary>
+    /// ↓ from a season's pill: the first tile of its episodes (WPF found none below the line of pills: recette W-e, the Dell,
+    /// 2026-12-19). ← and → stay among the pills (<see cref="Accessible.SetArrowKeys"/>), Tab stops on the line once.
+    /// </summary>
+    private void SeasonPills_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.Key != Key.Down || Keyboard.Modifiers != ModifierKeys.None) return;
+        if (_episodeGrid?.Children.OfType<FrameworkElement>().FirstOrDefault(x => x.IsVisible && x.Focusable && x.IsEnabled) is not { } tile) return;
+        tile.Focus(); tile.BringIntoView(); e.Handled = true;
+    }
+
     /// <summary>An episode's tile and what is written again on it when it is kept (<see cref="EpisodeTiles.Key"/>).</summary>
     private sealed record EpisodeTileParts(Button Button, Grid Picture, TextBlock Meta, TextBlock? Copy, Image Still)
     {
@@ -69,7 +99,7 @@ public partial class MainWindow
     /// </summary>
     private void PlaceEpisodeGrid(FrameworkElement? head, List<FrameworkElement> tiles)
     {
-        var grid = _episodeGrid ??= TileGrid(); EpisodeGridsDrawn++;
+        var grid = _episodeGrid ??= KeyedTileGrid(); EpisodeGridsDrawn++;
         var panel = EpisodesPanel.Children;
         if (!panel.Contains(grid)) { panel.Clear(); if (head is not null) panel.Add(head); panel.Add(grid); }
         else
@@ -245,17 +275,44 @@ public partial class MainWindow
         _episodeTilePool[key] = new EpisodeTileParts(button, picture, meta, copyLabel, image) { StillPixels = hidden ? int.MaxValue : 0 };
         // The episode found by a search comes into view the first time its season shows, and takes the keyboard from
         // « Resume » (Enter plays the one searched for) unless it went elsewhere meanwhile; the tile is not lit for that.
-        if (wanted && !_detailEpisodeShown)
-        {
-            _detailEpisodeShown = true; var version = _detailVersion;
-            _ = Dispatcher.BeginInvoke(() =>
-            {
-                if (version != _detailVersion || !button.IsVisible) return;
-                button.BringIntoView();
-                if (Keyboard.FocusedElement is not IInputElement focused || ReferenceEquals(focused, DetailPlay) || !DetailOverlay.IsKeyboardFocusWithin) { quiet(true); button.Focus(); quiet(false); }
-            }, System.Windows.Threading.DispatcherPriority.Loaded);
-        }
+        if (wanted && !_detailEpisodeShown) { _detailEpisodeShown = true; HoldFoundEpisode(button, quiet); }
         return Tile(button, picture);
+    }
+
+    /// <summary>How long the episode a search found is kept in view while the page around it settles.</summary>
+    private const int FoundEpisodeHoldMs = 3000;
+    /// <summary>
+    /// The episode a search found brought into view with the keyboard on it, and kept there while the page settles: its
+    /// picture growing to the window's height, the logo, the summary and the cast move it after it was first brought in.
+    /// Done once, at the first layout where its tile shows, the tile then brought back each time the page moves it away,
+    /// for <see cref="FoundEpisodeHoldMs"/>, unless the person scrolls or takes the keyboard elsewhere meanwhile. Done
+    /// once before, at a single moment: with the episodes already known, it ran before the page's own first focus
+    /// (DispatcherPriority.Loaded comes before Input), which then put the keyboard back on « Resume · S01 E01 » and the
+    /// page back at its top (recette W-l, the Dell, 2026-12-19): Enter played the first episode, not the one searched for.
+    /// </summary>
+    private void HoldFoundEpisode(Button button, Action<bool> quiet)
+    {
+        var version = _detailVersion; var until = Environment.TickCount64 + FoundEpisodeHoldMs; var steps = SmoothScroll.Steps; var taken = false;
+        void Hold(object? sender, EventArgs e)
+        {
+            if (version != _detailVersion || Environment.TickCount64 > until || SmoothScroll.Steps != steps || DetailOverlay.Visibility != Visibility.Visible) { Stop(); return; }
+            if (!button.IsVisible || button.ActualHeight <= 0 || !button.IsDescendantOf(DetailScroll)) return;
+            // The keyboard: taken from « Resume » (or from nowhere: the page's first focus not given yet), never from
+            // where the person put it since.
+            var focused = FocusManager.GetFocusedElement(this);
+            if (!taken)
+            {
+                if (focused is not null && !ReferenceEquals(focused, DetailPlay) && !ReferenceEquals(focused, button) && DetailOverlay.IsKeyboardFocusWithin) { Stop(); return; }
+                quiet(true); button.Focus(); FocusManager.SetFocusedElement(this, button); quiet(false); taken = true; _detailFocusTaken = version;
+            }
+            else if (!ReferenceEquals(focused, button)) { Stop(); return; }
+            var place = button.TransformToAncestor(DetailScroll).TransformBounds(new Rect(button.RenderSize));
+            if (place.Top < 0 || place.Bottom > DetailScroll.ViewportHeight) button.BringIntoView();
+        }
+        void Stop() => DetailScroll.LayoutUpdated -= Hold;
+        DetailScroll.LayoutUpdated += Hold;
+        // The page may already be laid out: looked at once now too.
+        _ = Dispatcher.BeginInvoke(() => Hold(null, EventArgs.Empty), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     /// <summary>What a screen reader says of a tile: its number, name, length, watched or up next, its copy on this PC, found by a search.</summary>
@@ -410,6 +467,8 @@ public partial class MainWindow
             AutomationProperties.SetHelpText(pill, note);
         }
         // The row's white pill goes there as a jelly (at once the first time, and without motion), the line brought to it.
+        // One stop of Tab for the whole line, at the season shown (~20 stops on Monogatari: recette W-e, 2026-12-19); the arrows go along it.
+        foreach (var pill in SeasonPills.Children.OfType<Button>()) KeyboardNavigation.SetIsTabStop(pill, index < 0 || SeasonPills.Children.IndexOf(pill) == index);
         SeasonPills.Show(index, animate: true);
         SeasonStrip.Reveal(index);
     }
