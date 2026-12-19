@@ -70,7 +70,13 @@ internal static class PlayerSafetyTests
             foreach (var result in results) Console.WriteLine($"      {(result.Info ? "INFO" : result.Passed ? "ok" : "ÉCHEC")} {result.Message}");
             Assert(results.All(r => r.Passed), string.Join(" | ", results.Where(r => !r.Passed).Select(r => r.Message)));
         });
-        if (Ffmpeg() is not { } ffmpeg) return;
+        // With MIRA_MPV, the checks below need ffmpeg (their films are made by it): missing, say so rather than leave them
+        // out without a word (ci.yml counts them with --at-least too).
+        if (Ffmpeg() is not { } ffmpeg)
+        {
+            await Test("Lecteur : ffmpeg trouvé pour les essais du vrai mpv (MIRA_MPV posé)", () => throw new Exception("ffmpeg is not in the PATH: the real mpv's subtitle and engine checks did not run."));
+            return;
+        }
         await Test("Lecteur : sous-titres au départ avec le vrai mpv, choisis par Mira (Mira en anglais et en français, sous-titres de Jellyfin à côté)", async () =>
         {
             var folder = Path.Combine(run.Root, "tracks"); Directory.CreateDirectory(folder);
@@ -165,8 +171,9 @@ internal static class PlayerSafetyTests
 
     internal static string? Ffmpeg()
     {
+        var name = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
         foreach (var folder in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-            if (File.Exists(Path.Combine(folder, "ffmpeg"))) return Path.Combine(folder, "ffmpeg");
+            if (File.Exists(Path.Combine(folder, name))) return Path.Combine(folder, name);
         return null;
     }
 

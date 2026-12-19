@@ -454,9 +454,11 @@ internal static class LibraryTests
             var was = Lang.Code;
             try
             {
+                // The fixture's dates are American and French: the system's own regional format (« 3 November » on a
+                // British PC, as Lang.Use means it) is the case after the loop.
                 foreach (var (language, column) in new[] { (Lang.English, 4), (Lang.French, 5) })
                 {
-                    Lang.Use(language);
+                    Lang.Use(language, System.Globalization.CultureInfo.GetCultureInfo(language == Lang.English ? "en-US" : "fr-FR"));
                     foreach (var row in fixture.RootElement.GetProperty("years").EnumerateArray())
                     {
                         var got = string.Join(" · ", TitleDates.Years(Text(row[0]), row[1].ValueKind == JsonValueKind.Null ? null : row[1].GetInt32(), Text(row[2]), At(row[3])));
@@ -468,6 +470,9 @@ internal static class LibraryTests
                         Assert(got == Text(row[column]), $"{language} {row}: « {got} »");
                     }
                 }
+                Lang.Use(Lang.English, System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
+                var british = TitleDates.WatchedOn("Movie", true, new DateTimeOffset(2026, 11, 3, 12, 0, 0, TimeSpan.Zero), new DateTime(2026, 12, 9, 12, 0, 0));
+                Assert(british == "Watched on 3 November", $"English with a British regional format: « {british} »");
             }
             finally { Lang.Use(was); }
             return Task.CompletedTask;

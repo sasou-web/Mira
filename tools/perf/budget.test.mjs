@@ -50,6 +50,23 @@ test('the table says each verdict, with the limits', () => {
   assert.match(text, /⚠️ \| Films : molette \| shown \| 55 %/);
 });
 
+test('a share of the refreshes is judged up to 75 Hz only, and says the rate', () => {
+  const at = (hz, held, shown) => ({ phases: report(held, shown).phases.map((p) => ({ ...p, RefreshHz: hz })) });
+  // 38 % on a 239 Hz screen (GPT-F03): WPF paced below it, nothing of Mira's; the thread held still judges the phase.
+  let rows = judge(budget, [at(239, 200, 0.38)]);
+  assert.deepEqual(verdicts(rows), ['fail', 'skip']);
+  assert.match(rows[1].why, /not judged at 239 Hz/);
+  assert.match(table(rows, 'Windows'), /➖ \| Films : molette \| shown \| \? \|/);
+  // At 64 Hz, as on the runners: judged, the rate in the reason.
+  rows = judge(budget, [at(64, 40, 0.3)]);
+  assert.deepEqual(verdicts(rows), ['ok', 'fail']);
+  assert.match(rows[1].why, /under 45 % at 64 Hz/);
+  // Measured again on two screens: the run at a judged rate decides.
+  assert.deepEqual(verdicts(judge(budget, [at(239, 40, 0.38), at(64, 40, 0.7)])), ['ok', 'ok']);
+  // No rate in the report (older reports, the Mac's before it said one): judged as before.
+  assert.deepEqual(verdicts(judge(budget, [report(40, 0.3)])), ['ok', 'fail']);
+});
+
 test('every budget is a floor or a ceiling, its warning before its failure', () => {
   for (const [source, { phases }] of Object.entries(budgets.sources))
     for (const [phase, metrics] of Object.entries(phases))
