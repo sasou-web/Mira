@@ -157,7 +157,7 @@ public partial class MainWindow
             words.Children.Add(new TextBlock { Text = overview, FontSize = 16, LineHeight = 24, Foreground = Palette.Get("TextBody"), TextWrapping = TextWrapping.Wrap, MaxHeight = 48, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 12, 0, 0), MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left });
         // On a narrow window the buttons go on a second line instead of « More info » cut at the picture's edge (recette W-a,
         // the Dell, 2026-12-19: cut at 1,000 units wide and less).
-        var actions = new WrapPanel { Margin = new Thickness(0, 24, 0, -10) };
+        var actions = new WrapPanel { Margin = new Thickness(0, 24, 0, -8) };
         DiscoverDetail? detail = null;
         var downloads = _torlinkEnabled && _downloadsOffered && MayDownload;
         if (downloads)
@@ -185,7 +185,7 @@ public partial class MainWindow
             _ = OpenDiscoveredAsync(title, row?.Title ?? pick.Why, row?.Why ?? "", row?.Titles ?? [title]);
         };
         actions.Children.Add(more);
-        foreach (var button in actions.Children.OfType<Button>()) button.Margin = new Thickness(0, 0, 12, 10);
+        foreach (var button in actions.Children.OfType<Button>()) button.Margin = new Thickness(0, 0, 12, 8);
         words.Children.Add(actions);
         root.Children.Add(words);
         if (_images is { } images) _ = LoadPictureAsync(images, image, title.Backdrop, 1280);
