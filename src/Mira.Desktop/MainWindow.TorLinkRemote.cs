@@ -249,6 +249,7 @@ public partial class MainWindow
             try
             {
                 var (outcome, error) = await serve.AddAsync(request.Magnet, ct);
+                if (outcome is not null) KeepTorLinkMagnet(request.Magnet);
                 _remoteRequestOutcomes.Add(new(request.Id, outcome is null ? "failed" : "sent", outcome == "duplicate" ? L("TorLink l’avait déjà.", "TorLink already had it.") : error));
             }
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException && !ct.IsCancellationRequested) { _remoteRequestOutcomes.Add(new(request.Id, "failed", L("TorLink n’a pas répondu.", "TorLink didn’t answer."))); }
@@ -318,7 +319,8 @@ public partial class MainWindow
                 foreach (var id in moved) await serve.ControlAsync(id, "stop-seed", ct);
                 importer.MarkSeedPaused(moved);
             }
-            var working = TorLinkRemote.Working(await serve.DownloadsAsync(ct)) || _remoteRequestOutcomes.Count > 0;
+            // A download paused while qBittorrent takes it for someone watching: TorLink stays to take it back, or delete it.
+            var working = TorLinkRemote.Working(await serve.DownloadsAsync(ct)) || _remoteRequestOutcomes.Count > 0 || _liveAgent?.Handing == true;
             if (working) _headlessIdleSince = null;
             else if (_headlessIdleSince is null) _headlessIdleSince = DateTime.UtcNow;
             else if (DateTime.UtcNow - _headlessIdleSince >= TorLinkRemote.IdleStop) { await _torlinkHeadless.StopAsync(); await HeadlessStoppedAsync(); }

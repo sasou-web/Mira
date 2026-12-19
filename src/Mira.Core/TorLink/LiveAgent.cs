@@ -10,13 +10,21 @@ namespace Mira.Core.TorLink;
 /// category: sorted into the library like any other. Never touches a download it didn't add, except putting it in order.
 /// <paramref name="adding"/>: told of each release before it is added (its work and its hash), so that it is sorted as
 /// « Get » sorts it (an episode into its series' folder, the rest by where it was found).
+/// <paramref name="handover"/>: a download already under way that someone wants to watch (<see cref="LiveWork.Download"/>):
+/// the PC's other downloader (TorLink, which can't say which pieces it has) pauses it and gives its magnet link; null when
+/// it doesn't have it. <paramref name="handedBack"/>: once qBittorrent's copy plays, is let go after playing, or is all
+/// there, true (the other downloader's copy is deleted, qBittorrent's goes on to the library); when it fails or is
+/// cancelled before, false (the other downloader takes it up again, as if nothing happened).
 /// </summary>
 public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> qbittorrent, Func<LiveAgentReport, CancellationToken, Task<LiveAgentWork?>> exchange,
-    Func<string?> savePath, Func<DateTimeOffset>? clock = null, Func<string, long?>? freeSpace = null, Func<LiveWork, string, CancellationToken, Task>? adding = null)
+    Func<string?> savePath, Func<DateTimeOffset>? clock = null, Func<string, long?>? freeSpace = null, Func<LiveWork, string, CancellationToken, Task>? adding = null,
+    Func<string, CancellationToken, Task<LiveHandover?>>? handover = null, Func<string, bool, CancellationToken, Task>? handedBack = null)
 {
     private readonly Func<DateTimeOffset> _now = clock ?? (() => DateTimeOffset.UtcNow);
     private readonly Func<string, long?> _free = freeSpace ?? Free;
     private readonly List<Session> _sessions = [];
+    /// <summary>Let go while TorLink didn't answer about it: asked again at each step until it does.</summary>
+    private readonly List<Session> _unsettled = [];
     private readonly object _gate = new();
 
     /// <summary>A « Watch now » still coming: the PC's other downloads make way for it (no slowing of qBittorrent for playback).</summary>
@@ -25,15 +33,25 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
     /// <summary>The downloads of a « Watch now » still coming.</summary>
     public IReadOnlyList<string> Hashes { get { lock (_gate) return _sessions.Where(x => x.Phase is not (LivePhase.Done or LivePhase.Failed) && x.Hash is not null).Select(x => x.Hash!).ToList(); } }
 
+    /// <summary>A download handed over from TorLink whose fate isn't known yet: TorLink keeps it paused meanwhile.</summary>
+    public bool Handing { get { lock (_gate) return _sessions.Concat(_unsettled).Any(x => x.Paused && !x.Settled); } }
+
     /// <summary>What each « Watch now » has now, as the next step reports it.</summary>
     public IReadOnlyList<LiveReport> Reports { get { lock (_gate) return _sessions.Where(x => x.State is not null).Select(x => x.Report()).ToList(); } }
 
     /// <summary>One exchange and one reading of qBittorrent: the seconds until the next step.</summary>
     public async Task<int> StepAsync(CancellationToken ct)
     {
+        List<Session> unsettled;
+        lock (_gate) unsettled = [.. _unsettled];
+        foreach (var session in unsettled)
+        {
+            await SettleAsync(session, ct);
+            if (session.Settled) lock (_gate) _unsettled.Remove(session);
+        }
         var reports = Reports.ToList();
         LiveAgentWork? work;
-        try { work = await exchange(new LiveAgentReport(reports), ct); }
+        try { work = await exchange(new LiveAgentReport(reports, handover is not null), ct); }
         catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException && !ct.IsCancellationRequested) { return 5; }
         if (work is null) return 30;
 
@@ -51,6 +69,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
             {
                 if (start.Releases is not { Count: > 0 }) continue;
                 var session = new Session(start, now);
+                // A download under way stays where it is: nothing was handed over yet.
                 session.Fail(LiveFailure.Refused, L("qBittorrent ne répond pas sur le PC de Jellyfin.", "qBittorrent isn’t answering on your Jellyfin PC."));
                 lock (_gate) if (!_sessions.Any(x => x.Work.Id == start.Id)) _sessions.Add(session);
             }
@@ -67,9 +86,10 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
                 _sessions.Add(session);
             }
             await StartAsync(qb, session, 0, now, ct);
+            await SettleAsync(session, ct);
         }
         foreach (var control in work.Controls ?? [])
-            if (Find(control.Id) is { } session) await OrderAsync(qb, session, control.Action, now, ct);
+            if (Find(control.Id) is { } session) { await OrderAsync(qb, session, control.Action, now, ct); await SettleAsync(session, ct); }
 
         // Nobody reads it any more (the app closed without a word, the PC went to sleep): it downloads on as a plain download.
         var read = (work.Read ?? []).ToHashSet();
@@ -82,6 +102,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         {
             try { await UpdateAsync(qb, session, now, ct); }
             catch (Exception e) when (e is HttpRequestException or QBittorrentException or IOException or TaskCanceledException && !ct.IsCancellationRequested) { }
+            await SettleAsync(session, ct);
         }
         return Math.Clamp(work.Next, 1, 30);
     }
@@ -94,6 +115,17 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         if (source >= session.Work.Releases.Count) { session.Fail(LiveFailure.Nobody, null); return; }
         var release = session.Work.Releases[source];
         if (RemoteDownloads.InfoHash(release.Magnet) is not { } hash) { await StartAsync(qb, session, source + 1, now, ct); return; }
+        var magnet = release.Magnet;
+        if (session.Work.Download == hash && handover is not null && !session.Handed)
+        {
+            // Watched while TorLink downloads it: TorLink waits, qBittorrent takes it in order (TorLink's copy goes once it plays).
+            session.Handed = true;
+            LiveHandover? handed = null;
+            try { handed = await handover(hash, ct); }
+            catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException && !ct.IsCancellationRequested) { }
+            session.Paused = handed?.Paused == true;
+            if (handed?.Magnet is { } known && RemoteDownloads.InfoHash(known) == hash && !magnet.Contains("&tr=", StringComparison.OrdinalIgnoreCase)) magnet = known;
+        }
         session.Hash = hash;
         session.Phase = LivePhase.Connecting;
         if (await qb.TorrentAsync(hash, ct) is not null)
@@ -105,7 +137,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         }
         if (savePath() is not { Length: > 0 } folder) { session.Fail(LiveFailure.Refused, L("Le dossier de téléchargement de qBittorrent est introuvable.", "qBittorrent’s download folder can’t be found.")); return; }
         if (adding is not null) await adding(session.Work, hash, ct);
-        session.Ours = await qb.AddAsync(release.Magnet, null, folder, ct, live: true);
+        session.Ours = await qb.AddAsync(magnet, null, folder, ct, live: true);
         if (!session.Ours) await StartAsync(qb, session, source + 1, now, ct);
         else await qb.OrderAsync(hash, on: true, ct);
     }
@@ -142,9 +174,45 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
     private async Task LetGoAsync(QBittorrentClient qb, Session session, CancellationToken ct)
     {
         lock (_gate) _sessions.Remove(session);
+        // A download TorLink had, let go before it ever played: TorLink takes it up again, qBittorrent's copy goes.
+        if (session.Paused && !session.Settled && !session.Played && session.Phase is not LivePhase.Done)
+        {
+            try { await DropAsync(qb, session, ct); }
+            catch (Exception e) when (e is HttpRequestException or QBittorrentException or IOException or TaskCanceledException && !ct.IsCancellationRequested) { }
+            session.Fail(LiveFailure.Cancelled, null);
+            await SettleAsync(session, ct);
+            return;
+        }
+        await SettleAsync(session, ct);
         if (session.Hash is not { } hash || session.Phase is LivePhase.Done or LivePhase.Failed) return;
         try { await qb.OrderAsync(hash, on: false, ct); }
         catch (Exception e) when (e is HttpRequestException or QBittorrentException or IOException or TaskCanceledException && !ct.IsCancellationRequested) { }
+    }
+
+    /// <summary>
+    /// A download handed over from TorLink, once its fate is known: qBittorrent's copy played or is all there (TorLink's is
+    /// deleted), or it failed or was cancelled first (TorLink takes it up again). Once, and tried again at the next step when
+    /// TorLink didn't answer.
+    /// </summary>
+    private async Task SettleAsync(Session session, CancellationToken ct)
+    {
+        if (!session.Paused || session.Settled || handedBack is null || session.Work.Download is not { } download) return;
+        bool keep;
+        if (session.Played || session.Phase is LivePhase.Done) keep = true;
+        else if (session.Phase is LivePhase.Failed) keep = false;
+        else
+        {
+            bool gone;
+            lock (_gate) gone = !_sessions.Contains(session);
+            // Let go while it still arrives (closed after playing): qBittorrent's copy goes on to the library.
+            if (!gone) return;
+            keep = true;
+        }
+        try { await handedBack(download, keep, ct); session.Settled = true; }
+        catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            lock (_gate) if (!_sessions.Contains(session) && !_unsettled.Contains(session)) _unsettled.Add(session);
+        }
     }
 
     private async Task UpdateAsync(QBittorrentClient qb, Session session, DateTimeOffset now, CancellationToken ct)
@@ -242,6 +310,10 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         public int Source { get; private set; }
         public string? Hash { get; set; }
         public bool Ours { get; set; }
+        /// <summary>Handed over: asked of the other downloader once; <see cref="Paused"/> when it had it and waits; <see cref="Settled"/> once told what became of it.</summary>
+        public bool Handed { get; set; }
+        public bool Paused { get; set; }
+        public bool Settled { get; set; }
         public LivePhase Phase { get; set; } = LivePhase.Connecting;
         public DateTimeOffset Started { get; private set; }
         public DateTimeOffset LastGrowth { get; set; }

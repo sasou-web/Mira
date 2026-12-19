@@ -22,6 +22,8 @@ public sealed partial class TorLinkRelay
     private readonly List<Live> _live = [];
     private DateTimeOffset _liveSeen = DateTimeOffset.MinValue;
     private string? _liveDevice;
+    /// <summary>The agent plays a download already under way (<see cref="LiveWork.Download"/>), as it last said.</summary>
+    private bool _liveHandover;
 
     /// <summary>Whether a « Watch now » can be asked now: an agent that reads them came lately.</summary>
     public bool LiveReady
@@ -78,6 +80,35 @@ public sealed partial class TorLinkRelay
                 return (null, "« Regarder maintenant » a besoin de Mira ouvert sur le PC de Jellyfin, avec qBittorrent.");
             var clean = releases.Select(x => new LiveRelease(x.Magnet, Text(x.Name)!, Math.Max(0, x.Size), Math.Max(0, x.Seeders), Text(x.Source) ?? "")).ToList();
             return Begin(user, clean, season, episode, runtime, seriesId, RemoteDownloads.KindOf(kind is null ? [] : [kind]), now);
+        }
+    }
+
+    /// <summary>
+    /// A « Watch now » of a download already under way on the PC of Jellyfin (« Play » on it, in Downloads or in the library):
+    /// one the agent lists now, by its info hash; the agent hands it over to qBittorrent when TorLink has it. Its magnet link
+    /// is the one asked through the relay when it still has it (with its trackers), otherwise the hash alone (the agent may
+    /// know a fuller one). For the same accounts as the downloads list itself.
+    /// </summary>
+    public (string? Id, string? Error) LiveStartDownload(string? user, string? hash, int? season, int? episode, long? runtime)
+    {
+        lock (_gate)
+        {
+            var now = _now();
+            _watched = now;
+            if (string.IsNullOrEmpty(user) || !RemoteDownloads.IsInfoHash(hash) || season is < 0 or > 1000 || episode is < 0 or > 100_000 || runtime is < 0)
+                return (null, "Demande inconnue.");
+            if (now - _liveSeen >= LiveOnline)
+                return (null, "« Regarder maintenant » a besoin de Mira ouvert sur le PC de Jellyfin, avec qBittorrent.");
+            if (!_liveHandover) return (null, "Mets à jour Mira sur le PC de Jellyfin pour lire un téléchargement en cours.");
+            var id = hash!.ToLowerInvariant();
+            if (_agent?.Downloads.FirstOrDefault(x => x.Id == id) is not { } download) return (null, "Ce téléchargement n’est plus en cours.");
+            var magnet = _requests.LastOrDefault(x => x.InfoHash == id && x.Magnet.Length <= RemoteDownloads.MaxMagnet)?.Magnet
+                ?? $"magnet:?xt=urn:btih:{id}&dn={Uri.EscapeDataString(download.Name)}";
+            var release = new LiveRelease(magnet, download.Name, download.Size, 0, "");
+            var started = Begin(user, [release], season, episode, runtime, null, null, now);
+            if (started.Id is { } liveId && _live.FirstOrDefault(x => x.Id == liveId) is { } live && live.Work.Download is null)
+                live.Work = live.Work with { Download = id };
+            return started;
         }
     }
 
@@ -147,7 +178,7 @@ public sealed partial class TorLinkRelay
         {
             var now = _now();
             if (_liveDevice is { } other && other != device && now - _liveSeen < LiveOnline) return new([], [], [], Busy);
-            (_liveDevice, _liveSeen) = (device, now);
+            (_liveDevice, _liveSeen, _liveHandover) = (device, now, report.Handover);
             foreach (var r in report.Reports ?? [])
             {
                 if (r?.State is not { } state || _live.FirstOrDefault(x => x.Id == state.Id) is not { } live) continue;

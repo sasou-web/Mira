@@ -236,6 +236,7 @@ public partial class MainWindow
         {
             var (outcome, error) = await serve.AddAsync(magnet, ct);
             if (outcome is null) return string.IsNullOrEmpty(error) ? L("TorLink a refusé ce téléchargement.", "TorLink refused this download.") : error;
+            KeepTorLinkMagnet(magnet);
             _headlessIdleSince = null;
             return null;
         }

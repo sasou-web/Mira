@@ -64,7 +64,7 @@ public partial class MainWindow
                 var work = await client.LiveExchangeAsync(report, token);
                 if (work is not null) _liveExchanged = DateTime.UtcNow;
                 return work;
-            }, QBittorrentFolder, adding: LiveAddingAsync);
+            }, QBittorrentFolder, adding: LiveAddingAsync, handover: HandOverAsync, handedBack: HandedBackAsync);
             next = TimeSpan.FromSeconds(await _liveAgent.StepAsync(ct));
             await MakeWayAsync(ct);
         }
@@ -150,6 +150,45 @@ public partial class MainWindow
             else if (MediaPlanner.HintOf(work.Kind) is { } kind) torlink.Importer.Hint(hash, kind);
         }
         catch (Exception ex) when (IsExpected(ex) && !ct.IsCancellationRequested) { }
+    }
+
+    /// <summary>The magnet links this PC gave TorLink lately, by info hash: their trackers go with a download handed over.</summary>
+    private readonly Dictionary<string, string> _torlinkMagnets = [];
+
+    private void KeepTorLinkMagnet(string magnet)
+    {
+        if (RemoteDownloads.InfoHash(magnet) is not { } hash) return;
+        if (_torlinkMagnets.Count > 500) _torlinkMagnets.Clear();
+        _torlinkMagnets[hash] = magnet;
+    }
+
+    /// <summary>
+    /// Someone watches a download TorLink has under way: TorLink pauses it (it can't say which pieces it has) while
+    /// qBittorrent takes it in order; null when TorLink doesn't run without a window or doesn't have it.
+    /// </summary>
+    private async Task<LiveHandover?> HandOverAsync(string hash, CancellationToken ct)
+    {
+        var magnet = _torlinkMagnets.GetValueOrDefault(hash) ?? _liveMagnets.Values.Concat(_localMagnets.Values).FirstOrDefault(x => RemoteDownloads.InfoHash(x) == hash);
+        if (_torlinkHeadless.Client is not { } serve) return new(false, magnet);
+        var listed = TorLinkRemote.ParseDownloads(await serve.DownloadsAsync(ct)).Any(x => x.Id == hash);
+        if (!listed) return new(false, magnet);
+        var paused = await serve.ControlAsync(hash, "pause", ct);
+        _headlessIdleSince = null;
+        return new(paused, magnet);
+    }
+
+    /// <summary>
+    /// What became of a download handed over: qBittorrent's copy played (TorLink's copy and its files go, qBittorrent's
+    /// goes on to the library), or it never did (TorLink takes it up again). Throws when TorLink can't be reached: asked again.
+    /// </summary>
+    private async Task HandedBackAsync(string hash, bool keep, CancellationToken ct)
+    {
+        if (_torlinkHeadless.Client is null && await StartHeadlessAsync(_torlinkInstallation ??= TorLinkInstallation.Locate(_settings.TorLinkPath, _profile.DirectoryPath)) is not null)
+            throw new IOException("TorLink isn’t running.");
+        if (_torlinkHeadless.Client is not { } serve) throw new IOException("TorLink isn’t running.");
+        // false: TorLink no longer has it (deleted by hand, or gone with TorLink's queue): nothing to undo.
+        await serve.ControlAsync(hash, keep ? "delete" : "resume", ct);
+        _headlessIdleSince = null;
     }
 
     // ───────── watching, from any Mira
