@@ -1639,7 +1639,10 @@ extension PlayerSession: PlayerActions {
         if let kept, let subtitle = kept.subtitles.first(where: { $0.index == index }), let keeper = app?.keeper {
             let file = keeper.subtitleURL(kept, subtitle)
             text = await Task.detached(priority: .userInitiated) { try? String(contentsOf: file, encoding: .utf8) }.value
-        } else if let sourceId = source?.id, let data = try? await client.send("GET", "Videos/\(item.id)/\(sourceId)/Subtitles/\(index)/0/Stream.vtt") {
+        } else if let sourceId = source?.id,
+                  // Never read before, Jellyfin extracts the track from the file first: 31 s on the Dell's USB drive, up to
+                  // 2 minutes with several at once (2026-12-19). As long as the sync itself.
+                  let data = try? await client.send("GET", "Videos/\(item.id)/\(sourceId)/Subtitles/\(index)/0/Stream.vtt", timeout: 120) {
             text = String(data: data, encoding: .utf8)
         }
         guard !closed, item.id == title else { return }

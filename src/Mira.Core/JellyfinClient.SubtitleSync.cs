@@ -66,6 +66,12 @@ public sealed partial class JellyfinClient
     /// <param name="keep">« Sync the season »: kept on Jellyfin for every player when sure (a track of Jellyfin, an account that may manage subtitles).</param>
     public async Task<SubtitleSyncAnswer?> SyncSubtitlesAsync(string itemId, string? sourceId, TimeSpan at, SubtitleSyncSource source, string? language, CancellationToken ct = default, bool keep = false)
     {
+        // The extension reads up to 8 minutes of the video with ffmpeg: 40 s on a laptop's Jellyfin with its films on a
+        // USB drive (the Dell, 2026-12-06), beyond this client's 12 s. As long as the iPhone waits (2 minutes). Jellyfin's
+        // SRT of a track inside the video waits as long: never read before, Jellyfin extracts it from the file first, 31 s
+        // for one episode on the Dell's USB drive, about 2 minutes with several at once (2026-12-19, « Sync the season »).
+        using var http = new HttpClient(_handler ?? TailnetNetwork.Default.Handler, disposeHandler: false) { BaseAddress = _http.BaseAddress, Timeout = SyncLimit };
+        foreach (var header in _http.DefaultRequestHeaders) http.DefaultRequestHeaders.TryAddWithoutValidation(header.Key, header.Value);
         string text;
         if (source.File is { } file) text = SubtitleText.Decode(await File.ReadAllBytesAsync(file, ct), language);
         else
@@ -73,15 +79,11 @@ public sealed partial class JellyfinClient
             var address = source.Address ?? (source.Track is { } index && sourceId is not null
                 ? new Uri(_http.BaseAddress!, $"Videos/{Uri.EscapeDataString(itemId)}/{Uri.EscapeDataString(sourceId)}/Subtitles/{index}/0/Stream.srt") : null);
             if (address is null || !SameServer(address)) return new SubtitleSyncAnswer(false, false, 0, 1, null, 0, "no-lines");
-            using var response = await _http.GetAsync(address, ct);
+            using var response = await http.GetAsync(address, ct);
             await CheckAsync(response);
             text = SubtitleText.Decode(await response.Content.ReadAsByteArrayAsync(ct), language);
         }
         var body = new { itemId, at = Math.Round(at.TotalSeconds, 3), subtitles = text, stream = source.File is null && source.Address is null ? source.Track : null, keep = keep ? true : (bool?)null };
-        // The extension reads up to 8 minutes of the video with ffmpeg: 40 s on a laptop's Jellyfin with its films on a
-        // USB drive (the Dell, 2026-12-06), beyond this client's 12 s. As long as the iPhone waits (2 minutes).
-        using var http = new HttpClient(_handler ?? TailnetNetwork.Default.Handler, disposeHandler: false) { BaseAddress = _http.BaseAddress, Timeout = SyncLimit };
-        foreach (var header in _http.DefaultRequestHeaders) http.DefaultRequestHeaders.TryAddWithoutValidation(header.Key, header.Value);
         using var sync = await http.PostAsJsonAsync("Mira/subtitles/sync", body, ct);
         if (sync.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return null;
         // Kept for everyone: refused to an account that may not manage subtitles (not a session refused).

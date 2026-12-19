@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-- **“Sync the season” no longer says “Couldn’t match” when Jellyfin is only busy (Windows, Mac)**: when Jellyfin took too long to answer (another device syncing its own season at the same time, a film being converted), those episodes read “Couldn’t match” though running them again synced them. Mira now tries them once more after the others; those still unanswered say “Jellyfin busy”, and the result says to run it again later, what’s done being skipped. The window also says “Under a minute per episode” (about 17 s on the Dell), no longer “About a minute”. Not yet tried on a real PC or Mac.
+- **“Sync the season” no longer says “Couldn’t match” when Jellyfin is only busy (Windows, Mac)**: when Jellyfin took too long to answer (another device syncing its own season at the same time, a film being converted), those episodes read “Couldn’t match” though running them again synced them. Mira now tries them once more after the others; those still unanswered say “Jellyfin busy”, and the result says to run it again later, what’s done being skipped. The window also says “Under a minute per episode” (about 17 s on the Dell), no longer “About a minute”, and its bar follows the second try. Subtitles inside a video that Jellyfin had never read before (it takes them out of the file first, half a minute or more on a USB drive) are now waited for as long as the sync itself, there and with “Sync automatically” in every player, instead of ending as unanswered or as “no lines to match”. Tried on a real PC (Jellyfin kept busy on purpose: every episode synced at the second try); the longer wait not yet.
 
 ## 0.9.30 — 2026-12-19
 

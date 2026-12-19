@@ -128,11 +128,12 @@ public sealed partial class DetailPage
                 await SeasonSubtitleSync.RunAsync(session.Client, todo, (episode, place, of, again) =>
                 {
                     lead.Text = again ? SeasonSubtitleSync.Retrying(place, of) : SeasonSubtitleSync.Working(place, of);
+                    bar.Maximum = of; bar.Value = place - 1;
                     Show(episode, EpisodeSyncState.Listening);
                     said[episode.Id].Row.BringIntoView();
                 }, (episode, state) =>
                 {
-                    states[episode.Id] = outcome[episode.Id] = state; bar.Value = outcome.Count;
+                    states[episode.Id] = outcome[episode.Id] = state; bar.Value++;
                     Show(episode, state);
                 }, ct);
             }
