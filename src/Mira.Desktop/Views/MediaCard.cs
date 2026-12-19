@@ -178,9 +178,38 @@ public sealed class MediaCard : Button
             });
             Focusable = false; IsTabStop = false; Cursor = Cursors.Arrow;
         }
+        // Still downloading to the server PC (maquette D, 2026-12-19): no picture yet, its name in large type, how far it is
+        // in a pill, a play disc (it plays while it comes), and the share of it here on its bar.
+        if (item.Arriving is { } arriving)
+        {
+            placeholder.Visibility = Visibility.Collapsed; ImageRequested = true;
+            _visual.Background = Palette.Get("Raised");
+            var type = new Grid { Margin = new Thickness(12) };
+            type.Children.Add(new TextBlock { Text = Core.TorLink.ReleaseRanking.QualityLine(Core.TorLink.ReleaseRanking.Parse(arriving.Name)), FontSize = 11, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 56, 0) });
+            var bottom = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 48, 12) };
+            bottom.Children.Add(new TextBlock { Text = item.DisplayTitle, FontSize = 18, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("Text"), TextWrapping = TextWrapping.Wrap, LineHeight = 23, MaxHeight = 92, TextTrimming = TextTrimming.CharacterEllipsis });
+            if (item.ProductionYear is { } year) bottom.Children.Add(new TextBlock { Text = year.ToString(Lang.Culture), FontSize = 12, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 4, 0, 0) });
+            type.Children.Add(bottom);
+            _visual.Children.Add(type);
+            _visual.Children.Insert(_visual.Children.IndexOf(_hover), new Border
+            {
+                Background = Palette.Get("Text"), CornerRadius = new CornerRadius(11), Height = 22, Padding = new Thickness(8, 0, 8, 0), Effect = BadgeShadow,
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8),
+                Child = new TextBlock { Text = Core.TorLink.DownloadPlays.Pill(arriving), FontSize = 11, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("OnAccent"), VerticalAlignment = VerticalAlignment.Center }
+            });
+            _visual.Children.Insert(_visual.Children.IndexOf(_hover), new Border
+            {
+                Width = 36, Height = 36, CornerRadius = new CornerRadius(18), Background = Palette.Get("Text"), Effect = BadgeShadow, IsHitTestVisible = false,
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 12, 20),
+                Child = new Icon { Kind = "play", Width = 15, Height = 15, Foreground = Palette.Get("OnAccent"), Margin = new Thickness(2, 0, 0, 0) }
+            });
+            _share = Math.Clamp(arriving.Progress, 1, 99) / 100.0;
+            System.Windows.Automation.AutomationProperties.SetName(this, L($"Lire {item.DisplayTitle}, en cours de téléchargement, {arriving.Progress} %", $"Play {item.DisplayTitle}, still downloading, {arriving.Progress}%"));
+        }
         // A collection's card, and a series in a collection's titles: how far it is, from its titles or episodes.
         var share = item.Shelf is { } shelf ? CollectionShelf.Share(shelf.ToList()) : number is not null && item.Type == "Series" && !item.UserData.Played ? CollectionShelf.Progress(item) : 0;
         if (share is > 0 and < 1) _share = share;
+        if (item.Arriving is { } coming) _share = Math.Clamp(coming.Progress, 1, 99) / 100.0;
         // Always, since « Progression sur les affiches » left the settings (2026-11-14).
         if (item.Resumable || _share is not null)
         {
@@ -351,5 +380,5 @@ public sealed class MediaCard : Button
     /// by its hash, not its text: the key of every title is made at each page the grid adds (a summary of 2 KB each made
     /// a thousand-title library throw away megabytes as it scrolled).
     /// </summary>
-    public static string Key(MediaItem item, PlayerSettings settings) => string.Join('|', item.Id, item.Name, item.Overview?.GetHashCode(StringComparison.Ordinal), item.ProductionYear, item.Subtitle, item.UserData.Played, item.EpisodesToWatch, item.UserData.IsFavorite, item.UserData.PlaybackPositionTicks, string.Join(',', item.ImageTags.Values), string.Join(',', item.BackdropImageTags), item.SeasonThumbImageTag, settings.ShowProgress, settings.HideSpoilers, item.Shelf?.Count, item.UserData.PlayedPercentage);
+    public static string Key(MediaItem item, PlayerSettings settings) => string.Join('|', item.Id, item.Name, item.Overview?.GetHashCode(StringComparison.Ordinal), item.ProductionYear, item.Subtitle, item.UserData.Played, item.EpisodesToWatch, item.UserData.IsFavorite, item.UserData.PlaybackPositionTicks, string.Join(',', item.ImageTags.Values), string.Join(',', item.BackdropImageTags), item.SeasonThumbImageTag, settings.ShowProgress, settings.HideSpoilers, item.Shelf?.Count, item.UserData.PlayedPercentage, item.Arriving?.Status, item.Arriving?.Progress, item.Arriving?.Speed > 0, item.Arriving?.Eta);
 }

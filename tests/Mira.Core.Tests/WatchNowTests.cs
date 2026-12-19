@@ -94,6 +94,27 @@ internal static class WatchNowTests
             return Task.CompletedTask;
         });
 
+        await Test("Lire un téléchargement en cours : un film, un épisode ou un pack, jamais un fini ni un raté", () =>
+        {
+            Lang.Use("en");
+            try
+            {
+                var film = new RelayDownload("a", "Jujutsu.Kaisen.0.2021.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1", "downloading", 18, 81_000_000, 13, Eta: 300);
+                Assert(DownloadPlays.Playable(film), "Under way: playable");
+                Assert(DownloadPlays.Of(film) is { Series: false, Pack: false, Year: 2021 }, "A film, its year");
+                Assert(DownloadPlays.Under(film, DownloadPlays.Of(film)!) == "2021 · arriving · 5 min left", DownloadPlays.Under(film, DownloadPlays.Of(film)!));
+                Assert(DownloadPlays.Pill(film with { Progress = 100 }) != "100%", "Never 100% on a card still coming");
+                Assert(DownloadPlays.Pill(film with { Status = "paused" }) == "Paused", "Paused");
+                Assert(!DownloadPlays.Playable(film with { Progress = 100 }), "Finished: in the library");
+                Assert(!DownloadPlays.Playable(film with { Status = "error" }), "Failed");
+                Assert(DownloadPlays.Of(new RelayDownload("b", "Arcane.S02E04.1080p.WEB.x264", "queued", 0, 0, 0)) is { Series: true, Pack: false, Season: 2, Episode: 4 }, "One episode");
+                var pack = DownloadPlays.Of(new RelayDownload("c", "Arcane.S02.1080p.WEB.x264", "downloading", 3, 0, 0));
+                Assert(pack is { Pack: true, Season: 2 } && pack.Episodes[0] == 1 && pack.Episodes.Count == DownloadPlays.Guessed, "A season pack: which episode first");
+            }
+            finally { Lang.Use("fr"); }
+            return Task.CompletedTask;
+        });
+
         await Test("Regarder maintenant : les mots de chaque état", () =>
         {
             Lang.Use("en");

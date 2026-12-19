@@ -374,6 +374,18 @@ public partial class MainWindow
         return button;
     }
 
+    /// <summary>« Play » on a download still coming: the light pill of the page's buttons, « Play… » for a pack (which episode first).</summary>
+    private Button PlayAction(RelayDownload download, DownloadPlay play, string name)
+    {
+        var label = new StackPanel { Orientation = Orientation.Horizontal };
+        label.Children.Add(new Icon { Kind = "play", Width = 12, Height = 12, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+        label.Children.Add(new TextBlock { Text = play.Pack ? DownloadPlays.Play + "…" : DownloadPlays.Play, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        var button = new Button { Style = (Style)FindResource("PrimaryButton"), Height = 30, MinWidth = 0, Padding = new Thickness(12, 0, 16, 0), Margin = new Thickness(0, 0, 8, 0), Content = label, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(button, L($"Lire « {name} » pendant le téléchargement", $"Play “{name}” while it downloads"));
+        button.Click += async (_, _) => await PlayDownloadAsync(download, button);
+        return button;
+    }
+
     /// <summary>What a line can do from here: pause or resume, cancel (asked once more), remove a refused one.</summary>
     private List<Button> LineActions(BoardLine line, RelayStatus? status)
     {
@@ -383,6 +395,8 @@ public partial class MainWindow
         {
             var pending = status?.Controls.Any(x => x.Target == download.Id) == true;
             if (pending || !RemoteLines.Controllable(download)) return buttons;
+            // Played while it comes (maquette D): one press, as its card in the library.
+            if (CanPlayDownloads && DownloadPlays.Playable(download) && DownloadPlays.Of(download) is { } play) buttons.Add(PlayAction(download, play, name));
             if (download.Status != "failed")
                 buttons.Add(RemoteLines.Paused(download) ? IconAction("play", L($"Reprendre « {name} »", $"Resume “{name}”"), () => ControlServerAsync(download, "resume"))
                     : IconAction("pause", L($"Mettre en pause « {name} »", $"Pause “{name}”"), () => ControlServerAsync(download, "pause")));
@@ -420,7 +434,7 @@ public partial class MainWindow
         var waiting = RemoteBoard.Waiting(line, now) ?? (download is not null && status?.Controls.FirstOrDefault(x => x.Target == download.Id) is { } pending ? RemoteLines.ActionLine(pending.Action) : null);
         var columns = download is not null && waiting is null ? RemoteBoard.Columns(download) : (Amount: "", Rate: "", Left: "", Peers: "");
         string[] texts = waiting is not null ? [waiting] : [RemoteBoard.Percent(download!), columns.Amount, columns.Rate, columns.Left, columns.Peers];
-        var shape = $"{LineShape(line, status)}|{waiting is null}|{PosterShape(line.PosterId)}|{_serverNarrow}";
+        var shape = $"{LineShape(line, status)}|{waiting is null}|{PosterShape(line.PosterId)}|{_serverNarrow}|{CanPlayDownloads}";
         return new("w:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, texts, download?.Progress, () => MakeWideLine(line, waiting is not null, status));
     }
 
@@ -432,7 +446,8 @@ public partial class MainWindow
         var narrow = _serverNarrow;
         // Bar, share, size, speed, time left, peers; the size, time left and peers left out when narrow.
         foreach (var width in narrow ? new double[] { -1, 64, 0, 120, 0, 0 } : [-1, 64, 168, 128, 102, 86]) Column(width < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width));
-        Column(new GridLength(90));
+        // Its buttons; « Play » before them when the server PC plays downloads while they come (every row as wide, the columns aligned).
+        Column(new GridLength(CanPlayDownloads ? 182 : 90));
         grid.Children.Add(Thumb(line.PosterId, line.Episodic, 36, 54));
         var text = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(LineName(line, 16));
@@ -485,7 +500,7 @@ public partial class MainWindow
         var thin = _serverSide < 428;
         var said = RemoteBoard.Waiting(line, now) ?? (download is not null && status?.Controls.FirstOrDefault(x => x.Target == download.Id) is { } pending ? RemoteLines.ActionLine(pending.Action) : null) ?? (thin ? RemoteLines.Brief(download!) : RemoteLines.Download(download!));
         var bar = download is not null && download.Status is "downloading" or "queued" or "paused" or "stopped";
-        var shape = $"{LineShape(line, status)}|{bar}|{PosterShape(line.PosterId)}|{thin}";
+        var shape = $"{LineShape(line, status)}|{bar}|{PosterShape(line.PosterId)}|{thin}|{CanPlayDownloads}";
         return new("c:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, [said], bar ? download!.Progress : null, () => MakeCompactLine(line, bar, status, thin));
     }
 

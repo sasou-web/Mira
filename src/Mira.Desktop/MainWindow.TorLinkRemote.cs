@@ -101,7 +101,7 @@ public partial class MainWindow
         var looked = _remoteLookOutcomes.Take(1).ToList();
         // Follows, even empty: this Mira checks the series followed (MainWindow.Follows.cs); it replaces titles (MainWindow.Upgrades.cs).
         // qBittorrent (private trackers) takes pasted links and .torrent files, whatever TorLink's state; its downloads are listed with TorLink's.
-        List<RelayDownload> downloads = [.. await RemoteDownloadsAsync(ct), .. await QBittorrentDownloadsAsync(ct)];
+        List<RelayDownload> downloads = await AllDownloadsAsync(ct);
         var report = new AgentReport(Environment.MachineName, problem is null, problem, downloads, TorLinkRemote.Placed(torlink.Importer.Entries), searches, requests, controls, follows, Replaces: true,
             QBittorrent: !_demo && QBittorrentInstalled(), Seasons: true, Sorting: TorLinkRemote.Sorting(torlink.Importer.Entries), Free: await MediaFreeAsync(),
             Looks: !_demo && QBittorrentInstalled(), Looked: looked.Count > 0 ? looked : null);

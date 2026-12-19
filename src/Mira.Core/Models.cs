@@ -69,6 +69,11 @@ public sealed record MediaItem
     /// progress and, without a picture of its own, the first one's poster.
     /// </summary>
     [JsonIgnore] public IReadOnlyList<MediaItem>? Shelf { get; init; }
+    /// <summary>
+    /// A title still downloading to the server PC, shown in the library before Jellyfin has it (« Play » plays it while it
+    /// comes, <see cref="TorLink.DownloadPlays"/>): its download, and no Jellyfin title behind <see cref="Id"/>.
+    /// </summary>
+    [JsonIgnore] public TorLink.RelayDownload? Arriving { get; init; }
     public string? OfficialRating { get; init; }
     /// <summary>Its file (a film) or folder (a series) as Jellyfin sees it, returned by the single-item request (<see cref="TitleFiles"/>).</summary>
     public string? Path { get; init; }

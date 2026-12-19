@@ -1,0 +1,89 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Mira.Core;
+using Mira.Core.TorLink;
+using Mira.Mac.Services;
+using static Mira.Core.Lang;
+
+namespace Mira.Mac.Views;
+
+/// <summary>
+/// A title still downloading to the server PC, played while it comes, as on Windows (MainWindow.DownloadPlay.cs there;
+/// maquette D, ogsas, 2026-12-19): its card first in Films or Séries, a « Play » on its row in Downloads. One press plays it
+/// as « Watch now » does: the PC of Jellyfin hands it from TorLink to qBittorrent in order.
+/// </summary>
+public sealed partial class MainWindow
+{
+    private Flyout? _episodeFlyout;
+
+    /// <summary>« Play » on a download still coming: Mira on the PC of Jellyfin hands one over (said by the relay).</summary>
+    internal bool CanPlayDownloads => Session is not null && LiveAgent is { Online: true, Live: true, Handover: true };
+
+    /// <summary>A card still coming: play it, or see it in Downloads. Nothing of Jellyfin's (it has no title for it yet).</summary>
+    internal ContextMenu ArrivingMenu(RelayDownload download, Control anchor)
+    {
+        var menu = new ContextMenu();
+        menu.Items.Add(Ui.Entry(DownloadPlays.Play, "play", () => _ = PlayDownloadAsync(download, anchor)));
+        menu.Items.Add(Ui.Entry(L("Voir dans Téléchargements", "Show in Downloads"), "download", () => Go("downloads")));
+        return menu;
+    }
+
+    /// <summary>« Play » for a download: a film or an episode at once; a pack asks which episode, under <paramref name="anchor"/>.</summary>
+    internal async Task PlayDownloadAsync(RelayDownload download, Control anchor)
+    {
+        if (DownloadPlays.Of(download) is not { } play) return;
+        if (play.Pack) { OpenEpisodePicker(anchor, download, play); return; }
+        await WatchDownloadAsync(download, play, play.Episode);
+    }
+
+    /// <summary>A pack: its episodes as tiles (« Which episode? »), the one chosen plays.</summary>
+    private void OpenEpisodePicker(Control anchor, RelayDownload download, DownloadPlay play)
+    {
+        _episodeFlyout?.Hide();
+        var panel = new StackPanel { Width = 320, Margin = new Thickness(8) };
+        panel.Children.Add(new TextBlock { Text = DownloadPlays.ChooseEpisode, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Ui.Ink });
+        panel.Children.Add(new TextBlock { Text = play.Title + (play.Season is { } season ? L($" · Saison {season}", $" · Season {season}") : ""), FontSize = 12, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 12) });
+        var tiles = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
+        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft, ShowMode = FlyoutShowMode.Standard, Content = panel };
+        foreach (var episode in play.Episodes)
+        {
+            var tile = new Button { Width = 44, Height = 34, Content = episode.ToString(Lang.Culture), FontWeight = FontWeight.SemiBold, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
+            tile.Classes.Add("quiet");
+            AutomationProperties.SetName(tile, DownloadPlays.PlayEpisode(episode));
+            tile.Click += (_, _) => { flyout.Hide(); _ = WatchDownloadAsync(download, play, episode); };
+            tiles.Children.Add(tile);
+        }
+        panel.Children.Add(new ScrollViewer { Content = tiles, MaxHeight = 260, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto });
+        panel.KeyDown += (_, e) => { if (e.Key == Key.Escape) { flyout.Hide(); e.Handled = true; anchor.Focus(); } };
+        flyout.Closed += (_, _) => { if (ReferenceEquals(_episodeFlyout, flyout)) _episodeFlyout = null; };
+        _episodeFlyout = flyout;
+        flyout.ShowAt(anchor);
+        Dispatcher.UIThread.Post(() => tiles.Children.OfType<Button>().FirstOrDefault()?.Focus(), DispatcherPriority.Input);
+    }
+
+    /// <summary>
+    /// Plays a download while it comes: the curtain while the PC of Jellyfin hands it to qBittorrent in order and its start
+    /// arrives, then the player, as « Watch now ».
+    /// </summary>
+    private async Task WatchDownloadAsync(RelayDownload download, DownloadPlay play, int? episode)
+    {
+        if (Session is not { } session) return;
+        var target = new WatchNowTarget(play.Title, play.Year, play.Series, play.Series ? play.Season ?? 1 : null, episode, Anime: play.Anime);
+        if (Running(target) is { } running) { ShowCurtain(running); return; }
+        var live = _live = new LiveWatch(target, session) { Found = new(null, []), Download = true };
+        ShowCurtain(live);
+        try
+        {
+            live.Id = await session.Client.LiveStartDownloadAsync(download.Id, target.Season, episode, null, live.Lifetime.Token);
+            RenderCurtain(live);
+            await FollowLiveAsync(live);
+        }
+        catch (OperationCanceledException) when (live.Lifetime.IsCancellationRequested) { }
+        catch (Exception ex) when (Errors.Expected(ex)) { live.Failure = (L("Impossible de le lancer", "Couldn’t start it"), ex is IOException ? ex.Message : Errors.Friendly(ex)); RenderCurtain(live); }
+    }
+}

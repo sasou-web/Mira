@@ -97,7 +97,7 @@ public sealed partial class BrowsePage : Page
     private bool _moreFailed;
     private readonly StackPanel _moreError;
     private CancellationTokenSource? _request;
-    public override void ShowAgain() { base.ShowAgain(); if (_kind == BrowseKind.Search) SelectSearch(); }
+    public override void ShowAgain() { base.ShowAgain(); if (_kind == BrowseKind.Search) SelectSearch(); WatchArriving(); }
     public override string Rail => _person is not null || _saga is not null || _studio is not null || _collections ? "" : _kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", BrowseKind.Search => "search", _ => "library" };
     /// <summary>A person's, a studio's or a collection's titles: a list of the library, lit as such, as on Windows.</summary>
     public override string Lit => Rail.Length == 0 ? "library" : Rail;
@@ -661,7 +661,7 @@ public sealed partial class BrowsePage : Page
             ShowPeople(found); ShowStudios(foundStudios); ShowFound(foundEpisodes, foundSagas);
             if (grouping is not null) { _shelving.Grouping = await grouping; if (version != _version) return; }
             _shelving.Receive(result, false, search, Query);
-            _items.Clear(); _items.AddRange(_shelving.Items); _total = result.TotalRecordCount;
+            _items.Clear(); _items.AddRange(WithArriving(_shelving.Items)); _total = result.TotalRecordCount;
             var offset = _scroll.Offset;
             // A refresh that brings the same titles (a page come back to) keeps their cards as they are.
             _grid.Show(_items, GridKind, Poster(session));
@@ -670,6 +670,7 @@ public sealed partial class BrowsePage : Page
             if (_items.Count == 0 && _found.Count + _foundStudios.Count + _foundEpisodes.Count + _foundSagas.Count == 0)
                 ShowEmpty(search);
             else _empty.Hide();
+            WatchArriving();
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (UnauthorizedAccessException ex) { if (version == _version) Shell.Say(ex); }
@@ -693,7 +694,7 @@ public sealed partial class BrowsePage : Page
         var kept = await Task.Run(() => Errors.TryCache(() => { var list = session.Store.Load<ItemsResult>(key); if (list is not null) session.Store.ApplyLocalProgress(list.Items); return list; }));
         if (version != _version || kept is null || kept.Items.Count == 0) return;
         _shelving.Favorites = _favoritesOnly; _shelving.Receive(kept, false, _search.Text?.Trim() ?? "", Query);
-        _items.Clear(); _items.AddRange(_shelving.Items); _total = kept.TotalRecordCount;
+        _items.Clear(); _items.AddRange(WithArriving(_shelving.Items)); _total = kept.TotalRecordCount;
         _grid.Show(_items, GridKind, Poster(session));
         _scroll.Offset = default;
         Count(); _empty.Hide();
@@ -767,7 +768,7 @@ public sealed partial class BrowsePage : Page
         if (cards.Count > GridBound) throw new InvalidOperationException($"{where}: {cards.Count} cards in the grid, {GridBound} at most.");
     }
     /// <summary>A poster of the grid for <paramref name="session"/>'s titles.</summary>
-    private Func<MediaItem, Control> Poster(Session session) => item => Cards.Poster(item, session.Images, OpenFound, Shell.Menu, CardGrid.Pixels);
+    private Func<MediaItem, Control> Poster(Session session) => item => item.Arriving is { } download ? ArrivingCard(item, download) : Cards.Poster(item, session.Images, OpenFound, Shell.Menu, CardGrid.Pixels);
     /// <summary>The grid's cards, by the size of their picture (a pinch past 105 % fetches larger ones).</summary>
     private static string GridKind => "grid" + CardGrid.Pixels;
     /// <summary>The cards' shapes shown while titles come: for the self-check.</summary>
@@ -793,7 +794,7 @@ public sealed partial class BrowsePage : Page
     private void Count()
     {
         _random.IsEnabled = !_randomBusy && _items.Count > 0;
-        _count.Text = _filtersCount.Text = _total == 0 ? "" : _items.Any(x => x.Shelf is not null || x.Type == "BoxSet") ? _shelving.CountLine : Lang.Count(_total, "titre", "titres", "title", "titles");
+        _count.Text = _filtersCount.Text = (_total == 0 ? "" : _items.Any(x => x.Shelf is not null || x.Type == "BoxSet") ? _shelving.CountLine : Lang.Count(_total, "titre", "titres", "title", "titles")) + ArrivingCount;
     }
     /// <summary>The people found, drawn again only when they change (their photos do not flash at each refresh).</summary>
     private void ShowPeople(List<MediaItem> people)

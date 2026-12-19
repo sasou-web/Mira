@@ -199,6 +199,8 @@ public partial class MainWindow
         public JellyfinClient Client { get; } = client;
         public CancellationTokenSource Lifetime { get; } = new();
         public WatchNowFound? Found { get; set; }
+        /// <summary>A download still coming, played from its card or its row: the PC of Jellyfin hands it to qBittorrent in order.</summary>
+        public bool Download { get; init; }
         public string? Id { get; set; }
         public LiveState? State { get; set; }
         public (string Title, string Detail)? Failure { get; set; }
@@ -560,8 +562,8 @@ public partial class MainWindow
         if (live.Found is null) steps.Children.Add(Step("active", WatchNow.Looking, ""));
         else
         {
-            var facts = state?.Quality is { } quality ? string.Join(" · ", new[] { quality, state.Peers > 0 ? L($"{state.Peers} en partage", $"{state.Peers} sharing") : "" }.Where(x => x.Length > 0)) : WatchNow.FoundCount(live.Found.Releases.Count);
-            steps.Children.Add(Step("done", WatchNow.Found, facts));
+            var facts = state?.Quality is { } quality ? string.Join(" · ", new[] { quality, state.Peers > 0 ? L($"{state.Peers} en partage", $"{state.Peers} sharing") : "" }.Where(x => x.Length > 0)) : live.Download ? "" : WatchNow.FoundCount(live.Found.Releases.Count);
+            steps.Children.Add(Step("done", live.Download ? DownloadPlays.InOrder : WatchNow.Found, facts));
         }
         // 2 · connected.
         var connected = state?.Phase is LivePhase.Loading or LivePhase.Slow or LivePhase.Ready or LivePhase.Done;
