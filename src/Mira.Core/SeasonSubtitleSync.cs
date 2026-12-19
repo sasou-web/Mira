@@ -4,7 +4,7 @@ using Mira.Core.Subtitles;
 namespace Mira.Core;
 
 /// <summary>What « Sync the season » made of an episode (shown on its line).</summary>
-public enum EpisodeSyncState { Waiting, Listening, Synced, AlreadyRight, Failed, NoSubtitles }
+public enum EpisodeSyncState { Waiting, Listening, Synced, AlreadyRight, Failed, NoSubtitles, Busy }
 
 /// <summary>
 /// « Sync the season » (ogsas, 2026-12-18: « so I don't have to press Sync on every episode »): the button beside the
@@ -27,25 +27,51 @@ public static class SeasonSubtitleSync
         kept is not { Count: > 0 } ? null : kept.Any(x => SubtitleSyncText.Moves(x.Answer)) ? EpisodeSyncState.Synced : EpisodeSyncState.AlreadyRight;
 
     /// <summary>
-    /// Each text subtitle track of the episode synced and kept on Jellyfin. A track the server could not read (its answer
-    /// late, an error of its own) counts as not matched and the next goes on; an account refused stops everything
-    /// (<see cref="HttpRequestException"/> with 401 or 403), as does <paramref name="ct"/>.
+    /// Each text subtitle track of the episode synced and kept on Jellyfin. A track the server did not answer (late: it
+    /// reads one stretch at a time, for every device; an error of its own) is skipped and the next goes on; when no track
+    /// got a sure answer and one went unanswered, the episode is <see cref="EpisodeSyncState.Busy"/>, not « Couldn't match »
+    /// (Dell, 2026-12-19: 8 episodes of 25 late while another device synced its own season, all fine when run again). An
+    /// account refused stops everything (<see cref="HttpRequestException"/> with 401 or 403), as does <paramref name="ct"/>.
     /// </summary>
     public static async Task<EpisodeSyncState> SyncAsync(JellyfinClient client, MediaItem episode, CancellationToken ct = default)
     {
         var item = await client.ItemAsync(episode.Id, ct);
         if (item.OwnSource is not { } source || Tracks(source) is not { Count: > 0 } tracks) return EpisodeSyncState.NoSubtitles;
-        bool moved = false, sure = false;
+        bool moved = false, sure = false, late = false;
         foreach (var track in tracks)
         {
             SubtitleSyncAnswer? answer;
             try { answer = await client.SyncSubtitlesAsync(item.Id, source.Id, At(item), new SubtitleSyncSource(null, null, track.Index), track.Language, ct, keep: true); }
-            catch (HttpRequestException ex) when (ex.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) && !ct.IsCancellationRequested) { continue; }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { continue; }
+            catch (HttpRequestException ex) when (ex.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) && !ct.IsCancellationRequested) { late = true; continue; }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { late = true; continue; }
             if (answer is not { Confident: true }) continue;
             sure = true; moved |= SubtitleSyncText.Moves(answer);
         }
-        return moved ? EpisodeSyncState.Synced : sure ? EpisodeSyncState.AlreadyRight : EpisodeSyncState.Failed;
+        return moved ? EpisodeSyncState.Synced : sure ? EpisodeSyncState.AlreadyRight : late ? EpisodeSyncState.Busy : EpisodeSyncState.Failed;
+    }
+
+    /// <summary>
+    /// The run of the window (Windows and Mac): each episode of <paramref name="todo"/> in turn, then once more those
+    /// Jellyfin left unanswered, after the others (another device's run has moved on by then). <paramref name="starting"/>
+    /// gets the episode read, its place in the turn, the turn's length and whether it is the second try; <paramref name="done"/> its state.
+    /// Stopped by <paramref name="ct"/> or a refusal, as <see cref="SyncAsync"/>.
+    /// </summary>
+    public static async Task RunAsync(JellyfinClient client, IReadOnlyList<MediaItem> todo,
+        Action<MediaItem, int, int, bool> starting, Action<MediaItem, EpisodeSyncState> done, CancellationToken ct = default)
+    {
+        var again = new List<MediaItem>();
+        for (var i = 0; i < todo.Count; i++)
+        {
+            starting(todo[i], i + 1, todo.Count, false);
+            var state = await SyncAsync(client, todo[i], ct);
+            done(todo[i], state);
+            if (state == EpisodeSyncState.Busy) again.Add(todo[i]);
+        }
+        for (var i = 0; i < again.Count; i++)
+        {
+            starting(again[i], i + 1, again.Count, true);
+            done(again[i], await SyncAsync(client, again[i], ct));
+        }
     }
 
     public static string ButtonName(int season) => season == 0
@@ -63,9 +89,11 @@ public static class SeasonSubtitleSync
 
     public static string Go(int count) => count == 0 ? L("Tout resynchroniser", "Sync all again") : L("Synchroniser ", "Sync ") + Count(count, "épisode", "épisodes", "episode", "episodes");
     public static string Working(int done, int count) => L($"Écoute des dialogues… épisode {done} sur {count}", $"Listening to the dialogue… episode {done} of {count}");
+    /// <summary>The second try of the episodes Jellyfin left unanswered.</summary>
+    public static string Retrying(int done, int count) => L($"Jellyfin était occupé, nouvel essai… épisode {done} sur {count}", $"Jellyfin was busy, trying again… episode {done} of {count}");
     public static string Stop => L("Arrêter", "Stop");
     public static string Stopped => L("Arrêté. Ce qui est fait reste fait.", "Stopped. What’s done stays done.");
-    public static string Note => L("Une minute environ par épisode. Le fichier de sous-titres ne change pas.", "About a minute per episode. The subtitle files don’t change.");
+    public static string Note => L("Moins d’une minute par épisode. Le fichier de sous-titres ne change pas.", "Under a minute per episode. The subtitle files don’t change.");
 
     public static string State(EpisodeSyncState state) => state switch
     {
@@ -74,6 +102,7 @@ public static class SeasonSubtitleSync
         EpisodeSyncState.AlreadyRight => L("Déjà bons", "Already right"),
         EpisodeSyncState.Failed => L("Impossible à caler", "Couldn’t match"),
         EpisodeSyncState.NoSubtitles => L("Pas de sous-titres texte", "No text subtitles"),
+        EpisodeSyncState.Busy => L("Jellyfin occupé", "Jellyfin busy"),
         _ => "",
     };
 
@@ -81,7 +110,7 @@ public static class SeasonSubtitleSync
     public static string Tone(EpisodeSyncState state) => state switch
     {
         EpisodeSyncState.Synced or EpisodeSyncState.AlreadyRight => "Success",
-        EpisodeSyncState.Failed => "Warning",
+        EpisodeSyncState.Failed or EpisodeSyncState.Busy => "Warning",
         EpisodeSyncState.Listening => "Text",
         _ => "Muted",
     };
@@ -100,6 +129,9 @@ public static class SeasonSubtitleSync
         Add(EpisodeSyncState.AlreadyRight, "déjà bon", "déjà bons", "already right", "already right");
         Add(EpisodeSyncState.Failed, "impossible à caler", "impossibles à caler", "couldn’t be matched", "couldn’t be matched");
         Add(EpisodeSyncState.NoSubtitles, "sans sous-titres texte", "sans sous-titres texte", "without text subtitles", "without text subtitles");
-        return parts.Count == 0 ? "" : string.Join(", ", parts) + ".";
+        Add(EpisodeSyncState.Busy, "sans réponse de Jellyfin", "sans réponse de Jellyfin", "not answered by Jellyfin", "not answered by Jellyfin");
+        var said = parts.Count == 0 ? "" : string.Join(", ", parts) + ".";
+        // Nothing wrong with those: Jellyfin was busy (another device syncing, a film being converted). Said what to do.
+        return all.Contains(EpisodeSyncState.Busy) ? said + " " + L("Relance plus tard : ce qui est fait sera sauté.", "Run it again later: what’s done is skipped.") : said;
     }
 }

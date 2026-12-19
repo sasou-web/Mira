@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **“Sync the season” no longer says “Couldn’t match” when Jellyfin is only busy (Windows, Mac)**: when Jellyfin took too long to answer (another device syncing its own season at the same time, a film being converted), those episodes read “Couldn’t match” though running them again synced them. Mira now tries them once more after the others; those still unanswered say “Jellyfin busy”, and the result says to run it again later, what’s done being skipped. The window also says “Under a minute per episode” (about 17 s on the Dell), no longer “About a minute”. Not yet tried on a real PC or Mac.
+
 ## 0.9.30 — 2026-12-19
 
 - **Sync a whole season's subtitles at once (Windows, Mac)**: on a show's page, the new button beside the season's subtitles matches every episode's subtitles to its dialogue, one episode after the other, and says how each went. After that, every Mira (Windows, Mac and iPhone, every profile) plays those episodes with their subtitles on time by itself, with no more “Sync automatically” to press; Delay shows the timing applied. The subtitle files themselves don't change. Needs the Mira extension of this version on Jellyfin. Not yet tried on a real PC, Mac or iPhone.
