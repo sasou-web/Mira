@@ -121,24 +121,26 @@ public sealed partial class DetailPage
             var ct = running.Token;
             go.IsEnabled = false; cancel.Content = SeasonSubtitleSync.Stop;
             bar.Maximum = todo.Count; bar.Value = 0; bar.IsVisible = true;
-            var outcome = new List<EpisodeSyncState>();
+            var outcome = new Dictionary<string, EpisodeSyncState>();
             string? failure = null; var stopped = false;
-            foreach (var episode in todo)
+            try
             {
-                lead.Text = SeasonSubtitleSync.Working(outcome.Count + 1, todo.Count);
-                Show(episode, EpisodeSyncState.Listening);
-                said[episode.Id].Row.BringIntoView();
-                try
+                await SeasonSubtitleSync.RunAsync(session.Client, todo, (episode, place, of, again) =>
                 {
-                    var state = await SeasonSubtitleSync.SyncAsync(session.Client, episode, ct);
-                    states[episode.Id] = state; outcome.Add(state); bar.Value = outcome.Count;
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested) { stopped = true; }
-                catch (Exception ex) when (Errors.Expected(ex)) { failure = ex is HttpRequestException { StatusCode: HttpStatusCode.Forbidden } ? SubtitleSyncText.Refused : Errors.Friendly(ex); }
-                Show(episode, states[episode.Id]);
-                if (stopped || failure is not null) break;
+                    lead.Text = again ? SeasonSubtitleSync.Retrying(place, of) : SeasonSubtitleSync.Working(place, of);
+                    Show(episode, EpisodeSyncState.Listening);
+                    said[episode.Id].Row.BringIntoView();
+                }, (episode, state) =>
+                {
+                    states[episode.Id] = outcome[episode.Id] = state; bar.Value = outcome.Count;
+                    Show(episode, state);
+                }, ct);
             }
-            result.Text = string.Join("\n", new[] { SeasonSubtitleSync.Result(outcome), stopped ? SeasonSubtitleSync.Stopped : null, failure }.Where(x => !string.IsNullOrEmpty(x)));
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { stopped = true; }
+            catch (Exception ex) when (Errors.Expected(ex)) { failure = ex is HttpRequestException { StatusCode: HttpStatusCode.Forbidden } ? SubtitleSyncText.Refused : Errors.Friendly(ex); }
+            // The episode being read when it stopped shows what it showed before, or what this run made of it.
+            foreach (var episode in todo) Show(episode, states[episode.Id]);
+            result.Text = string.Join("\n", new[] { SeasonSubtitleSync.Result(outcome.Values), stopped ? SeasonSubtitleSync.Stopped : null, failure }.Where(x => !string.IsNullOrEmpty(x)));
             result.Foreground = failure is null ? Ui.TextSecondary : Ui.Danger;
             lead.Text = SeasonSubtitleSync.Lead(states.Count(x => x.Value is EpisodeSyncState.Synced or EpisodeSyncState.AlreadyRight));
             running.Dispose(); running = null;

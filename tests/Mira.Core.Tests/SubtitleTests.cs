@@ -569,7 +569,9 @@ internal static class SubtitleTests
                 if (path.StartsWith("/jellyfin/Items/ep-1")) return JsonResponse(episode);
                 if (path.StartsWith("/jellyfin/Mira/subtitles/sync/kept")) return JsonResponse(kepts);
                 if (request.Method == HttpMethod.Get) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Srt, Encoding.UTF8, "text/plain") };
-                return refuse ? new HttpResponseMessage(HttpStatusCode.Forbidden) : JsonResponse(answers.Dequeue());
+                if (refuse) return new HttpResponseMessage(HttpStatusCode.Forbidden);
+                var answer = answers.Dequeue();
+                return answer is HttpStatusCode late ? new HttpResponseMessage(late) : answer is TimeoutException ? throw new TaskCanceledException("late", new TimeoutException()) : JsonResponse(answer);
             }));
             var item = new MediaItem { Id = "ep-1", RunTimeTicks = TimeSpan.FromMinutes(24).Ticks };
             answers.Enqueue(new { confident = true, changes = true, shift = -1.4, ratio = 1.0, kind = "track", confidence = 8, stored = true });
@@ -584,6 +586,24 @@ internal static class SubtitleTests
             answers.Enqueue(new { confident = false, changes = false, shift = 0.0, ratio = 1.0, kind = "track", confidence = 1 });
             answers.Enqueue(new { confident = false, changes = false, shift = 0.0, ratio = 1.0, reason = "no-speech" });
             Assert(await SeasonSubtitleSync.SyncAsync(client, item) == EpisodeSyncState.Failed, "Couldn't match");
+            // Jellyfin late or failing on every track (Dell, 2026-12-19: another device syncing its season): busy, not
+            // « Couldn't match »; one sure track is enough for the episode, the other late or not.
+            answers.Enqueue(HttpStatusCode.ServiceUnavailable); answers.Enqueue(new TimeoutException());
+            Assert(await SeasonSubtitleSync.SyncAsync(client, item) == EpisodeSyncState.Busy, "Busy");
+            answers.Enqueue(new { confident = false, changes = false, shift = 0.0, ratio = 1.0, reason = "no-speech" }); answers.Enqueue(HttpStatusCode.GatewayTimeout);
+            Assert(await SeasonSubtitleSync.SyncAsync(client, item) == EpisodeSyncState.Busy, "Busy, one not sure");
+            answers.Enqueue(new TimeoutException()); answers.Enqueue(new { confident = true, changes = true, shift = 0.8, ratio = 1.0, kind = "audio", confidence = 7, stored = true });
+            Assert(await SeasonSubtitleSync.SyncAsync(client, item) == EpisodeSyncState.Synced, "Synced, one late");
+            // The window's run: a busy episode tried once more after the others, then left as it is.
+            var other = new MediaItem { Id = "ep-1", IndexNumber = 2, RunTimeTicks = item.RunTimeTicks };
+            var turns = new List<string>();
+            foreach (var answer in new object[] { HttpStatusCode.ServiceUnavailable, HttpStatusCode.ServiceUnavailable,
+                new { confident = true, changes = false, shift = 0.0, ratio = 1.0 }, new { confident = true, changes = false, shift = 0.0, ratio = 1.0 },
+                new { confident = true, changes = true, shift = -2.0, ratio = 1.0 }, HttpStatusCode.ServiceUnavailable })
+                answers.Enqueue(answer);
+            await SeasonSubtitleSync.RunAsync(client, [item, other], (episode, place, of, again) => turns.Add($"{(again ? "again " : "")}{episode.IndexNumber ?? 1} {place}/{of}"),
+                (episode, state) => turns.Add($"{episode.IndexNumber ?? 1}: {state}"));
+            Assert(string.Join(" | ", turns) == "1 1/2 | 1: Busy | 2 2/2 | 2: AlreadyRight | again 1 1/1 | 1: Synced" && answers.Count == 0, string.Join(" | ", turns));
             // « Sync automatically » of the player keeps nothing.
             asked.Clear(); answers.Enqueue(new { confident = true, changes = true, shift = 1.0, ratio = 1.0 });
             await client.SyncSubtitlesAsync("ep-1", "ep-1", TimeSpan.Zero, new SubtitleSyncSource(null, null, 4), null);
@@ -608,6 +628,9 @@ internal static class SubtitleTests
                 Assert(SeasonSubtitleSync.Result([EpisodeSyncState.Synced, EpisodeSyncState.Synced, EpisodeSyncState.AlreadyRight, EpisodeSyncState.Failed]) == "2 episodes synced, 1 already right, 1 couldn’t be matched."
                     && SeasonSubtitleSync.Go(3) == "Sync 3 episodes" && SeasonSubtitleSync.Go(0) == "Sync all again" && SeasonSubtitleSync.ButtonName(2) == "Sync the subtitles of Season 2",
                     SeasonSubtitleSync.Result([EpisodeSyncState.Synced, EpisodeSyncState.Synced, EpisodeSyncState.AlreadyRight, EpisodeSyncState.Failed]));
+                Assert(SeasonSubtitleSync.Result([EpisodeSyncState.Synced, EpisodeSyncState.Busy, EpisodeSyncState.Busy]) == "1 episode synced, 2 not answered by Jellyfin. Run it again later: what’s done is skipped."
+                    && SeasonSubtitleSync.State(EpisodeSyncState.Busy) == "Jellyfin busy" && SeasonSubtitleSync.Retrying(1, 2) == "Jellyfin was busy, trying again… episode 1 of 2",
+                    SeasonSubtitleSync.Result([EpisodeSyncState.Synced, EpisodeSyncState.Busy, EpisodeSyncState.Busy]));
             }
             finally { Lang.Use("fr", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")); }
             Assert(SeasonSubtitleSync.ButtonName(0) == "Synchroniser les sous-titres des épisodes spéciaux" && SeasonSubtitleSync.Go(1) == "Synchroniser 1 épisode", SeasonSubtitleSync.Go(1));
