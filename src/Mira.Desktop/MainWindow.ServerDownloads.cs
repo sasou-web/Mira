@@ -186,7 +186,7 @@ public partial class MainWindow
     private async Task LoadLocalDownloadsAsync(int mine)
     {
         List<RelayDownload> downloads;
-        try { downloads = [.. await RemoteDownloadsAsync(_torlinkLifetime.Token), .. await QBittorrentDownloadsAsync(_torlinkLifetime.Token)]; }
+        try { downloads = await AllDownloadsAsync(_torlinkLifetime.Token); }
         catch (OperationCanceledException) { return; }
         if (mine != _serverVersion || !_serverScreen || !_serverLocal) return;
         // The series followed are the relay's, on this PC too.

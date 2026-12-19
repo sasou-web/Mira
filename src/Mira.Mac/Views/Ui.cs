@@ -474,10 +474,12 @@ public static class Cards
         double? share = item.Shelf is { } titles ? CollectionShelf.Share(titles) : number is not null && item.Type == "Series" ? CollectionShelf.Progress(item) : null;
         var image = new Image { Stretch = Stretch.UniformToFill };
         var frame = new Grid { ClipToBounds = true };
-        var placeholder = Placeholder(item, false);
+        // A title still downloading (maquette D, 2026-12-19): no poster yet, its name and quality as type, its share on the bar.
+        var placeholder = item.Arriving is { } coming ? ArrivingFace(item, coming) : Placeholder(item, false);
         frame.Children.Add(placeholder);
         frame.Children.Add(image);
-        if (share is > 0 and < 1) frame.Children.Add(Progress(share.Value, 8));
+        if (item.Arriving is { } arriving) { frame.Children.Add(Progress(Math.Clamp(arriving.Progress, 0, 99) / 100.0, 8)); frame.Children.Add(ArrivingPill(arriving)); frame.Children.Add(ArrivingDisc()); }
+        else if (share is > 0 and < 1) frame.Children.Add(Progress(share.Value, 8));
         else if (share is null && item.Resumable) frame.Children.Add(Progress(item.Progress, 8));
         // Watched and begun again: the bar says where it is, not a check beside it (as on Windows).
         if (item.UserData.Played && !item.Resumable) frame.Children.Add(Watched());
@@ -537,6 +539,31 @@ public static class Cards
         HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
         Child = new TextBlock { Text = CollectionRow.This, FontSize = 11, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink }
     };
+    /// <summary>The face of a card still downloading, as on Windows (MediaCard): its quality at the top, its title and year at the bottom.</summary>
+    private static Control ArrivingFace(MediaItem item, Mira.Core.TorLink.RelayDownload coming)
+    {
+        var face = new Grid { Margin = new Thickness(12), IsHitTestVisible = false };
+        face.Children.Add(new TextBlock { Text = Mira.Core.TorLink.ReleaseRanking.QualityLine(Mira.Core.TorLink.ReleaseRanking.Parse(coming.Name)), FontSize = 11, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 64, 0) });
+        var bottom = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 48, 8) };
+        bottom.Children.Add(new TextBlock { Text = item.DisplayTitle, FontSize = 18, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap, LineHeight = 22, MaxLines = 4, TextTrimming = TextTrimming.CharacterEllipsis });
+        if (item.ProductionYear is { } year) bottom.Children.Add(new TextBlock { Text = year.ToString(Lang.Culture), FontSize = 12, Foreground = Ui.TextSecondary, Margin = new Thickness(0, 4, 0, 0) });
+        face.Children.Add(bottom);
+        return face;
+    }
+    /// <summary>Its share (never 100 %: then it is in the library) or « Paused », white over the corner as « UP NEXT ».</summary>
+    private static Control ArrivingPill(Mira.Core.TorLink.RelayDownload coming) => new Border
+    {
+        Background = Ui.Accent, CornerRadius = new CornerRadius(11), Height = 22, Padding = new Thickness(8, 0), BoxShadow = BadgeShadow, Margin = new Thickness(8),
+        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
+        Child = new TextBlock { Text = Mira.Core.TorLink.DownloadPlays.Pill(coming), FontSize = 11, FontWeight = FontWeight.ExtraBold, Foreground = Ui.OnAccent, VerticalAlignment = VerticalAlignment.Center }
+    };
+    /// <summary>One press plays it: the play disc in its lower corner.</summary>
+    private static Control ArrivingDisc() => new Border
+    {
+        Background = Ui.Accent, CornerRadius = new CornerRadius(18), Width = 36, Height = 36, BoxShadow = BadgeShadow, IsHitTestVisible = false,
+        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 12, 20),
+        Child = new Icon("play", 15) { Foreground = Ui.OnAccent, Margin = new Thickness(2, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+    };
     private static Control PlayDisc() => new Border
     {
         Background = Ui.Accent, CornerRadius = new CornerRadius(22), Width = 44, Height = 44, BoxShadow = BadgeShadow, IsHitTestVisible = false,
@@ -579,7 +606,8 @@ public static class Cards
     /// <summary>What a card shows of <paramref name="item"/>: the same key, the same card (title, line, marks, picture).</summary>
     public static string Key(MediaItem item) => string.Join('|', item.Id, item.Type, item.Name, item.SeriesName, item.ProductionYear, item.ParentIndexNumber, item.IndexNumber, item.RunTimeTicks,
         item.ExtraType, item.UserData.Played, item.UserData.IsFavorite, item.UserData.PlaybackPositionTicks, item.EpisodesToWatchBadge, item.Shelf?.Count, item.UserData.PlayedPercentage, string.Join(',', item.ImageTags.Select(x => x.Key + ":" + x.Value)),
-        item.SeriesPrimaryImageTag, item.SeasonThumbImageTag, string.Join(',', item.BackdropImageTags), item.ParentLogoImageTag, Spoilers.On);
+        item.SeriesPrimaryImageTag, item.SeasonThumbImageTag, string.Join(',', item.BackdropImageTags), item.ParentLogoImageTag, Spoilers.On,
+        item.Arriving is { } coming ? $"{coming.Status}:{coming.Progress}:{coming.Speed > 0}:{coming.Eta}" : null);
     /// <summary>
     /// The cards of <paramref name="panel"/> for <paramref name="items"/>, made by <paramref name="make"/> under
     /// <paramref name="kind"/> (its size, its picture's): a card that would show the same (<see cref="Key"/>) stays as it is,
