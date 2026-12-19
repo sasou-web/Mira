@@ -16,6 +16,8 @@ internal static class RelayText
         ["Écris ce que tu cherches."] = "Type what you’re looking for.",
         ["« Regarder maintenant » a besoin de Mira ouvert sur le PC de Jellyfin, avec qBittorrent."] = "Watch now needs Mira open on the PC that runs Jellyfin, with qBittorrent.",
         ["Trop de « Regarder maintenant » en cours sur le PC de Jellyfin."] = "Too many Watch now already running on the PC that runs Jellyfin.",
+        ["Ce téléchargement n’est plus en cours."] = "This download is no longer under way.",
+        ["Mets à jour Mira sur le PC de Jellyfin pour lire un téléchargement en cours."] = "Update Mira on the PC that runs Jellyfin to play a download that’s still coming.",
         ["Choisis Films, Séries ou Animes."] = "Choose Movies, Shows or Anime.",
         ["Mira n’est pas ouvert sur le PC serveur : c’est lui qui cherche, avec TorLink."] = "Mira isn’t open on the server PC: that’s where the search runs, with TorLink.",
         ["Ce résultat n’est plus là : cherche de nouveau."] = "This result is gone: search again.",

@@ -341,6 +341,112 @@ internal static class WatchNowTests
             Assert(!third.Busy && qb.Torrents.ContainsKey(hash3) && !qb.Torrents[hash3].Sequential, "Forgotten: a plain download");
         });
 
+        await Test("Lire un téléchargement en cours : le relais, seulement un téléchargement que l'agent a, avec le lien demandé", () =>
+        {
+            var now = DateTimeOffset.Parse("2026-12-19T19:00:00Z");
+            var relay = new TorLinkRelay(() => now);
+            const string me = "0123456789abcdef0123456789abcdef";
+            var hash = new string('a', 40); var other = new string('b', 40);
+            RelayDownload Row(string id, string name) => new(id, name, "downloading", 18, 81 * Mb, 13, 28_000 * Mb, 5_000 * Mb);
+            // A download asked through the relay: its magnet with its trackers.
+            relay.Exchange("pc-1", new AgentReport("MAISON-PC", true, null, [], [], null, null, null, QBittorrent: true));
+            relay.Request($"magnet:?xt=urn:btih:{hash}&dn=Jujutsu&tr=udp%3A%2F%2Ftracker.example%3A1337", null, null, "Jujutsu Kaisen 0 (2021) 1080p Remux", 28_000 * Mb);
+            relay.Exchange("pc-1", new AgentReport("MAISON-PC", true, null, [Row(hash, "Jujutsu Kaisen 0 (2021) 1080p Remux"), Row(other, "Frieren S01 1080p")], [], null, null, null, QBittorrent: true));
+            // An agent of 0.9.30 takes « Watch now » but not this: said, nothing asked.
+            relay.LiveExchange("pc-1", new LiveAgentReport([]));
+            Assert(relay.Status().Agent is { Live: true, Handover: false }, "Old agent: no handover");
+            Assert(relay.LiveStartDownload(me, hash, null, null, null).Error!.Contains("Mets à jour"), "Old agent refused");
+            relay.LiveExchange("pc-1", new LiveAgentReport([], Handover: true));
+            Assert(relay.Status().Agent is { Live: true, Handover: true }, "Handover said");
+            Assert(relay.LiveStartDownload(me, new string('c', 40), null, null, null).Error!.Contains("plus en cours"), "Not a download under way");
+            Assert(relay.LiveStartDownload(me, "nope", null, null, null).Error == "Demande inconnue.", "Not a hash");
+            var (id, _) = relay.LiveStartDownload(me, hash, null, null, null);
+            Assert(id is { Length: 32 } && relay.LiveStartDownload(me, hash, null, null, null).Id == id, "Asked, twice = the same");
+            var (pack, _) = relay.LiveStartDownload(me, other, 1, 5, null);
+            var taken = relay.LiveExchange("pc-1", new LiveAgentReport([], Handover: true)).Starts;
+            Assert(taken.Count == 2 && taken[0] is { Download: var d, Releases: [{ Magnet: var m }] } && d == hash && m.Contains("&tr=") && m.Contains(hash), "Its magnet with trackers: " + taken[0]);
+            Assert(taken[1] is { Season: 1, Episode: 5, Releases: [{ Magnet: var bare, Name: "Frieren S01 1080p" }] } && bare.StartsWith($"magnet:?xt=urn:btih:{other}&dn=", StringComparison.Ordinal) && taken[1].Id == pack, "The hash alone: " + taken[1]);
+            return Task.CompletedTask;
+        });
+
+        await Test("Lire un téléchargement en cours : TorLink attend, qBittorrent le prend en ordre, TorLink efface une fois lu ou reprend sinon", async () =>
+        {
+            var now = DateTimeOffset.Parse("2026-12-19T19:00:00Z");
+            var qb = new FakeQBittorrent();
+            using var client = new QBittorrentClient(18411, "secret", qb);
+            const long piece = 4 * Mb;
+            var torlink = new List<string>();
+            var full = new string('a', 40);
+            Func<string, CancellationToken, Task<LiveHandover?>> handover = (hash, _) => { torlink.Add("pause " + hash[..1]); return Task.FromResult<LiveHandover?>(new(true, $"magnet:?xt=urn:btih:{hash}&dn=J&tr=udp%3A%2F%2Ft.example%3A1")); };
+            Func<string, bool, CancellationToken, Task> back = (hash, keep, _) => { torlink.Add((keep ? "delete " : "resume ") + hash[..1]); return Task.CompletedTask; };
+            LiveAgent Agent(Queue<LiveAgentWork> work, string id) => new(_ => Task.FromResult<QBittorrentClient?>(client),
+                (report, _) => { Assert(report.Handover, "Says it can"); return Task.FromResult<LiveAgentWork?>(work.Count > 0 ? work.Dequeue() : new([], [], [id], 1)); },
+                () => "/data/downloads", () => now, _ => 100_000 * Mb, handover: handover, handedBack: back);
+            LiveWork Asked(string id, string hash) => new(id, [new($"magnet:?xt=urn:btih:{hash}&dn=J", "Jujutsu.Kaisen.0.2021.1080p.Remux", 64 * Mb, 0, "")], null, null, null, null, Download: hash);
+
+            // Played: TorLink's copy goes, qBittorrent's goes on to the library.
+            const string id = "0123456789abcdef0123456789abcdef";
+            var agent = Agent(new([new([Asked(id, full)], [], [id], 1)]), id);
+            await agent.StepAsync(CancellationToken.None);
+            Assert(torlink.SequenceEqual(["pause a"]) && qb.Added.SequenceEqual([full]) && qb.Torrents[full].Sequential && agent.Handing, "TorLink paused, qBittorrent in order: " + string.Join(", ", torlink));
+            qb.Torrents[full].Files = [("Jujutsu.Kaisen.0.2021.1080p.Remux.mkv", 64 * Mb)];
+            qb.Torrents[full].PieceSize = piece; qb.Torrents[full].Speed = 40 * Mb;
+            await agent.StepAsync(CancellationToken.None);
+            Assert(torlink.Count == 1, "Not played yet: TorLink keeps its copy");
+            qb.Arrive(full, 0, 6); qb.Arrive(full, 14, 2);
+            now += TimeSpan.FromSeconds(1);
+            await agent.StepAsync(CancellationToken.None);
+            Assert(agent.Reports.Single().State.Phase == LivePhase.Ready && torlink.SequenceEqual(["pause a", "delete a"]) && !agent.Handing, "Played: TorLink's copy deleted: " + string.Join(", ", torlink));
+            await agent.StepAsync(CancellationToken.None);
+            Assert(torlink.Count == 2, "Once");
+
+            // Cancelled before it played: qBittorrent's copy deleted, TorLink takes it up again.
+            torlink.Clear();
+            var second = new string('b', 40);
+            const string id2 = "00000000000000000000000000000002";
+            var stopped = Agent(new([new([Asked(id2, second)], [], [id2], 1), new([], [new(id2, "stop")], [id2], 1)]), id2);
+            await stopped.StepAsync(CancellationToken.None);
+            await stopped.StepAsync(CancellationToken.None);
+            Assert(qb.Deleted.Contains(second) && torlink.SequenceEqual(["pause b", "resume b"]) && !stopped.Handing, "Cancelled: " + string.Join(", ", torlink));
+
+            // Nobody answers in qBittorrent: TorLink takes it up again.
+            torlink.Clear();
+            var silent = new string('c', 40);
+            const string id3 = "00000000000000000000000000000003";
+            var nobody = Agent(new([new([Asked(id3, silent)], [], [id3], 1)]), id3);
+            await nobody.StepAsync(CancellationToken.None);
+            now += WatchNow.Connect;
+            await nobody.StepAsync(CancellationToken.None);
+            Assert(qb.Deleted.Contains(silent) && torlink.SequenceEqual(["pause c", "resume c"]), "Nobody: " + string.Join(", ", torlink));
+
+            // Let go (« Just download it ») before it played: back to TorLink too, never two copies.
+            torlink.Clear();
+            var kept = new string('d', 40);
+            const string id4 = "00000000000000000000000000000004";
+            var letGo = Agent(new([new([Asked(id4, kept)], [], [id4], 1), new([], [new(id4, "keep")], [id4], 1)]), id4);
+            await letGo.StepAsync(CancellationToken.None);
+            await letGo.StepAsync(CancellationToken.None);
+            Assert(qb.Deleted.Contains(kept) && torlink.SequenceEqual(["pause d", "resume d"]) && !letGo.Busy, "Let go before playing: " + string.Join(", ", torlink));
+
+            // TorLink unreachable when it's time to say: asked again at the next step.
+            torlink.Clear();
+            var flaky = new string('e', 40);
+            const string id5 = "00000000000000000000000000000005";
+            var fails = 2;
+            var queue = new Queue<LiveAgentWork>([new([Asked(id5, flaky)], [], [id5], 1), new([], [new(id5, "stop")], [id5], 1)]);
+            var retried = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(client), (_, _) => Task.FromResult<LiveAgentWork?>(queue.Count > 0 ? queue.Dequeue() : new([], [], [], 1)),
+                () => "/data/downloads", () => now, _ => 100_000 * Mb, handover: handover,
+                handedBack: (hash, keep, ct) => fails-- > 0 ? throw new IOException("TorLink isn’t running.") : back(hash, keep, ct));
+            await retried.StepAsync(CancellationToken.None);
+            await retried.StepAsync(CancellationToken.None);
+            Assert(torlink.SequenceEqual(["pause e"]) && retried.Handing, "Not said yet");
+            await retried.StepAsync(CancellationToken.None);
+            Assert(torlink.SequenceEqual(["pause e", "resume e"]) && !retried.Handing, "Said at the next step: " + string.Join(", ", torlink));
+
+            // The magnet TorLink had, with its trackers, when the relay's had none.
+            Assert(qb.Magnets[full].Contains("&tr="), "Fuller magnet: " + qb.Magnets[full]);
+        });
+
         if (Environment.GetEnvironmentVariable("MIRA_QBITTORRENT") is { Length: > 0 } program)
             await Test("Regarder maintenant : de bout en bout, deux vrais qBittorrent (l'un partage, bridé), l'agent, le relais, les octets servis", () => RealAsync(program));
 
@@ -508,6 +614,7 @@ internal static class WatchNowTests
         public Dictionary<string, FakeTorrent> Torrents { get; } = [];
         public List<string> Added { get; } = [];
         public List<string> Deleted { get; } = [];
+        public Dictionary<string, string> Magnets { get; } = [];
 
         public void Arrive(string hash, int from, int count) { for (var i = from; i < from + count; i++) Torrents[hash].Done.Add(i); }
 
@@ -559,6 +666,7 @@ internal static class WatchNowTests
             var hash = RemoteDownloads.InfoHash(form["urls"])!;
             if (Torrents.ContainsKey(hash)) return "Fails.";
             Added.Add(hash);
+            Magnets[hash] = form["urls"];
             Torrents[hash] = new FakeTorrent { Sequential = form.GetValueOrDefault("sequentialDownload") == "true", FirstLast = form.GetValueOrDefault("firstLastPiecePrio") == "true", Category = form["category"] };
             return "Ok.";
         }

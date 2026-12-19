@@ -136,8 +136,11 @@ public sealed record LiveAsk(List<string> Hits, int? Season = null, int? Episode
 /// What the agent gets: the releases to try in turn, the episode wanted in a pack, the film's length when Jellyfin knows it,
 /// and where it was found (<paramref name="Kind"/>: « movies », « tv » or « anime », as a search's category) so that it is
 /// sorted like « Get » once finished: an episode into its series' folder (<paramref name="SeriesId"/>), the rest by kind.
+/// <paramref name="Download"/>: the info hash of a download already under way on the PC of Jellyfin that someone wants to
+/// watch while it arrives (« Play » on a title still downloading): TorLink can't say which pieces it has, so the agent hands
+/// it over to qBittorrent (<see cref="LiveHandover"/>); one already in qBittorrent is simply put in order.
 /// </summary>
-public sealed record LiveWork(string Id, List<LiveRelease> Releases, int? Season, int? Episode, long? Runtime, string? SeriesId, string? Kind = null);
+public sealed record LiveWork(string Id, List<LiveRelease> Releases, int? Season, int? Episode, long? Runtime, string? SeriesId, string? Kind = null, string? Download = null);
 public sealed record LiveRelease(string Magnet, string Name, long Size, int Seeders, string Source);
 
 /// <summary>An order from the apps to the agent: switch to the next release, stop and delete, or let it download on (closed on the way).</summary>
@@ -149,8 +152,18 @@ public sealed record LiveControl(string Id, string Action);
 /// </summary>
 public sealed record LiveReport(LiveState State, string? Path, long PieceSize, long FileOffset, string? Bits);
 
-/// <summary>The agent's « Watch now » report (POST /Mira/live/agent).</summary>
-public sealed record LiveAgentReport(List<LiveReport>? Reports);
+/// <summary>
+/// The agent's « Watch now » report (POST /Mira/live/agent). <paramref name="Handover"/>: it can watch a download already
+/// under way (<see cref="LiveWork.Download"/>; after 0.9.30, an older agent leaves it out).
+/// </summary>
+public sealed record LiveAgentReport(List<LiveReport>? Reports, bool Handover = false);
+
+/// <summary>
+/// What the PC's other downloader did with a download handed over to qBittorrent: <paramref name="Paused"/> when it had it
+/// (paused until qBittorrent's copy plays, then deleted; resumed when it doesn't), and the fuller magnet link it knows
+/// (with its trackers) when the relay's has none.
+/// </summary>
+public sealed record LiveHandover(bool Paused, string? Magnet);
 
 /// <summary>
 /// What the agent leaves with: new « Watch now », orders, the ones an app still reads (the others, past
