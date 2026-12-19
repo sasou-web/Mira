@@ -37,9 +37,10 @@ public partial class MainWindow
     private static WrapPanel TileGrid() => new() { Margin = new Thickness(0, 0, -EpisodeTiles.Gap, 0) };
 
     /// <summary>
-    /// The episodes' grid, its arrows card by card as the library's (<see cref="Accessible.SetArrowKeys"/>): at a row's end
-    /// they stay, ↑ from the first row goes back to the season's pill. Left to WPF, → on a row's last tile went to the
-    /// rail's « Getting started », then ← to a card of the library hidden under the page (recette W-f, the Dell, 2026-12-19).
+    /// The episodes' grid, its arrows card by card as the library's grid (<see cref="Accessible.SetArrowKeys"/>: → at a
+    /// row's end goes on to the next row's first episode), staying on the first and the last episode; ↑ from the first row
+    /// goes back to the season's pill. Left to WPF, → on a row's last tile went to the rail's « Getting started », then ←
+    /// to a card of the library hidden under the page (recette W-f, the Dell, 2026-12-19).
     /// </summary>
     private WrapPanel KeyedTileGrid()
     {
