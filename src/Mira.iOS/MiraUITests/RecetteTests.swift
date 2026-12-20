@@ -192,7 +192,7 @@ final class RecetteTests: MiraUITestCase {
         pick(app, chip: app.buttons["library.picture"], "4K")
         XCTAssertTrue(app.staticTexts["2 movies"].waitForExistence(timeout: 10), "« 4K » did not leave the two films in 4K")
         let audio = app.buttons.matching(NSPredicate(format: "label == 'Audio language'")).firstMatch
-        for _ in 0..<3 where !onScreen(audio, app) { swipeChips(app) }
+        for _ in 0..<4 where !onScreen(audio, app) { swipeChips(app, toward: audio) }
         pick(app, chip: audio, "French")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Audio · French'")).firstMatch.waitForExistence(timeout: 10),
                       "The chip does not say Audio · French")
@@ -203,7 +203,7 @@ final class RecetteTests: MiraUITestCase {
         settle()
         capture("I8-filters")
         let reset = app.buttons.matching(NSPredicate(format: "label == 'Reset'")).firstMatch
-        for _ in 0..<4 where !onScreen(reset, app) { swipeChips(app) }
+        for _ in 0..<4 where !onScreen(reset, app) { swipeChips(app, toward: reset) }
         XCTAssertTrue(onScreen(reset, app), "No Reset with two filters on: \(reset.exists ? "\(reset.frame)" : "none")")
         reset.tap()
         XCTAssertTrue(app.staticTexts["8 movies"].waitForExistence(timeout: 10), "Reset did not bring the 8 films back")
@@ -442,14 +442,19 @@ final class RecetteTests: MiraUITestCase {
         return !frame.isEmpty && frame.minX >= 0 && frame.maxX <= screen.maxX && frame.minY >= 0 && frame.maxY <= screen.maxY
     }
 
-    /// The library's row of filters swiped to the left, by itself (not the page under it).
+    /// The library's row of filters dragged by itself (not the page under it) toward `chip`: to the left while the chip
+    /// is past the right edge, to the right once a swipe threw it past the left one (x = −310 on 2026-12-20). The drag
+    /// is slow and never more than the chip's distance, so that the row does not glide on.
     @MainActor
-    private func swipeChips(_ app: XCUIApplication) {
+    private func swipeChips(_ app: XCUIApplication, toward chip: XCUIElement) {
         let row = app.buttons["library.picture"]
-        guard row.exists else { return }
-        let y = row.frame.midY, origin = app.coordinate(withNormalizedOffset: .zero)
-        origin.withOffset(CGVector(dx: app.frame.width * 0.85, dy: y))
-            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: app.frame.width * 0.2, dy: y)))
+        guard row.exists, chip.exists else { return }
+        let width = app.frame.width, y = row.frame.midY, origin = app.coordinate(withNormalizedOffset: .zero)
+        let distance = width / 2 - chip.frame.midX
+        let move = max(-width * 0.6, min(width * 0.6, distance))
+        let start = move < 0 ? width * 0.8 : width * 0.2
+        origin.withOffset(CGVector(dx: start, dy: y))
+            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: start + move, dy: y)), withVelocity: .slow, thenHoldForDuration: 0.3)
         Thread.sleep(forTimeInterval: 1)
     }
 
