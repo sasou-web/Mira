@@ -2183,12 +2183,12 @@
         }
       }
     },
-    "Reset the subtitle delay": {
+    "Reset the subtitle delay (%@)": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Réinitialiser le décalage des sous-titres"
+            "value": "Réinitialiser le décalage des sous-titres (%@)"
           }
         }
       }

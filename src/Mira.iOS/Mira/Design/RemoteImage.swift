@@ -82,8 +82,9 @@ struct RemoteImage: View {
         let image = url.flatMap { ImagePipeline.memory.image($0) } ?? self.image
         ZStack {
             Palette.raised
+            // The pictures say nothing to VoiceOver: a card says its title, a banner its name and facts (recette I13).
             if let placeholder = blurHash.flatMap(BlurHash.placeholder) {
-                Image(uiImage: placeholder).resizable()
+                Image(uiImage: placeholder).resizable().accessibilityHidden(true)
             } else if url == nil, !label.isEmpty {
                 Text(label)
                     .font(MiraFont.subheadline)
@@ -92,7 +93,7 @@ struct RemoteImage: View {
                     .padding(10)
             }
             if let image {
-                Image(uiImage: image).resizable().scaledToFill().transition(.opacity)
+                Image(uiImage: image).resizable().scaledToFill().transition(.opacity).accessibilityHidden(true)
             }
         }
         .clipped()

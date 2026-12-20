@@ -46,6 +46,10 @@ struct SettingsView: View {
                             Text(verbatim: session.server.absoluteString).font(MiraFont.footnote).foregroundStyle(Palette.muted)
                                 .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
                         }
+                        // VoiceOver: the account and its server's name, not the address spelt out (recette I13).
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(verbatim: session.userName))
+                        .accessibilityValue(Text("Server “\(session.serverName)”"))
                     }
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .contain)

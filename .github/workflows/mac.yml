@@ -4,11 +4,11 @@ name: Mac build
 on:
   push:
     branches: [main]
-    paths: ["src/Mira.Mac/**", "src/Mira.Core/**", "src/Mira.Tailscale/**", "tools/mac/**", "tools/tailscale/**", "tools/perf/**", "tests/Mira.Core.Tests/*Tailnet*", ".github/workflows/mac.yml"]
+    paths: ["src/Mira.Mac/**", "tools/recette/**", "src/Mira.Core/**", "src/Mira.Tailscale/**", "tools/mac/**", "tools/tailscale/**", "tools/perf/**", "tests/Mira.Core.Tests/*Tailnet*", ".github/workflows/mac.yml"]
   # A pull request that changes only Mira.Core waits for main: ci.yml compiles Mira.Mac against it on Linux in a minute,
   # and every push to main builds and checks the whole Mac app as before (as does each release, from tools/release.ps1).
   pull_request:
-    paths: ["src/Mira.Mac/**", "src/Mira.Core/Tailscale/**", "src/Mira.Tailscale/**", "tools/mac/**", "tools/tailscale/**", "tools/perf/**", "tests/Mira.Core.Tests/*Tailnet*", ".github/workflows/mac.yml"]
+    paths: ["src/Mira.Mac/**", "tools/recette/**", "src/Mira.Core/Tailscale/**", "src/Mira.Tailscale/**", "tools/mac/**", "tools/tailscale/**", "tools/perf/**", "tests/Mira.Core.Tests/*Tailnet*", ".github/workflows/mac.yml"]
   # No "release: published": GitHub runs nothing for a draft, and an immutable release takes no file once published.
   workflow_dispatch:
     inputs:
@@ -197,6 +197,7 @@ jobs:
       # (mounted read-only, copied beside it, bundle id, version and signature checked), by the script that swaps them
       # once Mira has quit. The copy must then be the image's, signature intact, nothing left beside it.
       - name: Automatic update (disk image to Mira.app)
+        id: update
         run: |
           work="$RUNNER_TEMP/update-check"; rm -rf "$work"; mkdir -p "$work/Applications" "$work/updates"
           app="$work/Applications/Mira.app"
@@ -267,6 +268,7 @@ jobs:
       # (a stand-in helper that says nothing). The black of the start lifts within a few seconds, the interface's thread is
       # never held, nothing ends in errors.log. Its verdict is report.txt: Avalonia's exit code is not the check's.
       - name: Opening an account in trouble
+        id: start
         if: ${{ !inputs.quick }}
         continue-on-error: ${{ inputs.release != '' }}
         run: |
@@ -302,6 +304,7 @@ jobs:
       # runner measures; past one, the check runs once more and fails only when both runs are past it. A check that
       # could not run (the step above) still only warns: a hosted Mac in a virtual machine.
       - name: Smoothness budgets
+        id: budgets
         if: inputs.release == '' && hashFiles('.artifacts/smooth/report.json') != ''
         run: |
           node tools/perf/budget.mjs mac .artifacts/smooth/report.json --title 'Smoothness budgets (Mac)' && exit 0
@@ -372,6 +375,19 @@ jobs:
           app=dist/mac/Mira.app/Contents/MacOS/Mira
           ( "$app" --video-probe "$PWD/.artifacts/media/test.mkv" > .artifacts/probe.log 2>&1 & pid=$!; for i in $(seq 1 60); do kill -0 $pid 2>/dev/null || break; sleep 1; done; kill $pid 2>/dev/null ) || true
           grep -a -i -E "probe|opengl|gpu|metal|exception" .artifacts/probe.log | head -30 || true
+      # The short recette's Mac steps (tools/recette/steps.json): which ones this job played instead of a person, their
+      # proof, and what is left for a real Mac. In the job's summary.
+      - name: Recette report
+        if: always() && inputs.release == ''
+        # What failed already failed its own step above: the report says it again step by step, without failing the job.
+        continue-on-error: true
+        env:
+          UPDATE: ${{ steps.update.outcome }}
+          START: ${{ steps.start.outcome }}
+          BUDGETS: ${{ steps.budgets.outcome }}
+        run: |
+          node tools/recette/report.mjs mac .artifacts/check/results.txt .artifacts/check-quit/results.txt \
+            --job "update=$UPDATE" --job "start=$START" --job "budgets=$BUDGETS" | tee -a "$GITHUB_STEP_SUMMARY"
       # Small JPEG copies of the captures, in base64, to review them without downloading the artifact.
       # Lines read: MIRA-PREVIEW <name> <part>/<parts> <base64>.
       - name: Capture previews in the log

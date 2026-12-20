@@ -186,7 +186,11 @@ private struct TracksMenu: View {
                         } label: {
                             Text(verbatim: SubtitleCues.delayName(model.subtitleDelay))
                         }
-                        .accessibilityLabel(Text("Reset the subtitle delay"))
+                        .accessibilityLabel(Text("Reset the subtitle delay (\(SubtitleCues.delayName(model.subtitleDelay)))"))
+                        // VoiceOver says the delay as the button shows it (« −0.3 s »), not only what a touch does: in
+                        // iOS's menu the label alone is read, the value is dropped (recette I6).
+                        .accessibilityValue(Text(verbatim: SubtitleCues.delayName(model.subtitleDelay)))
+                        .accessibilityIdentifier("player.subtitleDelay")
                         Button {
                             model.actions?.setSubtitleDelay(model.subtitleDelay + 0.5)
                         } label: {
@@ -862,6 +866,7 @@ private struct ShowcaseButton: View {
         Button { model.showcase() } label: { Color.clear.frame(width: 44, height: 44).contentShape(.rect) }
             .buttonStyle(.plain)
             .region("showcase", model)
+            .accessibilityLabel(Text(verbatim: "UI tests' states"))
             .accessibilityIdentifier("player.showcase")
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             .ignoresSafeArea()

@@ -227,7 +227,13 @@ struct TitleView: View {
     @ViewBuilder private var actions: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) { playButton.layoutPriority(1); TitleActions(item: $item, touching: hold); keepButton; moreMenu }
-            VStack(alignment: .leading, spacing: 12) { playButton; HStack(spacing: 8) { TitleActions(item: $item, touching: hold); keepButton; moreMenu } }
+            // The round buttons grow with the text up to the largest size outside Accessibility: beyond, four of them were
+            // wider than the screen and pushed the whole page off both edges (recette I14).
+            VStack(alignment: .leading, spacing: 12) {
+                playButton
+                HStack(spacing: 8) { TitleActions(item: $item, touching: hold); keepButton; moreMenu }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            }
         }
         .onChange(of: playable?.id) {
             audioIndex = nil
