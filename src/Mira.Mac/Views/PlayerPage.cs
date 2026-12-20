@@ -1585,7 +1585,10 @@ public sealed partial class PlayerPage : UserControl
     private void GroupRestarted()
     {
         if (!Group.PlaysFor(this) || _mpv is null || !_groupReadyPending) return;
-        _groupReadyPending = false; Group.Report("Ready", _mpv.Number("time-pos", _session.Position), !_mpv.Flag("pause"));
+        _groupReadyPending = false;
+        var (position, playing) = (_mpv.Number("time-pos", _session.Position), !_mpv.Flag("pause"));
+        Group.Report("Ready", position, playing);
+        if (playing) AnchorGroupPlay(position);
     }
     /// <summary>Moved here (the bar or the trackpad let go, the arrows, a tenth, « Passer l’intro »): the group follows, once the keys stop.</summary>
     private void SeekedForGroup()
@@ -1615,13 +1618,20 @@ public sealed partial class PlayerPage : UserControl
     private void WatchGroupStall(MpvPlayer mpv)
     {
         if (!Group.PlaysFor(this)) return;
-        if (mpv.Flag("paused-for-cache") && (_groupStalled || !_groupReadyPending && !mpv.Flag("pause")))
+        // A seek that does not end (a jump to catch up, on a slow stream) waits for data too: mpv says « seeking » then (as on Windows).
+        if ((mpv.Flag("paused-for-cache") || mpv.Flag("seeking")) && (_groupStalled || !_groupReadyPending && !mpv.Flag("pause")))
         {
             _groupStallSince ??= DateTimeOffset.UtcNow;
             if (!_groupStalled && DateTimeOffset.UtcNow - _groupStallSince > TimeSpan.FromSeconds(1.5)) { _groupStalled = true; EndGroupCatchup(); Group.Report("Buffering", _session.Position, true); }
             return;
         }
         _groupStallSince = null;
-        if (_groupStalled) { _groupStalled = false; Group.Report("Ready", _session.Position, !mpv.Flag("pause")); }
+        if (!_groupStalled) return;
+        _groupStalled = false;
+        var playing = !mpv.Flag("pause");
+        Group.Report("Ready", _session.Position, playing);
+        // Ready again while it plays: Jellyfin starts the others where this Mac is and tells it nothing, so the group plays
+        // from here, now (as on Windows: MainWindow.Together.cs, GroupRecovered).
+        if (playing) AnchorGroupPlay(_session.Position);
     }
 }

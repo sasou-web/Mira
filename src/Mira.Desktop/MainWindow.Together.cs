@@ -421,8 +421,18 @@ public partial class MainWindow
     private void GroupRestarted()
     {
         if (!PlayingForGroup || _mpv is null || !_groupReadyPending) return;
-        _groupReadyPending = false; GroupReport("Ready", _mpv.Number("time-pos", _session.Position), !_mpv.Flag("pause"));
+        _groupReadyPending = false;
+        var (position, playing) = (_mpv.Number("time-pos", _session.Position), !_mpv.Flag("pause"));
+        GroupReport("Ready", position, playing);
+        if (playing) GroupRecovered(position);
     }
+    /// <summary>
+    /// Ready again while it plays (its stream opened again, a stall over): Jellyfin starts the others where this PC is
+    /// and tells it nothing (Unpause to all the others only, WaitingGroupState), so the group plays from here, now. Without
+    /// it, no catching up until the next pause or seek: a later stall under 1.5 s, or a player a little slow, left this PC
+    /// behind for good (together lab, 2026-12-20: 4.2 s behind, never caught up).
+    /// </summary>
+    private void GroupRecovered(double position) => AnchorGroupPlay(position);
     /// <summary>Moved here (the bar released, the keys, « Passer l’intro », a tenth, Windows' media controls): the group follows, once the keys stop.</summary>
     private void SeekedForGroup()
     {
@@ -443,14 +453,22 @@ public partial class MainWindow
     private void WatchGroupStall()
     {
         if (!PlayingForGroup || !_loaded || _mpv is null) return;
-        if (_mpv.Flag("paused-for-cache") && (_groupStalled || !_groupReadyPending && !_mpv.Flag("pause")))
+        // A seek that does not end (a jump to catch up, on a slow stream) waits for data too: mpv says « seeking » then, not
+        // « paused-for-cache » (together lab, 2026-12-20: 9 s stuck after a jump, the group never told, then 8 s behind).
+        if ((_mpv.Flag("paused-for-cache") || _mpv.Flag("seeking")) && (_groupStalled || !_groupReadyPending && !_mpv.Flag("pause")))
         {
             _groupStallSince ??= DateTimeOffset.UtcNow;
             if (!_groupStalled && DateTimeOffset.UtcNow - _groupStallSince > TimeSpan.FromSeconds(1.5)) { _groupStalled = true; EndGroupCatchup(); GroupReport("Buffering", _session.Position, true); }
             return;
         }
         _groupStallSince = null;
-        if (_groupStalled) { _groupStalled = false; GroupReport("Ready", _session.Position, !_mpv.Flag("pause")); }
+        if (_groupStalled)
+        {
+            _groupStalled = false;
+            var playing = !_mpv.Flag("pause");
+            GroupReport("Ready", _session.Position, playing);
+            if (playing) GroupRecovered(_session.Position);
+        }
     }
 
     /// <summary>The title page's button: « Regarder ensemble », or the group this PC is in.</summary>
