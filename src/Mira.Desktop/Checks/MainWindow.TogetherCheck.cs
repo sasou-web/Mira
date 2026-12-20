@@ -248,7 +248,7 @@ public partial class MainWindow
             // Who else is there, top right (« Les prénoms »): with the controls only while all is well.
             Require(GroupChipsPanel.Children.Count == 0, "all is well and the controls hidden: no chip in the player");
             _controlsVisible = true; UpdateGroupPill();
-            var memberName = Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_USER");
+            var memberName = guestWay ? "Léa" : Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_USER");
             Require(GroupChipsPanel.Children.OfType<FrameworkElement>().Count(x => System.Windows.Automation.AutomationProperties.GetName(x) == memberName) == 1,
                 $"with the controls, the other one's chip, top right: {memberName}");
             await CaptureAsync(output, "together-chips");
