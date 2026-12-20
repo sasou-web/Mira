@@ -14,6 +14,10 @@ on:
         description: "Networks of the member, as a JSON list (lan, tailscale, funnel, weak)"
         required: false
         default: '["lan", "tailscale", "funnel", "weak"]'
+      ways:
+        description: "How the member comes in, as a JSON list: account (its own Jellyfin account), link (the host's party link, as a guest)"
+        required: false
+        default: '["account", "link"]'
       minutes:
         description: "Minutes of each evening"
         required: false
@@ -34,6 +38,7 @@ jobs:
       fail-fast: false
       matrix:
         network: ${{ fromJSON(inputs.networks || '["lan", "tailscale", "funnel", "weak"]') }}
+        way: ${{ fromJSON(inputs.ways || '["account", "link"]') }}
     runs-on: windows-latest
     timeout-minutes: 120
     env:
@@ -68,10 +73,12 @@ jobs:
       - name: Test media
         shell: bash
         run: tools/web/media.sh "$PWD/.artifacts/media" > /dev/null
-      - name: Build Mira for Windows
+      - name: Build Mira for Windows and the extension
         run: |
           dotnet restore src/Mira.Desktop/Mira.Desktop.csproj --configfile NuGet.Config
           dotnet build src/Mira.Desktop/Mira.Desktop.csproj -c Release --no-restore
+          dotnet restore src/Mira.Jellyfin/Mira.Jellyfin.csproj --configfile NuGet.Config
+          dotnet build src/Mira.Jellyfin/Mira.Jellyfin.csproj -c Release --no-restore
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .artifacts/server-work/libmpv.7z
@@ -82,17 +89,18 @@ jobs:
           dotnet tool install --global dotnet-stack --verbosity quiet
           if ($LASTEXITCODE -ne 0) { Write-Output "::warning::dotnet-stack not installed: a stuck Mira will show no stacks." }
           Join-Path $HOME '.dotnet\tools' >> $env:GITHUB_PATH
-      - name: Two Mira together, the member on ${{ matrix.network }}
+      - name: Two Mira together, the member on ${{ matrix.network }} by its ${{ matrix.way }}
         shell: pwsh
         env:
           MINUTES: ${{ inputs.minutes || '20' }}
           FILM_RATE: ${{ inputs.film_rate || '3M' }}
           NETWORK: ${{ matrix.network }}
-        run: ./tools/server-check.ps1 -Jellyfin .artifacts/jf -TogetherOnly -TogetherNetwork $env:NETWORK -TogetherMinutes ([int]$env:MINUTES) -TogetherFilmRate $env:FILM_RATE
+          WAY: ${{ matrix.way }}
+        run: ./tools/server-check.ps1 -Jellyfin .artifacts/jf -Extension src/Mira.Jellyfin/bin/Release/net8.0/Mira.Jellyfin.dll -TogetherOnly -TogetherNetwork $env:NETWORK -TogetherGuest:($env:WAY -eq 'link') -TogetherMinutes ([int]$env:MINUTES) -TogetherFilmRate $env:FILM_RATE
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: together-lab-${{ matrix.network }}
+          name: together-lab-${{ matrix.network }}-${{ matrix.way }}
           path: |
             .artifacts/server/netem.jsonl
             .artifacts/server/together/result.txt
