@@ -205,7 +205,10 @@ try {
         $netemProcess = Start-Process -FilePath (Get-Command node).Source -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $Work 'netem-out.log') -RedirectStandardError (Join-Path $Work 'netem.log') `
             -ArgumentList @("`"$(Join-Path $PSScriptRoot 'together/netem.mjs')`"", '8196', '127.0.0.1:8096', $TogetherNetwork, "`"$netemLog`"")
         $env:MIRA_CHECK_MEMBER_SERVER = "http://$($address):8196"
-        $ping = Invoke-WebRequest -UseBasicParsing -Uri "$env:MIRA_CHECK_MEMBER_SERVER/System/Ping" -TimeoutSec 20
+        for ($i = 0; ; $i++) {
+            try { $ping = Invoke-WebRequest -UseBasicParsing -Uri "$env:MIRA_CHECK_MEMBER_SERVER/System/Ping" -TimeoutSec 20; break }
+            catch { if ($netemProcess.HasExited -or $i -ge 40) { throw }; Start-Sleep -Milliseconds 250 }
+        }
         Write-Output "The member's network: $TogetherNetwork, Jellyfin at $env:MIRA_CHECK_MEMBER_SERVER ($($ping.StatusCode)); $(Get-Content -LiteralPath (Join-Path $Work 'netem-out.log') -Raw)"
     }
     Invoke-MiraCheck 'together check' @('--data', "`"$hostProfile`"", '--together-check', "`"$togetherOutput`"") (Join-Path $togetherOutput 'result.txt') 15 -Keep:$lab
@@ -217,6 +220,12 @@ try {
         $env:MIRA_CHECK_TOGETHER_MINUTES = "$TogetherMinutes"
         try { Invoke-MiraCheck 'evening together' @('--data', "`"$hostProfile`"", '--together-check', "`"$eveningOutput`"") (Join-Path $eveningOutput 'result.txt') ($TogetherMinutes + 12) -Keep:$lab }
         finally { Remove-Item Env:MIRA_CHECK_TOGETHER_MINUTES -ErrorAction SilentlyContinue }
+    }
+    if ($lab) {
+        # The artifact's zip is out of reach for some readers: the timelines and the network's stalls in the log too.
+        foreach ($file in (Join-Path $togetherOutput 'timeline.txt'), (Join-Path $Output 'together-evening/timeline.txt'), (Join-Path $Output 'netem.jsonl')) {
+            if (Test-Path -LiteralPath $file) { Write-Output "::group::$file"; Get-Content -LiteralPath $file | Write-Output; Write-Output '::endgroup::' }
+        }
     }
     if ($lab -and $script:labFailures.Count -gt 0) { throw "Together lab ($TogetherNetwork): $($script:labFailures -join ' / ')" }
     if ($TogetherOnly) { return }

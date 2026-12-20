@@ -86,7 +86,7 @@ public partial class MainWindow
             {
                 if (!Heard()) continue;
                 var m = Member(); var now = Now();
-                timeline.Add(FormattableString.Invariant($"{DateTime.UtcNow:HH:mm:ss.f} {clock.Elapsed.TotalSeconds,6:0.0} here {Here(),6:0.00} {(_mpv?.Flag("pause") == true ? "paused" : "plays ")} {_group?.State ?? "-",-8} | member {m.Now(now),6:0.00} {(m.Paused ? "paused" : "plays ")} {m.GroupState ?? "-",-8} written {now - m.At,4} ms ago | gap {Gap(),6:+0.00;-0.00} | sent here {string.Join(" ", _groupSent.Select(x => x.Key + " " + x.Value))} | there {string.Join(" ", m.Sent.Select(x => x.Key + " " + x.Value))}"));
+                timeline.Add(FormattableString.Invariant($"{DateTime.UtcNow:HH:mm:ss.f} {clock.Elapsed.TotalSeconds,6:0.0} here {Here(),6:0.00} {(_mpv?.Flag("pause") == true ? "paused" : "plays ")} x{_mpv?.Number("speed", 1) ?? 1:0.00}{(_mpv?.Flag("paused-for-cache") == true ? " cache" : "")} {_group?.State ?? "-",-8} | member {m.Now(now),6:0.00} {(m.Paused ? "paused" : "plays ")} x{m.Speed:0.00} {m.GroupState ?? "-",-8} written {now - m.At,4} ms ago | gap {Gap(),6:+0.00;-0.00} | sent here {string.Join(" ", _groupSent.Select(x => x.Key + " " + x.Value))} | there {string.Join(" ", m.Sent.Select(x => x.Key + " " + x.Value))}"));
             }
         }
         try
@@ -155,7 +155,11 @@ public partial class MainWindow
             else await Ask("join " + _group!.GroupId);
             await Until("the member plays the group's film", () => Member() is { Playing: true, Paused: false, Loaded: true } m && m.Item == cut.Id && PlaysHere(), 90);
             // Both players at their speed: on a runner too slow for two, the group's clock runs away from both, and every
-            // check after this one would blame Mira for it.
+            // check after this one would blame Mira for it. Measured once the group has settled (a catch-up or a wait just
+            // after the arrival is the group's, not the runner's: said apart, below).
+            var (joinedFrom, joinedHere) = (Now(), Here());
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            Info(FormattableString.Invariant($"the first 3 s after the arrival: {(Here() - joinedHere) / ((Now() - joinedFrom) / 1000.0):0.00}× here, speed now x{_mpv?.Number("speed", 1) ?? 1:0.00} here, x{Member().Speed:0.00} there, {Gap():+0.00;-0.00} s apart"));
             var (hereFrom, thereFrom, from) = (Here(), Member().Now(Now()), Now());
             await Task.Delay(TimeSpan.FromSeconds(4));
             var seconds = (Now() - from) / 1000.0;
