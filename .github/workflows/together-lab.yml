@@ -5,9 +5,6 @@ name: Together lab
 # (actions_run_trigger on a branch); its numbers and timelines in the job's log and its artifact. Not a gate: CI's own
 # together check (ci.yml, job server) is; this one says how the same Mira fares away from home.
 on:
-  # TEMPORARY while the lab is built (a workflow can be asked by hand only once it is on main): removed before merging.
-  push:
-    branches: [claude/project-thread-v2zf54]
   workflow_dispatch:
     inputs:
       networks:

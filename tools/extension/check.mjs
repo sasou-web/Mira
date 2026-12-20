@@ -372,6 +372,14 @@ await part('party', async () => {
     outside.every(([, status]) => status === 404) && door === 200 && partyPage === 200 && guestSocket === 101 && hostSocket === 404 && elsewhere === 404,
     `${outside.map(([path, status]) => `${path} ${status}`).join(', ')} ; passerelle ${door}, party ${partyPage} ; WebSocket de l’invité ${guestSocket}, de l’hôte ${hostSocket}, ailleurs ${elsewhere}`);
 
+  // The link opened again on the same device while Jellyfin still keeps its session (a Mira that quit or lost its
+  // network a moment ago): the same guest, let in at once, not « at their maximum number of sessions ».
+  const again = await call('POST', 'Mira/guest/open', { device: 'check-guest-phone-01', body: { party: code, device: 'check-guest-phone-01', name: 'Téléphone de Léa', guest: 'Léa' } });
+  const againMe = again.json?.token ? await call('GET', 'Mira/guest/Users/Me', { token: again.json.token, device: 'check-guest-phone-01', headers: FUNNEL }) : { status: 0 };
+  check('party : le lien rouvert sur le même appareil, sa séance encore ouverte : le même invité, tout de suite',
+    again.status === 200 && again.json?.userName === 'Léa' && again.json?.userId === uid && againMe.json?.Name === 'Léa',
+    `ouverture ${again.status} ${again.json?.userName ?? again.text.slice(0, 80)} ; Users/Me ${againMe.status} ${againMe.json?.Name ?? ''}`);
+
   // Removed by the host: the guest's session ends at once. A new link: the old one's page says the party is over.
   const invite = ((await call('GET', 'Mira/invites', { token: host })).json?.invites ?? []).find((x) => x.name === 'Léa');
   const removed = invite ? await call('DELETE', `Mira/invites/${invite.id}`, { token: host }) : { status: 0 };

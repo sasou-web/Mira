@@ -149,9 +149,18 @@ public sealed partial class GuestController : ControllerBase
         string? token = null, userId = null, serverId = null;
         try
         {
+            // A guest has one session (MaxActiveSessions), and its link one device: the one Jellyfin still keeps is this
+            // device's own, from a Mira that quit or lost its network before Jellyfin noticed. It goes, or the guest would
+            // be refused until Jellyfin drops it (Together lab, 2026-12-20: the party link opened again 18 s later).
+            var guest = Guid.Parse(invite!.UserId);
+            foreach (var earlier in _sessions.Sessions.Where(x => x.UserId.Equals(guest) && string.Equals(x.DeviceId, device, StringComparison.Ordinal)).ToList())
+            {
+                await _sessions.ReportSessionEnded(earlier.Id).ConfigureAwait(false);
+            }
+
             var result = await _sessions.AuthenticateDirect(new AuthenticationRequest
             {
-                UserId = Guid.Parse(invite!.UserId),
+                UserId = guest,
                 Username = invite.Name,
                 App = "Mira",
                 AppVersion = Version,
