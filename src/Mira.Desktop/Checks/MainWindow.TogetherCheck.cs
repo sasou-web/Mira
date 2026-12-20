@@ -78,7 +78,7 @@ public partial class MainWindow
         double Gap() => Member().Now(Now()) - Here();
         int Sent(string what) => _groupSent.GetValueOrDefault(what);
         Process? second = null;
-        // Both players every half second, from the member's start: in timeline.txt, its end in a failure's message.
+        // Both players every half second, from the member's start (UTC, then seconds): in timeline.txt, its end in a failure's message.
         var timeline = new List<string>(); var sampling = new CancellationTokenSource();
         async Task SampleAsync()
         {
@@ -86,7 +86,7 @@ public partial class MainWindow
             {
                 if (!Heard()) continue;
                 var m = Member(); var now = Now();
-                timeline.Add(FormattableString.Invariant($"{clock.Elapsed.TotalSeconds,6:0.0} here {Here(),6:0.00} {(_mpv?.Flag("pause") == true ? "paused" : "plays ")} {_group?.State ?? "-",-8} | member {m.Now(now),6:0.00} {(m.Paused ? "paused" : "plays ")} {m.GroupState ?? "-",-8} written {now - m.At,4} ms ago | gap {Gap(),6:+0.00;-0.00} | sent here {string.Join(" ", _groupSent.Select(x => x.Key + " " + x.Value))} | there {string.Join(" ", m.Sent.Select(x => x.Key + " " + x.Value))}"));
+                timeline.Add(FormattableString.Invariant($"{DateTime.UtcNow:HH:mm:ss.f} {clock.Elapsed.TotalSeconds,6:0.0} here {Here(),6:0.00} {(_mpv?.Flag("pause") == true ? "paused" : "plays ")} {_group?.State ?? "-",-8} | member {m.Now(now),6:0.00} {(m.Paused ? "paused" : "plays ")} {m.GroupState ?? "-",-8} written {now - m.At,4} ms ago | gap {Gap(),6:+0.00;-0.00} | sent here {string.Join(" ", _groupSent.Select(x => x.Key + " " + x.Value))} | there {string.Join(" ", m.Sent.Select(x => x.Key + " " + x.Value))}"));
             }
         }
         try
@@ -188,7 +188,7 @@ public partial class MainWindow
                     ("a seek there, 30 s on", async () => { await Ask(FormattableString.Invariant($"seek {Member().Now(Now()) + 30:0}")); await Together("the host follows the member's seek"); }),
                 };
                 int Commands(Dictionary<string, int> counts, params string[] names) => names.Sum(counts.GetValueOrDefault);
-                var faults = new List<string>(); var rounds = 0;
+                var faults = new List<string>(); var rounds = 0; var gaps = new List<double>(); var waits = new List<(string Name, double Seconds)>();
                 for (var clock = Stopwatch.StartNew(); clock.Elapsed.TotalMinutes < minutes; rounds++)
                 {
                     var (name, act) = events[rounds % events.Length];
@@ -196,6 +196,8 @@ public partial class MainWindow
                     step = FormattableString.Invariant($"minute {minute.TotalMinutes:0.0}: {name}");
                     await act();
                     await Until($"after « {name} », both play", BothPlay, 45);
+                    // How long the evening stopped or waited for it, from the request to both playing again.
+                    var took = (clock.Elapsed - minute).TotalSeconds; waits.Add((name, took));
                     var settle = TimeSpan.FromSeconds(25) - (clock.Elapsed - minute);
                     if (settle > TimeSpan.Zero) await Task.Delay(settle);
                     step = FormattableString.Invariant($"minute {minute.TotalMinutes:0.0}: alone after « {name} »");
@@ -205,17 +207,21 @@ public partial class MainWindow
                     var (apart, stopped, start) = (0.0, 0, Here());
                     for (var alone = Stopwatch.StartNew(); alone.Elapsed.TotalSeconds < 30; await Task.Delay(500))
                     {
-                        apart = Math.Max(apart, Math.Abs(Gap()));
+                        var gap = Math.Abs(Gap()); apart = Math.Max(apart, gap); gaps.Add(gap);
                         if (!BothPlay()) stopped++;
                     }
                     m = Member();
                     var commands = (Commands(_groupSent, "Pause", "Unpause", "Seek") - sentHere) + (Commands(m.Sent, "Pause", "Unpause", "Seek") - sentThere)
                         + (Commands(_groupHeard, "play", "pause", "seek") - heardHere) + (Commands(m.Heard, "play", "pause", "seek") - heardThere);
-                    var line = FormattableString.Invariant($"minute {minute.TotalMinutes:0.0}, after « {name} »: 30 s alone, {commands} group command(s), at most {apart:0.00} s apart, stopped {stopped / 2.0:0.0} s, {Here() - start:0.0} s played");
+                    var line = FormattableString.Invariant($"minute {minute.TotalMinutes:0.0}, after « {name} » (both playing {took:0.0} s after the request): 30 s alone, {commands} group command(s), at most {apart:0.00} s apart, stopped {stopped / 2.0:0.0} s, {Here() - start:0.0} s played");
                     if (commands > 0 || apart >= 0.6 || stopped > 2 || Here() - start < 25) faults.Add(line);
                     Info(line);
                 }
                 await CaptureAsync(output, "together-evening");
+                // The whole evening in a few numbers: how far apart while left alone (every half second), and how long each kind of event held the group.
+                double Quantile(List<double> values, double q) => values.Count == 0 ? 0 : values.Order().ElementAt(Math.Min(values.Count - 1, (int)Math.Floor(q * values.Count)));
+                Info(FormattableString.Invariant($"apart while alone, {gaps.Count} readings: median {Quantile(gaps, 0.5):0.000} s, 95 % under {Quantile(gaps, 0.95):0.000} s, at most {gaps.DefaultIfEmpty().Max():0.000} s"));
+                Info("both playing again after: " + string.Join("; ", waits.GroupBy(x => x.Name).Select(g => FormattableString.Invariant($"« {g.Key} » {g.Min(x => x.Seconds):0.0}-{g.Max(x => x.Seconds):0.0} s"))));
                 Require(faults.Count == 0, FormattableString.Invariant($"{minutes} minutes together, {rounds} rounds: left alone, never a group command, a stop nor more than 0.6 s apart")
                     + (faults.Count > 0 ? " — " + string.Join("; ", faults) : ""));
                 Info($"sent by the host: {string.Join(", ", _groupSent.Select(x => $"{x.Key} {x.Value}"))}; by the member: {string.Join(", ", Member().Sent.Select(x => $"{x.Key} {x.Value}"))}");
@@ -378,7 +384,9 @@ public partial class MainWindow
         writer.Tick += (_, _) => Write(); writer.Start();
         try
         {
-            var server = Environment.GetEnvironmentVariable("MIRA_CHECK_SERVER") ?? throw new InvalidOperationException("MIRA_CHECK_SERVER is not set.");
+            // The member's own way to Jellyfin when it has one (the together lab: a slower, uneven network, tools/together/netem.mjs).
+            var server = Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_SERVER") is { Length: > 0 } own ? own
+                : Environment.GetEnvironmentVariable("MIRA_CHECK_SERVER") ?? throw new InvalidOperationException("MIRA_CHECK_SERVER is not set.");
             var user = Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_USER") ?? throw new InvalidOperationException("MIRA_CHECK_MEMBER_USER is not set.");
             var password = Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_PASSWORD") ?? "";
             _fallbackRefresh.Stop(); _searchTimer.Stop(); Width = 1280; Height = 800;

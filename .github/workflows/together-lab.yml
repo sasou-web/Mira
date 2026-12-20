@@ -1,0 +1,104 @@
+name: Together lab
+# Two Mira for Windows watching together for an evening, the member behind a network of its own
+# (tools/together/netem.mjs: delay, jitter, speed, stalls), one job per network, side by side: how far apart they play,
+# how long each pause, seek or reopened stream holds the group, and whether anything loops. Asked by hand only
+# (actions_run_trigger on a branch); its numbers and timelines in the job's log and its artifact. Not a gate: CI's own
+# together check (ci.yml, job server) is; this one says how the same Mira fares away from home.
+on:
+  # TEMPORARY while the lab is built (a workflow can be asked by hand only once it is on main): removed before merging.
+  push:
+    branches: [claude/project-thread-v2zf54]
+  workflow_dispatch:
+    inputs:
+      networks:
+        description: "Networks of the member, as a JSON list (lan, tailscale, funnel, weak)"
+        required: false
+        default: '["lan", "tailscale", "funnel", "weak"]'
+      minutes:
+        description: "Minutes of each evening"
+        required: false
+        default: "20"
+      jellyfin:
+        description: "Jellyfin's tag, built from its sources"
+        required: false
+        default: "v12.4"
+      film_rate:
+        description: "The evening film's video rate (600k as light as CI's; a real film is 3M to 10M)"
+        required: false
+        default: "3M"
+permissions:
+  contents: read
+jobs:
+  evening:
+    strategy:
+      fail-fast: false
+      matrix:
+        network: ${{ fromJSON(inputs.networks || '["lan", "tailscale", "funnel", "weak"]') }}
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      JELLYFIN_TAG: ${{ inputs.jellyfin || 'v12.4' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: jellyfin
+        with:
+          path: .artifacts/jf
+          key: jellyfin-${{ env.JELLYFIN_TAG }}-${{ runner.os }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.jellyfin.outputs.cache-hit != 'true'
+        with:
+          repository: jellyfin/jellyfin
+          ref: ${{ env.JELLYFIN_TAG }}
+          path: .artifacts/jellyfin-src
+          persist-credentials: false
+      - name: Jellyfin from its sources
+        if: steps.jellyfin.outputs.cache-hit != 'true'
+        working-directory: .artifacts/jellyfin-src
+        run: dotnet publish Jellyfin.Server/Jellyfin.Server.csproj -c Release -o ../jf -p:DebugType=none -nologo -v q
+      - name: ffmpeg
+        shell: pwsh
+        run: if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
+      - name: Test media
+        shell: bash
+        run: tools/web/media.sh "$PWD/.artifacts/media" > /dev/null
+      - name: Build Mira for Windows
+        run: |
+          dotnet restore src/Mira.Desktop/Mira.Desktop.csproj --configfile NuGet.Config
+          dotnet build src/Mira.Desktop/Mira.Desktop.csproj -c Release --no-restore
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .artifacts/server-work/libmpv.7z
+          key: libmpv-${{ hashFiles('src/Mira.Core/MpvPackage.cs') }}
+      - name: dotnet-stack
+        shell: pwsh
+        run: |
+          dotnet tool install --global dotnet-stack --verbosity quiet
+          if ($LASTEXITCODE -ne 0) { Write-Output "::warning::dotnet-stack not installed: a stuck Mira will show no stacks." }
+          Join-Path $HOME '.dotnet\tools' >> $env:GITHUB_PATH
+      - name: Two Mira together, the member on ${{ matrix.network }}
+        shell: pwsh
+        env:
+          MINUTES: ${{ inputs.minutes || '20' }}
+          FILM_RATE: ${{ inputs.film_rate || '3M' }}
+          NETWORK: ${{ matrix.network }}
+        run: ./tools/server-check.ps1 -Jellyfin .artifacts/jf -TogetherOnly -TogetherNetwork $env:NETWORK -TogetherMinutes ([int]$env:MINUTES) -TogetherFilmRate $env:FILM_RATE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: together-lab-${{ matrix.network }}
+          path: |
+            .artifacts/server/netem.jsonl
+            .artifacts/server/together/result.txt
+            .artifacts/server/together/timeline.txt
+            .artifacts/server/together/*.png
+            .artifacts/server/together-evening/result.txt
+            .artifacts/server/together-evening/timeline.txt
+            .artifacts/server/together-evening/*.png
+          retention-days: 14
