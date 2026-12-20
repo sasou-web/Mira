@@ -51,7 +51,9 @@ jobs:
   build:
     # Apple Silicon, Xcode 26 (iOS 26 SDK, Swift 6.2 or later).
     runs-on: macos-26
-    timeout-minutes: 60
+    # Every step ended in 59 min on 2026-12-20 (the simulator took 9 of them to boot) and the job was cancelled while
+    # completing: room for a slow runner.
+    timeout-minutes: 75
     steps:
       # A release's draft and commit, checked before anything uses them; they reach scripts through env only.
       - name: Release inputs
