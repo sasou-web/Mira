@@ -115,6 +115,18 @@ internal static class WatchNowTests
             return Task.CompletedTask;
         });
 
+        await Test("Lire un téléchargement en cours : son affiche, celle de TMDB de son année, sinon la première qui en a une", () =>
+        {
+            var film = DownloadPlays.Of(new RelayDownload("a", "Dune.2021.2160p.WEB-DL", "downloading", 5, 0, 0))!;
+            var answer = System.Text.Json.JsonDocument.Parse("""{"results":[{"poster_path":null,"release_date":"2021-09-15"},{"poster_path":"/old.jpg","release_date":"1984-12-14"},{"poster_path":"/new.jpg","release_date":"2021-09-15"}]}""").RootElement;
+            Assert(DownloadPosters.Poster(answer, film) == "/new.jpg", "Its year's");
+            Assert(DownloadPosters.Poster(answer, film with { Year = 1999 }) == "/old.jpg", "Else the first with a poster");
+            var show = DownloadPlays.Of(new RelayDownload("b", "Arcane.S02E04.1080p.WEB", "downloading", 5, 0, 0))!;
+            Assert(DownloadPosters.Poster(System.Text.Json.JsonDocument.Parse("""{"results":[{"poster_path":"/arcane.jpg","first_air_date":"2021-11-06"}]}""").RootElement, show) == "/arcane.jpg", "A show");
+            Assert(DownloadPosters.Poster(System.Text.Json.JsonDocument.Parse("""{"results":[{"poster_path":"x.jpg"}]}""").RootElement, film) is null && DownloadPosters.Poster(System.Text.Json.JsonDocument.Parse("[]").RootElement, film) is null, "Nothing else");
+            return Task.CompletedTask;
+        });
+
         await Test("Regarder maintenant : les mots de chaque état", () =>
         {
             Lang.Use("en");

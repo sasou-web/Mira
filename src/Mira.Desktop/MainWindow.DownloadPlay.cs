@@ -63,6 +63,18 @@ public partial class MainWindow
         return coming.Count == 0 ? items : [.. coming, .. items];
     }
 
+    /// <summary>Its poster, found on TMDB by the extension from its name and year (ogsas, 2026-12-20); its type stays when there is none.</summary>
+    private async Task ArrivingPosterAsync(MediaCard card, DownloadPlay play)
+    {
+        if (_demo || OwnClient is not { } client || _images is not { } images) return;
+        try
+        {
+            if (await DownloadPosters.FileAsync(client, play) is not { } file) return;
+            if (await images.TmdbAsync(file, images.Pixels(card.Width)) is { } poster && ReferenceEquals(client, OwnClient)) card.ShowArrivingPoster(poster);
+        }
+        catch (Exception ex) when (IsExpected(ex)) { }
+    }
+
     /// <summary>« 42 titles · 1 arriving »: the count line says the cards that aren't Jellyfin's.</summary>
     private string ArrivingCount(int shown) => shown == 0 ? "" : L($" · {shown} en route", $" · {shown} arriving");
 

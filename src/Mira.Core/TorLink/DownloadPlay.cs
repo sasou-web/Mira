@@ -63,3 +63,56 @@ public static class DownloadPlays
     /// <summary>The curtain's first step for a download handed over: it now comes in order.</summary>
     public static string InOrder => L("Passe dans l’ordre", "Now arriving in order");
 }
+
+/// <summary>
+/// The poster of a download still coming, before Jellyfin has the title (ogsas said yes on 2026-12-20): its name and year
+/// searched on TMDB by Mira's extension (<see cref="Discover.TmdbPaths"/>, « /3/search/movie|tv »), never by this device;
+/// the first result with a poster, the one of its year first. Kept for this run (a miss for ten minutes, then asked again).
+/// </summary>
+public static class DownloadPosters
+{
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime At, Task<string?> File)> Found = new(StringComparer.Ordinal);
+    private static readonly TimeSpan Retry = TimeSpan.FromMinutes(10);
+
+    /// <summary>The poster's file on TMDB (« /abc.jpg », for <see cref="Discover.TmdbPaths.Picture"/>), null when none is found.</summary>
+    public static Task<string?> FileAsync(JellyfinClient client, DownloadPlay play)
+    {
+        var key = $"{(play.Series ? "tv" : "movie")}|{play.Title.ToLowerInvariant()}|{play.Year}|{Discover.Discovery.Language}";
+        if (Found.TryGetValue(key, out var known) && (!known.File.IsCompleted || known.File.Result is not null || DateTime.UtcNow - known.At < Retry)) return known.File;
+        var file = FindAsync(client, play);
+        Found[key] = (DateTime.UtcNow, file);
+        return file;
+    }
+
+    private static async Task<string?> FindAsync(JellyfinClient client, DownloadPlay play)
+    {
+        var title = play.Title.Trim();
+        if (title.Length == 0) return null;
+        if (title.Length > 100) title = title[..100];
+        var query = new Dictionary<string, string> { ["query"] = title, ["language"] = Discover.Discovery.Language };
+        if (play.Year is { } year and >= 1870 and <= 2100) query[play.Series ? "first_air_date_year" : "year"] = year.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        try
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var answer = await client.TmdbAsync(play.Series ? "/3/search/tv" : "/3/search/movie", query, limit.Token).ConfigureAwait(false);
+            return answer is { } json ? Poster(json, play) : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or IOException or OperationCanceledException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>The poster TMDB's answer gives for this title: of its year first, else the first one with a poster.</summary>
+    public static string? Poster(System.Text.Json.JsonElement answer, DownloadPlay play)
+    {
+        if (answer.ValueKind != System.Text.Json.JsonValueKind.Object || !answer.TryGetProperty("results", out var results) || results.ValueKind != System.Text.Json.JsonValueKind.Array) return null;
+        string? first = null;
+        foreach (var result in results.EnumerateArray())
+        {
+            if (result.ValueKind != System.Text.Json.JsonValueKind.Object || !result.TryGetProperty("poster_path", out var poster) || poster.ValueKind != System.Text.Json.JsonValueKind.String || poster.GetString() is not { Length: > 1 } file || file[0] != '/') continue;
+            first ??= file;
+            if (play.Year is not { } year) return file;
+            var date = result.TryGetProperty(play.Series ? "first_air_date" : "release_date", out var day) && day.ValueKind == System.Text.Json.JsonValueKind.String ? day.GetString() : null;
+            if (date is { Length: >= 4 } && date[..4] == year.ToString(System.Globalization.CultureInfo.InvariantCulture)) return file;
+        }
+        return first;
+    }
+}

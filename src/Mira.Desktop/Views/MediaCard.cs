@@ -32,6 +32,8 @@ public sealed class MediaCard : Button
     internal double HighlightOpacity => _hover.Opacity;
     public bool HoverVisible { get; private set; }
     private readonly Grid _visual;
+    /// <summary>A title still downloading: its name and quality as type, until its poster comes (<see cref="ShowArrivingPoster"/>).</summary>
+    private Grid? _arrivingFace;
     /// <summary>
     /// The artwork as one picture (<see cref="RenderCache"/>): a poster going by under the wheel is drawn as a picture,
     /// not as its rounded corners, its badge's shadow and its layers again at each frame. Around <see cref="_visual"/>,
@@ -190,7 +192,7 @@ public sealed class MediaCard : Button
             bottom.Children.Add(new TextBlock { Text = item.DisplayTitle, FontSize = 18, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("Text"), TextWrapping = TextWrapping.Wrap, LineHeight = 23, MaxHeight = 92, TextTrimming = TextTrimming.CharacterEllipsis });
             if (item.ProductionYear is { } year) bottom.Children.Add(new TextBlock { Text = year.ToString(Lang.Culture), FontSize = 12, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 4, 0, 0) });
             type.Children.Add(bottom);
-            _visual.Children.Add(type);
+            _visual.Children.Add(type); _arrivingFace = type;
             _visual.Children.Insert(_visual.Children.IndexOf(_hover), new Border
             {
                 Background = Palette.Get("Text"), CornerRadius = new CornerRadius(11), Height = 22, Padding = new Thickness(8, 0, 8, 0), Effect = BadgeShadow,
@@ -279,6 +281,12 @@ public sealed class MediaCard : Button
     internal static double PosterPitch(double width) => width * 1.48 + 12 + 42 + 7 + 17 + 30;
     /// <summary>Its artwork was asked for (posters of the grid wait until they come near the visible part of the page).</summary>
     public bool ImageRequested { get; private set; }
+    /// <summary>The poster TMDB has for a title still downloading (asked by the extension): it takes the place of its type.</summary>
+    internal void ShowArrivingPoster(ImageSource poster)
+    {
+        _image.Source = poster; FrameEvents.Images++;
+        if (_arrivingFace is { } face) face.Visibility = Visibility.Collapsed;
+    }
     /// <summary>Its artwork was asked for and did not come: its BlurHash stays until <see cref="RetryImage"/>.</summary>
     public bool ImageMissed { get; private set; }
     /// <summary>A picture that did not come is to be asked for again (Jellyfin answers again). True when it was one.</summary>
@@ -343,7 +351,8 @@ public sealed class MediaCard : Button
     internal bool Release()
     {
         _shelved++;
-        if (!ImageRequested) return false;
+        // A title still coming keeps its poster: it is no Jellyfin picture to ask for again.
+        if (!ImageRequested || Item.Arriving is not null) return false;
         _image.BeginAnimation(OpacityProperty, null); _image.ClearValue(OpacityProperty); _image.Source = null;
         ImageRequested = false; ImageMissed = false; ImageReady = Task.CompletedTask;
         return true;
