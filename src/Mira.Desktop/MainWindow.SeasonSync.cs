@@ -83,11 +83,13 @@ public partial class MainWindow
         var result = new TextBlock { FontSize = 13, LineHeight = 19, TextWrapping = TextWrapping.Wrap, Foreground = Palette.Get("TextSecondary"), Visibility = Visibility.Collapsed, Margin = new Thickness(16, 12, 16, 0) };
         var bar = new ProgressBar { Height = 4, Minimum = 0, Visibility = Visibility.Collapsed, Margin = new Thickness(16, 12, 16, 0) };
 
-        var root = new StackPanel();
+        // The list takes what is left: the foot (Stop, Close, Done) always shows, however short the room under the button
+        // (Dell, 2026-12-20: opened from the rail, 380 px, the list ended at E08 and the buttons were cut off).
+        var root = new DockPanel { LastChildFill = true };
         var head = new StackPanel { Margin = new Thickness(16, 4, 16, 12) };
         head.Children.Add(new TextBlock { Text = SeasonSubtitleSync.Heading(run.Season), FontSize = 16, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis });
         head.Children.Add(lead); head.Children.Add(keeps);
-        root.Children.Add(head);
+        DockPanel.SetDock(head, Dock.Top); root.Children.Add(head);
         var list = new StackPanel();
         var said = new Dictionary<string, (DockPanel Row, StackPanel Box, TextBlock Text)>();
         foreach (var episode in run.Episodes)
@@ -118,15 +120,14 @@ public partial class MainWindow
             AutomationProperties.SetName(row, $"E{episode.IndexNumber:00} · {episode.Name}{(text.Length > 0 ? " · " + text : "")}");
         }
         var scroller = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 360, Margin = new Thickness(0, 0, 0, 4) };
-        root.Children.Add(scroller);
-        root.Children.Add(bar); root.Children.Add(result);
-        root.Children.Add(new Border { Style = (Style)FindResource("PlayerMenuRule"), Margin = new Thickness(8, 12, 8, 0) });
+        var rule = new Border { Style = (Style)FindResource("PlayerMenuRule"), Margin = new Thickness(8, 12, 8, 0) };
         var foot = new DockPanel { Margin = new Thickness(16, 12, 8, 4), LastChildFill = true };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(buttons, Dock.Right);
         buttons.Children.Add(cancel); buttons.Children.Add(go); foot.Children.Add(buttons);
         var note = new TextBlock { Text = SeasonSubtitleSync.Note, FontSize = 12, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 12, 0) };
         foot.Children.Add(note);
-        root.Children.Add(foot);
+        foreach (var below in new FrameworkElement[] { foot, rule, result, bar }) { DockPanel.SetDock(below, Dock.Bottom); root.Children.Add(below); }
+        root.Children.Add(scroller);
         body.Child = root;
 
         var stopping = false; MediaItem? followed = null; var ended = false;
@@ -201,7 +202,7 @@ public partial class MainWindow
         if (run.Seen || ReferenceEquals(_seasonSyncShown, run) || !ReferenceEquals(run.Client, _client) || run.Stopped && run.Error is null) return;
         if (run.Error is { } error) { SetError(SeasonSubtitleSync.Where(run.Series.Name, run.Season) + L(" : ", ": ") + SeasonSyncFailure(error)); return; }
         _seasonSyncsDone.Add(run);
-        SetNotice(SeasonSubtitleSync.Finished(run), SeasonSubtitleSync.See, () => _ = SeeSeasonSyncAsync(run), sticky: false, tone: NoticeTone.Done);
+        SetNotice(SeasonSubtitleSync.Finished(run), SeasonSubtitleSync.See, () => _ = SeeSeasonSyncAsync(run), sticky: false, tone: SeasonSubtitleSync.WentWell(run.Outcome) ? NoticeTone.Done : NoticeTone.Info);
     }
 
     private string SeasonSyncFailure(Exception error) => error is HttpRequestException { StatusCode: HttpStatusCode.Forbidden } ? SubtitleSyncText.Refused : Friendly(error);
@@ -238,7 +239,7 @@ public partial class MainWindow
         if ((string?)current?.Tag == wanted) return;
         if (current is not null) grid.Children.Remove(current);
         if (size is not { } diameter) return;
-        FrameworkElement circle = still ? new Ellipse { Width = diameter, Height = diameter, Stroke = Brushes.White, StrokeThickness = 2, Opacity = .28, IsHitTestVisible = false } : Spinner(diameter, 2);
+        FrameworkElement circle = still ? new Ellipse { Width = diameter, Height = diameter, Stroke = Brushes.White, StrokeThickness = 2, StrokeDashArray = [1.5, 2], Opacity = .45, IsHitTestVisible = false } : Spinner(diameter, 2);
         // Around the icon, without making the button any bigger.
         var icon = (grid.Children[0] as FrameworkElement)?.Width is > 0 and var width ? width : 18;
         circle.Tag = wanted; circle.Margin = new Thickness(-(diameter - icon) / 2);
@@ -266,7 +267,8 @@ public partial class MainWindow
             await Task.Delay(50);
         }
         if (_detail?.Id != run.Series.Id || !SeasonSyncButton.IsVisible) return;
-        SeasonSyncButton.BringIntoView();
+        // The button with room under it for its window.
+        SeasonSyncButton.BringIntoView(new Rect(0, 0, SeasonSyncButton.ActualWidth, 560));
         await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
         OpenSeasonSyncPopup(run);
     }

@@ -136,6 +136,10 @@ public static class SeasonSubtitleSync
         _ => "Muted",
     };
 
+    /// <summary>Every episode read came out right: the end notice under a check, otherwise a plain one (Dell, 2026-12-20: a
+    /// check over « 7 couldn't be matched » misled).</summary>
+    public static bool WentWell(IEnumerable<EpisodeSyncState> states) => states.All(x => x is EpisodeSyncState.Synced or EpisodeSyncState.AlreadyRight);
+
     /// <summary>The run in one line: « 9 synced, 2 already right, 1 couldn't be matched. »</summary>
     public static string Result(IEnumerable<EpisodeSyncState> states)
     {
@@ -231,6 +235,7 @@ public sealed class SeasonSyncRun(JellyfinClient client, MediaItem series, int s
 
     private void End(bool stopped, Exception? error)
     {
+        if (Finished) return;
         // The episode read when it stopped shows what it showed before, or what this run made of it.
         foreach (var episode in Todo)
             if (_states[episode.Id] == EpisodeSyncState.Listening) _states[episode.Id] = _outcome.TryGetValue(episode.Id, out var made) ? made : _before.GetValueOrDefault(episode.Id);
@@ -250,10 +255,10 @@ public sealed class SeasonSyncQueue(Func<SeasonSyncRun, MediaItem, CancellationT
     private bool _draining;
 
     /// <summary>The run going now, then those waiting, in order.</summary>
-    public IReadOnlyList<SeasonSyncRun> Runs => _runs;
-    public SeasonSyncRun? Going => _runs.FirstOrDefault(x => x.Running);
+    public IReadOnlyList<SeasonSyncRun> Runs { get { lock (_runs) return [.. _runs]; } }
+    public SeasonSyncRun? Going => Runs.FirstOrDefault(x => x.Running);
     /// <summary>A run of this season still going or waiting.</summary>
-    public SeasonSyncRun? Find(string seriesId, int season) => _runs.FirstOrDefault(x => x.Is(seriesId, season));
+    public SeasonSyncRun? Find(string seriesId, int season) => Runs.FirstOrDefault(x => x.Is(seriesId, season));
     /// <summary>A run started or ended, or one's place changed (each episode read).</summary>
     public event Action<SeasonSyncRun>? Changed;
     /// <summary>A run is over: done, stopped or refused.</summary>
@@ -262,42 +267,44 @@ public sealed class SeasonSyncQueue(Func<SeasonSyncRun, MediaItem, CancellationT
     /// <summary>Its turn comes once those before it are over; <paramref name="lifetime"/>: the account's.</summary>
     public void Add(SeasonSyncRun run, CancellationToken lifetime)
     {
-        if (_runs.Any(x => x.Is(run.Series.Id, run.Season))) return;
-        run.Lifetime = lifetime;
-        _runs.Add(run);
+        bool start;
+        lock (_runs)
+        {
+            if (_runs.Any(x => x.Is(run.Series.Id, run.Season))) return;
+            run.Lifetime = lifetime;
+            _runs.Add(run);
+            start = !_draining; _draining = true;
+        }
         run.Changed += Relay;
         Changed?.Invoke(run);
-        if (!_draining) _ = DrainAsync();
+        if (start) _ = DrainAsync();
     }
 
     /// <summary>Every run stopped (another account, signed out).</summary>
-    public void StopAll() { foreach (var run in _runs.ToList()) run.Stop(); }
+    public void StopAll() { foreach (var run in Runs) run.Stop(); }
 
     private void Relay(SeasonSyncRun run)
     {
         Changed?.Invoke(run);
         // A run stopped while it waited its turn leaves at once; the one going leaves once it has returned.
-        if (run.Finished && !ReferenceEquals(run, _runs.FirstOrDefault())) Leave(run);
+        if (run.Finished && !ReferenceEquals(run, Runs.FirstOrDefault())) Leave(run);
     }
 
     private void Leave(SeasonSyncRun run)
     {
-        if (!_runs.Remove(run)) return;
+        lock (_runs) if (!_runs.Remove(run)) return;
         run.Changed -= Relay;
         Ended?.Invoke(run);
     }
 
     private async Task DrainAsync()
     {
-        _draining = true;
-        try
+        while (true)
         {
-            while (_runs.FirstOrDefault() is { } run)
-            {
-                await run.RunAsync((episode, ct) => _sync(run, episode, ct));
-                Leave(run);
-            }
+            SeasonSyncRun? run;
+            lock (_runs) { run = _runs.FirstOrDefault(); if (run is null) { _draining = false; return; } }
+            await run.RunAsync((episode, ct) => _sync(run, episode, ct));
+            Leave(run);
         }
-        finally { _draining = false; }
     }
 }

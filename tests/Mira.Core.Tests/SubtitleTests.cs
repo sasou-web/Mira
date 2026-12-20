@@ -642,56 +642,56 @@ internal static class SubtitleTests
             using var client = new JellyfinClient(new("http://nas:8096/", "user-1", "Alice", "jeton", "device"), new Handler(_ => throw new InvalidOperationException("no request")));
             var series = new MediaItem { Id = "show", Name = "Invincible", Type = "Series" };
             static List<MediaItem> Season(int season, int count) => [.. Enumerable.Range(1, count).Select(i => new MediaItem { Id = $"s{season}e{i}", IndexNumber = i, ParentIndexNumber = season })];
-            var gates = new Dictionary<string, TaskCompletionSource<EpisodeSyncState>>();
+            // Each episode read waits for its answer; the queue runs off the test's thread, hence the lock and Until.
+            var gates = new List<(string Id, TaskCompletionSource<EpisodeSyncState> Gate)>();
             var read = new List<string>();
             var queue = new SeasonSyncQueue((run, episode, ct) =>
             {
-                read.Add(episode.Id);
-                var gate = gates[episode.Id] = new TaskCompletionSource<EpisodeSyncState>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var gate = new TaskCompletionSource<EpisodeSyncState>(TaskCreationOptions.RunContinuationsAsynchronously);
+                lock (gates) { read.Add(episode.Id); gates.Add((episode.Id, gate)); }
                 ct.Register(() => gate.TrySetCanceled(ct));
                 return gate.Task;
             });
+            static async Task<bool> Until(Func<bool> done) { for (var i = 0; i < 500 && !done(); i++) await Task.Delay(10); return done(); }
             var ended = new List<string>();
-            queue.Ended += run => ended.Add($"S{run.Season} {(run.Stopped ? "stopped" : run.Error is not null ? "refused" : "done")}");
+            queue.Ended += run => { lock (ended) ended.Add($"S{run.Season} {(run.Stopped ? "stopped" : run.Error is not null ? "refused" : "done")}"); };
             SeasonSyncRun Make(int season, List<MediaItem> episodes, Dictionary<string, EpisodeSyncState?>? kept = null) =>
                 new(client, series, season, episodes, kept ?? episodes.ToDictionary(x => x.Id, _ => (EpisodeSyncState?)null), episodes);
-            async Task Answer(string id, EpisodeSyncState state) { for (var i = 0; i < 200 && !gates.ContainsKey(id); i++) await Task.Delay(5); gates[id].SetResult(state); await Task.Delay(20); }
+            TaskCompletionSource<EpisodeSyncState>? Waiting(string id) { lock (gates) return gates.FirstOrDefault(x => x.Id == id && !x.Gate.Task.IsCompleted).Gate; }
+            async Task Answer(string id, EpisodeSyncState state) { await Until(() => Waiting(id) is not null); Waiting(id)!.SetResult(state); }
 
             var one = Make(1, Season(1, 3)); var two = Make(2, Season(2, 2)); var three = Make(3, Season(3, 2));
             queue.Add(one, CancellationToken.None); queue.Add(two, CancellationToken.None); queue.Add(three, CancellationToken.None);
             queue.Add(Make(1, Season(1, 3)), CancellationToken.None);
-            Assert(queue.Runs.Count == 3 && queue.Going == one && one.Running && !two.Running && one.Current?.Id == "s1e1" && one.Place == 1 && one.Of == 3
+            Assert(await Until(() => one.Current is not null) && queue.Runs.Count == 3 && queue.Going == one && one.Running && !two.Running && one.Current?.Id == "s1e1" && one.Place == 1 && one.Of == 3
                 && one.States["s1e1"] == EpisodeSyncState.Listening && queue.Find("show", 2) == two, $"{queue.Runs.Count} {one.Current?.Id}");
             await Answer("s1e1", EpisodeSyncState.Synced);
-            Assert(one.States["s1e1"] == EpisodeSyncState.Synced && one.Current?.Id == "s1e2" && one.Place == 2, $"{one.States["s1e1"]} {one.Current?.Id}");
+            Assert(await Until(() => one.Current?.Id == "s1e2") && one.States["s1e1"] == EpisodeSyncState.Synced && one.Place == 2, $"{one.States["s1e1"]} {one.Current?.Id}");
             // Waiting, stopped: gone at once, never read.
             three.Stop();
             Assert(three.Finished && three.Stopped && queue.Runs.Count == 2 && ended.SequenceEqual(["S3 stopped"]), string.Join(" | ", ended));
             // Going, stopped: its episode left as it was, the next season starts.
             one.Stop();
-            await Task.Delay(50);
-            Assert(one.Finished && one.Stopped && one.States["s1e2"] is null && one.States["s1e1"] == EpisodeSyncState.Synced && one.Outcome.Count == 1
+            Assert(await Until(() => two.Current?.Id == "s2e1") && one.Finished && one.Stopped && one.States["s1e2"] is null && one.States["s1e1"] == EpisodeSyncState.Synced && one.Outcome.Count == 1
                 && queue.Going == two && two.Current?.Id == "s2e1", $"{one.States["s1e2"]} {queue.Going?.Season}");
             await Answer("s2e1", EpisodeSyncState.AlreadyRight); await Answer("s2e2", EpisodeSyncState.Busy);
             // The busy one once more, after the others.
-            Assert(two.Again && two.Current?.Id == "s2e2", $"{two.Again} {two.Current?.Id}");
+            Assert(await Until(() => two.Again && two.Current?.Id == "s2e2"), $"{two.Again} {two.Current?.Id}");
             await Answer("s2e2", EpisodeSyncState.Synced);
-            Assert(two.Finished && !two.Stopped && two.Error is null && queue.Runs.Count == 0 && queue.Going is null
+            Assert(await Until(() => queue.Runs.Count == 0 && ended.Count == 3) && two.Finished && !two.Stopped && two.Error is null && queue.Runs.Count == 0 && queue.Going is null
                 && ended.SequenceEqual(["S3 stopped", "S1 stopped", "S2 done"]) && read.SequenceEqual(["s1e1", "s1e2", "s2e1", "s2e2", "s2e2"]), string.Join(" | ", ended) + " / " + string.Join(",", read));
 
             // A refusal ends its run, said; the account's lifetime ended stops them all.
             var refused = new SeasonSyncQueue((_, _, _) => throw new HttpRequestException("refused", null, HttpStatusCode.Forbidden));
             var four = Make(4, Season(4, 2));
             refused.Add(four, CancellationToken.None);
-            await Task.Delay(20);
-            Assert(four.Finished && four.Error is HttpRequestException { StatusCode: HttpStatusCode.Forbidden } && !four.Stopped && refused.Runs.Count == 0, $"{four.Error}");
+            Assert(await Until(() => refused.Runs.Count == 0) && four.Finished && four.Error is HttpRequestException { StatusCode: HttpStatusCode.Forbidden } && !four.Stopped && refused.Runs.Count == 0, $"{four.Error}");
             using var lifetime = new CancellationTokenSource();
-            gates.Clear();
             var five = Make(5, Season(5, 2)); var six = Make(6, Season(6, 1));
             queue.Add(five, lifetime.Token); queue.Add(six, lifetime.Token);
             lifetime.Cancel(); queue.StopAll();
-            await Task.Delay(50);
-            Assert(five.Stopped && six.Stopped && queue.Runs.Count == 0, $"{five.Stopped} {six.Stopped} {queue.Runs.Count}");
+            Assert(await Until(() => queue.Runs.Count == 0) && five.Stopped && six.Stopped && queue.Runs.Count == 0, $"{five.Stopped} {six.Stopped} {queue.Runs.Count}");
+            Assert(SeasonSubtitleSync.WentWell(two.Outcome) && !SeasonSubtitleSync.WentWell([EpisodeSyncState.Synced, EpisodeSyncState.Failed]), "WentWell");
 
             Lang.Use("en", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
             try
