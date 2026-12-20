@@ -68,7 +68,7 @@ public sealed partial class MainWindow
         if (run.Seen || ReferenceEquals(SeasonSyncShown, run) || !ReferenceEquals(run.Client, Session?.Client) || run.Stopped && run.Error is null) return;
         if (run.Error is { } error) { Notice(SeasonSubtitleSync.Where(run.Series.Name, run.Season) + L(" : ", ": ") + SeasonSyncFailure(error), tone: NoticeTone.Error); return; }
         _seasonSyncsDone.Add(run);
-        Notice(SeasonSubtitleSync.Finished(run), SeasonSubtitleSync.See, () => _ = SeeSeasonSyncAsync(run), sticky: false, tone: NoticeTone.Done);
+        Notice(SeasonSubtitleSync.Finished(run), SeasonSubtitleSync.See, () => _ = SeeSeasonSyncAsync(run), sticky: false, tone: SeasonSubtitleSync.WentWell(run.Outcome) ? NoticeTone.Done : NoticeTone.Info);
     }
 
     internal static string SeasonSyncFailure(Exception error) => error is HttpRequestException { StatusCode: HttpStatusCode.Forbidden } ? SubtitleSyncText.Refused : Errors.Friendly(error);
@@ -95,7 +95,7 @@ public sealed partial class MainWindow
         if ((string?)current?.Tag == wanted) return;
         if (current is not null) grid.Children.Remove(current);
         if (size is not { } diameter) return;
-        Control circle = still ? new Ellipse { Width = diameter, Height = diameter, Stroke = Brushes.White, StrokeThickness = 2, Opacity = .28, IsHitTestVisible = false } : PlayerPage.Spinner(diameter, 2);
+        Control circle = still ? new Ellipse { Width = diameter, Height = diameter, Stroke = Brushes.White, StrokeThickness = 2, StrokeDashArray = [1.5, 2], Opacity = .45, IsHitTestVisible = false } : PlayerPage.Spinner(diameter, 2);
         var icon = grid.Children[0] is Control first && first.Width > 0 ? first.Width : 18;
         circle.Tag = wanted; circle.Margin = new Thickness(-(diameter - icon) / 2);
         circle.HorizontalAlignment = HorizontalAlignment.Center; circle.VerticalAlignment = VerticalAlignment.Center;

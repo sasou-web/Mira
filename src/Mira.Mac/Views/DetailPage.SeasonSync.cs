@@ -57,7 +57,8 @@ public sealed partial class DetailPage
         if (item is null) return false;
         if (!ReferenceEquals(_seasons.SelectedItem, item)) { _seasons.SelectedItem = item; return false; }
         if (!_seasonSync.IsEffectivelyVisible) return false;
-        _seasonSync.BringIntoView();
+        // The button with room under it for its menu.
+        _seasonSync.BringIntoView(new Rect(0, 0, _seasonSync.Bounds.Width, 560));
         Avalonia.Threading.Dispatcher.UIThread.Post(() => OpenSeasonSyncMenu(run), Avalonia.Threading.DispatcherPriority.Loaded);
         return true;
     }
@@ -136,17 +137,15 @@ public sealed partial class DetailPage
         var note = new TextBlock { Text = SeasonSubtitleSync.Note, FontSize = 12, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 12, 0) };
         var buttons = Ui.Row(0, cancel, go); DockPanel.SetDock(buttons, Dock.Right);
         var foot = new DockPanel { Margin = new Thickness(16, 12, 8, 4), Children = { buttons, note } };
-        body.Child = new StackPanel
-        {
-            Children =
-            {
-                new StackPanel { Margin = new Thickness(16, 4, 16, 12), Children = { new TextBlock { Text = SeasonSubtitleSync.Heading(run.Season), FontSize = 16, FontWeight = FontWeight.Bold, Foreground = Ui.Ink, TextTrimming = TextTrimming.CharacterEllipsis }, lead, keeps } },
-                new ScrollViewer { Content = list, MaxHeight = 360, Margin = new Thickness(0, 0, 0, 4) },
-                bar, result,
-                new Border { Height = 1, Background = Ui.MenuLine, Margin = new Thickness(8, 12, 8, 0) },
-                foot,
-            },
-        };
+        // The list takes what is left: the foot (Stop, Close, Done) always shows, however short the room under the button
+        // (seen on Windows' Dell, 2026-12-20: opened from the rail, the buttons were cut off).
+        var head = new StackPanel { Margin = new Thickness(16, 4, 16, 12), Children = { new TextBlock { Text = SeasonSubtitleSync.Heading(run.Season), FontSize = 16, FontWeight = FontWeight.Bold, Foreground = Ui.Ink, TextTrimming = TextTrimming.CharacterEllipsis }, lead, keeps } };
+        var rule = new Border { Height = 1, Background = Ui.MenuLine, Margin = new Thickness(8, 12, 8, 0) };
+        var root = new DockPanel { LastChildFill = true };
+        DockPanel.SetDock(head, Dock.Top); root.Children.Add(head);
+        foreach (var below in new Control[] { foot, rule, result, bar }) { DockPanel.SetDock(below, Dock.Bottom); root.Children.Add(below); }
+        root.Children.Add(new ScrollViewer { Content = list, MaxHeight = 360, Margin = new Thickness(0, 0, 0, 4) });
+        body.Child = root;
 
         var stopping = false; MediaItem? followed = null; var ended = false;
         void Render()
