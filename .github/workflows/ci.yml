@@ -77,6 +77,9 @@ jobs:
       # The release jobs' VirusTotal step against a fake curl: whatever VirusTotal answers, it never fails the release.
       - name: VirusTotal script
         run: node --test tools/virustotal.test.mjs
+      # The together lab's network (tools/together/netem.mjs): bytes whole and in order through it, its stalls where they fall.
+      - name: Together lab's network
+        run: node --test tools/together/netem.test.mjs
       - name: Tests free of WPF (Linux)
         env:
           MIRA_QBITTORRENT: /usr/bin/qbittorrent-nox
