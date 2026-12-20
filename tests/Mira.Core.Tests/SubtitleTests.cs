@@ -635,6 +635,74 @@ internal static class SubtitleTests
             finally { Lang.Use("fr", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")); }
             Assert(SeasonSubtitleSync.ButtonName(0) == "Synchroniser les sous-titres des épisodes spéciaux" && SeasonSubtitleSync.Go(1) == "Synchroniser 1 épisode", SeasonSubtitleSync.Go(1));
         });
+        await Test("Sous-titres : « Sync the season » continue sans sa fenêtre, une saison à la fois, et s'arrête", async () =>
+        {
+            // ogsas, 2026-12-20: started, its window closed, it goes on; a season asked meanwhile waits its turn; Stop ends
+            // the one going after its episode, one waiting at once; a refusal ends that run and the next one still goes.
+            using var client = new JellyfinClient(new("http://nas:8096/", "user-1", "Alice", "jeton", "device"), new Handler(_ => throw new InvalidOperationException("no request")));
+            var series = new MediaItem { Id = "show", Name = "Invincible", Type = "Series" };
+            static List<MediaItem> Season(int season, int count) => [.. Enumerable.Range(1, count).Select(i => new MediaItem { Id = $"s{season}e{i}", IndexNumber = i, ParentIndexNumber = season })];
+            var gates = new Dictionary<string, TaskCompletionSource<EpisodeSyncState>>();
+            var read = new List<string>();
+            var queue = new SeasonSyncQueue((run, episode, ct) =>
+            {
+                read.Add(episode.Id);
+                var gate = gates[episode.Id] = new TaskCompletionSource<EpisodeSyncState>(TaskCreationOptions.RunContinuationsAsynchronously);
+                ct.Register(() => gate.TrySetCanceled(ct));
+                return gate.Task;
+            });
+            var ended = new List<string>();
+            queue.Ended += run => ended.Add($"S{run.Season} {(run.Stopped ? "stopped" : run.Error is not null ? "refused" : "done")}");
+            SeasonSyncRun Make(int season, List<MediaItem> episodes, Dictionary<string, EpisodeSyncState?>? kept = null) =>
+                new(client, series, season, episodes, kept ?? episodes.ToDictionary(x => x.Id, _ => (EpisodeSyncState?)null), episodes);
+            async Task Answer(string id, EpisodeSyncState state) { for (var i = 0; i < 200 && !gates.ContainsKey(id); i++) await Task.Delay(5); gates[id].SetResult(state); await Task.Delay(20); }
+
+            var one = Make(1, Season(1, 3)); var two = Make(2, Season(2, 2)); var three = Make(3, Season(3, 2));
+            queue.Add(one, CancellationToken.None); queue.Add(two, CancellationToken.None); queue.Add(three, CancellationToken.None);
+            queue.Add(Make(1, Season(1, 3)), CancellationToken.None);
+            Assert(queue.Runs.Count == 3 && queue.Going == one && one.Running && !two.Running && one.Current?.Id == "s1e1" && one.Place == 1 && one.Of == 3
+                && one.States["s1e1"] == EpisodeSyncState.Listening && queue.Find("show", 2) == two, $"{queue.Runs.Count} {one.Current?.Id}");
+            await Answer("s1e1", EpisodeSyncState.Synced);
+            Assert(one.States["s1e1"] == EpisodeSyncState.Synced && one.Current?.Id == "s1e2" && one.Place == 2, $"{one.States["s1e1"]} {one.Current?.Id}");
+            // Waiting, stopped: gone at once, never read.
+            three.Stop();
+            Assert(three.Finished && three.Stopped && queue.Runs.Count == 2 && ended.SequenceEqual(["S3 stopped"]), string.Join(" | ", ended));
+            // Going, stopped: its episode left as it was, the next season starts.
+            one.Stop();
+            await Task.Delay(50);
+            Assert(one.Finished && one.Stopped && one.States["s1e2"] is null && one.States["s1e1"] == EpisodeSyncState.Synced && one.Outcome.Count == 1
+                && queue.Going == two && two.Current?.Id == "s2e1", $"{one.States["s1e2"]} {queue.Going?.Season}");
+            await Answer("s2e1", EpisodeSyncState.AlreadyRight); await Answer("s2e2", EpisodeSyncState.Busy);
+            // The busy one once more, after the others.
+            Assert(two.Again && two.Current?.Id == "s2e2", $"{two.Again} {two.Current?.Id}");
+            await Answer("s2e2", EpisodeSyncState.Synced);
+            Assert(two.Finished && !two.Stopped && two.Error is null && queue.Runs.Count == 0 && queue.Going is null
+                && ended.SequenceEqual(["S3 stopped", "S1 stopped", "S2 done"]) && read.SequenceEqual(["s1e1", "s1e2", "s2e1", "s2e2", "s2e2"]), string.Join(" | ", ended) + " / " + string.Join(",", read));
+
+            // A refusal ends its run, said; the account's lifetime ended stops them all.
+            var refused = new SeasonSyncQueue((_, _, _) => throw new HttpRequestException("refused", null, HttpStatusCode.Forbidden));
+            var four = Make(4, Season(4, 2));
+            refused.Add(four, CancellationToken.None);
+            await Task.Delay(20);
+            Assert(four.Finished && four.Error is HttpRequestException { StatusCode: HttpStatusCode.Forbidden } && !four.Stopped && refused.Runs.Count == 0, $"{four.Error}");
+            using var lifetime = new CancellationTokenSource();
+            gates.Clear();
+            var five = Make(5, Season(5, 2)); var six = Make(6, Season(6, 1));
+            queue.Add(five, lifetime.Token); queue.Add(six, lifetime.Token);
+            lifetime.Cancel(); queue.StopAll();
+            await Task.Delay(50);
+            Assert(five.Stopped && six.Stopped && queue.Runs.Count == 0, $"{five.Stopped} {six.Stopped} {queue.Runs.Count}");
+
+            Lang.Use("en", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+            try
+            {
+                Assert(SeasonSubtitleSync.Running(two) == "Syncing Invincible · Season 2" && SeasonSubtitleSync.Waiting(two) == "Waiting: Invincible · Season 2 goes first."
+                    && SeasonSubtitleSync.Finished(two) == "Invincible · Season 2: 1 episode synced, 1 already right." && SeasonSubtitleSync.Where("Invincible", 0) == "Invincible · Specials",
+                    SeasonSubtitleSync.Finished(two));
+            }
+            finally { Lang.Use("fr", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")); }
+            Assert(SeasonSubtitleSync.Finished(two) == "Invincible · saison 2 : 1 épisode recalé, 1 déjà bon.", SeasonSubtitleSync.Finished(two));
+        });
         await Test("Sous-titres : un ASS recalé reste un ASS, panneaux, karaoké et dessins gardés ; les autres formats deviennent un SRT", () =>
         {
             // The fansub of an anime: a sign placed on the picture, a drawing (« \p1 »: shape commands, not words), two

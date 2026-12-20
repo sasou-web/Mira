@@ -475,7 +475,7 @@ public partial class MainWindow : Window
         // A slide still loading (from a Jellyfin that is not there, often) is left behind, and never holds the banner: it
         // kept it busy, empty and still for the whole session of the account opened next (server check, 2026-12-06).
         _metadata = null; _sizes = null; ClosePreview(); ++_detailVersion; _heroLoads.Leave(); _hero = null;
-        _connectionLifetime.Cancel(); _browseCancellation?.Cancel(); StopEpisodeNotices(); _choicesSoon.Stop(); GroupGone(); ForgetOfflineState();
+        _connectionLifetime.Cancel(); _browseCancellation?.Cancel(); StopEpisodeNotices(); _choicesSoon.Stop(); GroupGone(); StopSeasonSyncs(); ForgetOfflineState();
         if (_sync is not null) { _sync.Changed -= SyncChanged; await _sync.DisposeAsync(); _sync = null; }
         _client?.Dispose(); _client = null; _downloadsKnownFor = null; ShowDownloadsEntry(_torlinkEnabled); ForgetDiscover(); ShowDiscoverEntry(); SetPhoto(null); _images = null; _store = null; _listening = false;
         _catalog.RecentPlayback = []; _catalog.HiddenResume = []; _catalog.Shelves = []; _catalog.Shown = null; _homeLibraries = []; _pages.Clear(); _hiddenRefresh.Forget();

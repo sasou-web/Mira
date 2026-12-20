@@ -56,21 +56,28 @@ public static class SeasonSubtitleSync
     /// gets the episode read, its place in the turn, the turn's length and whether it is the second try; <paramref name="done"/> its state.
     /// Stopped by <paramref name="ct"/> or a refusal, as <see cref="SyncAsync"/>.
     /// </summary>
-    public static async Task RunAsync(JellyfinClient client, IReadOnlyList<MediaItem> todo,
+    public static Task RunAsync(JellyfinClient client, IReadOnlyList<MediaItem> todo,
+        Action<MediaItem, int, int, bool> starting, Action<MediaItem, EpisodeSyncState> done, CancellationToken ct = default) =>
+        RunAsync(todo, (episode, token) => SyncAsync(client, episode, token), starting, done, ct);
+
+    /// <summary>The same with the sync of one episode given (<see cref="SeasonSyncQueue"/>, its tests).</summary>
+    public static async Task RunAsync(IReadOnlyList<MediaItem> todo, Func<MediaItem, CancellationToken, Task<EpisodeSyncState>> sync,
         Action<MediaItem, int, int, bool> starting, Action<MediaItem, EpisodeSyncState> done, CancellationToken ct = default)
     {
         var again = new List<MediaItem>();
         for (var i = 0; i < todo.Count; i++)
         {
             starting(todo[i], i + 1, todo.Count, false);
-            var state = await SyncAsync(client, todo[i], ct);
+            ct.ThrowIfCancellationRequested();
+            var state = await sync(todo[i], ct);
             done(todo[i], state);
             if (state == EpisodeSyncState.Busy) again.Add(todo[i]);
         }
         for (var i = 0; i < again.Count; i++)
         {
             starting(again[i], i + 1, again.Count, true);
-            done(again[i], await SyncAsync(client, again[i], ct));
+            ct.ThrowIfCancellationRequested();
+            done(again[i], await sync(again[i], ct));
         }
     }
 
@@ -92,6 +99,20 @@ public static class SeasonSubtitleSync
     /// <summary>The second try of the episodes Jellyfin left unanswered.</summary>
     public static string Retrying(int done, int count) => L($"Jellyfin était occupé, nouvel essai… épisode {done} sur {count}", $"Jellyfin was busy, trying again… episode {done} of {count}");
     public static string Stop => L("Arrêter", "Stop");
+    public static string Close => L("Fermer", "Close");
+    public static string See => L("Voir", "See");
+    /// <summary>Under the window's progress: nothing stops it but « Stop » (ogsas, 2026-12-20).</summary>
+    public static string Background => L("Ça continue si tu fermes cette fenêtre ou changes de page.", "Keeps going if you close this or leave the page.");
+    /// <summary>A series and one of its seasons, named: « Invincible · Season 2 ».</summary>
+    public static string Where(string series, int season) => series + " · " + (season == 0 ? L("épisodes spéciaux", "Specials") : L($"saison {season}", $"Season {season}"));
+    /// <summary>The rail's circle, its bubble and its name: « Syncing Invincible · Season 2 · 5 of 8 ».</summary>
+    public static string Running(SeasonSyncRun run) => run.Running && run.Of > 0
+        ? L($"Synchro de {Where(run.Series.Name, run.Season)} · {run.Place} sur {run.Of}", $"Syncing {Where(run.Series.Name, run.Season)} · {run.Place} of {run.Of}")
+        : L($"Synchro de {Where(run.Series.Name, run.Season)}", $"Syncing {Where(run.Series.Name, run.Season)}");
+    /// <summary>A season asked while another syncs: it waits its turn.</summary>
+    public static string Waiting(SeasonSyncRun first) => L($"En attente : {Where(first.Series.Name, first.Season)} passe avant.", $"Waiting: {Where(first.Series.Name, first.Season)} goes first.");
+    /// <summary>The notice once a run is over and its window closed: « Invincible · Season 2: 5 episodes synced, 2 already right. »</summary>
+    public static string Finished(SeasonSyncRun run) => Where(run.Series.Name, run.Season) + L(" : ", ": ") + Result(run.Outcome);
     public static string Stopped => L("Arrêté. Ce qui est fait reste fait.", "Stopped. What’s done stays done.");
     public static string Note => L("Moins d’une minute par épisode. Le fichier de sous-titres ne change pas.", "Under a minute per episode. The subtitle files don’t change.");
 
@@ -133,5 +154,150 @@ public static class SeasonSubtitleSync
         var said = parts.Count == 0 ? "" : string.Join(", ", parts) + ".";
         // Nothing wrong with those: Jellyfin was busy (another device syncing, a film being converted). Said what to do.
         return all.Contains(EpisodeSyncState.Busy) ? said + " " + L("Relance plus tard : ce qui est fait sera sauté.", "Run it again later: what’s done is skipped.") : said;
+    }
+}
+
+/// <summary>
+/// One season's « Sync the season », outliving its window (ogsas, 2026-12-20: « that it keeps running in the background,
+/// with a little circle while it syncs »): what an earlier run kept, each episode's state as it comes, where the run is.
+/// Made by the window, run by <see cref="SeasonSyncQueue"/>; <see cref="Changed"/> on the thread that started the queue.
+/// </summary>
+public sealed class SeasonSyncRun(JellyfinClient client, MediaItem series, int season, IReadOnlyList<MediaItem> episodes,
+    IReadOnlyDictionary<string, EpisodeSyncState?> states, IReadOnlyList<MediaItem> todo)
+{
+    private readonly CancellationTokenSource _stop = new();
+    private readonly IReadOnlyDictionary<string, EpisodeSyncState?> _before = states;
+    private readonly Dictionary<string, EpisodeSyncState?> _states = new(states);
+    private readonly Dictionary<string, EpisodeSyncState> _outcome = [];
+
+    public JellyfinClient Client { get; } = client;
+    public MediaItem Series { get; } = series;
+    public int Season { get; } = season;
+    public IReadOnlyList<MediaItem> Episodes { get; } = episodes;
+    public IReadOnlyList<MediaItem> Todo { get; } = todo;
+    /// <summary>Each episode as kept before or made by this run (« Listening… » for the one read now).</summary>
+    public IReadOnlyDictionary<string, EpisodeSyncState?> States => _states;
+    /// <summary>What this run made of the episodes it read.</summary>
+    public IReadOnlyCollection<EpisodeSyncState> Outcome => _outcome.Values;
+    public bool Running { get; private set; }
+    public bool Finished { get; private set; }
+    public bool Stopped { get; private set; }
+    /// <summary>What ended it early (an account refused, Jellyfin gone), said by the window.</summary>
+    public Exception? Error { get; private set; }
+    /// <summary>The episode read now.</summary>
+    public MediaItem? Current { get; private set; }
+    public int Place { get; private set; }
+    public int Of { get; private set; }
+    public bool Again { get; private set; }
+    /// <summary>The end was shown: by its window open then, or by the notice's « See ».</summary>
+    public bool Seen { get; set; }
+    public event Action<SeasonSyncRun>? Changed;
+    /// <summary>The account's lifetime when it was asked (<see cref="SeasonSyncQueue.Add"/>).</summary>
+    internal CancellationToken Lifetime { get; set; }
+
+    public bool Is(string seriesId, int season) => Series.Id == seriesId && Season == season;
+
+    /// <summary>Ends it after the track being read; a run still waiting its turn ends at once.</summary>
+    public void Stop()
+    {
+        if (Finished) return;
+        _stop.Cancel();
+        if (!Running) End(stopped: true, null);
+    }
+
+    internal async Task RunAsync(Func<MediaItem, CancellationToken, Task<EpisodeSyncState>> sync)
+    {
+        if (Finished) return;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, Lifetime);
+        var ct = linked.Token;
+        Running = true; Changed?.Invoke(this);
+        try
+        {
+            await SeasonSubtitleSync.RunAsync(Todo, sync, (episode, place, of, again) =>
+            {
+                (Current, Place, Of, Again) = (episode, place, of, again);
+                _states[episode.Id] = EpisodeSyncState.Listening;
+                Changed?.Invoke(this);
+            }, (episode, state) =>
+            {
+                _states[episode.Id] = _outcome[episode.Id] = state; Current = null;
+                Changed?.Invoke(this);
+            }, ct);
+            End(stopped: false, null);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { End(stopped: true, null); }
+        catch (Exception ex) { End(stopped: false, ex); }
+    }
+
+    private void End(bool stopped, Exception? error)
+    {
+        // The episode read when it stopped shows what it showed before, or what this run made of it.
+        foreach (var episode in Todo)
+            if (_states[episode.Id] == EpisodeSyncState.Listening) _states[episode.Id] = _outcome.TryGetValue(episode.Id, out var made) ? made : _before.GetValueOrDefault(episode.Id);
+        Running = false; Finished = true; Stopped = stopped; Error = error; Current = null;
+        Changed?.Invoke(this);
+    }
+}
+
+/// <summary>
+/// The seasons being synced in this Mira, one at a time (Jellyfin reads one stretch at a time): a season asked while
+/// another runs waits its turn. Ends with Mira, or with the account (<see cref="StopAll"/>); what is done stays kept on Jellyfin.
+/// </summary>
+public sealed class SeasonSyncQueue(Func<SeasonSyncRun, MediaItem, CancellationToken, Task<EpisodeSyncState>>? sync = null)
+{
+    private readonly List<SeasonSyncRun> _runs = [];
+    private readonly Func<SeasonSyncRun, MediaItem, CancellationToken, Task<EpisodeSyncState>> _sync = sync ?? ((run, episode, ct) => SeasonSubtitleSync.SyncAsync(run.Client, episode, ct));
+    private bool _draining;
+
+    /// <summary>The run going now, then those waiting, in order.</summary>
+    public IReadOnlyList<SeasonSyncRun> Runs => _runs;
+    public SeasonSyncRun? Going => _runs.FirstOrDefault(x => x.Running);
+    /// <summary>A run of this season still going or waiting.</summary>
+    public SeasonSyncRun? Find(string seriesId, int season) => _runs.FirstOrDefault(x => x.Is(seriesId, season));
+    /// <summary>A run started or ended, or one's place changed (each episode read).</summary>
+    public event Action<SeasonSyncRun>? Changed;
+    /// <summary>A run is over: done, stopped or refused.</summary>
+    public event Action<SeasonSyncRun>? Ended;
+
+    /// <summary>Its turn comes once those before it are over; <paramref name="lifetime"/>: the account's.</summary>
+    public void Add(SeasonSyncRun run, CancellationToken lifetime)
+    {
+        if (_runs.Any(x => x.Is(run.Series.Id, run.Season))) return;
+        run.Lifetime = lifetime;
+        _runs.Add(run);
+        run.Changed += Relay;
+        Changed?.Invoke(run);
+        if (!_draining) _ = DrainAsync();
+    }
+
+    /// <summary>Every run stopped (another account, signed out).</summary>
+    public void StopAll() { foreach (var run in _runs.ToList()) run.Stop(); }
+
+    private void Relay(SeasonSyncRun run)
+    {
+        Changed?.Invoke(run);
+        // A run stopped while it waited its turn leaves at once; the one going leaves once it has returned.
+        if (run.Finished && !ReferenceEquals(run, _runs.FirstOrDefault())) Leave(run);
+    }
+
+    private void Leave(SeasonSyncRun run)
+    {
+        if (!_runs.Remove(run)) return;
+        run.Changed -= Relay;
+        Ended?.Invoke(run);
+    }
+
+    private async Task DrainAsync()
+    {
+        _draining = true;
+        try
+        {
+            while (_runs.FirstOrDefault() is { } run)
+            {
+                await run.RunAsync((episode, ct) => _sync(run, episode, ct));
+                Leave(run);
+            }
+        }
+        finally { _draining = false; }
     }
 }

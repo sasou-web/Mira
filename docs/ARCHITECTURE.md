@@ -120,7 +120,7 @@ Mira.Core (shared by Windows and Mac, no WPF)
   ├─ Couch, Discord/: couch mode’s shared rules (zoom, nearest control, controller buttons); Discord status (the Discord app’s local pipe or socket, the card, its settings and preview, cases `tests/fixtures/discord.json`)
   ├─ Friends, FriendReach, GuestLinks: a friend’s account (its policy), how a friend reaches this Jellyfin, party links
   ├─ ServerProof, ServerTrust, JellyfinExposure: proof that a Jellyfin found at a new address is the account’s own (also compiled into the extension); certificate authorities handed to mpv; Jellyfin open to the whole Internet (“Your server”)
-  ├─ SeasonSubtitleSync: “Sync the season” (each text track of each episode synced and kept on Jellyfin, the window’s words)
+  ├─ SeasonSubtitleSync: “Sync the season” (each text track of each episode synced and kept on Jellyfin, the window’s words; `SeasonSyncRun`/`SeasonSyncQueue`: the runs going on in the background, one season at a time)
   ├─ AutoSubtitles, SeasonSubtitles: what the extension’s automatic subtitles say (cases `tests/fixtures/subtitles-auto.json`); a season’s files matched to its episodes
   └─ TorLink: TorLink and qBittorrent (QBittorrent: its Web API, its own profile), TorLink state, reading .torrent files, release names, placement plan, importer, log, automatic placement (TorLinkPlacement: watching, passes, Jellyfin notified, messages), followed shows (SeriesFollowing: choice of releases; ImportTarget: episode placed in its show’s folder), extras placed 4 by 4 (ExtrasBatches), best version of a title (TitleUpgrade: quality and better versions; TitleSwap: swapping the files), npm lock (Lock/)
 ```
