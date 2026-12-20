@@ -261,8 +261,10 @@ final class RecetteTests: MiraUITestCase {
         keepSeason(app, shot: "I12-season-kept")
 
         mock("/Mock/Down")
-        // Back to the shows: scrolled, the series page folded the tabs away.
+        // Back to the shows: scrolled, the series page folded the tabs into one pill; a page pulled back to its top
+        // unfolds them.
         app.navigationBars.buttons.firstMatch.tap()
+        for _ in 0..<4 where !app.buttons["tab.settings"].waitForExistence(timeout: 2) { app.swipeDown() }
         openSettings(app)
         let kept = app.buttons["settings.kept"]
         XCTAssertTrue(kept.waitForExistence(timeout: 10), "No On this iPhone row in Settings")
