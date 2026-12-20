@@ -149,7 +149,10 @@ public partial class MainWindow
             Require(_group is not null, "« Create a group » makes a SyncPlay group");
             await Until("the film playing here becomes the group's", () => _groupQueue?.ItemId == cut.Id && PlaysHere(), 30);
             var before = Here();
-            await Ask("join " + _group!.GroupId);
+            // Through the host's party link as its guest, without an account (MIRA_CHECK_TOGETHER_GUEST, the together lab), or as an account of this Jellyfin.
+            var guestWay = Environment.GetEnvironmentVariable("MIRA_CHECK_TOGETHER_GUEST") == "1";
+            if (guestWay) await Ask("party " + ((await client.PartyAsync())?.Code ?? throw new InvalidOperationException("No party link: is the extension in this Jellyfin?")), 120);
+            else await Ask("join " + _group!.GroupId);
             await Until("the member plays the group's film", () => Member() is { Playing: true, Paused: false, Loaded: true } m && m.Item == cut.Id && PlaysHere(), 90);
             // Both players at their speed: on a runner too slow for two, the group's clock runs away from both, and every
             // check after this one would blame Mira for it.
@@ -158,7 +161,7 @@ public partial class MainWindow
             var seconds = (Now() - from) / 1000.0;
             var (hereRate, thereRate) = ((Here() - hereFrom) / seconds, (Member().Now(Now()) - thereFrom) / seconds);
             Require(hereRate > 0.9 && thereRate > 0.9, $"both players at their speed on this runner ({hereRate:0.00}× here, {thereRate:0.00}× there)");
-            Require(Member().People >= 2 && _group!.Participants.Count >= 2, $"both accounts are in the group ({string.Join(", ", _group!.Participants)})");
+            Require(Member().People >= 2 && _group!.Participants.Count >= 2, $"both {(guestWay ? "the host and its party's guest" : "accounts")} are in the group ({string.Join(", ", _group!.Participants)})");
             Require(Here() >= before - 1 && Math.Abs(Gap()) < 1, $"the member arrives at the same moment of the film, without it starting over ({Here():0.0} s here, it was at {before:0.0} s; {Gap():+0.00;-0.00} s apart)");
             await CaptureAsync(output, "together-joined");
             if (minutes > 0)
@@ -369,7 +372,7 @@ public partial class MainWindow
         var folder = Path.GetFullPath(_args[Array.IndexOf(_args, "--together-member") + 1]);
         var host = int.TryParse(_args.ElementAtOrDefault(Array.IndexOf(_args, "--host") + 1), out var id) ? id : 0;
         var statePath = Path.Combine(folder, "state.json"); var askPath = Path.Combine(folder, "ask.txt");
-        var done = 0; string? error = null, note = null;
+        var done = 0; string? error = null, note = null; var server = "";
         void Write()
         {
             var mpv = _mpv;
@@ -385,7 +388,7 @@ public partial class MainWindow
         try
         {
             // The member's own way to Jellyfin when it has one (the together lab: a slower, uneven network, tools/together/netem.mjs).
-            var server = Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_SERVER") is { Length: > 0 } own ? own
+            server = Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_SERVER") is { Length: > 0 } own ? own
                 : Environment.GetEnvironmentVariable("MIRA_CHECK_SERVER") ?? throw new InvalidOperationException("MIRA_CHECK_SERVER is not set.");
             var user = Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_USER") ?? throw new InvalidOperationException("MIRA_CHECK_MEMBER_USER is not set.");
             var password = Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_PASSWORD") ?? "";
@@ -431,6 +434,16 @@ public partial class MainWindow
                     await EnterGroupAsync(c => c.SyncJoinAsync(rest!), invite: false, quiet: true);
                     if (_group is null) throw new InvalidOperationException("not in the group");
                     break;
+                // The host's party link opened, as its guest named Léa: its session goes through the extension's gateway.
+                case "party":
+                {
+                    await AskPartyAsync(server, rest!);
+                    PartyNameBox.Text = "Léa";
+                    await OpenPartyGuestAsync();
+                    for (var timer = Stopwatch.StartNew(); !(_group is not null && _partyStage == PartyStage.In); await Task.Delay(100))
+                        if (timer.Elapsed.TotalSeconds > 60) throw new TimeoutException($"not in the host's group as its guest ({_partyStage}{(PartyError.Text is { Length: > 0 } why ? ": " + why : "")})");
+                    break;
+                }
                 // Its own play button, as a press.
                 case "pause" or "play":
                     if (_mpv is null || !_loaded) throw new InvalidOperationException("nothing playing");

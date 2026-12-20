@@ -11,6 +11,7 @@ param(
     [int]$TogetherMinutes = 0,
     [ValidateSet('', 'lan', 'tailscale', 'funnel', 'weak')][string]$TogetherNetwork = '',
     [switch]$TogetherOnly,
+    [switch]$TogetherGuest,
     [string]$TogetherFilmRate = '600k'
 )
 # Mira for Windows against a real Jellyfin (Mira.exe --server-check, see docs/TESTS.md), run by ci.yml on the Windows
@@ -28,7 +29,8 @@ param(
 # The together lab (together-lab.yml): -TogetherNetwork puts a network between the member and Jellyfin
 # (tools/together/netem.mjs: delay, jitter, speed, stalls; MIRA_CHECK_MEMBER_SERVER), -TogetherOnly skips the server
 # check, and both runs go to the end even when one fails, so that the evening still gives its numbers;
-# -TogetherFilmRate is the evening film's video rate (600k: as light as CI's; a real film is 3M to 10M).
+# -TogetherFilmRate is the evening film's video rate (600k: as light as CI's; a real film is 3M to 10M); -TogetherGuest
+# (with -Extension) has the member come through the host's party link as its guest, without an account.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Work = [IO.Path]::GetFullPath($Work); $Output = [IO.Path]::GetFullPath($Output); $Media = [IO.Path]::GetFullPath($Media); $Jellyfin = [IO.Path]::GetFullPath($Jellyfin)
@@ -88,7 +90,8 @@ if ($LASTEXITCODE -ne 0) { throw "Jellyfin did not start ($LASTEXITCODE)" }
 # A friend's Jellyfin, with the extension: another server on this PC (port 8097 in its network.xml), as the one of a
 # friend whose party Mira joins as a guest while signed in to its own.
 $friendProcess = $null; $friendData = Join-Path $Work 'jellyfin-friend'
-if ($Extension) {
+if ($TogetherGuest -and -not $Extension) { throw '-TogetherGuest needs -Extension: the party link is the extension''s.' }
+if ($Extension -and -not $TogetherOnly) {
     if (Test-Path -LiteralPath $friendData) { Remove-Item -LiteralPath $friendData -Recurse -Force }
     foreach ($folder in 'data/plugins', 'cache', 'config', 'log') { New-Item -ItemType Directory -Force -Path (Join-Path $friendData $folder) | Out-Null }
     Copy-Item -LiteralPath $plugin -Destination (Join-Path $friendData 'data/plugins') -Recurse # into plugins/Mira_x.y.z: copied to a missing folder, it would become that folder
@@ -195,6 +198,7 @@ try {
     foreach ($path in $hostProfile, $memberProfile) { & (Join-Path $PSScriptRoot 'mpv-engine.ps1') -Work $Work -ProfileFolder $path }
     $env:MIRA_CHECK_MEMBER_PROFILE = $memberProfile; $env:MIRA_CHECK_MEMBER_USER = $memberUser; $env:MIRA_CHECK_MEMBER_PASSWORD = $memberPassword
     $lab = [bool]$TogetherNetwork
+    if ($TogetherGuest) { $env:MIRA_CHECK_TOGETHER_GUEST = '1' }
     if ($lab) {
         # The member's network: everything it sends to Jellyfin and gets back goes through it (its stalls in netem.jsonl).
         $netemLog = Join-Path $Output 'netem.jsonl'
