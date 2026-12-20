@@ -11,7 +11,7 @@
     { "path": "/3/account", "query": {}, "sent": null },
     { "path": "/3/person/1032/images", "query": {}, "sent": null },
     { "path": "/3/movie/129/../account", "query": {}, "sent": null },
-    { "path": "/3/search/movie", "query": { "query": "dune" }, "sent": null },
+    { "path": "/3/search/multi", "query": { "query": "dune" }, "sent": null },
     { "path": "/3/movie/129", "query": { "api_key": "x" }, "sent": null },
     { "path": "/3/movie/129", "query": { "language": "en-US&api_key=x" }, "sent": null },
     { "path": "/3/discover/movie", "query": { "include_adult": "true" }, "sent": null },
@@ -87,7 +87,14 @@
     { "path": "/3/discover/tv", "query": { "include_adult": "true" }, "sent": null },
     { "path": "/3/discover/movie", "query": { "vote_average.gte": "11" }, "sent": null },
     { "path": "/3/discover/movie", "query": { "with_runtime.lte": "601" }, "sent": null },
-    { "path": "/3/discover/tv", "query": { "with_original_language": "jpn" }, "sent": null }
+    { "path": "/3/discover/tv", "query": { "with_original_language": "jpn" }, "sent": null },
+    { "path": "/3/search/movie", "query": { "query": "Jujutsu Kaisen 0", "year": "2021", "language": "en-US" }, "sent": "/3/search/movie?include_adult=false&language=en-US&query=Jujutsu%20Kaisen%200&year=2021" },
+    { "path": "/3/search/tv", "query": { "query": "Arcane", "first_air_date_year": "2021", "language": "fr-FR" }, "sent": "/3/search/tv?first_air_date_year=2021&include_adult=false&language=fr-FR&query=Arcane" },
+    { "path": "/3/search/movie", "query": { "language": "en-US" }, "sent": null },
+    { "path": "/3/search/movie", "query": { "query": "Dune", "year": "21" }, "sent": null },
+    { "path": "/3/search/person", "query": { "query": "Alex" }, "sent": null },
+    { "path": "/3/movie/129", "query": { "query": "Dune" }, "sent": null },
+    { "path": "/3/search/movie", "query": { "query": "Dune", "include_adult": "true" }, "sent": null }
   ],
   "show": {
     "id": 209867, "name": "Frieren: Beyond Journey's End", "original_name": "葬送のフリーレン", "first_air_date": "2023-09-29", "overview": "An elf mage outlives her party.",

@@ -7,7 +7,8 @@ namespace Mira.Core.Discover;
 /// <summary>
 /// What « Discover » may ask TMDB, through Mira's extension on the Jellyfin server (DiscoverController): a closed list of
 /// read-only addresses and of their parameters (films and series: a person's films, a saga, a title and what TMDB recommends
-/// after it, discover by genre, mood or language, upcoming, this week's trends), so that the extension never becomes a way to reach anything else, and
+/// after it, discover by genre, mood or language, upcoming, this week's trends, a search by name and year for the poster of
+/// a download still coming), so that the extension never becomes a way to reach anything else, and
 /// never passes on a parameter nobody checked. Shared with the extension (linked in its project) and with the apps,
 /// which build their requests with it.
 /// </summary>
@@ -16,7 +17,7 @@ public static partial class TmdbPaths
     /// <summary>The picture widths Mira asks for: a card, a large card, a backdrop, a face.</summary>
     public static readonly string[] Widths = ["w92", "w185", "w342", "w500", "w780", "w1280"];
 
-    [GeneratedRegex(@"^/3/(?:person/\d{1,9}(?:/movie_credits)?|collection/\d{1,9}|(?:movie|tv)/\d{1,9}(?:/recommendations)?|discover/(?:movie|tv)|movie/(?:upcoming|now_playing|popular)|trending/(?:movie|tv|all)/(?:day|week))$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^/3/(?:person/\d{1,9}(?:/movie_credits)?|collection/\d{1,9}|(?:movie|tv)/\d{1,9}(?:/recommendations)?|discover/(?:movie|tv)|movie/(?:upcoming|now_playing|popular)|trending/(?:movie|tv|all)/(?:day|week)|search/(?:movie|tv))$", RegexOptions.CultureInvariant)]
     private static partial Regex ApiPath();
     [GeneratedRegex(@"^/t/p/(w92|w185|w342|w500|w780|w1280)/[A-Za-z0-9_-]{1,64}\.(?:jpg|png)$", RegexOptions.CultureInvariant)]
     private static partial Regex ImagePath();
@@ -43,7 +44,9 @@ public static partial class TmdbPaths
             kept[key] = value;
         }
         // Never an adult title, whatever the account: Discover is seen by the whole family.
-        if (path is "/3/discover/movie" or "/3/discover/tv") kept["include_adult"] = "false";
+        if (path is "/3/discover/movie" or "/3/discover/tv" or "/3/search/movie" or "/3/search/tv") kept["include_adult"] = "false";
+        // A search says what it looks for (a download's title, for its poster before Jellyfin has it: ogsas, 2026-12-20).
+        if (path.StartsWith("/3/search/", StringComparison.Ordinal) != kept.ContainsKey("query")) return null;
         var text = new StringBuilder(path);
         var first = true;
         foreach (var (key, value) in kept)
@@ -66,6 +69,8 @@ public static partial class TmdbPaths
         "vote_average.gte" => Score().IsMatch(value),
         "with_runtime.gte" or "with_runtime.lte" => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) && minutes is >= 0 and <= 600,
         "with_original_language" => Spoken().IsMatch(value),
+        "query" => value.Trim().Length is >= 1 and <= 100 && value.Length <= 100 && !value.Any(char.IsControl),
+        "year" or "primary_release_year" or "first_air_date_year" => value.Length == 4 && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var year) && year is >= 1870 and <= 2100,
         "append_to_response" => value.Split(',').All(Appends.Contains) && value.Split(',').Distinct().Count() == value.Split(',').Length,
         _ => false,
     };

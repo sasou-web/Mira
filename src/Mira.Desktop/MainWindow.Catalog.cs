@@ -699,6 +699,7 @@ public partial class MainWindow
         if (_cardShelf.Take(key, wide, found) is { } kept) return kept;
         var arriving = item.Arriving is { } coming && Core.TorLink.DownloadPlays.Of(coming) is { } play ? Core.TorLink.DownloadPlays.Under(coming, play) : null;
         var card = new MediaCard(item, wide, index, _settings, _demo, line: arriving) { Found = found }; ++made;
+        if (item.Arriving is { } download && Core.TorLink.DownloadPlays.Of(download) is { } wanted) _ = ArrivingPosterAsync(card, wanted);
         card.Click += async (_, _) =>
         {
             ClosePreview();

@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Mira.Core;
@@ -34,8 +35,12 @@ public sealed partial class BrowsePage
     private Control ArrivingCard(MediaItem item, RelayDownload download)
     {
         Button? card = null;
+        var play = DownloadPlays.Of(download);
+        var session = Shell.Session;
+        // Its poster, found on TMDB by the extension from its name and year (ogsas, 2026-12-20); its type stays when there is none.
+        async Task<Bitmap?> Poster() => session is not null && play is not null && await DownloadPosters.FileAsync(session.Client, play) is { } file ? await session.Images.TmdbAsync(file, CardGrid.Pixels) : null;
         card = Cards.Poster(item, null, x => { _ = Shell.PlayDownloadAsync(download, card!); }, x => Shell.ArrivingMenu(download, card!), CardGrid.Pixels,
-            line: DownloadPlays.Of(download) is { } play ? DownloadPlays.Under(download, play) : null);
+            line: play is not null ? DownloadPlays.Under(download, play) : null, artwork: Poster);
         return card;
     }
 

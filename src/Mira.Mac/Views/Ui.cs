@@ -468,7 +468,8 @@ public static class Cards
     /// <param name="line">Said under its title instead of its year and kind.</param>
     /// <param name="upNext">The title the collection resumes at: « UP NEXT » and a play disc on its poster, as on Windows.</param>
     /// <param name="isThis">The title of the page the card is on (its collection's row): « THIS TITLE » where « UP NEXT » goes, a card that does not open.</param>
-    public static Button Poster(MediaItem item, Images? images, Action<MediaItem> open, Func<MediaItem, ContextMenu?>? menu = null, int pixels = 360, string? number = null, string? line = null, bool upNext = false, bool isThis = false)
+    /// <param name="artwork">Its picture when it is none of Jellyfin's (a title still downloading: TMDB's poster).</param>
+    public static Button Poster(MediaItem item, Images? images, Action<MediaItem> open, Func<MediaItem, ContextMenu?>? menu = null, int pixels = 360, string? number = null, string? line = null, bool upNext = false, bool isThis = false, Func<Task<Bitmap?>>? artwork = null)
     {
         // A collection's card: how far its titles are; a series on a collection's page: its episodes watched.
         double? share = item.Shelf is { } titles ? CollectionShelf.Share(titles) : number is not null && item.Type == "Series" ? CollectionShelf.Progress(item) : null;
@@ -517,6 +518,7 @@ public static class Cards
         Menu(button, item, menu);
         Avalonia.Automation.AutomationProperties.SetName(button, string.Join(", ", new[] { number, item.DisplayTitle, line ?? (item.Shelf is { } said ? CollectionShelf.CardLine(said.Count) : Caption(item)), upNext ? L("à suivre", "up next") : null, number is null ? item.EpisodesToWatchText : null }.Where(x => !string.IsNullOrEmpty(x))));
         if (images is not null) Ui.LoadWhenVisible(button, image, () => images.PosterAsync(item, pixels));
+        else if (artwork is not null) Ui.LoadWhenVisible(button, image, artwork);
         return button;
     }
     /// <summary>An edge of the posters under a collection's own, drawn higher and narrower the further back.</summary>
