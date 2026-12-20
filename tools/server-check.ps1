@@ -8,7 +8,10 @@ param(
     [string]$Password = 'mira-check',
     [string]$Testnet,
     [string]$Extension,
-    [int]$TogetherMinutes = 0
+    [int]$TogetherMinutes = 0,
+    [ValidateSet('', 'lan', 'tailscale', 'funnel', 'weak')][string]$TogetherNetwork = '',
+    [switch]$TogetherOnly,
+    [string]$TogetherFilmRate = '600k'
 )
 # Mira for Windows against a real Jellyfin (Mira.exe --server-check, see docs/TESTS.md), run by ci.yml on the Windows
 # runner: $Jellyfin is a published Jellyfin (the folder of jellyfin.dll, run by dotnet), $Media the test media of
@@ -22,6 +25,10 @@ param(
 # and data), and the check ends as the guest of that friend's party (MIRA_CHECK_PARTY, MIRA_CHECK_PARTY_SERVER). ffmpeg, Node.js and 7-Zip on the PATH. Windows PowerShell 5.1 and
 # PowerShell 7. Then « Watch together » with two Mira (Mira.exe --together-check, then --together-member started by it);
 # with -TogetherMinutes, once more as an evening of that many minutes (MIRA_CHECK_TOGETHER_MINUTES).
+# The together lab (together-lab.yml): -TogetherNetwork puts a network between the member and Jellyfin
+# (tools/together/netem.mjs: delay, jitter, speed, stalls; MIRA_CHECK_MEMBER_SERVER), -TogetherOnly skips the server
+# check, and both runs go to the end even when one fails, so that the evening still gives its numbers;
+# -TogetherFilmRate is the evening film's video rate (600k: as light as CI's; a real film is 3M to 10M).
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Work = [IO.Path]::GetFullPath($Work); $Output = [IO.Path]::GetFullPath($Output); $Media = [IO.Path]::GetFullPath($Media); $Jellyfin = [IO.Path]::GetFullPath($Jellyfin)
@@ -94,20 +101,29 @@ if ($Extension) {
 }
 
 # One run of Mira.exe on a check: its lines PASS, INFO and FAIL in the log, a failure when one failed or none passed.
-function Invoke-MiraCheck([string]$Name, [string[]]$Arguments, [string]$Result, [int]$Minutes) {
-    if (Test-Path -LiteralPath $Result) { Remove-Item -LiteralPath $Result -Force }
-    $run = Start-Process -FilePath ([IO.Path]::GetFullPath($Executable)) -PassThru -ArgumentList $Arguments
-    if (-not $run.WaitForExit($Minutes * 60000)) { $run.Kill(); throw "The $Name did not finish within $Minutes minutes." }
-    if (-not (Test-Path -LiteralPath $Result)) { throw "The $Name wrote no result (exit code $($run.ExitCode))." }
-    $lines = Get-Content -LiteralPath $Result
-    $lines | Write-Output
-    $failed = @($lines | Where-Object { $_ -like 'FAIL*' }).Count
-    $passed = @($lines | Where-Object { $_ -like 'PASS*' }).Count
-    if ($failed -gt 0 -or $passed -eq 0) { throw "The $Name`: $passed passed, $failed failed." }
-    Write-Output "The $Name`: $passed passed."
+# With -Keep, a failure is said and remembered ($script:labFailures) instead, and the next check still runs.
+$script:labFailures = @()
+function Invoke-MiraCheck([string]$Name, [string[]]$Arguments, [string]$Result, [int]$Minutes, [switch]$Keep) {
+    try {
+        if (Test-Path -LiteralPath $Result) { Remove-Item -LiteralPath $Result -Force }
+        $run = Start-Process -FilePath ([IO.Path]::GetFullPath($Executable)) -PassThru -ArgumentList $Arguments
+        if (-not $run.WaitForExit($Minutes * 60000)) { $run.Kill(); throw "The $Name did not finish within $Minutes minutes." }
+        if (-not (Test-Path -LiteralPath $Result)) { throw "The $Name wrote no result (exit code $($run.ExitCode))." }
+        $lines = Get-Content -LiteralPath $Result
+        $lines | Write-Output
+        $failed = @($lines | Where-Object { $_ -like 'FAIL*' }).Count
+        $passed = @($lines | Where-Object { $_ -like 'PASS*' }).Count
+        if ($failed -gt 0 -or $passed -eq 0) { throw "The $Name`: $passed passed, $failed failed." }
+        Write-Output "The $Name`: $passed passed."
+    }
+    catch {
+        if (-not $Keep) { throw }
+        Write-Output "::error::$($_.Exception.Message)"
+        $script:labFailures += $_.Exception.Message
+    }
 }
 
-$testnetProcess = $null
+$testnetProcess = $null; $netemProcess = $null
 try {
     & node (Join-Path $PSScriptRoot 'web/setup.mjs') 'http://127.0.0.1:8096' $Media $User $Password
     if ($LASTEXITCODE -ne 0) { throw 'Jellyfin setup failed.' }
@@ -128,7 +144,7 @@ try {
         $env:MIRA_CHECK_PARTY_SERVER = "http://$($address):8097"; $env:MIRA_CHECK_PARTY_USER = 'alex'; $env:MIRA_CHECK_PARTY_PASSWORD = 'alex-check'
         Write-Output "A friend's Jellyfin at $env:MIRA_CHECK_PARTY_SERVER"
     }
-    Invoke-MiraCheck 'server check' @('--data', "`"$profilePath`"", '--server-check', "`"$Output`"") (Join-Path $Output 'result.txt') 15
+    if (-not $TogetherOnly) { Invoke-MiraCheck 'server check' @('--data', "`"$profilePath`"", '--server-check', "`"$Output`"") (Join-Path $Output 'result.txt') 15 }
 
     # « Watch together » with two Mira for Windows (Mira.exe --together-check): this account and Sam's, made here, each
     # on its own profile. A series of three 40 s episodes whose chapters name the credits (20-35 s), added only now so
@@ -162,7 +178,7 @@ try {
     if ($TogetherMinutes -gt 0 -and -not (Test-Path -LiteralPath $evening)) {
         New-Item -ItemType Directory -Force -Path $evening | Out-Null
         & $ffmpeg -loglevel error -y -f lavfi -i 'testsrc2=size=640x360:rate=24:duration=1920' -f lavfi -i 'sine=frequency=620:sample_rate=48000:duration=1920' -f lavfi -i 'sine=frequency=880:sample_rate=48000:duration=1920' `
-            -map 0:v -map 1:a -map 2:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v 600k -c:a aac -b:a 64k -metadata:s:a:0 language=eng -metadata:s:a:1 language=fra `
+            -map 0:v -map 1:a -map 2:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v $TogetherFilmRate -minrate $TogetherFilmRate -maxrate $TogetherFilmRate -bufsize $TogetherFilmRate -x264-params nal-hrd=cbr -c:a aac -b:a 64k -metadata:s:a:0 language=eng -metadata:s:a:1 language=fra `
             (Join-Path $evening 'Ensemble Soiree (2025).mkv')
         if ($LASTEXITCODE -ne 0) { throw "ffmpeg could not make « Ensemble Soiree » ($LASTEXITCODE)" }
     }
@@ -178,16 +194,28 @@ try {
     New-Item -ItemType Directory -Force -Path $togetherOutput | Out-Null
     foreach ($path in $hostProfile, $memberProfile) { & (Join-Path $PSScriptRoot 'mpv-engine.ps1') -Work $Work -ProfileFolder $path }
     $env:MIRA_CHECK_MEMBER_PROFILE = $memberProfile; $env:MIRA_CHECK_MEMBER_USER = $memberUser; $env:MIRA_CHECK_MEMBER_PASSWORD = $memberPassword
-    Invoke-MiraCheck 'together check' @('--data', "`"$hostProfile`"", '--together-check', "`"$togetherOutput`"") (Join-Path $togetherOutput 'result.txt') 15
+    $lab = [bool]$TogetherNetwork
+    if ($lab) {
+        # The member's network: everything it sends to Jellyfin and gets back goes through it (its stalls in netem.jsonl).
+        $netemLog = Join-Path $Output 'netem.jsonl'
+        $netemProcess = Start-Process -FilePath (Get-Command node).Source -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $Work 'netem-out.log') -RedirectStandardError (Join-Path $Work 'netem.log') `
+            -ArgumentList @("`"$(Join-Path $PSScriptRoot 'together/netem.mjs')`"", '8196', '127.0.0.1:8096', $TogetherNetwork, "`"$netemLog`"")
+        $env:MIRA_CHECK_MEMBER_SERVER = "http://$($address):8196"
+        $ping = Invoke-WebRequest -UseBasicParsing -Uri "$env:MIRA_CHECK_MEMBER_SERVER/System/Ping" -TimeoutSec 20
+        Write-Output "The member's network: $TogetherNetwork, Jellyfin at $env:MIRA_CHECK_MEMBER_SERVER ($($ping.StatusCode)); $(Get-Content -LiteralPath (Join-Path $Work 'netem-out.log') -Raw)"
+    }
+    Invoke-MiraCheck 'together check' @('--data', "`"$hostProfile`"", '--together-check', "`"$togetherOutput`"") (Join-Path $togetherOutput 'result.txt') 15 -Keep:$lab
     if ($TogetherMinutes -gt 0) {
         # The same two Mira, signed in already, for an evening: what loops shows only after a while.
         $eveningOutput = Join-Path $Output 'together-evening'
         if (Test-Path -LiteralPath $eveningOutput) { Remove-Item -LiteralPath $eveningOutput -Recurse -Force }
         New-Item -ItemType Directory -Force -Path $eveningOutput | Out-Null
         $env:MIRA_CHECK_TOGETHER_MINUTES = "$TogetherMinutes"
-        try { Invoke-MiraCheck 'evening together' @('--data', "`"$hostProfile`"", '--together-check', "`"$eveningOutput`"") (Join-Path $eveningOutput 'result.txt') ($TogetherMinutes + 12) }
+        try { Invoke-MiraCheck 'evening together' @('--data', "`"$hostProfile`"", '--together-check', "`"$eveningOutput`"") (Join-Path $eveningOutput 'result.txt') ($TogetherMinutes + 12) -Keep:$lab }
         finally { Remove-Item Env:MIRA_CHECK_TOGETHER_MINUTES -ErrorAction SilentlyContinue }
     }
+    if ($lab -and $script:labFailures.Count -gt 0) { throw "Together lab ($TogetherNetwork): $($script:labFailures -join ' / ')" }
+    if ($TogetherOnly) { return }
 
     if ($Testnet) {
         # The test tailnet: its coordination server, relay and STUN on 127.0.0.1:18090, its « Jellyfin PC » exposing this
@@ -221,6 +249,7 @@ catch {
     throw
 }
 finally {
+    if ($netemProcess -and -not $netemProcess.HasExited) { Stop-Process -Id $netemProcess.Id -Force -ErrorAction SilentlyContinue }
     if ($testnetProcess -and -not $testnetProcess.HasExited) { Stop-Process -Id $testnetProcess.Id -Force -ErrorAction SilentlyContinue }
     if ($friendProcess -and -not $friendProcess.HasExited) { Stop-Process -Id $friendProcess.Id -Force -ErrorAction SilentlyContinue }
     & $powershell -NoProfile -ExecutionPolicy Bypass -File $stop
