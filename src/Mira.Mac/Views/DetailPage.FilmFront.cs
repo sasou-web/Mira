@@ -35,6 +35,8 @@ public sealed partial class DetailPage
     private double _shadeStrength = FilmFront.DefaultStrength;
     /// <summary>For the self-check: the right column on screen.</summary>
     public bool FilmColumnShown => _aside.IsVisible;
+    /// <summary>The line the page shows first, over a film's title (« A FILM BY … · 1976 »): what the self-check reads.</summary>
+    public string? FilmKickerShown => Film && _top.Children.FirstOrDefault() is TextBlock { IsVisible: true } first ? first.Text : null;
 
     /// <summary>A film's veils over its picture: soft slopes from the left and from the top and bottom, the shade under the column, the grain.</summary>
     private void AddFilmVeils()

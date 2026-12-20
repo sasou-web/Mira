@@ -732,6 +732,8 @@ struct BannerView: View {
                         .foregroundStyle(Palette.muted)
                         .lineLimit(2)
                         .shadow(color: .black.opacity(0.6), radius: 6)
+                        // Two lines at any size, on purpose: the banner keeps its height, the title's page has it whole.
+                        .accessibilityIdentifier("banner.overview")
                 }
                 ChipRow {
                     if let play = entry.play {

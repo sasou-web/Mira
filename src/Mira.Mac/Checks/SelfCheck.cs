@@ -549,6 +549,9 @@ public static class SelfCheck
                 Check(wide == (wideWidth >= FilmFront.ColumnWidth) && !film.FilmColumnShown, "fiche d’un film : colonne de droite sur une grande fenêtre, aucune à 960 × 600", $"{wide} à {wideWidth:0} px, puis {film.FilmColumnShown} à {film.Bounds.Width:0} × {film.Bounds.Height:0}");
                 window.Width = width; window.Height = height; await Task.Delay(800);
                 Check(film.CastShown == 2, "fiche d’un film : distribution en photos", $"{film.CastShown} personnes");
+                // « A FILM BY … · year » first, over the title (« La une », recette M4).
+                var kicker = FilmFront.Kicker(film.Item)?.ToUpper(Lang.Culture);
+                Check(kicker is { Length: > 0 } && film.FilmKickerShown == kicker, "fiche d’un film : « A FILM BY » au-dessus du titre", film.FilmKickerShown ?? "rien");
                 // As on Windows, the rail keeps lit the page the title was opened from, never nothing.
                 Check(window.LitRail is { Length: > 0 } and not "settings", "fiche d’un film : le rail garde allumée la page d’où elle vient", window.LitRail ?? "rien");
                 // « Chercher une meilleure version » in « ⋮ » exactly where the rail offers Téléchargements (an account « Can download » too).
@@ -1814,9 +1817,16 @@ public static class SelfCheck
             var episodes = (await window.Session.Client.EpisodesAsync(series.Id)).Items;
             if (episodes.Count >= 2 && (mock is not null || episodes[0].RunTimeTicks < TimeSpan.FromMinutes(3).Ticks))
             {
+                // The series' audio last chosen in Japanese (SeriesTracks, as « Audio and subtitles » keeps it): the next
+                // episode opens its file in it, never in the first language of the settings first (recette M7).
+                var tracksBefore = window.Session.Store.AllTracks();
+                if (episodes[0].SeriesId is { Length: > 0 } seriesOfEpisodes) window.Session.Store.RememberTracks(seriesOfEpisodes, new TrackMemory("jpn", null, false, null, null, false));
                 await window.PlayAsync(episodes[0], fromStart: true);
                 var next = episodes[1].Id;
                 Check(await Until(() => window.Player?.Item?.Id == next, 60), "épisode suivant automatique", $"{episodes[0].Name} → {window.Player?.Item?.Name ?? window.NoticeText ?? "lecteur fermé"}");
+                var audioOrder = window.Player?.Engine?.Get("alang") ?? "";
+                Check(window.Player?.Item?.Id == next && audioOrder.Split(',')[0] is "jpn" or "ja", "épisode suivant : la même langue audio, posée avant l’ouverture du fichier", audioOrder);
+                window.Session.Store.ReplaceTracks(tracksBefore);
                 // « Épisodes » and « Épisode précédent », as on Windows: the season in a menu over the bar, P back to the one before.
                 if (window.Player is { } player && await Until(() => player.PreviousButton.IsEnabled && player.EpisodesButton.IsEnabled, 15))
                 {

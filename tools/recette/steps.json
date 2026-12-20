@@ -1,0 +1,40 @@
+{
+  "about": [
+    "The short recette of the iPhone and Mac apps (I1 to I14, M1 to M15: the list a person goes through before posts that make Mira known), step by step: what the CI plays instead of a person, and what is left for a real device.",
+    "iphone: `tests` are UI tests (Class/test) of src/Mira.iOS/MiraUITests, read in ios.yml's logs; captures named after the step (I3-…) come from RecetteTests.",
+    "mac: `checks` are the beginnings of lines of the Mac's self-check (results.txt, src/Mira.Mac/Checks/SelfCheck.cs), `jobs` the steps of mac.yml that check alone (update, start, budgets) (their outcome).",
+    "`left` is what only a real device tells (null: nothing). tools/recette/report.mjs writes the report; a check renamed without this file shows as « not run »."
+  ],
+  "steps": [
+    { "code": "I1", "platform": "iphone", "title": "Opening: straight to the profile's Home", "tests": ["MiraUITests/testOpening", "MiraUITests/testHome"], "left": null },
+    { "code": "I2", "platform": "iphone", "title": "Continue watching resumes at its place", "tests": ["RecetteTests/testI2ResumeWhereLeft", "MiraUITests/testResumeFromBanner"], "left": null },
+    { "code": "I3", "platform": "iphone", "title": "Next episode keeps the audio and subtitles", "tests": ["RecetteTests/testI3NextEpisodeKeepsTracks"], "left": "A real anime in Japanese from the Dell (one step with I5 and I6)." },
+    { "code": "I4", "platform": "iphone", "title": "Gestures in the player", "tests": ["RecetteTests/testI4Gestures", "MiraUITests/testPlayer"], "left": "Brightness, volume and pinch under a real finger." },
+    { "code": "I5", "platform": "iphone", "title": "Subtitles readable and on time", "tests": ["RecetteTests/testI6SeasonSyncedSubtitles"], "left": "Real ASS subtitles of an anime, their styles (one step with I3 and I6)." },
+    { "code": "I6", "platform": "iphone", "title": "A season synced on the Dell: Delay already set", "tests": ["RecetteTests/testI6SeasonSyncedSubtitles"], "left": "Haikyu!! S1E12 from the Dell (one step with I3 and I5)." },
+    { "code": "I7", "platform": "iphone", "title": "Lock screen, Picture in Picture, AirPlay", "tests": [], "left": "Everything: the simulator can't lock itself, nor show AirPlay." },
+    { "code": "I8", "platform": "iphone", "title": "Movies: Discover, Surprise me, filters, the grid kept", "tests": ["MiraUITests/testDiscover", "RecetteTests/testI8MoviesFilters"], "left": null },
+    { "code": "I9", "platform": "iphone", "title": "Connection lost while scrolling Movies", "tests": ["MiraUITests/testEnglish"], "left": null },
+    { "code": "I10", "platform": "iphone", "title": "In the background and back", "tests": ["RecetteTests/testI10BackgroundAndBack"], "left": "On 4G without the Tailscale app: a film starts, ⋮ → Quality says « Mobile data » (one step with I11)." },
+    { "code": "I11", "platform": "iphone", "title": "Wi-Fi back while playing", "tests": [], "left": "Wi-Fi turned back on while a film plays: it goes on at the same place (one step with I10)." },
+    { "code": "I12", "platform": "iphone", "title": "Keep the season, then play it offline", "tests": ["MiraUITests/testKeep", "RecetteTests/testI12KeepTheSeason"], "left": null },
+    { "code": "I13", "platform": "iphone", "title": "VoiceOver reads every element by its name", "tests": ["RecetteTests/testI13VoiceOverNames"], "left": null },
+    { "code": "I14", "platform": "iphone", "title": "The largest text: nothing cut", "tests": ["RecetteTests/testI14LargestText", "MiraUITests/testLargeText"], "left": null },
+
+    { "code": "M1", "platform": "mac", "title": "Update and keychain", "jobs": ["update"], "checks": ["trousseau : écrire, relire, effacer"], "left": "The first install from the .dmg (« Open Anyway »: only a downloaded file asks it) and the real keychain." },
+    { "code": "M2", "platform": "mac", "title": "Opening on the last profile's Home", "jobs": ["start", "budgets"], "checks": ["ouverture : finie, Accueil allumé", "foyer : rouvert tout droit sur le dernier profil"], "left": null },
+    { "code": "M3", "platform": "mac", "title": "From page to page, never black", "jobs": ["budgets"], "checks": [], "left": "On a real Mac's screen: the runner draws without a graphics card (one step with M5 and M6)." },
+    { "code": "M4", "platform": "mac", "title": "A film's page", "checks": ["fiche d’un film : « A FILM BY »", "fiche d’un film : image de la fenêtre moins 68 px", "fiche d’un film : colonne de droite sur une grande fenêtre", "fiche d’un film : distribution en photos"], "left": null },
+    { "code": "M5", "platform": "mac", "title": "Picture and sound", "checks": ["volume à 150 %", "image grise : réparée"], "left": "The picture on a real screen, neither grey nor black (one step with M3 and M6)." },
+    { "code": "M6", "platform": "mac", "title": "Going forward in a 4K film", "checks": ["lecteur : « +10 s » au milieu de l’image", "lecteur : ⇧← recule d’une minute"], "left": "A real 4K film: → held two seconds, the bar dragged fast both ways (one step with M3 and M5)." },
+    { "code": "M7", "platform": "mac", "title": "Tracks: the panel, Japanese kept by the next episode", "checks": ["lecteur : sous-titres au départ, Mira en anglais, anime en japonais", "épisode suivant automatique", "épisode suivant : la même langue"], "left": null },
+    { "code": "M8", "platform": "mac", "title": "Full screen kept after the player", "checks": ["barre des menus : plein écran (⌃⌘F) et retour", "lecteur : une fenêtre déjà en plein écran le reste après le lecteur"], "left": null },
+    { "code": "M9", "platform": "mac", "title": "Esc, then ⌘Q", "checks": ["lecteur sur toute la fenêtre : la page dessous dort, le mini-lecteur la réveille", "quitter à la demande de macOS : un film en cours", "quitter à la demande de macOS : accepté tout de suite"], "left": null },
+    { "code": "M10", "platform": "mac", "title": "Trackpad", "checks": ["trackpad : la page suit deux doigts", "trackpad : pincer agrandit les affiches de la grille"], "left": "Under real fingers on a trackpad." },
+    { "code": "M11", "platform": "mac", "title": "Picture in Picture above the other apps", "checks": ["image dans l’image : sa fenêtre au-dessus des autres"], "left": null },
+    { "code": "M12", "platform": "mac", "title": "Media keys and Now Playing", "checks": ["touches média : « Now Playing » dit le titre qui joue", "touches média : l’affiche du titre à côté", "touches média : F8 met en pause", "touches média : F7 recule de 10 s"], "left": null },
+    { "code": "M13", "platform": "mac", "title": "Sleep in the middle of a film", "checks": ["veille du Mac : en pause avant, rouvert au même endroit au réveil", "veille vue par l’horloge seule"], "left": null },
+    { "code": "M14", "platform": "mac", "title": "Sync the season", "checks": [], "left": "Everything: it needs a real Jellyfin with Mira's extension and real sound (web.yml checks the extension's side on real Jellyfin)." },
+    { "code": "M15", "platform": "mac", "title": "VoiceOver names and the keyboard's ring", "checks": ["VoiceOver : tout est nommé", "Clavier : Tab parcourt l’écran"], "left": null }
+  ]
+}

@@ -23,6 +23,10 @@
 // As Jellyfin: Home's lists (Resume, NextUp, the latest, the favourites, what was watched) carry a title's files
 // (MediaSources) only when `fields` asks for them, and PlaybackInfo reads the tracks asked only for the file named
 // (MediaSourceId, 12.1); each ask is listed at /Mock/PlaybackInfo.
+// The recette's switches (RecetteTests): /Mock/ShortEpisodes makes Pioneer One's episodes as long as media/clip.mp4,
+// from their start (an episode then ends as it should: the countdown and the next one, not a cut); /Mock/SeasonSync has
+// Mira's extension answer, for each episode, where « Sync the season » found its French subtitles (0.3 s earlier,
+// `GET Mira/subtitles/sync/kept`). The grid's asks keep the filters (is4K, audioLanguages…), and two films are in 4K.
 // Elephants Dream is in two files, as Jellyfin puts « cd1 » and « cd2 » together: one title (PartCount) and its second
 // file, an item of its own hidden from the library (Videos/{id}/AdditionalParts); both play media/clip.mp4.
 //   node tools/ios/mock-jellyfin.mjs [port]   (18097 by default, on 127.0.0.1)
@@ -50,7 +54,7 @@ const asks = [];
 // The library grid's asks (start, limit, kinds) that GET /Mock/Grid gives, POST /Mock/Grid empties: read by testScreens
 // coming back from a title page, where Movies asks nothing again.
 const gridLog = [];
-let slow = 0, down = false, revoked = false, administrator = false, extension = false, discoverOn = false;
+let slow = 0, down = false, revoked = false, administrator = false, extension = false, discoverOn = false, shortEpisodes = false, seasonSync = false;
 // What the app asked of Discover (/Mira/discover…), with the answer given: read by testDiscover when the page is missing.
 const discoverLog = [];
 // POST /Mock/Pages?size=2: a library's grid in pages of that size, the next page after the first answering 503 once
@@ -164,6 +168,8 @@ const episodes = [
   episode(3, 'Alone in the Night'),
 ];
 const everything = [...films, series, ...episodes];
+// In 4K for the library's filter (is4K): Sintel and Tears of Steel.
+const fourK = new Set([films[0].Id, films[1].Id]);
 // What TheTVDB's extension adds to a series (virtual episodes with their air day): one aired 5 days ago that the
 // library lacks, one coming in 3 days, and a season 2 the library has none of, aired (EpisodeShelf).
 const virtualEpisodes = [
@@ -205,6 +211,8 @@ if (filmData) {
   console.log(`Sintel plays media/film.mp4 (${seconds.toFixed(1)} s)${trickplay ? ', with trickplay pictures' : ''}`);
 }
 for (const item of everything) if (item.Type !== 'Series') item.MediaSources = [mediaSource(item)];
+// The episodes as they were before /Mock/ShortEpisodes, given back by /Mock/Up.
+const episodesAsMade = episodes.map((x) => ({ RunTimeTicks: x.RunTimeTicks, UserData: { ...x.UserData }, MediaSources: x.MediaSources }));
 // The film in two files, and its second file: asked by its id (PlaybackInfo, Download, Items/{id}, UserData), never
 // listed.
 const parted = films[5];
@@ -313,7 +321,8 @@ const server = http.createServer(async (req, res) => {
     if (revoked) for (const socket of sockets) socket.destroy();
     if (down) for (const socket of sockets) socket.destroy();
     if (path === '/Mock/Up') {
-      administrator = extension = homeOn = discoverOn = false; homeTries = 5; homeDevices.clear(); pageSize = pageFails = lateSeasons = 0;
+      administrator = extension = homeOn = discoverOn = seasonSync = false; homeTries = 5;
+      if (shortEpisodes) { shortEpisodes = false; for (const [n, x] of episodes.entries()) Object.assign(x, episodesAsMade[n]); } homeDevices.clear(); pageSize = pageFails = lateSeasons = 0;
       boxSets.splice(0, boxSets.length, ...firstBoxSets());
     }
     return send(res, 204, undefined);
@@ -321,6 +330,12 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && path === '/Mock/Pages') { pageSize = Math.max(0, Number(q.get('size') ?? 2)); pageFails = pageSize ? 1 : 0; return send(res, 204, undefined); }
   if (path === '/Mock/Grid') { if (req.method === 'POST') gridLog.length = 0; return send(res, req.method === 'POST' ? 204 : 200, req.method === 'POST' ? undefined : gridLog); }
   if (req.method === 'POST' && path === '/Mock/LateSeasons') { lateSeasons = Math.min(30_000, Math.max(0, Number(q.get('ms') ?? 3000))); return send(res, 204, undefined); }
+  if (req.method === 'POST' && path === '/Mock/ShortEpisodes') {
+    shortEpisodes = true;
+    for (const x of episodes) { x.RunTimeTicks = Math.round(mp4Seconds(clip) * tick); x.UserData = { ...x.UserData, Played: false, PlaybackPositionTicks: 0 }; x.MediaSources = [mediaSource(x)]; }
+    return send(res, 204, undefined);
+  }
+  if (req.method === 'POST' && path === '/Mock/SeasonSync') { seasonSync = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Admin') { administrator = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Extension') { extension = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Discover') { discoverOn = true; discoverLog.length = 0; return send(res, 204, undefined); }
@@ -413,6 +428,13 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/Mira/home/close' && req.method === 'POST') { device.profile = null; return send(res, 204, undefined); }
     return send(res, 404, { error: 'Not found.' });
+  }
+  // Where « Sync the season » put each episode's French subtitles (Jellyfin's index 3): 0.3 s earlier. Without
+  // /Mock/SeasonSync, Jellyfin's own 404, as on a server without the extension.
+  if (url.pathname === '/Mira/subtitles/sync/kept') {
+    if (!seasonSync) return send(res, 404, undefined);
+    const ids = (q.get('ids') ?? '').split(',').filter((id) => episodes.some((x) => x.Id === id));
+    return send(res, 200, Object.fromEntries(ids.map((id) => [id, [{ stream: 3, shift: -0.3, ratio: 1 }]])));
   }
   if (url.pathname === `/Mira/party/${PARTY}`) return send(res, 200, { host: 'Sam' });
   if (url.pathname === '/Mira/guest/open' && req.method === 'POST') {
@@ -694,7 +716,9 @@ const server = http.createServer(async (req, res) => {
       && (!q.get('years') || String(x.ProductionYear) === q.get('years'))
       && (q.get('isPlayed') !== 'false' || !x.UserData?.Played)
       && (q.get('isPlayed') !== 'true' || x.UserData?.Played)
-      && (q.get('isFavorite') !== 'true' || x.UserData?.IsFavorite));
+      && (q.get('isFavorite') !== 'true' || x.UserData?.IsFavorite)
+      && (q.get('is4K') !== 'true' || fourK.has(x.Id))
+      && (!q.get('audioLanguages') || (x.MediaSources?.[0]?.MediaStreams ?? []).some((m) => m.Type === 'Audio' && q.get('audioLanguages').split(',').includes(m.Language))));
     // As Jellyfin: each key its own order, the first order for a key given none; a series' play date is its last
     // episode watched to the end (SeriesDatePlayed).
     const keys = (q.get('sortBy') ?? 'SortName').split(','), orders = (q.get('sortOrder') ?? 'Ascending').split(',');
@@ -711,7 +735,8 @@ const server = http.createServer(async (req, res) => {
     // /Mock/Pages: Movies' or Shows' grid only (never a collection's titles, the calendar or the report).
     const paged = pageSize && !term && kinds.every((k) => k === 'Movie' || k === 'Series');
     const start = Number(q.get('startIndex') ?? 0), limit = paged ? pageSize : Number(q.get('limit') ?? 60);
-    if (!term && kinds.every((k) => k === 'Movie' || k === 'Series')) gridLog.push({ start, limit: Number(q.get('limit') ?? 0), kinds: kinds.join(',') });
+    if (!term && kinds.every((k) => k === 'Movie' || k === 'Series')) gridLog.push({ start, limit: Number(q.get('limit') ?? 0), kinds: kinds.join(','),
+      ...Object.fromEntries(['is4K', 'isHd', 'audioLanguages', 'subtitleLanguages', 'hasSubtitles'].filter((k) => q.has(k)).map((k) => [k, q.get(k)])) });
     if (paged && start > 0 && pageFails > 0) { pageFails -= 1; return send(res, 503, undefined); }
     return send(res, 200, { Items: found.slice(start, start + limit), TotalRecordCount: found.length, StartIndex: start });
   }
