@@ -22,7 +22,7 @@ public partial class MainWindow
 {
     /// <summary>What the member plays, as it last wrote it.</summary>
     private sealed record MemberState(long At, bool Listening, string? Group, string? GroupState, int People, string? Item, string? PlaylistItem, bool Loaded, bool Playing,
-        bool Paused, double Position, double Speed, bool Stay, bool Counting, Dictionary<string, int> Sent, Dictionary<string, int> Heard, int Done, string? Error, string? Note = null)
+        bool Paused, double Position, double Speed, bool Stay, bool Counting, Dictionary<string, int> Sent, Dictionary<string, int> Heard, int Done, string? Error, string? Note = null, bool Seeking = false, bool Cache = false)
     {
         /// <summary>Where the member is now, from where it was when it wrote.</summary>
         public double Now(long now) => Position + (Playing && !Paused ? Math.Max(0, now - At) / 1000.0 * Speed : 0);
@@ -86,7 +86,7 @@ public partial class MainWindow
             {
                 if (!Heard()) continue;
                 var m = Member(); var now = Now();
-                timeline.Add(FormattableString.Invariant($"{DateTime.UtcNow:HH:mm:ss.f} {clock.Elapsed.TotalSeconds,6:0.0} here {Here(),6:0.00} {(_mpv?.Flag("pause") == true ? "paused" : "plays ")} x{_mpv?.Number("speed", 1) ?? 1:0.00}{(_mpv?.Flag("paused-for-cache") == true ? " cache" : "")} {_group?.State ?? "-",-8} | member {m.Now(now),6:0.00} {(m.Paused ? "paused" : "plays ")} x{m.Speed:0.00} {m.GroupState ?? "-",-8} written {now - m.At,4} ms ago | gap {Gap(),6:+0.00;-0.00} | sent here {string.Join(" ", _groupSent.Select(x => x.Key + " " + x.Value))} | there {string.Join(" ", m.Sent.Select(x => x.Key + " " + x.Value))}"));
+                timeline.Add(FormattableString.Invariant($"{DateTime.UtcNow:HH:mm:ss.f} {clock.Elapsed.TotalSeconds,6:0.0} here {Here(),6:0.00} {(_mpv?.Flag("pause") == true ? "paused" : "plays ")} x{_mpv?.Number("speed", 1) ?? 1:0.00}{(_mpv?.Flag("paused-for-cache") == true ? " cache" : "")} {_group?.State ?? "-",-8} | member {m.Now(now),6:0.00} {(m.Paused ? "paused" : "plays ")} x{m.Speed:0.00}{(m.Seeking ? " seeking" : "")}{(m.Cache ? " cache" : "")} {m.GroupState ?? "-",-8} written {now - m.At,4} ms ago | gap {Gap(),6:+0.00;-0.00} | sent here {string.Join(" ", _groupSent.Select(x => x.Key + " " + x.Value))} | there {string.Join(" ", m.Sent.Select(x => x.Key + " " + x.Value))} heard {string.Join(" ", m.Heard.Select(x => x.Key + " " + x.Value))}"));
             }
         }
         try
@@ -164,7 +164,10 @@ public partial class MainWindow
             await Task.Delay(TimeSpan.FromSeconds(4));
             var seconds = (Now() - from) / 1000.0;
             var (hereRate, thereRate) = ((Here() - hereFrom) / seconds, (Member().Now(Now()) - thereFrom) / seconds);
-            Require(hereRate > 0.9 && thereRate > 0.9, $"both players at their speed on this runner ({hereRate:0.00}× here, {thereRate:0.00}× there)");
+            // The together lab (the member on a network of its own) goes on to say what the evening does: said, not required.
+            if (Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_SERVER") is { Length: > 0 } && !(hereRate > 0.9 && thereRate > 0.9))
+                Info($"both players NOT at their speed on this runner ({hereRate:0.00}× here, {thereRate:0.00}× there): the numbers below are the runner's as much as Mira's");
+            else Require(hereRate > 0.9 && thereRate > 0.9, $"both players at their speed on this runner ({hereRate:0.00}× here, {thereRate:0.00}× there)");
             Require(Member().People >= 2 && _group!.Participants.Count >= 2, $"both {(guestWay ? "the host and its party's guest" : "accounts")} are in the group ({string.Join(", ", _group!.Participants)})");
             Require(Here() >= before - 1 && Math.Abs(Gap()) < 1, $"the member arrives at the same moment of the film, without it starting over ({Here():0.0} s here, it was at {before:0.0} s; {Gap():+0.00;-0.00} s apart)");
             await CaptureAsync(output, "together-joined");
@@ -382,7 +385,7 @@ public partial class MainWindow
             var mpv = _mpv;
             var state = new MemberState(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _listening, _group?.GroupId, _group?.State, _group?.Participants.Count ?? 0, _playing ? _session.Item?.Id : null,
                 _groupQueue?.PlaylistItemId, _loaded, _playing, mpv?.Flag("pause") ?? true, mpv?.Number("time-pos", _session.Position) ?? _session.Position, mpv?.Number("speed", 1) ?? 1,
-                _skips.Stay, _skips.Counting, new(_groupSent), new(_groupHeard), done, error, note);
+                _skips.Stay, _skips.Counting, new(_groupSent), new(_groupHeard), done, error, note, mpv?.Flag("seeking") == true, mpv?.Flag("paused-for-cache") == true);
             try { File.WriteAllText(statePath + ".tmp", JsonSerializer.Serialize(state, Json.Options)); File.Move(statePath + ".tmp", statePath, overwrite: true); }
             // The host reading it at that moment: « access denied » on Windows, written again 150 ms later.
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }

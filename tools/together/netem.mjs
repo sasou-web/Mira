@@ -48,9 +48,11 @@ function main() {
   if (profile.stall) {
     // Each stall in the log, by the wall clock, as the timeline reads it.
     const every = profile.stall.every * 1000;
+    let stalls = 0;
     const tick = () => {
       log({ event: 'stall', seconds: profile.stall.for });
-      setTimeout(tick, every - ((performance.now() - start - every / 2) % every));
+      stalls++;
+      setTimeout(tick, Math.max(0, start + every / 2 + stalls * every - performance.now()));
     };
     setTimeout(tick, every / 2);
   }

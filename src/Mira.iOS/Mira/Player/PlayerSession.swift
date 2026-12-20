@@ -1229,8 +1229,11 @@ final class PlayerSession: NSObject {
     private func checkReady() {
         guard readyPending, inGroup, !closed, player.currentItem?.status == .readyToPlay else { return }
         readyPending = false
-        together?.ready(groupPosition, playing: readyPlaying || player.timeControlStatus != .paused)
+        let reopened = readyPlaying
+        together?.ready(groupPosition, playing: reopened || player.timeControlStatus != .paused)
         readyPlaying = false
+        // Its stream opened again while it played: the group plays from here, now (watchGroupStall).
+        if reopened { anchorGroupPlay(groupPosition) }
     }
 
     /// Paused or played in the player, from the Lock Screen or Control Center: for the whole group. Played, it waits
@@ -1280,6 +1283,10 @@ final class PlayerSession: NSObject {
             if stallTold {
                 stallTold = false
                 together?.ready(groupPosition, playing: true)
+                // Ready again while it plays: Jellyfin starts the others where this iPhone is and tells it nothing (Unpause to
+                // the others only), so the group plays from here, now; otherwise no catching up until the next pause or seek
+                // (as Windows and Mac: GroupRecovered).
+                anchorGroupPlay(groupPosition)
             }
         }
     }
