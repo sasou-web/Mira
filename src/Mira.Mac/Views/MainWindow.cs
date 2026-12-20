@@ -315,7 +315,9 @@ public sealed partial class MainWindow : Window
             }
         };
         _groupRail.Click += async (_, _) => await GroupMenuAsync();
-        var bottom = Ui.Column(8, _groupRail, _helpRail, settings, _accountRail); bottom.HorizontalAlignment = HorizontalAlignment.Center;
+        // « Sync the season » going in the background: its circle turns here (MainWindow.SeasonSync.cs).
+        BuildSyncRail();
+        var bottom = Ui.Column(8, _groupRail, _syncRail, _helpRail, settings, _accountRail); bottom.HorizontalAlignment = HorizontalAlignment.Center;
         var dock = new DockPanel { Margin = new Thickness(0, TitleBarInset, 0, 18) };
         DockPanel.SetDock(brand, Dock.Top); DockPanel.SetDock(bottom, Dock.Bottom);
         dock.Children.Add(brand); dock.Children.Add(bottom); dock.Children.Add(_railItems);

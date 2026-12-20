@@ -84,7 +84,7 @@ public sealed partial class PlayerPage
     }
 
     /// <summary>A turning arc on a faint circle; still when motion is reduced.</summary>
-    private static Control Spinner(double size, double thickness)
+    internal static Control Spinner(double size, double thickness)
     {
         var radius = (size - thickness) / 2; var middle = size / 2;
         var arc = new Path
