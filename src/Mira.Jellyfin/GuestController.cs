@@ -149,11 +149,13 @@ public sealed partial class GuestController : ControllerBase
         string? token = null, userId = null, serverId = null;
         try
         {
-            // A guest has one session (MaxActiveSessions), and its link one device: the one Jellyfin still keeps is this
-            // device's own, from a Mira that quit or lost its network before Jellyfin noticed. It goes, or the guest would
-            // be refused until Jellyfin drops it (Together lab, 2026-12-20: the party link opened again 18 s later).
+            // A guest has one session (MaxActiveSessions), and its account one link on one device (OtherDevice, a party's
+            // guest per device): any session Jellyfin still keeps for it is this device's own, from a Mira that quit or
+            // lost its network before Jellyfin noticed. It goes, or the guest would be refused until Jellyfin drops it
+            // (Together lab, 2026-12-20: the party link opened again 18 s later). Not by its device id: Jellyfin 10.9 and
+            // 10.10 key a WebSocket's session by the id in its address, whatever the token's device.
             var guest = Guid.Parse(invite!.UserId);
-            foreach (var earlier in _sessions.Sessions.Where(x => x.UserId.Equals(guest) && string.Equals(x.DeviceId, device, StringComparison.Ordinal)).ToList())
+            foreach (var earlier in _sessions.Sessions.Where(x => x.UserId.Equals(guest)).ToList())
             {
                 await _sessions.ReportSessionEnded(earlier.Id).ConfigureAwait(false);
             }
