@@ -63,15 +63,16 @@ final class HomeNode {
         if name != nil { watch() } else { watching?.cancel() }
     }
 
-    /// Mira back on screen: the node started again (its saved state logs it in), or its relay checked.
-    func foreground() async {
+    /// Mira back on screen: the node started again (its saved state logs it in), or its relay checked, while it carries
+    /// the Jellyfin signed in to, or a friend's still waited for (`waiting`).
+    func foreground(waiting: Bool = false) async {
         // A stop begun as Mira left, still on its way: waited for, so that the node is started again rather than checked
         // while it stops (audit I1-6).
         if let stopping {
             self.stopping = nil
             await stopping.value
         }
-        guard HomeNode.routing.withLock({ $0 }) != nil else { return }
+        guard waiting || HomeNode.routing.withLock({ $0 }) != nil else { return }
         if state == "off" { _ = await start(key: nil) } else { apply(await library.check()) }
         push()
         watch()
