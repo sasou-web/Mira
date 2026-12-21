@@ -408,12 +408,13 @@ public partial class MainWindow
 
     /// <summary>
     /// Just before Mira starts TorLink, closed at this point: the downloads moved into the library stop being shared
-    /// (started again, TorLink would fetch pieces of them back), and a TorLink never set up downloads on the library's
+    /// (started again, TorLink would fetch pieces of them back), the others Mira is done with too unless they are kept
+    /// shared, and a TorLink never set up downloads on the library's
     /// drive, where each move is a rename.
     /// </summary>
     private void PrepareTorLinkStart()
     {
-        if (_torlink?.PrepareStart() is { } folder)
+        if (_torlink?.PrepareStart(_settings.TorLinkKeepShared) is { } folder)
             SetNotice(L($"TorLink télécharge dans « {folder} », sur le disque de ta bibliothèque : chaque fichier terminé y est déplacé sans copie.", $"TorLink downloads to “{folder}”, on your library’s drive: each finished file is moved there without a copy."));
     }
 

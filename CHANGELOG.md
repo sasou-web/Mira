@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- **Playing a download while it comes, steadier (Windows, Mac)**: pressing Play on a download that was paused in qBittorrent now starts it (it stayed paused and ended on “Nobody is sharing it right now” after a minute), and pauses it again if you give up before it plays. Right after Play, the curtain no longer closes on its own in two seconds now and then, leaving the film downloading twice (once by qBittorrent, once by TorLink): your Jellyfin PC now waits for qBittorrent to list it. A download removed from qBittorrent while you wait now says so instead of closing in silence. Seen on a real PC before the fix.
+- **A finished download stops being shared (Windows)**: a TorLink download whose title was already in your library, or one Mira placed by a link, went on being shared for good, and kept TorLink running in the background; it now stops being shared as soon as Mira is done with it, as every public download should (unless Settings keeps TorLink's downloads shared). From another device, pausing a finished download stops its sharing and deleting it removes it with its files, never files that sit in a library folder.
+
 ## 0.9.31 — 2026-12-21
 
 - **Watching together stays together on a weak connection (Windows, Mac, iPhone)**: after the film stalled on one side, or its stream had to open again, that device now keeps catching up with the others instead of staying a few seconds behind until the next pause (4 s behind for good before, half a second now). On a slow link, a jump to catch up that waits for the film now holds the others back for that moment instead of leaving the device 8 s behind. A guest who opens your party link again right after Mira closed (or lost its network) on the same device is let back in at once, no longer told that Jellyfin couldn't open the session. Tried with two Mira on GitHub's Windows machines over a simulated home network, Tailscale, Funnel and a weak connection; not yet on real devices.

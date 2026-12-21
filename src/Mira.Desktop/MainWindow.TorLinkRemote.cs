@@ -257,18 +257,37 @@ public partial class MainWindow
         if (controls.Count == 0) return;
         try
         {
-            // Only a download under way: a finished one is in the library, never deleted from here.
-            var current = TorLinkRemote.ParseDownloads(await serve.DownloadsAsync(ct)).Select(x => x.Id).ToHashSet();
+            var listed = await serve.DownloadsAsync(ct);
+            var current = TorLinkRemote.ParseDownloads(listed).Select(x => x.Id).ToHashSet();
+            var finished = TorLinkRemote.Seeds(listed);
             foreach (var control in controls)
                 _remoteControlOutcomes.Add(!RemoteDownloads.IsInfoHash(control.Target) || !RemoteDownloads.IsAction(control.Action) ? new(control.Id, "failed", L("Demande inconnue.", "Unknown request."))
-                    : !current.Contains(control.Target) ? new(control.Id, "failed", L("Ce téléchargement n’est plus en cours.", "This download is no longer under way."))
-                    : await serve.ControlAsync(control.Target, control.Action, ct) ? new(control.Id, "done", null) : new(control.Id, "failed", L("TorLink n’a plus ce téléchargement.", "TorLink no longer has this download.")));
+                    : current.Contains(control.Target) ? await serve.ControlAsync(control.Target, control.Action, ct) ? new(control.Id, "done", null) : new(control.Id, "failed", L("TorLink n’a plus ce téléchargement.", "TorLink no longer has this download."))
+                    : finished.ContainsKey(control.Target) ? await ControlFinishedAsync(serve, control, ct)
+                    : new(control.Id, "failed", L("Ce téléchargement n’est plus en cours.", "This download is no longer under way.")));
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException && !ct.IsCancellationRequested)
         {
             _remoteControlOutcomes.AddRange(controls.Where(x => !_remoteControlOutcomes.Any(o => o.Id == x.Id)).Select(x => new AgentOutcome(x.Id, "failed", L("TorLink n’a pas répondu.", "TorLink didn’t answer."))));
         }
         _headlessIdleSince = null;
+    }
+
+    /// <summary>
+    /// A finished TorLink download, from another device: « pause » stops its sharing, « delete » removes it with its files
+    /// (a title already in the library, which Mira left in TorLink's folder), never when those files are in a library folder.
+    /// </summary>
+    private async Task<AgentOutcome> ControlFinishedAsync(TorLinkServeClient serve, WorkControl control, CancellationToken ct)
+    {
+        if (TorLinkRemote.Finished(control.Action, torlink: true) is not { } action) return new(control.Id, "failed", TorLinkRemote.FinishedRefused(inLibrary: false));
+        if (action == "delete")
+        {
+            // Where TorLink keeps it: its history, which every finished download of TorLink has.
+            if (_torlink is not { } torlink || await Task.Run(torlink.State.ReadHistory, ct) is not { } history) return new(control.Id, "failed", L("TorLink n’a pas répondu.", "TorLink didn’t answer."));
+            if (history.FirstOrDefault(x => x.Id == control.Target) is not { } done || TorLinkRemote.InLibrary(Path.Combine(done.Directory, done.Name), torlink.Libraries))
+                return new(control.Id, "failed", TorLinkRemote.FinishedRefused(inLibrary: true));
+        }
+        return await serve.ControlAsync(control.Target, action, ct) ? new(control.Id, "done", null) : new(control.Id, "failed", L("TorLink n’a plus ce téléchargement.", "TorLink no longer has this download."));
     }
 
     /// <summary>
@@ -300,8 +319,8 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// While TorLink runs without a window: the downloads moved into the library stop being shared (what PrepareStart
-    /// does while TorLink is closed), and it stops once nothing has downloaded nor been shared for a while.
+    /// While TorLink runs without a window: the downloads Mira is done with stop being shared (what PrepareStart does
+    /// while TorLink is closed; one still downloading waits until it is finished), and it stops once nothing has downloaded nor been shared for a while.
     /// </summary>
     private async Task TidyHeadlessAsync()
     {
@@ -314,10 +333,11 @@ public partial class MainWindow
         var ct = _torlinkLifetime.Token;
         try
         {
-            if (_torlink?.Importer is { } importer && importer.MovedSeeds() is { Count: > 0 } moved)
+            if (_torlink?.Importer is { } importer && importer.SeedsToStop(_settings.TorLinkKeepShared) is { Count: > 0 } done)
             {
-                foreach (var id in moved) await serve.ControlAsync(id, "stop-seed", ct);
-                importer.MarkSeedPaused(moved);
+                var (stop, settled) = TorLinkRemote.Sharing(await serve.DownloadsAsync(ct), done);
+                foreach (var id in stop) if (await serve.ControlAsync(id, "stop-seed", ct)) settled.Add(id);
+                importer.MarkSeedPaused(settled);
             }
             // A download paused while qBittorrent takes it for someone watching: TorLink stays to take it back, or delete it.
             var working = TorLinkRemote.Working(await serve.DownloadsAsync(ct)) || _remoteRequestOutcomes.Count > 0 || _liveAgent?.Handing == true;
