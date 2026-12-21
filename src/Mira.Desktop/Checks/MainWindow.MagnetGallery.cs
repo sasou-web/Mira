@@ -87,6 +87,33 @@ public partial class MainWindow
             link.InLibrary = false; link.Stage = "ready"; Propose(link); DrawLinkWindow(link); return link;
         });
         await Shot("28f-magnet-silent", sizes[0], () => { var link = OpenLinkWindow(Magnet('1', season), sample: true)!; link.Stage = "silent"; DrawLinkWindow(link); return link; });
+        drawn.Add(CheckLinkWindowAway(Magnet('3', film), film, filmFiles));
         return drawn;
+    }
+
+    /// <summary>
+    /// The link read while Mira was behind another app: back in Mira, its window shows what was read, Download ready
+    /// (it stayed on « Reading… » until 2026-12-21). Sent meanwhile: its window does not come back.
+    /// </summary>
+    private string CheckLinkWindowAway(string magnet, string name, IReadOnlyList<LinkFile> files)
+    {
+        LinkWindow Away()
+        {
+            var link = OpenLinkWindow(magnet, sample: true)!;
+            if (link.Go is not { IsEnabled: false }) throw new InvalidOperationException("The link's window does not open on its reading.");
+            OnDeactivated(EventArgs.Empty);
+            if (link.Popup.IsOpen || !link.Parked) throw new InvalidOperationException("The link's window stays over another app.");
+            link.Name = name; link.Contents = MagnetLinks.Read(name, files); link.InLibrary = false; link.Stage = "ready"; Propose(link); DrawLinkWindow(link);
+            return link;
+        }
+        var read = Away();
+        OnActivated(EventArgs.Empty);
+        if (!read.Popup.IsOpen || read.Go is not { IsEnabled: true }) throw new InvalidOperationException($"The link read while Mira was away: window {(read.Popup.IsOpen ? "open" : "closed")}, Download {(read.Go?.IsEnabled == true ? "ready" : "off")}.");
+        CloseLinkWindow();
+        var sent = Away();
+        sent.Sent = true; CloseLinkWindow();
+        OnActivated(EventArgs.Empty);
+        if (sent.Popup.IsOpen || _link is not null) throw new InvalidOperationException("The link sent while Mira was away: its window comes back.");
+        return "28-magnet: read while Mira was away, shown read on return; sent meanwhile, gone";
     }
 }
