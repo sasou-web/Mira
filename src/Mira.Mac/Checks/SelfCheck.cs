@@ -1277,16 +1277,24 @@ public static class SelfCheck
                     discover.KindForCheck(Mira.Core.Discover.DiscoverKind.All);
                     Check(showsEmpty && discover.KindShown == Mira.Core.Discover.DiscoverKind.All && !discover.State.IsVisible && discover.BlocksShown.SequenceEqual(blocks), "découvrir : l’onglet Séries vide le dit, Tout revient",
                         string.Join(" | ", discover.BlocksShown));
-                    // « Surprise me »: a title drawn on the wall, another one (the earlier draws appear), Escape back to the page.
+                    // « Surprise me »: a title drawn on the wall, another one (the earlier draws appear) without
+                    // motion, no wall then, Escape back to the page. The Mac runner leaves motion out: asked for, for the wall.
+                    MacMotion.Override(false);
                     var drawing = discover.SurpriseForCheckAsync();
-                    await Task.Delay(400);
+                    await Until(() => discover.SurpriseWallShown.Count > 0, 5);
                     var wall = discover.SurpriseWallShown;
+                    await Task.Delay(400);
                     Check(wall.Count > 0 && wall.Distinct().Count() == wall.Count && wall.Count(x => x is null) == 1, "découvrir : « Surprends-moi », chaque titre une seule fois sur le mur, la place du titre tiré gardée", string.Join(" | ", wall.Select(x => x ?? "?")));
                     Capture(window, output, "07f-discover-surprise-draw");
                     await drawing;
                     var first = discover.SurpriseShown;
                     await Task.Delay(600); Capture(window, output, "07g-discover-surprise");
-                    await discover.AnotherForCheckAsync();
+                    MacMotion.Override(true);
+                    var another = discover.AnotherForCheckAsync();
+                    var bare = discover.SurpriseWallShown.Count == 0;
+                    await another;
+                    MacMotion.Override(null);
+                    Check(bare, "découvrir : « Surprends-moi » sans animations, le titre d’un coup, sans mur");
                     Check(first is not null && discover.SurpriseShown is { } second && second != first && discover.SurpriseEarlierCount == 2, "découvrir : « Surprends-moi » tire un titre, puis un autre", $"{first ?? "rien"} puis {discover.SurpriseShown ?? "rien"}");
                     window.Back();
                     Check(!discover.SurpriseOpen && window.Current == discover && discover.BlocksShown.SequenceEqual(blocks), "découvrir : Échap ramène de la surprise à la page", string.Join(" | ", discover.BlocksShown));
