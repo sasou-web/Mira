@@ -25,6 +25,9 @@ internal static class SurpriseWallTests
                     Assert(seats.Distinct().Count() == count && seats.All(s => Math.Abs(s.X) + grid.Width / 2 <= across / 2 + .01 && Math.Abs(s.Y) + grid.Height / 2 <= down / 2 + .01), $"{count} in {across} x {down}: a seat outside");
                     Assert(Math.Abs(seats.Skip((grid.Rows - 1) * grid.Columns).Sum(s => s.X)) < .01, $"{count}: last row off centre");
                     if (across == 1226) { Assert(grid.Width >= last - .01, $"{count}: smaller than with more titles"); last = grid.Width; }
+                    // The first row may grow without going under the filters.
+                    var (placed, top) = SurpriseWall.Place(count, across, down, gap);
+                    Assert(top - placed.Height * SurpriseRun.Grown / 2 >= 3.9 && top + placed.Down <= down + .01, $"{count} in {across} x {down}: {placed} from {top}");
                 }
             Assert(SurpriseWall.Grid(1, 1226, 517) is { Columns: 1, Rows: 1 } one && one.Seat(0) == (0, 0), "one title, in the middle");
             return Task.CompletedTask;

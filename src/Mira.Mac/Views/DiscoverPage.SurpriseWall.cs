@@ -216,9 +216,8 @@ public sealed partial class DiscoverPage
         if (width <= 0 || height <= 0) return;
         var count = Math.Max(1, _surpriseSeating?.Seats.Count ?? SurpriseWall.Most);
         var room = Math.Max(120, height - SurpriseTop - SurpriseBottom - SurpriseWordsHeight);
-        var grid = _surpriseGrid = SurpriseWall.Grid(count, Math.Max(200, width - SurpriseLeft - Edge - 2 * SurpriseWallInset), room);
-        // A little above the middle, as the mock-up.
-        var top = SurpriseTop + (room - grid.Down) / 4;
+        (var grid, var top) = SurpriseWall.Place(count, Math.Max(200, width - SurpriseLeft - Edge - 2 * SurpriseWallInset), room);
+        _surpriseGrid = grid; top += SurpriseTop;
         _surpriseMiddle = new Point(SurpriseLeft + (width - SurpriseLeft - Edge) / 2, top + grid.Down / 2);
         for (var seat = 0; seat < _surpriseWall!.Children.Count; seat++)
         {
@@ -242,6 +241,12 @@ public sealed partial class DiscoverPage
         var line = (TranslateTransform)_surpriseLines[^1].RenderTransform!; var y = line.Y; line.Y = 0;
         var at = element.TransformToVisual(_surprise!) is { } way ? new Rect(element.Bounds.Size).TransformToAABB(way) : default;
         line.Y = y; return at;
+    }
+
+    /// <summary>The shown title's place among the earlier draws, its ring with it: empty while its poster is on its way.</summary>
+    private void ShowSurpriseSlot(bool shown)
+    {
+        if (_surpriseSlot is { Parent: Control ring }) ring.Opacity = shown ? 1 : 0;
     }
 
     // ——— Frame by frame ———
@@ -307,7 +312,7 @@ public sealed partial class DiscoverPage
             _surpriseFlight!.IsVisible = true;
             _surpriseFlight.Show(Between(place, _surpriseSlotAt, shown ? opened : 0), shown ? _surprisePoster : null, shown, SurprisePosterRadius + (8 - SurprisePosterRadius) * (shown ? opened : 0), 2 + 2 * (shown ? opened : 0), ring);
         }
-        if (_surpriseSlot is not null && !run.IsStraight) _surpriseSlot.Opacity = 0;
+        if (!run.IsStraight) ShowSurpriseSlot(false);
 
         for (var i = 0; i < _surpriseLines.Length; i++)
         {
@@ -369,7 +374,7 @@ public sealed partial class DiscoverPage
         _surpriseHead!.Opacity = 0; _surpriseShades!.Opacity = 1; _surpriseUnder!.Source = null;
         _surpriseHero!.IsVisible = true; _surpriseHero.Clip = null;
         _surpriseHeroScale.ScaleX = _surpriseHeroScale.ScaleY = 1; _surpriseHeroShift.X = _surpriseHeroShift.Y = 0;
-        if (_surpriseSlot is not null) _surpriseSlot.Opacity = 1;
+        ShowSurpriseSlot(true);
         foreach (var line in _surpriseLines) { line.Opacity = 1; ((TranslateTransform)line.RenderTransform!).Y = 0; }
         _surpriseResult!.IsVisible = true; _surpriseResult.IsHitTestVisible = true;
         _surpriseAnother!.Focus();

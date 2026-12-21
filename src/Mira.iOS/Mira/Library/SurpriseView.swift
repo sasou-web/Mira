@@ -134,14 +134,15 @@ struct SurpriseView: View {
         room = CGRect(x: insets.leading, y: insets.top, width: size.width, height: size.height)
     }
 
-    private func grid(_ count: Int) -> WallGrid {
-        SurpriseWall.grid(count, across: max(120, room.width - 40), down: max(120, room.height - 132))
+    private func placed(_ count: Int) -> (grid: WallGrid, top: Double) {
+        SurpriseWall.place(count, across: max(120, room.width - 40), down: max(120, room.height - 124))
     }
+
+    private func grid(_ count: Int) -> WallGrid { placed(count).grid }
 
     /// Where the wall's middle is: a little above the middle of the room, its words under it.
     private func middle(_ grid: WallGrid) -> CGPoint {
-        let down = CGFloat(grid.down)
-        return CGPoint(x: room.midX, y: room.minY + 8 + max(0, room.height - 132 - down) / 4 + down / 2)
+        CGPoint(x: room.midX, y: room.minY + CGFloat(placed(grid.count).top + grid.down / 2))
     }
 
     private func seatRect(_ seat: Int, grown: Bool = false) -> CGRect {
@@ -278,7 +279,10 @@ struct SurpriseView: View {
         return RemoteImage(url: posterURL(draw.title, client, width: width), label: "", width: width, authorization: client.authorization)
             .frame(width: rect.width, height: rect.height)
             .clipShape(.rect(cornerRadius: radius, style: .continuous))
-            .overlay { ring(radius).opacity(closing ? 0 : 1).motion(.linear(duration: 0.15).delay(0.12), value: closing) }
+            .overlay {
+                // Its opacity alone on this curve: the ring moves with its poster.
+                ring(radius).animation(.linear(duration: 0.15).delay(0.12)) { $0.opacity(closing ? 0 : 1) }
+            }
             .position(x: rect.midX, y: rect.midY)
             .motion(.surpriseOut(opened ? SurpriseWall.open : SurpriseWall.close), value: opened)
             .accessibilityHidden(true)
@@ -600,7 +604,8 @@ struct SurpriseView: View {
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { places[draw.title.key] = $0 }
                         .padding(2)
                         .overlay { RoundedRectangle(cornerRadius: Radius.small + 2, style: .continuous).strokeBorder(current ? Palette.ink : .clear, lineWidth: 2) }
-                        .opacity(current && flying ? 0 : 1)
+                        // At once: its poster is the one on its way.
+                        .animation(nil) { $0.opacity(current && flying ? 0 : 1) }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(verbatim: draw.title.name))
@@ -621,6 +626,8 @@ struct SurpriseView: View {
         draws += 1
         if let kept = try? await client.setNotMyKind(key, refused: true) {
             refused = kept
+            // Said once the next title is there: during the draw it would cover its words.
+            _ = await wait(8, since: Date(), until: { played == draws })
             undo = (draw.title.name, key)
             try? await Task.sleep(for: .seconds(6))
             if undo?.key == key { undo = nil }
