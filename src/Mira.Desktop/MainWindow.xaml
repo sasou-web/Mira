@@ -20,6 +20,10 @@
       </StackPanel>
       <StackPanel x:Name="HeroSynopsis" Width="340" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,46,85"><TextBlock x:Name="HeroOverview" Foreground="{StaticResource TextSecondary}" FontSize="13" LineHeight="21" TextWrapping="Wrap" TextTrimming="WordEllipsis" MaxHeight="85"/><WrapPanel x:Name="HeroGenrePills" Margin="0,16,0,0"/></StackPanel>
       <StackPanel x:Name="HeroDots" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="68,0,0,23"/>
+      <!-- « Regarder ensemble »: a group open on Jellyfin, joined from Home: the player's chip (ChipView) with its button, clear of the window's own (ShowHomeGroup, MainWindow.HomeGroup.cs). Without a banner, on top of the rows. -->
+      <v:Squircle x:Name="HomeGroup" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top" Height="36" MaxWidth="460" Margin="0,44,46,0" Padding="4,0" Background="{StaticResource Pill}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="18">
+       <DockPanel><StackPanel x:Name="HomeGroupFaces" Orientation="Horizontal" VerticalAlignment="Center"/><Button x:Name="HomeGroupJoin" DockPanel.Dock="Right" Style="{StaticResource Primary}" v:Motion.Radius="14" Height="28" Padding="12,0" FontSize="13" VerticalAlignment="Center" Click="HomeGroupJoin_Click"/><TextBlock x:Name="HomeGroupText" FontSize="13" FontWeight="SemiBold" Foreground="White" Margin="8,0,12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></DockPanel>
+      </v:Squircle>
      </Grid>
      <!-- Panel.ZIndex puts the header after the rows in the visual tree, and Tab follows that tree: without their tab indexes, Tab went from the search field to the window's buttons and the rail before the results. -->
      <StackPanel x:Name="CatalogHeader" Panel.ZIndex="1" Visibility="Collapsed" Margin="110,60,46,0" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
@@ -65,10 +69,6 @@
       <!-- « Santé des disques »: a disk of Jellyfin's PC that wears out or fails, until it no longer does or « Later » (MainWindow.DiskHealth.cs). -->
       <v:Squircle x:Name="HomeDisk" Visibility="Collapsed" HorizontalAlignment="Left" MaxWidth="900" Margin="0,0,0,30" Padding="18,12,10,12" Background="{StaticResource WarningSurface}" BorderBrush="{StaticResource WarningLine}" BorderThickness="1" CornerRadius="{StaticResource RadiusCard}">
        <DockPanel><Button x:Name="HomeDiskLater" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Padding="16,9" Margin="8,0,0,0" VerticalAlignment="Center" Click="HomeDiskLater_Click" Content="{v:L 'Plus tard', 'Later'}"/><Button DockPanel.Dock="Right" Padding="16,9" Margin="18,0,0,0" VerticalAlignment="Center" Click="HomeDiskSee_Click" Content="{v:L 'Voir le disque', 'See the disk'}"/><v:Icon Kind="warning" Width="20" Height="20" Margin="0,2,14,0" VerticalAlignment="Top" Foreground="{StaticResource WarningText}"/><StackPanel><TextBlock x:Name="HomeDiskTitle" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock x:Name="HomeDiskText" FontSize="13" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/></StackPanel></DockPanel>
-      </v:Squircle>
-      <!-- « Regarder ensemble »: a group open on Jellyfin, joined from Home (ShowHomeGroup, MainWindow.Together.cs). -->
-      <v:Squircle x:Name="HomeGroup" Visibility="Collapsed" HorizontalAlignment="Left" MaxWidth="760" Margin="0,0,0,30" Padding="18,10,10,10" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusCard}">
-       <DockPanel><Button x:Name="HomeGroupJoin" DockPanel.Dock="Right" Style="{StaticResource Primary}" Padding="20,9" Margin="18,0,0,0" Click="HomeGroupJoin_Click" Content="{v:L 'Rejoindre', 'Join'}"/><v:Icon Kind="users" Width="20" Height="20" Margin="0,0,14,0" Foreground="{DynamicResource Muted}"/><TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}"><Run x:Name="HomeGroupName" Foreground="{StaticResource Text}" FontWeight="SemiBold"/><Run x:Name="HomeGroupPeople"/></TextBlock></DockPanel>
       </v:Squircle>
       <StackPanel x:Name="HomeShelves">
       <StackPanel x:Name="ResumeSection" Margin="0,0,0,30" Visibility="Collapsed">

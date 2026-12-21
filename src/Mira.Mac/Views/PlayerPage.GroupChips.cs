@@ -63,14 +63,9 @@ public sealed partial class PlayerPage
             ToolTip.SetTip(pill, chip.Names); AutomationProperties.SetName(pill, chip.Names ?? chip.Text);
             return pill;
         }
-        var avatar = new Grid { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center };
-        if (chip.Kind == GroupChips.Kind.Person)
-        {
-            avatar.Children.Add(new Ellipse { Fill = chip.Ring ? Ui.Raised2 : Ui.TrackPill });
-            avatar.Children.Add(new TextBlock { Text = chip.Letter, FontSize = 12, FontWeight = FontWeight.Bold, Foreground = chip.Ring ? Ui.Muted : Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-        }
-        else if (chip.Kind == GroupChips.Kind.Loading) avatar.Children.Add(Spinner(16, 2));
-        else avatar.Children.Add(new Icon(chip.Kind == GroupChips.Kind.Ended ? "user" : "fast", 16) { Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        var avatar = chip.Kind == GroupChips.Kind.Person ? Face(chip.Letter, dim: chip.Ring) : new Grid { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center };
+        if (chip.Kind == GroupChips.Kind.Loading) avatar.Children.Add(Spinner(16, 2));
+        else if (chip.Kind != GroupChips.Kind.Person) avatar.Children.Add(new Icon(chip.Kind == GroupChips.Kind.Ended ? "user" : "fast", 16) { Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         // The ring is wider than the 28 initial: a 34 slot of its own that still takes 28 in the row, as on Windows.
         Control face = chip.Kind == GroupChips.Kind.Person && chip.Ring
             ? new Grid { Width = 34, Height = 34, Margin = new Thickness(-3), VerticalAlignment = VerticalAlignment.Center, Children = { avatar, Spinner(34, 2) } }
@@ -81,6 +76,16 @@ public sealed partial class PlayerPage
         pill.Child = row;
         AutomationProperties.SetName(pill, chip.Note is null ? chip.Text : $"{chip.Text}, {chip.Note}");
         return pill;
+    }
+
+    /// <summary>A person's initial on its disc; <paramref name="over"/>: laid over the one before, a dark edge between them (Home's chip).</summary>
+    internal static Grid Face(string? letter, bool over = false, bool dim = false)
+    {
+        var face = new Grid { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(over ? -4 : 0, 0, 0, 0) };
+        if (over) face.Children.Add(new Ellipse { Width = 32, Height = 32, Margin = new Thickness(-2), Fill = Ui.Surface });
+        face.Children.Add(new Ellipse { Fill = dim ? Ui.Raised2 : Ui.TrackPill });
+        face.Children.Add(new TextBlock { Text = letter, FontSize = 12, FontWeight = FontWeight.Bold, Foreground = dim ? Ui.Muted : Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        return face;
     }
 
     /// <summary>A turning arc on a faint circle; still when motion is reduced.</summary>

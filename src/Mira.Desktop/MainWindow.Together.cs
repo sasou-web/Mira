@@ -752,17 +752,6 @@ public partial class MainWindow
         if (!ReferenceEquals(client, _client)) return;
         _homeGroups = (client, groups); ShowHomeGroup();
     }
-    /// <summary>« Groupe de Marc · 2 personnes » with « Rejoindre », on Home while this PC is in no group.</summary>
-    private void ShowHomeGroup()
-    {
-        var home = _catalog.IsHome(SearchBox.Text.Trim()) && !_demo && _client is not null && ReferenceEquals(_homeGroups.Client, _client);
-        var open = home ? Together.HomeGroup(_homeGroups.Groups, _group?.GroupId) : null;
-        HomeGroup.Visibility = open is null ? Visibility.Collapsed : Visibility.Visible;
-        if (open is null) return;
-        HomeGroupName.Text = open.GroupName; HomeGroupPeople.Text = " · " + Together.People(Math.Max(1, open.Participants.Count));
-        HomeGroupJoin.Tag = open.GroupId;
-        System.Windows.Automation.AutomationProperties.SetName(HomeGroupJoin, L($"Rejoindre « {open.GroupName} »", $"Join “{open.GroupName}”"));
-    }
     /// <summary>The group joined, and its title put on here once it plays one (GroupQueueAsync).</summary>
     private async void HomeGroupJoin_Click(object sender, RoutedEventArgs e)
     {

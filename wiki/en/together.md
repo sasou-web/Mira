@@ -12,7 +12,7 @@ Watch together keeps several devices on the same film, at the same second: when 
 For people who already have an account on your Jellyfin (your household, a friend you added):
 
 1. On a title's page, **Watch together → Create a group and invite…**.
-2. The others see the group on their Home, under the banner, and **Join**. Or send them the link Mira gives: opened where they have Mira, it brings them into the group. Without Mira's extension on your Jellyfin, it is a `mira://` link, which opens only on a device with Mira; with the extension, it is your party link.
+2. The others see the group on their Home, on the banner (under it on iPhone), and **Join**. Or send them the link Mira gives: opened where they have Mira, it brings them into the group. Without Mira's extension on your Jellyfin, it is a `mira://` link, which opens only on a device with Mira; with the extension, it is your party link.
 3. **Play** becomes **Play for the group**: it starts for everyone, from your progress. Pick another title while in the group and Mira asks before replacing the group's title.
 
 While you are in a group, the player says what the group is doing ("Waiting for someone in the group…", "Paused for the group"), and an icon shows how many are in it. **Leave the group** when you are done.

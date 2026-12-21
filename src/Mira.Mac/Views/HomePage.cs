@@ -26,7 +26,7 @@ public sealed class HomePage : Page
     private readonly EmptyState _empty = new() { Margin = new Thickness(56, 120, 56, 60) };
     private readonly Grid _hero = new() { ClipToBounds = true };
     private readonly StackPanel _page;
-    /// <summary>Its rows under the banner, which stays still as Accueil comes from the rail: the group's line, an empty Accueil's words, each row.</summary>
+    /// <summary>Its rows under the banner, which stays still as Accueil comes from the rail: an empty Accueil's words, each row (without a banner, the group's chip).</summary>
     internal override IEnumerable<Control> CrossingRows() => [.. _page.Children.Where(x => x != _hero && x != _rows && x.IsVisible), .. _rows.Children.Where(x => x.IsVisible)];
     /// <summary>Nothing to show yet (a first start, an emptied cache) while Jellyfin answers: a turning arc on the banner, as Windows' library loading.</summary>
     private readonly Playback.LoadingArc _loading = new() { IsVisible = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(MainWindow.RailWidth, 0, 0, 0), IsHitTestVisible = false };
@@ -44,10 +44,11 @@ public sealed class HomePage : Page
     private string? _heroShownId;
     private readonly ScrollViewer _scroll;
     private List<MediaItem> _heroItems = [];
-    // Jellyfin's groups, read at each refresh of Home and when this Mac leaves a group, and the line of the one shown.
-    private readonly Squircle _groupLine;
-    private readonly TextBlock _groupName = new() { FontSize = 14, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _groupPeople = new() { FontSize = 14, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
+    // Jellyfin's groups, read at each refresh of Home and when this Mac leaves a group, and the chip of the one shown:
+    // the player's, top right of the banner, with its button (« La pastille », 2026-12-21).
+    private readonly Squircle _groupChip;
+    private readonly StackPanel _groupFaces = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _groupText = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, Margin = new Thickness(8, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Button _groupJoin;
     private List<Together.Group> _groups = [];
     private string? _groupFor, _groupShown;
@@ -72,24 +73,23 @@ public sealed class HomePage : Page
         // Its time up: the next title, from the start of its own time.
         _rotate.Tick += (_, _) => { if (Turns) { _heroShownId = null; ShowHero(_heroIndex + 1); } else UpdateClock(); };
         _groupJoin = Ui.Action(L("Rejoindre", "Join"), null, "primary", () => _ = JoinGroupAsync());
-        _groupJoin.Margin = new Thickness(18, 0, 0, 0);
+        _groupJoin.Height = 28; _groupJoin.Padding = new Thickness(12, 0); _groupJoin.CornerRadius = new CornerRadius(14); _groupJoin.FontSize = 13; _groupJoin.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(_groupJoin, Dock.Right);
-        var groupText = Ui.Row(14, new Icon("users", 20) { Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center }, Ui.Row(0, _groupName, _groupPeople));
-        groupText.VerticalAlignment = VerticalAlignment.Center;
-        _groupLine = new Squircle
+        _groupChip = new Squircle
         {
-            IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 760, Margin = new Thickness(56, 0, 56, 30), Padding = new Thickness(18, 10, 10, 10),
-            CornerRadius = Ui.RadiusCard, Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1),
-            Child = new DockPanel { Children = { _groupJoin, groupText } }
+            IsVisible = false, Height = 36, MaxWidth = 460, Padding = new Thickness(4, 0), VerticalAlignment = VerticalAlignment.Top,
+            CornerRadius = new CornerRadius(18), Background = Ui.Pill, BorderBrush = Ui.Hairline, BorderThickness = new Thickness(1),
+            Child = new DockPanel { Children = { _groupFaces, _groupJoin, _groupText } }
         };
         _groupFor = Shell.Group.Active ? Shell.Group.Group?.GroupId : null;
         // The banner runs under the rail; the rest of the page starts beside it.
-        foreach (var part in new Control[] { _groupLine, _empty, _rows }) part.Margin += new Thickness(MainWindow.RailWidth, 0, 0, 0);
+        foreach (var part in new Control[] { _empty, _rows }) part.Margin += new Thickness(MainWindow.RailWidth, 0, 0, 0);
         var page = new StackPanel { Spacing = 8 };
-        page.Children.Add(_hero); page.Children.Add(_groupLine); page.Children.Add(_empty); page.Children.Add(_rows);
+        page.Children.Add(_hero); page.Children.Add(_empty); page.Children.Add(_rows);
         _scroll = new ScrollViewer { Content = page };
         Content = _scroll;
         _page = page;
+        PlaceGroupChip();
         SizeChanged += (_, e) => _hero.Height = Math.Clamp(e.NewSize.Height * 0.7, 440, 760);
         // The banner turns only while Accueil shows (kept hidden behind another page, it waits).
         Showing += _ => UpdateClock();
@@ -377,26 +377,48 @@ public sealed class HomePage : Page
     private async Task LoadGroupsAsync(Session session)
     {
         if (await Shell.Group.OpenGroupsAsync(session) is not { } groups || !ReferenceEquals(session, Shell.Session)) return;
-        _groups = groups; ShowGroupLine();
+        _groups = groups; ShowGroupChip();
     }
-    /// <summary>Joined or left a group (<see cref="WatchGroup.Changed"/>): the line goes, or comes back with the groups as they are now.</summary>
+    /// <summary>Joined or left a group (<see cref="WatchGroup.Changed"/>): the chip goes, or comes back with the groups as they are now.</summary>
     public void GroupChanged()
     {
         var current = Shell.Group.Active ? Shell.Group.Group?.GroupId : null;
-        ShowGroupLine();
+        ShowGroupChip();
         if (current == _groupFor) return;
         _groupFor = current;
         if (current is null && Shell.Session is { } session) _ = LoadGroupsAsync(session);
     }
-    /// <summary>« Groupe de Marc · 2 personnes » with « Rejoindre »: the first group open on Jellyfin, none while in one.</summary>
-    private void ShowGroupLine()
+    /// <summary>« Regarder avec Marc » with « Rejoindre » (<see cref="GroupChips.Home"/>): a group open on Jellyfin, none while in one.</summary>
+    private void ShowGroupChip()
     {
-        var open = Shell.Session is null ? null : Together.HomeGroup(_groups, Shell.Group.Active ? Shell.Group.Group?.GroupId : null);
-        _groupLine.IsVisible = open is not null;
+        var me = Shell.Session?.Connection.UserName;
+        var open = Shell.Session is null ? null : Together.HomeGroup(_groups, Shell.Group.Active ? Shell.Group.Group?.GroupId : null, me);
+        _groupChip.IsVisible = open is not null;
         _groupShown = open?.GroupId;
         if (open is null) return;
-        _groupName.Text = open.GroupName; _groupPeople.Text = " · " + Together.People(Math.Max(1, open.Participants.Count));
-        Avalonia.Automation.AutomationProperties.SetName(_groupJoin, L($"Rejoindre « {open.GroupName} »", $"Join “{open.GroupName}”"));
+        var chip = GroupChips.Home(open, me);
+        _groupFaces.Children.Clear();
+        foreach (var letter in chip.Faces) _groupFaces.Children.Add(PlayerPage.Face(letter, _groupFaces.Children.Count > 0));
+        _groupText.Text = chip.Text;
+        if (_groupJoin.Content is Panel { Children: [TextBlock label] }) label.Text = chip.Join;
+        Avalonia.Automation.AutomationProperties.SetName(_groupJoin, chip.Name);
+    }
+    /// <summary>On the banner, where the player's chips are; without one, a line of its own above the rows, clear of the window's buttons.</summary>
+    private void PlaceGroupChip()
+    {
+        Panel place = _hero.IsVisible ? _hero : _page;
+        _groupChip.HorizontalAlignment = _hero.IsVisible ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        _groupChip.Margin = _hero.IsVisible ? new Thickness(0, 20 + Shell.TitleBarInset, 56, 0) : new Thickness(56 + MainWindow.RailWidth, 44 + Shell.TitleBarInset, 56, 32);
+        if (ReferenceEquals(_groupChip.Parent, place)) return;
+        (_groupChip.Parent as Panel)?.Children.Remove(_groupChip);
+        if (_hero.IsVisible) _hero.Children.Add(_groupChip); else _page.Children.Insert(1, _groupChip);
+    }
+    /// <summary>For the self-check: groups as Jellyfin would list them, the chip they give and where it is.</summary>
+    internal (string Text, string? Join, bool OnBanner, Rect Bounds) GroupChipForCheck(List<Together.Group> groups)
+    {
+        _groups = groups; ShowGroupChip(); UpdateLayout();
+        var at = _groupChip.TranslatePoint(default, this) ?? default;
+        return (_groupChip.IsVisible ? _groupText.Text ?? "" : "", Avalonia.Automation.AutomationProperties.GetName(_groupJoin), ReferenceEquals(_groupChip.Parent, _hero), new Rect(at, _groupChip.Bounds.Size));
     }
     /// <summary>The group joined, and its title put on here once it plays one (<see cref="WatchGroup"/>).</summary>
     private async Task JoinGroupAsync()
@@ -411,7 +433,7 @@ public sealed class HomePage : Page
             catch (UnauthorizedAccessException) { Shell.Notice(WatchGroup.NoSyncPlay); return; }
             catch (Exception ex) when (Errors.Expected(ex)) { Shell.Notice(Errors.Friendly(ex), tone: NoticeTone.Error); return; }
             if (!ReferenceEquals(session, Shell.Session)) return;
-            _groups = groups; ShowGroupLine();
+            _groups = groups; ShowGroupChip();
             if (groups.FirstOrDefault(g => Together.SameGroup(g.GroupId, id)) is not { } group) { Shell.Notice(L("Ce groupe n’existe plus.", "This group no longer exists.")); return; }
             await Shell.Group.EnterAsync((client, ct) => client.SyncJoinAsync(group.GroupId, ct));
         }
@@ -445,8 +467,7 @@ public sealed class HomePage : Page
         if (Shell.Session is not { } session) return;
         if (HeroFocus() is { } focused) FocusHero(focused);
         _heroText.Children.Clear(); _heroSide.Children.Clear(); _dots.Children.Clear();
-        // Without a banner, the group's line keeps clear of the window's buttons.
-        _hero.IsVisible = _heroItems.Count > 0; _groupLine.Margin = new Thickness(56 + MainWindow.RailWidth, _hero.IsVisible ? 0 : 44 + Shell.TitleBarInset, 56, 30);
+        _hero.IsVisible = _heroItems.Count > 0; PlaceGroupChip();
         if (_heroItems.Count == 0) { _heroImage.Source = null; return; }
         _heroIndex = (index % _heroItems.Count + _heroItems.Count) % _heroItems.Count;
         var item = _heroItems[_heroIndex];

@@ -54,14 +54,9 @@ public partial class MainWindow
             pill.ToolTip = chip.Names; NameChip(pill, chip.Names ?? chip.Text);
             return pill;
         }
-        var avatar = new Grid { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center };
-        if (chip.Kind == GroupChips.Kind.Person)
-        {
-            avatar.Children.Add(new Ellipse { Fill = Palette.Get(chip.Ring ? "Raised2" : "TrackPill") });
-            avatar.Children.Add(new TextBlock { Text = chip.Letter, FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Palette.Get(chip.Ring ? "Muted" : "Text"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-        }
-        else if (chip.Kind == GroupChips.Kind.Loading) avatar.Children.Add(Spinner(16, 2));
-        else avatar.Children.Add(new Icon { Kind = chip.Kind == GroupChips.Kind.Ended ? "user" : "fast", Width = 16, Height = 16, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        var avatar = chip.Kind == GroupChips.Kind.Person ? Face(chip.Letter, dim: chip.Ring) : new Grid { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center };
+        if (chip.Kind == GroupChips.Kind.Loading) avatar.Children.Add(Spinner(16, 2));
+        else if (chip.Kind != GroupChips.Kind.Person) avatar.Children.Add(new Icon { Kind = chip.Kind == GroupChips.Kind.Ended ? "user" : "fast", Width = 16, Height = 16, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         // The ring is wider than the 28 initial: inside its slot WPF would clip it flat on every side, so it gets a 34
         // slot of its own that still takes 28 in the row (margins of -3).
         row.Children.Add(chip.Kind == GroupChips.Kind.Person && chip.Ring
@@ -71,6 +66,16 @@ public partial class MainWindow
         if (chip.Note is { } note) row.Children.Add(new TextBlock { Text = note, FontSize = 13, Foreground = Palette.Get("Muted"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         NameChip(pill, chip.Note is null ? chip.Text : $"{chip.Text}, {chip.Note}");
         return pill;
+    }
+
+    /// <summary>A person's initial on its disc; <paramref name="over"/>: laid over the one before, a dark edge between them (Home's chip).</summary>
+    private static Grid Face(string? letter, bool over = false, bool dim = false)
+    {
+        var face = new Grid { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(over ? -4 : 0, 0, 0, 0) };
+        if (over) face.Children.Add(new Ellipse { Width = 32, Height = 32, Margin = new Thickness(-2), Fill = Palette.Get("Surface") });
+        face.Children.Add(new Ellipse { Fill = Palette.Get(dim ? "Raised2" : "TrackPill") });
+        face.Children.Add(new TextBlock { Text = letter, FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Palette.Get(dim ? "Muted" : "Text"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        return face;
     }
 
     private static void NameChip(FrameworkElement element, string name) => System.Windows.Automation.AutomationProperties.SetName(element, name);
