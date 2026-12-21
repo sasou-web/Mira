@@ -236,7 +236,7 @@ jobs:
           MIRA_CHECK_QUIT=apart "$app" --data "$PWD/.artifacts/profile" --self-check "$PWD/.artifacts/check" --mock --media "$PWD/.artifacts/media/test.mkv" --short "$PWD/.artifacts/media/short.mkv" --track-media "$PWD/.artifacts/media/tracks" --photos "$PWD/tools/mac/check" > .artifacts/check.log 2>&1 &
           pid=$!
           for i in $(seq 1 420); do kill -0 $pid 2>/dev/null || break; sleep 1; done
-          if kill -0 $pid 2>/dev/null; then echo "self-check still running after 7 minutes"; kill $pid; status=1; else wait $pid || status=$?; fi
+          if kill -0 $pid 2>/dev/null; then echo "self-check still running after 7 minutes"; tools/mac/still-running.sh $pid .artifacts/profile; kill $pid; status=1; else wait $pid || status=$?; fi
           cat .artifacts/check/results.txt 2>/dev/null || tail -40 .artifacts/check.log
           if [ "$status" -eq 0 ] && { [ ! -f .artifacts/check/results.txt ] || grep -q "^FAIL" .artifacts/check/results.txt; }; then status=1; fi
           # Then a film in « Image dans l’image » and Mira asked to quit as macOS does to shut down ([NSApp terminate:]):
@@ -245,7 +245,7 @@ jobs:
             MIRA_CHECK_QUIT=only "$app" --data "$PWD/.artifacts/profile-quit" --self-check "$PWD/.artifacts/check-quit" --mock --media "$PWD/.artifacts/media/test.mkv" --short "$PWD/.artifacts/media/short.mkv" > .artifacts/check-quit.log 2>&1 &
             pid=$!
             for i in $(seq 1 180); do kill -0 $pid 2>/dev/null || break; sleep 1; done
-            if kill -0 $pid 2>/dev/null; then echo "quit check still running after 3 minutes"; kill $pid; status=1; else wait $pid || status=$?; fi
+            if kill -0 $pid 2>/dev/null; then echo "quit check still running after 3 minutes"; tools/mac/still-running.sh $pid .artifacts/profile-quit; kill $pid; status=1; else wait $pid || status=$?; fi
             echo "— quitter à la demande de macOS :"
             cat .artifacts/check-quit/results.txt 2>/dev/null || tail -40 .artifacts/check-quit.log
             if [ "$status" -eq 0 ] && { [ ! -f .artifacts/check-quit/results.txt ] || grep -q "^FAIL" .artifacts/check-quit/results.txt; }; then status=1; fi
@@ -277,7 +277,7 @@ jobs:
           "$app" --data "$PWD/.artifacts/start-profile" --start-check "$PWD/.artifacts/start" > .artifacts/start.log 2>&1 &
           pid=$!
           for i in $(seq 1 300); do kill -0 $pid 2>/dev/null || break; sleep 1; done
-          if kill -0 $pid 2>/dev/null; then echo "start check still running after 5 minutes"; kill $pid; status=1; else wait $pid || status=$?; fi
+          if kill -0 $pid 2>/dev/null; then echo "start check still running after 5 minutes"; tools/mac/still-running.sh $pid .artifacts/start-profile; kill $pid; status=1; else wait $pid || status=$?; fi
           cat .artifacts/start/report.txt 2>/dev/null || tail -40 .artifacts/start.log
           if [ -f .artifacts/start/summary.md ]; then { echo "### Mira for Mac: opening an account in trouble"; echo; cat .artifacts/start/summary.md; } >> "$GITHUB_STEP_SUMMARY"; fi
           if [ "$status" -eq 0 ] && ! grep -q "^Every start held." .artifacts/start/report.txt 2>/dev/null; then status=1; fi
@@ -296,7 +296,7 @@ jobs:
           "$app" --data "$PWD/.artifacts/smooth-profile" --smooth-check "$PWD/.artifacts/smooth" > .artifacts/smooth.log 2>&1 &
           pid=$!
           for i in $(seq 1 240); do kill -0 $pid 2>/dev/null || break; sleep 1; done
-          if kill -0 $pid 2>/dev/null; then echo "smooth check still running after 4 minutes"; kill $pid; status=1; else wait $pid || status=$?; fi
+          if kill -0 $pid 2>/dev/null; then echo "smooth check still running after 4 minutes"; tools/mac/still-running.sh $pid .artifacts/smooth-profile; kill $pid; status=1; else wait $pid || status=$?; fi
           cat .artifacts/smooth/report.txt 2>/dev/null || tail -40 .artifacts/smooth.log
           if [ -f .artifacts/smooth/summary.md ]; then { echo "### Mira pour Mac : fluidité des pages"; echo; cat .artifacts/smooth/summary.md; } >> "$GITHUB_STEP_SUMMARY"; fi
           exit $status
@@ -361,7 +361,7 @@ jobs:
               --media "$PWD/.artifacts/media/test.mkv" > ".artifacts/tailnet-$run.log" 2>&1 &
             pid=$!
             for i in $(seq 1 300); do kill -0 $pid 2>/dev/null || break; sleep 1; done
-            if kill -0 $pid 2>/dev/null; then echo "tailnet check (run $run) still running after 5 minutes"; kill $pid; status=1; else wait $pid || status=$?; fi
+            if kill -0 $pid 2>/dev/null; then echo "tailnet check (run $run) still running after 5 minutes"; tools/mac/still-running.sh $pid .artifacts/tailnet-profile; kill $pid; status=1; else wait $pid || status=$?; fi
             [ $status -eq 0 ] || { tail -60 ".artifacts/tailnet-$run.log"; break; }
           done
           cat .artifacts/tailnet/result.txt .artifacts/tailnet/result-again.txt 2>/dev/null || true
