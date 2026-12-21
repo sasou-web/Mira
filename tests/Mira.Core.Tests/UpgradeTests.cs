@@ -254,6 +254,37 @@ internal static class UpgradeTests
             Assert(await importer.ReplaceAsync(Hash(3), state, ImportMode.KeepSeeding, Prepare(new(snapshot)), Probe(runtime), Recycle) is { State: ReplacementState.Failed, Message: { } lost } && lost.Contains("Corbeille", StringComparison.Ordinal), "Lost: told where to look");
         });
 
+        await Test("Meilleure version : lue pendant qu'elle arrive, elle finit dans qBittorrent et remplace quand même l'ancienne, sans rien lui enlever", async () =>
+        {
+            var dir = Path.Combine(testRoot, "title-upgrade-qb"); var films = Path.Combine(dir, "FILMS"); var title = Path.Combine(films, "Dune (2021)");
+            // Another drive when this PC has one (a copy, then, instead of a hard link).
+            var downloads = Directory.Exists("/dev/shm") ? "/dev/shm/mira-upgrade-" + Guid.NewGuid().ToString("N") : Path.Combine(dir, "downloads");
+            foreach (var folder in new[] { downloads, title }) Directory.CreateDirectory(folder);
+            try
+            {
+                var old = Path.Combine(title, "Dune (2021).mkv"); File.WriteAllBytes(old, new byte[10]);
+                var better = Path.Combine(downloads, "Dune.2021.1080p.BluRay.x264-GRP.mkv"); File.WriteAllBytes(better, new byte[20]);
+                var runtime = TimeSpan.FromMinutes(155);
+                var importer = new TorLinkImporter(Path.Combine(dir, "profile"));
+                importer.ExpectReplacement(new() { Id = Hash(1), ItemId = ItemId, Title = "Dune (2021)", OldPath = old, Runtime = runtime.Ticks });
+                QBittorrentTorrent Torrent(double progress) => new(Hash(1), "Dune.2021.1080p.BluRay.x264-GRP", progress < 1 ? "downloading" : "stoppedUP", progress, 0, 0, 20, 20, 0, downloads, better, QBittorrentSettings.Category, 0, 0);
+                async Task<QBittorrentHistory> History(double progress) => await QBittorrentHistory.ReadAsync([Torrent(progress)], (_, _) => Task.FromResult<List<TorrentFileEntry>>([new(Path.GetFileName(better), 20)]), new HashSet<string>(), CancellationToken.None);
+                Assert(importer.Due(await History(.5)).Count == 0, "Not finished");
+                var history = await History(1);
+                Assert(await importer.ProcessAsync(history, new MediaLibraries(films, null, null), ImportMode.Share, automatic: false, [Hash(1)]) == 0, "Never beside the old one");
+                Assert(importer.Due(history).Single().Id == Hash(1), "Due once qBittorrent finished it");
+                bool Recycle(string path) { File.Delete(path); return true; }
+                var snapshot = new TitleSnapshot([], []);
+                var failed = await importer.ReplaceAsync(Hash(1), history, ImportMode.Share, (_, _) => Task.FromResult(new ReplacementCheck(snapshot)), (_, _) => Task.FromResult<TimeSpan?>(null), Recycle);
+                Assert(failed is { State: ReplacementState.Failed } && importer.Find(Hash(1))!.Message!.Contains("dans qBittorrent", StringComparison.Ordinal), "Where the download is: " + importer.Find(Hash(1))!.Message);
+                importer.ExpectReplacement(new() { Id = Hash(1), ItemId = ItemId, Title = "Dune (2021)", OldPath = old, Runtime = runtime.Ticks });
+                var swapped = await importer.ReplaceAsync(Hash(1), history, ImportMode.Share, (_, _) => Task.FromResult(new ReplacementCheck(snapshot)), (_, _) => Task.FromResult<TimeSpan?>(runtime), Recycle);
+                Assert(swapped is { State: ReplacementState.Swapped } && new FileInfo(old).Length == 20, $"Replaced: {swapped}");
+                Assert(File.Exists(better) && importer.Find(Hash(1)) is { State: TorLinkImportState.Imported, MovedOut: false }, "qBittorrent keeps its file: it may still share it (a private one, 72 hours)");
+            }
+            finally { if (downloads.StartsWith("/dev/shm", StringComparison.Ordinal)) Directory.Delete(downloads, recursive: true); }
+        });
+
         await Test("Meilleure version : le relais ne la confie qu'à un Mira qui sait remplacer, une seule à la fois par titre", () =>
         {
             var now = DateTimeOffset.Parse("2026-10-29T12:00:00Z");

@@ -1,0 +1,77 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Mira.Core.TorLink;
+
+/// <summary>
+/// A download « Watch now » reads (one per torrent, whoever watches it and however many episodes of it): what the last one
+/// to leave it has to put back. Kept on the PC of Jellyfin while there is something to (<see cref="LiveLedger"/>).
+/// </summary>
+public sealed class LiveTorrent
+{
+    public string Hash { get; set; } = "";
+    /// <summary>Added by « Watch now »: removed with its files when everyone gave up on it.</summary>
+    public bool Ours { get; set; }
+    /// <summary>All of it was asked for (a download already under way): its other episodes only wait (<see cref="Held"/>); false: they are never downloaded.</summary>
+    public bool Whole { get; set; }
+    /// <summary>It was paused in qBittorrent and started to be watched: paused again when given up before it played.</summary>
+    public bool Resumed { get; set; }
+    /// <summary>TorLink has it too and waits, paused, with <see cref="Had"/> bytes; <see cref="Fate"/> once decided: true, TorLink's copy goes; false, TorLink takes it up again.</summary>
+    public bool Waiting { get; set; }
+    public long Had { get; set; }
+    public bool? Fate { get; set; }
+    /// <summary>Its other videos put aside while an episode arrives first, with the priority each had.</summary>
+    public Dictionary<int, int> Held { get; set; } = [];
+    /// <summary>Files that were left out of the download, wanted now that someone watches them.</summary>
+    public List<int> Raised { get; set; } = [];
+
+    /// <summary>Left by a Mira that closed or crashed meanwhile.</summary>
+    [JsonIgnore] public bool Left { get; set; }
+    /// <summary>Since when qBittorrent doesn't list it (starting, it lists its downloads little by little).</summary>
+    [JsonIgnore] public DateTimeOffset? Missing { get; set; }
+    [JsonIgnore] public bool Pending => Waiting || Resumed || Held.Count > 0 || Raised.Count > 0;
+}
+
+/// <summary>
+/// The downloads « Watch now » has something to put back in, on disk (<paramref name="path"/>; null: in memory only): the
+/// rest of a season held while one episode arrives, TorLink's copy paused. Without it, a Mira closed at the wrong moment
+/// left the season without its other episodes, and TorLink paused for good.
+/// </summary>
+public sealed class LiveLedger(string? path)
+{
+    private string _written = "[]";
+
+    public List<LiveTorrent> Load()
+    {
+        if (path is null || !File.Exists(path)) return [];
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                _written = File.ReadAllText(path);
+                var kept = JsonSerializer.Deserialize<List<LiveTorrent?>>(_written, Json.Options) ?? [];
+                return kept.OfType<LiveTorrent>().Where(x => RemoteDownloads.IsInfoHash(x.Hash)).DistinctBy(x => x.Hash)
+                    .Select(x => { x.Held ??= []; x.Raised ??= []; x.Left = true; return x; }).ToList();
+            }
+            // A scanner or a backup may hold the file for a moment.
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt < 4) { Thread.Sleep(150); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException) { return []; }
+        }
+    }
+
+    /// <summary>Written only when something changed.</summary>
+    public void Save(IEnumerable<LiveTorrent> torrents)
+    {
+        if (path is null) return;
+        var text = JsonSerializer.Serialize(torrents.Where(x => x.Pending).ToList(), Json.Options);
+        if (text == _written) return;
+        try
+        {
+            File.WriteAllText(path + ".tmp", text);
+            File.Move(path + ".tmp", path, overwrite: true);
+            _written = text;
+        }
+        // Tried again at the next change, or at the next step.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+}

@@ -161,9 +161,10 @@ public sealed record LiveAgentReport(List<LiveReport>? Reports, bool Handover = 
 /// <summary>
 /// What the PC's other downloader did with a download handed over to qBittorrent: <paramref name="Paused"/> when it had it
 /// (paused until qBittorrent's copy plays, then deleted; resumed when it doesn't), and the fuller magnet link it knows
-/// (with its trackers) when the relay's has none.
+/// (with its trackers) when the relay's has none. <paramref name="Downloaded"/>: how much of it it had, for a Mira closed
+/// before the film played (the copy that has the most goes on).
 /// </summary>
-public sealed record LiveHandover(bool Paused, string? Magnet);
+public sealed record LiveHandover(bool Paused, string? Magnet, long Downloaded = 0);
 
 /// <summary>
 /// What the agent leaves with: new « Watch now », orders, the ones an app still reads (the others, past

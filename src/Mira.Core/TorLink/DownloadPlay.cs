@@ -57,6 +57,9 @@ public static class DownloadPlays
     public static string Pill(RelayDownload download) =>
         download.Status is "paused" or "stopped" ? L("En pause", "Paused") : RemoteBoard.Percent(download with { Progress = Math.Min(download.Progress, 99) });
 
+    /// <summary>What the whole download is, in words: « Frieren · Season 1 » for a pack, whatever episode of it is played.</summary>
+    public static string Whole(DownloadPlay play) => play.Title + (play.Season is { } season ? L($" · Saison {season}", $" · Season {season}") : "");
+
     public static string Play => L("Lire", "Play");
     public static string PlayEpisode(int episode) => L($"Lire É{episode}", $"Play E{episode}");
     public static string ChooseEpisode => L("Quel épisode ?", "Which episode?");

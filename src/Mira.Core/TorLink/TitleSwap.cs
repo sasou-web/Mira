@@ -26,16 +26,16 @@ public static class TitleSwap
         Path.Combine(Path.GetDirectoryName(oldPath) ?? "", Path.GetFileNameWithoutExtension(oldPath) + Path.GetExtension(newFile).ToLowerInvariant());
 
     /// <param name="oldPath">The title's file, as Jellyfin has it (checked inside a library folder by the caller).</param>
-    /// <param name="video">The new video, in TorLink's folder.</param>
+    /// <param name="video">The new video, in the folder of the downloader that has it.</param>
     /// <param name="subtitles">The subtitles of the release, placed beside the new video when their name is free.</param>
-    /// <param name="mode">Whether TorLink keeps sharing the download (its file stays, a link of it in the library) or not.</param>
+    /// <param name="mode">Whether the download goes on being shared (its file stays, a link of it in the library) or not; Share: its file always stays.</param>
     /// <param name="recycle">Sends a file to the Recycle Bin; true once it is no longer there.</param>
     public static async Task<SwapResult> SwapAsync(string oldPath, SourceFile video, IReadOnlyList<SourceFile> subtitles, ImportMode mode, Func<string, bool> recycle, CancellationToken ct = default)
     {
         SwapResult Refused(string problem) => new(null, problem, false, null, false, []);
         SwapResult Busy() => new(null, L("L’ancien fichier est ouvert en ce moment.", "The old file is open right now."), false, null, false, [], Busy: true);
         if (!File.Exists(oldPath)) return Refused(L("L’ancien fichier n’est plus à sa place : rien n’a été remplacé.", "The old file is no longer where it was: nothing was replaced."));
-        if (!File.Exists(video.Path) || !ReleaseName.IsVideo(video.Path)) return Refused(L("La nouvelle vidéo est introuvable dans le dossier de TorLink.", "The new video can’t be found in TorLink’s folder."));
+        if (!File.Exists(video.Path) || !ReleaseName.IsVideo(video.Path)) return Refused(L("La nouvelle vidéo est introuvable dans le dossier du téléchargement.", "The new video can’t be found in the download’s folder."));
         // Open somewhere (played, read by Jellyfin): it could not go to the Recycle Bin; nothing is copied for nothing.
         if (Open(oldPath)) return Busy();
         var destination = Destination(oldPath, video.Path);
@@ -91,7 +91,8 @@ public static class TitleSwap
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
         // TorLink's own files go when they were copied (another drive), or when it stops sharing: never twice on the disk.
-        var moved = !linked || mode == ImportMode.Move;
+        // qBittorrent's never do (Share): it may still have to share them.
+        var moved = mode == ImportMode.Move || !linked && mode != ImportMode.Share;
         if (moved) foreach (var file in placed.Select(x => x.Source).Prepend(video.Path)) Remove(file);
         return new(destination, null, true, null, moved, placed.Select(x => x.Target).ToList());
     }

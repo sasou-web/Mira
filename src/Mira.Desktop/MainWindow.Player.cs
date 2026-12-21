@@ -109,7 +109,7 @@ public partial class MainWindow
             // The series' tracks, read once: Jellyfin's conversion, mpv's audio order before the file opens, then the tracks.
             var memory = _demo ? null : await SeriesMemoryAsync(item);
             // A finished title starts over instead of resuming on its last seconds; « Depuis le début » too.
-            double StartAt() => groupStart is { } ticks ? ticks / 1e7 : film is not null ? 0 : _live is { Item: { } watched } live && watched.Id == item.Id ? live.ResumeAt : PlaybackSession.StartAt(item, remember: !_demo && _settings.RememberPosition && !fromStart, back: _settings.ResumeBack);
+            double StartAt() => groupStart is { } ticks ? ticks / 1e7 : film is not null ? 0 : _lives.Find(x => x.Item?.Id == item.Id) is { } watched ? watched.ResumeAt : PlaybackSession.StartAt(item, remember: !_demo && _settings.RememberPosition && !fromStart, back: _settings.ResumeBack);
             if (_demo)
             {
                 if (_testMedia is null)
@@ -1026,7 +1026,7 @@ public partial class MainWindow
             Attempt(() => { _windows?.Dispose(); _windows = null; });
             Attempt(() => { UpdateHeroClock(); ClosePreview(); SmoothScroll.Cancel(LibraryScroll); SmoothScroll.Cancel(DetailScroll); SmoothScroll.Cancel(SettingsScroll); SmoothScroll.Cancel(ResumeScroll); });
             _fallbackRefresh.Stop(); _searchTimer.Stop(); _externalRefresh.Stop(); FrameProbe.Flush();
-            await AttemptAsync(() => StopPlaybackAsync()); Attempt(ResumeMadeWay); await AttemptAsync(CloseDiscordAsync); await AttemptAsync(() => _engineReleased); await AttemptAsync(StopTorLinkAsync); await AttemptAsync(() => EndGuestSessionAsync().WaitAsync(TimeSpan.FromSeconds(3))); Attempt(() => _profile.SaveSettings(_settings)); await AttemptAsync(DisconnectServicesAsync);
+            await AttemptAsync(() => StopPlaybackAsync()); await AttemptAsync(ResumeMadeWayAsync); await AttemptAsync(CloseDiscordAsync); await AttemptAsync(() => _engineReleased); await AttemptAsync(StopTorLinkAsync); await AttemptAsync(() => EndGuestSessionAsync().WaitAsync(TimeSpan.FromSeconds(3))); Attempt(() => _profile.SaveSettings(_settings)); await AttemptAsync(DisconnectServicesAsync);
             // After the last reports to Jellyfin, which may go through it; before an update replaces its file.
             await AttemptAsync(StopTailnetAsync);
             Attempt(() => _videoHost?.Dispose()); await AttemptAsync(ApplyUpdateAtCloseAsync);

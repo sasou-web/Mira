@@ -47,7 +47,7 @@ public sealed partial class MainWindow
         _episodeFlyout?.Hide();
         var panel = new StackPanel { Width = 320, Margin = new Thickness(8) };
         panel.Children.Add(new TextBlock { Text = DownloadPlays.ChooseEpisode, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Ui.Ink });
-        panel.Children.Add(new TextBlock { Text = play.Title + (play.Season is { } season ? L($" · Saison {season}", $" · Season {season}") : ""), FontSize = 12, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 12) });
+        panel.Children.Add(new TextBlock { Text = DownloadPlays.Whole(play), FontSize = 12, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 12) });
         var tiles = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
         var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft, ShowMode = FlyoutShowMode.Standard, Content = panel };
         foreach (var episode in play.Episodes)
@@ -74,8 +74,8 @@ public sealed partial class MainWindow
     {
         if (Session is not { } session) return;
         var target = new WatchNowTarget(play.Title, play.Year, play.Series, play.Series ? play.Season ?? 1 : null, episode, Anime: play.Anime);
-        if (Running(target) is { } running) { ShowCurtain(running); return; }
-        var live = _live = new LiveWatch(target, session) { Found = new(null, []), Download = true };
+        if (Running(target) is { } running) { ShowAgain(running); return; }
+        var live = _lives.Start(new LiveWatch(target, session) { Found = new(null, []), Download = true, Whole = play.Pack ? DownloadPlays.Whole(play) : null });
         ShowCurtain(live);
         try
         {

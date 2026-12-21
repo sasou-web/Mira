@@ -242,6 +242,16 @@ public sealed class TorLinkImporter
         Save();
     }
 
+    /// <summary>
+    /// A download placed before has a new file coming (another episode of its pack, asked for later): placed again once
+    /// finished, what is already in the library staying as it is.
+    /// </summary>
+    public void Reopen(string id)
+    {
+        if (Find(id) is { State: not TorLinkImportState.Importing } entry && Replacement(id) is null)
+            Update(entry with { State = TorLinkImportState.Waiting, Attempts = 0, RetryAt = null, SeedPaused = false, Notified = false, NumbersChecked = false, Message = L("Un autre épisode arrive.", "Another episode is on its way."), UpdatedAt = DateTimeOffset.UtcNow });
+    }
+
     /// <summary>Automatic imports restart from now (used when the option is switched back on).</summary>
     public void RestartBaseline() { lock (_sync) _log.Baseline = DateTimeOffset.UtcNow; Save(); }
 
@@ -296,7 +306,7 @@ public sealed class TorLinkImporter
                 Attempts = attempts,
                 RetryAt = attempts >= MaxAttempts ? null : DateTimeOffset.UtcNow + RetryDelay(attempts),
                 UpdatedAt = DateTimeOffset.UtcNow,
-                Message = Noted(attempts >= MaxAttempts ? L("Les fichiers terminés sont introuvables dans le dossier de TorLink.", "The finished files can’t be found in TorLink’s folder.") : L("Fichiers pas encore disponibles, nouvel essai bientôt.", "Files not available yet, trying again soon."))
+                Message = Noted(attempts >= MaxAttempts ? L($"Les fichiers terminés sont introuvables dans le dossier de {Where(completion)}.", $"The finished files can’t be found in {Where(completion)}’s folder.") : L("Fichiers pas encore disponibles, nouvel essai bientôt.", "Files not available yet, trying again soon."))
             });
             return;
         }
@@ -342,25 +352,31 @@ public sealed class TorLinkImporter
         ct.ThrowIfCancellationRequested();
     }
 
-    /// <summary>The replacements whose download TorLink has finished, to check and swap now (<see cref="ReplaceAsync"/>).</summary>
-    public IReadOnlyList<TorLinkReplacement> Due(TorLinkState state)
+    /// <summary>The downloader that has it, as Mira names it.</summary>
+    private static string Where(TorLinkCompletion completion) => completion.Source == QBittorrentHistory.Source ? "qBittorrent" : "TorLink";
+
+    /// <summary>
+    /// The replacements whose download is finished in <paramref name="source"/>, to check and swap now (<see cref="ReplaceAsync"/>):
+    /// TorLink, or qBittorrent for one watched while it came.
+    /// </summary>
+    public IReadOnlyList<TorLinkReplacement> Due(IDownloadSource source)
     {
         var waiting = Replacements.Where(x => x.State is ReplacementState.Waiting or ReplacementState.Swapping).ToList();
         if (waiting.Count == 0) return [];
-        var finished = (state.ReadHistory() ?? []).Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var finished = (source.ReadHistory() ?? []).Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return waiting.Where(x => finished.Contains(x.Id)).ToList();
     }
 
     /// <summary>
-    /// « Remplacer par une meilleure version », once TorLink finished the download: its video checked (one film or episode,
+    /// « Remplacer par une meilleure version », once its downloader finished it: its video checked (one film or episode,
     /// readable by <paramref name="probe"/>, as long as the old file within <see cref="TitleUpgrade.LengthTolerance"/>), then
     /// put in the old file's place, which goes to the Recycle Bin by <paramref name="recycle"/> (<see cref="TitleSwap"/>), and
     /// written in the log as a title placed. <paramref name="prepare"/>, just before: the old title's state, kept to copy
     /// onto the new one, or why it waits (watched now) or cannot be (gone from Jellyfin).
     /// Null while its files are not all there; otherwise the replacement as it now is. Nothing changes when a check fails:
-    /// the old file stays, the download stays in TorLink.
+    /// the old file stays, the download stays where it is.
     /// </summary>
-    public async Task<TorLinkReplacement?> ReplaceAsync(string id, TorLinkState state, ImportMode mode, Func<TorLinkReplacement, CancellationToken, Task<ReplacementCheck>> prepare,
+    public async Task<TorLinkReplacement?> ReplaceAsync(string id, IDownloadSource source, ImportMode mode, Func<TorLinkReplacement, CancellationToken, Task<ReplacementCheck>> prepare,
         Func<string, CancellationToken, Task<TimeSpan?>> probe, Func<string, bool> recycle, CancellationToken ct = default)
     {
         await _gate.WaitAsync(ct);
@@ -368,7 +384,7 @@ public sealed class TorLinkImporter
         {
             if (Replacement(id) is not { State: ReplacementState.Waiting or ReplacementState.Swapping } replacement) return Replacement(id);
             if (replacement.RetryAt > DateTimeOffset.UtcNow) return replacement;
-            var history = await Task.Run(state.ReadHistory, ct);
+            var history = await Task.Run(source.ReadHistory, ct);
             if (history?.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase)) is not { } completion) return null;
             // Mira closed while the files changed: the old file still there means nothing happened (a new attempt clears
             // what it left); gone, the new one is in its place, or still beside it under its temporary name.
@@ -376,7 +392,7 @@ public sealed class TorLinkImporter
                 return recovered.Placed is { } path ? Swapped(replacement with { NewPath = path }, completion, path, false)
                     : Failed(replacement, completion, recovered.Problem ?? "", kept: false);
             if (replacement.State == ReplacementState.Swapping) replacement = replacement with { State = ReplacementState.Waiting };
-            var files = await Task.Run(() => DownloadedFiles(state, completion), ct);
+            var files = await Task.Run(() => DownloadedFiles(source, completion), ct);
             if (files is null) return null;
             var videos = files.Where(f => ReleaseName.IsVideo(f.RelativePath) && !ReleaseName.InExtrasFolder(f.RelativePath)).ToList();
             var largest = videos.Count == 0 ? 0 : videos.Max(v => v.Length);
@@ -426,8 +442,8 @@ public sealed class TorLinkImporter
         try { File.Move(temporary, path, false); JellyfinServiceAccess.ShareWithFolder(path); return (path, null); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (null, Lost); }
     }
-    private static string Lost => L("Mira s’est fermé pendant le remplacement : l’ancien fichier est dans la Corbeille, la nouvelle version à côté du titre ou dans le dossier de TorLink.",
-        "Mira closed during the replacement: the old file is in the Recycle Bin, the new version beside the title or in TorLink’s folder.");
+    private static string Lost => L("Mira s’est fermé pendant le remplacement : l’ancien fichier est dans la Corbeille, la nouvelle version à côté du titre ou dans le dossier du téléchargement.",
+        "Mira closed during the replacement: the old file is in the Recycle Bin, the new version beside the title or in the download’s folder.");
 
     /// <summary>Tried again in a few minutes: someone watches it (<paramref name="counted"/> false: as long as it takes), or it is open.</summary>
     private TorLinkReplacement Later(TorLinkReplacement replacement, string why, bool counted)
@@ -462,7 +478,7 @@ public sealed class TorLinkImporter
         {
             Id = completion.Id, Name = completion.Name, Source = completion.Source, CompletedAt = completion.CompletedAt,
             State = TorLinkImportState.Failed, Title = replacement.Title, Replaced = replacement.OldPath, Notified = true, UpdatedAt = DateTimeOffset.UtcNow,
-            Message = kept ? string.Join(" ", reason, L("L’ancien fichier reste ; le téléchargement aussi, dans TorLink.", "The old file stays; so does the download, in TorLink.")) : reason
+            Message = kept ? string.Join(" ", reason, L($"L’ancien fichier reste ; le téléchargement aussi, dans {Where(completion)}.", $"The old file stays; so does the download, in {Where(completion)}.")) : reason
         });
         return failed;
     }

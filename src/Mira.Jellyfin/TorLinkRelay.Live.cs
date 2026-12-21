@@ -115,6 +115,9 @@ public sealed partial class TorLinkRelay
     private (string? Id, string? Error) Begin(string user, List<LiveRelease> releases, int? season, int? episode, long? runtime, string? seriesId, string? kind, DateTimeOffset now)
     {
         {
+            // Its agent stopped reporting it (Mira closed or restarted on the PC of Jellyfin): it is over, not under way.
+            foreach (var lost in _live.Where(x => Active(x) && x.State is not null && now - x.Reported >= LiveSilent))
+                (lost.Phase, lost.State) = (LivePhase.Failed, lost.State! with { Phase = LivePhase.Failed, Failure = LiveFailure.Agent, Error = null });
             // The same release asked again (a second click, another device of the same account): the same « Watch now ».
             // Never one let go (closed on the way, it downloads on as a plain download), never another episode of the pack.
             var first = RemoteDownloads.InfoHash(releases[0].Magnet);

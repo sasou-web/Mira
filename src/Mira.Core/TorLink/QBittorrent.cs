@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -262,10 +263,10 @@ public sealed class QBittorrentHistory(IReadOnlyList<TorLinkCompletion> completi
     }
 }
 
-/// <summary>A download in qBittorrent, as its Web API lists it (torrents/info): the fields Mira reads.</summary>
-/// <summary>A file of a torrent: its index, path inside the torrent, size, the pieces it spans (-1 when qBittorrent doesn't say) and priority.</summary>
-public sealed record TorrentLayout(int Index, string Path, long Size, int FirstPiece, int LastPiece, int Priority);
+/// <summary>A file of a torrent: its index, path inside the torrent, size, the pieces it spans (-1 when qBittorrent doesn't say), priority (0: never downloaded) and how much of it arrived (0 to 1).</summary>
+public sealed record TorrentLayout(int Index, string Path, long Size, int FirstPiece, int LastPiece, int Priority, double Progress = 0);
 
+/// <summary>A download in qBittorrent, as its Web API lists it (torrents/info): the fields Mira reads.</summary>
 public sealed record QBittorrentTorrent(string Hash, string Name, string State, double Progress, long Speed, int Peers, long Size, long Completed, long Eta,
     string SavePath, string? ContentPath, string Category, long CompletedOn, double Ratio, bool? Private = null, bool? Sequential = null, bool? FirstLast = null);
 
@@ -525,10 +526,8 @@ public sealed class QBittorrentClient : IDisposable
     {
         if (files is not null)
         {
-            var skipped = (await ContentAsync(hash, ct)).Select(x => x.Index).Where(x => !files.Contains(x)).ToList();
             // A long list in parts: qBittorrent reads each « id » list whole.
-            foreach (var part in skipped.Chunk(500))
-                await TextAsync(HttpMethod.Post, "torrents/filePrio", () => new FormUrlEncodedContent([new("hash", hash), new("id", string.Join('|', part)), new("priority", "0")]), ct);
+            await PrioritizeAsync(hash, (await ContentAsync(hash, ct)).Select(x => x.Index).Where(x => !files.Contains(x)).ToList(), 0, ct);
         }
         await CategoryAsync(QBittorrentSettings.Category, ct);
         await TextAsync(HttpMethod.Post, "torrents/setCategory", () => new FormUrlEncodedContent([new("hashes", hash), new("category", QBittorrentSettings.Category)]), ct);
@@ -556,7 +555,8 @@ public sealed class QBittorrentClient : IDisposable
                 if (item.TryGetProperty("piece_range", out var range) && range.ValueKind == JsonValueKind.Array && range.GetArrayLength() == 2
                     && range[0].TryGetInt32(out var a) && range[1].TryGetInt32(out var b)) (first, last) = (a, b);
                 var priority = item.TryGetProperty("priority", out var p) && p.ValueKind == JsonValueKind.Number ? p.GetInt32() : 1;
-                files.Add(new(index, name, QBittorrentDownloads.Whole(item, "size"), first, last, priority));
+                var progress = item.TryGetProperty("progress", out var done) && done.ValueKind == JsonValueKind.Number ? done.GetDouble() : 0;
+                files.Add(new(index, name, QBittorrentDownloads.Whole(item, "size"), first, last, priority, progress));
             }
             return files.OrderBy(x => x.Index).ToList();
         }
@@ -588,11 +588,14 @@ public sealed class QBittorrentClient : IDisposable
     public async Task AddPeersAsync(string hash, IEnumerable<string> peers, CancellationToken ct) =>
         await TextAsync(HttpMethod.Post, "torrents/addPeers", () => new FormUrlEncodedContent([new("hashes", hash), new("peers", string.Join('|', peers))]), ct);
 
-    /// <summary>Files of a download never downloaded (priority 0): the rest of a pack when one episode is watched.</summary>
-    public async Task SkipAsync(string hash, IReadOnlyCollection<int> files, CancellationToken ct)
+    /// <summary>
+    /// The priority of files of a download: 0, not downloaded (the rest of a pack while one episode is watched), 1 as usual.
+    /// Never 7 for a file watched: libtorrent takes those pieces before the others, but in no order.
+    /// </summary>
+    public async Task PrioritizeAsync(string hash, IReadOnlyCollection<int> files, int priority, CancellationToken ct)
     {
         foreach (var part in files.Chunk(500))
-            await TextAsync(HttpMethod.Post, "torrents/filePrio", () => new FormUrlEncodedContent([new("hash", hash), new("id", string.Join('|', part)), new("priority", "0")]), ct);
+            await TextAsync(HttpMethod.Post, "torrents/filePrio", () => new FormUrlEncodedContent([new("hash", hash), new("id", string.Join('|', part)), new("priority", priority.ToString(CultureInfo.InvariantCulture))]), ct);
     }
 
     /// <summary>
