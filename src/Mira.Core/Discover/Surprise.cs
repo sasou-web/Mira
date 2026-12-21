@@ -73,16 +73,18 @@ public static class Surprise
         length == SurpriseLength.Any || detail is null || !detail.Title.Show && detail.Runtime is not > ShortMinutes;
 
     /// <summary>
-    /// The posters that go by while a title is drawn: under 2 hr, only films « Under 100 minutes » holds when the pool has
+    /// The posters on the wall while a title is drawn: under 2 hr, only films « Under 100 minutes » holds when the pool has
     /// some (Dell, 2026-12-11: The Godfather Part II went by under « Under 2 hr »), else the whole pool.
     /// </summary>
     public static IReadOnlyList<SurpriseDraw> Reel(IReadOnlyList<SurpriseDraw> pool, DiscoverPage page, SurpriseLength length)
     {
         if (length == SurpriseLength.Any) return pool;
-        var shortOnes = page.Moods.Where(x => x.Key == "short").SelectMany(x => x.Titles).Select(x => x.Key).ToHashSet();
-        var kept = pool.Where(x => shortOnes.Contains(x.Title.Key)).ToList();
+        var known = KnownShort(page);
+        var kept = pool.Where(x => known.Contains(x.Title.Key)).ToList();
         return kept.Count > 0 ? kept : pool;
     }
+    /// <summary>The films the page knows to be short, without reading their own page (« Under 100 minutes »).</summary>
+    internal static HashSet<int> KnownShort(DiscoverPage page) => page.Moods.Where(x => x.Key == "short").SelectMany(x => x.Titles).Select(x => x.Key).ToHashSet();
 
     /// <summary>The earlier draws after a new one: the newest last, <see cref="Earlier"/> at most, each once.</summary>
     public static IReadOnlyList<SurpriseDraw> Remember(IReadOnlyList<SurpriseDraw> earlier, SurpriseDraw shown) =>

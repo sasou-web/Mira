@@ -62,11 +62,6 @@ enum Surprise {
         return left.last
     }
 
-    static func draw(_ pool: [SurpriseDraw], recent: [Int]) -> SurpriseDraw? {
-        var random = SystemRandomNumberGenerator()
-        return draw(pool, recent: recent, using: &random)
-    }
-
     /// Whether a drawn title's page fits the length asked: under 2 hr, a film whose length TMDB does not know fits, a series never.
     static func fits(_ detail: DiscoverDetail?, _ length: SurpriseLength) -> Bool {
         guard length == .short, let detail else { return true }
@@ -75,13 +70,18 @@ enum Surprise {
         return runtime <= shortMinutes
     }
 
-    /// The posters that go by while a title is drawn: under 2 hr, only films « Under 100 minutes » holds when the pool has
+    /// The posters on the wall while a title is drawn: under 2 hr, only films « Under 100 minutes » holds when the pool has
     /// some (The Godfather Part II went by under « Under 2 hr » on the Dell, 2026-12-11), else the whole pool.
     static func reel(_ pool: [SurpriseDraw], _ page: DiscoverPage, _ length: SurpriseLength) -> [SurpriseDraw] {
         guard length == .short else { return pool }
-        let short = Set(page.moods.filter { $0.id == "short" }.flatMap(\.titles).map(\.key))
-        let kept = pool.filter { short.contains($0.title.key) }
+        let known = knownShort(page)
+        let kept = pool.filter { known.contains($0.title.key) }
         return kept.isEmpty ? pool : kept
+    }
+
+    /// The films the page knows to be short, without reading their own page (« Under 100 minutes »).
+    static func knownShort(_ page: DiscoverPage) -> Set<Int> {
+        Set(page.moods.filter { $0.id == "short" }.flatMap(\.titles).map(\.key))
     }
 
     /// The earlier draws after a new one: the newest last, `earlier` at most, each once.

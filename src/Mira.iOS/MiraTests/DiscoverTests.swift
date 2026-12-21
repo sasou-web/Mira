@@ -261,4 +261,46 @@ struct DiscoverTests {
         #expect(many.count == Surprise.maxRefused && many.first == 2 && many.last == 9999)
         #expect(Surprise.read(.string("{oops")).isEmpty && Surprise.read(nil).isEmpty && Surprise.read(.array([.number(1), .string("x"), .number(0), .number(2)])) == [1, 2])
     }
+
+    @Test("« Surprends-moi », le mur : 30 affiches au plus, chaque titre une fois, dans la place donnée ; elles s’éteignent toutes sauf la tirée ; aucun film trop long pour « Moins de 2 h »")
+    func surpriseWall() throws {
+        func draw(_ id: Int, poster: String? = "/p.jpg") -> SurpriseDraw {
+            SurpriseDraw(title: DiscoverTitle(id: id, name: "t\(id)", originalName: nil, release: "2020-01-01", overview: "Summary", poster: poster, backdrop: "/b.jpg", rating: 7, votes: 900,
+                                              popularity: 10, genres: [], language: "en", show: false), why: "")
+        }
+        // The same grid as Windows' in the mock-up's room; on an iPhone, every seat inside, larger with fewer titles.
+        let full = SurpriseWall.grid(30, across: 1226, down: 517, gap: 14)
+        #expect(full.columns == 10 && full.rows == 3 && abs(full.width - 110) < 0.5, "\(full)")
+        var last = 0.0
+        for count in (1...30).reversed() {
+            let grid = SurpriseWall.grid(count, across: 362, down: 430)
+            #expect(grid.across <= 362.01 && grid.down <= 430.01 && grid.columns * grid.rows >= count && grid.width >= last - 0.01, "\(count): \(grid)")
+            #expect(Set((0..<count).map { "\(grid.seat($0))" }).count == count)
+            last = grid.width
+        }
+        var random = Seeded(state: 3)
+        for count in 1...45 {
+            let pool = (1...count).map { draw($0) }, drawn = pool[count / 2]
+            let before = count > 2 && count % 3 > 0 ? pool[0] : nil
+            let wall = SurpriseWall.seating(pool, candidates: [drawn], before: before, using: &random)
+            let keys = wall.seats.compactMap { $0?.title.key }
+            #expect(wall.seats.count == min(count, SurpriseWall.most) && Set(keys).count == keys.count && !keys.contains(drawn.title.key) && wall.seats[wall.drawn] == nil, "\(count): \(keys)")
+            #expect(wall.before.flatMap { wall.seats[$0] } == before)
+            let out = SurpriseWall.outAt(wall, span: 0.82)
+            #expect(out[wall.drawn] == nil && out.compactMap { $0 }.count == wall.seats.count - 1 && out.compactMap { $0 }.allSatisfy { $0 >= 0 && $0 <= 0.82 })
+        }
+        // Refused, or out of the new filter: still there to close into, the first to go out.
+        let gone = SurpriseWall.seating((1...40).map { draw($0) }, candidates: [draw(3)], before: draw(99), using: &random)
+        #expect(gone.seats.count == SurpriseWall.most && gone.out.first == gone.before)
+
+        let pool = (1...12).map { draw($0) } + [draw(20), draw(21)]
+        let page = DiscoverPage(hero: nil, heroWhy: nil, rows: [], moods: [DiscoverMood(id: "short", name: "Under 100 minutes", titles: [pool[12].title, pool[13].title])])
+        for _ in 0..<50 {
+            let tried = SurpriseWall.candidates(pool, page, .short, recent: [], using: &random)
+            #expect(!tried.isEmpty && tried.count <= Surprise.tries && tried.dropLast().allSatisfy { $0.title.key < 20 })
+            let wall = SurpriseWall.seating(Surprise.reel(pool, page, .short), candidates: tried, before: nil, using: &random)
+            #expect(wall.seats.compactMap { $0?.title.key }.allSatisfy { $0 >= 20 })
+        }
+        #expect(SurpriseWall.candidates([pool[0]], page, .any, recent: [1], using: &random).isEmpty)
+    }
 }

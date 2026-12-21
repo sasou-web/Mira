@@ -1277,9 +1277,12 @@ public static class SelfCheck
                     discover.KindForCheck(Mira.Core.Discover.DiscoverKind.All);
                     Check(showsEmpty && discover.KindShown == Mira.Core.Discover.DiscoverKind.All && !discover.State.IsVisible && discover.BlocksShown.SequenceEqual(blocks), "découvrir : l’onglet Séries vide le dit, Tout revient",
                         string.Join(" | ", discover.BlocksShown));
-                    // « Surprise me »: a title drawn after the reel, another one (the earlier draws appear), Escape back to the page.
+                    // « Surprise me »: a title drawn on the wall, another one (the earlier draws appear), Escape back to the page.
                     var drawing = discover.SurpriseForCheckAsync();
-                    await Task.Delay(400); Capture(window, output, "07f-discover-surprise-draw");
+                    await Task.Delay(400);
+                    var wall = discover.SurpriseWallShown;
+                    Check(wall.Count > 0 && wall.Distinct().Count() == wall.Count && wall.Count(x => x is null) == 1, "découvrir : « Surprends-moi », chaque titre une seule fois sur le mur, la place du titre tiré gardée", string.Join(" | ", wall.Select(x => x ?? "?")));
+                    Capture(window, output, "07f-discover-surprise-draw");
                     await drawing;
                     var first = discover.SurpriseShown;
                     await Task.Delay(600); Capture(window, output, "07g-discover-surprise");
