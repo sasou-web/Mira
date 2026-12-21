@@ -172,7 +172,7 @@ public partial class MainWindow
         if (TorLinkRemote.ParseDownloads(await serve.DownloadsAsync(ct)).FirstOrDefault(x => x.Id == hash) is not { } listed) return new(false, magnet);
         var paused = await serve.ControlAsync(hash, "pause", ct);
         _headlessIdleSince = null;
-        return new(paused, magnet, listed.Downloaded);
+        return new(paused, magnet, listed.Progress);
     }
 
     /// <summary>

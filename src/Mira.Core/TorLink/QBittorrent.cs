@@ -610,6 +610,17 @@ public sealed class QBittorrentClient : IDisposable
         if (torrent.FirstLast is { } firstLast && firstLast != on) await TextAsync(HttpMethod.Post, "torrents/toggleFirstLastPiecePrio", Form(), ct);
     }
 
+    /// <summary>
+    /// Its first and last pieces first, asked again: qBittorrent forgets them when a file's priority changes, and still says
+    /// they are (libtorrent writes the files' priorities a moment later, over the pieces'). Off, then on.
+    /// </summary>
+    public async Task EndsFirstAsync(string hash, CancellationToken ct)
+    {
+        if (await TorrentAsync(hash, ct) is not { FirstLast: { } firstLast }) return;
+        for (var i = firstLast ? 2 : 1; i > 0; i--)
+            await TextAsync(HttpMethod.Post, "torrents/toggleFirstLastPiecePrio", () => new FormUrlEncodedContent([new("hashes", hash)]), ct);
+    }
+
     /// <summary>The links read and not downloaded (<see cref="MagnetLinks.LookCategory"/>), with when they were added.</summary>
     public async Task<List<(string Hash, DateTimeOffset Added)>> LooksAsync(CancellationToken ct)
     {

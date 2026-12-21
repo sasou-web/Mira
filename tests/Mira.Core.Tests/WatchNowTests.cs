@@ -756,6 +756,8 @@ internal static partial class WatchNowTests
         public double? Stale { get; set; }
         public bool Sequential { get; set; }
         public bool FirstLast { get; set; }
+        /// <summary>Its first and last pieces really come first: lost each time a file's priority changes, whatever <see cref="FirstLast"/> says.</summary>
+        public bool Ends { get; set; }
         public long Speed { get; set; }
         public string Category { get; set; } = "";
         public string State { get; set; } = "downloading";
@@ -786,6 +788,8 @@ internal static partial class WatchNowTests
         public bool Late { get; set; }
         /// <summary>How long it takes to answer.</summary>
         public TimeSpan Delay { get; set; }
+        /// <summary>Its drive is busy: the files' priorities are written late, over what was asked since.</summary>
+        public bool Slow { get; set; }
 
         public void Arrive(string hash, int from, int count) { for (var i = from; i < from + count; i++) Torrents[hash].Done.Add(i); }
 
@@ -826,7 +830,7 @@ internal static partial class WatchNowTests
                 "torrents/pieceStates" => Of(query["hash"]) is { } s ? Json(Enumerable.Range(0, s.Count).Select(i => s.Done.Contains(i) ? 2 : 0)) : null,
                 "torrents/filePrio" => Do(form["hash"], t => Prioritize(t, form["id"].Split('|').Select(int.Parse).ToList(), int.Parse(form["priority"]))),
                 "torrents/toggleSequentialDownload" => Do(form["hashes"], t => t.Sequential = !t.Sequential),
-                "torrents/toggleFirstLastPiecePrio" => Do(form["hashes"], t => t.FirstLast = !t.FirstLast),
+                "torrents/toggleFirstLastPiecePrio" => Do(form["hashes"], t => { t.FirstLast = !t.FirstLast; t.Ends = t.FirstLast && !Slow; }),
                 "torrents/delete" => Delete(form["hashes"], form["deleteFiles"]),
                 "torrents/start" => Do(form["hashes"], t => t.State = "downloading"),
                 "torrents/stop" => Do(form["hashes"], t => t.State = "stoppedDL"),
@@ -848,6 +852,7 @@ internal static partial class WatchNowTests
         private static void Prioritize(FakeTorrent torrent, List<int> files, int priority)
         {
             torrent.Skipped.RemoveAll(files.Contains);
+            torrent.Ends = false;
             foreach (var file in files)
                 if (priority == 0) torrent.Skipped.Add(file); else torrent.Priorities[file] = priority;
         }

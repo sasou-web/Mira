@@ -161,10 +161,10 @@ public sealed record LiveAgentReport(List<LiveReport>? Reports, bool Handover = 
 /// <summary>
 /// What the PC's other downloader did with a download handed over to qBittorrent: <paramref name="Paused"/> when it had it
 /// (paused until qBittorrent's copy plays, then deleted; resumed when it doesn't), and the fuller magnet link it knows
-/// (with its trackers) when the relay's has none. <paramref name="Downloaded"/>: how much of it it had, for a Mira closed
-/// before the film played (the copy that has the most goes on).
+/// (with its trackers) when the relay's has none. <paramref name="Percent"/>: how much of it it had, for a Mira closed
+/// before the film played (the copy that has the most goes on); TorLink's API doesn't say it in bytes.
 /// </summary>
-public sealed record LiveHandover(bool Paused, string? Magnet, long Downloaded = 0);
+public sealed record LiveHandover(bool Paused, string? Magnet, int Percent = 0);
 
 /// <summary>
 /// What the agent leaves with: new « Watch now », orders, the ones an app still reads (the others, past
@@ -294,15 +294,22 @@ public static class WatchNow
         var safe = rate >= bitrate ? 0 : (long)Math.Ceiling(size * (1 - rate / bitrate));
         var need = Math.Min(size, Math.Max(start, safe));
         var have = pieces.Available(0);
-        // The end qBittorrent fetches first with « first and last pieces first »: 1 % of the file at each end, at least a
-        // piece; never more than TailBytes asked (sequential downloads bring the rest of the end only at the end).
-        var tail = pieces.Tail(Math.Min(TailBytes, Math.Max(1, (long)Math.Ceiling(size * 0.01 / Math.Max(1, pieces.PieceSize))) * Math.Max(1, pieces.PieceSize)));
+        var tail = Ended(pieces);
         var percent = (int)Math.Clamp(Math.Floor(100.0 * have / need), 0, 99);
         if (have >= need && tail) return new(LivePhase.Ready, 100, TimeSpan.Zero);
         TimeSpan? eta = rate > 0 ? TimeSpan.FromSeconds(Math.Ceiling((need - Math.Min(have, need) + (tail ? 0 : TailBytes)) / Math.Max(1, speed))) : null;
         var slow = safe > start && eta is { } e && e > TimeSpan.FromMinutes(2);
         return new(slow ? LivePhase.Slow : LivePhase.Loading, percent, eta);
     }
+
+    /// <summary>What qBittorrent fetches first at each end with « first and last pieces first »: 1 % of the file, at least a piece.</summary>
+    private static long Ends(LivePieces pieces) => Math.Max(1, (long)Math.Ceiling(Math.Max(1, pieces.FileSize) * 0.01 / Math.Max(1, pieces.PieceSize))) * Math.Max(1, pieces.PieceSize);
+
+    /// <summary>Its end is there; never more than <see cref="TailBytes"/> asked (sequential downloads bring the rest of the end only at the end).</summary>
+    public static bool Ended(LivePieces pieces) => pieces.Tail(Math.Min(TailBytes, Ends(pieces)));
+
+    /// <summary>The start came and went on without the end: qBittorrent no longer fetches its first and last pieces first.</summary>
+    public static bool EndForgotten(LivePieces pieces) => !Ended(pieces) && pieces.Available(0) >= Ends(pieces) + MinStart;
 
     /// <summary>The file of a torrent to play: the episode asked in a pack, otherwise the biggest video (never a sample).</summary>
     public static int? FileOf(IReadOnlyList<LinkFile> files, int? season, int? episode)

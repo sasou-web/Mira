@@ -35,8 +35,8 @@ internal static partial class WatchNowTests
         public LiveAgent Agent { get; private set; }
         /// <summary>The downloads placed before that Mira is told to sort again.</summary>
         public List<string> Again { get; } = [];
-        /// <summary>What TorLink had of a download when it paused it.</summary>
-        public long Had { get; set; }
+        /// <summary>What TorLink had of a download when it paused it, in percent (all its API says).</summary>
+        public int Had { get; set; }
         private readonly QBittorrentClient _client;
         private readonly string? _ledger;
 
@@ -44,6 +44,9 @@ internal static partial class WatchNowTests
 
         /// <summary>Mira closed or crashed, then started again: only what is on disk is left of the « Watch now ».</summary>
         public void Restart() { Read.Clear(); TorLink.Clear(); Agent = Start(); }
+
+        /// <summary>Mira closed as usual.</summary>
+        public Task<bool> CloseAsync() => LiveAgent.CloseAsync(_client, [], Agent, TimeSpan.FromSeconds(2));
 
         private LiveAgent Start() => new(_ => Task.FromResult<QBittorrentClient?>(_client),
             (_, _) => Task.FromResult<LiveAgentWork?>(Work.Count > 0 ? Work.Dequeue() : new([], [], [.. Read], 1)), () => "/data/downloads", () => Now, _ => 100_000 * Mb,
@@ -102,6 +105,9 @@ internal static partial class WatchNowTests
             show.Priorities[2] = 6;
             await pc.StepAsync();
             Assert(Skipped(show) == "0,2", "The other episodes wait while this one arrives: " + Skipped(show));
+            // Putting them aside lost « first and last pieces first »: without its end, the episode only plays once all of it is there.
+            await pc.StepAsync();
+            Assert(show is { Ends: true, FirstLast: true, Sequential: true }, "Its end first too, asked again");
             pc.Qb.Arrive(pack, 16, 6); pc.Qb.Arrive(pack, 30, 2);
             await pc.StepAsync();
             Assert(pc.State(First).Phase == LivePhase.Ready && pc.TorLink.SequenceEqual(["pause a", "delete a"]), "Plays, TorLink's copy gone: " + string.Join(", ", pc.TorLink));
@@ -112,6 +118,27 @@ internal static partial class WatchNowTests
             Assert(Skipped(show) == "" && show.Priorities[2] == 6, $"The rest of the season downloads, as it was asked: skipped {Skipped(show)}");
             await pc.StepAsync();
             Assert(!show.Sequential && pc.Qb.Deleted.Count == 0, "A plain download again");
+        });
+
+        await Test("Lire un téléchargement en cours : la fin d'un épisode redemandée quand le début avance sans elle (disque occupé), pas à chaque lecture", async () =>
+        {
+            using var pc = new Pc();
+            await pc.AskAsync(Episode(First, pack, 2));
+            var show = pc.Qb.Torrents[pack] = Season();
+            (show.Sequential, show.FirstLast, pc.Qb.Slow) = (true, true, true);
+            await pc.StepAsync(); await pc.StepAsync();
+            Assert(!show.Ends, "Asked too early");
+            pc.Qb.Slow = false;
+            await pc.StepAsync(12);
+            Assert(!show.Ends, "Nothing says so yet");
+            pc.Qb.Arrive(pack, 16, 6);
+            await pc.StepAsync();
+            Assert(show is { Ends: true, FirstLast: true }, "The start is there, its end isn't: asked again");
+            show.Ends = false;
+            await pc.StepAsync(5);
+            Assert(!show.Ends, "Not at each step");
+            await pc.StepAsync(5);
+            Assert(show.Ends && pc.State(First).Phase == LivePhase.Loading, "10 s later");
         });
 
         await Test("Lire un téléchargement en cours : l'épisode d'un pack fermé en route, tout le pack continue ; annulé, un pack déjà là aussi", async () =>
@@ -282,8 +309,21 @@ internal static partial class WatchNowTests
             await replay.StepAsync();
             Assert(replay.Qb.Deleted.Count == 0 && Skipped(season) == "", $"Never removed: {replay.Qb.Deleted.Count}, skipped {Skipped(season)}");
 
-            // Nothing had played: the copy that has the most goes on. TorLink's, with 100 MB…
-            using var early = new Pc(Path.Combine(folder, "early.json")) { Had = 100 * Mb };
+            // Closed as usual, the others back already: a plain download again too, no longer in order.
+            using var closed = new Pc(Path.Combine(folder, "closed.json"));
+            await closed.AskAsync(Episode(First, pack, 2));
+            var plain = closed.Qb.Torrents[pack] = Season();
+            (plain.Sequential, plain.FirstLast) = (true, true);
+            await closed.StepAsync();
+            closed.Qb.Arrive(pack, 16, 6); closed.Qb.Arrive(pack, 30, 2);
+            await closed.StepAsync();
+            Assert(await closed.CloseAsync() && Skipped(plain) == "", "Closed");
+            closed.Restart();
+            await closed.StepAsync();
+            Assert(!plain.Sequential && !plain.FirstLast && !closed.Agent.Unfinished(pack), "No longer in order");
+
+            // Nothing had played: the copy that has the most goes on. TorLink's, with half of it…
+            using var early = new Pc(Path.Combine(folder, "early.json")) { Had = 50 };
             await early.AskAsync(Episode(First, pack, 2));
             early.Qb.Torrents[pack] = Season();
             await early.StepAsync();
@@ -294,7 +334,7 @@ internal static partial class WatchNowTests
             Assert(early.TorLink.SequenceEqual(["resume a"]) && early.Qb.Deleted.SequenceEqual([pack]) && !early.Agent.Handing, "TorLink takes it up again: " + string.Join(", ", early.TorLink));
 
             // …or qBittorrent's.
-            using var late = new Pc(Path.Combine(folder, "late.json")) { Had = 4 * Mb };
+            using var late = new Pc(Path.Combine(folder, "late.json")) { Had = 2 };
             await late.AskAsync(Episode(First, pack, 2));
             var further = late.Qb.Torrents[pack] = Season();
             await late.StepAsync();
@@ -477,7 +517,8 @@ internal static partial class WatchNowTests
             // later. Each at its own address of this PC: qBittorrent knows one peer by address.
             var started = await Task.WhenAll(clients.StartAsync("seeder", ct), clients.StartAsync("seeder-2", ct), clients.StartAsync("pc", ct));
             var (seeders, pc) = (started[..2], started[2]);
-            foreach (var seeder in seeders) await seeder.Client.SetPreferencesAsync(new Dictionary<string, object> { ["up_limit"] = 40 << 20 }, ct);
+            async Task LimitAsync(int megabytes) { foreach (var seeder in seeders) await seeder.Client.SetPreferencesAsync(new Dictionary<string, object> { ["up_limit"] = megabytes << 20 }, ct); }
+            await LimitAsync(12);
             var own = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().Where(x => x.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up)
                 .SelectMany(x => x.GetIPProperties().UnicastAddresses).Select(x => x.Address).FirstOrDefault(x => x.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !System.Net.IPAddress.IsLoopback(x))?.ToString() ?? "127.0.0.1";
             Task PeerAsync(string hash, int from) => pc.Client.AddPeersAsync(hash, [$"{(from == 0 ? "127.0.0.1" : own)}:{seeders[from].Peers}"], ct);
@@ -527,7 +568,7 @@ internal static partial class WatchNowTests
             async Task WatchAsync(string id, string hash, string name, int episode, bool underWay, int from, Func<Task> meanwhile)
             {
                 read.Add(id); work.Enqueue(new([Episode(id, hash, episode, underWay, name)], [], [.. read], 1));
-                var peered = false; var edge = 0L;
+                var peered = false; var early = false; var edge = 0L;
                 while (true)
                 {
                     await agent.StepAsync(ct);
@@ -539,12 +580,15 @@ internal static partial class WatchNowTests
                         // In order: all but its last pieces and the few under way.
                         Assert(pieces.Whole || pieces.Bytes - pieces.Available(0) <= 12L * piece, $"In order: {pieces.Available(0) / piece} from the start, {pieces.Bytes / piece} in all");
                         edge = Math.Max(edge, pieces.Available(0));
+                        early |= report.State.Phase == LivePhase.Ready && !pieces.Whole;
                     }
                     await meanwhile();
                     if (report.State.Phase == LivePhase.Done) break;
                     await Task.Delay(250, ct);
                 }
                 Assert(edge == size, $"All of it: {edge}");
+                // Its end comes with its start, or it could only play once all of it is there (seen on a real PC, 2026-12-21).
+                Assert(early, "Ready on the way, not only once it is all there");
             }
 
             await WatchAsync(First, season, frieren, 2, underWay: true, 0, async () =>
@@ -554,6 +598,7 @@ internal static partial class WatchNowTests
                 Assert(layout.Count == 0 || agent.Reports.Single().State.Phase == LivePhase.Connecting || layout.Where(x => x.Index != 1).All(x => x.Priority == 0 && x.Progress < 0.2), "The other episodes wait: " + string.Join(", ", layout.Select(x => $"{x.Priority}/{x.Progress:0.00}")));
             });
             Assert(torlink.SequenceEqual(["pause", "delete"]), "TorLink's copy gone: " + string.Join(", ", torlink));
+            await LimitAsync(40);
             while (agent.Unfinished(season)) { await agent.StepAsync(ct); await PlaceAsync(); await Task.Delay(100, ct); }
             await PeerAsync(season, 1);
             while (importer.Find(season) is null) { await agent.StepAsync(ct); await PlaceAsync(); await Task.Delay(100, ct); }
@@ -562,6 +607,7 @@ internal static partial class WatchNowTests
 
             // One episode the library lacks, taken alone from a season's pack, placed and stopped; then another one of it.
             var other = await ShareAsync(meshi, "Dungeon.Meshi.S01");
+            await LimitAsync(12);
             await WatchAsync(Second, other, meshi, 1, underWay: false, 0, () => Task.CompletedTask);
             while (importer.Find(other) is not { State: TorLinkImportState.Imported }) { await agent.StepAsync(ct); await PlaceAsync(); await Task.Delay(100, ct); }
             Assert(Placed("Dungeon Meshi") == "S01E01", "Only the one asked: " + Placed("Dungeon Meshi"));

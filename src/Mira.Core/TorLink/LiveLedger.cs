@@ -16,9 +16,9 @@ public sealed class LiveTorrent
     public bool Whole { get; set; }
     /// <summary>It was paused in qBittorrent and started to be watched: paused again when given up before it played.</summary>
     public bool Resumed { get; set; }
-    /// <summary>TorLink has it too and waits, paused, with <see cref="Had"/> bytes; <see cref="Fate"/> once decided: true, TorLink's copy goes; false, TorLink takes it up again.</summary>
+    /// <summary>TorLink has it too and waits, paused, with <see cref="Had"/> percent of it; <see cref="Fate"/> once decided: true, TorLink's copy goes; false, TorLink takes it up again.</summary>
     public bool Waiting { get; set; }
-    public long Had { get; set; }
+    public int Had { get; set; }
     public bool? Fate { get; set; }
     /// <summary>Its other videos put aside while an episode arrives first, with the priority each had.</summary>
     public Dictionary<int, int> Held { get; set; } = [];
@@ -29,6 +29,9 @@ public sealed class LiveTorrent
     [JsonIgnore] public bool Left { get; set; }
     /// <summary>Since when qBittorrent doesn't list it (starting, it lists its downloads little by little).</summary>
     [JsonIgnore] public DateTimeOffset? Missing { get; set; }
+    /// <summary>Its files' priorities changed: qBittorrent forgot « first and last pieces first », asked again at the next step; when it was last asked.</summary>
+    [JsonIgnore] public bool EndsLost { get; set; }
+    [JsonIgnore] public DateTimeOffset EndsAsked { get; set; }
     [JsonIgnore] public bool Pending => Waiting || Resumed || Held.Count > 0 || Raised.Count > 0;
 }
 
