@@ -20,6 +20,16 @@ final class HomeNode {
     /// The stop begun as Mira left the screen, until it ends.
     private var stopping: Task<Void, Never>?
 
+    /// The library's functions of this node; the tests put their own (no node, no network).
+    struct Library: Sendable {
+        var start: @MainActor (TailscaleLibrary.Config) async -> TailnetStatus = { await TailscaleLibrary.homeStart($0) }
+        var status: @MainActor () async -> TailnetStatus = { await TailscaleLibrary.homeStatus() }
+        var check: @MainActor () async -> TailnetStatus = { await TailscaleLibrary.homeCheck() }
+        var logout: @MainActor () async -> Void = { await TailscaleLibrary.homeLogout() }
+        var stop: @MainActor () async -> Void = { await TailscaleLibrary.homeStop() }
+    }
+    var library = Library()
+
     /// How long a key may take to bring the node on the tailnet.
     var joinWait: Duration = .seconds(45)
 
@@ -28,7 +38,7 @@ final class HomeNode {
     /// spent, taken back or expired, or this iPhone removed from the tailnet).
     func start(key: String?) async -> String? {
         guard let config = Self.config(key: key) else { return "keychain" }
-        var status = await TailscaleLibrary.homeStart(config)
+        var status = await library.start(config)
         let clock = ContinuousClock(), began = clock.now
         while true {
             apply(status)
@@ -39,7 +49,7 @@ final class HomeNode {
             if status.state == "needs-login", key == nil || clock.now - began > .seconds(12) { return "needs-login" }
             if clock.now - began > joinWait { return "unreachable" }
             try? await Task.sleep(for: .milliseconds(250))
-            status = await TailscaleLibrary.homeStatus()
+            status = await library.status()
         }
     }
 
@@ -62,7 +72,7 @@ final class HomeNode {
             await stopping.value
         }
         guard HomeNode.routing.withLock({ $0 }) != nil else { return }
-        if state == "off" { _ = await start(key: nil) } else { apply(await TailscaleLibrary.homeCheck()) }
+        if state == "off" { _ = await start(key: nil) } else { apply(await library.check()) }
         push()
         watch()
     }
@@ -80,14 +90,14 @@ final class HomeNode {
     /// The node and its relay stop; its state stays for the next start.
     func stop() async {
         watching?.cancel()
-        await TailscaleLibrary.homeStop()
+        await library.stop()
         apply(.off)
         push()
     }
 
     /// This iPhone left the home: the node signs out of the tailnet when it can, stops, and its state leaves the iPhone.
     func leave() async {
-        if state != "off" { await TailscaleLibrary.homeLogout() }
+        if state != "off" { await library.logout() }
         route(nil)
         await stop()
         Self.forget()
@@ -105,7 +115,7 @@ final class HomeNode {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
                 guard !Task.isCancelled, let self, HomeNode.routing.withLock({ $0 }) != nil, self.state != "off" else { return }
-                self.apply(await TailscaleLibrary.homeStatus())
+                self.apply(await self.library.status())
                 self.push()
             }
         }
