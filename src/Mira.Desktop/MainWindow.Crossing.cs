@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using Mira.Core;
+using Mira.Desktop.Services;
 using Mira.Desktop.Views;
 
 namespace Mira.Desktop;
@@ -14,6 +15,8 @@ namespace Mira.Desktop;
 /// kept as a still while the new one was drawn, faded over it, cost 25 to 40 ms on the interface's thread at each click
 /// on the Dell (PrintWindow or the screen's pixels alike) and the first changed frame came 120 to 190 ms later, both
 /// pages seen together for 1 to 3 frames: given up (decision of 2026-12-10). « Reduce motion »: the page changes at once.
+/// Discover and Downloads, pages over the library, come and go the same way (2026-12-22): faded in from nothing, they
+/// let the library's page under them, most often Home, show through their first frames.
 /// </summary>
 public partial class MainWindow
 {
@@ -22,12 +25,23 @@ public partial class MainWindow
     /// <summary>The rows moved, with the transform each had before (its local value, or <see cref="DependencyProperty.UnsetValue"/>).</summary>
     private readonly List<(FrameworkElement Row, object Was)> _crossingRows = [];
 
+    /// <summary>The full, opaque pages over the library, from the lowest to the topmost (their order in MainWindow.xaml).</summary>
+    private FrameworkElement[] FullPages => [TorLinkOverlay, ShelfOverlay, DiscoverOverlay, DetailOverlay];
+    /// <summary>The full page that hides everything under it now, if any; one still coming in or already fading does not.</summary>
+    private FrameworkElement? FullPageShown => FullPages.LastOrDefault(x => x.IsVisible && x.Opacity >= .995);
+    /// <summary>The pages hidden under <paramref name="over"/> gone at once: fading, they would show once it goes.</summary>
+    private void HideFullPagesUnder(FrameworkElement? over)
+    {
+        if (over is not null) foreach (var page in FullPages.TakeWhile(x => x != over)) if (page.IsVisible) Motion.Hide(page);
+    }
+
     /// <summary>
-    /// The library alone on screen, after the opening, with motion: the new page's rows can rise. A title's page, a sheet,
-    /// the player over everything or a page fading away still go as they did (<see cref="RevealLibrary"/>).
+    /// The library alone on screen, or under <paramref name="over"/> alone (which goes as the new page shows), after the
+    /// opening, with motion: the new page's rows can rise. A sheet, the player over everything or a page fading away still
+    /// go as they did (<see cref="RevealLibrary"/>).
     /// </summary>
-    private bool CanCrossLibrary => !Motion.Reduced && _startupComplete && LibraryOnScreen && !_libraryCovered && WindowState != WindowState.Minimized
-        && LibraryShell.IsVisible && LibraryScroll.IsVisible && LibraryScroll.ActualWidth > 0 && _libraryCovers.All(x => !x.IsVisible)
+    private bool CanCrossLibrary(FrameworkElement? over) => !Motion.Reduced && _startupComplete && (over is not null || !_libraryCovered) && WindowState != WindowState.Minimized
+        && LibraryShell.IsVisible && LibraryScroll.IsVisible && LibraryScroll.ActualWidth > 0 && _libraryCovers.All(x => x == over || !x.IsVisible)
         && !(PlayerShell.IsVisible && !_miniPlayer);
 
     /// <summary>
@@ -42,7 +56,28 @@ public partial class MainWindow
         Motion.Show(LibraryScroll);
         LibraryShell.UpdateLayout();
         MediaCard.QuietUntil = Environment.TickCount64 + 600 + PageCrossing.Landed;
-        RaiseRows(turn, LowerRows());
+        RaiseRows(turn, LowerRows(PageRows(), LibraryScroll, LibraryScroll.ViewportHeight));
+    }
+
+    /// <summary>
+    /// Discover or Downloads (<paramref name="page"/>) in place of what is on screen, at once and opaque, the other full
+    /// pages gone under or over it. True when it comes: once filled, its rows rise (<see cref="RaiseFullPage"/>).
+    /// </summary>
+    private bool ShowFullPage(FrameworkElement page)
+    {
+        var comes = page.Visibility != Visibility.Visible || !page.IsHitTestVisible;
+        if (comes) { if (!FrameProbe.Measuring) FrameProbe.Begin("rail page", 1500); StopCrossing(); Motion.Show(page); }
+        // After it: between the two, the library would be drawn again for nothing.
+        foreach (var other in FullPages) if (other != page && other.IsVisible) Motion.Hide(other);
+        return comes;
+    }
+    /// <summary>The page <see cref="ShowFullPage"/> has just shown, filled: its rows under its top rise into place, as the library's.</summary>
+    private void RaiseFullPage(FrameworkElement page, FrameworkElement view, IEnumerable<FrameworkElement> rows)
+    {
+        if (Motion.Reduced || WindowState == WindowState.Minimized || !page.IsVisible || !page.IsHitTestVisible) return;
+        StopCrossing();
+        page.UpdateLayout();
+        RaiseRows(_crossingTurn, LowerRows(rows, view, view.ActualHeight));
     }
 
     /// <summary>
@@ -76,16 +111,16 @@ public partial class MainWindow
     /// each lowered by its rank's movement: one transform per rank, shared by its rows. A row whose own transform moves it
     /// already (the empty page's own reveal) is left alone.
     /// </summary>
-    private List<(int Rank, TranslateTransform Move)> LowerRows()
+    private List<(int Rank, TranslateTransform Move)> LowerRows(IEnumerable<FrameworkElement> rows, FrameworkElement view, double height)
     {
         PutRowsBack();
         var moves = new List<(int Rank, TranslateTransform Move)>();
-        var height = LibraryScroll.ViewportHeight > 0 ? LibraryScroll.ViewportHeight : LibraryScroll.ActualHeight;
+        if (height <= 0) height = view.ActualHeight;
         var rank = 0;
-        foreach (var row in PageRows())
+        foreach (var row in rows)
         {
             Rect bounds;
-            try { bounds = row.TransformToAncestor(LibraryScroll).TransformBounds(new Rect(row.RenderSize)); }
+            try { bounds = row.TransformToAncestor(view).TransformBounds(new Rect(row.RenderSize)); }
             catch (InvalidOperationException) { continue; }
             // A row still empty (its titles come with Jellyfin's answer) rises with the others: only a row above the screen is left.
             if (bounds.Bottom <= 0 && bounds.Height > 0) continue;

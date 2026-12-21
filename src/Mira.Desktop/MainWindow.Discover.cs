@@ -62,15 +62,19 @@ public partial class MainWindow
     {
         if (_demo || _client is not { } client || InParty) return;
         if (SettingsOverlay.Visibility == Visibility.Visible) { AutoSaveSettings(); _ = Motion.HideAsync(SettingsOverlay); }
-        ClosePreview(); ++_detailVersion; _returnToDetail = null; _ = Motion.HideAsync(DetailOverlay); _ = Motion.HideAsync(GuideOverlay);
-        ++_shelfVersion; _returnToShelf = false; _ = Motion.HideAsync(ShelfOverlay); _ = Motion.HideAsync(TorLinkOverlay);
+        ClosePreview(); ++_detailVersion; _returnToDetail = null; _ = Motion.HideAsync(GuideOverlay);
+        ++_shelfVersion; _returnToShelf = false;
         _discoverOrigin = Keyboard.FocusedElement;
         _discoverTitle = null;
         if (SurpriseOpen) { ++_surpriseVersion; SurpriseLayer.Visibility = Visibility.Collapsed; }
-        if (!DiscoverOpen) Motion.Reveal(DiscoverOverlay, Motion.Slow, 10);
+        // At once, never faded in over the library's page (MainWindow.Crossing.cs).
+        var comes = ShowFullPage(DiscoverOverlay);
         UpdateNavigation(); UpdateHeroClock();
-        if (_discover is { } known && ReferenceEquals(known.Client, client) && DateTimeOffset.UtcNow - known.At < DiscoverAge) { RenderDiscover(); return; }
-        await LoadDiscoverAsync(client);
+        var load = Task.CompletedTask;
+        if (_discover is { } known && ReferenceEquals(known.Client, client) && DateTimeOffset.UtcNow - known.At < DiscoverAge) RenderDiscover();
+        else load = LoadDiscoverAsync(client);
+        if (comes) RaiseFullPage(DiscoverOverlay, DiscoverScroll, DiscoverRows.Children.OfType<FrameworkElement>().Append(DiscoverState).Where(x => x.Visibility == Visibility.Visible));
+        await load;
     }
 
     /// <summary>The page read again from the server: its rows kept on screen meanwhile when they are this account's.</summary>
@@ -297,7 +301,6 @@ public partial class MainWindow
     {
         if (!MayDownload) return;
         EndUpgrade();
-        _ = Motion.HideAsync(DiscoverOverlay);
         await ShowTorLinkAsync();
         if (!_serverScreen)
         {

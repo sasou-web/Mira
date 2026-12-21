@@ -310,7 +310,7 @@
       <TextBlock x:Name="TorLinkSubtitle" Text="{v:L 'Chaque téléchargement terminé rejoint ta bibliothèque.', 'Each finished download joins your library.'}" Foreground="{StaticResource Muted}" Margin="0,9,0,0" TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left" v:Accessible.Announce="Polite"/>
      </StackPanel>
     </DockPanel>
-    <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="22"/><ColumnDefinition Width="330"/></Grid.ColumnDefinitions>
+    <Grid x:Name="TorLinkBody" Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="22"/><ColumnDefinition Width="330"/></Grid.ColumnDefinitions>
      <v:Squircle CornerRadius="{StaticResource RadiusCard}" Background="{StaticResource Surface}" BorderBrush="{StaticResource Raised2}" BorderThickness="1" ClipContent="True">
       <Grid>
        <Decorator x:Name="TorLinkTerminalHost" Margin="1"/>

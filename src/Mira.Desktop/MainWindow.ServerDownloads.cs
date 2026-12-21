@@ -86,7 +86,7 @@ public partial class MainWindow
         // On this PC, TorLink's folder, its settings and its terminal stay at hand.
         DownloadersButton.Visibility = TorLinkFolderButton.Visibility = TorLinkSettingsButton.Visibility = local ? Visibility.Visible : Visibility.Collapsed;
         DescribeTorLinkView();
-        if (ServerDownloadsPanel.Visibility != Visibility.Visible) Motion.Reveal(ServerDownloadsPanel, Motion.Normal, 6);
+        if (ServerDownloadsPanel.Visibility != Visibility.Visible) ShowTorLinkFace(ServerDownloadsPanel);
         if (local) RenderTorLinkImports();
         RenderRescue(); RenderFileChecks();
         DescribeServerAgent(DateTimeOffset.UtcNow);

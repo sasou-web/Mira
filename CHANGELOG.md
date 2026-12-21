@@ -17,6 +17,7 @@
 - **A film finished offline stays watched (Windows, Mac)**: a film or an episode kept on your computer and watched to the end without Jellyfin showed as unwatched again on that copy, back at the start, once Jellyfin had been told more than a minute later. It now stays watched.
 - **A magnet link read while you are in another app shows when you come back (Windows)**: its window stayed on “Reading what's inside…” with Download greyed out, and the link had to be pasted again. It now shows what was read, and no longer comes back once its download was sent.
 - **“Sync the season” finishes every subtitle track (Windows, Mac)**: when Jellyfin was too busy to answer for one of an episode's tracks, the episode said “Synced” and that track was never tried again. Mira now tries the episode once more after the others; still without an answer, it says “Jellyfin busy” and stays to do the next time you open that window.
+- **No more flash of Home between tabs (Windows)**: opening Discover or Downloads, or going from them to Movies or Shows, let the page underneath, most often Home, show for an instant. The new page now takes the old one's place at once, its rows rising into place like everywhere else.
 
 ## 0.9.31 — 2026-12-21
 

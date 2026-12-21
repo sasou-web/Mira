@@ -1,5 +1,8 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Mira.Core;
 using Mira.Core.Discover;
 using Mira.Desktop.Views;
@@ -86,11 +89,65 @@ public partial class MainWindow
             if (_surpriseShown?.Title.Key == first.Title.Key || _surpriseEarlier.Count != 2) throw new InvalidOperationException($"Another one drew {_surpriseShown?.Title.Name} after {first.Title.Name}, {_surpriseEarlier.Count} earlier draws.");
             await CloseSurpriseAsync();
             if (SurpriseOpen) throw new InvalidOperationException("Surprise me stays open.");
-            return $"24-discover: {blocks} blocks, {ranks} ranks; Anime tab {animeBlocks} blocks; a title opened and back; surprise {first.Title.Name} then {_surpriseEarlier[^1].Title.Name}";
+            var tabs = await CheckTabsHideLibraryAsync(stand, output);
+            return $"24-discover: {blocks} blocks, {ranks} ranks; Anime tab {animeBlocks} blocks; a title opened and back; surprise {first.Title.Name} then {_surpriseEarlier[^1].Title.Name}; {tabs}";
         }
         finally
         {
             DiscoverOverlay.Visibility = Visibility.Collapsed; SurpriseLayer.Visibility = Visibility.Collapsed; _discover = null; _discoverTitle = null; _surpriseRefused = null; _demo = was;
         }
+    }
+
+    /// <summary>
+    /// From Home to Discover, to Downloads, and back to Films: no frame may draw the library's page through a page that
+    /// comes or goes over it (« for one frame, we see Home », ogsas, 2026-12-22). The page faded in as before comes first:
+    /// the frames counted must see it. The first frame of each, as Mira draws it (24-tabs-…): a proof free of the screen.
+    /// </summary>
+    private async Task<string> CheckTabsHideLibraryAsync(JellyfinClient stand, string output)
+    {
+        var through = 0; var frames = 0; RenderTargetBitmap? first = null;
+        RenderTargetBitmap Picture()
+        {
+            var visual = (FrameworkElement)Content; var backdrop = new DrawingVisual();
+            using (var context = backdrop.RenderOpen()) context.DrawRectangle(Background, null, new Rect(0, 0, visual.ActualWidth, visual.ActualHeight));
+            var bitmap = new RenderTargetBitmap((int)visual.ActualWidth, (int)visual.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(backdrop); bitmap.Render(visual);
+            return bitmap;
+        }
+        void Frame(object? sender, EventArgs e)
+        {
+            if (++frames == 1) first = Picture();
+            if (LibraryShell.Opacity > 0 && FullPages.Any(x => x.IsVisible && x.Opacity < .995)) through++;
+        }
+        async Task<int> Seen(string name, Func<Task> go)
+        {
+            through = frames = 0; first = null; CompositionTarget.Rendering += Frame;
+            try { await go(); await Task.Delay(500); } finally { CompositionTarget.Rendering -= Frame; }
+            if (first is null) throw new InvalidOperationException($"No frame drawn: {name}.");
+            var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(first));
+            using (var file = File.Create(Path.Combine(output, $"24-tabs-{name}.png"))) png.Save(file);
+            return through;
+        }
+        var (client, demo, reduced) = (_client, _demo, Motion.Chosen);
+        try
+        {
+            _client = stand; Motion.Chosen = false;
+            void Home() { foreach (var page in FullPages) Motion.Hide(page); _demo = true; _catalog.View = "home"; RenderLibrary(); UpdateLayout(); }
+            Home(); await Task.Delay(200);
+            if (await Seen("old-fade", () => { Motion.Reveal(DiscoverOverlay, Motion.Slow, 10); return Task.CompletedTask; }) == 0) throw new InvalidOperationException($"A page faded in over Home is not seen ({frames} frames): the check sees nothing.");
+            Home(); await Task.Delay(200);
+            _demo = false;
+            var open = await Seen("discover", ShowDiscoverAsync);
+            if (!DiscoverOpen || DiscoverRows.Children.Count == 0 || _crossingRows.Count > 0) throw new InvalidOperationException("Discover opened from the rail is not there, or its rows are not back in place.");
+            var downloads = await Seen("downloads", () => { if (ShowFullPage(TorLinkOverlay)) RaiseFullPage(TorLinkOverlay, TorLinkOverlay, [TorLinkBody]); return Task.CompletedTask; });
+            if (!TorLinkOverlay.IsVisible || DiscoverOverlay.IsVisible) throw new InvalidOperationException("Downloads does not take Discover's place.");
+            _demo = true;
+            var films = await Seen("films", () => GoToPageAsync("Movie"));
+            if (!LibraryOnScreen || TorLinkOverlay.IsVisible || LibraryShell.Opacity < 1 || LibraryScroll.Opacity < 1) throw new InvalidOperationException("Films does not take Downloads' place.");
+            if (open + downloads + films > 0) throw new InvalidOperationException($"The library shows through a page: {open} frames to Discover, {downloads} to Downloads, {films} back to Films.");
+            Home();
+            return "Discover, Downloads and Films in each other's place, the library never seen through";
+        }
+        finally { (_client, _demo, Motion.Chosen) = (client, demo, reduced); foreach (var page in FullPages) Motion.Hide(page); }
     }
 }
