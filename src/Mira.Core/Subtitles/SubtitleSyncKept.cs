@@ -17,7 +17,8 @@ public sealed class SubtitleSyncKept(string? file)
     public sealed record Track(string Key, string Stamp, double Shift, double Ratio);
 
     private readonly object _gate = new();
-    private Dictionary<string, List<Track>>? _items;
+    // Held by another program: thrown (ServerFile), never taken for an empty one that the next track would replace.
+    private readonly ReadOnce<Dictionary<string, List<Track>>> _items = new(() => Load(file));
 
     /// <summary>One of the video's own tracks, by its number in the file (ffmpeg's, not Jellyfin's).</summary>
     public static string InFile(int fileIndex) => $"in:{fileIndex}";
@@ -31,7 +32,7 @@ public sealed class SubtitleSyncKept(string? file)
     /// <summary>The tracks kept for a title.</summary>
     public IReadOnlyList<Track> Of(Guid item)
     {
-        lock (_gate) return Items().TryGetValue(Id(item), out var tracks) ? [.. tracks] : [];
+        lock (_gate) return _items.Value.TryGetValue(Id(item), out var tracks) ? [.. tracks] : [];
     }
 
     /// <summary>Keeps where a track belongs (the one with the same key replaced).</summary>
@@ -39,7 +40,7 @@ public sealed class SubtitleSyncKept(string? file)
     {
         lock (_gate)
         {
-            var items = Items();
+            var items = _items.Value;
             if (!items.TryGetValue(Id(item), out var tracks)) items[Id(item)] = tracks = [];
             tracks.RemoveAll(x => x.Key == track.Key);
             tracks.Add(track);
@@ -47,12 +48,10 @@ public sealed class SubtitleSyncKept(string? file)
         }
     }
 
-    private Dictionary<string, List<Track>> Items()
+    private static Dictionary<string, List<Track>> Load(string? file)
     {
-        if (_items is not null) return _items;
-        try { _items = file is not null && File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string, List<Track>>>(File.ReadAllText(file)) ?? [] : []; }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { _items = []; }
-        return _items;
+        try { return ServerFile.Read(file) is { } text ? JsonSerializer.Deserialize<Dictionary<string, List<Track>>>(text) ?? [] : []; }
+        catch (JsonException) { return []; }
     }
 
     private void Save()
@@ -61,7 +60,7 @@ public sealed class SubtitleSyncKept(string? file)
         try
         {
             var temp = file + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(_items));
+            File.WriteAllText(temp, JsonSerializer.Serialize(_items.Value));
             File.Move(temp, file, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }

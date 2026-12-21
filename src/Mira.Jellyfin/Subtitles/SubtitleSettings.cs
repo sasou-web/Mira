@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Mira.Core;
 using Mira.Core.Subtitles;
 
 namespace Mira.Jellyfin;
@@ -73,13 +74,14 @@ public sealed class SubtitleConfig
     public SubtitleConfig(string? file)
     {
         _file = file;
-        if (file is not null && File.Exists(file))
+        ServerSecrets.Restrict(file);
+        // Held by another program: thrown, so that the next change never writes over the keys (ServerFile).
+        if (ServerFile.Read(file) is { } text)
         {
             try
             {
-                ServerSecrets.Restrict(file);
                 ServerSecrets.Plain();
-                _settings = JsonSerializer.Deserialize<SubtitleSettings>(File.ReadAllText(file), Json) ?? new SubtitleSettings();
+                _settings = JsonSerializer.Deserialize<SubtitleSettings>(text, Json) ?? new SubtitleSettings();
                 // A key or password sealed by another Windows account reads as nothing: asked again in the settings.
                 _settings.OpenSubtitles.ApiKey ??= "";
                 _settings.OpenSubtitles.Password ??= "";
@@ -90,7 +92,7 @@ public sealed class SubtitleConfig
                     Save();
                 }
             }
-            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { _settings = new SubtitleSettings(); }
+            catch (JsonException) { _settings = new SubtitleSettings(); }
         }
     }
 
@@ -187,16 +189,27 @@ public sealed class SubtitleJournal
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
     private readonly object _gate = new();
     private readonly string? _file;
-    private List<SubtitleJournalEntry> _entries = [];
+    private readonly List<SubtitleJournalEntry> _entries = [];
+    private readonly ReadOnce<List<SubtitleJournalEntry>> _before;
+    private bool _read;
 
     public SubtitleJournal(string? file)
     {
         _file = file;
-        if (file is not null && File.Exists(file))
+        _before = new(() =>
         {
-            try { _entries = JsonSerializer.Deserialize<List<SubtitleJournalEntry>>(File.ReadAllText(file), Json) ?? []; }
-            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { _entries = []; }
-        }
+            try { return ServerFile.Read(file) is { } text ? JsonSerializer.Deserialize<List<SubtitleJournalEntry>>(text, Json) ?? [] : []; }
+            catch (JsonException) { return []; }
+        });
+    }
+
+    /// <summary>What the file already said, before what was added since; false while another program holds it (a line of the journal never stops a search).</summary>
+    private bool Read()
+    {
+        if (_read) return true;
+        try { _entries.InsertRange(0, _before.Value); }
+        catch (FileHeldException) { return false; }
+        return _read = true;
     }
 
     public void Add(SubtitleJournalEntry entry)
@@ -204,8 +217,9 @@ public sealed class SubtitleJournal
         lock (_gate)
         {
             _entries.Add(entry);
+            var read = Read();
             if (_entries.Count > Keep) _entries.RemoveRange(0, _entries.Count - Keep);
-            if (_file is null) return;
+            if (_file is null || !read) return;
             try { File.WriteAllText(_file, JsonSerializer.Serialize(_entries, Json)); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
@@ -214,6 +228,6 @@ public sealed class SubtitleJournal
     /// <summary>The most recent first.</summary>
     public List<SubtitleJournalEntry> Recent(int count = 50)
     {
-        lock (_gate) return _entries.AsEnumerable().Reverse().Take(count).ToList();
+        lock (_gate) { Read(); return _entries.AsEnumerable().Reverse().Take(count).ToList(); }
     }
 }

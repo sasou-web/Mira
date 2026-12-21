@@ -170,7 +170,16 @@ public sealed partial class GuestController : ControllerBase
             {
                 foreach (var earlier in _sessions.Sessions.Where(x => x.UserId.Equals(guest)).ToList())
                 {
-                    await _sessions.ReportSessionEnded(earlier.Id).ConfigureAwait(false);
+                    try
+                    {
+                        await _sessions.ReportSessionEnded(earlier.Id).ConfigureAwait(false);
+                    }
+                    catch (SynchronizationLockException error)
+                    {
+                        // Jellyfin 12.1 closing a WebSocket it is still using (its WebSocketController, 2026-12-21): the
+                        // guest was refused for it. If its session is still there after all, Jellyfin says so below.
+                        _logger.LogDebug(error, "Mira: Jellyfin was still using the WebSocket of a guest's earlier session");
+                    }
                 }
 
                 try

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Mira.Core;
 
 namespace Mira.Jellyfin;
 
@@ -604,16 +605,16 @@ public sealed partial class GuestInvites
 
     private void Load()
     {
-        if (_file is null || !File.Exists(_file))
+        ServerSecrets.Restrict(_file);
+        // Held by another program: thrown, so that nothing is kept nor written (ServerFile).
+        if (ServerFile.Read(_file) is not { } text)
         {
             return;
         }
 
         try
         {
-            ServerSecrets.Restrict(_file);
             ServerSecrets.Plain();
-            var text = File.ReadAllText(_file);
             _store = JsonSerializer.Deserialize<Store>(text, Json) ?? new Store();
             _store.Gone.RemoveAll(x => !GuestRoutes.IsId(x));
             foreach (var stale in _store.GoneTokens.Where(x => !GuestRoutes.IsId(x.Value)).Select(x => x.Key).ToList())
@@ -636,21 +637,14 @@ public sealed partial class GuestInvites
                 Save();
             }
         }
-        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
             // Unreadable: put aside; the links start again empty, but the accounts it still names go (to delete), and
             // the API key it held is kept, so that nothing of it stays on Jellyfin. Accounts it no longer names: found
             // by their mark (Orphans).
-            string? text = null;
-            try { text = File.ReadAllText(_file); }
-            catch (Exception reading) when (reading is IOException or UnauthorizedAccessException) { }
-            try { File.Move(_file, _file + ".bad-" + _now().ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture), true); }
-            catch (Exception moving) when (moving is IOException or UnauthorizedAccessException) { }
+            ServerFile.PutAside(_file!, _now());
             _store = Salvage(text);
-            if (text is not null)
-            {
-                Save();
-            }
+            Save();
         }
     }
 

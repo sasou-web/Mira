@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Mira.Core;
 
 namespace Mira.Jellyfin;
 
@@ -83,7 +84,8 @@ internal sealed class TunnelGuard : IStartupFilter
 
     /// <summary>
     /// A guest's session (any token the request carries that is one) outside the gateway's path, not passed on by the
-    /// plugin. Before the plugin's file of links is known, nothing is.
+    /// plugin. Before the plugin's file of links is known, or while another program holds it, nothing is: Jellyfin itself
+    /// never stops for it.
     /// </summary>
     private static bool GuestOutsideGateway(HttpRequest request, string path, string baseUrl)
     {
@@ -95,9 +97,16 @@ internal sealed class TunnelGuard : IStartupFilter
 
         foreach (var token in GuestController.Tokens(request).Distinct(StringComparer.Ordinal))
         {
-            if (Plugin.Invites.IsGuestToken(token))
+            try
             {
-                return true;
+                if (Plugin.Invites.IsGuestToken(token))
+                {
+                    return true;
+                }
+            }
+            catch (FileHeldException)
+            {
+                return false;
             }
         }
 
@@ -108,6 +117,13 @@ internal sealed class TunnelGuard : IStartupFilter
     private static bool IsGuest(HttpRequest request)
     {
         var tokens = GuestController.Tokens(request).Distinct(StringComparer.Ordinal).ToList();
-        return tokens.Count == 1 && Plugin.Invites.ByToken(tokens[0])?.Device is not null;
+        try
+        {
+            return tokens.Count == 1 && Plugin.Invites.ByToken(tokens[0])?.Device is not null;
+        }
+        catch (FileHeldException)
+        {
+            return false;
+        }
     }
 }

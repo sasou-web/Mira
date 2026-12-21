@@ -39,6 +39,7 @@ internal static class PortableTests
         await SubtitleTests.RunAsync(run);
         await GuestTests.RunAsync(run);
         await ServerSecretsTests.RunAsync(run);
+        await HeldFileTests.RunAsync(run);
         await HomeTests.RunAsync(run);
         await HomeTailnetTests.RunAsync(run);
         await FriendInviteTests.RunAsync(run);

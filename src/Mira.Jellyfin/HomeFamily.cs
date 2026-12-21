@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Mira.Core;
 
 namespace Mira.Jellyfin;
 
@@ -529,15 +530,16 @@ public sealed class HomeFamily
 
     private void Load()
     {
-        if (_file is null || !File.Exists(_file))
+        ServerSecrets.Restrict(_file);
+        // Held by another program: thrown, so that nothing is kept nor written (ServerFile).
+        if (ServerFile.Read(_file) is not { } text)
         {
             return;
         }
 
         try
         {
-            ServerSecrets.Restrict(_file);
-            _store = JsonSerializer.Deserialize<Store>(File.ReadAllText(_file), Json) ?? new Store();
+            _store = JsonSerializer.Deserialize<Store>(text, Json) ?? new Store();
             if (_store.Password is { } password && !password.Valid)
             {
                 _store.Password = null;
@@ -553,12 +555,11 @@ public sealed class HomeFamily
             _store.Downloaders = _store.Downloaders.Select(Plain).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
             _store.SubtitleGrants = (_store.SubtitleGrants ?? []).Select(Plain).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
         }
-        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
             // Unreadable: put aside, and the home is off until its administrator sets a password again. Never a home
             // left open by a damaged file.
-            try { File.Move(_file, _file + ".bad-" + _now().ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture), true); }
-            catch (Exception moving) when (moving is IOException or UnauthorizedAccessException) { }
+            ServerFile.PutAside(_file!, _now());
             _store = new Store();
         }
     }

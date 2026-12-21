@@ -23,7 +23,7 @@ public sealed class SubDlApi : SubtitleSource
     private readonly string _apiKey, _userAgent;
     private readonly Uri _base, _files;
 
-    public SubDlApi(HttpClient http, string apiKey, string userAgent, string? baseUrl = null, string? filesUrl = null) : base(http)
+    public SubDlApi(HttpClient http, string apiKey, string userAgent, string? baseUrl = null, string? filesUrl = null) : base(http, new Uri(baseUrl is { Length: > 0 } ? baseUrl : DefaultBase))
     {
         _apiKey = apiKey.Trim(); _userAgent = userAgent;
         _base = new Uri(baseUrl is { Length: > 0 } ? baseUrl : DefaultBase);

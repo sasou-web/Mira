@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Mira.Core;
 using Mira.Core.TorLink;
 
 namespace Mira.Jellyfin;
@@ -209,10 +210,11 @@ public sealed partial class TorLinkRelay
 
     private void LoadFollows()
     {
-        if (_followsFile is null || !File.Exists(_followsFile)) return;
+        // Held by another program: thrown, so that nothing is kept nor written (ServerFile).
+        if (ServerFile.Read(_followsFile) is not { } text) return;
         try
         {
-            var store = JsonSerializer.Deserialize<FollowStore>(File.ReadAllText(_followsFile), FollowsJson) ?? new FollowStore();
+            var store = JsonSerializer.Deserialize<FollowStore>(text, FollowsJson) ?? new FollowStore();
             // Checked again at the agent's next visit: what was claimed or waiting before the restart is gone.
             _follows = (store.Follows ?? []).Where(x => x is { Id.Length: > 0, Name.Length: > 0, SeriesId: { Length: 32 } } && x.SeriesId.All(Uri.IsHexDigit)).Take(MaxFollows).ToList();
             foreach (var follow in _follows)
@@ -223,11 +225,10 @@ public sealed partial class TorLinkRelay
                 follow.Due = true;
             }
         }
-        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception error) when (error is JsonException or NotSupportedException)
         {
             // Unreadable: put aside, and the series followed start again empty.
-            try { File.Move(_followsFile, _followsFile + ".bad-" + _now().ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture), true); }
-            catch (Exception moving) when (moving is IOException or UnauthorizedAccessException) { }
+            ServerFile.PutAside(_followsFile!, _now());
             _follows = [];
         }
     }
