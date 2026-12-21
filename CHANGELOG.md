@@ -18,6 +18,8 @@
 - **A magnet link read while you are in another app shows when you come back (Windows)**: its window stayed on “Reading what's inside…” with Download greyed out, and the link had to be pasted again. It now shows what was read, and no longer comes back once its download was sent.
 - **“Sync the season” finishes every subtitle track (Windows, Mac)**: when Jellyfin was too busy to answer for one of an episode's tracks, the episode said “Synced” and that track was never tried again. Mira now tries the episode once more after the others; still without an answer, it says “Jellyfin busy” and stays to do the next time you open that window.
 - **No more flash of Home between tabs (Windows)**: opening Discover or Downloads, or going from them to Movies or Shows, let the page underneath, most often Home, show for an instant. The new page now takes the old one's place at once, its rows rising into place like everywhere else.
+- **Mira really closes (Windows, Mac)**: closing Mira while a connection was still starting (your home's, a friend's, Built-in Tailscale) could now and then leave it running with no window, using a whole processor core, and the update meant for that moment was not installed. It now always ends, and no longer takes five seconds longer once in a while. Seen on test Macs, not yet on a real PC or Mac.
+- **Built-in Tailscale and TorLink brought up to date (Windows, Mac, iPhone)**: Built-in Tailscale now runs Tailscale 1.106.6, with nothing more sent to Tailscale than before. TorLink's own components are brought up to date too, with two known security flaws closed; on Jellyfin's PC, Mira prepares them again by itself in the background, once.
 
 ## 0.9.31 — 2026-12-21
 
