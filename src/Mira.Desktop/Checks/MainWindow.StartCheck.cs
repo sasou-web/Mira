@@ -84,7 +84,7 @@ public partial class MainWindow
                 await Task.Delay(TimeSpan.FromSeconds(2));
                 var held = meter.Longest;
                 var errors = File.Exists(log) ? File.ReadAllLines(log).Skip(before).ToList() : [];
-                lines.Add(string.Create(c, $"{name}: window shown after {shown.TotalSeconds:0.0} s ({(inTime ? "opening done" : "opening went on behind it")}), opening ended: {done}, window's thread held at most {held.TotalMilliseconds:0} ms ({meter.Samples} samples), library {(_catalog.Loading ? "loading" : $"{_catalog.Items.Count} titles")}, notice « {NoticeText.Text} »"));
+                lines.Add(string.Create(c, $"{name}: window shown after {shown.TotalSeconds:0.0} s ({(inTime ? "opening done" : "opening went on behind it")}), opening ended: {done}, window's thread held at most {held.TotalMilliseconds:0} ms ({meter.Samples} samples{(held > StartHoldTold ? "; " + meter.LongestSaid : "")}), library {(_catalog.Loading ? "loading" : $"{_catalog.Items.Count} titles")}, notice « {NoticeText.Text} »"));
                 if (kind != StartKind.Plain)
                 {
                     lines.Add("  " + StartTimes);
@@ -100,7 +100,7 @@ public partial class MainWindow
                 }
                 foreach (var line in errors) lines.Add("  errors.log: " + line);
                 if (shown > StartupWait + TimeSpan.FromSeconds(1)) failures.Add(string.Create(c, $"{name}: the window waited {shown.TotalSeconds:0.0} s for the account."));
-                if (held > StartHoldLimit) failures.Add(string.Create(c, $"{name}: the window's thread was held {held.TotalMilliseconds:0} ms (at most {StartHoldLimit.TotalMilliseconds:0})."));
+                if (held > StartHoldLimit) failures.Add(string.Create(c, $"{name}: the window's thread was held {held.TotalMilliseconds:0} ms (at most {StartHoldLimit.TotalMilliseconds:0}): {meter.LongestSaid}."));
                 if (errors.Any(x => x.Contains("Fatal", StringComparison.Ordinal) || !x.StartsWith("Slow start", StringComparison.Ordinal) && !x.StartsWith("Freeze", StringComparison.Ordinal)))
                     failures.Add($"{name}: errors.log took {errors.Count} line(s).");
             }
@@ -127,35 +127,58 @@ public partial class MainWindow
     /// a process) lasts seconds; the runner's slow drawing (WARP) and first compilations stay well under this.
     /// </summary>
     private static readonly TimeSpan StartHoldLimit = TimeSpan.FromMilliseconds(1500);
+    /// <summary>A hold from here on is said with what the process did meanwhile (<see cref="HoldMeter.LongestSaid"/>), even under the limit.</summary>
+    private static readonly TimeSpan StartHoldTold = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>A call posted to the window's thread every 50 ms, ahead of everything: how long the longest waited.</summary>
+    /// <summary>
+    /// A call posted to the window's thread every 50 ms, ahead of everything: how long the longest waited, when, and what
+    /// the process did meanwhile, so that a rare long one (2.5 s once in CI, 2026-12-20) says whether the thread computed,
+    /// waited for something, or whether the whole machine stood still.
+    /// </summary>
     private sealed class HoldMeter : IDisposable
     {
         private readonly Dispatcher _dispatcher;
         private readonly Thread _thread;
         private readonly ManualResetEventSlim _stop = new();
+        private readonly long _began = Stopwatch.GetTimestamp();
+        private readonly System.Diagnostics.ProcessThread? _watched;
         private long _longest, _samples;
+        private volatile string _said = "";
+        /// <summary>Made on the window's thread, the one it watches.</summary>
         public HoldMeter(Dispatcher dispatcher)
         {
             _dispatcher = dispatcher;
+            var id = GetCurrentThreadId();
+            _watched = Process.GetCurrentProcess().Threads.Cast<System.Diagnostics.ProcessThread>().FirstOrDefault(x => x.Id == id);
             _thread = new Thread(Run) { IsBackground = true, Name = "Mira start check", Priority = ThreadPriority.AboveNormal };
             _thread.Start();
         }
         public TimeSpan Longest => TimeSpan.FromTicks(Interlocked.Read(ref _longest));
         public long Samples => Interlocked.Read(ref _samples);
+        /// <summary>The longest hold: when it began, then the time its thread computed, the process compiled and the collector paused it.</summary>
+        public string LongestSaid => _said;
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern int GetCurrentThreadId();
+        /// <summary>What the process has done so far, read before each call and again when it ran.</summary>
+        private (TimeSpan Computed, TimeSpan Compiled, long Methods, TimeSpan Paused) Done() =>
+            (_watched?.TotalProcessorTime ?? default, System.Runtime.JitInfo.GetCompilationTime(), System.Runtime.JitInfo.GetCompiledMethodCount(), GC.GetTotalPauseDuration());
         private void Run()
         {
             using var answered = new ManualResetEventSlim();
             while (!_stop.Wait(50))
             {
                 answered.Reset();
+                var before = Done(); var known = Longest;
                 var posted = Stopwatch.GetTimestamp();
                 try { _dispatcher.InvokeAsync(() => answered.Set(), DispatcherPriority.Send); }
                 catch (InvalidOperationException) { return; }
                 // Waited for here, so that a long hold is measured as it goes, not only once it ends.
                 while (!answered.Wait(50) && !_stop.IsSet) Note(Stopwatch.GetElapsedTime(posted));
                 if (_stop.IsSet) return;
-                Note(Stopwatch.GetElapsedTime(posted)); Interlocked.Increment(ref _samples);
+                var waited = Stopwatch.GetElapsedTime(posted);
+                Note(waited); Interlocked.Increment(ref _samples);
+                if (waited <= known) continue;
+                var after = Done();
+                _said = string.Create(CultureInfo.InvariantCulture, $"{Stopwatch.GetElapsedTime(_began, posted).TotalSeconds:0.0} s after the opening began, its thread computing {(after.Computed - before.Computed).TotalMilliseconds:0} ms of it, {after.Methods - before.Methods} methods compiled in {(after.Compiled - before.Compiled).TotalMilliseconds:0} ms, collector {(after.Paused - before.Paused).TotalMilliseconds:0} ms");
             }
         }
         private void Note(TimeSpan waited)
