@@ -163,7 +163,7 @@ internal static class PlayerSafetyTests
                 + "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
                 + "Dialogue: 0,0:00:00.00,0:00:02.50,Default,,0,0,0,,A line of dialogue\n"
                 + "Dialogue: 0,0:00:00.00,0:00:02.50,Default,,0,0,0,,{\\pos(160,60)\\bord0\\c&H00FF00&}SIGN\n");
-            File.WriteAllBytes(pictures, PictureSubtitle(320, 240, 100, 200, 120, 16));
+            File.WriteAllBytes(pictures, PictureSubtitle(320, 240, 35, 200, 250, 16));
             var settings = new PlayerSettings { SubtitleSize = 40 };
             using var mpv = new HeadlessMpv(library, settings);
             var restarted = false; mpv.PlaybackRestarted += () => restarted = true;
@@ -198,10 +198,11 @@ internal static class PlayerSafetyTests
             Assert(mpv.TryCommand("sub-add", pictures, "select"), "the subtitles in pictures added");
             await Until(() => mpv.PictureSubtitles, "told they are pictures"); await Task.Delay(300);
             var own = Shot("pictures-own");
-            settings.SubtitleSize = 52; mpv.StyleSubtitles(settings);
+            // At the largest size, a line as long as a real film's (78 % of the picture) is still whole.
+            settings.SubtitleSize = 70; mpv.StyleSubtitles(settings);
             await Task.Delay(300); mpv.Poll();
             var larger = Shot("pictures-larger");
-            Assert(own.Lit > 0 && Math.Abs(larger.Lit / (double)own.Lit - 1.69) < .2, $"30 % larger each way ({own.Lit} → {larger.Lit} lit pixels)");
+            Assert(own.Lit > 0 && Math.Abs(larger.Lit / (double)own.Lit - SubtitleStyle.LargestPicture * SubtitleStyle.LargestPicture) < .1, $"larger each way, nothing cut ({own.Lit} → {larger.Lit} lit pixels)");
             mpv.Set("sid", "1"); await Until(() => !mpv.PictureSubtitles, "told they are text again");
             Assert(Math.Abs(mpv.Number("sub-scale") - 1) < .001, "text subtitles: sized by their font alone");
         });
