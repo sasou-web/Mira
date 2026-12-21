@@ -110,7 +110,10 @@ public partial class MainWindow
         {
             if (!link.Parked) return;
             link.Parked = false;
-            if (ReferenceEquals(_link, link) && anchor.IsVisible && WindowState != WindowState.Minimized) popup.IsOpen = true; else Ended();
+            if (!ReferenceEquals(_link, link) || !anchor.IsVisible || WindowState == WindowState.Minimized) { Ended(); return; }
+            popup.IsOpen = true;
+            // Nothing is drawn while it is hidden: what the reading, the library or a refusal brought meanwhile shows now.
+            DrawLinkWindow(link);
         }
         void Minimized(object? s, EventArgs e) { if (WindowState == WindowState.Minimized) Left(s, e); }
         Deactivated += Left; Activated += Back; StateChanged += Minimized;
@@ -143,10 +146,14 @@ public partial class MainWindow
 
     private void CloseLinkWindow()
     {
-        if (_link is not { } open || !open.Popup.IsOpen && !open.Parked) return;
-        // Parked behind another app: closed for good, as if it had been open.
-        if (open.Parked) { open.Parked = false; open.End?.Invoke(); }
-        else open.Popup.IsOpen = false;
+        if (_link is { } open) CloseLinkWindow(open);
+    }
+
+    /// <summary>Closed for good; parked behind another app (sent as Mira was left), as if it had been open: it doesn't come back.</summary>
+    private static void CloseLinkWindow(LinkWindow link)
+    {
+        if (link.Parked) { link.Parked = false; link.End?.Invoke(); }
+        else link.Popup.IsOpen = false;
     }
 
     /// <summary>The link's download among those of the PC (by its info hash), or null.</summary>
@@ -700,7 +707,7 @@ public partial class MainWindow
                     else if (_client is { } client) await client.TorLinkControlAsync(link.Hash, "resume", _connectionLifetime.Token);
                 }
                 catch (Exception ex) when (IsExpected(ex)) { SetNotice(ServerError(ex)); resume.IsEnabled = true; return; }
-                link.Popup.IsOpen = false;
+                CloseLinkWindow(link);
                 await LoadServerDownloadsAsync();
             };
             bar.Children.Add(resume);
@@ -737,7 +744,7 @@ public partial class MainWindow
             return;
         }
         link.Sent = true;
-        link.Popup.IsOpen = false;
+        CloseLinkWindow(link);
         link.Anchor.Focus();
         await SentToServerAsync();
     }

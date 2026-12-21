@@ -237,13 +237,15 @@ public sealed class LibraryStore
     }
     /// <summary>
     /// A title's waiting reports go to Jellyfin from now on: its last play there becomes theirs, which must not read as
-    /// a play elsewhere if the sending stops halfway (<see cref="Waiting"/> is dated <paramref name="now"/>).
+    /// a play elsewhere if the sending stops halfway (<see cref="Waiting"/> is dated <paramref name="now"/>). Its end is
+    /// dated with it: left at its old date, it counted as before a new playback, and a film finished offline showed
+    /// unwatched on its kept copy (2026-12-21). An end followed by another playback stays before it.
     /// </summary>
     public void Sending(string itemId, DateTimeOffset now)
     {
         lock (_gate)
         {
-            using var db = Open(); using var cmd = db.CreateCommand(); cmd.CommandText = "UPDATE progress SET updated=$at WHERE item=$item";
+            using var db = Open(); using var cmd = db.CreateCommand(); cmd.CommandText = "UPDATE completed SET updated=$at WHERE item=$item AND updated >= (SELECT updated FROM progress WHERE item=$item); UPDATE progress SET updated=$at WHERE item=$item";
             cmd.Parameters.AddWithValue("$item", itemId); cmd.Parameters.AddWithValue("$at", now.ToUniversalTime().ToString("O"));
             cmd.ExecuteNonQuery();
         }
