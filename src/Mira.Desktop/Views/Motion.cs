@@ -82,6 +82,8 @@ public static class Motion
     {
         target.SetValue(VisibilityVersionProperty, (int)target.GetValue(VisibilityVersionProperty) + 1);
         target.IsHitTestVisible = false; target.Visibility = Visibility.Collapsed;
+        // The picture of a transition it cuts short, which nothing else would let go.
+        if (GetPage(target)) target.ClearValue(UIElement.CacheModeProperty);
     }
     /// <summary>
     /// Once WPF has laid out and drawn what just changed: a refresh held back (the render thread busy drawing it holds

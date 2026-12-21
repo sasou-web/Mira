@@ -65,7 +65,8 @@ A value kept different on purpose goes in `exceptions` with its reason (none tod
   and 29 units lower and land in 290, 340 and 390 ms (`EaseOut`; past the third, as the third), from the first frame
   that shows the page, on a clock that moves at most 20 ms a frame (a long first frame never eats the movement). The
   top of the page never moves. No crossfade with the old page: its still cost too much on Windows (decision of
-  2026-12-10). Reduce motion: the page changes at once. The iPhone's tabs stay iOS's.
+  2026-12-10). Windows' full pages (Discover, Downloads) follow it too: never faded in over the library, which would show
+  through. Reduce motion: the page changes at once. The iPhone's tabs stay iOS's.
 - **Reduce motion is obeyed everywhere.** Windows: `Motion.Reduced` (Mira's setting or Windows'). Mac: `MacMotion.Reduced`
   (macOS's). iPhone: go through `.motion(_:value:)`, `.transition(.arrive(from:))`, `.grow` and `withMotion` instead of
   `.animation`, `.move` and `withAnimation`: with Reduce Motion an animation becomes none and a slide a fade.

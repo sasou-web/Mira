@@ -453,11 +453,14 @@ public partial class MainWindow
     private async Task NavigateLibraryAsync(PageMemory.State? recalled = null)
     {
         if (SettingsOverlay.Visibility == Visibility.Visible) AutoSaveSettings();
-        // The library alone on screen as the page changes: the new page's rows rise (MainWindow.Crossing.cs).
-        var crossing = CanCrossLibrary;
+        // A full page over the library (Discover, Downloads, a title, a collection) stays until the new page is laid out: gone
+        // at once, or fading, it showed the page of the library left under it, most often Home (ogsas, 2026-12-22).
+        var over = FullPageShown; HideFullPagesUnder(over);
+        // Nothing else over the library as the page changes: the new page's rows rise (MainWindow.Crossing.cs).
+        var crossing = CanCrossLibrary(over);
         if (crossing && !FrameProbe.Measuring) FrameProbe.Begin("rail page", 1500);
         ClosePreview(); ++_detailVersion; _returnToDetail = null; ++_shelfVersion; _returnToShelf = false;
-        var closing = Task.WhenAll(Motion.HideAsync(ShelfOverlay), Motion.HideAsync(DetailOverlay), Motion.HideAsync(SettingsOverlay), Motion.HideAsync(TorLinkOverlay), Motion.HideAsync(GuideOverlay), Motion.HideAsync(DiscoverOverlay));
+        var closing = Task.WhenAll(new FrameworkElement[] { ShelfOverlay, DetailOverlay, SettingsOverlay, TorLinkOverlay, GuideOverlay, DiscoverOverlay }.Where(x => x != over).Select(x => Motion.HideAsync(x)));
         ShelfOverlay.IsHitTestVisible = DetailOverlay.IsHitTestVisible = SettingsOverlay.IsHitTestVisible = TorLinkOverlay.IsHitTestVisible = GuideOverlay.IsHitTestVisible = DiscoverOverlay.IsHitTestVisible = false;
         _catalog.Loading = true; var navigation = ++_navigationVersion;
         var key = _catalog.Key(SearchBox.Text.Trim(), CurrentQuery()); var page = _catalog.View == "home" ? "home" : key;
@@ -475,10 +478,13 @@ public partial class MainWindow
         else if (recalled is not null) _catalog.Recall(recalled);
         else { _catalog.Items = []; _catalog.TotalCount = 0; }
         if (recalled is not null || cached is not null || _demo) _catalog.Loading = false;
-        crossing = crossing && CanCrossLibrary;
+        // Opened again meanwhile (it takes the pointer again): it stays, the library changes under it.
+        if (over is { IsHitTestVisible: true }) over = null;
+        crossing = crossing && CanCrossLibrary(over);
         StopCrossing();
         RenderLibrary(recall: recalled?.Offset);
         if (recalled is not null) ScrollBack(recalled.Offset); else SmoothScroll.Jump(LibraryScroll);
+        if (over is not null) Motion.Hide(over);
         if (crossing) CrossLibrary(); else RevealLibrary();
         // Back to a page left: every title already loaded is asked again, without the spinner, and it stays where it was.
         UpdateHeroClock(); await RefreshAsync(quiet: recalled is not null);

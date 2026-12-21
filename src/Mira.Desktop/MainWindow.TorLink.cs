@@ -199,18 +199,30 @@ public partial class MainWindow
         // sends searches and downloads to that PC instead, as Mira web does (MainWindow.ServerDownloads.cs).
         var elsewhere = await JellyfinElsewhereAsync();
         if (SettingsOverlay.Visibility == Visibility.Visible) { AutoSaveSettings(); _ = Motion.HideAsync(SettingsOverlay); }
-        ClosePreview(); ++_detailVersion; _returnToDetail = null; _ = Motion.HideAsync(DetailOverlay); _ = Motion.HideAsync(GuideOverlay); ++_shelfVersion; _returnToShelf = false; _ = Motion.HideAsync(ShelfOverlay); _ = Motion.HideAsync(DiscoverOverlay);
-        if (TorLinkOverlay.Visibility != Visibility.Visible || !TorLinkOverlay.IsHitTestVisible) Motion.Reveal(TorLinkOverlay, Motion.Slow, 10);
+        ClosePreview(); ++_detailVersion; _returnToDetail = null; _ = Motion.HideAsync(GuideOverlay); ++_shelfVersion; _returnToShelf = false;
+        // At once, never faded in over the library's page (MainWindow.Crossing.cs); what it holds comes with it.
+        var comes = _torlinkComes = ShowFullPage(TorLinkOverlay);
         TorLinkBadge.Visibility = Visibility.Collapsed;
         UpdateNavigation(); UpdateHeroClock();
-        if (elsewhere) { await ShowServerDownloadsAsync(local: false); return; }
-        if (_serverScreen && !_serverLocal) HideServerDownloads();
-        RenderTorLinkImports(); UpdateTorLinkState();
-        _ = RefreshTorLinkLibrariesAsync();
-        // Not turned on yet: the list of downloaders, where it is.
-        if (!TorLinkActive()) { ShowDownloaders(true); return; }
-        await OpenTorLinkViewAsync(restart: false);
+        Task filled;
+        try { filled = FillAsync(); } finally { _torlinkComes = false; }
+        if (comes) RaiseFullPage(TorLinkOverlay, TorLinkOverlay, [TorLinkBody]);
+        await filled;
+
+        async Task FillAsync()
+        {
+            if (elsewhere) { await ShowServerDownloadsAsync(local: false); return; }
+            if (_serverScreen && !_serverLocal) HideServerDownloads();
+            RenderTorLinkImports(); UpdateTorLinkState();
+            _ = RefreshTorLinkLibrariesAsync();
+            // Not turned on yet: the list of downloaders, where it is.
+            if (!TorLinkActive()) { ShowDownloaders(true); return; }
+            await OpenTorLinkViewAsync(restart: false);
+        }
     }
+    /// <summary>The Downloads page is coming in: the face it shows is there with it, with no fade of its own (it would come out of black).</summary>
+    private bool _torlinkComes;
+    private void ShowTorLinkFace(FrameworkElement face) { if (_torlinkComes) Motion.Show(face); else Motion.Reveal(face, Motion.Normal, 6); }
 
     /// <summary>
     /// TorLink on this PC, as chosen: Mira web's screen (searches by « torlnk search », downloads by TorLink without a
@@ -274,7 +286,7 @@ public partial class MainWindow
         // Mira's screen is drawn over the list: it goes first.
         if (show) HideServerDownloads();
         var active = TorLinkActive(); UpdateTorLinkState();
-        if (show && DownloadersPanel.Visibility != Visibility.Visible) Motion.Reveal(DownloadersPanel, Motion.Normal, 6);
+        if (show && DownloadersPanel.Visibility != Visibility.Visible) ShowTorLinkFace(DownloadersPanel);
         else if (!show) DownloadersPanel.Visibility = Visibility.Collapsed;
         // Over the list, its card opens TorLink: the header only serves the terminal.
         TorLinkKeysHint.Visibility = TorLinkFolderButton.Visibility = DownloadersButton.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
