@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.9.31", "date": "2026-12-21",
+    "summary": "Regarde un téléchargement pendant qu’il arrive, et cale une saison de sous-titres en fond.",
+    "en": { "summary": "Watch a download while it arrives, and sync a season’s subtitles in the background." },
+    "changes": [
+      { "category": "Téléchargements", "text": "Un film ou un épisode encore en téléchargement apparaît dans Films ou Séries et se lance d’une pression (Windows, Mac).", "en": { "category": "Downloads", "text": "A film or episode still downloading shows in Movies or Shows, and one press plays it (Windows, Mac)." } },
+      { "category": "Sous-titres", "text": "« Synchroniser la saison » continue pendant que tu navigues ou regardes, un petit cercle montre où il en est (Windows, Mac).", "en": { "category": "Subtitles", "text": "“Sync the season” keeps going while you browse or watch, and a small circle shows how far it is (Windows, Mac)." } },
+      { "category": "Sous-titres", "text": "Si des épisodes restaient « Impossible à caler » alors que Jellyfin était juste occupé, c’est réglé (Windows, Mac).", "en": { "category": "Subtitles", "text": "If episodes said “Couldn’t match” while Jellyfin was only busy, that’s fixed (Windows, Mac)." } },
+      { "category": "Regarder ensemble", "text": "Sur une connexion faible, tout le monde reste calé au lieu d’un appareil à la traîne de quelques secondes.", "en": { "category": "Watch together", "text": "On a weak connection, everyone stays in step instead of one device lagging a few seconds behind." } },
+      { "category": "Clavier", "text": "Un épisode trouvé par la recherche s’ouvre sur lui, et Tab suit l’écran de gauche à droite (Windows, Mac).", "en": { "category": "Keyboard", "text": "An episode found by Search opens right on it, and Tab follows the screen from left to right (Windows, Mac)." } },
+      { "category": "Accessibilité", "text": "VoiceOver lit bien l’Accueil, les Réglages et le lecteur, et le plus grand texte tient sur une fiche (iPhone).", "en": { "category": "Accessibility", "text": "VoiceOver reads Home, Settings and the player right, and the largest text fits on a title’s page (iPhone)." } }
+    ],
+    "items": [
+      { "icon": "download", "title": "Regarde-le pendant qu’il arrive", "text": "Un film ou un épisode encore en téléchargement apparaît dans Films ou Séries, avec son affiche et le temps restant. Une pression le lance pendant que la suite arrive (Windows, Mac).", "en": { "title": "Watch it while it arrives", "text": "A film or episode still downloading shows in Movies or Shows, with its poster and the time left. One press plays it while the rest keeps coming (Windows, Mac)." } },
+      { "icon": "subtitles", "title": "Une saison calée en fond", "text": "Lance « Synchroniser la saison », ferme la fenêtre et continue : un petit cercle montre où il en est, et un avis donne le résultat (Windows, Mac).", "en": { "title": "A season synced in the background", "text": "Start “Sync the season”, close its window and carry on: a small circle shows how far it is, and a notice gives the result (Windows, Mac)." } },
+      { "icon": "users", "title": "Ensemble, même avec un petit débit", "text": "Tout le monde reste calé après un blocage ou sur une connexion lente, et un ami qui rouvre ton lien de party revient direct.", "en": { "title": "Together, even on a slow link", "text": "Everyone stays in step after a stall or on a slow connection, and a friend who opens your party link again gets straight back in." } }
+    ]
+  },
+  {
     "version": "0.9.30", "date": "2026-12-19",
     "summary": "Cale les sous-titres de toute une saison d’un clic, et profite d’un Mira plus solide partout.",
     "en": { "summary": "Sync a whole season’s subtitles in one click, and enjoy a steadier Mira everywhere." },
