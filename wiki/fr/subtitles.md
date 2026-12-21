@@ -13,7 +13,7 @@ Les sous-titres suivent une seule règle sur tous tes appareils. Un film dans ta
 
 Change l’audio ou les sous-titres d’un épisode, et Mira s’en souvient pour toute la série : les épisodes suivants reçoivent le même choix, reconnu par la langue et le nom de la piste (« Full » plutôt que « Signs », sous-titres coupés…). Un épisode sans piste semblable revient à tes langues préférées. Ces choix suivent ton compte sur tes autres appareils.
 
-La même page règle la taille et le style des sous-titres (fond sombre, blanc ou jaune, gras, hauteur à l’écran), avec un aperçu.
+La même page règle la taille et le style des sous-titres (fond sombre, blanc ou jaune, gras, hauteur à l’écran), avec un aperçu. Tous les sous-titres les suivent, ceux stylés des animés compris : seuls les panneaux et les karaokés posés sur l’image gardent leur look. Les sous-titres en images (Blu-ray, DVD) suivent la taille et la hauteur, pas la couleur, le gras ni le fond.
 
 ## Dans le lecteur
 

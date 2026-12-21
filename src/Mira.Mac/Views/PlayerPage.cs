@@ -1033,6 +1033,9 @@ public sealed partial class PlayerPage : UserControl
         menu.Children.Add(header);
         menu.Children.Add(SubtitleSample());
         menu.Children.AddRange(SubtitleLookLines());
+        // Only for subtitles in pictures: what they cannot follow.
+        if (SubtitleStyle.Limits(_mpv?.PictureSubtitles == true, _converted?.Stream.Burned is not null) is { } limits)
+            menu.Children.Add(new TextBlock { Text = limits, FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 4, 12, 8) });
         return menu;
     }
     /// <summary>A subtitle line at the chosen size and colour (bold, box as in Réglages), at the page's scale.</summary>

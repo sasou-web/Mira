@@ -20,6 +20,7 @@ public abstract unsafe class MpvClient : IDisposable
     private readonly delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int> _commandAsync;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int, int> _getAsync;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int, IntPtr, int> _setAsync;
+    private readonly delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int, int> _observe;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, void> _free, _destroy;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, double, IntPtr> _wait;
     private readonly delegate* unmanaged[Cdecl]<int, IntPtr> _errorString;
@@ -74,6 +75,7 @@ public abstract unsafe class MpvClient : IDisposable
             _commandAsync = (delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int>)Export("mpv_command_async");
             _getAsync = (delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int, int>)Export("mpv_get_property_async");
             _setAsync = (delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int, IntPtr, int>)Export("mpv_set_property_async");
+            _observe = (delegate* unmanaged[Cdecl]<IntPtr, ulong, IntPtr, int, int>)Export("mpv_observe_property");
             _free = (delegate* unmanaged[Cdecl]<IntPtr, void>)Export("mpv_free");
             _destroy = (delegate* unmanaged[Cdecl]<IntPtr, void>)Export("mpv_terminate_destroy");
             _wait = (delegate* unmanaged[Cdecl]<IntPtr, double, IntPtr>)Export("mpv_wait_event");
@@ -118,6 +120,7 @@ public abstract unsafe class MpvClient : IDisposable
         Option("alang", settings.AudioLanguage); Option("slang", settings.SubtitleLanguage);
         foreach (var (name, value) in SubtitleStyle.Options(settings))
             if (value is not null) TryOption(name, value);
+        _subtitleSize = settings.SubtitleSize;
     }
     /// <summary>
     /// The subtitles' size and style changed while a video plays: each option set again, mpv's own default where Mira
@@ -127,6 +130,25 @@ public abstract unsafe class MpvClient : IDisposable
     {
         foreach (var (name, value) in SubtitleStyle.Options(settings))
             if ((value ?? Get($"option-info/{name}/default-value")) is { } text) Set(name, text);
+        _subtitleSize = settings.SubtitleSize; ApplySubtitleScale();
+    }
+    /// <summary>The subtitles shown are pictures (PGS, DVD), told by mpv at each change of track (<see cref="Poll"/>).</summary>
+    public bool PictureSubtitles { get; private set; }
+    private int _subtitleSize = SubtitleStyle.DefaultSize;
+    /// <summary>What the window asks (<see cref="ScaleSubtitles"/>), and mpv's sub-scale as last set by Mira, the only one to set it.</summary>
+    private double _windowScale = 1, _subtitleScale = 1;
+    /// <summary>
+    /// The subtitles larger for a small window (<see cref="PictureInPicture.SubtitleScale"/>), 1 in Mira's own: mpv's
+    /// sub-scale, which also holds the size chosen in Réglages for subtitles in pictures (<see cref="SubtitleStyle.PictureScale"/>).
+    /// </summary>
+    public void ScaleSubtitles(double window) { _windowScale = window; ApplySubtitleScale(); }
+    private void ApplySubtitleScale()
+    {
+        var scale = PictureSubtitles ? SubtitleStyle.PictureScale(_subtitleSize, _windowScale) : _windowScale;
+        if (scale == _subtitleScale) return;
+        // While mpv opens the file (it picks its tracks then), a set would wait for its core.
+        if (Opening) { _subtitleScale = scale; _ = SetAsync("sub-scale", Format(scale)); }
+        else if (Set("sub-scale", Format(scale))) _subtitleScale = scale;
     }
     /// <summary>« Image » (<see cref="PictureQuality"/>) before the playback starts; an option this mpv does not know is left out.</summary>
     protected void PictureOptions(string? level, bool displaySync = true, bool deband = true)
@@ -176,6 +198,9 @@ public abstract unsafe class MpvClient : IDisposable
     {
         Calling("initialize");
         try { if (_initialize(_handle) < 0) throw new IOException(failure); } finally { Calling(null); }
+        // The format of the subtitles shown, at each change: those in pictures get their size another way (ApplySubtitleScale).
+        // An mpv without this property says nothing: they keep their own size.
+        using (var codec = new Utf8("current-tracks/sub/codec")) _observe(_handle, 0, codec, TextFormat);
         // As a new engine has them, for the next title in this one (ResetForNextTitle).
         _fresh = [.. TitleOptions.Select(name => (name, Get(name)))];
     }
@@ -485,6 +510,8 @@ public abstract unsafe class MpvClient : IDisposable
             else if (ev.Id == 3) { if (_reads.Remove(ev.Reply, out var read)) read.TrySetResult(ev.Error >= 0 ? Text(ev.Data) : null); }
             // MPV_EVENT_SET_PROPERTY_REPLY: a set of SetAsync done (error < 0: refused).
             else if (ev.Id == 4) { if (_sets.Remove(ev.Reply, out var set)) set.TrySetResult(ev.Error >= 0); }
+            // MPV_EVENT_PROPERTY_CHANGE: the only property observed, the format of the subtitles shown (none: no text).
+            else if (ev.Id == 22) { PictureSubtitles = SubtitleSyncText.IsPicture(Text(ev.Data)); ApplySubtitleScale(); }
             // MPV_EVENT_START_FILE: mpv_event_start_file's playlist_entry_id (mpv 0.33 and later; no data before).
             else if (ev.Id == 6) _startedEntry = ev.Data != IntPtr.Zero ? Marshal.ReadInt64(ev.Data) : -1;
             else if (ev.Id == 8) { _open = true; ApplyLevel(loading: true); ApplyNight(); FileLoaded?.Invoke(); }

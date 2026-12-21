@@ -904,6 +904,8 @@ public partial class MainWindow
     private void ShowSubtitleLook()
     {
         SubtitleSizeValue.Content = _settings.SubtitleSize.ToString(Lang.Culture);
+        var limits = SubtitleStyle.Limits(_mpv?.PictureSubtitles == true, _converted?.Stream.Burned is not null);
+        SubtitleLookLimits.Text = limits ?? ""; SubtitleLookLimits.Visibility = limits is null ? Visibility.Collapsed : Visibility.Visible;
         var yellow = _settings.SubtitleColor == SubtitleStyle.Yellow;
         foreach (var (choice, chosen) in new[] { (SubtitleWhiteChoice, !yellow), (SubtitleYellowChoice, yellow) })
         {

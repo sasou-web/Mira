@@ -91,7 +91,7 @@ Mira.Core (shared by Windows and Mac, no WPF)
   ├─ PlaybackSession: state of a playback without WPF or mpv (position, pending seek, report, end, title watched, resume a little earlier `ResumeBack`, shared cases `tests/fixtures/resume.json`), Windows and Mac
   ├─ MpvClient: libmpv C API shared by Windows and Mac (options, properties, commands, events, volume above 100 %; the file each event is of, what a title leaves put back for the next one)
   ├─ EngineReuse: whether the next title goes into the engine playing (its signature against a new engine's, the moment), Windows
-  ├─ SubtitleStyle: subtitle size, dark background, color, bold and height as mpv options, tolerated by an old mpv; ASS keep their style
+  ├─ SubtitleStyle: subtitle size, dark background, color, bold and height as mpv options, tolerated by an old mpv; ASS dialogue follows them too (placed signs keep their look), subtitles in pictures only the size and height
   ├─ Catalog: displayed list (page, favorites, library, person), pages received, “Continue watching”, the banner’s mix (two titles you watch, then the latest additions), titles, empty page, demo
   ├─ RandomTitle, RecentSearches: “Random” on Movies, Shows and Your library (a title of the page, never the same twice in a row); the last eight searches
   ├─ FilmFront: a film's first screen (« La une », 2026-12-10): the line over its logo, its facts, « Your copy », the veils' soft slopes, the shade's strength per picture and the grain, cases in `tests/fixtures/film-front.json`

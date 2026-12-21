@@ -610,7 +610,7 @@ public sealed partial class SettingsPage : Page
         var bold = Toggle(L("Texte en gras", "Bold text"), "", settings.SubtitleBold, v => { settings.SubtitleBold = v; Changed(); });
         bold.Margin = new Thickness(0, 14, 0, 0);
         return Ui.Column(0, head, size, scene, choices, dark, bold,
-            Description(L("Aperçu indicatif. Les sous-titres stylés des animés (ASS) gardent leur look : seule la hauteur s’y applique.", "Approximate preview. Anime’s styled subtitles (ASS) keep their look: only the height applies to them."), 16));
+            Description(L("Aperçu indicatif. Tous les sous-titres suivent ces réglages, animés compris (leurs panneaux gardent leur look). Ceux en images (Blu-ray, DVD) ne suivent que la taille et la hauteur.", "Approximate preview. Every subtitle follows these settings, anime’s included (their on-screen signs keep their own look). Picture subtitles (Blu-ray, DVD) only follow the size and height."), 16));
     }
     /// <summary>A list to choose from, saved as soon as it changes; a value it does not have shown as « Personnalisé ».</summary>
     private ComboBox Combo(string name, (string Label, string Value)[] options, string current, Action<string> set)
