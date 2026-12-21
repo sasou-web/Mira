@@ -112,6 +112,41 @@ internal static class TailnetProcessTests
             Assert(helper.Helper == TailnetHelper.Failed && helper.NextAttempt is null, "Asked again by the person, it is tried once and left");
         });
 
+        await run.Test("Tailscale intégré : quitter pendant que l’assistant démarre se termine toujours", async () =>
+        {
+            // The start that is given up and the end both end the helper, at the same moment: closing its input while the
+            // other writes « quit » into it held the calling thread for good, the window's when Mira quits (6 of 210 on a Mac).
+            var folder = Path.Combine(run.Root, "tailnet-quit-early");
+            // « cat » says nothing either and starts in a few milliseconds: many more tries where there is one.
+            var quick = !OperatingSystem.IsWindows();
+            var options = Options(folder, "--mute");
+            if (quick) options = options with { Executable = "/bin/cat", Arguments = [] };
+            var rounds = quick ? 1000 : 60;
+            for (var round = 1; round <= rounds; round++)
+            {
+                var spawned = new TaskCompletionSource<Process>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var helper = new TailnetProcess(options with { Started = process => spawned.TrySetResult(process) });
+                var start = Task.Run(() => helper.StartAsync());
+                var process = await spawned.Task.WaitAsync(TimeSpan.FromSeconds(20));
+                // The start now waits for the helper's first line. Quitting is asked on a thread of its own, as the fault held
+                // it, and one with a context, like the window's: without one, .NET runs the two ends one after the other.
+                await Task.Delay(round % 4);
+                var end = Task.Factory.StartNew(() =>
+                {
+                    SynchronizationContext.SetSynchronizationContext(new WindowLike());
+                    helper.DisposeAsync().AsTask().Wait();
+                }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                var clock = Stopwatch.StartNew();
+                try { await end.WaitAsync(TimeSpan.FromSeconds(20)); }
+                catch (TimeoutException) { throw new Exception($"Round {round}: quitting while the helper starts never ends"); }
+                try { await start.WaitAsync(TimeSpan.FromSeconds(20)); throw new Exception("A helper that said nothing started"); }
+                catch (Exception ex) when (ex is OperationCanceledException or TailnetException) { }
+                Assert(helper.Helper == TailnetHelper.Stopped && process.HasExited, $"Round {round}: the helper outlives Mira");
+                // It ends as soon as it is asked: 5 seconds are the wait for one that does not.
+                Assert(clock.Elapsed < TimeSpan.FromSeconds(4.5), $"Round {round}: quitting took {clock.Elapsed.TotalSeconds:0.0} s, the helper's end was missed");
+            }
+        });
+
         await run.Test("Tailscale intégré : chaque état du nœud et chaque raison d’échec dits en mots, en français et en anglais", () =>
         {
             // The relay's (iPhone) and the protocol's say no more than « no answer »: Mira's own words then.
@@ -148,4 +183,7 @@ internal static class TailnetProcessTests
             Assert(TailnetProcess.Redact("visit https://login.tailscale.com/a/1a2b3c and http://127.0.0.1:9911/auth/x_y-z then") == "visit <login page> and <login page> then", "A login page is not hidden");
         });
     }
+
+    /// <summary>What makes a thread look like a window's to .NET: a context of its own.</summary>
+    private sealed class WindowLike : SynchronizationContext;
 }

@@ -177,6 +177,8 @@ public sealed partial class TailnetProcess : IAsyncDisposable
     private sealed class Launch(Process process, StreamWriter input, TailnetProxy proxy)
     {
         public Process Process { get; } = process;
+        /// <summary>Its end, waited for once: two waits begun at the same moment on a Process can lose one another's « exited ».</summary>
+        public Task Exited { get; } = process.WaitForExitAsync();
         public StreamWriter Input { get; } = input;
         /// <summary>The credentials drawn for it; its address comes with the proxy event.</summary>
         public TailnetProxy Proxy { get; } = proxy;
@@ -356,7 +358,7 @@ public sealed partial class TailnetProcess : IAsyncDisposable
     /// <summary>The helper ended (its output closed): waiting requests fail, and it is started again unless Mira stopped it.</summary>
     private async Task EndedAsync(Launch launch)
     {
-        try { await launch.Process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); } catch (TimeoutException) { }
+        try { await launch.Exited.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); } catch (TimeoutException) { }
         int? code = launch.Process.HasExited ? launch.Process.ExitCode : null;
         launch.Hello.TrySetException(new TailnetException(TailnetCodes.Helper, $"the helper ended (code {code})"));
         bool current;
@@ -406,21 +408,29 @@ public sealed partial class TailnetProcess : IAsyncDisposable
         launch.Ending = true;
         try
         {
-            if (quit && !launch.Process.HasExited)
+            // Closed only while nothing writes into it: a start given up and the end of Mira both come here at the same moment,
+            // and a StreamWriter closed during a write holds the writing thread for good (the window's: docs/PIEGES.md).
+            // A helper that no longer reads its input is not waited for here: it is ended below.
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            await _writing.WaitAsync(limit.Token).ConfigureAwait(false);
+            try
             {
-                await _writing.WaitAsync().ConfigureAwait(false);
-                try { await launch.Input.WriteLineAsync("{\"op\":\"quit\"}").ConfigureAwait(false); await launch.Input.FlushAsync().ConfigureAwait(false); }
-                finally { _writing.Release(); }
+                if (quit && !launch.Process.HasExited)
+                {
+                    await launch.Input.WriteLineAsync("{\"op\":\"quit\"}".AsMemory(), limit.Token).ConfigureAwait(false);
+                    await launch.Input.FlushAsync(limit.Token).ConfigureAwait(false);
+                }
+                launch.Input.Close();
             }
-            launch.Input.Close();
+            finally { _writing.Release(); }
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException) { }
-        try { await launch.Process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException or OperationCanceledException) { }
+        try { await launch.Exited.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); }
         catch (TimeoutException)
         {
             try { launch.Process.Kill(); Log("ended by Mira after 5 s"); } catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
             // Killing is not done yet: its files are free once it is gone.
-            try { await launch.Process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); } catch (TimeoutException) { }
+            try { await launch.Exited.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); } catch (TimeoutException) { }
         }
     }
 
