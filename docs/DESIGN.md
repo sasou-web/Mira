@@ -67,6 +67,12 @@ A value kept different on purpose goes in `exceptions` with its reason (none tod
   top of the page never moves. No crossfade with the old page: its still cost too much on Windows (decision of
   2026-12-10). Windows' full pages (Discover, Downloads) follow it too: never faded in over the library, which would show
   through. Reduce motion: the page changes at once. The iPhone's tabs stay iOS's.
+- **« Surprise me » draws on a wall** (Core's `SurpriseRun` holds every value; Windows and Mac draw it frame by frame,
+  the iPhone's `SurpriseWall.swift` ports the times). At most 30 posters, each title once, light up from the middle (220 ms,
+  the farthest 160 ms later); they go out to 10 % in waves, then one by one, in 820 ms (620 ms for another draw); the last
+  grows by 12 %, is ringed, holds 130 ms; its picture opens from its place in 420 ms (`EaseOut`) while its poster goes to
+  « Earlier draws »; the words follow, 40 ms apart. No blur, no glow, never two pictures through one another: the one that
+  moves is opaque. An earlier draw opens from its small poster, without a wall. Reduce motion: the title at once.
 - **Reduce motion is obeyed everywhere.** Windows: `Motion.Reduced` (Mira's setting or Windows'). Mac: `MacMotion.Reduced`
   (macOS's). iPhone: go through `.motion(_:value:)`, `.transition(.arrive(from:))`, `.grow` and `withMotion` instead of
   `.animation`, `.move` and `withAnimation`: with Reduce Motion an animation becomes none and a slide a fade.

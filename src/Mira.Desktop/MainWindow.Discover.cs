@@ -47,7 +47,7 @@ public partial class MainWindow
     {
         ++_discoverVersion; _discover = null; _discoverTitle = null; _discoverShown = null; _discoverDetail = null;
         DiscoverOverlay.Visibility = Visibility.Collapsed; DiscoverRows.Children.Clear(); DiscoverBackdrop.Source = null;
-        ++_surpriseVersion; _surpriseRefused = null; SurpriseLayer.Visibility = Visibility.Collapsed;
+        ++_surpriseVersion; _surpriseRefused = null; _surpriseDetails.Clear(); ClearSurprise(); SurpriseLayer.Visibility = Visibility.Collapsed;
     }
 
     private async void DiscoverNav_Click(object sender, RoutedEventArgs e)
@@ -66,7 +66,7 @@ public partial class MainWindow
         ++_shelfVersion; _returnToShelf = false;
         _discoverOrigin = Keyboard.FocusedElement;
         _discoverTitle = null;
-        if (SurpriseOpen) { ++_surpriseVersion; SurpriseLayer.Visibility = Visibility.Collapsed; }
+        if (SurpriseOpen) { ++_surpriseVersion; ClearSurprise(); SurpriseLayer.Visibility = Visibility.Collapsed; }
         // At once, never faded in over the library's page (MainWindow.Crossing.cs).
         var comes = ShowFullPage(DiscoverOverlay);
         UpdateNavigation(); UpdateHeroClock();

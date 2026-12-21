@@ -12,11 +12,11 @@ using static Mira.Core.Lang;
 
 namespace Mira.Mac.Views;
 
-// « Surprise me », as on Windows (MainWindow.DiscoverSurprise.cs; ogsas, 2026-12-10, vues/S-surprise-*.jpg): about a
-// second of posters going by (« Picking one for you… », among how many, the filters), then the title drawn across the
-// page: why, its name, facts and summary, « Get », « Watch now », the trailer, « More info »; « Another one » (Space),
-// « Not my kind » (N: kept on Jellyfin for the account, « Undo » on the notice), the earlier draws. Escape: back to the
-// page. The page's ScrollViewer gives its place to the layer while it is open (Content), and takes it back after.
+// « Surprise me », as on Windows (MainWindow.DiscoverSurprise.cs; ogsas, 2026-12-10, vues/S-surprise-*.jpg): a title drawn
+// (its movement, the wall of posters: DiscoverPage.SurpriseWall.cs), then shown across the page: why, its name, facts and
+// summary, « Get », « Watch now », the trailer, « More info »; « Another one » (Space), « Not my kind » (N: kept on
+// Jellyfin for the account, « Undo » on the notice), the earlier draws. Escape: back to the page. The page's ScrollViewer
+// gives its place to the layer while it is open (Content), and takes it back after.
 public sealed partial class DiscoverPage
 {
     private DiscoverKind _surpriseKind = DiscoverKind.All;
@@ -27,10 +27,9 @@ public sealed partial class DiscoverPage
     private List<int>? _surpriseRefused;
     private int _surpriseVersion;
     private Button? _surpriseButton;
-    private Grid? _surprise, _surpriseDrawing, _surpriseResult;
+    private Grid? _surprise, _surpriseResult;
     private Image? _surpriseBackdrop;
-    private StackPanel? _surpriseReel, _surpriseFilters, _surpriseActions, _surpriseEarlierRow;
-    private Border? _surpriseFiltersHost, _surpriseFiltersTop;
+    private StackPanel? _surpriseHead, _surpriseFilters, _surpriseActions, _surpriseEarlierRow;
     private TextBlock? _surpriseHeading, _surpriseAmong, _surpriseWhy, _surpriseName, _surpriseFacts, _surpriseOverview;
     private Button? _surpriseAnother;
 
@@ -57,9 +56,13 @@ public sealed partial class DiscoverPage
     {
         if (_page is not { } page || Shell.Session is not { } session) return;
         BuildSurprise();
-        _surpriseEarlier = []; _surpriseShown = null;
+        ClearSurprise(); _surpriseEarlier = [];
+        _surpriseHeading!.Text = Surprise.Picking; _surpriseAmong!.Text = "";
         Content = _surprise;
         Motion.Reveal(_surprise!, Motion.Normal, 0);
+        UpdateLayout(); PlaceSurpriseWall();
+        // Space and N answer from the first draw on, before any button of it shows.
+        _surprise!.Focus();
         if (_surpriseRefused is null)
         {
             try { _surpriseRefused = await session.Client.NotMyKindAsync(session.Lifetime); }
@@ -75,86 +78,8 @@ public sealed partial class DiscoverPage
         ++_surpriseVersion;
         if (!SurpriseOpen) return;
         Content = _scroll;
-        _surpriseBackdrop!.Source = null;
+        ClearSurprise();
         _surpriseButton?.Focus();
-    }
-
-    /// <summary>A draw: the posters go by about a second while the title drawn is read (its length, for « Under 2 hr »), then it fills the page.</summary>
-    private async Task DrawSurpriseAsync(SurpriseDraw? again = null)
-    {
-        if (_page is not { } page || Shell.Session is not { } session) return;
-        var version = ++_surpriseVersion;
-        var pool = Surprise.Pool(page, _surpriseKind, new HashSet<int>(_surpriseRefused ?? []), Today, _surpriseLength);
-        // Under 2 hr, films only: « Among 40 films ».
-        _surpriseHeading!.Text = Surprise.Picking;
-        _surpriseAmong!.Text = Surprise.Among(pool.Count, _surpriseLength == SurpriseLength.Short && _surpriseKind == DiscoverKind.All ? DiscoverKind.Movies : _surpriseKind);
-        ShowSurpriseStage(drawing: true);
-        _surpriseShown = null;
-        if (pool.Count == 0 && again is null) { ShowSurpriseNothing(); return; }
-        var reel = Task.Delay(MacMotion.Reduced ? 250 : 1000);
-        _ = SpinReelAsync(session, Surprise.Reel(pool, page, _surpriseLength), version);
-        var drawn = again;
-        DiscoverDetail? detail = null;
-        var recent = _surpriseEarlier.Select(x => x.Title.Key).ToList();
-        var aside = new HashSet<int>();
-        for (var i = 0; drawn is null && i < Surprise.Tries; i++)
-        {
-            var candidate = Surprise.Draw(pool.Where(x => !aside.Contains(x.Title.Key)).ToList(), recent, Random.Shared);
-            if (candidate is null) break;
-            detail = await DetailAsync(session, candidate.Title);
-            if (version != _surpriseVersion) return;
-            if (Surprise.Fits(detail, _surpriseLength)) drawn = candidate; else aside.Add(candidate.Title.Key);
-        }
-        if (again is not null) detail = await DetailAsync(session, again.Title);
-        await reel;
-        if (version != _surpriseVersion) return;
-        if (drawn is null) { ShowSurpriseNothing(); return; }
-        _surpriseShown = drawn; _surpriseDetail = detail;
-        _surpriseEarlier = Surprise.Remember(_surpriseEarlier, drawn);
-        await ShowSurpriseTitleAsync(session, drawn, version);
-    }
-
-    private static async Task<DiscoverDetail?> DetailAsync(Session session, DiscoverTitle title)
-    {
-        try { return await DiscoverLoader.DetailAsync(session.Client, title.Id, session.Lifetime, title.Show); }
-        catch (Exception ex) when (ex is OperationCanceledException || Errors.Expected(ex) || ex is System.Text.Json.JsonException) { return null; }
-    }
-
-    /// <summary>Five posters of the pool, the middle one large and ringed, changing every tenth of a second while the draw lasts.</summary>
-    private async Task SpinReelAsync(Session session, IReadOnlyList<SurpriseDraw> pool, int version)
-    {
-        var posters = pool.Where(x => x.Title.Poster is not null).OrderBy(_ => Random.Shared.Next()).Take(14).ToList();
-        if (posters.Count == 0) return;
-        var shown = _surpriseReel!.Children.OfType<Border>().Select(x => (Image)x.Child!).ToList();
-        for (var turn = 0; version == _surpriseVersion && SurpriseOpen; turn++)
-        {
-            for (var i = 0; i < shown.Count; i++)
-            {
-                var bitmap = await session.Images.TmdbAsync(posters[(turn + i) % posters.Count].Title.Poster, i == 2 ? 640 : 400);
-                if (version != _surpriseVersion) return;
-                shown[i].Source = bitmap;
-            }
-            await Task.Delay(MacMotion.Reduced ? 400 : 110);
-        }
-    }
-
-    private async Task ShowSurpriseTitleAsync(Session session, SurpriseDraw draw, int version)
-    {
-        var title = draw.Title;
-        _surpriseWhy!.Text = (Surprise.Kicker + "  ·  " + draw.Why).ToUpper(Lang.Culture);
-        _surpriseName!.Text = title.Name;
-        _surpriseFacts!.Text = Discovery.Facts(title, _surpriseDetail, Today);
-        _surpriseOverview!.Text = title.Overview ?? "";
-        SurpriseActions(title);
-        ShowSurpriseEarlier(session);
-        _surpriseBackdrop!.Opacity = 0;
-        ShowSurpriseStage(drawing: false);
-        Motion.Reveal(_surpriseResult!);
-        _surpriseAnother!.Focus();
-        if (await session.Images.TmdbAsync(title.Backdrop, 1920, first: true) is { } bitmap && version == _surpriseVersion)
-        {
-            _surpriseBackdrop.Source = bitmap; _surpriseBackdrop.Opacity = 1;
-        }
     }
 
     private void SurpriseActions(DiscoverTitle title)
@@ -184,26 +109,32 @@ public sealed partial class DiscoverPage
         }));
     }
 
-    /// <summary>The last draws, the newest last and ringed while it is the one shown; a click shows one again.</summary>
-    private void ShowSurpriseEarlier(Session session)
+    /// <summary>
+    /// The last draws, the newest last and ringed while it is the one shown; a click shows one again. From the first draw on
+    /// (its poster lands there), named once there are two. Returns the shown one's poster (<paramref name="shown"/>).
+    /// </summary>
+    private Border? ShowSurpriseEarlier(Session session, IReadOnlyList<SurpriseDraw> earlier, SurpriseDraw shown)
     {
+        Border? slot = null;
         _surpriseEarlierRow!.Children.Clear();
-        _surpriseEarlierRow.IsVisible = _surpriseEarlier.Count >= 2;
-        if (!_surpriseEarlierRow.IsVisible) return;
-        _surpriseEarlierRow.Children.Add(new TextBlock { Text = Surprise.EarlierDraws, FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
-        foreach (var draw in _surpriseEarlier)
+        if (earlier.Count > 1) _surpriseEarlierRow.Children.Add(new TextBlock { Text = Surprise.EarlierDraws, FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
+        foreach (var draw in earlier)
         {
-            var current = draw.Title.Key == _surpriseShown?.Title.Key;
+            var current = draw.Title.Key == shown.Title.Key;
             var image = new Image { Stretch = Stretch.UniformToFill };
             var face = new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Background = Ui.Raised, Child = image };
             var frame = new Border { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(2), BorderBrush = current ? Ui.Ink : Brushes.Transparent, Padding = new Thickness(2), Width = 54, Height = 78, Child = face };
             var button = new Button { Content = frame, Classes = { "card" }, Padding = new Thickness(0) };
             ToolTip.SetTip(button, draw.Title.Name);
             Avalonia.Automation.AutomationProperties.SetName(button, draw.Title.Name);
-            if (!current) button.Click += (_, _) => _ = DrawSurpriseAsync(draw);
+            if (current) slot = face; else button.Click += (_, _) => _ = ShowSurpriseAgainAsync(draw, face);
             _surpriseEarlierRow.Children.Add(button);
-            Ui.LoadWhenVisible(button, image, () => session.Images.TmdbAsync(draw.Title.Poster, 100));
+            // Asked at once: laid out out of sight, they stayed plain with Ui.LoadWhenVisible.
+            _ = LoadAsync(image, draw.Title.Poster);
         }
+        return slot;
+
+        async Task LoadAsync(Image image, string? poster) { if (await session.Images.TmdbAsync(poster, 100) is { } bitmap) image.Source = bitmap; }
     }
 
     /// <summary>« Not my kind »: kept on Jellyfin for this account, another title drawn at once; « Undo » on the notice takes it back.</summary>
@@ -231,76 +162,26 @@ public sealed partial class DiscoverPage
         }
     }
 
-    private void ShowSurpriseStage(bool drawing)
-    {
-        _surpriseDrawing!.IsVisible = drawing; _surpriseResult!.IsVisible = !drawing; _surpriseReel!.IsVisible = true;
-        // The filters: under the reel while drawing, at the top once a title fills the page.
-        var host = drawing ? _surpriseFiltersHost! : _surpriseFiltersTop!;
-        if (_surpriseFilters!.Parent is Border from && !ReferenceEquals(from, host)) from.Child = null;
-        host.Child = _surpriseFilters;
-        _surpriseFiltersTop!.IsVisible = !drawing;
-        if (drawing) _surpriseBackdrop!.Source = null;
-    }
-
-    private void ShowSurpriseNothing()
-    {
-        ++_surpriseVersion;
-        _surpriseReel!.IsVisible = false;
-        var (title, text) = Surprise.Nothing(_surpriseKind, _surpriseLength);
-        _surpriseHeading!.Text = title;
-        _surpriseAmong!.Text = text;
-    }
-
     /// <summary>The layer's pieces, built the first time it opens.</summary>
     private void BuildSurprise()
     {
         if (_surprise is not null) return;
         var left = Edge + MainWindow.RailWidth;
-        _surprise = new Grid { Background = Ui.Black };
-        _surpriseBackdrop = new Image { Stretch = Stretch.UniformToFill, IsHitTestVisible = false, Opacity = 0 };
-        _surpriseBackdrop.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Banner) }];
-        _surprise.Children.Add(_surpriseBackdrop);
-        _surprise.Children.Add(new Grid
-        {
-            IsHitTestVisible = false,
-            Children =
-            {
-                new Border { Background = Gradient(0, 0.5, 1, 0.5, ("#D9000000", 0), ("#66000000", 0.45), ("#00000000", 0.8)) },
-                new Border { Background = Gradient(0.5, 0, 0.5, 1, ("#80000000", 0), ("#00000000", 0.2), ("#00000000", 0.45), ("#E6000000", 1)) },
-            }
-        });
+        _surprise = new Grid { Background = Ui.Black, Focusable = true, FocusAdorner = null };
+        BuildSurpriseWall(_surprise);
 
-        // The draw: the reel, « Picking one for you… », among how many, the filters.
-        _surpriseReel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        for (var i = 0; i < 5; i++)
-        {
-            var middle = i == 2;
-            double width = middle ? 300 : i is 1 or 3 ? 220 : 140;
-            var poster = new Border
-            {
-                CornerRadius = new CornerRadius(16), ClipToBounds = true, Background = Ui.Raised, Width = width, Height = width * 1.48, Margin = new Thickness(middle ? 24 : 12, 0),
-                VerticalAlignment = VerticalAlignment.Center, BorderBrush = middle ? Ui.Ink : null, BorderThickness = new Thickness(middle ? 2 : 0),
-                Opacity = middle ? 1 : i is 1 or 3 ? 0.7 : 0.35, Child = new Image { Stretch = Stretch.UniformToFill },
-            };
-            if (!middle) poster.Effect = new BlurEffect { Radius = i is 1 or 3 ? 6 : 12 };
-            _surpriseReel.Children.Add(poster);
-        }
-        _surpriseAmong = new TextBlock { FontSize = 16, Foreground = Ui.TextSecondary, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 640, Margin = new Thickness(0, 12, 0, 0) };
-        _surpriseFiltersHost = new Border { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 32, 0, 0) };
-        var drawing = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        drawing.Children.Add(_surpriseReel);
-        drawing.Children.Add(_surpriseHeading = new TextBlock { Text = Surprise.Picking, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 900, FontSize = 32, FontWeight = FontWeight.ExtraBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 48, 0, 0) });
-        drawing.Children.Add(_surpriseAmong);
-        drawing.Children.Add(_surpriseFiltersHost);
-        // A small window: the whole draw scaled down to fit, never cut (the reel alone is 1,000 px wide).
-        _surpriseDrawing = new Grid { Margin = new Thickness(left, Top + Shell.TitleBarInset, Edge, 40), Children = { new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = drawing } } };
-        _surprise.Children.Add(_surpriseDrawing);
+        // The draw: « Picking one for you… » and among how many, under the wall (PlaceSurpriseWall).
+        _surpriseHead = new StackPanel { VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
+        _surpriseHead.Children.Add(_surpriseHeading = new TextBlock { Text = Surprise.Picking, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 900, FontSize = 32, FontWeight = FontWeight.ExtraBold, HorizontalAlignment = HorizontalAlignment.Center });
+        _surpriseHead.Children.Add(_surpriseAmong = new TextBlock { FontSize = 16, Foreground = Ui.TextSecondary, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 640, Margin = new Thickness(0, 12, 0, 0) });
+        _surprise.Children.Add(_surpriseHead);
 
         // The title drawn: its words at the bottom left, « Another one », « Not my kind », the earlier draws under them.
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 900 };
         _surpriseWhy = Kicker("");
         _surpriseWhy.FontSize = 13;
-        words.Children.Add(Ui.Row(10, new Icon { Kind = "dice", Width = 16, Height = 16, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center }, _surpriseWhy));
+        var kicker = Ui.Row(10, new Icon { Kind = "dice", Width = 16, Height = 16, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center }, _surpriseWhy);
+        words.Children.Add(kicker);
         words.Children.Add(_surpriseName = new TextBlock { FontSize = 76, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 12, 0, 16) });
         words.Children.Add(_surpriseFacts = new TextBlock { FontSize = 18, Foreground = Ui.TextSecondary, TextTrimming = TextTrimming.CharacterEllipsis });
         words.Children.Add(_surpriseOverview = new TextBlock { FontSize = 18, LineHeight = 28, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 2, MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 12, 0, 0) });
@@ -308,7 +189,7 @@ public sealed partial class DiscoverPage
 
         var bar = new DockPanel { Margin = new Thickness(0, 40, 0, 0), LastChildFill = false };
         _surpriseAnother = new Button { Content = Labelled("dice", Surprise.Another, L("Espace", "Space"), 18), Padding = new Thickness(24, 12, 16, 12) };
-        _surpriseAnother.Click += (_, _) => _ = DrawSurpriseAsync();
+        _surpriseAnother.Click += (_, _) => AnotherSurprise();
         Avalonia.Automation.AutomationProperties.SetName(_surpriseAnother, Surprise.Another);
         var refuse = new Button { Content = Labelled(null, Surprise.NotMyKind, "N", 16), Classes = { "quiet" }, Padding = new Thickness(16, 12, 12, 12), Margin = new Thickness(16, 0, 0, 0) };
         refuse.Click += (_, _) => _ = RefuseSurpriseAsync();
@@ -318,26 +199,28 @@ public sealed partial class DiscoverPage
         bar.Children.Add(_surpriseAnother); bar.Children.Add(refuse); bar.Children.Add(_surpriseEarlierRow);
         _surpriseResult = new Grid { Margin = new Thickness(left, Top + Shell.TitleBarInset, Edge, 40), IsVisible = false, Children = { new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children = { words, bar } } } };
         _surprise.Children.Add(_surpriseResult);
+        _surpriseLines = [kicker, _surpriseName, _surpriseFacts, _surpriseOverview, _surpriseActions, bar];
+        foreach (var line in _surpriseLines) line.RenderTransform = new TranslateTransform();
+        _surprise.Children.Add(_surpriseFlight = new SurpriseFlight { IsVisible = false });
 
-        // At the top: back to « Discover » (Esc), the filters once a title is shown.
+        // At the top: back to « Discover » (Esc), the filters, which never move.
         var back = new Button { Content = Labelled("back", Magazine.Title, L("Échap", "Esc"), 18), Classes = { "quiet" }, Padding = new Thickness(8) };
         ToolTip.SetTip(back, L("Retour à Découvrir · Échap", "Back to Discover · Esc"));
         Avalonia.Automation.AutomationProperties.SetName(back, L("Retour à Découvrir", "Back to Discover"));
         back.Click += (_, _) => CloseSurprise();
         var top = new DockPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(left - 8, 32 + Shell.TitleBarInset, Edge, 0), LastChildFill = false };
-        _surpriseFiltersTop = new Border { IsVisible = false };
-        DockPanel.SetDock(_surpriseFiltersTop, Dock.Right);
-        top.Children.Add(back); top.Children.Add(_surpriseFiltersTop);
+        _surpriseFilters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        DockPanel.SetDock(_surpriseFilters, Dock.Right);
+        top.Children.Add(back); top.Children.Add(_surpriseFilters);
         _surprise.Children.Add(top);
 
-        _surpriseFilters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         _surpriseFilters.Children.Add(Track("discover.surprise.kind", Enum.GetValues<DiscoverKind>().Select(k => (Surprise.Kind(k), (object)k)).ToList(), _surpriseKind, v => _surpriseKind = (DiscoverKind)v));
         _surpriseFilters.Children.Add(Track("discover.surprise.length", Enum.GetValues<SurpriseLength>().Select(k => (Surprise.Length(k), (object)k)).ToList(), _surpriseLength, v => _surpriseLength = (SurpriseLength)v));
 
         _surprise.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.KeyModifiers != KeyModifiers.None || e.Source is TextBox) return;
-            if (e.Key == Key.Space && _surpriseResult.IsVisible) { e.Handled = true; _ = DrawSurpriseAsync(); }
+            if (e.Key == Key.Space && (_surpriseRun is not null || _surpriseShown is not null)) { e.Handled = true; AnotherSurprise(); }
             else if (e.Key == Key.N && _surpriseShown is not null) { e.Handled = true; _ = RefuseSurpriseAsync(); }
         }, RoutingStrategies.Tunnel);
 

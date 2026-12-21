@@ -78,6 +78,10 @@ public partial class MainWindow
             _surpriseRefused = [];
             var drawing = OpenSurpriseAsync();
             await Task.Delay(450); UpdateLayout();
+            // The wall: each title of the draw once (ogsas, 2026-12-21: a poster twice side by side), one seat kept for the drawn one.
+            var seats = _surpriseSeating?.Seats.Select(x => x?.Title.Key).ToList() ?? [];
+            if (seats.Count != SurpriseWall.Most || seats.Distinct().Count() != seats.Count || _surpriseWall?.Children.Count != seats.Count)
+                throw new InvalidOperationException($"Surprise me's wall shows {_surpriseWall?.Children.Count} posters, {seats.Distinct().Count()} titles of {seats.Count}.");
             await CaptureAsync(output, "24-discover-surprise-draw");
             await drawing; UpdateLayout();
             await Task.Delay(300);

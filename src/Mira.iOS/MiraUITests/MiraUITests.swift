@@ -450,12 +450,12 @@ final class MiraUITests: MiraUITestCase {
         app.segmentedControls.buttons["All"].tap()
         XCTAssertTrue(app.staticTexts["discover.name"].waitForExistence(timeout: 5), "All doesn't bring the pick back")
 
-        // « Surprise me »: a title drawn after the reel, another one (the earlier draws appear), back to the page.
+        // « Surprise me »: a title drawn on the wall of posters, another one (the earlier draws appear), back to the page.
         let surprise = app.descendants(matching: .any)["discover.surprise"]
         XCTAssertTrue(surprise.waitForExistence(timeout: 5), "No Surprise me in Discover's bar")
         surprise.tap()
-        // The reel lasts a second and keeps the app busy: a query waits for it to stop, by then the title is drawn.
-        // The picture is taken past the push, without a query, while the reel still turns.
+        // The wall's posters go out for about two seconds and keep the app busy: a query waits for them, by then the title
+        // is drawn. The picture is taken past the push, without a query, while the wall still shows.
         Thread.sleep(forTimeInterval: 0.6)
         capture("58e-surprise-draw")
         let drawn = app.staticTexts["surprise.name"]

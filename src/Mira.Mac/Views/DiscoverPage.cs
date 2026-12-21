@@ -116,7 +116,7 @@ public sealed partial class DiscoverPage : Page
             try { downloader = await session.Client.IsAdministratorAsync(session.Lifetime) == true || await session.Client.CanUseRelayAsync(session.Lifetime) == true; }
             catch (Exception ex) when (Errors.Expected(ex)) { downloader = _downloader; }
             if (version != _version || !ReferenceEquals(session, Shell.Session)) return;
-            _page = page; _readAt = DateTimeOffset.UtcNow; _downloader = downloader; _surpriseRefused = null;
+            _page = page; _readAt = DateTimeOffset.UtcNow; _downloader = downloader; _surpriseRefused = null; _surpriseDetails.Clear();
             if (_film is null) Render();
         }
         catch (OperationCanceledException) when (session.Lifetime.IsCancellationRequested) { }
