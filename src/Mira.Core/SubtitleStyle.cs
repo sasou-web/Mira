@@ -4,10 +4,12 @@ namespace Mira.Core;
 
 /// <summary>
 /// « Taille et style des sous-titres » (Réglages, Windows and Mac): size, a dark box behind the text, its colour, bold and
-/// how high on the screen, as mpv options. mpv gives size, colour, bold and box to plain text subtitles only (SRT,
-/// WebVTT…): an anime's styled ASS keeps its own, sub-ass-override left at mpv's « scale »; the height raises its
-/// dialogue too, never its placed signs. An mpv chosen by hand may predate sub-border-style (0.39): there,
-/// sub-back-color with an offset draws the box, and the options it does not know are left out.
+/// how high on the screen, as mpv options. Every text subtitle follows them (ogsas, 2026-12-21): an anime's styled ASS
+/// too, whose dialogue is drawn as a plain SRT (sub-ass-override « force »), while its signs, drawings and karaoke placed
+/// on the picture (\pos, \move, \p) keep their own look, as does a word coloured or sized by a tag inside the line.
+/// Subtitles in pictures (PGS, DVD) can only follow the size (<see cref="PictureScale"/>) and the height. An mpv chosen
+/// by hand may predate sub-border-style (0.39): there, sub-back-color with an offset draws the box, and the options it
+/// does not know are left out.
 /// </summary>
 public static class SubtitleStyle
 {
@@ -33,6 +35,23 @@ public static class SubtitleStyle
     public static int Resized(int size, int steps, int smallest = SmallestSize, int largest = LargestSize) =>
         Math.Clamp(steps == 0 ? DefaultSize : size + steps * SizeStep, smallest, largest);
 
+    /// <summary>How far subtitles in pictures are enlarged: their longest lines take about 70 % of the screen's width, more would cut them.</summary>
+    public const double LargestPicture = 1.4;
+    /// <summary>
+    /// mpv's sub-scale for subtitles in pictures (PGS, DVD), which sub-font-size leaves alone: their own size at
+    /// <see cref="DefaultSize"/>, larger or smaller with the size chosen, times what the window asks
+    /// (<see cref="PictureInPicture.SubtitleScale"/>, 1 in Mira's own), never past <see cref="LargestPicture"/>.
+    /// </summary>
+    public static double PictureScale(int size, double window = 1) =>
+        Math.Round(Math.Min(Math.Clamp(size, SmallestSize, LargestSize) / (double)DefaultSize * (window > 0 && double.IsFinite(window) ? window : 1), LargestPicture), 2);
+    /// <summary>What « Size and color » says of the subtitles shown when they cannot follow all of it; null: they do.</summary>
+    /// <param name="Pictures">Subtitles in pictures, drawn by mpv.</param>
+    /// <param name="Burned">Subtitles Jellyfin draws into the video it converts.</param>
+    public static string? Limits(bool Pictures, bool Burned) =>
+        Burned ? L("Jellyfin dessine ces sous-titres dans la vidéo : leur look ne change pas.", "Jellyfin draws these subtitles into the video: their look can’t change.")
+        : Pictures ? L("Ces sous-titres sont des images : seules la taille et la hauteur changent.", "These subtitles are pictures: only their size and height change.")
+        : null;
+
     /// <summary>The options to give mpv, in order; a null value: mpv's own default, what Mira set before is undone.</summary>
     public static IReadOnlyList<(string Name, string? Value)> Options(PlayerSettings settings)
     {
@@ -45,6 +64,10 @@ public static class SubtitleStyle
             ("sub-border-style", box ? "background-box" : null),
             ("sub-back-color", box ? Box : null),
             ("sub-shadow-offset", box ? BoxMargin : null),
-            ("sub-outline-size", box ? "0" : null)];
+            ("sub-outline-size", box ? "0" : null),
+            ("sub-ass-override", "force"),
+            // « force » leaves out bold: each style of the file made bold. Not chosen: a style the file has in bold stays so.
+            // mpv reads the track again when this one changes: the line on screen may be missing until the next one.
+            ("sub-ass-style-overrides", settings.SubtitleBold ? "Bold=1" : "")];
     }
 }

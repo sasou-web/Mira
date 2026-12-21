@@ -13,7 +13,7 @@ Subtitles follow one rule on every device. A film in your own language (the firs
 
 Change the audio or subtitles of an episode, and Mira remembers it for the whole series: the next episodes get the same choice, matched by language and track name ("Full" rather than "Signs", subtitles off…). An episode without a similar track falls back on your preferred languages. These choices follow your account to your other devices.
 
-The same page sets the size and style of subtitles (dark background, white or yellow, bold, height on screen), with a preview.
+The same page sets the size and style of subtitles (dark background, white or yellow, bold, height on screen), with a preview. Every subtitle follows them, styled anime subtitles included: only the signs and karaoke placed on the picture keep their own look. Picture subtitles (Blu-ray, DVD) follow the size and the height, not the color, bold or background.
 
 ## In the player
 

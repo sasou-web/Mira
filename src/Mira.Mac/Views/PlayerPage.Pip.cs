@@ -21,7 +21,6 @@ public sealed partial class PlayerPage
     private bool _pipMoving;
     /// <summary>The engine whose subtitles were sized for the small window: a new title brings a new engine, sized again.</summary>
     private MpvPlayer? _pipEngine;
-    private double _pipSubtitleScale = 1;
     /// <summary>That engine's own sub-margin-y, put back when the controls go and when the video leaves.</summary>
     private int _pipMargin = 22;
     /// <summary>The sub-pos set while the controls show (<see cref="PictureInPicture.SubtitleLift"/>); null: the subtitles at their own place.</summary>
@@ -116,10 +115,10 @@ public sealed partial class PlayerPage
         if (_surface is { } surface && surface.View.Parent == pip.VideoHost) { pip.VideoHost.Children.Remove(surface.View); surface.Release(); _surface = null; }
         if (_mpv is { } mpv && ReferenceEquals(mpv, _pipEngine))
         {
-            if (_pipSubtitleScale != 1) mpv.Set("sub-scale", "1");
+            mpv.ScaleSubtitles(1);
             if (_pipLift is not null) LowerPipSubtitles(mpv);
         }
-        _pipEngine = null; _pipSubtitleScale = 1; _pipLift = null;
+        _pipEngine = null; _pipLift = null;
         pip.Dismiss();
         IsVisible = true;
     }
@@ -194,7 +193,7 @@ public sealed partial class PlayerPage
         if (_loaded && VideoAspect(mpv) is { } aspect && Math.Abs(aspect - pip.Aspect) > .01) pip.Refit(aspect);
         if (!ReferenceEquals(mpv, _pipEngine))
         {
-            _pipEngine = mpv; _pipSubtitleScale = 1; _pipTracksAt = 0;
+            _pipEngine = mpv; _pipTracksAt = 0;
             // Lifted over the big player's bar just before, mpv's margin is 0 for now: its own is the one kept for the bar,
             // and the small window places them from now on (lifted again by the bar once back).
             _pipMargin = _barLift is not null && ReferenceEquals(mpv, _barEngine) ? _barMargin : mpv.Number("sub-margin-y", 22) is var margin and >= 0 and <= 600 ? (int)margin : 22; _pipLift = null; _barLift = null;
@@ -209,8 +208,7 @@ public sealed partial class PlayerPage
     private void SizePipSubtitles()
     {
         if (_pip is not { } pip || _mpv is not { } mpv || !ReferenceEquals(mpv, _pipEngine)) return;
-        var scale = PictureInPicture.SubtitleScale(_shell.Settings.SubtitleSize, pip.VideoHeight);
-        if (scale != _pipSubtitleScale && mpv.Set("sub-scale", scale.ToString(CultureInfo.InvariantCulture))) _pipSubtitleScale = scale;
+        mpv.ScaleSubtitles(PictureInPicture.SubtitleScale(_shell.Settings.SubtitleSize, pip.VideoHeight));
         LiftPipSubtitles();
     }
     /// <summary>

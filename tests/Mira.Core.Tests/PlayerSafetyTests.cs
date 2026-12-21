@@ -138,24 +138,7 @@ internal static class PlayerSafetyTests
             while (!restarted && timer.Elapsed < TimeSpan.FromSeconds(20)) { mpv.Poll(); await Task.Delay(50); }
             Assert(restarted, "the film opened");
             mpv.Set("sid", "1");
-            (int Yellow, int Lit) Shot(string name)
-            {
-                var png = Path.Combine(folder, name + ".png");
-                mpv.Command("screenshot-to-file", png, "subtitles");
-                // A plain black picture under the line: the subtitle's pixels alone.
-                var raw = Path.Combine(folder, name + ".rgb");
-                var start = new ProcessStartInfo(ffmpeg) { RedirectStandardError = true };
-                foreach (var argument in new[] { "-loglevel", "error", "-y", "-i", png, "-f", "rawvideo", "-pix_fmt", "rgb24", raw }) start.ArgumentList.Add(argument);
-                using (var process = Process.Start(start)!) { process.StandardError.ReadToEnd(); process.WaitForExit(); }
-                var bytes = File.ReadAllBytes(raw); var (yellow, lit) = (0, 0);
-                for (var i = 0; i + 2 < bytes.Length; i += 3)
-                {
-                    var (r, g, b) = (bytes[i], bytes[i + 1], bytes[i + 2]);
-                    if (r > 200 && g > 180 && b < 140) yellow++;
-                    if (r > 200 && g > 180) lit++;
-                }
-                return (yellow, lit);
-            }
+            (int Yellow, int Lit) Shot(string name) { var (yellow, lit, _) = Pixels(ffmpeg, mpv, Path.Combine(folder, name)); return (yellow, lit); }
             mpv.Set("vf", "lavfi=[drawbox=c=black:t=fill]");
             await Task.Delay(300); mpv.Poll();
             var before = Shot("before");
@@ -167,6 +150,96 @@ internal static class PlayerSafetyTests
             Assert(before.Yellow * 10 < after.Yellow, $"yellow at once, the film never opened again ({before} → {after})");
             Assert(after.Lit > before.Lit * 2, $"larger at once ({before.Lit} → {after.Lit} lit pixels)");
         });
+        // ogsas, 2026-12-21: « make the subtitles' style and settings work on every subtitle ». An anime's styled ASS kept
+        // its own colour and size; subtitles in pictures kept their size.
+        await Test("Lecteur : taille et couleur sur tous les sous-titres (vrai mpv) : un ASS stylé, ses panneaux intacts, et ceux en images à la taille", async () =>
+        {
+            var folder = Path.Combine(run.Root, "tracks");
+            var ass = Path.Combine(folder, "styled.ass"); var pictures = Path.Combine(folder, "pictures.sup");
+            // A blue dialogue at the bottom, and a green sign placed on the picture: no pixel of either is white or yellow.
+            File.WriteAllText(ass, "[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 240\n\n[V4+ Styles]\n"
+                + "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+                + "Style: Default,Sans,14,&H00FF2020,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,2,10,10,10,1\n\n[Events]\n"
+                + "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+                + "Dialogue: 0,0:00:00.00,0:00:02.50,Default,,0,0,0,,A line of dialogue\n"
+                + "Dialogue: 0,0:00:00.00,0:00:02.50,Default,,0,0,0,,{\\pos(160,60)\\bord0\\c&H00FF00&}SIGN\n");
+            File.WriteAllBytes(pictures, PictureSubtitle(320, 240, 100, 200, 120, 16));
+            var settings = new PlayerSettings { SubtitleSize = 40 };
+            using var mpv = new HeadlessMpv(library, settings);
+            var restarted = false; mpv.PlaybackRestarted += () => restarted = true;
+            mpv.Load(Path.Combine(folder, "english.mkv"), 1, paused: true);
+            async Task Until(Func<bool> done, string what)
+            {
+                var timer = Stopwatch.StartNew();
+                while (!done() && timer.Elapsed < TimeSpan.FromSeconds(20)) { mpv.Poll(); await Task.Delay(50); }
+                Assert(done(), what);
+            }
+            await Until(() => restarted, "the film opened");
+            mpv.Set("vf", "lavfi=[drawbox=c=black:t=fill]");
+            Assert(mpv.TryCommand("sub-add", ass, "select"), "the styled subtitles added");
+            await Until(() => mpv.Get("current-tracks/sub/codec") == "ass", "the styled subtitles shown");
+            await Task.Delay(300); mpv.Poll();
+            (int Yellow, int Lit, int Green) Shot(string name) => Pixels(ffmpeg, mpv, Path.Combine(folder, name));
+            var plain = Shot("styled-before");
+            Assert(!mpv.PictureSubtitles && plain is { Yellow: 0, Lit: > 0, Green: > 0 }, $"white as chosen, not the file's blue; the sign in its green ({plain})");
+            settings.SubtitleSize = 70; settings.SubtitleColor = SubtitleStyle.Yellow;
+            mpv.StyleSubtitles(settings);
+            await Task.Delay(300); mpv.Poll();
+            var chosen = Shot("styled-after");
+            Assert(chosen.Yellow > plain.Lit * 2, $"the dialogue yellow and larger at once ({plain} → {chosen})");
+            Assert(Math.Abs(chosen.Green - plain.Green) <= plain.Green / 4, $"the sign as the file draws it ({plain.Green} → {chosen.Green} green pixels)");
+            // Bold goes through the file's styles (sub-ass-style-overrides), read again; mpv 0.37 (Ubuntu 24.04) leaves it out.
+            settings.SubtitleBold = true; mpv.StyleSubtitles(settings);
+            mpv.TryCommand("seek", "0", "relative+exact"); await Task.Delay(500); mpv.Poll();
+            var bold = Shot("styled-bold");
+            Assert(mpv.Get("mpv-version")!.Contains("0.37.") ? bold.Yellow > 0 : bold.Yellow > chosen.Yellow * 1.1, $"the dialogue in bold ({chosen} → {bold})");
+
+            settings.SubtitleSize = 40; mpv.StyleSubtitles(settings);
+            Assert(mpv.TryCommand("sub-add", pictures, "select"), "the subtitles in pictures added");
+            await Until(() => mpv.PictureSubtitles, "told they are pictures"); await Task.Delay(300);
+            var own = Shot("pictures-own");
+            settings.SubtitleSize = 52; mpv.StyleSubtitles(settings);
+            await Task.Delay(300); mpv.Poll();
+            var larger = Shot("pictures-larger");
+            Assert(own.Lit > 0 && Math.Abs(larger.Lit / (double)own.Lit - 1.69) < .2, $"30 % larger each way ({own.Lit} → {larger.Lit} lit pixels)");
+            mpv.Set("sid", "1"); await Until(() => !mpv.PictureSubtitles, "told they are text again");
+            Assert(Math.Abs(mpv.Number("sub-scale") - 1) < .001, "text subtitles: sized by their font alone");
+        });
+    }
+
+    /// <summary>The subtitles' pixels in mpv's screenshot, over a plain black picture: yellow, white or yellow, green.</summary>
+    private static (int Yellow, int Lit, int Green) Pixels(string ffmpeg, HeadlessMpv mpv, string path)
+    {
+        mpv.Command("screenshot-to-file", path + ".png", "subtitles");
+        var start = new ProcessStartInfo(ffmpeg) { RedirectStandardError = true };
+        foreach (var argument in new[] { "-loglevel", "error", "-y", "-i", path + ".png", "-f", "rawvideo", "-pix_fmt", "rgb24", path + ".rgb" }) start.ArgumentList.Add(argument);
+        using (var process = Process.Start(start)!) { process.StandardError.ReadToEnd(); process.WaitForExit(); }
+        var bytes = File.ReadAllBytes(path + ".rgb"); var (yellow, lit, green) = (0, 0, 0);
+        for (var i = 0; i + 2 < bytes.Length; i += 3)
+        {
+            var (r, g, b) = (bytes[i], bytes[i + 1], bytes[i + 2]);
+            // Yellow by its tint: the film keeps its colours at half its size, so the thin letters' yellow is paler than chosen.
+            if (r > 200 && g > 180 && r - b > 40) yellow++;
+            if (r > 200 && g > 180) lit++;
+            if (r < 100 && g > 180 && b < 100) green++;
+        }
+        return (yellow, lit, green);
+    }
+
+    /// <summary>A Blu-ray's subtitles (PGS) of one white rectangle from the start: ffmpeg writes none.</summary>
+    private static byte[] PictureSubtitle(int width, int height, int x, int y, int w, int h)
+    {
+        var file = new List<byte>();
+        static byte[] Two(params int[] values) => [.. values.SelectMany(v => new[] { (byte)(v >> 8), (byte)v })];
+        void Segment(byte type, params byte[] data) => file.AddRange([(byte)'P', (byte)'G', 0, 0, 0, 0, 0, 0, 0, 0, type, .. Two(data.Length), .. data]);
+        // Each row: a run of w pixels of colour 1 (w under 16 384), then the end of the row.
+        byte[] rows = [.. Enumerable.Range(0, h).SelectMany(_ => new byte[] { 0, (byte)(0xC0 | w >> 8), (byte)w, 1, 0, 0 })];
+        Segment(0x16, [.. Two(width, height), 0x10, 0, 0, 0x80, 0, 0, 1, 0, 0, 0, 0, .. Two(x, y)]);
+        Segment(0x17, [1, 0, .. Two(x, y, w, h)]);
+        Segment(0x14, 0, 0, 1, 235, 128, 128, 255);
+        Segment(0x15, [0, 0, 0, 0xC0, 0, .. Two(rows.Length + 4), .. Two(w, h), .. rows]);
+        Segment(0x80);
+        return [.. file];
     }
 
     internal static string? Ffmpeg()

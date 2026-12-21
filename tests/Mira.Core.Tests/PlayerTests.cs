@@ -435,13 +435,19 @@ internal static class PlayerTests
         await Test("Sous-titres : taille, fond sombre, couleur, gras et hauteur donnés à mpv, ses défauts sinon (Windows et Mac)", () =>
         {
             var plain = SubtitleStyle.Options(new PlayerSettings());
-            Assert(plain.Count(x => x.Value is not null) == 1 && plain[0] == ("sub-font-size", "40"), "Default style: " + string.Join(", ", plain));
+            Assert(plain.Where(x => x.Value is not null).SequenceEqual([("sub-font-size", "40"), ("sub-ass-override", "force"), ("sub-ass-style-overrides", "")]), "Default style: " + string.Join(", ", plain));
             var options = SubtitleStyle.Options(new PlayerSettings { SubtitleSize = 52, SubtitleBackground = true, SubtitleColor = SubtitleStyle.Yellow, SubtitleBold = true, SubtitleHeight = 88 });
             var styled = options.ToDictionary(x => x.Name, x => x.Value);
             Assert(styled["sub-font-size"] == "52" && styled["sub-color"] == "#FFE14D" && styled["sub-bold"] == "yes" && styled["sub-pos"] == "88", "Text: " + string.Join(", ", options));
             Assert(styled["sub-border-style"] == "background-box" && styled["sub-back-color"] == SubtitleStyle.Box && styled["sub-shadow-offset"] == "4" && styled["sub-outline-size"] == "0", "Box: " + string.Join(", ", options));
-            // The same options either way: turned off, what Mira set goes back to mpv's default. ASS keep their own styles.
-            Assert(plain.Select(x => x.Name).SequenceEqual(options.Select(x => x.Name)) && options.All(x => !x.Name.StartsWith("sub-ass", StringComparison.Ordinal)), "Options: " + string.Join(", ", options));
+            // An anime's styled ASS too (ogsas, 2026-12-21): its dialogue drawn as an SRT, in bold when chosen.
+            Assert(styled["sub-ass-override"] == "force" && styled["sub-ass-style-overrides"] == "Bold=1", "Styled ASS: " + string.Join(", ", options));
+            // The same options either way: turned off, what Mira set goes back to mpv's default.
+            Assert(plain.Select(x => x.Name).SequenceEqual(options.Select(x => x.Name)), "Options: " + string.Join(", ", options));
+            // Subtitles in pictures (PGS, DVD): their own size at 40, never so large that a long line is cut, in the small window too.
+            Assert(SubtitleStyle.PictureScale(40) == 1 && SubtitleStyle.PictureScale(48) == 1.2 && SubtitleStyle.PictureScale(20) == .5 && SubtitleStyle.PictureScale(70) == SubtitleStyle.LargestPicture
+                && SubtitleStyle.PictureScale(24, 1.5) == .9 && SubtitleStyle.PictureScale(40, 2) == SubtitleStyle.LargestPicture && SubtitleStyle.PictureScale(40, double.NaN) == 1, "Pictures' size");
+            Assert(SubtitleStyle.Limits(false, false) is null && SubtitleStyle.Limits(true, false)!.Contains("images") && SubtitleStyle.Limits(true, true)!.Contains("Jellyfin"), "What pictures cannot follow is said");
             Assert(SubtitleStyle.Height(150) == 100 && SubtitleStyle.Height(95) == 94 && SubtitleStyle.Height(0) == 82 && SubtitleStyle.Heights[0] == (100, "En bas"), "Heights");
             Assert(SubtitleStyle.Color("White") == "#FFFFFF" && SubtitleStyle.Color("Rouge") == "#FFFFFF", "Colour");
             // « − » and « + » of the player's ⋮: a step each, never past the slider's ends, the value itself = the default.
