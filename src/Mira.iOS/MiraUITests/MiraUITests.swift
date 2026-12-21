@@ -800,6 +800,41 @@ final class MiraUITests: MiraUITestCase {
         mock("/Mock/Mark?name=film-end")
     }
 
+    /// The film of « Surprise me »'s wall (« Le mur », ios.yml's film: testSurpriseFilm; skipped otherwise): a first draw,
+    /// another one, the first one opened again from the earlier draws, one refused.
+    @MainActor
+    func testSurpriseFilm() throws {
+        guard ProcessInfo.processInfo.environment["MIRA_FILM"] == "1" else { throw XCTSkip("Only for ios.yml's film") }
+        mock("/Mock/Discover")
+        let app = launch(language: "en", locale: "en_US")
+        signIn(app, password: "mira")
+        XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Home never showed Continue watching")
+        dismissSavePassword(app)
+        openTab(app, "tab.movies")
+        let entry = app.descendants(matching: .any)["discover.entry"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 15), "Movies has no Discover line")
+        entry.tap()
+        XCTAssertTrue(app.staticTexts["discover.name"].waitForExistence(timeout: 20), "Discover showed no pick of the week")
+        let surprise = app.descendants(matching: .any)["discover.surprise"]
+        XCTAssertTrue(surprise.waitForExistence(timeout: 5), "No Surprise me in Discover's bar")
+        settle()
+        mock("/Mock/Mark?name=film-start")
+        surprise.tap()
+        XCTAssertTrue(app.staticTexts["surprise.name"].waitForExistence(timeout: 15), "Surprise me drew nothing")
+        Thread.sleep(forTimeInterval: 1)
+        app.descendants(matching: .any)["surprise.another"].tap()
+        let earlier = app.descendants(matching: .any)["surprise.earlier"]
+        XCTAssertTrue(earlier.waitForExistence(timeout: 15), "Another one shows no earlier draws")
+        Thread.sleep(forTimeInterval: 1)
+        earlier.buttons.element(boundBy: 0).tap()
+        Thread.sleep(forTimeInterval: 2)
+        app.descendants(matching: .any)["surprise.refuse"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["surprise.undo"].waitForExistence(timeout: 15), "No Undo after Not my kind")
+        XCTAssertTrue(app.staticTexts["surprise.name"].waitForExistence(timeout: 15), "Not my kind drew nothing")
+        Thread.sleep(forTimeInterval: 1)
+        mock("/Mock/Mark?name=film-end")
+    }
+
     /// A friend's party on another Jellyfin, with no account on this iPhone: its link opened in Mira asks the first
     /// name, makes this iPhone the party's guest (the stand-in's /Mira/guest), waits for the host's group, joins it as
     /// soon as the host opens it, then leaves it, back to the sign-in.
