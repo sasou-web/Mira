@@ -113,15 +113,17 @@ public partial class MainWindow
                 }
             }
             _qbAwaitingDisk.IntersectWith(torrents.Select(x => x.Hash));
+            // A season whose one episode is there, its others still to come: qBittorrent says « finished », it isn't.
+            bool Coming(QBittorrentTorrent torrent) => _liveAgent?.Unfinished(torrent.Hash) == true;
             // A public download stops sharing once finished; a private one when qBittorrent's own limit says (72 h).
-            foreach (var done in torrents.Where(QBittorrentDownloads.StopsSharing))
+            foreach (var done in torrents.Where(x => QBittorrentDownloads.StopsSharing(x) && !Coming(x)))
             {
                 try { await client.ControlAsync(done.Hash, "pause", ct); }
                 catch (HttpRequestException) { }
             }
-            if (DateTime.UtcNow - _qbPlacedAt > TimeSpan.FromSeconds(15)) { _qbPlacedAt = DateTime.UtcNow; _ = PlaceQBittorrentAsync(client, torrents); await TidyLinksAsync(client, ct); }
+            if (DateTime.UtcNow - _qbPlacedAt > TimeSpan.FromSeconds(15)) { _qbPlacedAt = DateTime.UtcNow; _ = PlaceQBittorrentAsync(client, torrents.Where(x => !Coming(x)).ToList()); await TidyLinksAsync(client, ct); }
             // A finished one is in the library: listed there (placed), not as a download.
-            return torrents.Where(x => !QBittorrentDownloads.Finished(x)).Select(x => QBittorrentDownloads.Download(x, !reachable.GetValueOrDefault(x.SavePath, true))).ToList();
+            return torrents.Where(x => !QBittorrentDownloads.Finished(x) || Coming(x)).Select(x => QBittorrentDownloads.Download(x, !reachable.GetValueOrDefault(x.SavePath, true))).ToList();
         }
         catch (Exception ex) when (ex is HttpRequestException or QBittorrentException || ex is OperationCanceledException && !ct.IsCancellationRequested)
         {
@@ -141,6 +143,8 @@ public partial class MainWindow
             // Settled ones are never looked at again; a download waiting for its files, or tried again later, is, with its files.
             var settled = torlink.Importer.Entries.Where(x => !TorLinkImporter.NeedsFiles(x)).Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var history = await QBittorrentHistory.ReadAsync(torrents, client.FilesAsync, settled, ct);
+            // A better version of a title, watched while it came: it finished here and not in TorLink, and takes its place all the same.
+            await ReplaceDueAsync(history, ImportMode.Share);
             var fresh = history.ReadHistory()!.Select(x => x.Id).Where(x => torlink.Importer.Find(x) is null).ToList();
             if (await torlink.Importer.ProcessAsync(history, torlink.Libraries, ImportMode.Share, automatic: false, fresh, ct) == 0) return;
             RenderTorLinkImports();

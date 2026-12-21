@@ -40,6 +40,15 @@ public partial class MainWindow
                     if (line.Trim() is { Length: 40 } hash && hash.All(Uri.IsHexDigit)) _livePaused.Add(hash.ToLowerInvariant());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        // From the start, before the first look at the downloads: it knows the seasons whose other episodes still wait.
+        _liveAgent = new LiveAgent(async token => (await QBittorrentAsync(token)).Client, async (report, token) =>
+        {
+            if (OwnClient is not { } client) return null;
+            var work = await client.LiveExchangeAsync(report, token);
+            if (work is not null) _liveExchanged = DateTime.UtcNow;
+            return work;
+        }, QBittorrentFolder, adding: LiveAddingAsync, handover: HandOverAsync, handedBack: HandedBackAsync,
+            ledger: new LiveLedger(_demo ? null : Path.Combine(_profile.DirectoryPath, "live-torrents.json")), again: hash => _torlink?.Importer.Reopen(hash));
         _liveTimer.Tick += async (_, _) => await LiveStepAsync();
         _liveTimer.Start();
     }
@@ -56,15 +65,8 @@ public partial class MainWindow
         var next = TimeSpan.FromSeconds(10);
         try
         {
-            if (_demo || !JellyfinHere || OwnClient is null || !QBittorrentInstalled()) { next = TimeSpan.FromSeconds(30); return; }
+            if (_demo || _liveAgent is null || !JellyfinHere || OwnClient is null || !QBittorrentInstalled()) { next = TimeSpan.FromSeconds(30); return; }
             var ct = _connectionLifetime.Token;
-            _liveAgent ??= new LiveAgent(async token => (await QBittorrentAsync(token)).Client, async (report, token) =>
-            {
-                if (OwnClient is not { } client) return null;
-                var work = await client.LiveExchangeAsync(report, token);
-                if (work is not null) _liveExchanged = DateTime.UtcNow;
-                return work;
-            }, QBittorrentFolder, adding: LiveAddingAsync, handover: HandOverAsync, handedBack: HandedBackAsync);
             next = TimeSpan.FromSeconds(await _liveAgent.StepAsync(ct));
             await MakeWayAsync(ct);
         }
@@ -109,15 +111,12 @@ public partial class MainWindow
         _liveWasBusy = busy;
     }
 
-    /// <summary>Closing Mira on the PC of Jellyfin: what it paused goes on (qBittorrent keeps running).</summary>
-    private void ResumeMadeWay()
+    /// <summary>Closing Mira on the PC of Jellyfin: what it paused goes on, and the rest of a season being watched (qBittorrent keeps running).</summary>
+    private async Task ResumeMadeWayAsync()
     {
-        if (_livePaused.Count == 0 || _qbHost?.Client is not { } qb) return;
-        var done = false;
-        try { done = Task.WhenAll(_livePaused.Select(hash => qb.ControlAsync(hash, "resume", CancellationToken.None))).Wait(TimeSpan.FromSeconds(2)); }
-        catch (AggregateException) { }
+        if (_qbHost?.Client is not { } qb) return;
         // Not sure they all went on (qBittorrent slow, or one refused): still in the profile, started again at the next start.
-        if (!done) return;
+        if (!await LiveAgent.CloseAsync(qb, [.. _livePaused], _liveAgent, TimeSpan.FromSeconds(2)) || _livePaused.Count == 0) return;
         _livePaused.Clear();
         SaveLivePaused();
     }
@@ -170,11 +169,10 @@ public partial class MainWindow
     {
         var magnet = _torlinkMagnets.GetValueOrDefault(hash) ?? _liveMagnets.Values.Concat(_localMagnets.Values).FirstOrDefault(x => RemoteDownloads.InfoHash(x) == hash);
         if (_torlinkHeadless.Client is not { } serve) return new(false, magnet);
-        var listed = TorLinkRemote.ParseDownloads(await serve.DownloadsAsync(ct)).Any(x => x.Id == hash);
-        if (!listed) return new(false, magnet);
+        if (TorLinkRemote.ParseDownloads(await serve.DownloadsAsync(ct)).FirstOrDefault(x => x.Id == hash) is not { } listed) return new(false, magnet);
         var paused = await serve.ControlAsync(hash, "pause", ct);
         _headlessIdleSince = null;
-        return new(paused, magnet);
+        return new(paused, magnet, listed.Downloaded);
     }
 
     /// <summary>
@@ -193,7 +191,7 @@ public partial class MainWindow
 
     // ───────── watching, from any Mira
 
-    private sealed class LiveWatch(WatchNowTarget target, JellyfinClient client)
+    private sealed class LiveWatch(WatchNowTarget target, JellyfinClient client) : ILiveWatch
     {
         public WatchNowTarget Target { get; } = target;
         public JellyfinClient Client { get; } = client;
@@ -201,6 +199,9 @@ public partial class MainWindow
         public WatchNowFound? Found { get; set; }
         /// <summary>A download still coming, played from its card or its row: the PC of Jellyfin hands it to qBittorrent in order.</summary>
         public bool Download { get; init; }
+        /// <summary>The download it is an episode of, in words (« Frieren · Season 1 »): what « Stop and delete » deletes; null: this very title.</summary>
+        public string? Whole { get; init; }
+        public string Name => Whole ?? (Target.Series ? $"{Target.Title} · {MissingDownloads.EpisodeLabel(Target.Episode ?? 0)}" : Target.Title);
         public string? Id { get; set; }
         public LiveState? State { get; set; }
         public (string Title, string Detail)? Failure { get; set; }
@@ -212,13 +213,15 @@ public partial class MainWindow
         public double ResumeAt { get; set; }
         /// <summary>The player closed on the way: it downloads on into the library, never reopened on its own.</summary>
         public bool Ended { get; set; }
+        public bool Over => Failure is not null || Lifetime.IsCancellationRequested;
         /// <summary>Each close, so that the « keep » of an earlier one doesn't end a watch taken up again.</summary>
         public int Closes { get; set; }
         /// <summary>The stall said on screen, withdrawn once it moves again.</summary>
         public string? StalledNotice { get; set; }
     }
 
-    private LiveWatch? _live;
+    /// <summary>The one under way, and the one still playing in the mini-player while another is asked.</summary>
+    private readonly LiveWatches<LiveWatch> _lives = new();
     /// <summary>The magnets of searches made on this very PC, by « search/hit », as the relay keeps its own.</summary>
     private readonly Dictionary<string, string> _liveMagnets = [];
     private int _liveSearches;
@@ -227,7 +230,7 @@ public partial class MainWindow
     public bool WatchNowAvailable => !_demo && OwnClient is not null && (LiveAgentHere || _serverAgent is { Online: true, Live: true } || _missingStatus?.Agent is { Online: true, Live: true });
 
     /// <summary>The title playing is a « Watch now ».</summary>
-    private LiveWatch? LivePlaying => _live is { Playing: true } live && _session.Item is { } item && live.Item?.Id == item.Id ? live : null;
+    private LiveWatch? LivePlaying => _session.Item is { } item ? _lives.Find(x => x.Playing && x.Item?.Id == item.Id) : null;
 
     /// <summary>
     /// The releases of a title on the PC of Jellyfin (one search, as « Get »: on this PC with its TorLink, otherwise
@@ -284,8 +287,8 @@ public partial class MainWindow
     public async Task WatchNowAsync(WatchNowTarget target)
     {
         if (OwnClient is not { } client) return;
-        if (Running(target) is { } running) { ShowCurtain(running); return; }
-        var live = _live = new LiveWatch(target, client);
+        if (Running(target) is { } running) { ShowAgain(running); return; }
+        var live = _lives.Start(new LiveWatch(target, client));
         ShowCurtain(live);
         try
         {
@@ -303,27 +306,42 @@ public partial class MainWindow
         if (OwnClient is not { } client) return;
         var release = group.Release;
         var target = new WatchNowTarget(WatchNow.TitleOf(group.Title, release.Year), release.Year, release.Episode is not null, release.Season, release.Episode, Anime: group.Category == "anime");
-        if (Running(target) is { } running) { ShowCurtain(running); return; }
-        var live = _live = new LiveWatch(target, client) { Found = new(searchId, WatchNow.Candidates(group)) };
+        if (Running(target) is { } running) { ShowAgain(running); return; }
+        var releases = WatchNow.Candidates(group);
+        var live = _lives.Start(new LiveWatch(target, client) { Found = new(searchId, releases) });
         ShowCurtain(live);
-        if (live.Found.Releases.Count == 0) { live.Failure = WatchNow.NothingFound; RenderCurtain(live); return; }
-        try { await StartLiveAsync(live, searchId, live.Found.Releases); }
+        if (releases.Count == 0) { live.Failure = WatchNow.NothingFound; RenderCurtain(live); return; }
+        try { await StartLiveAsync(live, searchId, releases); }
         catch (OperationCanceledException) when (live.Lifetime.IsCancellationRequested) { }
         catch (Exception ex) when (IsExpected(ex)) { live.Failure = (L("Impossible de le lancer", "Couldn’t start it"), ServerError(ex)); RenderCurtain(live); }
     }
 
     /// <summary>
-    /// The « Watch now » under way that a new ask meets: the same, shown again. One closed on the way (still downloading
-    /// into the library for a minute) is watched again when it is this very title; another title lets it go on alone.
+    /// The « Watch now » under way that a new ask meets: this very title, taken up again even closed on the way (still
+    /// downloading into the library for a minute). Another title goes on: it plays in the mini-player until the new one opens,
+    /// or downloads on into the library (<see cref="LiveWatches{T}"/>).
     /// </summary>
     private LiveWatch? Running(WatchNowTarget target)
     {
-        if (_live is not { } running || running.Lifetime.IsCancellationRequested) return null;
-        if (!running.Ended) return running;
-        if (WatchNow.Same(running.Target, target) && running.Failure is null) { running.Ended = false; return running; }
-        // Its minute's « keep » still goes: it downloads on into the library.
-        _live = null;
-        return null;
+        var (again, letGo) = _lives.Ask(target);
+        if (letGo is not null) _ = LetGoAsync(letGo);
+        return again;
+    }
+
+    /// <summary>Asked again: its player back over the window when it plays, otherwise its curtain.</summary>
+    private void ShowAgain(LiveWatch live)
+    {
+        if (LivePlaying == live) SetMiniPlayerSmoothly(false);
+        else ShowCurtain(live);
+    }
+
+    private async Task LetGoAsync(LiveWatch live)
+    {
+        ForgetLive(live);
+        if (live.Id is not { } id) return;
+        try { await live.Client.LiveOrderAsync(id, "keep", CancellationToken.None); }
+        // Nobody reads it any more: the PC of Jellyfin lets it go on its own.
+        catch (Exception ex) when (IsExpected(ex)) { }
     }
 
     private async Task StartLiveAsync(LiveWatch live, string? searchId, List<RankedRelease> releases)
@@ -358,15 +376,16 @@ public partial class MainWindow
                 if (++misses < 10) { await Task.Delay(1000, ct).ConfigureAwait(true); continue; }
                 state = null;
             }
-            if (_live != live) return;
+            if (!_lives.Has(live)) return;
             if (state is null) { live.Failure = WatchNow.Lost; EndLive(live, show: true); return; }
             live.State = state;
             switch (state.Phase)
             {
                 case LivePhase.Failed when state.Failure == LiveFailure.Cancelled: EndLive(live, show: false); return;
                 case LivePhase.Failed: live.Failure = WatchNow.Words(state); EndLive(live, show: true); return;
-                // Closed on the way, it downloads on into the library: never opened again on its own.
-                case LivePhase.Ready or LivePhase.Done when !live.Ended && (!live.Playing || live.Switching):
+                // Closed on the way, it downloads on into the library: never opened again on its own. Cut in the mini-player while
+                // another title is on its way: not over that one's curtain.
+                case LivePhase.Ready or LivePhase.Done when !live.Ended && (!live.Playing || live.Switching) && _lives.Current == live:
                     await OpenLiveAsync(live);
                     break;
                 case LivePhase.Stalled when live.Playing && !live.Switching:
@@ -424,7 +443,7 @@ public partial class MainWindow
     /// <summary>Ready: the player on the file as it arrives (again at the same minute after a switch).</summary>
     private async Task OpenLiveAsync(LiveWatch live)
     {
-        if (live.Id is null || _live != live) return;
+        if (live.Id is null || _lives.Current != live) return;
         var target = live.Target;
         live.Item ??= new MediaItem
         {
@@ -463,7 +482,7 @@ public partial class MainWindow
     /// account's token; never reported to Jellyfin (the title isn't there yet).
     /// </summary>
     private (string Location, string Authorization)? LiveLocation(MediaItem item) =>
-        _live is { Id: { } id, Item: { } playing } live && playing.Id == item.Id ? (live.Client.LiveFileUri(id).AbsoluteUri, live.Client.AuthorizationHeader) : null;
+        _lives.Find(x => x.Id is not null && x.Item?.Id == item.Id) is { Id: { } id } live ? (live.Client.LiveFileUri(id).AbsoluteUri, live.Client.AuthorizationHeader) : null;
 
     /// <summary>
     /// mpv ended the file before its end: the server gave up waiting for a piece (the source slowed down): opened again at
@@ -488,10 +507,9 @@ public partial class MainWindow
         var close = ++live.Closes;
         SeekBar.SetArrived(null);
         if (live.StalledNotice is { } said) { WithdrawNotice(said); live.StalledNotice = null; }
-        if (completed || live.State?.Phase == LivePhase.Done || live.Id is not { } id) { ForgetLive(live); return; }
-        var title = live.Target.Series ? $"{live.Target.Title} · {MissingDownloads.EpisodeLabel(live.Target.Episode ?? 0)}" : live.Target.Title;
+        if (completed || live.State?.Phase == LivePhase.Done || live.Failure is not null || live.Id is not { } id) { ForgetLive(live); return; }
         var stopped = false;
-        SetNotice($"{WatchNow.KeepsDownloading(title)}. {WatchNow.IntoLibrary}", WatchNow.StopAndDelete, () =>
+        SetNotice($"{WatchNow.KeepsDownloading(live.Name)}. {WatchNow.IntoLibrary}", WatchNow.StopAndDelete, () =>
         {
             stopped = true;
             _ = live.Client.LiveOrderAsync(id, "stop", CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
@@ -508,7 +526,7 @@ public partial class MainWindow
     private void ForgetLive(LiveWatch live)
     {
         live.Lifetime.Cancel();
-        if (_live == live) _live = null;
+        _lives.Forget(live);
     }
 
     /// <summary>Failed or cancelled: said on the curtain (or over the player when it already plays).</summary>
@@ -532,7 +550,7 @@ public partial class MainWindow
 
     private void RenderCurtain(LiveWatch live)
     {
-        if (_live != live || WatchNowOverlay.Visibility != Visibility.Visible) return;
+        if (_lives.Current != live || WatchNowOverlay.Visibility != Visibility.Visible) return;
         var panel = WatchNowPanel; panel.Children.Clear();
         var target = live.Target;
         panel.Children.Add(new TextBlock { Text = WatchNow.Eyebrow, FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Palette.Get("Muted"), HorizontalAlignment = HorizontalAlignment.Center });
@@ -636,14 +654,14 @@ public partial class MainWindow
         try
         {
             await live.Client.LiveOrderAsync(id, "keep", CancellationToken.None);
-            SetNotice($"{WatchNow.KeepsDownloading(live.Target.Title)}. {WatchNow.IntoLibrary}");
+            SetNotice($"{WatchNow.KeepsDownloading(live.Whole ?? live.Target.Title)}. {WatchNow.IntoLibrary}");
         }
         catch (Exception ex) when (IsExpected(ex)) { SetNotice(ServerError(ex)); }
     }
 
     private void WatchNowOverlay_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || _live is not { } live) return;
+        if (e.Key != Key.Escape || _lives.Current is not { } live) return;
         e.Handled = true;
         if (live.Failure is not null) { HideCurtain(); ForgetLive(live); }
         else _ = CancelLiveAsync(live);

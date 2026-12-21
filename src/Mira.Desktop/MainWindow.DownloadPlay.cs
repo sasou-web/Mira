@@ -149,7 +149,7 @@ public partial class MainWindow
         TextElement.SetFontFamily(body, (FontFamily)FindResource("AppFont")); TextElement.SetForeground(body, Palette.Get("Text"));
         var panel = new StackPanel { Margin = new Thickness(16, 12, 16, 16) };
         panel.Children.Add(new TextBlock { Text = DownloadPlays.ChooseEpisode, FontSize = 14, FontWeight = FontWeights.Bold });
-        panel.Children.Add(new TextBlock { Text = play.Title + (play.Season is { } season ? L($" · Saison {season}", $" · Season {season}") : ""), FontSize = 12, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 12) });
+        panel.Children.Add(new TextBlock { Text = DownloadPlays.Whole(play), FontSize = 12, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 12) });
         var tiles = new WrapPanel();
         var popup = new Popup { PlacementTarget = anchor, Placement = PlacementMode.Custom, StaysOpen = false, AllowsTransparency = true, Child = body, PopupAnimation = PopupAnimation.None };
         foreach (var episode in play.Episodes)
@@ -177,8 +177,8 @@ public partial class MainWindow
     {
         if (OwnClient is not { } client) return;
         var target = new WatchNowTarget(play.Title, play.Year, play.Series, play.Series ? play.Season ?? 1 : null, episode, Anime: play.Anime);
-        if (Running(target) is { } running) { ShowCurtain(running); return; }
-        var live = _live = new LiveWatch(target, client) { Found = new(null, []), Download = true };
+        if (Running(target) is { } running) { ShowAgain(running); return; }
+        var live = _lives.Start(new LiveWatch(target, client) { Found = new(null, []), Download = true, Whole = play.Pack ? DownloadPlays.Whole(play) : null });
         ShowCurtain(live);
         try
         {

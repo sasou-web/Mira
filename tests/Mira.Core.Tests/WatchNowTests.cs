@@ -9,7 +9,7 @@ using static TestSupport;
 /// « Watch now »: which pieces of a file have arrived (and only those bytes), when the film can start without catching up
 /// with the download, which releases are tried, which file of a torrent plays, and the words of each state.
 /// </summary>
-internal static class WatchNowTests
+internal static partial class WatchNowTests
 {
     private const long Mb = 1L << 20;
 
@@ -576,8 +576,12 @@ internal static class WatchNowTests
             Assert(qb.Torrents[paused].State == "downloading", "Played then closed: downloads on");
         });
 
+        await PacksAsync(run);
+
         if (Environment.GetEnvironmentVariable("MIRA_QBITTORRENT") is { Length: > 0 } program)
             await Test("Regarder maintenant : de bout en bout, deux vrais qBittorrent (l'un partage, bridé), l'agent, le relais, les octets servis", () => RealAsync(program));
+        if (Environment.GetEnvironmentVariable("MIRA_QBITTORRENT") is { Length: > 0 } real)
+            await Test("Lire un téléchargement en cours : de bout en bout, deux vrais qBittorrent, l'épisode choisi d'une saison d'abord, puis toute la saison, rangée en entier", () => RealPackAsync(real));
 
         await Test("Regarder maintenant : sur le PC de Jellyfin, ses propres résultats, seulement pour un administrateur", () =>
         {
@@ -615,42 +619,14 @@ internal static class WatchNowTests
     private static async Task RealAsync(string program)
     {
         var root = Directory.CreateTempSubdirectory("mira-watchnow-").FullName;
-        var processes = new List<System.Diagnostics.Process>();
-        var output = new System.Text.StringBuilder();
-        async Task<(QBittorrentClient Client, string Downloads, int Peers)> StartAsync(string name, CancellationToken ct)
-        {
-            var downloads = Directory.CreateDirectory(Path.Combine(root, name, "downloads")).FullName;
-            var config = Directory.CreateDirectory(Path.Combine(root, name, "profile", "qBittorrent", "config")).FullName;
-            int port = FreePort(), peers = FreePort();
-            var password = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
-            File.WriteAllText(Path.Combine(config, QBittorrentSettings.FileName), QBittorrentSettings.Ini(null, port, QBittorrentSettings.PasswordHash(password)));
-            var start = new System.Diagnostics.ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true };
-            start.ArgumentList.Add("--profile=" + Path.Combine(root, name, "profile"));
-            var process = System.Diagnostics.Process.Start(start) ?? throw new Exception("qBittorrent did not start");
-            process.OutputDataReceived += (_, e) => { lock (output) output.AppendLine(e.Data); };
-            process.ErrorDataReceived += (_, e) => { lock (output) output.AppendLine(e.Data); };
-            process.BeginOutputReadLine(); process.BeginErrorReadLine();
-            processes.Add(process);
-            var client = new QBittorrentClient(port, password);
-            while (await client.VersionAsync(ct) is null)
-            {
-                if (process.HasExited) throw new Exception("qBittorrent quit: " + output);
-                await Task.Delay(200, ct);
-            }
-            var preferences = new Dictionary<string, object>(QBittorrentSettings.Preferences(downloads, peers))
-            {
-                // Two qBittorrent on one PC: no search for peers elsewhere, limits applied between them.
-                ["dht"] = false, ["pex"] = false, ["lsd"] = false, ["limit_lan_peers"] = true, ["limit_utp_rate"] = true,
-            };
-            await client.SetPreferencesAsync(preferences, ct);
-            return (client, downloads, peers);
-        }
+        using var clients = new RealClients(program, root);
+        var output = clients.Output;
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(150));
             var ct = timeout.Token;
-            var seeder = await StartAsync("seeder", ct);
-            var pc = await StartAsync("pc", ct);
+            var seeder = await clients.StartAsync("seeder", ct);
+            var pc = await clients.StartAsync("pc", ct);
             await seeder.Client.SetPreferencesAsync(new Dictionary<string, object> { ["up_limit"] = 6 << 20 }, ct);
 
             // A 48 MB « film » in pieces of 256 KB, shared from a folder (a public .torrent: its metadata goes to the other).
@@ -712,8 +688,50 @@ internal static class WatchNowTests
         }
         finally
         {
-            foreach (var process in processes) { try { process.Kill(entireProcessTree: true); process.WaitForExit(5000); } catch (InvalidOperationException) { } }
+            clients.Dispose();
             try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>Real qbittorrent-nox, each under its own profile and ports in <paramref name="root"/>, signed in; ended with the test.</summary>
+    private sealed class RealClients(string program, string root) : IDisposable
+    {
+        private readonly List<System.Diagnostics.Process> _processes = [];
+        public System.Text.StringBuilder Output { get; } = new();
+
+        public async Task<(QBittorrentClient Client, string Downloads, int Peers)> StartAsync(string name, CancellationToken ct)
+        {
+            var downloads = Directory.CreateDirectory(Path.Combine(root, name, "downloads")).FullName;
+            var config = Directory.CreateDirectory(Path.Combine(root, name, "profile", "qBittorrent", "config")).FullName;
+            int port = FreePort(), peers = FreePort();
+            var password = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+            File.WriteAllText(Path.Combine(config, QBittorrentSettings.FileName), QBittorrentSettings.Ini(null, port, QBittorrentSettings.PasswordHash(password)));
+            var start = new System.Diagnostics.ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true };
+            start.ArgumentList.Add("--profile=" + Path.Combine(root, name, "profile"));
+            var process = System.Diagnostics.Process.Start(start) ?? throw new Exception("qBittorrent did not start");
+            process.OutputDataReceived += (_, e) => { lock (Output) Output.AppendLine(e.Data); };
+            process.ErrorDataReceived += (_, e) => { lock (Output) Output.AppendLine(e.Data); };
+            process.BeginOutputReadLine(); process.BeginErrorReadLine();
+            _processes.Add(process);
+            var client = new QBittorrentClient(port, password);
+            while (await client.VersionAsync(ct) is null)
+            {
+                if (process.HasExited) throw new Exception("qBittorrent quit: " + Output);
+                await Task.Delay(200, ct);
+            }
+            var preferences = new Dictionary<string, object>(QBittorrentSettings.Preferences(downloads, peers))
+            {
+                // Two qBittorrent on one PC: no search for peers elsewhere, limits applied between them.
+                ["dht"] = false, ["pex"] = false, ["lsd"] = false, ["limit_lan_peers"] = true, ["limit_utp_rate"] = true,
+            };
+            await client.SetPreferencesAsync(preferences, ct);
+            return (client, downloads, peers);
+        }
+
+        public void Dispose()
+        {
+            foreach (var process in _processes) { try { process.Kill(entireProcessTree: true); process.WaitForExit(5000); } catch (InvalidOperationException) { } }
+            _processes.Clear();
         }
     }
 
@@ -730,6 +748,12 @@ internal static class WatchNowTests
         public long PieceSize { get; set; }
         public HashSet<int> Done { get; } = [];
         public List<int> Skipped { get; } = [];
+        /// <summary>The priorities set that aren't 0 (<see cref="Skipped"/>) nor 1, by file.</summary>
+        public Dictionary<int, int> Priorities { get; } = [];
+        /// <summary>Its progress and its state follow what arrived of the files wanted, as qBittorrent counts them; otherwise half way, always.</summary>
+        public bool Counted { get; set; }
+        /// <summary>What it still says of its progress for a moment after its files changed (qBittorrent counts again a second later).</summary>
+        public double? Stale { get; set; }
         public bool Sequential { get; set; }
         public bool FirstLast { get; set; }
         public long Speed { get; set; }
@@ -738,6 +762,17 @@ internal static class WatchNowTests
         /// <summary>Taken but not listed yet (qBittorrent lists a link a moment after its adding).</summary>
         public bool Hidden { get; set; }
         public int Count => PieceSize <= 0 ? 0 : (int)((Files.Sum(x => x.Size) + PieceSize - 1) / PieceSize);
+
+        /// <summary>The part of a file that arrived (its pieces, the ones shared with its neighbours too).</summary>
+        public double Arrived(int file)
+        {
+            var start = Files.Take(file).Sum(x => x.Size);
+            int first = (int)(start / PieceSize), last = (int)((start + Files[file].Size - 1) / PieceSize);
+            return Enumerable.Range(first, last - first + 1).Count(Done.Contains) / (double)(last - first + 1);
+        }
+        private IEnumerable<int> Wanted => Enumerable.Range(0, Files.Length).Where(x => !Skipped.Contains(x));
+        public double Progress => !Counted ? 0.5 : Stale ?? (Files.Length == 0 || !Wanted.Any() ? 0 : Wanted.Sum(x => Arrived(x) * Files[x].Size) / Wanted.Sum(x => Files[x].Size));
+        public string Says => !Counted || Progress < 1 ? State : State is "stoppedDL" or "pausedDL" ? "stoppedUP" : "stalledUP";
     }
 
     /// <summary>qBittorrent's Web API as « Watch now » uses it, with torrents whose metadata and pieces the test gives.</summary>
@@ -749,11 +784,14 @@ internal static class WatchNowTests
         public Dictionary<string, string> Magnets { get; } = [];
         /// <summary>Each new one taken but not listed until the test shows it (<see cref="FakeTorrent.Hidden"/>).</summary>
         public bool Late { get; set; }
+        /// <summary>How long it takes to answer.</summary>
+        public TimeSpan Delay { get; set; }
 
         public void Arrive(string hash, int from, int count) { for (var i = from; i < from + count; i++) Torrents[hash].Done.Add(i); }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (Delay > TimeSpan.Zero) await Task.Delay(Delay, cancellationToken);
             var path = request.RequestUri!.AbsolutePath.Replace("/api/v2/", "");
             var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
             var form = new Dictionary<string, string>();
@@ -772,7 +810,7 @@ internal static class WatchNowTests
                 "torrents/add" => Add(form),
                 "torrents/info" => Json(Torrents.Where(x => !x.Value.Hidden && (query["hashes"] is null || x.Key == query["hashes"])).Select(x => new Dictionary<string, object?>
                 {
-                    ["hash"] = x.Key, ["name"] = x.Key, ["state"] = x.Value.State, ["progress"] = 0.5, ["dlspeed"] = x.Value.Speed, ["num_seeds"] = 3, ["num_leechs"] = 1,
+                    ["hash"] = x.Key, ["name"] = x.Key, ["state"] = x.Value.Says, ["progress"] = x.Value.Progress, ["completed"] = (long)(x.Value.Done.Count * x.Value.PieceSize), ["dlspeed"] = x.Value.Speed, ["num_seeds"] = 3, ["num_leechs"] = 1,
                     ["size"] = x.Value.Files.Sum(f => f.Size), ["save_path"] = "/data/downloads", ["category"] = x.Value.Category, ["seq_dl"] = x.Value.Sequential, ["f_l_piece_prio"] = x.Value.FirstLast,
                 })),
                 "torrents/files" => Of(query["hash"]) is { } t ? Json(t.Files.Select((f, i) =>
@@ -780,13 +818,13 @@ internal static class WatchNowTests
                     var start = t.Files.Take(i).Sum(x => x.Size);
                     return new Dictionary<string, object>
                     {
-                        ["index"] = i, ["name"] = f.Path, ["size"] = f.Size, ["priority"] = t.Skipped.Contains(i) ? 0 : 1,
+                        ["index"] = i, ["name"] = f.Path, ["size"] = f.Size, ["priority"] = t.Skipped.Contains(i) ? 0 : t.Priorities.GetValueOrDefault(i, 1), ["progress"] = t.PieceSize > 0 ? t.Arrived(i) : 0,
                         ["piece_range"] = new[] { (int)(start / t.PieceSize), (int)((start + f.Size - 1) / t.PieceSize) }
                     };
                 })) : null,
                 "torrents/properties" => Of(query["hash"]) is { } p ? Json(new { piece_size = p.PieceSize }) : null,
                 "torrents/pieceStates" => Of(query["hash"]) is { } s ? Json(Enumerable.Range(0, s.Count).Select(i => s.Done.Contains(i) ? 2 : 0)) : null,
-                "torrents/filePrio" => Do(form["hash"], t => t.Skipped.AddRange(form["id"].Split('|').Select(int.Parse))),
+                "torrents/filePrio" => Do(form["hash"], t => Prioritize(t, form["id"].Split('|').Select(int.Parse).ToList(), int.Parse(form["priority"]))),
                 "torrents/toggleSequentialDownload" => Do(form["hashes"], t => t.Sequential = !t.Sequential),
                 "torrents/toggleFirstLastPiecePrio" => Do(form["hashes"], t => t.FirstLast = !t.FirstLast),
                 "torrents/delete" => Delete(form["hashes"], form["deleteFiles"]),
@@ -805,6 +843,13 @@ internal static class WatchNowTests
             Magnets[hash] = form["urls"];
             Torrents[hash] = new FakeTorrent { Sequential = form.GetValueOrDefault("sequentialDownload") == "true", FirstLast = form.GetValueOrDefault("firstLastPiecePrio") == "true", Category = form["category"], Hidden = Late };
             return "Ok.";
+        }
+
+        private static void Prioritize(FakeTorrent torrent, List<int> files, int priority)
+        {
+            torrent.Skipped.RemoveAll(files.Contains);
+            foreach (var file in files)
+                if (priority == 0) torrent.Skipped.Add(file); else torrent.Priorities[file] = priority;
         }
 
         private string? Do(string hash, Action<FakeTorrent> action) { if (!Torrents.TryGetValue(hash, out var t)) return null; action(t); return ""; }

@@ -63,23 +63,26 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException) { return Friendly(ex); }
     }
 
-    /// <summary>The replacements TorLink finished: checked and swapped one at a time, each tried again later while its title is watched.</summary>
-    private async Task ReplaceDueAsync()
+    /// <summary>
+    /// The replacements TorLink finished, or qBittorrent (<paramref name="finished"/>, whose files stay: <paramref name="keep"/>):
+    /// checked and swapped one at a time, each tried again later while its title is watched.
+    /// </summary>
+    private async Task ReplaceDueAsync(IDownloadSource? finished = null, ImportMode? keep = null)
     {
         if (_replacing || _demo || OwnClient is not { } client || _torlink is not { } torlink) return;
         _replacing = true;
         try
         {
-            var (importer, state, ct) = (torlink.Importer, torlink.State, _torlinkLifetime.Token);
-            var due = (await Task.Run(() => importer.Due(state), ct)).Where(x => x.RetryAt is not { } at || at <= DateTimeOffset.UtcNow).ToList();
+            var (importer, source, ct) = (torlink.Importer, finished ?? torlink.State, _torlinkLifetime.Token);
+            var due = (await Task.Run(() => importer.Due(source), ct)).Where(x => x.RetryAt is not { } at || at <= DateTimeOffset.UtcNow).ToList();
             if (due.Count == 0) return;
             _ffprobe ??= FfProbe.Program(await client.EncoderPathAsync(ct));
-            var mode = _settings.TorLinkKeepShared ? ImportMode.KeepSeeding : ImportMode.Move;
+            var mode = keep ?? (_settings.TorLinkKeepShared ? ImportMode.KeepSeeding : ImportMode.Move);
             var owner = new WindowInteropHelper(this).Handle;
             var probe = _ffprobe;
             foreach (var replacement in due)
             {
-                var result = await Task.Run(() => importer.ReplaceAsync(replacement.Id, state, mode, (x, token) => CheckReplacementAsync(client, x, token),
+                var result = await Task.Run(() => importer.ReplaceAsync(replacement.Id, source, mode, (x, token) => CheckReplacementAsync(client, x, token),
                     (file, token) => probe is null ? Task.FromResult<TimeSpan?>(null) : FfProbe.LengthAsync(probe, file, token),
                     // The Shell on the window's thread: where Windows cannot keep the file, it asks there first.
                     file => Dispatcher.Invoke(() => RecycleBin.Send(file, owner, quiet: true)), ct), ct);
