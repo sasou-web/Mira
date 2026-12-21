@@ -272,6 +272,12 @@ public partial class MainWindow
             Require(friend.Seeks == seeks, $"a stream opened again sends the group no seek ({friend.Seeks - seeks} sent)");
             await LeaveGroupAsync(); await StopPlaybackAsync(); ReturnToLibrary();
             Require(GroupNav.Visibility == Visibility.Collapsed, "out of the group: its button leaves the rail");
+            // The other device is still in it, with this same account: Home offers it as one's own, on the banner, no row moved.
+            _catalog.View = "home"; await NavigateLibraryAsync(); Views.SmoothScroll.Jump(LibraryScroll);
+            await Until("the group offered on Home", () => HomeGroup.IsVisible && HomeGroup.Opacity > .99, 20);
+            Require(HomeGroupText.Text == L("Ton groupe", "Your group") && Equals(HomeGroupJoin.Content, L("Revenir", "Rejoin")) && HomeGroupFaces.Children.Count == 1, $"Home's chip says whose group it is (« {HomeGroupText.Text} », {HomeGroupJoin.Content})");
+            Require(ReferenceEquals(HomeGroup.Parent, Hero) && Math.Abs(HomeGroup.ActualHeight - 36) < 1 && HomeGroupJoin.TranslatePoint(new Point(0, 0), this).Y >= 34, "Home's chip sits on the banner, below the window's buttons");
+            await CaptureAsync(output, "server-home-group");
 
             // Jellyfin's remote control (MainWindow.Remote.cs): the other device plays a film here, as the iPhone's « Lire
             // sur… » and Jellyfin's pages do, then pauses, moves, turns down and stops it; « Arrêter » of « En ce moment ».

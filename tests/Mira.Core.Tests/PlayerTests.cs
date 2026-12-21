@@ -93,6 +93,21 @@ internal static class PlayerTests
             Assert(GroupChips.Initial(" éloi") == "É" && GroupChips.Initial("") == "?", "initials");
             return Task.CompletedTask;
         });
+        await Test("Regarder ensemble : la pastille du groupe sur l’Accueil, le sien dit « Ton groupe » (GroupChips.Home)", () =>
+        {
+            Together.Group Open(string id, string name, params string[] people) => new(id, name, [.. people], "Playing");
+            string Said(Together.Group group, string? me = "mira") => GroupChips.Home(group, me) is var x ? $"{string.Concat(x.Faces)} {x.Text} [{x.Join}]" : "";
+            Assert(Said(Open("a", "Groupe de Sam", "Sam")) == "S Regarder avec Sam [Rejoindre]", "one person");
+            Assert(Said(Open("a", "Groupe de Sam", "Sam", "Noa")) == "SN Regarder avec Sam et Noa [Rejoindre]", "two");
+            Assert(Said(Open("a", "Groupe de Sam", "Sam", "Noa", "Alex", "Léa")) == "SNA Regarder avec Sam, Noa et 2 autres [Rejoindre]", "three faces at most");
+            Assert(Said(Open("a", "Groupe de mira", "MIRA", "Sam")) == "S Regarder avec Sam [Rejoindre]", "this account, there from another device, left out");
+            Assert(Said(Open("a", "Groupe de mira", "Mira")) == "M Ton groupe [Revenir]" && GroupChips.Home(Open("a", "Groupe de mira", "mira"), "mira").Name == "Revenir dans ton groupe", "alone in it: its own");
+            Assert(Said(Open("a", "mira's group")) == "M Ton groupe [Revenir]" && Said(Open("a", "Sam's group")) == "S Regarder avec Sam [Rejoindre]", "no one named: the group's name says who");
+            Assert(Said(Open("a", "Soirée film")) == "S Soirée film [Rejoindre]" && Said(Open("a", "Groupe de mira", "mira"), null) == "M Regarder avec mira [Rejoindre]", "a name Mira does not give, no account known");
+            Together.Group mine = Open("a", "Groupe de mira", "mira"), sams = Open("b", "Groupe de Sam", "Sam");
+            Assert(Together.HomeGroup([mine, sams], null, "mira") == sams && Together.HomeGroup([mine], null, "mira") == mine && Together.HomeGroup([mine, sams], "a", "mira") is null, "someone else's before its own, none while in one");
+            return Task.CompletedTask;
+        });
         await Test("Regarder ensemble : horloge du serveur, commandes du groupe, titre et mots, comme Mira web (tests/fixtures/syncplay.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);

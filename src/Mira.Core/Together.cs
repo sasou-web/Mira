@@ -186,10 +186,13 @@ public static class Together
         return L("En groupe · ", "In a group · ") + group.GroupName + " · " + who + (status.Alert ? " · " + status.Text : "");
     }
     /// <summary>
-    /// The group Home offers to join (« Groupe de Marc · 2 personnes », Rejoindre): the first Jellyfin has open, none
-    /// while this device is in one (<paramref name="current"/>). As Mira web's Home (views/home.js).
+    /// The group Home offers to join (<see cref="GroupChips.Home"/>): the first Jellyfin has open, none while this device
+    /// is in one (<paramref name="current"/>); one with someone else in it before this account's own, left open elsewhere.
     /// </summary>
-    public static Group? HomeGroup(IReadOnlyList<Group> groups, string? current) => current is null && groups.Count > 0 ? groups[0] : null;
+    public static Group? HomeGroup(IReadOnlyList<Group> groups, string? current, string? me = null) => current is not null ? null : groups.FirstOrDefault(x => !IsOwn(x, me)) ?? groups.FirstOrDefault();
+    /// <summary>A group with this account alone in it (<paramref name="me"/>, on another device), or empty and made by it.</summary>
+    public static bool IsOwn(Group group, string? me) => !string.IsNullOrEmpty(me) && (group.Participants.Count > 0
+        ? group.Participants.All(x => string.Equals(x, me, StringComparison.OrdinalIgnoreCase)) : string.Equals(GroupHost(group.GroupName), me, StringComparison.OrdinalIgnoreCase));
     /// <summary>Who is in a group, as a line says it: « mira et Marc », « mira, Marc et Léa », « mira, Marc et 3 autres ».</summary>
     public static string NamesText(IReadOnlyList<string> names) => names.Count switch
     {

@@ -50,6 +50,28 @@ public static class GroupChips
         return chips;
     }
 
+    /// <summary>
+    /// The chip Home's banner shows, top right, for a group open on Jellyfin (« La pastille », chosen on 2026-12-21): the
+    /// player's own chip with the way in. <paramref name="Faces"/>: the initials, <see cref="Shown"/> at most;
+    /// <paramref name="Name"/>: what the button says to a screen reader.
+    /// </summary>
+    public sealed record HomeChip(IReadOnlyList<string> Faces, string Text, string Join, string Name);
+    /// <summary>
+    /// <paramref name="group"/> as Home offers it to this account (<paramref name="me"/>): « Regarder avec Sam et Noa »,
+    /// this account left out; alone in it, on another device: « Ton groupe », never as someone else's.
+    /// </summary>
+    public static HomeChip Home(Together.Group group, string? me)
+    {
+        if (Together.IsOwn(group, me)) return new([Initial(me ?? "")], L("Ton groupe", "Your group"), L("Revenir", "Rejoin"), L("Revenir dans ton groupe", "Rejoin your group"));
+        var others = group.Participants.Where(x => !string.Equals(x, me, StringComparison.OrdinalIgnoreCase)).ToList();
+        // Jellyfin names no one: the one its name says (Mira's groups), else its name alone.
+        if (others.Count == 0 && Together.GroupHost(group.GroupName) is { } host) others = [host];
+        var names = Together.NamesText(others);
+        return new(others.Count == 0 ? [Initial(group.GroupName)] : [.. others.Take(Shown).Select(Initial)],
+            others.Count == 0 ? group.GroupName : L($"Regarder avec {names}", $"Watch with {names}"),
+            L("Rejoindre", "Join"), L($"Rejoindre « {group.GroupName} »", $"Join “{group.GroupName}”"));
+    }
+
     private static Chip Person(string name, string text, bool ring) => new(Kind.Person, text, Initial(name), ring);
 
     /// <summary>A name's first letter (an accent or an emoji kept whole), in capitals.</summary>

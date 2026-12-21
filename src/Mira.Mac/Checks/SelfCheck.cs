@@ -123,6 +123,17 @@ public static class SelfCheck
             }
             if (mock is not null) Check(home.Continue.Any(x => x.Id == "movie-1"), "accueil : continuer à regarder", string.Join(", ", home.Continue.Select(x => x.Name)));
             await Task.Delay(1500); Capture(window, output, "02-home");
+            // « Regarder ensemble »: a group open on Jellyfin, a chip on the banner, no row moved; this account's own said so.
+            {
+                var under = home.CrossingRows().First().TranslatePoint(default, home);
+                var (said, name, banner, spot) = home.GroupChipForCheck([new("own", "Contrôle's group", [window.Session!.Connection.UserName], "Idle"), new("sam", "Sam's group", ["Sam", "Noa"], "Playing")]);
+                Check(said == Lang.L("Regarder avec Sam et Noa", "Watch with Sam and Noa") && name!.Contains("Sam's group", StringComparison.Ordinal), "accueil : le groupe ouvert, celui des autres d’abord", $"« {said} », « {name} »");
+                Check(banner && Math.Abs(spot.Height - 36) < 1 && spot.Right <= home.Bounds.Width - 40 && home.CrossingRows().First().TranslatePoint(default, home) == under, "accueil : la pastille du groupe sur la bannière, aucune rangée ne bouge", $"{spot}");
+                await Task.Delay(200); Capture(window, output, "02a-home-group");
+                (said, name, _, _) = home.GroupChipForCheck([new("own", "Contrôle's group", [window.Session!.Connection.UserName], "Idle")]);
+                Check(said == Lang.L("Ton groupe", "Your group") && name == Lang.L("Revenir dans ton groupe", "Rejoin your group"), "accueil : son propre groupe, ouvert ailleurs, dit comme le sien", $"« {said} », « {name} »");
+                Check(home.GroupChipForCheck([]).Text == "", "accueil : plus de groupe, plus de pastille");
+            }
             // The banner drawn again (a refresh, a favourite): the keyboard stays on its button, not sent to the window's top (M1-3).
             if (home.HeroButtonForCheck("hero play") is { } heroPlay)
             {
