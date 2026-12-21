@@ -42,7 +42,9 @@ public static class SelfCheck
             CaptureWindow(shown, folder, name);
             var unnamed = Unnamed(shown);
             Check(unnamed.Count == 0, $"VoiceOver : tout est nommé ({name})", string.Join(", ", unnamed.Take(8)));
-            // And by the keyboard: Tab goes from control to control, never to one hidden or without a size.
+            // And by the keyboard: Tab goes from control to control, never to one hidden or without a size. Laid out first: a
+            // row of the downloads just made again (every 3 s) has no size yet, which no real press of Tab can meet.
+            shown.UpdateLayout();
             var (stops, faults) = TabWalk(shown);
             Check(stops > 0 && faults.Count == 0, $"Clavier : Tab parcourt l’écran ({name})", faults.Count > 0 ? string.Join(", ", faults.Take(8)) : $"{stops} arrêts");
         }
@@ -2377,7 +2379,8 @@ public static class SelfCheck
             if (!control.IsEffectivelyVisible || !control.IsEffectivelyEnabled || control.Bounds.Width < 1 || control.Bounds.Height < 1)
             {
                 var label = ControlAutomationPeer.CreatePeerForElement(control).GetName();
-                faults.Add($"{control.GetType().Name}{(string.IsNullOrWhiteSpace(label) ? "" : $" « {label} »")} caché");
+                var why = !control.IsEffectivelyVisible ? "caché" : !control.IsEffectivelyEnabled ? "désactivé" : $"sans taille ({control.Bounds.Width:0} × {control.Bounds.Height:0})";
+                faults.Add($"{control.GetType().Name}{(string.IsNullOrWhiteSpace(label) ? "" : $" « {label} »")} {why}");
             }
         }
         return (seen.Count, faults);
