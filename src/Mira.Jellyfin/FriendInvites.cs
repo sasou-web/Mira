@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Mira.Core;
 
 namespace Mira.Jellyfin;
 
@@ -486,15 +487,16 @@ public sealed class FriendInvites
 
     private void Load()
     {
-        if (_file is null || !File.Exists(_file))
+        ServerSecrets.Restrict(_file);
+        // Held by another program: thrown, so that nothing is kept nor written (ServerFile).
+        if (ServerFile.Read(_file) is not { } text)
         {
             return;
         }
 
         try
         {
-            ServerSecrets.Restrict(_file);
-            _store = JsonSerializer.Deserialize<Store>(File.ReadAllText(_file), Json) ?? new Store();
+            _store = JsonSerializer.Deserialize<Store>(text, Json) ?? new Store();
             _store.Invites.RemoveAll(x => string.IsNullOrEmpty(x.Id) || string.IsNullOrEmpty(x.Token) || HomeFamily.Plain(x.User) is null);
             _store.Devices.RemoveAll(x => string.IsNullOrEmpty(x.Id) || HomeFamily.Plain(x.User) is null);
             foreach (var device in _store.Devices)
@@ -502,12 +504,11 @@ public sealed class FriendInvites
                 device.Tailnet = HomeTailnet.TailnetAddress(device.Tailnet);
             }
         }
-        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
             // Unreadable: put aside. Every invitation stops working (never one left open by a damaged file); the friends'
             // sessions stay Jellyfin's.
-            try { File.Move(_file, _file + ".bad-" + _now().ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture), true); }
-            catch (Exception moving) when (moving is IOException or UnauthorizedAccessException) { }
+            ServerFile.PutAside(_file!, _now());
             _store = new Store();
         }
     }

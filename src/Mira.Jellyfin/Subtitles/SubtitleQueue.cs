@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Mira.Core;
 
 namespace Mira.Jellyfin;
 
@@ -39,10 +40,11 @@ public sealed class SubtitleQueue
     {
         _file = file;
         _now = now ?? (() => DateTimeOffset.UtcNow);
-        if (file is not null && File.Exists(file))
+        // Held by another program: thrown, so that nothing is kept nor written (ServerFile).
+        if (ServerFile.Read(file) is { } text)
         {
-            try { _waits = JsonSerializer.Deserialize<List<SubtitleWait>>(File.ReadAllText(file), Json) ?? []; }
-            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { _waits = []; }
+            try { _waits = JsonSerializer.Deserialize<List<SubtitleWait>>(text, Json) ?? []; }
+            catch (JsonException) { _waits = []; }
         }
     }
 

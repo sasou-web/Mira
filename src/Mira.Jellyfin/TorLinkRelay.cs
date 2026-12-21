@@ -14,16 +14,12 @@ namespace Mira.Jellyfin;
 /// </summary>
 public sealed partial class TorLinkRelay
 {
-    private static readonly object SharedGate = new();
-    private static TorLinkRelay? _shared;
+    private static readonly ReadOnce<TorLinkRelay> One = new(() => new(() => DateTimeOffset.UtcNow, FollowsFile));
 
     /// <summary>Where the plugin keeps the series followed (set by Plugin, beside the plugins' settings).</summary>
     public static string? FollowsFile { get; set; }
 
-    public static TorLinkRelay Shared
-    {
-        get { lock (SharedGate) return _shared ??= new(() => DateTimeOffset.UtcNow, FollowsFile); }
-    }
+    public static TorLinkRelay Shared => One.Value;
 
     /// <summary>An agent heard from within this long is « online ».</summary>
     public static readonly TimeSpan Online = TimeSpan.FromSeconds(45);

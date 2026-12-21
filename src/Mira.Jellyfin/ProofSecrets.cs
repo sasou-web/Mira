@@ -1,5 +1,6 @@
 using System.IO;
 using System.Security.Cryptography;
+using Mira.Core;
 
 namespace Mira.Jellyfin;
 
@@ -16,11 +17,13 @@ internal static class ProofSecrets
             return null;
         }
 
+        // Held by another program: thrown. A new secret then would end every proof given before.
+        ServerSecrets.Restrict(file);
+        var written = ServerFile.Read(file);
         try
         {
-            ServerSecrets.Restrict(file);
             ServerSecrets.Plain();
-            if (File.Exists(file) && ServerSecrets.Open(File.ReadAllText(file).Trim()) is { } text && Convert.FromBase64String(text) is { Length: 32 } kept)
+            if (written is not null && ServerSecrets.Open(written.Trim()) is { } text && Convert.FromBase64String(text) is { Length: 32 } kept)
             {
                 if (ServerSecrets.Plain() && ServerSecrets.Sealing)
                 {
@@ -31,9 +34,9 @@ internal static class ProofSecrets
                 return kept;
             }
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException)
+        catch (FormatException)
         {
-            // Unreadable or damaged: a new one below (keys given before stop proving, as after a new install).
+            // Damaged: a new one below (keys given before stop proving, as after a new install).
         }
 
         var made = RandomNumberGenerator.GetBytes(32);

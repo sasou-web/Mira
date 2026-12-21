@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Net.Http;
 using System.Text;
@@ -13,6 +14,7 @@ using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.IO;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Mira.Core;
 using Mira.Core.Subtitles;
 
 namespace Mira.Jellyfin;
@@ -50,6 +52,8 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
     private readonly MiraSubtitleProvider _provider;
     private readonly ILogger<SubtitleAutomation> _logger;
     private readonly CancellationTokenSource _stop = new();
+    // Titles that arrived while the queue's or the settings' file was held by another program: added at the next tick.
+    private readonly ConcurrentQueue<Guid> _late = new();
     private Task? _loop;
     private DateTimeOffset _pausedUntil;
 
@@ -89,14 +93,23 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
     private void OnItemAdded(object? sender, ItemChangeEventArgs e)
     {
         if (!Wanted(e.Item)) return;
+        try { Add(e.Item.Id); }
+        catch (FileHeldException) { _late.Enqueue(e.Item.Id); }
+    }
+
+    private static void Add(Guid title)
+    {
         var settings = Plugin.Subtitles.Current;
         if (!settings.Enabled) return;
-        foreach (var language in settings.Languages) Queue.Add(e.Item.Id.ToString("N"), language);
+        foreach (var language in settings.Languages) Queue.Add(title.ToString("N"), language);
     }
 
     private void OnItemRemoved(object? sender, ItemChangeEventArgs e)
     {
-        if (e.Item is Video) Queue.Forget(e.Item.Id.ToString("N"));
+        if (e.Item is not Video) return;
+        try { Queue.Forget(e.Item.Id.ToString("N")); }
+        // Its turn comes, and it is no longer in the library: let go then.
+        catch (FileHeldException) { }
     }
 
     private async Task LoopAsync(CancellationToken ct)
@@ -139,6 +152,8 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
     private async Task TickAsync(CancellationToken ct)
     {
         var settings = Plugin.Subtitles.Current;
+        _ = Queue;
+        while (_late.TryDequeue(out var late)) Add(late);
         if (!settings.Enabled || Queue.Count == 0) return;
         var now = DateTimeOffset.UtcNow;
         if (now < _pausedUntil) return;

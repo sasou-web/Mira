@@ -2,6 +2,7 @@ using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
+using Mira.Core;
 
 namespace Mira.Jellyfin;
 
@@ -17,9 +18,10 @@ public sealed class Plugin : BasePlugin<BasePluginConfiguration>
 {
     public static readonly Guid PluginId = new("4ea89259-3350-45b0-8045-f1ab627214dd");
 
-    private static readonly object Gate = new();
+    // Each file read the first time it is needed; held by another program then, its property throws (FileHeldException)
+    // and nothing of it is kept nor written until it is read (ReadOnce).
     private static string? _invitesFile;
-    private static GuestInvites? _invites;
+    private static readonly ReadOnce<GuestInvites> OneInvites = new(() => new(_invitesFile, () => DateTimeOffset.UtcNow));
 
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
         : base(applicationPaths, xmlSerializer)
@@ -45,87 +47,59 @@ public sealed class Plugin : BasePlugin<BasePluginConfiguration>
     }
 
     private static string? _friendsFile;
-    private static FriendInvites? _friends;
+    private static readonly ReadOnce<FriendInvites> OneFriends = new(() => new(_friendsFile, () => DateTimeOffset.UtcNow));
 
     /// <summary>« Inviter un ami » by a link: the invitations and the devices of friends that came in by one.</summary>
-    public static FriendInvites Friends
-    {
-        get { lock (Gate) return _friends ??= new FriendInvites(_friendsFile, () => DateTimeOffset.UtcNow); }
-    }
+    public static FriendInvites Friends => OneFriends.Value;
 
     private static string? _subtitlesFile, _journalFile, _queueFile, _syncKeptFile;
-    private static Mira.Core.Subtitles.SubtitleSyncKept? _syncKept;
+    private static readonly ReadOnce<Mira.Core.Subtitles.SubtitleSyncKept> OneSyncKept = new(() => new(_syncKeptFile));
 
     /// <summary>« Sync the season »: where each subtitle track belongs, kept for every player (<see cref="SubtitleSyncController"/>).</summary>
-    public static Mira.Core.Subtitles.SubtitleSyncKept SyncKept
-    {
-        get { lock (Gate) return _syncKept ??= new Mira.Core.Subtitles.SubtitleSyncKept(_syncKeptFile); }
-    }
+    public static Mira.Core.Subtitles.SubtitleSyncKept SyncKept => OneSyncKept.Value;
 
     private static string? _proofFile;
     private static string? _homeFile;
-    private static HomeFamily? _home;
+    private static readonly ReadOnce<HomeFamily> OneHome = new(() => new(_homeFile, () => DateTimeOffset.UtcNow));
     private static string? _homeTailnetFile;
-    private static HomeTailnet? _homeTailnet;
+    private static readonly ReadOnce<HomeTailnet> OneHomeTailnet = new(() => new(_homeTailnetFile, () => DateTimeOffset.UtcNow));
 
     /// <summary>« Le foyer » away from home: the OAuth client of the tailnet and the nodes still to delete.</summary>
-    public static HomeTailnet HomeTailnet
-    {
-        get { lock (Gate) return _homeTailnet ??= new HomeTailnet(_homeTailnetFile, () => DateTimeOffset.UtcNow); }
-    }
+    public static HomeTailnet HomeTailnet => OneHomeTailnet.Value;
 
     /// <summary>« Le foyer »: its password, profiles and devices, read from their file the first time they are needed.</summary>
-    public static HomeFamily Home
-    {
-        get { lock (Gate) return _home ??= new HomeFamily(_homeFile, () => DateTimeOffset.UtcNow); }
-    }
+    public static HomeFamily Home => OneHome.Value;
 
-    private static byte[]? _proofSecret;
+    private static readonly ReadOnce<byte[]> OneProofSecret = new(() => ProofSecrets.Read(_proofFile) ?? throw new FileHeldException(_proofFile ?? "Mira.proof.key"));
 
-    /// <summary>The secret behind each account's proof key (<see cref="ProofController"/>), made the first time it is needed; null when it cannot be kept.</summary>
+    /// <summary>The secret behind each account's proof key (<see cref="ProofController"/>), made the first time it is needed; null when it cannot be read or kept for now.</summary>
     public static byte[]? ProofSecret
-    {
-        get { lock (Gate) return _proofSecret ??= ProofSecrets.Read(_proofFile); }
-    }
-    private static SubtitleConfig? _subtitles;
-    private static SubtitleJournal? _journal;
-    private static SubtitleQueue? _queue;
-
-    /// <summary>The settings of « Sous-titres automatiques », read from their file the first time they are needed.</summary>
-    public static SubtitleConfig Subtitles
-    {
-        get { lock (Gate) return _subtitles ??= new SubtitleConfig(_subtitlesFile); }
-    }
-
-    /// <summary>What « Sous-titres automatiques » did lately.</summary>
-    public static SubtitleJournal SubtitleJournal
-    {
-        get { lock (Gate) return _journal ??= new SubtitleJournal(_journalFile); }
-    }
-
-    /// <summary>The titles « Sous-titres automatiques » still looks for.</summary>
-    public static SubtitleQueue SubtitleQueue
-    {
-        get { lock (Gate) return _queue ??= new SubtitleQueue(_queueFile); }
-    }
-
-    /// <summary>Whether Jellyfin made the plugin, its file of links known: <see cref="Invites"/> may be read.</summary>
-    public static bool InvitesReady
-    {
-        get { lock (Gate) return _invitesFile is not null; }
-    }
-
-    /// <summary>The guests' links, read from their file the first time they are needed.</summary>
-    public static GuestInvites Invites
     {
         get
         {
-            lock (Gate)
-            {
-                return _invites ??= new GuestInvites(_invitesFile, () => DateTimeOffset.UtcNow);
-            }
+            try { return OneProofSecret.Value; }
+            catch (FileHeldException) { return null; }
         }
     }
+
+    private static readonly ReadOnce<SubtitleConfig> OneSubtitles = new(() => new(_subtitlesFile));
+    private static readonly ReadOnce<SubtitleJournal> OneJournal = new(() => new(_journalFile));
+    private static readonly ReadOnce<SubtitleQueue> OneQueue = new(() => new(_queueFile));
+
+    /// <summary>The settings of « Sous-titres automatiques », read from their file the first time they are needed.</summary>
+    public static SubtitleConfig Subtitles => OneSubtitles.Value;
+
+    /// <summary>What « Sous-titres automatiques » did lately.</summary>
+    public static SubtitleJournal SubtitleJournal => OneJournal.Value;
+
+    /// <summary>The titles « Sous-titres automatiques » still looks for.</summary>
+    public static SubtitleQueue SubtitleQueue => OneQueue.Value;
+
+    /// <summary>Whether Jellyfin made the plugin, its file of links known: <see cref="Invites"/> may be read.</summary>
+    public static bool InvitesReady => Volatile.Read(ref _invitesFile) is not null;
+
+    /// <summary>The guests' links, read from their file the first time they are needed.</summary>
+    public static GuestInvites Invites => OneInvites.Value;
 
     public override string Name => "Mira";
     public override Guid Id => PluginId;

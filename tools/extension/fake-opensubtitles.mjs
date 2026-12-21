@@ -8,7 +8,7 @@ import http from 'node:http';
 export const KEY = 'mira-check-opensubtitles';
 
 export function fakeOpenSubtitles(port = 8767) {
-  const seen = { searches: [], downloads: [], files: [], keys: new Set(), agents: new Set(), other: [] };
+  const seen = { searches: [], logins: [], tokens: new Set(), downloads: [], files: [], keys: new Set(), agents: new Set(), other: [] };
   const srt = Array.from({ length: 8 }, (_, i) => `${i + 1}\n00:00:${String(i * 5 + 1).padStart(2, '0')},000 --> 00:00:${String(i * 5 + 5).padStart(2, '0')},000\nMira check ${i + 1}.\n`).join('\n');
   const answer = (response, status, body, type = 'application/json') => {
     response.writeHead(status, { 'Content-Type': type });
@@ -30,7 +30,12 @@ export function fakeOpenSubtitles(port = 8767) {
           machine_translated: false, ai_translated: false, download_count: 1200, ratings: 8, fps: 24,
           files: [{ file_id: id, file_name: 'Mira.Check.WEB-DL.srt' }] } }] });
       }
+      if (request.method === 'POST' && url.pathname === '/api/v1/login') {
+        seen.logins.push(body);
+        return answer(response, 200, { token: `mira-check-token-${seen.logins.length}`, user: { allowed_downloads: 100 } });
+      }
       if (request.method === 'POST' && url.pathname === '/api/v1/download') {
+        seen.tokens.add(request.headers.authorization ?? '');
         const id = (() => { try { return JSON.parse(body).file_id; } catch { return null; } })();
         seen.downloads.push(id);
         if (!id) return answer(response, 400, { message: 'file_id expected' });

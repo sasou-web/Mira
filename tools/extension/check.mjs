@@ -641,7 +641,7 @@ await part('sous-titres automatiques', async () => {
   await fake.start();
   const before = (await call('GET', 'Mira/subtitles', { token: host })).json?.settings;
   try {
-    const set = await call('PUT', 'Mira/subtitles/settings', { token: host, body: { enabled: true, languages: ['ger'] } });
+    const set = await call('PUT', 'Mira/subtitles/settings', { token: host, body: { enabled: true, languages: ['ger'], openSubtitles: { username: 'mira-check', password: 'mira-check' } } });
     const tested = (await call('POST', 'Mira/subtitles/test', { token: host })).json?.sources ?? [];
     const opensubtitles = tested.find((x) => x.source === 'OpenSubtitles');
     check('sous-titres automatiques : la source essayée depuis les Réglages (la fausse OpenSubtitles)', set.status < 300 && opensubtitles?.ok === true && opensubtitles.found >= 1,
@@ -676,8 +676,12 @@ await part('sous-titres automatiques', async () => {
       fake.seen.searches.length >= titles.length && fake.seen.files.length >= titles.length && [...fake.seen.keys].every((key) => key === KEY) && fake.seen.keys.size === 1
         && [...fake.seen.agents].every((agent) => /^Mira/.test(agent)) && fake.seen.other.length === 0,
       `${fake.seen.searches.length} recherches, ${fake.seen.downloads.length} téléchargements, ${fake.seen.files.length} fichiers ; clés ${[...fake.seen.keys].join(', ')} ; ${[...fake.seen.agents].join(', ')}${fake.seen.other.length ? ` ; autre : ${fake.seen.other.join(', ')}` : ''}`);
+    // Its real sign-in is limited (30 an hour): once for the whole library, not once for each subtitle (analysis E-2).
+    check('sous-titres automatiques : le compte OpenSubtitles connecté une seule fois pour toute la bibliothèque',
+      fake.seen.downloads.length > 1 && fake.seen.logins.length === 1 && fake.seen.tokens.size === 1 && fake.seen.tokens.has('Bearer mira-check-token-1'),
+      `${fake.seen.logins.length} connexions pour ${fake.seen.downloads.length} téléchargements ; jetons ${[...fake.seen.tokens].join(', ')}`);
   } finally {
-    await call('PUT', 'Mira/subtitles/settings', { token: host, body: { enabled: before?.enabled ?? false, languages: before?.languages ?? [] } });
+    await call('PUT', 'Mira/subtitles/settings', { token: host, body: { enabled: before?.enabled ?? false, languages: before?.languages ?? [], openSubtitles: { username: '', password: '' } } });
     await fake.stop();
   }
 });

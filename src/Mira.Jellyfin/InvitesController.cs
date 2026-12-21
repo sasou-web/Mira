@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Mira.Core;
 
 namespace Mira.Jellyfin;
 
@@ -287,19 +288,19 @@ internal sealed class GuestCleanupService : BackgroundService
 
     private async Task SweepAsync(CancellationToken stoppingToken)
     {
-        if (!Plugin.InvitesReady || Plugin.Invites.Key is not { } key)
-        {
-            return;
-        }
-
         try
         {
+            if (!Plugin.InvitesReady || Plugin.Invites.Key is not { } key)
+            {
+                return;
+            }
+
             using var client = _clients.CreateClient();
             await GuestCleanup.SweepAsync(client, JellyfinLoopback.Roots(_host, JellyfinLoopback.BaseUrl(_config)), GuestAccounts.WithKey(key), stoppingToken).ConfigureAwait(false);
         }
-        catch (Exception error) when (error is HttpRequestException or InvalidOperationException || (error is OperationCanceledException && !stoppingToken.IsCancellationRequested))
+        catch (Exception error) when (error is HttpRequestException or InvalidOperationException or FileHeldException || (error is OperationCanceledException && !stoppingToken.IsCancellationRequested))
         {
-            // Jellyfin out of reach: the next half hour.
+            // Jellyfin out of reach, or the file of links held by another program (never thrown: it would stop Jellyfin): the next half hour.
             _logger.LogDebug(error, "Mira: the guests' accounts were not swept");
         }
     }

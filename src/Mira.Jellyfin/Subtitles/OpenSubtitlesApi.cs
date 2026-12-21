@@ -15,7 +15,8 @@ namespace Mira.Jellyfin;
 /// file itself (its moviehash). What leaves the server for a search: Mira's API key (the app's, public), the version
 /// of Mira in the User-Agent, the server's public address (the service counts its quotas by it), the title's ids,
 /// season and episode, the languages, the hash; the title's name only when no id is known. Never the file's name.
-/// With an account (optional, for the quota): its name and password once a day, then a token. Downloads are counted
+/// With an account (optional, for the quota): its name and password once a day, then a token, sent with the downloads
+/// only (<see cref="Session"/>). Downloads are counted
 /// (5 a day by address without an account, more with one): a spent quota is said with when it comes back.
 /// </summary>
 public sealed class OpenSubtitlesApi : SubtitleSource
@@ -28,24 +29,51 @@ public sealed class OpenSubtitlesApi : SubtitleSource
     public const string MiraKey = "UsQ0ndNkM9QTNmmkkKNN1Jw81nhX6HOq";
     public const string DefaultBase = "https://api.opensubtitles.com/api/v1/";
     private const long MaxFile = 4 * 1024 * 1024;
-    private static readonly TimeSpan TokenLife = TimeSpan.FromHours(23);
+    private static readonly TimeSpan TokenLife = TimeSpan.FromHours(23), RefusalLife = TimeSpan.FromHours(1);
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     private readonly string _apiKey, _userAgent;
     private readonly string? _username, _password;
     private readonly Uri _base;
-    private string? _token;
-    private DateTimeOffset _tokenUntil;
+    private readonly Session _session;
+
+    /// <summary>
+    /// An account signed in, shared by every source made with it (one is made for each search and each file): signed in
+    /// again for each file, a whole library is refused (30 sign-ins an hour at most). The one of the settings as they
+    /// are; changed there, the next one signs in anew. In memory only.
+    /// </summary>
+    private sealed class Session(string account)
+    {
+        private static Session _current = new("");
+        public string Account { get; } = account;
+        public SemaphoreSlim Gate { get; } = new(1, 1);
+        public string? Token;
+        public DateTimeOffset Until;
+        /// <summary>The service's own words when it refused the account, and until when it is not asked again: it wants no more tries then.</summary>
+        public string? Refusal;
+        public DateTimeOffset RefusedUntil;
+
+        public static Session Of(params string?[] account)
+        {
+            var key = string.Join('\n', account);
+            var current = Volatile.Read(ref _current);
+            if (current.Account == key) return current;
+            var next = new Session(key);
+            var found = Interlocked.CompareExchange(ref _current, next, current);
+            return found == current ? next : found.Account == key ? found : next;
+        }
+    }
 
     /// <summary>What the last download said of the quota: how many remain and when it resets.</summary>
     public (int Remaining, DateTimeOffset? Reset)? Quota { get; private set; }
 
-    public OpenSubtitlesApi(HttpClient http, string apiKey, string userAgent, string? username = null, string? password = null, string? baseUrl = null) : base(http)
+    public OpenSubtitlesApi(HttpClient http, string apiKey, string userAgent, string? username = null, string? password = null, string? baseUrl = null) : base(http, new Uri(baseUrl is { Length: > 0 } ? baseUrl : DefaultBase))
     {
         _apiKey = apiKey; _userAgent = userAgent;
         _username = string.IsNullOrWhiteSpace(username) ? null : username.Trim();
         _password = string.IsNullOrEmpty(password) ? null : password;
         _base = new Uri(baseUrl is { Length: > 0 } ? baseUrl : DefaultBase);
+        _session = Session.Of(_base.AbsoluteUri, _apiKey, _username, _password);
     }
 
     public override string Name => "OpenSubtitles";
@@ -139,9 +167,17 @@ public sealed class OpenSubtitlesApi : SubtitleSource
     {
         for (var attempt = 0; attempt < 2; attempt++)
         {
+            var token = _session.Token;
             using var request = Request(HttpMethod.Post, "download", new JsonObject { ["file_id"] = long.Parse(fileId, CultureInfo.InvariantCulture) });
+            if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var response = await SendAsync(request, ct).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0 && HasAccount) { _token = null; await LoginAsync(ct).ConfigureAwait(false); continue; }
+            if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0 && HasAccount)
+            {
+                // Ended before its day: signed in again, unless another request just did.
+                if (_session.Token == token) _session.Token = null;
+                await LoginAsync(ct).ConfigureAwait(false);
+                continue;
+            }
             var body = await Body(response, ct).ConfigureAwait(false);
             var remaining = body?["remaining"] is JsonValue r && r.TryGetValue<int>(out var left) ? left : (int?)null;
             var reset = Text(body, "reset_time_utc") is { } when && DateTimeOffset.TryParse(when, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : (DateTimeOffset?)null;
@@ -155,18 +191,36 @@ public sealed class OpenSubtitlesApi : SubtitleSource
         throw new SubtitleSourceException("OpenSubtitles: login failed", refused: true);
     }
 
-    /// <summary>Logs in once a day when an account is set: the token raises the daily quota. A refused account is said, and not tried again this run.</summary>
-    public async Task LoginAsync(CancellationToken ct)
+    /// <summary>
+    /// Logs in once a day when an account is set: the token raises the daily quota. A refused account is said, and not
+    /// tried again for an hour, nor before its name or password changes. <paramref name="again"/>: signs in now whatever
+    /// is known (« Test » in the settings).
+    /// </summary>
+    public async Task LoginAsync(CancellationToken ct, bool again = false)
     {
-        if (!HasAccount || (_token is not null && DateTimeOffset.UtcNow < _tokenUntil)) return;
-        using var request = Request(HttpMethod.Post, "login", new JsonObject { ["username"] = _username, ["password"] = _password });
-        using var response = await SendAsync(request, ct).ConfigureAwait(false);
-        var body = await Body(response, ct).ConfigureAwait(false);
-        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.BadRequest or HttpStatusCode.Forbidden)
-            throw new SubtitleSourceException(Text(body, "message") ?? "OpenSubtitles refused the account", refused: true);
-        if (!response.IsSuccessStatusCode || Text(body, "token") is not { Length: > 0 } token) throw new SubtitleSourceException($"OpenSubtitles: {(int)response.StatusCode} on login");
-        _token = token; _tokenUntil = DateTimeOffset.UtcNow + TokenLife;
-        if (body?["user"] is JsonObject user && user["allowed_downloads"] is JsonValue allowed && allowed.TryGetValue<int>(out var downloads)) Quota ??= (downloads, null);
+        if (!HasAccount) return;
+        await _session.Gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (!again && _session.Token is not null && DateTimeOffset.UtcNow < _session.Until) return;
+            if (!again && _session.Refusal is { } refusal && DateTimeOffset.UtcNow < _session.RefusedUntil) throw new SubtitleSourceException(refusal, refused: true);
+            using var request = Request(HttpMethod.Post, "login", new JsonObject { ["username"] = _username, ["password"] = _password });
+            using var response = await SendAsync(request, ct).ConfigureAwait(false);
+            var body = await Body(response, ct).ConfigureAwait(false);
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.BadRequest or HttpStatusCode.Forbidden)
+            {
+                _session.Token = null;
+                _session.Refusal = Text(body, "message") ?? "OpenSubtitles refused the account";
+                _session.RefusedUntil = DateTimeOffset.UtcNow + RefusalLife;
+                throw new SubtitleSourceException(_session.Refusal, refused: true);
+            }
+            if (!response.IsSuccessStatusCode || Text(body, "token") is not { Length: > 0 } token) throw new SubtitleSourceException($"OpenSubtitles: {(int)response.StatusCode} on login");
+            _session.Until = DateTimeOffset.UtcNow + TokenLife;
+            _session.Token = token;
+            _session.Refusal = null;
+            if (body?["user"] is JsonObject user && user["allowed_downloads"] is JsonValue allowed && allowed.TryGetValue<int>(out var downloads)) Quota ??= (downloads, null);
+        }
+        finally { _session.Gate.Release(); }
     }
 
     private HttpRequestMessage Request(HttpMethod method, string path, JsonObject? body = null)
@@ -175,7 +229,6 @@ public sealed class OpenSubtitlesApi : SubtitleSource
         request.Headers.TryAddWithoutValidation("Api-Key", _apiKey);
         request.Headers.TryAddWithoutValidation("User-Agent", _userAgent);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        if (_token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
         if (body is not null) request.Content = new StringContent(body.ToJsonString(Json), Encoding.UTF8, "application/json");
         return request;
     }

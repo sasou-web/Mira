@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -211,12 +212,46 @@ public static class SubtitleIds
     private static string Hex(string text) => Convert.ToHexString(Encoding.UTF8.GetBytes(text)).ToLowerInvariant();
 }
 
-/// <summary>What the two sources share: one request at a time per source, a pause between them, and the HTTP client.</summary>
-public abstract class SubtitleSource(HttpClient http)
+/// <summary>
+/// What the two sources share: one request at a time, a pause between them, and the HTTP client. A source is made again
+/// for each search and each file (<see cref="MiraSubtitleProvider.Sources"/>): the pause is that of the service
+/// (<see cref="Turns"/>, by <paramref name="service"/>), not of the instance.
+/// </summary>
+public abstract class SubtitleSource(HttpClient http, Uri service)
 {
     protected static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(300);
+    private static readonly ConcurrentDictionary<string, Turns> Services = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private DateTimeOffset _last = DateTimeOffset.MinValue;
+    private readonly Turns _turns = Services.GetOrAdd(service.Authority, _ => new Turns());
+
+    /// <summary>When each request to a service may leave: a turn is only its start, so that one without an answer holds nobody else.</summary>
+    private sealed class Turns
+    {
+        private readonly object _gate = new();
+        private DateTimeOffset _next = DateTimeOffset.MinValue;
+
+        /// <summary>The next turn: how long until it.</summary>
+        public TimeSpan Take()
+        {
+            lock (_gate)
+            {
+                var now = DateTimeOffset.UtcNow;
+                var at = _next > now ? _next : now;
+                _next = at + Pause;
+                return at - now;
+            }
+        }
+
+        /// <summary>The service asked for a rest: no turn before it ends.</summary>
+        public void Rest(TimeSpan time)
+        {
+            lock (_gate)
+            {
+                var until = DateTimeOffset.UtcNow + time;
+                if (until > _next) _next = until;
+            }
+        }
+    }
 
     protected HttpClient Http { get; } = http;
     /// <summary>The name shown for the source.</summary>
@@ -235,18 +270,16 @@ public abstract class SubtitleSource(HttpClient http)
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var wait = _last + Pause - DateTimeOffset.UtcNow;
-            if (wait > TimeSpan.Zero) await Task.Delay(wait, ct).ConfigureAwait(false);
+            await Task.Delay(_turns.Take(), ct).ConfigureAwait(false);
             var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-            _last = DateTimeOffset.UtcNow;
             if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
             {
                 var after = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(2);
                 response.Dispose();
-                await Task.Delay(after > TimeSpan.FromSeconds(30) ? TimeSpan.FromSeconds(30) : after, ct).ConfigureAwait(false);
+                _turns.Rest(after > TimeSpan.FromSeconds(30) ? TimeSpan.FromSeconds(30) : after);
+                await Task.Delay(_turns.Take(), ct).ConfigureAwait(false);
                 using var again = Clone(request);
                 response = await Http.SendAsync(again, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-                _last = DateTimeOffset.UtcNow;
             }
             return response;
         }

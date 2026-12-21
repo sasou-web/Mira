@@ -41,7 +41,7 @@ public sealed class TvdbOrders : IHostedService, IDisposable
     private readonly object _gate = new();
     /// <summary>The series to weigh, the one whose files changed last first: what was just downloaded shows right soonest.</summary>
     private readonly List<Guid> _dirty = [];
-    private Dictionary<string, Decision>? _decisions;
+    private readonly ReadOnce<Dictionary<string, Decision>> _decisions = new(Load);
     private bool _everything = true;
     private Task? _loop;
 
@@ -105,6 +105,9 @@ public sealed class TvdbOrders : IHostedService, IDisposable
     private async Task TickAsync(CancellationToken ct)
     {
         if (_sessions.Sessions.Any(s => s.NowPlayingItem is not null) || Tvdb() is not { } tvdb) return;
+        // Held by another program: thrown before any series is taken, all weighed at a next tick. Taken for empty, each
+        // order Mira set would pass for someone's own, and never follow the files again.
+        _ = _decisions.Value;
         List<Guid> next;
         lock (_gate)
         {
@@ -131,8 +134,8 @@ public sealed class TvdbOrders : IHostedService, IDisposable
     private async Task<bool> WeighAsync(Series series, (object Manager, MethodInfo Episodes) tvdb, CancellationToken ct)
     {
         var key = series.Id.ToString("N");
-        var decisions = Decisions();
-        decisions.TryGetValue(key, out var before);
+        Decision? before;
+        lock (_gate) _decisions.Value.TryGetValue(key, out before);
         var current = series.DisplayOrder ?? "";
         var files = _library.GetItemsResult(new InternalItemsQuery { AncestorIds = [series.Id], IncludeItemTypes = [BaseItemKind.Episode], IsVirtualItem = false, Recursive = true }).Items
             .OfType<Episode>().Where(x => x.ParentIndexNumber is >= 1 && x.IndexNumber is >= 1)
@@ -246,27 +249,22 @@ public sealed class TvdbOrders : IHostedService, IDisposable
 
     private static int? Number(object? value) => value switch { int x => x, long x => (int)x, double x => (int)x, _ => null };
 
-    private Dictionary<string, Decision> Decisions()
+    private static Dictionary<string, Decision> Load()
     {
-        lock (_gate)
-        {
-            if (_decisions is not null) return _decisions;
-            try { _decisions = File is not null && System.IO.File.Exists(File) ? JsonSerializer.Deserialize<Dictionary<string, Decision>>(System.IO.File.ReadAllText(File)) ?? [] : []; }
-            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { _decisions = []; }
-            return _decisions;
-        }
+        try { return ServerFile.Read(File) is { } text ? JsonSerializer.Deserialize<Dictionary<string, Decision>>(text) ?? [] : []; }
+        catch (JsonException) { return []; }
     }
 
     private void Remember(string key, Decision decision)
     {
         lock (_gate)
         {
-            Decisions()[key] = decision;
+            _decisions.Value[key] = decision;
             if (File is null) return;
             try
             {
                 var temp = File + ".tmp";
-                System.IO.File.WriteAllText(temp, JsonSerializer.Serialize(_decisions));
+                System.IO.File.WriteAllText(temp, JsonSerializer.Serialize(_decisions.Value));
                 System.IO.File.Move(temp, File, overwrite: true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger.LogWarning(ex, "Mira: TheTVDB episode orders not saved"); }

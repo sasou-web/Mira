@@ -27,6 +27,8 @@
     <Compile Include="../Mira.Core/TorLink/RemoteDownloads.cs" Link="RemoteDownloads.cs" />
     <Compile Include="../Mira.Core/TorLink/RemoteProtocol.cs" Link="RemoteProtocol.cs" />
     <!-- The proof that the server found at another address is the account's own: the apps check what it signs. -->
+    <!-- Its files on the server read, or said held by another program, never taken for empty. -->
+    <Compile Include="../Mira.Core/ServerFile.cs" Link="Core/ServerFile.cs" />
     <Compile Include="../Mira.Core/ServerProof.cs" Link="Core/ServerProof.cs" />
     <Compile Include="../Mira.Core/Family/JoinLink.cs" Link="Core/JoinLink.cs" />
     <!-- A title's name without the code a download tool put before its file's name (TitleNameRepair, the party's card). -->

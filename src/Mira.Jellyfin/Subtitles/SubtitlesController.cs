@@ -86,7 +86,7 @@ public sealed class SubtitlesController : ControllerBase
             var entry = new JsonObject { ["source"] = source.Name };
             try
             {
-                if (source is OpenSubtitlesApi os) await os.LoginAsync(cancellationToken).ConfigureAwait(false);
+                if (source is OpenSubtitlesApi os) await os.LoginAsync(cancellationToken, again: true).ConfigureAwait(false);
                 var found = await source.SearchAsync(query, "en", cancellationToken).ConfigureAwait(false);
                 entry["ok"] = true; entry["found"] = found.Count;
                 if (source is OpenSubtitlesApi { Quota: { } quota }) { entry["remaining"] = quota.Remaining; entry["reset"] = quota.Reset?.ToString("o"); }

@@ -9,6 +9,7 @@ using MediaBrowser.Controller.MediaEncoding;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Mira.Core;
 using Mira.Core.Subtitles;
 
 namespace Mira.Jellyfin;
@@ -143,7 +144,8 @@ public sealed class SubtitleSyncController : ControllerBase
     private static bool Remember(Guid item, string videoPath, IReadOnlyList<MediaBrowser.Model.Entities.MediaStream> streams, MediaBrowser.Model.Entities.MediaStream track, SubtitleSync sync)
     {
         if (Identity(videoPath, streams, track) is not { } identity || Stamp(identity.File) is not { } stamp) return false;
-        Plugin.SyncKept.Keep(item, new SubtitleSyncKept.Track(identity.Key, stamp, Math.Round(sync.Shift.TotalSeconds, 3), sync.Ratio));
+        try { Plugin.SyncKept.Keep(item, new SubtitleSyncKept.Track(identity.Key, stamp, Math.Round(sync.Shift.TotalSeconds, 3), sync.Ratio)); }
+        catch (FileHeldException) { return false; }
         return true;
     }
 

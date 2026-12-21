@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Mira.Core;
 
 namespace Mira.Jellyfin;
 
@@ -695,16 +696,17 @@ public sealed class HomeTailnet
 
     private void Load()
     {
-        if (_file is null || !File.Exists(_file))
+        ServerSecrets.Restrict(_file);
+        // Held by another program: thrown, so that nothing is kept nor written (ServerFile).
+        if (ServerFile.Read(_file) is not { } text)
         {
             return;
         }
 
         try
         {
-            ServerSecrets.Restrict(_file);
             ServerSecrets.Plain();
-            _store = JsonSerializer.Deserialize<Store>(File.ReadAllText(_file), Json) ?? new Store();
+            _store = JsonSerializer.Deserialize<Store>(text, Json) ?? new Store();
             _store.Leaving.RemoveAll(x => TailnetAddress(x) is null);
             if (ServerSecrets.Plain() && ServerSecrets.Sealing)
             {
@@ -712,11 +714,10 @@ public sealed class HomeTailnet
                 Save();
             }
         }
-        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
             // Unreadable: put aside, the home is no longer connected to the tailnet until its administrator sets the client again.
-            try { File.Move(_file, _file + ".bad-" + _now().ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture), true); }
-            catch (Exception moving) when (moving is IOException or UnauthorizedAccessException) { }
+            ServerFile.PutAside(_file!, _now());
             _store = new Store();
         }
     }
