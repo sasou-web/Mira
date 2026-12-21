@@ -128,10 +128,13 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         }
         session.Hash = hash;
         session.Phase = LivePhase.Connecting;
-        if (await qb.TorrentAsync(hash, ct) is not null)
+        if (await qb.TorrentAsync(hash, ct) is { } there)
         {
             // Already on this PC (downloading, or there before): watched from there, never removed by « Watch now ».
-            session.Ours = false;
+            (session.Ours, session.Seen) = (false, true);
+            // Paused (by hand, or a pasted link read and stopped): started, or nobody would ever send it. Paused again if
+            // given up before it played.
+            if (QBittorrentDownloads.Status(there.State) == "paused" && there.Progress < 1) { await qb.ControlAsync(hash, "resume", ct); session.Resumed = true; }
             await qb.OrderAsync(hash, on: true, ct);
             return;
         }
@@ -142,12 +145,19 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         else await qb.OrderAsync(hash, on: true, ct);
     }
 
-    /// <summary>The current release given up: removed with its files when « Watch now » added it.</summary>
+    /// <summary>
+    /// The current release given up: removed with its files when « Watch now » added it; otherwise back to a plain
+    /// download, paused again when it was paused before and never played.
+    /// </summary>
     private static async Task DropAsync(QBittorrentClient qb, Session session, CancellationToken ct)
     {
         if (session.Hash is not { } hash) return;
         if (session.Ours) await qb.ControlAsync(hash, "delete", ct);
-        else await qb.OrderAsync(hash, on: false, ct);
+        else
+        {
+            await qb.OrderAsync(hash, on: false, ct);
+            if (session.Resumed && !session.Played) await qb.ControlAsync(hash, "pause", ct);
+        }
         session.Hash = null;
     }
 
@@ -218,7 +228,16 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
     private async Task UpdateAsync(QBittorrentClient qb, Session session, DateTimeOffset now, CancellationToken ct)
     {
         if (session.Phase is LivePhase.Failed || session.Hash is not { } hash) { session.Refresh(); return; }
-        if (await qb.TorrentAsync(hash, ct) is not { } torrent) { session.Fail(LiveFailure.Cancelled, null); return; }
+        if (await qb.TorrentAsync(hash, ct) is not { } torrent)
+        {
+            // Just added: qBittorrent lists a link a moment after taking it. Taken for a cancel, TorLink took its copy up
+            // again and both downloaded the film (2026-12-21): waited for, then the next release when it never comes.
+            if (!session.Seen && now - session.Started < WatchNow.Connect) session.Refresh();
+            else if (!session.Seen) await NextOrFailAsync(qb, session, now, ct);
+            else session.Fail(LiveFailure.Refused, L("Le téléchargement a été retiré de qBittorrent.", "The download was removed from qBittorrent."));
+            return;
+        }
+        session.Seen = true;
         session.Peers = torrent.Peers;
         if (session.PieceSize <= 0)
         {
@@ -310,6 +329,10 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         public int Source { get; private set; }
         public string? Hash { get; set; }
         public bool Ours { get; set; }
+        /// <summary>qBittorrent listed it once: gone after that = removed, not just not listed yet.</summary>
+        public bool Seen { get; set; }
+        /// <summary>Already on this PC and paused: started for watching (<see cref="DropAsync"/> pauses it again).</summary>
+        public bool Resumed { get; set; }
         /// <summary>Handed over: asked of the other downloader once; <see cref="Paused"/> when it had it and waits; <see cref="Settled"/> once told what became of it.</summary>
         public bool Handed { get; set; }
         public bool Paused { get; set; }
@@ -335,7 +358,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
 
         public void Reset(int source, DateTimeOffset now)
         {
-            (Source, Started, LastGrowth, LastBytes, Played) = (source, now, now, 0, false);
+            (Source, Started, LastGrowth, LastBytes, Played, Seen, Resumed) = (source, now, now, 0, false, false, false);
             (File, Offset, PieceSize, Path, Pieces, Percent, Eta, Speed, Peers) = (null, 0, 0, null, null, 0, null, 0, 0);
             _samples.Clear();
             Refresh();

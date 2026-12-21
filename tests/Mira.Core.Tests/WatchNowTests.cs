@@ -480,6 +480,102 @@ internal static class WatchNowTests
             Assert(qb.Magnets[full].Contains("&tr="), "Fuller magnet: " + qb.Magnets[full]);
         });
 
+        await Test("Lire un téléchargement en cours : qBittorrent pas encore listé juste après l'ajout = attendu, ni annulé ni repris par TorLink", async () =>
+        {
+            var now = DateTimeOffset.Parse("2026-12-21T13:20:00Z");
+            var qb = new FakeQBittorrent();
+            using var client = new QBittorrentClient(18411, "secret", qb);
+            var torlink = new List<string>();
+            Func<string, CancellationToken, Task<LiveHandover?>> handover = (hash, _) => { torlink.Add("pause " + hash[..1]); return Task.FromResult<LiveHandover?>(new(true, null)); };
+            Func<string, bool, CancellationToken, Task> back = (hash, keep, _) => { torlink.Add((keep ? "delete " : "resume ") + hash[..1]); return Task.CompletedTask; };
+            LiveWork Asked(string id, string hash) => new(id, [new($"magnet:?xt=urn:btih:{hash}&dn=S", "Sintel.2010.1080p.WEB-DL", 64 * Mb, 0, "")], null, null, null, null, Download: hash);
+            // The add answered, the list still without it for a moment.
+            qb.Late = true;
+            var late = new string('a', 40);
+            const string id = "0123456789abcdef0123456789abcdef";
+            LiveAgent Agent(string id, string hash)
+            {
+                var asked = false;
+                return new(_ => Task.FromResult<QBittorrentClient?>(client), (_, _) =>
+                {
+                    LiveWork[] starts = asked ? [] : [Asked(id, hash)];
+                    asked = true;
+                    return Task.FromResult<LiveAgentWork?>(new([.. starts], [], [id], 1));
+                }, () => "/data/downloads", () => now, _ => 100_000 * Mb, handover: handover, handedBack: back);
+            }
+            var agent = Agent(id, late);
+            await agent.StepAsync(CancellationToken.None);
+            now += TimeSpan.FromSeconds(3);
+            await agent.StepAsync(CancellationToken.None);
+            Assert(agent.Reports.Single().State.Phase == LivePhase.Connecting && torlink.SequenceEqual(["pause a"]) && agent.Handing && qb.Deleted.Count == 0,
+                "Not listed yet: still waiting, TorLink still paused: " + agent.Reports.Single().State + " / " + string.Join(", ", torlink));
+            qb.Torrents[late].Hidden = false;
+            qb.Torrents[late].Files = [("Sintel.2010.1080p.WEB-DL.mkv", 64 * Mb)];
+            qb.Torrents[late].PieceSize = 4 * Mb; qb.Torrents[late].Speed = 40 * Mb;
+            await agent.StepAsync(CancellationToken.None);
+            qb.Arrive(late, 0, 6); qb.Arrive(late, 14, 2);
+            now += TimeSpan.FromSeconds(1);
+            await agent.StepAsync(CancellationToken.None);
+            Assert(agent.Reports.Single().State.Phase == LivePhase.Ready && torlink.SequenceEqual(["pause a", "delete a"]), "Listed then played: " + string.Join(", ", torlink));
+
+            // Never listed: the next release (none here), TorLink takes it up again and qBittorrent keeps nothing.
+            torlink.Clear();
+            var never = new string('b', 40);
+            var hidden = Agent("00000000000000000000000000000002", never);
+            await hidden.StepAsync(CancellationToken.None);
+            now += TimeSpan.FromSeconds(10);
+            await hidden.StepAsync(CancellationToken.None);
+            Assert(torlink.SequenceEqual(["pause b"]) && hidden.Busy, "Ten seconds: still waiting");
+            now += WatchNow.Connect;
+            await hidden.StepAsync(CancellationToken.None);
+            Assert(hidden.Reports.Single().State is { Phase: LivePhase.Failed, Failure: LiveFailure.Nobody } && torlink.SequenceEqual(["pause b", "resume b"]) && qb.Deleted.Contains(never),
+                "Never listed: TorLink again, qBittorrent's copy removed: " + hidden.Reports.Single().State + " / " + string.Join(", ", torlink));
+
+            // Listed, then removed by hand: said, not closed in silence.
+            var removed = new string('c', 40);
+            const string id3 = "00000000000000000000000000000003";
+            qb.Late = false;
+            var gone = Agent(id3, removed);
+            await gone.StepAsync(CancellationToken.None);
+            qb.Torrents.Remove(removed);
+            await gone.StepAsync(CancellationToken.None);
+            Assert(gone.Reports.Single().State is { Phase: LivePhase.Failed, Failure: LiveFailure.Refused, Error: { Length: > 0 } }, "Removed: said: " + gone.Reports.Single().State);
+        });
+
+        await Test("Lire un téléchargement en cours : un téléchargement qBittorrent en pause est relancé, remis en pause si on renonce avant de le lire", async () =>
+        {
+            var now = DateTimeOffset.Parse("2026-12-21T13:10:00Z");
+            var qb = new FakeQBittorrent();
+            using var client = new QBittorrentClient(18411, "secret", qb);
+            var paused = new string('a', 40);
+            qb.Torrents[paused] = new FakeTorrent { Files = [("Tears.of.Steel.2012.1080p.mkv", 64 * Mb)], PieceSize = 4 * Mb, Speed = 40 * Mb, State = "stoppedDL" };
+            const string id = "0123456789abcdef0123456789abcdef";
+            LiveWork Asked() => new(id, [new($"magnet:?xt=urn:btih:{paused}&dn=T", "Tears.of.Steel.2012.1080p", 64 * Mb, 0, "")], null, null, null, null, Download: paused);
+            var work = new Queue<LiveAgentWork>([new([Asked()], [], [id], 1)]);
+            var agent = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(client), (_, _) => Task.FromResult<LiveAgentWork?>(work.Count > 0 ? work.Dequeue() : new([], [], [id], 1)),
+                () => "/data/downloads", () => now, _ => 100_000 * Mb, handover: (_, _) => Task.FromResult<LiveHandover?>(new(false, null)), handedBack: (_, _, _) => Task.CompletedTask);
+            await agent.StepAsync(CancellationToken.None);
+            Assert(qb.Torrents[paused] is { State: "downloading", Sequential: true } && qb.Added.Count == 0, "Started and in order: " + qb.Torrents[paused].State);
+            work.Enqueue(new([], [new(id, "stop")], [id], 1));
+            await agent.StepAsync(CancellationToken.None);
+            Assert(qb.Torrents[paused] is { State: "stoppedDL", Sequential: false } && qb.Deleted.Count == 0, "Cancelled before playing: paused again, never deleted: " + qb.Torrents[paused].State);
+
+            // Played: it downloads on, even closed.
+            const string id2 = "00000000000000000000000000000002";
+            LiveWork Again() => new(id2, [new($"magnet:?xt=urn:btih:{paused}&dn=T", "Tears.of.Steel.2012.1080p", 64 * Mb, 0, "")], null, null, null, null, Download: paused);
+            var queue = new Queue<LiveAgentWork>([new([Again()], [], [id2], 1)]);
+            var watched = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(client), (_, _) => Task.FromResult<LiveAgentWork?>(queue.Count > 0 ? queue.Dequeue() : new([], [], [id2], 1)),
+                () => "/data/downloads", () => now, _ => 100_000 * Mb);
+            await watched.StepAsync(CancellationToken.None);
+            qb.Arrive(paused, 0, 6); qb.Arrive(paused, 14, 2);
+            now += TimeSpan.FromSeconds(1);
+            await watched.StepAsync(CancellationToken.None);
+            Assert(watched.Reports.Single().State.Phase == LivePhase.Ready, "Played: " + watched.Reports.Single().State);
+            queue.Enqueue(new([], [new(id2, "stop")], [id2], 1));
+            await watched.StepAsync(CancellationToken.None);
+            Assert(qb.Torrents[paused].State == "downloading", "Played then closed: downloads on");
+        });
+
         if (Environment.GetEnvironmentVariable("MIRA_QBITTORRENT") is { Length: > 0 } program)
             await Test("Regarder maintenant : de bout en bout, deux vrais qBittorrent (l'un partage, bridé), l'agent, le relais, les octets servis", () => RealAsync(program));
 
@@ -638,6 +734,9 @@ internal static class WatchNowTests
         public bool FirstLast { get; set; }
         public long Speed { get; set; }
         public string Category { get; set; } = "";
+        public string State { get; set; } = "downloading";
+        /// <summary>Taken but not listed yet (qBittorrent lists a link a moment after its adding).</summary>
+        public bool Hidden { get; set; }
         public int Count => PieceSize <= 0 ? 0 : (int)((Files.Sum(x => x.Size) + PieceSize - 1) / PieceSize);
     }
 
@@ -648,6 +747,8 @@ internal static class WatchNowTests
         public List<string> Added { get; } = [];
         public List<string> Deleted { get; } = [];
         public Dictionary<string, string> Magnets { get; } = [];
+        /// <summary>Each new one taken but not listed until the test shows it (<see cref="FakeTorrent.Hidden"/>).</summary>
+        public bool Late { get; set; }
 
         public void Arrive(string hash, int from, int count) { for (var i = from; i < from + count; i++) Torrents[hash].Done.Add(i); }
 
@@ -669,9 +770,9 @@ internal static class WatchNowTests
             {
                 "auth/login" or "torrents/createCategory" => "Ok.",
                 "torrents/add" => Add(form),
-                "torrents/info" => Json(Torrents.Where(x => query["hashes"] is null || x.Key == query["hashes"]).Select(x => new Dictionary<string, object?>
+                "torrents/info" => Json(Torrents.Where(x => !x.Value.Hidden && (query["hashes"] is null || x.Key == query["hashes"])).Select(x => new Dictionary<string, object?>
                 {
-                    ["hash"] = x.Key, ["name"] = x.Key, ["state"] = "downloading", ["progress"] = 0.5, ["dlspeed"] = x.Value.Speed, ["num_seeds"] = 3, ["num_leechs"] = 1,
+                    ["hash"] = x.Key, ["name"] = x.Key, ["state"] = x.Value.State, ["progress"] = 0.5, ["dlspeed"] = x.Value.Speed, ["num_seeds"] = 3, ["num_leechs"] = 1,
                     ["size"] = x.Value.Files.Sum(f => f.Size), ["save_path"] = "/data/downloads", ["category"] = x.Value.Category, ["seq_dl"] = x.Value.Sequential, ["f_l_piece_prio"] = x.Value.FirstLast,
                 })),
                 "torrents/files" => Of(query["hash"]) is { } t ? Json(t.Files.Select((f, i) =>
@@ -689,6 +790,8 @@ internal static class WatchNowTests
                 "torrents/toggleSequentialDownload" => Do(form["hashes"], t => t.Sequential = !t.Sequential),
                 "torrents/toggleFirstLastPiecePrio" => Do(form["hashes"], t => t.FirstLast = !t.FirstLast),
                 "torrents/delete" => Delete(form["hashes"], form["deleteFiles"]),
+                "torrents/start" => Do(form["hashes"], t => t.State = "downloading"),
+                "torrents/stop" => Do(form["hashes"], t => t.State = "stoppedDL"),
                 _ => throw new Exception("Not expected: " + path),
             };
             return body is null ? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound) : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) };
@@ -700,7 +803,7 @@ internal static class WatchNowTests
             if (Torrents.ContainsKey(hash)) return "Fails.";
             Added.Add(hash);
             Magnets[hash] = form["urls"];
-            Torrents[hash] = new FakeTorrent { Sequential = form.GetValueOrDefault("sequentialDownload") == "true", FirstLast = form.GetValueOrDefault("firstLastPiecePrio") == "true", Category = form["category"] };
+            Torrents[hash] = new FakeTorrent { Sequential = form.GetValueOrDefault("sequentialDownload") == "true", FirstLast = form.GetValueOrDefault("firstLastPiecePrio") == "true", Category = form["category"], Hidden = Late };
             return "Ok.";
         }
 
