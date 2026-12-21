@@ -35,8 +35,9 @@ public static class SubtitleStyle
     public static int Resized(int size, int steps, int smallest = SmallestSize, int largest = LargestSize) =>
         Math.Clamp(steps == 0 ? DefaultSize : size + steps * SizeStep, smallest, largest);
 
-    /// <summary>How far subtitles in pictures are enlarged: their longest lines take about 70 % of the screen's width, more would cut them.</summary>
-    public const double LargestPicture = 1.4;
+    /// <summary>How far subtitles in pictures are enlarged: past it their longest lines leave the picture (the widest of
+    /// 2 377 measured on eight films and shows: 78 % of its width).</summary>
+    public const double LargestPicture = 1.25;
     /// <summary>
     /// mpv's sub-scale for subtitles in pictures (PGS, DVD), which sub-font-size leaves alone: their own size at
     /// <see cref="DefaultSize"/>, larger or smaller with the size chosen, times what the window asks

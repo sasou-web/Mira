@@ -447,6 +447,7 @@ internal static class PlayerTests
             // Subtitles in pictures (PGS, DVD): their own size at 40, never so large that a long line is cut, in the small window too.
             Assert(SubtitleStyle.PictureScale(40) == 1 && SubtitleStyle.PictureScale(48) == 1.2 && SubtitleStyle.PictureScale(20) == .5 && SubtitleStyle.PictureScale(70) == SubtitleStyle.LargestPicture
                 && SubtitleStyle.PictureScale(24, 1.5) == .9 && SubtitleStyle.PictureScale(40, 2) == SubtitleStyle.LargestPicture && SubtitleStyle.PictureScale(40, double.NaN) == 1, "Pictures' size");
+            Assert(SubtitleStyle.LargestPicture * .78 < 1, "The longest line of a real film, 78 % of its picture, never cut");
             Assert(SubtitleStyle.Limits(false, false) is null && SubtitleStyle.Limits(true, false)!.Contains("images") && SubtitleStyle.Limits(true, true)!.Contains("Jellyfin"), "What pictures cannot follow is said");
             Assert(SubtitleStyle.Height(150) == 100 && SubtitleStyle.Height(95) == 94 && SubtitleStyle.Height(0) == 82 && SubtitleStyle.Heights[0] == (100, "En bas"), "Heights");
             Assert(SubtitleStyle.Color("White") == "#FFFFFF" && SubtitleStyle.Color("Rouge") == "#FFFFFF", "Colour");
