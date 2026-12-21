@@ -155,12 +155,7 @@ public sealed partial class GuestController : ControllerBase
             // (Together lab, 2026-12-20: the party link opened again 18 s later). Not by its device id: Jellyfin 10.9 and
             // 10.10 key a WebSocket's session by the id in its address, whatever the token's device.
             var guest = Guid.Parse(invite!.UserId);
-            foreach (var earlier in _sessions.Sessions.Where(x => x.UserId.Equals(guest)).ToList())
-            {
-                await _sessions.ReportSessionEnded(earlier.Id).ConfigureAwait(false);
-            }
-
-            var result = await _sessions.AuthenticateDirect(new AuthenticationRequest
+            var asked = new AuthenticationRequest
             {
                 UserId = guest,
                 Username = invite.Name,
@@ -169,7 +164,28 @@ public sealed partial class GuestController : ControllerBase
                 DeviceId = device,
                 DeviceName = name,
                 RemoteEndPoint = ClientAddress(),
-            }).ConfigureAwait(false);
+            };
+            MediaBrowser.Controller.Authentication.AuthenticationResult? result = null;
+            for (var attempt = 1; result is null; attempt++)
+            {
+                foreach (var earlier in _sessions.Sessions.Where(x => x.UserId.Equals(guest)).ToList())
+                {
+                    await _sessions.ReportSessionEnded(earlier.Id).ConfigureAwait(false);
+                }
+
+                try
+                {
+                    result = await _sessions.AuthenticateDirect(asked).ConfigureAwait(false);
+                }
+                catch (MediaBrowser.Controller.Net.SecurityException) when (attempt < 3)
+                {
+                    // A request still under way with the earlier token puts its session back between the two: Jellyfin
+                    // logs a WebSocket's session only once it has answered 101 (web.yml on 10.9 and 10.10, 2026-12-21:
+                    // « at their maximum number of sessions » right after the guest's socket). Ended again, asked again.
+                    await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken).ConfigureAwait(false);
+                }
+            }
+
             token = result.AccessToken;
             userId = result.User?.Id.ToString("N");
             serverId = result.ServerId;
