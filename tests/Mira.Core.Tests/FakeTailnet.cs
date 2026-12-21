@@ -12,6 +12,7 @@ using System.Text.Json.Nodes;
 ///   --log-upload           says it could upload logs to Tailscale
 ///   --crash-once &lt;file&gt;    ends right after answering start, the first time only (the file remembers)
 ///   --silent               ends before its first line, as when an antivirus stops it at once
+///   --mute                 says nothing, not even its first line, until it is asked to quit or its input closes
 ///   --state &lt;state&gt;        the state its saved state gives at start: running (signed in before), expired, machine-auth
 ///   --login-waits          gives the login page but stays signed out, as while the person signs in in the browser
 ///   --key-expiry &lt;date&gt;    when its key expires once signed in
@@ -35,6 +36,7 @@ internal static class FakeTailnet
     {
         string Option(string name, string fallback) => Array.IndexOf(args, name) is var at and >= 0 && at + 1 < args.Length ? args[at + 1] : fallback;
         if (args.Contains("--silent")) return 5;
+        if (args.Contains("--mute")) { while (await Console.In.ReadLineAsync() is { } heard && !heard.Contains("\"quit\"", StringComparison.Ordinal)) { } return 0; }
         var crashMarker = Option("--crash-once", "");
         var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
         var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
