@@ -183,22 +183,30 @@ final class AppModel {
         }
     }
 
-    /// Mira off screen: Built-in Tailscale stops, unless a title plays on (Picture in Picture, AirPlay) or copies are
+    /// Mira off screen: its Tailscale nodes stop, unless a title plays on (Picture in Picture, AirPlay) or copies are
     /// being kept on this iPhone.
     func background() {
         inBackground = true
         FreezeWatch.shared.stop()
         keeper.background()
         // A player closing still tells Jellyfin where it stopped, on the way it has.
-        let busy = player != nil || closing > 0 || keeper.busy
-        tailnet.background(playing: busy)
-        family.background(playing: busy)
-        friend.background(playing: busy)
+        leaveNetworks(playing: player != nil || closing > 0 || keeper.busy)
     }
 
     /// The copies all fetched (or stopped) while Mira is off screen: Built-in Tailscale stops now.
-    func keepingEnded() {
-        if inBackground, player == nil, closing == 0 { tailnet.background(playing: false) }
+    func keepingEnded() { nothingLeft() }
+
+    /// Off screen, the last thing that kept Mira going has ended: every node stops, the home's or a friend's as well
+    /// (I-1 of the 2026-12-21 analysis: only the person's own did, the other one stayed on).
+    private func nothingLeft() {
+        if inBackground, player == nil, closing == 0, !keeper.busy { leaveNetworks(playing: false) }
+    }
+
+    /// Mira's nodes as it leaves the screen: Built-in Tailscale, and the home's or a friend's.
+    private func leaveNetworks(playing: Bool) {
+        tailnet.background(playing: playing)
+        family.background(playing: playing)
+        friend.background(playing: playing)
     }
 
     /// What is new in the series followed: at the start, and back after 15 minutes away.
@@ -439,7 +447,7 @@ final class AppModel {
     func playerClosed(_ session: PlayerSession, left: Bool) {
         if left { closing -= 1 }
         // Closed from Picture in Picture with Mira off screen: Built-in Tailscale stops now that Jellyfin heard it.
-        if left, inBackground, player == nil, closing == 0, !keeper.busy { tailnet.background(playing: false) }
+        if left { nothingLeft() }
         playback += 1
     }
 

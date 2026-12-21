@@ -28,6 +28,8 @@ final class FriendInvite {
     private var link: JoinLink?
     private var waiting: FriendWait?
     private var polling: Task<Void, Never>?
+    /// Mira left the screen during the wait: nothing is asked until it comes back.
+    private var paused = false
 
     /// The device id the extension gives the sessions of friends' devices (FriendController of Mira.Jellyfin).
     static let devicePrefix = "mira-friend-"
@@ -122,6 +124,11 @@ final class FriendInvite {
         waiting = saved
         said = nil
         stage = .waiting
+        ask(saved)
+    }
+
+    private func ask(_ saved: FriendWait) {
+        paused = false
         polling?.cancel()
         polling = Task { [weak self] in await self?.poll(saved) }
     }
@@ -164,6 +171,7 @@ final class FriendInvite {
     private func letIn(_ saved: FriendWait, _ opened: HomeOpened) async {
         guard let app, let node else { return }
         polling = nil
+        paused = false
         waiting = nil
         FriendStore.delete()
         var name = "Jellyfin"
@@ -185,6 +193,7 @@ final class FriendInvite {
     private func forget() async {
         polling?.cancel()
         polling = nil
+        paused = false
         waiting = nil
         FriendStore.delete()
         if !isFriendSession(app?.session) { await node?.leave() }
@@ -196,6 +205,7 @@ final class FriendInvite {
     func close() {
         polling?.cancel()
         polling = nil
+        paused = false
         link = nil
         said = nil
         stage = .none
@@ -209,13 +219,37 @@ final class FriendInvite {
 
     // MARK: Mira on and off the screen
 
+    /// A friend's session: its way there again before anything asks. A wait goes on by itself, the rest of Mira never
+    /// held by it: the person came back from writing to their friend (I-2 of the 2026-12-21 analysis: iOS had taken the
+    /// relay's socket, and the wait never got through again until Mira restarted).
     func foreground() async {
-        guard isFriendSession(app?.session) else { return }
-        await node?.foreground()
+        let waits = polling != nil || paused
+        if isFriendSession(app?.session) {
+            await node?.foreground(waiting: waits)
+            goOn()
+        } else if waits {
+            Task {
+                await node?.foreground(waiting: true)
+                goOn()
+            }
+        }
     }
 
+    /// The wait left with the screen, asked again at once.
+    private func goOn() {
+        guard paused, let waiting else { return }
+        if stage == .waiting { said = nil }
+        ask(waiting)
+    }
+
+    /// The node stops as Mira leaves, during a wait too; never while an invite is being used (its key works once).
     func background(playing: Bool) {
-        guard isFriendSession(app?.session) else { return }
+        guard busy == nil, isFriendSession(app?.session) || waiting != nil else { return }
+        if !playing, polling != nil {
+            polling?.cancel()
+            polling = nil
+            paused = true
+        }
         node?.background(playing: playing)
     }
 
