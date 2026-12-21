@@ -264,7 +264,16 @@ public partial class MainWindow
         var ct = _torlinkLifetime.Token;
         try
         {
-            if (!(await client.TorrentsAsync(ct)).Any(x => x.Hash == id && !QBittorrentDownloads.Finished(x))) return null;
+            if ((await client.TorrentsAsync(ct)).FirstOrDefault(x => x.Hash == id) is not { } torrent) return null;
+            if (QBittorrentDownloads.Finished(torrent))
+            {
+                // Finished: « pause » stops its sharing, « delete » removes qBittorrent's copy (the library has its own link or
+                // copy), never when that copy is in a library folder; nothing else.
+                if (TorLinkRemote.Finished(action, torlink: false) is not { } done) return TorLinkRemote.FinishedRefused(inLibrary: false);
+                if (done == "delete" && (_torlink is not { } torlink || TorLinkRemote.InLibrary(torrent.ContentPath ?? Path.Combine(torrent.SavePath, torrent.Name), torlink.Libraries)))
+                    return TorLinkRemote.FinishedRefused(inLibrary: true);
+                action = done;
+            }
             await client.ControlAsync(id, action, ct);
             return "";
         }

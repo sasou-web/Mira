@@ -323,6 +323,20 @@ internal static class RemoteDownloadTests
             using var seeding = JsonDocument.Parse($$"""{"downloads":[{"id":"{{Hash}}","status":"paused"}],"seeds":[{"id":"{{Other}}","status":"seeding"}]}""");
             using var idle = JsonDocument.Parse($$"""{"downloads":[{"id":"{{Hash}}","status":"paused"},{"id":"{{Other}}","status":"failed"}],"seeds":[{"id":"{{Other}}","status":"missing"}]}""");
             Assert(TorLinkRemote.Working(seeding.RootElement) && !TorLinkRemote.Working(idle.RootElement), "Sharing keeps it running, paused or failed do not");
+            // Finished and done with (2026-12-21: two titles already in the library stayed shared): stop what is shared, settle the rest,
+            // wait for one still downloading (taken up again after it was watched through qBittorrent).
+            var third = new string('c', 40); var fourth = new string('d', 40); var gone = new string('e', 40);
+            using var shared = JsonDocument.Parse($$"""{"downloads":[{"id":"{{third}}","status":"downloading"}],"seeds":[{"id":"{{Other.ToUpperInvariant()}}","status":"seeding"},{"id":"{{fourth}}","status":"paused"},{"id":"nope","status":"seeding"}]}""");
+            var (stop, settled) = TorLinkRemote.Sharing(shared.RootElement, [Other, third, fourth, gone]);
+            Assert(stop.SequenceEqual([Other]) && settled.SequenceEqual([fourth, gone]), $"Stop {string.Join(",", stop)}, settled {string.Join(",", settled)}");
+            Assert(TorLinkRemote.Seeds(shared.RootElement) is { Count: 2 } seeds && seeds[Other] == "seeding" && seeds[fourth] == "paused", "Seeds");
+            // A finished download from another device: pause = no more sharing, delete = its files, nothing else; never inside a library.
+            Assert(TorLinkRemote.Finished("pause", torlink: true) == "stop-seed" && TorLinkRemote.Finished("pause", torlink: false) == "pause" && TorLinkRemote.Finished("delete", torlink: true) == "delete"
+                && TorLinkRemote.Finished("resume", torlink: true) is null && TorLinkRemote.Finished("stop-seed", torlink: false) is null, "Commands on a finished download");
+            var drive = Path.Combine(Path.GetTempPath(), "mira-inlibrary");
+            var libraries = new MediaLibraries(Path.Combine(drive, "FILMS"), Path.Combine(drive, "SERIES") + Path.DirectorySeparatorChar, null);
+            Assert(!TorLinkRemote.InLibrary(Path.Combine(drive, "TorLink downloads", "Sintel.2010.1080p"), libraries) && !TorLinkRemote.InLibrary(Path.Combine(drive, "FILMS2", "x"), libraries), "Beside the library");
+            Assert(TorLinkRemote.InLibrary(Path.Combine(drive, "FILMS", "Sintel"), libraries) && TorLinkRemote.InLibrary(Path.Combine(drive, "series"), libraries) && TorLinkRemote.InLibrary(drive, libraries), "Inside, the same or holding a library");
             var queue = $$"""[{"id":"{{Hash}}","name":"Dune","status":"downloading","progress":42,"speed":900,"peers":3,"totalBytes":1000,"downloadedBytes":420,"eta":9e9},{"id":"{{Other}}","name":"Autre","status":"paused","progress":7}]""";
             Assert(TorLinkRemote.ParseQueue(queue, running: false) is [{ Status: "stopped", Speed: 0, Peers: 0, Progress: 42, Size: 1000, Downloaded: 420, Eta: null }, { Status: "paused", Eta: null }], "Saved queue while TorLink is closed");
             Assert(TorLinkRemote.ParseQueue(queue, running: true)[0] is { Status: "downloading", Eta: RemoteDownloads.MaxEta } && TorLinkRemote.ParseQueue("{", true).Count == 0, "Saved queue while it runs");

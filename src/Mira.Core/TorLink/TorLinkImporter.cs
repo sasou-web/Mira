@@ -526,8 +526,18 @@ public sealed class TorLinkImporter
     }
 
     public void MarkNotified(string id) => Change(id, x => x with { Notified = true });
-    /// <summary>Downloads moved out of TorLink's folder whose sharing is not paused yet.</summary>
-    public IReadOnlyList<string> MovedSeeds() { lock (_sync) return _log.Entries.Where(x => x.MovedOut && !x.SeedPaused).Select(x => x.Id).ToList(); }
+    /// <summary>
+    /// Downloads TorLink must stop sharing, not paused yet: moved out of its folder, and, unless the person keeps them
+    /// shared (<paramref name="keepShared"/>, Settings), every one Mira is done with (placed, already in the library,
+    /// refused…). TorLink's torrents are all public, and a public torrent stops being shared as soon as it is done: one
+    /// already in the library stayed shared for good before (2026-12-21).
+    /// </summary>
+    public IReadOnlyList<string> SeedsToStop(bool keepShared)
+    {
+        lock (_sync)
+            return _log.Entries.Where(x => !x.SeedPaused && (x.MovedOut || !keepShared && x.State is not (TorLinkImportState.Waiting or TorLinkImportState.Importing)))
+                .Select(x => x.Id).ToList();
+    }
     public void MarkSeedPaused(IEnumerable<string> ids) { foreach (var id in ids) Change(id, x => x with { SeedPaused = true }); }
     public void MarkAvailable(string id, string jellyfinId) => Change(id, x => x with { JellyfinId = jellyfinId });
     public void MarkNumbersChecked(string id) => Change(id, x => x with { NumbersChecked = true });

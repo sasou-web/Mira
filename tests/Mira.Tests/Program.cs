@@ -957,7 +957,9 @@ await Test("TorLink : fichier déjà présent jamais déplacé, classement conse
         "The rest of a moved download could not be placed any more: " + importer.Find(pack)?.Message);
     // Emptied by the move, the download's folder leaves TorLink's; TorLink's own folder stays.
     Assert(!Directory.Exists(Path.Combine(downloads, "Pack.S02E01")) && Directory.Exists(downloads), "The emptied download folder stayed in TorLink's, or TorLink's folder went");
-    Assert(importer.Find(pack) is { MovedOut: true, SeedPaused: false } && importer.MovedSeeds().Contains(pack) && !importer.MovedSeeds().Contains(dune), "A moved download is not set for its sharing to pause");
+    Assert(importer.Find(pack) is { MovedOut: true, SeedPaused: false } && importer.SeedsToStop(keepShared: true).Contains(pack) && !importer.SeedsToStop(keepShared: true).Contains(dune), "A moved download is not set for its sharing to pause");
+    // Not kept shared (Settings): every download Mira is done with stops, the one already in the library too (2026-12-21).
+    Assert(importer.SeedsToStop(keepShared: false) is var finishedSeeds && finishedSeeds.Contains(pack) && finishedSeeds.Contains(dune), "A download Mira is done with stays shared: " + string.Join(", ", importer.SeedsToStop(keepShared: false)));
 
     // Before Mira starts TorLink again: the moved download stops being shared; anything else is left as it was.
     var other = new string('f', 40);
@@ -967,7 +969,7 @@ await Test("TorLink : fichier déjà présent jamais déplacé, classement conse
     Assert(paused.SequenceEqual([pack]) && seeds.Count == 2 && seeds[0].GetProperty("status").GetString() == "paused" && seeds[1].GetProperty("status").GetString() == "seeding" && seeds[1].GetProperty("id").GetString() == other,
         "seeds.json after pausing: " + File.ReadAllText(state.SeedsFile));
     importer.MarkSeedPaused(paused);
-    Assert(!importer.MovedSeeds().Contains(pack) && state.PauseSeeds([pack]).SequenceEqual([pack]), "A paused download is paused again, or no longer found");
+    Assert(!importer.SeedsToStop(keepShared: false).Contains(pack) && state.PauseSeeds([pack]).SequenceEqual([pack]), "A paused download is paused again, or no longer found");
     File.WriteAllText(state.SeedsFile, "[{\"id\":");
     Assert(state.PauseSeeds([pack]).Count == 0 && File.ReadAllText(state.SeedsFile) == "[{\"id\":", "A half-written seeds.json was rewritten");
     Assert(new TorLinkState(Path.Combine(dir, "none"), Path.Combine(dir, "none")).PauseSeeds([pack]).Count == 0, "Pausing without seeds.json");

@@ -139,6 +139,66 @@ public static class TorLinkRemote
         return live.Select(x => x is { Status: "failed", Error: null } && saved.TryGetValue(x.Id, out var error) ? x with { Error = error } : x).ToList();
     }
 
+    /// <summary>
+    /// Of <paramref name="wanted"/> (<see cref="TorLinkImporter.SeedsToStop"/>), what TorLink without a window shares now,
+    /// to stop (« stop-seed »), and what is settled as it is: shared no more, or not TorLink's. One TorLink still downloads
+    /// (taken up again after someone watched it through qBittorrent) waits until it is finished.
+    /// </summary>
+    public static (List<string> Stop, List<string> Settled) Sharing(JsonElement root, IReadOnlyCollection<string> wanted)
+    {
+        var downloading = ParseDownloads(root).Select(x => x.Id).ToHashSet();
+        var seeds = Seeds(root);
+        var (stop, settled) = (new List<string>(), new List<string>());
+        foreach (var id in wanted.Select(x => x.ToLowerInvariant()).Distinct())
+        {
+            if (seeds.TryGetValue(id, out var status) && status == "seeding") stop.Add(id);
+            else if (!downloading.Contains(id)) settled.Add(id);
+        }
+        return (stop, settled);
+    }
+
+    /// <summary>TorLink's finished downloads (GET /downloads: « seeds »), shared or not, with their status.</summary>
+    public static Dictionary<string, string> Seeds(JsonElement root)
+    {
+        var seeds = new Dictionary<string, string>();
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("seeds", out var items) || items.ValueKind != JsonValueKind.Array) return seeds;
+        foreach (var item in items.EnumerateArray())
+            if (item.ValueKind == JsonValueKind.Object && Text(item, "id") is { } id && RemoteDownloads.IsInfoHash(id.ToLowerInvariant()))
+                seeds.TryAdd(id.ToLowerInvariant(), Text(item, "status") ?? "");
+        return seeds;
+    }
+
+    /// <summary>
+    /// What a command from another device does to a finished download (TorLink's or qBittorrent's): « pause » stops its
+    /// sharing, « delete » removes it with its files (<see cref="InLibrary"/> first); anything else is refused (a public
+    /// download is never shared again).
+    /// </summary>
+    public static string? Finished(string action, bool torlink) => action switch { "pause" => torlink ? "stop-seed" : "pause", "delete" => "delete", _ => null };
+
+    /// <summary>Why a finished download's command is refused (<see cref="Finished"/>, <see cref="InLibrary"/>).</summary>
+    public static string FinishedRefused(bool inLibrary) => inLibrary
+        ? L("Ses fichiers sont dans ta bibliothèque : Mira ne les supprime pas d’ici.", "Its files are in your library: Mira doesn’t delete them from here.")
+        : L("Ce téléchargement est fini : il n’est plus partagé.", "This download is finished: it isn’t shared any more.");
+
+    /// <summary>
+    /// A download's own files (its folder, or its single file) inside a library folder, or holding one: never deleted
+    /// from another device. Placed titles are links or copies elsewhere; this guards a download folder set in the library.
+    /// </summary>
+    public static bool InLibrary(string path, MediaLibraries libraries)
+    {
+        string Full(string x) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(x.Trim()));
+        string full;
+        try { full = Full(path); } catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return true; }
+        foreach (var root in new[] { libraries.Movies, libraries.Series, libraries.Anime }.OfType<string>().Where(x => x.Trim().Length > 0))
+        {
+            string library;
+            try { library = Full(root); } catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { continue; }
+            if (string.Equals(full, library, StringComparison.OrdinalIgnoreCase) || full.StartsWith(library + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                || library.StartsWith(full + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
     /// <summary>Something still downloads, waits its turn, or is shared: TorLink without a window keeps running.</summary>
     public static bool Working(JsonElement root)
     {
