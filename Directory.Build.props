@@ -16,4 +16,10 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902</WarningsNotAsErrors>
   </PropertyGroup>
+  <!-- Precompiled packages (PublishReadyToRun, given by tools/package.ps1, tools/mac/package.sh and defender.yml only, never for the one-file Mira): a
+       start does not compile Mira again. Left out: what a start never runs, for a lighter download (Windows' own API
+       list alone would add 8 MB, SharpCompress 1 MB). -->
+  <ItemGroup>
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll;SharpCompress.dll" />
+  </ItemGroup>
 </Project>
