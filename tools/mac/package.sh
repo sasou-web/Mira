@@ -16,9 +16,14 @@ BREW=$(brew --prefix)
 MINIMUM=15.0
 rm -rf "$OUT" && mkdir -p "$OUT"
 
-# 1. Mira, with its own .NET runtime: nothing to install beside it.
+# 1. Mira, with its own .NET runtime: nothing to install beside it. Precompiled (PublishReadyToRun): Avalonia comes
+# without machine code, and every start would compile it again. Not composite: 10 MB more for less than it brings here.
 dotnet publish "$ROOT/src/Mira.Mac/Mira.Mac.csproj" -c Release -r osx-arm64 --self-contained true \
-  -p:Version="$VERSION" -p:UseAppHost=true -p:DebugType=none -p:DebugSymbols=false -o "$OUT/publish"
+  -p:Version="$VERSION" -p:UseAppHost=true -p:PublishReadyToRun=true -p:PublishReadyToRunComposite=false -p:DebugType=none -p:DebugSymbols=false -o "$OUT/publish"
+# The mark of a precompiled assembly (READYTORUN_SIGNATURE): without it, Mira works but starts slower, and nothing says so.
+for library in Mira.dll Avalonia.Base.dll; do
+  perl -0777 -ne 'exit(index($_, "RTR\0") < 0)' "$OUT/publish/$library" || { echo "$library is not precompiled (PublishReadyToRun)." >&2; exit 1; }
+done
 # 1b. « Tailscale intégré »: mira-tailscale, Mira's own Tailscale node (src/Mira.Tailscale), built for this version as
 # Mira for Windows builds its own: pure Go, the same bytes on every Mac, with the licences of the modules it links.
 node "$ROOT/tools/tailscale/build.mjs" darwin/arm64 "$OUT/tailscale" --version "$VERSION"

@@ -55,14 +55,17 @@ try {
         $tailscale = Join-Path $workspace '.artifacts/tailscale/windows-amd64'
         node (Join-Path $workspace 'tools/tailscale/build.mjs') windows/amd64 $tailscale --version $version
         if ($LASTEXITCODE -ne 0) { throw 'Building mira-tailscale.exe failed: it needs Go 1.21 or later and Node.' }
-        dotnet restore $project --configfile NuGet.Config -r win-x64
+        dotnet restore $project --configfile NuGet.Config -r win-x64 -p:PublishReadyToRun=true
         if ($LASTEXITCODE -ne 0) { throw 'Restore failed.' }
         # Without the validation harnesses of Checks/ (Mira.Desktop.csproj): they stay in the builds the checks use.
-        dotnet publish $project --no-restore -c $Configuration -r win-x64 --self-contained true -o $bundle -p:DebugType=None -p:DebugSymbols=false "-p:Version=$version" -p:MiraValidation=false
+        # Precompiled (PublishReadyToRun): Mira's own code is not compiled again at each start. Not composite, bigger still.
+        dotnet publish $project --no-restore -c $Configuration -r win-x64 --self-contained true -o $bundle -p:DebugType=None -p:DebugSymbols=false "-p:Version=$version" -p:MiraValidation=false `
+            -p:PublishReadyToRun=true -p:PublishReadyToRunComposite=false
         if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
-        if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $bundle 'Mira.dll'))).Contains('RunRequestedCheckAsync')) {
-            throw 'The validation harnesses are still in the published Mira.dll.'
-        }
+        $published = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $bundle 'Mira.dll')))
+        if ($published.Contains('RunRequestedCheckAsync')) { throw 'The validation harnesses are still in the published Mira.dll.' }
+        # The mark of a precompiled assembly (READYTORUN_SIGNATURE): without it, Mira works but starts slower, and nothing says so.
+        if (-not $published.Contains("RTR`0")) { throw 'The published Mira.dll is not precompiled (PublishReadyToRun).' }
         # The .NET runtime these packages carry, to compare with the latest patch (https://dotnet.microsoft.com/download).
         $runtime = (Get-Item -LiteralPath (Join-Path $bundle 'System.Private.CoreLib.dll')).VersionInfo.ProductVersion -replace '[-+].*$', ''
         Write-Output ".NET runtime included: $runtime"
@@ -82,6 +85,7 @@ try {
         }
         if ($privateFiles) { throw 'Unexpected profile or private file in the release staging folder.' }
 
+        # Not precompiled: compressed in one file, that brought nothing at a cold start (10 of each, 2026-12-21) for 5 MB more.
         # One file: native libraries are extracted by .NET at first launch; mpv's key bindings and the Shell icon are
         # embedded in Mira and written into its profile, the TorLink page is served from its resources.
         dotnet publish $project --no-restore -c $Configuration -r win-x64 --self-contained true -o $single -p:DebugType=None -p:DebugSymbols=false "-p:Version=$version" `
