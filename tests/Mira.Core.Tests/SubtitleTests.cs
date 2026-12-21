@@ -587,19 +587,22 @@ internal static class SubtitleTests
             answers.Enqueue(new { confident = false, changes = false, shift = 0.0, ratio = 1.0, reason = "no-speech" });
             Assert(await SeasonSubtitleSync.SyncAsync(client, item) == EpisodeSyncState.Failed, "Couldn't match");
             // Jellyfin late or failing on every track (Dell, 2026-12-19: another device syncing its season): busy, not
-            // « Couldn't match »; one sure track is enough for the episode, the other late or not.
+            // « Couldn't match »; a track unanswered beside a sure one: busy too, or it was never tried again (B2).
             answers.Enqueue(HttpStatusCode.ServiceUnavailable); answers.Enqueue(new TimeoutException());
             Assert(await SeasonSubtitleSync.SyncAsync(client, item) == EpisodeSyncState.Busy, "Busy");
             answers.Enqueue(new { confident = false, changes = false, shift = 0.0, ratio = 1.0, reason = "no-speech" }); answers.Enqueue(HttpStatusCode.GatewayTimeout);
             Assert(await SeasonSubtitleSync.SyncAsync(client, item) == EpisodeSyncState.Busy, "Busy, one not sure");
             answers.Enqueue(new TimeoutException()); answers.Enqueue(new { confident = true, changes = true, shift = 0.8, ratio = 1.0, kind = "audio", confidence = 7, stored = true });
-            Assert(await SeasonSubtitleSync.SyncAsync(client, item) == EpisodeSyncState.Synced, "Synced, one late");
+            Assert(await SeasonSubtitleSync.SyncAsync(client, item) == EpisodeSyncState.Busy, "One synced, one late");
+            // Jellyfin answered, but cannot read that track: asking again changes nothing, the sure one is enough.
+            answers.Enqueue(HttpStatusCode.InternalServerError); answers.Enqueue(new { confident = true, changes = true, shift = 0.8, ratio = 1.0, kind = "audio", confidence = 7, stored = true });
+            Assert(await SeasonSubtitleSync.SyncAsync(client, item) == EpisodeSyncState.Synced, "Synced, one unreadable");
             // The window's run: a busy episode tried once more after the others, then left as it is.
             var other = new MediaItem { Id = "ep-1", IndexNumber = 2, RunTimeTicks = item.RunTimeTicks };
             var turns = new List<string>();
-            foreach (var answer in new object[] { HttpStatusCode.ServiceUnavailable, HttpStatusCode.ServiceUnavailable,
+            foreach (var answer in new object[] { new { confident = true, changes = true, shift = -2.0, ratio = 1.0 }, HttpStatusCode.ServiceUnavailable,
                 new { confident = true, changes = false, shift = 0.0, ratio = 1.0 }, new { confident = true, changes = false, shift = 0.0, ratio = 1.0 },
-                new { confident = true, changes = true, shift = -2.0, ratio = 1.0 }, HttpStatusCode.ServiceUnavailable })
+                new { confident = true, changes = true, shift = -2.0, ratio = 1.0 }, new { confident = true, changes = false, shift = 0.0, ratio = 1.0 } })
                 answers.Enqueue(answer);
             await SeasonSubtitleSync.RunAsync(client, [item, other], (episode, place, of, again) => turns.Add($"{(again ? "again " : "")}{episode.IndexNumber ?? 1} {place}/{of}"),
                 (episode, state) => turns.Add($"{episode.IndexNumber ?? 1}: {state}"));
@@ -691,6 +694,15 @@ internal static class SubtitleTests
             queue.Add(five, lifetime.Token); queue.Add(six, lifetime.Token);
             lifetime.Cancel(); queue.StopAll();
             Assert(await Until(() => queue.Runs.Count == 0) && five.Stopped && six.Stopped && queue.Runs.Count == 0, $"{five.Stopped} {six.Stopped} {queue.Runs.Count}");
+            // A track left unanswered at both tries: still to do when the window opens again, though another of its tracks was kept (B2).
+            IReadOnlyList<KeptSubtitleSync> some = [new(0, -1.4, 1)];
+            Assert(queue.Before("s7e1", some) == EpisodeSyncState.Synced && queue.Before("s7e1", []) is null, "Kept, never run here");
+            var seven = Make(7, Season(7, 2)); queue.Add(seven, CancellationToken.None);
+            await Answer("s7e1", EpisodeSyncState.Busy); await Answer("s7e2", EpisodeSyncState.Synced); await Answer("s7e1", EpisodeSyncState.Busy);
+            Assert(await Until(() => queue.Runs.Count == 0) && queue.Before("s7e1", some) is null && queue.Before("s7e2", some) == EpisodeSyncState.Synced, $"{queue.Before("s7e1", some)} {queue.Before("s7e2", some)}");
+            var eight = Make(7, Season(7, 1)); queue.Add(eight, CancellationToken.None);
+            await Answer("s7e1", EpisodeSyncState.Synced);
+            Assert(await Until(() => queue.Runs.Count == 0) && queue.Before("s7e1", some) == EpisodeSyncState.Synced, "Answered since");
             Assert(SeasonSubtitleSync.WentWell(two.Outcome) && !SeasonSubtitleSync.WentWell([EpisodeSyncState.Synced, EpisodeSyncState.Failed]), "WentWell");
 
             Lang.Use("en", System.Globalization.CultureInfo.GetCultureInfo("en-US"));

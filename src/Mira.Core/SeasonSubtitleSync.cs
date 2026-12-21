@@ -30,25 +30,31 @@ public static class SeasonSubtitleSync
     /// Each text subtitle track of the episode synced and kept on Jellyfin. A track the server did not answer (late: it
     /// reads one stretch at a time, for every device; an error of its own) is skipped and the next goes on; when no track
     /// got a sure answer and one went unanswered, the episode is <see cref="EpisodeSyncState.Busy"/>, not « Couldn't match »
-    /// (Dell, 2026-12-19: 8 episodes of 25 late while another device synced its own season, all fine when run again). An
+    /// (Dell, 2026-12-19: 8 episodes of 25 late while another device synced its own season, all fine when run again). Busy
+    /// too when a track got no answer (<see cref="Unanswered"/>) beside a sure one: said « Synced », it was never tried
+    /// again (2026-12-21). An error of Jellyfin's own on a track changes nothing beside a sure one: it would come back. An
     /// account refused stops everything (<see cref="HttpRequestException"/> with 401 or 403), as does <paramref name="ct"/>.
     /// </summary>
     public static async Task<EpisodeSyncState> SyncAsync(JellyfinClient client, MediaItem episode, CancellationToken ct = default)
     {
         var item = await client.ItemAsync(episode.Id, ct);
         if (item.OwnSource is not { } source || Tracks(source) is not { Count: > 0 } tracks) return EpisodeSyncState.NoSubtitles;
-        bool moved = false, sure = false, late = false;
+        bool moved = false, sure = false, failed = false, late = false;
         foreach (var track in tracks)
         {
             SubtitleSyncAnswer? answer;
             try { answer = await client.SyncSubtitlesAsync(item.Id, source.Id, At(item), new SubtitleSyncSource(null, null, track.Index), track.Language, ct, keep: true); }
-            catch (HttpRequestException ex) when (ex.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) && !ct.IsCancellationRequested) { late = true; continue; }
+            catch (HttpRequestException ex) when (ex.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) && !ct.IsCancellationRequested) { failed = true; late |= Unanswered(ex.StatusCode); continue; }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { late = true; continue; }
             if (answer is not { Confident: true }) continue;
             sure = true; moved |= SubtitleSyncText.Moves(answer);
         }
-        return moved ? EpisodeSyncState.Synced : sure ? EpisodeSyncState.AlreadyRight : late ? EpisodeSyncState.Busy : EpisodeSyncState.Failed;
+        return late || failed && !sure ? EpisodeSyncState.Busy : moved ? EpisodeSyncState.Synced : sure ? EpisodeSyncState.AlreadyRight : EpisodeSyncState.Failed;
     }
+
+    /// <summary>No answer at all: Jellyfin out of reach, overloaded, or a proxy tired of waiting for it.</summary>
+    private static bool Unanswered(HttpStatusCode? status) =>
+        status is null or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests or HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout;
 
     /// <summary>
     /// The run of the window (Windows and Mac): each episode of <paramref name="todo"/> in turn, then once more those
@@ -183,6 +189,8 @@ public sealed class SeasonSyncRun(JellyfinClient client, MediaItem series, int s
     public IReadOnlyDictionary<string, EpisodeSyncState?> States => _states;
     /// <summary>What this run made of the episodes it read.</summary>
     public IReadOnlyCollection<EpisodeSyncState> Outcome => _outcome.Values;
+    /// <summary>The same, by episode.</summary>
+    internal IReadOnlyDictionary<string, EpisodeSyncState> Made => _outcome;
     public bool Running { get; private set; }
     public bool Finished { get; private set; }
     public bool Stopped { get; private set; }
@@ -252,7 +260,17 @@ public sealed class SeasonSyncQueue(Func<SeasonSyncRun, MediaItem, CancellationT
 {
     private readonly List<SeasonSyncRun> _runs = [];
     private readonly Func<SeasonSyncRun, MediaItem, CancellationToken, Task<EpisodeSyncState>> _sync = sync ?? ((run, episode, ct) => SeasonSubtitleSync.SyncAsync(run.Client, episode, ct));
+    private readonly HashSet<string> _unanswered = [];
     private bool _draining;
+
+    /// <summary>
+    /// An episode as an earlier run left it: what Jellyfin kept (<see cref="SeasonSubtitleSync.FromKept"/>), but null (still
+    /// to do) when this Mira's last run of it left a track unanswered, whatever was kept of the others.
+    /// </summary>
+    public EpisodeSyncState? Before(string episodeId, IReadOnlyList<KeptSubtitleSync>? kept)
+    {
+        lock (_runs) return _unanswered.Contains(episodeId) ? null : SeasonSubtitleSync.FromKept(kept);
+    }
 
     /// <summary>The run going now, then those waiting, in order.</summary>
     public IReadOnlyList<SeasonSyncRun> Runs { get { lock (_runs) return [.. _runs]; } }
@@ -292,7 +310,12 @@ public sealed class SeasonSyncQueue(Func<SeasonSyncRun, MediaItem, CancellationT
 
     private void Leave(SeasonSyncRun run)
     {
-        lock (_runs) if (!_runs.Remove(run)) return;
+        lock (_runs)
+        {
+            if (!_runs.Remove(run)) return;
+            foreach (var (episode, state) in run.Made)
+                if (state == EpisodeSyncState.Busy) _unanswered.Add(episode); else _unanswered.Remove(episode);
+        }
         run.Changed -= Relay;
         Ended?.Invoke(run);
     }

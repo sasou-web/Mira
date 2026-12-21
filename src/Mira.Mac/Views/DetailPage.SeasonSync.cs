@@ -77,7 +77,7 @@ public sealed partial class DetailPage
         if (Shell.Session != session || (_seasons.SelectedItem as ComboBoxItem)?.Tag is not EpisodePage { } still || still.Season != page.Season) return;
         if (Shell.KnownSeasonSync(_item.Id, page.Season) is { } started) { OpenSeasonSyncMenu(started); return; }
         // What an earlier run kept: those episodes are left out, unless all of them are (then all again).
-        var states = episodes.ToDictionary(x => x.Id, x => SeasonSubtitleSync.FromKept(kept.GetValueOrDefault(x.Id)));
+        var states = episodes.ToDictionary(x => x.Id, x => Shell.SeasonSyncBefore(x.Id, kept.GetValueOrDefault(x.Id)));
         var todo = episodes.Where(x => states[x.Id] is null).ToList();
         if (todo.Count == 0) todo = [.. episodes];
         OpenSeasonSyncMenu(new SeasonSyncRun(session.Client, _item, page.Season, episodes, states, todo));

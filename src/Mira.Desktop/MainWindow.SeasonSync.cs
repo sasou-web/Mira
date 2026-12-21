@@ -59,7 +59,7 @@ public partial class MainWindow
         // Started meanwhile (the rail, another click): that one.
         if (KnownSeasonSync(client, series.Id, page.Season) is { } started) { OpenSeasonSyncPopup(started); return; }
         // What an earlier run kept: those episodes are left out, unless all of them are (then all again).
-        var states = episodes.ToDictionary(x => x.Id, x => SeasonSubtitleSync.FromKept(kept.GetValueOrDefault(x.Id)));
+        var states = episodes.ToDictionary(x => x.Id, x => _seasonSyncs.Before(x.Id, kept.GetValueOrDefault(x.Id)));
         var todo = episodes.Where(x => states[x.Id] is null).ToList();
         if (todo.Count == 0) todo = [.. episodes];
         OpenSeasonSyncPopup(new SeasonSyncRun(client, series, page.Season, episodes, states, todo));

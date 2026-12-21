@@ -105,6 +105,22 @@ internal static class SyncTests
             await sync.FlushAsync(); await WaitUntil(() => store.PendingCount == 0);
             Assert(sent.SequenceEqual(new[] { "/Sessions/Playing", "/Sessions/Playing/Stopped" }) && sync.Discarded == 0, "Second try: " + string.Join(", ", sent));
         });
+        await Test("Fini sans Jellyfin, envoyé bien plus tard : la copie gardée reste vue (B1) ; revu en partie, la position reste", async () =>
+        {
+            // Watched to the end on a train, Jellyfin back three hours later: the reports go, the copy opened offline again.
+            var store = Store("finished-offline"); var runtime = 3_600 * TimeSpan.TicksPerSecond; var ended = DateTimeOffset.UtcNow.AddHours(-3);
+            store.Enqueue("start", Report(), ended.AddHours(-1)); store.Enqueue("complete", Report(runtime), ended);
+            // Another finished, then started again and left at 20 min, all of it offline: its new position counts, not its end.
+            store.Enqueue("complete", Report(runtime) with { ItemId = "again" }, ended); store.Enqueue("stop", Report(1_200 * TimeSpan.TicksPerSecond) with { ItemId = "again" }, ended.AddHours(1));
+            using var client = new JellyfinClient(new("http://localhost/", "u", "Alice", "token", "device"), new Handler(request => Task.FromResult(
+                request.Method == HttpMethod.Get ? JsonResponse(new { Id = request.RequestUri!.Segments[^1], UserData = new { LastPlayedDate = ended.AddDays(-3) } }) : new HttpResponseMessage(HttpStatusCode.NoContent))));
+            await using var sync = new SyncService(client, store);
+            await sync.FlushAsync(); await WaitUntil(() => store.PendingCount == 0);
+            var copy = new MediaItem { Id = "item-1", RunTimeTicks = runtime }; var again = new MediaItem { Id = "again", RunTimeTicks = runtime };
+            store.ApplyLocalProgress([copy, again], kept: true);
+            Assert(copy.UserData.Played && copy.UserData.PlaybackPositionTicks == 0, "The film finished offline shows unwatched on its copy");
+            Assert(!again.UserData.Played && again.UserData.PlaybackPositionTicks == 1_200 * TimeSpan.TicksPerSecond, $"Watched again: {again.UserData.Played} {again.UserData.PlaybackPositionTicks}");
+        });
         await Test("Fin de lecture locale : au-delà de 90 %, titre vu et reprise à zéro", () =>
         {
             var store = Store("finished"); var runtime = 1_000 * TimeSpan.TicksPerSecond;

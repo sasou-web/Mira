@@ -45,6 +45,9 @@ public sealed partial class MainWindow
         _seasonSyncs.Find(seriesId, season) is { } run && ReferenceEquals(run.Client, Session?.Client) ? run
         : _seasonSyncsDone.LastOrDefault(x => x.Is(seriesId, season) && ReferenceEquals(x.Client, Session?.Client));
 
+    /// <summary>An episode as an earlier run left it, null when still to do (<see cref="SeasonSyncQueue.Before"/>).</summary>
+    internal EpisodeSyncState? SeasonSyncBefore(string episodeId, IReadOnlyList<KeptSubtitleSync>? kept) => _seasonSyncs.Before(episodeId, kept);
+
     internal bool SeasonSyncQueued(SeasonSyncRun run) => _seasonSyncs.Runs.Contains(run);
     internal SeasonSyncRun? FirstSeasonSync => _seasonSyncs.Runs.FirstOrDefault();
     internal void SeasonSyncSeen(SeasonSyncRun run) => _seasonSyncsDone.Remove(run);
