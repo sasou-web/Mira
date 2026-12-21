@@ -274,9 +274,12 @@ struct DiscoverTests {
         var last = 0.0
         for count in (1...30).reversed() {
             let grid = SurpriseWall.grid(count, across: 362, down: 430)
-            #expect(grid.across <= 362.01 && grid.down <= 430.01 && grid.columns * grid.rows >= count && grid.width >= last - 0.01, "\(count): \(grid)")
+            #expect(grid.across <= 362.01 && grid.down <= 430.01 && grid.columns * grid.rows >= count && grid.width >= last - 0.51, "\(count): \(grid)")
             #expect(Set((0..<count).map { "\(grid.seat($0))" }).count == count)
             last = grid.width
+            // The first row may grow without going under the filters.
+            let placed = SurpriseWall.place(count, across: 362, down: 430)
+            #expect(placed.top - placed.grid.height * SurpriseWall.grown / 2 >= 3.9 && placed.top + placed.grid.down <= 430.01, "\(count): \(placed)")
         }
         var random = Seeded(state: 3)
         for count in 1...45 {

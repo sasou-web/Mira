@@ -83,6 +83,15 @@ enum SurpriseWall {
         return best ?? WallGrid(count: 1, columns: 1, rows: 1, width: widest, height: widest * shape, gap: gap)
     }
 
+    /// The grid in the room between the filters and the words, and how far under the room's top it starts: a little above
+    /// the middle, and low enough for a poster of the first row to grow without going under the filters.
+    static func place(_ count: Int, across: Double, down: Double, gap: Double = 8) -> (grid: WallGrid, top: Double) {
+        func rise(_ grid: WallGrid) -> Double { grid.height * grown / 2 + 4 }
+        var grid = Self.grid(count, across: across, down: down, gap: gap)
+        if down - grid.down < rise(grid) { grid = Self.grid(count, across: across, down: down - rise(grid), gap: gap) }
+        return (grid, max(rise(grid), (down - grid.down) / 4))
+    }
+
     /// The titles to try, in order. Any length: one, drawn at once. Under 2 hr: a film whose length the page does not know
     /// is tried only until its own page is read, so they follow one another up to the first one known to be short.
     static func candidates<G: RandomNumberGenerator>(_ pool: [SurpriseDraw], _ page: DiscoverPage, _ length: SurpriseLength, recent: [Int], using random: inout G) -> [SurpriseDraw] {

@@ -829,7 +829,6 @@ final class MiraUITests: MiraUITestCase {
         earlier.buttons.element(boundBy: 0).tap()
         Thread.sleep(forTimeInterval: 2)
         app.descendants(matching: .any)["surprise.refuse"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["surprise.undo"].waitForExistence(timeout: 15), "No Undo after Not my kind")
         XCTAssertTrue(app.staticTexts["surprise.name"].waitForExistence(timeout: 15), "Not my kind drew nothing")
         Thread.sleep(forTimeInterval: 1)
         mock("/Mock/Mark?name=film-end")

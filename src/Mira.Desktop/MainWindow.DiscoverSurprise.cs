@@ -147,10 +147,12 @@ public partial class MainWindow
         var key = shown.Title.Key;
         _surpriseRefused = [.. (_surpriseRefused ?? []).Where(x => x != key), key];
         _surpriseEarlier = _surpriseEarlier.Where(x => x.Title.Key != key).ToList();
-        _ = DrawSurpriseAsync();
+        // Said once the next title is there: during the draw it would cover its words (Dell, 2026-12-21).
+        var drawing = DrawSurpriseAsync();
         try
         {
             _surpriseRefused = await client.SetNotMyKindAsync(key, refused: true, _connectionLifetime.Token);
+            await drawing;
             SetNotice(Surprise.Refused(shown.Title.Name), Surprise.Undo, () => _ = ForgiveSurpriseAsync(client, key));
         }
         catch (Exception ex) when (ex is OperationCanceledException || IsExpected(ex) || ex is System.Text.Json.JsonException)
