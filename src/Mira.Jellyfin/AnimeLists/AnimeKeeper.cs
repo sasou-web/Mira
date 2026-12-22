@@ -538,8 +538,10 @@ public sealed class AnimeKeeper(AnimeStore store, Func<string, AnimeSiteApi> api
         var sites = state.Sites.Select(x =>
         {
             if (!x.Connected || Kept(user, x.Site) is not { } kept) return x;
+            // « Synced »: the last time the site was read whole or took something, the later (first try on real accounts, 2026-12-22).
+            var sent = state.Sent.Where(e => e.Sites.Contains(x.Site)).Select(e => e.At).DefaultIfEmpty().Max();
             int Of(AnimeStatus status) => kept.List.Count(e => e.Entry.Status == status);
-            return x with { Watching = Of(AnimeStatus.Watching), Planning = Of(AnimeStatus.Planning), Completed = Of(AnimeStatus.Completed), Synced = kept.Synced };
+            return x with { Watching = Of(AnimeStatus.Watching), Planning = Of(AnimeStatus.Planning), Completed = Of(AnimeStatus.Completed), Synced = sent > kept.Synced ? sent : kept.Synced };
         }).ToList();
         var differ = sites.All(x => x.Connected) && !store.Read(user, p => p.DifferSaid) && Kept(user, AnimeSites.AniList) is { } one && Kept(user, AnimeSites.Mal) is { } two
             ? MyList.Differ(one.List, two.List, id => Map?.Other(AnimeSites.AniList, id)) : (int?)null;

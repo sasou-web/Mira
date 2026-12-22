@@ -16,7 +16,7 @@ public static class AnimeText
     public static string Cancel => L("Annuler", "Cancel");
     /// <summary>« d’AniList », « de MyAnimeList ».</summary>
     private static string Of(string site) => site == AnimeSites.AniList ? "d’AniList" : "de " + AnimeSites.Name(site);
-    public static string Waiting(string site) => L($"En attente {Of(site)} : accepte dans ton navigateur, il te ramène ici.", $"Waiting for {AnimeSites.Name(site)}: approve in your browser, it brings you back here.");
+    public static string Waiting(string site) => L($"En attente {Of(site)} : accepte dans ton navigateur, il te ramène ici. Tu peux ensuite fermer sa page.", $"Waiting for {AnimeSites.Name(site)}: approve in your browser, it brings you back here. You can then close its page.");
     public static string ConnectTo(string site) => L($"Connecter {AnimeSites.Name(site)}", $"Connect {AnimeSites.Name(site)}");
     /// <summary>The page before any list: what it brings, then how the sites are asked.</summary>
     public static string OfferTitle => L("Ta liste d’anime, à jour pendant que tu regardes", "Your anime list, kept up to date while you watch");
