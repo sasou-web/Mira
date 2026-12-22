@@ -618,9 +618,10 @@ public sealed partial class SettingsPage
         // A page drawn again as it opens (« Anime lists ») has other lines by now: the same ones, by their names.
         Control Now(Control row) => !_tabs[first].IsLogicalAncestorOf(row) && row is ISettingRow { Title: { Length: > 0 } title }
             ? _tabs[first].GetLogicalDescendants().OfType<Control>().FirstOrDefault(x => x is ISettingRow there && there.Title == title) ?? row : row;
-        foreach (var fold in opened) if (Now(fold) is SettingFold there) there.IsExpanded = true;
-        if (card is not null) card = Now(card);
-        if (card is not null) Dispatcher.UIThread.Post(() => { card.BringIntoView(); FirstFocusable(card)?.Focus(NavigationMethod.Directional); }, DispatcherPriority.Loaded);
+        void Unfold() { foreach (var fold in opened) if (Now(fold) is SettingFold there) there.IsExpanded = true; }
+        Unfold();
+        // Looked for again then: Jellyfin's answer may have drawn the page once more meanwhile (as on Windows).
+        if (card is not null) Dispatcher.UIThread.Post(() => { Unfold(); var row = Now(card); row.BringIntoView(); FirstFocusable(row)?.Focus(NavigationMethod.Directional); }, DispatcherPriority.Loaded);
     }
     private static Control? FirstFocusable(Control root) => root.GetLogicalDescendants().OfType<Control>().FirstOrDefault(x => x.Focusable && x.IsEffectivelyVisible && x.IsEffectivelyEnabled && x is not TextBlock);
     /// <summary>Aide's search: the shortcuts that say what is typed, their groups with them.</summary>

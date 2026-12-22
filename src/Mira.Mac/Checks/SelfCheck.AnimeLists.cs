@@ -69,8 +69,8 @@ public static partial class SelfCheck
             await Take(new AnimeListsState([anilist with { Problem = AnimeProblem.SignIn, Ends = now.AddDays(-1), Waiting = 3 }, mal with { Problem = AnimeProblem.Refused, Waiting = 2 }], new(), [], []) { Admin = true });
             capture(window, output, "31-anime-settings-asks");
             Holds("Réglages, les deux redemandent", settings, AnimeText.SignInAgain, SettingTexts.Of("anime-client").Name);
-            // Entrée in the search: on the line found, though the page is drawn again as it opens. Then Tab, from the Client ID to its button (Dell, 2026-12-22).
-            settings.SearchFor("client id"); settings.OpenFoundForCheck(); await Task.Delay(600);
+            // Entrée in the search: on the line found, though the page is drawn again as it opens, and once more by Jellyfin's answer before the keyboard gets there. Then Tab, from the Client ID to its button (Dell, 2026-12-22).
+            settings.SearchFor("client id"); settings.OpenFoundForCheck(); settings.ShowAnimeForCheck(); await Task.Delay(600);
             var client = settings.GetVisualDescendants().OfType<SettingFold>().FirstOrDefault(x => x.IsEffectivelyVisible && x.Title == SettingTexts.Of("anime-client").Name);
             var focused = TopLevel.GetTopLevel(settings)?.FocusManager?.GetFocusedElement() as Visual;
             check(client is not null && focused is not null && client.IsVisualAncestorOf(focused), "listes d’anime : Entrée dans la recherche va au Client ID", $"{focused?.GetType().Name} {(focused is Control on ? AutomationProperties.GetName(on) : "")}");
