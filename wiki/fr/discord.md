@@ -9,7 +9,7 @@ Pendant que tu regardes, ton profil Discord peut montrer ce qui passe, avec son 
 
 ## Choisir ce qu’il montre
 
-**Réglages → Discord** :
+**Réglages → Discord & animes → Discord** :
 
 - À gauche, la carte que verraient tes amis.
 - Tu choisis ce qu’elle porte : titre, épisode, temps, affiche, boutons.

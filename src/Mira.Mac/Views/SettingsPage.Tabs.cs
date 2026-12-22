@@ -67,7 +67,7 @@ public sealed partial class SettingsPage
         // —— The list: Réglages | Aide, the search, the pages ——
         BuildList();
         // Away from home's state, and the home's profiles, beside their names (SettingsPage.Away.cs).
-        MarkPeople();
+        MarkPeople(); FollowAnime();
         // « Sécurité »: an administrator's, its dot amber while something is to fix (SettingsPage.Security.cs).
         _tabButtons["security"].IsVisible = false; SecuritySection();
         var moreLabel = new TextBlock { Text = L("Plus", "More"), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(14, 16, 0, 4) };

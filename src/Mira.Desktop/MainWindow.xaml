@@ -517,7 +517,7 @@
        <Button x:Name="PeopleGroupNav" Style="{StaticResource SheetNav}" Tag="group:people" Click="SettingsGroup_Click"/>
        <StackPanel x:Name="PeoplePages" v:Accessible.ArrowKeys="True"><Button x:Name="FamilySettingsNav" Style="{StaticResource SheetNav}" Tag="family" Click="SettingsTab_Click" Visibility="Collapsed"/><Button x:Name="SharingSettingsNav" Style="{StaticResource SheetNav}" Tag="sharing" Click="SettingsTab_Click"/><Button x:Name="AwaySettingsNav" Style="{StaticResource SheetNav}" Tag="away" Click="SettingsTab_Click"/></StackPanel>
        <Button x:Name="AppsGroupNav" Style="{StaticResource SheetNav}" Tag="group:apps" Click="SettingsGroup_Click"/>
-       <StackPanel x:Name="AppsPages" v:Accessible.ArrowKeys="True"><Button x:Name="DiscordSettingsNav" Style="{StaticResource SheetNav}" Tag="discord" Click="SettingsTab_Click"/></StackPanel>
+       <StackPanel x:Name="AppsPages" v:Accessible.ArrowKeys="True"><Button x:Name="DiscordSettingsNav" Style="{StaticResource SheetNav}" Tag="discord" Click="SettingsTab_Click"/><Button x:Name="AnimeSettingsNav" Style="{StaticResource SheetNav}" Tag="anime" Click="SettingsTab_Click"/></StackPanel>
        <Button x:Name="MachineGroupNav" Style="{StaticResource SheetNav}" Tag="group:server" Click="SettingsGroup_Click"/>
        <StackPanel x:Name="MachinePages" v:Accessible.ArrowKeys="True"><Button x:Name="JellyfinSettingsNav" Style="{StaticResource SheetNav}" Tag="jellyfin" Click="SettingsTab_Click"/><Button x:Name="CareSettingsNav" Style="{StaticResource SheetNav}" Tag="care" Click="SettingsTab_Click"/><Button x:Name="TorLinkSettingsNav" Style="{StaticResource SheetNav}" Tag="torlink" Click="SettingsTab_Click"/><Button x:Name="SecuritySettingsNav" Style="{StaticResource SheetNav}" Tag="security" Click="SettingsTab_Click" Visibility="Collapsed"/></StackPanel>
        <Button x:Name="PrivacySettingsNav" Style="{StaticResource SheetNav}" Tag="privacy" Click="SettingsTab_Click"/>
@@ -693,6 +693,8 @@
       </StackPanel>
       <!-- Réglages → Discord (MainWindow.Discord.cs): built in code the first time it shows. -->
       <StackPanel x:Name="DiscordPage" Visibility="Collapsed"/>
+      <!-- Réglages → Listes d'anime (MainWindow.AnimeLists.cs): built in code, drawn again whenever what the server says of the lists changes. -->
+      <StackPanel x:Name="AnimePage" Visibility="Collapsed"/>
         <!-- The machine Jellyfin runs on, for an administrator: who watches, Jellyfin on this PC, its graphics card. -->
         <StackPanel x:Name="JellyfinSettings" Visibility="Collapsed">
        <v:SettingGroup>

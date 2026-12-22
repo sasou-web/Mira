@@ -66,9 +66,9 @@ public partial class MainWindow
         ++_animeVersion; _animeLists = null; _animeOld = false; _animeError = null; _animeWaiting = null;
         ForgetMyList(); CloseAnimeMenu(); ShowAnimeDot(); AnimePage.Children.Clear(); ShowMyListChoice(); _ = ShowAnimeLineAsync();
     }
-    /// <summary>Beside « Anime lists » in Réglages: green while a list is kept, amber when one asks something.</summary>
+    /// <summary>Beside « Anime lists » in Réglages: green while a list is kept, amber when one asks something, its group closed too.</summary>
     private void ShowAnimeDot() => MarkSettingsNav(AnimeSettingsNav, null, !AnimeConnected ? null : _animeLists!.Asks ? "Warning" : "Success",
-        !AnimeConnected ? null : _animeLists!.Asks ? L("Une liste demande quelque chose", "A list needs you") : L("Connecté", "Connected"));
+        !AnimeConnected ? null : _animeLists!.Asks ? L("Une liste demande quelque chose", "A list needs you") : L("Connecté", "Connected"), rises: AnimeConnected && _animeLists!.Asks);
     private void OpenAnimeSettings() { Settings_Click(this, new()); SelectSettingsTab("anime"); }
 
     /// <summary>A change asked to the server, then what it says of the lists read again; what went wrong is said.</summary>

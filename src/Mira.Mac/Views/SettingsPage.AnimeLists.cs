@@ -36,8 +36,13 @@ public sealed partial class SettingsPage
             else Shell.AnimeChanged -= DrawAnime;
         });
         DrawAnime();
-        // Beside its name: green while a list is kept, amber when one asks something.
-        MarkNav("anime", () => (null, !Shell.AnimeConnected ? null : Shell.AnimeLists!.Asks ? Ui.Warning : Ui.Success), animeLists: true);
+        Page.WhileShown(_settingsList, shown => { if (shown) { Shell.AnimeChanged += TellAnime; TellAnime(); } else Shell.AnimeChanged -= TellAnime; });
+    }
+    /// <summary>Beside its name: green while a list is kept, amber when one asks something, its group closed too.</summary>
+    private void TellAnime()
+    {
+        var asks = Shell.AnimeConnected && Shell.AnimeLists!.Asks;
+        Mark("anime", null, !Shell.AnimeConnected ? null : asks ? Ui.Warning : Ui.Success, !Shell.AnimeConnected ? null : asks ? L("Une liste demande quelque chose", "A list needs you") : L("Connecté", "Connected"), rises: asks);
     }
 
     /// <summary>The page from what is known; the keyboard stays on the control it was on.</summary>

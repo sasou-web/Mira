@@ -9,7 +9,7 @@ While you watch, your Discord profile can show what plays, with its poster, as D
 
 ## Choose what it shows
 
-**Settings → Discord**:
+**Settings → Discord & anime → Discord**:
 
 - The left side shows the card your friends would see.
 - You choose what it carries: title, episode, time, poster, buttons.

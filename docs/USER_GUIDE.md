@@ -131,7 +131,7 @@ Mira neither chooses nor checks content: only download what you have the right t
 
 ## Discord
 
-**Settings → Discord** (Windows and Mac): while you watch, your Discord profile can show what plays, with its poster, as Discord does for games. It is on by default and talks only to the Discord app on this computer, never to a Discord server. The left side shows the card your friends would see; you choose what it carries; **Hide on Discord** in a title's **…** keeps that title off it, and the player's **⋮** hides your status for now. Without the Discord app, Mira stays silent.
+**Settings → Discord & anime → Discord** (Windows and Mac): while you watch, your Discord profile can show what plays, with its poster, as Discord does for games. It is on by default and talks only to the Discord app on this computer, never to a Discord server. The left side shows the card your friends would see; you choose what it carries; **Hide on Discord** in a title's **…** keeps that title off it, and the player's **⋮** hides your status for now. Without the Discord app, Mira stays silent.
 
 ## Privacy
 

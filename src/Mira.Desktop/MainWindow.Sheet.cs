@@ -342,7 +342,7 @@ public partial class MainWindow
     /// </summary>
     private void SearchSettings(string query)
     {
-        if (!_settingsSearching) { _settingsSearching = true; ShowSettingsList(); if (PrivacySettings.Children.Count == 0) ShowPrivacy(); if (DiscordPage.Children.Count == 0) ShowDiscordSettings(); _ = FindFamilyAsync(); }
+        if (!_settingsSearching) { _settingsSearching = true; ShowSettingsList(); if (PrivacySettings.Children.Count == 0) ShowPrivacy(); if (DiscordPage.Children.Count == 0) ShowDiscordSettings(); if (AnimePage.Children.Count == 0) ShowAnimePage(again: false); _ = FindFamilyAsync(); }
         WatchViewers(false);
         SettingsUnanswered.Visibility = Visibility.Collapsed; ShowSettingsAction();
         var total = 0;

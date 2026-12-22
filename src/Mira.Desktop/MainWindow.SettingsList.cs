@@ -25,7 +25,7 @@ public partial class MainWindow
     [
         (SettingsList.Account, ServerSettings, ServerSettingsNav), (SettingsList.First, GeneralSettings, GeneralSettingsNav), ("playback", PlaybackSettings, PlaybackSettingsNav), ("library", LibrarySettings, LibrarySettingsNav),
         ("family", FamilySettings, FamilySettingsNav), ("sharing", SharingSettings, SharingSettingsNav), ("away", AwaySettings, AwaySettingsNav),
-        ("discord", DiscordPage, DiscordSettingsNav),
+        ("discord", DiscordPage, DiscordSettingsNav), ("anime", AnimePage, AnimeSettingsNav),
         ("jellyfin", JellyfinSettings, JellyfinSettingsNav), ("care", CareSettings, CareSettingsNav), ("torlink", TorLinkSettings, TorLinkSettingsNav), ("security", SecuritySettings, SecuritySettingsNav),
         ("privacy", PrivacySettings, PrivacySettingsNav),
     ];
@@ -56,7 +56,7 @@ public partial class MainWindow
         SettingsOverlay.SizeChanged += (_, e) => { if (e.HeightChanged) ShowSettingsList(); };
         FriendRow.Collapsed += (_, e) => { if (ReferenceEquals(e.OriginalSource, FriendRow)) ShowFriendsEmpty(); };
         RecapFold.Expanded += (_, e) => { if (ReferenceEquals(e.OriginalSource, RecapFold)) _ = ShowReportAsync(); };
-        ShowUpdateDots(); ShowAway(); ShowSecurity(); ShowAccount(); ShowSettingsList();
+        ShowUpdateDots(); ShowAway(); ShowSecurity(); ShowAnimeDot(); ShowAccount(); ShowSettingsList();
     }
 
     /// <summary>

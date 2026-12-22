@@ -12,7 +12,7 @@ Mira keeps your AniList or your MyAnimeList up to date while you watch, and show
 
 ## Connect a list
 
-1. Open **Settings → Anime lists**.
+1. Open Settings, then **Anime lists** (under **Discord & anime** on Windows and Mac).
 2. Press **Connect** beside AniList or MyAnimeList.
 3. Approve on the site itself, which brings you back to Mira. Mira never sees your password.
 
@@ -39,7 +39,7 @@ Turn **Tick episodes when I finish them** off to keep your list yours alone.
 - **What comes next**: the sequel of an anime you finished;
 - **Finished lately**, to give it your score.
 
-With two lists, **My list follows** (Settings → Anime lists) says which one is shown. Mira never copies one list into the other.
+With two lists, **My list follows** (Settings, **Anime lists**) says which one is shown. Mira never copies one list into the other.
 
 ## On an anime's page
 
