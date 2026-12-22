@@ -399,7 +399,7 @@ public partial class MainWindow
             var parts = fold.Content is Panel panel ? panel.Children.OfType<FrameworkElement>().Where(x => !SettingGroup.IsHeading(x)).ToList() : [];
             var named = whole || SheetWindow.Matches(fold.Title, query);
             var found = named ? 0 : parts.Sum(x => SearchRow(x, false, query, inside: true));
-            if (named || found == 0 && Found(Words(fold), query))
+            if (SettingsList.FoundWhole(named, found, () => Found(Words(fold), query)))
             {
                 foreach (var part in parts) Unfold(part);
                 if (_searchOpened.Remove(fold, out var open)) fold.IsExpanded = open;
@@ -442,6 +442,7 @@ public partial class MainWindow
         foreach (var crumb in _settingsCrumbs.Values) crumb.Visibility = Visibility.Collapsed;
         SettingsNothing.Visibility = Visibility.Collapsed;
         SelectSettingsTab(_settingsTab, animate: false);
+        SettingsServerChanged();
     }
     /// <summary>Entrée in the search: the first setting found, in its own section, with the keyboard on it.</summary>
     private void OpenFirstSetting()

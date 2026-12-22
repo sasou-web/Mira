@@ -303,6 +303,7 @@ public sealed partial class SettingsPage
         if (!_tabs.ContainsKey(page)) return;
         if (HelpTopic is not null) { HelpTopic = null; _search.Text = ""; _searched = ""; Side(false); }
         EndSearch();
+        _groupFolded = false;
         CurrentTab = _lastTab = page; Drawn++;
         _tabTitle.Text = SettingsList.Place(page).Name;
         // Its name says it all, but for what Mira promises about privacy.
@@ -444,7 +445,7 @@ public sealed partial class SettingsPage
         if (query == _searched) return;
         _searched = query;
         if (HelpTopic is not null) { SearchKeys(query); return; }
-        if (query.Length == 0) { EndSearch(); Show(CurrentTab); return; }
+        if (query.Length == 0) { EndSearch(); Show(CurrentTab); ServerChanged(); return; }
         // Drawn when shown: found there too, without having been opened first, as on Windows.
         if (!_searching && _tabs["privacy"].Children.Count == 0) DrawPrivacy();
         _searching = true; ShowList(); ShowAction();
@@ -543,13 +544,13 @@ public sealed partial class SettingsPage
             if (SheetWindow.Matches(fold.Title, query)) return 1;
             var before = _hidden.Keys.ToHashSet();
             var found = fold.Content is { } content ? SearchRow(content, query, inside: true) : 0;
-            if (found == 0)
+            if (SettingsList.FoundWhole(false, found, () => Found(Words(fold), query)))
             {
-                if (!Found(Words(fold), query)) { Hide(fold); return 0; }
-                // Found by its other words: whole again inside, and closed.
+                // Found as itself: whole again inside, and closed.
                 foreach (var part in _hidden.Keys.Where(x => !before.Contains(x)).ToList()) { part.IsVisible = _hidden[part]; _hidden.Remove(part); }
                 return 1;
             }
+            if (found == 0) { Hide(fold); return 0; }
             _searchOpened.TryAdd(fold, fold.IsExpanded); fold.IsExpanded = true;
             return found;
         }

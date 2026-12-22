@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -50,6 +51,8 @@ public partial class MainWindow
         // A page that comes or goes (an administrator's, known once Jellyfin answers) changes its group too.
         var visibility = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(VisibilityProperty, typeof(UIElement));
         foreach (var (_, _, nav) in SettingsTabs) visibility.AddValueChanged(nav, (_, _) => ShowSettingsList());
+        // Before the list's own arrows (Accessible.ArrowKeys), which take ← → for the row above and the one below.
+        SettingsNavigationScroll.PreviewKeyDown += SettingsGroup_KeyDown;
         SettingsOverlay.SizeChanged += (_, e) => { if (e.HeightChanged) ShowSettingsList(); };
         FriendRow.Collapsed += (_, e) => { if (ReferenceEquals(e.OriginalSource, FriendRow)) ShowFriendsEmpty(); };
         RecapFold.Expanded += (_, e) => { if (ReferenceEquals(e.OriginalSource, RecapFold)) _ = ShowReportAsync(); };
@@ -60,11 +63,12 @@ public partial class MainWindow
     /// The list as it is now: the group of the page shown open on its pages, the others closed, the page lit. A search
     /// shows several pages at once: every group closed, none lit.
     /// </summary>
+    /// <remarks>Its rows have no padding above and below: with the 10 px of the style, a row of 32 or 37 cut the foot of the letters (Dell, 2026-12-22).</remarks>
     private void ShowSettingsList()
     {
         if (!_settingsNavDrawn) return;
         var page = _settingsSearching ? "" : _settingsTab;
-        var rows = SettingsList.Rows(HasSettings, page).ToDictionary(x => x.Tag);
+        var list = SettingsList.Rows(HasSettings, page, _groupFolded); var rows = list.ToDictionary(x => x.Tag);
         var (row, child) = SettingsList.Heights(SettingsOverlay.ActualHeight > 0 ? SettingsOverlay.ActualHeight : ActualHeight);
         foreach (var (tag, nav, pages) in SettingsGroups)
         {
@@ -72,7 +76,7 @@ public partial class MainWindow
             pages.Visibility = pages.Children.OfType<Button>().Any(x => rows.ContainsKey(x.Tag?.ToString() ?? "")) ? Visibility.Visible : Visibility.Collapsed;
             pages.Margin = new Thickness(0, 0, 0, open ? 4 : 0);
             nav.Visibility = group is null ? Visibility.Collapsed : Visibility.Visible;
-            nav.Height = row; nav.FontWeight = open ? FontWeights.SemiBold : FontWeights.Normal; nav.Foreground = Palette.Get(open ? "Text" : "TextBody");
+            nav.Height = row; nav.Padding = RowPadding; nav.FontWeight = open ? FontWeights.SemiBold : FontWeights.Normal;
             if (((DockPanel)nav.Content).Children[0] is Icon chevron) chevron.RenderTransform = open ? Transform.Identity : new RotateTransform(-90);
             // Closed, it says what its pages ask for: a page to look at is one press away.
             var asks = open ? default : SettingsTabs.Where(x => pages.Children.Contains(x.Nav) && x.Nav.Visibility == Visibility.Visible).Select(x => _navMarks.GetValueOrDefault(x.Nav)).FirstOrDefault(x => x.Rises);
@@ -83,21 +87,46 @@ public partial class MainWindow
         {
             if (tag == SettingsList.Account) continue;
             var inside = rows.GetValueOrDefault(tag) is { Row: SettingsRow.Child };
-            nav.Height = inside ? child : row; nav.FontSize = inside ? 13 : 14;
+            nav.Height = inside ? child : row; nav.Padding = RowPadding; nav.FontSize = inside ? 13 : 14;
             // Under its group a page has no icon: its name starts where the group's does.
             foreach (var glyph in ((DockPanel)nav.Content).Children.OfType<Icon>()) glyph.Visibility = inside ? Visibility.Hidden : Visibility.Visible;
         }
-        LightSheetNav(SettingsTabs.Select(x => x.Nav), page);
+        LightSheetNav([.. SettingsTabs.Select(x => x.Nav), .. SettingsGroups.Select(x => x.Nav)], SettingsList.Lit(list, page));
+        foreach (var (tag, nav, _) in SettingsGroups) if (rows.GetValueOrDefault(tag) is { Open: true }) nav.Foreground = Palette.Get("Text");
     }
+    private static readonly Thickness RowPadding = new(14, 0, 14, 0);
+    /// <summary>The group of the page shown, closed on it by a second press or by ←: until another page is chosen.</summary>
+    private bool _groupFolded;
 
-    /// <summary>A group opens in the list on its first page (during a search, the first one with something found).</summary>
+    /// <summary>
+    /// A group opens in the list on its first page (during a search, the first one with something found); the one of the page
+    /// shown closes and opens again on it, the page staying as it is.
+    /// </summary>
     private void SettingsGroup_Click(object sender, RoutedEventArgs e)
     {
         var pages = SettingsGroups.First(x => ReferenceEquals(x.Nav, sender)).Pages;
         var held = SettingsTabs.Where(x => pages.Children.Contains(x.Nav) && x.Nav.Visibility == Visibility.Visible).ToList();
         if (held.Count == 0) return;
-        var first = _settingsSearching ? held.FirstOrDefault(x => x.Panel.Visibility == Visibility.Visible, held[0]) : held[0];
-        if (!_settingsSearching && first.Tag == _settingsTab) SmoothScroll.ToTop(SettingsScroll); else SelectSettingsTab(first.Tag);
+        if (_settingsSearching) { SelectSettingsTab(held.FirstOrDefault(x => x.Panel.Visibility == Visibility.Visible, held[0]).Tag); return; }
+        if (held.All(x => x.Tag != _settingsTab)) { SelectSettingsTab(held[0].Tag); return; }
+        _groupFolded = !_groupFolded; ShowSettingsList();
+        if (!_groupFolded) BringNavIntoView();
+    }
+    /// <summary>← and → on the list's groups and their pages (<see cref="SettingsList.Arrow"/>); ↑ and ↓ stay the list's.</summary>
+    private void SettingsGroup_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Left or Key.Right) || Keyboard.Modifiers != ModifierKeys.None || e.OriginalSource is not Button { Tag: string tag } nav) return;
+        if (SettingsList.Rows(HasSettings, _settingsSearching ? "" : _settingsTab, _groupFolded).FirstOrDefault(x => x.Tag == tag) is not { } row) return;
+        e.Handled = true;
+        var next = SettingsList.Arrow(e.Key == Key.Right, row.Row, row.Open) switch
+        {
+            SettingsArrow.GoIn => SettingsGroups.First(x => x.Tag == tag).Pages.Children.OfType<Button>().FirstOrDefault(x => x.IsVisible),
+            SettingsArrow.GoOut => SettingsGroups.First(x => x.Pages.Children.Contains(nav)).Nav,
+            SettingsArrow.Open or SettingsArrow.Close => nav,
+            _ => null,
+        };
+        if (ReferenceEquals(next, nav)) SettingsGroup_Click(nav, e);
+        else if (next is not null) { next.Focus(); next.BringIntoView(); }
     }
 
     // ---- Beside a name ----
@@ -194,12 +223,40 @@ public partial class MainWindow
         SettingsUnanswered.Visibility = silent ? Visibility.Visible : Visibility.Collapsed;
         ShowSettingsAction();
     }
-    /// <summary>Jellyfin stopped answering or answers again while Réglages shows: the page follows, read again from it.</summary>
+    /// <summary>Jellyfin was not answering the last time Réglages looked (<see cref="SettingsServerChanged"/>), or left what it opens with unread, before Mira even says so.</summary>
+    private bool _settingsSilent;
+    /// <summary>
+    /// Jellyfin stopped answering or answers again while Réglages shows: the page follows, read again from it, and so does
+    /// what it could not say meanwhile on the others. During a search nothing moves: once it is over (EndSettingsSearch).
+    /// </summary>
     private void SettingsServerChanged()
     {
         ShowAccount();
-        if (_settingsSearching || !SettingsList.NeedsServer(_settingsTab) || NotAnswering == (SettingsUnanswered.Visibility == Visibility.Visible)) return;
+        if (_settingsSearching) return;
+        var back = _settingsSilent && !NotAnswering; _settingsSilent = NotAnswering;
+        if (back) ReadMissingSettings();
+        if (!SettingsList.NeedsServer(_settingsTab) || NotAnswering == (SettingsUnanswered.Visibility == Visibility.Visible)) return;
         if (NotAnswering) ShowSettingsPage(); else SelectSettingsTab(_settingsTab, animate: false);
+    }
+    /// <summary>
+    /// The rows Jellyfin did not answer for when Réglages opened, asked again now that it does: without it « Invite a
+    /// friend », « Movie collections » or the backup stayed away until Réglages was closed and opened (Dell, 2026-12-22).
+    /// A row already there keeps what is being done in it.
+    /// </summary>
+    private void ReadMissingSettings()
+    {
+        static bool Missing(UIElement row) => row.Visibility != Visibility.Visible;
+        _ = ShowFailuresAsync(); _ = ShowFixAsync(); _ = ShowAutoSubtitlesAsync(); _ = ShowTvdbAsync(); _ = ShowIntroSkipperAsync();
+        if (!_friendOffered) _friendShowing = ShowFriendAsync();
+        if (Missing(FriendLinesRow)) _ = ShowFriendLinesAsync();
+        if (Missing(GuestRow) || _guestFailure.Length > 0) _guestShowing = ShowGuestLinksAsync();
+        if (Missing(ApproveDeviceRow)) _approveShowing = ShowApproveDeviceAsync();
+        if (Missing(SagasRow)) _ = ShowSagasAsync();
+        if (Missing(TrickplayRow)) _ = ShowTrickplaySettingAsync();
+        if (Missing(GpuRow)) _ = ShowGpuAsync();
+        if (Missing(JellyfinHereRow)) _jellyfinHereShowing = ShowJellyfinHereAsync();
+        if (AccountNavPhoto.Fill is null) _ = ShowPhotoAsync();
+        _ = ShowJellyfinServerAsync(); _ = ProbeFamilySettingsAsync(); _ = ReadAwayAsync(again: true); _ = ReadSecurityAsync(again: true);
     }
     /// <summary>What « Famille » and « Amis » are mostly opened for, beside their title once it can be done.</summary>
     private void ShowSettingsAction()

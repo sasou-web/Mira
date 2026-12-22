@@ -101,6 +101,11 @@ public partial class MainWindow
             PeopleGroupNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, PeopleGroupNav)); await SettleVisualAsync();
             if (_settingsTab != "family" || !FamilySettingsNav.IsVisible || !FamilySettings.IsVisible) throw new InvalidOperationException("A group did not open on its first page: " + _settingsTab);
             await CaptureAsync(output, "10g-settings-group");
+            // Pressed again it closes on the page shown, lit in its place, and opens again on it.
+            PeopleGroupNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, PeopleGroupNav)); await SettleVisualAsync();
+            if (_settingsTab != "family" || FamilySettingsNav.IsVisible || !ReferenceEquals(PeopleGroupNav.Background, Palette.Get("Text"))) throw new InvalidOperationException("A group pressed again did not close on its page.");
+            PeopleGroupNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, PeopleGroupNav)); await SettleVisualAsync();
+            if (_settingsTab != "family" || !FamilySettingsNav.IsVisible || !ReferenceEquals(FamilySettingsNav.Background, Palette.Get("Text"))) throw new InvalidOperationException("A closed group did not open again on its page.");
             SelectSettingsTab("updates");
             if (_settingsTab != SettingsList.First || FamilySettingsNav.IsVisible) throw new InvalidOperationException("« updates » did not open « Général », the group left open: " + _settingsTab);
             FamilySettingsNav.Visibility = family; SharingSettingsNav.Visibility = sharing;

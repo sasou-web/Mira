@@ -97,7 +97,9 @@ public sealed class FriendsSection
         }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
-    private async Task LoadAsync()
+    /// <summary>Jellyfin has said that a friend can be invited.</summary>
+    internal bool Offered => _offered;
+    internal async Task LoadAsync()
     {
         if (_shell.Session is not { } session) return;
         try

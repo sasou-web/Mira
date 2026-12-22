@@ -26,6 +26,8 @@ public partial class MainWindow
     private bool _guestAddressEditing;
 
     /// <summary>The row, for an account whose Jellyfin's extension makes party links (an administrator also sees its guests).</summary>
+    /// <summary>What the last reading could not get, said under the link: taken away by the next one that gets through.</summary>
+    private string _guestFailure = "";
     private async Task ShowGuestLinksAsync()
     {
         if (_guestBusy) return;
@@ -40,7 +42,9 @@ public partial class MainWindow
             if (await client.IsAdministratorAsync() == true) list = await client.GuestLinksAsync(_connectionLifetime.Token);
         }
         catch (RelayRefusedException) { list = null; }
-        catch (Exception ex) when (IsExpected(ex)) { if (GuestRow.Visibility == Visibility.Visible) GuestStatus.Text = ServerError(ex); return; }
+        catch (Exception ex) when (IsExpected(ex)) { if (GuestRow.Visibility == Visibility.Visible) GuestStatus.Text = _guestFailure = ServerError(ex); return; }
+        if (_guestFailure.Length > 0 && GuestStatus.Text == _guestFailure) GuestStatus.Text = "";
+        _guestFailure = "";
         if (!ReferenceEquals(client, _client) || _guestBusy) return;
         if (party is null && list is null) { GuestRow.Visibility = Visibility.Collapsed; HideGuestAdmin(); return; }
         ShowParty(party);

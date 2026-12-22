@@ -21,7 +21,8 @@ public sealed class ViewersSection
     private readonly StackPanel _list = new() { Spacing = 16 };
     private readonly TextBlock _status = SettingSaid();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) };
-    private string _shown = "";
+    /// <summary>What is drawn (« » : no one plays); null: nothing yet, or a failure said in its place, which the next answer takes away.</summary>
+    private string? _shown;
     private bool _busy;
 
     public SettingLine Section { get; }
@@ -34,7 +35,7 @@ public sealed class ViewersSection
         Section = new() { Key = "viewers", More = new StackPanel { Children = { _list, _status } }, IsVisible = false };
         _timer.Tick += (_, _) => _ = LoadAsync();
         // Asked only while it can be seen: not from Réglages kept behind a title opened from it.
-        Page.WhileShown(Section, shown => { if (!shown) { _timer.Stop(); return; } _shown = ""; _timer.Start(); _ = LoadAsync(); });
+        Page.WhileShown(Section, shown => { if (!shown) { _timer.Stop(); return; } _shown = null; _timer.Start(); _ = LoadAsync(); });
     }
     private async Task LoadAsync()
     {
@@ -47,7 +48,7 @@ public sealed class ViewersSection
             var viewers = await session.Client.ViewersAsync(session.Lifetime);
             if (ReferenceEquals(session, _shell.Session)) Render(viewers);
         }
-        catch (Exception ex) when (Errors.Expected(ex)) { Section.IsVisible = true; _status.Text = Errors.Friendly(ex); _shown = ""; }
+        catch (Exception ex) when (Errors.Expected(ex)) { Section.IsVisible = true; _status.Text = Errors.Friendly(ex); _shown = null; }
         finally { _busy = false; }
     }
     private void Render(List<Viewer> viewers)
@@ -89,7 +90,7 @@ public sealed class ViewersSection
         try
         {
             _status.Text = await session.Client.StopViewerAsync(viewer.SessionId, session.Lifetime) ? L($"Arrêt demandé à {who}.", $"Stop sent to {who}.") : L("Seul un administrateur de Jellyfin peut arrêter la lecture d’un autre compte.", "Only a Jellyfin administrator can stop another account’s playback.");
-            await Task.Delay(1500); _shown = ""; await LoadAsync();
+            await Task.Delay(1500); _shown = null; await LoadAsync();
         }
         catch (Exception ex) when (Errors.Expected(ex)) { _status.Text = Errors.Friendly(ex); button.IsEnabled = true; }
     }

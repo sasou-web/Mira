@@ -6,13 +6,15 @@ namespace Mira.Core;
 public sealed record SettingsPlace(string Tag, string Name, string Icon, string Group = "", string Words = "");
 /// <summary>What a row of the list is: a page, a group that opens on its pages, or a page of the group open.</summary>
 public enum SettingsRow { Page, Group, Child }
+/// <summary>What ← or → does on a row of the list, as in any list with groups (<see cref="SettingsList.Arrow"/>).</summary>
+public enum SettingsArrow { Nothing, Open, Close, GoIn, GoOut }
 /// <summary>A row of the list as it shows. <paramref name="Open"/>: a group with its pages under it.</summary>
 public sealed record SettingsListed(string Tag, string Name, string Icon, SettingsRow Row, bool Open = false);
 
 /// <summary>
 /// The list of Settings, the same on Windows and Mac (ogsas, 2026-12-22, « A améliorée »: 7 entries and the account
 /// instead of 16): one moves on the left, one sets on the right. A group is no page: it opens inside the list on its first
-/// page, and closes when going elsewhere; with a single page to show, that page takes its place. Every tag used before
+/// page, and closes when going elsewhere or pressed again (its page stays shown, the group lit); with a single page to show, that page takes its place. Every tag used before
 /// still opens the page its settings went to (<see cref="Page"/>).
 /// </summary>
 public static class SettingsList
@@ -32,7 +34,7 @@ public static class SettingsList
     public static IReadOnlyList<SettingsPlace> Pages =>
     [
         new(Account, L("Compte", "Account"), "user", Words: "sign out log out switch account se déconnecter changer de compte"),
-        new(First, L("Général", "General"), "sliders"),
+        new(First, L("Général", "General"), "sliders", Words: "essentials essentiels essentiel"),
         new("playback", L("Lecture & sous-titres", "Playback & subtitles"), "play"),
         new("library", L("Accueil & bibliothèque", "Home & library"), "library"),
         new("family", L("Famille", "Family"), "home", People, "famille foyer profils profiles"),
@@ -59,9 +61,10 @@ public static class SettingsList
 
     /// <summary>
     /// The list as it shows on <paramref name="page"/>, with the pages this account has (<paramref name="offered"/>): the
-    /// group of that page open on its pages, the others closed, a group with nothing left out.
+    /// group of that page open on its pages (closed too when <paramref name="folded"/>: pressed again), the others closed, a
+    /// group with nothing left out.
     /// </summary>
-    public static IReadOnlyList<SettingsListed> Rows(Func<string, bool> offered, string page)
+    public static IReadOnlyList<SettingsListed> Rows(Func<string, bool> offered, string page, bool folded = false)
     {
         var rows = new List<SettingsListed>();
         foreach (var place in Pages)
@@ -71,12 +74,29 @@ public static class SettingsList
             var held = Pages.Where(x => x.Group == place.Group && offered(x.Tag)).ToList();
             if (held.Count == 0) continue;
             if (held.Count == 1) { rows.Add(new(held[0].Tag, held[0].Name, held[0].Icon, SettingsRow.Page)); continue; }
-            var group = Groups.First(x => x.Tag == place.Group); var open = held.Any(x => x.Tag == page);
+            var group = Groups.First(x => x.Tag == place.Group); var open = !folded && held.Any(x => x.Tag == page);
             rows.Add(new(group.Tag, group.Name, group.Icon, SettingsRow.Group, open));
             if (open) rows.AddRange(held.Select(x => new SettingsListed(x.Tag, x.Name, x.Icon, SettingsRow.Child)));
         }
         return rows;
     }
+    /// <summary>The row lit for <paramref name="page"/>: its own, or its group's while that one is closed on it. None during a search ("").</summary>
+    public static string Lit(IReadOnlyList<SettingsListed> rows, string page) => page.Length == 0 || rows.Any(x => x.Tag == page) ? page : Place(page).Group;
+    /// <summary>→ opens a group, then goes to its first page; ← goes from a page to its group, then closes it (Dell, 2026-12-22: they went on to the next row).</summary>
+    public static SettingsArrow Arrow(bool right, SettingsRow row, bool open) => (right, row, open) switch
+    {
+        (true, SettingsRow.Group, false) => SettingsArrow.Open,
+        (true, SettingsRow.Group, true) => SettingsArrow.GoIn,
+        (false, SettingsRow.Group, true) => SettingsArrow.Close,
+        (false, SettingsRow.Child, _) => SettingsArrow.GoOut,
+        _ => SettingsArrow.Nothing,
+    };
+    /// <summary>
+    /// A fold the search finds as itself, closed, rather than opened on its lines: its name was typed, or none of its lines
+    /// answers and its other words do, or so many answer that it is the list that was looked for (« sign out » found each of
+    /// the 44 devices: Dell, 2026-12-22).
+    /// </summary>
+    public static bool FoundWhole(bool named, int lines, Func<bool> words) => named || lines > 5 || lines == 0 && words();
     /// <summary>Where a page is, above what the search found in it: « Server › Security », « Privacy ».</summary>
     public static string Path(string tag, Func<string, bool> offered) => string.Join(" › ", Steps(tag, offered));
     /// <summary>Where a page is, told in a sentence to an administrator, who has every page: « Settings → Server → Security ».</summary>

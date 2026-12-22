@@ -127,10 +127,10 @@ public sealed partial class SettingsPage : Page
         Tab("sharing").Children.Add(Friend.Start);
         Tab("sharing").Children.Add(SettingCard("", Friend.Lines, Friend.Said, Friend.Section));
         // « Sans compte »: this account's party link (shown once Jellyfin's extension answers).
-        var guests = new GuestLinksSection(shell);
-        Tab("sharing").Children.Add(guests.Section);
+        Guests = new GuestLinksSection(shell);
+        Tab("sharing").Children.Add(Guests.Section);
         // The three ways in from elsewhere, on one card, said by who they are for.
-        Tab("away").Children.Add(SettingCard("", Tailnet.Section, Tailnet.Said, Family.Away, guests.Funnel));
+        Tab("away").Children.Add(SettingCard("", Tailnet.Section, Tailnet.Said, Family.Away, Guests.Funnel));
         // Quick Connect: shown once Jellyfin says it lets devices in by a code.
         _devices = new SettingFold { Key = "allow-device", Content = SettingInside(SettingBody(ApproveDevice())), IsVisible = false };
         Tab("sharing").Children.Add(SettingCard("", _devices));
@@ -139,7 +139,8 @@ public sealed partial class SettingsPage : Page
         // automatiques »: the extension's search and alignment of subtitles.
         Fix = new FixTitlesSection(shell);
         Tab("care").Children.Add(SettingCard(L("À regarder", "To look at"), Fix.Section));
-        Tab("care").Children.Add(SettingCard("", new AutoSubtitlesSection(shell).Section));
+        Subtitles = new AutoSubtitlesSection(shell);
+        Tab("care").Children.Add(SettingCard("", Subtitles.Section));
         // —— Jellyfin: who plays what, and Mira's extension on it ——
         // « En ce moment »: who plays what, as on Windows; asked only while it shows.
         Viewing = new ViewersSection(shell);
@@ -158,6 +159,8 @@ public sealed partial class SettingsPage : Page
     public FixTitlesSection Fix { get; }
     public FriendsSection Friend { get; }
     public FamilySection Family { get; }
+    private GuestLinksSection Guests { get; }
+    private AutoSubtitlesSection Subtitles { get; }
     /// <summary>« Autoriser un appareil », which Aide's « Inviter un ami » opens.</summary>
     private readonly SettingFold _devices;
     public ViewersSection Viewing { get; }
@@ -361,10 +364,11 @@ public sealed partial class SettingsPage : Page
         _home.Child = Ui.Column(0, list, reset);
         focused?.Focus();
     }
-    private static async Task ShowWhenEnabledAsync(JellyfinClient client, Control section)
+    private async Task ShowWhenEnabledAsync(JellyfinClient client, Control section)
     {
         try { section.IsVisible = await client.QuickConnectEnabledAsync(); }
-        catch (Exception ex) when (Errors.Expected(ex)) { }
+        // Asked of any account as Réglages opens: no answer to it, none to the others either (ReadMissing).
+        catch (Exception ex) when (Errors.Expected(ex)) { _wasSilent = true; }
     }
     /// <summary>The code another device shows (Mira web on a phone), approved for this account.</summary>
     private Control ApproveDevice()

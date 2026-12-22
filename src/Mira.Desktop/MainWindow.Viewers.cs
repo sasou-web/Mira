@@ -12,13 +12,14 @@ public partial class MainWindow
 {
     private readonly DispatcherTimer _viewersTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private bool _viewersBusy, _viewersHooked;
-    private string _viewersShown = "";
+    /// <summary>What is drawn (« » : no one plays); null: nothing yet, or a failure said in its place, which the next answer takes away.</summary>
+    private string? _viewersShown;
     /// <summary>Follows the sessions while the Jellyfin tab of the settings shows, every 5 s; stops otherwise.</summary>
     private void WatchViewers(bool on)
     {
         if (!_viewersHooked) { _viewersHooked = true; _viewersTimer.Tick += (_, _) => _ = ShowViewersAsync(); }
         if (!on || _demo) { _viewersTimer.Stop(); return; }
-        _viewersShown = ""; _viewersTimer.Start(); _ = ShowViewersAsync();
+        _viewersShown = null; _viewersTimer.Start(); _ = ShowViewersAsync();
     }
     private bool ViewersOnScreen => SettingsOverlay.Visibility == Visibility.Visible && JellyfinSettings.Visibility == Visibility.Visible;
     private async Task ShowViewersAsync()
@@ -36,7 +37,7 @@ public partial class MainWindow
             if (client == _client && ViewersOnScreen) RenderViewers(viewers);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (Exception ex) when (IsExpected(ex)) { ViewersRow.Visibility = Visibility.Visible; ViewersStatus.Text = Friendly(ex); _viewersShown = ""; }
+        catch (Exception ex) when (IsExpected(ex)) { ViewersRow.Visibility = Visibility.Visible; ViewersStatus.Text = Friendly(ex); _viewersShown = null; }
         finally { _viewersBusy = false; }
     }
     private void RenderViewers(List<Viewer> viewers)
@@ -77,7 +78,7 @@ public partial class MainWindow
         try
         {
             ViewersStatus.Text = await client.StopViewerAsync(viewer.SessionId, ct) ? L($"Arrêt demandé à {who}.", $"Stop sent to {who}.") : L("Seul un administrateur de Jellyfin peut arrêter la lecture d’un autre compte.", "Only a Jellyfin administrator can stop another account’s playback.");
-            await Task.Delay(1500, ct); _viewersShown = ""; await ShowViewersAsync();
+            await Task.Delay(1500, ct); _viewersShown = null; await ShowViewersAsync();
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex) when (IsExpected(ex)) { ViewersStatus.Text = Friendly(ex); button.IsEnabled = true; }

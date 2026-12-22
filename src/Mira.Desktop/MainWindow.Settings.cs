@@ -147,7 +147,7 @@ public partial class MainWindow
             DescribeTorLinkSettings(); _friendShowing = ShowFriendAsync(); _ = ShowFriendLinesAsync(); _ = ShowPhotoAsync(); _guestShowing = ShowGuestLinksAsync(); _approveShowing = ShowApproveDeviceAsync(); _ = ShowSagasAsync(); _ = ShowTrickplaySettingAsync(); _ = ShowGpuAsync(); _ = ShowAudioSettingsAsync(); _jellyfinHereShowing = ShowJellyfinHereAsync(); ShowSignInStart(); ShowDiskHealth(); ShowOfflineSettings();
         }
         using (FrameProbe.Time("settings: updates, Jellyfin, away, security")) { AutoUpdateCheck.IsChecked = _settings.AutoUpdate; ShowUpdateState(); _ = ShowJellyfinServerAsync(); _ = ReadAwayAsync(again: true); _ = ReadSecurityAsync(again: true); }
-        using (FrameProbe.Time("settings: account")) { ShowAccount(); ShowPlaybackStates(); }
+        using (FrameProbe.Time("settings: account")) { _settingsSilent = NotAnswering; ShowAccount(); ShowPlaybackStates(); }
         using (FrameProbe.Time("settings: sheet")) { SettingsSearchBox.Clear(); ShowSheet(SettingsOverlay); UpdateHeroClock(); }
         using (FrameProbe.Time("settings: languages")) { _settingsBusy = false; LanguageChoice_Changed(this, null!); }
         using (FrameProbe.Time("settings: section")) { SelectSettingsTab(SettingsList.First, animate: false); UpdateNavigation(); }
@@ -207,6 +207,7 @@ public partial class MainWindow
     private void SelectSettingsTab(string tab, bool animate = true)
     {
         DrawSettingsNavigation();
+        _groupFolded = false;
         var page = SettingsList.Page(tab);
         // Asked for a section while a search shows: the search ends there.
         if (_settingsSearching) { _settingsTab = page; SettingsSearchBox.Clear(); return; }
@@ -413,7 +414,8 @@ public partial class MainWindow
         if (_demo || _client is not { } client) return;
         bool enabled;
         try { enabled = await client.QuickConnectEnabledAsync(); }
-        catch (Exception ex) when (IsExpected(ex)) { return; }
+        // Asked of any account as Réglages opens: no answer to it, none to the others either (ReadMissingSettings).
+        catch (Exception ex) when (IsExpected(ex)) { _settingsSilent = true; return; }
         if (!enabled || client != _client) return;
         List<AuthUser>? users = null;
         try { if (await client.IsAdministratorAsync() == true) users = await client.UsersAsync(); }
