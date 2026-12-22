@@ -129,7 +129,7 @@ public sealed partial class SettingsPage
         // Mira's version, under Aide only: Réglages has it in « Général ».
         var foot = _foot; foot.Margin = new Thickness(6, 12, 0, 0);
         var lists = new Panel { Children = { _settingsList, _helpList } };
-        var side = new DockPanel { Margin = new Thickness(14, 18, 14, 16) };
+        var side = new DockPanel { Margin = new Thickness(14, 18, 14, 16) }; _side = side;
         DockPanel.SetDock(switcher, Dock.Top); side.Children.Add(switcher);
         DockPanel.SetDock(searchBox, Dock.Top); side.Children.Add(searchBox);
         DockPanel.SetDock(foot, Dock.Bottom); side.Children.Add(foot);

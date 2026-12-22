@@ -1515,6 +1515,22 @@ public static partial class SelfCheck
             await PadPress(Mira.Core.Pad.B);
             Check(padSeen && padMoved && padOpened && await Until(() => window.Current is BrowsePage, 5), "mode canapé : la manette se déplace, ouvre (A) et revient (B)", $"vue {padSeen}, déplacée {padMoved}, fiche {padOpened}, revenue {window.Current is BrowsePage}");
             MacGamepad.StopOverride();
+            // Settings' list: → opens a group, goes into it, then to its page; ← comes back to that page's row, its group, and closes it.
+            SettingsPage.OpenAt("general"); window.OpenSheet(); await Task.Delay(700);
+            if (window.Current is SettingsPage couchList)
+            {
+                bool Unfolded() => couchList.Listing.Any(x => x.StartsWith('·'));
+                async Task<string> Went(Avalonia.Input.Key key) { Press(window, key); await Task.Delay(200); return (couchList.FocusedRow ?? "page") + (Unfolded() ? "+" : ""); }
+                couchList.FocusRow(SettingsList.Apps);
+                var went = new List<string>();
+                foreach (var key in new[] { Avalonia.Input.Key.Right, Avalonia.Input.Key.Right, Avalonia.Input.Key.Right, Avalonia.Input.Key.Down, Avalonia.Input.Key.Down, Avalonia.Input.Key.Down }) went.Add(await Went(key));
+                var back = "page+";
+                for (var i = 0; i < 6 && back == "page+"; i++) back = await Went(Avalonia.Input.Key.Left);
+                went.Add(back); went.Add(await Went(Avalonia.Input.Key.Left)); went.Add(await Went(Avalonia.Input.Key.Left));
+                Capture(window, output, "10d-couch-settings");
+                Check(string.Join(" ", went) == "group:apps+ discord+ page+ page+ page+ page+ discord+ group:apps+ group:apps", "mode canapé : ← et → ouvrent et ferment les groupes des Réglages, et reviennent à la bonne ligne", string.Join(" ", went));
+                Press(window, Avalonia.Input.Key.Back); await Task.Delay(500);
+            }
             window.SetCouchMode(false);
             await Task.Delay(800);
             Check(!window.InCouchMode && window.CouchZoom == 1 && !window.Classes.Contains("couch"), "mode canapé : coupé, la fenêtre comme avant", $"zoom {window.CouchZoom:0.00}");

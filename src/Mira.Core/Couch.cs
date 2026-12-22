@@ -68,11 +68,11 @@ public static class Couch
         return lane ?? best;
     }
 
-    /// <summary>A control the focus can go to: where it is drawn, whether it is on the rail, whether it is a text field.</summary>
-    public readonly record struct Target(CardGrid.Box Box, bool Rail = false, bool Field = false);
+    /// <summary>A control the focus can go to: where it is drawn, whether it is beside the page (on the rail, or in the list of Settings and Help), whether it is a text field.</summary>
+    public readonly record struct Target(CardGrid.Box Box, bool Beside = false, bool Field = false);
     /// <summary>
-    /// <see cref="Next"/> among a screen's controls. ↑ and ↓ stay in the page, or on the rail: only ← reaches it (from a
-    /// title's heart, ↑ went to Downloads rather than to « Back »). A button drawn in a field (the password's eye): ↓ from
+    /// <see cref="Next"/> among a screen's controls. ↑ and ↓ stay in the page, or in what is beside it: only ← reaches that
+    /// (from a title's heart, ↑ went to Downloads rather than to « Back »; from the foot of a page of Settings, ↓ went to the list). A button drawn in a field (the password's eye): ↓ from
     /// the field goes to it, ← comes back.
     /// </summary>
     public static int? Step(IReadOnlyList<Target> targets, int from, CardGrid.Direction direction)
@@ -83,7 +83,7 @@ public static class Couch
                 || direction == CardGrid.Direction.Left && targets[i].Field && Holds(targets[i].Box, start.Box)) return i;
         var vertical = direction is CardGrid.Direction.Up or CardGrid.Direction.Down;
         // Kept in the list, without a size (never chosen): the places stay those of targets.
-        return Next([.. targets.Select(x => vertical && x.Rail != start.Rail ? default : x.Box)], start.Box, direction);
+        return Next([.. targets.Select(x => vertical && x.Beside != start.Beside ? default : x.Box)], start.Box, direction);
     }
     private static bool Holds(CardGrid.Box field, CardGrid.Box inside) => inside != field && inside.Width > 0 && inside.Height > 0
         && inside.Left >= field.Left - 1 && inside.Top >= field.Top - 1 && inside.Left + inside.Width <= field.Left + field.Width + 1 && inside.Top + inside.Height <= field.Top + field.Height + 1;

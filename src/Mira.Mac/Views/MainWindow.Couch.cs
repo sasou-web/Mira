@@ -211,11 +211,16 @@ public sealed partial class MainWindow
     private bool Move(CoreGrid.Direction way, List<(Control Control, CoreGrid.Box Box)> targets, Control? focused)
     {
         if (targets.Count == 0) return false;
+        // Settings' list: → opens a group and ← closes it there too, before going on to the page beside.
+        var settings = CurrentSheet is null ? Current as SettingsPage : null; var across = way is CoreGrid.Direction.Left or CoreGrid.Direction.Right;
+        if (across && settings?.GroupArrow(focused, way == CoreGrid.Direction.Right) == true) return true;
         // The focus somewhere else (on the window, under a sheet now closed, on a page gone): it starts again on this screen.
         var from = focused is null ? -1 : targets.FindIndex(x => x.Control == focused || x.Control.IsVisualAncestorOf(focused));
         if (from < 0) return FocusLast(targets) || FocusFirst(targets);
-        if (Couch.Step([.. targets.Select(x => new Couch.Target(x.Box, _rail.IsVisualAncestorOf(x.Control), x.Control is TextBox))], from, way) is not { } next) return true;
+        if (Couch.Step([.. targets.Select(x => new Couch.Target(x.Box, _rail.IsVisualAncestorOf(x.Control) || settings?.Beside(x.Control) == true, x.Control is TextBox))], from, way) is not { } next) return true;
         var control = targets[next].Control;
+        // From a page of Settings back to its list: the row of that page, not the nearest one.
+        if (across && settings is not null && settings.Beside(control) && !settings.Beside(targets[from].Control) && settings.LitNav is { } lit) control = lit;
         Give(control);
         if (control.GetVisualAncestors().OfType<ScrollViewer>().LastOrDefault(x => x.Extent.Height > x.Viewport.Height + 1) is { } page
             && control.TranslatePoint(new Point(0, control.Bounds.Height), page) is { } bottom && Couch.ToTop(way, bottom.Y + page.Offset.Y, page.Viewport.Height)) page.Offset = new Vector(page.Offset.X, 0);

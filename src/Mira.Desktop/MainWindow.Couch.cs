@@ -216,6 +216,7 @@ public partial class MainWindow
     /// <summary>One arrow: the focus to the nearest control that way (<see cref="Couch.Next"/>), brought into view.</summary>
     private bool Move(CardGrid.Direction way)
     {
+        var across = way is CardGrid.Direction.Left or CardGrid.Direction.Right;
         var scope = CouchScope();
         var targets = CouchTargets(scope);
         // A cover's long text first (« What's new »): it holds no control for the focus to bring into view.
@@ -224,10 +225,14 @@ public partial class MainWindow
         if (targets.Count == 0) return false;
         var focused = Keyboard.FocusedElement as DependencyObject;
         var from = focused is null ? -1 : targets.FindIndex(x => ReferenceEquals(x.Control, focused) || focused is Visual visual && visual.IsDescendantOf(x.Control));
+        // Settings' list: → opens a group and ← closes it there too, before going on to the page beside.
+        if (across && focused is Button { Tag: string } row && row.IsDescendantOf(SettingsNavigation) && GroupArrow(row, way == CardGrid.Direction.Right)) return true;
         // The focus somewhere else (on the window, under an overlay now closed, in the video): it starts again on this screen.
         if (from < 0) return FocusLast(targets) || FocusFirst(targets);
-        if (Couch.Step([.. targets.Select(x => new Couch.Target(x.Box, x.Control.IsDescendantOf(NavigationRail), x.Control is TextBoxBase or System.Windows.Controls.PasswordBox))], from, way) is not { } next) return true;
+        if (Couch.Step([.. targets.Select(x => new Couch.Target(x.Box, x.Control.IsDescendantOf(NavigationRail) || x.Control.IsDescendantOf(SettingsSide) || x.Control.IsDescendantOf(GuideSide), x.Control is TextBoxBase or System.Windows.Controls.PasswordBox))], from, way) is not { } next) return true;
         var control = targets[next].Control;
+        // From a page of Settings back to its list: the row of that page, not the nearest one.
+        if (across && control.IsDescendantOf(SettingsSide) && !targets[from].Control.IsDescendantOf(SettingsSide) && LitSettingsRow() is { IsVisible: true } lit) control = lit;
         Give(control);
         if (PageScroll(control) is { } page && Couch.ToTop(way, control.TransformToAncestor(page).TransformBounds(new Rect(control.RenderSize)).Bottom + page.VerticalOffset, page.ViewportHeight)) SmoothScroll.ToTop(page);
         return true;
