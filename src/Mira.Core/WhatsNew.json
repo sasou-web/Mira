@@ -1,5 +1,26 @@
 [
   {
+    "version": "0.9.32", "date": "2026-12-22",
+    "summary": "Commence une saison pendant qu’elle se télécharge, avec des sous-titres lisibles même en anime.",
+    "en": { "summary": "Start a season while it downloads, with subtitles you can read, even in anime." },
+    "changes": [
+      { "category": "Téléchargements", "text": "Lance un épisode pendant que sa saison se télécharge : il démarre plus tôt et le reste arrive quand même (Windows, Mac).", "en": { "category": "Downloads", "text": "Play an episode while its season downloads: it starts sooner, and the rest still arrives (Windows, Mac)." } },
+      { "category": "Sous-titres", "text": "La taille que tu as choisie s’applique partout, même aux sous-titres d’animes et de Blu-ray (Windows, Mac).", "en": { "category": "Subtitles", "text": "The size you chose now applies everywhere, even to anime and Blu-ray subtitles (Windows, Mac)." } },
+      { "category": "Découvrir", "text": "« Surprends-moi » tire ton titre sur un mur d’affiches, jusqu’à la dernière.", "en": { "category": "Discover", "text": "“Surprise me” draws your title on a wall of posters, down to the last one." } },
+      { "category": "Regarder ensemble", "text": "Des amis regardent un film ? Rejoins-les depuis la bannière de l’Accueil (Windows, Mac).", "en": { "category": "Watch together", "text": "Friends watching a film? Join them right from Home’s banner (Windows, Mac)." } },
+      { "category": "Démarrage", "text": "Mira s’ouvre plus vite, surtout sur Mac (Windows, Mac).", "en": { "category": "Startup", "text": "Mira opens faster, especially on Mac (Windows, Mac)." } },
+      { "category": "Hors ligne", "text": "Un film fini sans connexion reste marqué comme vu (Windows, Mac).", "en": { "category": "Offline", "text": "A film you finish with no connection stays marked as watched (Windows, Mac)." } },
+      { "category": "Clavier", "text": "Avec Tab, le contour fait tout le tour du bouton où tu es (Mac).", "en": { "category": "Keyboard", "text": "Tab now outlines the whole button you’re on (Mac)." } },
+      { "category": "Correctifs", "text": "L’Accueil ne clignote plus quand tu changes de page, et Mira se ferme toujours pour de bon (Windows).", "en": { "category": "Fixes", "text": "Home no longer flashes when you change pages, and Mira always closes for good (Windows)." } }
+    ],
+    "items": [
+      { "icon": "download", "title": "Commence la saison sans attendre", "text": "Lance un épisode d’une saison encore en téléchargement : il démarre dès que son début est là, et les autres continuent d’arriver dans ta bibliothèque (Windows, Mac).", "en": { "title": "Start the season without waiting", "text": "Press Play on an episode of a season still downloading: it starts once its beginning is there, and the others keep arriving in your library (Windows, Mac)." } },
+      { "icon": "subtitles", "title": "Tes sous-titres, à ta façon, partout", "text": "La taille, la couleur et le fond que tu as choisis valent aussi pour les animes. Les sous-titres de Blu-ray et de DVD suivent la taille (Windows, Mac).", "en": { "title": "Your subtitles, your way, everywhere", "text": "The size, color and background you chose now apply to anime too. Blu-ray and DVD subtitles follow the size (Windows, Mac)." } },
+      { "icon": "dice", "title": "Surprends-moi, sur un mur d’affiches", "text": "Tous les titres du tirage sont au mur. Les affiches s’éteignent une à une, et la dernière est la tienne. Envie d’autre chose ? « Un autre » relance le mur.", "en": { "title": "Surprise me, on a wall of posters", "text": "Every title of the draw is on the wall. The posters go out one by one, and the last one is yours. Not in the mood? “Another one” starts again." } },
+      { "icon": "users", "title": "Tes amis sur l’Accueil", "text": "Quand quelqu’un regarde ensemble sur ton Jellyfin, la bannière de l’Accueil montre qui est là, avec « Rejoindre » (Windows, Mac).", "en": { "title": "Your friends on Home", "text": "When people are watching together on your Jellyfin, Home’s banner shows who’s there, with “Join” (Windows, Mac)." } }
+    ]
+  },
+  {
     "version": "0.9.31", "date": "2026-12-21",
     "summary": "Regarde un téléchargement pendant qu’il arrive, et cale une saison de sous-titres en fond.",
     "en": { "summary": "Watch a download while it arrives, and sync a season’s subtitles in the background." },
