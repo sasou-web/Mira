@@ -306,12 +306,12 @@ struct TailscaleSheet: View {
 /// A line of Settings: its name, what it does under it, an icon before it.
 struct SettingsRow: View {
     let title: Text
-    let detail: Text
+    let detail: Text?
     var symbol: String?
 
-    init(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, symbol: String? = nil) {
+    init(_ title: LocalizedStringKey, _ detail: LocalizedStringKey? = nil, symbol: String? = nil) {
         self.title = Text(title)
-        self.detail = Text(detail)
+        self.detail = detail.map { Text($0) }
         self.symbol = symbol
     }
 
@@ -328,7 +328,7 @@ struct SettingsRow: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 title.font(MiraFont.body).foregroundStyle(Palette.ink)
-                detail.font(MiraFont.footnote).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+                detail?.font(MiraFont.footnote).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.vertical, 2)

@@ -27,7 +27,7 @@ extension JellyfinClient {
 }
 
 /// « Sign in with a code »: the code, big, until a device signed in to the account authorizes it (Mira: Settings,
-/// Authorize a device; Jellyfin: the user menu, Quick Connect). No password typed on this iPhone.
+/// Allow a device with a code; Jellyfin: the user menu, Quick Connect). No password typed on this iPhone.
 struct CodeSignIn: View {
     let server: ServerInfo
     let typed: String
@@ -53,7 +53,7 @@ struct CodeSignIn: View {
                 }
             }
             .frame(minHeight: 52)
-            Text("On a device already signed in to your account: in Mira, Settings, Authorize a device; in Jellyfin, your profile, Quick Connect. Enter this code there.")
+            Text("On a device already signed in to your account: in Mira, Settings, Allow a device with a code; in Jellyfin, your profile, Quick Connect. Enter this code there.")
                 .font(MiraFont.footnote)
                 .foregroundStyle(Palette.muted)
                 .multilineTextAlignment(.center)

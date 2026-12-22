@@ -29,7 +29,7 @@ enum PlaybackPlan {
 
     // MARK: Mobile data
     // On a connection iOS calls expensive (cellular, a personal hotspot) or constrained (Low Data Mode), the quality is
-    // capped by Settings → Playback → Mobile data, « saver » by default: Netflix and Plex do the same. Nothing to set.
+    // capped by Settings → Playback & subtitles → Mobile data, « saver » by default: Netflix and Plex do the same. Nothing to set.
 
     static let mobileChoices = ["saver", "standard", "max"]
     /// About 0.9 GB an hour.

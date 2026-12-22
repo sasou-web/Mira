@@ -13,7 +13,7 @@ extension JellyfinClient {
     }
 }
 
-/// « Now on Jellyfin », from Settings → Administration: read again every 5 seconds while it shows and Mira is in front.
+/// « Watching now », from Settings → Server: read again every 5 seconds while it shows and Mira is in front.
 struct NowOnJellyfinView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var phase
@@ -72,7 +72,7 @@ struct NowOnJellyfinView: View {
         .scrollContentBackground(.hidden)
         .foldsTabBar()
         .background(Palette.bg)
-        .navigationTitle("Now on Jellyfin")
+        .navigationTitle("Watching now")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
         .task(id: TaskKey(active: phase == .active, round: round)) {

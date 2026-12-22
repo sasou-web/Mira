@@ -228,8 +228,10 @@ final class MiraUITests: MiraUITestCase {
         capture("09-settings")
         // Privacy: every connection out, with Built-in Tailscale's switch (PrivacyView).
         let privacy = app.buttons["settings.privacy"]
-        for _ in 0..<5 where !(privacy.exists && privacy.isHittable) { app.swipeUp() }
+        for _ in 0..<8 where !(privacy.exists && privacy.isHittable) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(privacy.waitForExistence(timeout: 5), "No Privacy row in Settings")
+        settle()
+        capture("09a-settings-general")
         privacy.tap()
         XCTAssertTrue(app.navigationBars["Privacy"].waitForExistence(timeout: 10), "Privacy did not open")
         XCTAssertTrue(app.switches["privacy.tailscale"].waitForExistence(timeout: 5), "No Built-in Tailscale switch in Privacy")
@@ -237,6 +239,14 @@ final class MiraUITests: MiraUITestCase {
         capture("09c-privacy")
         app.navigationBars["Privacy"].buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "Privacy did not lead back to Settings")
+        // The rest of the list, in the order of Windows and Mac: Playback & subtitles, then Home & library.
+        for (id, shot) in [("settings.subtitles", "09d-settings-playback"), ("settings.showMissingEpisodes", "09e-settings-library")] {
+            let line = app.descendants(matching: .any)[id].firstMatch
+            for _ in 0..<8 where !(line.exists && line.isHittable) { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(line.exists, "\(id) is not in Settings, further down than Privacy")
+            settle()
+            capture(shot)
+        }
         let signOut = signOutButton(app)
         XCTAssertTrue(signOut.exists, "No Sign out at the bottom of Settings")
         capture("09b-settings-bottom")
@@ -367,9 +377,9 @@ final class MiraUITests: MiraUITestCase {
         XCTAssertTrue(waitForReport("/UserData", item: Self.tearsOfSteel, timeout: 40, after: before), "Jellyfin never heard where the copy was left")
     }
 
-    /// An administrator on a Jellyfin without Mira's extension, as most are: « Download on the server PC » could only
+    /// An administrator on a Jellyfin without Mira's extension, as most are: « Downloads » could only
     /// say the extension is out of date (Jellyfin answers 404 at Mira/torlink), so Settings offers it only where the
-    /// extension answers; « Now on Jellyfin » needs nothing but Jellyfin.
+    /// extension answers; « Watching now » needs nothing but Jellyfin.
     @MainActor
     func testAdministration() throws {
         mock("/Mock/Admin")
@@ -380,10 +390,10 @@ final class MiraUITests: MiraUITestCase {
         openSettings(app)
         // The section's first row and its footer both drawn: any row between them is too (a list draws what it shows).
         var now = app.buttons["settings.now"]
-        var footer = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Profiles, titles to fix'")).firstMatch
+        var footer = app.staticTexts.matching(NSPredicate(format: "label == 'More in Mira for Windows and Mac.'")).firstMatch
         for _ in 0..<8 where !(now.exists && footer.exists) { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(now.exists && footer.exists, "An administrator has no Administration section")
-        XCTAssertFalse(app.buttons["settings.downloads"].exists, "Download on the server PC offered by a Jellyfin without Mira's extension")
+        XCTAssertTrue(now.exists && footer.exists, "An administrator has no Server section")
+        XCTAssertFalse(app.buttons["settings.downloads"].exists, "Downloads offered by a Jellyfin without Mira's extension")
         settle()
         capture("71-administration")
 
@@ -393,9 +403,9 @@ final class MiraUITests: MiraUITestCase {
         XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Home never showed Continue watching")
         openSettings(app)
         now = app.buttons["settings.now"]
-        footer = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Profiles, titles to fix'")).firstMatch
+        footer = app.staticTexts.matching(NSPredicate(format: "label == 'More in Mira for Windows and Mac.'")).firstMatch
         for _ in 0..<8 where !(now.exists && footer.exists) { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(app.buttons["settings.downloads"].exists, "Download on the server PC not offered with Mira's extension")
+        XCTAssertTrue(app.buttons["settings.downloads"].exists, "Downloads not offered with Mira's extension")
         settle()
         capture("72-administration-extension")
     }
@@ -1344,7 +1354,7 @@ final class MiraUITests: MiraUITestCase {
     /// « Le foyer » (the stand-in's /Mira/home): an expired home link says so and lets nothing be typed; then, at home,
     /// the address typed finds a server with a home, which asks only its password (a wrong one said), then « Who's
     /// watching? »; Lina's PIN, wrong then right, opens her profile and Home; Settings switches to Sam without a PIN;
-    /// Mira opened again goes straight to Sam's profile; Settings → Family & profiles for an administrator; « Leave this home » tells the home and comes back to the sign-in.
+    /// Mira opened again goes straight to Sam's profile; Settings → Family for an administrator; « Leave this home » tells the home and comes back to the sign-in.
     @MainActor
     func testHome() throws {
         mock("/Mock/Home")
@@ -1398,7 +1408,7 @@ final class MiraUITests: MiraUITestCase {
         XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Lina's profile did not open Home")
         XCTAssertTrue(homeLog().contains { $0["what"] as? String == "open" && $0["profile"] as? String == "Lina" && $0["pin"] as? String == "sent" }, "The PIN never went to the home")
 
-        // Settings: the switch, to Sam (an administrator from here, for Settings → Family & profiles below: read when Settings open).
+        // Settings: the switch, to Sam (an administrator from here, for Settings → Family below: read when Settings open).
         mock("/Mock/Admin")
         openSettings(app)
         let switching = app.buttons["settings.switch"]
@@ -1421,8 +1431,8 @@ final class MiraUITests: MiraUITestCase {
         XCTAssertFalse(app.staticTexts["family.hall"].exists, "Mira opened again on « Who's watching? », not on the last profile")
         openSettings(app)
 
-        // Settings → Family & profiles, as an administrator.
-        // In the Administration section, further down; pulled down first, which reads the account again.
+        // Settings → Family, as an administrator.
+        // In the Server section, further down; pulled down first, which reads the account again.
         let homeRow = app.buttons["settings.home"]
         for _ in 0..<3 where !(homeRow.exists && homeRow.isHittable) {
             for _ in 0..<3 { app.swipeDown() }
@@ -1433,9 +1443,9 @@ final class MiraUITests: MiraUITestCase {
         homeRow.tap()
         // The profiles come after the password and the link: a list only has what is on screen.
         let lina = app.descendants(matching: .any)["home.offer.Lina"]
-        XCTAssertTrue(app.descendants(matching: .any)["home.password"].waitForExistence(timeout: 15) || lina.exists, "Settings → Family & profiles did not load")
+        XCTAssertTrue(app.descendants(matching: .any)["home.password"].waitForExistence(timeout: 15) || lina.exists, "Settings → Family did not load")
         for _ in 0..<8 where !lina.exists { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(lina.waitForExistence(timeout: 5), "Settings → Family & profiles lists no profiles")
+        XCTAssertTrue(lina.waitForExistence(timeout: 5), "Settings → Family lists no profiles")
         settle()
         capture("85-home-settings")
         app.navigationBars.buttons.firstMatch.tap()

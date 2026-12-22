@@ -7,7 +7,7 @@ import Foundation
 enum RemoteLines {
     // MARK: Where it is offered
 
-    /// « Download on the server PC » in Settings: only where the page can work, the relay of Mira's extension, which only
+    /// « Downloads » in Settings: only where the page can work, the relay of Mira's extension, which only
     /// an administrator may use (RemoteDownloads.Offered of Mira for Windows and Mac). Without the extension (most
     /// servers: Jellyfin answers 404 at Mira/torlink), the page could only say the extension is out of date.
     /// `administrator` and `miraExtension` are nil when Jellyfin did not say: `before` stays.

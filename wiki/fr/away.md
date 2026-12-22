@@ -36,12 +36,12 @@ Mira rejoint ensuite ton réseau Tailscale à chaque ouverture et le quitte à l
 
 ### Sur iPhone et iPad
 
-1. Mira → **Réglages → Ailleurs qu’à la maison** → active **Tailscale intégré**, puis **Se connecter à Tailscale**. Pas encore connecté à Jellyfin : à l’écran de connexion, **Ailleurs : Tailscale intégré**.
+1. Mira → **Réglages → Loin de chez toi** → active **Tailscale intégré**, puis **Se connecter à Tailscale**. Pas encore connecté à Jellyfin : à l’écran de connexion, **Ailleurs : Tailscale intégré**.
 2. La page de Tailscale s’ouvre par-dessus Mira : connecte-toi avec le compte du PC de Jellyfin. Mira la referme dès que l’iPhone est connecté. Ton mot de passe Tailscale reste sur la page de Tailscale.
 3. Si ton réseau fait approuver chaque nouvel appareil, approuve `mira-iphone` dans la [console](https://login.tailscale.com/admin/machines).
 4. Depuis l’écran de connexion, Mira trouve Jellyfin sur ton réseau Tailscale. Déjà connecté : rien d’autre à faire. Quand le Wi-Fi ne mène pas à Jellyfin, Mira passe par Tailscale intégré.
 
-**Réglages → Ailleurs qu’à la maison → Chemin vers Jellyfin** dit par où passe Mira, et si le PC de Jellyfin est en ligne sur Tailscale. Aucun profil VPN n’est nécessaire : ça marche avec AltStore Classic et un identifiant Apple gratuit. Par Tailscale intégré, une vidéo envoyée en AirPlay reste lue par l’iPhone : le téléviseur ne peut pas joindre Jellyfin par lui.
+**Réglages → Loin de chez toi → Chemin vers Jellyfin** dit par où passe Mira, et si le PC de Jellyfin est en ligne sur Tailscale. Aucun profil VPN n’est nécessaire : ça marche avec AltStore Classic et un identifiant Apple gratuit. Par Tailscale intégré, une vidéo envoyée en AirPlay reste lue par l’iPhone : le téléviseur ne peut pas joindre Jellyfin par lui.
 
 ## Que ça continue de marcher
 

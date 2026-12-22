@@ -3,7 +3,7 @@ import Foundation
 /// « Play on… » and the small remote: the devices this iPhone can play on or steer through Jellyfin's remote control
 /// (another Mira on a PC or a Mac, a Jellyfin app on a TV). The rules of Mira.Core/RemoteControl.cs (Targets), with
 /// their shared cases in tests/fixtures/remote.json. Nothing new leaves the iPhone: Jellyfin already holds every session,
-/// and the commands go to it as « Stop » of « Now on Jellyfin » already did.
+/// and the commands go to it as « Stop » of « Watching now » already did.
 enum RemoteRules {
     /// A session as Sessions?controllableByUserId=… lists it; everything optional, as a session Jellyfin half describes
     /// is left out rather than the whole list refused.

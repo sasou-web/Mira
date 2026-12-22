@@ -34,13 +34,20 @@ Help (**?** in the rail, <kbd>F1</kbd> on Windows) is separate: where your video
 
 The **Settings** tab has:
 
-- **Account**: your server, your account, your photo, **Sign out**.
-- **Playback**: languages, intros and recaps, next episode, resume a little earlier, hide spoilers, show missing episodes, and **Mobile data** (quality cap on cellular, 2 Mb/s by default).
-- **Anime lists**: your AniList and MyAnimeList ([guide](anime-lists.md)).
+- At the top: your server, your account, your photo, **Your recap** and the titles kept **On this iPhone**.
 - **Away from home**: Built-in Tailscale and the path Mira takes to Jellyfin.
-- **Administration** (Jellyfin administrator): who is watching on Jellyfin right now.
-- **This iPhone → Privacy**: everything Mira sends, to whom and when, and Built-in Tailscale's switch.
-- **About**: the version and the source code.
+- **Server** (Jellyfin administrator): **Family** (profiles, PINs, devices, the home link), **Watching now** and **Downloads** (search for a title: the server's PC downloads it and files it in your library). The rest is in Mira for Windows and Mac.
+- **General**: the language, the text size and **Privacy** (everything Mira sends, to whom and when, and Built-in Tailscale's switch).
+- **Playback & subtitles**: quality, languages, resume, next episode, intros and recaps, and **Mobile data**, the quality cap on cellular, a personal hotspot or Low Data Mode (2 Mb/s by default). Quality, languages and skipped intros are kept on your Jellyfin and follow you to your other devices; the rest stays on this iPhone.
+- **Home & library**: Home rows, hide spoilers, show missing episodes, and your AniList and MyAnimeList in **Anime lists** ([guide](anime-lists.md)).
+- **Account**: **Switch profile**, **Allow a device with a code**, **Sign out**.
+- **About**: the version, the source code and **Share a report for a problem**.
+
+Three things are set in iOS, not in Mira:
+
+- **Language**: iPhone Settings → **Apps → Mira → Language**, to use Mira in another language than your iPhone.
+- **Text size**: iPhone Settings → **Display & Brightness → Text Size**, or Control Center.
+- **Subtitle look**: iPhone Settings → **Accessibility → Subtitles & Captioning → Style**.
 
 ## Language
 

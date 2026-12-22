@@ -34,13 +34,20 @@ L’aide (**?** dans la barre, <kbd>F1</kbd> sous Windows) est à part : où von
 
 L’onglet **Réglages** contient :
 
-- **Compte** : ton serveur, ton compte, ta photo, **Se déconnecter**.
-- **Lecture** : langues, intros et récaps, épisode suivant, reprendre un peu avant, cacher les spoilers, montrer les épisodes manquants et **Données mobiles** (plafond de qualité en 4G, 2 Mb/s par défaut).
-- **Listes d’anime** : ton AniList et ton MyAnimeList ([guide](anime-lists.md)).
-- **Ailleurs qu’à la maison** : Tailscale intégré et le chemin que prend Mira vers Jellyfin.
-- **Administration** (administrateur de Jellyfin) : qui regarde sur Jellyfin en ce moment.
-- **Cet iPhone → Confidentialité** : tout ce que Mira envoie, à qui et quand, et l’interrupteur de Tailscale intégré.
-- **À propos** : la version et le code source.
+- En haut : ton serveur, ton compte, ta photo, **Ton bilan** et les titres gardés **Sur cet iPhone**.
+- **Loin de chez toi** : Tailscale intégré et le chemin que prend Mira vers Jellyfin.
+- **Serveur** (administrateur de Jellyfin) : **Famille** (profils, codes PIN, appareils, lien du foyer), **En ce moment** et **Téléchargements** (cherche un titre : le PC du serveur le télécharge et le range dans ta bibliothèque). La suite est dans Mira pour Windows et Mac.
+- **Général** : la langue, la taille du texte et **Confidentialité** (tout ce que Mira envoie, à qui et quand, et l’interrupteur de Tailscale intégré).
+- **Lecture & sous-titres** : qualité, langues, reprise, épisode suivant, intros et récaps, et **Données mobiles**, le plafond de qualité en 4G, en partage de connexion ou en mode Données réduites (2 Mb/s par défaut). La qualité, les langues et les intros passées sont gardées sur ton Jellyfin et te suivent sur tes autres appareils ; le reste ne vaut que pour cet iPhone.
+- **Accueil & bibliothèque** : rangées de l’accueil, cacher les spoilers, montrer les épisodes manquants, et ton AniList et ton MyAnimeList dans **Listes d’anime** ([guide](anime-lists.md)).
+- **Compte** : **Changer de profil**, **Autoriser un appareil avec un code**, **Se déconnecter**.
+- **À propos** : la version, le code source et **Partager un rapport pour signaler un problème**.
+
+Trois choses se règlent dans iOS, pas dans Mira :
+
+- **Langue** : Réglages de l’iPhone → **Apps → Mira → Langue**, pour avoir Mira dans une autre langue que ton iPhone.
+- **Taille du texte** : Réglages de l’iPhone → **Luminosité et affichage → Taille du texte**, ou le centre de contrôle.
+- **Aspect des sous-titres** : Réglages de l’iPhone → **Accessibilité → Sous-titres → Style**.
 
 ## Langue
 
