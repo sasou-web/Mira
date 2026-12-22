@@ -122,7 +122,13 @@ public partial class MainWindow
         async Task<int> Seen(string name, Func<Task> go)
         {
             through = frames = 0; first = null; CompositionTarget.Rendering += Frame;
-            try { await go(); await Task.Delay(500); } finally { CompositionTarget.Rendering -= Frame; }
+            try
+            {
+                await go(); await Task.Delay(500);
+                // The rows' clock moves at most 20 ms a frame: longer than their 390 ms on a runner that draws few frames.
+                for (var i = 0; i < 100 && _crossingRows.Count > 0; i++) await Task.Delay(50);
+            }
+            finally { CompositionTarget.Rendering -= Frame; }
             if (first is null) throw new InvalidOperationException($"No frame drawn: {name}.");
             var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(first));
             using (var file = File.Create(Path.Combine(output, $"24-tabs-{name}.png"))) png.Save(file);
@@ -138,7 +144,8 @@ public partial class MainWindow
             Home(); await Task.Delay(200);
             _demo = false;
             var open = await Seen("discover", ShowDiscoverAsync);
-            if (!DiscoverOpen || DiscoverRows.Children.Count == 0 || _crossingRows.Count > 0) throw new InvalidOperationException("Discover opened from the rail is not there, or its rows are not back in place.");
+            if (!DiscoverOpen || DiscoverRows.Children.Count == 0 || _crossingRows.Count > 0)
+                throw new InvalidOperationException($"Discover opened from the rail: shown {DiscoverOpen}, {DiscoverRows.Children.Count} blocks, {_crossingRows.Count} rows not back in place ({frames} frames).");
             var downloads = await Seen("downloads", () => { if (ShowFullPage(TorLinkOverlay)) RaiseFullPage(TorLinkOverlay, TorLinkOverlay, [TorLinkBody]); return Task.CompletedTask; });
             if (!TorLinkOverlay.IsVisible || DiscoverOverlay.IsVisible) throw new InvalidOperationException("Downloads does not take Discover's place.");
             _demo = true;
