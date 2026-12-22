@@ -8,8 +8,8 @@ import Foundation
 enum DubbedCast {
     /// Fewer characters than this with several voices, and it is a film's own cast (« Legionnaire », « Self »).
     static let leastShared = 3
-    /// The characters whose voices are asked about: the twelve of a page, and a few for the voices already shown.
-    static let asked = 16
+    /// The characters whose voices are asked about: the twelve of a page, and a few for the ones left out.
+    static let asked = 20
     /// Jellyfin's name for AniDB's id of a person.
     static let originalProvider = "AniDB"
 
@@ -30,14 +30,22 @@ enum DubbedCast {
     }
 
     /// Each character once, where its first voice was: the first of its voices among `originals`, else the first listed.
-    /// One card a person: an original voice already there for another character is not repeated, and a character without a
-    /// known original takes its next voice not shown yet. Everyone else stays in place.
+    /// One card a person, everyone else in place. An original voice of several characters goes to the first Jellyfin lists
+    /// for it that has no original yet, and the others are left out: Jellyfin gives a person's characters together, so a
+    /// small part shared with a dub's voice came before the main one. A character without a known original takes its next
+    /// voice not shown yet.
     static func of(_ people: [Person], originals: Set<String> = []) -> [Person] {
         let roles = roles(people)
         guard isOne(roles) else { return people }
+        func original(_ person: Person) -> Bool { originals.contains(person.id ?? "") }
+        var chosen: [String: Person] = [:], placed = Set<String>()
+        for person in people where original(person) {
+            guard let key = key(person), chosen[key] == nil, placed.insert(who(person)).inserted else { continue }
+            chosen[key] = person
+        }
         var shown = Set<String>(), voices: [Int: Person] = [:]
         for role in roles {
-            let voice = role.voices.first { originals.contains($0.id ?? "") } ?? role.voices.first { !shown.contains(who($0)) }
+            let voice = chosen[role.key] ?? (role.voices.contains(where: original) ? nil : role.voices.first { !shown.contains(who($0)) })
             if let voice, shown.insert(who(voice)).inserted { voices[role.first] = voice }
         }
         return people.enumerated().compactMap { index, person in key(person) == nil ? person : voices[index] }
@@ -45,6 +53,7 @@ enum DubbedCast {
 
     /// A character: where its first voice is in the list, and its voices, one a person.
     private struct Role {
+        let key: String
         let first: Int
         var voices: [Person]
     }
@@ -57,7 +66,7 @@ enum DubbedCast {
                 if !roles[place].voices.contains(where: { who($0) == who(person) }) { roles[place].voices.append(person) }
             } else {
                 places[key] = roles.count
-                roles.append(Role(first: index, voices: [person]))
+                roles.append(Role(key: key, first: index, voices: [person]))
             }
         }
         return roles

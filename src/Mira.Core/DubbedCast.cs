@@ -12,8 +12,8 @@ public static class DubbedCast
 {
     /// <summary>Fewer characters than this with several voices, and it is a film's own cast (« Legionnaire », « Self »).</summary>
     public const int LeastShared = 3;
-    /// <summary>The characters whose voices are asked about: those of a page, and a few for the voices already shown.</summary>
-    public const int Asked = MediaItem.CastShown + 4;
+    /// <summary>The characters whose voices are asked about: those of a page, and a few for the ones left out.</summary>
+    public const int Asked = MediaItem.CastShown + 8;
     /// <summary>Jellyfin's name for AniDB's id of a person.</summary>
     public const string OriginalProvider = "AniDB";
 
@@ -29,8 +29,11 @@ public static class DubbedCast
         : Roles(people).Take(Asked).Where(x => x.Count() > 1).SelectMany(x => x).Select(x => x.Id).OfType<string>().Where(x => x.Length > 0).Distinct().ToArray();
     /// <summary>
     /// Each character once, where its first voice was: the first of its voices among <paramref name="originals"/>, else
-    /// the first listed. One card a person: an original voice already there for another character is not repeated, and a
-    /// character without a known original takes its next voice not shown yet. Everyone else stays in place.
+    /// the first listed. One card a person, everyone else in place. An original voice of several characters goes to the
+    /// first Jellyfin lists for it that has no original yet, and the others are left out: Jellyfin gives a person's
+    /// characters together, so a small part shared with a dub's voice came before the main one (Lingli was shown and
+    /// Gyokuyou, same actress, was not; the Dell, 2026-12-22). A character without a known original takes its next voice
+    /// not shown yet.
     /// </summary>
     public static List<PersonInfo> Of(List<PersonInfo> people, IReadOnlySet<string>? originals = null)
     {
@@ -38,9 +41,14 @@ public static class DubbedCast
         // By the entry of each character's first voice (the same person may be listed twice): what goes in its place.
         var voices = new Dictionary<PersonInfo, PersonInfo>(ReferenceEqualityComparer.Instance);
         var shown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        bool Original(PersonInfo person) => person.Id is { } id && originals?.Contains(id) == true;
+        var chosen = new Dictionary<string, PersonInfo>(StringComparer.OrdinalIgnoreCase);
+        var placed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var person in people.Where(x => IsVoice(x) && Original(x)))
+            if (!placed.Contains(Who(person)) && chosen.TryAdd(Key(person.Role!), person)) placed.Add(Who(person));
         foreach (var role in Roles(people))
         {
-            var voice = role.FirstOrDefault(x => x.Id is { } id && originals?.Contains(id) == true) ?? role.FirstOrDefault(x => !shown.Contains(Who(x)));
+            var voice = chosen.GetValueOrDefault(role.Key) ?? (role.Any(Original) ? null : role.FirstOrDefault(x => !shown.Contains(Who(x))));
             if (voice is not null && shown.Add(Who(voice))) voices[role.First()] = voice;
         }
         return people.Select(x => IsVoice(x) ? voices.GetValueOrDefault(x) : x).OfType<PersonInfo>().ToList();

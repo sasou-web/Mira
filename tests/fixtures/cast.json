@@ -48,6 +48,18 @@
    "people": [["Ana", "Jin"], ["Ben", "Jin (voice)"], ["Cho", "Fuu"], ["Dan", "Fuu (voice)"], ["Eli", ""], ["Flo", "Mugen"], ["Gus", "Mugen (voice)"]],
    "originals": ["Ben", "Dan"],
    "cast": ["Ben", "Dan", "Eli", "Flo"]
+  },
+  {
+   "name": "Jellyfin gives a person's characters together: a small part shared with a dub's voice, listed before the main one, doesn't take its actress",
+   "people": [["Aoi Yuuki", "Maomao"], ["Maria Cicillia", "Maomao"], ["Maria Cicillia", "Lingli"], ["Takeo Ootsuka", "Jinshi"], ["Kaiji Tang", "Jinshi"], ["Atsumi Tanezaki", "Gyokuyou"], ["Atsumi Tanezaki", "Lingli"], ["Molly Zhang", "Gyokuyou"]],
+   "originals": ["Aoi Yuuki", "Takeo Ootsuka", "Atsumi Tanezaki"],
+   "cast": ["Aoi Yuuki", "Takeo Ootsuka", "Atsumi Tanezaki"]
+  },
+  {
+   "name": "An original voice of a character that already has one goes to its next character",
+   "people": [["Masakazu Morita", "Ichigo"], ["Yuki Matsuoka", "Ichigo"], ["Yuki Matsuoka", "Orihime"], ["Michelle Ruff", "Rukia"], ["Fumiko Orikasa", "Rukia"], ["Stephanie Sheh", "Orihime"]],
+   "originals": ["Masakazu Morita", "Yuki Matsuoka", "Fumiko Orikasa"],
+   "cast": ["Masakazu Morita", "Yuki Matsuoka", "Fumiko Orikasa"]
   }
  ]
 }
