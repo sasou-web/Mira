@@ -38,12 +38,12 @@ Mira dit ce qui ne va pas avec ses mots, avec un bouton qui aide quand il y en a
 
 | Symptôme | Quoi faire |
 | --- | --- |
-| La bibliothèque s’affiche, rien ne se lit (Windows) | **Réglages → Lecture** : installe le moteur mpv, ou choisis une DLL libmpv 64 bits. |
-| « Le moteur vidéo n’a pas pu être téléchargé » | Vérifie la connexion à Internet, puis réessaie depuis **Réglages → Lecture**. Il vient de `downloads.sourceforge.net`. |
+| La bibliothèque s’affiche, rien ne se lit (Windows) | **Réglages → Mises à jour → Moteur vidéo** : installe-le, ou choisis une DLL libmpv 64 bits. |
+| « Le moteur vidéo n’a pas pu être téléchargé » | Vérifie la connexion à Internet, puis réessaie depuis **Réglages → Mises à jour → Moteur vidéo**. Il vient de `downloads.sourceforge.net`. |
 | Saccades hors de chez toi | Baisse la **Qualité** dans le menu **⋮** du lecteur, ou choisis **Auto**. |
-| Image saccadée ou noire (Windows) | Coupe le **Décodage matériel** dans **Réglages → Lecture**. |
+| Image saccadée ou noire (Windows) | Coupe le **Décodage matériel** dans **Réglages → Lecture → Image et son**. |
 | Image grise ou noire (Mac) | Dans le lecteur, **⋮ → Image grise ou noire ? Réparer**. Chaque réparation va un cran plus loin ; Mira garde celle qui marche. |
-| « Lecture impossible » | Mira a rouvert le flux et Jellyfin n’a toujours pas pu servir le fichier. L’administrateur de Jellyfin trouve la raison dans **Réglages → Soin de la bibliothèque → Lectures impossibles signalées**. |
+| « Lecture impossible » | Mira a rouvert le flux et Jellyfin n’a toujours pas pu servir le fichier. L’administrateur de Jellyfin trouve la raison dans **Réglages → Soin de la bibliothèque → Lectures ratées signalées**. |
 | Un fichier ajouté n’apparaît pas | Vérifie qu’il est dans **Films**, **Séries** ou **Animes**, et nommé comme Jellyfin l’attend (voir [Nommer tes vidéos](jellyfin.md#nommer-tes-videos)). Puis **Actualiser** dans la bibliothèque. |
 
 ## Mises à jour

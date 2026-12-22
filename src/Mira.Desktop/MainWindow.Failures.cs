@@ -31,6 +31,7 @@ public partial class MainWindow
     {
         FailuresPanel.Children.Clear();
         FailuresRow.Visibility = failures.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        FailuresRow.State = failures.Count.ToString(Lang.Culture);
         var now = DateTimeOffset.Now;
         foreach (var failure in failures)
         {

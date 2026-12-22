@@ -83,6 +83,10 @@ public partial class MainWindow
         DiskButton.Content = installed ? L("Désactiver", "Turn off") : L("Activer", "Turn on");
         DiskButton.Style = (Style)FindResource(installed ? "Quiet" : "Primary");
         DiskButton.IsEnabled = !_diskBusy;
+        var judgements = installed ? JudgedDisks().Select(x => x.State).ToList() : [];
+        var bad = judgements.Any(x => x is DiskState.Wearing or DiskState.Failing);
+        DiskRow.Dot = bad ? Palette.Get("Warning") : null;
+        DiskRow.State = !installed ? SettingOff : bad ? L("À regarder", "Needs a look") : judgements.Contains(DiskState.Healthy) ? L("En bon état", "Healthy") : "";
         string state;
         if (!installed) state = L("Mira télécharge une fois smartmontools depuis GitHub (vérifié), puis Windows te demande une autorisation : une tâche lit l’état de chaque disque toutes les 30 minutes.",
             "Mira downloads smartmontools once from GitHub (checked), then Windows asks for your permission: a task reads each disk’s state every 30 minutes.");

@@ -70,15 +70,21 @@ public partial class MainWindow
     {
         var away = AwayNow;
         var dot = away.Level switch { AwayLevel.Ready => "Success", AwayLevel.Attention or AwayLevel.Off => "Warning", _ => null };
-        AwaySummary.Visibility = away.Level == AwayLevel.Unknown ? Visibility.Collapsed : Visibility.Visible;
-        AwaySummaryTitle.Text = away.Title; AwaySummaryText.Text = away.Text;
+        // Nothing set up yet by the person who can: what it brings and one button, instead of a line of state.
+        var start = away.Level == AwayLevel.Off && _awayHome is { Connected: false } && _familyGuide == 0;
+        if (start && AwayStart.Child is null)
+            AwayStart.Child = SettingEmpty("globe", L("Regarder quand tu n’es pas chez toi", "Watch when you’re not at home"), L("Mira te guide, une seule fois. Il faut un compte Tailscale gratuit.", "Mira guides you, once. You need a free Tailscale account."), HomeGuide.SetUp, () => FamilyGuideGo(1));
+        AwayStart.Visibility = start ? Visibility.Visible : Visibility.Collapsed;
+        AwaySummary.Visibility = away.Level == AwayLevel.Unknown || start ? Visibility.Collapsed : Visibility.Visible;
+        AwaySummary.Title = away.Title; AwaySummary.About = away.Text;
         AwaySummaryIcon.Kind = away.Level == AwayLevel.Ready ? "check" : "info";
         AwaySummaryIcon.Foreground = Palette.Get(dot ?? "Muted");
         // The home's way in: for the administrator of a Jellyfin whose extension has the home.
-        AwayFamilyHost.Visibility = _awayHome is not null || AwayFamilyCard.Children.Count > 0 && _awayFamily is not null ? Visibility.Visible : Visibility.Collapsed;
+        AwayFamilyCard.Visibility = !start && AwayFamilyCard.Child is not null && _awayFamily is not null ? Visibility.Visible : Visibility.Collapsed;
         AwayFunnelRow.Visibility = new FrameworkElement[] { GuestFunnelPanel, GuestAddressPanel, GuestAddressLine }.Any(x => x.Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
-        var any = new FrameworkElement[] { TailnetRow, AwayFamilyHost, AwayFunnelRow }.Any(x => x.Visibility == Visibility.Visible);
-        AwayWaysLabel.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        var funnel = GuestAddressLine.Visibility == Visibility.Visible;
+        AwayFunnelRow.State = funnel ? SettingOn : SettingOff; AwayFunnelRow.Dot = funnel ? Palette.Get("Success") : null;
+        var any = start || new FrameworkElement[] { TailnetRow, AwayFamilyCard, AwayFunnelRow }.Any(x => x.Visibility == Visibility.Visible);
         AwayEmpty.Visibility = any || away.Level != AwayLevel.Unknown ? Visibility.Collapsed : Visibility.Visible;
         // Listed for whoever has a way in to set: built-in Tailscale on this PC, or a home's or a party's.
         AwaySettingsNav.Visibility = any || away.Level != AwayLevel.Unknown ? Visibility.Visible : Visibility.Collapsed;

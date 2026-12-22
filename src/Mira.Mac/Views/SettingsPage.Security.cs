@@ -7,6 +7,7 @@ using Mira.Core;
 using Mira.Core.Family;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -17,8 +18,9 @@ namespace Mira.Mac.Views;
 /// </summary>
 public sealed partial class SettingsPage
 {
-    private bool _securityAllShown, _securityDevicesShown;
     private bool _fixing;
+    /// <summary>What the page was last drawn with: drawn again once it changes, whichever section shows.</summary>
+    private (SecurityReport? Report, string Problem) _securityDrawn;
 
     /// <summary>The section, its dot in the list, drawn again each time the accounts and devices are read.</summary>
     private void SecuritySection()
@@ -34,7 +36,7 @@ public sealed partial class SettingsPage
             var nagging = report is null ? [] : AccountSecurity.Issues(report, Shell.SecurityQuiet);
             dot.IsVisible = report is not null; dot.Fill = nagging.Count > 0 ? Ui.Warning : Ui.Success;
             Avalonia.Automation.AutomationProperties.SetHelpText(button, report is null ? "" : SecurityText.Headline(nagging.Count));
-            if (CurrentTab == "security" || tab.Children.Count == 0) DrawSecurity();
+            if (CurrentTab == "security" || _searching || tab.Children.Count == 0 || _securityDrawn != (report, Shell.SecurityProblem)) DrawSecurity();
             if (CurrentTab == "security" && HelpTopic is null && !button.IsVisible) Show("home");
         }
         Page.WhileShown(button, shown => { if (shown) { Shell.SecurityChanged += Tell; Tell(); _ = Shell.ReadSecurityAsync(again: true); } else Shell.SecurityChanged -= Tell; });
@@ -43,140 +45,88 @@ public sealed partial class SettingsPage
     private void DrawSecurity()
     {
         var page = _tabs["security"];
-        page.Children.Clear();
+        _securityDrawn = (Shell.Security, Shell.SecurityProblem);
+        Redraw(page, () =>
+        {
+            page.Children.Clear();
+            foreach (var card in SecurityCards()) page.Children.Add(card);
+        });
+    }
+
+    /// <summary>What to fix, in one line and its button; then, folded, the accounts, the devices, and who reaches the server, as on Windows.</summary>
+    private IEnumerable<SettingGroup> SecurityCards()
+    {
         if (Shell.Security is not { } report)
         {
             var problem = Shell.SecurityProblem;
-            var column = Ui.Column(12, Description(problem.Length > 0 ? problem : SecurityText.Reading, 0));
-            if (problem.Length > 0) { var again = Ui.Action(L("Réessayer", "Try again"), null, "", async () => await Shell.ReadSecurityAsync(again: true)); again.HorizontalAlignment = HorizontalAlignment.Left; column.Children.Add(again); }
-            page.Children.Add(Card(column));
-            return;
+            var again = problem.Length == 0 ? null : SettingAction(L("Réessayer", "Try again"), () => _ = Shell.ReadSecurityAsync(again: true));
+            if (again is not null) { again.HorizontalAlignment = HorizontalAlignment.Left; again.Margin = new Thickness(0, 12, 0, 0); }
+            yield return SettingCard("", SettingBody(SettingNote(problem.Length > 0 ? problem : SecurityText.Reading, problem: problem.Length > 0), again));
+            yield break;
         }
         var issues = AccountSecurity.Issues(report);
-        page.Children.Add(Banner());
-        if (!report.Known) page.Children.Add(Description(SecurityText.Unknown, 0));
+        var bad = issues.Count > 0;
+        yield return SettingCard("",
+            SettingBanner(bad ? "warning" : "check", bad ? Ui.Warning : Ui.Success, SecurityText.Headline(issues.Count), bad ? SecurityText.Summary(issues) : SecurityText.Good(report), bad
+                ? SettingAction(SecurityText.FixAll, () => _ = FixAllAsync(), "primary")
+                : SettingAction(SecurityText.CheckAgain, () => _ = Shell.ReadSecurityAsync(again: true))),
+            report.Known ? null : SettingBody(SettingNote(SecurityText.Unknown)));
 
-        // Who reaches the server, before the accounts, as on Windows.
-        if (report.Server?.Internet is { } internet)
-        {
-            page.Children.Add(Label(SecurityText.Server, null));
-            page.Children.Add(ServerRow("globe", SecurityText.InternetTitle(internet.Open), SecurityText.InternetLine(internet.Open), internet.Open, async () => await CloseInternetAsync(null, 0)));
-        }
-
-        page.Children.Add(Label(SecurityText.Accounts + " · " + report.Accounts.Count.ToString(Lang.Culture), null));
-        var folded = issues.Count == 0 && report.Accounts.Count > 3 && !_securityAllShown;
-        foreach (var account in folded ? report.Accounts.Take(2) : report.Accounts) page.Children.Add(AccountRow(account));
-        if (folded)
-        {
-            var rest = report.Accounts.Skip(2).Select(x => x.Name).ToList();
-            var line = new DockPanel();
-            var all = Ui.Action(L("Tout afficher", "Show all"), null, "quiet", () => { _securityAllShown = true; DrawSecurity(); });
-            all.VerticalAlignment = VerticalAlignment.Center;
-            DockPanel.SetDock(all, Dock.Right); line.Children.Add(all);
-            line.Children.Add(new TextBlock { Text = L($"{Names(rest)} sont protégés aussi", $"{Names(rest)} are protected too"), FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
-            page.Children.Add(Small(line));
-        }
-
-        Button? others = null;
-        if (report.Devices.Any(x => !x.This)) { others = Ui.Action(SecurityText.SignOutAll, null, "quiet", async () => await SignOutOthersAsync()); others.FontSize = 12; }
-        page.Children.Add(Label(SecurityText.Devices + " · " + report.Devices.Count.ToString(Lang.Culture), others));
-        // Many devices (34 on ogsas's server): the first ones, then « Show all », as on Windows.
-        var foldDevices = report.Devices.Count > 8 && !_securityDevicesShown;
-        foreach (var device in foldDevices ? report.Devices.Take(6) : report.Devices) page.Children.Add(DeviceRow(device, report.Checked));
-        if (foldDevices)
-        {
-            var line = new DockPanel();
-            var all = Ui.Action(L("Tout afficher", "Show all"), null, "quiet", () => { _securityDevicesShown = true; DrawSecurity(); });
-            all.VerticalAlignment = VerticalAlignment.Center;
-            DockPanel.SetDock(all, Dock.Right); line.Children.Add(all);
-            line.Children.Add(new TextBlock { Text = L($"{report.Devices.Count - 6} autres appareils", $"{report.Devices.Count - 6} more devices"), FontSize = 12, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center });
-            page.Children.Add(Small(line));
-        }
-        page.Children.Add(Description(SecurityText.SignOutNote, 0));
-
-        Control Banner()
-        {
-            var bad = issues.Count > 0;
-            var line = new DockPanel();
-            var act = bad ? Ui.Action(SecurityText.FixAll, null, "primary", async () => await FixAllAsync()) : Ui.Action(SecurityText.CheckAgain, null, "", async () => await Shell.ReadSecurityAsync(again: true));
-            act.VerticalAlignment = VerticalAlignment.Center; act.Margin = new Thickness(14, 0, 0, 0);
-            DockPanel.SetDock(act, Dock.Right); line.Children.Add(act);
-            var icon = new Icon(bad ? "warning" : "check", 20) { Foreground = bad ? Ui.Warning : Ui.Success, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(icon, Dock.Left); line.Children.Add(icon);
-            var title = CardTitle(SecurityText.Headline(issues.Count));
-            Avalonia.Automation.AutomationProperties.SetLiveSetting(title, Avalonia.Automation.AutomationLiveSetting.Polite);
-            var words = Ui.Column(0, title, Description(bad ? SecurityText.Summary(issues) : SecurityText.Good(report), 3));
-            words.VerticalAlignment = VerticalAlignment.Center;
-            line.Children.Add(words);
-            var card = Card(line);
-            if (bad) { card.Background = Ui.WarningSurface; card.BorderBrush = Ui.WarningLine; card.BorderThickness = new Thickness(1); }
-            card.Margin = new Thickness(0, 0, 0, 8);
-            return card;
-        }
-        static string Names(IReadOnlyList<string> names) => names.Count switch
-        {
-            1 => names[0],
-            2 => names[0] + L(" et ", " and ") + names[1],
-            _ => string.Join(", ", names.Take(names.Count - 1)) + L(" et ", " and ") + names[^1],
-        };
+        var weak = report.Accounts.Count(x => x.Weak);
+        var signOutAll = report.Devices.All(x => x.This) ? null : SettingAction(SecurityText.SignOutAll, () => _ = SignOutOthersAsync(), "quiet");
+        if (signOutAll is not null) { signOutAll.HorizontalAlignment = HorizontalAlignment.Left; signOutAll.Margin = new Thickness(0, 12, 0, 0); }
+        yield return SettingCard("",
+            new SettingFold { Key = "accounts", State = L($"{report.Accounts.Count - weak} sur {report.Accounts.Count} protégés", $"{report.Accounts.Count - weak} of {report.Accounts.Count} protected"), Dot = weak > 0 ? Ui.Warning : null, Content = SettingInside(report.Accounts.Select(AccountRow)) },
+            new SettingFold
+            {
+                Key = "connected-devices", State = report.Devices.Count.ToString(Lang.Culture), Dot = report.Devices.Any(x => x.Stale(report.Checked)) ? Ui.Warning : null,
+                Content = SettingInside(report.Devices.Select(x => (Control)DeviceRow(x, report.Checked)).Append(SettingBody(SettingNote(SecurityText.SignOutNote), signOutAll))),
+            },
+            // Who reaches the server: what is open lets anyone try the accounts.
+            report.Server?.Internet is not { } internet ? null : new SettingFold
+            {
+                Key = "reach", State = internet.Open ? SecurityText.TooOpen : SecurityText.InternetTitle(false), Dot = internet.Open ? Ui.Warning : Ui.Success,
+                Content = SettingInside(ServerRow("globe", SecurityText.InternetTitle(internet.Open), SecurityText.InternetLine(internet.Open), internet.Open, () => _ = CloseInternetAsync(null, 0))),
+            });
     }
 
-    private Control AccountRow(SecurityAccount account)
+    /// <summary>Its state, and its button: « Protect » without a password, yours to change.</summary>
+    private SettingLine AccountRow(SecurityAccount account)
     {
-        var line = new DockPanel();
-        Button? act = null;
-        if (account.You) act = Ui.Action(account.NoPassword ? SecurityText.ChooseOwn : SecurityText.Change, null, account.Weak ? "primary" : "", async () => await ChangeOwnAsync(account, null, 0));
-        else if (account.Weak) act = Ui.Action(SecurityText.Protect, null, "primary", async () => await ProtectAsync(account, null, 0));
-        if (act is not null)
+        var label = account.You ? account.NoPassword ? SecurityText.ChooseOwn : SecurityText.Change : SecurityText.Protect;
+        var act = account.You ? SettingAction(label, () => _ = ChangeOwnAsync(account, null, 0), account.Weak ? "primary" : "", label + " · " + account.Name)
+            : account.Weak ? SettingAction(label, () => _ = ProtectAsync(account, null, 0), "primary", label + " · " + account.Name) : null;
+        var row = SettingOf(account.Name, SecurityText.Line(account), act, words: SecurityText.Accounts);
+        row.Badge = account.You ? SecurityText.You : account.Way switch { AccountWay.Friend => SecurityText.Friend, AccountWay.Home => SecurityText.Profile, _ => "" };
+        row.State = account.Disabled ? SecurityText.Disabled : account.NoPassword ? SecurityText.NoPassword : account.Short ? SecurityText.ShortPassword : SecurityText.Protected;
+        row.Dot = account.Disabled ? null : account.Weak ? Ui.Warning : Ui.Success;
+        row.Lead = new Grid
         {
-            act.VerticalAlignment = VerticalAlignment.Center; act.Margin = new Thickness(12, 0, 0, 0);
-            Avalonia.Automation.AutomationProperties.SetName(act, (account.You ? account.NoPassword ? SecurityText.ChooseOwn : SecurityText.Change : SecurityText.Protect) + " · " + account.Name);
-            DockPanel.SetDock(act, Dock.Right); line.Children.Add(act);
-        }
-        var pill = account.Disabled ? Pill(SecurityText.Disabled, null) : account.NoPassword ? Pill(SecurityText.NoPassword, "warning")
-            : account.Short ? Pill(SecurityText.ShortPassword, "warning") : Pill(SecurityText.Protected, "success");
-        DockPanel.SetDock(pill, Dock.Right); line.Children.Add(pill);
-        var face = new Grid { Width = 36, Height = 36, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-        face.Children.Add(new Ellipse { Fill = Ui.LineStrong });
-        face.Children.Add(new TextBlock { Text = account.Name.Length > 0 ? account.Name[..1].ToUpper(Lang.Culture) : "?", FontSize = 16, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-        DockPanel.SetDock(face, Dock.Left); line.Children.Add(face);
-        var name = new WrapPanel();
-        name.Children.Add(new TextBlock { Text = account.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        var tag = account.You ? SecurityText.You : account.Way switch { AccountWay.Friend => SecurityText.Friend, AccountWay.Home => SecurityText.Profile, _ => null };
-        if (tag is not null) name.Children.Add(SecurityTag(tag));
-        var words = Ui.Column(0, name, Description(SecurityText.Line(account), 2));
-        words.VerticalAlignment = VerticalAlignment.Center;
-        line.Children.Add(words);
-        var row = Small(line);
-        Avalonia.Automation.AutomationProperties.SetName(row, account.Name);
+            Width = 32, Height = 32, VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                new Ellipse { Fill = Ui.LineStrong },
+                new TextBlock { Text = account.Name.Length > 0 ? account.Name[..1].ToUpper(Lang.Culture) : "?", FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            },
+        };
         return row;
     }
 
     /// <summary>An opening of the server: its sign, what it is, « Too open » and « Close it… », or « Protected ».</summary>
-    private Control ServerRow(string icon, string title, string about, bool open, Action close)
+    private static SettingLine ServerRow(string icon, string title, string about, bool open, Action close)
     {
-        var line = new DockPanel();
-        if (open)
-        {
-            var act = Ui.Action(SecurityText.CloseIt, null, "primary", close);
-            act.VerticalAlignment = VerticalAlignment.Center; act.Margin = new Thickness(12, 0, 0, 0);
-            Avalonia.Automation.AutomationProperties.SetName(act, SecurityText.CloseIt + " · " + title);
-            DockPanel.SetDock(act, Dock.Right); line.Children.Add(act);
-        }
-        var pill = open ? Pill(SecurityText.TooOpen, "warning") : Pill(SecurityText.Protected, "success");
-        DockPanel.SetDock(pill, Dock.Right); line.Children.Add(pill);
-        var sign = new Squircle
-        {
-            Width = 36, Height = 36, CornerRadius = new CornerRadius(9), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center,
-            Background = open ? Ui.WarningSurface : Ui.Raised2,
-            Child = new Icon(icon, 18) { Foreground = open ? Ui.Warning : Ui.TextSecondary, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-        };
-        DockPanel.SetDock(sign, Dock.Left); line.Children.Add(sign);
-        var words = Ui.Column(0, new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap }, Description(about, 2));
-        words.VerticalAlignment = VerticalAlignment.Center;
-        line.Children.Add(words);
-        var row = Small(line);
-        Avalonia.Automation.AutomationProperties.SetName(row, title);
+        var row = SettingOf(title, about, open ? SettingAction(SecurityText.CloseIt, close, "primary", SecurityText.CloseIt + " · " + title) : null, open ? SecurityText.TooOpen : SecurityText.Protected, SettingTexts.Of("reach", mac: true).Words);
+        row.Dot = open ? Ui.Warning : Ui.Success;
+        row.Lead = new Icon(icon, 18) { Foreground = open ? Ui.Warning : Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center };
+        return row;
+    }
+
+    private SettingLine DeviceRow(SecurityDevice device, DateTimeOffset now)
+    {
+        var row = SettingOf(device.Name, SecurityText.DeviceLine(device), device.This ? null : SettingAction(SecurityText.SignOut, () => _ = SignOutAsync(device), name: SecurityText.SignOut + " · " + device.Name), SecurityText.Seen(device, now), SecurityText.Devices);
+        row.Badge = device.This ? SecurityText.ThisDevice(mac: true) : "";
+        row.Dot = device.Stale(now) ? Ui.Warning : device.Active ? Ui.Success : null;
+        row.Lead = new Icon(DeviceIcon(device), 18) { Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center };
         return row;
     }
 
@@ -230,31 +180,6 @@ public sealed partial class SettingsPage
         return answer is 1 or 2;
     }
 
-    private Control DeviceRow(SecurityDevice device, DateTimeOffset now)
-    {
-        var line = new DockPanel();
-        if (!device.This)
-        {
-            var sign = Ui.Action(SecurityText.SignOut, null, "", async () => await SignOutAsync(device));
-            sign.VerticalAlignment = VerticalAlignment.Center; sign.Margin = new Thickness(12, 0, 0, 0);
-            Avalonia.Automation.AutomationProperties.SetName(sign, SecurityText.SignOut + " · " + device.Name);
-            DockPanel.SetDock(sign, Dock.Right); line.Children.Add(sign);
-        }
-        var seen = new TextBlock { Text = SecurityText.Seen(device, now), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = device.Stale(now) ? Ui.Warning : device.Active ? Ui.Success : Ui.TextSecondary };
-        DockPanel.SetDock(seen, Dock.Right); line.Children.Add(seen);
-        var icon = new Icon(DeviceIcon(device), 18) { Foreground = Ui.TextSecondary, Margin = new Thickness(8, 0, 22, 0), VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(icon, Dock.Left); line.Children.Add(icon);
-        var name = new WrapPanel();
-        name.Children.Add(new TextBlock { Text = device.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        if (device.This) name.Children.Add(SecurityTag(SecurityText.ThisDevice(mac: true)));
-        var words = Ui.Column(0, name, Description(SecurityText.DeviceLine(device), 2));
-        words.VerticalAlignment = VerticalAlignment.Center;
-        line.Children.Add(words);
-        var row = Small(line);
-        Avalonia.Automation.AutomationProperties.SetName(row, device.Name);
-        return row;
-    }
-
     /// <summary>A device's picture from what it says it is, as on Windows.</summary>
     private static string DeviceIcon(SecurityDevice device)
     {
@@ -272,35 +197,11 @@ public sealed partial class SettingsPage
         return card;
     }
 
-    private static DockPanel Label(string text, Button? right)
-    {
-        var line = new DockPanel { Margin = new Thickness(4, 10, 0, 0) };
-        if (right is not null) { DockPanel.SetDock(right, Dock.Right); right.VerticalAlignment = VerticalAlignment.Center; line.Children.Add(right); }
-        var label = new TextBlock { Text = text.ToUpper(Lang.Culture), FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center, Classes = { "label" } };
-        Avalonia.Automation.AutomationProperties.SetHeadingLevel(label, 2);
-        line.Children.Add(label);
-        return line;
-    }
-
     private static Border SecurityTag(string text) => new()
     {
         Background = Ui.Raised2, CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 1, 6, 2), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
         Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary },
     };
-
-    private static Squircle Pill(string text, string? tone)
-    {
-        var ink = tone switch { "warning" => Ui.WarningText, "success" => Ui.Success, _ => Ui.TextSecondary };
-        var words = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        if (tone is not null) words.Children.Add(new Icon(tone == "success" ? "check" : "warning", 12) { Foreground = tone == "success" ? Ui.Success : Ui.Warning, VerticalAlignment = VerticalAlignment.Center });
-        words.Children.Add(new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center });
-        return new Squircle
-        {
-            Background = tone switch { "warning" => Ui.WarningSurface, "success" => Ui.SuccessSurface, _ => Ui.Raised },
-            BorderBrush = tone switch { "warning" => Ui.WarningLine, "success" => Ui.SuccessLine, _ => Ui.MenuLine }, BorderThickness = new Thickness(1),
-            CornerRadius = Ui.RadiusControl, Padding = new Thickness(9, 3, 10, 4), VerticalAlignment = VerticalAlignment.Center, Child = words,
-        };
-    }
 
     /// <summary>« L’essentiel »: one line, only while something is to fix (and not quieted).</summary>
     private Control EssentialsSecurity()

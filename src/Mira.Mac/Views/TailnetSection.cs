@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Mira.Core.Tailscale;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -17,25 +18,27 @@ public sealed class TailnetSection
 {
     private readonly BuiltInTailscale _tailscale;
     private readonly Mira.Core.PlayerSettings _settings;
-    private readonly TextBlock _state = new() { FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _way = Note("");
-    private readonly TextBlock _said = Note("");
-    private readonly TextBlock _outage = Note(TailnetText.Outage);
+    private readonly TextBlock _state = new() { FontSize = 13, LineHeight = 19, Foreground = Ui.TextSecondary, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _way = SettingNote("", top: 4);
+    private readonly TextBlock _said = SettingSaid();
+    private readonly TextBlock _outage = SettingNote(TailnetText.Outage, top: 12);
     private readonly Button _signIn, _signOut, _console, _copy;
     private readonly WrapPanel _outageButtons;
 
-    public Control Section { get; }
+    public SettingFold Section { get; }
+    /// <summary>What the last press said, under the line whether it is unfolded or not.</summary>
+    public Control Said { get; }
 
-    public TailnetSection(MainWindow shell, Func<string, Control[], Control> section)
+    public TailnetSection(MainWindow shell)
     {
         _tailscale = shell.Tailnet; _settings = shell.Settings;
-        _signIn = Ui.Action(TailnetText.SignIn, null, "primary", () => _ = _tailscale.SignInAsync());
-        _signOut = Ui.Action(TailnetText.SignOut, "exit", "", () => _ = _tailscale.SignOutAsync());
+        _signIn = SettingAction(TailnetText.SignIn, () => _ = _tailscale.SignInAsync());
+        _signOut = SettingAction(TailnetText.SignOut, () => _ = _tailscale.SignOutAsync());
         _console = Ui.Action(TailnetText.Console, "globe", "", BuiltInTailscale.OpenConsole);
         _copy = Ui.Action(L("Copier la commande", "Copy the command"), "link", "", () => _ = CopyAsync(shell, TailnetExecutable.Command,
             L("Commande copiée : colle-la dans le Terminal, puis relance Mira.", "Command copied: paste it in Terminal, then open Mira again.")));
-        Avalonia.Automation.AutomationProperties.SetLiveSetting(_said, Avalonia.Automation.AutomationLiveSetting.Polite);
-        var buttons = new WrapPanel { Children = { _signIn, _signOut, _console, _copy } };
+        Avalonia.Automation.AutomationProperties.SetLiveSetting(_state, Avalonia.Automation.AutomationLiveSetting.Polite);
+        var buttons = new WrapPanel { Margin = new Thickness(0, 10, 0, 0), Children = { _console, _copy } };
         foreach (var button in buttons.Children) button.Margin = new Thickness(0, 4, 10, 4);
         // On a tailnet that doesn't let it start during an outage of Tailscale: the optional setting, gone once the policy
         // has it or once hidden.
@@ -50,7 +53,12 @@ public sealed class TailnetSection
         });
         _outageButtons = new WrapPanel { Children = { copyOutage, policy, hide } };
         foreach (var button in _outageButtons.Children) button.Margin = new Thickness(0, 4, 10, 4);
-        Section = section(TailnetText.Name, [Ui.Column(10, _state, _way, Note(TailnetText.Purpose + " " + TailnetText.Privacy), _outage, _outageButtons, buttons, _said)]);
+        Section = new()
+        {
+            Key = "away-you", Extra = SettingActions(_signIn, _signOut),
+            Content = SettingInside(SettingBody(_state, _way, SettingNote(TailnetText.Purpose + " " + TailnetText.Privacy, top: 10), _outage, _outageButtons, buttons)),
+        };
+        Said = SettingJoined(_said);
         Section.IsVisible = _tailscale.Offered;
         if (!_tailscale.Offered) return;
         Render();
@@ -63,11 +71,11 @@ public sealed class TailnetSection
         });
     }
 
-    private static TextBlock Note(string text) => new() { Text = text, FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
     /// <summary>The button's label, which VoiceOver reads too.</summary>
     private static void Label(Button button, string text)
     {
         if (button.Content is StackPanel content && content.Children.OfType<TextBlock>().FirstOrDefault() is { } label) label.Text = text;
+        else button.Content = text;
         Avalonia.Automation.AutomationProperties.SetName(button, text);
     }
 
@@ -80,12 +88,17 @@ public sealed class TailnetSection
         _state.Text = _tailscale.AppHere && !signedIn && !signingIn ? TailnetText.AppHere : _tailscale.Line();
         _way.Text = _tailscale.Way() is { } way ? TailnetText.Path(way) : "";
         _way.IsVisible = _way.Text.Length > 0;
-        _said.Text = _tailscale.Said; _said.IsVisible = _said.Text.Length > 0 && _said.Text != _state.Text;
+        _said.Text = _tailscale.Said == _state.Text ? "" : _tailscale.Said;
         var stopped = signedIn && helper is TailnetHelper.Off or TailnetHelper.Stopped or TailnetHelper.Failed or TailnetHelper.Restarting;
         var needsLogin = state is TailnetStates.NeedsLogin or TailnetStates.Expired;
         Label(_signIn, signingIn && page is not null ? TailnetText.ReopenPage : stopped ? TailnetText.Retry : TailnetText.SignIn);
         _signIn.IsEnabled = !signingIn || page is not null;
         _signIn.IsVisible = tailnet?.Problem is null && (!signedIn || signingIn || needsLogin || stopped) && state != TailnetStates.MachineAuth;
+        // On the line: in, off, or what is happening when it is neither; the whole of it is under the line.
+        var running = signedIn && state == TailnetStates.Running; var idle = !signedIn && !signingIn && tailnet?.Problem is null;
+        Section.State = running ? L("Connecté", "Signed in") : idle ? _tailscale.AppHere ? L("Par l’app Tailscale", "Through the Tailscale app") : SettingOff : "";
+        Section.About = running || idle ? Mira.Core.SettingTexts.Of("away-you", mac: true).About : _state.Text ?? "";
+        Section.Dot = running || idle && _tailscale.AppHere ? Ui.Success : needsLogin || tailnet?.Problem is not null || stopped && helper != TailnetHelper.Restarting ? Ui.Warning : null;
         _signOut.IsVisible = signedIn;
         _signOut.IsEnabled = !_tailscale.SigningOut;
         _console.IsVisible = signedIn || state == TailnetStates.MachineAuth;

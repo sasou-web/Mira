@@ -64,7 +64,7 @@ public static class GpuRecheck
     /// <summary>What Mira says once Jellyfin is back on the processor.</summary>
     public static string Notice(string kind) =>
         L($"Depuis la mise à jour de Jellyfin ou du pilote de ta carte graphique ({GpuEncoding.Maker(kind)}), elle n’a pas réussi deux essais de conversion : "
-        + "Jellyfin convertit de nouveau avec le processeur, et tes titres se lisent comme avant. Pour la réessayer : Réglages → Serveur Jellyfin → Utiliser la carte graphique.",
+        + "Jellyfin convertit de nouveau avec le processeur, et tes titres se lisent comme avant. Pour la réessayer : Réglages → Serveur Jellyfin → Convertir avec la carte graphique.",
         $"Since Jellyfin or your graphics card’s driver ({GpuEncoding.Maker(kind)}) was updated, the card failed two conversion tests: "
-        + "Jellyfin converts with the processor again, and your titles play as before. To try it again: Settings → Jellyfin server → Use the graphics card.");
+        + "Jellyfin converts with the processor again, and your titles play as before. To try it again: Settings → Jellyfin server → Convert with the graphics card.");
 }

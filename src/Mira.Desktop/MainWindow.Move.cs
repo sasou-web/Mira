@@ -61,7 +61,7 @@ public partial class MainWindow
         body.Children.Add(FamilyNote(L("Utilisé pour ce déménagement seulement : Mira ne le garde pas.", "Used for this move only: Mira doesn’t keep it."), margin: new Thickness(0, 8, 0, 0)));
         var status = FamilyNote(""); body.Children.Add(status);
         JellyfinClient? to = null; MovePreview? preview = null; string toName = "";
-        var first = await CardAsync(L("Vers où déménages-tu ?", "Where are you moving to?"), "", body,
+        var first = await CardAsync(L("Vers où déménages-tu ?", "Where are you moving to?"), L("Les comptes, les titres vus, la progression, les favoris et tes collections partent. Rien ne change sur ce serveur.", "Accounts, watched titles, progress, favorites and your collections go. Nothing changes on this server."), body,
             [(L("Annuler", "Cancel"), "Quiet", 0), (L("Continuer", "Continue"), "Primary", 1)], async pressed =>
             {
                 if (pressed != 1) return true;

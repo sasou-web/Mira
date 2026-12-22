@@ -174,7 +174,7 @@ public partial class MainWindow
         // Nothing of the library under the party: a page left open would ask the guest's Jellyfin for what it never gives.
         LoginOverlay.Visibility = ShelfOverlay.Visibility = DetailOverlay.Visibility = GuideOverlay.Visibility = TorLinkOverlay.Visibility = DiscoverOverlay.Visibility = Visibility.Collapsed;
         if (SettingsOverlay.Visibility == Visibility.Visible) { AutoSaveSettings(); SettingsOverlay.Visibility = Visibility.Collapsed; }
-        ServerLabel.Text = guest.Connection.UserName + " · " + L("invité", "guest"); AvatarLetter.Text = guest.Connection.UserName[..1].ToUpperInvariant(); SetPhoto(null);
+        AccountLine.Title = guest.Connection.UserName + " · " + L("invité", "guest"); AvatarLetter.Text = guest.Connection.UserName[..1].ToUpperInvariant(); SetPhoto(null);
         _ = ListenSafelyAsync(client, _connectionLifetime.Token);
         ShowParty(PartyStage.Waiting);
         await JoinPartyGroupAsync(client);
@@ -243,7 +243,7 @@ public partial class MainWindow
         await Motion.HideAsync(PartyOverlay);
         if (_client is not null) return;
         if (_profile.LoadConnection() is { } own) { await ActivateConnectionAsync(own); return; }
-        ServerLabel.Text = ""; AvatarLetter.Text = "M";
+        AccountLine.Title = AccountLine.About = ""; AvatarLetter.Text = "M";
         ShowSignInForm(); SignInHeading(); Motion.Reveal(LoginOverlay); FocusLogin(); FindServer();
     }
     /// <summary>The guest's session over (its group left, then signed out of the friend's Jellyfin) and let go.</summary>

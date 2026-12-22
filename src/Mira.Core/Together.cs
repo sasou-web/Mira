@@ -369,8 +369,8 @@ public static class Together
         {
             L("Qui l’ouvre te rejoint dans Mira : pas de compte, rien à régler. Sans Mira, la page du lien dit où le prendre (Windows, Mac, iPhone).",
                 "Whoever opens it joins you in Mira: no account, nothing to set up. Without Mira, the link’s page says where to get it (Windows, Mac, iPhone)."),
-            L("C’est toujours le même lien : garde-le dans ta conversation. « Faire un nouveau lien » (Réglages de Mira → Amis & invités → Ta party) arrête l’ancien.",
-                "It’s always the same link: keep it in your chat. “Make a new link” (Mira’s settings → Friends & guests → Your party) stops the old one."),
+            L("C’est toujours le même lien : garde-le dans ta conversation. « Faire un nouveau lien » (Réglages de Mira → Amis & invités → Ton lien de party) arrête l’ancien.",
+                "It’s always the same link: keep it in your chat. “Make a new link” (Mira’s settings → Friends & guests → Your party link) stops the old one."),
         };
         if (!string.IsNullOrWhiteSpace(note)) steps.Add(note);
         return steps;
@@ -426,8 +426,8 @@ public static class Together
         {
             L("Ton ami ouvre Mira (Windows, Mac ou iPhone), connecté à ce Jellyfin avec son propre compte : le groupe est sur son accueil, « Rejoindre ». Ce lien l’y amène aussi, ouvert là où il a Mira.",
                 "Your friend opens Mira (Windows, Mac or iPhone), signed in to this Jellyfin with their own account: the group is on their Home, under “Join”. This link takes them there too, opened where they have Mira."),
-            L("Pas encore de compte ? Crée-le-lui dans Mira pour Windows ou Mac : Réglages → Amis & invités → Ajouter un ami (ou dans Jellyfin : tableau de bord → Utilisateurs → +).",
-                "No account yet? Create one for them in Mira for Windows or Mac: Settings → Friends & guests → Add a friend (or in Jellyfin: Dashboard → Users → +)."),
+            L("Pas encore de compte ? Crée-le-lui dans Mira pour Windows ou Mac : Réglages → Amis & invités → Inviter un ami (ou dans Jellyfin : tableau de bord → Utilisateurs → +).",
+                "No account yet? Create one for them in Mira for Windows or Mac: Settings → Friends & guests → Invite a friend (or in Jellyfin: Dashboard → Users → +)."),
         };
         var reach = Reach(host);
         if (reach == "tailnet") steps.Add(L("Hors de chez toi, il lui faut Tailscale : partage-lui l’ordinateur de Jellyfin (login.tailscale.com → Machines → … → Share), il accepte avec son compte Tailscale gratuit.",

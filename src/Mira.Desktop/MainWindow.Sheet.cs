@@ -340,11 +340,8 @@ public partial class MainWindow
         (FamilySettings, FamilySettingsNav), (SharingSettings, SharingSettingsNav), (AwaySettings, AwaySettingsNav), (SecuritySettings, SecuritySettingsNav),
         (CareSettings, CareSettingsNav), (JellyfinSettings, JellyfinSettingsNav), (TorLinkSettings, TorLinkSettingsNav)
     ];
-    /// <summary>
-    /// A setting as the search finds it: a card, or one of « Loin de chez toi »'s ways in (a heading and what is under
-    /// it): without them, « Funnel » or a friend's link were never found there (W3-3).
-    /// </summary>
-    private bool SettingRow(StackPanel section, FrameworkElement row) => row is Border or Squircle || section == AwaySettings && row is StackPanel;
+    /// <summary>A setting as the search finds it: a line of a card, a fold, or a card on its own; never a heading or a note.</summary>
+    private static bool SettingRow(FrameworkElement row) => row is ISettingRow or Border or Squircle;
 
     private void SettingsSearch_Changed(object sender, TextChangedEventArgs e)
     {
@@ -371,23 +368,7 @@ public partial class MainWindow
             var whole = Found((title, ""), query);
             // « Ton bilan » is not in the list (it opens from the account card) but is found all the same.
             if (nav.Visibility == Visibility.Visible || panel == ReportSettings)
-                foreach (var child in panel.Children.OfType<FrameworkElement>())
-                {
-                    if (child is Expander { Content: Panel inside } expander)
-                    {
-                        var any = false;
-                        foreach (var row in inside.Children.OfType<FrameworkElement>())
-                        {
-                            var hit = row.Visibility == Visibility.Visible && (whole || Found(Words(row), query));
-                            Fold(row, !hit); if (hit) { any = true; count++; }
-                        }
-                        Fold(expander, !any);
-                        if (any && !_searchOpened.ContainsKey(expander)) { _searchOpened[expander] = expander.IsExpanded; expander.IsExpanded = true; }
-                        continue;
-                    }
-                    var match = SettingRow(panel, child) && child.Visibility == Visibility.Visible && (whole || Found(Words(child), query));
-                    Fold(child, !match); if (match) count++;
-                }
+                foreach (var child in panel.Children.OfType<FrameworkElement>()) count += SearchRow(child, whole, query);
             panel.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
             panel.BeginAnimation(OpacityProperty, null); panel.Opacity = 1;
             var crumb = SettingsCrumb(panel, AutomationProperties.GetName(nav));
@@ -404,6 +385,64 @@ public partial class MainWindow
             ? L($"Aucun réglage ne correspond à « {query} ».", $"No setting matches “{query}”.")
             : L($"Pour « {query} », dans toutes les sections. Change-les ici même ; Entrée ouvre le premier dans sa section.", $"For “{query}”, in every section. Change them right here; Enter opens the first one in its section.");
         SettingsScroll.ScrollToTop();
+    }
+    /// <summary>
+    /// The settings found in one row of a page, the rest of it folded: a card's lines one by one, a fold by its own
+    /// line, or else opened on the lines inside that match.
+    /// </summary>
+    private int SearchRow(FrameworkElement row, bool whole, string query)
+    {
+        if (row.Visibility != Visibility.Visible) return 0;
+        if (row is SettingGroup group)
+        {
+            var count = 0; var shown = false;
+            foreach (var line in group.Rows)
+            {
+                // A note or what a press said stays with the line above it, never found on its own.
+                if (SettingGroup.GetJoined(line) && line is not ISettingRow) { Fold(line, !shown); continue; }
+                var here = SearchRow(line, whole, query); shown = here > 0; count += here;
+            }
+            return count;
+        }
+        // A row held by another that shows or hides it (« Family and friends » of « Away from home », the friends' lines).
+        if (row is Border { Child: SettingGroup or ISettingRow } holder)
+        {
+            var held = SearchRow((FrameworkElement)holder.Child, whole, query);
+            Fold(row, held == 0); return held;
+        }
+        if (row is SettingFold fold)
+        {
+            var inside = fold.Content is Panel panel ? panel.Children.OfType<FrameworkElement>().Where(x => !SettingGroup.IsHeading(x)).ToList() : [];
+            if (whole || Found(Words(fold), query))
+            {
+                foreach (var part in inside) Unfold(part);
+                if (_searchOpened.Remove(fold, out var open)) fold.IsExpanded = open;
+                Fold(fold, false); return 1;
+            }
+            var found = inside.Sum(x => SearchRow(x, false, query));
+            Fold(fold, found == 0);
+            if (found > 0 && !_searchOpened.ContainsKey(fold)) { _searchOpened[fold] = fold.IsExpanded; fold.IsExpanded = true; }
+            return found;
+        }
+        var hit = SettingRow(row) && (whole || Found(Words(row), query));
+        Fold(row, !hit); return hit ? 1 : 0;
+        void Unfold(FrameworkElement part)
+        {
+            Fold(part, false);
+            foreach (var child in part is Border { Child: SettingGroup or ISettingRow } held ? [(FrameworkElement)held.Child] : part is SettingGroup rows ? rows.Rows : part is SettingFold { Content: Panel body } ? body.Children.OfType<FrameworkElement>() : []) Unfold(child);
+        }
+    }
+    /// <summary>The first setting that shows, from the top: a card's lines in their order, inside an open fold too.</summary>
+    private FrameworkElement? FirstSetting(IEnumerable<FrameworkElement> rows)
+    {
+        foreach (var row in rows.Where(x => x.Visibility == Visibility.Visible && !_folded.ContainsKey(x)))
+        {
+            if (row is SettingGroup group) { if (FirstSetting(group.Rows) is { } inner) return inner; continue; }
+            if (row is Border { Child: SettingGroup or ISettingRow } holder) { if (FirstSetting([(FrameworkElement)holder.Child]) is { } held) return held; continue; }
+            if (row is SettingFold fold && _searchOpened.ContainsKey(fold) && fold.Content is Panel inside && FirstSetting(inside.Children.OfType<FrameworkElement>()) is { } found) return found;
+            if (SettingRow(row)) return row;
+        }
+        return null;
     }
     /// <summary>Back to the section open before the search, everything as it was.</summary>
     private void EndSettingsSearch()
@@ -424,11 +463,12 @@ public partial class MainWindow
         foreach (var (panel, nav) in SettingsSections)
         {
             if (panel.Visibility != Visibility.Visible) continue;
-            var row = panel.Children.OfType<FrameworkElement>().SelectMany(x => x is Expander { Content: Panel inside } ? inside.Children.OfType<FrameworkElement>() : new[] { x })
-                .FirstOrDefault(x => x.Visibility == Visibility.Visible && !_folded.ContainsKey(x) && SettingRow(panel, x));
+            var row = FirstSetting(panel.Children.OfType<FrameworkElement>());
             _settingsTab = nav.Tag?.ToString() ?? _settingsTab;
             SettingsSearchBox.Clear();
             if (row is null) return;
+            // A line inside a fold: the fold open on it, once the search has put its own back.
+            for (DependencyObject? up = LogicalTreeHelper.GetParent(row); up is not null; up = LogicalTreeHelper.GetParent(up)) if (up is SettingFold fold) fold.IsExpanded = true;
             _ = Dispatcher.BeginInvoke(() =>
             {
                 row.BringIntoView();
@@ -490,6 +530,14 @@ public partial class MainWindow
         {
             switch (node)
             {
+                // A line tells its own words, its hidden ones too, then those of what it holds; a fold, only its line's.
+                case ISettingRow line:
+                    name.Append(line.Title).Append(' ').Append(line.SearchWords).Append(' '); details.Append(line.About).Append(' ').Append(line.State).Append(' '); titled = true;
+                    if (line is SettingFold { Extra: { } extra }) Read(extra);
+                    if (line is not SettingLine full) return;
+                    if (full.Control is { } control) Read(control);
+                    if (full.More is { } more) Read(more);
+                    return;
                 case TextBlock block: (titled ? details : name).Append(block.Text).Append(' '); titled = true; return; // Its runs (Run, then the run's text) are its own text again: never read twice, never as the name.
                 case string text: name.Append(text).Append(' '); return;
                 case HeaderedContentControl { Header: string header }: name.Append(header).Append(' '); break;

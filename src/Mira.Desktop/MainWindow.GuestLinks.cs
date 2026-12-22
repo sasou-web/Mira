@@ -51,8 +51,10 @@ public partial class MainWindow
 
     private void ShowParty(PartyLink? party)
     {
-        PartyPanel.Visibility = party is null ? Visibility.Collapsed : Visibility.Visible;
+        PartyPanel.Visibility = PartyButtons.Visibility = party is null ? Visibility.Collapsed : Visibility.Visible;
+        GuestRow.Dot = null;
         if (party is null) return;
+        GuestRow.Dot = party.Everywhere || party.Reach is null ? null : Palette.Get("Warning");
         PartyLinkBox.Text = party.Link;
         PartyReach.Text = party.Said ?? "";
         PartyReach.Foreground = Palette.Get(party.Everywhere || party.Reach is null ? "Muted" : "Warning");
@@ -89,27 +91,18 @@ public partial class MainWindow
         GuestList.Children.Clear();
         // Only the party's guests: the older one-device links went with Mira web, swept by the extension after 7 days unused.
         var guests = (list.Invites ?? []).Where(x => x.Party).ToList();
-        GuestList.Children.Add(ListLabel(guests.Count > 0 ? Lang.Count(guests.Count, "invité", "invités", "guest", "guests") : L("Invités", "Guests")));
+        GuestRow.State = guests.Count == 0 ? "" : Lang.Count(guests.Count, "invité", "invités", "guest", "guests");
         if (guests.Count == 0)
-            GuestList.Children.Add(new TextBlock { Text = L("Personne pour l’instant. Chaque appareil qui ouvre ton lien sans compte ici y apparaît, avec le prénom donné.", "Nobody yet. Each device that opens your link without an account here shows up, with the first name given."), Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(0, 6, 0, 0) });
+            GuestList.Children.Add(SettingBody(SettingNote(L("Personne pour l’instant. Chaque appareil qui ouvre ton lien sans compte ici y apparaît, avec le prénom donné.", "Nobody yet. Each device that opens your link without an account here shows up, with the first name given."))));
         foreach (var invite in guests) GuestList.Children.Add(GuestLine(invite));
     }
 
-    private TextBlock ListLabel(string text) => new() { Text = text, FontSize = 12, Foreground = Palette.Get("TextTertiary"), Margin = new Thickness(0, 18, 0, 0) };
-
     /// <summary>A guest of the party: who, where it is, « Retirer ».</summary>
-    private DockPanel GuestLine(GuestLink invite)
+    private SettingLine GuestLine(GuestLink invite)
     {
-        var text = new StackPanel();
-        text.Children.Add(new TextBlock { Text = invite.Name, Foreground = Palette.Get("TextBody"), TextWrapping = TextWrapping.Wrap });
-        text.Children.Add(new TextBlock { Text = GuestLinks.State(invite, DateTimeOffset.Now), Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(0, 3, 0, 0) });
-        var row = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
-        var remove = new Button { Content = L("Retirer", "Take back"), Style = (Style)FindResource("Quiet"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 0, 0, 0) };
+        var remove = SettingAction(L("Retirer", "Take back"), () => _ = RemoveGuestLinkAsync(invite));
         AutomationProperties.SetName(remove, L($"Retirer {invite.Name}", $"Remove {invite.Name}"));
-        remove.Click += async (_, _) => await RemoveGuestLinkAsync(invite);
-        DockPanel.SetDock(remove, Dock.Right); row.Children.Add(remove);
-        row.Children.Add(text);
-        return row;
+        return SettingOf(invite.Name, GuestLinks.State(invite, DateTimeOffset.Now), remove, words: "guest invité");
     }
 
     private void PartyCopy_Click(object sender, RoutedEventArgs e)
@@ -161,8 +154,8 @@ public partial class MainWindow
 
     private void GuestCommandCopy_Click(object sender, RoutedEventArgs e)
     {
-        try { Clipboard.SetText(GuestCommandBox.Text); GuestStatus.Text = L("Commande copiée.", "Command copied."); }
-        catch (System.Runtime.InteropServices.ExternalException) { GuestStatus.Text = L("Le presse-papiers est occupé : réessaie.", "The clipboard is busy: try again."); }
+        try { Clipboard.SetText(GuestCommandBox.Text); GuestFunnelStatus.Text = L("Commande copiée.", "Command copied."); }
+        catch (System.Runtime.InteropServices.ExternalException) { GuestFunnelStatus.Text = L("Le presse-papiers est occupé : réessaie.", "The clipboard is busy: try again."); }
     }
     private void GuestAddress_KeyDown(object sender, KeyEventArgs e)
     { if (e.Key == Key.Enter) { e.Handled = true; GuestAddressSave_Click(sender, e); } }
@@ -170,18 +163,18 @@ public partial class MainWindow
     private async Task SaveGuestAddressAsync(string? address)
     {
         if (_client is not { } client || _guestBusy) return;
-        _guestBusy = true; GuestAddressSave.IsEnabled = false; GuestStatus.Text = "";
+        _guestBusy = true; GuestAddressSave.IsEnabled = false; GuestFunnelStatus.Text = "";
         var ct = _connectionLifetime.Token;
         try
         {
             var list = await client.SetGuestAddressAsync(string.IsNullOrEmpty(address) ? null : address, ct);
             if (!ReferenceEquals(client, _client)) return;
             _guestAddressEditing = false; GuestAddressBox.Clear();
-            GuestStatus.Text = list.Address is null ? "" : L("Adresse enregistrée.", "Address saved.");
+            GuestFunnelStatus.Text = list.Address is null ? "" : L("Adresse enregistrée.", "Address saved.");
             await RenderGuestLinksAsync(client, list);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (Exception ex) when (IsExpected(ex)) { GuestStatus.Text = ServerError(ex); }
+        catch (Exception ex) when (IsExpected(ex)) { GuestFunnelStatus.Text = ServerError(ex); }
         finally { _guestBusy = false; GuestAddressSave.IsEnabled = true; }
     }
     private async void GuestAddressChange_Click(object sender, RoutedEventArgs e)
@@ -198,7 +191,7 @@ public partial class MainWindow
     private async void GuestFunnel_Click(object sender, RoutedEventArgs e)
     {
         if (_client is not { } client || _guestBusy) return;
-        _guestBusy = true; GuestFunnelButton.IsEnabled = false; GuestStatus.Text = L("Ouverture de Funnel…", "Opening Funnel…");
+        _guestBusy = true; GuestFunnelButton.IsEnabled = false; GuestFunnelStatus.Text = L("Ouverture de Funnel…", "Opening Funnel…");
         try
         {
             var port = Uri.TryCreate(client.Connection.Server, UriKind.Absolute, out var server) && server.Scheme == Uri.UriSchemeHttp ? server.Port : 8096;
@@ -215,7 +208,7 @@ public partial class MainWindow
                 return;
             }
             var readable = page is null && await Task.Run(() => TailscaleCli.Read().Readable);
-            GuestStatus.Text = page is not null
+            GuestFunnelStatus.Text = page is not null
                 ? L("Tailscale demande d’abord d’autoriser Funnel : touche « Autoriser Funnel sur Tailscale », accepte sur sa page, puis « Ouvrir Mira à Internet » de nouveau.",
                     "Tailscale first asks to allow Funnel: press “Allow Funnel on Tailscale”, accept on its page, then “Open Mira to the Internet” again.")
                 : readable
@@ -237,7 +230,7 @@ public partial class MainWindow
         // Funnel's address, still to set, is on « Loin de chez toi » (ogsas, 2026-11-20): the page that opens to the Internet.
         if (GuestFunnelPanel.Visibility == Visibility.Visible || GuestAddressPanel.Visibility == Visibility.Visible) SelectSettingsTab("away");
         else { GuestRow.BringIntoView(); return; }
-        _ = Dispatcher.BeginInvoke(() => { AwayFunnelRow.BringIntoView(); if (GuestFunnelPanel.Visibility == Visibility.Visible) GuestFunnelButton.Focus(); else GuestAddressBox.Focus(); }, System.Windows.Threading.DispatcherPriority.Loaded);
+        _ = Dispatcher.BeginInvoke(() => { AwayFunnelRow.IsExpanded = true; AwayFunnelRow.BringIntoView(); if (GuestFunnelPanel.Visibility == Visibility.Visible) GuestFunnelButton.Focus(); else GuestAddressBox.Focus(); }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     /// <summary>Tailscale's page to allow Funnel on the tailnet, offered once per session when it asks for it.</summary>

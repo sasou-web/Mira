@@ -275,7 +275,7 @@ public partial class MainWindow : Window
     {
         await DisconnectServicesAsync();
         _demo = true; LoginOverlay.Visibility = Visibility.Collapsed; DemoBadge.Visibility = Visibility.Visible;
-        ServerLabel.Text = L("Mode démonstration", "Demo mode"); SyncLabel.Text = L("○  Données fictives · rien n’est envoyé", "○  Made-up data · nothing is sent");
+        AccountLine.Title = L("Mode démonstration", "Demo mode"); SyncLabel.Text = L("○  Données fictives · rien n’est envoyé", "○  Made-up data · nothing is sent");
         AvatarLetter.Text = "M"; SetPhoto(null);
         LibrariesPanel.Children.Clear(); _librariesShown = null; AddLibraryButton(L("Films & séries", "Movies & shows"), null);
         _catalog.View = "home"; _catalog.ParentId = null; SearchBox.Text = "";
@@ -394,8 +394,8 @@ public partial class MainWindow : Window
         _ = OfferDownloadsAsync(); ShowDiscoverEntry();
         // Through Tailscale when Mira last closed: home again, maybe (full quality).
         if (connection.Home is not null) _ = ComeHomeAsync();
-        ServerLabel.Text = connection.UserName + " · Jellyfin"; AvatarLetter.Text = connection.UserName[..1].ToUpperInvariant(); SetPhoto(null); _ = ShowPhotoAsync();
-        SettingsServerAddress.Text = connection.Server;
+        AccountLine.Title = connection.UserName; AvatarLetter.Text = connection.UserName[..1].ToUpperInvariant(); SetPhoto(null); _ = ShowPhotoAsync();
+        AccountLine.About = connection.Server;
         // Another account (signed in from Réglages): its window, drawn for the previous one (its titles to fix, its guest
         // links, its server), closes rather than act on a session that is no longer this PC's. The same account moved
         // to another address keeps it.

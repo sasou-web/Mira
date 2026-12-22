@@ -38,8 +38,8 @@ The value must match the one in the `.sha256` file. More ways to check, and why 
 Mira plays with mpv. Its engine (31 MB) is not inside Mira's files: Mira downloads a precise build from mpv's Windows builds on SourceForge and checks its SHA-256 before using it.
 
 - With the installer, leave **Download the mpv video engine** ticked.
-- Otherwise, Mira offers it at the first playback, or in **Settings → Playback → Install the mpv engine**.
-- Already have mpv.net or Jellyfin MPV Shim? Mira reuses their engine and downloads nothing. You can also pick another 64-bit `libmpv-2.dll` in **Settings → Playback**.
+- Otherwise, Mira offers it at the first playback, or in **Settings → Updates → Video engine**.
+- Already have mpv.net or Jellyfin MPV Shim? Mira reuses their engine and downloads nothing. You can also pick another 64-bit `libmpv-2.dll` there.
 
 ## Updates
 

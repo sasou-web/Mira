@@ -43,8 +43,8 @@ public static class Privacy
     public static string Document => L("https://github.com/sasou-web/Mira/blob/main/docs/SECURITY.fr.md#ce-qui-part-sur-le-réseau",
         "https://github.com/sasou-web/Mira/blob/main/SECURITY.md#what-goes-out-on-the-network");
 
-    public static string Summary => L("Mira n’a ni compte, ni publicité, ni mesure d’audience, ni rapport de plantage envoyé tout seul. Ci-dessous, chaque connexion : vers qui, quand, ce qui part, et comment l’arrêter.",
-        "Mira has no account, no ads, no analytics and no crash report sent on its own. Below, each connection: to whom, when, what it sends, and how to stop it.");
+    public static string Summary => L("Ni compte, ni publicité, ni mesure d’audience, ni rapport de plantage envoyé tout seul. Voici tout ce qui part.",
+        "No account, no ads, no analytics, no crash report sent on its own. This is everything that goes out.");
     public static string FromDevice(PrivacyApp app) => app == PrivacyApp.Mac ? L("Depuis ce Mac", "From this Mac") : L("Depuis ce PC", "From this PC");
     public static string FromServer => L("Depuis ton serveur Jellyfin", "From your Jellyfin server");
     public static string ServerNote => L("Ces connexions partent du PC de Jellyfin, jamais de cet appareil.", "These connections leave from Jellyfin’s PC, never from this device.");
@@ -112,7 +112,7 @@ public static class Privacy
             L("Pendant une lecture, tant que Discord est ouvert sur cet appareil. Allumé par défaut, dit une fois après la première lecture.", "While something plays and Discord is open on this device. On by default, said once after the first playback."),
             L("Ce que tu choisis dans Réglages → Discord : titre, épisode, temps, adresse publique de l’affiche sur TMDB, boutons (Mira, TMDB, IMDb, bande-annonce, ton lien de party s’il passe par Internet et si tu l’as permis). Jamais l’adresse de ton Jellyfin, ton adresse Tailscale ni ton compte.",
                 "What you choose in Settings → Discord: title, episode, time, the poster’s public TMDB address, buttons (Mira, TMDB, IMDb, trailer, your party link if it goes through the internet and you allowed it). Never your Jellyfin address, your Tailscale address or your account."),
-            L("L’interrupteur de Réglages → Discord, ou « Masquer pour l’instant ».", "The switch in Settings → Discord, or “Hide for now”."), PrivacyControl.Discord, false, ["discord-ipc", "image.tmdb.org"]));
+            L("L’interrupteur de Réglages → Discord, ou « Mettre en pause ».", "The switch in Settings → Discord, or “Pause it for now”."), PrivacyControl.Discord, false, ["discord-ipc", "image.tmdb.org"]));
         if (windows)
         {
             list.Add(new("installs", L("Ce que tu installes", "What you install"),

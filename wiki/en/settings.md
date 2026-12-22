@@ -5,7 +5,7 @@ description: A map of Mira's settings on Windows, Mac and iPhone, and what each 
 platforms: Windows, Mac, iPhone
 ---
 
-Each change applies and is saved at once: there is no Save button.
+Each change applies and is saved at once: there is no Save button. A line with an arrow at its end opens in place, to show more.
 
 ## Windows and Mac
 
@@ -17,15 +17,15 @@ First, **You & your people**:
 | --- | --- |
 | **Account** | Your Jellyfin account and photo, your libraries, sign out or switch account, and **Retry** while Jellyfin doesn't answer |
 | **Family & profiles** | For Jellyfin's administrator: the home password and link, the profiles of **Who's watching?** and their PINs, the devices in the home |
-| **Friends & guests** | For Jellyfin's administrator: add a friend (an account of their own), your party link and its guests, allow a device by its code |
+| **Friends & guests** | For Jellyfin's administrator: invite a friend (an account of their own), your party link and its guests, allow a device with a code |
 | **Away from home** | Its state first (ready, or to set up), then the three ways in from elsewhere: you on this computer (Built-in Tailscale), your family and friends by a link (the home's Tailscale), a party's guests from the Internet (Tailscale Funnel) |
 
 Then **Mira**:
 
 | Part | What is in it |
 | --- | --- |
-| **Playback** | Resume where you left off, play episodes back to back, "still watching?", skip intros and recaps, trailer before the film, quality, and under advanced settings the picture and hardware decoding |
-| **Audio & subtitles** | Preferred audio and subtitle languages, subtitle size and style, audio output and amplifier |
+| **Playback** | Quality, resuming a little earlier, play episodes back to back, "still watching?", skip intros and recaps, trailer before the film, and under **Picture and sound** the picture, hardware decoding, the audio output and the amplifier |
+| **Audio & subtitles** | Audio and subtitle languages, and **Subtitle look**: size, color, height, with a preview |
 | **Home & library** | Home rows, automatic carousel, poster size (Windows), hide spoilers, show missing episodes, the titles kept to watch offline |
 | **General** | Mira's language, couch mode, reduce animations (Windows), new episode notifications |
 | **Privacy** | Everything Mira sends, to whom and when, with the switch of each connection that has one |
@@ -57,7 +57,7 @@ The **Settings** tab has:
 
 ## Language
 
-Mira speaks English and French. By default it follows the language you chose when installing it, otherwise your system's. Change it in **Settings → General → Mira's language**: it applies the next time Mira opens. The default audio and subtitle languages follow it.
+Mira speaks English and French. By default it follows the language you chose when installing it, otherwise your system's. Change it in **Settings → General → Language**: it applies the next time Mira opens. The default audio and subtitle languages follow it.
 
 ## Couch mode
 

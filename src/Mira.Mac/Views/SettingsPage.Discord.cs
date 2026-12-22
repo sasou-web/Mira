@@ -9,6 +9,7 @@ using Mira.Core;
 using Mira.Core.Discord;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -24,14 +25,13 @@ public sealed partial class SettingsPage
     private string _discordTab = DiscordPreview.Episode;
     private readonly StackPanel _discordCard = new() { Spacing = 10 };
     private readonly StackPanel _discordTabs = new();
-    private readonly TextBlock _discordState = new() { FontSize = 12, LineHeight = 19, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 7, 30, 0) };
-    private readonly StackPanel _discordLibraryRows = new() { Spacing = 8, Margin = new Thickness(0, 10, 0, 0) };
-    private readonly StackPanel _discordHiddenRows = new() { Spacing = 6, IsVisible = false, Margin = new Thickness(0, 12, 0, 0) };
-    private readonly TextBlock _discordHiddenCount = new() { FontSize = 12, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+    private SettingLine? _discordLine;
+    private SettingFold? _discordCardFold, _discordOnCard, _discordHiddenFold, _discordLibrariesFold, _discordTitlesFold;
+    private readonly SettingGroup _discordLibraryRows = SettingInside();
+    private readonly StackPanel _discordHiddenRows = new();
     private readonly List<(ToggleSwitch Switch, Func<bool> Read)> _discordSwitches = [];
     private readonly List<(Button Card, string Style)> _discordStyles = [];
-    private Button? _discordForNow;
-    private ToggleSwitch? _discordSwitch;
+    private ToggleSwitch? _discordSwitch, _discordForNow;
     private int _discordGeneration;
 
     /// <summary>For the self-check: the preview's card as it stands (its main line), and the tab shown.</summary>
@@ -41,18 +41,15 @@ public sealed partial class SettingsPage
     {
         var tab = _tabs["discord"];
         var s = Shell.Settings.Discord;
-        _discordSwitch = new ToggleSwitch { IsChecked = s.Enabled, OnContent = null, OffContent = null, MinWidth = 0 };
-        Avalonia.Automation.AutomationProperties.SetName(_discordSwitch, L("Montrer ce que je regarde sur Discord", "Show what I’m watching on Discord"));
-        _discordSwitch.IsCheckedChanged += (_, _) => { if (s.Enabled == (_discordSwitch.IsChecked == true)) return; s.Enabled = _discordSwitch.IsChecked == true; Shell.DiscordSettingChanged(); };
-        var top = Row(L("Montrer ce que je regarde sur Discord", "Show what I’m watching on Discord"), "", _discordSwitch);
-        ((StackPanel)((DockPanel)top).Children[^1]).Children.Add(_discordState);
-        tab.Children.Add(Card(top));
+        _discordSwitch = DiscordSwitch(SettingTexts.Of("discord", mac: true).Name, () => s.Enabled, v => s.Enabled = v);
+        _discordLine = SettingOf("discord", _discordSwitch);
+        _discordForNow = SettingSwitch(false, on => { if (on != Shell.DiscordHiddenForNow) Shell.ToggleDiscordForNow(); });
 
-        // The preview on the left, the style and the card's switches on the right.
-        var preview = Ui.Column(0, new TextBlock { Text = L("APERÇU · CE QUE VOIENT TES AMIS", "PREVIEW · WHAT FRIENDS SEE"), FontSize = 11, FontWeight = FontWeight.Bold, LetterSpacing = .6, Foreground = Ui.Faint, Margin = new Thickness(2, 0, 0, 10) }, _discordTabs, _discordCard);
+        // The card as friends see it, then what is on it: a change shows on the card at once, right above.
+        _discordTabs.Width = _discordCard.Width = 318; _discordTabs.HorizontalAlignment = _discordCard.HorizontalAlignment = HorizontalAlignment.Left;
         _discordCard.Margin = new Thickness(0, 12, 0, 0);
-        var left = Ui.Column(8, new Squircle { Background = Ui.SheetRow, CornerRadius = Ui.RadiusCard, Padding = new Thickness(14), Child = preview },
-            Description(L("Seules les autres personnes voient les boutons : c’est Discord qui les montre, pas Mira.", "Only other people see the buttons. Discord shows them, not Mira."), 0));
+        var preview = SettingBody(_discordTabs, _discordCard,
+            SettingNote(L("Seules les autres personnes voient les boutons : c’est Discord qui les montre, pas Mira.", "Only other people see the buttons. Discord shows them, not Mira."), top: 10));
         var styles = new UniformGrid { Columns = 3 };
         foreach (var style in DiscordStyle.All)
         {
@@ -62,65 +59,73 @@ public sealed partial class SettingsPage
             card.Click += (_, _) => { if (s.Style == style) return; DiscordPreview.Apply(s, style); foreach (var (box, read) in _discordSwitches) box.IsChecked = read(); Shell.DiscordSettingChanged(); };
             _discordStyles.Add((card, style)); styles.Children.Add(card);
         }
-        var right = Ui.Column(6, Label(L("Style", "Style")), styles, Label(L("Sur la carte", "On the card")),
-            CardSwitch(L("Titre", "Title"), null, () => s.ShowTitle, v => s.ShowTitle = v),
-            CardSwitch(L("Saison et épisode", "Season and episode"), null, () => s.ShowEpisode, v => s.ShowEpisode = v),
-            CardSwitch(L("Nom de l’épisode", "Episode name"), Shell.Settings.HideSpoilers ? L("Caché pour les épisodes pas encore vus", "Hidden for unseen episodes") : null, () => s.ShowEpisodeName, v => s.ShowEpisodeName = v),
+        _discordOnCard = new()
+        {
+            Title = L("Sur la carte", "On the card"), SearchWords = "style discord", Content = SettingInside(
+            SettingBody(styles),
+            CardSwitch(L("Titre", "Title"), "", () => s.ShowTitle, v => s.ShowTitle = v),
+            CardSwitch(L("Saison et épisode", "Season and episode"), "", () => s.ShowEpisode, v => s.ShowEpisode = v),
+            CardSwitch(L("Nom de l’épisode", "Episode name"), Shell.Settings.HideSpoilers ? L("Caché pour les épisodes pas encore vus", "Hidden for unseen episodes") : "", () => s.ShowEpisodeName, v => s.ShowEpisodeName = v),
             CardSwitch(L("Affiche", "Poster"), L("De TMDB", "From TMDB"), () => s.ShowPoster, v => s.ShowPoster = v),
-            CardSwitch(L("Barre de temps", "Time bar"), null, () => s.ShowTime, v => s.ShowTime = v),
-            CardSwitch(L("Pastille de Mira sur l’affiche", "Mira badge on the poster"), null, () => s.ShowBadge, v => s.ShowBadge = v));
-        var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("300,18,*") };
-        Grid.SetColumn(right, 2); columns.Children.Add(left); columns.Children.Add(right);
-        tab.Children.Add(columns);
-
-        // The buttons, the party, where the title leads.
+            CardSwitch(L("Barre de temps", "Time bar"), "", () => s.ShowTime, v => s.ShowTime = v),
+            CardSwitch(L("Pastille de Mira sur l’affiche", "Mira badge on the poster"), "", () => s.ShowBadge, v => s.ShowBadge = v))
+        };
         var buttons = DiscordButton.All.Select(x => (DiscordButton.Hint(x) is { Length: > 0 } hint ? $"{DiscordButton.Name(x)} · {hint}" : DiscordButton.Name(x), x)).ToArray();
-        tab.Children.Add(Section(L("Boutons · deux au plus, la limite de Discord", "Buttons · two at most, Discord’s limit"),
-            Row(L("Premier bouton", "First button"), "", DiscordCombo(L("Premier bouton", "First button"), buttons, () => s.FirstButton, v => s.FirstButton = v)),
-            Row(L("Second bouton", "Second button"), "", DiscordCombo(L("Second bouton", "Second button"), buttons, () => s.SecondButton, v => s.SecondButton = v)),
-            Row(L("Laisser mes amis rejoindre ma party depuis Discord", "Let friends join my party from Discord"),
+        _discordCardFold = new()
+        {
+            Key = "discord-card", Content = SettingInside(
+            preview,
+            _discordOnCard,
+            new SettingFold
+            {
+                Title = L("Boutons", "Buttons"), State = L("Deux au plus", "Two at most"), SearchWords = "discord", Content = SettingInside(
+                DiscordLine(L("Premier bouton", "First button"), "", buttons, () => s.FirstButton, v => s.FirstButton = v),
+                DiscordLine(L("Second bouton", "Second button"), "", buttons, () => s.SecondButton, v => s.SecondButton = v))
+            },
+            // Who may open the link is said whole, under its switch.
+            new SettingFold
+            {
+                Title = L("Laisser mes amis rejoindre ma party", "Let friends join my party"), SearchWords = "discord funnel tailscale guest invité", Extra = DiscordSwitch(L("Laisser mes amis rejoindre ma party", "Let friends join my party"), () => s.JoinParty, v => s.JoinParty = v), Content = SettingInside(SettingBody(SettingNote(
                 L("Pendant que vous regardez ensemble, le second bouton devient « Rejoindre la party ». Toute personne qui voit ton profil Discord peut alors ouvrir ton lien de party. Seulement un lien qui passe par Internet (Tailscale Funnel), jamais l’adresse de chez toi.",
-                    "While you watch together, the second button becomes “Join the party”. Anyone who can see your Discord profile can then open your party link. Only a link that goes through the internet (Tailscale Funnel), never your home address."),
-                DiscordSwitch(L("Laisser mes amis rejoindre ma party depuis Discord", "Let friends join my party from Discord"), () => s.JoinParty, v => s.JoinParty = v)),
-            Row(L("L’affiche et le titre ouvrent", "Poster and title open"), "", DiscordCombo(L("L’affiche et le titre ouvrent", "Poster and title open"),
-                [(L("La page TMDB du titre", "The title’s TMDB page"), DiscordButton.Tmdb), (L("La page IMDb du titre", "The title’s IMDb page"), DiscordButton.Imdb), (L("Rien", "Nothing"), DiscordButton.None)],
-                () => s.TitleLink, v => s.TitleLink = v))));
+                    "While you watch together, the second button becomes “Join the party”. Anyone who can see your Discord profile can then open your party link. Only a link that goes through the internet (Tailscale Funnel), never your home address."))))
+            },
+            DiscordLine(L("L’affiche et le titre ouvrent", "Poster and title open"), "",
+                [(L("La page TMDB du titre", "The title’s TMDB page"), DiscordButton.Tmdb), (L("La page IMDb du titre", "The title’s IMDb page"), DiscordButton.Imdb), (L("Rien", "Nothing"), DiscordButton.None)], () => s.TitleLink, v => s.TitleLink = v),
+            DiscordLine(L("Dans la liste des membres", "In the member list"), L("La courte ligne sous ton nom", "The short line under your name"),
+                [(L("Regarde Arcane (le titre)", "Watching Arcane (the title)"), DiscordStatusLine.Title), (L("Regarde Mira", "Watching Mira"), DiscordStatusLine.App)], () => s.MemberLine, v => s.MemberLine = v),
+            DiscordLine(L("Quand je mets en pause", "When I pause"), "", [.. DiscordPreview.PauseChoices.Select(x => (DiscordPreview.PauseName(x), x.ToString(CultureInfo.InvariantCulture)))],
+                () => s.PausedMinutes.ToString(CultureInfo.InvariantCulture), v => s.PausedMinutes = int.Parse(v, CultureInfo.InvariantCulture)),
+            DiscordLine(L("Quand rien ne joue", "When nothing plays"), "",
+                [(L("Ne rien montrer", "Show nothing"), "nothing"), (L("« Parcourt la bibliothèque »", "“Browsing the library”"), "browsing")], () => s.ShowBrowsing ? "browsing" : "nothing", v => s.ShowBrowsing = v == "browsing"))
+        };
 
         // Who sees what.
-        var libraries = new DockPanel();
-        var choose = new TextBlock { Text = L("Au choix pour chacune", "Choose for each one"), FontSize = 12, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(choose, Dock.Right); libraries.Children.Add(choose); libraries.Children.Add(CardTitle(L("Bibliothèques", "Libraries")));
-        var manage = Ui.Action(L("Gérer", "Manage"), null, "quiet", () => { _discordHiddenRows.IsVisible = !_discordHiddenRows.IsVisible; FillDiscordHidden(); });
-        var hiddenRight = new StackPanel { Orientation = Orientation.Horizontal, Children = { _discordHiddenCount, manage } };
-        tab.Children.Add(Section(L("Qui voit quoi", "Who sees what"),
-            Ui.Column(0, libraries, Description(L("Discret : « Regarde un film » ou « Regarde une série », sans le titre.", "Discreet: “Watching a film” or “Watching a series”, without the title.")), _discordLibraryRows),
-            Row(L("Titres pour adultes", "Mature titles"), L("Classés R, TV-MA, 16 ans et plus.", "Rated R, TV-MA, 16+ and above."), Ways(L("Titres pour adultes", "Mature titles"), "mature", () => s.Mature, v => s.Mature = v)),
-            Ui.Column(0, Row(L("Titres masqués", "Hidden titles"), L("« Masquer sur Discord » dans le menu « … » d’un film ou d’une série.", "“Hide on Discord” in the “…” menu of a film or a series."), hiddenRight), _discordHiddenRows)));
+        _discordLibrariesFold = new() { Title = L("Bibliothèques", "Libraries"), SearchWords = "discord", Content = _discordLibraryRows };
+        _discordTitlesFold = new()
+        {
+            Title = L("Titres masqués", "Hidden titles"), SearchWords = "discord", Content = SettingInside(SettingBody(_discordHiddenRows,
+            SettingNote(L("« Masquer sur Discord » dans le menu « … » d’un film ou d’une série.", "“Hide on Discord” in the “…” menu of a film or a series."), top: 6)))
+        };
+        _discordHiddenFold = new()
+        {
+            Key = "discord-hidden", Content = SettingInside(
+            _discordLibrariesFold,
+            SettingOf(L("Titres pour adultes", "Mature titles"), L("Classés R, TV-MA, 16 ans et plus", "Rated R, TV-MA, 16+ and above"), Ways(L("Titres pour adultes", "Mature titles"), "mature", () => s.Mature, v => s.Mature = v), words: "discord"),
+            _discordTitlesFold,
+            SettingOf(L("Invité de la party d’un ami", "As a guest in a friend’s party"), L("Sa bibliothèque, ses titres", "Their library, their titles"), Ways(L("Invité de la party d’un ami", "As a guest in a friend’s party"), "guest", () => s.Guest, v => s.Guest = v), words: "discord"))
+        };
+        tab.Children.Add(SettingCard("", _discordLine, _discordCardFold, _discordHiddenFold, SettingOf("discord-pause", _discordForNow)));
 
-        // Behaviour.
-        tab.Children.Add(Section(L("Comportement", "Behaviour"),
-            Row(L("Quand je mets en pause", "When I pause"), "", DiscordCombo(L("Quand je mets en pause", "When I pause"),
-                [.. DiscordPreview.PauseChoices.Select(x => (DiscordPreview.PauseName(x), x.ToString(CultureInfo.InvariantCulture)))],
-                () => s.PausedMinutes.ToString(CultureInfo.InvariantCulture), v => s.PausedMinutes = int.Parse(v, CultureInfo.InvariantCulture))),
-            Row(L("Dans la liste des membres", "In the member list"), L("La courte ligne sous ton nom.", "The short line under your name."), DiscordCombo(L("Dans la liste des membres", "In the member list"),
-                [(L("Regarde Arcane (le titre)", "Watching Arcane (the title)"), DiscordStatusLine.Title), (L("Regarde Mira", "Watching Mira"), DiscordStatusLine.App)], () => s.MemberLine, v => s.MemberLine = v)),
-            Row(L("Quand rien ne joue", "When nothing plays"), "", DiscordCombo(L("Quand rien ne joue", "When nothing plays"),
-                [(L("Ne rien montrer", "Show nothing"), "nothing"), (L("« Parcourt la bibliothèque »", "“Browsing the library”"), "browsing")], () => s.ShowBrowsing ? "browsing" : "nothing", v => s.ShowBrowsing = v == "browsing")),
-            Row(L("Invité de la party d’un ami", "As a guest in a friend’s party"), L("Sa bibliothèque, ses titres.", "Their library, their titles."),
-                DiscordCombo(L("Invité de la party d’un ami", "As a guest in a friend’s party"), [.. DiscordShow.All.Select(x => (DiscordShow.Name(x), x))], () => s.Guest, v => s.Guest = v))));
-
-        // Right now, and what leaves this Mac.
-        _discordForNow = Ui.Action(L("Masquer pour l’instant", "Hide for now"), "eye-off", "", () => Shell.ToggleDiscordForNow());
-        tab.Children.Add(Section(L("Maintenant", "Right now"),
-            Row(L("Mettre mon statut Discord en pause", "Pause my Discord status"), L("Jusqu’à ce que tu le remettes, ou que Mira quitte. Aussi dans le menu ⋮ du lecteur.", "Until you turn it back on, or Mira quits. Also in the player’s ⋮ menu."), _discordForNow)));
-        var note = Description("", 0);
-        note.IsVisible = true;
+        // What leaves this Mac: whole, on the page.
+        var note = SettingNote("");
         note.Inlines = [new Run(L("Ce qui sort de ce Mac. ", "What leaves this Mac. ")) { FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody },
             new Run(L("Mira donne la carte à l’app Discord de ce Mac, qui la montre sur ton profil. Jamais l’adresse de ton Jellyfin, ton adresse Tailscale ni le nom de ton compte. L’affiche est une adresse publique de TMDB que ton serveur Jellyfin connaît déjà : c’est Discord qui la charge, pas Mira.",
                 "Mira hands the card to the Discord app on this Mac; Discord then shows it on your profile. Never your Jellyfin address, your Tailscale address or your account name. The poster is a public TMDB address your Jellyfin server already knows; Discord fetches it, not Mira."))];
-        var privacy = Ui.Action(L("Confidentialité", "Privacy"), "shield", "quiet", () => Show("privacy"));
+        var privacy = SettingAction(L("Confidentialité", "Privacy"), () => Show("privacy"), "quiet");
         privacy.HorizontalAlignment = HorizontalAlignment.Left; privacy.Margin = new Thickness(0, 10, 0, 0);
-        tab.Children.Add(Card(Ui.Column(0, note, privacy)));
+        var shield = new Icon("shield", 18) { Foreground = Ui.TextSecondary, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top };
+        DockPanel.SetDock(shield, Dock.Left);
+        tab.Children.Add(SettingCard("", SettingBody(new DockPanel { Children = { shield, Ui.Column(0, note, privacy) } })));
 
         Page.WhileShown(_discordCard, shown =>
         {
@@ -130,21 +135,15 @@ public sealed partial class SettingsPage
         ShowDiscord();
     }
 
-    private static TextBlock Label(string text) => new() { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(4, 8, 0, 2), Classes = { "label" } };
-
-    /// <summary>A switch of « On the card »: a short card, a hint before the switch when it says something.</summary>
-    private Squircle CardSwitch(string name, string? hint, Func<bool> read, Action<bool> write)
+    /// <summary>A switch of « On the card »: put back when a style changes several.</summary>
+    private SettingLine CardSwitch(string name, string about, Func<bool> read, Action<bool> write)
     {
         var toggle = DiscordSwitch(name, read, write);
         _discordSwitches.Add((toggle, read));
-        var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        if (hint is not null) right.Children.Add(new TextBlock { Text = hint, FontSize = 12, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
-        right.Children.Add(toggle);
-        var row = new DockPanel();
-        DockPanel.SetDock(right, Dock.Right); row.Children.Add(right);
-        row.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        return new Squircle { Background = Ui.SheetRow, CornerRadius = Ui.RadiusCard, Padding = new Thickness(16, 9), Child = row, Classes = { "setting" } };
+        return SettingOf(name, about, toggle, words: "discord");
     }
+    private SettingLine DiscordLine(string name, string about, (string Label, string Value)[] options, Func<string> read, Action<string> write) =>
+        SettingOf(name, about, DiscordCombo(name, options, read, write), words: "discord");
 
     private ToggleSwitch DiscordSwitch(string name, Func<bool> read, Action<bool> write)
     {
@@ -156,7 +155,7 @@ public sealed partial class SettingsPage
 
     private ComboBox DiscordCombo(string name, (string Label, string Value)[] options, Func<string> read, Action<string> write)
     {
-        var box = new ComboBox { MinWidth = 240 };
+        var box = new ComboBox { MinWidth = 240, MinHeight = 38 };
         foreach (var (label, value) in options) box.Items.Add(new ComboBoxItem { Content = label, Tag = value });
         box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag! == read()) ?? box.Items[0];
         Avalonia.Automation.AutomationProperties.SetName(box, name);
@@ -193,8 +192,12 @@ public sealed partial class SettingsPage
         var s = Shell.Settings.Discord;
         if (_discordSwitch is not null) _discordSwitch.IsChecked = s.Enabled;
         var state = Shell.DiscordState;
-        _discordState.Text = DiscordPreview.StateLine(state, Shell.DiscordError, mac: true);
-        _discordState.Foreground = state == DiscordState.Live ? Ui.Success : Ui.TextSecondary;
+        if (_discordLine is not null)
+        {
+            // Off, the switch says it all; on, whether Discord has the card.
+            _discordLine.About = s.Enabled ? DiscordPreview.StateLine(state, Shell.DiscordError, mac: true) : "";
+            _discordLine.Dot = s.Enabled && state == DiscordState.Live ? Ui.Success : null;
+        }
         foreach (var (card, style) in _discordStyles)
         {
             var on = s.Style == style;
@@ -203,16 +206,26 @@ public sealed partial class SettingsPage
         }
         if (_discordForNow is not null)
         {
-            var hidden = Shell.DiscordHiddenForNow;
-            _discordForNow.Content = Ui.Row(8, new Icon(hidden ? "eye" : "eye-off", 15), new TextBlock { Text = hidden ? L("Remettre", "Show again") : L("Masquer pour l’instant", "Hide for now"), VerticalAlignment = VerticalAlignment.Center });
-            Avalonia.Automation.AutomationProperties.SetName(_discordForNow, hidden ? L("Remettre mon statut Discord", "Show my Discord status again") : L("Masquer mon statut Discord pour l’instant", "Hide my Discord status for now"));
+            _discordForNow.IsChecked = Shell.DiscordHiddenForNow;
             _discordForNow.IsEnabled = s.Enabled;
         }
-        _discordHiddenCount.Text = s.Hidden.Count == 0 ? L("Aucun", "None") : Lang.Count(s.Hidden.Count, "titre jamais montré", "titres jamais montrés", "title never shown", "titles never shown");
-        if (_discordHiddenRows.IsVisible) FillDiscordHidden();
+        // What each fold holds, told on its line.
+        var shown = new[] { (s.ShowTitle, L("Titre", "Title")), (s.ShowEpisode, L("épisode", "episode")), (s.ShowPoster, L("affiche", "poster")), (s.ShowTime, L("temps", "time")) }.Where(x => x.Item1).Select(x => x.Item2).ToList();
+        _discordCardFold!.State = _discordOnCard!.State = shown.Count == 0 ? L("Rien du titre", "Nothing of the title") : Capital(string.Join(", ", shown));
+        var held = Shell.DiscordLibraries.Count(x => s.Libraries.GetValueOrDefault(x.Id, DiscordShow.Show) != DiscordShow.Show);
+        var libraries = held == 0 ? "" : Lang.Count(held, "bibliothèque", "bibliothèques", "library", "libraries");
+        var titles = s.Hidden.Count == 0 ? "" : Lang.Count(s.Hidden.Count, "titre", "titres", "title", "titles");
+        var mature = DiscordShow.Normal(s.Mature) == DiscordShow.Show ? "" : L("titres pour adultes", "mature titles");
+        var kept = string.Join(", ", new[] { libraries, titles, mature }.Where(x => x.Length > 0));
+        _discordHiddenFold!.State = kept.Length == 0 ? L("Rien", "Nothing") : Capital(kept);
+        _discordLibrariesFold!.State = held == 0 ? L("Toutes montrées", "All shown") : libraries;
+        _discordTitlesFold!.State = titles.Length == 0 ? L("Aucun", "None") : titles;
+        FillDiscordHidden();
         FillDiscordLibraries();
         DrawDiscordPreview();
     }
+
+    private static string Capital(string text) => char.ToUpper(text[0], Lang.Culture) + text[1..];
 
     private string _discordLibrariesShown = "?";
     private void FillDiscordLibraries()
@@ -223,18 +236,16 @@ public sealed partial class SettingsPage
         _discordLibrariesShown = key;
         _discordLibraryRows.Children.Clear();
         var s = Shell.Settings.Discord;
-        if (libraries.Count == 0) { _discordLibraryRows.Children.Add(Description(L("Tes bibliothèques apparaissent ici une fois Mira connecté à ton Jellyfin.", "Your libraries show here once Mira is connected to your Jellyfin."), 0)); return; }
+        if (libraries.Count == 0) { _discordLibraryRows.Children.Add(SettingBody(SettingNote(L("Tes bibliothèques apparaissent ici une fois Mira connecté à ton Jellyfin.", "Your libraries show here once Mira is connected to your Jellyfin.")))); return; }
         foreach (var library in libraries)
         {
             var id = library.Id;
             var ways = Ways(library.Name, "library." + id, () => s.Libraries.GetValueOrDefault(id, DiscordShow.Show), v => { if (v == DiscordShow.Show) s.Libraries.Remove(id); else s.Libraries[id] = v; });
-            var icon = new Icon(library.CollectionType switch { "movies" => "film", "tvshows" => "series", _ => "folder" }, 16) { Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-            var line = new DockPanel();
-            DockPanel.SetDock(ways, Dock.Right); DockPanel.SetDock(icon, Dock.Left);
-            line.Children.Add(ways); line.Children.Add(icon);
-            line.Children.Add(new TextBlock { Text = library.Name, FontSize = 14, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            var line = SettingOf(library.Name, "", ways, words: "discord");
+            line.Lead = new Icon(library.CollectionType switch { "movies" => "film", "tvshows" => "series", _ => "folder" }, 16) { Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center };
             _discordLibraryRows.Children.Add(line);
         }
+        _discordLibraryRows.Children.Add(SettingBody(SettingNote(L("Discret : « Regarde un film » ou « Regarde une série », sans le titre.", "Discreet: “Watching a film” or “Watching a series”, without the title."))));
     }
 
     private void FillDiscordHidden()

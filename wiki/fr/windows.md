@@ -38,8 +38,8 @@ La valeur doit être celle du fichier `.sha256`. D’autres façons de vérifier
 Mira lit avec mpv. Son moteur (31 Mo) n’est pas dans les fichiers de Mira : Mira télécharge une version précise des builds Windows de mpv sur SourceForge et vérifie son SHA-256 avant de s’en servir.
 
 - Avec l’installateur, laisse cochée **Télécharger le moteur vidéo mpv**.
-- Sinon, Mira le propose à la première lecture, ou dans **Réglages → Lecture → Installer le moteur mpv**.
-- Tu as déjà mpv.net ou Jellyfin MPV Shim ? Mira réutilise leur moteur et ne télécharge rien. Tu peux aussi choisir une autre `libmpv-2.dll` 64 bits dans **Réglages → Lecture**.
+- Sinon, Mira le propose à la première lecture, ou dans **Réglages → Mises à jour → Moteur vidéo**.
+- Tu as déjà mpv.net ou Jellyfin MPV Shim ? Mira réutilise leur moteur et ne télécharge rien. Tu peux aussi choisir une autre `libmpv-2.dll` 64 bits au même endroit.
 
 ## Mises à jour
 

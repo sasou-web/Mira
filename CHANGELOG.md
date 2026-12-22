@@ -14,6 +14,7 @@
 - **Couch mode reaches every screen (Windows)**: on “Who's watching?” and on the screen of “Watch now”, the arrows and the controller moved in the library hidden behind, and B could close a page you couldn't see. They now stay on the screen shown, which is drawn larger like the rest. With couch mode turned off, a controller left plugged in no longer keeps Mira busy.
 - **Your own library opens while a friend's invite waits (Windows, Mac)**: until your friend let you in, each start of Mira showed only the waiting page, with the sign-in behind it. Your library now opens under that page: close it and it's there.
 - **A second home's link says what to do (Windows, Mac)**: opening the link of another home while in one asked for its password, then said that home wasn't answering. Mira now says at once that you need to leave the first home, then open the link again.
+- **Lighter Settings (Windows, Mac)**: each setting is now one line with a short name, a word of explanation only when the name isn't enough, and lines that belong together share a card. A line with an arrow opens in place: “Subtitle look” with its preview, “Picture and sound” with everything about the picture, the audio output and the amplifier, each connection of Privacy with its whole text. The longer explanations are in Help, under “Settings explained”, and the search finds a setting by everyday words as well as by its name. No setting was removed.
 
 ## 0.9.32 — 2026-12-22
 

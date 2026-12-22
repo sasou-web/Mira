@@ -41,7 +41,7 @@ Mira vérifie l’adresse avant que ton mot de passe parte :
 
 ## Se connecter avec un code
 
-Mira pour iPhone peut se connecter sans taper de mot de passe : **Se connecter avec un code** affiche six chiffres. Un administrateur les valide dans Mira pour Windows ou Mac (**Réglages → Amis & invités → Autoriser un appareil**) en choisissant le compte, ou sur la page web de Jellyfin. **Quick Connect** doit être activé dans Jellyfin (Tableau de bord → Général).
+Mira pour iPhone peut se connecter sans taper de mot de passe : **Se connecter avec un code** affiche six chiffres. Un administrateur les valide dans Mira pour Windows ou Mac (**Réglages → Amis & invités → Autoriser un appareil avec un code**) en choisissant le compte, ou sur la page web de Jellyfin. **Quick Connect** doit être activé dans Jellyfin (Tableau de bord → Général).
 
 ## Ce que Mira garde
 

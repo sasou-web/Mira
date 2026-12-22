@@ -1120,7 +1120,7 @@ public static class SelfCheck
                     withFriend.Friend.Lines.BringIntoView(); await Task.Delay(500); Capture(window, output, "07c4-settings-friend-knocking");
                     await withFriend.Friend.LetInForCheck();
                     bool approved; lock (mock.HomeAdmin) approved = mock.HomeAdmin.Contains("POST Mira/friend/devices/friend-device-1/approve");
-                    var inside = await Until(() => withFriend.Friend.LinesText.Any(x => x.Contains(Mira.Core.Family.FriendText.In)) && !withFriend.Friend.LinesText.Any(x => x.Contains(Mira.Core.Family.FriendText.LetIn)), 10);
+                    var inside = await Until(() => withFriend.Friend.LinesText.Any(x => x.Contains(Mira.Core.Family.FriendText.RemoveDevice)) && !withFriend.Friend.LinesText.Any(x => x.Contains(Mira.Core.Family.FriendText.LetIn)), 10);
                     Check(approved && inside, "réglages : « Laisser entrer » l’appareil de l’ami", string.Join(" / ", withFriend.Friend.LinesText));
                 }
                 // The friends' lines read every 5 s only while they show: another section shown, the reading stops (M3-5:
@@ -1140,8 +1140,11 @@ public static class SelfCheck
                 mock.HomeOn = true;
                 await withHome.Family.LoadAsync();
                 var on = await Until(() => withHome.Family.Said.Contains("Alex") && withHome.Family.Said.Contains("Mira on MAISON-PC"), 10);
-                await withHome.Family.MakeLinkForCheck();
-                Check(on && withHome.Family.LinkShown && withHome.Family.Said.Contains(Mira.Core.Family.HomeText.AdminNeedsPin),
+                withHome.Family.SendLinkForCheck();
+                var linked = await Until(() => withHome.Family.LinkShown, 10);
+                await Task.Delay(500); Capture(window, output, "07c3b-settings-home-link");
+                Press(window, Avalonia.Input.Key.Escape); await Task.Delay(300);
+                Check(on && linked && withHome.Family.Said.Contains(Mira.Core.Family.HomeText.AdminNeedsPin),
                     "réglages : foyer (lien et QR code, profils, appareils)", withHome.Family.Said);
                 await Task.Delay(500); Capture(window, output, "07c4-settings-family");
                 // Away from home: the default « * » of the tailnet said as a trouble, then « Make these changes » and « Ready ».

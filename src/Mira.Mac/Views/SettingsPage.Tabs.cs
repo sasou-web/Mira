@@ -12,6 +12,7 @@ using Mira.Core;
 using Mira.Core.Family;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -33,7 +34,7 @@ public sealed partial class SettingsPage
         ("library", L("Accueil & bibliothèque", "Home & library"), "library", L("Ce que montrent l’accueil et les pages : rangées, spoilers, épisodes manquants, titres gardés sur ce Mac.", "What Home and the pages show: rows, spoilers, missing episodes, titles kept on this Mac.")),
         ("general", L("Général", "General"), "sliders", L("La langue de Mira, le mode canapé et ce que Mira te signale.", "Mira’s language, couch mode and what Mira tells you about.")),
         ("discord", "Discord", "status", L("Ce que tes amis voient sur ton profil Discord pendant que tu regardes.", "What your friends see on your Discord profile while you watch.")),
-        ("privacy", L("Confidentialité", "Privacy"), "shield", L("Tout ce qui part sur le réseau, et comment l’arrêter.", "Everything that goes out on the network, and how to stop it.")),
+        ("privacy", L("Confidentialité", "Privacy"), "shield", Privacy.Summary),
         ("updates", L("Mises à jour", "Updates"), "refresh", L("La version de Mira et ses mises à jour.", "Mira’s version and its updates.")),
         ("report", L("Ton bilan", "Your recap"), "clock", L("Ce que tu as regardé, sur tous tes appareils.", "What you’ve watched, on all your devices.")),
         ("care", L("Soin de la bibliothèque", "Library care"), "pencil", L("Ce qui garde ta bibliothèque en forme : titres à corriger, sous-titres.", "What keeps your library in shape: titles to fix, subtitles.")),
@@ -48,6 +49,7 @@ public sealed partial class SettingsPage
     [
         ("keys", L("Raccourcis clavier", "Keyboard shortcuts"), "keyboard", false),
         ("friend", FriendReach.HelpTitle, "users", false),
+        ("settings", SettingTexts.HelpTitle, "sliders", false),
         ("whatsnew", L("Nouveautés de Mira", "What’s new in Mira"), "sparkle", false),
         ("online", L("Guide en ligne", "Online guide"), "globe", true),
         ("report", L("Exporter un rapport…", "Export a report…"), "warning", false),
@@ -78,7 +80,7 @@ public sealed partial class SettingsPage
 
     /// <summary>The section shown: « home », « playback », « audio », « library », « general », « server », « privacy », « updates », « report », « sharing », « care » or « jellyfin ».</summary>
     public string CurrentTab { get; private set; } = _lastTab;
-    /// <summary>Aide's topic shown (« keys », « friend »), or null on Réglages.</summary>
+    /// <summary>Aide's topic shown (« keys », « friend », « settings »), or null on Réglages.</summary>
     public string? HelpTopic { get; private set; }
     /// <summary>What the search holds (for the self-check).</summary>
     public string Search => _search.Text ?? "";
@@ -118,7 +120,7 @@ public sealed partial class SettingsPage
         {
             if (key == "whatsnew") _helpList.Children.Add(moreLabel);
             var button = NavButton(title, icon, outside);
-            button.Click += (_, _) => { if (!Again(key is "keys" or "friend" && HelpTopic == key)) OpenTopic(key); };
+            button.Click += (_, _) => { if (!Again(key is "keys" or "friend" or "settings" && HelpTopic == key)) OpenTopic(key); };
             _helpButtons[key] = button; _helpList.Children.Add(button);
         }
         // « Foyer », « Amis & invités », « Soin de la bibliothèque » and « Serveur Jellyfin » hold only what an administrator sees:
@@ -126,12 +128,12 @@ public sealed partial class SettingsPage
         // administrator: who watches what is asked only while it shows.
         void Listed()
         {
-            foreach (var key in ServerTools.Concat(PeopleTools).Append("away")) _tabButtons[key].IsVisible = _tabs[key].Children.Any(x => x.IsVisible) || key == "jellyfin" && _jellyfinAdmin;
+            foreach (var key in ServerTools.Concat(PeopleTools).Append("away")) _tabButtons[key].IsVisible = _tabs[key].Children.Any(Holds) || key == "jellyfin" && _jellyfinAdmin;
             serverLabel.IsVisible = ServerTools.Any(x => _tabButtons[x].IsVisible);
         }
         _listed = Listed;
         foreach (var key in ServerTools.Concat(PeopleTools).Append("away"))
-            foreach (var section in _tabs[key].Children) section.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) Listed(); };
+            foreach (var section in _tabs[key].Children.SelectMany(x => x is SettingGroup group ? group.Rows.Prepend(x) : [x])) section.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) Listed(); };
         Listed();
 
         // Each with its glyph, as on Windows (SheetSwitch): the cog and the question mark, in the part's ink.
@@ -224,6 +226,15 @@ public sealed partial class SettingsPage
         else ShowSettingsSide();
         return root;
     }
+
+    /// <summary>Something to set shows there: a card is there for its rows, never for what the last press said.</summary>
+    private static bool Holds(Control part) => part.IsVisible && part switch
+    {
+        SettingGroup group => group.Rows.Any(x => !SettingGroup.GetJoined(x) && Holds(x)),
+        ISettingRow => true,
+        Decorator { Child: SettingGroup within } => Holds(within),
+        _ => true,
+    };
 
     /// <summary>A button of the window's list: its icon, its name, room on the right for what the search found there.</summary>
     private static Button NavButton(string title, string icon, bool outside)
@@ -350,7 +361,7 @@ public sealed partial class SettingsPage
     public void ShowHelp(string key)
     {
         if (HelpTopic is null) { EndSearch(); _search.Text = ""; _searched = ""; Side(true); }
-        if (key is not ("keys" or "friend")) { HelpTopic ??= "keys"; ShowKeys(); OpenTopic(key); return; }
+        if (key is not ("keys" or "friend" or "settings")) { HelpTopic ??= "keys"; ShowKeys(); OpenTopic(key); return; }
         OpenTopic(key);
     }
     /// <summary>
@@ -367,8 +378,24 @@ public sealed partial class SettingsPage
         {
             Show("sharing");
             var target = device ? _devices : Friend.Section;
+            if (device) _devices.IsExpanded = true; else Friend.Open();
             if (target is { IsVisible: true }) Dispatcher.UIThread.Post(() => { target.BringIntoView(); FirstFocusable(target)?.Focus(NavigationMethod.Directional); }, DispatcherPriority.Loaded);
         });
+        _tabScroll.Offset = default;
+    }
+    /// <summary>« Les réglages expliqués »: under each setting's name, what its line has no room for (<see cref="SettingTexts.Explained"/>).</summary>
+    private void ShowSettingsHelp()
+    {
+        HelpTopic = "settings";
+        Light(_helpButtons, "settings");
+        _tabTitle.Text = SettingTexts.HelpTitle;
+        _tabAbout.Text = SettingTexts.HelpAbout;
+        _tabBody.Content = SettingCard("", SettingTexts.Explained(mac: true).Select(x =>
+        {
+            var name = new TextBlock { Text = x.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+            Avalonia.Automation.AutomationProperties.SetHeadingLevel(name, 2);
+            return SettingBody(name, SettingNote(x.Text, top: 4));
+        }));
         _tabScroll.Offset = default;
     }
     private void ShowKeys()
@@ -386,6 +413,7 @@ public sealed partial class SettingsPage
         {
             case "keys": ShowKeys(); break;
             case "friend": ShowFriendHelp(); break;
+            case "settings": ShowSettingsHelp(); break;
             case "whatsnew": Shell.ShowWhatsNew(WhatsNew.Recent(Updates.Current)); break;
             case "online": Updates.Open(MainWindow.Guide); break;
             case "report": _ = Shell.ExportReportAsync(); break;
@@ -399,7 +427,7 @@ public sealed partial class SettingsPage
             var label = new TextBlock { Text = group, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(4, 6, 0, 0) };
             Avalonia.Automation.AutomationProperties.SetHeadingLevel(label, 2);
             var grid = new UniformGrid { Columns = 2 };
-            var card = Card(grid);
+            var card = Card(grid); card.Classes.Add("setting");
             var holder = Ui.Column(10, label, card);
             foreach (var (keys, text) in lines)
             {
@@ -415,7 +443,7 @@ public sealed partial class SettingsPage
     // there), the rest put away. Sections Mira shows or hides by itself (an administrator's) keep doing so: only the
     // cards are hidden, never the sections ——
     private readonly Dictionary<Control, bool> _hidden = [];
-    private readonly List<(Action<bool> Fold, bool Open)> _searchOpened = [];
+    private readonly Dictionary<SettingFold, bool> _searchOpened = [];
     private readonly StackPanel _results = new() { Spacing = 10 };
     private bool _searching;
 
@@ -443,11 +471,11 @@ public sealed partial class SettingsPage
         _searched = query;
         if (HelpTopic is not null) { SearchKeys(query); return; }
         if (query.Length == 0) { EndSearch(); Show(CurrentTab); return; }
-        if (!_searching)
-        {
-            _searching = true;
-            foreach (var (fold, inside, _) in _folds) { _searchOpened.Add((fold, inside.IsVisible)); fold(true); }
-        }
+        // Drawn when shown: found there too, without having been opened first, as on Windows.
+        if (!_searching && _tabs["privacy"].Children.Count == 0) DrawPrivacy();
+        _searching = true;
+        foreach (var (fold, open) in _searchOpened) fold.IsExpanded = open;
+        _searchOpened.Clear();
         foreach (var (element, shown) in _hidden) element.IsVisible = shown;
         _hidden.Clear(); _found.Clear();
         _tabBody.Content = null; _results.Children.Clear();
@@ -460,18 +488,7 @@ public sealed partial class SettingsPage
             var count = 0;
             if (_tabButtons[key].IsVisible || !ServerTools.Contains(key))
             {
-                foreach (var card in tab.GetLogicalDescendants().OfType<Decorator>().Where(x => x.Classes.Contains("setting")).ToList())
-                {
-                    if (!ShownIn(card, tab)) continue;
-                    var (name, details) = Words(card);
-                    var found = SheetWindow.Matches(name, details, query);
-                    if (!found) Hide(card); else count++;
-                }
-                // A section's label and « Réglages avancés » go with their cards.
-                foreach (var label in tab.GetLogicalDescendants().OfType<TextBlock>().Where(x => x.Classes.Contains("label")).ToList())
-                    if (label.Parent is Panel list && !list.Children.OfType<Decorator>().Any(x => x.IsVisible)) Hide(label);
-                foreach (var (_, inside, header) in _folds)
-                    if (tab.IsLogicalAncestorOf(inside) && inside is Panel cards && !cards.Children.Any(x => x.IsVisible)) Hide(header);
+                foreach (var part in tab.Children.ToList()) count += SearchRow(part, query);
             }
             _found[key] = count;
             ShowCount(_tabButtons[key], count);
@@ -496,18 +513,52 @@ public sealed partial class SettingsPage
         _searching = false;
         foreach (var (element, shown) in _hidden) element.IsVisible = shown;
         _hidden.Clear(); _found.Clear();
-        foreach (var (fold, open) in _searchOpened) fold(open);
+        foreach (var (fold, open) in _searchOpened) fold.IsExpanded = open;
         _searchOpened.Clear();
         _tabBody.Content = null; _results.Children.Clear();
         foreach (var button in _tabButtons.Values) ShowCount(button, 0);
     }
     private void Hide(Control element) { if (!_hidden.ContainsKey(element)) _hidden[element] = element.IsVisible; element.IsVisible = false; }
-    /// <summary>Shown in its section, the search aside: none of the parents between it and the section is hidden.</summary>
-    private static bool ShownIn(Control control, Control tab)
+    /// <summary>
+    /// The rows of <paramref name="row"/> that speak of it kept, the others put away, as on Windows: a line found by its
+    /// name or its words, one that unfolds whole when its own name is found, else opened on those found inside it.
+    /// </summary>
+    private int SearchRow(Control row, string query)
     {
-        for (var parent = control.Parent as Control; parent is not null && parent != tab; parent = parent.Parent as Control)
-            if (!parent.IsVisible) return false;
-        return control.IsVisible;
+        if (!row.IsVisible) return 0;
+        if (row is SettingGroup group)
+        {
+            var count = 0; var shown = false;
+            foreach (var line in group.Rows.ToList())
+            {
+                // What a press said stays with the line above it, never found on its own.
+                if (SettingGroup.GetJoined(line) && line is not ISettingRow) { if (!shown) Hide(line); continue; }
+                var here = SearchRow(line, query); shown = here > 0; count += here;
+            }
+            return count;
+        }
+        if (row is SettingFold fold)
+        {
+            if (Found(Words(fold), query)) return 1;
+            var found = fold.Content is { } inside ? SearchRow(inside, query) : 0;
+            if (found == 0) { Hide(fold); return 0; }
+            _searchOpened.TryAdd(fold, fold.IsExpanded); fold.IsExpanded = true;
+            return found;
+        }
+        if (row is SettingLine || row.Classes.Contains("setting"))
+        {
+            if (Found(Words(row), query)) return 1;
+            Hide(row); return 0;
+        }
+        // A row held by another that shows or hides it (the friends' lines, « Family and friends » of « Away from home »).
+        if (row is Decorator { Child: SettingGroup or SettingLine or SettingFold } holder)
+        {
+            var held = SearchRow((Control)holder.Child, query);
+            if (held == 0) Hide(row);
+            return held;
+        }
+        Hide(row); return 0;
+        static bool Found((string Name, string Details) words, string query) => SheetWindow.Matches(words.Name, words.Details, query);
     }
     /// <summary>
     /// Everything a card says, its name (its first text, the names of its controls) apart from its details (its other
@@ -516,6 +567,9 @@ public sealed partial class SettingsPage
     /// </summary>
     private static (string Name, string Details) Words(Control root)
     {
+        if (root is ISettingRow setting)
+            return (setting.Title + " " + setting.SearchWords, string.Join(" ", new[] { setting.About, setting.State }.Concat(
+                root is SettingLine { Control: ComboBox list } ? list.Items.OfType<ComboBoxItem>().Select(x => x.Content as string ?? "") : [])));
         List<string> name = [], details = [];
         var titled = false;
         foreach (var part in root.GetLogicalDescendants())
@@ -531,9 +585,12 @@ public sealed partial class SettingsPage
         if (HelpTopic is not null) return;
         var first = Tabs.FirstOrDefault(x => _found.GetValueOrDefault(x.Key) > 0).Key;
         if (first is null) return;
-        var card = _tabs[first].GetLogicalDescendants().OfType<Decorator>().FirstOrDefault(x => x.Classes.Contains("setting") && x.IsVisible && ShownIn(x, _tabs[first]));
+        // The first line found, or the first inside the one opened for it, which stays open.
+        var card = _tabs[first].GetLogicalDescendants().OfType<Control>().FirstOrDefault(x => x is ISettingRow && x.IsEffectivelyVisible && (x is not SettingFold fold || !_searchOpened.ContainsKey(fold)));
+        var opened = _searchOpened.Keys.Where(x => card is not null && x.IsLogicalAncestorOf(card)).ToList();
         _search.Text = ""; _searched = "";
         Show(first);
+        foreach (var fold in opened) fold.IsExpanded = true;
         if (card is not null) Dispatcher.UIThread.Post(() => { card.BringIntoView(); FirstFocusable(card)?.Focus(NavigationMethod.Directional); }, DispatcherPriority.Loaded);
     }
     private static Control? FirstFocusable(Control root) => root.GetLogicalDescendants().OfType<Control>().FirstOrDefault(x => x.Focusable && x.IsEffectivelyVisible && x.IsEffectivelyEnabled && x is not TextBlock);
@@ -541,7 +598,7 @@ public sealed partial class SettingsPage
     private void SearchKeys(string query)
     {
         // Nothing typed on « Inviter un ami »: it stays (the search only looks through the shortcuts).
-        if (query.Length == 0 && HelpTopic == "friend") return;
+        if (query.Length == 0 && HelpTopic is ("friend" or "settings")) return;
         var groups = new Dictionary<Control, int>();
         foreach (var (line, words, group) in _keyLines)
         {

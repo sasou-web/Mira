@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Mira.Core;
 using Mira.Core.Family;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -17,38 +18,38 @@ namespace Mira.Mac.Views;
 /// </summary>
 public sealed partial class SettingsPage
 {
-    private readonly TextBlock _awayTitle = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _awayText = new() { FontSize = 12, LineHeight = 19, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) };
-    private readonly Icon _awayIcon = new("check", 20) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
-    private Control? _awaySummary;
+    private SettingLine? _awaySummary;
+    private Control? _awayStart;
     private readonly List<Action> _awayShown = [];
 
-    /// <summary>The state on top of « Loin de chez toi », and « Vérifier à nouveau ».</summary>
+    /// <summary>The state on top of « Loin de chez toi » with « Vérifier à nouveau »; before anything is set up, what it brings and its one button instead.</summary>
     private Control AwaySummary()
     {
-        Avalonia.Automation.AutomationProperties.SetLiveSetting(_awayTitle, Avalonia.Automation.AutomationLiveSetting.Polite);
-        var again = Ui.Action(L("Vérifier à nouveau", "Check again"), null, "", () => _ = Shell.ReadAwayAsync(again: true));
-        again.VerticalAlignment = VerticalAlignment.Center; again.Margin = new Thickness(14, 0, 0, 0);
-        var row = new DockPanel();
-        DockPanel.SetDock(again, Dock.Right); row.Children.Add(again);
-        DockPanel.SetDock(_awayIcon, Dock.Left); row.Children.Add(_awayIcon);
-        var words = Ui.Column(0, _awayTitle, _awayText); words.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(words);
-        var card = Card(row);
-        _awaySummary = card;
-        Page.WhileShown(card, shown => { if (shown) { Shell.AwayChanged += ShowAway; ShowAway(); _ = Shell.ReadAwayAsync(again: true); } else Shell.AwayChanged -= ShowAway; });
-        return card;
+        _awaySummary = new()
+        {
+            Least = 69, IsVisible = false, SearchWords = "tailscale",
+            Control = SettingAction(L("Vérifier à nouveau", "Check again"), () => _ = Shell.ReadAwayAsync(again: true)),
+        };
+        _awayStart = SettingEmpty("globe", L("Regarder quand tu n’es pas chez toi", "Watch when you’re not at home"), L("Mira te guide, une seule fois. Il faut un compte Tailscale gratuit.", "Mira guides you, once. You need a free Tailscale account."), Mira.Core.Family.HomeGuide.SetUp, () => { Family.StartGuide(); ShowAway(); });
+        _awayStart.IsVisible = false;
+        var top = new StackPanel { Children = { _awayStart, SettingCard("", _awaySummary) } };
+        Page.WhileShown(top, shown => { if (shown) { Shell.AwayChanged += ShowAway; ShowAway(); _ = Shell.ReadAwayAsync(again: true); } else Shell.AwayChanged -= ShowAway; });
+        return top;
     }
 
     /// <summary>Where away from home stands, wherever it shows in Réglages.</summary>
     private void ShowAway()
     {
         var away = Shell.AwayNow;
-        var dot = Dot(away);
-        _awayTitle.Text = away.Title; _awayText.Text = away.Text;
-        _awayIcon.Kind = away.Level == AwayLevel.Ready ? "check" : "info";
-        _awayIcon.Foreground = dot ?? Ui.Muted;
-        if (_awaySummary is not null) _awaySummary.IsVisible = away.Level != AwayLevel.Unknown;
+        if (_awaySummary is not null && _awayStart is not null)
+        {
+            var start = away.Level == AwayLevel.Off && Family.CanStartGuide;
+            _awayStart.IsVisible = start;
+            _awaySummary.IsVisible = !start && away.Level != AwayLevel.Unknown;
+            _awaySummary.Title = away.Title; _awaySummary.About = away.Text;
+            _awaySummary.Lead = new Icon(away.Level == AwayLevel.Ready ? "check" : "info", 20) { Foreground = Dot(away) ?? Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
+            Family.ShowAwayCard(!start);
+        }
         foreach (var shown in _awayShown) shown();
     }
 

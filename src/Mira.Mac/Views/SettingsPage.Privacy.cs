@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Mira.Core;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -24,37 +25,26 @@ public sealed partial class SettingsPage
     {
         var tab = _tabs["privacy"];
         tab.Children.Clear();
-        tab.Children.Add(new TextBlock { Text = Privacy.Summary, FontSize = 13, LineHeight = 19, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 30, 10) });
         var connections = Privacy.Connections(PrivacyApp.Mac);
-        foreach (var server in new[] { false, true })
-        {
-            var rows = connections.Where(x => x.FromServer == server).Select(PrivacyRow).ToList();
-            if (server) rows.Insert(0, Description(Privacy.ServerNote, 0));
-            var section = (StackPanel)Section(server ? Privacy.FromServer : Privacy.FromDevice(PrivacyApp.Mac), [.. rows]);
-            // The note goes under the heading, not on a card of its own.
-            if (server && section.Children[1] is Decorator { Child: TextBlock note } card) { card.Child = null; section.Children[1] = note; note.Margin = new Thickness(4, 0, 30, 0); }
-            tab.Children.Add(section);
-        }
+        tab.Children.Add(SettingCard(Privacy.FromDevice(PrivacyApp.Mac), connections.Where(x => !x.FromServer).Select(PrivacyRow)));
+        tab.Children.Add(SettingCard(Privacy.FromServer, connections.Where(x => x.FromServer).Select(PrivacyRow).Prepend<Control>(SettingBody(SettingNote(Privacy.ServerNote)))));
         var details = Ui.Action(Privacy.DocumentLabel, "globe", "quiet", () => Updates.Open(new Uri(Privacy.Document)));
         details.HorizontalAlignment = HorizontalAlignment.Left; details.Margin = new Thickness(0, 6, 0, 0);
         tab.Children.Add(details);
     }
 
-    private Control PrivacyRow(PrivacyConnection connection)
+    /// <summary>One connection: its name and to whom on the line, with its switch; what it sends, when, and how it stops, whole, under it.</summary>
+    private SettingFold PrivacyRow(PrivacyConnection connection)
     {
-        var text = Ui.Column(0, CardTitle(connection.Title), Fact(L("Vers", "To"), connection.To), Fact(L("Quand", "When"), connection.When),
-            Fact(L("Envoie", "Sends"), connection.Sends), Fact(L("Pour l’arrêter", "To stop it"), connection.Stop));
-        text.Margin = new Thickness(0, 0, 20, 0);
-        var dock = new DockPanel();
-        if (PrivacyControlFor(connection) is { } control) { control.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(control, Dock.Right); dock.Children.Add(control); }
-        dock.Children.Add(text);
-        return dock;
+        var control = PrivacyControlFor(connection);
+        var facts = SettingBody(Fact(L("Vers", "To"), connection.To), Fact(L("Quand", "When"), connection.When), Fact(L("Envoie", "Sends"), connection.Sends), Fact(L("Pour l’arrêter", "To stop it"), connection.Stop), control is ToggleSwitch ? null : control);
+        var server = Uri.TryCreate(Shell.Session?.Connection.Server, UriKind.Absolute, out var address) ? address.Host : null;
+        return new() { Title = connection.Title, State = SettingTexts.Destination(connection.Key, server), Extra = control as ToggleSwitch, Content = SettingInside(facts) };
     }
 
     private static TextBlock Fact(string label, string value)
     {
-        var line = Description("");
-        line.IsVisible = true;
+        var line = SettingNote(""); line.Margin = new Thickness(0, 3);
         line.Inlines = [new Run(label + " · ") { FontWeight = FontWeight.SemiBold }, new Run(value)];
         return line;
     }
@@ -73,7 +63,7 @@ public sealed partial class SettingsPage
             case PrivacyControl.Tailscale when Tailnet.Section.IsVisible || Shell.Settings.Tailnet:
                 return PrivacyGo(Shell.Settings.Tailnet ? L("Connecté · Gérer", "Signed in · Manage") : L("Coupé · Gérer", "Off · Manage"), connection.Title, () =>
                 {
-                    Show("server");
+                    Show("away");
                     Avalonia.Threading.Dispatcher.UIThread.Post(() => Tailnet.Section.BringIntoView(), Avalonia.Threading.DispatcherPriority.Loaded);
                 });
             case PrivacyControl.Discord:
@@ -87,7 +77,7 @@ public sealed partial class SettingsPage
 
     private static Button PrivacyGo(string label, string name, Action go)
     {
-        var button = Ui.Action(label, null, "", go);
+        var button = SettingAction(label, go); button.HorizontalAlignment = HorizontalAlignment.Left; button.Margin = new Thickness(0, 10, 0, 0);
         Avalonia.Automation.AutomationProperties.SetName(button, label + " · " + name);
         return button;
     }

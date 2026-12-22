@@ -246,22 +246,31 @@ public partial class MainWindow
 
     private void DescribeJellyfinHere()
     {
-        JellyfinHereState.Text = (_jellyfinVersion is { } version ? $"Jellyfin {version} · " : "")
-            + (_jellyfinBacksUp ? JellyfinBackups.Summary(_newestBackup, DateTimeOffset.Now) : L("Sa sauvegarde intégrée arrive avec Jellyfin 10.11.", "Its built-in backup comes with Jellyfin 10.11."));
+        JellyfinHereLine.Title = _jellyfinVersion is { } version ? $"Jellyfin {version}" : L("Jellyfin sur ce PC", "Jellyfin on this PC");
         var folder = _settings.JellyfinBackupFolder;
-        JellyfinBackupActions.Visibility = _jellyfinBacksUp ? Visibility.Visible : Visibility.Collapsed;
-        JellyfinBackupWhere.Text = !_jellyfinBacksUp ? L("Avant, sauvegarde son dossier de données à la main, Jellyfin arrêté.", "Until then, back up its data folder by hand, with Jellyfin stopped.")
-            : folder.Length == 0 ? L("Elle reste sur ce PC, dans le dossier de Jellyfin. Choisis aussi une clé USB ou un autre disque : si ce PC tombe en panne, c’est elle qui compte.", "It stays on this PC, in Jellyfin’s folder. Also choose a USB key or another disk: if this PC breaks down, that’s the copy that counts.")
-            : L($"Copiée aussi dans {folder}, qui garde les {JellyfinBackups.CopiesKept} dernières.", $"Also copied to {folder}, which keeps the last {JellyfinBackups.CopiesKept}.")
-                + (Volumes.Shared(folder, BackupsFolder) ? L(" Ce dossier est sur le même disque que Jellyfin : si ce disque lâche, la copie part avec.", " This folder is on the same disk as Jellyfin: if that disk fails, the copy goes with it.") : "");
-        if (_rescueCatalog is { } catalog) JellyfinBackupWhere.Text += " " + RescueCatalog.Summary(catalog);
-        JellyfinBackupFolderButton.Content = folder.Length > 0 ? L("Changer de dossier…", "Change folder…") : L("Copier aussi dans…", "Also copy to…");
+        BackupFold.About = !_jellyfinBacksUp ? L("Sa sauvegarde intégrée arrive avec Jellyfin 10.11.", "Its built-in backup comes with Jellyfin 10.11.")
+            : JellyfinBackups.Summary(_newestBackup, DateTimeOffset.Now).TrimEnd('.') + (folder.Length > 0 ? L($" · copiée dans {folder}", $" · copied to {folder}") : "");
+        JellyfinBackupButton.Visibility = BackupCopyLine.Visibility = BackupFolderLine.Visibility = _jellyfinBacksUp ? Visibility.Visible : Visibility.Collapsed;
+        BackupByHand.Visibility = _jellyfinBacksUp ? Visibility.Collapsed : Visibility.Visible;
+        BackupCopyLine.About = folder; BackupFolderLine.About = BackupsFolder;
+        // Said where the copy is chosen: that one copy is not enough, that it is on the same disk, what the rescue catalog holds.
+        var where = new List<string>();
+        if (folder.Length == 0) where.Add(L("Elle reste sur ce PC : si ce PC tombe en panne, c’est la copie qui compte.", "It stays on this PC: if this PC breaks down, the copy is the one that counts."));
+        else if (Volumes.Shared(folder, BackupsFolder)) where.Add(L("Ce dossier est sur le même disque que Jellyfin : si ce disque lâche, la copie part avec.", "This folder is on the same disk as Jellyfin: if that disk fails, the copy goes with it."));
+        if (_rescueCatalog is { } catalog) where.Add(RescueCatalog.Summary(catalog));
+        JellyfinBackupWhere.Text = string.Join(" ", where);
+        JellyfinBackupFolderButton.Content = folder.Length > 0 ? L("Changer…", "Change…") : L("Choisir…", "Choose…");
         JellyfinBackupNoCopyButton.Visibility = folder.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var installed = JellyfinReleases.ParseVersion(_jellyfinVersion); var release = _settings.JellyfinRelease;
-        if (installed is null || JellyfinReleases.ParseVersion(release) is not { } offered || offered <= installed) { JellyfinUpdatePanel.Visibility = Visibility.Collapsed; return; }
+        if (installed is null || JellyfinReleases.ParseVersion(release) is not { } offered || offered <= installed)
+        {
+            JellyfinUpdatePanel.Visibility = JellyfinNotesButton.Visibility = Visibility.Collapsed;
+            JellyfinHereLine.About = installed is not null && _settings.JellyfinReleaseCheck && _settings.JellyfinReleaseCheckedAt is not null ? L("À jour", "Up to date") : "";
+            return;
+        }
         var major = offered.Major > installed.Major; var updatable = _jellyfinUpdatable && _jellyfinBacksUp;
-        JellyfinUpdateTitle.Text = major ? L($"Jellyfin {release} est disponible : une nouvelle version majeure.", $"Jellyfin {release} is available: a new major version.") : L($"Jellyfin {release} est disponible.", $"Jellyfin {release} is available.");
+        JellyfinHereLine.About = major ? L($"Jellyfin {release} est disponible : une nouvelle version majeure.", $"Jellyfin {release} is available: a new major version.") : L($"Jellyfin {release} est disponible.", $"Jellyfin {release} is available.");
         JellyfinUpdateButton.Content = major ? L($"Passer à Jellyfin {release}", $"Move to Jellyfin {release}") : L("Mettre à jour Jellyfin", "Update Jellyfin");
         JellyfinUpdateButton.Visibility = updatable ? Visibility.Visible : Visibility.Collapsed;
         JellyfinUpdateText.Text = !_jellyfinBacksUp
@@ -271,7 +280,7 @@ public partial class MainWindow
             : (major ? L("Une version majeure peut changer ce dont l’extension Mira se sert : lis ses nouveautés avant. ", "A major version can change what Mira’s extension relies on: read what’s new first. ") : "")
                 + L("Mira sauvegarde d’abord Jellyfin, puis lance son installateur officiel, vérifié par son empreinte. Windows demande ton autorisation et Jellyfin s’arrête une minute, jamais pendant que quelqu’un regarde. Ses réglages, ses comptes et tes bibliothèques restent ; revenir à l’ancienne version demande la sauvegarde.",
                     "Mira first backs Jellyfin up, then runs its official installer, checked by its fingerprint. Windows asks for your permission and Jellyfin stops for a minute, never while someone is watching. Its settings, accounts and libraries stay; going back to the old version takes the backup.");
-        JellyfinUpdatePanel.Visibility = Visibility.Visible;
+        JellyfinUpdatePanel.Visibility = JellyfinNotesButton.Visibility = Visibility.Visible;
     }
 
     /// <summary>Where Jellyfin writes its backups: beside the newest one, else in its data folder.</summary>
@@ -291,7 +300,7 @@ public partial class MainWindow
     private void JellyfinSays(string text, bool sticky = false)
     {
         JellyfinStatus.Text = text;
-        if (SettingsOverlay.Visibility != Visibility.Visible || ServerSettings.Visibility != Visibility.Visible || JellyfinHereRow.Visibility != Visibility.Visible) SetNotice(text, null, null, sticky);
+        if (SettingsOverlay.Visibility != Visibility.Visible || JellyfinSettings.Visibility != Visibility.Visible || JellyfinHereRow.Visibility != Visibility.Visible) SetNotice(text, null, null, sticky);
     }
     private void SetJellyfinBusy(bool busy)
     {
@@ -302,6 +311,10 @@ public partial class MainWindow
     private async void JellyfinBackup_Click(object sender, RoutedEventArgs e)
     {
         if (_jellyfinBusy || OwnClient is not { } client) return;
+        if (!await ConfirmAsync(L("Sauvegarder Jellyfin ?", "Back up Jellyfin?"),
+                L("Elle garde les comptes de Jellyfin, ta progression, tes bibliothèques, leurs images et ses réglages, pas tes vidéos. Mira en fait une quand la dernière a plus de 30 jours, et avant chaque mise à jour de Jellyfin. Pour la remettre : Tableau de bord de Jellyfin → Sauvegardes.",
+                    "It keeps Jellyfin’s accounts, your progress, your libraries, their pictures and its settings, not your videos. Mira makes one when the last is over 30 days old, and before every Jellyfin update. To restore it: Jellyfin’s Dashboard → Backups."),
+                L("Sauvegarder maintenant", "Back up now"), L("Annuler", "Cancel")) || _jellyfinBusy) return;
         SetJellyfinBusy(true);
         try { await BackUpJellyfinAsync(client, _connectionLifetime.Token); }
         finally { SetJellyfinBusy(false); }

@@ -42,7 +42,9 @@ public partial class MainWindow
         SignInStartRow.Visibility = here ? Visibility.Visible : Visibility.Collapsed;
         if (!here) return;
         SignInStartCheck.IsChecked = _settings.OpenAtSignIn;
-        SignInStartState.Text = SignInStart.State(_settings.OpenAtSignIn, _signInWritten == true, SignInLaunch.TurnedOffInWindows());
+        // Said only when it does not work: Windows turned it off, or could not save it.
+        var (written, off) = (_signInWritten == true, SignInLaunch.TurnedOffInWindows());
+        SignInStartState.Text = _settings.OpenAtSignIn && (off || !written) ? SignInStart.State(true, written, off) : "";
     }
 
     private void SignInStart_Click(object sender, RoutedEventArgs e)

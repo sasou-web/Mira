@@ -10,7 +10,7 @@ namespace Mira.Desktop;
 public partial class MainWindow
 {
     private bool _engineInstalling;
-    /// <summary>Réglages → Mises à jour: where the engine comes from, or the button that installs it.</summary>
+    /// <summary>The line « Video engine »: where the engine comes from, or the button that installs it.</summary>
     private void ShowEngineState()
     {
         var found = MpvEngine.Found(_settings.MpvPath);
@@ -19,7 +19,8 @@ public partial class MainWindow
                 : string.Equals(found, MpvInstaller.LibraryPath(AppFiles.ProfileDirectory), StringComparison.OrdinalIgnoreCase)
                     ? L("Prêt pour la lecture · moteur installé par Mira.", "Ready to play · engine installed by Mira.") + (MpvInstaller.IsPrepared(AppFiles.ProfileDirectory) ? L(" Sa mise à jour est prête : elle sera utilisée au prochain démarrage de Mira.", " Its update is ready: it’ll be used the next time Mira starts.") : "")
                 : L("Prêt pour la lecture · moteur détecté sur ce PC.", "Ready to play · engine found on this PC.");
-        EngineCheck.Visibility = found is null ? Visibility.Collapsed : Visibility.Visible;
+        EngineFold.State = found is null ? L("À installer", "Not installed") : L("Prêt", "Ready"); EngineFold.Dot = found is null ? Views.Palette.Get("Warning") : null;
+        if (found is null) EngineFold.IsExpanded = true;
         InstallEngineButton.Visibility = found is null || _engineInstalling ? Visibility.Visible : Visibility.Collapsed;
         InstallEngineButton.IsEnabled = !_engineInstalling;
     }

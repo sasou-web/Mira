@@ -61,107 +61,113 @@ public partial class MainWindow
             return;
         }
         if (draw != _familyDraw || !ReferenceEquals(client, _client)) return;
-        FamilySettings.Children.Clear();
-        if (settings is null) { FamilySettings.Children.Add(FamilyNote(HomeText.NoExtension, problem: true)); return; }
-        FamilySettings.Children.Add(FamilyPasswordRow(client, settings));
-        if (settings.Home) FamilySettings.Children.Add(FamilyLinkRow(client, tailnet));
-        FamilySettings.Children.Add(FamilyProfilesRow(client, settings));
-        if (settings.Home) FamilySettings.Children.Add(FamilyDevicesRow(client, settings));
+        if (settings is null) { FamilySettings.Children.Clear(); FamilySettings.Children.Add(FamilyNote(HomeText.NoExtension, problem: true)); return; }
         // The home's Tailscale lives in « Loin de chez toi » with the other ways in (ogsas, 2026-11-20, maquette A);
         // here, only where it stands and the way there. Its guide opens there too.
-        AwayFamilyCard.Children.Clear();
-        AwayFamilyCard.Children.Add(_familyGuide > 0 && tailnet is not null ? FamilyGuide(client, tailnet) : FamilyTailnetRow(client, tailnet));
+        AwayFamilyCard.Child = _familyGuide > 0 && tailnet is not null ? FamilyGuide(client, tailnet) : FamilyTailnetRow(client, tailnet);
         _awayFamily = settings; _awayHome = tailnet; _awayKnown = true;
         ShowAway();
-        FamilySettings.Children.Add(FamilyAwayLine());
+        _familySaid = SettingSaid(); _familySaid.Margin = new Thickness(0, 0, 0, 12);
+        Redraw(FamilySettings, () =>
+        {
+            FamilySettings.Children.Clear();
+            foreach (var part in FamilyParts(client, settings, tailnet)) FamilySettings.Children.Add(part);
+        });
     }
 
-    /// <summary>« Loin de chez toi · Prêt · Ouvrir › »: the home's Tailscale, set up on its own page.</summary>
-    private Border FamilyAwayLine()
+    /// <summary>What the last press on the page said, under its first card.</summary>
+    private TextBlock _familySaid = new();
+    private void FamilyTell(string text, bool problem = false)
     {
+        _familySaid.Text = text;
+        if (problem) _familySaid.Foreground = Palette.Get("Danger"); else _familySaid.ClearValue(TextBlock.ForegroundProperty);
+        AutomationProperties.SetLiveSetting(_familySaid, problem ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite);
+    }
+    private string FamilyProblem(Exception ex) => ex is RelayRefusedException ? ex.Message : Friendly(ex);
+
+    private IEnumerable<FrameworkElement> FamilyParts(JellyfinClient client, HomeSettings settings, HomeTailnetState? tailnet)
+    {
+        var said = new Border { Padding = new Thickness(SettingGroup.Edge, 0, SettingGroup.Edge, 0), Child = _familySaid };
+        SettingGroup.SetJoined(said, true);
+        if (!settings.Home)
+            yield return SettingEmpty("users", L("Un mot de passe pour toute la famille", "One password for the whole family"), L("Chacun le tape une fois sur son appareil, puis choisit son profil.", "Everyone types it once on their device, then picks their profile."),
+                L("Activer le foyer…", "Turn on the home…"), () => _ = AskHomePasswordAsync(client, settings));
+        foreach (var part in FamilyProfiles(client, settings, said)) yield return part;
+        if (!settings.Home) yield break;
+
         var away = AwayNow;
-        var line = new DockPanel();
-        var open = FamilyButton(away.Level == AwayLevel.Ready ? L("Ouvrir", "Open") : L("Régler…", "Set up…"), () => SelectSettingsTab("away"), quiet: away.Level == AwayLevel.Ready, primary: away.Level != AwayLevel.Ready);
-        open.Margin = new Thickness(14, 0, 0, 0); open.VerticalAlignment = VerticalAlignment.Center;
-        DockPanel.SetDock(open, Dock.Right); line.Children.Add(open);
-        var icon = new Icon { Kind = "globe", Width = 18, Height = 18, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(icon, Dock.Left); line.Children.Add(icon);
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var title = new TextBlock { Text = L("Loin de chez toi", "Away from home") + " · " + away.Word, FontSize = 16, FontWeight = FontWeights.SemiBold };
-        if (away.Level == AwayLevel.Attention) title.Foreground = Palette.Get("Warning");
-        words.Children.Add(title);
-        words.Children.Add(new TextBlock { Text = AwayFromHome.Short(away.Level), Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(0, 3, 0, 0) });
-        line.Children.Add(words);
-        var body = new StackPanel(); body.Children.Add(line);
-        return FamilyRow(body);
+        var linked = tailnet is { Connected: true };
+        var link = SettingOf("home-link", linked ? SettingAction(L("Envoyer…", "Send…"), () => _ = SendHomeLinkAsync(client)) : SettingAction(L("Régler…", "Set up…"), () => SelectSettingsTab("away")));
+        if (!linked) link.About = L("Règle d’abord « Loin de chez toi », une seule fois", "First set up “Away from home”, once only");
+        var reach = SettingOf(L("Loin de chez toi", "Away from home"), AwayFromHome.Short(away.Level).TrimEnd('.'), SettingAction(away.Level == AwayLevel.Ready ? L("Ouvrir", "Open") : L("Régler…", "Set up…"), () => SelectSettingsTab("away")), away.Word, "tailscale");
+        reach.Dot = away.Level switch { AwayLevel.Ready => Palette.Get("Success"), AwayLevel.Attention => Palette.Get("Warning"), _ => null };
+        yield return SettingCard("",
+            link,
+            new SettingFold { Key = "home-devices", State = settings.Devices.Count.ToString(Lang.Culture), Content = SettingInside(FamilyDevices(client, settings)) },
+            SettingOf("home-password", SettingAction(L("Changer…", "Change…"), () => _ = AskHomePasswordAsync(client, settings)), settings.Changed is { } changed ? L($"Depuis le {Date(changed.ToLocalTime())}", $"Since {Date(changed.ToLocalTime())}") : ""),
+            reach);
+        var off = SettingAction(L("Désactiver le foyer…", "Turn off the home…"), () => _ = TurnHomeOffAsync(client), quiet: true);
+        off.HorizontalAlignment = HorizontalAlignment.Left;
+        yield return off;
     }
 
     // ---- The password ----
 
-    private Border FamilyPasswordRow(JellyfinClient client, HomeSettings settings)
+    /// <summary>The home turned on with its password, or the password changed: every device then types the new one.</summary>
+    private async Task AskHomePasswordAsync(JellyfinClient client, HomeSettings settings)
     {
-        var body = FamilyCard(L("Mot de passe du foyer", "Home password"), settings.Home
-            ? L("Ta famille l’utilise une fois par appareil, puis choisit son profil. Le changer fait sortir tous les appareils du foyer.", "Your family types it once per device, then picks their profile. Changing it signs every device out of the home.")
-            : L("Un seul mot de passe pour toute la famille : sur un appareil, il ouvre « Qui regarde ? » avec les profils que tu choisis ci-dessous. Un administrateur n’en fait partie qu’avec un code.", "One password for the whole family: on a device, it opens “Who’s watching?” with the profiles you pick below. An administrator is one of them only with a PIN."));
-        if (settings.Home && settings.Changed is { } changed) body.Children.Add(FamilyNote(L($"Activé depuis le {Date(changed.ToLocalTime())}.", $"On since {Date(changed.ToLocalTime())}.")));
-        var password = new PasswordBox { Width = 260 };
-        // What to type, while the box is empty (as the Mac's watermark).
-        var hint = new TextBlock { Text = settings.Home ? L("Nouveau mot de passe", "New password") : L($"Au moins {settings.MinPassword} caractères", $"At least {settings.MinPassword} characters"), Foreground = Palette.Get("Faint"), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
-        password.PasswordChanged += (_, _) => hint.Visibility = password.Password.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var box = new Grid { Margin = new Thickness(0, 0, 10, 8), Children = { password, hint } };
+        var password = new PasswordBox();
         AutomationProperties.SetName(password, settings.Home ? L("Nouveau mot de passe du foyer", "New home password") : L("Mot de passe du foyer", "Home password"));
         var status = FamilyNote("");
-        var line = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
-        line.Children.Add(box);
-        line.Children.Add(FamilyButton(settings.Home ? L("Changer", "Change") : L("Activer le foyer", "Turn on the home"), () => _ = SetAsync(), primary: !settings.Home));
-        if (settings.Home) line.Children.Add(FamilyButton(L("Désactiver le foyer…", "Turn off the home…"), () => _ = OffAsync(), quiet: true));
-        body.Children.Add(line); body.Children.Add(status);
-        return FamilyRow(body);
+        var body = new StackPanel { Children = { FieldLabel((settings.Home ? L("Nouveau mot de passe", "New password") : L("Mot de passe", "Password")) + " · " + L($"au moins {settings.MinPassword} caractères", $"at least {settings.MinPassword} characters")), password, status } };
+        var done = await CardAsync(settings.Home ? L("Changer le mot de passe du foyer ?", "Change the home password?") : L("Un mot de passe pour toute la famille", "One password for the whole family"),
+            settings.Home ? L("Chaque appareil du foyer devra taper le nouveau.", "Every device in the home will need to type the new one.")
+                : L("Sur un appareil, il ouvre « Qui regarde ? » avec les profils que tu choisis. Un administrateur n’en fait partie qu’avec un code.", "On a device, it opens “Who’s watching?” with the profiles you pick. An administrator is one of them only with a PIN."),
+            body, [(L("Annuler", "Cancel"), "Quiet", 0), (settings.Home ? L("Changer", "Change") : L("Activer le foyer", "Turn on the home"), "Primary", 1)], async pressed =>
+            {
+                if (pressed != 1) return true;
+                if (password.Password.Length < settings.MinPassword) { FamilySay(status, L($"Au moins {settings.MinPassword} caractères.", $"At least {settings.MinPassword} characters."), true); password.Focus(); return false; }
+                try { await client.HomeSetPasswordAsync(password.Password, _connectionLifetime.Token); return true; }
+                catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilySay(status, FamilyProblem(ex), true); return false; }
+            });
+        if (done == 1) await ShowFamilySettingsAsync();
+    }
 
-        async Task SetAsync()
-        {
-            if (password.Password.Length < settings.MinPassword) { FamilySay(status, L($"Au moins {settings.MinPassword} caractères.", $"At least {settings.MinPassword} characters."), true); return; }
-            if (settings.Home && !await ConfirmAsync(L("Changer le mot de passe du foyer ?", "Change the home password?"), L("Chaque appareil du foyer devra taper le nouveau.", "Every device in the home will need to type the new one."), L("Changer", "Change"), L("Annuler", "Cancel"))) return;
-            try { await client.HomeSetPasswordAsync(password.Password, _connectionLifetime.Token); password.Clear(); await ShowFamilySettingsAsync(); }
-            catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilySay(status, ex is RelayRefusedException ? ex.Message : Friendly(ex), true); }
-        }
-        async Task OffAsync()
-        {
-            if (!await ConfirmAsync(L("Désactiver le foyer ?", "Turn off the home?"), L("Tous les appareils sortent du foyer et leurs profils se ferment. Les comptes Jellyfin restent.", "Every device leaves the home and its profiles close. The Jellyfin accounts stay."), L("Désactiver", "Turn off"), L("Annuler", "Cancel"))) return;
-            try { await client.HomeSetPasswordAsync(null, _connectionLifetime.Token); _familyLink = null; await ShowFamilySettingsAsync(); }
-            catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilySay(status, ex is RelayRefusedException ? ex.Message : Friendly(ex), true); }
-        }
+    private async Task TurnHomeOffAsync(JellyfinClient client)
+    {
+        if (!await ConfirmAsync(L("Désactiver le foyer ?", "Turn off the home?"), L("Tous les appareils sortent du foyer et leurs profils se ferment. Les comptes Jellyfin restent.", "Every device leaves the home and its profiles close. The Jellyfin accounts stay."), L("Désactiver", "Turn off"), L("Annuler", "Cancel"))) return;
+        try { await client.HomeSetPasswordAsync(null, _connectionLifetime.Token); _familyLink = null; await ShowFamilySettingsAsync(); }
+        catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilyTell(FamilyProblem(ex), true); }
     }
 
     // ---- The home link ----
 
-    private Border FamilyLinkRow(JellyfinClient client, HomeTailnetState? tailnet)
+    /// <summary>« Send… »: the link made as the dialog opens (or the one still waiting), its QR code, « Copy ».</summary>
+    private async Task SendHomeLinkAsync(JellyfinClient client)
     {
-        var body = FamilyCard(L("Lien du foyer", "Home link"), L("Pour un appareil loin de chez toi : le lien emmène Mira jusqu’à ton Jellyfin par Tailscale, sans adresse ni compte Tailscale à créer. Il sert une seule fois et finit au bout de 48 heures ; le mot de passe reste demandé.", "For a device away from home: the link takes Mira to your Jellyfin through Tailscale, with no address to type and no Tailscale account to make. It works once and ends after 48 hours; the password is still asked."));
         var status = FamilyNote("");
         var result = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-        if (tailnet is not { Connected: true })
-        {
-            body.Children.Add(FamilyNote(L("Règle d’abord « Loin de chez toi », une seule fois.", "First set up “Away from home”, once only."), margin: new Thickness(0, 12, 0, 0)));
-            var go = FamilyButton(L("Régler…", "Set up…"), () => SelectSettingsTab("away"));
-            go.Margin = new Thickness(0, 12, 0, 0); go.HorizontalAlignment = HorizontalAlignment.Left;
-            body.Children.Add(go);
-            return FamilyRow(body);
-        }
-        Button make = null!;
-        make = FamilyButton(L("Envoyer le lien du foyer", "Send the home link"), () => _ = MakeAsync(), primary: true);
-        make.Margin = new Thickness(0, 14, 0, 0); make.HorizontalAlignment = HorizontalAlignment.Left;
-        body.Children.Add(make); body.Children.Add(status); body.Children.Add(result);
-        if (_familyLink is { } kept && kept.Expires > DateTimeOffset.UtcNow) Show(kept);
-        return FamilyRow(body);
+        var shown = _familyLink is { } kept && kept.Expires > DateTimeOffset.UtcNow ? kept : null;
+        if (shown is null) _ = MakeAsync(); else Show(shown);
+        await CardAsync(L("Lien du foyer", "Home link"),
+            L("Pour un appareil loin de chez toi : le lien emmène Mira jusqu’à ton Jellyfin par Tailscale, sans adresse ni compte Tailscale à créer. Il sert une seule fois et finit au bout de 48 heures ; le mot de passe reste demandé.", "For a device away from home: the link takes Mira to your Jellyfin through Tailscale, with no address to type and no Tailscale account to make. It works once and ends after 48 hours; the password is still asked for."),
+            new StackPanel { Children = { result, status } },
+            [(L("Nouveau lien", "New link"), "Quiet", 2), (L("Fermer", "Close"), "Quiet", 0), (L("Copier le lien", "Copy the link"), "Primary", 1)], async pressed =>
+            {
+                if (pressed == 2) { await MakeAsync(); return false; }
+                if (pressed != 1) return true;
+                if (_familyLink is not { } made) return false;
+                try { Clipboard.SetText(made.Link); FamilySay(status, L("Copié : envoie-le avec le mot de passe, par deux chemins différents si tu peux.", "Copied: send it with the password, by two different ways if you can."), false); }
+                catch (System.Runtime.InteropServices.ExternalException) { FamilySay(status, L("Le presse-papiers est occupé : réessaie.", "The clipboard is busy: try again."), true); }
+                return false;
+            });
 
         async Task MakeAsync()
         {
-            make.IsEnabled = false; FamilySay(status, L("Création du lien…", "Making the link…"), false);
+            FamilySay(status, L("Création du lien…", "Making the link…"), false);
             try { Show(_familyLink = await client.HomeLinkAsync(_connectionLifetime.Token)); FamilySay(status, "", false); }
             catch (HomeLinkRefusedException ex) { FamilySay(status, ex.Policy is { } verdict ? HomeText.Policy(verdict) : ex.Message, true); }
-            catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilySay(status, ex is RelayRefusedException ? ex.Message : Friendly(ex), true); }
-            finally { make.IsEnabled = true; }
+            catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilySay(status, FamilyProblem(ex), true); }
         }
         void Show(HomeLinkMade made)
         {
@@ -170,19 +176,10 @@ public partial class MainWindow
             var qr = FamilyQr(made.Link);
             DockPanel.SetDock(qr, Dock.Left); line.Children.Add(qr);
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var box = new TextBox { Text = made.Link, IsReadOnly = true, FontSize = 12, Margin = new Thickness(0, 0, 0, 10) };
+            var box = new TextBox { Text = made.Link, IsReadOnly = true, FontSize = 12 };
             AutomationProperties.SetName(box, L("Lien du foyer", "Home link"));
             text.Children.Add(box);
-            var copied = FamilyNote("");
-            var buttons = new WrapPanel();
-            buttons.Children.Add(FamilyButton(L("Copier le lien", "Copy the link"), () =>
-            {
-                try { Clipboard.SetText(made.Link); FamilySay(copied, L("Copié : envoie-le avec le mot de passe, par deux chemins différents si tu peux.", "Copied: send it with the password, by two different ways if you can."), false); }
-                catch (System.Runtime.InteropServices.ExternalException) { FamilySay(copied, L("Le presse-papiers est occupé : réessaie.", "The clipboard is busy: try again."), true); }
-            }));
-            text.Children.Add(buttons);
             text.Children.Add(FamilyNote(L($"Finit le {Date(made.Expires.ToLocalTime())} à {Time(made.Expires.ToLocalTime())}, ou dès qu’un appareil l’a utilisé.", $"Ends on {Date(made.Expires.ToLocalTime())} at {Time(made.Expires.ToLocalTime())}, or as soon as a device has used it."), margin: new Thickness(0, 10, 0, 0)));
-            text.Children.Add(copied);
             line.Children.Add(text);
             result.Children.Add(line);
         }
@@ -203,104 +200,95 @@ public partial class MainWindow
 
     // ---- The profiles ----
 
-    private Border FamilyProfilesRow(JellyfinClient client, HomeSettings settings)
+    /// <summary>The columns at the end of a profile's line: its PIN, « Can download », « In the home ».</summary>
+    private static readonly double[] ProfileColumns = [116, 108, 96];
+    private static Grid ProfileCells(params FrameworkElement?[] cells)
     {
-        var body = FamilyCard(L("Profils", "Profiles"), L("Les comptes Jellyfin que le foyer propose. Un code à 4 chiffres garde un profil des autres ; un administrateur en a toujours un. « Peut télécharger » ouvre les téléchargements (TorLink) sans être administrateur.", "The Jellyfin accounts the home offers. A 4-digit PIN keeps a profile from the others; an administrator always has one. Can download opens Downloads (TorLink) without being an administrator."));
-        var status = FamilyNote("");
-        var list = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-        foreach (var account in settings.Profiles.Where(x => !x.Disabled).OrderBy(x => x.Admin).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)) list.Children.Add(Row(account));
-        if (list.Children.Count == 0) list.Children.Add(FamilyNote(HomeText.NoProfiles));
-        body.Children.Add(list); body.Children.Add(status);
-        return FamilyRow(body);
-
-        FrameworkElement Row(HomeAccount account)
+        var grid = new Grid();
+        for (var i = 0; i < ProfileColumns.Length; i++)
         {
-            var row = new DockPanel { Margin = new Thickness(0, 8, 0, 8), Tag = account.Id };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ProfileColumns[i]) });
+            if (cells[i] is not { } cell) continue;
+            cell.HorizontalAlignment = HorizontalAlignment.Center; cell.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(cell, i); grid.Children.Add(cell);
+        }
+        return grid;
+    }
+
+    /// <summary>The Jellyfin accounts the home offers, one line each under the names of their columns.</summary>
+    private IEnumerable<FrameworkElement> FamilyProfiles(JellyfinClient client, HomeSettings settings, Border said)
+    {
+        TextBlock Label(string text) => new() { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Faint"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+        var heading = Label(L("Profils", "Profiles")); heading.FontSize = 13; heading.VerticalAlignment = VerticalAlignment.Bottom;
+        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+        var columns = ProfileCells(Label(L("Code", "PIN")), Label(HomeText.CanDownload), Label(HomeText.InHome));
+        yield return new DockPanel { Margin = new Thickness(4, 10, SettingGroup.Edge, 9), Children = { DockRight(columns), DockLeft(heading) }, LastChildFill = false };
+
+        var accounts = settings.Profiles.Where(x => !x.Disabled).OrderBy(x => x.Admin).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        yield return SettingCard("", accounts.Select(x => (UIElement)Row(x)).DefaultIfEmpty(SettingBody(SettingNote(HomeText.NoProfiles))).Append(said));
+
+        SettingLine Row(HomeAccount account)
+        {
             // An administrator's profile only with a PIN, which it keeps: turned on, the PIN is asked first.
-            var offered = new CheckBox { IsChecked = account.Offered, VerticalAlignment = VerticalAlignment.Center };
+            var offered = new CheckBox { IsChecked = account.Offered };
             AutomationProperties.SetName(offered, L($"Proposer {account.Name} dans le foyer", $"Offer {account.Name} in the home"));
             offered.Click += async (_, _) =>
             {
-                if (account.Admin && !account.Pin && offered.IsChecked == true) { offered.IsChecked = false; AskProfilePin(account, offer: true); return; }
-                try { await client.HomeOfferAsync(account.Id, offered.IsChecked == true, ct: _connectionLifetime.Token); }
-                catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { offered.IsChecked = !offered.IsChecked; FamilySay(status, ex is RelayRefusedException ? ex.Message : Friendly(ex), true); }
+                if (account.Admin && !account.Pin && offered.IsChecked == true) { offered.IsChecked = false; await AskProfilePinAsync(client, account, offer: true); return; }
+                try { await client.HomeOfferAsync(account.Id, offered.IsChecked == true, ct: _connectionLifetime.Token); FamilyTell(""); }
+                catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { offered.IsChecked = !offered.IsChecked; FamilyTell(FamilyProblem(ex), true); }
             };
-            var switches = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, 0, 0) };
-            switches.Children.Add(Labelled(HomeText.InHome, offered));
             // « Can download »: TorLink without administering Jellyfin (an administrator always may: no switch).
+            CheckBox? download = null;
             if (!account.Admin)
             {
-                var download = new CheckBox { IsChecked = account.Download, VerticalAlignment = VerticalAlignment.Center };
+                download = new CheckBox { IsChecked = account.Download };
                 AutomationProperties.SetName(download, L($"{account.Name} peut télécharger", $"{account.Name} can download"));
                 download.Click += async (_, _) =>
                 {
-                    try { await client.HomeSetDownloadAsync(account.Id, download.IsChecked == true, _connectionLifetime.Token); }
-                    catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { download.IsChecked = !download.IsChecked; FamilySay(status, ex is RelayRefusedException ? ex.Message : Friendly(ex), true); }
+                    try { await client.HomeSetDownloadAsync(account.Id, download.IsChecked == true, _connectionLifetime.Token); FamilyTell(""); }
+                    catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { download.IsChecked = !download.IsChecked; FamilyTell(FamilyProblem(ex), true); }
                 };
-                var line = Labelled(HomeText.CanDownload, download); line.Margin = new Thickness(0, 8, 0, 0);
-                switches.Children.Add(line);
             }
-            DockPanel.SetDock(switches, Dock.Right); row.Children.Add(switches);
-            if (!account.Admin || account.Offered)
+            FrameworkElement pin;
+            if (account.Admin && !account.Offered) pin = new TextBlock { Text = L("Obligatoire", "Required"), FontSize = 13, Foreground = Palette.Get("Muted") };
+            else
             {
-                var pin = FamilyButton(account.Pin ? L("Changer le code", "Change PIN") : L("Ajouter un code", "Add a PIN"), () => AskProfilePin(account));
-                pin.VerticalAlignment = VerticalAlignment.Center; pin.Margin = new Thickness(10, 0, 0, 0);
-                DockPanel.SetDock(pin, Dock.Right); row.Children.Add(pin);
+                pin = SettingAction(account.Pin ? L("Changer…", "Change…") : L("Ajouter…", "Add…"), () => _ = AskProfilePinAsync(client, account));
+                AutomationProperties.SetName(pin, HomeText.PinOf(account.Name));
             }
-            if (account.Pin && !account.Admin)
-            {
-                var remove = FamilyButton(L("Retirer le code", "Remove PIN"), () => _ = PinAsync(account, null), quiet: true);
-                remove.VerticalAlignment = VerticalAlignment.Center; remove.Margin = new Thickness(10, 0, 0, 0);
-                DockPanel.SetDock(remove, Dock.Right); row.Children.Add(remove);
-            }
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var name = new StackPanel { Orientation = Orientation.Horizontal };
-            name.Children.Add(new TextBlock { Text = account.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            if (account.Pin) name.Children.Add(new Icon { Kind = "lock", Width = 13, Height = 13, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Get("TextSecondary") });
-            text.Children.Add(name);
-            text.Children.Add(new TextBlock { Style = (Style)FindResource("SettingDescription"), Text = account.Admin ? HomeText.AdminNeedsPin : AccountReach(account) });
-            row.Children.Add(text);
+            var row = SettingOf(account.Name, account.Admin ? HomeText.AdminNeedsPin : AccountReach(account), ProfileCells(pin, download, offered), words: "pin code can download children enfants qui regarde who’s watching profil profile");
+            row.Lead = new Icon { Kind = account.Pin ? "lock" : "user", Width = 16, Height = 16, Foreground = Palette.Get("TextSecondary"), VerticalAlignment = VerticalAlignment.Center };
             return row;
         }
-        FrameworkElement Labelled(string label, CheckBox box)
-        {
-            var line = new DockPanel { HorizontalAlignment = HorizontalAlignment.Right };
-            DockPanel.SetDock(box, Dock.Right); line.Children.Add(box);
-            line.Children.Add(new TextBlock { Text = label, Foreground = Palette.Get("TextSecondary"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
-            return line;
-        }
-        void AskProfilePin(HomeAccount account, bool offer = false)
-        {
-            // The PIN editor right under its profile: what it asks, the box, and its own error line (never under the whole list).
-            var box = new TextBox { Width = 90, MaxLength = 4, FontSize = 16, Margin = new Thickness(0, 0, 10, 0), HorizontalContentAlignment = HorizontalAlignment.Center };
-            AutomationProperties.SetName(box, HomeText.PinOf(account.Name));
-            box.PreviewTextInput += (_, e) => e.Handled = !e.Text.All(char.IsAsciiDigit);
-            var said = FamilyNote("");
-            var editor = new StackPanel { Margin = new Thickness(0, 4, 0, 8), Tag = "pin" };
-            if (offer) editor.Children.Add(FamilyNote(HomeText.AdminPinFirst(account.Name), margin: new Thickness(0, 0, 30, 8)));
-            var line = new WrapPanel();
-            line.Children.Add(box);
-            line.Children.Add(FamilyButton(L("Enregistrer le code", "Save PIN"), () => _ = PinAsync(account, box.Text, said, offer), primary: true));
-            line.Children.Add(FamilyButton(L("Annuler", "Cancel"), () => list.Children.Remove(editor), quiet: true));
-            box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { e.Handled = true; _ = PinAsync(account, box.Text, said, offer); } };
-            editor.Children.Add(line); editor.Children.Add(said);
-            foreach (var other in list.Children.OfType<StackPanel>().Where(x => "pin".Equals(x.Tag)).ToList()) list.Children.Remove(other);
-            var at = list.Children.IndexOf(list.Children.OfType<DockPanel>().FirstOrDefault(x => account.Id.Equals(x.Tag)));
-            list.Children.Insert(at < 0 ? list.Children.Count : at + 1, editor);
-            box.Focus();
-        }
-        async Task PinAsync(HomeAccount account, string? pin, TextBlock? said = null, bool offer = false)
-        {
-            var note = said ?? status;
-            if (pin is not null && (pin.Length != 4 || !pin.All(char.IsAsciiDigit))) { FamilySay(note, HomeText.PinDigits, true); return; }
-            try
+    }
+
+    /// <summary>A profile's 4 digits: added, changed or taken off; <paramref name="offer"/> puts an administrator's profile in the home with them.</summary>
+    private async Task AskProfilePinAsync(JellyfinClient client, HomeAccount account, bool offer = false)
+    {
+        var box = new TextBox { Width = 110, MaxLength = 4, FontSize = 16, HorizontalAlignment = HorizontalAlignment.Left, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
+        AutomationProperties.SetName(box, HomeText.PinOf(account.Name));
+        box.PreviewTextInput += (_, e) => e.Handled = !e.Text.All(char.IsAsciiDigit);
+        box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { e.Handled = true; _ = PickAsync(1); } };
+        var status = FamilyNote("");
+        List<(object, string, int)> buttons = [(L("Annuler", "Cancel"), "Quiet", 0), (L("Enregistrer le code", "Save PIN"), "Primary", 1)];
+        if (account.Pin && !account.Admin) buttons.Insert(0, (L("Retirer le code", "Remove PIN"), "Quiet", 2));
+        var answer = await CardAsync(HomeText.PinOf(account.Name),
+            offer ? HomeText.AdminPinFirst(account.Name) : L("Un code à 4 chiffres garde un profil des autres ; un administrateur en a toujours un.", "A 4-digit PIN keeps a profile from the others; an administrator always has one."),
+            new StackPanel { Children = { box, status } }, buttons, async pressed =>
             {
-                if (offer) await client.HomeOfferAsync(account.Id, true, pin, _connectionLifetime.Token);
-                else await client.HomeSetPinAsync(account.Id, pin, _connectionLifetime.Token);
-                await ShowFamilySettingsAsync();
-            }
-            catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilySay(note, ex is RelayRefusedException ? ex.Message : Friendly(ex), true); }
-        }
+                if (pressed is not (1 or 2)) return true;
+                var pin = pressed == 1 ? box.Text : null;
+                if (pin is not null && (pin.Length != 4 || !pin.All(char.IsAsciiDigit))) { FamilySay(status, HomeText.PinDigits, true); box.Focus(); return false; }
+                try
+                {
+                    if (offer) await client.HomeOfferAsync(account.Id, true, pin, _connectionLifetime.Token);
+                    else await client.HomeSetPinAsync(account.Id, pin, _connectionLifetime.Token);
+                    return true;
+                }
+                catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilySay(status, FamilyProblem(ex), true); return false; }
+            });
+        if (answer is 1 or 2) await ShowFamilySettingsAsync();
     }
 
     private static string AccountReach(HomeAccount account) =>
@@ -309,55 +297,27 @@ public partial class MainWindow
 
     // ---- The devices ----
 
-    private Border FamilyDevicesRow(JellyfinClient client, HomeSettings settings)
+    private IEnumerable<UIElement> FamilyDevices(JellyfinClient client, HomeSettings settings)
     {
-        var body = FamilyCard(L("Appareils du foyer", "Devices in the home"), L("Chaque appareil qui a tapé le mot de passe. En retirer un ferme son profil ; il lui faudra le mot de passe pour revenir.", "Each device that typed the password. Removing one closes its profile; it will need the password to come back."));
-        var status = FamilyNote("");
-        if (settings.Devices.Count == 0) body.Children.Add(FamilyNote(L("Aucun appareil pour l’instant.", "No devices yet."), margin: new Thickness(0, 10, 0, 0)));
+        if (settings.Devices.Count == 0) yield return SettingBody(SettingNote(L("Aucun appareil pour l’instant.", "No devices yet.")));
         foreach (var device in settings.Devices.OrderByDescending(x => x.Seen))
         {
-            var row = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
-            var remove = FamilyButton(L("Retirer…", "Remove…"), () => _ = RemoveAsync(device), quiet: true);
-            remove.VerticalAlignment = VerticalAlignment.Center;
+            var remove = SettingAction(L("Retirer…", "Remove…"), () => _ = RemoveAsync(device));
             AutomationProperties.SetName(remove, L($"Retirer {device.Name}", $"Remove {device.Name}"));
-            DockPanel.SetDock(remove, Dock.Right); row.Children.Add(remove);
-            var text = new StackPanel();
-            text.Children.Add(new TextBlock { Text = device.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             var seen = device.Seen.ToLocalTime();
-            text.Children.Add(new TextBlock
-            {
-                Style = (Style)FindResource("SettingDescription"),
-                Text = (device.ProfileName is { } profile ? L($"Profil {profile} · ", $"{profile}’s profile · ") : L("Aucun profil ouvert · ", "No profile open · "))
-                    + L($"vu le {Date(seen)} à {Time(seen)}", $"seen {Date(seen)} at {Time(seen)}"),
-            });
-            row.Children.Add(text);
-            body.Children.Add(row);
+            yield return SettingOf(device.Name, (device.ProfileName is { } profile ? L($"Profil {profile} · ", $"{profile}’s profile · ") : L("Aucun profil ouvert · ", "No profile open · "))
+                + L($"vu le {Date(seen)} à {Time(seen)}", $"seen {Date(seen)} at {Time(seen)}"), remove, words: SettingTexts.Of("home-devices").Name);
         }
-        body.Children.Add(status);
-        return FamilyRow(body);
 
         async Task RemoveAsync(HomeDeviceInfo device)
         {
             if (!await ConfirmAsync(L($"Retirer {device.Name} du foyer ?", $"Remove {device.Name} from the home?"), L("Son profil se ferme. Il lui faudra le mot de passe, et loin de chez toi un nouveau lien, pour revenir.", "Its profile closes. It will need the password, and away from home a new link, to come back."), L("Retirer", "Remove"), L("Annuler", "Cancel"))) return;
             try { await client.HomeRemoveDeviceAsync(device.Id, _connectionLifetime.Token); await ShowFamilySettingsAsync(); }
-            catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilySay(status, ex is RelayRefusedException ? ex.Message : Friendly(ex), true); }
+            catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilyTell(FamilyProblem(ex), true); }
         }
     }
 
     // ---- Pieces ----
-
-    private StackPanel FamilyCard(string title, string about)
-    {
-        var body = new StackPanel();
-        var heading = new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeights.SemiBold };
-        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level3);
-        body.Children.Add(heading);
-        body.Children.Add(new TextBlock { Text = about, Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(0, 4, 30, 0) });
-        return body;
-    }
-
-    // Réglages' own row (SheetSettingRow, set on its grid): the window's SettingRow is the sheet's colour, so no card.
-    private Border FamilyRow(StackPanel body) => new() { Style = (Style)FamilySettings.FindResource("SettingRow"), Child = body, Margin = new Thickness(0, 0, 0, 12) };
 
     private TextBlock FamilyNote(string text, bool problem = false, Thickness? margin = null)
     {

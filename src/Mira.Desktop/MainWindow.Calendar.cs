@@ -127,7 +127,7 @@ public partial class MainWindow
             if (!await IsAdministratorAsync(client) || await client.TvdbStateAsync(_connectionLifetime.Token) is not { } state) { TvdbRow.Visibility = Visibility.Collapsed; return; }
             if (!ReferenceEquals(client, _client)) return;
             TvdbRow.Visibility = Visibility.Visible;
-            TvdbPrivacy.Text = TvdbExtension.Privacy;
+            TvdbPrivacy.Text = TvdbExtension.Privacy; TvdbRow.State = ExtensionState(state);
             TvdbButton.Visibility = Visibility.Visible; TvdbButton.IsEnabled = true;
             switch (state)
             {

@@ -169,7 +169,7 @@ public partial class MainWindow
         _guideIntro = intro ?? L("L’essentiel pour bien démarrer.", "The essentials to get you started.");
         GuideTorLinkNav.Visibility = _torlinkEnabled ? Visibility.Visible : Visibility.Collapsed;
         GuideVersion.Text = SettingsVersion.Text;
-        DrawGuideNavigation(); DrawGuideShortcuts(); DrawGuideTopics();
+        DrawGuideNavigation(); DrawGuideShortcuts(); DrawGuideSettings(); DrawGuideTopics();
         DescribeServerForGuide();
         GuideSearchBox.Clear();
         SelectGuideTopic(topic ?? "start", animate: false);
@@ -193,9 +193,21 @@ public partial class MainWindow
         ("videos", GuideVideos, "folder", L("Ajouter tes vidéos", "Add your videos"), L("Range tes fichiers dans ces dossiers : ils apparaissent dans Mira en quelques minutes, avec leurs affiches.", "Put your files in these folders: they show up in Mira within a few minutes, with their posters.")),
         ("jellyfin", GuideJellyfin, "tv", L("Jellyfin, TV et console", "Jellyfin, TV and consoles"), L("Gérer ton serveur sur sa page web, et le regarder sur une TV ou une console.", "Manage your server on its web page, and watch it on a TV or a console.")),
         ("keys", GuideKeys, "keyboard", L("Raccourcis clavier", "Keyboard shortcuts"), L("Tout Mira au clavier, sans la souris.", "All of Mira from the keyboard, without the mouse.")),
+        ("settings", GuideSettings, "sliders", SettingTexts.HelpTitle, SettingTexts.HelpAbout),
         ("downloads", GuideTorLink, "download", L("Téléchargements", "Downloads"), L("Où vont tes téléchargements, et comment ils rejoignent ta bibliothèque.", "Where your downloads go, and how they join your library.")),
         ("report", GuideReport, "warning", L("Signaler un problème", "Report a problem"), L("Un rapport à joindre à ton message, pour comprendre ce qui ne va pas. Rien ne part tout seul.", "A report to attach to your message, to understand what goes wrong. Nothing is sent on its own.")),
     ];
+    /// <summary>« Les réglages expliqués »: under each setting's name, what its line has no room for.</summary>
+    private void DrawGuideSettings()
+    {
+        if (GuideSettings.Children.Count > 0) return;
+        GuideSettings.Children.Add(SettingCard("", SettingTexts.Explained().Select(x =>
+        {
+            var name = new TextBlock { Text = x.Name, FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+            System.Windows.Automation.AutomationProperties.SetHeadingLevel(name, System.Windows.Automation.AutomationHeadingLevel.Level2);
+            return (UIElement)SettingBody(name, SettingNote(x.Text, top: 4));
+        })));
+    }
     private void GuideTopic_Click(object sender, RoutedEventArgs e)
     {
         var tag = ((Button)sender).Tag?.ToString() ?? "start";
@@ -224,7 +236,7 @@ public partial class MainWindow
     {
         if (_guideNavDrawn) return; _guideNavDrawn = true;
         foreach (var button in GuideNavigation.Children.OfType<Button>())
-            DrawSheetNav(button, button.Tag?.ToString() switch { "phone" => "phone", "friend" => "users", "videos" => "folder", "jellyfin" => "tv", "keys" => "keyboard", "downloads" => "download", "whatsnew" => "sparkle", "online" => "globe", "report" => "warning", _ => "home" },
+            DrawSheetNav(button, button.Tag?.ToString() switch { "phone" => "phone", "friend" => "users", "videos" => "folder", "jellyfin" => "tv", "keys" => "keyboard", "settings" => "sliders", "downloads" => "download", "whatsnew" => "sparkle", "online" => "globe", "report" => "warning", _ => "home" },
                 outside: button.Tag?.ToString() == "online");
     }
     /// <summary>« Bien démarrer »: each subject a row, its icon, its name and what it is about.</summary>
