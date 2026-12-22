@@ -7785,7 +7785,7 @@
         }
       }
     },
-    "Sign out, or turn “Tick episodes” off, in Anime lists.": {
+    "Disconnect, or turn “Tick episodes” off, in Anime lists.": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -7835,7 +7835,7 @@
         }
       }
     },
-    "Sign out, in Anime lists.": {
+    "Disconnect, in Anime lists.": {
       "localizations": {
         "fr": {
           "stringUnit": {
