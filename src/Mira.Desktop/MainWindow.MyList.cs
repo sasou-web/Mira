@@ -111,15 +111,19 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>The page from what is known; asked again when nothing is, or it is old.</summary>
+    /// <summary>The page from what is known, then asked again when nothing is, or it is old: drawn first, the answer draws it again.</summary>
     private void RenderMyList()
     {
         if (_client is not { } client || _animeLists?.Followed is not { } followed) return;
+        if (_myList is { } old && !ReferenceEquals(old.Client, client)) _myList = null;
+        DrawMyList(client, followed);
+        if (!_myListBusy && _myListError is null && (_myList is not { } known || DateTimeOffset.UtcNow - known.At >= MyListAge)) _ = LoadMyListAsync(client);
+    }
+    private void DrawMyList(JellyfinClient client, AnimeSiteState followed)
+    {
         var opener = DiscoverRows.IsKeyboardFocusWithin && Keyboard.FocusedElement is ButtonBase focused ? DiscoverButtons().IndexOf(focused) : -1;
         DiscoverBack.Visibility = DiscoverHero.Visibility = DiscoverState.Visibility = DiscoverAttribution.Visibility = Visibility.Collapsed; _discoverShown = null;
         DiscoverRows.Children.Clear();
-        if (_myList is { } old && !ReferenceEquals(old.Client, client)) _myList = null;
-        if (!_myListBusy && _myListError is null && (_myList is not { } known || DateTimeOffset.UtcNow - known.At >= MyListAge)) _ = LoadMyListAsync(client);
         ShowDiscoverHead(_discover?.Page);
         if (_myList is not { } shown)
         {
@@ -138,7 +142,7 @@ public partial class MainWindow
         }
         if (page.Empty)
         {
-            DiscoverRows.Children.Add(MyListWords(_animeLists.Connected.Select(x => x.Site), AnimeText.EmptyTitle, AnimeText.EmptyText,
+            DiscoverRows.Children.Add(MyListWords(_animeLists!.Connected.Select(x => x.Site), AnimeText.EmptyTitle, AnimeText.EmptyText,
                 AnimeButton(null, null, AnimeText.BrowseAnime, "browse", () => { DiscoverKinds.Children.OfType<RadioButton>().First(x => Equals(x.Tag, DiscoverKind.Anime)).IsChecked = true; return Task.CompletedTask; })));
         }
         else

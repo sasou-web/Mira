@@ -45,44 +45,56 @@ public sealed partial class DiscoverPage
         var words = Ui.Column(0, _heading, _subheading);
         words.VerticalAlignment = VerticalAlignment.Bottom;
         _head.Children.Add(words);
+        FollowLists();
     }
 
     /// <summary>The heading: « Discover », the week and what it was picked from, the tabs (built once, in the language of the time).</summary>
     private void ShowHead(Mira.Core.Discover.DiscoverPage? page)
     {
         _head.IsVisible = true;
-        _subheading.Text = page is null ? "" : Magazine.WeekOf(Today) + "  ·  " + Magazine.PickedFrom(page.Films, page.Shows);
-        if (_kinds is null && page is not null)
+        _subheading.Text = ListShown ? ListLine : page is null ? "" : Magazine.WeekOf(Today) + "  ·  " + Magazine.PickedFrom(page.Films, page.Shows);
+        // « My list » does not need TMDB: its tab, and the others to come back to, stay when Discover's page is out of reach.
+        if (_kinds is null && (page is not null || ListOffered))
         {
+            _chips.Clear(); _listChip = null; _listChipSite = ListOffered ? Shell.AnimeLists!.Followed!.Site : null;
             var track = _track = new ChoiceTrack(0, "discover.kind");
             foreach (var kind in Enum.GetValues<DiscoverKind>())
             {
                 var index = track.Count;
                 var chip = new Button { Content = Magazine.Kind(kind), Classes = { "menuchip" }, MinWidth = 76, Tag = kind };
-                chip.Classes.Set("on", kind == _kind);
+                chip.Classes.Set("on", kind == _kind && !ListShown);
                 chip.Click += (_, _) => Choose(kind);
-                _chips.Add(chip); track.Add(chip, kind == _kind);
+                _chips.Add(chip); track.Add(chip, kind == _kind && !ListShown);
             }
+            if (_listChipSite is { } site) track.Add(ListChip(site), ListShown);
             _kinds = new Squircle { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(4), VerticalAlignment = VerticalAlignment.Center, Child = track };
             DockPanel.SetDock(_kinds, Dock.Right);
             _head.Children.Insert(0, _kinds);
-            _head.Children.Insert(1, SurpriseButton());
+            if (_surpriseButton is null) _head.Children.Insert(1, SurpriseButton());
             // « Surprise me » is left of the tabs: first for Tab too (Windows' recette W-c, 2026-12-19).
             KeyboardNavigation.SetTabNavigation(_head, KeyboardNavigationMode.Local); KeyboardNavigation.SetTabNavigation(_kinds, KeyboardNavigationMode.Local);
             KeyboardNavigation.SetTabIndex(_surpriseButton!, 0); KeyboardNavigation.SetTabIndex(_kinds, 1);
         }
-        if (_kinds is not null) _kinds.IsVisible = page is not null;
+        if (_kinds is not null) _kinds.IsVisible = page is not null || ListOffered;
         if (_surpriseButton is not null) _surpriseButton.IsVisible = page is not null;
     }
 
     private void Choose(DiscoverKind kind)
     {
-        if (_kind == kind) return;
-        _kind = kind;
-        var index = _chips.FindIndex(x => x.Tag is DiscoverKind k && k == kind);
+        if (_kind == kind && !_listOpen) return;
+        _kind = kind; _listOpen = false;
+        LightChips();
+        if (_film is not null) return;
+        // From « My list » with Discover's page not read yet, or out of reach: asked now.
+        if (_page is null) { _rows.Children.Clear(); _ = ReadAsync(); } else Render();
+        _scroll.Offset = default;
+    }
+    private void LightChips()
+    {
+        var index = ListShown ? _chips.Count : _chips.FindIndex(x => x.Tag is DiscoverKind k && k == _kind);
         if (index >= 0) _track?.Select(index);
-        foreach (var chip in _chips) chip.Classes.Set("on", chip.Tag is DiscoverKind k && k == kind);
-        if (_film is null) { Render(); _scroll.Offset = default; }
+        foreach (var chip in _chips) chip.Classes.Set("on", chip.Tag is DiscoverKind k && k == _kind && !ListShown);
+        _listChip?.Classes.Set("on", ListShown);
     }
 
     /// <summary>The page for the tab chosen: each block only when it has enough to stand.</summary>

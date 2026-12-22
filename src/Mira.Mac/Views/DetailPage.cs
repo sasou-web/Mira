@@ -133,7 +133,8 @@ public sealed partial class DetailPage : Page
         Content = new ScrollViewer { Content = page };
         SizeChanged += (_, e) => { _viewport = e.NewSize.Height; SizeHero(); FitFilmFront(e.NewSize); };
         _aside.SizeChanged += (_, e) => { if (e.HeightChanged) MeasureShade(); };
-        FollowFilmClock();
+        FollowFilmClock(); FollowAnimeLists();
+        _header.SizeChanged += (_, e) => { if (e.WidthChanged && !Film) PlaceAnimeLine(); };
         _top.SizeChanged += (_, e) => { if (e.HeightChanged) SizeHero(); if (e.WidthChanged) _measureOverview?.Invoke(); };
         _seasons.SelectionChanged += (_, _) => { if (!_filling) { RenderEpisodes(); ShowOffline(); } };
         _episodes.SizeChanged += (_, e) =>
@@ -501,7 +502,7 @@ public sealed partial class DetailPage : Page
     private void RenderTop()
     {
         var line = _line ??= Actions();
-        foreach (var child in _top.Children.Where(x => !ReferenceEquals(x, line) && !ReferenceEquals(x, _progressLine)).ToList()) _top.Children.Remove(child);
+        foreach (var child in _top.Children.Where(x => !ReferenceEquals(x, line) && !ReferenceEquals(x, _progressLine) && !ReferenceEquals(x, _animeLine)).ToList()) _top.Children.Remove(child);
         var at = 0;
         void Add(Control control) => _top.Children.Insert(at++, control);
         // No kicker above a series' logo (« SERIES · 2021 »): its facts below say the type and the year once, the year
@@ -515,6 +516,7 @@ public sealed partial class DetailPage : Page
         if (Film) line.Margin = new Thickness(0, 24, 0, 0);
         ShowActions(); ShowProgress();
         if (Film) _top.Margin = FilmTopMargin();
+        PlaceAnimeLine();
         SizeHero();
     }
     /// <summary>A series' tagline and facts, as they were: years, seasons, rating, age, size, the file and when it ends.</summary>
@@ -1125,6 +1127,8 @@ public sealed partial class DetailPage : Page
         if (Shell.Session is not { } session) return;
         _episodesDrawn = EpisodesSignature();
         if (!_episodesRead) { DrawEpisodesComing(); return; }
+        // « MY LIST » says the season shown; the bonus are none.
+        _ = ShowAnimeLineAsync(again: false);
         if (ExtrasShown) { UpdatePills(ExtrasPage); DrawExtras(session); return; }
         var page = (_seasons.SelectedItem as ComboBoxItem)?.Tag as EpisodePage;
         UpdatePills(page);

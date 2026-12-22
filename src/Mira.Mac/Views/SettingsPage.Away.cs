@@ -56,7 +56,7 @@ public sealed partial class SettingsPage
     private static IBrush? Dot(AwayState away) => away.Level switch { AwayLevel.Ready => Ui.Success, AwayLevel.Attention or AwayLevel.Off => Ui.Warning, _ => null };
 
     /// <summary>A coloured dot (or a count) beside a section's name, told again with the state.</summary>
-    private void MarkNav(string key, Func<(string? Count, IBrush? Dot)> mark)
+    private void MarkNav(string key, Func<(string? Count, IBrush? Dot)> mark, bool animeLists = false)
     {
         if (!_tabButtons.TryGetValue(key, out var button) || button.Content is not DockPanel row) return;
         var marks = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Margin = new Thickness(8, 0, 2, 0), Spacing = 8 };
@@ -75,7 +75,12 @@ public sealed partial class SettingsPage
             marks.IsVisible = marks.Children.Count > 0;
         }
         _awayShown.Add(Show);
-        Page.WhileShown(button, shown => { if (shown) { Shell.AwayChanged += Show; Show(); } else Shell.AwayChanged -= Show; });
+        Page.WhileShown(button, shown =>
+        {
+            if (animeLists) { if (shown) Shell.AnimeChanged += Show; else Shell.AnimeChanged -= Show; }
+            else if (shown) Shell.AwayChanged += Show; else Shell.AwayChanged -= Show;
+            if (shown) Show();
+        });
     }
 
     /// <summary>« Tes proches » on « L’essentiel »: the family, friends and away from home, each with its state and its way there.</summary>

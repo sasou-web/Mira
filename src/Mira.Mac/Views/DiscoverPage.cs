@@ -99,7 +99,12 @@ public sealed partial class DiscoverPage : Page
 
     public override Task LoadAsync() => ReadAsync();
     /// <summary>Back to it from the rail: read again past an hour (the server keeps TMDB's answers 12 h).</summary>
-    public override Task RefreshAsync() => DateTimeOffset.UtcNow - _readAt > Age ? ReadAsync() : Task.CompletedTask;
+    public override Task RefreshAsync()
+    {
+        // What was watched meanwhile moves « My list » on: drawn from what is known, asked again when it is old.
+        if (ListShown && _film is null) RenderList();
+        return DateTimeOffset.UtcNow - _readAt > Age ? ReadAsync() : Task.CompletedTask;
+    }
     public override void ShowAgain() { if (SurpriseOpen) CloseSurprise(); else if (_film is not null) BackToPage(); else Glide.ToTop(_scroll); }
 
     private async Task ReadAsync()
@@ -107,7 +112,7 @@ public sealed partial class DiscoverPage : Page
         if (Shell.Session is not { } session) return;
         var version = ++_version;
         if (_page is null) ShowHead(null);
-        if (_page is null) _empty.Show("compass", L("Recherche de titres pour toi…", "Finding titles for you…"),
+        if (_page is null && !ListShown) _empty.Show("compass", L("Recherche de titres pour toi…", "Finding titles for you…"),
             L("Ton serveur Jellyfin demande à TMDB les films de tes réalisateurs, de tes acteurs et de tes sagas.", "Your Jellyfin server asks TMDB for the films of your directors, actors and sagas."));
         try
         {
@@ -117,7 +122,7 @@ public sealed partial class DiscoverPage : Page
             catch (Exception ex) when (Errors.Expected(ex)) { downloader = _downloader; }
             if (version != _version || !ReferenceEquals(session, Shell.Session)) return;
             _page = page; _readAt = DateTimeOffset.UtcNow; _downloader = downloader; _surpriseRefused = null; _surpriseDetails.Clear();
-            if (_film is null) Render();
+            if (_film is null) { if (ListShown) ShowHead(page); else Render(); }
         }
         catch (OperationCanceledException) when (session.Lifetime.IsCancellationRequested) { }
         // A magazine already on screen stays when its read again fails (M1-7): TMDB not reached, kept as it was (read again
@@ -139,6 +144,8 @@ public sealed partial class DiscoverPage : Page
     }
     private void Problem(string icon, string title, string text, bool retry)
     {
+        // « My list » does not come from TMDB: nothing of it goes with Discover's page.
+        if (ListShown) return;
         _hero.IsVisible = false; if (_film is null) ShowHead(null); _rows.Children.Clear(); _attribution.IsVisible = false;
         if (retry) _empty.Show(icon, title, text, L("Réessayer", "Try again"), () => _ = ReadAsync()); else _empty.Show(icon, title, text);
     }
@@ -146,6 +153,13 @@ public sealed partial class DiscoverPage : Page
     /// <summary>The page: its heading and tabs, the magazine of the tab chosen, TMDB's words at the bottom.</summary>
     private void Render()
     {
+        if (ListShown)
+        {
+            RenderList();
+            var back = _offset; _offset = 0;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _scroll.Offset = new Vector(0, back), Avalonia.Threading.DispatcherPriority.Loaded);
+            return;
+        }
         if (_page is not { } page) return;
         _back.IsVisible = false; _hero.IsVisible = false;
         if (Magazine.Issue(page, DiscoverKind.All, Today).Empty) { ShowHead(null); var (title, text) = DiscoverLoader.Empty; Problem("compass", title, text, retry: false); return; }
@@ -254,7 +268,7 @@ public sealed partial class DiscoverPage : Page
     public void BackToPage()
     {
         _film = null;
-        if (_page is null) { _ = ReadAsync(); return; }
+        if (_page is null && !ListShown) { _ = ReadAsync(); return; }
         Render();
         Motion.Reveal(_top);
     }

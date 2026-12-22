@@ -556,6 +556,7 @@ public sealed partial class MainWindow : Window
         _ = LoadCollectionRightsAsync(Session);
         _ = LoadOfflineAsync(Session);
         _ = WatchExtensionAsync(Session);
+        _ = ReadAnimeListsAsync();
         _history.Clear(); _forward.Clear(); _kept.Clear();
         var home = new HomePage(this);
         _kept["home"] = home;
@@ -676,6 +677,8 @@ public sealed partial class MainWindow : Window
     {
         // A home link (mira://home#…): the home's card, its password asked (MainWindow.Family.cs).
         if (Mira.Core.Family.HomeLink.IsHomeLink(text)) { OpenHomeLink(text); return; }
+        // Back from AniList or MyAnimeList: what it carries goes straight to the server, never written anywhere.
+        if (Mira.Core.AnimeLists.AnimeReturn.Read(text) is { } signedIn) { _ = FinishAnimeSignInAsync(signedIn); return; }
         if (Together.ParseAppLink(text) is not { } invite) { Notice(L("Mira ne sait pas ouvrir ce lien.", "Mira can’t open this link.")); return; }
         _inviteWait?.Cancel(); _inviteWait = null;
         _invite = invite;
@@ -793,7 +796,7 @@ public sealed partial class MainWindow : Window
         // Then Jellyfin, a few seconds at most: an unreachable server never holds the sign-out.
         var closed = session is not null && await session.SignOutAsync();
         var roots = OfflineRoots;
-        ForgetOfflineState();
+        ForgetOfflineState(); ForgetAnimeLists();
         var erased = erase && session is not null ? await AccountData.EraseAsync(Profile.DirectoryPath, session.Connection) : (bool?)null;
         // The titles kept on this Mac go with the rest of the account's data.
         if (erased is not null && session is not null) erased = await Task.Run(() => OfflineCopies.Erase(roots, session.Connection)) && erased.Value;
@@ -816,7 +819,7 @@ public sealed partial class MainWindow : Window
     {
         ++_sessionTurn;
         Group.Gone(); _listening = false; _choicesSoon.Stop(); StopEpisodeNotices();
-        ForgetOfflineState(); ForgetUnanswered();
+        ForgetOfflineState(); ForgetUnanswered(); ForgetAnimeLists();
         if (Session is { } session) { Session = null; await session.DisposeAsync(); }
     }
 
@@ -1078,6 +1081,7 @@ public sealed partial class MainWindow : Window
         if (player.LeavesFullScreen) WindowState = WindowState.Normal;
         Profile.SaveSettings(Settings);
         Focus();
+        _ = FollowAnimeAfterPlaybackAsync();
         await RefreshPagesAsync();
     }
     // —— Pointer ——
