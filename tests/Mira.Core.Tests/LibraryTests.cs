@@ -2410,7 +2410,7 @@ internal static class LibraryTests
             Assert(GpuRecheck.After(false, 0) == (GpuRecheck.Verdict.TryAgain, 1) && GpuRecheck.After(false, 1) == (GpuRecheck.Verdict.Processor, 0)
                 && GpuRecheck.After(true, 1) == (GpuRecheck.Verdict.Kept, 0) && GpuRecheck.After(null, 1) == (GpuRecheck.Verdict.Kept, 0), "After a try");
             var notice = GpuRecheck.Notice("nvenc");
-            Assert(notice.Contains("(NVIDIA)", StringComparison.Ordinal) && notice.Contains("processeur", StringComparison.Ordinal) && notice.Contains("Utiliser la carte graphique", StringComparison.Ordinal), notice);
+            Assert(notice.Contains("(NVIDIA)", StringComparison.Ordinal) && notice.Contains("processeur", StringComparison.Ordinal) && notice.Contains("Convertir avec la carte graphique", StringComparison.Ordinal), notice);
             Assert(GpuRecheck.FirstLook < GpuRecheck.Retry && GpuRecheck.FailuresBeforeProcessor == 2, "Timing");
             // On the processor: tried by Mira itself once per Jellyfin and drivers, never while watching, never once the person went back.
             Assert(GpuRecheck.TriesFirst(false, 1, before, "", false) && !GpuRecheck.TriesFirst(false, 1, before, before, false) && GpuRecheck.TriesFirst(false, 1, newDriver, before, false)
