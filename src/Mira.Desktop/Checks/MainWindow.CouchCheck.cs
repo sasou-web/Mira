@@ -157,7 +157,18 @@ public partial class MainWindow
         if (Focused() != group) Fail("← does not go from a page's row to its group: " + (Focused()?.Tag ?? Focused()?.GetType().Name));
         Do(Couch.Action.Left); await Task.Delay(300);
         if (Focused() != group || pages.Children.OfType<Button>().Any(x => x.IsVisible)) Fail("← does not close a group of Settings.");
-        if (SettingsPage.TranslatePoint(new Point(), SettingsScroll).X < 3) Fail("the edge of Settings' page cuts the focus ring at the left.");
+        // Neither the list's last row nor the foot of a long page leads to the rail, behind this window.
+        PrivacySettingsNav.Focus(); await Task.Delay(200); Do(Couch.Action.Down); await Task.Delay(250);
+        if (Focused() != PrivacySettingsNav) Fail("↓ from the last row of Settings' list leaves it: " + (Focused()?.Tag ?? Focused()?.GetType().Name));
+        SelectSettingsTab("playback"); await Task.Delay(500);
+        PlaybackSettingsNav.Focus(); await Task.Delay(200); Do(Couch.Action.Right); await Task.Delay(250);
+        for (FrameworkElement? was = null; Focused() is { } now && now != was;) { was = now; Do(Couch.Action.Down); await Task.Delay(200); }
+        await Task.Delay(400);
+        if (Focused()?.IsDescendantOf(SettingsPage) != true || SettingsScroll.ScrollableHeight > 0 && SettingsScroll.VerticalOffset < 1) Fail("↓ does not go down a page of Settings: " + Focused()?.GetType().Name);
+        for (var i = 0; i < 6 && Focused()?.IsDescendantOf(SettingsPage) == true; i++) { Do(Couch.Action.Left); await Task.Delay(250); }
+        if (Focused() != PlaybackSettingsNav) Fail("← from the foot of a page of Settings does not come back to its row: " + (Focused()?.Tag ?? Focused()?.GetType().Name));
+        var edge = SettingsPage.TranslatePoint(new Point(), SettingsScroll);
+        if (edge.X < 3 || edge.Y + SettingsScroll.VerticalOffset < 3) Fail("the edge of Settings' page cuts the focus ring.");
         Do(Couch.Action.Back); await Task.Delay(800);
         if (Shown(SettingsOverlay)) Fail("B does not close Settings.");
 

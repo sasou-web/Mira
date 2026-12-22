@@ -182,7 +182,8 @@ public partial class MainWindow
         var scope = new List<FrameworkElement>();
         if (Pages.FirstOrDefault(Shown) is { } page) scope.Add(page);
         else if (LibraryShell.IsVisible) scope.Add(LibraryShell);
-        if (NavigationRail.IsVisible) scope.Add(NavigationRail);
+        // Settings and Help are a window over the rail too (as on the Mac): ↓ from the list's last row went to it, behind.
+        if (NavigationRail.IsVisible && !Shown(SettingsOverlay) && !Shown(GuideOverlay)) scope.Add(NavigationRail);
         return scope;
     }
 
