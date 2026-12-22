@@ -139,13 +139,14 @@ class MiraUITestCase: XCTestCase {
     @MainActor
     func openTab(_ app: XCUIApplication, _ id: String) {
         let tab = app.buttons[id]
-        for _ in 0..<3 where !tab.isSelected {
+        // A page may have folded the bar: the tab is missing then, and asking whether it is selected fails the test.
+        for _ in 0..<3 where !(tab.exists && tab.isSelected) {
             for _ in 0..<2 where !(tab.exists && tab.isHittable) { app.swipeDown() }
             settle()
             if tab.exists { tab.tap() }
-            _ = waitFor({ tab.isSelected }, timeout: 3)
+            _ = waitFor({ tab.exists && tab.isSelected }, timeout: 3)
         }
-        XCTAssertTrue(tab.isSelected, "\(id) did not open")
+        XCTAssertTrue(tab.exists && tab.isSelected, "\(id) did not open")
     }
 
     /// A card's touch, once « Save Password? » is out of its way: iOS may show it more than 20 s after Home.
