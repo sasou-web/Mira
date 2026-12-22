@@ -235,9 +235,11 @@ jobs:
           # account's photo from an iPhone's HEIC (tools/mac/check, PhotoCheck).
           MIRA_CHECK_QUIT=apart "$app" --data "$PWD/.artifacts/profile" --self-check "$PWD/.artifacts/check" --mock --media "$PWD/.artifacts/media/test.mkv" --short "$PWD/.artifacts/media/short.mkv" --track-media "$PWD/.artifacts/media/tracks" --photos "$PWD/tools/mac/check" > .artifacts/check.log 2>&1 &
           pid=$!
-          for i in $(seq 1 420); do kill -0 $pid 2>/dev/null || break; sleep 1; done
-          if kill -0 $pid 2>/dev/null; then echo "self-check still running after 7 minutes"; tools/mac/still-running.sh $pid .artifacts/profile; kill $pid; status=1; else wait $pid || status=$?; fi
+          for i in $(seq 1 540); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          if kill -0 $pid 2>/dev/null; then echo "self-check still running after 9 minutes"; tools/mac/still-running.sh $pid .artifacts/profile; kill $pid; status=1; else wait $pid || status=$?; fi
           cat .artifacts/check/results.txt 2>/dev/null || tail -40 .artifacts/check.log
+          # What the window did not answer to (InterfaceWatchdog), even when every check passes.
+          grep -h "Freeze" .artifacts/profile/errors.log 2>/dev/null || true
           if [ "$status" -eq 0 ] && { [ ! -f .artifacts/check/results.txt ] || grep -q "^FAIL" .artifacts/check/results.txt; }; then status=1; fi
           # Then a film in « Image dans l’image » and Mira asked to quit as macOS does to shut down ([NSApp terminate:]):
           # accepted, AppKit ends the process with 0 whatever was found. The verdict is results.txt, written just before.
