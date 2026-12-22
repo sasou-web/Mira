@@ -25,8 +25,15 @@ public partial class MainWindow
         double? RingOffset(FrameworkElement control)
         {
             if (AdornerLayer.GetAdornerLayer(control) is not { } layer || layer.GetAdorners(control)?.FirstOrDefault() is not { } ring) return null;
-            var drawn = ring.TransformToAncestor((Visual)Content).Transform(new Point()); var at = Where(control).TopLeft;
-            return (drawn - at).Length;
+            // Over a screen without a scroller, the ring is drawn in the window's own layer, outside its content.
+            return ((Vector)ring.TransformToVisual(control).Transform(new Point())).Length;
+        }
+        // The focus shown on its control, as a controller needs it: this check's buttons, like a controller's, are no input for Windows.
+        async Task Lit(string where)
+        {
+            bool Shown() => Focused() switch { MediaCard card => card.HighlightOpacity > .5, { } control => Accessible.GetOwnFocusRing(control) || RingOffset(control) is not null, null => false };
+            for (var i = 0; i < 20 && !Shown(); i++) await Task.Delay(50);
+            if (!Shown()) Fail($"nothing shows the focus {where}, on {Focused()?.GetType().Name ?? "nothing"} (last input: {InputManager.Current.MostRecentInputDevice?.GetType().Name ?? "none"}).");
         }
         async Task Key(Key key) { Press(key); await Task.Delay(250); }
 
@@ -42,6 +49,7 @@ public partial class MainWindow
         if (MaximizeButton.IsVisible) Fail("the maximize button is still shown.");
         FocusFirst(); await Task.Delay(200);
         if (Focused() is not { } start || !start.IsDescendantOf(LibraryShell)) Fail("no control of the page has the focus at the start: " + Focused()?.GetType().Name);
+        await Lit("at the start");
         await CaptureAsync(output, "25-couch");
 
         // ↓ goes lower; ← reaches the rail, → comes back into the page.
@@ -56,6 +64,8 @@ public partial class MainWindow
         // Down to a poster, back up to the banner's button: the page at its very top, the banner's title shown.
         for (var i = 0; i < 10 && Focused() is not MediaCard; i++) { Do(Couch.Action.Down); await Task.Delay(200); }
         if (Focused() is not MediaCard) Fail("↓ never reaches a poster.");
+        // Once the page the arrow scrolled is at rest: the poster lost its light there.
+        await Task.Delay(700); await Lit("on a poster");
         for (var i = 0; i < 10 && Focused() is MediaCard; i++) { Do(Couch.Action.Up); await Task.Delay(200); }
         await Task.Delay(800);
         if (LibraryScroll.VerticalOffset > 1) Fail($"↑ stops {LibraryScroll.VerticalOffset:0} px short of the page's top.");
@@ -63,7 +73,7 @@ public partial class MainWindow
         var under = Focused();
         ShowWhatsNew(WhatsNew.Recent(new Version(99, 0))); await Task.Delay(700);
         if (Focused() != WhatsNewDone) Fail("« What's new » does not start on its button: " + Focused()?.GetType().Name);
-        // Only when WPF drew one: it does after a real key, not after those of this check.
+        await Lit("on « What's new »");
         if (RingOffset(WhatsNewDone) is > 1 and var off) Fail($"the ring is {off:0.0} px off its button on « What's new ».");
         Do(Couch.Action.Down); await Task.Delay(900);
         if (WhatsNewScroll.VerticalOffset < 50 || Focused() != WhatsNewDone) Fail($"↓ does not read « What's new »: {WhatsNewScroll.VerticalOffset:0} px, {Focused()?.GetType().Name}");
@@ -116,6 +126,7 @@ public partial class MainWindow
             if (Focused() != tiles[1]) Fail("→ does not go to the hall's next profile: " + Focused()?.GetType().Name);
             Do(Couch.Action.Down); await Task.Delay(250);
             if (Focused()?.IsDescendantOf(FamilyOverlay) != true || Focused() == tiles[1]) Fail("↓ does not reach the hall's foot: " + Focused()?.GetType().Name);
+            await Lit("at the hall's foot");
             await CaptureAsync(output, "25d-couch-hall");
             Do(Couch.Action.Back); await Task.Delay(1000);
             if (DetailOverlay.Visibility != Visibility.Visible) Fail("B on the hall closed the title behind it.");

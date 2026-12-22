@@ -152,7 +152,7 @@ public sealed class MediaCard : Button
         MouseMove += (_, _) => HoverEntered?.Invoke(this);
         MouseLeave += (_, _) => HoverLeft?.Invoke(this);
         // Focus from a mouse click must not leave a highlight behind once the pointer moves on.
-        GotKeyboardFocus += (_, _) => { if (InputManager.Current.MostRecentInputDevice is KeyboardDevice && Accessible.GetFocusRingShown(this)) FocusEntered?.Invoke(this); };
+        GotKeyboardFocus += (_, _) => { if (Accessible.ByKeys && Accessible.GetFocusRingShown(this)) FocusEntered?.Invoke(this); };
         LostKeyboardFocus += (_, _) => { if (!IsMouseOver) HoverLeft?.Invoke(this); };
         // « UP NEXT » in a collection's titles: its label and a white play disc, as the episode to watch next of a series.
         if (upNext)

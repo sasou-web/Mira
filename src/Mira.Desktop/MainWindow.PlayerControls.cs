@@ -633,7 +633,7 @@ public partial class MainWindow
     {
         if (_mpv is null) return;
         if (PlayerOptionsPopup.IsOpen) { var same = ReferenceEquals(_menuAnchor, anchor); PlayerOptionsPopup.IsOpen = false; if (same) return; }
-        _menuAnchor = anchor; _menuByKeyboard = InputManager.Current.MostRecentInputDevice is KeyboardDevice;
+        _menuAnchor = anchor; _menuByKeyboard = Accessible.ByKeys;
         anchor.Tag = "open";
         var tracks = ReferenceEquals(anchor, PlayerTracksButton); var episodes = ReferenceEquals(anchor, PlayerEpisodesButton); var chapters = ReferenceEquals(anchor, ChapterButton);
         TracksMenu.Visibility = tracks ? Visibility.Visible : Visibility.Collapsed;

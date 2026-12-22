@@ -25,7 +25,11 @@ public partial class MainWindow
     private bool PageScrolling => _scrollRest.IsEnabled;
     private void InitializePreview()
     {
-        LibraryShell.PreviewMouseMove += (_, e) => TrackHoverPointer(e.GetPosition(LibraryShell));
+        LibraryShell.PreviewMouseMove += (_, e) =>
+        {
+            if (KeysHoldTheLight) return;
+            _pointerAt = e.GetPosition(this); TrackHoverPointer(e.GetPosition(LibraryShell));
+        };
         LibraryShell.MouseLeave += (_, _) => { if (_hoverCard is { } card && !(_keyboardNavigation && card.IsKeyboardFocusWithin)) SetHoverCard(null); };
         _hoverWarm.Tick += (_, _) => { _hoverWarm.Stop(); if (_hoverCard is { Item.Arriving: null } card) _ = WarmItemAsync(card.Item, opensPage: !card.Wide && card.Item.Type is "Movie" or "Series"); };
         _scrollRest.Tick += (_, _) =>
@@ -39,6 +43,14 @@ public partial class MainWindow
             HoverCardUnderPointer();
         };
     }
+    /// <summary>The poster the keyboard or the controller is on, in the library; null once the mouse is used.</summary>
+    private MediaCard? KeysCard => _keyboardNavigation && Accessible.ByKeys && Keyboard.FocusedElement is MediaCard card && card.IsDescendantOf(LibraryShell) ? card : null;
+    private Point _pointerAt;
+    /// <summary>
+    /// The page goes by under a pointer lying still while the arrows move: WPF says « mouse move » all the same, and the
+    /// light would leave the poster they are on for the one under the pointer.
+    /// </summary>
+    private bool KeysHoldTheLight => KeysCard is not null && Mouse.GetPosition(this) == _pointerAt;
     private long _stepsAtRest;
     /// <summary>The last collection <see cref="CollectAtRest"/> made (its GC index), for the smoothness check to tell it apart.</summary>
     internal static long CollectedAtRest;
@@ -68,7 +80,7 @@ public partial class MainWindow
         Dispatcher.BeginInvoke(() => { _hoverRefreshPending = false; HoverCardUnderPointer(); }, DispatcherPriority.Render);
     }
     private bool CanHover() => !((_playing && !_miniPlayer) || SettingsOverlay.IsVisible || DetailOverlay.IsVisible || ShelfOverlay.IsVisible || DiscoverOverlay.IsVisible || LoginOverlay.IsVisible);
-    private void CardHoverEntered(MediaCard card) { if (CanHover() && !PageScrolling) SetHoverCard(card); }
+    private void CardHoverEntered(MediaCard card) { if (CanHover() && !PageScrolling && !KeysHoldTheLight) SetHoverCard(card); }
     /// <summary>While the page scrolls, the card under the pointer only keeps a light it already had.</summary>
     private void TrackHoverPointer(Point point)
     {
@@ -100,6 +112,8 @@ public partial class MainWindow
     private void HoverCardUnderPointer()
     {
         if (_hoverPointerForCheck is { } resting) { TrackHoverPointer(resting); return; }
+        // The arrows brought the page here: their poster keeps its light.
+        if (KeysCard is { } card && CanHover()) { SetHoverCard(card); return; }
         if (!CanHover() || !IsActive || !LibraryShell.IsMouseOver) { SetHoverCard(null); return; }
         TrackHoverPointer(Mouse.GetPosition(LibraryShell));
     }

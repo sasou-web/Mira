@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -61,6 +62,23 @@ public static class Accessible
         new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.Inherits));
     public static bool GetFocusRingShown(DependencyObject element) => (bool)element.GetValue(FocusRingShownProperty);
     public static void SetFocusRingShown(DependencyObject element, bool value) => element.SetValue(FocusRingShownProperty, value);
+    /// <summary>
+    /// Whether what was used last moves the focus: the keyboard, or couch mode's controller, whose buttons Windows never
+    /// counts as input. The posters light up and the player's menus give the focus back by it.
+    /// </summary>
+    public static bool ByKeys => _controller || InputManager.Current.MostRecentInputDevice is KeyboardDevice;
+    private static bool _controller;
+    // WPF draws a control's ring only after a real key, or always with this switch of its own (Windows' « underline access
+    // keys »), which it keeps to itself; gone from a later WPF, the ring would only wait for a key again.
+    private static readonly PropertyInfo? AlwaysRinged = typeof(KeyboardNavigation).GetProperty("AlwaysShowFocusVisual", BindingFlags.NonPublic | BindingFlags.Static);
+    private static readonly bool WindowsRings = AlwaysRinged?.GetValue(null) is true;
+    /// <summary>Couch mode's controller in use (or about to be), until the mouse is: the focus is shown as for a key.</summary>
+    public static void UseController(bool on)
+    {
+        if (_controller == on) return;
+        _controller = on;
+        AlwaysRinged?.SetValue(null, on || WindowsRings);
+    }
     /// <summary>Set on a control that draws its own keyboard focus (the ring of a card): <see cref="WithoutFocusRing"/> takes its word for it.</summary>
     public static readonly DependencyProperty OwnFocusRingProperty = DependencyProperty.RegisterAttached("OwnFocusRing", typeof(bool), typeof(Accessible), new PropertyMetadata(false));
     public static bool GetOwnFocusRing(DependencyObject element) => (bool)element.GetValue(OwnFocusRingProperty);
