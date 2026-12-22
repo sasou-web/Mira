@@ -777,6 +777,49 @@ internal static class LibraryTests
             var film = JsonSerializer.Deserialize<MediaItem>("""{"Id":"f","Type":"Movie","SpecialFeatureCount":2}""", Json.Options)!;
             Assert(film.SpecialFeatureCount == 2 && new MediaItem().SpecialFeatureCount is null, "SpecialFeatureCount");
         });
+        await Test("Distribution doublée : un personnage, une carte, sa voix d’origine, comme l’iPhone (tests/fixtures/cast.json)", () =>
+        {
+            var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "cast.json")));
+            var director = new PersonInfo { Id = "d1", Name = "Réa Lisatrice", Type = "Director" };
+            foreach (var x in fixture.RootElement.GetProperty("cases").EnumerateArray())
+            {
+                var name = x.GetProperty("name").GetString();
+                var voices = x.GetProperty("people").EnumerateArray().Select(p => new PersonInfo { Id = "id " + p[0], Name = p[0].GetString()!, Role = p[1].GetString(), Type = "Actor" }).ToList();
+                var originals = x.GetProperty("originals").EnumerateArray().Select(n => "id " + n).ToHashSet();
+                var title = new MediaItem { Id = "t", Name = "T", Type = "Series", People = DubbedCast.Of([.. voices, director], originals) };
+                Assert(title.Cast.SequenceEqual(x.GetProperty("cast").EnumerateArray().Select(n => n.GetString()!)), $"{name}: {string.Join(", ", title.Cast)}");
+                Assert(title.Directors.Length == 1 && ReferenceEquals(DubbedCast.Of(title.People), title.People), $"{name}: the crew stays, and nothing is left to sort out");
+            }
+            return Task.CompletedTask;
+        });
+        await Test("Distribution doublée : les voix d’origine demandées à Jellyfin une fois, la fiche ouverte même sans réponse", async () =>
+        {
+            var asked = new List<string>(); var refuse = true;
+            object Voice(string name, string role) => new { Id = "id-" + name, Name = name, Role = role, Type = "Actor" };
+            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request =>
+            {
+                var path = request.RequestUri!.PathAndQuery;
+                if (path.StartsWith("/Items?", StringComparison.Ordinal))
+                {
+                    asked.Add(path);
+                    return Task.FromResult(refuse ? new HttpResponseMessage(HttpStatusCode.InternalServerError) : JsonResponse(new
+                    {
+                        Items = new object[] { new { Id = "id-Steven", Name = "Steven", Type = "Person", ProviderIds = new { AniList = "1" } }, new { Id = "id-Kazuya", Name = "Kazuya", Type = "Person", ProviderIds = new { AniList = "2", AniDB = "3" } } },
+                        TotalRecordCount = 2,
+                    }));
+                }
+                return Task.FromResult(path.Contains("/film", StringComparison.Ordinal)
+                    ? JsonResponse(new { Id = "film", Name = "Film", Type = "Movie", People = new[] { Voice("Ana", "Self"), Voice("Ben", "Self") } })
+                    : JsonResponse(new { Id = "serie", Name = "Série", Type = "Series", People = new[] { Voice("Steven", "Mugen"), Voice("Kazuya", "Mugen"), Voice("Kirk", "Jin"), Voice("Ginpei", "Jin"), Voice("Ayako", "Fuu"), Voice("Kari", "Fuu"), Voice("Seul", "Narrateur") } }));
+            }));
+            Assert((await client.ItemAsync("film")).Cast.SequenceEqual(["Ana", "Ben"]) && asked.Count == 0, "Any other title: nothing asked, nothing changed");
+            Assert((await client.ItemAsync("serie")).Cast.SequenceEqual(["Steven", "Kirk", "Ayako", "Seul"]) && asked.Count == 1, "Refused: the page opens with the first voices");
+            refuse = false;
+            Assert((await client.ItemAsync("serie")).Cast.SequenceEqual(["Kazuya", "Kirk", "Ayako", "Seul"]) && asked.Count == 2, "Asked again, the original voice");
+            Assert(asked[1] == "/Items?userId=user-1&ids=id-Steven,id-Kazuya,id-Kirk,id-Ginpei,id-Ayako,id-Kari&fields=ProviderIds&enableImages=false&enableUserData=false&enableTotalRecordCount=false", "Asked: " + asked[1]);
+            Assert((await client.ItemAsync("serie")).Cast[0] == "Kazuya" && asked.Count == 2, "Read again: known");
+        });
         await Test("Fiche : un acteur ou un réalisateur mène à ses titres de la bibliothèque, avec les autres filtres", async () =>
         {
             var item = new MediaItem

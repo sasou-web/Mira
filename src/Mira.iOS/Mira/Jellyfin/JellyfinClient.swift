@@ -224,8 +224,13 @@ struct JellyfinClient: Sendable {
         ]
     }
 
+    /// A title with everything its page shows; its cast without the voices of its dubs (DubbedCast).
     func item(_ id: String) async throws -> Item {
-        try await get("Items/\(id)", ["userId": userId])
+        var item = try await get("Items/\(id)", ["userId": userId], as: Item.self)
+        if let people = item.people, case let voices = DubbedCast.toAsk(people), !voices.isEmpty {
+            item.people = DubbedCast.of(people, originals: await OriginalVoices.shared.of(id, voices, self))
+        }
+        return item
     }
 
     /// Several titles in one request (Items?ids=), with what the cards and the banner read; none asked, none sent.
