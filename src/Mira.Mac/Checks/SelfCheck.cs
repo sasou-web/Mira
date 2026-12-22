@@ -1063,6 +1063,9 @@ public static partial class SelfCheck
                 list.SearchFor(Lang.L("mettre à jour", "update"));
                 var updates = list.Found.GetValueOrDefault("general");
                 await Task.Delay(400); Capture(window, output, "07l-settings-search-update");
+                // The page's own button, not only the line that speaks of it (Dell, 2026-12-22).
+                list.SearchFor(Lang.L("se déconnecter", "sign out")); await Task.Delay(100);
+                Check(list.SignOutShown, "réglages : « se déconnecter » trouve son bouton", string.Join(", ", list.Found.Where(x => x.Value > 0).Select(x => $"{x.Key} {x.Value}")));
                 list.SearchFor("zzzz");
                 var none = list.Found.Values.Sum();
                 await Task.Delay(400); Capture(window, output, "07l2-settings-search-nothing");

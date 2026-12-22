@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Mira.Core;
@@ -259,6 +260,7 @@ public sealed partial class SettingsPage
     }
     /// <summary>Jellyfin was not answering the last time Réglages looked (<see cref="ServerChanged"/>), or left what it opens with unread, before Mira even says so.</summary>
     private bool _wasSilent;
+    private TextBox? _field;
     /// <summary>
     /// Jellyfin stopped answering or answers again while Réglages shows: the page follows, read again from it, and so does
     /// what it could not say meanwhile on the others. During a search nothing moves: once it is over (Searched).
@@ -269,8 +271,13 @@ public sealed partial class SettingsPage
         var back = _wasSilent && !Shell.NotAnswering; _wasSilent = Shell.NotAnswering;
         if (back) ReadMissing();
         if (HelpTopic is not null || !SettingsList.NeedsServer(CurrentTab) || Shell.NotAnswering == _silent) return;
+        var focus = TopLevel.GetTopLevel(this)?.FocusManager;
+        // The field being typed in: the keyboard goes back there with its page, unless another one was gone to meanwhile.
+        if (!_silent) _field = focus?.GetFocusedElement() is TextBox field && _tabs[CurrentTab].IsLogicalAncestorOf(field) ? field : null;
         ShowPage();
         if (_silent) return;
+        if (_field is { } typed) Dispatcher.UIThread.Post(() => { if (typed.IsEffectivelyVisible && focus?.GetFocusedElement() is not TextBox) typed.Focus(); }, DispatcherPriority.Loaded);
+        _field = null;
         if (CurrentTab == "family") _ = Family.LoadAsync();
         if (CurrentTab == "security") _ = Shell.ReadSecurityAsync(again: true);
     }

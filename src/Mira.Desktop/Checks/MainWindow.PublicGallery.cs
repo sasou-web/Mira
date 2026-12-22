@@ -123,6 +123,9 @@ public partial class MainWindow
             // A word of a line inside a fold opens the fold on it, though the fold's own words have it too (Dell, 2026-12-22).
             SettingsSearchBox.Text = "ampli"; await CaptureAsync(output, "10g-settings-search-inside");
             if (!PictureSoundFold.IsExpanded) throw new InvalidOperationException("The settings' search did not open « Image et son » on the line found inside it.");
+            // The page's own button, not only the lines that speak of it (Dell, 2026-12-22).
+            SettingsSearchBox.Text = L("se déconnecter", "sign out"); await SettleVisualAsync();
+            if (!SignOutButton.IsVisible || SignOutButton.ActualHeight == 0) throw new InvalidOperationException("The settings' search did not find « Se déconnecter… ».");
             SettingsSearchBox.Text = "zzzz"; await CaptureAsync(output, "10h-settings-search-nothing");
             if (!SettingsNothing.IsVisible || SettingsTabs.Any(x => x.Panel.IsVisible)) throw new InvalidOperationException("A search that finds nothing does not say so.");
             if (!ClearSheetSearch() || !PlaybackSettings.IsVisible || SettingsNothing.IsVisible || PictureSoundFold.IsExpanded)

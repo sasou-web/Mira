@@ -85,7 +85,7 @@ public partial class MainWindow
         var funnel = GuestAddressLine.Visibility == Visibility.Visible;
         AwayFunnelRow.State = funnel ? SettingOn : SettingOff; AwayFunnelRow.Dot = funnel ? Palette.Get("Success") : null;
         var any = start || new FrameworkElement[] { TailnetRow, AwayFamilyCard, AwayFunnelRow }.Any(x => x.Visibility == Visibility.Visible);
-        AwayEmpty.Visibility = any || away.Level != AwayLevel.Unknown ? Visibility.Collapsed : Visibility.Visible;
+        SayEmpty(AwayEmpty, !any && away.Level == AwayLevel.Unknown);
         // Listed for whoever has a way in to set: built-in Tailscale on this PC, or a home's or a party's.
         AwaySettingsNav.Visibility = any || away.Level != AwayLevel.Unknown ? Visibility.Visible : Visibility.Collapsed;
         MarkSettingsNav(AwaySettingsNav, null, dot, away.Word);

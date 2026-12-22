@@ -110,8 +110,8 @@ public sealed partial class SettingsPage : Page
             browser is null ? null : SettingOf("browser", SettingAction(L("Ouvrir", "Open"), () => Updates.Open(new Uri(browser, "web/#/dashboard"), plainHttp: true), name: L("Ouvrir Jellyfin dans le navigateur", "Open Jellyfin in the browser"))),
             phoneLink));
         Tab("server").Children.Add(SettingCard("", SettingOf("erase", erase)));
-        var signOut = SignOut(erase); signOut.HorizontalAlignment = HorizontalAlignment.Left;
-        Tab("server").Children.Add(signOut);
+        _signOut = SignOut(erase); _signOut.HorizontalAlignment = HorizontalAlignment.Left;
+        Tab("server").Children.Add(_signOut);
         // —— Loin de chez toi (ogsas, 2026-11-20, maquette A): its state, then the three ways in from elsewhere, said by who
         // they are for: you on this Mac (« Tailscale intégré »), the family and friends by a link (the home's Tailscale,
         // FamilySection), a party's guests (Funnel, GuestLinksSection) ——
@@ -406,6 +406,9 @@ public sealed partial class SettingsPage : Page
             },
             Ui.Row(10, box, button), status);
     }
+    private readonly Button _signOut;
+    /// <summary>For the self-check: « Se déconnecter » on the screen.</summary>
+    internal bool SignOutShown => _signOut.IsEffectivelyVisible && _signOut.Bounds.Height > 0;
     /// <summary>« Se déconnecter »: one click, as telling Jellyfin can take a few seconds.</summary>
     private Button SignOut(ToggleSwitch erase)
     {
