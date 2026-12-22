@@ -69,6 +69,18 @@ public static partial class SelfCheck
             await Take(new AnimeListsState([anilist with { Problem = AnimeProblem.SignIn, Ends = now.AddDays(-1), Waiting = 3 }, mal with { Problem = AnimeProblem.Refused, Waiting = 2 }], new(), [], []) { Admin = true });
             capture(window, output, "31-anime-settings-asks");
             Holds("Réglages, les deux redemandent", settings, AnimeText.SignInAgain, SettingTexts.Of("anime-client").Name);
+            // Entrée in the search: on the line found, though the page is drawn again as it opens. Then Tab, from the Client ID to its button (Dell, 2026-12-22).
+            settings.SearchFor("client id"); settings.OpenFoundForCheck(); await Task.Delay(600);
+            var client = settings.GetVisualDescendants().OfType<SettingFold>().FirstOrDefault(x => x.IsEffectivelyVisible && x.Title == SettingTexts.Of("anime-client").Name);
+            var focused = TopLevel.GetTopLevel(settings)?.FocusManager?.GetFocusedElement() as Visual;
+            check(client is not null && focused is not null && client.IsVisualAncestorOf(focused), "listes d’anime : Entrée dans la recherche va au Client ID", $"{focused?.GetType().Name} {(focused is Control on ? AutomationProperties.GetName(on) : "")}");
+            if (client is not null)
+            {
+                client.IsExpanded = true; await Task.Delay(300);
+                var box = client.GetVisualDescendants().OfType<TextBox>().First(); box.Text = "0123456789abcdef"; await Task.Delay(50);
+                check(Avalonia.Input.KeyboardNavigationHandler.GetNext(box, Avalonia.Input.NavigationDirection.Next) is Button { } next && AutomationProperties.GetAutomationId(next) == "client-save", "listes d’anime : Tab va du Client ID à Enregistrer", "");
+                capture(window, output, "31-anime-settings-client");
+            }
         }
 
         // Discover → « My list ».

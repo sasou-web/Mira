@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Mira.Core;
 using Mira.Core.AnimeLists;
@@ -92,6 +93,17 @@ public partial class MainWindow
             var refused = mal with { Problem = AnimeProblem.Refused, Waiting = 2 };
             TakeAnimeLists(new([anilist with { Problem = AnimeProblem.SignIn, Ends = now.AddDays(-1), Waiting = 3 }, refused], new(), [], []) { Admin = true });
             await Draw("settings-asks"); SettingsScroll.ScrollToEnd(); await Draw("settings-asks-end"); Holds(AnimePage, "both ask", AnimeText.SignInAgain, SettingTexts.Of("anime-client").Name);
+            // Entrée in the search: on the line found, though the page is drawn again as it opens. Then Tab, from the Client ID to its button (Dell, 2026-12-22).
+            SettingsSearchBox.Text = "client id"; OpenFirstSetting(); await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            SettingFold? FoldAt() { var at = FocusManager.GetFocusedElement(this) as DependencyObject; while (at is not null and not SettingFold) at = System.Windows.Media.VisualTreeHelper.GetParent(at); return at as SettingFold; }
+            if (FoldAt() is not { } clientFold || clientFold.Title != SettingTexts.Of("anime-client").Name) wrong.Add("Enter in the settings' search does not go to the Client ID: " + FocusManager.GetFocusedElement(this));
+            else
+            {
+                clientFold.IsExpanded = true; UpdateLayout();
+                var box = Descendants<TextBox>(clientFold).First(); box.Text = "0123456789abcdef"; box.Focus(); await Draw("settings-client");
+                box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+                if (FocusManager.GetFocusedElement(this) is not Button save || System.Windows.Automation.AutomationProperties.GetAutomationId(save) != "client-save") wrong.Add("Tab from the Client ID does not go to its button: " + FocusManager.GetFocusedElement(this));
+            }
             Width = 1000; Height = 700; TakeAnimeLists(two); SettingsScroll.ScrollToTop(); await Draw("settings-two-small"); Width = 1440; Height = 900;
             SettingsOverlay.Visibility = Visibility.Collapsed;
 
