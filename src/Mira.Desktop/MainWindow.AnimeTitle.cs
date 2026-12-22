@@ -164,6 +164,8 @@ public partial class MainWindow
     private const double AnimeListHeight = 252;
     /// <summary>Kept inside what scrolls, which cuts at its edges, for the keyboard's outline (3 around a button).</summary>
     private const double RingRoom = 4;
+    /// <summary>On the sides, also for a quiet button whose words, not its edge, are in line with the rest (8 further out).</summary>
+    private const double RingSide = 12;
     private Popup? _animePopup;
     private void CloseAnimeMenu() { if (_animePopup is { IsOpen: true } open) open.IsOpen = false; }
     /// <summary>The keyboard back where the menu was opened from; the line drawn again meanwhile has another button there.</summary>
@@ -173,8 +175,8 @@ public partial class MainWindow
     {
         CloseAnimeMenu();
         var scroll = new ScrollViewer { Style = (Style)FindResource(typeof(ScrollViewer)), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = content };
-        var body = new Squircle { Style = (Style)FindResource("PopoverWindow"), Width = width, Padding = new Thickness(20 - RingRoom, 16 - RingRoom, 20 - RingRoom, 16 - RingRoom), Child = scroll };
-        content.Margin = new Thickness(RingRoom);
+        var body = new Squircle { Style = (Style)FindResource("PopoverWindow"), Width = width, Padding = new Thickness(20 - RingSide, 16 - RingRoom, 20 - RingSide, 16 - RingRoom), Child = scroll };
+        content.Margin = new Thickness(RingSide, RingRoom, RingSide, RingRoom);
         TextElement.SetFontFamily(body, (FontFamily)FindResource("AppFont")); TextElement.SetForeground(body, Palette.Get("Text"));
         KeyboardNavigation.SetTabNavigation(body, KeyboardNavigationMode.Cycle);
         void Fit()
@@ -183,7 +185,7 @@ public partial class MainWindow
             var bounds = MenuFit.Size(area.Width, area.Height, area.Anchor, width); body.Width = bounds.Width; body.MaxHeight = bounds.MaxHeight;
             if (list is null || !content.Children.Contains(list)) return;
             // The menu's own padding and border.
-            content.Measure(new Size(Math.Max(0, bounds.Width - 2 * (20 - RingRoom) - 2), double.PositiveInfinity));
+            content.Measure(new Size(Math.Max(0, bounds.Width - 2 * (20 - RingSide) - 2), double.PositiveInfinity));
             var rest = content.DesiredSize.Height - list.Height + 2 * (16 - RingRoom) + 2;
             body.MaxHeight = MenuFit.WithList(area.Height, bounds.MaxHeight, rest);
             list.Height = MenuFit.List(body.MaxHeight, rest, AnimeListHeight);
@@ -249,10 +251,10 @@ public partial class MainWindow
         // What it is linked to (a title's page), or where else it is.
         content.Children.Add(new Border { Height = 1, Background = Palette.Get("Hairline"), Margin = new Thickness(0, 16, 0, 12) });
         var foot = new DockPanel();
-        var links = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, -12, 0) };
-        if (on is not null && ask is not null) links.Children.Add(Small(AnimeButton("Quiet", null, AnimeText.NotThisOne, "wrong", () => { OpenAnimeChooser(anchor, ask, on); return Task.CompletedTask; }, edit.Title.Name)));
-        else if (card is { ItemId: not null } or { Tmdb: not null }) links.Children.Add(Small(AnimeButton("Quiet", "info", AnimeText.OpenPage, "page", () => { CloseAnimeMenu(); return OpenMyListAsync(card); }, edit.Title.Name)));
-        links.Children.Add(Small(AnimeButton("Quiet", "external", AnimeText.Open, "site", () => { OpenWebPage(AnimeSites.Page(edit.Title.Site, edit.Title.Id)); return Task.CompletedTask; }, AnimeSites.Name(edit.Title.Site))));
+        var links = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, -8, 0) };
+        if (on is not null && ask is not null) links.Children.Add(Small(8, AnimeButton("Quiet", null, AnimeText.NotThisOne, "wrong", () => { OpenAnimeChooser(anchor, ask, on); return Task.CompletedTask; }, edit.Title.Name)));
+        else if (card is { ItemId: not null } or { Tmdb: not null }) links.Children.Add(Small(8, AnimeButton("Quiet", "info", AnimeText.OpenPage, "page", () => { CloseAnimeMenu(); return OpenMyListAsync(card); }, edit.Title.Name)));
+        links.Children.Add(Small(8, AnimeButton("Quiet", "external", AnimeText.Open, "site", () => { OpenWebPage(AnimeSites.Page(edit.Title.Site, edit.Title.Id)); return Task.CompletedTask; }, AnimeSites.Name(edit.Title.Site))));
         foot.Children.Add(DockRight(links));
         if (on is not null)
         {
@@ -319,7 +321,7 @@ public partial class MainWindow
             frame.PreviewKeyDown += (_, e) => { if (e.Key is not (Key.Up or Key.Down) || InCouchMode) return; step(e.Key == Key.Up); Changed(); Accessible.Say(text); e.Handled = true; };
             return (new Border { Child = new StackPanel { Children = { Label(name), frame } } }, text);
         }
-        static Button Small(Button button) { button.Padding = new Thickness(12, 8, 12, 8); button.FontSize = 12; return button; }
+        static Button Small(double side, Button button) { button.Padding = new Thickness(side, 8, side, 8); button.FontSize = 12; return button; }
     }
     private bool _animeEdited;
 
@@ -342,12 +344,12 @@ public partial class MainWindow
         content.Children.Add(new Border { Height = 1, Background = Palette.Get("Hairline"), Margin = new Thickness(0, 12, 0, 12) });
         var link = AnimeButton("Primary", null, AnimeText.LinkIt(ask.Season), "link", () => PickAsync(chosen, auto: false)); link.IsEnabled = false;
         var cancel = AnimeButton(null, null, AnimeText.Cancel, "cancel", () => { CloseAnimeMenu(); FocusAnime(anchor); return Task.CompletedTask; }); cancel.Margin = new Thickness(0, 0, 8, 0);
-        var none = AnimeButton("Quiet", null, AnimeText.NotInThisList, "none", () => PickAsync(null, auto: false)); none.Margin = new Thickness(-12, 0, 0, 0);
+        var none = AnimeButton("Quiet", null, AnimeText.NotInThisList, "none", () => PickAsync(null, auto: false)); none.Margin = new Thickness(-8, 0, 0, 0);
         var left = new WrapPanel { Children = { none } };
         // Chosen by hand before: Mira's own answer can come back.
         if (on is { Chosen: true }) left.Children.Add(AnimeButton("Quiet", null, AnimeText.LetMiraChoose, "auto", () => PickAsync(null, auto: true)));
         content.Children.Add(new DockPanel { Children = { DockRight(new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Children = { cancel, link } }), left } });
-        foreach (var button in new[] { link, cancel, none }.Concat(left.Children.OfType<Button>())) { button.Padding = new Thickness(12, 8, 12, 8); button.FontSize = 12; }
+        foreach (var button in new[] { link, cancel, none }.Concat(left.Children.OfType<Button>())) { button.Padding = new Thickness(button == none ? 8 : 12, 8, button == none ? 8 : 12, 8); button.FontSize = 12; }
 
         box.TextChanged += (_, _) => _ = SearchAsync(TimeSpan.FromMilliseconds(400));
         box.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter) { _ = SearchAsync(TimeSpan.Zero); e.Handled = true; } else if (e.Key == Key.Down && found.Children.OfType<RadioButton>().FirstOrDefault() is { } first) { first.Focus(); e.Handled = true; } };
@@ -389,6 +391,8 @@ public partial class MainWindow
             var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = title.Name, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }, new TextBlock { Text = title.Facts, FontSize = 12, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis } } };
             var choice = new RadioButton { Style = (Style)FindResource("PopoverRadio"), GroupName = "anime-choice", ToolTip = title.Name, Content = new DockPanel { Children = { DockLeft(picture), words } }, IsChecked = false };
             AutomationProperties.SetName(choice, title.Name + ", " + title.Facts);
+            // Brought whole into view by the arrows, its outline too.
+            choice.GotKeyboardFocus += (_, _) => choice.BringIntoView(new Rect(-RingRoom, -RingRoom, choice.ActualWidth + 2 * RingRoom, choice.ActualHeight + 2 * RingRoom));
             choice.Checked += (_, _) => { chosen = title; link.IsEnabled = true; };
             if (_images is { } images) _ = ShowPictureAsync(cover, images.AnimeAsync(title.Cover, images.Pixels(40)));
             return choice;

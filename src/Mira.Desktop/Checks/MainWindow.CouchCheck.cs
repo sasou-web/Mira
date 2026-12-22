@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Mira.Core;
@@ -58,6 +59,18 @@ public partial class MainWindow
         await Key(System.Windows.Input.Key.Back); await Task.Delay(1000);
         if (DetailOverlay.Visibility == Visibility.Visible) Fail("Backspace does not close the title.");
 
+        // A menu opened by the code is outside the window's tree: A chooses in it all the same, B closes it.
+        RadioButton Choice(string text) => new() { Style = (Style)FindResource("PlayerSpeedChoice"), GroupName = "couch-check", Content = text };
+        var (first, second) = (Choice("Watching"), Choice("Completed")); first.IsChecked = true;
+        var menu = OpenAnimePopup(card, 320, new StackPanel { Children = { first, second } });
+        await Task.Delay(300); second.Focus();
+        if (Focused() != second) Fail("a menu's choice does not take the focus: " + Focused()?.GetType().Name);
+        Do(Couch.Action.Select); await Task.Delay(250);
+        if (second.IsChecked != true || first.IsChecked == true) Fail("A does not choose in a menu.");
+        Do(Couch.Action.Back); await Task.Delay(400);
+        if (menu.IsOpen) Fail("B does not close a menu.");
+        if (Focused() != card) Fail("the focus does not come back from a menu: " + Focused()?.GetType().Name);
+
         // « Who's watching? » over a title: the arrows stay on its tiles, B never closes what is behind it.
         Do(Couch.Action.Select); await Task.Delay(1200);
         _home = new HomeMembership { Server = "http://127.0.0.1:9/", Name = "Alex", Token = "couch-check", DeviceId = "mira-home-couch-check", Profiles = [new("1", "Alex", null, false), new("2", "Sam", null, false), new("3", "Lou", null, true)], Current = "1" };
@@ -82,6 +95,6 @@ public partial class MainWindow
         SetCouchMode(false);
         await Task.Delay(600);
         if (_couchScreen || _fullscreenWindow is { Active: true } || Math.Abs(_zoom - 1) > .01 || !MaximizeButton.IsVisible) Fail("turned off, the window is not as before.");
-        return $"25-couch: zoom {zoom:0.00} at {root.ActualWidth:0} × {root.ActualHeight:0}, arrows, rail, poster {card.Item?.Name ?? "?"}, A, B, Backspace, hall";
+        return $"25-couch: zoom {zoom:0.00} at {root.ActualWidth:0} × {root.ActualHeight:0}, arrows, rail, poster {card.Item?.Name ?? "?"}, A, B, Backspace, a menu, hall";
     }
 }

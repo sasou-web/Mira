@@ -26,11 +26,17 @@ public partial class MainWindow
     private readonly PadReader _padReader = new();
     private readonly System.Diagnostics.Stopwatch _padClock = System.Diagnostics.Stopwatch.StartNew();
     private bool _padOffered, _padConnected;
+    private static bool _menuKeys;
 
     private void InitializeCouch()
     {
         // After the player's own handler (in the XAML): the player keeps its arrows.
         PreviewKeyDown += CouchPreviewKeyDown;
+        if (!_menuKeys)
+        {
+            _menuKeys = true;
+            foreach (var kind in new[] { typeof(ToggleButton), typeof(ComboBox) }) EventManager.RegisterClassHandler(kind, PreviewKeyDownEvent, new KeyEventHandler(MenuPreviewKeyDown));
+        }
         _pad.Tick += (_, _) => ReadPad();
         Activated += (_, _) =>
         {
@@ -110,9 +116,7 @@ public partial class MainWindow
             return;
         }
         if (e.Key == Key.Back && !typing) { if (GoBack()) e.Handled = true; return; }
-        // Enter on a check box, a choice (« Movies », « My list ») or a list: ticked, chosen, opened (WPF reads only Space and F4 there).
-        if (e.Key == Key.Enter && focused is ToggleButton && !e.IsRepeat) { Press(Key.Space); e.Handled = true; return; }
-        if (e.Key == Key.Enter && focused is ComboBox { IsDropDownOpen: false } combo && !e.IsRepeat) { combo.IsDropDownOpen = true; e.Handled = true; return; }
+        if (ChosenByEnter(focused, e)) return;
         CardGrid.Direction? direction = e.Key switch { Key.Left => CardGrid.Direction.Left, Key.Right => CardGrid.Direction.Right, Key.Up => CardGrid.Direction.Up, Key.Down => CardGrid.Direction.Down, _ => null };
         if (direction is not { } way) return;
         var across = way is CardGrid.Direction.Left or CardGrid.Direction.Right;
@@ -122,6 +126,26 @@ public partial class MainWindow
         if (focused is ComboBoxItem or MenuItem || focused is ComboBox { IsDropDownOpen: true } || InAnotherWindow(focused)) return;
         _keyboardNavigation = true; Accessible.SetFocusRingShown(this, true);
         if (Move(way)) e.Handled = true;
+    }
+
+    /// <summary>Enter on a check box, a choice (« Movies », « My list ») or a list: ticked, chosen, opened (WPF reads only Space and F4 there).</summary>
+    private bool ChosenByEnter(DependencyObject? focused, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || e.IsRepeat) return false;
+        if (focused is ToggleButton) Press(Key.Space);
+        else if (focused is ComboBox { IsDropDownOpen: false } combo) combo.IsDropDownOpen = true;
+        else return false;
+        e.Handled = true; return true;
+    }
+    /// <summary>
+    /// The same in a menu opened by the code (an anime's status, « Which anime is Season 1? »): a <see cref="Popup"/> outside the
+    /// window's tree, whose keys the window never sees. Registered once for every such control.
+    /// </summary>
+    private static void MenuPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None || Application.Current?.Windows.OfType<MainWindow>().FirstOrDefault() is not { InCouchMode: true } window) return;
+        if (window._playing && !window._miniPlayer || !window.InAnotherWindow(sender as DependencyObject)) return;
+        window.ChosenByEnter(Keyboard.FocusedElement as DependencyObject, e);
     }
 
     /// <summary>A popup's or another window's control (a menu, a list opened): its own keys.</summary>
