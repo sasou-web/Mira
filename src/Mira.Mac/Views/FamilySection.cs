@@ -13,7 +13,7 @@ using static Mira.Mac.Views.SettingUi;
 namespace Mira.Mac.Views;
 
 /// <summary>
-/// Réglages → Famille & profils, as on Windows (MainWindow.FamilySettings.cs there), for the administrator of a Jellyfin with Mira's
+/// Réglages → Famille & amis → Famille, as on Windows (MainWindow.FamilySettings.cs there), for the administrator of a Jellyfin with Mira's
 /// extension (/Mira/home): the home's password, the home link (away from home: its QR code, when it ends), which accounts
 /// are profiles of the home and their PINs, the devices in the home, and the one-time setup of Tailscale (the policy's
 /// two lines, the OAuth client, the verdict on the policy as the extension reads it). Drawn from what the extension says
@@ -115,12 +115,13 @@ public sealed partial class FamilySection
 
         var away = _shell.AwayNow;
         var linked = tailnet is { Connected: true };
-        var link = SettingOf("home-link", linked ? SettingAction(L("Envoyer…", "Send…"), () => _ = SendLinkAsync(client)) : SettingAction(L("Régler…", "Set up…"), () => _shell.OpenSettingsAt("away")));
-        if (!linked) link.About = L("Règle d’abord « Loin de chez toi », une seule fois", "First set up “Away from home”, once only");
+        // Ready, « Send a home link » is beside the page's title (SettingsPage.List.cs); before, here, what it waits for.
+        var link = SettingOf("home-link", SettingAction(L("Régler…", "Set up…"), () => _shell.OpenSettingsAt("away")));
+        link.About = L("Règle d’abord « Loin de chez toi », une seule fois", "First set up “Away from home”, once only");
         var reach = SettingOf(L("Loin de chez toi", "Away from home"), AwayFromHome.Short(away.Level).TrimEnd('.'), SettingAction(away.Level == AwayLevel.Ready ? L("Ouvrir", "Open") : L("Régler…", "Set up…"), () => _shell.OpenSettingsAt("away")), away.Word, "tailscale");
         reach.Dot = away.Level switch { AwayLevel.Ready => Ui.Success, AwayLevel.Attention => Ui.Warning, _ => null };
         yield return SettingCard("",
-            link,
+            linked ? null : link,
             new SettingFold { Key = "home-devices", State = settings.Devices.Count.ToString(Lang.Culture), Content = SettingInside(Devices(client, settings)) },
             SettingOf("home-password", SettingAction(L("Changer…", "Change…"), () => _ = AskPasswordAsync(client, settings)), settings.Changed is { } changed ? L($"Depuis le {Date(changed.ToLocalTime())}", $"Since {Date(changed.ToLocalTime())}") : ""),
             reach);
@@ -163,7 +164,9 @@ public sealed partial class FamilySection
 
     // —— The home link ——
 
-    /// <summary>« Send… »: the link made as the dialog opens (or the one still waiting), its QR code, « Copy ».</summary>
+    /// <summary>« Send a home link », beside the page's title.</summary>
+    public void SendLink() { if (_client is { } client) _ = SendLinkAsync(client); }
+    /// <summary>« Send a home link »: the link made as the dialog opens (or the one still waiting), its QR code, « Copy ».</summary>
     private async Task SendLinkAsync(JellyfinClient client)
     {
         var status = Note("");
@@ -220,7 +223,7 @@ public sealed partial class FamilySection
     // —— The profiles ——
 
     /// <summary>
-    /// A profile offered or taken back: the count beside « Famille & profils » (the list, « L’essentiel ») follows at once,
+    /// A profile offered or taken back: the count beside « Famille » (the list) follows at once,
     /// the cards are not drawn again (the switch keeps the keyboard).
     /// </summary>
     private void TellOffered(string id, bool offered)

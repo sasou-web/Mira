@@ -282,7 +282,7 @@ public sealed partial class MainWindow : Window
         _helpRail = Ui.IconButton("help", L("Aide · ⌘/", "Help · ⌘/"), () => OpenSheet("keys"), "rail", 22);
         var settings = Ui.IconButton("settings", L("Réglages · ⌘,", "Settings · ⌘,"), () => NavigateRoot("settings"), "rail", 22);
         _railButtons["settings"] = settings;
-        // A version ready to install: a dot on the gear, as on « Mises à jour » in Réglages (SettingsPage.Essentials.cs).
+        // A version ready to install: a dot on the gear, as on « Général » in Réglages (SettingsPage.List.cs).
         var gear = (Control)settings.Content!; settings.Content = null;
         var dot = new Avalonia.Controls.Shapes.Ellipse
         {

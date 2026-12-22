@@ -14,7 +14,7 @@ namespace Mira.Mac.Views;
 /// <summary>
 /// The connection and the family, easy to find, as on Windows (MainWindow.Away.cs there; ogsas, 2026-11-20, maquette A
 /// « En tête de liste » with D « Le menu du profil »): where watching away from home stands, read once for Réglages,
-/// « L’essentiel » and the rail's menu, and that menu leading to the family, friends and away from home.
+/// the rail's menu, and that menu leading to the family, friends and away from home.
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -24,7 +24,7 @@ public sealed partial class MainWindow
     internal bool AwayKnown { get; private set; }
     /// <summary>This account administers its Jellyfin (null: not known yet).</summary>
     internal bool? Administrator { get; private set; }
-    /// <summary>Told again each time the state is read: Réglages' list, « L’essentiel », « Loin de chez toi ».</summary>
+    /// <summary>Told again each time the state is read: Réglages' list, « Loin de chez toi ».</summary>
     internal event Action? AwayChanged;
     private Session? _awayRead, _awayReading;
     private int _awayDraw;
@@ -122,9 +122,9 @@ public sealed partial class MainWindow
         var admin = Administrator == true;
         var ways = new List<MenuItem>();
         if (admin && AwayFamily is { } family)
-            ways.Add(Detailed(L("Famille & profils", "Family & profiles"), "home", Count(family.Profiles.Count(x => x.Offered), "profil", "profils", "profile", "profiles"), () => OpenSettingsAt("family")));
+            ways.Add(Detailed(SettingsList.Place("family").Name, "home", Count(family.Profiles.Count(x => x.Offered), "profil", "profils", "profile", "profiles"), () => OpenSettingsAt("family")));
         if (admin) ways.Add(Ui.Entry(L("Inviter un ami…", "Invite a friend…"), "users", () => OpenSheet("friend")));
-        ways.Add(Detailed(L("Loin de chez toi", "Away from home"), "globe", AwayNow.Word, () => OpenSettingsAt("away")));
+        ways.Add(Detailed(SettingsList.Place("away").Name, "globe", AwayNow.Word, () => OpenSettingsAt("away")));
         if (ways.Count > 0)
         {
             menu.Items.Add(new Separator());

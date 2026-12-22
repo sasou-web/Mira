@@ -9,7 +9,7 @@ namespace Mira.Desktop;
 
 /// <summary>
 /// The stream of a title from Jellyfin (<see cref="ServerStreams"/>): the file as it is, or Jellyfin's conversion under the
-/// quality chosen (Réglages → Lecture, and ⋮ in the player), with its own tracks when converted; a stream that stops
+/// quality chosen (Réglages → Lecture & sous-titres, and ⋮ in the player), with its own tracks when converted; a stream that stops
 /// before the end of its title (the connection, never the end) waited for and opened again; the spinner while mpv waits
 /// for data. As Mira web (player/stream.js).
 /// </summary>

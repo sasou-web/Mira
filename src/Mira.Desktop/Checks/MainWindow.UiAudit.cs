@@ -67,7 +67,7 @@ public partial class MainWindow
         finally
         {
             UiAuditReport.Write(run.Output, run.Findings, run.Shots.Select(x => (x.Screen, x.Capture, x.Annotated, x.Defects)).ToList(), run.Notes,
-                run.Transitions.Select(x => (x.Name, x.Frames, x.Ms, x.Change, x.Wanted)).ToList(), failure, started, SettingsVersion.Text);
+                run.Transitions.Select(x => (x.Name, x.Frames, x.Ms, x.Change, x.Wanted)).ToList(), failure, started, VersionLine);
             Close();
         }
     }
@@ -126,9 +126,9 @@ public partial class MainWindow
         await AuditSeriesAsync(run, every);
 
         Settings_Click(this, new());
-        foreach (var tab in SettingsTabs.Select(x => x.Tag).Where(tag => SettingsNavigation.Children.OfType<Button>().Any(b => b.Tag?.ToString() == tag && b.IsVisible)))
+        foreach (var tab in SettingsTabs.Where(x => x.Nav.Visibility == Visibility.Visible).Select(x => x.Tag).ToList())
         {
-            if (!every && tab is not ("home" or "subtitles" or "server")) continue;
+            if (!every && tab is not ("general" or "playback" or "server")) continue;
             SelectSettingsTab(tab, animate: false);
             await AuditScrollAsync(run, "réglages " + tab, SettingsScroll);
             if (every) await AuditListsAsync(run, "réglages " + tab, SettingsSheet);

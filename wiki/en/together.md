@@ -19,7 +19,7 @@ While you are in a group, the player says what the group is doing ("Waiting for 
 
 ## Your party link
 
-Your party is a link, always the same, that brings a friend straight into your group, **even without an account on your Jellyfin and without Tailscale**. Find it in **Settings → Friends & guests → Your party link**, and **Copy** it.
+Your party is a link, always the same, that brings a friend straight into your group, **even without an account on your Jellyfin and without Tailscale**. Find it in **Settings → Family & friends → Friends → Your party link**, and **Copy** it.
 
 Send it in Discord, Messages or anywhere: it shows a card with who invites and what you are watching. Your friend:
 

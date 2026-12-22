@@ -38,7 +38,7 @@ Les fichiers de Mira ne sont pas encore signés par un certificat payant. Window
 
 ## Mes amis peuvent regarder ma bibliothèque ?
 
-De deux façons. Donne-leur un compte à eux (**Réglages → Amis & invités → Inviter un ami**, en administrateur de Jellyfin) : ils choisissent quoi regarder, quand ils veulent, et il leur faut Tailscale pour joindre ton serveur depuis chez eux. Ou envoie ton [lien de party](together.md#ton-lien-de-party) : ils regardent avec toi, dans ton groupe, sans compte ni Tailscale.
+De deux façons. Donne-leur un compte à eux (**Réglages → Famille & amis → Amis → Inviter un ami**, en administrateur de Jellyfin) : ils choisissent quoi regarder, quand ils veulent, et il leur faut Tailscale pour joindre ton serveur depuis chez eux. Ou envoie ton [lien de party](together.md#ton-lien-de-party) : ils regardent avec toi, dans ton groupe, sans compte ni Tailscale.
 
 ## C’est sûr d’ouvrir mon serveur à des amis ?
 

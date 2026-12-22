@@ -6,7 +6,7 @@ using Mira.Core;
 namespace Mira.Desktop;
 
 /// <summary>
-/// « Image » (Réglages → Lecture, <see cref="PictureQuality"/>): set when a playback starts. While it plays, a PC that
+/// « Image » (Réglages → Lecture & sous-titres, <see cref="PictureQuality"/>): set when a playback starts. While it plays, a PC that
 /// drops frames at that level (<see cref="PictureWatch"/>) goes to the level below, said once, and stays there until
 /// Mira closes or « Image » is chosen again: the next episode would stutter the same way.
 /// </summary>
@@ -55,14 +55,14 @@ public partial class MainWindow
             // Timed to this screen, the picture runs ahead of the sound: mpv's own timing, kept for the next playbacks too.
             _picture = _pictureCap = _settings.Picture = PictureQuality.Standard; _mpv.Picture(PictureQuality.Standard); TrySaveSettings();
             if (PictureChoice.Items.Count > 0) SelectChoice(PictureChoice, PictureQuality.Standard);
-            SetNotice(L("Image passée en « Standard » : sur cet écran, l’image allait plus vite que le son (Réglages → Lecture → Image).",
-                "Picture set to “Standard”: on this screen, the picture ran ahead of the sound (Settings → Playback → Picture)."));
+            SetNotice(L("Image passée en « Standard » : sur cet écran, l’image allait plus vite que le son (Réglages → Lecture & sous-titres → Image et son).",
+                "Picture set to “Standard”: on this screen, the picture ran ahead of the sound (Settings → Playback & subtitles → Picture and sound)."));
             return;
         }
         if (!_pictureWatch.Struggling(DateTimeOffset.UtcNow, (long)_mpv.Number("frame-drop-count"), steady)) return;
         _picture = _pictureCap = lower; _mpv.Picture(lower);
-        SetNotice(L($"Image passée en « {PictureQuality.Label(lower)} » : ce PC perdait des images. Jusqu’à la fermeture de Mira (Réglages → Lecture → Image).",
-            $"Picture set to “{PictureQuality.Label(lower)}”: this PC was dropping frames. Until Mira closes (Settings → Playback → Picture)."));
+        SetNotice(L($"Image passée en « {PictureQuality.Label(lower)} » : ce PC perdait des images. Jusqu’à la fermeture de Mira (Réglages → Lecture & sous-titres → Image et son).",
+            $"Picture set to “{PictureQuality.Label(lower)}”: this PC was dropping frames. Until Mira closes (Settings → Playback & subtitles → Picture and sound)."));
     }
     private string PictureInfo => PictureQuality.Label(_picture) + (_pictureCap == _picture && _picture != PictureQuality.Known(_settings.Picture) ? L(" (allégée)", " (lightened)") : "");
     /// <summary>The sound's delay set in Réglages: kept, and on the video playing at once.</summary>

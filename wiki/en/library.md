@@ -28,7 +28,7 @@ The buttons next to **Play** keep their shape and only change state: **Favorite*
 
 When a title has a trailer, a **Trailer** button shows on its page (on iPhone, in **…**). A trailer kept on your server plays in Mira, like a film: put it in a `trailers` folder next to the film, or name it `Film (2020)-trailer.mkv`. Otherwise, Jellyfin often knows one on YouTube (from TMDb): the button says so ("Trailer on YouTube, in your browser") and opens it in your browser, never in Mira.
 
-With **Settings → Playback → Trailer before the film** (Windows and Mac, off by default), a film started from the beginning plays its trailer kept on your server first, as at the cinema; **Skip trailer** goes straight to the film. Never a trailer from the web, never when resuming, never in a group.
+With **Settings → Playback & subtitles → Trailer before the film** (Windows and Mac, off by default), a film started from the beginning plays its trailer kept on your server first, as at the cinema; **Skip trailer** goes straight to the film. Never a trailer from the web, never when resuming, never in a group.
 
 ## Marking watched
 
@@ -42,7 +42,7 @@ In **Settings → Home & library**, **Hide spoilers** (off by default) blurs the
 
 With TheTVDB's plugin on, series and anime also take their names, season names and episode titles from TheTVDB (films and pictures keep TMDb's), and each series is shown in the TheTVDB episode order its files follow: aired, DVD, absolute (1 to 500) or alternate (a pack numbered after the novels, for instance). An order you chose yourself in Jellyfin is kept.
 
-With TheTVDB's plugin on your Jellyfin (**Settings → Library care → Missing episodes and air dates** in Mira for Windows turns it on, for an administrator), a series' page shows what your library doesn't have, each where it belongs. Episodes that aired and aren't in your library are one hollow tile between those you have ("E3–4", "Not in your library", "Aired Oct 25 – Nov 1"); **Show all** opens it into one tile each. The next episode to come out is a hollow tile at its place, with its day. A season you have none of is in the season list ("Season 1 · not in library"), shown as a card that tells how many episodes it has and when they aired. Nothing to play, nothing urgent: **Settings → Home & library → Show missing episodes** off keeps only the coming ones.
+With TheTVDB's plugin on your Jellyfin (**Settings → Server → Library care → Missing episodes and air dates** in Mira for Windows turns it on, for an administrator), a series' page shows what your library doesn't have, each where it belongs. Episodes that aired and aren't in your library are one hollow tile between those you have ("E3–4", "Not in your library", "Aired Oct 25 – Nov 1"); **Show all** opens it into one tile each. The next episode to come out is a hollow tile at its place, with its day. A season you have none of is in the season list ("Season 1 · not in library"), shown as a card that tells how many episodes it has and when they aired. Nothing to play, nothing urgent: **Settings → Home & library → Show missing episodes** off keeps only the coming ones.
 
 ## Play on another device
 
@@ -61,7 +61,7 @@ On Windows and Mac, a film's or series' menu has **Add to collection…**: tick 
 You need Jellyfin's administrator account, or an account Jellyfin allows to manage collections.
 
 > [!TIP]
-> **Settings → Library care → Movie collections** (administrator) asks Jellyfin to group the films of a same saga automatically, from TMDb.
+> **Settings → Server → Library care → Movie collections** (administrator) asks Jellyfin to group the films of a same saga automatically, from TMDb.
 
 ## Watch without a connection
 

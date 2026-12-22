@@ -38,19 +38,19 @@ Mira dit ce qui ne va pas avec ses mots, avec un bouton qui aide quand il y en a
 
 | Symptôme | Quoi faire |
 | --- | --- |
-| La bibliothèque s’affiche, rien ne se lit (Windows) | **Réglages → Mises à jour → Moteur vidéo** : installe-le, ou choisis une DLL libmpv 64 bits. |
-| « Le moteur vidéo n’a pas pu être téléchargé » | Vérifie la connexion à Internet, puis réessaie depuis **Réglages → Mises à jour → Moteur vidéo**. Il vient de `downloads.sourceforge.net`. |
+| La bibliothèque s’affiche, rien ne se lit (Windows) | **Réglages → Lecture & sous-titres → Image et son → Moteur vidéo** : installe-le, ou choisis une DLL libmpv 64 bits. |
+| « Le moteur vidéo n’a pas pu être téléchargé » | Vérifie la connexion à Internet, puis réessaie depuis **Réglages → Lecture & sous-titres → Image et son → Moteur vidéo**. Il vient de `downloads.sourceforge.net`. |
 | Saccades hors de chez toi | Baisse la **Qualité** dans le menu **⋮** du lecteur, ou choisis **Auto**. |
-| Image saccadée ou noire (Windows) | Coupe le **Décodage matériel** dans **Réglages → Lecture → Image et son**. |
+| Image saccadée ou noire (Windows) | Coupe le **Décodage matériel** dans **Réglages → Lecture & sous-titres → Image et son**. |
 | Image grise ou noire (Mac) | Dans le lecteur, **⋮ → Image grise ou noire ? Réparer**. Chaque réparation va un cran plus loin ; Mira garde celle qui marche. |
-| « Lecture impossible » | Mira a rouvert le flux et Jellyfin n’a toujours pas pu servir le fichier. L’administrateur de Jellyfin trouve la raison dans **Réglages → Soin de la bibliothèque → Lectures ratées signalées**. |
+| « Lecture impossible » | Mira a rouvert le flux et Jellyfin n’a toujours pas pu servir le fichier. L’administrateur de Jellyfin trouve la raison dans **Réglages → Serveur → Soin de la bibliothèque → Lectures ratées signalées**. |
 | Un fichier ajouté n’apparaît pas | Vérifie qu’il est dans **Films**, **Séries** ou **Animes**, et nommé comme Jellyfin l’attend (voir [Nommer tes vidéos](jellyfin.md#nommer-tes-videos)). Puis **Actualiser** dans la bibliothèque. |
 
 ## Mises à jour
 
 | Symptôme | Quoi faire |
 | --- | --- |
-| Windows : une mise à jour ne s’installe pas | **Réglages → Mises à jour** montre la dernière erreur ; `data\updates\update.log` donne les détails. Le dossier de Mira doit rester modifiable. |
+| Windows : une mise à jour ne s’installe pas | **Réglages → Général** montre la dernière erreur ; `data\updates\update.log` donne les détails. Le dossier de Mira doit rester modifiable. |
 | Mac : Mira demande le trousseau après une mise à jour | Seulement après une mise à jour par Homebrew ou à la main, une fois par version : choisis **Toujours autoriser**. Voir [Installer sur Mac](mac.md#mises-a-jour). |
 | iPhone : Mira ne s’ouvre plus | Elle a expiré au bout de 7 jours. Ouvre AltStore à la maison et touche **Refresh All**. Rien n’est perdu. |
 

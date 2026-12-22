@@ -29,37 +29,38 @@ public sealed partial class SettingsPage : Page
     {
         var settings = shell.Settings;
         StackPanel Tab(string key) => _tabs[key];
-        foreach (var (key, _, _, _) in Tabs) _tabs[key] = new StackPanel();
+        foreach (var place in Places) _tabs[place.Tag] = new StackPanel();
 
-        // —— Lecture: what matters while watching; the picture, the decoding and the output unfold under « Picture and sound » ——
+        // —— Lecture & sous-titres: what matters while watching, the languages, the subtitles' look; the picture, the decoding and the output unfold under « Picture and sound » ——
         Tab("playback").Children.Add(SettingCard("",
-            Choice("quality", [.. StreamQuality.Choices.Select(x => (x.Label, x.Key))], StreamQuality.Known(settings.Quality), v => settings.Quality = v, out _quality),
+            Choice("quality", [.. StreamQuality.Choices.Select(x => (x.Label, x.Key))], StreamQuality.Known(settings.Quality), v => settings.Quality = v),
             Choice("resume", ResumeChoices, ResumeShown(settings), v =>
             {
                 // « Non, depuis le début » turns resuming off; any distance turns it on, that far back.
                 settings.RememberPosition = v != ResumeOff;
                 if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var back)) settings.ResumeBack = back;
             }),
-            Toggle("auto-next", settings.AutoNext, v => settings.AutoNext = v, out _autoNext),
+            Toggle("auto-next", settings.AutoNext, v => settings.AutoNext = v),
             Toggle("still-watching", settings.StillWatching, v => settings.StillWatching = v),
-            Toggle("auto-skip", settings.AutoSkip, v => settings.AutoSkip = v, out _autoSkip),
+            Toggle("auto-skip", settings.AutoSkip, v => settings.AutoSkip = v),
             Toggle("trailer-first", settings.TrailerFirst, v => settings.TrailerFirst = v)));
-        Tab("playback").Children.Add(SettingCard("", new SettingFold
+        // The languages, then the subtitles' look and the picture and sound, folded.
+        _languages = SettingCard(L("Langues", "Languages"),
+            Choice("audio-language", TrackChoices, Shown(settings.AudioLanguage),
+                v => settings.AudioLanguage = Order(v, x => TrackLanguages.Audio(x, TrackLanguages.JapaneseFirst(settings.AudioLanguage))), L("Langue audio préférée", "Preferred audio language")),
+            Choice("subtitle-language", TrackChoices, Shown(settings.SubtitleLanguage), v => settings.SubtitleLanguage = Order(v, TrackLanguages.Subtitles), L("Langue des sous-titres", "Subtitle language")),
+            Toggle("japanese-first", TrackLanguages.JapaneseFirst(settings.AudioLanguage),
+                v => { if (TrackLanguages.FirstOf(settings.AudioLanguage) is { } first) settings.AudioLanguage = TrackLanguages.Audio(first, v); }));
+        Tab("playback").Children.Add(_languages);
+        SettingFold picture = null!;
+        string Picture() => PictureQuality.MacChoices.First(x => x.Key == PictureQuality.Known(settings.Picture)).Label;
+        Tab("playback").Children.Add(SettingCard("", SubtitleLook(settings), picture = new SettingFold
         {
-            Key = "picture-sound", Content = SettingInside((Control[])[
-            Choice("picture", [.. PictureQuality.MacChoices.Select(x => (x.Label, x.Key))], PictureQuality.Known(settings.Picture), v => { settings.Picture = v; settings.VideoRepair = 0; }),
+            Key = "picture-sound", State = Picture(), Content = SettingInside((Control[])[
+            Choice("picture", [.. PictureQuality.MacChoices.Select(x => (x.Label, x.Key))], PictureQuality.Known(settings.Picture), v => { settings.Picture = v; settings.VideoRepair = 0; picture.State = Picture(); }),
             Toggle("hardware", settings.HardwareDecoding, v => { settings.HardwareDecoding = v; Shell.Player?.SetHardwareDecoding(v); }),
             .. AudioRows(settings)])
         }));
-
-        // —— Audio & sous-titres: the languages, the subtitles' look ——
-        Tab("audio").Children.Add(SettingCard("",
-            Choice("audio-language", TrackChoices, Shown(settings.AudioLanguage),
-                v => settings.AudioLanguage = Order(v, x => TrackLanguages.Audio(x, TrackLanguages.JapaneseFirst(settings.AudioLanguage))), out _audioLanguage, L("Langue audio préférée", "Preferred audio language")),
-            Choice("subtitle-language", TrackChoices, Shown(settings.SubtitleLanguage), v => settings.SubtitleLanguage = Order(v, TrackLanguages.Subtitles), out _subtitleLanguage, L("Langue des sous-titres", "Subtitle language")),
-            Toggle("japanese-first", TrackLanguages.JapaneseFirst(settings.AudioLanguage),
-                v => { if (TrackLanguages.FirstOf(settings.AudioLanguage) is { } first) settings.AudioLanguage = TrackLanguages.Audio(first, v); })));
-        Tab("audio").Children.Add(SettingCard("", SubtitleLook(settings)));
 
         // —— Accueil & bibliothèque: what Home and the pages show, and the titles kept on this Mac ——
         // « Accueil à ta main »: the libraries come from Jellyfin, for their « Nouveau dans … ».
@@ -74,7 +75,12 @@ public sealed partial class SettingsPage : Page
         // « Sur ce Mac »: where the titles kept to watch offline go, and all of them removed at once.
         Tab("library").Children.Add(SettingCard("", OfflineTitles()));
 
-        // —— Général: Mira's language, couch mode, what Mira tells you about ——
+        // —— Général: Mira's version and its updates, its language, couch mode, what Mira tells you about. The page Réglages opens on ——
+        Tab("general").Children.Add(SettingCard("",
+            Version(),
+            // Switched back on: GitHub is asked now rather than at the next launch, as on Windows.
+            Toggle("auto-update", settings.AutoUpdate, v => { var again = v && !settings.AutoUpdate; settings.AutoUpdate = v; if (again) _ = Updates.CheckAsync(Shell); }, out _updatesSwitch),
+            SettingOf("project", SettingAction("GitHub", () => Updates.Open(Updates.Project), name: L("Ouvrir GitHub", "Open GitHub")))));
         Tab("general").Children.Add(SettingCard("", AppLanguage(settings),
             // A notification of the Mac (MainWindow.Notifications.cs). Switched back on, the next look only sets the mark
             // again: what came out meanwhile is not news.
@@ -85,7 +91,7 @@ public sealed partial class SettingsPage : Page
         // —— Discord: the card friends see while Mira plays (SettingsPage.Discord.cs) ——
         DrawDiscord();
 
-        // —— Compte: the account and its photo, the way to Jellyfin, this Mac's own data ——
+        // —— Compte: the account and its photo, its recap, the way to Jellyfin, this Mac's own data ——
         var connection = shell.Session?.Connection;
         // Read when « Se déconnecter » is clicked, never kept: each sign-out asks anew.
         var erase = SettingSwitch(false, name: L("Effacer aussi les données de ce compte sur ce Mac", "Also erase this account’s data on this Mac"));
@@ -93,31 +99,26 @@ public sealed partial class SettingsPage : Page
         // « Mira sur ton iPhone »: the QR code the iPhone's camera reads, Mira opening there with this server filled in.
         var phoneLink = connection is not null && LocalNetwork.ForOtherDevices(connection.Server, LocalNetwork.ThisPc()) is { } phone && PhoneLink.Link(phone) is { } link
             ? new SettingFold { Key = "phone", Content = SettingInside(SettingBody(PhoneCard(link, phone))) } : null;
-        Tab("server").Children.Add(SettingCard("", Account(connection),
+        // « Ton bilan »: the month or the year, from Jellyfin's record of what was played to the end; read once it unfolds.
+        var report = Report(out var read);
+        _recap = new() { Key = "recap", Content = SettingInside(SettingBody(report)), IsVisible = connection is not null };
+        _recap.Expanded += open => { if (open) read(); };
+        var profile = SettingOf("switch-profile", SettingAction(L("Changer…", "Switch…"), shell.SwitchProfile)); profile.IsVisible = shell.InHome;
+        Tab("server").Children.Add(SettingCard("", Account(connection), profile));
+        Tab("server").Children.Add(SettingCard("", _recap,
             // Jellyfin's own page, signed in with the same account, on its dashboard (libraries, users, network), as on Windows.
             browser is null ? null : SettingOf("browser", SettingAction(L("Ouvrir", "Open"), () => Updates.Open(new Uri(browser, "web/#/dashboard"), plainHttp: true), name: L("Ouvrir Jellyfin dans le navigateur", "Open Jellyfin in the browser"))),
             phoneLink));
         Tab("server").Children.Add(SettingCard("", SettingOf("erase", erase)));
-        _signOut = SignOut(erase); _signOut.HorizontalAlignment = HorizontalAlignment.Left;
-        Tab("server").Children.Add(_signOut);
+        var signOut = SignOut(erase); signOut.HorizontalAlignment = HorizontalAlignment.Left;
+        Tab("server").Children.Add(signOut);
         // —— Loin de chez toi (ogsas, 2026-11-20, maquette A): its state, then the three ways in from elsewhere, said by who
         // they are for: you on this Mac (« Tailscale intégré »), the family and friends by a link (the home's Tailscale,
         // FamilySection), a party's guests (Funnel, GuestLinksSection) ——
         Tab("away").Children.Add(AwaySummary());
         Tailnet = new TailnetSection(shell);
 
-        // —— Mises à jour: Mira's version and its updates (the report for a problem is in Aide, the kept titles in
-        // « Accueil & bibliothèque ») ——
-        Tab("updates").Children.Add(SettingCard("",
-            Version(),
-            // Switched back on: GitHub is asked now rather than at the next launch, as on Windows.
-            Toggle("auto-update", settings.AutoUpdate, v => { var again = v && !settings.AutoUpdate; settings.AutoUpdate = v; if (again) _ = Updates.CheckAsync(Shell); }, out _updatesSwitch),
-            SettingOf("project", SettingAction("GitHub", () => Updates.Open(Updates.Project), name: L("Ouvrir GitHub", "Open GitHub")))));
-
-        // —— Ton bilan: the month or the year, from Jellyfin's record of what was played to the end ——
-        Tab("report").Children.Add(SettingCard("", SettingBody(Report())));
-
-        // —— Ton serveur: what only its owner sees, in Windows' order ——
+        // —— Famille & amis, then Serveur: what only its owner sees, in Windows' order ——
         // « Foyer »: the home's password, link, profiles and devices, for an administrator of a Jellyfin with the home (as on Windows).
         Family = new FamilySection(shell);
         Tab("family").Children.Add(Family.Section);
@@ -139,7 +140,7 @@ public sealed partial class SettingsPage : Page
         Fix = new FixTitlesSection(shell);
         Tab("care").Children.Add(SettingCard(L("À regarder", "To look at"), Fix.Section));
         Tab("care").Children.Add(SettingCard("", new AutoSubtitlesSection(shell).Section));
-        // —— Serveur Jellyfin: who plays what, and Mira's extension on it ——
+        // —— Jellyfin: who plays what, and Mira's extension on it ——
         // « En ce moment »: who plays what, as on Windows; asked only while it shows.
         Viewing = new ViewersSection(shell);
         Tab("jellyfin").Children.Add(SettingCard("", Viewing.Section));
@@ -148,8 +149,6 @@ public sealed partial class SettingsPage : Page
         Extension = new ExtensionSection(shell);
         Tab("jellyfin").Children.Add(SettingCard("", Extension.Section, new MoveSection(shell).Section));
 
-        // —— L’essentiel: Mira and the account at a glance, the six settings changed most (SettingsPage.Essentials.cs) ——
-        Tab("home").Children.Add(Essentials());
         if (shell.Session is { } own && !shell.InParty) _ = JellyfinAdminAsync(own);
         _turn = new Segmented(_toSettings, _toHelp);
         Content = Layout(shell, help);
@@ -163,6 +162,9 @@ public sealed partial class SettingsPage : Page
     private readonly SettingFold _devices;
     public ViewersSection Viewing { get; }
     public ExtensionSection Extension { get; }
+    /// <summary>« Langues » of « Lecture & sous-titres », where « Audio & sous-titres » went; « Ton bilan » of « Compte ».</summary>
+    private readonly SettingGroup _languages;
+    private readonly SettingFold _recap;
     private void Save() { Shell.Profile.SaveSettings(Shell.Settings); Shell.ChoicesChanged(); }
     private const string ResumeOff = "off";
     /// <summary>« Reprendre là où tu t’es arrêté », one choice as on Windows: how far back, or not at all.</summary>
@@ -227,9 +229,9 @@ public sealed partial class SettingsPage : Page
         var check = SettingAction(L("Rechercher", "Check now"), () => _ = Updates.CheckAsync(Shell, asked: true), name: L("Rechercher une mise à jour", "Check for an update"));
         // « Notes de version »: « Nouveautés » again, the last versions (MainWindow.WhatsNew.cs).
         var notes = SettingAction(L("Notes de version", "Release notes"), () => Shell.ShowWhatsNew(WhatsNew.Recent(Updates.Current)), "quiet", L("Voir les notes de version", "View release notes"));
-        // A version ready: installed now rather than at the next quit, as « L’essentiel » offers.
+        // A version ready: installed now rather than at the next quit, offered here.
         var restart = SettingAction(L("Redémarrer et mettre à jour", "Restart and update"), () => Updates.Restart(Shell), "primary");
-        // Where the update stands, as « L’essentiel » says it (a check asked here was only told by a notice before).
+        // Where the update stands (a check asked here was only told by a notice before).
         var dot = new Avalonia.Controls.Shapes.Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 7, 0) };
         var said = new TextBlock { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
         Avalonia.Automation.AutomationProperties.SetLiveSetting(said, Avalonia.Automation.AutomationLiveSetting.Polite);
@@ -264,9 +266,9 @@ public sealed partial class SettingsPage : Page
             // Opened again once this Mira has quit, which saves the settings and closes the session as any quit does.
             if (SystemLanguage.Bundle() is { } bundle) Shell.Notice(text, Said("Relancer", "Relaunch"), () => { if (Updates.RelaunchAfterInstall() || SystemLanguage.RelaunchAfterExit(bundle)) Shell.Quit(); }, sticky: false);
             else Shell.Notice(text);
-        }, out _language, L("Langue de Mira", "Mira’s language"));
+        }, L("Langue de Mira", "Mira’s language"));
     }
-    private Control Report()
+    private Control Report(out Action read)
     {
         var time = new TextBlock { FontSize = 44, FontWeight = FontWeight.ExtraBold };
         var counts = new TextBlock { FontSize = 14, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
@@ -315,7 +317,7 @@ public sealed partial class SettingsPage : Page
                 body.Children.Add(line);
             }
         }
-        _ = LoadAsync();
+        read = () => _ = LoadAsync();
         return Ui.Column(12, periods, Ui.Column(2, time, counts), body,
             new TextBlock { Text = L("D’après Jellyfin : chaque film ou épisode vu jusqu’au bout compte une fois, à sa dernière lecture, sur tous tes appareils.", "From Jellyfin: each movie or episode watched to the end counts once, at its last playback, on all your devices."), FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
     }
@@ -432,7 +434,7 @@ public sealed partial class SettingsPage : Page
         var folders = await Shell.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = L("Dossier des titres gardés sur ce Mac", "Folder for titles kept on this Mac"), AllowMultiple = false, SuggestedStartLocation = start });
         if (folders.Count > 0 && Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(folders[0]) is { } path) Shell.ChooseOfflineFolder(path);
     }
-    /// <summary>A card of « L’essentiel », a shade lighter than the window it sits in, as on Windows.</summary>
+    /// <summary>A card of Aide, a shade lighter than the window it sits in, as on Windows.</summary>
     private static Border Card(Control child) => new() { Background = Ui.SheetRow, CornerRadius = Ui.RadiusCard, Padding = new Thickness(22, 21), Child = child };
     /// <summary>What a setting does, as Windows' <c>SettingDescription</c>: one quiet line under its title.</summary>
     private static TextBlock Description(string text, double top = 7) => new() { Text = text, FontSize = 12, LineHeight = 19, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, top, 30, 0), IsVisible = text.Length > 0 };
@@ -464,15 +466,6 @@ public sealed partial class SettingsPage : Page
         Show();
         return (face, [remove, choose], status);
     }
-    private static Control Row(string title, string detail, Control? action)
-    {
-        var dock = new DockPanel();
-        if (action is not null) { action.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(action, Dock.Right); dock.Children.Add(action); }
-        var text = Ui.Column(0, new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap }, Description(detail));
-        text.Margin = new Thickness(0, 0, 20, 0); text.VerticalAlignment = VerticalAlignment.Center;
-        dock.Children.Add(text);
-        return dock;
-    }
     private SettingLine Toggle(string key, bool value, Action<bool> set) => Toggle(key, value, set, out _);
     /// <summary>The line of a setting that is on or off, saved as soon as it changes.</summary>
     private SettingLine Toggle(string key, bool value, Action<bool> set, out ToggleSwitch toggle) => SettingOf(key, toggle = SettingSwitch(value, v => { set(v); Save(); }));
@@ -503,7 +496,7 @@ public sealed partial class SettingsPage : Page
         // A film playing (the mini-player, the small window) shows the change at once, never only the next one.
         var fold = new SettingFold { Key = "subtitle-look" };
         void Changed() { Preview(); Now(); Shell.Player?.StyleSubtitles(); }
-        void Now() => fold.State = L("Taille", "Size") + " " + settings.SubtitleSize.ToString(Lang.Culture) + " · " + (settings.SubtitleColor == SubtitleStyle.Yellow ? L("jaune", "yellow") : L("blanc", "white"));
+        void Now() => fold.State = (settings.SubtitleColor == SubtitleStyle.Yellow ? L("Jaune", "Yellow") : L("Blanc", "White")) + ", " + settings.SubtitleSize.ToString(Lang.Culture);
         var size = new Slider { Minimum = 24, Maximum = 64, Value = settings.SubtitleSize, TickFrequency = 2, IsSnapToTickEnabled = true, Width = 220, VerticalAlignment = VerticalAlignment.Center };
         var sizeLabel = new TextBlock { Text = $"{settings.SubtitleSize}", FontSize = 14, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center };
         size.ValueChanged += (_, e) => { settings.SubtitleSize = (int)e.NewValue; sizeLabel.Text = $"{settings.SubtitleSize}"; Save(); Changed(); };
@@ -534,8 +527,7 @@ public sealed partial class SettingsPage : Page
         box.SelectionChanged += (_, _) => { if (box.SelectedItem is ComboBoxItem { Tag: string value }) { set(value); Save(); } };
         return box;
     }
-    private SettingLine Choice(string key, (string Label, string Value)[] options, string current, Action<string> set) => Choice(key, options, current, set, out _);
     /// <summary>The line of a setting chosen in a list; <paramref name="name"/>: what VoiceOver reads when the line's name is not enough alone.</summary>
-    private SettingLine Choice(string key, (string Label, string Value)[] options, string current, Action<string> set, out ComboBox box, string? name = null) =>
-        SettingOf(key, box = Combo(name ?? SettingTexts.Of(key, mac: true).Name, options, current, set));
+    private SettingLine Choice(string key, (string Label, string Value)[] options, string current, Action<string> set, string? name = null) =>
+        SettingOf(key, Combo(name ?? SettingTexts.Of(key, mac: true).Name, options, current, set));
 }

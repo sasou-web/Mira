@@ -11,7 +11,7 @@ Mira donne trois façons de partager ton Jellyfin, de la plus proche à la plus 
 
 Pour ceux qui vivent avec toi.
 
-1. **Réglages → Famille & profils → Activer le foyer**, et choisis le mot de passe du foyer.
+1. **Réglages → Famille & amis → Famille → Activer le foyer**, et choisis le mot de passe du foyer.
 2. Ajoute chaque personne : chacune est un **profil**, un compte Jellyfin à elle (avec sa progression et ses favoris), avec un code à 4 chiffres si tu veux.
 3. Sur un nouvel appareil, Mira demande une fois le mot de passe du foyer, puis montre **Qui regarde ?** : chacun touche son profil. Ensuite, Mira s’ouvre directement sur le dernier profil utilisé sur cet appareil.
 
@@ -36,7 +36,7 @@ Sur un appareil que plusieurs personnes utilisent, comme le PC du salon, active 
 
 ## Les amis
 
-**Réglages → Amis & invités** :
+**Réglages → Famille & amis → Amis** :
 
 - **Inviter un ami…** donne à un ami un compte à lui, qui ne voit que les bibliothèques que tu choisis.
 - **Inviter un ami avec un lien** fait un lien court (`miracinema.app/join#…`). Ton ami l’ouvre sur un appareil qui a Mira : ni adresse, ni mot de passe, ni compte Tailscale. Son appareil attend ensuite que tu le **Laisser entrer** (ou **Refuser**) dans Mira. Le lien marche une fois et expire après 48 heures.

@@ -8,7 +8,7 @@ using static Mira.Core.Lang;
 namespace Mira.Mac.Views;
 
 /// <summary>
-/// « Image » (Réglages → Lecture, <see cref="PictureQuality"/>), as on Windows (MainWindow.Picture.cs): set when a playback
+/// « Image » (Réglages → Lecture & sous-titres, <see cref="PictureQuality"/>), as on Windows (MainWindow.Picture.cs): set when a playback
 /// starts. While it plays, a Mac that drops frames at that level (<see cref="PictureWatch"/>) goes to the level below,
 /// said once, and stays there until Mira quits or « Image » is chosen again: the next episode would stutter the same way.
 /// </summary>
@@ -50,8 +50,8 @@ public sealed partial class PlayerPage
         if (!_pictureWatch.Struggling(DateTimeOffset.UtcNow, (long)mpv.Number("frame-drop-count"), steady)) return;
         _picture = _pictureCap = lower; _pictureCapFor = PictureQuality.Known(_shell.Settings.Picture);
         mpv.Picture(lower, displaySync: false, deband: false);
-        _shell.Notice(L($"Image passée en « {PictureQuality.Label(lower)} » : ce Mac perdait des images. Jusqu’à la fermeture de Mira (Réglages → Lecture → Image).",
-            $"Picture set to “{PictureQuality.Label(lower)}”: this Mac was dropping frames. Until Mira quits (Settings → Playback → Picture)."));
+        _shell.Notice(L($"Image passée en « {PictureQuality.Label(lower)} » : ce Mac perdait des images. Jusqu’à la fermeture de Mira (Réglages → Lecture & sous-titres → Image et son).",
+            $"Picture set to “{PictureQuality.Label(lower)}”: this Mac was dropping frames. Until Mira quits (Settings → Playback & subtitles → Picture and sound)."));
     }
     // —— A grey picture ——
     // A Mac where mpv's OpenGL picture came out a single grey while the sound and the bar went on (0.8.7, a friend's
@@ -134,8 +134,8 @@ public sealed partial class PlayerPage
         catch (InvalidOperationException) { return; }
         mpv.Set("vid", track);
         if (!paused) mpv.Set("pause", "no");
-        _shell.Notice(L("L’image restait grise : la vidéo s’affiche maintenant sans OpenGL. Jusqu’à un nouveau choix dans Réglages → Lecture → Image.",
-            "The picture stayed gray: the video is now drawn without OpenGL. Until Settings → Playback → Picture is chosen again."));
+        _shell.Notice(L("L’image restait grise : la vidéo s’affiche maintenant sans OpenGL. Jusqu’à un nouveau choix dans Réglages → Lecture & sous-titres → Image et son.",
+            "The picture stayed gray: the video is now drawn without OpenGL. Until Settings → Playback & subtitles → Picture and sound is chosen again."));
     }
 
     /// <summary>« Image grise ou noire ? Réparer » under « Informations », while OpenGL draws the video.</summary>

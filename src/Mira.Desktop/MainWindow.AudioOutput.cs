@@ -10,7 +10,7 @@ using Mira.Desktop.Services;
 namespace Mira.Desktop;
 
 /// <summary>
-/// « Sortie audio » (Réglages → Audio et sous-titres, <see cref="AudioOutput"/>): the device, its channels and
+/// « Sortie audio » (Réglages → Lecture & sous-titres, <see cref="AudioOutput"/>): the device, its channels and
 /// passthrough, with « Tester »; the player's Audio menu switches the device while a video plays. A device chosen but
 /// unplugged leaves the sound to Windows' default, said once until it comes back.
 /// </summary>
@@ -45,7 +45,7 @@ public partial class MainWindow
                 finally { FrameProbe.Finished("audio devices (another thread)", read.Elapsed.TotalMilliseconds); }
             });
         }
-        // No mpv yet (Réglages → Lecture installs it): only Windows' default to offer.
+        // No mpv yet (Réglages → Lecture & sous-titres installs it): only Windows' default to offer.
         catch (Exception ex) when (ex is IOException or EntryPointNotFoundException or BadImageFormatException) { devices = []; }
         if (version != _audioDevicesVersion || SettingsOverlay.Visibility != Visibility.Visible) return;
         var busy = _settingsBusy; _settingsBusy = true;

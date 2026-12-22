@@ -26,7 +26,7 @@ public static class HomeText
     public static string InHome => L("Dans le foyer", "In the home");
     public static string CanDownload => L("Peut télécharger", "Can download");
     public static string AdminNeedsPin => L("Administrateur : dans le foyer seulement avec un code, pour que son mot de passe seul n’ouvre jamais ton serveur.", "Administrator: in the home only with a PIN, so the home password alone never opens your server.");
-    public static string NoProfiles => L("Aucun profil dans ce foyer pour l’instant : demande à son administrateur d’en cocher un dans Réglages → Famille & profils.", "No profiles in this home yet: ask its administrator to turn one on in Settings → Family & profiles.");
+    public static string NoProfiles => L("Aucun profil dans ce foyer pour l’instant : demande à son administrateur d’en cocher un dans Réglages → Famille & amis → Famille.", "No profiles in this home yet: ask its administrator to turn one on in Settings → Family & friends → Family.");
     public static string Unreachable(string name) => L($"Le foyer {name} ne répond pas pour l’instant. Réessaie dans un moment.", $"{name}’s home isn’t answering right now. Try again in a moment.");
     public static string NotThisServer(string name) => L($"Ce n’est pas le Jellyfin de {name} : le lien ne correspond plus. Demande-lui un nouveau lien.", $"This isn’t {name}’s Jellyfin: the link no longer matches. Ask for a new link.");
     public static string LinkExpired(string name) => L($"Ce lien a expiré (48 h). Demande un nouveau lien du foyer à {name}.", $"This link has expired (48 h). Ask {name} for a new home link.");
@@ -38,7 +38,7 @@ public static class HomeText
     public static string NoHelper => L("Mira ne peut pas joindre ce foyer depuis ce PC : son Tailscale intégré manque ou est bloqué.", "Mira can’t reach this home from this PC: its built-in Tailscale is missing or blocked.");
     public static string Removed(string name) => L($"Cet appareil n’est plus dans le foyer {name}. Pour revenir, demande un nouveau lien du foyer.", $"This device is no longer in {name}’s home. To come back, ask for a new home link.");
     public static string Left(string name) => L($"Cet appareil a quitté le foyer {name}.", $"This device left {name}’s home.");
-    public static string LeftHere(string name) => L($"Cet appareil a quitté le foyer {name} ici ; le serveur ne l’a pas su : son administrateur peut le retirer dans Réglages → Famille & profils.", $"This device left {name}’s home here; the server didn’t hear it: its administrator can remove it in Settings → Family & profiles.");
+    public static string LeftHere(string name) => L($"Cet appareil a quitté le foyer {name} ici ; le serveur ne l’a pas su : son administrateur peut le retirer dans Réglages → Famille & amis → Famille.", $"This device left {name}’s home here; the server didn’t hear it: its administrator can remove it in Settings → Family & friends → Family.");
     public static string Owner => L("Propriétaire", "Owner");
     public static string ThisDevice => L("Sur cet appareil", "On this device");
     /// <summary>« Who's watching? » at every start of this device, not the last profile (HomeStart): off at first.</summary>

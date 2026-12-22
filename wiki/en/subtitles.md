@@ -7,7 +7,7 @@ platforms: Windows, Mac, iPhone
 
 ## Your languages, series by series
 
-In **Settings → Audio & subtitles**, choose your audio language and your subtitle language among 30. Mira picks from the tracks of each file: your language first, then English. **Japanese first** puts a Japanese track ahead of the others, as most anime are best in their original language. Until you choose, Mira starts with your device’s language (Windows, Mac or iPhone). On Windows, **Custom order** takes language codes in your own order (`ger,deu,de,eng,en`).
+In **Settings → Playback & subtitles**, choose your audio language and your subtitle language among 30. Mira picks from the tracks of each file: your language first, then English. **Japanese first** puts a Japanese track ahead of the others, as most anime are best in their original language. Until you choose, Mira starts with your device’s language (Windows, Mac or iPhone). On Windows, **Custom order** takes language codes in your own order (`ger,deu,de,eng,en`).
 
 Subtitles follow one rule on every device. A film in your own language (the first of your subtitle languages) starts without subtitles, except forced ones (signs, lines in another language). Any other film starts with full subtitles in the first of your languages that has them, never in the language spoken; without them, its forced ones.
 
@@ -19,14 +19,14 @@ The same page sets the size and style of subtitles (dark background, white or ye
 
 The **audio and subtitles** menu shows both lists side by side, the current track ticked: its language first, then its name, codec and channels. Below a line: **Night sound** under the audio, the subtitles' **Delay** and **Sync automatically** under the subtitles. **Size and color**, beside the Subtitles title, sets their size and color with a preview, kept for the next videos.
 
-- **Load a file…** plays a subtitle file of your own (`.srt`, `.ass`, `.vtt`). With **Keep loaded subtitles on Jellyfin** on (Settings → Audio and subtitles, the default), Mira sends it to Jellyfin as soon as you load it, so your other devices have it too; the player says when Jellyfin has it. Turn it off to keep a file for the playback only.
+- **Load a file…** plays a subtitle file of your own (`.srt`, `.ass`, `.vtt`). With **Keep loaded subtitles on Jellyfin** on (Settings → Playback & subtitles, the default), Mira sends it to Jellyfin as soon as you load it, so your other devices have it too; the player says when Jellyfin has it. Turn it off to keep a file for the playback only.
 - **A whole season at once**: on a series' page, the subtitles button beside “x of y watched” takes a `.zip` or several files. Mira puts each file on its episode from its name (`S02E05`, `E05`, `- 05`, or a number counted from the start of the series) and shows it before sending; pick the episode of a file it couldn't place, then **Keep on Jellyfin**.
 - **Search…**, beside it, appears when Jellyfin has a subtitle plugin, like Open Subtitles or Mira's own automatic subtitles. Mira says first what will be sent to the service.
 - **Delay**, under the subtitles, shifts them by 0.5 s if they come too early or too late, for this video only. On iPhone, it is in the subtitles menu too.
 
 ## Automatic subtitles
 
-Mira's extension on Jellyfin can find subtitles by itself for each new film or episode, in the languages you choose, check that they fit the video and sync them to it. On Windows and Mac, signed in as Jellyfin's administrator: **Settings → Library care → Automatic subtitles**.
+Mira's extension on Jellyfin can find subtitles by itself for each new film or episode, in the languages you choose, check that they fit the video and sync them to it. On Windows and Mac, signed in as Jellyfin's administrator: **Settings → Server → Library care → Automatic subtitles**.
 
 1. Choose your **Languages**, and whether subtitles for the deaf and hard of hearing (SDH) are preferred, either, or avoided.
 2. Choose the sources: **OpenSubtitles** works without an account (an account only raises the daily quota); **SubDL** needs a free API key of yours.

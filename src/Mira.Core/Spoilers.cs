@@ -1,7 +1,7 @@
 namespace Mira.Core;
 
 /// <summary>
-/// « Cacher les spoilers » (Réglages → Lecture, off by default): an episode not watched yet, not even started, shows
+/// « Cacher les spoilers » (Réglages → Lecture & sous-titres, off by default): an episode not watched yet, not even started, shows
 /// neither its own picture nor its summary, as Jellyfin web's « Masquer les vignettes des épisodes non vus », Plex and
 /// Netflix do; its name and number stay. Its picture becomes Jellyfin's BlurHash of it (colours, no shapes), and the
 /// picture itself is never fetched. Started (some progress) or watched: shown as before. The same on Windows, Mac and

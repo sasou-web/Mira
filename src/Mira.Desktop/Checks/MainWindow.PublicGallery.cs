@@ -75,43 +75,52 @@ public partial class MainWindow
             ShowFavorite(false); ShowWatched(shown, false); ShowState(FollowButton, "follow", false, L("Suivre…", "Follow…"), L("Suivre…", "Follow…"));
             ShowState(OfflineButton, "offline", false, L("Arrive sur ce PC · 42 %", "Coming to this PC · 42%"), L("Arrive sur ce PC · 42 %", "Coming to this PC · 42%"), .42);
             await CaptureAsync(output, "06-film-states-off"); AssertActions("all off, a copy coming");
-            // Réglages opens on « L’essentiel »: Mira's card, the account's, and six settings that are those of their sections.
+            // Réglages opens on « Général »: Mira's version and its updates, then Mira as a whole.
             Settings_Click(this, new());
-            if (!EssentialsSettings.IsVisible || EssentialsQuality.Items.Count != QualityChoice.Items.Count || EssentialsQuality.SelectedIndex != QualityChoice.SelectedIndex)
-                throw new InvalidOperationException("Réglages did not open on « L’essentiel », its quality the one of Lecture.");
-            await CaptureAsync(output, "07a-essentials-settings");
-            // A switch applies on its own, with no button to press: in the settings a moment later, and back the same way;
-            // turned on « L’essentiel », it is the one of Lecture.
+            if (!GeneralSettings.IsVisible || !UpdateLine.IsVisible || _settingsTab != SettingsList.First) throw new InvalidOperationException("Réglages did not open on « Général ».");
+            await CaptureAsync(output, "07a-general-settings");
+            // A switch applies on its own, with no button to press: in the settings a moment later, and back the same way.
             var autoNext = _settings.AutoNext;
             for (var turn = 0; turn < 2; turn++)
             {
-                EssentialsAutoNext.IsChecked = !(EssentialsAutoNext.IsChecked == true); await Task.Delay(800);
-                if (AutoNextCheck.IsChecked != EssentialsAutoNext.IsChecked) throw new InvalidOperationException("A switch of « L’essentiel » is not the one of its section.");
+                AutoNextCheck.IsChecked = !(AutoNextCheck.IsChecked == true); await Task.Delay(800);
                 if (_settings.AutoNext != (AutoNextCheck.IsChecked == true)) throw new InvalidOperationException("A switch of the settings was not applied on its own.");
             }
             if (_settings.AutoNext != autoNext) throw new InvalidOperationException("The settings did not come back as they were.");
             SelectSettingsTab("playback"); await CaptureAsync(output, "07-playback-settings");
             SelectSettingsTab("subtitles"); await CaptureAsync(output, "08-subtitles-settings");
             SelectSettingsTab("library"); await CaptureAsync(output, "09b-library-settings");
-            SelectSettingsTab("general"); await CaptureAsync(output, "09-appearance-settings");
             SelectSettingsTab("server"); await CaptureAsync(output, "10-server-settings");
-            SelectSettingsTab("updates"); await CaptureAsync(output, "10b-this-pc-settings");
             SelectSettingsTab("privacy"); await CaptureAsync(output, "10d-privacy-settings");
+            // A group opens inside the list on its pages and closes once another page shows; a page alone in its group takes its
+            // place. Made as an administrator's for the check: the demo has no home.
+            var (family, sharing) = (FamilySettingsNav.Visibility, SharingSettingsNav.Visibility);
+            FamilySettingsNav.Visibility = SharingSettingsNav.Visibility = Visibility.Visible;
+            SelectSettingsTab("playback");
+            if (!PeopleGroupNav.IsVisible || FamilySettingsNav.IsVisible) throw new InvalidOperationException("The list shows a closed group's pages.");
+            PeopleGroupNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, PeopleGroupNav)); await SettleVisualAsync();
+            if (_settingsTab != "family" || !FamilySettingsNav.IsVisible || !FamilySettings.IsVisible) throw new InvalidOperationException("A group did not open on its first page: " + _settingsTab);
+            await CaptureAsync(output, "10g-settings-group");
+            SelectSettingsTab("updates");
+            if (_settingsTab != SettingsList.First || FamilySettingsNav.IsVisible) throw new InvalidOperationException("« updates » did not open « Général », the group left open: " + _settingsTab);
+            FamilySettingsNav.Visibility = family; SharingSettingsNav.Visibility = sharing;
+            if (AppsGroupNav.IsVisible || !DiscordSettingsNav.IsVisible) throw new InvalidOperationException("A group with one page does not show that page in its place.");
             // What a beginner needs first, the rest under « Image et son »: opened, it shows the picture and the decoding.
             SelectSettingsTab("playback"); PictureSoundFold.IsExpanded = true; await CaptureAsync(output, "10c-playback-advanced"); PictureSoundFold.IsExpanded = false;
             // The search: every section's settings at once, changed right there; Échap gives the section back as it was.
             SettingsSearchBox.Text = L("sous-titres", "subtitles"); await CaptureAsync(output, "10e-settings-search");
-            if (!SubtitleSettings.IsVisible || SettingsSectionTitle.Text == L("Aucun résultat", "No results"))
+            if (!LanguagesCard.IsVisible || SettingsSectionTitle.Text == L("Aucun résultat", "No results"))
                 throw new InvalidOperationException("The settings' search did not find the subtitles in their sections: " + SettingsSectionTitle.Text);
-            // The person's own words: « mettre à jour » finds « Mises à jour » in English as in French, and « L’essentiel »
-            // never shows its shortcuts a second time among the results.
+            // The person's own words: « mettre à jour » finds the updates in English as in French; a word nothing answers says so.
             SettingsSearchBox.Text = "mettre à jour"; await CaptureAsync(output, "10f-settings-search-update");
-            if (!UpdateSettings.IsVisible || EssentialsSettings.IsVisible)
+            if (!UpdateLine.IsVisible)
                 throw new InvalidOperationException("The settings' search did not find the updates by another word for them: " + SettingsSectionTitle.Text);
             // A word of a line inside a fold opens the fold on it, though the fold's own words have it too (Dell, 2026-12-22).
             SettingsSearchBox.Text = "ampli"; await CaptureAsync(output, "10g-settings-search-inside");
             if (!PictureSoundFold.IsExpanded) throw new InvalidOperationException("The settings' search did not open « Image et son » on the line found inside it.");
-            if (!ClearSheetSearch() || !PlaybackSettings.IsVisible || SubtitleSettings.IsVisible || PictureSoundFold.IsExpanded)
+            SettingsSearchBox.Text = "zzzz"; await CaptureAsync(output, "10h-settings-search-nothing");
+            if (!SettingsNothing.IsVisible || SettingsTabs.Any(x => x.Panel.IsVisible)) throw new InvalidOperationException("A search that finds nothing does not say so.");
+            if (!ClearSheetSearch() || !PlaybackSettings.IsVisible || SettingsNothing.IsVisible || PictureSoundFold.IsExpanded)
                 throw new InvalidOperationException("Clearing the settings' search did not give « Lecture » back as it was.");
             // Aide, the other side of the same window: turned over at once, on the same picture of the app.
             SheetToHelp_Click(this, new());

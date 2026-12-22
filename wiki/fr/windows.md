@@ -38,14 +38,14 @@ La valeur doit être celle du fichier `.sha256`. D’autres façons de vérifier
 Mira lit avec mpv. Son moteur (31 Mo) n’est pas dans les fichiers de Mira : Mira télécharge une version précise des builds Windows de mpv sur SourceForge et vérifie son SHA-256 avant de s’en servir.
 
 - Avec l’installateur, laisse cochée **Télécharger le moteur vidéo mpv**.
-- Sinon, Mira le propose à la première lecture, ou dans **Réglages → Mises à jour → Moteur vidéo**.
+- Sinon, Mira le propose à la première lecture, ou dans **Réglages → Lecture & sous-titres → Image et son → Moteur vidéo**.
 - Tu as déjà mpv.net ou Jellyfin MPV Shim ? Mira réutilise leur moteur et ne télécharge rien. Tu peux aussi choisir une autre `libmpv-2.dll` 64 bits au même endroit.
 
 ## Mises à jour
 
 Mira se met à jour seul. Quelques secondes après son ouverture, puis toutes les 6 heures, il demande à GitHub s’il existe une nouvelle version, la télécharge en arrière-plan, vérifie qu’elle est signée par Mira avec la taille et le SHA-256 annoncés, et l’installe quand tu fermes Mira. **Redémarrer**, dans l’avis, l’installe tout de suite.
 
-Pour arrêter la recherche automatique, désactive **Réglages → Mises à jour → Mettre à jour automatiquement**. Le bouton **Rechercher** reste là.
+Pour arrêter la recherche automatique, désactive **Réglages → Général → Mettre à jour automatiquement**. Le bouton **Rechercher** reste là.
 
 Tes réglages et ta session sont dans le dossier `data`, qu’une mise à jour ne touche jamais.
 

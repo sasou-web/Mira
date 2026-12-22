@@ -43,7 +43,7 @@ public sealed class MpvEngine : MpvClient
     }
     /// <summary>Where Mira looks for an engine by itself: its own first, then those of other programs.</summary>
     private static string[] KnownPlaces() => [
-        // Installed by Mira (Setup's task, Réglages → Lecture, or by itself when only another program's was found), in the
+        // Installed by Mira (Setup's task, Réglages → Lecture & sous-titres, or by itself when only another program's was found), in the
         // profile that updates never touch.
         MpvInstaller.LibraryPath(Services.AppFiles.ProfileDirectory),
         Path.Combine(AppContext.BaseDirectory, "mpv-2.dll"),

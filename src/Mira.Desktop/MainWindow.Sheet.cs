@@ -255,7 +255,7 @@ public partial class MainWindow
         if (Shown(SettingsOverlay)) return;
         var tab = _settingsTab;
         Settings_Click(sender, e);
-        if (tab != "home") SelectSettingsTab(tab, animate: false);
+        if (tab != SettingsList.First) SelectSettingsTab(tab, animate: false);
     }
     /// <summary>Ctrl+F in the window: its own search, not the library's.</summary>
     private bool FocusSheetSearch()
@@ -285,61 +285,45 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// A button of the window's list: its icon, its name, room on the right for what the search found there (or the
-    /// arrow of a page that opens in the browser). Read by its name.
+    /// A button of the window's list: its icon, its name, and at the right the arrow of a page that opens in the browser.
+    /// Read by its name.
     /// </summary>
     private static void DrawSheetNav(Button button, string icon, bool outside = false)
     {
         if (button.Content is not string label) return;
         var row = new DockPanel { LastChildFill = true };
-        var count = new Squircle { Background = Palette.Get("Raised2"), CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1, 7, 2), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, Child = new TextBlock { FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Palette.Get("TextSecondary") } };
-        DockPanel.SetDock(count, Dock.Right); row.Children.Add(count);
         if (outside) { var arrow = new Icon { Kind = "external", Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(arrow, Dock.Right); row.Children.Add(arrow); }
         var glyph = new Icon { Kind = icon, Width = 18, Height = 18, Margin = new Thickness(0, 0, 12, 0) }; DockPanel.SetDock(glyph, Dock.Left); row.Children.Add(glyph);
         row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
         button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         button.Content = row; AutomationProperties.SetName(button, label);
     }
-    /// <summary>The settings a search found in this section, beside its name (none: the badge goes).</summary>
-    private static void ShowSheetCount(Button button, int? count)
+    /// <summary>The window's list: the page shown lit (as the rail's), the others quiet.</summary>
+    private static void LightSheetNav(IEnumerable<Button> list, string? shown)
     {
-        if (button.Content is not DockPanel { Children: [Squircle { Child: TextBlock text } badge, ..] }) return;
-        badge.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        text.Text = count?.ToString(Lang.Culture) ?? "";
-    }
-    /// <summary>The window's list: the page shown lit (as the rail's), the others quiet; during a search, those with nothing found dimmer.</summary>
-    private static void LightSheetNav(Panel list, string? shown, Func<Button, bool>? found = null)
-    {
-        Button? lit = null;
-        foreach (var button in list.Children.OfType<Button>())
+        foreach (var button in list)
         {
             var active = shown is not null && button.Tag?.ToString() == shown;
             button.Background = active ? Palette.Get("Text") : Brushes.Transparent;
-            button.Foreground = active ? Palette.Get("OnAccent") : found is null || found(button) ? Palette.Get("TextBody") : Palette.Get("Faint");
-            if (active) lit = button;
+            button.Foreground = Palette.Get(active ? "OnAccent" : "TextBody");
         }
-        // The section shown whole in its list, a little room around it: one of the last ones (« Serveur Jellyfin ») was
-        // left half under the list's foot in a small window (interface audit, 2026-11-14). Once laid out: a section's
-        // own row may only just have come (ShowSettingsGroups).
-        if (lit is not null)
-            lit.Dispatcher.BeginInvoke(() => { if (lit.IsVisible) lit.BringIntoView(new Rect(0, -10, lit.ActualWidth, lit.ActualHeight + 20)); }, DispatcherPriority.Loaded);
     }
+    /// <summary>
+    /// The page shown whole in its list, a little room around it: one of the last ones (« Security ») was left half under
+    /// the list's foot in a small window (interface audit, 2026-11-14). Once laid out: its row may only just have come.
+    /// </summary>
+    private static void BringSheetNavIntoView(Button? lit) =>
+        lit?.Dispatcher.BeginInvoke(() => { if (lit.IsVisible) lit.BringIntoView(new Rect(0, -10, lit.ActualWidth, lit.ActualHeight + 20)); }, DispatcherPriority.Loaded);
+    private void BringNavIntoView() => BringSheetNavIntoView(SettingsTabs.First(x => x.Tag == _settingsTab).Nav);
 
     // The search of Réglages: every section's settings at once, those found kept where they are (their switches and
     // lists work there), the rest folded away. Rows Mira shows or hides by itself (an administrator's) keep doing so:
     // folding sets their height, never their visibility.
-    private string _settingsTab = "home";
+    private string _settingsTab = SettingsList.First;
     private bool _settingsSearching;
     private readonly Dictionary<FrameworkElement, (object Margin, double MaxHeight, KeyboardNavigationMode Tab)> _folded = [];
-    private readonly Dictionary<StackPanel, TextBlock> _settingsCrumbs = [];
+    private readonly Dictionary<StackPanel, Button> _settingsCrumbs = [];
     private readonly Dictionary<Expander, bool> _searchOpened = [];
-    private (StackPanel Panel, Button Nav)[] SettingsSections =>
-    [
-        (PlaybackSettings, PlaybackSettingsNav), (SubtitleSettings, SubtitleSettingsNav), (LibrarySettings, LibrarySettingsNav), (GeneralSettings, GeneralSettingsNav), (DiscordPage, DiscordSettingsNav), (AnimePage, AnimeSettingsNav),
-        (ServerSettings, ServerSettingsNav), (PrivacySettings, PrivacySettingsNav), (UpdateSettings, UpdateSettingsNav), (ReportSettings, ReportSettingsNav),
-        (FamilySettings, FamilySettingsNav), (SharingSettings, SharingSettingsNav), (AwaySettings, AwaySettingsNav), (SecuritySettings, SecuritySettingsNav),
-        (CareSettings, CareSettingsNav), (JellyfinSettings, JellyfinSettingsNav), (TorLinkSettings, TorLinkSettingsNav)
-    ];
     /// <summary>A setting as the search finds it: a line of a card, a fold, or a card on its own; never a heading or a note.</summary>
     private static bool SettingRow(FrameworkElement row) => row is ISettingRow or Border or Squircle;
 
@@ -352,38 +336,37 @@ public partial class MainWindow
     }
     private void SettingsSearchClear_Click(object sender, RoutedEventArgs e) { SettingsSearchBox.Clear(); SettingsSearchBox.Focus(); }
 
+    /// <summary>
+    /// Every page's lines that answer, each page under where it is (« Server › Security », which opens it); a page whole
+    /// only when its own name was typed and none of its lines answers.
+    /// </summary>
     private void SearchSettings(string query)
     {
-        if (!_settingsSearching) { _settingsSearching = true; if (PrivacySettings.Children.Count == 0) ShowPrivacy(); if (DiscordPage.Children.Count == 0) ShowDiscordSettings(); if (AnimePage.Children.Count == 0) ShowAnimePage(again: false); }
+        if (!_settingsSearching) { _settingsSearching = true; ShowSettingsList(); if (PrivacySettings.Children.Count == 0) ShowPrivacy(); if (DiscordPage.Children.Count == 0) ShowDiscordSettings(); }
         WatchViewers(false);
-        // L’essentiel only shows settings of the sections: each one is found once, in its own section.
-        EssentialsSettings.Visibility = Visibility.Collapsed;
+        SettingsUnanswered.Visibility = Visibility.Collapsed; ShowSettingsAction();
         var total = 0;
-        var counts = new Dictionary<Button, int>();
-        foreach (var (panel, nav) in SettingsSections)
+        foreach (var (tag, panel, nav) in SettingsTabs)
         {
             var count = 0;
-            // The section's own name (« Security », « Playback »): every setting of it is found, not only those whose words say it.
-            var title = AutomationProperties.GetName(nav) is { Length: > 0 } named ? named : nav.Content?.ToString() ?? "";
-            var whole = Found((title, ""), query);
-            // « Ton bilan » is not in the list (it opens from the account card) but is found all the same.
-            if (nav.Visibility == Visibility.Visible || panel == ReportSettings)
-                foreach (var child in panel.Children.OfType<FrameworkElement>()) count += SearchRow(child, whole, query);
+            // What the server keeps cannot be changed while it doesn't answer: not found either.
+            if (nav.Visibility == Visibility.Visible && !(NotAnswering && SettingsList.NeedsServer(tag)))
+            {
+                var rows = panel.Children.OfType<FrameworkElement>().ToList();
+                count = rows.Sum(x => SearchRow(x, false, query));
+                if (count == 0 && SettingsList.Names(tag, query)) count = rows.Sum(x => SearchRow(x, true, query));
+            }
             panel.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
             panel.BeginAnimation(OpacityProperty, null); panel.Opacity = 1;
-            var crumb = SettingsCrumb(panel, AutomationProperties.GetName(nav));
+            var crumb = SettingsCrumb(panel, tag);
             crumb.Visibility = panel.Visibility;
-            counts[nav] = count; ShowSheetCount(nav, count); total += count;
+            crumb.Margin = new Thickness(-8, total == 0 ? 0 : 12, 0, 6);
+            total += count;
         }
-        // The headings between sections: none before the first one found.
-        var first = true;
-        foreach (var (panel, _) in SettingsSections)
-            if (panel.Visibility == Visibility.Visible) { _settingsCrumbs[panel].Margin = new Thickness(2, first ? 0 : 14, 0, 8); first = false; }
-        LightSheetNav(SettingsNavigation, null, button => counts.GetValueOrDefault(button) > 0);
         SettingsSectionTitle.Text = total == 0 ? L("Aucun résultat", "No results") : Lang.Count(total, "résultat", "résultats", "result", "results");
-        SettingsSectionDescription.Text = total == 0
-            ? L($"Aucun réglage ne correspond à « {query} ».", $"No setting matches “{query}”.")
-            : L($"Pour « {query} », dans toutes les sections. Change-les ici même ; Entrée ouvre le premier dans sa section.", $"For “{query}”, in every section. Change them right here; Enter opens the first one in its section.");
+        DescribeSettings("");
+        SettingsNothing.Visibility = total == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (total == 0) { SettingsNothingTitle.Text = SettingsList.Nothing(query); SettingsNothingAbout.Text = SettingsList.NothingAbout; }
         SettingsScroll.ScrollToTop();
     }
     /// <summary>
@@ -457,18 +440,18 @@ public partial class MainWindow
         foreach (var (expander, open) in _searchOpened) expander.IsExpanded = open;
         _searchOpened.Clear();
         foreach (var crumb in _settingsCrumbs.Values) crumb.Visibility = Visibility.Collapsed;
-        foreach (var (_, nav) in SettingsSections) ShowSheetCount(nav, null);
+        SettingsNothing.Visibility = Visibility.Collapsed;
         SelectSettingsTab(_settingsTab, animate: false);
     }
     /// <summary>Entrée in the search: the first setting found, in its own section, with the keyboard on it.</summary>
     private void OpenFirstSetting()
     {
         if (!_settingsSearching) { SettingsPage.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)); return; }
-        foreach (var (panel, nav) in SettingsSections)
+        foreach (var (tag, panel, _) in SettingsTabs)
         {
             if (panel.Visibility != Visibility.Visible) continue;
             var row = FirstSetting(panel.Children.OfType<FrameworkElement>());
-            _settingsTab = nav.Tag?.ToString() ?? _settingsTab;
+            _settingsTab = tag;
             SettingsSearchBox.Clear();
             if (row is null) return;
             // A line inside a fold: the fold open on it, once the search has put its own back.
@@ -491,14 +474,25 @@ public partial class MainWindow
             if ((child is ISettingRow row && row.Title == title ? child : SettingNamed(child, title)) is { } found) return found;
         return null;
     }
-    /// <summary>A section's name above what the search found in it, made once, kept out of view otherwise.</summary>
-    private TextBlock SettingsCrumb(StackPanel panel, string title)
+    /// <summary>Where a page is, above what the search found in it: made once, it opens the page.</summary>
+    private Button SettingsCrumb(StackPanel panel, string tag)
     {
-        if (_settingsCrumbs.TryGetValue(panel, out var crumb)) { crumb.Text = title; return crumb; }
-        crumb = new TextBlock { Text = title, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Faint"), Visibility = Visibility.Collapsed };
-        AutomationProperties.SetHeadingLevel(crumb, AutomationHeadingLevel.Level2);
-        SettingsPage.Children.Insert(SettingsPage.Children.IndexOf(panel), crumb);
-        _settingsCrumbs[panel] = crumb;
+        if (!_settingsCrumbs.TryGetValue(panel, out var crumb))
+        {
+            crumb = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(10, 4, 8, 4), HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed };
+            AutomationProperties.SetHeadingLevel(crumb, AutomationHeadingLevel.Level2);
+            crumb.Click += (_, _) => SelectSettingsTab(tag);
+            SettingsPage.Children.Insert(SettingsPage.Children.IndexOf(panel), crumb);
+            _settingsCrumbs[panel] = crumb;
+        }
+        var path = SettingsList.Path(tag, HasSettings);
+        if (AutomationProperties.GetName(crumb) == path) return crumb;
+        AutomationProperties.SetName(crumb, path);
+        crumb.Content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Children = { new TextBlock { Text = path, FontSize = 13, FontWeight = FontWeights.SemiBold }, new Icon { Kind = "down", Width = 11, Height = 11, Margin = new Thickness(6, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, RenderTransformOrigin = new Point(.5, .5), RenderTransform = new RotateTransform(-90) } },
+        };
         return crumb;
     }
     /// <summary>Folded away by a search (no height, out of the Tab order), or back as it was.</summary>

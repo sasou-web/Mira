@@ -58,7 +58,7 @@ public static class Trailers
         _ => Label,
     };
 
-    /// <summary>« Bande-annonce avant le film » in Réglages → Lecture, and what it says under it.</summary>
+    /// <summary>« Bande-annonce avant le film » in Réglages → Lecture & sous-titres, and what it says under it.</summary>
     public static string BeforeFilmLabel => L("Bande-annonce avant le film", "Trailer before the film");
     public static string BeforeFilmHint => L("Quand un film part du début, sa bande-annonce gardée sur ton serveur passe d’abord, comme au cinéma. Jamais celles du web, jamais en reprise ni dans un groupe.",
         "When a film starts from the beginning, its trailer kept on your server plays first, as at the cinema. Never those from the web, never when resuming or in a group.");

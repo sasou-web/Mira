@@ -20,7 +20,8 @@ public partial class MainWindow
                     ? L("Prêt pour la lecture · moteur installé par Mira.", "Ready to play · engine installed by Mira.") + (MpvInstaller.IsPrepared(AppFiles.ProfileDirectory) ? L(" Sa mise à jour est prête : elle sera utilisée au prochain démarrage de Mira.", " Its update is ready: it’ll be used the next time Mira starts.") : "")
                 : L("Prêt pour la lecture · moteur détecté sur ce PC.", "Ready to play · engine found on this PC.");
         EngineFold.State = found is null ? L("À installer", "Not installed") : L("Prêt", "Ready"); EngineFold.Dot = found is null ? Views.Palette.Get("Warning") : null;
-        if (found is null) EngineFold.IsExpanded = true;
+        if (found is null) PictureSoundFold.IsExpanded = EngineFold.IsExpanded = true;
+        ShowPlaybackStates();
         InstallEngineButton.Visibility = found is null || _engineInstalling ? Visibility.Visible : Visibility.Collapsed;
         InstallEngineButton.IsEnabled = !_engineInstalling;
     }

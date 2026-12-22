@@ -18,34 +18,9 @@ using static Mira.Mac.Views.SettingUi;
 namespace Mira.Mac.Views;
 
 // Réglages and Aide, one window over Mira, as on Windows (choice of ogsas, 2026-11-12): on the left, Réglages | Aide, a
-// search and the sections, what only the server's owner sees under « Ton serveur »; on the right, the section open, said
-// in one line, the one last seen opened again. Behind it, a still and blurred picture of the app (MainWindow.Sheet.cs).
+// search and the list (SettingsPage.List.cs); on the right, the page open, the one last seen opened again. Behind it, a still and blurred picture of the app (MainWindow.Sheet.cs).
 public sealed partial class SettingsPage
 {
-    private static IReadOnlyList<(string Key, string Title, string Icon, string About)> Tabs =>
-    [
-        ("home", L("L’essentiel", "Essentials"), "home", L("Mira en un coup d’œil, et les réglages qu’on change le plus.", "Mira at a glance, and the settings people change most.")),
-        ("server", L("Compte", "Account"), "user", L("Ta photo, ton serveur Jellyfin, tes bibliothèques, et changer de compte.", "Your photo, your Jellyfin server, your libraries, and switching accounts.")),
-        ("family", L("Famille & profils", "Family & profiles"), "home", L("Un mot de passe pour ta famille, puis « Qui regarde ? » : ses profils, leurs codes, ses appareils.", "One password for your family, then “Who’s watching?”: its profiles, their PINs, its devices.")),
-        ("sharing", L("Amis & invités", "Friends & guests"), "users", L("Un compte pour un ami, un lien pour un invité, un appareil à autoriser.", "An account for a friend, a link for a guest, a device to let in.")),
-        ("away", L("Loin de chez toi", "Away from home"), "globe", L("Regarder quand tu n’es pas sur le réseau de la maison : toi, ta famille, tes amis.", "Watching when you’re not on the home network: you, your family, your friends.")),
-        ("security", SecurityText.Title, "lock", SecurityText.About),
-        ("playback", L("Lecture", "Playback"), "play", L("Ce qui compte pendant que tu regardes.", "What matters while you watch.")),
-        ("audio", L("Audio & sous-titres", "Audio & subtitles"), "subtitles", L("Les bonnes langues dès le premier épisode, et des sous-titres lisibles.", "The right languages from the very first episode, and readable subtitles.")),
-        ("library", L("Accueil & bibliothèque", "Home & library"), "library", L("Ce que montrent l’accueil et les pages : rangées, spoilers, épisodes manquants, titres gardés sur ce Mac.", "What Home and the pages show: rows, spoilers, missing episodes, titles kept on this Mac.")),
-        ("general", L("Général", "General"), "sliders", L("La langue de Mira, le mode canapé et ce que Mira te signale.", "Mira’s language, couch mode and what Mira tells you about.")),
-        ("discord", "Discord", "status", L("Ce que tes amis voient sur ton profil Discord pendant que tu regardes.", "What your friends see on your Discord profile while you watch.")),
-        ("anime", AnimeText.Title, "list", AnimeText.About),
-        ("privacy", L("Confidentialité", "Privacy"), "shield", Privacy.Summary),
-        ("updates", L("Mises à jour", "Updates"), "refresh", L("La version de Mira et ses mises à jour.", "Mira’s version and its updates.")),
-        ("report", L("Ton bilan", "Your recap"), "clock", L("Ce que tu as regardé, sur tous tes appareils.", "What you’ve watched, on all your devices.")),
-        ("care", L("Soin de la bibliothèque", "Library care"), "pencil", L("Ce qui garde ta bibliothèque en forme : titres à corriger, sous-titres.", "What keeps your library in shape: titles to fix, subtitles.")),
-        ("jellyfin", L("Serveur Jellyfin", "Jellyfin server"), "server", L("Qui regarde quoi, et l’extension de Mira sur Jellyfin.", "Who is watching what, and Mira’s extension on Jellyfin.")),
-    ];
-    /// <summary>The sections only the server's owner has something in, listed under « Ton serveur ».</summary>
-    private static readonly string[] ServerTools = ["care", "jellyfin"];
-    /// <summary>« Toi et tes proches » (ogsas, 2026-11-20, maquette A « En tête de liste »): first, under « L’essentiel »; the family and friends for an administrator.</summary>
-    private static readonly string[] PeopleTools = ["family", "sharing"];
     /// <summary>Aide's topics: the shortcuts and « Inviter un ami », shown in the window; the others open what they name.</summary>
     private static IReadOnlyList<(string Key, string Title, string Icon, bool Outside)> HelpTopics =>
     [
@@ -56,11 +31,10 @@ public sealed partial class SettingsPage
         ("online", L("Guide en ligne", "Online guide"), "globe", true),
         ("report", L("Exporter un rapport…", "Export a report…"), "warning", false),
     ];
-    private static string _lastTab = "home";
-    private readonly Dictionary<string, StackPanel> _tabs = [];
-    private readonly Dictionary<string, Button> _tabButtons = [];
+    private static string _lastTab = SettingsList.First;
+    /// <summary>What the next Réglages opens on, once: a page, or a section that became a part of one (<see cref="OpenAt"/>).</summary>
+    private static string? _wanted;
     private readonly Dictionary<string, Button> _helpButtons = [];
-    private readonly StackPanel _settingsList = new() { Spacing = 2 };
     private readonly StackPanel _helpList = new() { Spacing = 2 };
     private readonly ScrollViewer _tabScroll = new();
     private readonly ContentControl _tabBody = new();
@@ -73,49 +47,27 @@ public sealed partial class SettingsPage
     /// <summary>Réglages | Aide, for the self-check.</summary>
     public Segmented Turn => _turn;
     private readonly TextBlock _foot = new() { FontSize = 11, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap };
-    /// <summary>Said under the list of Réglages only: the Help has nothing to save.</summary>
-    private readonly TextBlock _applies = new() { Text = L("Chaque changement s’applique et s’enregistre tout de suite.", "Each change applies and is saved at once."), FontSize = 11, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap };
     private readonly Border _window = new();
     /// <summary>Aide's shortcuts, one line each, found by its search: the line, then its group's label and card.</summary>
     private readonly List<(Control Line, string Words, Control Group)> _keyLines = [];
     private readonly StackPanel _keys = new() { Spacing = 10 };
 
-    /// <summary>The section shown: « home », « playback », « audio », « library », « general », « server », « privacy », « updates », « report », « sharing », « care » or « jellyfin ».</summary>
+    /// <summary>The page shown, by its tag (<see cref="SettingsList.Pages"/>).</summary>
     public string CurrentTab { get; private set; } = _lastTab;
     /// <summary>Aide's topic shown (« keys », « friend », « settings »), or null on Réglages.</summary>
     public string? HelpTopic { get; private set; }
     /// <summary>What the search holds (for the self-check).</summary>
     public string Search => _search.Text ?? "";
-    /// <summary>The settings the search found, by section (for the self-check).</summary>
+    /// <summary>The settings the search found, by page (for the self-check).</summary>
     public IReadOnlyDictionary<string, int> Found => _found;
     private readonly Dictionary<string, int> _found = [];
 
     private Control Layout(MainWindow shell, string? help)
     {
-        // —— The list: Réglages | Aide, the search, the sections ——
-        var serverLabel = new TextBlock { Text = L("Ton serveur", "Your server"), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(14, 16, 0, 4) };
-        Avalonia.Automation.AutomationProperties.SetHeadingLevel(serverLabel, 2);
-        var peopleLabel = new TextBlock { Text = L("Toi et tes proches", "You & your people"), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(14, 2, 0, 4) };
-        var miraLabel = new TextBlock { Text = "Mira", FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(14, 16, 0, 4) };
-        foreach (var label in new[] { peopleLabel, miraLabel }) Avalonia.Automation.AutomationProperties.SetHeadingLevel(label, 2);
-        foreach (var (key, title, icon, _) in Tabs)
-        {
-            if (key == ServerTools[0]) _settingsList.Children.Add(serverLabel);
-            if (key == "server") _settingsList.Children.Add(peopleLabel);
-            if (key == "playback") _settingsList.Children.Add(miraLabel);
-            var button = NavButton(title, icon, false);
-            button.Click += (_, _) => { if (Again(HelpTopic is null && CurrentTab == key)) return; _search.Text = ""; _searched = ""; Show(key); };
-            _tabButtons[key] = button; _settingsList.Children.Add(button);
-            // « L’essentiel » apart from the sections, as on Windows.
-            if (key == "home") _settingsList.Children.Add(new Border { Height = 1, Background = Ui.Brush("#1F1F1F"), Margin = new Thickness(12, 8, 12, 8) });
-        }
-        // « Ton bilan » is opened from the account's card of « L’essentiel »; the search still finds it.
-        _tabButtons["report"].IsVisible = false;
-        UpdateDot(_tabButtons["updates"]);
+        // —— The list: Réglages | Aide, the search, the pages ——
+        BuildList();
         // Away from home's state, and the home's profiles, beside their names (SettingsPage.Away.cs).
-        MarkNav("away", () => (null, Dot(Shell.AwayNow)));
-        MarkNav("family", () => (Shell.AwayFamily is { } family ? family.Profiles.Count(x => x.Offered).ToString(Lang.Culture) : null, null));
-        FollowAnime();
+        MarkPeople();
         // « Sécurité »: an administrator's, its dot amber while something is to fix (SettingsPage.Security.cs).
         _tabButtons["security"].IsVisible = false; SecuritySection();
         var moreLabel = new TextBlock { Text = L("Plus", "More"), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(14, 16, 0, 4) };
@@ -126,16 +78,24 @@ public sealed partial class SettingsPage
             button.Click += (_, _) => { if (!Again(key is "keys" or "friend" or "settings" && HelpTopic == key)) OpenTopic(key); };
             _helpButtons[key] = button; _helpList.Children.Add(button);
         }
-        // « Foyer », « Amis & invités », « Soin de la bibliothèque » and « Serveur Jellyfin » hold only what an administrator sees:
-        // listed while one of their sections shows, and « Ton serveur » with them. « Serveur Jellyfin » for any
-        // administrator: who watches what is asked only while it shows.
+        // The family, friends, « Loin de chez toi », « Soin de la bibliothèque » and « Jellyfin » are listed while one of their
+        // sections shows. « Jellyfin » for any administrator: who watches what is asked only while it shows. A server that
+        // stopped answering takes nothing out of the list: its pages say so (ShowPage).
+        string[] kept = ["family", "sharing", "away", "care", "jellyfin"];
         void Listed()
         {
-            foreach (var key in ServerTools.Concat(PeopleTools).Append("away")) _tabButtons[key].IsVisible = _tabs[key].Children.Any(Holds) || key == "jellyfin" && _jellyfinAdmin;
-            serverLabel.IsVisible = ServerTools.Any(x => _tabButtons[x].IsVisible);
+            // A search puts lines away, never the sections: read once it is over (EndSearch).
+            if (_searching) return;
+            foreach (var key in kept)
+            {
+                var any = _tabs[key].Children.Any(Holds) || key == "jellyfin" && _jellyfinAdmin;
+                if (any || !Shell.NotAnswering) _tabButtons[key].IsVisible = any;
+            }
+            var titles = Fix.Section.IsVisible ? Fix.Count : 0;
+            Mark("care", titles > 0 ? titles.ToString(Lang.Culture) : null, null, titles > 0 ? Lang.Count(titles, "titre à corriger", "titres à corriger", "title to fix", "titles to fix") : null);
         }
         _listed = Listed;
-        foreach (var key in ServerTools.Concat(PeopleTools).Append("away"))
+        foreach (var key in kept)
             foreach (var section in _tabs[key].Children.SelectMany(x => x is SettingGroup group ? group.Rows.Prepend(x) : [x])) section.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) Listed(); };
         Listed();
 
@@ -164,8 +124,8 @@ public sealed partial class SettingsPage
         _search.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty || e.Property == IsFocusedProperty) keycap.IsVisible = string.IsNullOrEmpty(_search.Text) && !_search.IsFocused; };
         var searchBox = new Grid { Margin = new Thickness(0, 0, 0, 12), Children = { _search, keycap } };
 
-        var foot = Ui.Column(4, _applies, _foot);
-        foot.Margin = new Thickness(6, 12, 0, 0);
+        // Mira's version, under Aide only: Réglages has it in « Général ».
+        var foot = _foot; foot.Margin = new Thickness(6, 12, 0, 0);
         var lists = new Panel { Children = { _settingsList, _helpList } };
         var side = new DockPanel { Margin = new Thickness(14, 18, 14, 16) };
         DockPanel.SetDock(switcher, Dock.Top); side.Children.Add(switcher);
@@ -177,7 +137,7 @@ public sealed partial class SettingsPage
         var room = 0d;
         sections.ScrollChanged += (_, e) =>
         {
-            if (e.ExtentDelta.Y == 0 && e.ViewportDelta.Y == 0) return;
+            if (HelpTopic is null || e.ExtentDelta.Y == 0 && e.ViewportDelta.Y == 0) return;
             if (foot.IsVisible && foot.Bounds.Height > 0) room = foot.Bounds.Height + foot.Margin.Top + foot.Margin.Bottom;
             var keep = SheetWindow.FootShown(foot.IsVisible, sections.Extent.Height, sections.Viewport.Height, room);
             if (keep != foot.IsVisible) foot.IsVisible = keep;
@@ -194,6 +154,8 @@ public sealed partial class SettingsPage
         corner.Children[0].VerticalAlignment = VerticalAlignment.Center;
         var head = new DockPanel { Margin = new Thickness(38, 30, 22, 0) };
         DockPanel.SetDock(corner, Dock.Right); head.Children.Add(corner);
+        _action.Classes.Add("primary"); _action.Padding = new Thickness(16, 8); _action.FontSize = 13; _action.VerticalAlignment = VerticalAlignment.Top; _action.Margin = new Thickness(0, 1, 18, 0);
+        DockPanel.SetDock(_action, Dock.Right); head.Children.Add(_action);
         head.Children.Add(new StackPanel { Margin = new Thickness(0, 0, 20, 0), Children = { _tabTitle, _tabAbout } });
         // Its lines at most 940 wide, as on Windows: a description across a whole screen is hard to follow.
         var page = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 14, 26), Children = { _tabBody } };
@@ -262,19 +224,20 @@ public sealed partial class SettingsPage
         if (button.Content is not DockPanel { Children: [Decorator { Child: TextBlock text } badge, ..] }) return;
         badge.IsVisible = count > 0; text.Text = count.ToString(Lang.Culture);
     }
-    /// <summary>The list: the page shown lit (as the rail's), the others quiet; during a search, those with nothing found dimmer.</summary>
-    private static void Light(Dictionary<string, Button> buttons, string? shown, Func<string, bool>? found = null)
+    /// <summary>The list: the page shown lit (as the rail's), the others quiet.</summary>
+    private static void Light(Dictionary<string, Button> buttons, string? shown)
     {
         foreach (var (name, button) in buttons)
         {
             var on = name == shown;
             button.Classes.Set("on", on); button.Classes.Set("quiet", !on);
-            button.Opacity = on || found is null || found(name) ? 1 : .55;
-            var words = (string)button.Tag!;
-            Avalonia.Automation.AutomationProperties.SetName(button, on ? L($"{words}, affiché", $"{words}, shown") : words);
-            // The section shown whole in its list (a last one stayed half under the list's foot on Windows: interface audit, 2026-11-14).
-            if (on) Dispatcher.UIThread.Post(() => { if (button.IsEffectivelyVisible) button.BringIntoView(new Rect(0, -10, button.Bounds.Width, button.Bounds.Height + 20)); }, DispatcherPriority.Loaded);
+            NameNav(button);
         }
+    }
+    private static void NameNav(Button button)
+    {
+        var words = (string)button.Tag!;
+        Avalonia.Automation.AutomationProperties.SetName(button, button.Classes.Contains("on") ? L($"{words}, affiché", $"{words}, shown") : words);
     }
     /// <summary>A key as a cap (« ⌘F », « Esc »): ⌘ drawn by Mira, centred on the letter's height beside it.</summary>
     private static Border Keycap(string text)
@@ -304,8 +267,8 @@ public sealed partial class SettingsPage
             Avalonia.Automation.AutomationProperties.SetName(button, on ? L($"{button.Tag}, affiché", $"{button.Tag}, shown") : (string)button.Tag!);
         _search.Watermark = help ? L("Rechercher dans l’aide", "Search help") : L("Rechercher un réglage", "Search settings");
         Avalonia.Automation.AutomationProperties.SetName(_search, _search.Watermark);
-        _applies.IsVisible = !help;
-        _foot.Text = help ? L($"Mira {Updates.Current} · l’aide s’ouvre aussi par ⌘/.", $"Mira {Updates.Current} · help also opens with ⌘/.") : $"Mira {Updates.Current} · Jellyfin + mpv";
+        _foot.IsVisible = help;
+        _foot.Text = L($"Mira {Updates.Current} · Jellyfin + mpv · l’aide s’ouvre aussi par ⌘/.", $"Mira {Updates.Current} · Jellyfin + mpv · help also opens with ⌘/.");
     }
 
     /// <summary>Réglages, on the section last seen (or the one a notice asked for, <see cref="OpenAt"/>).</summary>
@@ -315,7 +278,8 @@ public sealed partial class SettingsPage
         HelpTopic = null;
         if (was) _search.Text = ""; _searched = "";
         Side(false);
-        Show(_tabs.ContainsKey(_lastTab) && (_tabButtons[_lastTab].IsVisible || _lastTab == "report") ? _lastTab : "home");
+        var tab = _wanted ?? _lastTab; _wanted = null;
+        Show(Has(SettingsList.Page(tab)) ? tab : SettingsList.First);
     }
     /// <summary>
     /// A section or topic chosen again while it shows, nothing searched: back to its top, nothing drawn again, as the rail's
@@ -326,27 +290,32 @@ public sealed partial class SettingsPage
         if (!shown || !string.IsNullOrEmpty(_search.Text)) return false;
         Glide.ToTop(_tabScroll); return true;
     }
-    /// <summary>Sections drawn so far, and a click on a section's button, for the self-check.</summary>
+    /// <summary>Pages drawn so far, for the self-check.</summary>
     internal int Drawn { get; private set; }
-    internal void ClickTab(string key) => _tabButtons[key].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
     /// <summary>The section open before the page was made again, or on its top again.</summary>
     public override void ShowAgain() { if (HelpTopic is not null || _lastTab != CurrentTab) ShowSettingsSide(); else Glide.ToTop(_tabScroll); }
-    /// <summary>The section the next Réglages opens on (a notice that names a setting).</summary>
-    public static void OpenAt(string key) { if (Tabs.Any(x => x.Key == key)) _lastTab = key; }
+    /// <summary>The page the next Réglages opens on (a notice that names a setting).</summary>
+    public static void OpenAt(string key) => _wanted = key;
+    /// <param name="key">A page, or a section of before (<see cref="SettingsList.Page"/>): its page, where its settings went.</param>
     public void Show(string key)
     {
-        if (!_tabs.TryGetValue(key, out var tab)) return;
+        var page = SettingsList.Page(key);
+        if (!_tabs.ContainsKey(page)) return;
         if (HelpTopic is not null) { HelpTopic = null; _search.Text = ""; _searched = ""; Side(false); }
         EndSearch();
-        CurrentTab = _lastTab = key; Drawn++;
-        var (_, title, _, about) = Tabs.First(x => x.Key == key);
-        _tabTitle.Text = title; _tabAbout.Text = about;
-        Light(_tabButtons, key);
-        // Drawn each time it opens: a switch changed in another section shows as it is (SettingsPage.Privacy.cs).
-        if (key == "privacy") DrawPrivacy();
-        if (key == "home") ShowEssentials();
-        _tabBody.Content = tab;
+        CurrentTab = _lastTab = page; Drawn++;
+        _tabTitle.Text = SettingsList.Place(page).Name;
+        // Its name says it all, but for what Mira promises about privacy.
+        Describe(page == "privacy" ? Privacy.Summary : "");
+        // Drawn each time it opens: a switch changed in another page shows as it is (SettingsPage.Privacy.cs).
+        if (page == "privacy") DrawPrivacy();
+        ShowPage(); ShowList();
         _tabScroll.Offset = default;
+        BringNavIntoView(page);
+        // A section that became a part of a page: that part in view.
+        if (key == "report" && _recap.IsVisible) { _recap.IsExpanded = true; ShowPart(_recap); }
+        if (key is "audio" or "subtitles") ShowPart(_languages);
+        void ShowPart(Control part) => Dispatcher.UIThread.Post(() => { if (part.IsEffectivelyVisible) part.BringIntoView(new Rect(0, 0, part.Bounds.Width, Math.Max(part.Bounds.Height, _tabScroll.Viewport.Height))); }, DispatcherPriority.Loaded);
     }
 
     /// <summary>The window comes in over the picture of the app: the picture fades in, the window rises a little (MainWindow.OpenSheet).</summary>
@@ -368,15 +337,15 @@ public sealed partial class SettingsPage
         OpenTopic(key);
     }
     /// <summary>
-    /// « Inviter un ami » (ogsas, 2026-11-18: « toujours à portée de main »): the guide of Amis et invités for « ton ami »,
-    /// made again each time; its buttons turn the window over to Réglages → Amis et invités.
+    /// « Inviter un ami » (ogsas, 2026-11-18: « toujours à portée de main »): the guide of « Amis » for « ton ami »,
+    /// made again each time; its buttons turn the window over to « Amis ».
     /// </summary>
     private void ShowFriendHelp()
     {
         HelpTopic = "friend";
         Light(_helpButtons, "friend");
         _tabTitle.Text = FriendReach.HelpTitle;
-        _tabAbout.Text = FriendReach.HelpAbout;
+        Describe(FriendReach.HelpAbout);
         _tabBody.Content = Friend.HelpGuide(device =>
         {
             Show("sharing");
@@ -392,7 +361,7 @@ public sealed partial class SettingsPage
         HelpTopic = "settings";
         Light(_helpButtons, "settings");
         _tabTitle.Text = SettingTexts.HelpTitle;
-        _tabAbout.Text = SettingTexts.HelpAbout;
+        Describe(SettingTexts.HelpAbout);
         _tabBody.Content = SettingCard("", SettingTexts.Explained(mac: true).Select(x =>
         {
             var name = new TextBlock { Text = x.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
@@ -406,7 +375,7 @@ public sealed partial class SettingsPage
         HelpTopic = "keys";
         Light(_helpButtons, "keys");
         _tabTitle.Text = L("Raccourcis clavier", "Keyboard shortcuts");
-        _tabAbout.Text = L("Les touches que Mira lit sur un Mac, partout puis pendant la lecture.", "The keys Mira reads on a Mac, everywhere and then while playing.");
+        Describe(L("Les touches que Mira lit sur un Mac, partout puis pendant la lecture.", "The keys Mira reads on a Mac, everywhere and then while playing."));
         _tabBody.Content = _keys;
         _tabScroll.Offset = default;
     }
@@ -442,9 +411,9 @@ public sealed partial class SettingsPage
         }
     }
 
-    // —— The search: every section's settings at once, those found kept where they are (their switches and lists work
-    // there), the rest put away. Sections Mira shows or hides by itself (an administrator's) keep doing so: only the
-    // cards are hidden, never the sections ——
+    // —— The search: every page's lines that answer, kept where they are (their switches and lists work there), each page
+    // under where it is (« Server › Security », which opens it); a page whole only when its own name was typed and none of
+    // its lines answers. Sections Mira shows or hides by itself (an administrator's) keep doing so: only the lines are hidden ——
     private readonly Dictionary<Control, bool> _hidden = [];
     private readonly Dictionary<SettingFold, bool> _searchOpened = [];
     private readonly StackPanel _results = new() { Spacing = 10 };
@@ -478,40 +447,66 @@ public sealed partial class SettingsPage
         if (query.Length == 0) { EndSearch(); Show(CurrentTab); return; }
         // Drawn when shown: found there too, without having been opened first, as on Windows.
         if (!_searching && _tabs["privacy"].Children.Count == 0) DrawPrivacy();
-        _searching = true;
+        _searching = true; ShowList(); ShowAction();
         foreach (var (fold, open) in _searchOpened) fold.IsExpanded = open;
         _searchOpened.Clear();
         foreach (var (element, shown) in _hidden) element.IsVisible = shown;
         _hidden.Clear(); _found.Clear();
         _tabBody.Content = null; _results.Children.Clear();
         var total = 0;
-        foreach (var (key, title, _, _) in Tabs)
+        foreach (var place in Places)
         {
-            // « L’essentiel » only repeats settings of the other sections: found there, in their own place.
-            if (key == "home") { _found[key] = 0; continue; }
-            var tab = _tabs[key];
+            var tab = _tabs[place.Tag];
+            // What the server keeps cannot be changed while it doesn't answer: not found either.
             var count = 0;
-            if (_tabButtons[key].IsVisible || !ServerTools.Contains(key))
+            if (Has(place.Tag) && !(Shell.NotAnswering && SettingsList.NeedsServer(place.Tag)))
             {
+                var before = _hidden.Keys.ToHashSet();
                 foreach (var part in tab.Children.ToList()) count += SearchRow(part, query);
+                if (count == 0 && SettingsList.Names(place.Tag, query))
+                {
+                    foreach (var part in _hidden.Keys.Where(x => !before.Contains(x)).ToList()) { part.IsVisible = _hidden[part]; _hidden.Remove(part); }
+                    count = tab.Children.Sum(Lines);
+                }
             }
-            _found[key] = count;
-            ShowCount(_tabButtons[key], count);
+            _found[place.Tag] = count;
             if (count == 0) continue;
-            total += count;
-            var crumb = new TextBlock { Text = title.ToUpper(Lang.Culture), FontSize = 11, FontWeight = FontWeight.Bold, LetterSpacing = 0.6, Foreground = Ui.Faint, Margin = new Thickness(4, _results.Children.Count == 0 ? 0 : 18, 0, 0) };
-            _results.Children.Add(crumb);
+            _results.Children.Add(Crumb(place.Tag, first: total == 0));
             _results.Children.Add(tab);
+            total += count;
         }
-        Light(_tabButtons, null, key => _found.GetValueOrDefault(key) > 0);
         _tabTitle.Text = total == 0 ? L("Aucun résultat", "No results") : Lang.Count(total, "résultat", "résultats", "result", "results");
-        _tabAbout.Text = total == 0
-            ? L($"Aucun réglage ne correspond à « {query} ».", $"No setting matches “{query}”.")
-            : L($"Pour « {query} », dans toutes les sections. Change-les ici même ; Entrée ouvre le premier dans sa section.", $"For “{query}”, in every section. Change them right here; Enter opens the first one in its section.");
+        Describe("");
+        if (total == 0) _results.Children.Add(NothingFound(query));
         _tabBody.Content = _results;
         _tabScroll.Offset = default;
     }
-    /// <summary>Back to the section open before the search, everything as it was.</summary>
+    /// <summary>The lines a row holds, itself counted once when it is one.</summary>
+    private static int Lines(Control row) => !row.IsVisible ? 0 : row is SettingGroup group ? group.Rows.Sum(Lines) : row is Decorator { Child: SettingGroup within } ? Lines(within) : SettingGroup.GetJoined(row) ? 0 : 1;
+    /// <summary>Where the lines under it are, « Server › Security »: a press opens that page.</summary>
+    private Button Crumb(string tag, bool first)
+    {
+        var path = SettingsList.Path(tag, Has);
+        var crumb = new Button
+        {
+            Classes = { "quiet" }, Padding = new Thickness(10, 4, 8, 4), Margin = new Thickness(-8, first ? 0 : 12, 0, -4), HorizontalAlignment = HorizontalAlignment.Left,
+            Content = Ui.Row(6, new TextBlock { Text = path, FontSize = 13, FontWeight = FontWeight.SemiBold }, new Icon("down", 11) { Margin = new Thickness(0, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, RenderTransformOrigin = RelativePoint.Center, RenderTransform = new RotateTransform(-90) }),
+        };
+        Avalonia.Automation.AutomationProperties.SetName(crumb, path); Avalonia.Automation.AutomationProperties.SetHeadingLevel(crumb, 2);
+        crumb.Click += (_, _) => { _search.Text = ""; _searched = ""; Show(tag); };
+        return crumb;
+    }
+    private static StackPanel NothingFound(string query) => new()
+    {
+        Margin = new Thickness(0, 72, 0, 0), HorizontalAlignment = HorizontalAlignment.Center,
+        Children =
+        {
+            new Icon("search", 28) { Foreground = Ui.TextSecondary, HorizontalAlignment = HorizontalAlignment.Center },
+            new TextBlock { Text = SettingsList.Nothing(query), FontSize = 16, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 4) },
+            new TextBlock { Text = SettingsList.NothingAbout, FontSize = 13, Foreground = Ui.Muted, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
+        },
+    };
+    /// <summary>Back to the page open before the search, everything as it was.</summary>
     private void EndSearch()
     {
         if (!_searching) return;
@@ -521,7 +516,7 @@ public sealed partial class SettingsPage
         foreach (var (fold, open) in _searchOpened) fold.IsExpanded = open;
         _searchOpened.Clear();
         _tabBody.Content = null; _results.Children.Clear();
-        foreach (var button in _tabButtons.Values) ShowCount(button, 0);
+        _listed?.Invoke();
     }
     private void Hide(Control element) { if (!_hidden.ContainsKey(element)) _hidden[element] = element.IsVisible; element.IsVisible = false; }
     /// <summary>
@@ -599,7 +594,7 @@ public sealed partial class SettingsPage
     private void OpenFirstFound()
     {
         if (HelpTopic is not null) return;
-        var first = Tabs.FirstOrDefault(x => _found.GetValueOrDefault(x.Key) > 0).Key;
+        var first = Places.FirstOrDefault(x => _found.GetValueOrDefault(x.Tag) > 0)?.Tag;
         if (first is null) return;
         // The first line found, or the first inside the one opened for it, which stays open.
         var card = _tabs[first].GetLogicalDescendants().OfType<Control>().FirstOrDefault(x => x is ISettingRow && x.IsEffectivelyVisible && (x is not SettingFold fold || !_searchOpened.ContainsKey(fold)));
@@ -631,7 +626,7 @@ public sealed partial class SettingsPage
         ShowCount(_helpButtons["keys"], total);
         if (HelpTopic != "keys") ShowKeys();
         _tabTitle.Text = query.Length == 0 ? L("Raccourcis clavier", "Keyboard shortcuts") : total == 0 ? L("Aucun résultat", "No results") : Lang.Count(total, "raccourci", "raccourcis", "shortcut", "shortcuts");
-        _tabAbout.Text = query.Length == 0 ? L("Les touches que Mira lit sur un Mac, partout puis pendant la lecture.", "The keys Mira reads on a Mac, everywhere and then while playing.")
-            : total == 0 ? L($"Aucun raccourci ne correspond à « {query} ».", $"No shortcut matches “{query}”.") : L($"Pour « {query} ».", $"For “{query}”.");
+        Describe(query.Length == 0 ? L("Les touches que Mira lit sur un Mac, partout puis pendant la lecture.", "The keys Mira reads on a Mac, everywhere and then while playing.")
+            : total == 0 ? L($"Aucun raccourci ne correspond à « {query} ».", $"No shortcut matches “{query}”.") : L($"Pour « {query} ».", $"For “{query}”."));
     }
 }

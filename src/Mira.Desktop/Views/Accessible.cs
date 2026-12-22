@@ -134,7 +134,7 @@ public static class Accessible
         if (sender is not Panel panel || Keyboard.Modifiers != ModifierKeys.None) return;
         CardGrid.Direction? direction = e.Key switch { Key.Left => CardGrid.Direction.Left, Key.Right => CardGrid.Direction.Right, Key.Up => CardGrid.Direction.Up, Key.Down => CardGrid.Direction.Down, _ => null };
         if (direction is not { } way || e.OriginalSource is not DependencyObject source) return;
-        var cards = panel.Children.OfType<FrameworkElement>().Where(x => x.IsVisible && x.Focusable && x.IsEnabled).ToList();
+        var cards = Cards(panel).Where(x => x.IsVisible && x.Focusable && x.IsEnabled).ToList();
         // The card holding the focus (the key may come from something inside it).
         var current = cards.FindIndex(card => ReferenceEquals(card, source) || source is Visual visual && visual.IsDescendantOf(card));
         if (current < 0) return;
@@ -145,6 +145,9 @@ public static class Accessible
         if (CardGrid.Neighbour(boxes, current, way) is not { } next) return;
         cards[next].Focus(); cards[next].BringIntoView(); e.Handled = true;
     }
+    /// <summary>A panel inside it that asks for the arrows too is part of the same list (the pages of a group, in Réglages).</summary>
+    private static IEnumerable<FrameworkElement> Cards(Panel panel) =>
+        panel.Children.OfType<FrameworkElement>().SelectMany(x => x is Panel inside && GetArrowKeys(inside) ? Cards(inside) : [x]);
     /// <summary>The part of <paramref name="panel"/> its lists show, in its own coordinates; null when no list holds it.</summary>
     private static Rect? Shown(Panel panel)
     {

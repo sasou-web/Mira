@@ -59,7 +59,7 @@ public partial class MainWindow
     private async void WelcomeConnect_Click(object sender, RoutedEventArgs e) { await LeaveWelcomeAsync(); ShowSignInForm(); FocusLogin(); }
 
     // What's new, as a list of the last versions (WhatsNew.Recent): each its version, « LATEST » on the newest, its date,
-    // then one line per change, « Catégorie : texte ». Shown after an update, and from Settings → Updates.
+    // then one line per change, « Catégorie : texte ». Shown after an update, and from Settings → General.
     private void ShowWhatsNew(IReadOnlyList<ReleaseHighlights> releases)
     {
         if (releases.Count == 0) return;
@@ -168,7 +168,7 @@ public partial class MainWindow
         ClosePreview();
         _guideIntro = intro ?? L("L’essentiel pour bien démarrer.", "The essentials to get you started.");
         GuideTorLinkNav.Visibility = _torlinkEnabled ? Visibility.Visible : Visibility.Collapsed;
-        GuideVersion.Text = SettingsVersion.Text;
+        GuideVersion.Text = VersionLine;
         DrawGuideNavigation(); DrawGuideShortcuts(); DrawGuideSettings(); DrawGuideTopics();
         DescribeServerForGuide();
         GuideSearchBox.Clear();
@@ -226,7 +226,8 @@ public partial class MainWindow
         var shown = GuideTopics.FirstOrDefault(x => x.Tag == tag);
         GuideTitle.Text = shown.Title ?? L("Bien démarrer", "Getting started");
         GuideDescription.Text = shown.About ?? _guideIntro;
-        LightSheetNav(GuideNavigation, tag);
+        var topics = GuideNavigation.Children.OfType<Button>().ToList();
+        LightSheetNav(topics, tag); BringSheetNavIntoView(topics.FirstOrDefault(x => x.Tag?.ToString() == tag));
         if (tag == "friend") ShowHelpFriend();
         GuideScroll.ScrollToTop(); SmoothScroll.Jump(GuideScroll);
         if (animate) Motion.Reveal(shown.Page ?? GuideStart, Motion.Normal, 7);

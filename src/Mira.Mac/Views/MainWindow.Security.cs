@@ -12,7 +12,7 @@ namespace Mira.Mac.Views;
 
 /// <summary>
 /// « Sécurité », as on Windows (MainWindow.Security.cs there; ogsas, 2026-11-20, maquette A « La page Security » with the
-/// steps of C): the accounts and devices read once for Réglages, « L’essentiel » and the list's dot, and the card each
+/// steps of C): the accounts and devices read once for Réglages and the list's dot, and the card each
 /// question of the page is asked on.
 /// </summary>
 public sealed partial class MainWindow
@@ -32,7 +32,7 @@ public sealed partial class MainWindow
     internal async Task ReadSecurityAsync(bool again = false)
     {
         if (InParty || Session is not { } session) { ++_securityDraw; _security = null; _securityRead = _securityReading = null; SecurityChanged?.Invoke(); return; }
-        // Asked by « L’essentiel » while the list's dot is having them read: the same answer does for both, as on Windows.
+        // Asked by the page while the list's dot is having them read: the same answer does for both, as on Windows.
         if (!again && (ReferenceEquals(session, _securityRead) || ReferenceEquals(session, _securityReading))) { SecurityChanged?.Invoke(); return; }
         var draw = ++_securityDraw; _securityReading = session;
         try

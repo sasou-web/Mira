@@ -170,11 +170,11 @@ public partial class MainWindow
         await DownloadsShotAsync(shot);
         await FamilyShotAsync(shot);
 
-        // Settings: The essentials, Security, Privacy, then Discord and its live preview of the card: before the player, which
+        // Settings: General, Security, Privacy, then Discord and its live preview of the card: before the player, which
         // would cover the window.
-        Settings_Click(this, new()); SelectSettingsTab("home"); await Task.Delay(1500);
+        Settings_Click(this, new()); SelectSettingsTab("general"); await Task.Delay(1500);
         await shot("windows-settings");
-        // Settings → Security (0.9.16), read for the gallery's administrator through Mira's extension: the home's
+        // Settings → Server → Security (0.9.16), read for the gallery's administrator through Mira's extension: the home's
         // profiles offered just before, the devices the gallery signed in.
         await ReadSecurityAsync(again: true); SelectSettingsTab("security"); await Task.Delay(2000);
         await shot("windows-security");

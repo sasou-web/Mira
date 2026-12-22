@@ -101,7 +101,7 @@ public partial class MainWindow
         public bool Codes { get; init; }
         /// <summary>Aide's guide: no account made here, so its creation and « Allow a device » are where Réglages has them.</summary>
         public bool Help { get; init; }
-        /// <summary>Aide's guide: this account may make one (Réglages → Amis et invités).</summary>
+        /// <summary>Aide's guide: this account may make one (Réglages → Famille & amis → Amis).</summary>
         public bool Admin { get; set; }
         public string? Home { get; init; }
         public string? Away { get; init; }
@@ -381,7 +381,7 @@ public partial class MainWindow
         guide.Admin = true;
         RenderFriendGuide(guide);
     }
-    /// <summary>From Aide's guide: Réglages → Amis et invités, on « Ajouter un ami » or « Autoriser un appareil ».</summary>
+    /// <summary>From Aide's guide: Réglages → Famille & amis → Amis, on « Ajouter un ami » or « Autoriser un appareil ».</summary>
     private async Task OpenFriendSettingsAsync(bool device)
     {
         Settings_Click(this, new());

@@ -132,7 +132,7 @@ public static class Privacy
                 L("Les relais de Tailscale, puis Internet.", "Tailscale’s relays, then the internet."),
                 L("Tant que Funnel est ouvert sur le PC de Jellyfin.", "While Funnel is open on Jellyfin’s PC."),
                 L("Le trafic de tes invités vers /Mira, chiffré jusqu’à ton PC. Le nom de ce PC dans Tailscale devient public.", "Your guests’ traffic to /Mira, encrypted up to your PC. This PC’s name in Tailscale becomes public."),
-                L("Retirer les liens, dans Amis & invités.", "Remove the links, in Friends & guests."), PrivacyControl.GuestLinks, false, ["Funnel"]));
+                L("Retirer les liens, dans Amis.", "Remove the links, in Friends."), PrivacyControl.GuestLinks, false, ["Funnel"]));
         }
 
         // —— From the Jellyfin server: Mira's features that make it ask a service ——

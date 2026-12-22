@@ -41,7 +41,7 @@ At home, on this PC and over Tailscale, nothing is asked: Tailscale already encr
 
 ## Sign in with a code
 
-Mira for iPhone can sign in without typing a password: **Sign in with a code** shows six digits. An administrator approves them in Mira for Windows or Mac (**Settings → Friends & guests → Allow a device with a code**), choosing the account, or in Jellyfin's web page. Jellyfin's **Quick Connect** must be on (Dashboard → General).
+Mira for iPhone can sign in without typing a password: **Sign in with a code** shows six digits. An administrator approves them in Mira for Windows or Mac (**Settings → Family & friends → Friends → Allow a device with a code**), choosing the account, or in Jellyfin's web page. Jellyfin's **Quick Connect** must be on (Dashboard → General).
 
 ## What Mira keeps
 

@@ -10,7 +10,7 @@ using Mira.Desktop.Views;
 
 namespace Mira.Desktop;
 
-// « Ta party » (Réglages → Amis et invités): this account's one link to watch together (JellyfinClient.PartyAsync),
+// « Ta party » (Réglages → Famille & amis → Amis): this account's one link to watch together (JellyfinClient.PartyAsync),
 // made anew when it went too far (the old one stops, its guests go); for an administrator, the guests it let in, each
 // taken back on its own (GuestLinks, JellyfinClient.GuestLinksAsync; the extension makes each guest's account and
 // deletes it with them), the links of one device made before party links, and the address on the Internet the links

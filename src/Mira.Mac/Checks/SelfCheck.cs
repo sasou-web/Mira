@@ -1036,24 +1036,28 @@ public static partial class SelfCheck
                     $"{helpAt:0.#} px, vue entre les deux : {between}, sans animation : {MacMotion.Reduced}, retour {turn.PillAt:0.#} px");
                 Check(menuShown && account == "server" && topic == "keys" && window.Current == sheetPage && window.LitRail == litBefore, "rail : l’avatar ouvre le menu du profil, son compte, « ? » l’aide, comme sous Windows", $"menu {menuShown}, {account}, {topic}, {window.LitRail}");
             }
-            // « L’essentiel », the front page (maquette A, 2026-11-14): its shortcuts are the switches of their sections, and
-            // « mettre à jour » finds « Mises à jour » while « L’essentiel » itself is never a result.
-            if (window.Current is SettingsPage essentials)
+            // The list (7 entries and the account, 2026-12-22): a group opens on its first page and closes when going elsewhere,
+            // a section of before opens the page its settings went to, a word nothing answers says so.
+            if (window.Current is SettingsPage list)
             {
-                essentials.Show("home"); await Task.Delay(500); Capture(window, output, "07a-settings-essentials");
-                var before = window.Settings.AutoNext;
-                essentials.EssentialsAutoNext.IsChecked = !before;
-                var followed = essentials.AutoNextSwitch.IsChecked == !before && window.Settings.AutoNext == !before;
-                essentials.AutoNextSwitch.IsChecked = before;
-                var back = essentials.EssentialsAutoNext.IsChecked == before && window.Settings.AutoNext == before;
-                Check(followed && back, "réglages : un raccourci de « L’essentiel » est l’interrupteur de sa section", $"suivi {followed}, retour {back}");
-                essentials.SearchFor(Lang.L("mettre à jour", "update"));
-                var updates = essentials.Found.GetValueOrDefault("updates");
-                var front = essentials.Found.GetValueOrDefault("home");
+                list.Show("home"); await Task.Delay(500); Capture(window, output, "07a-settings-general");
+                var first = list.CurrentTab; var closed = string.Join(", ", list.Listing);
+                list.ClickTab(SettingsList.Server); await Task.Delay(300); Capture(window, output, "07a2-settings-group");
+                var inside = list.CurrentTab; var open = string.Join(", ", list.Listing);
+                list.Show("general"); var again = string.Join(", ", list.Listing);
+                Check(first == "general" && !closed.Contains('·') && (mock is null || inside == "jellyfin" && open.Contains("· ")) && again == closed, "réglages : un groupe s’ouvre dans la liste et se referme", $"{closed} ; {inside} : {open}");
+                var gone = new[] { "home", "updates", "report", "audio", "subtitles", "privacy" }.Select(x => { list.Show(x); return list.CurrentTab; }).ToList();
+                Check(gone.SequenceEqual(["general", "general", "server", "playback", "playback", "privacy"]), "réglages : les sections d’avant ouvrent la page où sont leurs réglages", string.Join(", ", gone));
+                list.Show("general");
+                list.SearchFor(Lang.L("mettre à jour", "update"));
+                var updates = list.Found.GetValueOrDefault("general");
                 await Task.Delay(400); Capture(window, output, "07l-settings-search-update");
-                essentials.SearchFor("");
-                Check(updates > 0 && front == 0 && essentials.CurrentTab == "home", "réglages : « mettre à jour » trouve « Mises à jour »", $"mises à jour {updates}, essentiel {front}, section {essentials.CurrentTab}");
-                essentials.Show("playback");
+                list.SearchFor("zzzz");
+                var none = list.Found.Values.Sum();
+                await Task.Delay(400); Capture(window, output, "07l2-settings-search-nothing");
+                list.SearchFor("");
+                Check(updates > 0 && none == 0 && list.CurrentTab == "general", "réglages : « mettre à jour » trouve les mises à jour, « zzzz » rien", $"{updates}, {none}, page {list.CurrentTab}");
+                list.Show("playback");
             }
             // Réglages in a window over the page (MainWindow.Sheet.cs): its search finds settings in every section at once,
             // « sous titres » finding « Sous-titres », then gives back the section open before it.
@@ -1061,11 +1065,11 @@ public static partial class SelfCheck
             {
                 searched.SearchFor(Lang.L("sous titres", "subtitle"));
                 var count = searched.Found.Values.Sum();
-                var audio = searched.Found.GetValueOrDefault("audio");
+                var audio = searched.Found.GetValueOrDefault("playback");
                 var sections = string.Join(", ", searched.Found.Where(x => x.Value > 0).Select(x => $"{x.Key} {x.Value}"));
                 await Task.Delay(400); Capture(window, output, "07k-settings-search");
                 searched.SearchFor("");
-                Check(count > 0 && audio > 0 && searched.CurrentTab == "playback" && window.CanGo(-1) == false, "réglages : une fenêtre, la recherche dans toutes les sections",
+                Check(count > 0 && audio > 0 && searched.CurrentTab == "playback" && window.CanGo(-1) == false, "réglages : une fenêtre, la recherche dans toutes les pages",
                     $"{sections} ; section {searched.CurrentTab}");
                 // A word of a line inside a fold opens the fold on it, though the fold's own words have it too (Dell, 2026-12-22).
                 searched.SearchFor("ampli");
@@ -1189,7 +1193,7 @@ public static partial class SelfCheck
             if (window.Current is SettingsPage { Fix.Section.IsVisible: true } withFix) { withFix.Show("care"); withFix.Fix.Section.BringIntoView(); await Task.Delay(500); Capture(window, output, "07b-settings-fix"); }
             // The other sections, as on Windows: the account and the way to Jellyfin, this Mac's version and kept titles, Home's rows.
             if (window.Current is SettingsPage others)
-                foreach (var (tab, shot) in new[] { ("server", "07e-settings-server"), ("away", "07e2-settings-away"), ("updates", "07f-settings-updates"), ("library", "07g-settings-library"), ("general", "07m-settings-general"), ("audio", "07h-settings-subtitles") })
+                foreach (var (tab, shot) in new[] { ("server", "07e-settings-server"), ("away", "07e2-settings-away"), ("library", "07g-settings-library"), ("general", "07m-settings-general"), ("playback", "07h-settings-playback"), ("report", "07f-settings-recap"), ("care", "07n-settings-care"), ("jellyfin", "07o-settings-jellyfin") })
                 { others.Show(tab); await Task.Delay(500); Capture(window, output, shot); }
             // « Sécurité »: Jellyfin open to the Internet, Noa without a password, the old TV not used for months, as the mock's extension and Jellyfin say.
             if (window.Current is SettingsPage security && mock is not null)
@@ -1201,7 +1205,20 @@ public static partial class SelfCheck
                     string.Join(", ", issues.Select(x => x.Account?.Name ?? x.Device?.Name ?? x.Server?.ToString())));
                 security.Show("security"); await Task.Delay(500); Capture(window, output, "07e3-settings-security");
             }
-            // Confidentialité: every connection, and the update check's switch the same as the one of « Mises à jour ».
+            // The server gone quiet while Réglages shows: its own pages say so with « Réessayer », the list keeps them, then all is back.
+            if (window.Current is SettingsPage silent && mock is not null)
+            {
+                silent.Show("security");
+                var before = string.Join(", ", silent.Listing);
+                mock.Unreachable = true; await window.SyncNowAsync();
+                var said = await Until(() => silent.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == SettingsList.UnansweredAbout), 20);
+                await Task.Delay(400); Capture(window, output, "07e4-settings-unanswered");
+                var kept = string.Join(", ", silent.Listing);
+                mock.Unreachable = false; await window.RetryForCheck();
+                var back = await Until(() => !silent.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == SettingsList.UnansweredAbout), 20);
+                Check(said && back && kept == before && silent.CurrentTab == "security", "réglages : serveur muet, ses pages le disent puis reviennent", $"dit {said}, revenu {back}, {before} → {kept}");
+            }
+            // Confidentialité: every connection, and the update check's switch the same as the one of « Général ».
             if (window.Current is SettingsPage privacy)
             {
                 privacy.Show("privacy"); await Task.Delay(500); Capture(window, output, "07i-settings-privacy");

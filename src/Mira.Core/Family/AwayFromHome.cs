@@ -13,7 +13,7 @@ public enum AwayLevel
     Off,
 }
 
-/// <summary>Watching away from home said once, the same in the list, on « L’essentiel », in the profile menu and on its page.</summary>
+/// <summary>Watching away from home said once, the same in the list, in the profile menu and on its page.</summary>
 public sealed record AwayState(AwayLevel Level, string Word, string Title, string Text);
 
 /// <summary>
