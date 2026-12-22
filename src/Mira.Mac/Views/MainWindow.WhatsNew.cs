@@ -67,7 +67,7 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// « Nouveautés », as on Windows (MainWindow.Guide.cs): the last versions (WhatsNew.Recent), each its version,
-    /// « LATEST » on the newest, its date, then one line per change, « Catégorie : texte ».
+    /// « LATEST » on the newest, its date, then one line per change, « Catégorie : texte », under « New », « Improved » and « Fixed ».
     /// </summary>
     public void ShowWhatsNew(IReadOnlyList<ReleaseHighlights> releases)
     {
@@ -129,17 +129,27 @@ public sealed partial class MainWindow
             });
         head.Children.Add(badges);
         block.Children.Add(head);
-        foreach (var line in release.Lines)
+        foreach (var section in release.Sections)
+        {
+            if (section.Title is { } title)
+            {
+                var name = Ui.Heading(title, 18, 3, FontWeight.ExtraBold);
+                name.Margin = new Thickness(0, block.Children.Count > 1 ? 20 : 0, 0, 4);
+                block.Children.Add(name);
+            }
+            foreach (var line in section.Lines) block.Children.Add(ChangeRow(line));
+        }
+        return last ? block : new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 0, 0, 1), Child = block };
+        static Control ChangeRow(Change line)
         {
             var row = new DockPanel { Margin = new Thickness(0, 4) };
-            var dot = new Ellipse { Width = 6, Height = 6, Fill = Ui.Ink, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(3, 9, 11, 0) };
+            var dot = new Ellipse { Width = 6, Height = 6, Fill = Ui.Dim, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(3, 9, 11, 0) };
             DockPanel.SetDock(dot, Dock.Left); row.Children.Add(dot);
             var text = new TextBlock { FontSize = 16, LineHeight = 23, TextWrapping = TextWrapping.Wrap, Foreground = TextSecondary, Inlines = [] };
             text.Inlines!.Add(new Run(line.Category + L(" : ", ": ")) { FontWeight = FontWeight.Bold, Foreground = Ui.Ink });
             text.Inlines.Add(new Run(line.Text));
             row.Children.Add(text);
-            block.Children.Add(row);
+            return row;
         }
-        return last ? block : new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 0, 0, 1), Child = block };
     }
 }

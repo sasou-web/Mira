@@ -29,6 +29,7 @@
 - **Built-in Tailscale brought up to date (Windows, Mac, iPhone)**: Tailscale 1.106.7, built with Go 1.27.5, which closes six security flaws of Go, two of them in the part Mira uses to reach your Jellyfin. Nothing more is sent to Tailscale than before.
 - **Your AniList and MyAnimeList keep up with you (Windows, Mac, iPhone, Jellyfin extension)**: connect one or both in Settings, on the Anime lists page, on the site itself (Mira never sees your password). When you finish an episode, in Mira or any Jellyfin app, it is ticked on your lists, and “Undo” takes it back. Discover gets “My list”: what you planned and can play now, what is not in your library yet, what comes next after what you watched. An anime's page shows where you are, and you change its status, episodes or score there. Each profile has its own lists.
 - **Switches turned by a screen reader are kept (Windows)**: turning a switch or picking a choice from Narrator's scan mode, or by voice, showed the new choice without saving it for some settings (Discord, Privacy, subtitle style, couch mode…). They are now pressed as with the mouse.
+- **What's new, sorted (Windows, Mac)**: “What's new” now lists each version under New, Improved and Fixed instead of one long list, the last versions included; the release page on GitHub, Discord, winget and AltStore do the same.
 
 ## 0.9.32 — 2026-12-22
 

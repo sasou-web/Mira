@@ -8,6 +8,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { sectionText } from '../notes.mjs';
 
 export const identifier = 'sasou-web.Mira';
 export const manifestVersion = '1.10.0';
@@ -61,9 +62,10 @@ function yaml(kind, fields) {
 export function notes(entry, language) {
   const words = (item) => (language === 'en' ? item.en : item);
   const lines = entry.changes?.length
-    ? entry.changes.map((change) => `- ${words(change).category}: ${words(change).text}`)
-    : entry.items.map((item) => `- ${words(item).title}: ${words(item).text}`);
-  return [words(entry).summary, ...lines].join('\n');
+    ? sectionText(entry.changes, { language, line: (change) => `- ${words(change).category}: ${words(change).text}` })
+    : entry.items.map((item) => `- ${words(item).title}: ${words(item).text}`).join('\n');
+  // A blank line before the first section's title; none before a plain list, as always.
+  return `${words(entry).summary}${lines.startsWith('- ') ? '\n' : '\n\n'}${lines}`;
 }
 
 const texts = {

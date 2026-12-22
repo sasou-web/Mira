@@ -21,6 +21,13 @@ test('every version of WhatsNew.json makes an announcement Discord takes', () =>
   }
 });
 
+test('the lines come in sections, new first, and stay a plain list without them', () => {
+  const change = (kind, text) => ({ ...(kind && { kind }), category: 'Lecteur', text, en: { category: 'Player', text } });
+  const of = (...changes) => payload({ version: '1.2.3', en: { summary: 'Sum.' }, items: [], changes }).embeds[0].description;
+  assert.ok(of(change('fixed', 'C.'), change('new', 'A.'), change('new', 'B.')).startsWith('Sum.\n\n**New**\n• **Player:** A.\n• **Player:** B.\n\n**Fixed**\n• **Player:** C.\n\n**[Download'));
+  assert.ok(of(change(null, 'A.'), change('new', 'B.')).startsWith('Sum.\n\n• **Player:** A.\n• **Player:** B.\n\n**[Download'));
+});
+
 test('the banner is the file at the tag, as in the release notes', () => {
   assert.equal(bannerUrl('0.9.4'), 'https://raw.githubusercontent.com/sasou-web/Mira/v0.9.4/docs/releases/0.9.4.jpg');
 });

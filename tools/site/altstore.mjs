@@ -7,6 +7,7 @@
 //   node tools/site/altstore.mjs releases.json dist/site
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sectionText } from '../notes.mjs';
 
 const [releasesFile, out = 'dist/site'] = process.argv.slice(2);
 if (!releasesFile) {
@@ -30,9 +31,9 @@ if (!localNetwork) {
 const english = (x) => x.en ?? x;
 function describe(entry) {
   const lines = entry.changes?.length
-    ? entry.changes.map((x) => `• ${english(x).category}: ${english(x).text}`)
-    : entry.items.map((x) => `• ${english(x).title}: ${english(x).text}`);
-  return [english(entry).summary, ...lines].join('\n');
+    ? sectionText(entry.changes, { line: (x) => `• ${english(x).category}: ${english(x).text}` })
+    : entry.items.map((x) => `• ${english(x).title}: ${english(x).text}`).join('\n');
+  return `${english(entry).summary}${lines.startsWith('• ') ? '\n' : '\n\n'}${lines}`;
 }
 
 const versions = [];
