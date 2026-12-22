@@ -454,6 +454,12 @@ internal static class AnimeListsTests
             Assert(Open(file, sites, clock).State(User, false).Connected.Count == 0 && !Directory.EnumerateFiles(Path.Combine(Path.GetDirectoryName(file)!, "cache")).Any(), "Account deleted: nothing left");
         });
 
+        await Test("Listes d’anime : « d’AniList », « de MyAnimeList »", () =>
+        {
+            foreach (var text in new Func<string, string>[] { AnimeText.Password, AnimeText.Waiting, AnimeText.Attribution })
+                Assert(text(AnimeSites.AniList) is var ani && ani.Contains("d’AniList", StringComparison.Ordinal) && !ani.Contains("de AniList", StringComparison.Ordinal) && text(AnimeSites.Mal).Contains("de MyAnimeList", StringComparison.Ordinal), text(AnimeSites.AniList));
+            return Task.CompletedTask;
+        });
         await Test("Page redessinée : le clavier reste sur le même bouton, ou sur celui qui a pris sa place", () =>
         {
             string?[] page = ["out-anilist", "undo-s1", "undo-s2", "mine"];

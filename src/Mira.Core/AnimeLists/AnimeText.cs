@@ -15,8 +15,10 @@ public static class AnimeText
     public static string Again => L("Réessayer", "Try again");
     public static string SignInAgain => L("Se reconnecter", "Sign in again");
     public static string Cancel => L("Annuler", "Cancel");
-    public static string Password(string site) => L($"Tu acceptes sur le site de {AnimeSites.Name(site)}. Mira ne voit jamais ton mot de passe.", $"You approve on {AnimeSites.Name(site)}’s own site. Mira never sees your password.");
-    public static string Waiting(string site) => L($"En attente de {AnimeSites.Name(site)} : accepte dans ton navigateur, il te ramène ici.", $"Waiting for {AnimeSites.Name(site)}: approve in your browser, it brings you back here.");
+    /// <summary>« d’AniList », « de MyAnimeList ».</summary>
+    private static string Of(string site) => site == AnimeSites.AniList ? "d’AniList" : "de " + AnimeSites.Name(site);
+    public static string Password(string site) => L($"Tu acceptes sur le site {Of(site)}. Mira ne voit jamais ton mot de passe.", $"You approve on {AnimeSites.Name(site)}’s own site. Mira never sees your password.");
+    public static string Waiting(string site) => L($"En attente {Of(site)} : accepte dans ton navigateur, il te ramène ici.", $"Waiting for {AnimeSites.Name(site)}: approve in your browser, it brings you back here.");
     public static string OneIsEnough => L("Une seule suffit. Si tu tiens les deux, Mira coche les deux.", "One is enough. If you keep both, Mira ticks both.");
     public static string ConnectToo => L("Pas connecté. Connecte-le aussi, et Mira coche les deux.", "Not connected. Connect it too, and Mira ticks both.");
     public static string NotOffered => L("Demande l’extension Mira publiée, ou un Client ID donné par un administrateur.", "Needs Mira’s released extension, or a Client ID given by an administrator.");
@@ -178,7 +180,7 @@ public static class AnimeText
     public static string MoveTitle => L("Déplacer ce que Mira a coché ?", "Move what Mira ticked?");
     public static string MoveText(int ticked, bool both) => L($"Mira a coché {Count(ticked, "épisode", "épisodes", "episode", "episodes")} sur le mauvais anime{(both ? ", sur les deux listes" : "")}. Mira peut {(ticked == 1 ? "l’y décocher et le" : "les y décocher et les")} cocher sur le bon.",
         $"Mira ticked {Count(ticked, "épisode", "épisodes", "episode", "episodes")} on the wrong anime{(both ? ", on both lists" : "")}. It can take {(ticked == 1 ? "it" : "them")} back there and tick {(ticked == 1 ? "it" : "them")} on the right one.");
-    public static string Leave => L("Laisser mes listes comme elles sont", "Leave my lists as they are");
+    public static string Leave => L("Ne rien déplacer", "Leave my lists as they are");
     public static string Move(int ticked) => ticked == 1 ? L("Déplacer l’épisode", "Move the episode") : L($"Déplacer les {ticked} épisodes", $"Move the {ticked} episodes");
 
     // ——— Discover → « My list » ———
@@ -233,7 +235,7 @@ public static class AnimeText
             AnimeProblem.Refused => L($"{AnimeSites.Name(page.Site)} n’accepte plus Mira.", $"{AnimeSites.Name(page.Site)} no longer accepts Mira."),
             _ => L($"{AnimeSites.Name(page.Site)} ne répond pas.", $"{AnimeSites.Name(page.Site)} isn’t answering."),
         }, page.Synced is { } at ? (at.ToLocalTime().Date == now.ToLocalTime().Date ? L($"Voici ta liste de {Moment(at, now)}.", $"This is your list from {Moment(at, now)}.") : L($"Voici ta liste du {Moment(at, now)}.", $"This is your list from {Moment(at, now)}.")) : "");
-    public static string Attribution(string site) => L($"Ta liste vient de {AnimeSites.Name(site)}, lue par ton serveur Jellyfin. Mira n’est pas une app officielle de {AnimeSites.Name(site)}.",
+    public static string Attribution(string site) => L($"Ta liste vient {Of(site)}, lue par ton serveur Jellyfin. Mira n’est pas une app officielle {Of(site)}.",
         $"Your list comes from {AnimeSites.Name(site)}, fetched by your Jellyfin server. Mira is not an official {AnimeSites.Name(site)} app.");
     public static string OpenMine(string site) => L($"Ouvrir mon {AnimeSites.Name(site)}", $"Open my {AnimeSites.Name(site)}");
 }
