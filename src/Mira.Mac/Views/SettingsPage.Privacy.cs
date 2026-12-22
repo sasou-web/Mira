@@ -68,6 +68,8 @@ public sealed partial class SettingsPage
                 });
             case PrivacyControl.Discord:
                 return PrivacyGo(Shell.Settings.Discord.Enabled ? L("Activé · Gérer", "On · Manage") : L("Coupé · Gérer", "Off · Manage"), connection.Title, () => Show("discord"));
+            case PrivacyControl.AnimeLists:
+                return PrivacyGo(Shell.AnimeConnected ? L("Activé · Gérer", "On · Manage") : L("Coupé · Gérer", "Off · Manage"), connection.Title, () => Show("anime"));
             case PrivacyControl.Maintenance when _tabButtons["care"].IsVisible:
                 return PrivacyGo(L("Gérer", "Manage"), connection.Title, () => Show("care"));
             default:

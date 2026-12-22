@@ -47,10 +47,11 @@ public partial class MainWindow
     /// <summary>The line for what the page shows now. <paramref name="again"/>: asked to the server even when it just was.</summary>
     private async Task ShowAnimeLineAsync(bool again = true)
     {
-        var version = ++_animeLineVersion;
-        if (!AnimeConnected || OwnClient is not { } client || AnimeAsked() is not { } ask) { _animeAsked = null; _animeOnTitle = null; DrawAnimeLine(null); return; }
+        if (!AnimeConnected || OwnClient is not { } client || AnimeAsked() is not { } ask) { ++_animeLineVersion; _animeAsked = null; _animeOnTitle = null; DrawAnimeLine(null); return; }
         var same = _animeAsked is { } last && ReferenceEquals(last.Client, client) && last.Ask.Item.Id == ask.Item.Id && last.Ask.Season == ask.Season && last.Ask.Episode == ask.Episode;
         if (same && !again && DateTimeOffset.UtcNow - _animeAsked!.Value.At < TimeSpan.FromSeconds(30)) { DrawAnimeLine(ask); return; }
+        // Only now: the page drawn again while the answer is on its way still wants that answer.
+        var version = ++_animeLineVersion;
         // Another title: nothing of the one before. Another season of the same: its line stays until this one's comes.
         if (_animeAsked?.Ask.Item.Id != ask.Item.Id) { _animeOnTitle = null; DrawAnimeLine(null); }
         _animeAsked = (client, ask, DateTimeOffset.UtcNow);

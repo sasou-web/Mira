@@ -22,7 +22,7 @@ namespace Mira.Mac.Checks;
 /// With --mock --media &lt;video&gt; --short &lt;clip&gt;: a stand-in Jellyfin (GitHub's Macs have no server); otherwise the
 /// Jellyfin given by MIRA_CHECK_SERVER, MIRA_CHECK_USER and MIRA_CHECK_PASSWORD, signed in through the real form.
 /// </summary>
-public static class SelfCheck
+public static partial class SelfCheck
 {
     private sealed record Result(bool Ok, string Name, string Detail);
 
@@ -120,6 +120,14 @@ public static class SelfCheck
             {
                 await PrepareQuitAsync(home.Continue.First(x => x.Id == "movie-1"));
                 exit = results.All(x => x.Ok) ? 0 : 1;
+                Finish();
+                return;
+            }
+            // MIRA_CHECK_ONLY=anime: « Anime lists » alone, a minute instead of seven.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "anime")
+            {
+                await AnimeListsAsync(window, mock, output, Check, Capture);
+                exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
                 Finish();
                 return;
             }
@@ -1343,6 +1351,9 @@ public static class SelfCheck
                     Check(!discover.State.IsVisible && discover.BlocksShown.SequenceEqual(blocks), "découvrir : de nouveau ses rangées avec l’extension", string.Join(" | ", discover.BlocksShown));
                 }
             }
+
+            // —— « Anime lists »: AniList and MyAnimeList, through the extension (the stand-in's), never the sites themselves ——
+            if (mock is not null) await AnimeListsAsync(window, mock, output, Check, Capture);
 
             // ⌘1 to ⌘5 as Ctrl+1 to Ctrl+5 on Windows: on a Mac the Go menu takes them, here the window reads them.
             Press(window, Avalonia.Input.Key.D2, command);

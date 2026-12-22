@@ -114,6 +114,13 @@ public sealed class Images
         var key = $"tmdb{picture}-{width}";
         return _memory.Get(key, () => Task.Run(() => FetchAsync(key, width, first, () => _client.TmdbImageAsync(picture))));
     }
+    /// <summary>An anime's cover, its site's, through the server's extension and never from the site itself; kept as the others are, as on Windows.</summary>
+    public Task<Bitmap?> AnimeAsync(string? address, int width)
+    {
+        if (address is not { Length: > 0 }) return Task.FromResult<Bitmap?>(null);
+        var key = $"anime{address}-{width}";
+        return _memory.Get(key, () => Task.Run(() => FetchAsync(key, width, false, () => _client.AnimeImageAsync(address))));
+    }
     private static string Key(ImageRef image, int width) => $"{image.ItemId}-{image.Type}-{image.Tag}-{width}";
     private string PathOf(string key) => Path.Combine(_directory, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..32] + ".img");
     private Task<Bitmap?> Get(ImageRef image, int width, bool first = false)

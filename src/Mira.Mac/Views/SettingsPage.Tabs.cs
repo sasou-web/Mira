@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Media.Transformation;
 using Avalonia.Threading;
 using Mira.Core;
+using Mira.Core.AnimeLists;
 using Mira.Core.Family;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
@@ -34,6 +35,7 @@ public sealed partial class SettingsPage
         ("library", L("Accueil & bibliothèque", "Home & library"), "library", L("Ce que montrent l’accueil et les pages : rangées, spoilers, épisodes manquants, titres gardés sur ce Mac.", "What Home and the pages show: rows, spoilers, missing episodes, titles kept on this Mac.")),
         ("general", L("Général", "General"), "sliders", L("La langue de Mira, le mode canapé et ce que Mira te signale.", "Mira’s language, couch mode and what Mira tells you about.")),
         ("discord", "Discord", "status", L("Ce que tes amis voient sur ton profil Discord pendant que tu regardes.", "What your friends see on your Discord profile while you watch.")),
+        ("anime", AnimeText.Title, "list", AnimeText.About),
         ("privacy", L("Confidentialité", "Privacy"), "shield", Privacy.Summary),
         ("updates", L("Mises à jour", "Updates"), "refresh", L("La version de Mira et ses mises à jour.", "Mira’s version and its updates.")),
         ("report", L("Ton bilan", "Your recap"), "clock", L("Ce que tu as regardé, sur tous tes appareils.", "What you’ve watched, on all your devices.")),
@@ -113,6 +115,7 @@ public sealed partial class SettingsPage
         // Away from home's state, and the home's profiles, beside their names (SettingsPage.Away.cs).
         MarkNav("away", () => (null, Dot(Shell.AwayNow)));
         MarkNav("family", () => (Shell.AwayFamily is { } family ? family.Profiles.Count(x => x.Offered).ToString(Lang.Culture) : null, null));
+        FollowAnime();
         // « Sécurité »: an administrator's, its dot amber while something is to fix (SettingsPage.Security.cs).
         _tabButtons["security"].IsVisible = false; SecuritySection();
         var moreLabel = new TextBlock { Text = L("Plus", "More"), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(14, 16, 0, 4) };

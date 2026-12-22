@@ -14,7 +14,7 @@ namespace Mira.Mac.Checks;
 /// A stand-in Jellyfin for the self-check on a Mac without a server (GitHub's build Macs): a small library of films and
 /// series whose videos are local files, artwork drawn on the fly, and every playback report recorded.
 /// </summary>
-public sealed class MockJellyfin : HttpMessageHandler
+public sealed partial class MockJellyfin : HttpMessageHandler
 {
     public const string Server = "http://127.0.0.1:8096/", UserId = "check-user";
     /// <summary>A friend's Jellyfin, with Mira's extension: its party (<see cref="PartyCode"/>, Sam's) and the gateway of its guests.</summary>
@@ -215,6 +215,7 @@ public sealed class MockJellyfin : HttpMessageHandler
         if (path == "Mira/manifest.webmanifest") return Json(new { name = "Mira" });
         if (path.StartsWith("Mira/torlink")) return await RelayAsync(request, path, cancellationToken);
         if (path.StartsWith("Mira/discover")) return await DiscoverAsync(path, query);
+        if (path.StartsWith("Mira/lists")) return await ListsAsync(request, path, cancellationToken);
         // Discover asks Jellyfin who directed the library's films, for their TMDB id.
         if (Uri.UnescapeDataString(path) == "Persons/Réa Lisatrice") return Json(new { Id = "director-1", Name = "Réa Lisatrice", Type = "Person", ProviderIds = new { Tmdb = "4242" } });
         // « Extension Mira sur Jellyfin »: its repositories, the plugin installed from Mira's, a restart.
