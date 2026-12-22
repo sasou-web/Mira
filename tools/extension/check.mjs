@@ -698,7 +698,12 @@ await part('listes d’anime', async () => {
   const state = async () => (await lists('GET', '')).json;
   // The series and the film take the ids the stand-in's table knows, then their own again.
   const full = async (id) => (await call('GET', `Items/${id}?userId=${me.Id}`, { token: host })).json;
-  const named = async (id, ids) => { const item = await full(id); const before = item.ProviderIds; await call('POST', `Items/${id}`, { token: host, body: { ...item, ProviderIds: ids } }); return before; };
+  const named = async (id, ids) => {
+    // Without « Trickplay »: Jellyfin 10.11 and later answer 500 to an item sent back with its own.
+    const { Trickplay, ...item } = await full(id), sent = await call('POST', `Items/${id}`, { token: host, body: { ...item, ProviderIds: ids } });
+    if (sent.status >= 300) throw new Error(`ids of ${item.Name} not taken: ${sent.status}`);
+    return item.ProviderIds;
+  };
   const series = (await items('includeItemTypes=Series')).find((x) => x.Name === 'Deux Temps'), film = (await items('includeItemTypes=Movie')).find((x) => x.Name.startsWith('Aube Test'));
   const other = (await items('includeItemTypes=Series')).find((x) => x.Name === 'Courte Web');
   const episodes = (await items(`parentId=${series.Id}&includeItemTypes=Episode&isMissing=false&sortBy=ParentIndexNumber,IndexNumber`)), played = (id, on = true) => call(on ? 'POST' : 'DELETE', `UserPlayedItems/${id}?userId=${me.Id}`, { token: host });
