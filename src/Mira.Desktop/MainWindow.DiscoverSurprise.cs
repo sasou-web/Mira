@@ -244,7 +244,7 @@ public partial class MainWindow
             System.Windows.Automation.AutomationProperties.SetName(track, name);
             foreach (var (text, value) in parts)
             {
-                var choice = new RadioButton { Style = (Style)FindResource("PlayerSpeedChoice"), GroupName = group, Content = text, MinWidth = 76, FontSize = 14, MinHeight = 40, IsChecked = Equals(value, chosen) };
+                var choice = new ChoiceButton { Style = (Style)FindResource("PlayerSpeedChoice"), GroupName = group, Content = text, MinWidth = 76, FontSize = 14, MinHeight = 40, IsChecked = Equals(value, chosen) };
                 choice.Checked += (_, _) =>
                 {
                     choose(value);

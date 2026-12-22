@@ -44,6 +44,24 @@ public static class EdgeFade
     {
         if (d is not ScrollViewer list || !(bool)e.NewValue) return;
         list.ScrollChanged += (_, _) => Update(list, list.VerticalOffset, list.ScrollableHeight, list.ActualHeight, Depth, sideways: false);
+        // What is brought into view (the row with the keyboard, the section open) stops clear of the fade: it hid the bottom
+        // of the focus ring and greyed half of the lit row (Dell, 2026-12-22). Asked on the content, before the list scrolls.
+        RoutedEventHandler? loaded = null;
+        loaded = (_, _) =>
+        {
+            list.Loaded -= loaded;
+            if (list.Content is not UIElement content) return;
+            var again = false;
+            content.AddHandler(FrameworkElement.RequestBringIntoViewEvent, new RequestBringIntoViewEventHandler((_, asked) =>
+            {
+                if (again || asked.TargetObject is not FrameworkElement part) return;
+                asked.Handled = again = true;
+                var wanted = asked.TargetRect.IsEmpty ? new Rect(part.RenderSize) : asked.TargetRect;
+                wanted.Inflate(0, Depth);
+                try { part.BringIntoView(wanted); } finally { again = false; }
+            }));
+        };
+        list.Loaded += loaded;
     }
 
     private static void Update(ScrollViewer list, double offset, double scrollable, double length, double fade, bool sideways)

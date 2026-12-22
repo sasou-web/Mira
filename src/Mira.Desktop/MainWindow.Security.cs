@@ -280,7 +280,7 @@ public partial class MainWindow
         if (badge is not null) head.Children.Add(SecurityTag(badge));
         words.Children.Add(head);
         words.Children.Add(new TextBlock { Text = about, Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(0, 3, 0, 0) });
-        var choice = new RadioButton { Content = words, Margin = new Thickness(0, 0, 0, 12), VerticalContentAlignment = VerticalAlignment.Top };
+        var choice = new ChoiceButton { Content = words, Margin = new Thickness(0, 0, 0, 12), VerticalContentAlignment = VerticalAlignment.Top };
         AutomationProperties.SetName(choice, title);
         AutomationProperties.SetHelpText(choice, about);
         return choice;

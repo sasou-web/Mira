@@ -525,14 +525,14 @@ public partial class MainWindow
             change.Click += (_, _) => { open = !open; others.Visibility = open ? Visibility.Visible : Visibility.Collapsed; arrow.Kind = open ? "up" : "down"; };
             DockPanel.SetDock(change, Dock.Right); line.Children.Add(change);
         }
-        var check = new CheckBox { Style = (Style)FindResource("PlayerMenuChoice"), IsChecked = menu.Chosen.GetValueOrDefault(choice.Episode) is not null, Content = MissingOptionText(current, MissingDownloads.EpisodeLabel(choice.Episode)) };
+        var check = new Switch { Style = (Style)FindResource("PlayerMenuChoice"), IsChecked = menu.Chosen.GetValueOrDefault(choice.Episode) is not null, Content = MissingOptionText(current, MissingDownloads.EpisodeLabel(choice.Episode)) };
         AutomationProperties.SetName(check, $"{MissingDownloads.EpisodeLabel(choice.Episode)} : {MissingDownloads.Option(current).Quality}, {MissingDownloads.Option(current).Detail}");
         check.Click += (_, _) => { menu.Chosen[choice.Episode] = check.IsChecked == true ? current : null; DrawMissingFoot(menu); };
         line.Children.Add(check);
         row.Children.Add(line);
         foreach (var option in options)
         {
-            var pick = new RadioButton { Style = (Style)FindResource("PopoverRadio"), Padding = new Thickness(12, 8, 12, 8), GroupName = "missing-" + choice.Episode, IsChecked = ReferenceEquals(option, current), Content = MissingOptionText(option, null) };
+            var pick = new ChoiceButton { Style = (Style)FindResource("PopoverRadio"), Padding = new Thickness(12, 8, 12, 8), GroupName = "missing-" + choice.Episode, IsChecked = ReferenceEquals(option, current), Content = MissingOptionText(option, null) };
             pick.Checked += (_, _) =>
             {
                 current = option; menu.Chosen[choice.Episode] = option; check.IsChecked = true;
@@ -564,7 +564,7 @@ public partial class MainWindow
                 DockPanel.SetDock(tag, Dock.Right); content.Children.Add(tag);
             }
             content.Children.Add(text);
-            var pick = new RadioButton { Style = (Style)FindResource("PopoverRadio"), GroupName = "missing-pack", IsChecked = ReferenceEquals(option, menu.Pack), Content = content };
+            var pick = new ChoiceButton { Style = (Style)FindResource("PopoverRadio"), GroupName = "missing-pack", IsChecked = ReferenceEquals(option, menu.Pack), Content = content };
             var (quality, detail) = MissingDownloads.Option(option);
             AutomationProperties.SetName(pick, string.Join(", ", new[] { kind, quality, detail, MissingDownloads.Covers(option, episodes) }.Where(x => !string.IsNullOrEmpty(x))));
             pick.Checked += (_, _) => { menu.Pack = option; DrawMissingFoot(menu); };

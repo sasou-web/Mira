@@ -60,7 +60,7 @@ public partial class MainWindow
     /// <summary>A switch of the page: sent as it changes.</summary>
     private CheckBox AutoSwitch(bool on, Func<bool, JsonObject> change)
     {
-        var box = new CheckBox { IsChecked = on };
+        var box = new Switch { IsChecked = on };
         box.Click += async (_, _) => await ChangeAutoSubtitlesAsync(change(box.IsChecked == true));
         return box;
     }

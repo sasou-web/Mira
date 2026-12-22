@@ -35,7 +35,7 @@ public partial class MainWindow
         _surpriseOpen!.Visibility = page is null ? Visibility.Collapsed : Visibility.Visible;
         foreach (var kind in Enum.GetValues<DiscoverKind>())
         {
-            var choice = new RadioButton { Style = (Style)FindResource("PlayerSpeedChoice"), GroupName = "DiscoverKind", Content = Magazine.Kind(kind), MinWidth = 76, IsChecked = kind == _discoverKind, Tag = kind };
+            var choice = new ChoiceButton { Style = (Style)FindResource("PlayerSpeedChoice"), GroupName = "DiscoverKind", Content = Magazine.Kind(kind), MinWidth = 76, IsChecked = kind == _discoverKind, Tag = kind };
             choice.Checked += (_, _) =>
             {
                 if (_discoverKind == kind && !_myListOpen) return;
