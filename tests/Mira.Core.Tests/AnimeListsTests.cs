@@ -257,12 +257,14 @@ internal static class AnimeListsTests
 
         await Test("Listes d’anime : les deux listes : cochées ensemble, annulées ensemble, chacune comme elle était", async () =>
         {
-            var (keeper, sites, _, _) = New();
+            var (keeper, sites, clock, _) = New();
             sites.AniList[154587] = new("CURRENT", 16, 90);
             sites.Mal[52991] = new("watching", 10, 8);
             await Connect(keeper, AnimeSites.AniList); await Connect(keeper, AnimeSites.Mal);
             Assert(keeper.State(User, false) is { Differ: 1, Choices.Follows: "anilist" }, "Said once that they differ, the first one followed");
+            clock.Now += TimeSpan.FromMinutes(6);
             keeper.Finished(User, Frieren(17)); await keeper.FlushAsync(default);
+            Assert(keeper.State(User, false).Sites.All(x => x.Synced == clock.Now), "« Synced » is as late as what was sent, not only as the last reading of the whole list");
             Assert(sites.AniList[154587].Progress == 17 && sites.Mal[52991] == new FakeLists.Entry("watching", 17, 8), "Both ticked");
             Assert(keeper.State(User, false).Sent is [{ Sites.Count: 2, To: 17 }] sent, "One line for both");
             Assert(await keeper.UndoAsync(User, keeper.State(User, false).Sent[0].Id, default), "Undone");
