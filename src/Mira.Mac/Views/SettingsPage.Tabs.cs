@@ -611,7 +611,9 @@ public sealed partial class SettingsPage
         var first = Places.FirstOrDefault(x => _found.GetValueOrDefault(x.Tag) > 0)?.Tag;
         if (first is null) return;
         // The first line found, or the first inside the one opened for it, which stays open.
-        var card = _tabs[first].GetLogicalDescendants().OfType<Control>().FirstOrDefault(x => x is ISettingRow && x.IsEffectivelyVisible && (x is not SettingFold fold || !_searchOpened.ContainsKey(fold)));
+        // A line that only says something (« MyAnimeList », nothing to connect yet) is passed over: nothing to press there.
+        var cards = _tabs[first].GetLogicalDescendants().OfType<Control>().Where(x => x is ISettingRow && x.IsEffectivelyVisible && (x is not SettingFold fold || !_searchOpened.ContainsKey(fold))).ToList();
+        var card = cards.FirstOrDefault(x => FirstFocusable(x) is not null) ?? cards.FirstOrDefault();
         var opened = _searchOpened.Keys.Where(x => card is not null && x.IsLogicalAncestorOf(card)).ToList();
         _search.Text = ""; _searched = "";
         Show(first);

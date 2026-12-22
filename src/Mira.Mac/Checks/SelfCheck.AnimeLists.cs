@@ -69,6 +69,13 @@ public static partial class SelfCheck
             await Take(new AnimeListsState([anilist with { Problem = AnimeProblem.SignIn, Ends = now.AddDays(-1), Waiting = 3 }, mal with { Problem = AnimeProblem.Refused, Waiting = 2 }], new(), [], []) { Admin = true });
             capture(window, output, "31-anime-settings-asks");
             Holds("Réglages, les deux redemandent", settings, AnimeText.SignInAgain, SettingTexts.Of("anime-client").Name);
+            // Nothing connected, MyAnimeList waiting for a Client ID: its line, found first, has nothing to press, and « Connect AniList » was not looked for (Dell, 2026-12-22).
+            var asking = mock.Lists!;
+            await Take(new AnimeListsState([new(AnimeSites.AniList, true, false), new(AnimeSites.Mal, false, false)], new(), [], []) { Admin = true });
+            settings.SearchFor("client id"); await Task.Delay(300); settings.OpenFoundForCheck(); await Task.Delay(600);
+            var reached = TopLevel.GetTopLevel(settings)?.FocusManager?.GetFocusedElement() as Visual;
+            check(reached?.FindAncestorOfType<SettingFold>()?.Title == SettingTexts.Of("anime-client").Name, "listes d’anime : sans liste, Entrée dans la recherche va au Client ID", $"{reached?.GetType().Name} {(reached is Control to ? AutomationProperties.GetName(to) : "")}");
+            await Take(asking);
             // Entrée in the search: on the line found, though the page is drawn again as it opens, and once more by Jellyfin's answer before the keyboard gets there. Then Tab, from the Client ID to its button (Dell, 2026-12-22).
             settings.SearchFor("client id"); settings.OpenFoundForCheck(); settings.ShowAnimeForCheck(); await Task.Delay(600);
             var client = settings.GetVisualDescendants().OfType<SettingFold>().FirstOrDefault(x => x.IsEffectivelyVisible && x.Title == SettingTexts.Of("anime-client").Name);

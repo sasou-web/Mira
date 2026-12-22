@@ -91,8 +91,14 @@ public partial class MainWindow
             if (Words(AnimePage).Contains(SettingTexts.Of("anime-follows").Name, StringComparison.Ordinal)) throw new InvalidOperationException("Anime lists: « My list follows » shows with one list.");
             TakeAnimeLists(two with { Differ = 14 }); await Draw("settings-two"); Holds(AnimePage, "two lists", "alexwatches", SettingTexts.Of("anime-follows").Name, AnimeText.SecondText(14), AnimeText.UnsureTitle);
             var refused = mal with { Problem = AnimeProblem.Refused, Waiting = 2 };
-            TakeAnimeLists(new([anilist with { Problem = AnimeProblem.SignIn, Ends = now.AddDays(-1), Waiting = 3 }, refused], new(), [], []) { Admin = true });
+            var asking = new AnimeListsState([anilist with { Problem = AnimeProblem.SignIn, Ends = now.AddDays(-1), Waiting = 3 }, refused], new(), [], []) { Admin = true };
+            TakeAnimeLists(asking);
             await Draw("settings-asks"); SettingsScroll.ScrollToEnd(); await Draw("settings-asks-end"); Holds(AnimePage, "both ask", AnimeText.SignInAgain, SettingTexts.Of("anime-client").Name);
+            // Nothing connected, MyAnimeList waiting for a Client ID: its line, found first, has nothing to press, and « Connect AniList » was not looked for (Dell, 2026-12-22).
+            TakeAnimeLists(new([off, offMal with { Offered = false }], new(), [], []) { Admin = true });
+            SettingsSearchBox.Text = "client id"; await Draw("settings-client-found"); OpenFirstSetting(); await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            if (FoldAt()?.Title != SettingTexts.Of("anime-client").Name) wrong.Add("Enter in the settings' search, no list connected, does not go to the Client ID: " + FocusManager.GetFocusedElement(this));
+            TakeAnimeLists(asking);
             // Entrée in the search: on the line found, though the page is drawn again as it opens, and once more by Jellyfin's answer before the keyboard gets there. Then Tab, from the Client ID to its button (Dell, 2026-12-22).
             SettingsSearchBox.Text = "client id"; OpenFirstSetting(); DrawAnimePage(); await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             SettingFold? FoldAt() { var at = FocusManager.GetFocusedElement(this) as DependencyObject; while (at is not null and not SettingFold) at = System.Windows.Media.VisualTreeHelper.GetParent(at); return at as SettingFold; }
