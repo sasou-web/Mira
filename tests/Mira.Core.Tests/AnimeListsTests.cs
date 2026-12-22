@@ -345,6 +345,30 @@ internal static class AnimeListsTests
             Assert(keeper.State(User, false).Sites[1].Problem == AnimeProblem.SignIn, "Server off for more than a month: sign in again");
         });
 
+        await Test("Listes d’anime : l’app qui n’attend plus : la clé renouvelée et ce qui est écrit sont gardés quand même", async () =>
+        {
+            // MyAnimeList's keys change together: a renewal whose answer nobody read would ask to sign in again.
+            var (keeper, sites, clock, _) = New();
+            await Connect(keeper, AnimeSites.Mal);
+            clock.Now += TimeSpan.FromDays(9);
+            async Task Leaves(Func<HttpRequestMessage, bool> at, Func<CancellationToken, Task> act)
+            {
+                using var app = new CancellationTokenSource();
+                sites.Seen = request => { if (at(request)) app.Cancel(); };
+                try { await act(app.Token); } catch (OperationCanceledException) { }
+                sites.Seen = null;
+                Assert(app.IsCancellationRequested, "It left in the middle");
+            }
+            await Leaves(x => x.RequestUri!.Host == "myanimelist.net", ct => keeper.EditAsync(User, null, 52991, "k", AnimeStatus.Planning, null, null, ct));
+            await keeper.ListAsync(User, AnimeSites.Mal, true, default);
+            Assert(sites.Renewed == 1 && keeper.State(User, false).Sites[1].Problem == AnimeProblem.None, "The new pair is kept");
+            await Leaves(x => x.Method != HttpMethod.Get, ct => keeper.EditAsync(User, null, 52991, "k", AnimeStatus.Watching, 5, null, ct));
+            Assert(sites.Mal[52991].Progress == 5 && keeper.State(User, false).Sent is [{ To: 5 }, ..], "Written there: said in the journal, with its Undo");
+            await Connect(keeper, AnimeSites.AniList);
+            await Leaves(x => x.Method != HttpMethod.Get && x.RequestUri!.Host == "api.myanimelist.net" || x.RequestUri!.Host == "graphql.anilist.co" && sites.LastQuery.Contains("Media(", StringComparison.Ordinal), ct => keeper.EditAsync(User, 154587, 52991, "k", AnimeStatus.Watching, 9, null, ct));
+            Assert(sites.AniList[154587].Progress == 9 && sites.Mal[52991].Progress == 9, "Both lists, not one of the two");
+        });
+
         await Test("Listes d’anime : MyAnimeList sans identifiant n’est pas proposé ; celui d’un administrateur le remplace ; un refus de l’identifiant se dit", async () =>
         {
             var (keeper, sites, _, _) = New(mal: false);
@@ -453,6 +477,8 @@ internal static class AnimeListsTests
         public int Asked, Writes, Renewed, TooMany;
         public string MalKey = "mal-key-0", MalRefresh = "mal-refresh-0", LastQuery = "";
         public bool ClientRefused;
+        /// <summary>Each request as it reaches the site.</summary>
+        public Action<HttpRequestMessage>? Seen;
         private string? _challenge;
 
         private static string Name(int id) => id is 154587 or 52991 ? "Frieren" : "Anime " + id;
@@ -465,6 +491,7 @@ internal static class AnimeListsTests
             var uri = request.RequestUri!;
             var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
             var key = request.Headers.Authorization?.Parameter;
+            Seen?.Invoke(request);
             var site = uri.Host == "graphql.anilist.co" ? AnimeSites.AniList : AnimeSites.Mal;
             Assert(uri.Scheme == "https" && uri.Host is "graphql.anilist.co" or "api.myanimelist.net" or "myanimelist.net", "Only the two sites: " + uri.Host);
             if (Down.Contains(site)) return new(HttpStatusCode.ServiceUnavailable);

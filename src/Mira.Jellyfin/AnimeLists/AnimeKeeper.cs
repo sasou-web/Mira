@@ -109,18 +109,19 @@ public sealed class AnimeKeeper(AnimeStore store, Func<string, AnimeSiteApi> api
     public async Task FinishAsync(string user, string site, string? token, int? seconds, string? code, string? state, CancellationToken ct)
     {
         if (!_starting.TryRemove(user + "|" + site, out var started) || now() - started.At > SignInFor) throw new InvalidOperationException("No sign-in asked");
+        // To its end from here: what the browser brought works once, and an app that gave up finds the list connected.
         AnimeGrant key;
         if (site == AnimeSites.Mal)
         {
             if (code is null || state != started.State) throw new InvalidOperationException("Not this sign-in");
-            key = await ((MalApi)api(site)).ExchangeAsync(Client(site), code, started.Verifier, ct).ConfigureAwait(false);
+            key = await ((MalApi)api(site)).ExchangeAsync(Client(site), code, started.Verifier, CancellationToken.None).ConfigureAwait(false);
         }
         else
         {
             if (token is null) throw new InvalidOperationException("No key");
             key = new(token, null, now().AddSeconds(seconds is > 0 and var s ? s : 365 * 86400));
         }
-        var who = await api(site).WhoAsync(key.Token, ct).ConfigureAwait(false);
+        var who = await api(site).WhoAsync(key.Token, CancellationToken.None).ConfigureAwait(false);
         store.Change(user, p =>
         {
             // Another account of the site than before: what waited was for the first one.
@@ -178,7 +179,8 @@ public sealed class AnimeKeeper(AnimeStore store, Func<string, AnimeSiteApi> api
             {
                 try
                 {
-                    var next = await ((MalApi)api(site)).RenewAsync(Client(site), refresh, ct).ConfigureAwait(false);
+                    // To its end, whoever asked and no longer waits: once answered, the pair kept here no longer works.
+                    var next = await ((MalApi)api(site)).RenewAsync(Client(site), refresh, CancellationToken.None).ConfigureAwait(false);
                     store.Change(user, p =>
                     {
                         if (!p.Sites.TryGetValue(site, out var s)) return;
@@ -241,6 +243,8 @@ public sealed class AnimeKeeper(AnimeStore store, Func<string, AnimeSiteApi> api
 
     private void Keep(string user, string site, KeptList list)
     {
+        // Disconnected while it was read: nothing of it stays here.
+        if (!store.Read(user, p => p.Sites.ContainsKey(site))) return;
         _lists[user + "|" + site] = list;
         try { if (FileOf(user, site) is { } file) ServerSecrets.Write(file, JsonSerializer.Serialize(list, AnimeWire.Json)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
@@ -374,7 +378,7 @@ public sealed class AnimeKeeper(AnimeStore store, Func<string, AnimeSiteApi> api
                 if (await a.GetAsync(token, tick.Anime, ct).ConfigureAwait(false) is not { } found || AnimeRules.Tick(found.Entry, tick.Episode, found.Title.Episodes) is not { } next) return null;
                 if (found.Entry is null && keepPrivate) next = next with { Private = true };
                 if (next.Status == AnimeStatus.Completed) next = next with { Finished = DateOnly.FromDateTime(now().LocalDateTime) };
-                return (found.Title, found.Entry, await a.SaveAsync(token, tick.Anime, next, ct).ConfigureAwait(false));
+                return (found.Title, found.Entry, await a.SaveAsync(token, tick.Anime, next, CancellationToken.None).ConfigureAwait(false));
             }, ct).ConfigureAwait(false);
             store.Change(user, p =>
             {
@@ -435,17 +439,20 @@ public sealed class AnimeKeeper(AnimeStore store, Func<string, AnimeSiteApi> api
         {
             var anime = site == AnimeSites.Mal ? mal ?? (anilist is { } a ? Map?.Other(AnimeSites.AniList, a) : null) : anilist ?? (mal is { } m ? Map?.Other(AnimeSites.Mal, m) : null);
             if (anime is not { } id) continue;
+            // One list changed: the other follows to its end, whether the app still waits or not.
+            var until = changes.Count > 0 ? CancellationToken.None : ct;
             try
             {
                 var done = await AskAsync(user, site, async (a, token, _) =>
                 {
-                    if (await a.GetAsync(token, id, ct).ConfigureAwait(false) is not { } found) return ((AnimeTitle?)null, (AnimeChange?)null);
+                    if (await a.GetAsync(token, id, until).ConfigureAwait(false) is not { } found) return ((AnimeTitle?)null, (AnimeChange?)null);
+                    // Written to its end, then noted: a change nobody noted would have no Undo.
                     var next = AnimeRules.Edit(found.Entry, status, progress, score, found.Title.Episodes);
                     if (next.Same(found.Entry)) return (found.Title, null);
                     if (found.Entry is null && keepPrivate) next = next with { Private = true };
                     if (next.Status == AnimeStatus.Completed && found.Entry?.Status != AnimeStatus.Completed) next = next with { Finished = DateOnly.FromDateTime(now().LocalDateTime) };
-                    return (found.Title, new AnimeChange(site, id, found.Entry, await a.SaveAsync(token, id, next, ct).ConfigureAwait(false)));
-                }, ct).ConfigureAwait(false);
+                    return (found.Title, new AnimeChange(site, id, found.Entry, await a.SaveAsync(token, id, next, CancellationToken.None).ConfigureAwait(false)));
+                }, until).ConfigureAwait(false);
                 if (done is ({ } title, { } change)) { changes.Add((title, change)); Note(user, site, title, change.After); }
             }
             catch (AnimeSiteException ex) { failed.Add(site); last = ex; }
@@ -471,8 +478,8 @@ public sealed class AnimeKeeper(AnimeStore store, Func<string, AnimeSiteApi> api
             {
                 if (await a.GetAsync(token, change.Anime, ct).ConfigureAwait(false) is not { } found) return true;
                 if (!change.After.Same(found.Entry)) return change.Before is null ? found.Entry is null : change.Before.Same(found.Entry);
-                if (change.Before is null) await a.RemoveAsync(token, change.Anime, found.Entry!, ct).ConfigureAwait(false);
-                else await a.SaveAsync(token, change.Anime, change.Before, ct).ConfigureAwait(false);
+                if (change.Before is null) await a.RemoveAsync(token, change.Anime, found.Entry!, CancellationToken.None).ConfigureAwait(false);
+                else await a.SaveAsync(token, change.Anime, change.Before, CancellationToken.None).ConfigureAwait(false);
                 Note(user, change.Site, found.Title, change.Before);
                 return true;
             }, ct).ConfigureAwait(false);
