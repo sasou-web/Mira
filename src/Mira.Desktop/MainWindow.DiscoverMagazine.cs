@@ -25,24 +25,29 @@ public partial class MainWindow
     {
         DiscoverHead.Visibility = Visibility.Visible;
         DiscoverHeading.Text = Magazine.Title;
-        DiscoverSubheading.Text = page is null ? "" : Magazine.WeekOf(DiscoverToday) + "  ·  " + Magazine.PickedFrom(page.Films, page.Shows);
-        DiscoverKindsBox.Visibility = page is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_surpriseOpen is { } surprise) surprise.Visibility = DiscoverKindsBox.Visibility;
+        DiscoverSubheading.Text = MyListShown ? MyListLine : page is null ? "" : Magazine.WeekOf(DiscoverToday) + "  ·  " + Magazine.PickedFrom(page.Films, page.Shows);
+        // « My list » does not need TMDB: its choice, and the others to come back to, stay when Discover's page is out of reach.
+        DiscoverKindsBox.Visibility = page is null && !MyListOffered ? Visibility.Collapsed : Visibility.Visible;
+        if (_surpriseOpen is { } surprise) surprise.Visibility = page is null ? Visibility.Collapsed : Visibility.Visible;
         if (_discoverKindsBuilt) return;
         _discoverKindsBuilt = true;
         DiscoverHead.Children.Insert(1, SurpriseButton());
-        _surpriseOpen!.Visibility = DiscoverKindsBox.Visibility;
+        _surpriseOpen!.Visibility = page is null ? Visibility.Collapsed : Visibility.Visible;
         foreach (var kind in Enum.GetValues<DiscoverKind>())
         {
             var choice = new RadioButton { Style = (Style)FindResource("PlayerSpeedChoice"), GroupName = "DiscoverKind", Content = Magazine.Kind(kind), MinWidth = 76, IsChecked = kind == _discoverKind, Tag = kind };
             choice.Checked += (_, _) =>
             {
-                if (_discoverKind == kind) return;
-                _discoverKind = kind;
-                if (_discoverTitle is null) { RenderDiscover(); SmoothScroll.Jump(DiscoverScroll); }
+                if (_discoverKind == kind && !_myListOpen) return;
+                _discoverKind = kind; _myListOpen = false;
+                if (_discoverTitle is not null) return;
+                // From « My list » with Discover's page not read yet, or out of reach: asked now.
+                if (_discover is null && _client is { } client) _ = LoadDiscoverAsync(client); else RenderDiscover();
+                SmoothScroll.Jump(DiscoverScroll);
             };
             DiscoverKinds.Children.Add(choice);
         }
+        ShowMyListChoice();
     }
 
     /// <summary>The page for the tab chosen: each block only when it has enough to stand.</summary>

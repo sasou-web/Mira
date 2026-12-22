@@ -81,4 +81,14 @@ public static class MyList
         if (AnimeRules.Score(entry.Score, site.Format) is { Length: > 0 } score) parts.Add("★ " + score);
         return string.Join(" · ", parts);
     }
+
+    /// <summary>
+    /// A title the library lacks, as Discover opens, gets and plays its own: TMDB's id when the table knows it (else 0: no
+    /// page of its own there, only a search in Downloads), found by its name, then its romaji one.
+    /// </summary>
+    public static Discover.DiscoverTitle Discovered(AnimeCard card) => new(card.Tmdb ?? 0, card.Title.Name, card.Title.Romaji, card.Title.Year is { } year ? new DateOnly(year, 1, 1) : null, null, null, null,
+        card.Title.Rating ?? 0, 0, 0, [16], "ja", card.TmdbShow || card.Tmdb is null && card.Title.Episodes is not 1);
+
+    /// <summary>The card a season of the library is marked with: how much of it was watched, from 0 to 1; 0 when its length is not known.</summary>
+    public static double Share(AnimeCard card) => card.Title.Episodes is > 0 and var all && card.Entry is { Progress: > 0 } entry ? Math.Min(1, entry.Progress / (double)all) : 0;
 }

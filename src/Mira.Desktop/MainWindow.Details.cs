@@ -88,7 +88,7 @@ public partial class MainWindow
         SetDetailBackdrop(heroArt ?? DetailBlur(item) ?? previewArt, animate: false);
         if (_demo) SetDetailBackdrop(DemoLibrary.Artwork(Math.Max(0, _catalog.Items.FindIndex(x => x.Id == item.Id)), true), animate: false);
         RenderDetailText(item); EpisodesPanel.Children.Clear(); _seriesVirtuals = []; _shelfOpen.Clear(); _episodesRead = false;
-        _seasonBusy = true; SeasonSelector.Items.Clear(); _seasonBusy = false;
+        _seasonBusy = true; SeasonSelector.Items.Clear(); _seasonBusy = false; _ = ShowAnimeLineAsync();
         // The previous series' seasons go with it (its pills stayed under a film's buttons); this one's come with its episodes (FillSeasons).
         _tiles.Clear(); ForgetEpisodeTiles(); FillSeasonPills([]);
         EpisodesHead.Visibility = EpisodeHeading.Visibility = item.Type == "Series" ? Visibility.Visible : Visibility.Collapsed;
@@ -210,7 +210,7 @@ public partial class MainWindow
         // A wider or narrower page (the window, couch mode's zoom): the summary may now fit, or no longer; a film's
         // right column may come or go, its shade measured again.
         if (e.WidthChanged) ShowOverviewMore();
-        if (FilmPage) { ShapeDetailFront(); MeasureFilmShade(); }
+        if (FilmPage) { ShapeDetailFront(); MeasureFilmShade(); } else if (e.WidthChanged) PlaceAnimeLine();
     }
     /// <summary>The shade under the window's buttons: none on the picture at the top, whole once the page has gone 160 px down.</summary>
     /// <remarks>Tiles of episodes may now be near the screen: their stills asked (<see cref="LoadVisibleStills"/>).</remarks>
@@ -794,7 +794,7 @@ public partial class MainWindow
         var kept = ReferenceEquals(_episodeTileImages, _images) ? _episodeTilePool : []; _episodeTilePool = []; _episodeTileImages = _images;
         if (ExtrasShown) { ForgetEpisodeTiles(); EpisodesPanel.Children.Clear(); UpdateSeasonPills(ExtrasPage); RenderExtras(); return; }
         var page = (SeasonSelector.SelectedItem as ComboBoxItem)?.Tag as EpisodePage;
-        UpdateSeasonPills(page);
+        UpdateSeasonPills(page); _ = ShowAnimeLineAsync(again: false);
         if (page is { Absent: true }) { ForgetEpisodeTiles(); EpisodesPanel.Children.Clear(); RenderAbsentSeason(page); return; }
         var episodes = page is null ? [] : EpisodePages.Episodes(_episodes, page);
         // The whole season's count, also on a slice of a long one, and the room it takes once known.

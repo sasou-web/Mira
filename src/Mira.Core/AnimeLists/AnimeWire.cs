@@ -67,6 +67,8 @@ public sealed record AnimeListsState(IReadOnlyList<AnimeSiteState> Sites, AnimeC
     [JsonIgnore] public IReadOnlyList<AnimeSiteState> Connected => [.. Sites.Where(x => x.Connected)];
     /// <summary>The list Discover and the titles' pages read.</summary>
     [JsonIgnore] public AnimeSiteState? Followed => Connected.FirstOrDefault(x => x.Site == Choices.Follows) ?? Connected.FirstOrDefault();
+    /// <summary>A list asks something of the person (sign in again, or it turned Mira away): the amber dot of « Anime lists ».</summary>
+    [JsonIgnore] public bool Asks => Connected.Any(x => x.Problem is AnimeProblem.SignIn or AnimeProblem.Refused);
 }
 
 /// <summary>

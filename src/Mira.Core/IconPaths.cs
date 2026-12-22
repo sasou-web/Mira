@@ -126,6 +126,10 @@ public static class IconPaths
         ["external"] = "M10 5H7Q4 5 4 8V17Q4 20 7 20H16Q19 20 19 17V14 M14 4H20V10 M20 4L11.5 12.5",
         // The account's photo, changed from its picture (Essentials, the profile menu); another profile, from the profile menu.
         ["camera"] = "M5.5 7H8L9.5 5H14.5L16 7H18.5Q20.5 7 20.5 9V17Q20.5 19 18.5 19H5.5Q3.5 19 3.5 17V9Q3.5 7 5.5 7Z M15.3 12.8A3.3 3.3 0 1 1 8.7 12.8A3.3 3.3 0 1 1 15.3 12.8",
+        // Anime lists: the page of Settings, a score, an episode unticked.
+        ["list"] = "M8.5 6.5H20 M8.5 12H20 M8.5 17.5H20 M4 6.5H4.1 M4 12H4.1 M4 17.5H4.1",
+        ["star"] = "M12 3.6L14.6 9L20.5 9.8L16.2 13.9L17.3 19.8L12 17L6.7 19.8L7.8 13.9L3.5 9.8L9.4 9Z",
+        ["undo"] = "M8.5 6L4.5 10L8.5 14 M4.5 10H14.5A5 5 0 0 1 14.5 20H11",
         ["swap"] = "M4 8H19 M15.5 4.5L19 8L15.5 11.5 M20 16H5 M8.5 12.5L5 16L8.5 19.5"
     };
 }

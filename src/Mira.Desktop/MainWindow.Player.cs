@@ -812,7 +812,7 @@ public partial class MainWindow
         RenderIfStale();
         PlayerShell.Visibility = Visibility.Collapsed; LibraryShell.Visibility = NavigationRail.Visibility = Visibility.Visible;
         TitleBar.Visibility = Visibility.Visible;
-        if (reveal) Motion.Reveal(LibraryScroll); RestoreDetailPage(); UpdateHeroClock(); ShowPendingUpdateNotice(); OfferDiscord();
+        if (reveal) Motion.Reveal(LibraryScroll); RestoreDetailPage(); UpdateHeroClock(); ShowPendingUpdateNotice(); OfferDiscord(); FollowAnimeAfterPlayback();
         ShowPartyState();
     }
     private MediaItem? _returnToDetail;

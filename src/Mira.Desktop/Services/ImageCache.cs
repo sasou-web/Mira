@@ -157,6 +157,13 @@ public sealed class ImageCache
         var key = $"tmdb{picture}-{width}";
         return Memory.Get(key, () => Task.Run(() => FetchAsync(key, width, first, () => _client.TmdbImageAsync(picture))));
     }
+    /// <summary>An anime's cover, its site's, through the server's extension and never from the site itself; kept as the others are.</summary>
+    public Task<BitmapSource?> AnimeAsync(string? address, int width)
+    {
+        if (address is not { Length: > 0 }) return Task.FromResult<BitmapSource?>(null);
+        var key = $"anime{address}-{width}";
+        return Memory.Get(key, () => Task.Run(() => FetchAsync(key, width, false, () => _client.AnimeImageAsync(address))));
+    }
     private string PathOf(string key) => Path.Combine(_directory, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))) + ".img");
     private static long Size(BitmapSource bitmap) => (long)bitmap.PixelWidth * bitmap.PixelHeight * Math.Max(1, (bitmap.Format.BitsPerPixel + 7) / 8);
     private Task<BitmapSource?> FetchAsync(string key, string id, string type, int width, bool first) => FetchAsync(key, width, first, async () => await _client.ImageAsync(id, type, width));

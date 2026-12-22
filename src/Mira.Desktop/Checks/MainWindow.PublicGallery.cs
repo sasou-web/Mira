@@ -230,6 +230,8 @@ public partial class MainWindow
             if (PlayerErrorShown || PlayerShell.IsVisible || !LibraryShell.IsVisible) throw new InvalidOperationException("« Retour » does not leave the player's error screen.");
             // « Discover » as « La une », from fictional titles (no server, no TMDB).
             drawn.Add(await CheckDiscoverGalleryAsync(output));
+            // « Anime lists »: Réglages, « My list », a title's line and its menus, from fictional lists.
+            drawn.Add(await CheckAnimeGalleryAsync(output));
             // A click on Favori or Vu moves nothing on the title page, during the change and after it.
             drawn.AddRange(await CheckTitleRowStillAsync(output));
             // « Mode canapé »: full screen, zoomed, the arrows and a controller anywhere on the screen.

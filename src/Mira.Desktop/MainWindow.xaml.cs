@@ -93,7 +93,7 @@ public partial class MainWindow : Window
             UpdateHeroClock(); _textScale = TextScale(); if (UpdateZoom()) FitPages();
             // Jellyfin did not say whether Downloads can work for this account: asked again, at most once a minute.
             if (_client is { } client && !ReferenceEquals(_downloadsKnownFor, client) && DateTimeOffset.UtcNow - _downloadsAskedAt > TimeSpan.FromMinutes(1)) _ = OfferDownloadsAsync();
-        }; Deactivated += (_, _) => { UpdateHeroClock(); ClosePreview(); CloseFamilyMenu(); CloseMissingMenu(); Accessible.SetFocusRingShown(this, false); };
+        }; Deactivated += (_, _) => { UpdateHeroClock(); ClosePreview(); CloseFamilyMenu(); CloseMissingMenu(); CloseAnimeMenu(); Accessible.SetFocusRingShown(this, false); };
         // Windows' animation effects turned on or off: the banner's rotation follows at once.
         SystemParameters.StaticPropertyChanged += (_, e) => { if (e.PropertyName == nameof(SystemParameters.ClientAreaAnimation)) UpdateHeroClock(); };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Tab) { _keyboardNavigation = true; Accessible.SetFocusRingShown(this, true); } };
@@ -391,7 +391,7 @@ public partial class MainWindow : Window
         _ = LoadOfflineAsync(client);
         if (!_args.Contains("--visual-check") && !_args.Contains("--ui-audit")) _ = MarkLibraryFoldersAsync(client, _connectionLifetime.Token);
         if (!_args.Any(x => x.EndsWith("-check", StringComparison.Ordinal) || x == "--ui-audit")) _ = KeepFunnelOpenAsync(client, _connectionLifetime.Token);
-        _ = OfferDownloadsAsync(); ShowDiscoverEntry();
+        _ = OfferDownloadsAsync(); ShowDiscoverEntry(); _ = ReadAnimeListsAsync();
         // Through Tailscale when Mira last closed: home again, maybe (full quality).
         if (connection.Home is not null) _ = ComeHomeAsync();
         AccountLine.Title = connection.UserName; AvatarLetter.Text = connection.UserName[..1].ToUpperInvariant(); SetPhoto(null); _ = ShowPhotoAsync();
@@ -478,7 +478,7 @@ public partial class MainWindow : Window
         _metadata = null; _sizes = null; ClosePreview(); ++_detailVersion; _heroLoads.Leave(); _hero = null;
         _connectionLifetime.Cancel(); _browseCancellation?.Cancel(); StopEpisodeNotices(); _choicesSoon.Stop(); GroupGone(); StopSeasonSyncs(); ForgetOfflineState();
         if (_sync is not null) { _sync.Changed -= SyncChanged; await _sync.DisposeAsync(); _sync = null; }
-        _client?.Dispose(); _client = null; _downloadsKnownFor = null; ShowDownloadsEntry(_torlinkEnabled); ForgetDiscover(); ShowDiscoverEntry(); SetPhoto(null); _images = null; _store = null; _listening = false;
+        _client?.Dispose(); _client = null; _downloadsKnownFor = null; ShowDownloadsEntry(_torlinkEnabled); ForgetDiscover(); ShowDiscoverEntry(); ForgetAnimeLists(); SetPhoto(null); _images = null; _store = null; _listening = false;
         _catalog.RecentPlayback = []; _catalog.HiddenResume = []; _catalog.Shelves = []; _catalog.Shown = null; _homeLibraries = []; _pages.Clear(); _hiddenRefresh.Forget();
         // Another account, the demo or none: this one's offline state is not theirs.
         _offlineShown = false; OfflineBadge.Visibility = Visibility.Collapsed;
