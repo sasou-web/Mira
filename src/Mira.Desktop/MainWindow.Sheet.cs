@@ -428,16 +428,19 @@ public partial class MainWindow
         }
     }
     /// <summary>The first setting that shows, from the top: a card's lines in their order, inside an open fold too.</summary>
-    private FrameworkElement? FirstSetting(IEnumerable<FrameworkElement> rows)
+    /// <param name="reached">Only one the keyboard can go on: a line that only says something (« MyAnimeList », nothing to connect yet) is passed over.</param>
+    private FrameworkElement? FirstSetting(IEnumerable<FrameworkElement> rows, bool reached)
     {
         foreach (var row in rows.Where(x => x.Visibility == Visibility.Visible && !_folded.ContainsKey(x)))
         {
-            if (row is SettingGroup group) { if (FirstSetting(group.Rows) is { } inner) return inner; continue; }
-            if (row is Border { Child: SettingGroup or ISettingRow } holder) { if (FirstSetting([(FrameworkElement)holder.Child]) is { } held) return held; continue; }
-            if (row is SettingFold fold && _searchOpened.ContainsKey(fold) && fold.Content is Panel inside && FirstSetting(inside.Children.OfType<FrameworkElement>()) is { } found) return found;
-            if (SettingRow(row) || row is Button) return row;
+            if (row is SettingGroup group) { if (FirstSetting(group.Rows, reached) is { } inner) return inner; continue; }
+            if (row is Border { Child: SettingGroup or ISettingRow } holder) { if (FirstSetting([(FrameworkElement)holder.Child], reached) is { } held) return held; continue; }
+            if (row is SettingFold fold && _searchOpened.ContainsKey(fold) && fold.Content is Panel inside && FirstSetting(inside.Children.OfType<FrameworkElement>(), reached) is { } found) return found;
+            if ((SettingRow(row) || row is Button) && (!reached || Reached(row))) return row;
         }
         return null;
+        static bool Reached(DependencyObject part) => part is Control { Focusable: true, IsTabStop: true, IsEnabled: true, IsVisible: true }
+            || Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(part)).Any(x => Reached(VisualTreeHelper.GetChild(part, x)));
     }
     /// <summary>Back to the section open before the search, everything as it was.</summary>
     private void EndSettingsSearch()
@@ -456,10 +459,12 @@ public partial class MainWindow
     private void OpenFirstSetting()
     {
         if (!_settingsSearching) { SettingsPage.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)); return; }
-        foreach (var (tag, panel, _) in SettingsTabs)
+        SettingsPage.UpdateLayout();
+        foreach (var (tag, panel, nav) in SettingsTabs)
         {
             if (panel.Visibility != Visibility.Visible) continue;
-            var row = FirstSetting(panel.Children.OfType<FrameworkElement>());
+            var rows = panel.Children.OfType<FrameworkElement>().ToList();
+            var row = FirstSetting(rows, reached: true) ?? FirstSetting(rows, reached: false);
             _settingsTab = tag;
             SettingsSearchBox.Clear();
             if (row is null) return;
@@ -469,7 +474,8 @@ public partial class MainWindow
             {
                 // Again: Jellyfin's answer may have drawn the page once more meanwhile (a server beside it, on the Dell, 2026-12-22).
                 Find(); row.BringIntoView();
-                if (!(row is Button button ? button.Focus() : row.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)))) SettingsPage.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+                // Nothing to press on the line: on its page in the list, never on another setting, which a second Entrée would press.
+                if (!(row is Button button ? button.Focus() : row.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)))) nav.Focus();
             }, DispatcherPriority.Loaded);
             return;
             // A page drawn again as it opens (« Anime lists ») has other lines by now: the same one, by its name.
