@@ -126,7 +126,15 @@ public static partial class SelfCheck
             RadioButton[] Found() => [.. AnimeMenu.ContentForCheck?.GetVisualDescendants().OfType<RadioButton>() ?? []];
             check(await Until(() => Found().Length == 3, 5), "listes d’anime : « Ce n’est pas le bon ? » cherche", $"{Found().Length}");
             if (Found() is [_, var second, ..]) second.IsChecked = true;
-            await Menu("31-anime-title-chooser"); Tap(Named(AnimeMenu.ContentForCheck, "link")); await Menu("31-anime-title-move");
+            await Menu("31-anime-title-chooser");
+            // The buttons under the list are in sight, however little room the menu has: a low window, its button in the middle.
+            var tall = window.Height; window.Height = window.MinHeight + 1; await Task.Delay(300);
+            if (detail.AnimeAnchorForCheck is { } line && line.FindAncestorOfType<ScrollViewer>() is { } scroller && line.TranslatePoint(default, window) is { } at) scroller.Offset = new(0, scroller.Offset.Y + at.Y - window.MinHeight / 2);
+            window.Height = window.MinHeight; await Task.Delay(700); await Menu("31-anime-title-chooser-low");
+            check(AnimeMenu.ContentForCheck is { } body && Named(body, "link") is { } link && link.TranslatePoint(new Point(0, link.Bounds.Height), body) is { } foot && foot.Y <= body.Bounds.Height, "listes d’anime : « Relier » sous la liste, sans défiler",
+                AnimeMenu.ContentForCheck is { } shown ? $"{Named(shown, "link")?.TranslatePoint(default, shown)} in {shown.Bounds.Size}, window {window.Bounds.Height}, most {shown.MaxHeight}" : "closed");
+            window.Height = tall; await Task.Delay(300);
+            Tap(Named(AnimeMenu.ContentForCheck, "link")); await Menu("31-anime-title-move");
             Holds("un autre anime choisi", AnimeMenu.ContentForCheck, AnimeText.MoveTitle, AnimeText.Move(3)); AnimeMenu.Close();
             var (wide, high) = (window.Width, window.Height);
             window.Width = 1500; await Task.Delay(700); capture(window, output, "31-anime-title-series-wide");

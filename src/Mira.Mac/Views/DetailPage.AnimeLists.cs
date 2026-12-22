@@ -29,6 +29,7 @@ public sealed partial class DetailPage
     private bool AnimeAside => _animeLine is { IsVisible: true } && !Film && _header.Bounds.Width >= SeriesListWidth;
     /// <summary>For the self-check: what the line says, null without one, and its menu opened.</summary>
     public string? AnimeLineShown => _animeLine is { IsVisible: true } && _animeAnchor is { } anchor ? AutomationProperties.GetName(anchor) : null;
+    internal Control? AnimeAnchorForCheck => _animeAnchor;
     public void OpenAnimeForCheck() => _animeAnchor?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 
     private void FollowAnimeLists() => Page.WhileShown(_header, shown =>
