@@ -297,7 +297,7 @@ enum AnimeText {
         words("Mira a coché \(episodes(ticked)) sur le mauvais anime\(both ? ", sur les deux listes" : ""). Mira peut \(ticked == 1 ? "l’y décocher et le" : "les y décocher et les") cocher sur le bon.",
               "Mira ticked \(episodes(ticked)) on the wrong anime\(both ? ", on both lists" : ""). It can take \(ticked == 1 ? "it" : "them") back there and tick \(ticked == 1 ? "it" : "them") on the right one.")
     }
-    static var leave: String { words("Laisser mes listes comme elles sont", "Leave my lists as they are") }
+    static var leave: String { words("Ne rien déplacer", "Leave my lists as they are") }
     static func move(_ ticked: Int) -> String { ticked == 1 ? words("Déplacer l’épisode", "Move the episode") : words("Déplacer les \(ticked) épisodes", "Move the \(ticked) episodes") }
 
     // MARK: Discover → « My list »
@@ -350,8 +350,10 @@ enum AnimeText {
         let today = Calendar.current.isDate(at, inSameDayAs: now)
         return (lead, words("Voici ta liste \(today ? "de" : "du") \(moment(at, now)).", "This is your list from \(moment(at, now))."))
     }
+    /// « d’AniList », « de MyAnimeList ».
+    private static func of(_ site: String) -> String { site == AnimeSites.aniList ? "d’AniList" : "de " + AnimeSites.name(site) }
     static func attribution(_ site: String) -> String {
-        words("Ta liste vient de \(AnimeSites.name(site)), lue par ton serveur Jellyfin. Mira n’est pas une app officielle de \(AnimeSites.name(site)).",
+        words("Ta liste vient \(of(site)), lue par ton serveur Jellyfin. Mira n’est pas une app officielle \(of(site)).",
               "Your list comes from \(AnimeSites.name(site)), fetched by your Jellyfin server. Mira is not an official \(AnimeSites.name(site)) app.")
     }
     static func openMine(_ site: String) -> String { words("Ouvrir mon \(AnimeSites.name(site))", "Open my \(AnimeSites.name(site))") }
