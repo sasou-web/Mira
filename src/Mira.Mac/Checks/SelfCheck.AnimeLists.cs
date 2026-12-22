@@ -58,14 +58,17 @@ public static partial class SelfCheck
         if (window.Current is SettingsPage settings)
         {
             await Take(before); settings.Show("anime"); await Task.Delay(400); capture(window, output, "31-anime-settings-none");
-            Holds("Réglages, aucune liste", settings, "AniList", "MyAnimeList", AnimeText.OneIsEnough, AnimeText.Gains, AnimeText.Learns);
+            Holds("Réglages, aucune liste", settings, "AniList", "MyAnimeList", AnimeText.OfferTitle, AnimeText.OfferAbout, AnimeText.ConnectTo(AnimeSites.AniList), AnimeText.Learns);
+            await Take(one);
+            // « Sent lately » unfolds in place, and stays so as the page is drawn again.
+            foreach (var fold in settings.GetVisualDescendants().OfType<SettingFold>().Where(x => x.IsEffectivelyVisible)) fold.IsExpanded = true;
             await Take(one); capture(window, output, "31-anime-settings-one");
-            Holds("Réglages, une liste", settings, "alex_watches", AnimeText.ConnectToo, AnimeText.TickTitle, AnimeText.PrivateTitle, AnimeText.SentTitle);
+            Holds("Réglages, une liste", settings, "alex_watches", AnimeText.ConnectToo, SettingTexts.Of("anime-tick").Name, SettingTexts.Of("anime-private").Name, SettingTexts.Of("anime-sent").Name);
             await Take(two with { Differ = 14 }); capture(window, output, "31-anime-settings-two");
-            Holds("Réglages, deux listes", settings, "alexwatches", AnimeText.FollowsTitle, AnimeText.SecondText(14), AnimeText.UnsureTitle);
+            Holds("Réglages, deux listes", settings, "alexwatches", SettingTexts.Of("anime-follows").Name, AnimeText.SecondText(14), AnimeText.UnsureTitle);
             await Take(new AnimeListsState([anilist with { Problem = AnimeProblem.SignIn, Ends = now.AddDays(-1), Waiting = 3 }, mal with { Problem = AnimeProblem.Refused, Waiting = 2 }], new(), [], []) { Admin = true });
             capture(window, output, "31-anime-settings-asks");
-            Holds("Réglages, les deux redemandent", settings, AnimeText.SignInAgain, AnimeText.ClientTitle);
+            Holds("Réglages, les deux redemandent", settings, AnimeText.SignInAgain, SettingTexts.Of("anime-client").Name);
         }
 
         // Discover → « My list ».

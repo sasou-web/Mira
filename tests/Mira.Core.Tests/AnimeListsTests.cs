@@ -456,7 +456,7 @@ internal static class AnimeListsTests
 
         await Test("Listes d’anime : « d’AniList », « de MyAnimeList »", () =>
         {
-            foreach (var text in new Func<string, string>[] { AnimeText.Password, AnimeText.Waiting, AnimeText.Attribution })
+            foreach (var text in new Func<string, string>[] { AnimeText.Waiting, AnimeText.Attribution })
                 Assert(text(AnimeSites.AniList) is var ani && ani.Contains("d’AniList", StringComparison.Ordinal) && !ani.Contains("de AniList", StringComparison.Ordinal) && text(AnimeSites.Mal).Contains("de MyAnimeList", StringComparison.Ordinal), text(AnimeSites.AniList));
             return Task.CompletedTask;
         });

@@ -24,10 +24,10 @@ Quand tu finis un épisode, dans Mira ou toute autre app Jellyfin, ton serveur l
 
 - Un épisode coché ne fait que monter ta progression : revoir un épisode n’enlève rien, et un anime terminé reste terminé.
 - Ce que tu avais vu avant de te connecter n’est pas envoyé.
-- **Envoyé dernièrement** montre ce que Mira a écrit ces 30 derniers jours. **Annuler** remet ta liste comme elle était.
+- **Envoyé récemment** montre ce que Mira a écrit ces 30 derniers jours. **Annuler** remet ta liste comme elle était.
 - Si un site est en panne, les épisodes attendent sur ton serveur et sont cochés à son retour.
 
-Coupe **Cocher les épisodes quand je les finis** pour que ta liste ne tienne qu’à toi.
+Coupe **Cocher les épisodes que je termine** pour que ta liste ne tienne qu’à toi.
 
 ## Ma liste dans Découvrir
 

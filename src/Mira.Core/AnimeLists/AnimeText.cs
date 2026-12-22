@@ -17,18 +17,15 @@ public static class AnimeText
     public static string Cancel => L("Annuler", "Cancel");
     /// <summary>« d’AniList », « de MyAnimeList ».</summary>
     private static string Of(string site) => site == AnimeSites.AniList ? "d’AniList" : "de " + AnimeSites.Name(site);
-    public static string Password(string site) => L($"Tu acceptes sur le site {Of(site)}. Mira ne voit jamais ton mot de passe.", $"You approve on {AnimeSites.Name(site)}’s own site. Mira never sees your password.");
     public static string Waiting(string site) => L($"En attente {Of(site)} : accepte dans ton navigateur, il te ramène ici.", $"Waiting for {AnimeSites.Name(site)}: approve in your browser, it brings you back here.");
-    public static string OneIsEnough => L("Une seule suffit. Si tu tiens les deux, Mira coche les deux.", "One is enough. If you keep both, Mira ticks both.");
+    public static string ConnectTo(string site) => L($"Connecter {AnimeSites.Name(site)}", $"Connect {AnimeSites.Name(site)}");
+    /// <summary>The page before any list: what it brings, then how the sites are asked.</summary>
+    public static string OfferTitle => L("Ta liste d’anime, à jour pendant que tu regardes", "Your anime list, kept up to date while you watch");
+    public static string OfferAbout => L("Tu acceptes sur le site lui-même. Mira ne voit jamais ton mot de passe. Une seule liste suffit ; avec les deux, Mira coche les deux.", "You approve on the site itself. Mira never sees your password. One list is enough; with both, Mira ticks both.");
+    public static string Connected => L("Connecté", "Connected");
+    public static string NotConnected => L("Pas connecté", "Not connected");
     public static string ConnectToo => L("Pas connecté. Connecte-le aussi, et Mira coche les deux.", "Not connected. Connect it too, and Mira ticks both.");
     public static string NotOffered => L("Demande l’extension Mira publiée, ou un Client ID donné par un administrateur.", "Needs Mira’s released extension, or a Client ID given by an administrator.");
-    public static string Gains => L("Ce que tu y gagnes", "What you get");
-    public static IReadOnlyList<(string Icon, string Title, string Text)> GainLines =>
-    [
-        ("check", L("Les épisodes se cochent seuls", "Episodes tick themselves"), L("Quand tu en finis un, dans Mira ou toute app Jellyfin, sur n’importe quel appareil. Tu peux le couper.", "When you finish one, in Mira or any Jellyfin app, on any device. You can switch it off.")),
-        ("compass", L("Ta liste dans Mira", "Your list in Mira"), L("Ce que tu veux voir : Regarder si c’est dans ta bibliothèque, Obtenir ou Regarder maintenant sinon.", "What you plan to watch: Play if it is in your library, Get or Watch now if it is not.")),
-        ("star", L("Noter et ajouter depuis une fiche", "Rate and add from a title"), L("Statut, progression et note sur la page d’un anime, sans ouvrir de site.", "Status, progress and score on an anime’s page, without opening a site.")),
-    ];
     public static string Learns => L("Ce qu’apprend le site que tu connectes", "What the site you connect learns");
     public static (string Lead, string Text) LearnsOnly => (L("Seulement les anime que tu regardes ou ajoutes :", "Only about anime you watch or add:"),
         L("lequel, l’épisode atteint, son statut et la note que tu lui donnes. C’est ton serveur Jellyfin qui l’envoie, jamais cet appareil : le site voit l’adresse internet de ton serveur.",
@@ -43,18 +40,15 @@ public static class AnimeText
     public static string NoServer => L("Connecte-toi d’abord à ton Jellyfin : c’est lui qui garde la connexion à tes listes.", "Sign in to your Jellyfin first: it keeps the connection to your lists.");
 
     public static string WhileYouWatch => L("Pendant que tu regardes", "While you watch");
-    public static string TickTitle => L("Cocher les épisodes quand je les finis", "Tick episodes when I finish them");
-    public static string TickAbout(bool both) => both
-        ? L("Dans Mira ou toute app Jellyfin, sur les deux listes. La progression ne fait que monter, et une saison finie devient Terminée.", "In Mira or any Jellyfin app, on both lists. Progress only goes up, and a finished season becomes Completed.")
-        : L("Dans Mira ou toute app Jellyfin. La progression ne fait que monter, et une saison finie devient Terminée.", "In Mira or any Jellyfin app. Progress only goes up, and a finished season becomes Completed.");
-    public static string PrivateTitle => L("Garder privé sur AniList ce que Mira ajoute", "Keep what Mira adds private on AniList");
-    public static string PrivateAbout => L("Les anime ajoutés par Mira restent hors de ton profil et de ton activité publics sur AniList.", "Anime added by Mira stay out of your public AniList profile and activity.");
-    public static string DiscoverTitle => L("Montrer ma liste dans Découvrir", "Show my list in Discover");
-    public static string DiscoverAbout => L("Prêts à voir, à récupérer, et les nouvelles saisons de ce que tu as fini.", "Ready to watch, to get, and new seasons of what you finished.");
-    public static string FollowsTitle => L("Ma liste suit", "My list follows");
-    public static string FollowsAbout => L("Découvrir et les fiches lisent celle-ci. Mira ne recopie jamais une liste dans l’autre.", "Discover and title pages read this one. Mira never copies one list into the other.");
-    public static string SentTitle => L("Envoyé dernièrement", "Sent lately");
-    public static string SentKept => L("gardé 30 jours sur ton serveur", "kept 30 days on your server");
+    /// <summary>« 3 in 30 days »: as long as the server keeps what was sent.</summary>
+    public static string SentState(int sent) => sent == 0 ? L("Rien encore", "Nothing yet") : L($"{sent} en 30 jours", $"{sent} in 30 days");
+    /// <summary>« Episode 17 ticked · today, 21:40 », under the anime's name.</summary>
+    public static string SentLine(AnimeSent sent, DateTimeOffset now)
+    {
+        var said = AnimeWire.Said(sent); var when = When(sent.At, now);
+        if ((now.ToLocalTime().Date - sent.At.ToLocalTime().Date).Days <= 1) when = char.ToLower(when[0], Culture) + when[1..];
+        return char.ToUpper(said[0], Culture) + said[1..] + " · " + when;
+    }
     public static string SentNone => L("Rien encore. Finis un épisode d’anime : il apparaît ici, avec de quoi l’annuler.", "Nothing yet. Finish an episode of an anime: it shows here, with a way to undo it.");
     public static string Undo => L("Annuler", "Undo");
     public static string UndoneNotWhole => L("Cette liste a changé depuis : Mira l’a laissée comme elle est.", "That list changed since: Mira left it as it is.");
@@ -62,8 +56,6 @@ public static class AnimeText
     public static string UnsureLine(AnimeUnsure season) => season.Season is { } n ? L($"{season.Name} · saison {n}", $"{season.Name} · Season {n}") : season.Name;
     public static string Choose => L("Choisir…", "Choose…");
 
-    public static string ClientTitle => L("Utiliser un autre Client ID", "Use another Client ID");
-    public static string ClientWho => L("administrateurs seulement", "administrators only");
     public static string ClientAbout => L("Crées-en un sur MyAnimeList (Settings, API) et colle-le ici. Il sert à tout ce serveur ; chacun s’y reconnecte ensuite.", "Make one on MyAnimeList (Settings, API) and paste it here. It serves everyone on this server, who then sign in to it again.");
     public static string ClientOwn => L("Ce serveur utilise le Client ID d’un administrateur. Vide, celui de Mira revient.", "This server uses an administrator’s Client ID. Left empty, Mira’s own comes back.");
     public static string Save => L("Enregistrer", "Save");
@@ -90,6 +82,9 @@ public static class AnimeText
     private static string WaitingLine(int waiting) => waiting == 1
         ? L("1 épisode attend sur ton serveur et sera coché à son retour.", "1 episode is waiting on your server and will be ticked when it is back.")
         : L($"{waiting} épisodes attendent sur ton serveur et seront cochés à son retour.", $"{waiting} episodes are waiting on your server and will be ticked when it is back.");
+
+    /// <summary>The line of a list connected: « alex_watches · synced 2 min ago », or what stops it.</summary>
+    public static string SiteAbout(AnimeSiteState site, DateTimeOffset now) => string.Join(" · ", new[] { site.Name ?? "", site.Problem == AnimeProblem.None ? Synced(site.Synced, now) : SiteLine(site, now) }.Where(x => x.Length > 0));
 
     /// <summary>What a list that no longer works asks: its lead in bold, then the rest; null when it works, or is only out of reach for now.</summary>
     public static (string Lead, string Text)? Banner(AnimeSiteState site, IReadOnlyList<AnimeSiteState> all)

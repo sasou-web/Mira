@@ -96,9 +96,10 @@ public partial class MainWindow
         return line;
     }
     /// <summary>A page nobody set up yet: what it brings, and the one button that starts.</summary>
-    private SettingGroup SettingEmpty(string icon, string title, string about, string button, Action start)
+    private SettingGroup SettingEmpty(string icon, string title, string about, string button, Action start) => SettingEmpty(icon, title, about, SettingAction(button, start, primary: true));
+    private SettingGroup SettingEmpty(string icon, string title, string about, FrameworkElement go)
     {
-        var go = SettingAction(button, start, primary: true); go.HorizontalAlignment = HorizontalAlignment.Center; go.Margin = new Thickness(0, 20, 0, 0);
+        go.HorizontalAlignment = HorizontalAlignment.Center; go.Margin = new Thickness(0, 20, 0, 0);
         var name = new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 16, 0, 0) };
         AutomationProperties.SetHeadingLevel(name, AutomationHeadingLevel.Level2);
         var note = SettingNote(about, top: 6); note.TextAlignment = TextAlignment.Center; note.HorizontalAlignment = HorizontalAlignment.Center; note.MaxWidth = 460;
