@@ -137,7 +137,7 @@ enum AnimeText {
               "Your Jellyfin’s Mira extension is too old for anime lists. It updates by itself; an administrator can also restart Jellyfin.")
     }
     static var whileYouWatch: String { words("Pendant que tu regardes", "While you watch") }
-    static var tickTitle: String { words("Cocher les épisodes quand je les finis", "Tick episodes when I finish them") }
+    static var tickTitle: String { words("Cocher les épisodes que je termine", "Tick episodes when I finish them") }
     static func tickAbout(both: Bool) -> String {
         both ? words("Dans Mira ou toute app Jellyfin, sur les deux listes. La progression ne fait que monter, et une saison finie devient Terminée.", "In Mira or any Jellyfin app, on both lists. Progress only goes up, and a finished season becomes Completed.")
             : words("Dans Mira ou toute app Jellyfin. La progression ne fait que monter, et une saison finie devient Terminée.", "In Mira or any Jellyfin app. Progress only goes up, and a finished season becomes Completed.")
@@ -148,7 +148,7 @@ enum AnimeText {
     static var discoverAbout: String { words("Prêts à voir, à récupérer, et les nouvelles saisons de ce que tu as fini.", "Ready to watch, to get, and new seasons of what you finished.") }
     static var followsTitle: String { words("Ma liste suit", "My list follows") }
     static var followsAbout: String { words("Découvrir et les fiches lisent celle-ci. Mira ne recopie jamais une liste dans l’autre.", "Discover and title pages read this one. Mira never copies one list into the other.") }
-    static var sentTitle: String { words("Envoyé dernièrement", "Sent lately") }
+    static var sentTitle: String { words("Envoyé récemment", "Sent lately") }
     static var sentKept: String { words("Gardé 30 jours sur ton serveur.", "Kept 30 days on your server.") }
     static var sentNone: String { words("Rien encore. Finis un épisode d’anime : il apparaît ici, avec de quoi l’annuler.", "Nothing yet. Finish an episode of an anime: it shows here, with a way to undo it.") }
     static var seeAll: String { words("Tout voir", "See all") }

@@ -28,6 +28,11 @@ internal static class AnimeAppsTests
             Says(AnimeText.SiteLine(Site() with { Synced = Now }, Now), "4 watching · 23 planning · 112 completed · synced just now");
             Says(AnimeText.SiteLine(Site() with { Problem = AnimeProblem.Down, Since = Now.AddMinutes(-2), Waiting = 2 }, Now), $"Not answering since {Time(Now.AddMinutes(-2))}. 2 episodes are waiting on your server and will be ticked when it is back.");
             Says(AnimeText.SiteLine(Site() with { Problem = AnimeProblem.Refused, Waiting = 1 }, Now), "No longer accepts Mira. 1 episode is waiting on your server and will be ticked when it is back.");
+            Says(AnimeText.SiteAbout(Site() with { Name = "alex_watches" }, Now), "alex_watches · synced 2 min ago");
+            Says(AnimeText.SiteAbout(Site() with { Name = "alex_watches", Problem = AnimeProblem.Refused }, Now), "alex_watches · No longer accepts Mira");
+            var sent = new AnimeSent("1", Now, "tick", "Little Forest Diary", 17, 17, [AnimeSites.AniList], AnimeStatus.Watching);
+            Says(AnimeText.SentLine(sent, Now), $"Episode 17 ticked · today, {Time(Now.ToLocalTime())}"); Says(AnimeText.SentLine(sent with { At = Now.AddDays(-1) }, Now), "Episode 17 ticked · yesterday");
+            Says(AnimeText.SentLine(sent with { Undone = true, At = Now.AddDays(-9) }, Now), "Undone · " + Day(Now.AddDays(-9).ToLocalTime())); Says(AnimeText.SentState(0) + ", " + AnimeText.SentState(3), "Nothing yet, 3 in 30 days");
             Assert(AnimeText.SiteLine(Site() with { Problem = AnimeProblem.SignIn, Ends = Now.AddDays(-1) }, Now).StartsWith("Connection ended on ", StringComparison.Ordinal), "Its key ended");
         }));
         await Test("Listes d’anime : la bannière dit quoi faire, et que rien n’est perdu", () => English(() =>

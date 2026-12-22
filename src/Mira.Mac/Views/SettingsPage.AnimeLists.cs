@@ -10,6 +10,7 @@ using Mira.Core;
 using Mira.Core.AnimeLists;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -43,8 +44,11 @@ public sealed partial class SettingsPage
         // A search of Réglages has hidden what it did not find: drawn again once it ends.
         if (_searching) return;
         var tab = _tabs["anime"]; var held = AnimeUi.Held(tab);
+        IEnumerable<SettingFold> Folds() => tab.Children.OfType<SettingGroup>().SelectMany(x => x.Rows).OfType<SettingFold>();
+        var open = Folds().Where(x => x.IsExpanded).Select(x => x.Title).ToHashSet();
         tab.Children.Clear();
         FillAnime(tab);
+        foreach (var fold in Folds()) if (open.Contains(fold.Title)) fold.IsExpanded = true;
         AnimeUi.Hold(tab, held);
     }
 
@@ -55,42 +59,38 @@ public sealed partial class SettingsPage
         if (Shell.AnimeLists is not { } state)
         {
             tab.Children.Add(Shell.AnimeError is { } error
-                ? AnimeWords("warning", AnimeText.Failed(error), AnimeUi.Button("quiet", "refresh", AnimeText.Again, "retry", Shell.ReadAnimeListsAsync))
+                ? AnimeWords("warning", AnimeText.Failed(error), AnimeAction("", AnimeText.Again, "retry", Shell.ReadAnimeListsAsync))
                 : AnimeWords("list", L("Lecture de tes listes…", "Reading your lists…")));
             return;
         }
         var now = DateTimeOffset.Now; var connected = state.Connected;
         foreach (var site in connected)
             if (AnimeText.Banner(site, state.Sites) is { } banner)
-                tab.Children.Add(AnimeUi.Banner(banner.Lead, banner.Text, site.Problem == AnimeProblem.SignIn ? AnimeUi.Button("primary", "external", AnimeText.SignInAgain, "again-" + site.Site, () => Shell.ConnectAnimeAsync(site.Site)) : null));
+                tab.Children.Add(SettingCard("", SettingBanner("warning", Ui.Warning, banner.Lead, banner.Text, site.Problem == AnimeProblem.SignIn ? AnimeAction("primary", AnimeText.SignInAgain, "again-" + site.Site, () => Shell.ConnectAnimeAsync(site.Site)) : null)));
         if (state.Differ is { } differ && connected.Count > 1) tab.Children.Add(AnimeSecond(state, differ));
-        tab.Children.Add(AnimeSitesCard(state, now));
-        if (connected.Count == 0) { FillAnimeOffer(tab); FillAnimeClient(tab, state); return; }
+        // Nothing connected, nor on its way: what a list brings, and the two buttons.
+        if (connected.Count == 0 && Shell.AnimeWaiting is null) { FillAnimeOffer(tab, state); FillAnimeClient(tab, state); return; }
+        tab.Children.Add(SettingCard("", state.Sites.Select(site => AnimeSiteLine(state, site, now))));
+        if (connected.Count == 0) { FillAnimeLearns(tab); FillAnimeClient(tab, state); return; }
 
-        Control Switch(string id, string title, string about, bool on, Func<AnimeChoices, bool, AnimeChoices> change)
+        SettingLine Switch(string key, bool on, Func<AnimeChoices, bool, AnimeChoices> change)
         {
-            var toggle = new ToggleSwitch { IsChecked = on, OnContent = null, OffContent = null, MinWidth = 0 };
-            AutomationProperties.SetName(toggle, title); AutomationProperties.SetAutomationId(toggle, id);
-            toggle.IsCheckedChanged += (_, _) => _ = Shell.ChooseAnimeAsync(x => change(x, toggle.IsChecked == true));
-            return Row(title, about, toggle);
+            var toggle = SettingSwitch(on, now => _ = Shell.ChooseAnimeAsync(x => change(x, now)));
+            AutomationProperties.SetAutomationId(toggle, key);
+            return SettingOf(key, toggle);
         }
-        var rows = new List<Control> { Switch("tick", AnimeText.TickTitle, AnimeText.TickAbout(connected.Count > 1), state.Choices.Tick, (x, on) => x with { Tick = on }) };
-        if (connected.Any(x => x.Site == AnimeSites.AniList)) rows.Add(Switch("private", AnimeText.PrivateTitle, AnimeText.PrivateAbout, state.Choices.Private, (x, on) => x with { Private = on }));
-        rows.Add(Switch("discover", AnimeText.DiscoverTitle, AnimeText.DiscoverAbout, state.Choices.Discover, (x, on) => x with { Discover = on }));
-        if (connected.Count > 1) rows.Add(Row(AnimeText.FollowsTitle, AnimeText.FollowsAbout, AnimeFollows(state)));
-        tab.Children.Add(Section(AnimeText.WhileYouWatch, [.. rows]));
+        tab.Children.Add(SettingCard(AnimeText.WhileYouWatch,
+            Switch("anime-tick", state.Choices.Tick, (x, on) => x with { Tick = on }),
+            connected.Any(x => x.Site == AnimeSites.AniList) ? Switch("anime-private", state.Choices.Private, (x, on) => x with { Private = on }) : null,
+            Switch("anime-discover", state.Choices.Discover, (x, on) => x with { Discover = on }),
+            connected.Count > 1 ? SettingOf("anime-follows", AnimeFollows(state)) : null));
 
         if (state.Unsure.Count > 0)
-        {
-            tab.Children.Add(AnimeLabel(AnimeText.UnsureTitle));
-            foreach (var season in state.Unsure)
-                tab.Children.Add(Card(Row(AnimeText.UnsureLine(season), "", AnimeUi.Button("quiet", null, AnimeText.Choose, "unsure-" + season.Key, () => { Shell.Back(); return Shell.OpenUnsureAsync(season); }, AnimeText.UnsureLine(season)))));
-        }
+            tab.Children.Add(SettingCard(AnimeText.UnsureTitle, state.Unsure.Select(season =>
+                SettingOf(AnimeText.UnsureLine(season), "", AnimeAction("", AnimeText.Choose, "unsure-" + season.Key, () => { Shell.Back(); return Shell.OpenUnsureAsync(season); }, AnimeText.UnsureLine(season))))));
         FillAnimeSent(tab, state, now);
         FillAnimeClient(tab, state);
     }
-
-    private static TextBlock AnimeLabel(string text) => new() { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(4, 16, 0, 0), Classes = { "label" } };
 
     private Squircle AnimeFollows(AnimeListsState state)
     {
@@ -100,7 +100,7 @@ public sealed partial class SettingsPage
             var index = track.Count; var on = state.Followed?.Site == site;
             var chip = new Button { Content = AnimeSites.Name(site), Classes = { "menuchip" }, MinWidth = 108 };
             chip.Classes.Set("on", on);
-            AutomationProperties.SetName(chip, AnimeText.FollowsTitle + " · " + AnimeSites.Name(site)); AutomationProperties.SetAutomationId(chip, "follows-" + site);
+            AutomationProperties.SetName(chip, SettingTexts.Of("anime-follows", mac: true).Name + " · " + AnimeSites.Name(site)); AutomationProperties.SetAutomationId(chip, "follows-" + site);
             chip.Click += (_, _) =>
             {
                 if (Shell.AnimeLists?.Followed?.Site == site) return;
@@ -112,101 +112,73 @@ public sealed partial class SettingsPage
         return new Squircle { Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(4), VerticalAlignment = VerticalAlignment.Center, Child = track };
     }
 
-    /// <summary>The two sites in one card: connected (its name there, its counts), waiting for the browser, or « Connect ».</summary>
-    private Border AnimeSitesCard(AnimeListsState state, DateTimeOffset now)
+    /// <summary>A site's line: connected (its name there), waiting for the browser, or « Connect ».</summary>
+    private SettingLine AnimeSiteLine(AnimeListsState state, AnimeSiteState site, DateTimeOffset now)
     {
-        var rows = new StackPanel();
-        foreach (var site in state.Sites)
+        var name = AnimeSites.Name(site.Site); var waiting = Shell.AnimeWaiting == site.Site;
+        var actions = new List<Control>();
+        void Add(string style, string text, string id, Func<Task> act) => actions.Add(AnimeAction(style, text, id + "-" + site.Site, act, name));
+        if (waiting)
         {
-            if (rows.Children.Count > 0) rows.Children.Add(new Border { Height = 1, Background = Ui.Hairline, Margin = new Thickness(0, 16, 0, 16) });
-            var name = AnimeSites.Name(site.Site); var waiting = Shell.AnimeWaiting == site.Site;
-            var title = Ui.Row(8, new TextBlock { Text = site.Connected ? site.Name ?? name : name, FontWeight = FontWeight.SemiBold, FontSize = 16, TextTrimming = TextTrimming.CharacterEllipsis });
-            if (site.Connected) title.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = site.Problem == AnimeProblem.None ? Ui.Success : Ui.Warning, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 0, 0) });
-            var line = Description(waiting ? AnimeText.Waiting(site.Site) : site.Connected ? AnimeText.SiteLine(site, now) : !site.Offered ? AnimeText.NotOffered : state.Connected.Count > 0 ? AnimeText.ConnectToo : AnimeText.Password(site.Site), 4);
-            AutomationProperties.SetLiveSetting(line, AutomationLiveSetting.Polite);
-            var actions = Ui.Row(8); actions.VerticalAlignment = VerticalAlignment.Center;
-            void Add(string classes, string? icon, string text, string id, Func<Task> act) => actions.Children.Add(AnimeUi.Button(classes, icon, text, id + "-" + site.Site, act, name));
-            if (waiting)
-            {
-                Add("quiet", "external", AnimeText.Again, "retry", () => Shell.ConnectAnimeAsync(site.Site));
-                Add("", null, AnimeText.Cancel, "cancel", () => { Shell.CancelAnimeSignIn(); return Task.CompletedTask; });
-            }
-            else if (site.Connected)
-            {
-                if (site.Problem == AnimeProblem.Down) Add("", "refresh", AnimeText.Again, "refresh", () => Shell.AnimeAsync((client, ct) => client.AnimePageAsync(kept: false, again: true, ct), site.Site));
-                if (site.Name is { Length: > 0 } there) Add("quiet", "external", AnimeText.Open, "open", () => { Updates.Open(new Uri(AnimeSites.List(site.Site, there))); return Task.CompletedTask; });
-                Add("", null, AnimeText.Disconnect, "out", () => Shell.AnimeAsync((client, ct) => client.AnimeSignOutAsync(site.Site, ct), site.Site));
-            }
-            else if (site.Offered) Add(state.Connected.Count > 0 ? "" : "primary", "external", AnimeText.Connect, "connect", () => Shell.ConnectAnimeAsync(site.Site));
-            var words = Ui.Column(0, title, line); words.VerticalAlignment = VerticalAlignment.Center; words.Margin = new Thickness(0, 0, 16, 0);
-            rows.Children.Add(new DockPanel { Children = { AnimeUi.Docked(new SiteMark(site.Site, 40) { Margin = new Thickness(0, 0, 16, 0) }, Dock.Left), AnimeUi.Docked(actions, Dock.Right), words } });
+            Add("quiet", AnimeText.Again, "retry", () => Shell.ConnectAnimeAsync(site.Site));
+            Add("", AnimeText.Cancel, "cancel", () => { Shell.CancelAnimeSignIn(); return Task.CompletedTask; });
         }
-        return Card(rows);
+        else if (site.Connected)
+        {
+            if (site.Problem == AnimeProblem.Down) Add("", AnimeText.Again, "refresh", () => Shell.AnimeAsync((client, ct) => client.AnimePageAsync(kept: false, again: true, ct), site.Site));
+            if (site.Name is { Length: > 0 } there) Add("quiet", AnimeText.Open, "open", () => { Updates.Open(new Uri(AnimeSites.List(site.Site, there))); return Task.CompletedTask; });
+            Add("", AnimeText.Disconnect, "out", () => Shell.AnimeAsync((client, ct) => client.AnimeSignOutAsync(site.Site, ct), site.Site));
+        }
+        else if (site.Offered) Add("", AnimeText.Connect, "connect", () => Shell.ConnectAnimeAsync(site.Site));
+        var line = SettingOf(name, waiting ? AnimeText.Waiting(site.Site) : site.Connected ? AnimeText.SiteAbout(site, now) : !site.Offered ? AnimeText.NotOffered : state.Connected.Count > 0 ? AnimeText.ConnectToo : AnimeText.NotConnected,
+            SettingActions(actions), words: "anilist myanimelist mal anime connect connecter sign in se connecter");
+        if (site.Connected && site.Problem == AnimeProblem.None && !waiting) { line.State = AnimeText.Connected; line.Dot = Ui.Success; }
+        return line;
     }
 
-    /// <summary>No list yet: what one brings, what the site learns, for whom.</summary>
-    private void FillAnimeOffer(StackPanel tab)
+    /// <summary>No list yet: what one brings, the sites that can be connected, what the one connected learns.</summary>
+    private void FillAnimeOffer(StackPanel tab, AnimeListsState state)
     {
-        var enough = Description(AnimeText.OneIsEnough, 0); enough.Margin = new Thickness(4, 0, 4, 0); tab.Children.Add(enough);
-        var gains = new UniformGrid { Rows = 1 };
-        foreach (var (icon, title, text) in AnimeText.GainLines)
-            gains.Children.Add(new DockPanel
-            {
-                Margin = new Thickness(gains.Children.Count == 0 ? 0 : 12, 0, gains.Children.Count == 2 ? 0 : 12, 0),
-                Children = { AnimeUi.Docked(new Icon(icon, 18) { Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 12, 0) }, Dock.Left), Ui.Column(0, CardTitle(title), new TextBlock { Text = text, FontSize = 12, LineHeight = 19, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) }) }
-            });
-        tab.Children.Add(AnimeLabel(AnimeText.Gains)); tab.Children.Add(Card(gains));
-        var learns = Description(" ", 0); learns.Margin = default; learns.Inlines = [];
+        tab.Children.Add(SettingEmpty("check", AnimeText.OfferTitle, AnimeText.OfferAbout,
+            SettingActions(state.Sites.Where(x => x.Offered).Select(x => AnimeAction("primary", AnimeText.ConnectTo(x.Site), "connect-" + x.Site, () => Shell.ConnectAnimeAsync(x.Site))))));
+        if (state.Sites.Where(x => !x.Offered).ToList() is { Count: > 0 } missing) tab.Children.Add(SettingCard("", missing.Select(x => SettingOf(AnimeSites.Name(x.Site), AnimeText.NotOffered))));
+        FillAnimeLearns(tab);
+    }
+    /// <summary>What the site learns, whole, where it is agreed to.</summary>
+    private void FillAnimeLearns(StackPanel tab)
+    {
+        var learns = SettingNote(""); learns.Inlines = [];
         foreach (var (lead, text) in new[] { AnimeText.LearnsOnly, AnimeText.LearnsNever })
         {
             if (learns.Inlines.Count > 0) learns.Inlines.Add(new LineBreak());
             learns.Inlines.Add(new Run(lead + " ") { FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody });
             learns.Inlines.Add(new Run(text));
         }
-        tab.Children.Add(AnimeLabel(AnimeText.Learns));
-        tab.Children.Add(new Border
-        {
-            BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(24, 16, 24, 16), Classes = { "setting" },
-            Child = new DockPanel { Children = { AnimeUi.Docked(new Icon("shield", 18) { Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 16, 0) }, Dock.Left), learns } }
-        });
-        var whom = Description(AnimeText.ForWhom(Shell.Session?.Connection.UserName ?? "") + " " + AnimeText.NotOfficial, 0); whom.Margin = new Thickness(4, 4, 4, 0); tab.Children.Add(whom);
+        tab.Children.Add(SettingCard(AnimeText.Learns, SettingBody(learns, SettingNote(AnimeText.ForWhom(Shell.Session?.Connection.UserName ?? "") + " " + AnimeText.NotOfficial, top: 10))));
     }
 
     /// <summary>« MyAnimeList is connected »: once, the two lists being different.</summary>
-    private Border AnimeSecond(AnimeListsState state, int differ)
+    private SettingGroup AnimeSecond(AnimeListsState state, int differ)
     {
         var site = state.Connected.FirstOrDefault(x => x.Site != state.Followed?.Site)?.Site ?? AnimeSites.Mal;
-        var done = AnimeUi.Button("primary", null, AnimeText.Done, "second-done", () => Shell.AnimeAsync((client, ct) => client.AnimeSaidAsync("differ", ct)));
-        done.HorizontalAlignment = HorizontalAlignment.Right; done.Margin = new Thickness(0, 16, 0, 0);
-        return Card(Ui.Column(0, new TextBlock { Text = AnimeText.SecondTitle(site), FontWeight = FontWeight.SemiBold, FontSize = 16 }, Description(AnimeText.SecondText(differ)), done));
+        return SettingCard("", SettingBanner("check", Ui.Success, AnimeText.SecondTitle(site), AnimeText.SecondText(differ),
+            AnimeAction("primary", AnimeText.Done, "second-done", () => Shell.AnimeAsync((client, ct) => client.AnimeSaidAsync("differ", ct)))));
     }
 
-    /// <summary>« Sent lately »: what Mira wrote to the lists, each with its « Undo ».</summary>
+    /// <summary>« Sent lately », folded: what Mira wrote to the lists, each with its « Undo ».</summary>
     private void FillAnimeSent(StackPanel tab, AnimeListsState state, DateTimeOffset now)
     {
-        var kept = new TextBlock { Text = AnimeText.SentKept, FontSize = 12, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 4, 0) };
-        tab.Children.Add(new DockPanel { Children = { AnimeUi.Docked(kept, Dock.Right), AnimeLabel(AnimeText.SentTitle) } });
-        if (state.Sent.Count == 0) { tab.Children.Add(Card(Description(AnimeText.SentNone, 0))); return; }
-        var rows = new StackPanel { Spacing = 4 };
+        var rows = new List<Control>();
         foreach (var sent in state.Sent.Take(_animeAllSent ? int.MaxValue : 8))
+            rows.Add(SettingOf(sent.Name, AnimeText.SentLine(sent, now), SettingActions(SiteMark.Row(sent.Sites, 20),
+                sent.Undone ? null : AnimeAction("", AnimeText.Undo, "undo-" + sent.Id, () => Shell.UndoAnimeAsync(sent.Id), sent.Name + " · " + AnimeWire.Said(sent)))));
+        if (rows.Count == 0) rows.Add(SettingBody(SettingNote(AnimeText.SentNone)));
+        if (rows.Count < state.Sent.Count)
         {
-            var said = sent.Name + " · " + AnimeWire.Said(sent);
-            var right = Ui.Row(12, SiteMark.Row(sent.Sites, 20)); right.VerticalAlignment = VerticalAlignment.Center;
-            if (!sent.Undone) right.Children.Add(AnimeUi.Button("quiet", "undo", AnimeText.Undo, "undo-" + sent.Id, () => Shell.UndoAnimeAsync(sent.Id), said));
-            var words = new TextBlock { Text = said, FontSize = 13, Foreground = sent.Undone ? Ui.Muted : Ui.TextBody, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-            ToolTip.SetTip(words, said);
-            rows.Children.Add(new DockPanel
-            {
-                MinHeight = 38,
-                Children = { AnimeUi.Docked(new TextBlock { Text = AnimeText.When(sent.At, now), Width = 140, Foreground = Ui.Muted, FontSize = 13, VerticalAlignment = VerticalAlignment.Center }, Dock.Left), AnimeUi.Docked(right, Dock.Right), words }
-            });
+            var all = AnimeAction("quiet", L("Tout voir", "See all"), "sent-all", () => { _animeAllSent = true; DrawAnime(); return Task.CompletedTask; }, SettingTexts.Of("anime-sent", mac: true).Name);
+            all.HorizontalAlignment = HorizontalAlignment.Left; all.Margin = new Thickness(-16, 0, 0, 0); rows.Add(SettingBody(all));
         }
-        if (!_animeAllSent && state.Sent.Count > 8)
-        {
-            var all = AnimeUi.Button("quiet", null, L("Tout voir", "See all"), "sent-all", () => { _animeAllSent = true; DrawAnime(); return Task.CompletedTask; }, AnimeText.SentTitle);
-            all.HorizontalAlignment = HorizontalAlignment.Left; all.Margin = new Thickness(-16, 4, 0, 0); rows.Children.Add(all);
-        }
-        tab.Children.Add(Card(rows));
+        tab.Children.Add(SettingCard("", new SettingFold { Key = "anime-sent", State = AnimeText.SentState(state.Sent.Count), Content = SettingInside(rows) }));
     }
 
     /// <summary>« Use another Client ID » for MyAnimeList: an administrator's, when Mira's is refused, missing or already replaced.</summary>
@@ -216,18 +188,22 @@ public sealed partial class SettingsPage
         if (!state.Admin || mal is null || !(state.OwnClient || !mal.Offered || mal.Problem == AnimeProblem.Refused)) return;
         var box = new TextBox { MaxLength = 64, Margin = new Thickness(0, 0, 12, 0) };
         AutomationProperties.SetName(box, "Client ID"); AutomationProperties.SetAutomationId(box, "client");
-        var save = AnimeUi.Button("", null, AnimeText.Save, "client-save", () => Shell.AnimeAsync((client, ct) => client.AnimeMalClientAsync(box.Text?.Trim(), ct), AnimeSites.Mal));
+        var save = AnimeAction("", AnimeText.Save, "client-save", () => Shell.AnimeAsync((client, ct) => client.AnimeMalClientAsync(box.Text?.Trim(), ct), AnimeSites.Mal));
         save.IsEnabled = state.OwnClient;
         box.TextChanged += (_, _) => save.IsEnabled = state.OwnClient || box.Text?.Trim().Length > 0;
-        tab.Children.Add(AnimeLabel("MyAnimeList"));
-        tab.Children.Add(Card(Ui.Column(0, CardTitle(AnimeText.ClientTitle + "  ·  " + AnimeText.ClientWho), Description(state.OwnClient ? AnimeText.ClientOwn : AnimeText.ClientAbout), new DockPanel { Margin = new Thickness(0, 12, 0, 0), Children = { AnimeUi.Docked(save, Dock.Right), box } })));
+        tab.Children.Add(SettingCard("", new SettingFold
+        {
+            Key = "anime-client", Content = SettingInside(SettingBody(SettingNote(state.OwnClient ? AnimeText.ClientOwn : AnimeText.ClientAbout), new DockPanel { Margin = new Thickness(0, 12, 0, 0), Children = { AnimeUi.Docked(save, Dock.Right), box } }))
+        }));
     }
 
-    private static Border AnimeWords(string icon, string text, Button? action = null)
+    /// <summary>A page with nothing to change yet: why, and what to do about it.</summary>
+    private static SettingGroup AnimeWords(string icon, string text, Button? action = null) => SettingCard("", SettingBanner(icon, Ui.TextSecondary, "", text, action));
+    /// <summary>A button of the page, at the end of its line.</summary>
+    private static Button AnimeAction(string classes, string text, string id, Func<Task> act, string? of = null)
     {
-        var row = new DockPanel { Children = { AnimeUi.Docked(new Icon(icon, 18) { Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) }, Dock.Left) } };
-        if (action is not null) row.Children.Add(AnimeUi.Docked(action, Dock.Right));
-        var words = Description(text, 0); words.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(words);
-        return Card(row);
+        var button = AnimeUi.Button(classes, null, text, id, act, of);
+        button.Padding = new Thickness(16, 8); button.FontSize = 13;
+        return button;
     }
 }

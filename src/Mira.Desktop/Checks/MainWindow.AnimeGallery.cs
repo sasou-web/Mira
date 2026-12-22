@@ -82,13 +82,16 @@ public partial class MainWindow
             _client = client; _demo = false; _connectionLifetime = new(); Width = 1440; Height = 900;
             SettingsOverlay.Visibility = Visibility.Visible; SettingsOverlay.Opacity = 1;
             TakeAnimeLists(none); SelectSettingsTab("anime", animate: false); await Draw("settings-none");
-            Holds(AnimePage, "no list", "AniList", "MyAnimeList", AnimeText.OneIsEnough, AnimeText.Gains, AnimeText.Learns);
-            TakeAnimeLists(one); await Draw("settings-one"); Holds(AnimePage, "one list", "alex_watches", AnimeText.ConnectToo, AnimeText.TickTitle, AnimeText.PrivateTitle, AnimeText.SentTitle);
-            if (Words(AnimePage).Contains(AnimeText.FollowsTitle, StringComparison.Ordinal)) throw new InvalidOperationException("Anime lists: « My list follows » shows with one list.");
-            TakeAnimeLists(two with { Differ = 14 }); await Draw("settings-two"); Holds(AnimePage, "two lists", "alexwatches", AnimeText.FollowsTitle, AnimeText.SecondText(14), AnimeText.UnsureTitle);
+            Holds(AnimePage, "no list", "AniList", "MyAnimeList", AnimeText.OfferTitle, AnimeText.OfferAbout, AnimeText.ConnectTo(AnimeSites.AniList), AnimeText.Learns);
+            TakeAnimeLists(one); foreach (var fold in Descendants<SettingFold>(AnimePage)) fold.IsExpanded = true;
+            await Draw("settings-one"); Holds(AnimePage, "sent lately, open", AnimeText.Undo);
+            TakeAnimeLists(one); await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); if (!Descendants<SettingFold>(AnimePage).Any(x => x.IsExpanded)) wrong.Add("« Sent lately » folds back as the page is drawn again.");
+            Holds(AnimePage, "one list", "alex_watches", AnimeText.ConnectToo, SettingTexts.Of("anime-tick").Name, SettingTexts.Of("anime-private").Name, SettingTexts.Of("anime-sent").Name);
+            if (Words(AnimePage).Contains(SettingTexts.Of("anime-follows").Name, StringComparison.Ordinal)) throw new InvalidOperationException("Anime lists: « My list follows » shows with one list.");
+            TakeAnimeLists(two with { Differ = 14 }); await Draw("settings-two"); Holds(AnimePage, "two lists", "alexwatches", SettingTexts.Of("anime-follows").Name, AnimeText.SecondText(14), AnimeText.UnsureTitle);
             var refused = mal with { Problem = AnimeProblem.Refused, Waiting = 2 };
             TakeAnimeLists(new([anilist with { Problem = AnimeProblem.SignIn, Ends = now.AddDays(-1), Waiting = 3 }, refused], new(), [], []) { Admin = true });
-            await Draw("settings-asks"); SettingsScroll.ScrollToEnd(); await Draw("settings-asks-end"); Holds(AnimePage, "both ask", AnimeText.SignInAgain, AnimeText.ClientTitle);
+            await Draw("settings-asks"); SettingsScroll.ScrollToEnd(); await Draw("settings-asks-end"); Holds(AnimePage, "both ask", AnimeText.SignInAgain, SettingTexts.Of("anime-client").Name);
             Width = 1000; Height = 700; TakeAnimeLists(two); SettingsScroll.ScrollToTop(); await Draw("settings-two-small"); Width = 1440; Height = 900;
             SettingsOverlay.Visibility = Visibility.Collapsed;
 

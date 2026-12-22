@@ -127,6 +127,13 @@ public static class SettingTexts
         new("discord-card", "Ce que tes amis voient", "What friends see", "", "", "discord style card carte buttons boutons poster"),
         new("discord-hidden", "Ce qui reste caché", "What stays hidden", "", "", "discord hide private privé adult mature libraries"),
         new("discord-pause", "Mettre en pause", "Pause it for now", "Jusqu’à ce que tu le remettes, ou que Mira se ferme", "Until you turn it back on, or Mira closes", "discord invisible incognito"),
+        // Anime lists
+        new("anime-tick", "Cocher les épisodes que je termine", "Tick episodes when I finish them", "", "", "anilist myanimelist mal scrobble progress progression cochage"),
+        new("anime-private", "Garder privé sur AniList ce que Mira ajoute", "Keep what Mira adds private on AniList", "", "", "hide cacher profil profile public activity activité"),
+        new("anime-discover", "Montrer ma liste dans Découvrir", "Show my list in Discover", "", "", "anilist myanimelist mal planning à voir"),
+        new("anime-follows", "Ma liste suit", "My list follows", "Découvrir et les fiches lisent celle-ci", "Discover and title pages read this one", "anilist myanimelist mal main principale"),
+        new("anime-sent", "Envoyé récemment", "Sent lately", "", "", "anilist myanimelist mal undo annuler log history historique"),
+        new("anime-client", "Utiliser un autre Client ID", "Use another Client ID", "Administrateurs seulement", "Administrators only", "myanimelist mal api key clé"),
     ];
 
     /// <summary>Every line's key, for the tests.</summary>
@@ -166,6 +173,9 @@ public static class SettingTexts
         "subtitles" => "OpenSubtitles, SubDL",
         "tvdb" => "TheTVDB",
         "intro-skipper" => "GitHub, jsDelivr",
+        "anilist" => "AniList",
+        "mal" => "MyAnimeList",
+        "anime-seasons" => "GitHub",
         "torrent-search" => L("Sites de torrents", "Torrent sites"),
         _ => throw new ArgumentException($"No short destination for « {connection} ».", nameof(connection)),
     };
@@ -198,6 +208,10 @@ public static class SettingTexts
             Line("offline", "Sur la page d’un film ou d’une série, « Garder » copie son fichier ici, pour le regarder sans connexion.", "On a movie’s or a show’s page, “Keep” copies its file here, to watch it offline."),
             Line("couch", Couch.Description + " " + Couch.Keys, Couch.Description + " " + Couch.Keys),
             Line("discord-pause", "Se met aussi en pause dans le menu ⋮ du lecteur" + (mac ? "." : " et dans le menu de l’icône près de l’horloge."), "You can also pause it in the player’s ⋮ menu" + (mac ? "." : " and in the menu of the icon by the clock.")),
+            Line("anime-tick", "Dans Mira ou toute app Jellyfin, sur chaque liste connectée. La progression ne fait que monter, et une saison finie devient Terminée.", "In Mira or any Jellyfin app, on each list connected. Progress only goes up, and a finished season becomes Completed."),
+            Line("anime-private", "Les anime ajoutés par Mira restent hors de ton profil et de ton activité publics sur AniList. MyAnimeList n’a pas d’entrée privée.", "Anime added by Mira stay out of your public AniList profile and activity. MyAnimeList has no private entries."),
+            Line("anime-discover", "« Ma liste » : prêts à voir, à récupérer, et les nouvelles saisons de ce que tu as fini.", "“My list”: ready to watch, to get, and new seasons of what you finished."),
+            Line("anime-follows", "Avec deux listes, celle que montrent Découvrir et les fiches. Mira ne recopie jamais une liste dans l’autre.", "With two lists, the one Discover and title pages show. Mira never copies one list into the other."),
             (Of("auto-subtitles", mac).Name, L("La recherche part à l’arrivée d’un titre, puis pendant un mois, jamais pendant une lecture. Un titre qui a déjà ses sous-titres n’est pas touché. Le recalage se fait sur une piste du fichier, sinon sur les voix, en une minute ou deux.", "The search starts when a title arrives, then goes on for a month, never while something plays. A title that has its subtitles is left alone. They are matched to a track of the file, or else to the voices, in a minute or two.")),
             (Mira.Core.Family.HomeText.CanDownload, L("Dans « Famille et profils » : ouvre Téléchargements à ce profil sans en faire un administrateur.", "In “Family & profiles”: opens Downloads to this profile without making it an administrator.")),
             Line("episode-notices", "Quand un épisode d’une série que tu suis arrive. Tant que Mira est ouvert, même réduit.", "When an episode of a show you follow arrives. While Mira is open, even minimized."),

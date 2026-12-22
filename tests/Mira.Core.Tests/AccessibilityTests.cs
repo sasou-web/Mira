@@ -115,7 +115,7 @@ internal static class AccessibilityTests
                 ("gpu", ["gpu", "hardware", "picture"]), ("carte graphique", ["gpu", "hardware"]), ("bluetooth", ["audio-device", "audio-delay", "picture-sound"]),
                 ("tailscale", ["away-you", "away-family", "away-party"]), ("sous-titres", ["subtitle-language", "subtitle-look", "auto-subtitles"]), ("subtitles", ["subtitle-language", "subtitle-look", "auto-subtitles"]),
                 ("update", ["auto-update", "jellyfin-updates"]), ("mise à jour", ["auto-update", "jellyfin-updates"]), ("manette", ["couch"]), ("offline", ["offline"]), ("hors ligne", ["offline"]), ("trickplay", ["previews"]),
-                ("dolby", ["passthrough"]), ("quick connect", ["allow-device"]), ("stats", ["recap"]), ("nas", ["move"]), ("restore", ["backup"]), ("firewall", ["reach"]), ("VF", ["audio-language"]), ("flou", ["quality"]),
+                ("dolby", ["passthrough"]), ("quick connect", ["allow-device"]), ("stats", ["recap"]), ("nas", ["move"]), ("restore", ["backup"]), ("firewall", ["reach"]), ("VF", ["audio-language"]), ("anilist", ["anime-tick", "anime-private", "anime-discover", "anime-sent"]), ("undo", ["anime-sent"]), ("flou", ["quality"]),
             ];
             var was = Lang.Code;
             try
