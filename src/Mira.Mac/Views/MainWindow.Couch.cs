@@ -158,7 +158,7 @@ public sealed partial class MainWindow
         CoreGrid.Direction? direction = e.Key switch { Key.Left => CoreGrid.Direction.Left, Key.Right => CoreGrid.Direction.Right, Key.Up => CoreGrid.Direction.Up, Key.Down => CoreGrid.Direction.Down, _ => null };
         if (direction is not { } way || Player is { IsMini: false }) return;
         // What reads the arrows itself keeps them: the text being typed (← →), a slider along its axis, an open list or menu.
-        if (focused is TextBox && way is CoreGrid.Direction.Left or CoreGrid.Direction.Right) return;
+        if (focused is TextBox text && way is CoreGrid.Direction.Left or CoreGrid.Direction.Right && !Couch.LeavesText(way, text.CaretIndex, Math.Abs(text.SelectionEnd - text.SelectionStart), text.Text?.Length ?? 0)) return;
         if (focused is Slider slider && (slider.Orientation == Orientation.Horizontal) == (way is CoreGrid.Direction.Left or CoreGrid.Direction.Right)) return;
         if (focused is ComboBox { IsDropDownOpen: true } || focused?.FindAncestorOfType<Popup>(includeSelf: true) is not null || focused is ComboBoxItem or MenuItem || TopLevel.GetTopLevel(focused) is { } top && top != this) return;
         if (Move(way)) e.Handled = true;
