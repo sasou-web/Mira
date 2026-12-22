@@ -239,6 +239,7 @@ public partial class MainWindow
         ShowSettingsGroups();
         if (page == "privacy") ShowPrivacy();
         if (page == "discord") ShowDiscordSettings();
+        if (page == "anime") ShowAnimePage(again: true);
         if (page == "family") _ = ShowFamilySettingsAsync();
         _ = ProbeFamilySettingsAsync();
         // A section that became a part of a page: that part in view.

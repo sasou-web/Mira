@@ -1054,7 +1054,7 @@ public static partial class SelfCheck
                     var folded = $"{list.CurrentTab}/{list.LitRow}/{list.Listing.Count(x => x.StartsWith('·'))}";
                     var keys = string.Join(" ", new[] { (SettingsList.Server, Arrow.Right), (SettingsList.Server, Arrow.Right), ("jellyfin", Arrow.Down), ("care", Arrow.Left), (SettingsList.Server, Arrow.Left), (SettingsList.Server, Arrow.Up), ("general", Arrow.Right) }
                         .Select(x => list.PressOn(x.Item1, x.Item2) + (list.Listing.Any(row => row.StartsWith('·')) ? "+" : "")));
-                    Check(folded == "jellyfin/group:server/0" && keys == "group:server+ jellyfin+ care+ group:server+ group:server discord general" && list.CurrentTab == "jellyfin", "réglages : un groupe se referme, et les flèches vont dans la liste", $"{folded} ; {keys}");
+                    Check(folded == "jellyfin/group:server/0" && keys == "group:server+ jellyfin+ care+ group:server+ group:server group:apps general" && list.CurrentTab == "jellyfin", "réglages : un groupe se referme, et les flèches vont dans la liste", $"{folded} ; {keys}");
                     list.Show("general");
                 }
                 var gone = new[] { "home", "updates", "report", "audio", "subtitles", "privacy" }.Select(x => { list.Show(x); return list.CurrentTab; }).ToList();

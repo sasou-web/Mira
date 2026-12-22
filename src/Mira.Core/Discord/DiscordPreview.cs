@@ -78,8 +78,8 @@ public static class DiscordPreview
     }
 
     /// <summary>The one notice after the first playback shown on Discord (the card is on by default).</summary>
-    public static string Told => L("Ton profil Discord montre ce que tu regardes. Pour choisir ce qui s’affiche, ou le couper : Réglages → Discord.",
-        "Your Discord profile shows what you watch. To choose what shows, or turn it off: Settings → Discord.");
+    public static string Told => L($"Ton profil Discord montre ce que tu regardes. Pour choisir ce qui s’affiche, ou le couper : {SettingsList.In("discord")}.",
+        $"Your Discord profile shows what you watch. To choose what shows, or turn it off: {SettingsList.In("discord")}.");
 
     /// <summary>The choices of « When I pause », in minutes (-1: as long as the player is open).</summary>
     public static readonly int[] PauseChoices = [0, 5, 10, 30, -1];

@@ -109,7 +109,10 @@ public partial class MainWindow
             SelectSettingsTab("updates");
             if (_settingsTab != SettingsList.First || FamilySettingsNav.IsVisible) throw new InvalidOperationException("« updates » did not open « Général », the group left open: " + _settingsTab);
             FamilySettingsNav.Visibility = family; SharingSettingsNav.Visibility = sharing;
+            AnimeSettingsNav.Visibility = Visibility.Collapsed; await SettleVisualAsync();
             if (AppsGroupNav.IsVisible || !DiscordSettingsNav.IsVisible) throw new InvalidOperationException("A group with one page does not show that page in its place.");
+            AnimeSettingsNav.Visibility = Visibility.Visible; await SettleVisualAsync();
+            if (!AppsGroupNav.IsVisible || DiscordSettingsNav.IsVisible) throw new InvalidOperationException("« Discord & animes » does not hold its two pages.");
             // What a beginner needs first, the rest under « Image et son »: opened, it shows the picture and the decoding.
             SelectSettingsTab("playback"); PictureSoundFold.IsExpanded = true; await CaptureAsync(output, "10c-playback-advanced"); PictureSoundFold.IsExpanded = false;
             // The search: every section's settings at once, changed right there; Échap gives the section back as it was.

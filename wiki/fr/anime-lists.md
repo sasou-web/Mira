@@ -12,7 +12,7 @@ Mira tient ton AniList ou ton MyAnimeList à jour pendant que tu regardes, et mo
 
 ## Connecter une liste
 
-1. Ouvre **Réglages → Listes d’anime**.
+1. Ouvre les réglages, puis **Listes d’anime** (sous **Discord & animes** sur Windows et Mac).
 2. Appuie sur **Se connecter** à côté d’AniList ou de MyAnimeList.
 3. Accepte sur le site lui-même, qui te ramène dans Mira. Mira ne voit jamais ton mot de passe.
 
@@ -39,7 +39,7 @@ Coupe **Cocher les épisodes que je termine** pour que ta liste ne tienne qu’�
 - **La suite de ce que tu as vu** : la saison qui suit un anime terminé ;
 - **Terminés dernièrement**, pour leur mettre ta note.
 
-Avec deux listes, **Ma liste suit** (Réglages → Listes d’anime) dit laquelle est montrée. Mira ne recopie jamais une liste dans l’autre.
+Avec deux listes, **Ma liste suit** (réglages, **Listes d’anime**) dit laquelle est montrée. Mira ne recopie jamais une liste dans l’autre.
 
 ## Sur la page d’un anime
 

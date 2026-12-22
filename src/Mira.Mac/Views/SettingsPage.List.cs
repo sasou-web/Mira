@@ -23,7 +23,7 @@ namespace Mira.Mac.Views;
 public sealed partial class SettingsPage
 {
     /// <summary>The pages the Mac has, in the order of the list: « Téléchargements » is set on the PC that downloads.</summary>
-    private static IReadOnlyList<SettingsPlace> Places => [.. SettingsList.Pages.Where(x => x.Tag is not ("anime" or "torlink"))];
+    private static IReadOnlyList<SettingsPlace> Places => [.. SettingsList.Pages.Where(x => x.Tag != "torlink")];
     private readonly Dictionary<string, StackPanel> _tabs = [];
     /// <summary>Each page's button, the account's too; each group's, and the panel of its pages.</summary>
     private readonly Dictionary<string, Button> _tabButtons = [];

@@ -1,3 +1,4 @@
+using Mira.Core.AnimeLists;
 using static Mira.Core.Lang;
 
 namespace Mira.Core;
@@ -41,7 +42,7 @@ public static class SettingsList
         new("sharing", L("Amis", "Friends"), "users", People, "invite inviter amis invités guests account compte"),
         new("away", L("Loin de chez toi", "Away from home"), "globe", People, "tailscale vpn remote distance ailleurs"),
         new("discord", "Discord", "status", Apps, "connected apps"),
-        new("anime", L("Listes d’animes", "Anime lists"), "list", Apps, "anilist myanimelist mal"),
+        new("anime", AnimeText.Title, "list", Apps, "anilist myanimelist mal"),
         new("jellyfin", "Jellyfin", "server", Server),
         new("care", L("Soin de la bibliothèque", "Library care"), "pencil", Server),
         new("torlink", L("Téléchargements", "Downloads"), "download", Server, "torlink torrent qbittorrent"),

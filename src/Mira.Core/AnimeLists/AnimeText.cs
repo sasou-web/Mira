@@ -6,9 +6,8 @@ namespace Mira.Core.AnimeLists;
 /// </summary>
 public static class AnimeText
 {
-    // ——— Settings → Anime lists ———
+    // ——— Settings → Discord & anime → Anime lists ———
     public static string Title => L("Listes d’anime", "Anime lists");
-    public static string About => L("Ton AniList ou ton MyAnimeList, tenu à jour pendant que tu regardes.", "Your AniList or MyAnimeList, kept up to date while you watch.");
     public static string Connect => L("Se connecter", "Connect");
     public static string Disconnect => L("Se déconnecter", "Disconnect");
     public static string Open => L("Ouvrir", "Open");
@@ -132,7 +131,7 @@ public static class AnimeText
         return error switch
         {
             AnimeListsException { NotAsked: true } => L("Cette connexion n’a pas été demandée ici, ou il y a plus de dix minutes. Appuie de nouveau sur « Se connecter ».", "This sign-in wasn’t asked for here, or more than ten minutes ago. Press “Connect” again."),
-            AnimeListsException { Problem: AnimeProblem.SignIn } => L($"{name} demande de te reconnecter, dans Réglages → Listes d’anime.", $"{name} asks you to sign in again, in Settings → Anime lists."),
+            AnimeListsException { Problem: AnimeProblem.SignIn } => L($"{name} demande de te reconnecter, dans {SettingsList.In("anime")}.", $"{name} asks you to sign in again, in {SettingsList.In("anime")}."),
             AnimeListsException { Problem: AnimeProblem.Refused } => L($"{name} refuse Mira pour l’instant.", $"{name} turns Mira away for now."),
             AnimeListsException => L($"{name} ne répond pas. Réessaie dans un moment.", $"{name} isn’t answering. Try again in a moment."),
             _ => L("Jellyfin ne répond pas. Réessaie dans un moment.", "Jellyfin isn’t answering. Try again in a moment."),
