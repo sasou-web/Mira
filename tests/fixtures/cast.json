@@ -1,0 +1,53 @@
+{
+ "about": "A title's actors as Jellyfin lists them, [name, role], those AniDB knows (originals), and the cast its page shows (twelve at most): Mira.Core DubbedCast, iPhone DubbedCast.swift.",
+ "cases": [
+  {
+   "name": "An anime: one card a character, its original voice first in Jellyfin's list",
+   "people": [["Katsuyuki Konishi", "Gaoshun"], ["Megumi Toyoguchi", "Hongniang"], ["Aoi Yuuki", "Maomao"], ["Emi Lo", "Maomao"], ["Julia Fölster", "Maomao"], ["Émilie Rault", "Maomao"], ["Gigi Patta", "Maomao"], ["Desireé González", "Maomao"], ["Luna Fogu", "Maomao"], ["Maria Cicillia", "Maomao"], ["Takeo Ootsuka", "Jinshi"], ["Kaiji Tang", "Jinshi"], ["Malte Meibauer", "Jinshi"], ["Julien Allouf", "Jinshi"], ["Douglas Guedes", "Jinshi"], ["Camila Cristina", "Rouran"], ["Laura Valastro", "Rouran"], ["Sofia Farida", "Rouran"], ["Atsumi Tanezaki", "Gyokuyou"], ["Molly Zhang", "Gyokuyou"], ["Jannika Jira", "Gyokuyou"], ["Ludivine Maffren", "Gyokuyou"], ["Alex Hom", "Gaoshun"], ["David Berton", "Gaoshun"], ["Martial Le Minoux", "Gaoshun"], ["Yui Ishikawa", "Rifa"], ["Trina Nishimura", "Rifa"], ["Cosima Ertl", "Rifa"], ["Takuya Kirimoto", "Lakan"], ["Bernard Gabay", "Lakan"], ["Yuuko Kaida", "Aaduo"], ["Monica Rial", "Aaduo"], ["Alice Caffagni", "Lingli"], ["Atsumi Tanezaki", "Lingli"], ["Monica Piskor", "Lingli"], ["Misaki Kuno", "Xiaolan"], ["Bree Han", "Xiaolan"], ["Kenji Akabane", "Lihaku"], ["Donald Reignoux", "Lihaku"], ["Ami Koshimizu", "Pairin"], ["Ciarán Strange", "Pairin"], ["Giovannie Cruz", "Hongniang"], ["Hina Kino", "Riishu"], ["Mathilde Carmes", "Riishu"]],
+   "originals": ["Katsuyuki Konishi", "Megumi Toyoguchi", "Aoi Yuuki", "Takeo Ootsuka", "Atsumi Tanezaki", "Yui Ishikawa", "Takuya Kirimoto", "Yuuko Kaida", "Misaki Kuno", "Kenji Akabane", "Ami Koshimizu", "Hina Kino"],
+   "cast": ["Katsuyuki Konishi", "Megumi Toyoguchi", "Aoi Yuuki", "Takeo Ootsuka", "Camila Cristina", "Atsumi Tanezaki", "Yui Ishikawa", "Takuya Kirimoto", "Yuuko Kaida", "Misaki Kuno", "Kenji Akabane", "Ami Koshimizu"]
+  },
+  {
+   "name": "The same with nothing known of the voices (AniDB not installed): the first listed",
+   "people": [["Katsuyuki Konishi", "Gaoshun"], ["Megumi Toyoguchi", "Hongniang"], ["Aoi Yuuki", "Maomao"], ["Emi Lo", "Maomao"], ["Julia Fölster", "Maomao"], ["Émilie Rault", "Maomao"], ["Gigi Patta", "Maomao"], ["Desireé González", "Maomao"], ["Luna Fogu", "Maomao"], ["Maria Cicillia", "Maomao"], ["Takeo Ootsuka", "Jinshi"], ["Kaiji Tang", "Jinshi"], ["Malte Meibauer", "Jinshi"], ["Julien Allouf", "Jinshi"], ["Douglas Guedes", "Jinshi"], ["Camila Cristina", "Rouran"], ["Laura Valastro", "Rouran"], ["Sofia Farida", "Rouran"], ["Atsumi Tanezaki", "Gyokuyou"], ["Molly Zhang", "Gyokuyou"], ["Jannika Jira", "Gyokuyou"], ["Ludivine Maffren", "Gyokuyou"], ["Alex Hom", "Gaoshun"], ["David Berton", "Gaoshun"], ["Martial Le Minoux", "Gaoshun"], ["Yui Ishikawa", "Rifa"], ["Trina Nishimura", "Rifa"], ["Cosima Ertl", "Rifa"], ["Takuya Kirimoto", "Lakan"], ["Bernard Gabay", "Lakan"], ["Yuuko Kaida", "Aaduo"], ["Monica Rial", "Aaduo"], ["Alice Caffagni", "Lingli"], ["Atsumi Tanezaki", "Lingli"], ["Monica Piskor", "Lingli"], ["Misaki Kuno", "Xiaolan"], ["Bree Han", "Xiaolan"], ["Kenji Akabane", "Lihaku"], ["Donald Reignoux", "Lihaku"], ["Ami Koshimizu", "Pairin"], ["Ciarán Strange", "Pairin"], ["Giovannie Cruz", "Hongniang"], ["Hina Kino", "Riishu"], ["Mathilde Carmes", "Riishu"]],
+   "originals": [],
+   "cast": ["Katsuyuki Konishi", "Megumi Toyoguchi", "Aoi Yuuki", "Takeo Ootsuka", "Camila Cristina", "Atsumi Tanezaki", "Yui Ishikawa", "Takuya Kirimoto", "Yuuko Kaida", "Alice Caffagni", "Misaki Kuno", "Kenji Akabane"]
+  },
+  {
+   "name": "The original voice listed after a dub's",
+   "people": [["Steven Blum", "Mugen"], ["Kazuya Nakai", "Mugen"], ["David Nathan", "Mugen"], ["Kirk Thornton", "Jin"], ["Ginpei Satou", "Jin"], ["Markus Pfeiffer", "Jin"], ["Ayako Kawasumi", "Fuu Kasumi"], ["Kari Wahlgren", "Fuu Kasumi"], ["Sakiko Tamagawa", "Sara"], ["Megan Hollingshead", "Sara"]],
+   "originals": ["Kazuya Nakai", "Ginpei Satou", "Ayako Kawasumi", "Sakiko Tamagawa"],
+   "cast": ["Kazuya Nakai", "Ginpei Satou", "Ayako Kawasumi", "Sakiko Tamagawa"]
+  },
+  {
+   "name": "A list in alphabetical order, a role spelled twice",
+   "people": [["Alessandro Campaiola", "Eren Yeager"], ["Alfredo Gabriel Basurto", "Levi"], ["Ana Lobo", "Mikasa Ackerman"], ["Bastien Bourlé", "Eren Yeager"], ["Bruno Méyère", "Levi"], ["Hiroshi Kamiya", "levi "], ["Yui Ishikawa", "Mikasa Ackerman"], ["Yuuki Kaji", "Eren Yeager"]],
+   "originals": ["Hiroshi Kamiya", "Yui Ishikawa", "Yuuki Kaji"],
+   "cast": ["Yuuki Kaji", "Hiroshi Kamiya", "Yui Ishikawa"]
+  },
+  {
+   "name": "One voice for three characters: one card, the others take their next voice",
+   "people": [["Carla Voix", "Reine"], ["Carla Voix", "Mère"], ["Dan Voix", "Reine"], ["Eve Voix", "Mère"], ["Carla Voix", "Fée"], ["Flo Voix", "Fée"]],
+   "originals": [],
+   "cast": ["Carla Voix", "Eve Voix", "Flo Voix"]
+  },
+  {
+   "name": "A film's own cast: many actors under one role stay",
+   "people": [["Denis Lavant", "Galoup"], ["Michel Subor", "Forestier"], ["Grégoire Colin", "Sentain"], ["Actor 1", "Legionnaire"], ["Actor 2", "Legionnaire"], ["Actor 3", "Legionnaire"], ["Actor 4", "Legionnaire"], ["Actor 5", "Legionnaire"]],
+   "originals": ["Actor 2"],
+   "cast": ["Denis Lavant", "Michel Subor", "Grégoire Colin", "Actor 1", "Actor 2", "Actor 3", "Actor 4", "Actor 5"]
+  },
+  {
+   "name": "Two actors for one role out of many stay",
+   "people": [["Ana", "Trauma Team Member"], ["Ben", "Lucy"], ["Cho", "Trauma Team Member"], ["Dan", "David"], ["Eli", "Maine"]],
+   "originals": ["Cho"],
+   "cast": ["Ana", "Ben", "Cho", "Dan", "Eli"]
+  },
+  {
+   "name": "(voice) after a role is the same role; someone without a role stays",
+   "people": [["Ana", "Jin"], ["Ben", "Jin (voice)"], ["Cho", "Fuu"], ["Dan", "Fuu (voice)"], ["Eli", ""], ["Flo", "Mugen"], ["Gus", "Mugen (voice)"]],
+   "originals": ["Ben", "Dan"],
+   "cast": ["Ben", "Dan", "Eli", "Flo"]
+  }
+ ]
+}

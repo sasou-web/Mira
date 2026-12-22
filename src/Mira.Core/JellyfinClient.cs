@@ -317,8 +317,34 @@ public sealed partial class JellyfinClient : IDisposable
     /// <summary>The other files of a title in several parts (<see cref="MovieParts"/>), in Jellyfin's order, each with this account's progress.</summary>
     public async Task<List<MediaItem>> AdditionalPartsAsync(string id, CancellationToken ct = default) =>
         (await GetAsync<ItemsResult>($"Videos/{Uri.EscapeDataString(id)}/AdditionalParts?userId={Connection.UserId}", ct)).Items;
-    public Task<MediaItem> ItemAsync(string id, CancellationToken ct = default) =>
-        GetAsync<MediaItem>($"Items/{Uri.EscapeDataString(id)}?userId={Connection.UserId}", ct);
+    /// <summary>A title with everything its page shows; its cast without the voices of its dubs (<see cref="DubbedCast"/>).</summary>
+    public async Task<MediaItem> ItemAsync(string id, CancellationToken ct = default)
+    {
+        var item = await GetAsync<MediaItem>($"Items/{Uri.EscapeDataString(id)}?userId={Connection.UserId}", ct).ConfigureAwait(false);
+        return DubbedCast.ToAsk(item.People) is { Length: > 0 } voices ? item with { People = DubbedCast.Of(item.People, await OriginalVoicesAsync(id, voices, ct).ConfigureAwait(false)) } : item;
+    }
+    /// <summary>Kept for the session, by title: a page read again (every 45 s, after a mark) asks nothing more.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlySet<string>> _originalVoices = new();
+    /// <summary>How long a title's page waits for them, at most.</summary>
+    private static readonly TimeSpan VoicesPatience = TimeSpan.FromSeconds(3);
+    /// <summary>
+    /// Those of these people AniDB knows. A title's credits don't say it: asked by ids, a hundred a request (130 people in
+    /// 20 ms on Jellyfin 12.1, ten times less than by the title they appear in). Null when Jellyfin does not answer, or
+    /// not in time: the page shows the first voice listed, and the next reading asks again.
+    /// </summary>
+    private async Task<IReadOnlySet<string>?> OriginalVoicesAsync(string title, string[] people, CancellationToken ct)
+    {
+        if (_originalVoices.TryGetValue(title, out var known)) return known;
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(ct); patience.CancelAfter(VoicesPatience);
+        try
+        {
+            var answers = await Task.WhenAll(people.Chunk(100).Select(ids => GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&ids={string.Join(',', ids.Select(Uri.EscapeDataString))}"
+                + "&fields=ProviderIds&enableImages=false&enableUserData=false&enableTotalRecordCount=false", patience.Token))).ConfigureAwait(false);
+            return _originalVoices[title] = answers.SelectMany(x => x.Items)
+                .Where(x => x.ProviderIds?.Any(p => p.Key.Equals(DubbedCast.OriginalProvider, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(p.Value)) == true).Select(x => x.Id).ToHashSet();
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ExpectedErrors.Are(ex)) { return null; }
+    }
     /// <summary>Titles Jellyfin finds close to this one (shared genres, people, studios).</summary>
     public Task<ItemsResult> SimilarAsync(string id, int limit = 12, CancellationToken ct = default) =>
         GetAsync<ItemsResult>($"Items/{Uri.EscapeDataString(id)}/Similar?userId={Connection.UserId}&limit={limit}&fields=Overview,Genres,ChildCount,RecursiveItemCount", ct);

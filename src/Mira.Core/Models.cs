@@ -156,10 +156,10 @@ public sealed record MediaItem
     /// The same people with their Jellyfin id, to list their other titles: twelve, as the iPhone's title page
     /// (Credits.of), the row scrolling sideways on Windows and the Mac.
     /// </summary>
-    [JsonIgnore] public PersonInfo[] CastPeople => Credited("Actor", CastShown);
+    [JsonIgnore] public PersonInfo[] CastPeople => Credited(DubbedCast.Of(People), "Actor", CastShown);
     public const int CastShown = 12;
-    [JsonIgnore] public PersonInfo[] DirectorPeople => Credited("Director", 3);
-    private PersonInfo[] Credited(string type, int count) => People.Where(x => string.Equals(x.Type, type, StringComparison.OrdinalIgnoreCase))
+    [JsonIgnore] public PersonInfo[] DirectorPeople => Credited(People, "Director", 3);
+    private static PersonInfo[] Credited(List<PersonInfo> people, string type, int count) => people.Where(x => string.Equals(x.Type, type, StringComparison.OrdinalIgnoreCase))
         .Select(x => x with { Name = x.Name.Trim() }).Where(x => x.Name.Length > 0).DistinctBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).Take(count).ToArray();
     /// <summary>« 24 min », « 1 h 05 »: to the nearest minute (24:23 is « 24 min », 24:40 « 25 min »), at least one.</summary>
     public static string FormatDuration(TimeSpan span)
