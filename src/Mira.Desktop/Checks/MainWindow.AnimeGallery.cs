@@ -139,7 +139,11 @@ public partial class MainWindow
             stand.Found = [anime, anime with { Id = 78, Name = "The Last Mage 2nd Season", Year = 2026, Episodes = 10 }, anime with { Id = 79, Name = "The Last Mage: Little Spells", Format = "ONA", Episodes = 12 }];
             OpenAnimeChooser(_animeAnchor!, AnimeAsked()!, linked); var chooser = _animePopup!.Child;
             await Until(() => Descendants<RadioButton>(chooser).Count() == 3, "the chooser does not find"); Descendants<RadioButton>(chooser).ElementAt(1).IsChecked = true; await DrawMenu("title-chooser");
-            Descendants<Button>(chooser).First(x => System.Windows.Automation.AutomationProperties.GetAutomationId(x) == "link").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await DrawMenu("title-move");
+            var link = Descendants<Button>(chooser).First(x => System.Windows.Automation.AutomationProperties.GetAutomationId(x) == "link");
+            // The buttons under the list are in sight, whatever the window's height.
+            if (link.TransformToAncestor(chooser).Transform(new Point(0, link.ActualHeight)).Y is var foot && foot > chooser.RenderSize.Height)
+                throw new InvalidOperationException($"Anime lists: « Link it » is out of sight in the chooser ({foot:0} of {chooser.RenderSize.Height:0}).");
+            link.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await DrawMenu("title-move");
             Holds(chooser, "a wrong anime", AnimeText.MoveTitle, AnimeText.Move(3)); CloseAnimeMenu();
             Width = 1000; Height = 720; UpdateLayout(); await Draw("title-series-small"); Width = 1440; Height = 900;
             ForgetAnimeLists(); if (_animeLine is { IsVisible: true }) throw new InvalidOperationException("Anime lists: the line stays once the list is gone.");

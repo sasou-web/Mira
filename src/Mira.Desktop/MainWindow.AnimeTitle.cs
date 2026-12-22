@@ -161,24 +161,35 @@ public partial class MainWindow
 
     // ——— The menu ———
 
+    private const double AnimeListHeight = 252;
     private Popup? _animePopup;
     private void CloseAnimeMenu() { if (_animePopup is { IsOpen: true } open) open.IsOpen = false; }
     /// <summary>The keyboard back where the menu was opened from; the line drawn again meanwhile has another button there.</summary>
     private void FocusAnime(FrameworkElement anchor) { if (anchor.IsVisible) anchor.Focus(); else if (_animeAnchor is { IsVisible: true } line) line.Focus(); }
-    /// <summary>A menu under <paramref name="anchor"/>, inside the window, following it; Escape closes it and gives the keyboard back.</summary>
-    private Popup OpenAnimePopup(FrameworkElement anchor, double width, StackPanel content, Action? closed = null)
+    /// <summary>A menu under <paramref name="anchor"/>, inside the window, following it; Escape closes it and gives the keyboard back. In a low window <paramref name="list"/> gives way, so that the buttons under it stay in sight.</summary>
+    private Popup OpenAnimePopup(FrameworkElement anchor, double width, StackPanel content, Action? closed = null, ScrollViewer? list = null)
     {
         CloseAnimeMenu();
         var scroll = new ScrollViewer { Style = (Style)FindResource(typeof(ScrollViewer)), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = content };
         var body = new Squircle { Style = (Style)FindResource("PopoverWindow"), Width = width, Padding = new Thickness(20, 16, 20, 16), Child = scroll };
         TextElement.SetFontFamily(body, (FontFamily)FindResource("AppFont")); TextElement.SetForeground(body, Palette.Get("Text"));
         KeyboardNavigation.SetTabNavigation(body, KeyboardNavigationMode.Cycle);
-        void Fit() { if (MissingMenuArea(anchor) is { } area) { var bounds = MenuFit.Size(area.Width, area.Height, area.Anchor, width); body.Width = bounds.Width; body.MaxHeight = bounds.MaxHeight; } }
+        void Fit()
+        {
+            if (MissingMenuArea(anchor) is not { } area) return;
+            var bounds = MenuFit.Size(area.Width, area.Height, area.Anchor, width); body.Width = bounds.Width; body.MaxHeight = bounds.MaxHeight;
+            if (list is null || !content.Children.Contains(list)) return;
+            // 42 and 34: the menu's own padding and border.
+            content.Measure(new Size(Math.Max(0, bounds.Width - 42), double.PositiveInfinity));
+            var rest = content.DesiredSize.Height - list.Height + 34;
+            body.MaxHeight = MenuFit.WithList(area.Height, bounds.MaxHeight, rest);
+            list.Height = MenuFit.List(body.MaxHeight, rest, AnimeListHeight);
+        }
         Fit();
         var popup = new Popup { PlacementTarget = anchor, Placement = PlacementMode.Custom, StaysOpen = false, AllowsTransparency = true, Child = body, PopupAnimation = PopupAnimation.None };
         popup.CustomPopupPlacementCallback = (size, _, _) => [new CustomPopupPlacement(MissingMenuPlace(anchor, size), PopupPrimaryAxis.None)];
         void Refit(object? sender, EventArgs e) { if (!popup.IsOpen) return; Fit(); NudgeMissingMenu(popup); }
-        ScrollChangedEventHandler scrolled = (sender, e) => { if (!ReferenceEquals(e.OriginalSource, scroll)) Refit(sender, e); };
+        ScrollChangedEventHandler scrolled = (sender, e) => { if (!ReferenceEquals(e.OriginalSource, scroll) && !ReferenceEquals(e.OriginalSource, list)) Refit(sender, e); };
         SizeChanged += Refit; AddHandler(ScrollViewer.ScrollChangedEvent, scrolled);
         popup.Closed += (_, _) =>
         {
@@ -323,7 +334,8 @@ public partial class MainWindow
         AutomationProperties.SetName(box, AnimeText.SearchHint);
         content.Children.Add(new Grid { Children = { box, new Icon { Kind = "search", Width = 15, Height = 15, Foreground = Palette.Get("Muted"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(12, 0, 0, 0), IsHitTestVisible = false } } });
         var found = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-        content.Children.Add(new ScrollViewer { Style = (Style)FindResource(typeof(ScrollViewer)), Height = 252, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = found });
+        var list = new ScrollViewer { Style = (Style)FindResource(typeof(ScrollViewer)), Height = AnimeListHeight, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = found };
+        content.Children.Add(list);
         content.Children.Add(new Border { Height = 1, Background = Palette.Get("Hairline"), Margin = new Thickness(0, 12, 0, 12) });
         var link = AnimeButton("Primary", null, AnimeText.LinkIt(ask.Season), "link", () => PickAsync(chosen, auto: false)); link.IsEnabled = false;
         var cancel = AnimeButton(null, null, AnimeText.Cancel, "cancel", () => { CloseAnimeMenu(); FocusAnime(anchor); return Task.CompletedTask; }); cancel.Margin = new Thickness(0, 0, 8, 0);
@@ -336,7 +348,7 @@ public partial class MainWindow
 
         box.TextChanged += (_, _) => _ = SearchAsync(TimeSpan.FromMilliseconds(400));
         box.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter) { _ = SearchAsync(TimeSpan.Zero); e.Handled = true; } else if (e.Key == Key.Down && found.Children.OfType<RadioButton>().FirstOrDefault() is { } first) { first.Focus(); e.Handled = true; } };
-        OpenAnimePopup(anchor, 460, content, closed: () => { ++searches; wait?.Cancel(); });
+        OpenAnimePopup(anchor, 460, content, closed: () => { ++searches; wait?.Cancel(); }, list);
         Dispatcher.BeginInvoke(() => { box.Focus(); box.SelectAll(); }, DispatcherPriority.Input);
         _ = SearchAsync(TimeSpan.Zero);
 

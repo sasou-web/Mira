@@ -31,6 +31,18 @@ public static class MenuFit
         return new(w, Math.Max(0, Math.Max(room, floor)));
     }
 
+    /// <summary>
+    /// The height of the list in the middle of a menu: <paramref name="full"/>, or what the menu's
+    /// <paramref name="height"/> leaves beside the <paramref name="rest"/>, never under about one row and a half.
+    /// </summary>
+    public static double List(double height, double rest, double full) => Math.Clamp(height - rest, Math.Min(ShortestList, full), full);
+    private const double ShortestList = 112;
+    /// <summary>
+    /// The tallest height of a menu with such a list: when neither side of its button has room for the shortest list and the
+    /// <paramref name="rest"/>, the menu goes over the button rather than hide its own buttons, still inside the window.
+    /// </summary>
+    public static double WithList(double windowHeight, double maxHeight, double rest) => Math.Max(maxHeight, Math.Min(windowHeight - 2 * Margin, rest + ShortestList));
+
     /// <summary>Where a menu of that size goes (its top-left corner).</summary>
     public static Place At(double windowWidth, double windowHeight, Box anchor, double width, double height)
     {

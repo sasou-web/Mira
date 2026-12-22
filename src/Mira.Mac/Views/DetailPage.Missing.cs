@@ -370,7 +370,7 @@ public sealed partial class DetailPage
 
     internal const double MissingMenuWidth = 542;
     // The flyout's presenter around the menu (App.axaml: padding 8, border 1), and the window's title bar (MainWindow).
-    private const double MissingMenuFrame = 18, MissingTitleBar = 30;
+    internal const double MissingMenuFrame = 18, MissingTitleBar = 30;
     /// <summary>The menu's width and tallest height, from where its button is in the window (title bar excluded).</summary>
     internal static void FitMissingMenu(Control anchor, Border body, double width = MissingMenuWidth)
     {

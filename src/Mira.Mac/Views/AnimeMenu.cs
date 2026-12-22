@@ -24,14 +24,15 @@ public sealed record AnimeAsk(MediaItem Item, int? Season, int Episode);
 /// </summary>
 public static class AnimeMenu
 {
+    private const double ListHeight = 252;
     private static Flyout? _open;
     public static bool IsOpen => _open is { IsOpen: true };
     public static void Close() => _open?.Hide();
     /// <summary>For the self-check: what the menu open holds.</summary>
     internal static Control? ContentForCheck => IsOpen ? _open!.Content as Control : null;
 
-    /// <summary>A menu under <paramref name="anchor"/>, following it; Escape closes it and gives the keyboard back.</summary>
-    private static void Show(Control anchor, double width, StackPanel content, Action? closed)
+    /// <summary>A menu under <paramref name="anchor"/>, following it; Escape closes it and gives the keyboard back. In a low window <paramref name="list"/> gives way, so that the buttons under it stay in sight.</summary>
+    private static void Show(Control anchor, double width, StackPanel content, Action? closed, ScrollViewer? list = null)
     {
         Close();
         // The presenter keeps 8 around it (App.axaml): 12 more, as Windows' popover.
@@ -40,9 +41,19 @@ public static class AnimeMenu
         KeyboardNavigation.SetTabNavigation(body, KeyboardNavigationMode.Cycle);
         var flyout = new Flyout { Placement = PlacementMode.Custom, ShowMode = FlyoutShowMode.Standard, Content = body };
         flyout.CustomPopupPlacementCallback = placement => DetailPage.PlaceMissingMenu(anchor, placement);
-        DetailPage.FitMissingMenu(anchor, body, width);
+        void Fit()
+        {
+            DetailPage.FitMissingMenu(anchor, body, width);
+            if (list is null || !content.Children.Contains(list) || !double.IsFinite(body.MaxHeight)) return;
+            content.Measure(new Size(Math.Max(0, body.Width - 24), double.PositiveInfinity));
+            // The menu's own padding, here (16) and in the presenter.
+            var rest = content.DesiredSize.Height - list.Height + 16 + DetailPage.MissingMenuFrame;
+            if (TopLevel.GetTopLevel(anchor) is { } top) body.MaxHeight = MenuFit.WithList(top.Bounds.Height - DetailPage.MissingTitleBar, body.MaxHeight + DetailPage.MissingMenuFrame, rest) - DetailPage.MissingMenuFrame;
+            list.Height = MenuFit.List(body.MaxHeight + DetailPage.MissingMenuFrame, rest, ListHeight);
+        }
+        Fit();
         var window = TopLevel.GetTopLevel(anchor);
-        void Refit(object? sender, SizeChangedEventArgs e) { if (flyout.IsOpen) DetailPage.FitMissingMenu(anchor, body, width); }
+        void Refit(object? sender, SizeChangedEventArgs e) { if (flyout.IsOpen) Fit(); }
         if (window is not null) window.SizeChanged += Refit;
         flyout.Closed += (_, _) =>
         {
@@ -191,7 +202,8 @@ public static class AnimeMenu
         AutomationProperties.SetName(box, AnimeText.SearchHint); AutomationProperties.SetAutomationId(box, "search");
         content.Children.Add(box);
         var found = new StackPanel();
-        content.Children.Add(new ScrollViewer { Height = 252, Margin = new Thickness(0, 12, 0, 0), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = found });
+        var list = new ScrollViewer { Height = ListHeight, Margin = new Thickness(0, 12, 0, 0), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = found };
+        content.Children.Add(list);
         content.Children.Add(new Border { Height = 1, Background = Ui.Hairline, Margin = new Thickness(0, 12, 0, 12) });
         var link = Small(AnimeUi.Button("primary", null, AnimeText.LinkIt(ask.Season), "link", () => PickAsync(chosen, auto: false))); link.IsEnabled = false;
         var cancel = Small(AnimeUi.Button("", null, AnimeText.Cancel, "cancel", () => { Close(); anchor.Focus(); return Task.CompletedTask; }));
@@ -208,7 +220,7 @@ public static class AnimeMenu
             if (e.Key == Key.Enter) { asked = null; _ = SearchAsync(TimeSpan.Zero); e.Handled = true; }
             else if (e.Key == Key.Down && found.Children.OfType<RadioButton>().FirstOrDefault() is { } first) { first.Focus(); e.Handled = true; }
         }, RoutingStrategies.Tunnel);
-        Show(anchor, 460, content, () => { ++searches; wait?.Cancel(); closed?.Invoke(); });
+        Show(anchor, 460, content, () => { ++searches; wait?.Cancel(); closed?.Invoke(); }, list);
         Dispatcher.UIThread.Post(() => { box.Focus(); box.SelectAll(); }, DispatcherPriority.Input);
         _ = SearchAsync(TimeSpan.Zero);
 

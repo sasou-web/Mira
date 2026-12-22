@@ -124,6 +124,12 @@ internal static class MissingDownloadTests
             Assert(size.MaxHeight == 160, "Shortest: " + size);
             place = MenuFit.At(1000, 200, new MenuFit.Box(10, 80, 100, 40), 440, 160);
             Assert(place.Y == 200 - 12 - 160 && place.X == 12, "Moved inside: " + place);
+            // A list in the middle of a menu gives way, so that the buttons under it stay in sight; never under a row and a half.
+            Assert(MenuFit.List(600, 200, 252) == 252, "Room for the whole list");
+            Assert(MenuFit.List(350, 200, 252) == 150, "The list takes what is left");
+            Assert(MenuFit.List(160, 200, 252) == 112, "The shortest list");
+            Assert(MenuFit.WithList(600, 232, 240) == 352, "No room beside its button: over it, whole");
+            Assert(MenuFit.WithList(600, 400, 240) == 400 && MenuFit.WithList(300, 232, 240) == 276, "Room enough; never past the window");
             return Task.CompletedTask;
         });
 
