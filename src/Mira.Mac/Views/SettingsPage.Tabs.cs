@@ -163,9 +163,14 @@ public sealed partial class SettingsPage
         var page = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 14, 26), Children = { _tabBody } };
         _tabScroll.Content = page;
         // The control the keyboard reaches stops clear of the page's edge, its focus ring whole (as on Windows, EdgeFade.Clear); a precise part asked for is left as asked.
+        // Not while the mouse presses, which gives the focus too: the page moving under the pointer would lose the click.
+        var pressing = false;
+        page.AddHandler(PointerPressedEvent, (_, _) => pressing = true, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        page.AddHandler(PointerReleasedEvent, (_, _) => pressing = false, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        page.AddHandler(PointerCaptureLostEvent, (_, _) => pressing = false, handledEventsToo: true);
         page.AddHandler(RequestBringIntoViewEvent, (_, asked) =>
         {
-            if (asked.TargetObject is Control part && asked.TargetRect == new Rect(part.Bounds.Size)) asked.TargetRect = asked.TargetRect.Inflate(new Thickness(0, 12));
+            if (!pressing && asked.TargetObject is Control part && asked.TargetRect == new Rect(part.Bounds.Size)) asked.TargetRect = asked.TargetRect.Inflate(new Thickness(0, 12));
         });
         _tabScroll.Margin = new Thickness(38, 22, 8, 0);
         _tabScroll.SizeChanged += (_, e) => page.Width = Math.Max(0, Math.Min(940, e.NewSize.Width - 14));
