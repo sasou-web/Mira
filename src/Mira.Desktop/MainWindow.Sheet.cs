@@ -464,15 +464,20 @@ public partial class MainWindow
             SettingsSearchBox.Clear();
             if (row is null) return;
             // A line inside a fold: the fold open on it, once the search has put its own back.
-            // A page drawn again as it opens (« Anime lists ») has other lines by now: the same one, by its name.
-            if (!Within(row) && row is ISettingRow { Title: { Length: > 0 } title }) row = SettingNamed(panel, title) ?? row;
-            for (DependencyObject? up = LogicalTreeHelper.GetParent(row); up is not null; up = LogicalTreeHelper.GetParent(up)) if (up is SettingFold fold) fold.IsExpanded = true;
+            Find();
             _ = Dispatcher.BeginInvoke(() =>
             {
-                row.BringIntoView();
+                // Again: Jellyfin's answer may have drawn the page once more meanwhile (a server beside it, on the Dell, 2026-12-22).
+                Find(); row.BringIntoView();
                 if (!(row is Button button ? button.Focus() : row.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)))) SettingsPage.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
             }, DispatcherPriority.Loaded);
             return;
+            // A page drawn again as it opens (« Anime lists ») has other lines by now: the same one, by its name.
+            void Find()
+            {
+                if (!Within(row) && row is ISettingRow { Title: { Length: > 0 } title }) row = SettingNamed(panel, title) ?? row;
+                for (DependencyObject? up = LogicalTreeHelper.GetParent(row); up is not null; up = LogicalTreeHelper.GetParent(up)) if (up is SettingFold fold) fold.IsExpanded = true;
+            }
             bool Within(DependencyObject? at) { for (; at is not null; at = LogicalTreeHelper.GetParent(at)) if (ReferenceEquals(at, panel)) return true; return false; }
         }
     }

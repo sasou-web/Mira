@@ -45,6 +45,8 @@ public sealed partial class SettingsPage
         Mark("anime", null, !Shell.AnimeConnected ? null : asks ? Ui.Warning : Ui.Success, !Shell.AnimeConnected ? null : asks ? L("Une liste demande quelque chose", "A list needs you") : L("Connecté", "Connected"), rises: asks);
     }
 
+    /// <summary>For the self-check: the page drawn again, as an answer of Jellyfin's draws it.</summary>
+    internal void ShowAnimeForCheck() => DrawAnime();
     /// <summary>The page from what is known; the keyboard stays on the control it was on.</summary>
     private void DrawAnime()
     {

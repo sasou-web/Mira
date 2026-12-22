@@ -93,8 +93,8 @@ public partial class MainWindow
             var refused = mal with { Problem = AnimeProblem.Refused, Waiting = 2 };
             TakeAnimeLists(new([anilist with { Problem = AnimeProblem.SignIn, Ends = now.AddDays(-1), Waiting = 3 }, refused], new(), [], []) { Admin = true });
             await Draw("settings-asks"); SettingsScroll.ScrollToEnd(); await Draw("settings-asks-end"); Holds(AnimePage, "both ask", AnimeText.SignInAgain, SettingTexts.Of("anime-client").Name);
-            // Entrée in the search: on the line found, though the page is drawn again as it opens. Then Tab, from the Client ID to its button (Dell, 2026-12-22).
-            SettingsSearchBox.Text = "client id"; OpenFirstSetting(); await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            // Entrée in the search: on the line found, though the page is drawn again as it opens, and once more by Jellyfin's answer before the keyboard gets there. Then Tab, from the Client ID to its button (Dell, 2026-12-22).
+            SettingsSearchBox.Text = "client id"; OpenFirstSetting(); DrawAnimePage(); await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             SettingFold? FoldAt() { var at = FocusManager.GetFocusedElement(this) as DependencyObject; while (at is not null and not SettingFold) at = System.Windows.Media.VisualTreeHelper.GetParent(at); return at as SettingFold; }
             if (FoldAt() is not { } clientFold || clientFold.Title != SettingTexts.Of("anime-client").Name) wrong.Add("Enter in the settings' search does not go to the Client ID: " + FocusManager.GetFocusedElement(this));
             else
