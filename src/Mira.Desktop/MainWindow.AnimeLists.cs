@@ -322,9 +322,13 @@ public partial class MainWindow
         var save = AnimeAction("SettingButton", AnimeText.Save, "client-save", () => AnimeAsync(client => client.AnimeMalClientAsync(box.Text.Trim(), _connectionLifetime.Token), AnimeSites.Mal));
         save.IsEnabled = state.OwnClient;
         box.TextChanged += (_, _) => save.IsEnabled = state.OwnClient || box.Text.Trim().Length > 0;
+        box.KeyDown += (_, e) => { if (e.Key != Key.Enter || !save.IsEnabled) return; e.Handled = true; save.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); };
+        // The box first, then its button: Tab goes in this order (a dock wants the box last, and Tab then left the page).
+        var row = new Grid { Margin = new Thickness(0, 12, 0, 0), ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } }, Children = { box, save } };
+        Grid.SetColumn(save, 1);
         AnimePage.Children.Add(SettingCard("", new SettingFold
         {
-            Key = "anime-client", Content = SettingInside(SettingBody(SettingNote(state.OwnClient ? AnimeText.ClientOwn : AnimeText.ClientAbout), new DockPanel { Margin = new Thickness(0, 12, 0, 0), Children = { DockRight(save), box } }))
+            Key = "anime-client", Content = SettingInside(SettingBody(SettingNote(state.OwnClient ? AnimeText.ClientOwn : AnimeText.ClientAbout), row))
         }));
     }
 

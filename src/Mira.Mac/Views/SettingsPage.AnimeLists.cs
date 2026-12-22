@@ -4,6 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Mira.Core;
@@ -191,9 +193,13 @@ public sealed partial class SettingsPage
         var save = AnimeAction("", AnimeText.Save, "client-save", () => Shell.AnimeAsync((client, ct) => client.AnimeMalClientAsync(box.Text?.Trim(), ct), AnimeSites.Mal));
         save.IsEnabled = state.OwnClient;
         box.TextChanged += (_, _) => save.IsEnabled = state.OwnClient || box.Text?.Trim().Length > 0;
+        box.KeyDown += (_, e) => { if (e.Key != Key.Enter || !save.IsEnabled) return; e.Handled = true; save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); };
+        // The box first, then its button: Tab goes in this order.
+        var row = new Grid { Margin = new Thickness(0, 12, 0, 0), ColumnDefinitions = new("*,Auto"), Children = { box, save } };
+        Grid.SetColumn(save, 1);
         tab.Children.Add(SettingCard("", new SettingFold
         {
-            Key = "anime-client", Content = SettingInside(SettingBody(SettingNote(state.OwnClient ? AnimeText.ClientOwn : AnimeText.ClientAbout), new DockPanel { Margin = new Thickness(0, 12, 0, 0), Children = { AnimeUi.Docked(save, Dock.Right), box } }))
+            Key = "anime-client", Content = SettingInside(SettingBody(SettingNote(state.OwnClient ? AnimeText.ClientOwn : AnimeText.ClientAbout), row))
         }));
     }
 

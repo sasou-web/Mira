@@ -452,6 +452,8 @@ public sealed partial class SettingsPage
 
     /// <summary>For the self-check: <paramref name="text"/> typed in the search.</summary>
     public void SearchFor(string text) { _search.Text = text; Searched(); }
+    /// <summary>For the self-check: Entrée in the search.</summary>
+    public void OpenFoundForCheck() => OpenFirstFound();
     /// <summary>For the self-check: the shortcuts Aide shows.</summary>
     public int KeysShown => _keyLines.Count(x => x.Line.IsVisible && x.Group.IsVisible);
     /// <summary>⌘F in the window: its own search, not the library's.</summary>
@@ -604,7 +606,11 @@ public sealed partial class SettingsPage
         var opened = _searchOpened.Keys.Where(x => card is not null && x.IsLogicalAncestorOf(card)).ToList();
         _search.Text = ""; _searched = "";
         Show(first);
-        foreach (var fold in opened) fold.IsExpanded = true;
+        // A page drawn again as it opens (« Anime lists ») has other lines by now: the same ones, by their names.
+        Control Now(Control row) => !_tabs[first].IsLogicalAncestorOf(row) && row is ISettingRow { Title: { Length: > 0 } title }
+            ? _tabs[first].GetLogicalDescendants().OfType<Control>().FirstOrDefault(x => x is ISettingRow there && there.Title == title) ?? row : row;
+        foreach (var fold in opened) if (Now(fold) is SettingFold there) there.IsExpanded = true;
+        if (card is not null) card = Now(card);
         if (card is not null) Dispatcher.UIThread.Post(() => { card.BringIntoView(); FirstFocusable(card)?.Focus(NavigationMethod.Directional); }, DispatcherPriority.Loaded);
     }
     private static Control? FirstFocusable(Control root) => root.GetLogicalDescendants().OfType<Control>().FirstOrDefault(x => x.Focusable && x.IsEffectivelyVisible && x.IsEffectivelyEnabled && x is not TextBlock);
