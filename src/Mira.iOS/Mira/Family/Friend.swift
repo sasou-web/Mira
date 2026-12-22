@@ -24,6 +24,8 @@ final class FriendInvite {
     private(set) var busy: String?
     /// What went wrong, the page staying as it is.
     var said: String?
+    /// « Switch servers? »: the invite is another friend's than the one this iPhone watches with.
+    var asksSwitch = false
     /// The invite on the page; nil once used (then the wait).
     private var link: JoinLink?
     private var waiting: FriendWait?
@@ -61,11 +63,10 @@ final class FriendInvite {
 
     /// A friend's invite opened (mira://join#…): its page, nothing done before « Start watching ».
     func openLink(_ link: JoinLink) {
+        asksSwitch = false
         // One node of the kind per iPhone: a home joined by a link holds it.
         if app?.family.membership?.throughTailnet == true {
-            self.link = nil
-            said = nil
-            stage = .ended(FriendText.invited, FriendText.inHomeAlready)
+            refuse(FriendText.invited, FriendText.inHomeAlready)
             return
         }
         self.link = link
@@ -73,11 +74,24 @@ final class FriendInvite {
         stage = .invited
     }
 
+    /// A link this iPhone cannot take where it is: why, and what to do first (a friend's invite, or another home's link).
+    func refuse(_ heading: String, _ line: String) {
+        link = nil
+        said = nil
+        stage = .ended(heading, line)
+    }
+
     /// « Start watching »: the node on the friend's tailnet by the link's key, the invite used, then the wait.
-    func begin() async {
+    /// `switching`: leaving another friend's server for this one was agreed to (« Switch servers? »).
+    func begin(switching: Bool = false) async {
         guard busy == nil, let link, let node, let app else { return }
         // Already a friend of another server: its node leaves for this one (the key would not move it).
         if let session = app.session, isFriendSession(session), !WayPlan.same(session.server, link.address) {
+            // Asked first, as on Windows and Mac: coming back takes a new invite (audit of 2026-12-22, I-6).
+            guard switching else {
+                asksSwitch = true
+                return
+            }
             await node.leave()
             app.signOut()
         }
@@ -347,6 +361,8 @@ enum FriendText {
         String(localized: "Your friend sees this device’s name, its system, its public IP address and when it last connected, and what you watch on their server, like on any shared server.")
     }
     static var start: String { String(localized: "Start watching") }
+    static var switchTitle: String { String(localized: "Switch servers?") }
+    static var switchLine: String { String(localized: "This iPhone will leave your other friend’s server. Coming back will take a new invite.") }
     static var notNow: String { String(localized: "Not now") }
     static var reaching: String { String(localized: "Reaching your friend’s server…") }
     static var almostThere: String { String(localized: "Almost there") }

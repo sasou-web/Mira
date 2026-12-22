@@ -43,12 +43,33 @@ final class MissingWatch {
     func watch(_ series: Item, app: AppModel) async {
         if seriesId != series.id { seriesId = series.id; offered = false; state = nil; placedSeen = [] }
         guard app.party.guest == nil, let client = app.client else { return }
+        await follow(series.id, read: { try await client.torLink() }, pause: { try? await Task.sleep(for: .seconds($0)) })
+    }
+
+    /// The looks themselves, each reading and wait handed in (the tests put their own). A reading that fails changes
+    /// nothing on the page and is tried again (Hiccup): the iPhone locked or Tailscale hesitating once must not leave a
+    /// tile at « Downloading 38 % » for good.
+    func follow(_ series: String, read look: @MainActor () async throws -> RemoteLines.State, pause: @MainActor (TimeInterval) async -> Void) async {
+        seriesId = series
         var first = true
+        var misses = 0
         var lookedAt = Date()
         var waitingSince: Date?
         while !Task.isCancelled {
-            // A server without Mira's extension answers 404, an account that is not an administrator 403: no buttons.
-            guard let read = try? await client.torLink() else { if first { offered = false }; return }
+            let read: RemoteLines.State
+            do { read = try await look() } catch is CancellationError {
+                return
+            } catch where Hiccup.isRefusal(error) {
+                // A server without Mira's extension answers 404, an account that is not an administrator 403: no buttons.
+                offered = false
+                state = nil
+                return
+            } catch {
+                misses += 1
+                await pause(Hiccup.wait(after: misses))
+                continue
+            }
+            misses = 0
             state = read
             offered = read.agent?.seasons == true
             let placed = (read.missing ?? []).filter { isPlaced($0, in: read) }.map(\.id)
@@ -59,7 +80,7 @@ final class MissingWatch {
                 lookedAt = Date()
             }
             first = false
-            let stages = (read.missing ?? []).compactMap { MissingDownloads.progress(read, seriesId: series.id, season: $0.season, episodes: nil)?.stage }
+            let stages = (read.missing ?? []).compactMap { MissingDownloads.progress(read, seriesId: series, season: $0.season, episodes: nil)?.stage }
             let underWay = stages.contains { $0 == .waiting || $0 == .downloading }
             let awaits = stages.contains { $0 == .adding || $0 == .placed }
             guard offered, underWay || awaits else { return }
@@ -70,7 +91,7 @@ final class MissingWatch {
                 if now.timeIntervalSince(since) > 30 * 60, !underWay { return }
                 if now.timeIntervalSince(lookedAt) >= MissingDownloads.lookAgain(sincePlaced: now.timeIntervalSince(since)) { lookedAt = now; lookRound += 1 }
             } else { waitingSince = nil }
-            try? await Task.sleep(for: .seconds(underWay ? 3 : 10))
+            await pause(underWay ? 3 : 10)
         }
     }
 
@@ -411,12 +432,12 @@ struct MissingSheet: View {
                 known.also += found.names.filter { name in !also.contains { $0.caseInsensitiveCompare(name) == .orderedSame } }
                 hits += found.hits
                 failure = failure ?? found.error
-                let trial = MissingDownloads.choose(ask, known, hits)
+                let trial = MissingDownloads.choose(ask, known, hits, french: app.preferences.prefersFrench)
                 // Everything found already (or three season packs to choose from): the second, wider search would only add noise.
                 if MissingDownloads.searchedEnough(trial) { break }
             }
             try Task.checkCancellation()
-            let result = MissingDownloads.choose(ask, known, hits)
+            let result = MissingDownloads.choose(ask, known, hits, french: app.preferences.prefersFrench)
             if result.empty, let failure { error = failure }
             pack = result.packs.first
             for choice in result.episodes { chosen[choice.episode] = choice.best }

@@ -184,6 +184,12 @@ internal static class LanguageTests
                 Assert(TrackLanguages.FirstOf(order) == row["first"]?.GetValue<string>(), $"First of « {order} »: " + TrackLanguages.FirstOf(order));
                 Assert(TrackLanguages.JapaneseFirst(order) == row["japaneseFirst"]!.GetValue<bool>(), $"Japanese first in « {order} »");
             }
+            foreach (var row in fixture["french"]!.AsArray())
+            {
+                var settings = new PlayerSettings { AudioLanguage = row!["audio"]!.GetValue<string>(), SubtitleLanguage = row["subtitles"]!.GetValue<string>() };
+                Assert(settings.PrefersFrench == row["french"]!.GetValue<bool>(), $"In French: « {settings.AudioLanguage} », « {settings.SubtitleLanguage} »");
+            }
+            Assert(new PlayerSettings { AudioLanguage = "", SubtitleLanguage = "" }.PrefersFrench, "Both orders emptied: Mira's language, French here");
             Assert(!TrackLanguages.IsSubtitleChoice("eng,en") && !TrackLanguages.IsAudioChoice("jpn,ja,ger,deu,de"), "An order no choice writes stays custom on Windows");
             // A German Windows in English: German first, then English; the order of an English device unchanged.
             Lang.Use("en", Us);

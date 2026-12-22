@@ -78,6 +78,8 @@ final class Preferences {
 
     var audioOrder: String { audioLanguages ?? AccountChoices.defaultAudioLanguages(TrackLanguages.start) }
     var subtitleOrder: String { subtitleLanguages ?? AccountChoices.defaultSubtitleLanguages(TrackLanguages.start) }
+    /// Whether the tracks are wanted in French: which releases of TorLink's results go first.
+    var prefersFrench: Bool { TrackLanguages.inFrench(audio: audioOrder, subtitles: subtitleOrder) }
 
     private func changed() { if !applying { onChange?() } }
 

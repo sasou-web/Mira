@@ -396,6 +396,8 @@ public sealed class PlayerSettings
     /// </summary>
     public static string DefaultAudioLanguage => TrackLanguages.DefaultAudio;
     public static string DefaultSubtitleLanguage => TrackLanguages.DefaultSubtitles;
+    /// <summary>Whether the tracks are wanted in French (<see cref="TrackLanguages.InFrench"/>).</summary>
+    [JsonIgnore] public bool PrefersFrench => TrackLanguages.InFrench(AudioLanguage, SubtitleLanguage);
     public bool HardwareDecoding { get; set; } = true;
     /// <summary>« Image » of Mira for Windows and Mac (<see cref="PictureQuality"/>): « standard », « cinema » or « max ».</summary>
     public string Picture { get; set; } = PictureQuality.Cinema;

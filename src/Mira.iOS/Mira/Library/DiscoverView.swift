@@ -113,12 +113,12 @@ struct DiscoverView: View {
         let key = DiscoverMemory.key(client)
         if !again, let kept = DiscoverMemory.page, kept.key == key, Date().timeIntervalSince(kept.at) < 3600 {
             page = kept.page
-            mayDownload = DiscoverMemory.mayDownload[key] ?? false
+            await readRight(client, key: key, again: false)
             return
         }
         loading = true
         defer { loading = false }
-        async let allowed = client.torLinkAllowed()
+        async let right: Void = readRight(client, key: key, again: true)
         do {
             let made = try await Discovery.load(client, today: Discovery.today())
             DiscoverMemory.page = (key, made, Date())
@@ -130,8 +130,19 @@ struct DiscoverView: View {
         } catch {
             if page == nil { problem = .unreachable }
         }
-        mayDownload = await allowed == true
-        DiscoverMemory.mayDownload[key] = mayDownload
+        await right
+    }
+
+    /// Whether « Get » shows: as Jellyfin last said for this account. A reading that says nothing (the page left, the
+    /// network) is not a no: what was known stays, and the next opening asks again.
+    private func readRight(_ client: JellyfinClient, key: String, again: Bool) async {
+        if let known = DiscoverMemory.mayDownload[key] {
+            mayDownload = known
+            if !again { return }
+        }
+        guard let allowed = await client.torLinkAllowed() else { return }
+        DiscoverMemory.mayDownload[key] = allowed
+        mayDownload = allowed
     }
 }
 

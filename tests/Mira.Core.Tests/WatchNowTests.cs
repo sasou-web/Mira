@@ -70,10 +70,10 @@ internal static partial class WatchNowTests
                 Hit("Arcane.S02E04.CAM.x264", 400 * Mb, 80),
                 Hit("Arcane.S02.MULTi.1080p.WEB-DL.H264-PACK", 15_000 * Mb, 100),
             };
-            var group = ReleaseRanking.Group(hits).Single(g => !g.Pack);
+            var group = ReleaseRanking.Group(hits, french: true).Single(g => !g.Pack);
             var tried = WatchNow.Candidates(group);
             Assert(tried.Count == 2 && tried[0].Hit.Name.Contains("NOTAG") && tried[1].Hit.Name.Contains("OTHER"), "Tried: " + string.Join(", ", tried.Select(x => x.Hit.Name)));
-            var pack = ReleaseRanking.Group(hits).Single(g => g.Pack);
+            var pack = ReleaseRanking.Group(hits, french: true).Single(g => g.Pack);
             Assert(WatchNow.Candidates(pack).Count == 0, "A pack only for a chosen episode");
             Assert(WatchNow.Candidates(pack, episode: 4).Count == 1, "The pack for E4");
             // The year once: under the title, not also in it (Dell, 2026-12-09).
@@ -247,7 +247,7 @@ internal static partial class WatchNowTests
                 Hit("Dune.1984.1080p.BluRay.x264-OLD", size: 9000 * Mb), Hit("Dune.Part.Two.2024.CAM.x264", size: 1400 * Mb), Hit("Dune.Part.Two.2024.720p.WEB-DL-DEAD", seeders: 0),
                 Hit("Dune.Prophecy.S01E01.1080p.WEB-DL-SHOW"),
             };
-            var chosen = WatchNow.Choose(film, hits);
+            var chosen = WatchNow.Choose(film, hits, french: true);
             Assert(chosen is [{ Hit.Name: "Dune.Part.Two.2024.MULTi.1080p.WEB-DL.H264-NOTAG" }], "The film: " + string.Join(", ", chosen.Select(x => x.Hit.Name)));
             var episode = new WatchNowTarget("Arcane", 2021, Series: true, Season: 2, Episode: 4);
             var shows = new[]
@@ -255,10 +255,24 @@ internal static partial class WatchNowTests
                 Hit("Arcane.S02E04.MULTi.1080p.WEB-DL-A"), Hit("Arcane.S02E05.1080p.WEB-DL-B"), Hit("Arcane.S01E04.1080p.WEB-DL-C"), Hit("Arcane.S02E03-E04.1080p.WEB-DL-D"),
                 Hit("Arcane.S02.MULTi.1080p.WEB-DL-PACK", 90, 15_000 * Mb), Hit("Arcane.S01.1080p.WEB-DL-PACK1", 90, 15_000 * Mb), Hit("Arcane.S02E01-E03.1080p-PART", 90, 5000 * Mb),
             };
-            chosen = WatchNow.Choose(episode, shows);
+            chosen = WatchNow.Choose(episode, shows, french: true);
             Assert(chosen.Select(x => x.Hit.Name).SequenceEqual(["Arcane.S02E04.MULTi.1080p.WEB-DL-A", "Arcane.S02.MULTi.1080p.WEB-DL-PACK"]) && chosen[1].Release.Pack,
                 "E4 alone, then the season's pack: " + string.Join(", ", chosen.Select(x => x.Hit.Name)));
-            Assert(WatchNow.Choose(episode with { Episode = null }, shows).Count == 0 && WatchNow.Choose(film, []).Count == 0, "No episode asked, or nothing found");
+            Assert(WatchNow.Choose(episode with { Episode = null }, shows, french: true).Count == 0 && WatchNow.Choose(film, [], french: true).Count == 0, "No episode asked, or nothing found");
+            // Tracks in another language: the original version, a French dub only when nothing else is shared.
+            var dubbed = new[] { Hit("Dune.Part.Two.2024.TRUEFRENCH.1080p.WEB-DL.H264-FW", 400, 9000 * Mb), Hit("Dune.Part.Two.2024.720p.WEB-DL.H264-GRP", 60, 4000 * Mb) };
+            Assert(WatchNow.Choose(film, dubbed, french: false)[0].Hit.Name.Contains("720p", StringComparison.Ordinal) && WatchNow.Choose(film, dubbed, french: true)[0].Hit.Name.Contains("TRUEFRENCH", StringComparison.Ordinal),
+                "In English: " + string.Join(", ", WatchNow.Choose(film, dubbed, french: false).Select(x => x.Hit.Name)));
+            // An anime's packs seldom say their season: the first one's.
+            var first = new WatchNowTarget("Sousou no Frieren", 2023, Series: true, Season: 1, Episode: 5, Anime: true);
+            var batches = new[]
+            {
+                Hit("[SubsPlease] Sousou no Frieren (01-28) (1080p) [Batch]", 90, 38_000 * Mb), Hit("[Anime Time] Sousou no Frieren [720p][Batch]", 90, 9000 * Mb),
+                Hit("[Judas] Sousou no Frieren (13-28) [1080p] (Batch)", 90, 16_000 * Mb), Hit("Sousou no Frieren Complete Series 1080p WEB-DL", 90, 60_000 * Mb),
+            };
+            chosen = WatchNow.Choose(first, batches, french: true);
+            Assert(chosen.Select(x => x.Hit.Name).SequenceEqual([batches[0].Name, batches[1].Name]), "The packs of season 1: " + string.Join(", ", chosen.Select(x => x.Hit.Name)));
+            Assert(WatchNow.Choose(first with { Season = 2 }, batches, french: true).Count == 0, "Never season 2's");
             return Task.CompletedTask;
         });
 

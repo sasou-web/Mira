@@ -71,7 +71,8 @@ public partial class MainWindow
     /// <param name="local">On the PC of Jellyfin: this PC's TorLink, not the relay.</param>
     private async Task ShowServerDownloadsAsync(bool local)
     {
-        if (!ReferenceEquals(_serverClient, _client) || local != _serverLocal) { ResetServerDownloads(); _serverClient = _client; _serverLocal = local; DescribeServerPlace(); }
+        if (!ReferenceEquals(_serverClient, _client) || local != _serverLocal) { ResetServerDownloads(); _serverClient = _client; _serverLocal = local; }
+        DescribeServerPlace();
         if (!_serverScreen)
         {
             _serverScreen = true;
@@ -124,12 +125,12 @@ public partial class MainWindow
     /// <summary>The words of the screen: the server PC, or this PC's TorLink.</summary>
     private void DescribeServerPlace()
     {
-        var here = _serverLocal;
+        var here = _serverLocal; var best = ReleaseRanking.LanguageOrder(_settings.PrefersFrench);
         ServerQueueTitle.Text = ServerSideTitle.Text = here ? L("Dans TorLink", "In TorLink") : L("Sur le PC serveur", "On the server PC");
         ServerQueueHint.Text = here ? L("Ce que tu télécharges apparaît ici avec sa progression et le temps restant, puis rejoint ta bibliothèque.", "What you download shows up here with its progress and the time left, then joins your library.")
             : L("Ce que tu envoies apparaît ici avec sa progression et le temps restant, puis rejoint ta bibliothèque.", "What you send shows up here with its progress and the time left, then joins your library.");
-        ServerResultsHint.Text = here ? L("TorLink le cherche depuis ce PC. Mira regroupe les versions par titre et par épisode, et met la meilleure en avant : la qualité de la source d’abord, le 1080p, puis MULTI ou VF.", "TorLink searches for it from this PC. Mira groups the versions by title and by episode, and puts the best one first: the source’s quality first, 1080p, then MULTI or French audio.")
-            : L("TorLink le cherche sur le PC serveur. Mira regroupe les versions par titre et par épisode, et met la meilleure en avant : la qualité de la source d’abord, le 1080p, puis MULTI ou VF.", "TorLink searches for it on the server PC. Mira groups the versions by title and by episode, and puts the best one first: the source’s quality first, 1080p, then MULTI or French audio.");
+        ServerResultsHint.Text = here ? L($"TorLink le cherche depuis ce PC. Mira regroupe les versions par titre et par épisode, et met la meilleure en avant : la qualité de la source d’abord, le 1080p, puis {best}.", $"TorLink searches for it from this PC. Mira groups the versions by title and by episode, and puts the best one first: the source’s quality first, 1080p, then {best}.")
+            : L($"TorLink le cherche sur le PC serveur. Mira regroupe les versions par titre et par épisode, et met la meilleure en avant : la qualité de la source d’abord, le 1080p, puis {best}.", $"TorLink searches for it on the server PC. Mira groups the versions by title and by episode, and puts the best one first: the source’s quality first, 1080p, then {best}.");
         ServerMagnetHint.Text = here ? QBittorrentInstalled() ? L("Le lien d’un site que tu connais : qBittorrent le télécharge sur ce PC, puis Mira le range dans ta bibliothèque.", "A link from a site you know: qBittorrent downloads it on this PC, then Mira sorts it into your library.")
                 : L("Le lien d’un site que tu connais : TorLink le télécharge sur ce PC, puis Mira le range dans ta bibliothèque.", "A link from a site you know: TorLink downloads it on this PC, then Mira sorts it into your library.")
             : L("Le lien d’un site que tu connais : le PC serveur le télécharge, puis Mira le range dans ta bibliothèque.", "A link from a site you know: the server PC downloads it, then Mira sorts it into your library.");
@@ -457,11 +458,11 @@ public partial class MainWindow
                 ? L($"Aucune version meilleure que l’actuelle ({TitleUpgrade.Line(TitleUpgrade.Current(upgrade))}) parmi les {hits.Count} résultats pour « {query} ». Réessaie plus tard, ou avec un autre nom.",
                     $"No version better than the current one ({TitleUpgrade.Line(TitleUpgrade.Current(upgrade))}) among the {hits.Count} results for “{query}”. Try again later, or with another name.")
                 : L($"{Count(better.Count, "version meilleure", "versions meilleures", "better version", "better versions")} que l’actuelle, la meilleure en premier.", $"{Count(better.Count, "version meilleure", "versions meilleures", "better version", "better versions")} than the current one, the best first.");
-            foreach (var group in ReleaseRanking.Group(better)) ServerResults.Children.Add(ServerGroupView(searchId, group));
+            foreach (var group in ReleaseRanking.Group(better, _settings.PrefersFrench)) ServerResults.Children.Add(ServerGroupView(searchId, group));
             return;
         }
         if (hits.Count == 0) { ServerSearchStatus.Text = L($"Aucun résultat pour « {query} » dans les films, les séries et les animes. Essaie un autre titre.", $"No results for “{query}” in movies, shows and anime. Try another title."); return; }
-        var groups = ReleaseRanking.Group(hits);
+        var groups = ReleaseRanking.Group(hits, _settings.PrefersFrench);
         var (versions, titles) = (Count(hits.Count, "version", "versions", "version", "versions"), Count(groups.Count, "titre", "titres", "title", "titles"));
         ServerSearchStatus.Text = L($"{versions} pour « {query} », regroupées en {titles}. La meilleure de chacun en premier.", $"{versions} for “{query}”, grouped into {titles}. The best of each comes first.");
         var views = groups.Select(group => (Group: group, View: ServerGroupView(searchId, group))).ToList();

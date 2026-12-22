@@ -116,7 +116,7 @@ enum MissingDownloads {
     }
 
     /// The releases of TorLink's results (with the search of each) for what was asked.
-    static func choose(_ ask: Ask, _ series: Series, _ hits: [(search: String, hit: Releases.Hit)]) -> Picks {
+    static func choose(_ ask: Ask, _ series: Series, _ hits: [(search: String, hit: Releases.Hit)], french: Bool) -> Picks {
         let wanted = Set(ask.episodes.filter { $0 >= 1 })
         let first = wanted.min() ?? 1, last = wanted.max() ?? Int.max
         let keys = Set(([series.name, withoutYear(series.name), series.originalTitle, series.query] + series.also.map { Optional($0) }).map(Releases.titleKey).filter { !$0.isEmpty })
@@ -130,12 +130,14 @@ enum MissingDownloads {
             guard let release = Releases.of(Releases.parse(hit.name), keys: keys) else { continue }
             if let year = release.year, let born = series.year, abs(year - born) > 1 { continue }
             if release.source == "cam" || Releases.reportsHealth(hit.source) && (hit.seeders ?? 0) <= 0 { continue }
-            let option = Option(search: search, entry: Releases.Entry(hit: hit, release: release, order: order, score: Releases.score(hit, release, category: hit.category)))
+            let option = Option(search: search, entry: Releases.Entry(hit: hit, release: release, order: order, score: Releases.score(hit, release, french: french, category: hit.category)))
             order += 1
             if release.pack || release.episode == nil && release.half == nil && release.season != nil {
-                // Only the season asked, whole: « S02 », or « S02E01-E09 » when it covers the episodes the page knows of.
-                if ask.wholeSeason, release.season == ask.season,
-                   release.episode == nil || (release.episode ?? 0) <= first && (release.lastEpisode ?? 0) >= (wanted.isEmpty ? 0 : last) {
+                // Only the season asked, whole: « S02 », or « S02E01-E09 » when it covers the episodes the page knows of. A pack
+                // that says no season (« (01-28) ») is the first, unless it goes on past it: the next ones are in it too.
+                let to = release.lastEpisode ?? 0
+                if ask.wholeSeason, Releases.packSeason(hit.name, release) == ask.season,
+                   release.episode == nil || (release.episode ?? 0) <= first && to >= (wanted.isEmpty ? 0 : last) && (release.season != nil || to <= last) {
                     packs.append(option)
                 }
                 continue
@@ -447,16 +449,46 @@ extension JellyfinClient {
         return try JSON.decoder.decode(RemoteLines.Made.self, from: try await send("POST", "Mira/torlink/search", body: body)).id
     }
 
-    /// The searches of « Télécharger les manquants », one per category, waited for together.
-    func missingSearch(_ query: String, categories: [String]) async throws -> (hits: [(search: String, hit: Releases.Hit)], error: String?, names: [String]) {
-        var left: [String] = []
-        for category in categories { left.append(try await torLinkSearch(query, category: category)) }
+    /// The searches of « Télécharger les manquants », one per category, waited for together (2 min at most).
+    func missingSearch(_ query: String, categories: [String]) async throws -> MissingDownloads.Found {
+        var searches: [String] = []
+        for category in categories { searches.append(try await torLinkSearch(query, category: category)) }
+        return try await MissingDownloads.collect(searches, until: Date.now.addingTimeInterval(120), read: { try await torLinkSearchState($0) },
+                                                  pause: { try await Task.sleep(for: .seconds(1)) })
+    }
+}
+
+extension MissingDownloads {
+    /// What the searches found, with the search of each; why nothing came; the other names the series was searched under.
+    typealias Found = (hits: [(search: String, hit: Releases.Hit)], error: String?, names: [String])
+
+    /// So many looks in a row without one answer: Jellyfin is not there, waiting on says nothing more.
+    static let maxSilence = 10
+
+    /// Searches looked at until each has ended. A look that fails is made again at the next round (Hiccup), as Downloads
+    /// does; a search Jellyfin no longer knows (it restarted) is lost, the others go on.
+    @MainActor
+    static func collect(_ searches: [String], until: Date, read: @MainActor (String) async throws -> RemoteLines.Search, pause: @MainActor () async throws -> Void) async throws -> Found {
+        var left = searches, silence = 0
         var hits: [(search: String, hit: Releases.Hit)] = [], error: String?, names: [String] = []
-        let until = Date.now.addingTimeInterval(120)
         while !left.isEmpty, Date.now < until {
-            try await Task.sleep(for: .seconds(1))
+            try await pause()
+            var answered = false
+            var missed: Error?
             for id in left {
-                let state = try await torLinkSearchState(id)
+                let state: RemoteLines.Search
+                do { state = try await read(id) } catch JellyfinError.http(404) {
+                    answered = true
+                    error = error ?? (french ? "Cette recherche a été perdue : relance-la." : "This search was lost. Try it again.")
+                    left.removeAll { $0 == id }
+                    continue
+                } catch let failure where failure is CancellationError || Hiccup.isRefusal(failure) {
+                    throw failure
+                } catch let failure {
+                    missed = failure
+                    continue
+                }
+                answered = true
                 if state.state == "done" {
                     hits += (state.results ?? []).map { (search: id, hit: $0) }
                     for name in state.names ?? [] where !names.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) { names.append(name) }
@@ -464,8 +496,10 @@ extension JellyfinClient {
                 }
                 else if state.state == "failed" { error = error ?? state.error; left.removeAll { $0 == id } }
             }
+            silence = answered ? 0 : silence + 1
+            if silence >= maxSilence, let missed { throw missed }
         }
-        if !left.isEmpty, error == nil { error = MissingDownloads.french ? "Le PC de Jellyfin n’a pas répondu à temps." : "Your Jellyfin PC didn’t answer in time." }
+        if !left.isEmpty, error == nil { error = french ? "Le PC de Jellyfin n’a pas répondu à temps." : "Your Jellyfin PC didn’t answer in time." }
         return (hits, hits.isEmpty ? error : nil, names)
     }
 }

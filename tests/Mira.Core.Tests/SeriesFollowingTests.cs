@@ -41,35 +41,35 @@ internal static class SeriesFollowingTests
                 Hit(8, "[SubsPlease] Sousou no Frieren - 33 (1080p) [A1B2C3D8].mkv", 30, source: "subsplease"),
                 Hit(1, "[SubsPlease] Sousou no Frieren - 31 (1080p) [A1B2C3D4].mkv", seeders: 0, source: "subsplease", category: "tv"),
             };
-            var check = SeriesFollowing.Choose(Work(["Sousou no Frieren"]), frieren, [], hits, new FollowRelease("SubsPlease", [], 1080));
+            var check = SeriesFollowing.Choose(Work(["Sousou no Frieren"]), frieren, [], hits, new FollowRelease("SubsPlease", [], 1080), french: true);
             Assert(check.Picks.Select(x => (x.Season, x.Episode, x.Magnet)).SequenceEqual([(2, 3, Magnet(1)), (2, 4, Magnet(3))]), "Picks: " + string.Join(", ", check.Picks.Select(x => $"S{x.Season}E{x.Episode} {x.Name}")));
             Assert(check.Note == new FollowNote("found", "S02E03, S02E04") && check.Latest == new FollowEpisode(2, 2) && check.Names.SequenceEqual(["Sousou no Frieren"]), $"Note {check.Note}, latest {check.Latest}, names {string.Join(" / ", check.Names)}");
             Assert(check.Picks[0] is { Group: "SubsPlease", Resolution: 1080, Source: "subsplease" } && check.Picks[0].Languages!.Count == 0, "What the release was, for the next one");
             // Without the group taken before: the ranking, then those sharing it most.
-            var any = SeriesFollowing.Choose(Work(["Sousou no Frieren"]), frieren, [], hits, null);
+            var any = SeriesFollowing.Choose(Work(["Sousou no Frieren"]), frieren, [], hits, null, french: true);
             Assert(any.Picks[0].Magnet == Magnet(6), "Best release without a previous one: " + any.Picks[0].Name);
             // A name Jellyfin does not know: nothing, until the name searched or a release gives it.
-            Assert(SeriesFollowing.Choose(Work(), frieren, [], hits, null) is { Picks.Count: 0, Note.Kind: "unknown" }, "Unknown name");
-            var learned = SeriesFollowing.Choose(Work(), frieren, [], [Hit(9, "[Judas] Frieren: Beyond Journey's End (Sousou no Frieren) - S02E03 [1080p][HEVC x265 10bit][Multi-Subs]")], null);
+            Assert(SeriesFollowing.Choose(Work(), frieren, [], hits, null, french: true) is { Picks.Count: 0, Note.Kind: "unknown" }, "Unknown name");
+            var learned = SeriesFollowing.Choose(Work(), frieren, [], [Hit(9, "[Judas] Frieren: Beyond Journey's End (Sousou no Frieren) - S02E03 [1080p][HEVC x265 10bit][Multi-Subs]")], null, french: true);
             Assert(learned.Picks.Count == 1 && learned.Names.SequenceEqual(["Sousou no Frieren"]), "The other name of a release is learned: " + string.Join(", ", learned.Names));
-            Assert(SeriesFollowing.Choose(Work(), frieren, ["Sousou no Frieren"], hits, null).Picks.Count == 2 && SeriesFollowing.Choose(Work(query: "Sousou no Frieren"), frieren, [], hits, null).Picks.Count == 2, "Names known on the PC, or searched");
+            Assert(SeriesFollowing.Choose(Work(), frieren, ["Sousou no Frieren"], hits, null, french: true).Picks.Count == 2 && SeriesFollowing.Choose(Work(query: "Sousou no Frieren"), frieren, [], hits, null, french: true).Picks.Count == 2, "Names known on the PC, or searched");
             // A tag before the other name (« (READNFO, VOSTFR, …) » of Tsundere-Raws) is never learned, nor searched; one learned before is forgotten.
             var returner = new FollowedSeries("A Returner's Magic Should Be Special", null, 2023, Episodes(2, 1, 5));
-            var tagged = SeriesFollowing.Choose(Work(["READNFO"]), returner, [], [Hit(17, "A Returners Magic Should Be Special S02E06 REPACK SUBFRENCH 1080p CR WEB-DL AAC2.0 x264-Tsundere-Raws (READNFO, VOSTFR, Kikansha no Mahou wa Tokubetsu desu 2nd Season, Gwihwanja ui Mabeop eun Teukbyeol haeya Hamnida)")], null);
+            var tagged = SeriesFollowing.Choose(Work(["READNFO"]), returner, [], [Hit(17, "A Returners Magic Should Be Special S02E06 REPACK SUBFRENCH 1080p CR WEB-DL AAC2.0 x264-Tsundere-Raws (READNFO, VOSTFR, Kikansha no Mahou wa Tokubetsu desu 2nd Season, Gwihwanja ui Mabeop eun Teukbyeol haeya Hamnida)")], null, french: true);
             Assert(tagged.Picks.Count == 1 && tagged.Names.SequenceEqual(["Kikansha no Mahou wa Tokubetsu desu"]) && SeriesFollowing.Queries(null, "Show", "READNFO").SequenceEqual(["Show"]),
                 "Learned: " + string.Join(", ", tagged.Names));
 
             // Both numbers possible: « - 9 » after S02E03 with five episodes in season 1 is S02E09 or S02E04; TheTVDB says which is out.
             var short1 = new FollowedSeries("Frieren: Beyond Journey's End", null, 2023, [.. Episodes(1, 1, 5), .. Episodes(2, 1, 3)]);
             var nine = new List<(string, AgentHit)> { Hit(1, "[SubsPlease] Sousou no Frieren - 09 (1080p) [A1B2C3D4].mkv", seeders: 0, source: "subsplease") };
-            Assert(SeriesFollowing.Choose(Work(["Sousou no Frieren"]), short1, [], nine, null).Picks.Count == 0, "Two readings, nothing known: left alone");
-            Assert(SeriesFollowing.Choose(Work(["Sousou no Frieren"]), short1, [], nine, null, new HashSet<FollowEpisode> { new(2, 4) }).Picks.Single() is { Season: 2, Episode: 4 }, "TheTVDB says S02E04 is out");
+            Assert(SeriesFollowing.Choose(Work(["Sousou no Frieren"]), short1, [], nine, null, french: true).Picks.Count == 0, "Two readings, nothing known: left alone");
+            Assert(SeriesFollowing.Choose(Work(["Sousou no Frieren"]), short1, [], nine, null, french: true, expected: new HashSet<FollowEpisode> { new(2, 4) }).Picks.Single() is { Season: 2, Episode: 4 }, "TheTVDB says S02E04 is out");
 
             // Taken and refused releases, episodes taken since, the latest of the library never going back.
-            var after = SeriesFollowing.Choose(Work(["Sousou no Frieren"], taken: [new(2, 3)], refused: [Hash(3)]), frieren, [], hits, null);
+            var after = SeriesFollowing.Choose(Work(["Sousou no Frieren"], taken: [new(2, 3)], refused: [Hash(3)]), frieren, [], hits, null, french: true);
             Assert(after.Picks.Count == 0 && after.Note == new FollowNote("held", "S02E05", "size"), $"Taken and refused: {after.Note}");
             var deleted = new FollowedSeries(frieren.Name, null, 2023, Episodes(2, 1, 2));
-            Assert(SeriesFollowing.Choose(Work(["Sousou no Frieren"], latest: new(2, 4)), deleted, [], [Hit(10, "[SubsPlease] Sousou no Frieren - 03 (1080p) [AB].mkv")], null) is { Picks.Count: 0, Note: { Kind: "nothing", Episode: "S02E04" }, Latest: { Season: 2, Episode: 2 } },
+            Assert(SeriesFollowing.Choose(Work(["Sousou no Frieren"], latest: new(2, 4)), deleted, [], [Hit(10, "[SubsPlease] Sousou no Frieren - 03 (1080p) [AB].mkv")], null, french: true) is { Picks.Count: 0, Note: { Kind: "nothing", Episode: "S02E04" }, Latest: { Season: 2, Episode: 2 } },
                 "An episode watched and deleted is not new");
 
             // In its season, or the first ones of the next; never a jump, an ambiguous number, a pack, a year far off.
@@ -78,33 +78,35 @@ internal static class SeriesFollowingTests
                 Hit(11, "The.Bear.S01E13.1080p.WEB.h264-ETHEL", category: "tv"), Hit(12, "The.Bear.S02E01.1080p.WEB.h264-ETHEL", category: "tv"),
                 Hit(13, "The.Bear.S03E01.1080p.WEB.h264-ETHEL", category: "tv"), Hit(14, "The.Bear.S01E30.1080p.WEB.h264-ETHEL", category: "tv"),
                 Hit(15, "The.Bear.S02.COMPLETE.1080p.WEB.h264-ETHEL", 9, category: "tv"), Hit(16, "The.Bear.S01E13-E14.1080p.WEB.h264-ETHEL", 3, category: "tv"),
-                Hit(17, "The.Bear.1985.S02E02.1080p.WEB.h264-ETHEL", category: "tv"), Hit(18, "The.Bear.S02E02.1080p.CAM.h264-ETHEL", category: "tv")], null);
+                Hit(17, "The.Bear.1985.S02E02.1080p.WEB.h264-ETHEL", category: "tv"), Hit(18, "The.Bear.S02E02.1080p.CAM.h264-ETHEL", category: "tv")], null, french: true);
             Assert(bear.Picks.Select(x => (x.Season, x.Episode)).SequenceEqual([(1, 13), (2, 1)]), "The Bear: " + string.Join(", ", bear.Picks.Select(x => x.Name)));
-            var packs = SeriesFollowing.Choose(Work(), show, [], [Hit(15, "The.Bear.S02.COMPLETE.1080p.WEB.h264-ETHEL", 9, category: "tv"), Hit(16, "The.Bear.S01E13-E14.1080p.WEB.h264-ETHEL", 3, category: "tv")], null);
+            var packs = SeriesFollowing.Choose(Work(), show, [], [Hit(15, "The.Bear.S02.COMPLETE.1080p.WEB.h264-ETHEL", 9, category: "tv"), Hit(16, "The.Bear.S01E13-E14.1080p.WEB.h264-ETHEL", 3, category: "tv")], null, french: true);
             Assert(packs.Picks.Count == 0 && packs.Note == new FollowNote("held", "S01E13-E14", "pack"), $"Packs only: {packs.Note}");
             var split = new FollowedSeries("Show", null, null, [.. Episodes(1, 1, 5), .. Episodes(2, 1, 2)]);
-            Assert(SeriesFollowing.Choose(Work(), split, [], [Hit(19, "[Group] Show - 08 (1080p).mkv")], null).Picks.Count == 0, "S02E08 or S02E03: not chosen");
-            Assert(SeriesFollowing.Choose(Work(), split, [], [Hit(19, "[Group] Show - 16 (1080p).mkv")], null).Picks.Single() is { Season: 2, Episode: 11 }, "Only S02E11 fits");
+            Assert(SeriesFollowing.Choose(Work(), split, [], [Hit(19, "[Group] Show - 08 (1080p).mkv")], null, french: true).Picks.Count == 0, "S02E08 or S02E03: not chosen");
+            Assert(SeriesFollowing.Choose(Work(), split, [], [Hit(19, "[Group] Show - 16 (1080p).mkv")], null, french: true).Picks.Single() is { Season: 2, Episode: 11 }, "Only S02E11 fits");
             // Twelve episodes in season 1, and a fansub that numbers season 2 on from 13: the results also list the
             // episodes the library has (« - 13 » is S02E01), never taken again as S02E13 (nor every later one with them).
             var cour = new FollowedSeries("Show", null, null, [.. Episodes(1, 1, 12), .. Episodes(2, 1, 5)]);
             var weekly = Enumerable.Range(13, 6).Select(e => Hit(60 + e, $"[SubsPlease] Show - {e} (1080p) [ABCD00{e}].mkv", seeders: 0, source: "subsplease")).ToList();
-            var next = SeriesFollowing.Choose(Work(), cour, [], weekly, null);
+            var next = SeriesFollowing.Choose(Work(), cour, [], weekly, null, french: true);
             Assert(next.Picks.Select(x => (x.Season, x.Episode, x.Magnet)).SequenceEqual([(2, 6, Magnet(78))]), "Season 2 numbered on: " + string.Join(", ", next.Picks.Select(x => $"S{x.Season}E{x.Episode} {x.Name}")));
-            Assert(SeriesFollowing.Choose(Work(taken: [new(2, 6)]), cour, [], [.. weekly, Hit(79, "[SubsPlease] Show - 19 (1080p) [ABCD0019].mkv", seeders: 0, source: "subsplease")], null).Picks.Single() is { Season: 2, Episode: 7 },
+            Assert(SeriesFollowing.Choose(Work(taken: [new(2, 6)]), cour, [], [.. weekly, Hit(79, "[SubsPlease] Show - 19 (1080p) [ABCD0019].mkv", seeders: 0, source: "subsplease")], null, french: true).Picks.Single() is { Season: 2, Episode: 7 },
                 "The one taken before, then the next");
             // « Show Season 2 - 13 »: season 2 said in words, its episode 13 (never episode 1 numbered on), and its first one.
             var second = new FollowedSeries("Show", null, null, [.. Episodes(1, 1, 12), .. Episodes(2, 1, 12)]);
-            Assert(SeriesFollowing.Choose(Work(), second, [], [Hit(80, "[Erai-raws] Show Season 2 - 13 [1080p].mkv")], null).Picks.Single() is { Season: 2, Episode: 13 }, "Season 2 in words, episode 13");
-            Assert(SeriesFollowing.Choose(Work(), new FollowedSeries("Show", null, null, Episodes(1, 1, 12)), [], [Hit(81, "[Erai-raws] Show Season 2 - 01 [1080p].mkv")], null).Picks.Single() is { Season: 2, Episode: 1 },
+            Assert(SeriesFollowing.Choose(Work(), second, [], [Hit(80, "[Erai-raws] Show Season 2 - 13 [1080p].mkv")], null, french: true).Picks.Single() is { Season: 2, Episode: 13 }, "Season 2 in words, episode 13");
+            Assert(SeriesFollowing.Choose(Work(), new FollowedSeries("Show", null, null, Episodes(1, 1, 12)), [], [Hit(81, "[Erai-raws] Show Season 2 - 01 [1080p].mkv")], null, french: true).Picks.Single() is { Season: 2, Episode: 1 },
                 "Season 2 in words, its first episode");
-            Assert(SeriesFollowing.Choose(Work(), show, [], Enumerable.Range(13, 9).Select(e => Hit(20 + e, $"The.Bear.S01E{e}.1080p.WEB.h264-ETHEL", category: "tv")).ToList(), null).Picks.Count == SeriesFollowing.MaxPicks, "A few at a time");
+            Assert(SeriesFollowing.Choose(Work(), show, [], Enumerable.Range(13, 9).Select(e => Hit(20 + e, $"The.Bear.S01E{e}.1080p.WEB.h264-ETHEL", category: "tv")).ToList(), null, french: true).Picks.Count == SeriesFollowing.MaxPicks, "A few at a time");
 
             // The same language as before, the sources, the size.
-            var french = SeriesFollowing.Choose(Work(), show, [], [Hit(40, "The.Bear.S01E13.FRENCH.1080p.WEB.h264-FW", category: "tv")], new FollowRelease(null, ["VOSTFR"], null));
+            var dub = new[] { Hit(43, "The.Bear.S01E13.FRENCH.1080p.WEB.h264-FW", seeders: 400, category: "tv"), Hit(44, "The.Bear.S01E13.720p.WEB.h264-ETHEL", category: "tv") };
+            Assert(SeriesFollowing.Choose(Work(), show, [], dub, null, french: false).Picks.Single().Name == dub[1].Item2.Name && SeriesFollowing.Choose(Work(), show, [], dub, null, french: true).Picks.Single().Name == dub[0].Item2.Name, "A French dub last for tracks in another language");
+            var french = SeriesFollowing.Choose(Work(), show, [], [Hit(40, "The.Bear.S01E13.FRENCH.1080p.WEB.h264-FW", category: "tv")], new FollowRelease(null, ["VOSTFR"], null), french: true);
             Assert(french.Picks.Count == 0 && french.Note == new FollowNote("held", "S01E13", "language"), $"Language: {french.Note}");
-            Assert(SeriesFollowing.Choose(Work(), show, [], [Hit(41, "The.Bear.S01E13.1080p.WEB.h264-ETHEL", seeders: 1, category: "tv")], null).Note == new FollowNote("held", "S01E13", "health"), "Too few sources");
-            Assert(SeriesFollowing.Choose(Work(), show, [], [Hit(42, "The.Bear.S01E13.2160p.REMUX-X", 30, category: "tv")], null).Note == new FollowNote("held", "S01E13", "size"), "Over 25 GB");
+            Assert(SeriesFollowing.Choose(Work(), show, [], [Hit(41, "The.Bear.S01E13.1080p.WEB.h264-ETHEL", seeders: 1, category: "tv")], null, french: true).Note == new FollowNote("held", "S01E13", "health"), "Too few sources");
+            Assert(SeriesFollowing.Choose(Work(), show, [], [Hit(42, "The.Bear.S01E13.2160p.REMUX-X", 30, category: "tv")], null, french: true).Note == new FollowNote("held", "S01E13", "size"), "Over 25 GB");
             string[] vo = [], multi = ["MULTI"], vf = ["VFF"], st = ["VOSTFR"];
             Assert(SeriesFollowing.SameLanguage(vf, null) && SeriesFollowing.SameLanguage(multi, vo) && !SeriesFollowing.SameLanguage(vf, vo) && SeriesFollowing.SameLanguage(st, vo)
                 && !SeriesFollowing.SameLanguage(vf, multi) && SeriesFollowing.SameLanguage(["VF"], vf) && !SeriesFollowing.SameLanguage(vo, st) && SeriesFollowing.SameLanguage(multi, st), "Languages");
@@ -121,7 +123,7 @@ internal static class SeriesFollowingTests
         await Test("Suivre une série : un nom à article élidé (« L'Amie prodigieuse ») se reconnaît dans les noms de ses sorties (« L.Amie.Prodigieuse.S04E01 ») ; un nom cherché tapé autrement reste cherché", () =>
         {
             var friend = new FollowedSeries("L'Amie prodigieuse", "L'amica geniale", 2018, Episodes(3, 1, 8));
-            var check = SeriesFollowing.Choose(Work(), friend, [], [Hit(30, "L.Amie.Prodigieuse.S04E01.FRENCH.1080p.WEB.H264-GRP", source: "1337x", category: "tv")], null);
+            var check = SeriesFollowing.Choose(Work(), friend, [], [Hit(30, "L.Amie.Prodigieuse.S04E01.FRENCH.1080p.WEB.H264-GRP", source: "1337x", category: "tv")], null, french: true);
             Assert(check.Picks.Select(x => (x.Season, x.Episode)).SequenceEqual([(4, 1)]) && check.Note == new FollowNote("found", "S04E01"), $"Picks {check.Picks.Count}, note {check.Note}");
             Assert(SeriesFollowing.ChosenQuery("L Amie Prodigieuse", "L'Amie prodigieuse") == "L Amie Prodigieuse" && SeriesFollowing.ChosenQuery("  l'amie   PRODIGIEUSE ", "L'Amie prodigieuse") is null
                 && SeriesFollowing.ChosenQuery(" ", "L'Amie prodigieuse") is null, "A search name typed another way is kept, the series' own is not");

@@ -75,7 +75,10 @@ enum Releases {
     // small server, and no better on a phone). A version filmed in a theatre is always last.
     private static let sourceScore = ["remux": 14, "bluray": 12, "webdl": 10, "webrip": 7, "hdrip": 5, "hdtv": 4, "dvd": 2, "cam": -100]
     private static let resolutionScore = [2160: 20, 1080: 30, 720: 16, 576: 4, 480: 4]
-    private static let languageScore = ["MULTI": 8, "VFF": 5, "VFQ": 5, "VF": 5, "VOSTFR": 3]
+    // Tracks wanted in French: MULTI, then a French dub, then French subtitles. Otherwise MULTI is worth the original
+    // version it holds, French subtitles come after it, and a French dub alone after any other picture.
+    private static let frenchScore = ["MULTI": 8, "VFF": 5, "VFQ": 5, "VF": 5, "VOSTFR": 3]
+    private static let otherScore = ["MULTI": 0, "VFF": -40, "VFQ": -40, "VF": -40, "VOSTFR": -20]
 
     /// Words a title never goes past: the first of them ends it.
     private static let tags: Set<String> = Set("""
@@ -92,6 +95,10 @@ enum Releases {
     private static let titleWords: Set<String> = ["web", "french", "opus", "complete", "integrale", "intégrale", "batch"]
     private static let beforeYears: Set<String> = ["french", "complete", "integrale", "intégrale"]
     private static let packWords: Set<String> = ["complete", "integrale", "intégrale", "batch"]
+
+    /// Several seasons in one (« S01-S03 », « Seasons 1-2 »), and the words of a whole series or season.
+    private static let seasonRange = #"(?<![a-z0-9])(?:s\d{1,2}\s*[-~]\s*s\d{1,2}|(?:seasons?|saisons?)\s*\d{1,2}\s*[-~]\s*\d{1,2})(?![0-9])"#
+    private static let completeWords = #"(?<![a-z0-9])(?:complete(?:\s+series)?|int[ée]grale|batch)(?![a-z0-9])"#
 
     private struct Token { var text: String; var index: Int }
 
@@ -317,7 +324,7 @@ enum Releases {
             let numbered = Regex.first(#"(?:^|\s)[-–]\s*(?:ep?\.?\s*|episode\s*|#)?(\d{1,4})(?:v\d)?(?:\s*[-~]\s*(\d{1,4})(?:v\d)?)?(?=\s|$)"#, in: plain)
             // « Show - 07.5 », « Show S3 - Episode 12.5 »: an episode between two (a recap, a special), never its whole season.
             let between = Regex.first(#"(?:^|\s)[-–]\s*(?:ep?\.?\s*|episode\s*|#)?(\d{1,4})[.,]5(?:v\d)?(?=\s|$)"#, in: plain)
-            var range = Regex.first(#"(?<![a-z0-9])(?:s\d{1,2}\s*[-~]\s*s\d{1,2}|(?:seasons?|saisons?)\s*\d{1,2}\s*[-~]\s*\d{1,2})(?![0-9])"#, in: plain)
+            var range = Regex.first(seasonRange, in: plain)
             // « Show Season 2 - 05 » is season 2, episode 5, never seasons 2 to 5: the dash is the episode's.
             if let r = range, let n = numbered ?? between, n.start > r.start, n.start < r.start + r.result.range.length,
                let words = r.text(0)?.lowercased(), !words.hasPrefix("seasons"), !words.hasPrefix("saisons") { range = nil }
@@ -345,7 +352,7 @@ enum Releases {
         if let season, let first = tokens.first,
            let said = Regex.first(seasonMarker, in: plain),
            said.start > first.index, said.start < cut, seasonOf(said) == season { mark(said.start) }
-        for complete in Regex.all(#"(?<![a-z0-9])(?:complete(?:\s+series)?|int[ée]grale|batch)(?![a-z0-9])"#, in: plain) {
+        for complete in Regex.all(completeWords, in: plain) {
             // « A Complete Unknown », « Star Wars The Bad Batch S03E15 »: words of the title, not every episode.
             if let at = tokens.firstIndex(where: { $0.index == complete.start }), !(complete.text(0) ?? "").contains(" "), !endsTitle(tokens, at) { continue }
             if (episode == nil && half == nil) || lastEpisode != nil { pack = true }
@@ -462,11 +469,24 @@ enum Releases {
     /// Whether a site of TorLink counts who shares its results: SubsPlease never does.
     static func reportsHealth(_ source: String?) -> Bool { (source ?? "").lowercased() != "subsplease" }
 
-    /// How good a result is for us, the higher the better.
-    static func score(_ hit: Hit, _ release: Release? = nil, category: String? = nil) -> Int {
+    /// The season a pack holds: the one its name says; the first when it says none, as an anime's do (« (01-28) »,
+    /// « - 01 ~ 28 », « [Batch] ») and as Mira files it. Nil for several seasons (« S01-S03 ») or every one (« Complete
+    /// Series », « Intégrale »). PackSeason of Core.
+    static func packSeason(_ name: String, _ release: Release) -> Int? {
+        guard release.season == nil, release.pack else { return release.season }
+        let spaced = name.replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: ".", with: " ")
+        if Regex.test(seasonRange, spaced) { return nil }
+        if release.episode != nil { return 1 }
+        let said = Regex.all(completeWords, in: spaced).compactMap { $0.text(0)?.lowercased() }
+        return !said.isEmpty && said.allSatisfy { $0 == "batch" } ? 1 : nil
+    }
+
+    /// How good a result is for us, the higher the better. `french`: the tracks are wanted in French
+    /// (Preferences.prefersFrench); otherwise a French dub never goes before the original version.
+    static func score(_ hit: Hit, _ release: Release? = nil, french: Bool, category: String? = nil) -> Int {
         let release = release ?? parse(hit.name)
         var score = (release.resolution.flatMap { resolutionScore[$0] } ?? 12) + (release.source.flatMap { sourceScore[$0] } ?? 5)
-        score += max(0, release.languages.map { languageScore[$0] ?? 0 }.max() ?? 0)
+        score += release.languages.map { (french ? frenchScore : otherScore)[$0] ?? 0 }.max() ?? 0
         if release.repack { score += 1 }
         if release.codec == "AV1" { score -= 2 }
         if release.codec == "XviD" { score -= 4 }
@@ -505,10 +525,10 @@ enum Releases {
     /// search in every category meet only those of the same category; a film found by the search for series is the film
     /// of the same name and year of the search for films. A film whose name gives no year is the film of that name when
     /// only one year has it. Titles whose best release no one shares come last.
-    static func group(_ hits: [Hit], category: String? = nil) -> [Group] {
+    static func group(_ hits: [Hit], french: Bool, category: String? = nil) -> [Group] {
         let entries = hits.enumerated().map { order, hit in
             let release = parse(hit.name)
-            return Entry(hit: hit, release: release, order: order, score: score(hit, release, category: category))
+            return Entry(hit: hit, release: release, order: order, score: score(hit, release, french: french, category: category))
         }
         // A title known under another name: its other name points to it.
         var names: [String: String] = [:]

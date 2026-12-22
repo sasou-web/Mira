@@ -1,5 +1,5 @@
 {
-  "about": "The languages of the tracks before any choice and in Settings, shared by Mira for Windows and Mac (TrackLanguages in Core) and the iPhone (TrackLanguages.swift). Each language: its two-letter code, then every code a file or Jellyfin may give it, as mpv and the iPhone match them. start: the first language of a device that never chose, the device's own unless it is English or French (then Mira's, as before). compose: the orders a choice in Settings writes (audio: Japanese first when asked, then the language, then English, or French after English). read: what Settings shows of an order kept on Jellyfin: its first language other than Japanese (Japanese when the order is Japanese, then English at most), and whether Japanese comes first; first null when a code is unknown (custom).",
+  "about": "The languages of the tracks before any choice and in Settings, shared by Mira for Windows and Mac (TrackLanguages in Core) and the iPhone (TrackLanguages.swift). Each language: its two-letter code, then every code a file or Jellyfin may give it, as mpv and the iPhone match them. start: the first language of a device that never chose, the device's own unless it is English or French (then Mira's, as before). compose: the orders a choice in Settings writes (audio: Japanese first when asked, then the language, then English, or French after English). read: what Settings shows of an order kept on Jellyfin: its first language other than Japanese (Japanese when the order is Japanese, then English at most), and whether Japanese comes first; first null when a code is unknown (custom). french: whether the tracks are wanted in French, the first language known of the audio (Japanese aside) or of the subtitles: which releases TorLink's results put forward.",
   "languages": [
     ["ja", "jpn,ja"], ["fr", "fre,fra,fr"], ["en", "eng,en"], ["de", "ger,deu,de"], ["es", "spa,es"], ["it", "ita,it"],
     ["pt", "por,pt"], ["ru", "rus,ru"], ["ko", "kor,ko"], ["zh", "chi,zho,zh"], ["ar", "ara,ar"], ["hi", "hin,hi"],
@@ -39,5 +39,14 @@
     { "order": " POR , pt ", "first": "pt", "japaneseFirst": false },
     { "order": "jpn,xyz,eng", "first": null, "japaneseFirst": true },
     { "order": "", "first": null, "japaneseFirst": false }
+  ],
+  "french": [
+    { "audio": "jpn,ja,fre,fra,fr,eng,en", "subtitles": "fre,fra,fr,eng,en", "french": true },
+    { "audio": "jpn,ja,eng,en,fre,fra,fr", "subtitles": "eng,en,fre,fra,fr", "french": false },
+    { "audio": "jpn,ja,ger,deu,de,eng,en", "subtitles": "ger,deu,de,eng,en", "french": false },
+    { "audio": "jpn,ja,eng,en", "subtitles": "fre,fra,fr,eng,en", "french": true },
+    { "audio": "fre,fra,fr,eng,en", "subtitles": "eng,en,fre,fra,fr", "french": true },
+    { "audio": "jpn,xyz,fre", "subtitles": "eng", "french": true },
+    { "audio": "jpn,ja", "subtitles": "eng,en,fre,fra,fr", "french": false }
   ]
 }

@@ -57,6 +57,17 @@ struct TrackLanguagesTests {
         }
     }
 
+    @Test("Des pistes voulues en français, ou non : ce que TorLink met en avant (L-1)")
+    func french() throws {
+        guard case let .array(rows)? = try fixture()["french"] else { Issue.record("french"); return }
+        #expect(!rows.isEmpty)
+        for row in rows {
+            let x = row.object ?? [:]
+            let audio = x["audio"]?.string ?? "", subtitles = x["subtitles"]?.string ?? ""
+            #expect(TrackLanguages.inFrench(audio: audio, subtitles: subtitles) == x["french"]?.bool, "\(audio), \(subtitles)")
+        }
+    }
+
     @Test("Un ordre qu'aucun choix n'écrit reste « Ordre personnalisé », comme sur Windows")
     func custom() {
         for first in ["en", "fr", "de", "ja"] {

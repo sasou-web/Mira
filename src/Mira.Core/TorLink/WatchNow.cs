@@ -246,7 +246,7 @@ public static class WatchNow
     /// season (numbered without a season: only in the first season), or a pack of its season. The search itself and what
     /// is done with the choice (watched now, or simply downloaded) are the app's.
     /// </summary>
-    public static List<RankedRelease> Choose(WatchNowTarget target, IEnumerable<RelayHit> hits)
+    public static List<RankedRelease> Choose(WatchNowTarget target, IEnumerable<RelayHit> hits, bool french)
     {
         var keys = new[] { target.Title, target.OriginalTitle }.Select(ReleaseRanking.TitleKey).Where(x => x.Length > 0).ToHashSet();
         var category = target.Anime ? "anime" : target.Series ? "tv" : "movies";
@@ -264,8 +264,8 @@ public static class WatchNow
             else if (target.Episode is not { } episode) continue;
             else if (release.Pack || release.Episode is null)
             {
-                // A pack of the season asked (« S02 », or « S02E01-E09 » that holds the episode).
-                if (release.Season != (target.Season ?? 1) || release.Episode is { } from && (from > episode || (release.LastEpisode ?? from) < episode)) continue;
+                // A pack of the season asked (« S02 », « S02E01-E09 » that holds the episode; « (01-28) », « [Batch] »: the first).
+                if (ReleaseRanking.PackSeason(hit.Name, release) != (target.Season ?? 1) || release.Episode is { } from && (from > episode || (release.LastEpisode ?? from) < episode)) continue;
                 release = release with { Pack = true };
             }
             else
@@ -273,7 +273,7 @@ public static class WatchNow
                 if (release.Episode != episode || release.LastEpisode is { } last && last != episode || release.Half is not null) continue;
                 if (release.Season is { } season ? season != (target.Season ?? 1) : (target.Season ?? 1) != 1) continue;
             }
-            fitting.Add(new RankedRelease(hit, release, order++, ReleaseRanking.Score(hit, release, hit.Category ?? category)));
+            fitting.Add(new RankedRelease(hit, release, order++, ReleaseRanking.Score(hit, release, french, hit.Category ?? category)));
         }
         return Candidates(fitting, category, target.Series ? target.Episode : null, target.RuntimeTicks);
     }

@@ -78,7 +78,7 @@ public partial class MainWindow
                 }
             var (found, failure) = RemoteDownloads.Combine(parts, x => x.Id);
             if (failure is not null) return Outcome("failed", new("failed", Detail: failure));
-            var check = SeriesFollowing.Choose(follow, new FollowedSeries(series.Name, series.OriginalTitle, series.ProductionYear, owned), names, found, follow.Prefer ?? prefer,
+            var check = SeriesFollowing.Choose(follow, new FollowedSeries(series.Name, series.OriginalTitle, series.ProductionYear, owned), names, found, follow.Prefer ?? prefer, _settings.PrefersFrench,
                 airing is null ? null : FollowSchedule.Out(airing, DateTimeOffset.UtcNow));
             return new(follow.Id, "done", check.Note, series.Path, category, check.Names, check.Latest, check.Picks, airing);
         }

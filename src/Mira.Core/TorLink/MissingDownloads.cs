@@ -97,7 +97,7 @@ public static partial class MissingDownloads
     }
 
     /// <summary>The releases of TorLink's results (with the search of each) for what was asked.</summary>
-    public static MissingPicks Choose(MissingAsk ask, MissingSeries series, IReadOnlyList<(string Search, RelayHit Hit)> hits)
+    public static MissingPicks Choose(MissingAsk ask, MissingSeries series, IReadOnlyList<(string Search, RelayHit Hit)> hits, bool french)
     {
         var wanted = ask.Episodes.Where(x => x >= 1).ToHashSet();
         var (first, last) = wanted.Count > 0 ? (wanted.Min(), wanted.Max()) : (1, int.MaxValue);
@@ -113,11 +113,13 @@ public static partial class MissingDownloads
             // « Overlord IV - 05 » of « Overlord »: its S04E05.
             if (ReleaseRanking.Of(ReleaseRanking.Parse(hit.Name), keys) is not { } release || release.Year is { } year && series.Year is { } born && Math.Abs(year - born) > 1) continue;
             if (release.Source == "cam" || ReleaseRanking.ReportsHealth(hit.Source) && hit.Seeders <= 0) continue;
-            var option = new MissingOption(search, new RankedRelease(hit, release, order++, ReleaseRanking.Score(hit, release, hit.Category)));
+            var option = new MissingOption(search, new RankedRelease(hit, release, order++, ReleaseRanking.Score(hit, release, french, hit.Category)));
             if (release.Pack || release.Episode is null && release.Half is null && release.Season is not null)
             {
-                // Only the season asked, whole: « S02 », or « S02E01-E09 » when it covers the episodes the page knows of.
-                if (ask.WholeSeason && release.Season == ask.Season && (release.Episode is null || release.Episode <= first && (release.LastEpisode ?? 0) >= (wanted.Count > 0 ? last : 0)))
+                // Only the season asked, whole: « S02 », or « S02E01-E09 » when it covers the episodes the page knows of. A pack
+                // that says no season (« (01-28) ») is the first, unless it goes on past it: the next ones are in it too.
+                if (ask.WholeSeason && ReleaseRanking.PackSeason(hit.Name, release) == ask.Season
+                    && (release.Episode is null || release.Episode <= first && (release.LastEpisode ?? 0) >= (wanted.Count > 0 ? last : 0) && (release.Season is not null || release.LastEpisode <= last)))
                     packs.Add(option);
                 continue;
             }

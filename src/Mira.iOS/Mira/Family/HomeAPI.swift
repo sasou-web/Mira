@@ -324,6 +324,33 @@ struct HomeTailnetState: Decodable, Sendable, Hashable {
     var devices: [Node]?
 }
 
+/// What the page knows of Tailscale for the home links (GET Mira/home/tailnet).
+enum HomeAway: Equatable {
+    /// Not asked yet, or the home is off.
+    case unread
+    /// As last read; `missed`, why the reading since then failed.
+    case read(HomeTailnetState, missed: String?)
+    /// The extension is older than the home links.
+    case old
+    /// No answer yet, and why: neither « not set up » nor an old extension.
+    case silent(String)
+
+    var state: HomeTailnetState? { if case let .read(state, _) = self { state } else { nil } }
+
+    /// After a reading: what was read, or what was known when it only failed (Tailscale slow, Jellyfin restarting),
+    /// with `words` for why.
+    func after(_ answer: Result<HomeTailnetState, Error>, words: String) -> HomeAway {
+        switch answer {
+        case let .success(state): return .read(state, missed: nil)
+        case let .failure(error):
+            if error is CancellationError { return self }
+            if let error = error as? JellyfinError, error == .http(404) || error == .notJellyfin { return .old }
+            if let state { return .read(state, missed: words) }
+            return .silent(words)
+        }
+    }
+}
+
 /// What the administrator's side says when it refuses: the extension's words, the policy's verdict for a link.
 struct HomeAdminRefused: Error, Sendable {
     var message: String

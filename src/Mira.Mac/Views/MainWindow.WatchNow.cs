@@ -75,7 +75,7 @@ public sealed partial class MainWindow
             catch (Exception ex) when (Errors.Expected(ex) && !ct.IsCancellationRequested && ex is not RelayRefusedException) { continue; }
             if (state is null) throw new IOException(L("Cette recherche a été perdue.", "This search was lost."));
             if (state.State == "failed") throw new IOException(string.IsNullOrEmpty(state.Error) ? L("La recherche n’a pas abouti.", "The search didn’t go through.") : state.Error);
-            if (state.State == "done") return new(searchId, WatchNow.Choose(target, state.Results ?? []));
+            if (state.State == "done") return new(searchId, WatchNow.Choose(target, state.Results ?? [], Settings.PrefersFrench));
         }
     }
 
