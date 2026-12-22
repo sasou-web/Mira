@@ -118,7 +118,7 @@ jobs:
           node tools/web/setup.mjs http://127.0.0.1:8096 /media mira mira-check http://127.0.0.1:8765/jellyfin-manifest.json
       # The extension through its API, as Mira for Windows, Mac and iPhone use it, and its pages (/Mira, a party's).
       - name: Check the extension
-        run: node tools/extension/check.mjs http://127.0.0.1:8096 mira mira-check .artifacts/check/extension
+        run: node tools/extension/check.mjs http://127.0.0.1:8096 mira mira-check .artifacts/check/extension "$PWD/.artifacts/media"
       # Whatever the extension threw or reported as an error while Jellyfin started, scanned and ran the checks and the
       # loops: a failure no answer of the API shows (tools/extension/log.mjs). Also when a check failed.
       - name: Nothing from the extension in Jellyfin's log

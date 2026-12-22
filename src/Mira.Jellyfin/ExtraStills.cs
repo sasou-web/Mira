@@ -68,7 +68,7 @@ public sealed class ExtraStills : ILibraryPostScanTask
                     await providers.RefreshSingleItem(extra, options, ct).ConfigureAwait(false);
                     if (extra.HasImage(ImageType.Primary)) drawn++; else Tried.TryAdd(extra.Id, 0);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException) { Tried.TryAdd(extra.Id, 0); logger.LogWarning(ex, "Mira: still of the extra {Extra}", extra.Path); }
+                catch (Exception ex) when (!ct.IsCancellationRequested) { Tried.TryAdd(extra.Id, 0); logger.LogWarning(ex, "Mira: still of the extra {Extra}", extra.Path); }
             }
             if (tried > 0) logger.LogInformation("Mira: stills drawn for {Drawn} of {Tried} extras without one", drawn, tried);
         }

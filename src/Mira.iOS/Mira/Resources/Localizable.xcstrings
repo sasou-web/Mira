@@ -3863,12 +3863,12 @@
         }
       }
     },
-    "The file’s fingerprint and size (OpenSubtitles), its IMDb and TMDb ids, season, episode and language. Never the file name.": {
+    "The file’s fingerprint and size (OpenSubtitles), its IMDb and TMDb ids (its title and year when it has none), season, episode and language. Never the file name.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’empreinte et la taille du fichier (OpenSubtitles), ses identifiants IMDb et TMDb, la saison, l’épisode et la langue. Jamais le nom du fichier."
+            "value": "L’empreinte et la taille du fichier (OpenSubtitles), ses identifiants IMDb et TMDb (son titre et son année s’il n’en a pas), la saison, l’épisode et la langue. Jamais le nom du fichier."
           }
         }
       }

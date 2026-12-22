@@ -127,7 +127,7 @@ internal static class HeldFileTests
         {
             var root = Path.Combine(run.Root, "damaged-files");
             Directory.CreateDirectory(root);
-            foreach (var kept in Files().Take(5))
+            foreach (var kept in Files().Take(6))
             {
                 var file = Path.Combine(root, kept.Name);
                 File.WriteAllText(file, "{ \"password\": ");

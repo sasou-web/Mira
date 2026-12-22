@@ -153,16 +153,29 @@ public sealed partial class TorLinkRelay
             }
             if (RemoteDownloads.InfoHash(magnet) is not { } hash) return (null, "Ce n’est pas un lien magnet (« magnet:?xt=urn:btih:… »).");
             if (_requests.FirstOrDefault(x => x.InfoHash == hash && x.State is "waiting" or "claimed" && x.FollowId is null) is { } same)
-                return same.Replace == replace?.ToLowerInvariant() ? (same.Id, null) : (null, "Ce fichier est déjà demandé au PC serveur.");
+            {
+                if (same.Replace != replace?.ToLowerInvariant()) return (null, "Ce fichier est déjà demandé au PC serveur.");
+                // All of it asked already, or these very files.
+                if (same.Files is null || files is not null && files.All(same.Files.Contains)) return (same.Id, null);
+                // Other files of the same link: too late once the PC took it (said, never dropped); until then, added to those chosen before.
+                if (same.State != "waiting") return (null, "Ce fichier est déjà demandé au PC serveur.");
+                var both = New(same.Id, same.Created, files?.Union(same.Files));
+                _requests[_requests.IndexOf(same)] = both;
+                if (both.Missing is not null) Watch(both);
+                return (both.Id, null);
+            }
             // One better version of a title at a time: the second would only replace the first.
             if (replace is not null && _requests.Any(x => x.Replace == replace.ToLowerInvariant() && x.State is "waiting" or "claimed"))
                 return (null, "Une meilleure version de ce titre est déjà demandée.");
             if (_requests.Count(x => x.State is "waiting" or "claimed" && x.FollowId is null) >= MaxWaiting) return (null, "Trop de demandes attendent déjà le PC serveur.");
-            var ask = new Ask(NewId(), magnet!.Trim(), RemoteDownloads.CleanName(name) ?? RemoteDownloads.DisplayName(magnet) ?? hash, Math.Max(0, size ?? 0), hash, now)
-            { Replace = replace?.ToLowerInvariant(), Torrent = torrent, Pasted = pasted, Missing = Clean(missing), Files = files?.Order().ToList(), Kind = kind };
+            var ask = New(NewId(), now, files);
             _requests.Add(ask);
             if (ask.Missing is not null) Watch(ask);
             return (ask.Id, null);
+
+            Ask New(string id, DateTimeOffset created, IEnumerable<int>? chosen) =>
+                new(id, magnet!.Trim(), RemoteDownloads.CleanName(name) ?? RemoteDownloads.DisplayName(magnet) ?? hash, Math.Max(0, size ?? 0), hash, created)
+                { Replace = replace?.ToLowerInvariant(), Torrent = torrent, Pasted = pasted, Missing = Clean(missing), Files = chosen?.Order().ToList(), Kind = kind };
         }
     }
 
