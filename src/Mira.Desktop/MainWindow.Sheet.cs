@@ -388,9 +388,10 @@ public partial class MainWindow
     }
     /// <summary>
     /// The settings found in one row of a page, the rest of it folded: a card's lines one by one, a fold by its own
-    /// line, or else opened on the lines inside that match.
+    /// name, or else opened on the lines inside that match, or else by its other words (« amplifier » opens « Picture and
+    /// sound » on that line; « gpu », which none of its lines says, finds it closed).
     /// </summary>
-    private int SearchRow(FrameworkElement row, bool whole, string query)
+    private int SearchRow(FrameworkElement row, bool whole, string query, bool inside = false)
     {
         if (row.Visibility != Visibility.Visible) return 0;
         if (row is SettingGroup group)
@@ -400,31 +401,34 @@ public partial class MainWindow
             {
                 // A note or what a press said stays with the line above it, never found on its own.
                 if (SettingGroup.GetJoined(line) && line is not ISettingRow) { Fold(line, !shown); continue; }
-                var here = SearchRow(line, whole, query); shown = here > 0; count += here;
+                var here = SearchRow(line, whole, query, inside); shown = here > 0; count += here;
             }
             return count;
         }
         // A row held by another that shows or hides it (« Family and friends » of « Away from home », the friends' lines).
         if (row is Border { Child: SettingGroup or ISettingRow } holder)
         {
-            var held = SearchRow((FrameworkElement)holder.Child, whole, query);
+            var held = SearchRow((FrameworkElement)holder.Child, whole, query, inside);
             Fold(row, held == 0); return held;
         }
         if (row is SettingFold fold)
         {
-            var inside = fold.Content is Panel panel ? panel.Children.OfType<FrameworkElement>().Where(x => !SettingGroup.IsHeading(x)).ToList() : [];
-            if (whole || Found(Words(fold), query))
+            var parts = fold.Content is Panel panel ? panel.Children.OfType<FrameworkElement>().Where(x => !SettingGroup.IsHeading(x)).ToList() : [];
+            var named = whole || SheetWindow.Matches(fold.Title, query);
+            var found = named ? 0 : parts.Sum(x => SearchRow(x, false, query, inside: true));
+            if (named || found == 0 && Found(Words(fold), query))
             {
-                foreach (var part in inside) Unfold(part);
+                foreach (var part in parts) Unfold(part);
                 if (_searchOpened.Remove(fold, out var open)) fold.IsExpanded = open;
                 Fold(fold, false); return 1;
             }
-            var found = inside.Sum(x => SearchRow(x, false, query));
             Fold(fold, found == 0);
             if (found > 0 && !_searchOpened.ContainsKey(fold)) { _searchOpened[fold] = fold.IsExpanded; fold.IsExpanded = true; }
             return found;
         }
-        var hit = SettingRow(row) && (whole || Found(Words(row), query));
+        // A note inside a fold is no setting: only what one can press or fill there is found (« password » opened « Connected
+        // devices » on its note alone: Dell, 2026-12-22).
+        var hit = SettingRow(row) && (whole || Found(Words(row, controls: inside && row is not ISettingRow), query));
         Fold(row, !hit); return hit ? 1 : 0;
         void Unfold(FrameworkElement part)
         {
@@ -522,31 +526,33 @@ public partial class MainWindow
     /// What a row says, as a screen reader reads it: its name (its first text, headers, the names and words of its
     /// controls) and its details (its other texts, the explanations), told apart for <see cref="SheetWindow.Matches(string, string, string)"/>.
     /// </summary>
-    private static (string Name, string Details) Words(DependencyObject root)
+    /// <param name="controls">Only its controls are read, never its texts.</param>
+    private static (string Name, string Details) Words(DependencyObject root, bool controls = false)
     {
         StringBuilder name = new(), details = new();
         var titled = false;
-        void Read(object node)
+        void Read(object node, bool texts)
         {
             switch (node)
             {
                 // A line tells its own words, its hidden ones too, then those of what it holds; a fold, only its line's.
                 case ISettingRow line:
                     name.Append(line.Title).Append(' ').Append(line.SearchWords).Append(' '); details.Append(line.About).Append(' ').Append(line.State).Append(' '); titled = true;
-                    if (line is SettingFold { Extra: { } extra }) Read(extra);
+                    if (line is SettingFold { Extra: { } extra }) Read(extra, true);
                     if (line is not SettingLine full) return;
-                    if (full.Control is { } control) Read(control);
-                    if (full.More is { } more) Read(more);
+                    if (full.Control is { } control) Read(control, true);
+                    if (full.More is { } more) Read(more, true);
                     return;
+                case TextBlock when !texts: return;
                 case TextBlock block: (titled ? details : name).Append(block.Text).Append(' '); titled = true; return; // Its runs (Run, then the run's text) are its own text again: never read twice, never as the name.
                 case string text: name.Append(text).Append(' '); return;
                 case HeaderedContentControl { Header: string header }: name.Append(header).Append(' '); break;
             }
             if (node is not DependencyObject element) return;
             if (AutomationProperties.GetName(element) is { Length: > 0 } said) name.Append(said).Append(' ');
-            foreach (var child in LogicalTreeHelper.GetChildren(element)) Read(child);
+            foreach (var child in LogicalTreeHelper.GetChildren(element)) Read(child, texts || element is System.Windows.Controls.Primitives.ButtonBase);
         }
-        Read(root);
+        Read(root, !controls);
         return (name.ToString(), details.ToString());
     }
     private static bool Found((string Name, string Details) words, string query) => SheetWindow.Matches(words.Name, words.Details, query);

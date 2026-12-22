@@ -74,7 +74,7 @@ public sealed partial class SettingsPage
 
         var weak = report.Accounts.Count(x => x.Weak);
         var signOutAll = report.Devices.All(x => x.This) ? null : SettingAction(SecurityText.SignOutAll, () => _ = SignOutOthersAsync(), "quiet");
-        if (signOutAll is not null) { signOutAll.HorizontalAlignment = HorizontalAlignment.Left; signOutAll.Margin = new Thickness(0, 12, 0, 0); }
+        if (signOutAll is not null) { signOutAll.HorizontalAlignment = HorizontalAlignment.Left; signOutAll.Margin = new Thickness(-16, 6, 0, 0); }
         yield return SettingCard("",
             new SettingFold { Key = "accounts", State = L($"{report.Accounts.Count - weak} sur {report.Accounts.Count} protégés", $"{report.Accounts.Count - weak} of {report.Accounts.Count} protected"), Dot = weak > 0 ? Ui.Warning : null, Content = SettingInside(report.Accounts.Select(AccountRow)) },
             new SettingFold
