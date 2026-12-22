@@ -25,6 +25,8 @@ public sealed record AnimeAsk(MediaItem Item, int? Season, int Episode);
 public static class AnimeMenu
 {
     private const double ListHeight = 252;
+    /// <summary>Kept inside what scrolls, which cuts at its edges, for the keyboard's outline.</summary>
+    private const double RingRoom = 4;
     private static Flyout? _open;
     public static bool IsOpen => _open is { IsOpen: true };
     public static void Close() => _open?.Hide();
@@ -37,7 +39,8 @@ public static class AnimeMenu
         Close();
         // The presenter keeps 8 around it (App.axaml): 12 more, as Windows' popover.
         var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = content };
-        var body = new Border { Width = width, Padding = new Thickness(12, 8, 12, 8), Child = scroll };
+        var body = new Border { Width = width, Padding = new Thickness(12 - RingRoom, 8 - RingRoom, 12 - RingRoom, 8 - RingRoom), Child = scroll };
+        content.Margin = new Thickness(RingRoom);
         KeyboardNavigation.SetTabNavigation(body, KeyboardNavigationMode.Cycle);
         var flyout = new Flyout { Placement = PlacementMode.Custom, ShowMode = FlyoutShowMode.Standard, Content = body };
         flyout.CustomPopupPlacementCallback = placement => DetailPage.PlaceMissingMenu(anchor, placement);
@@ -45,9 +48,9 @@ public static class AnimeMenu
         {
             DetailPage.FitMissingMenu(anchor, body, width);
             if (list is null || !content.Children.Contains(list) || !double.IsFinite(body.MaxHeight)) return;
-            content.Measure(new Size(Math.Max(0, body.Width - 24), double.PositiveInfinity));
-            // The menu's own padding, here (16) and in the presenter.
-            var rest = content.DesiredSize.Height - list.Height + 16 + DetailPage.MissingMenuFrame;
+            content.Measure(new Size(Math.Max(0, body.Width - 2 * (12 - RingRoom)), double.PositiveInfinity));
+            // The menu's own padding, here and in the presenter.
+            var rest = content.DesiredSize.Height - list.Height + 2 * (8 - RingRoom) + DetailPage.MissingMenuFrame;
             if (TopLevel.GetTopLevel(anchor) is { } top) body.MaxHeight = MenuFit.WithList(top.Bounds.Height - DetailPage.MissingTitleBar, body.MaxHeight + DetailPage.MissingMenuFrame, rest) - DetailPage.MissingMenuFrame;
             list.Height = MenuFit.List(body.MaxHeight + DetailPage.MissingMenuFrame, rest, ListHeight);
         }
@@ -61,6 +64,13 @@ public static class AnimeMenu
             if (ReferenceEquals(_open, flyout)) _open = null;
             closed?.Invoke();
         };
+        // Couch mode: the arrows go from a control of the menu to the next, but ← → in the words being typed.
+        body.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+        {
+            if (e.Handled || window is not MainWindow { InCouchMode: true } shell || e.KeyModifiers != KeyModifiers.None || e.Source is TextBox && e.Key is Key.Left or Key.Right) return;
+            Core.CardGrid.Direction? way = e.Key switch { Key.Left => Core.CardGrid.Direction.Left, Key.Right => Core.CardGrid.Direction.Right, Key.Up => Core.CardGrid.Direction.Up, Key.Down => Core.CardGrid.Direction.Down, _ => null };
+            if (way is { } to && shell.MoveIn(body, to)) e.Handled = true;
+        }, RoutingStrategies.Bubble);
         body.KeyDown += (_, e) => { if (e.Key == Key.Escape) { flyout.Hide(); e.Handled = true; anchor.Focus(); } };
         _open = flyout;
         flyout.ShowAt(anchor);
@@ -183,7 +193,7 @@ public static class AnimeMenu
                 Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(4),
                 Child = new DockPanel { Children = { AnimeUi.Docked(Press("minus", false), Dock.Left), AnimeUi.Docked(Press("plus", true), Dock.Right), text } }
             };
-            frame.AddHandler(InputElement.KeyDownEvent, (_, e) => { if (e.Key is not (Key.Up or Key.Down)) return; step(e.Key == Key.Up); Changed(); e.Handled = true; }, RoutingStrategies.Tunnel);
+            frame.AddHandler(InputElement.KeyDownEvent, (_, e) => { if (e.Key is not (Key.Up or Key.Down) || shell.InCouchMode) return; step(e.Key == Key.Up); Changed(); e.Handled = true; }, RoutingStrategies.Tunnel);
             return Ui.Column(0, Label(name), frame);
         }
     }
@@ -201,8 +211,8 @@ public static class AnimeMenu
         var box = new TextBox { FontSize = 14, MaxLength = 100, Text = ask.Item.Name, InnerLeftContent = new Icon("search", 15) { Foreground = Ui.Dim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), IsHitTestVisible = false } };
         AutomationProperties.SetName(box, AnimeText.SearchHint); AutomationProperties.SetAutomationId(box, "search");
         content.Children.Add(box);
-        var found = new StackPanel();
-        var list = new ScrollViewer { Height = ListHeight, Margin = new Thickness(0, 12, 0, 0), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = found };
+        var found = new StackPanel { Margin = new Thickness(RingRoom) };
+        var list = new ScrollViewer { Height = ListHeight, Margin = new Thickness(-RingRoom, 12 - RingRoom, -RingRoom, 0), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = found };
         content.Children.Add(list);
         content.Children.Add(new Border { Height = 1, Background = Ui.Hairline, Margin = new Thickness(0, 12, 0, 12) });
         var link = Small(AnimeUi.Button("primary", null, AnimeText.LinkIt(ask.Season), "link", () => PickAsync(chosen, auto: false))); link.IsEnabled = false;

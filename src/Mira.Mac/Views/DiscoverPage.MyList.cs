@@ -214,7 +214,8 @@ public sealed partial class DiscoverPage
         grid.Children.Add(ListFeature(first, page, session));
         if (sides.Count == 0) return grid;
         grid.ColumnDefinitions.Add(new ColumnDefinition(2, GridUnitType.Star) { MaxWidth = Side + Gap });
-        var column = new Grid { Margin = new Thickness(Gap, 0, 0, 0) };
+        // As high as the large picture: left to themselves, the two take the height of a cover.
+        var column = new Grid { Height = Lead, Margin = new Thickness(Gap, 0, 0, 0) };
         for (var i = 0; i < sides.Count; i++)
         {
             column.RowDefinitions.Add(new RowDefinition(GridLength.Star));

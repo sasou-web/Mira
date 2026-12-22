@@ -132,16 +132,28 @@ public partial class MainWindow
     private void DrawAnimePage(bool force = false)
     {
         if (!force && AnimePage.Children.Count == 0) return;
-        var held = AnimePage.IsKeyboardFocusWithin && Keyboard.FocusedElement is FrameworkElement focused ? AutomationProperties.GetAutomationId(focused) : null;
+        var held = AnimeHeld(AnimePage);
         AnimePage.Children.Clear();
         FillAnimePage();
-        if (held is { Length: > 0 }) Dispatcher.BeginInvoke(() =>
-        {
-            var there = AnimeControls(AnimePage).ToList();
-            (there.FirstOrDefault(x => AutomationProperties.GetAutomationId(x) == held) ?? there.FirstOrDefault())?.Focus();
-        }, DispatcherPriority.Loaded);
+        AnimeHold(AnimePage, held);
         // Drawn again during a search of Réglages: searched again, its rows found like any other.
         if (_settingsSearching && !force) SearchSettings(SettingsSearchBox.Text.Trim());
+    }
+
+    /// <summary>Where the keyboard is in <paramref name="root"/>, about to be drawn again; null when it is elsewhere.</summary>
+    private static KeyboardPlace? AnimeHeld(FrameworkElement root) =>
+        root.IsKeyboardFocusWithin && Keyboard.FocusedElement is Control focused && AnimeControls(root).ToList().IndexOf(focused) is >= 0 and var place
+            ? new(AutomationProperties.GetAutomationId(focused), place) : null;
+    /// <summary>The keyboard back there once it is drawn (<see cref="KeyboardPlace"/>); nothing to press yet: on <paramref name="otherwise"/>.</summary>
+    private void AnimeHold(FrameworkElement root, KeyboardPlace? held, Func<Control?>? otherwise = null)
+    {
+        if (held is not { } was) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            var there = AnimeControls(root).ToList();
+            var place = was.In([.. there.Select(AutomationProperties.GetAutomationId)]);
+            (place >= 0 ? there[place] : otherwise?.Invoke())?.Focus();
+        }, DispatcherPriority.Loaded);
     }
 
     /// <summary>The controls the keyboard reaches in <paramref name="root"/>, in the order they are drawn.</summary>
@@ -373,7 +385,10 @@ public partial class MainWindow
         row.Children.Add(words);
         return new Border { Background = Palette.Get("WarningSurface"), BorderBrush = Palette.Get("WarningLine"), BorderThickness = new Thickness(1), CornerRadius = Palette.Card, Padding = new Thickness(20, 16, 16, 16), Margin = new Thickness(0, 0, 0, 12), Child = row };
     }
-    /// <summary>A button of these screens: off while what it asked is under way. <paramref name="of"/>: whose it is, for a screen reader (« Undo · Frieren… »).</summary>
+    /// <summary>
+    /// A button of these screens: pressed again while what it asked is under way, nothing. Not switched off meanwhile: WPF
+    /// takes the keyboard away from a button that is, and Tab then starts again at the top of the page. <paramref name="of"/>: whose it is, for a screen reader (« Undo · Frieren… »).
+    /// </summary>
     private Button AnimeButton(string? style, string? icon, string text, string id, Func<Task> act, string? of = null)
     {
         var content = new StackPanel { Orientation = Orientation.Horizontal };
@@ -382,10 +397,12 @@ public partial class MainWindow
         var button = new Button { Content = content, VerticalAlignment = VerticalAlignment.Center };
         if (style is not null) button.Style = (Style)FindResource(style);
         AutomationProperties.SetName(button, of is null ? text : text + " · " + of); AutomationProperties.SetAutomationId(button, id);
+        var busy = false;
         button.Click += async (_, _) =>
         {
-            button.IsEnabled = false;
-            try { await act(); } finally { button.IsEnabled = true; }
+            if (busy) return;
+            busy = true;
+            try { await act(); } finally { busy = false; }
         };
         return button;
     }

@@ -454,6 +454,20 @@ internal static class AnimeListsTests
             Assert(Open(file, sites, clock).State(User, false).Connected.Count == 0 && !Directory.EnumerateFiles(Path.Combine(Path.GetDirectoryName(file)!, "cache")).Any(), "Account deleted: nothing left");
         });
 
+        await Test("Page redessinée : le clavier reste sur le même bouton, ou sur celui qui a pris sa place", () =>
+        {
+            string?[] page = ["out-anilist", "undo-s1", "undo-s2", "mine"];
+            Assert(new KeyboardPlace("undo-s2", 1).In(page) == 2, "The same button, moved");
+            // « Undo » pressed on s1, gone with it: the next one, not the top of the page.
+            Assert(new KeyboardPlace("undo-s1", 1).In(["out-anilist", "undo-s2", "mine"]) == 1, "The one now at its place");
+            Assert(new KeyboardPlace("undo-s9", 7).In(page) == 3, "The last, when the page got shorter");
+            // Two titles with the same button, and posters without an id.
+            Assert(new KeyboardPlace("get", 4).In(["get", null, null, "get"]) == 3, "The nearest of the same id");
+            Assert(new KeyboardPlace(null, 2).In(["get", null, null]) == 2 && new KeyboardPlace("", 1).In(["", "", ""]) == 1, "Without an id, its place");
+            Assert(new KeyboardPlace("get", 0).In([]) == -1, "Nothing to press");
+            return Task.CompletedTask;
+        });
+
         await Test("Listes d’anime : ajout en privé sur AniList, seulement quand on l’a choisi", async () =>
         {
             var (keeper, sites, _, _) = New();

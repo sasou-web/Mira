@@ -43,7 +43,10 @@ public sealed class SiteMark : Border
 /// <summary>The small pieces « Anime lists » shares between Réglages, Discover and a title's page.</summary>
 public static class AnimeUi
 {
-    /// <summary>A button of these screens: off while what it asked is under way. <paramref name="of"/>: whose it is, for VoiceOver (« Undo · Frieren… »).</summary>
+    /// <summary>
+    /// A button of these screens: pressed again while what it asked is under way, nothing. Not switched off meanwhile: the
+    /// keyboard would leave it. <paramref name="of"/>: whose it is, for VoiceOver (« Undo · Frieren… »).
+    /// </summary>
     public static Button Button(string classes, string? icon, string text, string id, Func<Task> act, string? of = null, double glyph = 15)
     {
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -52,10 +55,12 @@ public static class AnimeUi
         var button = new Button { Content = content, VerticalAlignment = VerticalAlignment.Center };
         button.Classes.AddRange(classes.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         AutomationProperties.SetName(button, of is null ? text : text + " · " + of); AutomationProperties.SetAutomationId(button, id);
+        var busy = false;
         button.Click += async (_, _) =>
         {
-            button.IsEnabled = false;
-            try { await act(); } finally { button.IsEnabled = true; }
+            if (busy) return;
+            busy = true;
+            try { await act(); } finally { busy = false; }
         };
         return button;
     }
@@ -73,17 +78,21 @@ public static class AnimeUi
         return new Border { Background = Ui.WarningSurface, BorderBrush = Ui.WarningLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(20, 16, 16, 16), Child = row };
     }
 
-    /// <summary>The keyboard back on the control of <paramref name="root"/> it was on before it was drawn again (its id), else on the first.</summary>
-    public static string? Held(Control root) => root.IsKeyboardFocusWithin && TopLevel.GetTopLevel(root)?.FocusManager?.GetFocusedElement() is Control focused ? AutomationProperties.GetAutomationId(focused) : null;
-    public static void Hold(Control root, string? held)
+    /// <summary>Where the keyboard is in <paramref name="root"/>, about to be drawn again, then the keyboard back there (<see cref="KeyboardPlace"/>).</summary>
+    public static KeyboardPlace? Held(Control root) =>
+        root.IsKeyboardFocusWithin && TopLevel.GetTopLevel(root)?.FocusManager?.GetFocusedElement() is Control focused && Stops(root).IndexOf(focused) is >= 0 and var place
+            ? new(AutomationProperties.GetAutomationId(focused), place) : null;
+    public static void Hold(Control root, KeyboardPlace? held)
     {
-        if (held is not { Length: > 0 }) return;
+        if (held is not { } was) return;
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            var there = root.GetLogicalDescendants().OfType<Control>().Where(x => x is Avalonia.Controls.Button or ToggleSwitch or TextBox && x.IsEffectivelyVisible && x.IsEffectivelyEnabled).ToList();
-            (there.FirstOrDefault(x => AutomationProperties.GetAutomationId(x) == held) ?? there.FirstOrDefault())?.Focus();
+            var there = Stops(root);
+            if (was.In([.. there.Select(AutomationProperties.GetAutomationId)]) is >= 0 and var place) there[place].Focus();
         }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
+    private static List<Control> Stops(Control root) =>
+        [.. root.GetLogicalDescendants().OfType<Control>().Where(x => x is Avalonia.Controls.Button or ToggleSwitch or TextBox && x.IsEffectivelyVisible && x.IsEffectivelyEnabled)];
 
     /// <summary>
     /// An anime of « My list »: its cover (its site's, through the Jellyfin server), how much of it was watched along its
