@@ -278,6 +278,13 @@ public partial class MainWindow
             Require(HomeGroupText.Text == L("Ton groupe", "Your group") && Equals(HomeGroupJoin.Content, L("Revenir", "Rejoin")) && HomeGroupFaces.Children.Count == 1, $"Home's chip says whose group it is (« {HomeGroupText.Text} », {HomeGroupJoin.Content})");
             Require(ReferenceEquals(HomeGroup.Parent, Hero) && Math.Abs(HomeGroup.ActualHeight - 36) < 1 && HomeGroupJoin.TranslatePoint(new Point(0, 0), this).Y >= 34, "Home's chip sits on the banner, below the window's buttons");
             await CaptureAsync(output, "server-home-group");
+            // The group over while the keyboard is on its button: the banner takes it, not the window.
+            HomeGroupJoin.Focus(); var offered = _homeGroups; _homeGroups = (client, []); ShowHomeGroup();
+            Require(HeroPlay.IsFocused, "Home's chip gone, the keyboard goes to the banner's first button");
+            var again = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(HeroPlay)!, Environment.TickCount, System.Windows.Input.Key.Enter) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent };
+            HeroPlay.RaiseEvent(again);
+            Require(again.Handled, "Enter pressed twice on Home's chip never presses « Lecture »");
+            _homeGroups = offered; ShowHomeGroup();
 
             // Jellyfin's remote control (MainWindow.Remote.cs): the other device plays a film here, as the iPhone's « Lire
             // sur… » and Jellyfin's pages do, then pauses, moves, turns down and stops it; « Arrêter » of « En ce moment ».

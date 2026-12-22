@@ -52,6 +52,8 @@ public sealed class HomePage : Page
     private readonly Button _groupJoin;
     private List<Together.Group> _groups = [];
     private string? _groupFor, _groupShown;
+    private bool _groupBusy;
+    private readonly KeyHandover _groupKeys = new();
     private int _heroIndex, _heroVersion;
     /// <summary>Titles shown, for the self-check.</summary>
     public IReadOnlyList<MediaItem> Continue { get; private set; } = [];
@@ -73,7 +75,7 @@ public sealed class HomePage : Page
         // Its time up: the next title, from the start of its own time.
         _rotate.Tick += (_, _) => { if (Turns) { _heroShownId = null; ShowHero(_heroIndex + 1); } else UpdateClock(); };
         _groupJoin = Ui.Action(L("Rejoindre", "Join"), null, "primary", () => _ = JoinGroupAsync());
-        _groupJoin.Height = 28; _groupJoin.Padding = new Thickness(12, 0); _groupJoin.CornerRadius = new CornerRadius(14); _groupJoin.FontSize = 13; _groupJoin.VerticalAlignment = VerticalAlignment.Center;
+        _groupJoin.Height = 28; _groupJoin.Padding = new Thickness(12, 0); _groupJoin.CornerRadius = new CornerRadius(14); _groupJoin.FontSize = 13; _groupJoin.VerticalAlignment = VerticalAlignment.Center; _groupJoin.Classes.Add("round");
         DockPanel.SetDock(_groupJoin, Dock.Right);
         _groupChip = new Squircle
         {
@@ -89,6 +91,9 @@ public sealed class HomePage : Page
         _scroll = new ScrollViewer { Content = page };
         Content = _scroll;
         _page = page;
+        // Space presses on its release, even one whose press was taken: both are read.
+        AddHandler(KeyDownEvent, (_, e) => { if (_groupKeys.Ignores(e.Key is Key.Enter or Key.Space, Environment.TickCount64)) e.Handled = true; }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => { if (e.Key is Key.Enter or Key.Space && _groupKeys.Ignores(true, Environment.TickCount64)) e.Handled = true; }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         PlaceGroupChip();
         SizeChanged += (_, e) => _hero.Height = Math.Clamp(e.NewSize.Height * 0.7, 440, 760);
         // The banner turns only while Accueil shows (kept hidden behind another page, it waits).
@@ -393,6 +398,8 @@ public sealed class HomePage : Page
     {
         var me = Shell.Session?.Connection.UserName;
         var open = Shell.Session is null ? null : Together.HomeGroup(_groups, Shell.Group.Active ? Shell.Group.Group?.GroupId : null, me);
+        // The chip goes with the keyboard on it (« Rejoindre », pressed): the banner's first button takes it.
+        if (open is null && _groupJoin.Classes.Contains(":focus-visible")) { _groupKeys.Begin(Environment.TickCount64); FocusHero("hero play"); }
         _groupChip.IsVisible = open is not null;
         _groupShown = open?.GroupId;
         if (open is null) return;
@@ -413,6 +420,7 @@ public sealed class HomePage : Page
         (_groupChip.Parent as Panel)?.Children.Remove(_groupChip);
         if (_hero.IsVisible) _hero.Children.Add(_groupChip); else _page.Children.Insert(1, _groupChip);
     }
+    internal Button GroupJoinForCheck => _groupJoin;
     /// <summary>For the self-check: groups as Jellyfin would list them, the chip they give and where it is.</summary>
     internal (string Text, string? Join, bool OnBanner, Rect Bounds) GroupChipForCheck(List<Together.Group> groups)
     {
@@ -423,8 +431,9 @@ public sealed class HomePage : Page
     /// <summary>The group joined, and its title put on here once it plays one (<see cref="WatchGroup"/>).</summary>
     private async Task JoinGroupAsync()
     {
-        if (Shell.Session is not { } session || _groupShown is not { } id) return;
-        _groupJoin.IsEnabled = false;
+        if (_groupBusy || Shell.Session is not { } session || _groupShown is not { } id) return;
+        // Busy, not disabled: a disabled button would lose the keyboard's focus.
+        _groupBusy = true;
         try
         {
             // It may have ended since Home read it: Jellyfin would answer a join with nothing to say.
@@ -437,7 +446,7 @@ public sealed class HomePage : Page
             if (groups.FirstOrDefault(g => Together.SameGroup(g.GroupId, id)) is not { } group) { Shell.Notice(L("Ce groupe n’existe plus.", "This group no longer exists.")); return; }
             await Shell.Group.EnterAsync((client, ct) => client.SyncJoinAsync(group.GroupId, ct));
         }
-        finally { _groupJoin.IsEnabled = true; }
+        finally { _groupBusy = false; }
     }
     private static Control Sized(Control card) { card.Width = 176; return card; }
 

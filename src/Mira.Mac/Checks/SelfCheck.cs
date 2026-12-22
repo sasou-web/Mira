@@ -134,7 +134,24 @@ public static class SelfCheck
                 await Task.Delay(200); Capture(window, output, "02a-home-group");
                 (said, name, _, _) = home.GroupChipForCheck([new("own", "Contrôle's group", [window.Session!.Connection.UserName], "Idle")]);
                 Check(said == Lang.L("Ton groupe", "Your group") && name == Lang.L("Revenir dans ton groupe", "Rejoin your group"), "accueil : son propre groupe, ouvert ailleurs, dit comme le sien", $"« {said} », « {name} »");
+                home.GroupJoinForCheck.Focus(Avalonia.Input.NavigationMethod.Tab); await Task.Delay(200);
+                // The keyboard's ring, 3 px around its button, whole: a margin on the adorner itself is lost and the ring cut (no capture shows the adorner layer).
+                var drawn = Avalonia.Controls.Primitives.AdornerLayer.GetAdornerLayer(home)?.Children.OfType<Panel>().FirstOrDefault(x => ReferenceEquals(Avalonia.Controls.Primitives.AdornerLayer.GetAdornedElement(x), home.GroupJoinForCheck));
+                Check(drawn is { Margin: { IsUniform: true, Left: 0 }, Children: [Views.Squircle edge] } && !Avalonia.Controls.Primitives.AdornerLayer.GetIsClipEnabled(drawn) && Math.Abs(edge.Bounds.Width - home.GroupJoinForCheck.Bounds.Width - 6) < 1 && edge.CornerRadius.TopLeft > 14, "accueil : l’anneau du clavier entoure le bouton de la pastille, entier et rond", drawn is null ? "aucun anneau" : $"{drawn.Children[0].Bounds}");
                 Check(home.GroupChipForCheck([]).Text == "", "accueil : plus de groupe, plus de pastille");
+                await Task.Delay(200);
+                var taken = TopLevel.GetTopLevel(home)?.FocusManager?.GetFocusedElement() as Control;
+                Check(taken is Button { Tag: "hero play" }, "accueil : la pastille partie, le clavier passe à « Lecture »", taken?.GetType().Name + " " + taken?.Tag);
+                if (taken is Button play)
+                {
+                    var pressed = 0; void Count(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => pressed++;
+                    play.Click += Count;
+                    foreach (var key in new[] { Avalonia.Input.Key.Enter, Avalonia.Input.Key.Space })
+                        foreach (var routed in new Avalonia.Interactivity.RoutedEvent[] { Avalonia.Input.InputElement.KeyDownEvent, Avalonia.Input.InputElement.KeyUpEvent })
+                            play.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = routed, Key = key, Source = play });
+                    play.Click -= Count;
+                    Check(pressed == 0, "accueil : « Entrée » deux fois sur « Rejoindre » ne lance pas le film", $"{pressed} appui(s)");
+                }
             }
             // The banner drawn again (a refresh, a favourite): the keyboard stays on its button, not sent to the window's top (M1-3).
             if (home.HeroButtonForCheck("hero play") is { } heroPlay)

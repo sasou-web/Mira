@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Mira.Core;
 using Mira.Desktop.Views;
 
@@ -13,7 +14,8 @@ namespace Mira.Desktop;
 public partial class MainWindow
 {
     private string? _homeGroupKey;
-    private bool _homeGroupShown;
+    private bool _homeGroupShown, _homeGroupBusy;
+    private readonly KeyHandover _homeGroupKeys = new();
 
     private void ShowHomeGroup()
     {
@@ -25,6 +27,8 @@ public partial class MainWindow
         var show = open is not null;
         if (show == _homeGroupShown) return;
         _homeGroupShown = show;
+        // The chip goes with the keyboard on it (« Rejoindre », pressed): the banner's first button takes it, not the window.
+        if (!show && home && HomeGroupJoin.IsFocused) { _homeGroupKeys.Begin(Environment.TickCount64); if (Hero.IsVisible) HeroPlay.Focus(); else HomeGroupJoin.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)); }
         if (show) Motion.Reveal(HomeGroup, Motion.Normal, 6); else _ = Motion.HideAsync(HomeGroup, Motion.Quick);
     }
     private void FillHomeGroup(GroupChips.HomeChip chip, string id)

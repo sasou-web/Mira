@@ -93,6 +93,18 @@ internal static class PlayerTests
             Assert(GroupChips.Initial(" éloi") == "É" && GroupChips.Initial("") == "?", "initials");
             return Task.CompletedTask;
         });
+        await Test("Regarder ensemble : « Entrée » deux fois ou tenu sur « Rejoindre » ne lance pas le film (KeyHandover)", () =>
+        {
+            var keys = new KeyHandover();
+            Assert(!keys.Ignores(true, 5), "nothing handed over: every key goes through");
+            keys.Begin(1000);
+            Assert(keys.Ignores(true, 1250), "a second Enter a quarter of a second later");
+            for (var now = 1750L; now < 4000; now += 33) Assert(keys.Ignores(true, now), $"Enter held: {now}");
+            Assert(!keys.Ignores(true, 5100), "Enter again after a second of quiet");
+            keys.Begin(10_000);
+            Assert(!keys.Ignores(false, 10_100) && !keys.Ignores(true, 10_200), "Tab, then Enter: chosen, it presses");
+            return Task.CompletedTask;
+        });
         await Test("Regarder ensemble : la pastille du groupe sur l’Accueil, le sien dit « Ton groupe » (GroupChips.Home)", () =>
         {
             Together.Group Open(string id, string name, params string[] people) => new(id, name, [.. people], "Playing");
