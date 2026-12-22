@@ -26,6 +26,8 @@ enum JellyfinError: Error, Sendable, Equatable {
     case tailscale(String)
     /// 400 from Mira's extension, with its words for why (the relay of « Télécharger sur le PC serveur »).
     case refused(String)
+    /// AniList or MyAnimeList, asked by Mira's extension, did not do it (« Anime lists »): why.
+    case list(AnimeProblem)
 }
 
 /// Mira's way to Jellyfin's API: one server, one account. Every request carries Jellyfin's authorization header with
@@ -123,9 +125,17 @@ struct JellyfinClient: Sendable {
             case 400:
                 if let words = Self.refusal(data) { throw JellyfinError.refused(words) }
                 throw JellyfinError.http(400)
-            default: throw JellyfinError.http(http.statusCode)
+            default:
+                if http.statusCode == 502, let problem = Self.listProblem(data) { throw JellyfinError.list(problem) }
+                throw JellyfinError.http(http.statusCode)
             }
         }
+    }
+
+    /// Why AniList or MyAnimeList did not do what was asked of the extension ({ "problem": "Down" }, « Anime lists »).
+    static func listProblem(_ data: Data) -> AnimeProblem? {
+        struct Answer: Decodable { let problem: AnimeProblem }
+        return (try? JSON.decoder.decode(Answer.self, from: data)).map { $0.problem == .works ? .down : $0.problem }
     }
 
     /// The « error » of a refusal of Mira's extension ({ "error": "…" }, already in the language asked for).

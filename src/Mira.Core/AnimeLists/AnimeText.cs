@@ -176,7 +176,7 @@ public static class AnimeText
     public static string LetMiraChoose => L("Laisser Mira choisir", "Let Mira choose");
     public static string LinkIt(int? season) => season is { } n ? L($"Relier la saison {n}", $"Link Season {n}") : L("Relier le film", "Link the film");
     public static string MoveTitle => L("Déplacer ce que Mira a coché ?", "Move what Mira ticked?");
-    public static string MoveText(int ticked, bool both) => L($"Mira a coché {Count(ticked, "épisode", "épisodes", "episode", "episodes")} sur le mauvais anime{(both ? ", sur les deux listes" : "")}. Mira peut les y décocher et les cocher sur le bon.",
+    public static string MoveText(int ticked, bool both) => L($"Mira a coché {Count(ticked, "épisode", "épisodes", "episode", "episodes")} sur le mauvais anime{(both ? ", sur les deux listes" : "")}. Mira peut {(ticked == 1 ? "l’y décocher et le" : "les y décocher et les")} cocher sur le bon.",
         $"Mira ticked {Count(ticked, "épisode", "épisodes", "episode", "episodes")} on the wrong anime{(both ? ", on both lists" : "")}. It can take {(ticked == 1 ? "it" : "them")} back there and tick {(ticked == 1 ? "it" : "them")} on the right one.");
     public static string Leave => L("Laisser mes listes comme elles sont", "Leave my lists as they are");
     public static string Move(int ticked) => ticked == 1 ? L("Déplacer l’épisode", "Move the episode") : L($"Déplacer les {ticked} épisodes", $"Move the {ticked} episodes");

@@ -14,6 +14,8 @@ struct EpisodeList: View {
     var round = 0
     /// Told once the season's episodes are on screen, or that there are none to show: the series' size waits for it.
     var episodesShown: (() -> Void)?
+    /// Told which season shows, and the episode to come in it: the page's « My list » line is about that season.
+    var seasonShown: ((AnimeAsk?) -> Void)?
     @Environment(AppModel.self) private var app
     @State private var seasons: [Item] = []
     @State private var seasonsLoaded = false
@@ -176,6 +178,14 @@ struct EpisodeList: View {
         .onChange(of: round) { Task { await loadEpisodes() } }
         // The episode to watch next, known after the seasons: its season comes first.
         .onChange(of: next?.seasonId) { _ = chooseSeason() }
+        .onChange(of: seasonAsk, initial: true) { _, ask in seasonShown?(ask) }
+    }
+
+    /// The season on screen as « Anime lists » asks about it; nil for one the library lacks, « Extras », or not read yet.
+    private var seasonAsk: AnimeAsk? {
+        guard absentSeason == nil, let number = seasons.first(where: { $0.id == shown })?.indexNumber, let first = episodes.first else { return nil }
+        let coming = episodes.first { $0.id == next?.id } ?? first
+        return AnimeAsk(itemId: series.id, name: series.name ?? "", season: number, episode: coming.indexNumber ?? 1)
     }
 
     /// The seasons to choose from: Jellyfin's, then those the library has none of (« Season 1 · not in library »).

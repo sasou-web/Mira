@@ -5,10 +5,42 @@ import SwiftUI
 // side by side, the Top 10 with its outlined ranks, the person in focus, the rows, what comes out, the moods. Each block
 // comes from Magazine.issue for the tab chosen; a title opens its page (DiscoverFilmView) with the block's titles below.
 
+/// What the page shows: one of the magazine's tabs, or « My list », the account's anime list (MyListView).
+enum DiscoverTab: Hashable {
+    case kind(DiscoverKind), list
+}
+
+/// Under « Discover »: the week, or whose list it is, and the tabs; « My list » is the fifth while a list is connected.
+struct DiscoverHead: View {
+    let line: String
+    @Binding var tab: DiscoverTab
+    let list: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !line.isEmpty {
+                Text(verbatim: line)
+                    .font(MiraFont.footnote)
+                    .foregroundStyle(Palette.muted)
+                    .accessibilityIdentifier("discover.week")
+            }
+            Picker(selection: $tab) {
+                ForEach(DiscoverKind.allCases) { kind in Text(verbatim: Magazine.kind(kind)).tag(DiscoverTab.kind(kind)) }
+                if list { Text(verbatim: AnimeText.tab).tag(DiscoverTab.list) }
+            } label: {
+                Text(verbatim: Discovery.words("Ce que montre la page", "What the page shows"))
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("discover.kinds")
+        }
+        .padding(.horizontal, 20)
+    }
+}
+
 /// The page for one tab, under its heading.
 struct DiscoverMagazine: View {
     let page: DiscoverPage
-    @Binding var kind: DiscoverKind
+    let kind: DiscoverKind
     let mayDownload: Bool
     let client: JellyfinClient
     let width: CGFloat
@@ -17,20 +49,6 @@ struct DiscoverMagazine: View {
         let today = Discovery.today()
         let issue = Magazine.issue(page, kind: kind, today: today)
         VStack(alignment: .leading, spacing: 28) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(verbatim: Magazine.weekOf(today) + "  ·  " + Magazine.pickedFrom(films: page.films, shows: page.shows))
-                    .font(MiraFont.footnote)
-                    .foregroundStyle(Palette.muted)
-                    .accessibilityIdentifier("discover.week")
-                Picker(selection: $kind) {
-                    ForEach(DiscoverKind.allCases) { kind in Text(verbatim: Magazine.kind(kind)).tag(kind) }
-                } label: {
-                    Text(verbatim: Discovery.words("Ce que montre la page", "What the page shows"))
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("discover.kinds")
-            }
-            .padding(.horizontal, 20)
             if issue.empty {
                 DiscoverState(words: Magazine.nothingHere, retry: nil)
             } else {

@@ -64,6 +64,8 @@ final class AppModel {
     let family: Family
     /// A friend's invite (mira://join#…): its page, then the wait for the friend to let this iPhone in.
     let friend = FriendInvite()
+    /// « Anime lists »: the account's AniList and MyAnimeList, kept by Mira's extension.
+    let lists = AnimeLists()
     /// Why Jellyfin refused to mark a title watched or a favorite.
     var actionMessage: String?
     /// What this account may do with collections (TitleCollections), read once from Users/Me for the account signed in.
@@ -126,6 +128,7 @@ final class AppModel {
         // In a home: « Who's watching? » first, its node carrying the profile's Jellyfin when it came from a link.
         family.start()
         friend.app = self
+        lists.app = self
         // A wait for a friend's « Let in » goes on; a friend's session has the node carry its Jellyfin.
         friend.start()
         JellyfinClient.refused = { [weak self] token in self?.refused(token) }
@@ -274,6 +277,11 @@ final class AppModel {
         }
         if HomeLink.isHomeLink(url.absoluteString) || url.host()?.lowercased() == "home" {
             family.openLink(url.absoluteString)
+            return
+        }
+        // A site's sign-in opened outside the sheet of Settings → Anime lists: the server only takes one asked for here.
+        if let back = AnimeReturn.read(url.absoluteString) {
+            await lists.finish(back)
             return
         }
         if url.host()?.lowercased() == "ensemble" {
@@ -449,6 +457,7 @@ final class AppModel {
         // Closed from Picture in Picture with Mira off screen: Built-in Tailscale stops now that Jellyfin heard it.
         if left { nothingLeft() }
         playback += 1
+        lists.followPlayback()
     }
 
     /// The player reduced to the bar over the tabs, or opened full again.

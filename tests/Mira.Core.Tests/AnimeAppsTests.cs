@@ -2,6 +2,8 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Mira.Core;
 using Mira.Core.AnimeLists;
 using static TestSupport;
@@ -19,6 +21,7 @@ internal static class AnimeAppsTests
     public static async Task RunAsync(TestRun run)
     {
         var Test = run.Test;
+        await Test("Listes d’anime : les cas partagés avec Mira pour iPhone", () => { Shared("fr"); Shared("en"); Lang.Use("fr"); return Task.CompletedTask; });
         await Test("Listes d’anime : la ligne d’un site dans chaque état, en anglais", () => English(() =>
         {
             Says(AnimeText.SiteLine(Site(), Now), "4 watching · 23 planning · 112 completed · synced 2 min ago");
@@ -116,6 +119,58 @@ internal static class AnimeAppsTests
             status = HttpStatusCode.OK; type = "image/png"; answer = "png"; Assert((await client.AnimeImageAsync("https://s4.anilist.co/a.png"))?.Length == 3 && asked == "GET /Mira/lists/image?url=https%3A%2F%2Fs4.anilist.co%2Fa.png", asked!);
             type = "text/html"; Assert(await client.AnimeImageAsync("https://s4.anilist.co/a.png") is null, "Not a picture");
         });
+    }
+
+    /// <summary>tests/fixtures/anime-lists.json, read by Mira for iPhone too (AnimeListsTests.swift): the same rules, the same words.</summary>
+    private static void Shared(string language)
+    {
+        Lang.Use(language);
+        var x = JsonNode.Parse(File.ReadAllText(Path.Combine(Repository() ?? throw new IOException("No repository"), "tests", "fixtures", "anime-lists.json")))!;
+        T Read<T>(JsonNode? node) => node.Deserialize<T>(AnimeWire.Json)!;
+        string Word(JsonNode node) => (string)node[language]!;
+        foreach (var c in x["edit"]!.AsArray())
+        {
+            var want = Read<AnimeEntry>(c!["want"]);
+            var found = AnimeRules.Edit(Read<AnimeEntry?>(c["now"]), Read<AnimeStatus?>(c["status"]), (int?)c["progress"], (int?)c["score"], (int?)c["episodes"]);
+            Assert(found.Same(want) && found.Again == want.Again, $"{c.ToJsonString()}: {found}");
+        }
+        foreach (var c in x["scores"]!.AsArray()) Says(AnimeRules.Score((int)c!["score"]!, (string?)c["format"]), Word(c));
+        foreach (var c in x["steps"]!.AsArray()) Assert(AnimeRules.Step((int)c!["score"]!, (bool)c["up"]!, (string?)c["format"]) == (int)c["want"]!, c.ToJsonString());
+        foreach (var c in x["returns"]!.AsArray())
+        {
+            var found = AnimeReturn.Read((string)c!["link"]!); var want = c["want"];
+            Assert(want is null ? found is null : found is not null && found.Site == (string?)want["site"] && found.Token == (string?)want["token"] && found.Seconds == (int?)want["seconds"] && found.Code == (string?)want["code"] && found.State == (string?)want["state"] && found.Refused == ((bool?)want["refused"] ?? false), c.ToJsonString());
+        }
+        foreach (var c in x["sites"]!.AsArray())
+        {
+            var site = Read<AnimeSiteState>(c!["site"]);
+            Says(AnimeText.SiteLine(site, Now), Word(c));
+            var banner = AnimeText.Banner(site, [site]);
+            Assert(c["banner"] is { } wanted ? banner is { } said && said.Lead == (string?)wanted[language]![0] && said.Text == (string?)wanted[language]![1] : banner is null, $"{banner}");
+        }
+        foreach (var c in x["sent"]!.AsArray()) Says(AnimeWire.Said(new("1", Now, (string)c!["kind"]!, "Frieren", (int)c["from"]!, (int)c["to"]!, ["anilist"], Read<AnimeStatus>(c["status"]), (bool)c["undone"]!)), Word(c));
+        foreach (var c in x["lines"]!.AsArray()) Says(MyList.Line(new(AnimeSites.AniList, Read<AnimeTitle>(c!["title"]), Read<AnimeEntry?>(c["entry"]), AnimeRules.Ten)), Word(c));
+        foreach (var c in x["both"]!.AsArray())
+        {
+            AnimeOnSite On(string site, AnimeEntry? entry) => new(site, Title(site: site), entry, AnimeRules.Ten);
+            Says(AnimeText.Both(new(AnimeOnTitle.Linked, "k", 1, [On("anilist", new(AnimeStatus.Watching, 17)), On("mal", c!["progress"] is { } n ? new(Read<AnimeStatus>(c["status"]), (int)n) : null)], AnimeSites.AniList)), Word(c));
+        }
+        foreach (var c in x["cards"]!.AsArray())
+        {
+            var card = new AnimeCard(Read<AnimeTitle>(c!["title"]), Read<AnimeEntry?>(c["entry"]));
+            Assert(Math.Abs(MyList.Share(card) - (double)c["share"]!) < .001, "Share");
+            Says(MyList.ReadyLine(card), Word(c["ready"]!)); Says(AnimeText.CardLine(card.Title), Word(c["card"]!));
+            Says(AnimeText.FinishedLine(card, AnimeRules.Ten), Word(c["finished"]!)); Says(card.Title.Facts, Word(c["facts"]!));
+        }
+        foreach (var c in x["notices"]!.AsArray())
+        {
+            Says((string?)c!["what"] switch
+            {
+                "first" => AnimeText.FirstTicked(new("1", Now, "tick", "Frieren", (int)c["from"]!, (int)c["to"]!, Read<string[]>(c["sites"]), AnimeStatus.Watching)),
+                "season" => AnimeText.NotTicked(new("k", "i", (string)c["name"]!, (int?)c["season"], 1)),
+                _ => AnimeText.NotTaken(Read<string[]>(c["sites"]))
+            }, Word(c));
+        }
     }
 
     private static Task English(Action check) { Lang.Use("en"); try { check(); } finally { Lang.Use("fr"); } return Task.CompletedTask; }

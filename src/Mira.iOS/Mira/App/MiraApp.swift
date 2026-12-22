@@ -147,6 +147,8 @@ struct MainView: View {
         .modifier(KeyboardWatch(shown: $keyboard))
         .environment(bar)
         .sheet(isPresented: $bar.groupShown) { GroupSheet() }
+        // A season Mira could not tell the anime of, from a notice or Settings.
+        .sheet(item: Binding(get: { app.lists.choosing }, set: { app.lists.choosing = $0 })) { ask in AnimeChooserSheet(ask: ask) }
         .sheet(isPresented: Binding(get: { app.family.switching }, set: { app.family.switching = $0 })) { SwitchProfileSheet() }
         .onChange(of: section) { _, now in
             bar.folded = false
@@ -165,7 +167,12 @@ struct MainView: View {
                 app.together.foreground()
                 app.syncChoices(lookAgain: true)
                 Task { await app.lookForNewEpisodes(comingBack: true) }
+                Task { await app.lists.read() }
             }
+        }
+        .task(id: app.session?.userId) {
+            app.lists.use(app.session?.userId)
+            await app.lists.read()
         }
         // Signed in or opened: what changed on the other devices comes, what changed here goes.
         .task(id: app.session?.userId) {
@@ -242,6 +249,8 @@ enum Messages {
                 return tailscale(code)
             case let .refused(words):
                 return words
+            case .list:
+                return AnimeText.failed(error)
             }
         default:
             if let hint = Way.hint.withLock({ $0 }) { return text(hint) }
@@ -344,7 +353,7 @@ struct NoticeToast: View {
                             app.together.notice = nil
                             undo()
                         } label: {
-                            Text(verbatim: CollectionShelf.words("Annuler", "Undo")).font(MiraFont.headline).padding(.horizontal, 4)
+                            Text(verbatim: app.together.undoLabel ?? CollectionShelf.words("Annuler", "Undo")).font(MiraFont.headline).padding(.horizontal, 4)
                         }
                         .buttonStyle(.glass)
                         .accessibilityIdentifier("notice.undo")

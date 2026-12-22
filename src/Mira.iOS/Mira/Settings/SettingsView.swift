@@ -195,6 +195,14 @@ struct SettingsView: View {
                         row("Home rows", "Their order, and which show, on this iPhone.", symbol: "rectangle.grid.1x2")
                     }
                     .accessibilityIdentifier("settings.homeRows")
+                    if app.party.guest == nil {
+                        NavigationLink {
+                            AnimeListsView()
+                        } label: {
+                            AnimeListsRow()
+                        }
+                        .accessibilityIdentifier("settings.anime")
+                    }
                     NavigationLink {
                         PrivacyView()
                     } label: {
