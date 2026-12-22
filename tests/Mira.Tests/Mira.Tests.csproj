@@ -27,6 +27,11 @@
     <Compile Include="../../src/Mira.Jellyfin/TailscaleApi.cs" Link="Plugin/TailscaleApi.cs" />
     <Compile Include="../../src/Mira.Jellyfin/PartyPage.cs" Link="Plugin/PartyPage.cs" />
     <Compile Include="../../src/Mira.Jellyfin/TunnelCheck.cs" Link="Plugin/TunnelCheck.cs" />
+    <Compile Include="../../src/Mira.Jellyfin/AnimeLists/AnimeSiteApi.cs" Link="Plugin/AnimeSiteApi.cs" />
+    <Compile Include="../../src/Mira.Jellyfin/AnimeLists/AniListApi.cs" Link="Plugin/AniListApi.cs" />
+    <Compile Include="../../src/Mira.Jellyfin/AnimeLists/MalApi.cs" Link="Plugin/MalApi.cs" />
+    <Compile Include="../../src/Mira.Jellyfin/AnimeLists/AnimeStore.cs" Link="Plugin/AnimeStore.cs" />
+    <Compile Include="../../src/Mira.Jellyfin/AnimeLists/AnimeKeeper.cs" Link="Plugin/AnimeKeeper.cs" />
     <Compile Include="../../src/Mira.Jellyfin/Subtitles/SubtitleSources.cs" Link="Plugin/SubtitleSources.cs" />
     <Compile Include="../../src/Mira.Jellyfin/Subtitles/OpenSubtitlesApi.cs" Link="Plugin/OpenSubtitlesApi.cs" />
     <Compile Include="../../src/Mira.Jellyfin/Subtitles/SubDlApi.cs" Link="Plugin/SubDlApi.cs" />

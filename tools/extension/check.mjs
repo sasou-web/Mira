@@ -13,6 +13,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import { CODE, TOKEN, fakeAnimeLists } from './fake-anime-lists.mjs';
 import { KEY, fakeOpenSubtitles } from './fake-opensubtitles.mjs';
 
 const [server = 'http://127.0.0.1:8096', user = 'mira', password = 'mira-check', out = '.artifacts/extension', media] = process.argv.slice(2);
@@ -37,7 +38,9 @@ async function call(method, path, { token, device = 'check-host', body, headers 
 }
 const signIn = async (name, pw, device) => (await call('POST', 'Users/AuthenticateByName', { device, body: { Username: name, Pw: pw } })).json?.AccessToken ?? null;
 // Each part runs on its own: one that throws is a failure of its own, the next ones still run.
+// MIRA_CHECK_ONLY: only the parts whose name contains it, while one is being written (web.yml runs them all).
 async function part(name, run) {
+  if (process.env.MIRA_CHECK_ONLY && !name.includes(process.env.MIRA_CHECK_ONLY)) return;
   try { await run(); } catch (error) { check(`${name} : déroulé`, false, error.message.split('\n')[0]); }
 }
 
@@ -684,6 +687,87 @@ await part('sous-titres automatiques', async () => {
   } finally {
     await call('PUT', 'Mira/subtitles/settings', { token: host, body: { enabled: before?.enabled ?? false, languages: before?.languages ?? [], openSubtitles: { username: '', password: '' } } });
     await fake.stop();
+  }
+});
+
+// « Anime lists » against a stand-in AniList and MyAnimeList (tools/extension/fake-anime-lists.mjs, where web.yml points the
+// extension): signing in, what an account finishes ticked on both, « My list », a season linked by hand, undo, signing out.
+await part('listes d’anime', async () => {
+  const fake = await fakeAnimeLists(8768);
+  const lists = (method, path, body, token = host) => call(method, `Mira/lists${path ? '/' + path : ''}`, { token, body });
+  const state = async () => (await lists('GET', '')).json;
+  // The series and the film take the ids the stand-in's table knows, then their own again.
+  const full = async (id) => (await call('GET', `Items/${id}?userId=${me.Id}`, { token: host })).json;
+  const named = async (id, ids) => { const item = await full(id); const before = item.ProviderIds; await call('POST', `Items/${id}`, { token: host, body: { ...item, ProviderIds: ids } }); return before; };
+  const series = (await items('includeItemTypes=Series')).find((x) => x.Name === 'Deux Temps'), film = (await items('includeItemTypes=Movie')).find((x) => x.Name.startsWith('Aube Test'));
+  const other = (await items('includeItemTypes=Series')).find((x) => x.Name === 'Courte Web');
+  const episodes = (await items(`parentId=${series.Id}&includeItemTypes=Episode&isMissing=false&sortBy=ParentIndexNumber,IndexNumber`)), played = (id, on = true) => call(on ? 'POST' : 'DELETE', `UserPlayedItems/${id}?userId=${me.Id}`, { token: host });
+  const seriesIds = await named(series.Id, { Tmdb: '990001' }), filmIds = await named(film.Id, { Tmdb: '990004' });
+  try {
+    const none = await state();
+    check('listes d’anime : rien de connecté, les deux sites proposés, personne d’anonyme', none?.sites?.length === 2 && none.sites.every((x) => x.offered && !x.connected) && (await lists('GET', '', undefined, null)).status === 401, JSON.stringify(none).slice(0, 200));
+    check('listes d’anime : rien demandé à personne tant qu’aucune liste n’est connectée', fake.state.tables === 0 && fake.state.queries.length === 0, `${fake.state.tables} tables`);
+    fake.state.anilist.set(105, { status: 'PLANNING', score: 0, progress: 0, updatedAt: 1766300000 }).set(107, { status: 'COMPLETED', score: 80, progress: 13, updatedAt: 1766200000 });
+    fake.state.mal.set(1101, { status: 'plan_to_watch', score: 0, num_episodes_watched: 0 });
+    const uninvited = await lists('POST', 'anilist/finish', { token: 'someone-else' });
+    const start = (await lists('POST', 'anilist/start')).json?.address ?? '', connected = await lists('POST', 'anilist/finish', { token: TOKEN, seconds: 31536000 });
+    const mal = (await lists('POST', 'mal/start')).json?.address ?? '', wrong = await lists('POST', 'mal/finish', { code: CODE, state: 'wrong' });
+    const again = new URL((await lists('POST', 'mal/start')).json?.address ?? 'x:'), both = await lists('POST', 'mal/finish', { code: CODE, state: again.searchParams.get('state') });
+    check('listes d’anime : connexion aux deux, une connexion non demandée ou d’un autre refusée', uninvited.status === 409 && wrong.status === 409 && start.startsWith('https://anilist.co/api/v2/oauth/authorize?') && connected.status === 200
+      && mal.startsWith('https://myanimelist.net/v1/oauth2/authorize?') && again.searchParams.get('code_challenge')?.length >= 43 && both.json?.sites?.every((x) => x.connected && x.name === 'Alex' && !x.problem?.match(/Down|SignIn|Refused/)),
+      `${uninvited.status} ${wrong.status} ${connected.status} ${both.status} ${(both.text ?? '').slice(0, 300)}`);
+    check('listes d’anime : aucune clé dans une réponse', !/mira-check-(anilist|mal)-/.test(both.text ?? '') && !/mira-check-(anilist|mal)-/.test(connected.text ?? ''));
+
+    await until(() => fake.state.tables > 0, 15);
+    await played(episodes[0].Id);
+    const ticked = await until(() => fake.state.anilist.get(101)?.progress === 1 && fake.state.mal.get(1101)?.num_episodes_watched === 1, 60);
+    check('listes d’anime : un épisode vu dans Jellyfin coché sur les deux', !!ticked && fake.state.anilist.get(101)?.status === 'CURRENT' && fake.state.mal.get(1101)?.status === 'watching', `table ${fake.state.tables} ; ${JSON.stringify([...fake.state.anilist])} ${JSON.stringify([...fake.state.mal])}`);
+
+    const page = (await lists('GET', 'page')).json;
+    const ready = page?.ready?.[0];
+    check('listes d’anime : « My list » : prêt à voir au bon épisode, à récupérer avec son numéro TMDB, la suite, terminés',
+      page?.site === 'anilist' && ready?.title?.name === 'Two Times' && ready.itemId === series.Id && ready.playId === episodes[1].Id && ready.season === 1 && ready.episode === 2
+        && page.toGet?.length === 1 && page.toGet[0].tmdb === 990005 && page.toGet[0].tmdbShow === true && page.next?.some((x) => x.title.id === 102 && x.itemId === series.Id) && page.finished?.[0]?.title?.id === 107,
+      JSON.stringify(page).slice(0, 900));
+    const line = (await lists('GET', `title/${series.Id}?season=1&episode=2`)).json, movie = (await lists('GET', `title/${film.Id}`)).json, plain = (await lists('GET', `title/${other.Id}?season=1`)).json;
+    check('listes d’anime : la ligne d’une fiche sur les deux sites, rien sur une série qui n’est pas un anime', line?.state === 'linked' && line.sites?.length === 2 && line.sites[0].entry?.progress === 1 && line.ticked === 1 && movie?.state === 'linked' && !movie.sites[0].entry && plain?.state === 'none',
+      `${JSON.stringify(line).slice(0, 300)} ; ${JSON.stringify(movie).slice(0, 160)} ; ${JSON.stringify(plain)}`);
+
+    const added = await lists('PUT', 'entry', { anilist: movie?.sites?.[0]?.title?.id, key: movie?.key, status: 'Planning' });
+    const scored = await lists('PUT', 'entry', { anilist: 101, key: line?.key, score: 85 });
+    check('listes d’anime : ajouter et noter écrit sur les deux, la note entière sur MyAnimeList', added.json?.failed?.length === 0 && fake.state.anilist.get(104)?.status === 'PLANNING' && fake.state.mal.get(1104)?.status === 'plan_to_watch' && scored.status === 200 && fake.state.anilist.get(101)?.score === 85 && fake.state.mal.get(1101)?.score === 9,
+      `${added.status} ${added.text} ${JSON.stringify([...fake.state.mal])}`);
+
+    fake.state.down.add('mal');
+    await played(episodes[1].Id);
+    const one = await until(() => fake.state.anilist.get(101)?.progress === 2, 60), waiting = await until(async () => (await state())?.sites?.[1]?.waiting === 1, 20), down = await state();
+    fake.state.down.clear();
+    check('listes d’anime : un site en panne ne retient pas l’autre, et le dit', !!one && fake.state.anilist.get(101)?.status === 'COMPLETED' && !!waiting && down?.sites?.[1]?.problem === 'Down' && down.sites[0].problem === 'None', JSON.stringify(down?.sites).slice(0, 400));
+
+    // A season linked by hand: Season 2 said to be another anime, then what was watched ticked there.
+    const found = (await lists('GET', 'search?q=lighthouse')).json?.found;
+    const linked = await lists('PUT', 'link', { itemId: series.Id, season: 2, episode: 1, anilist: 105, none: false, move: false });
+    await played(episodes[2].Id);
+    const elsewhere = await until(() => fake.state.anilist.get(105)?.progress === 1, 60);
+    check('listes d’anime : chercher un anime, relier une saison à la main, cochée là', found?.[0]?.id === 107 && linked.status === 204 && !!elsewhere && !fake.state.anilist.has(102), `${linked.status} ${JSON.stringify(found)} ${JSON.stringify([...fake.state.anilist.keys()])}`);
+
+    const last = (await state())?.sent?.find((x) => x.kind === 'tick' && x.name === 'Paper Lanterns'), undone = await lists('POST', `journal/${last?.id}/undo`);
+    check('listes d’anime : « Undo » remet la liste comme elle était', undone.json?.whole === true && fake.state.anilist.get(105)?.progress === 0 && fake.state.anilist.get(105)?.status === 'PLANNING', `${undone.status} ${undone.text} ${JSON.stringify(fake.state.anilist.get(105))}`);
+
+    const auto = await lists('PUT', 'link', { itemId: series.Id, season: 2, episode: 1, auto: true }), back = (await lists('GET', `title/${series.Id}?season=2`)).json;
+    check('listes d’anime : « Let Mira choose » rend la saison à la table', auto.status === 204 && back?.sites?.[0]?.title?.id === 102 && back.chosen === false, JSON.stringify(back).slice(0, 200));
+
+    const friend = await signIn(friendName, friendPassword, 'check-friend-lists');
+    const theirs = friend ? (await lists('GET', '', undefined, friend)).json : null, refused = friend ? await lists('PUT', 'mal/client', { value: 'abc' }, friend) : null;
+    check('listes d’anime : chacun la sienne, l’identifiant MyAnimeList du serveur à un administrateur seulement', !friend || (theirs?.sites?.every((x) => !x.connected) && theirs.sent.length === 0 && refused.status === 403), friend ? `${refused.status}` : 'pas de compte ami à ce moment');
+    check('listes d’anime : une affiche d’ailleurs refusée', (await lists('GET', `image?url=${encodeURIComponent('https://example.com/a.jpg')}`)).status === 400);
+    check('listes d’anime : jamais par Tailscale Funnel', [403, 404].includes(await throughFunnel(`${root}/Mira/lists`)));
+    const out = [(await lists('DELETE', 'anilist')).status, (await lists('DELETE', 'mal')).status], after = await state();
+    check('listes d’anime : déconnecté, tout est oublié ; aucune autre adresse demandée', out.every((x) => x === 204) && after?.sites?.every((x) => !x.connected) && after.sent.length === 0 && fake.state.other.length === 0, `${out} ${fake.state.other}`);
+  } finally {
+    for (const episode of episodes) await played(episode.Id, false);
+    await named(series.Id, seriesIds); await named(film.Id, filmIds);
+    await fake.close();
   }
 });
 

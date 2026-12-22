@@ -34,6 +34,7 @@ internal static class PortableTests
         await CollectionShelfTests.RunAsync(run);
         await StartTests.RunAsync(run);
         await DiscoverTests.RunAsync(run);
+        await AnimeListsTests.RunAsync(run);
         await SeriesExtrasTests.RunAsync(run);
         await UpgradeTests.RunAsync(run);
         await SubtitleTests.RunAsync(run);

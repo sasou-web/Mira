@@ -67,6 +67,12 @@ jobs:
           dotnet-version: 10.0.x
       - name: Scripts parse
         run: for f in src/Mira.Jellyfin/Pages/*.js tools/web/*.mjs tools/extension/*.mjs; do node --check "$f"; done
+      # Said here, long before a release: without this secret the released extension does not offer MyAnimeList (a fork's
+      # pull request never has it). Its value is only compared with nothing.
+      - name: MyAnimeList's Client ID
+        env:
+          MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+        run: if [[ "$MAL_CLIENT_ID" =~ ^[0-9a-f]{32}$ ]]; then echo "present, of the expected shape"; elif [ -n "$MAL_CLIENT_ID" ]; then echo "::warning title=MyAnimeList::MAL_CLIENT_ID is there, not of the expected shape (32 hexadecimal digits)"; else echo "absent"; fi
       - name: Package the plugin and a local repository
         run: |
           version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Mira.Jellyfin/Mira.Jellyfin.csproj)
@@ -113,7 +119,9 @@ jobs:
             > .artifacts/jf-config/plugins/configurations/Mira.subtitles.json
           # The media read-only, as a NAS or a Docker library often is. The extension's loops every 10 s, not every
           # 1 or 10 min (MIRA_CHECK_TICK_SECONDS, src/Mira.Jellyfin/CheckTick.cs), so that check.mjs sees them run.
-          docker run -d --name jellyfin --network host -e MIRA_CHECK_TICK_SECONDS=10 -v "$PWD/.artifacts/media:/media:ro" -v "$PWD/.artifacts/jf-config:/config" \
+          # AniList, MyAnimeList and the table of the seasons on this machine too (tools/extension/fake-anime-lists.mjs).
+          docker run -d --name jellyfin --network host -e MIRA_CHECK_TICK_SECONDS=10 -e MIRA_ANILIST_API=http://127.0.0.1:8768/graphql -e MIRA_MAL_API=http://127.0.0.1:8768 \
+            -e MIRA_ANIME_MAP=http://127.0.0.1:8768/mappings.json -v "$PWD/.artifacts/media:/media:ro" -v "$PWD/.artifacts/jf-config:/config" \
             -v "$PWD/.artifacts/jf-cache:/cache" "$JELLYFIN_IMAGE"
           node tools/web/setup.mjs http://127.0.0.1:8096 /media mira mira-check http://127.0.0.1:8765/jellyfin-manifest.json
       # The extension through its API, as Mira for Windows, Mac and iPhone use it, and its pages (/Mira, a party's).
@@ -166,7 +174,11 @@ jobs:
       - name: Package for this release
         env:
           RELEASE: ${{ inputs.release }}
-        run: tools/web/package.sh "${RELEASE#v}"
+          # MyAnimeList's Client ID, which its agreement forbids to publish: read by Mira.Jellyfin.csproj, never shown.
+          MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+        run: |
+          [ -n "$MAL_CLIENT_ID" ] || echo "::warning title=MyAnimeList::no MAL_CLIENT_ID secret: this release does not offer MyAnimeList"
+          tools/web/package.sh "${RELEASE#v}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Mira-web-release

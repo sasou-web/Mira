@@ -27,6 +27,8 @@ public enum PrivacyControl
     Maintenance,
     /// <summary>The Discord card, in Réglages → Discord.</summary>
     Discord,
+    /// <summary>AniList and MyAnimeList, in Réglages → Anime lists.</summary>
+    AnimeLists,
 }
 
 /// <summary>One connection Mira, or the Jellyfin it drives, opens: to whom, when, what goes, and how it stops.</summary>
@@ -145,6 +147,18 @@ public static class Privacy
             L("Les identifiants TMDB des réalisateurs, acteurs et sagas de tes films, de deux films et d’une série que tu as vus ou aimés dernièrement (« Parce que tu as regardé »), les genres que tu regardes le plus, le nom et l’année d’un titre en cours de téléchargement sur ton serveur, ta langue, et l’adresse IP du PC de Jellyfin. Ni ton compte, ni tes fichiers ; cet appareil ne contacte jamais TMDB.",
                 "The TMDB ids of your films’ directors, actors and sagas, of two films and one show you watched or liked lately (“Because you watched”), the genres you watch most, the name and year of a title downloading to your server, your language, and the Jellyfin PC’s IP address. Neither your account nor your files; this device never contacts TMDB."),
             L("Ne pas ouvrir Découvrir.", "Don’t open Discover."), PrivacyControl.None, true, ["api.themoviedb.org"]));
+        foreach (var (key, site, hosts) in new[] { ("anilist", "AniList", "graphql.anilist.co, s4.anilist.co"), ("mal", "MyAnimeList", "api.myanimelist.net, myanimelist.net, cdn.myanimelist.net") })
+            list.Add(new(key, L($"{site} (listes d’anime)", $"{site} (anime lists)"),
+                L($"{site} ({hosts}), par l’extension Mira de Jellyfin ; ton navigateur ouvre aussi son site, une fois, pour te connecter.", $"{site} ({hosts}), through Jellyfin’s Mira extension; your browser also opens its site, once, to sign you in."),
+                L("Seulement après « Se connecter » dans Listes d’anime : quand tu finis un épisode, ouvres « Ma liste » ou la page d’un anime, ou changes une entrée.", "Only after “Connect” in Anime lists: when you finish an episode, open “My list” or an anime’s page, or change an entry."),
+                L($"Quels anime tu regardes, l’épisode fini, le statut, la note et le jour où tu finis une série, ceux que tu cherches, sous ton compte {site}, et l’adresse IP du PC de Jellyfin. Ni tes fichiers, ni ton compte Jellyfin ; sa clé reste sur le serveur.",
+                    $"Which anime you watch, the episode finished, the status, the score and the day you finish a series, those you search for, under your {site} account, and the Jellyfin PC’s IP address. Neither your files nor your Jellyfin account; its key stays on the server."),
+                L("Se déconnecter, ou couper « Cocher les épisodes », dans Listes d’anime.", "Sign out, or turn “Tick episodes” off, in Anime lists."), PrivacyControl.AnimeLists, true, [.. hosts.Split(", ")]));
+        list.Add(new("anime-seasons", L("Saisons des anime", "Anime seasons"),
+            L("GitHub, par l’extension Mira de Jellyfin : la table qui dit quel anime est chaque saison (anibridge-mappings).", "GitHub, through Jellyfin’s Mira extension: the table that says which anime each season is (anibridge-mappings)."),
+            L("Une fois par semaine, seulement si quelqu’un de ton serveur a connecté une liste d’anime.", "Once a week, only if someone on your server connected an anime list."),
+            L("Rien de toi ni de ta bibliothèque : la lecture d’un fichier public, avec l’adresse IP du PC de Jellyfin.", "Nothing about you or your library: a public file is read, with the Jellyfin PC’s IP address."),
+            L("Se déconnecter, dans Listes d’anime.", "Sign out, in Anime lists."), PrivacyControl.AnimeLists, true, ["anibridge-mappings"]));
         list.Add(new("subtitles", L("Sous-titres automatiques", "Automatic subtitles"),
             L("OpenSubtitles et SubDL, par l’extension Mira de Jellyfin.", "OpenSubtitles and SubDL, through Jellyfin’s Mira extension."),
             L("Seulement une fois activés, quand un titre arrive ou quand tu cherches.", "Only once turned on, when a title arrives or when you search."),
