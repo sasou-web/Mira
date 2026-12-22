@@ -544,7 +544,10 @@ public sealed partial class MainWindow : Window
         FollowSession(Session);
         _avatar.Text = connection.UserName.Length > 0 ? connection.UserName[..1].ToUpperInvariant() : "?";
         SetPhoto(null); _ = ShowPhotoAsync();
-        HideStarting(); _overlay.Children.Clear(); _rail.IsVisible = true;
+        // A friend's page (an invite, or waiting to be let in) stays over the library that opens under it.
+        var friend = Family is { Shown: FamilyView.Stage.Friend } shown ? shown : null;
+        HideStarting(); _overlay.Children.Clear(); _rail.IsVisible = friend is null;
+        if (friend is not null) _overlay.Children.Add(friend);
         _railButtons["downloads"].IsVisible = false;
         _ = OfferDownloadsAsync(Session);
         // Through Tailscale when Mira last closed: home again, maybe (full quality).

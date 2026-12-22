@@ -442,12 +442,18 @@ public partial class MainWindow
 
     private void FamilyOverlay_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape) return;
-        if (FamilyFriend.Visibility == Visibility.Visible) { _ = LeaveFriendPageAsync(); e.Handled = true; return; }
-        if (FamilyPin.Visibility == Visibility.Visible) { PinBack(); e.Handled = true; return; }
-        // The hall over the library (opened from the rail): Escape goes back to what was playing.
-        if (FamilyHall.Visibility == Visibility.Visible && _client is not null) { _ = HideFamilyAsync(); e.Handled = true; return; }
-        if (FamilyJoin.Visibility == Visibility.Visible) { FamilyOwnAccount_Click(this, new()); e.Handled = true; }
+        if (e.Key == Key.Escape && FamilyBack()) e.Handled = true;
+    }
+
+    /// <summary>One step back on the home's pages (Escape, the mouse's back button, Backspace and B in couch mode); false: nowhere to go (the hall at Mira's start).</summary>
+    private bool FamilyBack()
+    {
+        if (FamilyFriend.Visibility == Visibility.Visible) { _ = LeaveFriendPageAsync(); return true; }
+        if (FamilyPin.Visibility == Visibility.Visible) { PinBack(); return true; }
+        // The hall over the library (opened from the rail): back to what was playing.
+        if (FamilyHall.Visibility == Visibility.Visible && _client is not null) { _ = HideFamilyAsync(); return true; }
+        if (FamilyJoin.Visibility == Visibility.Visible) { FamilyOwnAccount_Click(this, new()); return true; }
+        return false;
     }
 
     // ---- Joining ----
@@ -461,9 +467,12 @@ public partial class MainWindow
         // A link opened on a new install: the home's card, never the welcome over it.
         WelcomeOverlay.Visibility = Visibility.Collapsed;
         // Already in this home: its hall.
-        if (_home is { } home && link.Is(home.ServerId)) { ShowHall(); _ = RefreshHallAsync(); return; }
+        if (_home is { } home && link.Of(home)) { ShowHall(); _ = RefreshHallAsync(); return; }
+        var expired = link.Expired(DateTimeOffset.UtcNow);
+        // In another home by a link: said before a password is asked for nothing.
+        if (!expired && link.Blocked(_home)) { ShowFriend(null, HomeText.Join(link.Name), ended: true, HomeText.InHomeAlready); return; }
         _homeLink = link; _homeFound = null;
-        ShowJoin(HomeText.Join(link.Name), "link", HomeText.FromLink(link.Name), HomeText.FromLinkNote, link.Expired(DateTimeOffset.UtcNow) ? HomeText.LinkExpired(link.Name) : null);
+        ShowJoin(HomeText.Join(link.Name), "link", HomeText.FromLink(link.Name), HomeText.FromLinkNote, expired ? HomeText.LinkExpired(link.Name) : null);
     }
 
     /// <summary>

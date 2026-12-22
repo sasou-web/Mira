@@ -30,6 +30,8 @@ public static class HomeText
     public static string Unreachable(string name) => L($"Le foyer {name} ne répond pas pour l’instant. Réessaie dans un moment.", $"{name}’s home isn’t answering right now. Try again in a moment.");
     public static string NotThisServer(string name) => L($"Ce n’est pas le Jellyfin de {name} : le lien ne correspond plus. Demande-lui un nouveau lien.", $"This isn’t {name}’s Jellyfin: the link no longer matches. Ask for a new link.");
     public static string LinkExpired(string name) => L($"Ce lien a expiré (48 h). Demande un nouveau lien du foyer à {name}.", $"This link has expired (48 h). Ask {name} for a new home link.");
+    /// <summary>A link of another home (<see cref="HomeLink.Blocked"/>), as a friend's invite says it (<see cref="FriendText.InHomeAlready"/>).</summary>
+    public static string InHomeAlready => L("Cet appareil est déjà dans un foyer rejoint par un lien. Quitte ce foyer d’abord, puis rouvre le lien.", "This device is already in a home joined by a link. Leave that home first, then open the link again.");
     public static string LinkUsed(string name) => L($"Ce lien a déjà servi ou a été retiré. Demande un nouveau lien du foyer à {name}.", $"This link was already used or taken back. Ask {name} for a new home link.");
     public static string LinkBroken => L("Ce lien du foyer est incomplet : recopie-le en entier, ou demande-en un nouveau.", "This home link is incomplete: copy all of it, or ask for a new one.");
     public static string Reaching(string name) => L($"Connexion au réseau du foyer {name}…", $"Connecting to {name}’s home network…");

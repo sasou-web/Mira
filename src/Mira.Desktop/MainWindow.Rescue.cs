@@ -20,8 +20,7 @@ namespace Mira.Desktop;
 public partial class MainWindow
 {
     private readonly DispatcherTimer _drivesTimer = new() { Interval = TimeSpan.FromMinutes(2) };
-    private readonly Dictionary<string, DateTimeOffset> _driveMissingSince = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly TimeSpan DriveGoneAfter = TimeSpan.FromMinutes(10);
+    private readonly RescueWatch _rescueWatch = new();
     /// <summary>The titles being brought back (<see cref="RescueListPath"/>), once read; null when none.</summary>
     private RescueList? _rescueList;
     private bool _rescueListRead, _rescueAsking, _rescueShowAll;
@@ -87,15 +86,11 @@ public partial class MainWindow
         var rescue = ReadRescueList();
         var lost = await Task.Run(() => LostDrives(catalog, rescue));
         var now = DateTimeOffset.Now;
-        // A drive back: forgotten, and asked again if it stops once more.
-        foreach (var root in _driveMissingSince.Keys.Where(x => !lost.Any(l => string.Equals(l.Drive, x, StringComparison.OrdinalIgnoreCase))).ToList()) _driveMissingSince.Remove(root);
-        if (_settings.RescueUnplugged.RemoveAll(x => !lost.Any(l => string.Equals(l.Drive, x, StringComparison.OrdinalIgnoreCase))) > 0) TrySaveSettings();
-        foreach (var (root, _, _) in lost) _driveMissingSince.TryAdd(root, now);
+        if (_rescueWatch.Seen([.. lost.Select(x => x.Drive)], _settings, now)) TrySaveSettings();
         // While titles come back, the catalog follows them more often than once a day.
         if (rescue is not null && now - _settings.RescueCatalogSavedAt > TimeSpan.FromMinutes(30)) _ = KeepRescueCatalogAsync(client, _connectionLifetime.Token, force: true);
-        if (_rescueAsking || _settings.RescueAskLater > now) return;
-        var due = lost.FirstOrDefault(x => now - _driveMissingSince[x.Drive] >= DriveGoneAfter && !_settings.RescueUnplugged.Contains(x.Drive, StringComparer.OrdinalIgnoreCase));
-        if (due.Drive is null) return;
+        if (_rescueAsking || _rescueWatch.Due(lost.Select(x => x.Drive), _settings, now) is not { } root) return;
+        var due = lost.First(x => x.Drive == root);
         // Asked only in sight, nothing playing, no other card: a guide nobody sees would wait for the next tick.
         if (!IsVisible || WindowState == WindowState.Minimized || _playing || _loaded || _confirm is not null || _card is not null) return;
         if (rescue is not null) return; // One drive brought back at a time; another dead drive waits its turn.
@@ -114,12 +109,14 @@ public partial class MainWindow
                 L($"Il contenait {held}. Mira en garde la liste : s’il est perdu, elle t’aide à les faire revenir.", $"It held {held}. Mira keeps their list: if it’s gone, Mira helps you bring them back."),
                 null, [(L("Me redemander plus tard", "Ask me later"), "Quiet", 0), (L("Il est juste débranché", "It’s only unplugged"), "Quiet", 1), (L("Il est perdu", "It’s gone for good"), "Primary", 2)],
                 step: L("Étape 1 sur 2", "Step 1 of 2"), progress: 0.5);
-            if (first is 0 or -1) { _settings.RescueAskLater = DateTimeOffset.Now.AddDays(1); TrySaveSettings(); return; }
+            if (first is 0 or -1) { AskAboutDriveLater(); return; }
             if (first == 1) { _settings.RescueUnplugged.Add(root); TrySaveSettings(); return; }
             await ChooseRescueAsync(client, catalog, root, titles);
         }
         finally { _rescueAsking = false; }
     }
+
+    private void AskAboutDriveLater() { RescueWatch.AskLater(_settings, DateTimeOffset.Now); TrySaveSettings(); }
 
     private async Task ChooseRescueAsync(JellyfinClient client, RescueCatalogFile catalog, string root, List<RescueTitle> titles)
     {
@@ -134,6 +131,7 @@ public partial class MainWindow
         {
             await CardAsync(L("Aucun autre disque", "No other drive"), L("Branche le disque où les remettre, puis rouvre Mira : elle te le redemandera.", "Plug in the drive to put them on, then open Mira again: it will ask you again."),
                 null, [(L("OK", "OK"), "Primary", 0)], step: L("Étape 2 sur 2", "Step 2 of 2"), progress: 1);
+            _rescueWatch.NoOtherDrive(root);
             return;
         }
         body.Children.Add(new TextBlock { Text = L("SUR QUEL DISQUE", "ON WHICH DRIVE"), Style = (Style)FindResource("ServerCaption"), Margin = new Thickness(0, 0, 0, 10) });
@@ -166,12 +164,12 @@ public partial class MainWindow
         foreach (var (choice, _, _) in choices) choice.Checked += (_, _) => Describe();
         order.SelectionChanged += (_, _) => Describe();
         Describe();
-        await CardAsync(L("Où les faire revenir ?", "Where should they come back?"),
+        var pressed = await CardAsync(L("Où les faire revenir ?", "Where should they come back?"),
             L("Mira crée les mêmes dossiers sur ce disque et les ajoute à tes bibliothèques Jellyfin, puis liste les titres dans Téléchargements, chacun avec « Chercher ».",
               "Mira makes the same folders on this drive and adds them to your Jellyfin libraries, then lists the titles in Downloads, each with “Find”."),
-            body, [(L("Annuler", "Cancel"), "Quiet", 0), (L("Les faire revenir", "Bring them back"), "Primary", 1)], async pressed =>
+            body, [(L("Annuler", "Cancel"), "Quiet", 0), (L("Les faire revenir", "Bring them back"), "Primary", 1)], async button =>
             {
-                if (pressed != 1) return true;
+                if (button != 1) return true;
                 var (destination, _) = Chosen();
                 try
                 {
@@ -185,6 +183,7 @@ public partial class MainWindow
                 }
                 catch (Exception ex) when (IsExpected(ex) || ex is IOException or UnauthorizedAccessException) { FamilySay(status, Friendly(ex), true); return false; }
             }, step: L("Étape 2 sur 2", "Step 2 of 2"), progress: 1, width: 560);
+        if (pressed != 1) AskAboutDriveLater();
         if (_rescueList is not null) await ShowTorLinkAsync();
     }
 

@@ -34,7 +34,7 @@ public sealed partial class MainWindow
         RevealFamily().ShowFriend(
             ended ? error ?? FriendText.Refused : waiting is not null ? L("Presque prêt", "Almost there") : FriendText.Invited,
             waiting is not null ? FriendText.WaitingForHost : ended ? endedLine ?? FriendText.UsedLine : FriendText.PrivateLine,
-            ended ? null : error, asking, address: waiting is null && Session is null, close: asking ? FriendText.NotNow : L("Fermer", "Close"));
+            ended ? null : error, asking, address: waiting is null && Session is null && _home is null, close: asking ? FriendText.NotNow : L("Fermer", "Close"));
     }
 
     /// <summary>« Start watching »: the node on the friend's tailnet by the link's key, the invite used, then the wait.</summary>
@@ -163,6 +163,8 @@ public sealed partial class MainWindow
     {
         _friendPoll?.Cancel(); _friendPoll = null;
         _friendLink = null;
+        // Opened over « Who's watching? »: back to it.
+        if (Session is null && Login is null && _home is not null) { ShowHall(); _ = RefreshHallAsync(); return Task.CompletedTask; }
         if (_family is { } view) _overlay.Children.Remove(view);
         if (Session is not null) _rail.IsVisible = true;
         else if (Login is null) ShowLogin();
@@ -178,8 +180,9 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// At Mira's start: a wait left open goes on (its page shown), and a friend's session first brings its node up (the
-    /// friend's Jellyfin is only reached through it). True when the start is taken care of here.
+    /// At Mira's start: a wait left open goes on, its page over this Mac's own library when it is signed in (closed, the
+    /// library is there), else over the sign-in; and a friend's session first brings its node up (the friend's Jellyfin is
+    /// only reached through it). True when the start is taken care of here.
     /// </summary>
     private async Task<bool> OpenFriendAtStartAsync()
     {
@@ -188,9 +191,20 @@ public sealed partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { waiting = null; }
         if (waiting is not null && Uri.TryCreate(waiting.Server, UriKind.Absolute, out var waitAt))
         {
-            ShowLogin();
+            var own = await Task.Run(Profile.LoadConnection);
+            if (own is null) ShowLogin();
             WaitForFriend(waiting);
-            _ = FamilyNode.StartAsync(waitAt.Host, null);
+            var node = FamilyNode.StartAsync(waitAt.Host, null);
+            if (own is null) return true;
+            // An earlier session on that friend's server: through the node too.
+            if (own.DeviceId.StartsWith(FriendDevicePrefix, StringComparison.Ordinal))
+            {
+                await node;
+                // Let in meanwhile: the session made then.
+                if (Session is not null) return true;
+                own = await Task.Run(Profile.LoadConnection) ?? own;
+            }
+            await ActivateAsync(own, _handler);
             return true;
         }
         if (await Task.Run(Profile.LoadConnection) is not { } saved || !saved.DeviceId.StartsWith(FriendDevicePrefix, StringComparison.Ordinal) || !Uri.TryCreate(saved.Server, UriKind.Absolute, out var at)) return false;

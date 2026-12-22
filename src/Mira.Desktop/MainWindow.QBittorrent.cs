@@ -166,7 +166,8 @@ public partial class MainWindow
             {
                 var hash = torrent is not null ? Bencode.ReadFile(torrent)?.InfoHash : RemoteDownloads.InfoHash(magnet);
                 // « Fails. »: it has it already, or it isn't a torrent.
-                return hash is not null && (await client.TorrentsAsync(ct)).Any(x => x.Hash == hash) ? null : L("qBittorrent a refusé ce téléchargement.", "qBittorrent refused this download.");
+                if (hash is null || await client.TorrentAsync(hash, ct) is not { } there) return L("qBittorrent a refusé ce téléchargement.", "qBittorrent refused this download.");
+                return await TakeAsync(client, there, null, ct);
             }
             return null;
         }
@@ -215,7 +216,8 @@ public partial class MainWindow
 
     /// <summary>
     /// A link read before, downloaded: only <paramref name="files"/> (null: all of it). Its reading is gone (15 min, or never
-    /// read): read again first, the choice applied once its metadata comes. Null once qBittorrent has it, otherwise why not.
+    /// read): read again first, the choice applied once its metadata comes. Under way or finished already, these files are
+    /// added to the ones it had (<see cref="LiveAgent.WantAsync"/>). Null once qBittorrent has it, otherwise why not.
     /// </summary>
     private async Task<string?> DownloadLinkAsync(string magnet, IReadOnlyCollection<int>? files)
     {
@@ -226,18 +228,27 @@ public partial class MainWindow
         try
         {
             var torrent = await client.TorrentAsync(hash, ct);
-            if (torrent is not null && torrent.Category != MagnetLinks.LookCategory) return null;
-            if (torrent is null)
-            {
-                if (files is null) return await AddToQBittorrentAsync(magnet, null);
-                var read = await LookWithQBittorrentAsync("", magnet, ct);
-                if (read.State != "done") return read.Error ?? MagnetLinks.Silent;
-            }
+            if (torrent is not null) return await TakeAsync(client, torrent, files, ct);
+            if (files is null) return await AddToQBittorrentAsync(magnet, null);
+            var read = await LookWithQBittorrentAsync("", magnet, ct);
+            if (read.State != "done") return read.Error ?? MagnetLinks.Silent;
             await client.ChooseAsync(hash, files, ct);
             return null;
         }
         catch (QBittorrentException ex) { return ex.Message; }
         catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested) { QbHost.Lost(); return L("qBittorrent ne répond pas à Mira.", "qBittorrent isn’t answering Mira."); }
+    }
+
+    /// <summary>
+    /// A download qBittorrent has, these files of it wanted (null: all): its first choice when it was only read, more of it
+    /// otherwise. One added in qBittorrent by hand is left alone, and said: Mira would never place it. Null once done, otherwise why not.
+    /// </summary>
+    private async Task<string?> TakeAsync(QBittorrentClient client, QBittorrentTorrent torrent, IReadOnlyCollection<int>? files, CancellationToken ct)
+    {
+        if (torrent.Category == MagnetLinks.LookCategory) await client.ChooseAsync(torrent.Hash, files, ct);
+        else if (torrent.Category != QBittorrentSettings.Category) return L("qBittorrent a déjà ce téléchargement, ajouté sans Mira.", "qBittorrent already has this download, added without Mira.");
+        else if (_liveAgent is { } agent) await agent.WantAsync(client, torrent.Hash, files, ct);
+        return null;
     }
 
     /// <summary>A link read and closed without downloading it: taken out of qBittorrent at once (otherwise after 15 minutes).</summary>

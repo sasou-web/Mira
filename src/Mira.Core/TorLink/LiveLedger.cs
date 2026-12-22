@@ -24,6 +24,8 @@ public sealed class LiveTorrent
     public Dictionary<int, int> Held { get; set; } = [];
     /// <summary>Files that were left out of the download, wanted now that someone watches them.</summary>
     public List<int> Raised { get; set; } = [];
+    /// <summary>More of it was asked for after its first choice of files (<see cref="LiveAgent.WantAsync"/>): sorted again once they come, even when it was placed.</summary>
+    public bool More { get; set; }
 
     /// <summary>Left by a Mira that closed or crashed meanwhile.</summary>
     [JsonIgnore] public bool Left { get; set; }
@@ -32,7 +34,11 @@ public sealed class LiveTorrent
     /// <summary>Its files' priorities changed: qBittorrent forgot « first and last pieces first », asked again at the next step; when it was last asked.</summary>
     [JsonIgnore] public bool EndsLost { get; set; }
     [JsonIgnore] public DateTimeOffset EndsAsked { get; set; }
-    [JsonIgnore] public bool Pending => Waiting || Resumed || Held.Count > 0 || Raised.Count > 0;
+    [JsonIgnore] public bool Pending => Waiting || Resumed || Coming;
+    /// <summary>Files of it are still to come, whatever qBittorrent says.</summary>
+    [JsonIgnore] public bool Coming => Held.Count > 0 || Raised.Count > 0 || More;
+    /// <summary>Nothing is left to put back in it.</summary>
+    public void Forget() { Held.Clear(); Raised.Clear(); More = false; }
 }
 
 /// <summary>

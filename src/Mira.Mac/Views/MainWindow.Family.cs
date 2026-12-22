@@ -365,9 +365,11 @@ public sealed partial class MainWindow
         if (HomeLink.Read(text) is not { } link) { Notice(HomeText.LinkBroken, tone: NoticeTone.Error); return; }
         if (link.Friend) { OpenFriendLink(link); return; }
         // Already in this home: its hall.
-        if (_home is { } home && link.Is(home.ServerId)) { ShowHall(); _ = RefreshHallAsync(); return; }
-        _homeLink = link; _homeFound = null;
+        if (_home is { } home && link.Of(home)) { ShowHall(); _ = RefreshHallAsync(); return; }
         var expired = link.Expired(DateTimeOffset.UtcNow);
+        // In another home by a link: said before a password is asked for nothing.
+        if (!expired && link.Blocked(_home)) { ShowFriend(null, HomeText.Join(link.Name), ended: true, HomeText.InHomeAlready); return; }
+        _homeLink = link; _homeFound = null;
         RevealFamily().ShowJoin(HomeText.Join(link.Name), "link", HomeText.FromLink(link.Name), HomeText.FromLinkNote, expired ? HomeText.LinkExpired(link.Name) : null, HomeText.OwnAccount, canJoin: !expired);
     }
 
@@ -518,6 +520,8 @@ public sealed partial class MainWindow
     internal Task OfferHomeForCheckAsync(string server, string name, string id) => OfferHomeAsync(new ServerSearch.Found(server, name, id, ServerSearch.Place.Home));
     /// <summary>« Who's watching? » as at Mira's start, the profiles read again.</summary>
     internal void HallForCheck() { ShowHall(); _ = RefreshHallAsync(); }
+    /// <summary>For the self-check: its home as one joined by a link (or not), without a node; nothing saved.</summary>
+    internal void HomeByLinkForCheck(bool on) { if (_home is { } home) _home = home with { ThroughTailnet = on }; }
     /// <summary>A profile of the rail's menu chosen, as a click on it does.</summary>
     internal void ChooseFromMenuForCheck(string name)
     {

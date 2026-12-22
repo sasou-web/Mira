@@ -104,7 +104,7 @@ Mira.Core (shared by Windows and Mac, no WPF)
   ├─ JellyfinSetup: pinned Jellyfin installer, media folders, the service’s read right, first-start wizard
   ├─ JellyfinStartup, JellyfinFirewall, PhoneSetup, LocalNetwork: service, firewall rule and elevated script; judging the firewall; steps of “Mira on your phone”; this PC’s addresses (home, Tailscale)
   ├─ JellyfinBackups, JellyfinReleases: Jellyfin’s built-in backup (list, reminder, copies); newer versions read in the winget catalog
-  ├─ RescueCatalog: the rescue catalog (every title, its ids, file and drive), what a dead drive held, the titles still to bring back
+  ├─ RescueCatalog: the rescue catalog (every title, its ids, file and drive), what a dead drive held, the titles still to bring back; RescueWatch: which lost drive the guide asks about, and when
   ├─ FileChecks: files checked over time (fingerprints read again at night, damaged, cut short, gone)
   ├─ DiskHealth: disk health (smartctl's report read, verdicts, history, the elevated setup script and the SYSTEM task's reader)
   ├─ ServerMigration: moving to another Jellyfin (accounts matched by name, titles by provider ids then name and year, add-only merge of watched, progress and favorites, hand-made collections)

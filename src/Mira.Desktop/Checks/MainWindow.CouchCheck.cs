@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using Mira.Core;
+using Mira.Core.Family;
 using Mira.Desktop.Views;
 
 namespace Mira.Desktop;
@@ -57,10 +58,30 @@ public partial class MainWindow
         await Key(System.Windows.Input.Key.Back); await Task.Delay(1000);
         if (DetailOverlay.Visibility == Visibility.Visible) Fail("Backspace does not close the title.");
 
+        // « Who's watching? » over a title: the arrows stay on its tiles, B never closes what is behind it.
+        Do(Couch.Action.Select); await Task.Delay(1200);
+        _home = new HomeMembership { Server = "http://127.0.0.1:9/", Name = "Alex", Token = "couch-check", DeviceId = "mira-home-couch-check", Profiles = [new("1", "Alex", null, false), new("2", "Sam", null, false), new("3", "Lou", null, true)], Current = "1" };
+        try
+        {
+            ShowHall(); await Task.Delay(800);
+            var tiles = FamilyTiles.Children.OfType<FrameworkElement>().ToList();
+            if (Focused() != tiles[0]) Fail("the hall does not start on this device's profile: " + Focused()?.GetType().Name);
+            Do(Couch.Action.Right); await Task.Delay(250);
+            if (Focused() != tiles[1]) Fail("→ does not go to the hall's next profile: " + Focused()?.GetType().Name);
+            Do(Couch.Action.Down); await Task.Delay(250);
+            if (Focused()?.IsDescendantOf(FamilyOverlay) != true || Focused() == tiles[1]) Fail("↓ does not reach the hall's foot: " + Focused()?.GetType().Name);
+            await CaptureAsync(output, "25d-couch-hall");
+            Do(Couch.Action.Back); await Task.Delay(1000);
+            if (DetailOverlay.Visibility != Visibility.Visible) Fail("B on the hall closed the title behind it.");
+        }
+        finally { FamilyOverlay.Visibility = Visibility.Collapsed; _home = null; }
+        Do(Couch.Action.Back); await Task.Delay(1200);
+        if (DetailOverlay.Visibility == Visibility.Visible) Fail("B does not close the title once the hall is gone.");
+
         var zoom = _zoom;
         SetCouchMode(false);
         await Task.Delay(600);
         if (_couchScreen || _fullscreenWindow is { Active: true } || Math.Abs(_zoom - 1) > .01 || !MaximizeButton.IsVisible) Fail("turned off, the window is not as before.");
-        return $"25-couch: zoom {zoom:0.00} at {root.ActualWidth:0} × {root.ActualHeight:0}, arrows, rail, poster {card.Item?.Name ?? "?"}, A, B, Backspace";
+        return $"25-couch: zoom {zoom:0.00} at {root.ActualWidth:0} × {root.ActualHeight:0}, arrows, rail, poster {card.Item?.Name ?? "?"}, A, B, Backspace, hall";
     }
 }

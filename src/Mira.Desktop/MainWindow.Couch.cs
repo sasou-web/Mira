@@ -131,15 +131,24 @@ public partial class MainWindow
         focused is Visual visual && PresentationSource.FromVisual(visual) is { } source && source != PresentationSource.FromVisual(this);
 
     /// <summary>
-    /// Where the arrows go: the screen over everything shown (a confirmation, « Nouveautés », sign-in…), else the page on
-    /// top (a title, Réglages, Téléchargements, Guide, else the library) and the rail beside it.
+    /// The screens that cover the whole window, its rail too, the topmost first, as the XAML stacks them (their ZIndex, then
+    /// their order): the arrows, the rail's shortcuts and the zoom all read this list, and a test checks that no « …Overlay »
+    /// of the XAML is missing from it or from <see cref="Pages"/> (« Who's watching? » and « Watch now » were: couch mode
+    /// moved in the library behind them).
+    /// </summary>
+    private FrameworkElement[] Covers => [ConfirmOverlay, CollectionOverlay, IdentifyOverlay, InviteOverlay, WhatsNewOverlay, WatchNowOverlay, FamilyOverlay, PartyOverlay, WelcomeOverlay, LoginOverlay];
+    /// <summary>The pages beside the rail, the topmost first.</summary>
+    private FrameworkElement[] Pages => [GuideOverlay, SettingsOverlay, DetailOverlay, DiscoverOverlay, ShelfOverlay, TorLinkOverlay];
+
+    /// <summary>
+    /// Where the arrows go: the screen over everything shown (<see cref="Covers"/>), else the page on top (<see cref="Pages"/>,
+    /// else the library) and the rail beside it.
     /// </summary>
     private List<FrameworkElement> CouchScope()
     {
-        foreach (var over in new FrameworkElement[] { ConfirmOverlay, CollectionOverlay, IdentifyOverlay, InviteOverlay, WhatsNewOverlay, PartyOverlay, WelcomeOverlay, LoginOverlay })
-            if (over.Visibility == Visibility.Visible && over.IsHitTestVisible) return [over];
+        if (Covers.FirstOrDefault(Shown) is { } over) return [over];
         var scope = new List<FrameworkElement>();
-        if (new FrameworkElement[] { GuideOverlay, SettingsOverlay, DetailOverlay, ShelfOverlay, TorLinkOverlay, DiscoverOverlay }.FirstOrDefault(x => x.Visibility == Visibility.Visible && x.IsHitTestVisible) is { } page) scope.Add(page);
+        if (Pages.FirstOrDefault(Shown) is { } page) scope.Add(page);
         else if (LibraryShell.IsVisible) scope.Add(LibraryShell);
         if (NavigationRail.IsVisible) scope.Add(NavigationRail);
         return scope;
@@ -156,7 +165,10 @@ public partial class MainWindow
         {
             for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
             {
-                if (VisualTreeHelper.GetChild(node, i) is not FrameworkElement child || !child.IsVisible) continue;
+                var visual = VisualTreeHelper.GetChild(node, i);
+                // A Viewbox (« Who's watching? », the sign-in, the confirmations) holds its content in a bare ContainerVisual.
+                if (visual is not FrameworkElement child) { Walk(visual); continue; }
+                if (!child.IsVisible) continue;
                 if (child.Focusable && child.IsEnabled && KeyboardNavigation.GetIsTabStop(child) && child is not (ScrollViewer or ItemsControl and not ComboBox) && child.ActualWidth >= 1 && child.ActualHeight >= 1)
                 {
                     var rect = child.TransformToAncestor(root).TransformBounds(new Rect(child.RenderSize));
@@ -214,8 +226,9 @@ public partial class MainWindow
                 return;
             }
         }
+        // Turned off with the controller still plugged in: listened for again, no longer read 60 times a second.
+        _pad.Interval = InCouchMode ? TimeSpan.FromMilliseconds(16) : TimeSpan.FromSeconds(2);
         if (!InCouchMode) return;
-        _pad.Interval = TimeSpan.FromMilliseconds(16);
         foreach (var button in _padReader.Read(state, _padClock.Elapsed))
             if (Couch.For(button, playing: _playing && !_miniPlayer) is { } action) Do(action);
     }
