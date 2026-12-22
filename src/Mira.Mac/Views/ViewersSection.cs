@@ -56,10 +56,10 @@ public sealed class ViewersSection
         var lines = viewers.Select(v => (Viewer: v, Who: Viewers.Who(v), What: Viewers.What(v), How: Viewers.How(v))).ToList();
         // Redrawn only when something changed: a button under the pointer or the keyboard stays where it is.
         var shown = string.Join("\n", lines.Select(x => $"{x.Viewer.SessionId}|{x.Who}|{x.What}|{x.How}|{x.Viewer.CanStop}"));
+        Section.State = lines.Count == 0 ? L("Personne", "No one") : Lang.Count(lines.Count, "appareil", "appareils", "device", "devices");
         if (shown == _shown) return;
         _shown = shown;
         _status.Text = "";
-        Section.State = lines.Count == 0 ? L("Personne", "No one") : Lang.Count(lines.Count, "appareil", "appareils", "device", "devices");
         _list.Children.Clear();
         _list.Margin = new Thickness(0, lines.Count > 0 ? 8 : 0, 0, 0);
         foreach (var (viewer, who, what, (how, why)) in lines)

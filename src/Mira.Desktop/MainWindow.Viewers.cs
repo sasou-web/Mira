@@ -45,10 +45,10 @@ public partial class MainWindow
         var lines = viewers.Select(v => (Viewer: v, Who: Viewers.Who(v), What: Viewers.What(v), How: Viewers.How(v))).ToList();
         // Redrawn only when something changed: a button under the pointer or the keyboard stays where it is.
         var shown = string.Join("\n", lines.Select(x => $"{x.Viewer.SessionId}|{x.Who}|{x.What}|{x.How}|{x.Viewer.CanStop}"));
+        ViewersRow.State = lines.Count == 0 ? L("Personne", "No one") : Lang.Count(lines.Count, "appareil", "appareils", "device", "devices");
         if (shown == _viewersShown) return;
         _viewersShown = shown;
         ViewersStatus.Text = "";
-        ViewersRow.State = lines.Count == 0 ? L("Personne", "No one") : Lang.Count(lines.Count, "appareil", "appareils", "device", "devices");
         ViewersPanel.Children.Clear();
         foreach (var (viewer, who, what, (how, why)) in lines)
         {

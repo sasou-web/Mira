@@ -300,7 +300,7 @@ public partial class MainWindow
         note.Inlines.Add(new System.Windows.Documents.Run(L("Mira donne la carte à l’app Discord de ce PC, qui la montre sur ton profil. Jamais l’adresse de ton Jellyfin, ton adresse Tailscale ni le nom de ton compte. L’affiche est une adresse publique de TMDB que ton serveur Jellyfin connaît déjà : c’est Discord qui la charge, pas Mira.",
             "Mira hands the card to the Discord app on this PC; Discord then shows it on your profile. Never your Jellyfin address, your Tailscale address or your account name. The poster is a public TMDB address your Jellyfin server already knows; Discord fetches it, not Mira.")));
         var privacy = SettingAction(L("Confidentialité", "Privacy"), () => SelectSettingsTab("privacy"), quiet: true);
-        privacy.HorizontalAlignment = HorizontalAlignment.Left; privacy.Margin = new Thickness(0, 10, 0, 0);
+        privacy.HorizontalAlignment = HorizontalAlignment.Left; privacy.Margin = new Thickness(-18, 6, 0, 0);
         var icon = new Icon { Kind = "shield", Width = 18, Height = 18, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top };
         DiscordPage.Children.Add(SettingCard("", SettingBody(new DockPanel { Children = { DockLeft(icon), new StackPanel { Children = { note, privacy } } } })));
 
