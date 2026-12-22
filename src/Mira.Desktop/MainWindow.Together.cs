@@ -755,8 +755,9 @@ public partial class MainWindow
     /// <summary>The group joined, and its title put on here once it plays one (GroupQueueAsync).</summary>
     private async void HomeGroupJoin_Click(object sender, RoutedEventArgs e)
     {
-        if (_client is not { } client || HomeGroupJoin.Tag is not string id) return;
-        HomeGroupJoin.IsEnabled = false;
+        if (_homeGroupBusy || _client is not { } client || HomeGroupJoin.Tag is not string id) return;
+        // Busy, not disabled: a disabled button would lose the keyboard's focus.
+        _homeGroupBusy = true;
         try
         {
             // It may have ended since Home read it: Jellyfin would answer a join with nothing to say.
@@ -769,7 +770,7 @@ public partial class MainWindow
             if (groups.FirstOrDefault(g => Together.SameGroup(g.GroupId, id)) is not { } group) { SetNotice(L("Ce groupe n’existe plus.", "This group no longer exists.")); return; }
             await EnterGroupAsync(c => c.SyncJoinAsync(group.GroupId), invite: false);
         }
-        finally { HomeGroupJoin.IsEnabled = true; }
+        finally { _homeGroupBusy = false; }
     }
 
     /// <summary>

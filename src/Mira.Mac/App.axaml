@@ -37,6 +37,7 @@
     <!-- A field being typed in: flat, one step lighter, the edge in Text (FieldFocus of Windows). -->
     <SolidColorBrush x:Key="FieldFocus" Color="#F5F5F5"/>
     <!-- The keyboard's ring (FocusRing of Windows): 2 px, 3 px outside the control, a squircle of RadiusControl. -->
+    <Thickness x:Key="FocusRingRoom">-3</Thickness>
     <SolidColorBrush x:Key="FocusRing" Color="#F5F5F5"/>
   </Application.Resources>
   <!-- The Mira menu of the menu bar (macOS adds Hide and Quit itself), its headers in Mira's language by App.NameMenu. -->
@@ -70,7 +71,11 @@
     <!-- The keyboard's focus, as Windows' KeyboardFocus: a ring of 2 px in FocusRing, 3 px outside the control, squircle
          corners of RadiusControl. Shown only when the keyboard moved the focus (Avalonia's focus adorner). -->
     <Style Selector=":is(Button), ComboBox, Slider, ToggleSwitch">
-      <Setter Property="FocusAdorner"><FocusAdornerTemplate><v:Squircle Margin="-3" CornerRadius="{StaticResource RadiusControl}" BorderBrush="{StaticResource FocusRing}" BorderThickness="2" IsHitTestVisible="False"/></FocusAdornerTemplate></Setter>
+      <Setter Property="FocusAdorner"><FocusAdornerTemplate><Panel AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False"><v:Squircle Margin="{StaticResource FocusRingRoom}" CornerRadius="{StaticResource RadiusControl}" BorderBrush="{StaticResource FocusRing}" BorderThickness="2"/></Panel></FocusAdornerTemplate></Setter>
+    </Style>
+    <!-- Round ends, up to 34 high (Windows' RoundKeyboardFocus): Squircle keeps a radius to half the height. -->
+    <Style Selector="Button.round">
+      <Setter Property="FocusAdorner"><FocusAdornerTemplate><Panel AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False"><v:Squircle Margin="{StaticResource FocusRingRoom}" CornerRadius="{StaticResource RadiusSheet}" BorderBrush="{StaticResource FocusRing}" BorderThickness="2"/></Panel></FocusAdornerTemplate></Setter>
     </Style>
     <!-- « Mode canapé » draws its own ring (MainWindow.Couch.cs): Avalonia's focus adorner ignores the pages' zoom and lands elsewhere. -->
     <Style Selector="Window.couch :is(Control)"><Setter Property="FocusAdorner" Value="{x:Null}"/></Style>
