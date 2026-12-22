@@ -21,6 +21,9 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
     /// <summary>Each picture drawn kept for the next time it is asked (its own allocations caused the GCs measured); not for a
     /// library of thousands, whose pictures would count as Mira's memory.</summary>
     public bool KeepPictures { get; init; } = true;
+    /// <summary>With Mira's extension and a home (/Mira/home): one profile, behind a PIN.</summary>
+    public bool Home { get; init; }
+    public const string HomePassword = "stand-in-home", HomePin = "1234";
     /// <summary>What it did not know (« GET path » and how many times): the report lists them.</summary>
     public ConcurrentDictionary<string, int> Unknown { get; } = new();
     public int Requests => _requests;
@@ -149,6 +152,7 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
                 : await Task.Run(() => Picture(pictured, type, width)).ConfigureAwait(false);
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) { Headers = { ContentType = new(type == "Logo" ? "image/png" : "image/jpeg") } } };
         }
+        if (Home && parts is ["Mira", "home", ..]) return await AnswerHomeAsync(request, parts, cancellationToken).ConfigureAwait(false);
         if (request.Method != HttpMethod.Get)
         {
             if (parts is ["UserFavoriteItems" or "UserPlayedItems", ..]) return Json(new UserData());
@@ -156,6 +160,24 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
         }
         await Task.Delay(ListDelay, cancellationToken).ConfigureAwait(false);
         return await Task.Run(() => Answer(path, parts, query), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The home as the extension answers a device that joins it and opens its profile.</summary>
+    private static async Task<HttpResponseMessage> AnswerHomeAsync(HttpRequestMessage request, string[] parts, CancellationToken cancellationToken)
+    {
+        const string device = Mira.Core.Family.HomeStart.DevicePrefix + "stand-in";
+        object[] profiles = [new { id = UserId, name = UserName, imageTag = (string?)null, pin = true }];
+        var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        string? Field(string name) { using var json = JsonDocument.Parse(body); return json.RootElement.TryGetProperty(name, out var value) ? value.GetString() : null; }
+        static HttpResponseMessage Refused(HttpStatusCode status, object answer) { var response = Json(answer); response.StatusCode = status; return response; }
+        return parts switch
+        {
+            [_, _] => Json(new { home = true }),
+            [_, _, "join"] => Field("password") == HomePassword ? Json(new { token = "stand-in-home-token", profiles, deviceId = device }) : Refused(HttpStatusCode.Unauthorized, new { error = "Wrong password." }),
+            [_, _, "profiles"] => Json(new { profiles, deviceId = device }),
+            [_, _, "open"] => Field("pin") == HomePin ? Json(new { accessToken = Token, userId = UserId, userName = UserName, deviceId = device, serverId = "stand-in-server" }) : Refused(HttpStatusCode.Forbidden, new { error = "This profile has a PIN.", pin = true }),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+        };
     }
 
     private HttpResponseMessage Answer(string path, string[] parts, System.Collections.Specialized.NameValueCollection query)
