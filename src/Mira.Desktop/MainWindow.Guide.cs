@@ -59,7 +59,7 @@ public partial class MainWindow
     private async void WelcomeConnect_Click(object sender, RoutedEventArgs e) { await LeaveWelcomeAsync(); ShowSignInForm(); FocusLogin(); }
 
     // What's new, as a list of the last versions (WhatsNew.Recent): each its version, « LATEST » on the newest, its date,
-    // then one line per change, « Catégorie : texte ». Shown after an update, and from Settings → General.
+    // then one line per change, « Catégorie : texte », under « New », « Improved » and « Fixed ». Shown after an update, and from Settings → General.
     private void ShowWhatsNew(IReadOnlyList<ReleaseHighlights> releases)
     {
         if (releases.Count == 0) return;
@@ -101,18 +101,28 @@ public partial class MainWindow
             });
         head.Children.Add(badges);
         block.Children.Add(head);
-        foreach (var line in release.Lines)
+        foreach (var section in release.Sections)
+        {
+            if (section.Title is { } title)
+            {
+                var name = new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("Text"), Margin = new Thickness(0, block.Children.Count > 1 ? 20 : 0, 0, 4) };
+                System.Windows.Automation.AutomationProperties.SetHeadingLevel(name, System.Windows.Automation.AutomationHeadingLevel.Level3);
+                block.Children.Add(name);
+            }
+            foreach (var line in section.Lines) block.Children.Add(ChangeRow(line));
+        }
+        return last ? block : new Border { BorderBrush = Palette.Get("Line"), BorderThickness = new Thickness(0, 0, 0, 1), Child = block };
+        static UIElement ChangeRow(Change line)
         {
             var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-            var dot = new Ellipse { Width = 6, Height = 6, Fill = Palette.Get("Text"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(3, 9, 11, 0) };
+            var dot = new Ellipse { Width = 6, Height = 6, Fill = Palette.Get("Dim"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(3, 9, 11, 0) };
             DockPanel.SetDock(dot, Dock.Left); row.Children.Add(dot);
             var text = new TextBlock { FontSize = 16, LineHeight = 23, TextWrapping = TextWrapping.Wrap, Foreground = Palette.Get("TextSecondary") };
             text.Inlines.Add(new Run(line.Category + L(" : ", ": ")) { FontWeight = FontWeights.Bold, Foreground = Palette.Get("Text") });
             text.Inlines.Add(new Run(line.Text));
             row.Children.Add(text);
-            block.Children.Add(row);
+            return row;
         }
-        return last ? block : new Border { BorderBrush = Palette.Get("Line"), BorderThickness = new Thickness(0, 0, 0, 1), Child = block };
     }
     private async void WhatsNewDone_Click(object sender, RoutedEventArgs e) => await CloseWhatsNewAsync();
     private async Task CloseWhatsNewAsync() { await Motion.HideAsync(WhatsNewOverlay); if (LoginOverlay.Visibility == Visibility.Visible) FocusLogin(); }

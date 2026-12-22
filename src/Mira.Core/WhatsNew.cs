@@ -16,12 +16,27 @@ public sealed record Highlight(string Icon, string FrenchTitle, string FrenchTex
 }
 /// <summary>
 /// One line of « Nouveautés », « Catégorie : texte » (Mac, iPhone, Lecteur…), in French and in English
-/// (<see cref="Category"/> and <see cref="Text"/>: in Mira's language).
+/// (<see cref="Category"/> and <see cref="Text"/>: in Mira's language), in the section its <paramref name="Kind"/> gives.
 /// </summary>
-public sealed record Change(string FrenchCategory, string FrenchText, string EnglishCategory, string EnglishText)
+public sealed record Change(string FrenchCategory, string FrenchText, string EnglishCategory, string EnglishText, ChangeKind Kind = ChangeKind.None)
 {
     public string Category => L(FrenchCategory, EnglishCategory);
     public string Text => L(FrenchText, EnglishText);
+}
+/// <summary>The section of a line ("kind": "new", "improved" or "fixed"), in the order shown; None for a version before the sections (0.9.26 and older).</summary>
+public enum ChangeKind { None, New, Improved, Fixed }
+/// <summary>The lines of a version under one title, « Nouveau », « Amélioré » or « Corrigé »; no title (null) for a version without sections.</summary>
+public sealed record ChangeSection(ChangeKind Kind, IReadOnlyList<Change> Lines)
+{
+    public string? Title => Kind switch
+    {
+        ChangeKind.New => L("Nouveau", "New"),
+        ChangeKind.Improved => L("Amélioré", "Improved"),
+        ChangeKind.Fixed => L("Corrigé", "Fixed"),
+        _ => null,
+    };
+    /// <summary>The title on the release page, always in English.</summary>
+    public string? EnglishTitle => Kind == ChangeKind.None ? null : Kind.ToString();
 }
 /// <summary>
 /// A version's main points: a one-line summary and a few highlights, never the full changelog; its publication
@@ -35,6 +50,13 @@ public sealed record ReleaseHighlights(string Version, string FrenchSummary, str
     public Version Number => Mira.Core.Updates.ReleaseFeed.ParseVersion(Version) ?? new(0, 0, 0);
     /// <summary>What « Nouveautés » lists: its changes, or, for a version written before them, its highlights as « titre : texte ».</summary>
     public IReadOnlyList<Change> Lines => Changes is { Count: > 0 } ? Changes : Items.Select(x => new Change(x.FrenchTitle, x.FrenchText, x.EnglishTitle, x.EnglishText)).ToList();
+    /// <summary>
+    /// <see cref="Lines"/> as « Nouveautés » shows them: what is new, then better, then fixed, an empty section left out.
+    /// One section without a title when a line has no kind: the versions written before the sections stay a plain list.
+    /// </summary>
+    public IReadOnlyList<ChangeSection> Sections => Lines.Any(x => x.Kind == ChangeKind.None)
+        ? [new(ChangeKind.None, Lines)]
+        : Lines.GroupBy(x => x.Kind).OrderBy(x => x.Key).Select(x => new ChangeSection(x.Key, x.ToList())).ToList();
 }
 
 /// <summary>What Mira shows on opening: the welcome on a new profile, the main points after an update, or nothing.</summary>
@@ -55,12 +77,13 @@ public static class WhatsNew
         return entries.Select(x => new ReleaseHighlights(x.Version ?? "", x.Summary ?? "", x.En?.Summary ?? x.Summary ?? "",
                 (x.Items ?? []).Select(i => new Highlight(i.Icon ?? "", i.Title ?? "", i.Text ?? "", i.En?.Title ?? i.Title ?? "", i.En?.Text ?? i.Text ?? "", i.Web)).ToList(),
                 DateOnly.TryParseExact(x.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null,
-                (x.Changes ?? []).Select(c => new Change(c.Category ?? "", c.Text ?? "", c.En?.Category ?? c.Category ?? "", c.En?.Text ?? c.Text ?? "")).ToList(), x.Fix))
+                (x.Changes ?? []).Select(c => new Change(c.Category ?? "", c.Text ?? "", c.En?.Category ?? c.Category ?? "", c.En?.Text ?? c.Text ?? "", Kind(c.Kind))).ToList(), x.Fix))
             .OrderByDescending(x => x.Number).ToList();
     }
+    private static ChangeKind Kind(string? kind) => kind switch { "new" => ChangeKind.New, "improved" => ChangeKind.Improved, "fixed" => ChangeKind.Fixed, _ => ChangeKind.None };
     private sealed record Entry(string? Version, string? Date, string? Summary, English? En, List<Point>? Items, List<Line>? Changes, bool Fix);
     private sealed record Point(string? Icon, string? Title, string? Text, bool Web, English? En);
-    private sealed record Line(string? Category, string? Text, English? En);
+    private sealed record Line(string? Kind, string? Category, string? Text, English? En);
     private sealed record English(string? Summary, string? Title, string? Text, string? Category);
     /// <summary>« Nouveautés » lists this many versions at most, the newest first, the last ones out of sight below.</summary>
     public const int Listed = 6;
@@ -113,7 +136,9 @@ public static class WhatsNew
         if (banner) text.Append("![Mira ").Append(release.Version).Append("](").Append(BannerUrl(release.Version)).Append(")\n\n");
         text.Append("**Mira** is a cinema-style Jellyfin client: a Windows app with mpv built in, its Mac version, and a native iPhone and iPad app.\n\n");
         text.Append(release.EnglishSummary).Append("\n\n");
-        if (release.Changes is { Count: > 0 } changes) foreach (var change in changes) text.Append("- **").Append(change.EnglishCategory).Append(":** ").Append(change.EnglishText).Append('\n');
+        if (release.Changes is { Count: > 0 })
+            text.AppendJoin('\n', release.Sections.Select(section => (section.EnglishTitle is { } title ? $"### {title}\n" : "")
+                + string.Concat(section.Lines.Select(x => $"- **{x.EnglishCategory}:** {x.EnglishText}\n"))));
         else foreach (var item in release.Items) text.Append("- **").Append(item.EnglishTitle).Append("** — ").Append(item.EnglishText).Append('\n');
         text.Append("\n**On Windows**: `Mira-").Append(release.Version).Append("-win-x64-setup.exe`. Copies already installed update themselves.\n\n");
         text.Append("**On Mac** (Apple silicon, macOS 15 or later): `Mira-").Append(release.Version).Append("-mac-arm64.dmg`. The first launch asks for an authorisation: [install Mira on Mac (French)](https://github.com/sasou-web/Mira/blob/v")

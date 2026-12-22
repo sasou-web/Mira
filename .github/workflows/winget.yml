@@ -20,7 +20,7 @@ on:
         type: boolean
         default: true
   pull_request:
-    paths: ["tools/winget/**", ".github/workflows/winget.yml", "installer/Mira.iss"]
+    paths: ["tools/winget/**", "tools/notes.mjs", ".github/workflows/winget.yml", "installer/Mira.iss"]
 permissions:
   contents: read
 concurrency:

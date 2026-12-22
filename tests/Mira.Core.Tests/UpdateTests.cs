@@ -143,6 +143,9 @@ internal static class UpdateTests
                     && x.FrenchText.Length is > 10 and <= 140 && x.EnglishText.Length is > 10 and <= 140 && x.EnglishText != x.FrenchText && !System.Text.RegularExpressions.Regex.IsMatch(x.EnglishCategory + x.EnglishText, "[éèêàùçôîœ«»]")),
                     "Changes of " + release.Version + " are missing English, or not short");
                 Assert(release.Lines.Count > 0, "Nothing to list for " + release.Version);
+                // In sections since 0.9.27: every line says whether it is new, better or fixed ("kind"), and none is just « Correctifs ».
+                if (release.Number >= new Version(0, 9, 27))
+                    Assert(release.Changes!.All(x => x.Kind != ChangeKind.None && x.EnglishCategory != "Fixes"), $"WhatsNew.json: a line of {release.Version} has no \"kind\" (new, improved or fixed), or is called Fixes");
             }
             var changelog = Path.Combine(Repository() ?? throw new Exception("Repository not found"), "CHANGELOG.md");
             foreach (System.Text.RegularExpressions.Match dated in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(changelog), @"^## (\d+\.\d+\.\d+) — (\d{4}-\d\d-\d\d)", System.Text.RegularExpressions.RegexOptions.Multiline))
@@ -152,6 +155,10 @@ internal static class UpdateTests
             Assert(WhatsNew.Recent(new Version(0, 5, 7), listed).Select(x => x.Version).SequenceEqual(["0.5.7", "0.5.6", "0.5.5", "0.5.4", "0.5.3", "0.5.2"]), "The last six versions up to the one running");
             Assert(listed[0] is { Date: { Year: 2026, Month: 10, Day: 2 }, Lines: [{ FrenchCategory: "Lecteur", EnglishCategory: "Player", EnglishText: "Text" }] } && listed[^1] is { Lines: [{ FrenchCategory: "Titre", FrenchText: "Texte", EnglishCategory: "Title" }] } && listed[1].Date is null,
                 "Dates, changes, and highlights as lines");
+            var sorted = WhatsNew.Parse("""[{"version":"0.5.9","summary":"Neuf","en":{"summary":"Nine"},"items":[],"changes":[{"kind":"fixed","category":"Un","text":"Un","en":{"category":"One","text":"One"}},{"kind":"new","category":"Deux","text":"Deux","en":{"category":"Two","text":"Two"}},{"kind":"fixed","category":"Trois","text":"Trois","en":{"category":"Three","text":"Three"}}]}]""")[0];
+            Assert(string.Join(" | ", sorted.Sections.Select(x => x.Title + ": " + string.Join(", ", x.Lines.Select(l => l.Text)))) == "Nouveau: Deux | Corrigé: Un, Trois", "Sections: new first, the empty one left out");
+            Assert(listed[0].Sections is [{ Title: null, Lines.Count: 1 }] && listed[^1].Sections is [{ Title: null, Lines.Count: 1 }], "A version without sections stays a plain list");
+            Assert(WhatsNew.ReleaseNotes(sorted).Contains("\n\nNine\n\n### New\n- **Two:** Two\n\n### Fixed\n- **One:** One\n- **Three:** Three\n\n**On Windows**"), "Sections on the release page:\n" + WhatsNew.ReleaseNotes(sorted));
             var ago = new[] { 0, 1, 3, 13, 14, 59, 60, 400, 800 }.Select(days => WhatsNew.Ago(new DateOnly(2026, 11, 8).AddDays(-days), new DateOnly(2026, 11, 8))).ToArray();
             Assert(string.Join(" | ", ago) == "aujourd’hui | hier | il y a 3 j | il y a 13 j | il y a 2 sem. | il y a 8 sem. | il y a 2 mois | il y a 1 an | il y a 2 ans", "Ago: " + string.Join(" | ", ago));
             Assert(WhatsNew.Day(new DateOnly(2026, 11, 8)) == "8 nov. 2026", "Day in French: " + WhatsNew.Day(new DateOnly(2026, 11, 8)));
@@ -195,7 +202,7 @@ internal static class UpdateTests
             }
             var notes = WhatsNew.ReleaseNotes(all[0]); var unsigned = WhatsNew.ReleaseNotes(all[0], signed: false);
             Assert(notes.StartsWith("**Mira** is a cinema-style Jellyfin client") && notes.Contains("\n\n" + all[0].EnglishSummary + "\n\n") && (all[0].Changes is { Count: > 0 } changes ? changes.All(x => notes.Contains($"- **{x.EnglishCategory}:** {x.EnglishText}\n")) : all[0].Items.All(x => notes.Contains($"**{x.EnglishTitle}**"))) && notes.Contains($"Mira-{all[0].Version}-win-x64-setup.exe") && notes.Contains($"Mira-{all[0].Version}-mac-arm64.dmg") && notes.Contains($"Mira-{all[0].Version}-ios.ipa") && notes.Contains("/docs/INSTALLATION-IOS.md") && !notes.Contains("Mira web") && !notes.Contains("Android")
-                && notes.Contains($"/blob/v{all[0].Version}/CHANGELOG.md") && notes.Contains("**Code signing policy**") && notes.Contains("certificate by [SignPath Foundation]") && notes.Contains("#code-signing-policy") && notes.Length < 2000, "Release notes (" + notes.Length + "):\n" + notes);
+                && notes.Contains($"/blob/v{all[0].Version}/CHANGELOG.md") && notes.Contains("**Code signing policy**") && notes.Contains("certificate by [SignPath Foundation]") && notes.Contains("#code-signing-policy") && notes.Length < 2200, "Release notes (" + notes.Length + "):\n" + notes);
             Assert(unsigned.Contains("**Code signing policy**") && unsigned.Contains("are not signed") && !unsigned.Contains("certificate by") && unsigned.Contains("#code-signing-policy"), "Release notes, unsigned:\n" + unsigned);
             // The banner on top, from the tag (tools/banner, docs/releases), the rest unchanged.
             var banner = WhatsNew.ReleaseNotes(all[0], signed: false, banner: true);

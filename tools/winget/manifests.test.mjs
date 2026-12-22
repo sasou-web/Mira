@@ -65,6 +65,9 @@ test('Notes et descriptions dans les limites de winget, en anglais et en frança
   }
   assert.equal(notes({ en: { summary: 'S' }, items: [{ en: { title: 'T', text: 'X' } }] }, 'en'), 'S\n- T: X');
   assert.equal(notes({ en: { summary: 'S' }, items: [{ en: { title: 'T', text: 'X' } }], changes: [{ category: 'Mac', text: 'Y', en: { category: 'Mac', text: 'Z' } }] }, 'en'), 'S\n- Mac: Z');
+  const sorted = { summary: 'R', en: { summary: 'S' }, items: [], changes: [{ kind: 'fixed', category: 'Mac', text: 'Y', en: { category: 'Mac', text: 'Z' } }, { kind: 'new', category: 'Mac', text: 'W', en: { category: 'Mac', text: 'X' } }] };
+  assert.equal(notes(sorted, 'en'), 'S\n\nNew\n- Mac: X\n\nFixed\n- Mac: Z');
+  assert.equal(notes(sorted, 'fr'), 'R\n\nNouveau\n- Mac: W\n\nCorrigé\n- Mac: Y');
 });
 
 test('Refuse une version, une empreinte, une date ou une entrée qui ne vont pas', () => {

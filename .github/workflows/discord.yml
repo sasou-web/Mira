@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
   pull_request:
-    paths: ["tools/discord/**", ".github/workflows/discord.yml", "src/Mira.Core/WhatsNew.json"]
+    paths: ["tools/discord/**", "tools/notes.mjs", ".github/workflows/discord.yml", "src/Mira.Core/WhatsNew.json"]
 permissions:
   contents: read
 concurrency:
