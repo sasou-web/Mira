@@ -398,7 +398,9 @@ public sealed class QBittorrentClient : IDisposable
     public QBittorrentClient(int port, string password, HttpMessageHandler? handler = null)
     {
         _password = password;
-        _http = new HttpClient(handler ?? new SocketsHttpHandler { UseProxy = false, UseCookies = true, CookieContainer = new CookieContainer() })
+        // qBittorrent closes a connection silent for 7 to 9 s: Mira lets go of it first. Used again as it closes, an add, a
+        // pause or a removal was lost (« Broken pipe »), and .NET does not send a request with a body twice.
+        _http = new HttpClient(handler ?? new SocketsHttpHandler { UseProxy = false, UseCookies = true, CookieContainer = new CookieContainer(), PooledConnectionIdleTimeout = TimeSpan.FromSeconds(4) })
         { BaseAddress = new Uri($"http://127.0.0.1:{port}/api/v2/"), Timeout = TimeSpan.FromSeconds(15) };
         // The Web UI refuses a request whose Referer or Origin is another site (CSRF): Mira names it.
         _http.DefaultRequestHeaders.Referrer = new Uri($"http://127.0.0.1:{port}/");
