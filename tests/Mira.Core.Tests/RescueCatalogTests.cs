@@ -89,5 +89,33 @@ internal static class RescueCatalogTests
             Assert(RescueCatalog.ReadList(text) is { Titles.Count: 2, Destination: @"D:\", Label: "WD Elements" } && RescueCatalog.ReadList("{") is null, "Rescue list read back");
             return Task.CompletedTask;
         });
+
+        await Test("Disque perdu : le guide fermé en route attend un jour, sans autre disque le prochain lancement, débranché son retour", () =>
+        {
+            var now = DateTimeOffset.Parse("2026-12-22T20:00:00+01:00");
+            var settings = new PlayerSettings(); var watch = new RescueWatch(); string[] lost = [@"E:\"];
+            string? Asked(TimeSpan after) { now += after; watch.Seen(lost, settings, now); return watch.Due(lost, settings, now); }
+            Assert(Asked(TimeSpan.Zero) is null && Asked(TimeSpan.FromMinutes(8)) is null, "Not at once: a drive may be slow to come back");
+            Assert(Asked(TimeSpan.FromMinutes(2)) == @"E:\", "Asked after ten minutes");
+            // « It's gone for good », then Cancel: it came back every two minutes.
+            RescueWatch.AskLater(settings, now);
+            Assert(Asked(TimeSpan.FromMinutes(2)) is null && Asked(TimeSpan.FromHours(23)) is null, "Not again the same day");
+            Assert(Asked(TimeSpan.FromHours(1)) == @"E:\", "The next day");
+            // No other drive: « open Mira again », as said.
+            watch.NoOtherDrive(@"e:\");
+            Assert(Asked(TimeSpan.FromMinutes(2)) is null && Asked(TimeSpan.FromDays(3)) is null, "Not while Mira stays open");
+            watch = new();
+            Assert(Asked(TimeSpan.Zero) is null && Asked(TimeSpan.FromMinutes(10)) == @"E:\", "Mira opened again");
+            // Only unplugged: until it answered, then stopped again.
+            settings.RescueUnplugged.Add(@"E:\");
+            Assert(Asked(TimeSpan.FromDays(9)) is null, "Unplugged");
+            lost = [];
+            Assert(Asked(TimeSpan.FromMinutes(2)) is null && settings.RescueUnplugged.Count == 0, "Back: forgotten");
+            lost = [@"E:\", @"F:\"];
+            Assert(Asked(TimeSpan.Zero) is null && Asked(TimeSpan.FromMinutes(10)) == @"E:\", "Stopped again");
+            watch.NoOtherDrive(@"E:\");
+            Assert(Asked(TimeSpan.FromMinutes(2)) == @"F:\", "Another drive is still asked about");
+            return Task.CompletedTask;
+        });
     }
 }

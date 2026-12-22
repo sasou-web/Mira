@@ -39,6 +39,21 @@ internal static class FamilyTests
             return Task.CompletedTask;
         });
 
+        await Test("Foyer : le lien d’un autre foyer refusé tant que cet appareil est dans un foyer rejoint par un lien, celui de ce foyer ouvre le hall", () =>
+        {
+            var link = HomeLink.Read(Made())!;
+            HomeMembership In(string server, string? id, bool tailnet = true) => new() { Server = server, ServerId = id, Name = "Maison", Token = "t", DeviceId = "mira-home-0011", ThroughTailnet = tailnet };
+            var other = In("http://100.88.12.35:8096/", "ffffffffffffffffffffffffffffffff");
+            Assert(link.Blocked(other) && !link.Of(other), "Another home: its node would not move, said before the password");
+            Assert(!link.Blocked(null) && !link.Blocked(other with { ThroughTailnet = false }), "No home, or one of this network: the link can be joined");
+            Assert(link.Of(In("http://100.88.12.34:8096/", Id)) && !link.Blocked(In("http://100.88.12.34:8096/", Id)), "The same home");
+            // A short link says no id: its address.
+            var brief = HomeLink.Read(JoinLink.Make(JoinLink.HomeKind, System.Net.IPAddress.Parse("100.88.12.34"), 8096, null, "tskey-auth-kAbC123CNTRL-0123456789abcdef"))!;
+            Assert(brief.ServerId.Length == 0 && brief.Of(In("http://100.88.12.34:8096/", Id)) && brief.Blocked(other) && brief.Blocked(In("http://100.88.12.34:8097/", Id)), "The same home by its address");
+            Assert(HomeText.InHomeAlready.Contains("rouvre le lien"), HomeText.InHomeAlready);
+            return Task.CompletedTask;
+        });
+
         await Test("Foyer : à l’ouverture, le dernier profil tout droit, le hall seulement quand il le faut (tests/fixtures/home-start.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);

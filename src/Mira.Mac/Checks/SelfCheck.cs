@@ -2023,6 +2023,16 @@ public static class SelfCheck
                     await Task.Delay(500); Capture(window, output, "21f-home-link-ended");
                     family.PressForCheck("escape");
                     await Until(() => window.Family is null, 3);
+                    // Another home's link while in a home joined by one: refused before any password, « Close » gives the library back.
+                    window.HomeByLinkForCheck(true);
+                    var second = Mira.Core.Family.JoinLink.Make(Mira.Core.Family.JoinLink.HomeKind, System.Net.IPAddress.Parse("100.88.12.35"), 8096, null, "tskey-auth-kcheck-home0123456789")!;
+                    window.OpenLink(Mira.Core.Family.JoinLink.App + second[Mira.Core.Family.JoinLink.Page.Length..]);
+                    var refused = await Until(() => window.Family is { Shown: FamilyView.Stage.Friend, FriendStartShown: false } view && view.FriendLineText == Mira.Core.Family.HomeText.InHomeAlready, 5);
+                    Check(refused, "foyer : lien d’un autre foyer refusé, celui-ci d’abord quitté", window.Family?.JoinHeading ?? "rien");
+                    await Task.Delay(500); Capture(window, output, "21f2-home-link-other");
+                    window.Family?.PressForCheck("friend-close");
+                    Check(await Until(() => window.Family is null && window.Session is not null, 3), "foyer : « Fermer » rend la bibliothèque");
+                    window.HomeByLinkForCheck(false);
                     // Leaving: asked, told to the extension, the home's session closed, back to the sign-in.
                     window.HallForCheck();
                     await Until(() => window.Family is { Shown: FamilyView.Stage.Hall }, 5);

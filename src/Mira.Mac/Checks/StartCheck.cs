@@ -102,6 +102,19 @@ public static class StartCheck
                     // Said in the friend's words: never Tailscale's « your Tailscale network » nor Jellyfin's « taking too long ».
                     : TailnetCodes.All.Cast<string?>().Append(null).Select(FriendText.Unanswered).Contains(window.NoticeText) ? null : $"said « {window.NoticeText} », not in the friend's words.",
                 capture: "start-friend-reaching");
+
+            // Signed in to its own Jellyfin, and still waiting at another friend's: the library opens under the page of the
+            // wait (it never opened, only the sign-in behind it), and « Close » gives it, the wait kept for the next start.
+            await window.ActivateAsync(account, new StandInJellyfin());
+            await window.ForgetAccountForCheckAsync();
+            await Task.Run(() => { window.Profile.SaveConnection(account); window.Profile.SaveFriendWait(new FriendWait(friend.Server, "start-check-wait")); });
+            await OpenAsync("Own library under a friend's wait", window.OpenAccountAtStartForCheckAsync, TimeSpan.FromSeconds(20), () =>
+            {
+                if (window.Session?.Connection.Server != account.Server || window.Current is not HomePage) return "this Mac's own library never opened: " + Shown() + ".";
+                if (window.Family is not { Shown: FamilyView.Stage.Friend } page || page.FriendHeading != Lang.L("Presque prêt", "Almost there")) return "the page of the wait is gone.";
+                page.PressForCheck("friend-close");
+                return window.Family is null && window.Login is null && window.Profile.LoadFriendWait() is not null ? null : "« Close » does not give the library back, the wait kept.";
+            }, capture: "start-friend-waiting");
         }
         catch (Exception ex) { failures.Add("FAIL " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); }
         finally

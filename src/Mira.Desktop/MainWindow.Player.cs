@@ -980,6 +980,9 @@ public partial class MainWindow
         if (InviteOverlay.Visibility == Visibility.Visible && InviteOverlay.IsHitTestVisible) { _ = CloseInviteAsync(); return true; }
         if (IdentifyOverlay.Visibility == Visibility.Visible && IdentifyOverlay.IsHitTestVisible) { _ = CloseIdentifyAsync(); return true; }
         if (CollectionOverlay.Visibility == Visibility.Visible && CollectionOverlay.IsHitTestVisible) { _ = CloseCollectionsAsync(); return true; }
+        // « Watch now » preparing, over everything but those; the home's pages, under the player: never what they hide.
+        if (Shown(WatchNowOverlay)) return WatchNowBack();
+        if (Shown(FamilyOverlay) && (!_playing || _miniPlayer)) return FamilyBack();
         // From the welcome, one step back is the sign-in form it leads to.
         if (WelcomeOverlay.Visibility == Visibility.Visible && WelcomeOverlay.IsHitTestVisible) { WelcomeConnect_Click(this, new()); return true; }
         // Réglages and Aide: what was typed in their search first, then the window.

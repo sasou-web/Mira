@@ -53,6 +53,8 @@ internal static partial class WatchNowTests
             handover: (hash, _) => { TorLink.Add("pause " + hash[..1]); return Task.FromResult<LiveHandover?>(new(true, null, Had)); },
             handedBack: (hash, keep, _) => { TorLink.Add((keep ? "delete " : "resume ") + hash[..1]); return Task.CompletedTask; }, ledger: new LiveLedger(_ledger), again: Again.Add);
 
+        /// <summary>Its link pasted again, these files chosen (null: all).</summary>
+        public Task WantAsync(string hash, int[]? files) => Agent.WantAsync(_client, hash, files, CancellationToken.None);
         public async Task StepAsync(int seconds = 1) { Now += TimeSpan.FromSeconds(seconds); await Agent.StepAsync(CancellationToken.None); }
         public Task AskAsync(LiveWork work) { Read.Add(work.Id); Work.Enqueue(new([work], [], [.. Read], 1)); return StepAsync(); }
         public Task OrderAsync(string id, string action) { Work.Enqueue(new([], [new(id, action)], [.. Read], 1)); return StepAsync(); }
@@ -416,6 +418,70 @@ internal static partial class WatchNowTests
             Assert(Skipped(season) == "", "Wanted");
             await lone.OrderAsync(Second, "stop");
             Assert(Skipped(season) == "2" && lone.Again.Count == 1 && lone.Qb.Deleted.Count == 0, "Left out again: " + Skipped(season));
+        });
+
+        await Test("Un lien déjà pris recollé avec d'autres épisodes : ils s'ajoutent, repris et rangé à nouveau une fois recompté", async () =>
+        {
+            var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            try
+            {
+                using var pc = new Pc(file);
+                // Episode 1 alone was chosen: there, placed, stopped.
+                var show = pc.Qb.Torrents[pack] = Season();
+                show.Skipped.AddRange([1, 2]); show.State = "stoppedDL";
+                pc.Qb.Arrive(pack, 0, 16); pc.Qb.Arrive(pack, 48, 1);
+                Assert(show.Says == "stoppedUP", show.Says);
+                await pc.WantAsync(pack, [1]);
+                Assert(Skipped(show) == "2" && show.State == "downloading", $"Episode 2 beside the first, started again: {Skipped(show)} {show.State}");
+                show.Stale = 1;
+                await pc.StepAsync();
+                Assert(pc.Agent.Unfinished(pack) && pc.Again.Count == 0, "Not placed again before qBittorrent counted it");
+                // Mira closed meanwhile: not forgotten.
+                pc.Restart();
+                Assert(pc.Agent.Unfinished(pack), "Kept through a restart");
+                show.Stale = null;
+                await pc.StepAsync();
+                Assert(!pc.Agent.Unfinished(pack) && pc.Again.SequenceEqual([pack]) && Skipped(show) == "2", "Sorted again, once: " + string.Join(", ", pc.Again));
+                // The same choice once more: nothing to do, a pause of someone's is left alone.
+                show.State = "stoppedDL";
+                await pc.WantAsync(pack, [0, 1]); await pc.StepAsync();
+                Assert(pc.Again.Count == 1 && show.State == "stoppedDL", "Nothing new");
+                // All of it, under way and paused by hand: the rest too, and it goes on.
+                await pc.WantAsync(pack, null);
+                Assert(Skipped(show) == "" && show.State == "downloading", $"All of it: {Skipped(show)} {show.State}");
+                await pc.StepAsync();
+                Assert(pc.Again.Count == 2 && !pc.Agent.Unfinished(pack), "Sorted again with the rest");
+            }
+            finally { File.Delete(file); }
+        });
+
+        await Test("Un lien déjà pris recollé pendant qu'un de ses épisodes est regardé : l'épisode d'abord, les autres après, rien d'effacé s'il est annulé", async () =>
+        {
+            using var pc = new Pc();
+            // « Watch now » added the pack for episode 2 alone.
+            await pc.AskAsync(Episode(First, pack, 2, underWay: false));
+            var show = pc.Qb.Torrents[pack];
+            (show.Files, show.PieceSize, show.Speed, show.Counted) = (Season().Files, 4 * Mb, 40 * Mb, true);
+            await pc.StepAsync();
+            Assert(Skipped(show) == "0,2", "Only the one watched: " + Skipped(show));
+            await pc.WantAsync(pack, [2]);
+            await pc.StepAsync();
+            Assert(Skipped(show) == "0,2" && pc.Agent.Unfinished(pack), "It waits for the one watched: " + Skipped(show));
+            await pc.OrderAsync(First, "stop");
+            Assert(pc.Qb.Deleted.Count == 0 && Skipped(show) == "0", $"Given up: nothing removed, episode 3 downloads. Skipped {Skipped(show)}, deleted {pc.Qb.Deleted.Count}");
+            await pc.StepAsync();
+            Assert(!pc.Agent.Unfinished(pack), "A plain download");
+
+            // Left out of a pack, watched, then asked for: given up, it is no longer left out again.
+            using var other = new Pc();
+            var kept = other.Qb.Torrents[pack] = Season();
+            kept.Skipped.AddRange([1, 2]);
+            await other.AskAsync(Episode(First, pack, 2, underWay: false));
+            await other.StepAsync();
+            Assert(Skipped(kept) == "0,2", "Watched: " + Skipped(kept));
+            await other.WantAsync(pack, [1]);
+            await other.OrderAsync(First, "stop"); await other.StepAsync();
+            Assert(Skipped(kept) == "2" && other.Again.SequenceEqual([pack]), $"Wanted now: skipped {Skipped(kept)}, again {other.Again.Count}");
         });
 
         await Test("Lire un téléchargement en cours : Mira se ferme, le reste du pack repart sans attendre", async () =>

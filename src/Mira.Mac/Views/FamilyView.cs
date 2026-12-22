@@ -388,6 +388,7 @@ public sealed class FamilyView : UserControl
     public void FriendLine(string text) => _friendLine.Text = text;
     public void SetFriendBusy(bool busy) => _friendStart.IsEnabled = !busy;
     public string FriendHeading => _friendHeading.Text ?? "";
+    public string FriendLineText => _friendLine.Text ?? "";
     public string? FriendErrorText => _friendError.IsVisible ? _friendError.Text : null;
     public bool FriendStartShown => _friendStart.IsVisible;
 

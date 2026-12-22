@@ -1,3 +1,5 @@
+using System.IO;
+using System.Text.RegularExpressions;
 using Mira.Core;
 
 /// <summary>« Mode canapé » of Mira for Windows and Mac: the zoom on a TV, where an arrow goes, and a game controller read as presses.</summary>
@@ -87,6 +89,20 @@ internal static class CouchTests
             Assert(Couch.FromXInput(0x1004, 0, 0) == new PadState(Pad.A | Pad.Left), "XInput buttons");
             Assert(Couch.FromXInput(0x0030, 32767, -32768) is { Buttons: Pad.Menu | Pad.View, StickX: 1, StickY: -1 } && Couch.FromXInput(0, 7000, -7000) is { StickX: 0, StickY: 0 }, "XInput stick");
             Assert(Couch.Title == "Mode canapé" && Couch.Keys.Contains("Retour arrière"), "French texts");
+            return Task.CompletedTask;
+        });
+        await test("Mode canapé : chaque écran de la fenêtre est connu des flèches, dans l'ordre où il est dessiné (Windows)", () =>
+        {
+            var desktop = Path.Combine(TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory), "src", "Mira.Desktop");
+            var drawn = Regex.Matches(File.ReadAllText(Path.Combine(desktop, "MainWindow.xaml")), "x:Name=\"(\\w+Overlay)\"([^>]*)>")
+                .Select((x, at) => (Name: x.Groups[1].Value, Above: Regex.Match(x.Groups[2].Value, "Panel\\.ZIndex=\"(\\d+)\"") is { Success: true } z ? int.Parse(z.Groups[1].Value) : 0, At: at))
+                .OrderByDescending(x => x.Above).ThenByDescending(x => x.At).Select(x => x.Name).ToList();
+            var code = File.ReadAllText(Path.Combine(desktop, "MainWindow.Couch.cs"));
+            List<string> Listed(string name) => [.. Regex.Match(code, $@"FrameworkElement\[\] {name} => \[([^\]]+)\]").Groups[1].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)];
+            var covers = Listed("Covers"); var pages = Listed("Pages");
+            Assert(drawn.Count >= 16, "Screens read: " + string.Join(", ", drawn));
+            Assert(!drawn.Except(covers.Concat(pages)).Any(), "Unknown to couch mode, whose arrows would go behind it: " + string.Join(", ", drawn.Except(covers.Concat(pages))));
+            Assert(covers.SequenceEqual(drawn.Where(covers.Contains)) && pages.SequenceEqual(drawn.Where(pages.Contains)), "The topmost first: " + string.Join(", ", drawn));
             return Task.CompletedTask;
         });
     }

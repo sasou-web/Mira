@@ -65,6 +65,13 @@ public sealed record HomeLink(string Name, string ServerId, string Address, stri
     public bool Is(string? serverId) =>
         serverId is { Length: > 0 } && ServerId.Length > 0 && string.Equals(serverId.Replace("-", ""), ServerId.Replace("-", ""), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Whether it leads to the home this device is in: the server's id, or its address (a short link says no id).</summary>
+    public bool Of(HomeMembership home) => Is(home.ServerId)
+        || Uri.TryCreate(home.Server, UriKind.Absolute, out var server) && server.Host == Host && server.Port == new Uri(Address).Port;
+
+    /// <summary>One home by a link per device: its node is the other home's, a key would not move it, and Mira said this home « isn't answering ».</summary>
+    public bool Blocked(HomeMembership? home) => home is { ThroughTailnet: true } && !Of(home);
+
     private sealed record Data(
         [property: JsonPropertyName("v")] int Version,
         [property: JsonPropertyName("name")] string? Name,

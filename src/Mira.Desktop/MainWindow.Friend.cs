@@ -33,12 +33,12 @@ public partial class MainWindow
     }
 
     /// <summary>The page in one of its states: the invite (no wait yet), waiting for the friend, or an ending said.</summary>
-    private void ShowFriend(FriendWait? waiting, string? error, bool ended = false)
+    private void ShowFriend(FriendWait? waiting, string? error, bool ended = false, string? endedLine = null)
     {
         AttachFamily();
         var asking = waiting is null && !ended && _friendLink is not null;
         FriendHeading.Text = ended ? error ?? FriendText.Refused : waiting is not null ? L("Presque prêt", "Almost there") : FriendText.Invited;
-        FriendLine.Text = waiting is not null ? FriendText.WaitingForHost : ended ? FriendText.UsedLine : FriendText.PrivateLine;
+        FriendLine.Text = waiting is not null ? FriendText.WaitingForHost : ended ? endedLine ?? FriendText.UsedLine : FriendText.PrivateLine;
         FriendSeen.Text = FriendText.Visible;
         FriendPrivacy.Visibility = asking ? Visibility.Visible : Visibility.Collapsed;
         FriendError.Text = ended ? "" : error ?? "";
@@ -47,7 +47,7 @@ public partial class MainWindow
         FriendStart.IsEnabled = true;
         FriendNotNow.Content = asking ? FriendText.NotNow : L("Fermer", "Close");
         FriendAddress.Content = FriendText.HaveAddress;
-        FriendAddress.Visibility = waiting is null && _client is null ? Visibility.Visible : Visibility.Collapsed;
+        FriendAddress.Visibility = waiting is null && _client is null && _home is null ? Visibility.Visible : Visibility.Collapsed;
         ShowFamilyPage(FamilyFriend);
         Dispatcher.BeginInvoke(() => (FriendStart.IsVisible ? FriendStart : FriendNotNow).Focus(), System.Windows.Threading.DispatcherPriority.Loaded);
     }
@@ -87,8 +87,7 @@ public partial class MainWindow
         catch (FriendRefusedException ex) when (ex.State is "used" or "ended")
         {
             _friendLink = null;
-            ShowFriend(null, ex.State == "used" ? FriendText.Used : FriendText.Ended, ended: true);
-            FriendLine.Text = ex.State == "used" ? FriendText.UsedLine : FriendText.EndedLine;
+            ShowFriend(null, ex.State == "used" ? FriendText.Used : FriendText.Ended, ended: true, ex.State == "used" ? FriendText.UsedLine : FriendText.EndedLine);
         }
         catch (FriendRefusedException ex) { FriendError.Text = ex.Message; }
         catch (Exception ex) when (IsExpected(ex)) { FriendError.Text = L("Le serveur de ton ami n’a pas répondu. Réessaie dans un instant.", "Your friend’s server didn’t answer. Try again in a moment."); }
@@ -180,6 +179,8 @@ public partial class MainWindow
     {
         _friendPoll?.Cancel(); _friendPoll = null;
         _friendLink = null;
+        // Opened over « Who's watching? »: back to it.
+        if (_client is null && _home is not null && LoginOverlay.Visibility != Visibility.Visible) { ShowHall(); _ = RefreshHallAsync(); return; }
         await HideFamilyAsync();
         if (_client is null && LoginOverlay.Visibility != Visibility.Visible) { Motion.Reveal(LoginOverlay); ShowSignInForm(); FocusLogin(); }
     }
@@ -192,8 +193,9 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// At Mira's start: a wait left open goes on (its page shown), and a friend's session first brings its node up (the
-    /// friend's Jellyfin is only reached through it). True when the start is taken care of here.
+    /// At Mira's start: a wait left open goes on, its page over this PC's own library when it is signed in (closed, the
+    /// library is there), else over the sign-in; and a friend's session first brings its node up (the friend's Jellyfin is
+    /// only reached through it). True when the start is taken care of here.
     /// </summary>
     private async Task<bool> OpenFriendAtStartAsync()
     {
@@ -202,9 +204,20 @@ public partial class MainWindow
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { waiting = null; }
         if (waiting is not null && Uri.TryCreate(waiting.Server, UriKind.Absolute, out var waitAt))
         {
-            LoginOverlay.Visibility = Visibility.Visible;
+            var own = _profile.LoadConnection();
+            if (own is null) LoginOverlay.Visibility = Visibility.Visible;
             WaitForFriend(waiting);
-            _ = FamilyNode.StartAsync(waitAt.Host, null);
+            var node = FamilyNode.StartAsync(waitAt.Host, null);
+            if (own is null) return true;
+            // An earlier session on that friend's server: through the node too.
+            if (own.DeviceId.StartsWith(FriendDevicePrefix, StringComparison.Ordinal))
+            {
+                await node;
+                // Let in meanwhile: the session made then.
+                if (_client is not null) return true;
+                own = _profile.LoadConnection() ?? own;
+            }
+            await ActivateConnectionAsync(own);
             return true;
         }
         if (_profile.LoadConnection() is not { } saved || !saved.DeviceId.StartsWith(FriendDevicePrefix, StringComparison.Ordinal) || !Uri.TryCreate(saved.Server, UriKind.Absolute, out var at)) return false;

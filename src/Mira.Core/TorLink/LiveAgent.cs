@@ -45,7 +45,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
     /// Files of this download are still to come whatever qBittorrent says (« finished » once the only episode it was left to
     /// download is there): neither stopped nor placed in the library yet.
     /// </summary>
-    public bool Unfinished(string hash) { lock (_gate) return _sessions.Any(x => Coming(x) && x.Hash == hash) || _torrents.Any(x => x.Hash == hash && (x.Held.Count > 0 || x.Raised.Count > 0)); }
+    public bool Unfinished(string hash) { lock (_gate) return _sessions.Any(x => Coming(x) && x.Hash == hash) || _torrents.Any(x => x.Hash == hash && x.Coming); }
 
     private static bool Coming(Session session) => session.Phase is not (LivePhase.Done or LivePhase.Failed);
 
@@ -59,7 +59,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         // answer, the rest of a season), even when Jellyfin doesn't answer.
         List<LiveTorrent> left;
         lock (_gate) left = _torrents.Where(x => x.Pending && !_sessions.Any(s => s.Torrent == x)).ToList();
-        if (left.Count > 0) await SettleAsync(left.Any(x => x.Left || x.Held.Count > 0 || x.Raised.Count > 0) ? await ClientAsync(ct) : null, ct);
+        if (left.Count > 0) await SettleAsync(left.Any(x => x.Left || x.Coming) ? await ClientAsync(ct) : null, ct);
         LiveAgentWork? work;
         try { work = await exchange(new LiveAgentReport([.. Reports], handover is not null), ct); }
         catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException && !ct.IsCancellationRequested) { return 5; }
@@ -177,7 +177,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
             return;
         }
         if (adding is not null) await adding(session.Work, hash, ct);
-        torrent.Held.Clear(); torrent.Raised.Clear();
+        torrent.Forget();
         (torrent.Ours, torrent.Whole) = (await qb.AddAsync(magnet, null, folder, ct, live: true), session.Work.Download == hash);
         if (torrent.Ours) { await qb.OrderAsync(hash, on: true, ct); return; }
         await LeaveAsync(qb, session, keep: false, ct, gone: true);
@@ -213,7 +213,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
             await qb.OrderAsync(torrent.Hash, on: false, ct);
             if (torrent.Resumed && (!keep || back)) await qb.ControlAsync(torrent.Hash, "pause", ct);
         }
-        if (gone || torrent.Ours) { torrent.Held.Clear(); torrent.Raised.Clear(); }
+        if (gone || torrent.Ours) torrent.Forget();
         torrent.Resumed = false;
         if (back) torrent.Fate = false;
         session.Torrent = null;
@@ -333,7 +333,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
                 // Of all its files, as TorLink counts: qBittorrent's own size leaves out the episodes put aside.
                 var whole = (await qb.LayoutAsync(torrent.Hash, ct)).Sum(x => x.Size);
                 var further = there.Completed > 0 && there.Completed >= torrent.Had / 100.0 * whole;
-                if (!further && torrent.Ours) { await qb.ControlAsync(torrent.Hash, "delete", ct); torrent.Held.Clear(); torrent.Raised.Clear(); }
+                if (!further && torrent.Ours) { await qb.ControlAsync(torrent.Hash, "delete", ct); torrent.Forget(); }
                 else await qb.OrderAsync(torrent.Hash, on: false, ct);
                 torrent.Fate = further;
             }
@@ -349,12 +349,12 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
     /// </summary>
     private async Task PutBackAsync(QBittorrentClient qb, LiveTorrent torrent, CancellationToken ct)
     {
-        if (torrent.Held.Count == 0 && torrent.Raised.Count == 0) return;
+        if (!torrent.Coming) return;
         var there = await qb.TorrentAsync(torrent.Hash, ct);
         var layout = there is null ? [] : await qb.LayoutAsync(torrent.Hash, ct);
         if (there is null || layout.Count == 0)
         {
-            if (there is null && Gone(torrent)) { torrent.Held.Clear(); torrent.Raised.Clear(); }
+            if (there is null && Gone(torrent)) torrent.Forget();
             return;
         }
         torrent.Missing = null;
@@ -370,8 +370,43 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         // Mira closed meanwhile gave them back itself (ReleaseAsync), in order still.
         await qb.OrderAsync(torrent.Hash, on: false, ct);
         if (there.Progress >= 1 && layout.Any(x => x.Priority != 0 && x.Progress < 1)) return;
-        if (torrent.Raised.Count > 0) again?.Invoke(torrent.Hash);
-        torrent.Held.Clear(); torrent.Raised.Clear();
+        if (torrent.Raised.Count > 0 || torrent.More) again?.Invoke(torrent.Hash);
+        torrent.Forget();
+    }
+
+    /// <summary>
+    /// A download qBittorrent has already, asked for again with <paramref name="files"/> (null: all of it), its link pasted a
+    /// second time: the ones left out of it download too, beside those chosen before. An episode of it being watched stays
+    /// first, they wait for it (<see cref="LiveTorrent.Held"/>); otherwise at once, started again when it was stopped. Placed
+    /// in the library already, it is sorted again once they are there.
+    /// </summary>
+    public async Task WantAsync(QBittorrentClient qb, string hash, IReadOnlyCollection<int>? files, CancellationToken ct)
+    {
+        var wanted = (await qb.LayoutAsync(hash, ct)).Where(x => files is null || files.Contains(x.Index)).ToList();
+        LiveTorrent torrent; bool coming;
+        lock (_gate)
+        {
+            var kept = _torrents.FirstOrDefault(x => x.Hash == hash);
+            // TorLink had all of it: whichever copy goes on, nothing of it is left out.
+            if (kept?.Waiting == true) return;
+            var more = wanted.Where(x => x.Priority == 0 && kept?.Held.ContainsKey(x.Index) != true).Select(x => x.Index).ToList();
+            var raised = wanted.Where(x => kept?.Raised.Contains(x.Index) == true).Select(x => x.Index).ToList();
+            // Asked for to be kept: whoever watches it and gives up never removes it now, nor pauses it.
+            if (kept is not null) (kept.Ours, kept.Whole, kept.Resumed) = (false, true, false);
+            if (more.Count == 0 && raised.Count == 0) { ledger?.Save(_torrents); return; }
+            torrent = kept ?? new LiveTorrent { Hash = hash, Whole = true };
+            if (kept is null) _torrents.Add(torrent);
+            foreach (var index in more) torrent.Held[index] = 1;
+            torrent.Raised.RemoveAll(raised.Contains);
+            torrent.More = true;
+            coming = _sessions.Any(x => x.Torrent == torrent && Coming(x));
+        }
+        // Written before qBittorrent is told: never forgotten if Mira closes now.
+        Save();
+        if (coming) return;
+        var stopped = await qb.TorrentAsync(hash, ct) is { } there && QBittorrentDownloads.Status(there.State) == "paused";
+        await PutBackAsync(qb, torrent, ct);
+        if (stopped) await qb.ControlAsync(hash, "resume", ct);
     }
 
     /// <summary>

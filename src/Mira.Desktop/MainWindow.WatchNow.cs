@@ -661,9 +661,15 @@ public partial class MainWindow
 
     private void WatchNowOverlay_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || _lives.Current is not { } live) return;
-        e.Handled = true;
+        if (e.Key == Key.Escape && WatchNowBack()) e.Handled = true;
+    }
+
+    /// <summary>One step back on the curtain: a failure closed, otherwise « Watch now » cancelled.</summary>
+    private bool WatchNowBack()
+    {
+        if (_lives.Current is not { } live) return false;
         if (live.Failure is not null) { HideCurtain(); ForgetLive(live); }
         else _ = CancelLiveAsync(live);
+        return true;
     }
 }
