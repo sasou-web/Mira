@@ -2,14 +2,15 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// Settings: the account, what only an administrator does here (the rest is in Mira for Windows and Mac), playback,
-/// this iPhone, the account's devices, and what Mira is.
+/// Settings: the account, away from home, what only an administrator does here (the rest is in Mira for Windows and Mac),
+/// then the sections, names and short texts of Windows and Mac (« Lighter Settings », SettingTexts in Core), in one list
+/// that scrolls, as iOS' own: an explanation only when the name isn't enough, never over 60 characters.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
     @State private var confirmSignOut = false
     @State private var me: AccountInfo?
-    /// « Download on the server PC » offered: an administrator, with Mira's extension on Jellyfin (RemoteLines.offered).
+    /// « Downloads » offered: an administrator, with Mira's extension on Jellyfin (RemoteLines.offered).
     @State private var downloadsOffered = false
     @State private var jellyfinVersion: String?
     @State private var quickConnect = false
@@ -59,7 +60,7 @@ struct SettingsView: View {
                     NavigationLink {
                         ReportView()
                     } label: {
-                        row("Your recap", "What you watched this month and this year.", symbol: "clock.arrow.circlepath")
+                        row("Your recap", symbol: "clock.arrow.circlepath")
                     }
                     .accessibilityIdentifier("settings.report")
                     if app.party.guest == nil {
@@ -80,20 +81,20 @@ struct SettingsView: View {
                         NavigationLink {
                             HomeSettingsView()
                         } label: {
-                            row("Family & profiles", "One password for the family, then “Who’s watching?”: profiles, PINs, devices, the home link.", symbol: "house")
+                            row("Family", "Profiles, PINs and devices", symbol: "house")
                         }
                         .accessibilityIdentifier("settings.home")
                         NavigationLink {
                             NowOnJellyfinView()
                         } label: {
-                            row("Now on Jellyfin", "Who watches what, and whether Jellyfin converts it.", symbol: "server.rack")
+                            row("Watching now", symbol: "server.rack")
                         }
                         .accessibilityIdentifier("settings.now")
                         if downloadsOffered { downloadsRow }
                     } header: {
-                        Text("Administration")
+                        Text("Server")
                     } footer: {
-                        Text("Profiles, titles to fix, automatic subtitles and your party’s guests are in Mira for Windows and Mac.")
+                        Text("More in Mira for Windows and Mac.")
                     }
                     .listRowBackground(Palette.surface)
                 } else if downloadsOffered {
@@ -103,6 +104,32 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Button {
+                        openSettings()
+                    } label: {
+                        HStack {
+                            row("Language", symbol: "globe")
+                            Spacer(minLength: 8)
+                            Text(verbatim: languageName).foregroundStyle(Palette.muted)
+                        }
+                    }
+                    LabeledContent {
+                        EmptyView()
+                    } label: {
+                        row("Text size", "Follows your iPhone", symbol: "textformat.size")
+                    }
+                    NavigationLink {
+                        PrivacyView()
+                    } label: {
+                        row("Privacy", "What goes out, and how to stop it", symbol: "hand.raised")
+                    }
+                    .accessibilityIdentifier("settings.privacy")
+                } header: {
+                    Text("General")
+                }
+                .listRowBackground(Palette.surface)
+
+                Section {
                     Picker("Quality", selection: $preferences.quality) {
                         ForEach(Preferences.qualities, id: \.self) { value in Text(verbatim: qualityName(value)).tag(value) }
                     }
@@ -110,14 +137,12 @@ struct SettingsView: View {
                     Picker(selection: $preferences.mobileData) {
                         ForEach(PlaybackPlan.mobileChoices, id: \.self) { value in Text(verbatim: mobileDataName(value)).tag(value) }
                     } label: {
-                        row("Mobile data", "On cellular or a personal hotspot. Data saver uses about 0.9 GB an hour, and stays on with Low Data Mode.")
+                        row("Mobile data", "Data saver: about 0.9 GB an hour")
                     }
                     .accessibilityIdentifier("settings.mobileData")
                     .onChange(of: preferences.mobileData) { app.mobileDataChanged() }
-                    Toggle(isOn: $preferences.resume) {
-                        row("Resume where you left off", "Otherwise, every title starts from the beginning.")
-                    }
-                    .accessibilityIdentifier("settings.resume")
+                    Toggle("Resume where you left off", isOn: $preferences.resume)
+                        .accessibilityIdentifier("settings.resume")
                     if preferences.resume {
                         Picker("Resume a little earlier", selection: $preferences.resumeBack) {
                             ForEach(Preferences.resumeBackChoices, id: \.self) { seconds in
@@ -126,26 +151,14 @@ struct SettingsView: View {
                         }
                         .accessibilityIdentifier("settings.resumeBack")
                     }
-                    Toggle(isOn: $preferences.autoNext) {
-                        row("Next episode automatically", "10 seconds into the end credits when they are marked, otherwise at the end of the episode. A button offers it sooner.")
-                    }
-                    .accessibilityIdentifier("settings.autoNext")
+                    Toggle("Next episode automatically", isOn: $preferences.autoNext)
+                        .accessibilityIdentifier("settings.autoNext")
                     Toggle(isOn: $preferences.stillWatching) {
-                        row("Ask if you’re still watching", "After 3 episodes in a row without touching anything, Mira stops and asks before the next one.")
+                        row("Ask if you’re still watching", "After 3 episodes")
                     }
                     .accessibilityIdentifier("settings.stillWatching")
-                    Toggle(isOn: $preferences.hideSpoilers) {
-                        row("Hide spoilers", "Episodes you haven’t started yet show a blurred picture and no summary.")
-                    }
-                    .accessibilityIdentifier("settings.hideSpoilers")
-                    Toggle(isOn: $preferences.showMissingEpisodes) {
-                        row("Show missing episodes", "On a series’ page, aired episodes that aren’t in your library, from TheTVDB. Coming ones stay.")
-                    }
-                    .accessibilityIdentifier("settings.showMissingEpisodes")
-                    Toggle(isOn: $preferences.autoSkip) {
-                        row("Skip intros and recaps", "When Jellyfin or the file’s chapters mark them, playback jumps over them. Otherwise, a button offers it.")
-                    }
-                    .accessibilityIdentifier("settings.autoSkip")
+                    Toggle("Skip intros and recaps", isOn: $preferences.autoSkip)
+                        .accessibilityIdentifier("settings.autoSkip")
                     Picker("Audio language", selection: Binding(get: { audioChoice ?? Self.customOrder }, set: { chosen in
                         guard chosen != Self.customOrder else { return }
                         preferences.audioLanguages = TrackLanguages.audio(chosen, japaneseFirst: TrackLanguages.japaneseFirst(preferences.audioOrder))
@@ -156,7 +169,7 @@ struct SettingsView: View {
                     Toggle(isOn: Binding(get: { TrackLanguages.japaneseFirst(preferences.audioOrder) }, set: { on in
                         if let first = audioChoice { preferences.audioLanguages = TrackLanguages.audio(first, japaneseFirst: on) }
                     })) {
-                        row("Japanese first", "When a title has a Japanese track, as most anime do.")
+                        row("Japanese first", "When a title has a Japanese track")
                     }
                     .disabled(audioChoice == nil)
                     .accessibilityIdentifier("settings.japaneseFirst")
@@ -166,35 +179,34 @@ struct SettingsView: View {
                         languageTags(custom: subtitleChoice == nil)
                     }
                     .accessibilityIdentifier("settings.subtitles")
+                    // iOS draws the subtitles (Apple's player and Mira's): their look is set there, never here.
+                    LabeledContent {
+                        EmptyView()
+                    } label: {
+                        row("Subtitle look", "In iPhone Settings, Accessibility")
+                    }
                 } header: {
-                    Text("Playback")
+                    Text("Playback & subtitles")
                 } footer: {
-                    Text("Languages choose the tracks at the start of each title. On a title’s page, Audio and Subtitles choose others: Mira keeps them for the next episodes of the series. These choices are kept on your Jellyfin, with the tracks of each series and the titles taken out of Continue watching: you find them on Windows and Mac.")
+                    Text("Quality, languages and skipped intros are kept on your Jellyfin: the same on Windows and Mac.")
                 }
                 .listRowBackground(Palette.surface)
 
                 Section {
-                    LabeledContent {
-                        EmptyView()
-                    } label: {
-                        row("Apple’s player", "Subtitles look as set in iPhone Settings: Accessibility, Subtitles & Captioning, Style.", symbol: "captions.bubble")
-                    }
-                    Button {
-                        openSettings()
-                    } label: {
-                        row("Language", "Mira follows your iPhone’s language. To choose another one for Mira only: Settings, Apps, Mira, Language.", symbol: "globe")
-                    }
-                    LabeledContent {
-                        EmptyView()
-                    } label: {
-                        row("Text size", "Mira follows the text size of your iPhone: Settings, Display & Brightness, Text Size, or Control Center.", symbol: "textformat.size")
-                    }
                     NavigationLink {
                         HomeRowsView()
                     } label: {
-                        row("Home rows", "Their order, and which show, on this iPhone.", symbol: "rectangle.grid.1x2")
+                        row("Home rows", symbol: "rectangle.grid.1x2")
                     }
                     .accessibilityIdentifier("settings.homeRows")
+                    Toggle(isOn: $preferences.hideSpoilers) {
+                        row("Hide spoilers", "Blurs the episodes you haven’t started", symbol: "eye.slash")
+                    }
+                    .accessibilityIdentifier("settings.hideSpoilers")
+                    Toggle(isOn: $preferences.showMissingEpisodes) {
+                        row("Show missing episodes", symbol: "square.dashed")
+                    }
+                    .accessibilityIdentifier("settings.showMissingEpisodes")
                     if app.party.guest == nil {
                         NavigationLink {
                             AnimeListsView()
@@ -203,14 +215,8 @@ struct SettingsView: View {
                         }
                         .accessibilityIdentifier("settings.anime")
                     }
-                    NavigationLink {
-                        PrivacyView()
-                    } label: {
-                        row("Privacy", "Everything that goes out on the network, and how to stop it.", symbol: "hand.raised")
-                    }
-                    .accessibilityIdentifier("settings.privacy")
                 } header: {
-                    Text("This iPhone")
+                    Text("Home & library")
                 }
                 .listRowBackground(Palette.surface)
 
@@ -227,7 +233,7 @@ struct SettingsView: View {
                         Button {
                             approving = true
                         } label: {
-                            row("Authorize a device", "Signs a device that shows a code into your account, without typing your password there.", symbol: "iphone.and.arrow.forward")
+                            row("Allow a device with a code", symbol: "iphone.and.arrow.forward")
                         }
                         .accessibilityIdentifier("settings.approve")
                     }
@@ -311,7 +317,7 @@ struct SettingsView: View {
         NavigationLink {
             DownloadsView()
         } label: {
-            row("Download on the server PC", "Search for a title: TorLink downloads it there, Mira files it in your library.", symbol: "arrow.down.circle")
+            row("Downloads", "On the server’s PC", symbol: "arrow.down.circle")
         }
         .accessibilityIdentifier("settings.downloads")
     }
@@ -323,13 +329,13 @@ struct SettingsView: View {
         async let quick = client.quickConnectEnabled()
         async let found = client.miraExtension()
         let mine = await account
-        // Shown with the Administration section, not a moment after it. Not an administrator: « Can download » lets the
+        // Shown with the Server section, not a moment after it. Not an administrator: « Can download » lets the
         // account use the relay all the same (the relay answers it).
         var allowed = mine?.isAdministrator
         let miraExtension = await found
         if allowed == false, miraExtension == true, await client.torLinkAllowed() == true { allowed = true }
         downloadsOffered = RemoteLines.offered(administrator: allowed, miraExtension: miraExtension, before: downloadsOffered)
-        // Not read this time: the account known stays (its photo and Administration no longer went, audit I1-12).
+        // Not read this time: the account known stays (its photo and the Server section no longer went, audit I1-12).
         if let mine { me = mine }
         jellyfinVersion = await info?.version
         quickConnect = await quick
@@ -360,9 +366,12 @@ struct SettingsView: View {
         return String(localized: "\(kept.count) titles · \(Keeper.size(kept.reduce(0) { $0 + $1.totalSize }))")
     }
 
-    private func row(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, symbol: String? = nil) -> some View {
+    private func row(_ title: LocalizedStringKey, _ detail: LocalizedStringKey? = nil, symbol: String? = nil) -> some View {
         SettingsRow(title, detail, symbol: symbol)
     }
+
+    /// The language Mira shows now, by its own name: iOS keeps the choice (Settings, Apps, Mira, Language).
+    private var languageName: String { AccountChoices.language == "fr" ? "Français" : "English" }
 
     private func openSettings() {
         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -419,7 +428,7 @@ struct Avatar: View {
     }
 }
 
-/// « Authorize a device »: the six digits shown by a device that signs in with Quick Connect.
+/// « Allow a device with a code »: the six digits shown by a device that signs in with Quick Connect.
 struct ApproveDeviceSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -440,7 +449,7 @@ struct ApproveDeviceSheet: View {
                         .accessibilityIdentifier("approve.code")
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Enter the 6-digit code the device to connect shows. It will open your account: only authorize a device you can see.")
+                        Text("Enter the 6-digit code the device to connect shows. It will open your account: only allow a device you can see.")
                         if let failure { Text(verbatim: failure).foregroundStyle(Palette.danger) }
                     }
                 }
@@ -448,12 +457,12 @@ struct ApproveDeviceSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Palette.bg)
-            .navigationTitle("Authorize a device")
+            .navigationTitle("Allow a device")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(working ? "Authorizing…" : "Authorize") { Task { await approve() } }
+                    Button(working ? "Allowing…" : "Allow") { Task { await approve() } }
                         .disabled(working)
                 }
             }
@@ -479,7 +488,7 @@ struct ApproveDeviceSheet: View {
         }
         do {
             try await client.approveCode(digits)
-            app.together.notice = String(localized: "Device authorized: it signs in to your account.")
+            app.together.notice = String(localized: "Device allowed: it signs in to your account.")
             dismiss()
         } catch JellyfinError.http(404) {
             failure = String(localized: "Unknown or expired code. Check it, or ask the device for a new one.")

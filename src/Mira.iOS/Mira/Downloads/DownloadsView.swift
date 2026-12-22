@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// « Télécharger sur le PC serveur », from Settings → Administration: Mira for Windows on the PC of Jellyfin searches
+/// « Downloads », from Settings → Server: Mira for Windows on the PC of Jellyfin searches
 /// with TorLink and downloads there, then files the title in the library; this screen asks it through the relay of
 /// Mira's extension (as Mira for Windows and Mac do away from that PC). What the PC has under way is read again every
 /// 3 seconds while the screen shows and Mira is in front.
@@ -73,7 +73,7 @@ struct DownloadsView: View {
         .scrollDismissesKeyboard(.interactively)
         .foldsTabBar()
         .background(Palette.bg)
-        .navigationTitle("Download")
+        .navigationTitle("Downloads")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
         .task(id: phase == .active) {
@@ -410,7 +410,7 @@ struct DownloadsView: View {
 
     private func explain(_ error: Error) -> String {
         switch error as? JellyfinError {
-        case .forbidden: String(localized: "Your account can’t download on the server PC: ask an administrator to turn on Can download for you in Settings → Family & profiles.")
+        case .forbidden: String(localized: "Your account can’t download on the server PC: ask an administrator to turn on Can download for you in Settings → Family.")
         case .http(404): String(localized: "The Mira extension on your server doesn’t know this screen yet. Update Mira on the server PC, then restart Jellyfin.")
         default: Messages.text(error)
         }

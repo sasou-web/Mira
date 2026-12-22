@@ -545,16 +545,6 @@
         }
       }
     },
-    "10 seconds into the end credits when they are marked, otherwise at the end of the episode. A button offers it sooner.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "10 secondes après le début du générique de fin quand il est repéré, sinon à la fin de l’épisode. Un bouton le propose plus tôt."
-          }
-        }
-      }
-    },
     "About": {
       "localizations": {
         "fr": {
@@ -645,12 +635,12 @@
         }
       }
     },
-    "Administration": {
+    "After 3 episodes": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Administration"
+            "value": "Après 3 épisodes"
           }
         }
       }
@@ -691,6 +681,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toutes les années"
+          }
+        }
+      }
+    },
+    "Allow": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser"
+          }
+        }
+      }
+    },
+    "Allow a device": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser un appareil"
+          }
+        }
+      }
+    },
+    "Allow a device with a code": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser un appareil avec un code"
+          }
+        }
+      }
+    },
+    "Allowing…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autorisation…"
           }
         }
       }
@@ -741,16 +771,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "Apple’s player": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le lecteur d’Apple"
           }
         }
       }
@@ -815,36 +835,6 @@
         }
       }
     },
-    "Authorize": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autoriser"
-          }
-        }
-      }
-    },
-    "Authorize a device": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autoriser un appareil"
-          }
-        }
-      }
-    },
-    "Authorizing…": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autorisation…"
-          }
-        }
-      }
-    },
     "Automatic": {
       "localizations": {
         "fr": {
@@ -880,7 +870,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ailleurs qu’à la maison"
+            "value": "Loin de chez toi"
           }
         }
       }
@@ -911,6 +901,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Revenir au lecteur"
+          }
+        }
+      }
+    },
+    "Blurs the episodes you haven’t started": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Floute les épisodes pas encore commencés"
           }
         }
       }
@@ -1225,7 +1225,17 @@
         }
       }
     },
-    "Device authorized: it signs in to your account.": {
+    "Data saver: about 0.9 GB an hour": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Économie : environ 0,9 Go par heure"
+          }
+        }
+      }
+    },
+    "Device allowed: it signs in to your account.": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -1255,12 +1265,12 @@
         }
       }
     },
-    "Download on the server PC": {
+    "Downloads": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Télécharger sur le PC serveur"
+            "value": "Téléchargements"
           }
         }
       }
@@ -1352,7 +1362,7 @@
         }
       }
     },
-    "Enter the 6-digit code the device to connect shows. It will open your account: only authorize a device you can see.": {
+    "Enter the 6-digit code the device to connect shows. It will open your account: only allow a device you can see.": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -1392,12 +1402,12 @@
         }
       }
     },
-    "Everything that goes out on the network, and how to stop it.": {
+    "Family": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tout ce qui part sur le réseau, et comment l’arrêter."
+            "value": "Famille"
           }
         }
       }
@@ -1408,6 +1418,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "À la une : %@"
+          }
+        }
+      }
+    },
+    "Follows your iPhone": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suit ton iPhone"
           }
         }
       }
@@ -1432,6 +1452,16 @@
         }
       }
     },
+    "General": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Général"
+          }
+        }
+      }
+    },
     "GitHub, where Mira is published.": {
       "localizations": {
         "fr": {
@@ -1452,6 +1482,16 @@
         }
       }
     },
+    "Home & library": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accueil & bibliothèque"
+          }
+        }
+      }
+    },
     "In a group · %@ · %@": {
       "localizations": {
         "fr": {
@@ -1462,6 +1502,16 @@
         }
       },
       "comment": "The group's button over the tabs: En groupe · Groupe de mira · mira et Marc"
+    },
+    "In iPhone Settings, Accessibility": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans Réglages iPhone, Accessibilité"
+          }
+        }
+      }
     },
     "In Jellyfin’s dashboard, Libraries.": {
       "localizations": {
@@ -1613,6 +1663,56 @@
         }
       }
     },
+    "More in Mira for Windows and Mac.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La suite dans Mira pour Windows et Mac."
+          }
+        }
+      }
+    },
+    "No profiles in this home yet: ask its administrator to turn one on in Settings → Family.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun profil dans ce foyer pour l’instant : demande à son administrateur d’en cocher un dans Réglages → Famille."
+          }
+        }
+      }
+    },
+    "On a device already signed in to your account: in Mira, Settings, Allow a device with a code; in Jellyfin, your profile, Quick Connect. Enter this code there.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur un appareil déjà connecté à ton compte : dans Mira, Réglages, Autoriser un appareil avec un code ; dans Jellyfin, ton profil, Quick Connect. Tapes-y ce code."
+          }
+        }
+      }
+    },
+    "On the server’s PC": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur le PC du serveur"
+          }
+        }
+      }
+    },
+    "Playback & subtitles": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture & sous-titres"
+          }
+        }
+      }
+    },
     "Player options": {
       "localizations": {
         "fr": {
@@ -1629,6 +1729,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aperçu"
+          }
+        }
+      }
+    },
+    "Profiles, PINs and devices": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profils, codes et appareils"
+          }
+        }
+      }
+    },
+    "Quality, languages and skipped intros are kept on your Jellyfin: the same on Windows and Mac.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualité, langues et intros passées sont gardées sur ton Jellyfin : pareil sur Windows et Mac."
           }
         }
       }
@@ -1673,6 +1793,16 @@
         }
       }
     },
+    "Subtitle look": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aspect des sous-titres"
+          }
+        }
+      }
+    },
     "Switch servers?": {
       "localizations": {
         "fr": {
@@ -1703,6 +1833,16 @@
         }
       }
     },
+    "This iPhone left %@’s home here; the server didn’t hear it: its administrator can remove it in Settings → Family.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet iPhone a quitté le foyer %@ ici ; le serveur ne l’a pas su : son administrateur peut le retirer dans Réglages → Famille."
+          }
+        }
+      }
+    },
     "This iPhone will leave your other friend’s server. Coming back will take a new invite.": {
       "localizations": {
         "fr": {
@@ -1719,16 +1859,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vu le %@"
-          }
-        }
-      }
-    },
-    "Your account can’t download on the server PC: ask an administrator to turn on Can download for you in Settings → Family & profiles.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ton compte ne peut pas télécharger sur le PC serveur : demande à un administrateur de cocher « Can download » pour toi dans Réglages → Famille & profils."
           }
         }
       }
@@ -2543,16 +2673,6 @@
         }
       }
     },
-    "Languages choose the tracks at the start of each title. On a title’s page, Audio and Subtitles choose others: Mira keeps them for the next episodes of the series. These choices are kept on your Jellyfin, with the tracks of each series and the titles taken out of Continue watching: you find them on Windows and Mac.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les langues choisissent les pistes au début de chaque titre. Sur la page d’un titre, Audio et Sous-titres en choisissent d’autres : Mira les garde pour les épisodes suivants de la série. Ces choix sont gardés sur ton Jellyfin, avec les pistes de chaque série et les titres retirés de Continuer à regarder : tu les retrouves sur Windows et Mac."
-          }
-        }
-      }
-    },
     "Leave the group": {
       "localizations": {
         "fr": {
@@ -2649,26 +2769,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Maximale"
-          }
-        }
-      }
-    },
-    "Mira follows the text size of your iPhone: Settings, Display & Brightness, Text Size, or Control Center.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mira suit la taille du texte de ton iPhone : Réglages, Luminosité et affichage, Taille du texte, ou le Centre de contrôle."
-          }
-        }
-      }
-    },
-    "Mira follows your iPhone’s language. To choose another one for Mira only: Settings, Apps, Mira, Language.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mira suit la langue de ton iPhone. Pour en choisir une autre pour Mira seulement : Réglages, Apps, Mira, Langue."
           }
         }
       }
@@ -2913,16 +3013,6 @@
         }
       }
     },
-    "Now on Jellyfin": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En ce moment sur Jellyfin"
-          }
-        }
-      }
-    },
     "of watching this month": {
       "localizations": {
         "fr": {
@@ -2959,16 +3049,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "OK"
-          }
-        }
-      }
-    },
-    "On a device already signed in to your account: in Mira, Settings, Authorize a device; in Jellyfin, your profile, Quick Connect. Enter this code there.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sur un appareil déjà connecté à ton compte : dans Mira, Réglages, Autoriser un appareil ; dans Jellyfin, ton profil, Quick Connect. Tapes-y ce code."
           }
         }
       }
@@ -3053,16 +3133,6 @@
         }
       }
     },
-    "Otherwise, every title starts from the beginning.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sinon, chaque titre part du début."
-          }
-        }
-      }
-    },
     "Password": {
       "localizations": {
         "fr": {
@@ -3129,16 +3199,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Regarde un titre au même moment que des amis, chacun sur son écran ; pause et déplacements valent pour tous."
-          }
-        }
-      }
-    },
-    "Playback": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lecture"
           }
         }
       }
@@ -3373,16 +3433,6 @@
         }
       }
     },
-    "Search for a title: TorLink downloads it there, Mira files it in your library.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cherche un titre : TorLink le télécharge là-bas, Mira le range dans ta bibliothèque."
-          }
-        }
-      }
-    },
     "Search your library": {
       "localizations": {
         "fr": {
@@ -3613,16 +3663,6 @@
         }
       }
     },
-    "Signs a device that shows a code into your account, without typing your password there.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connecte à ton compte un appareil qui affiche un code, sans y taper ton mot de passe."
-          }
-        }
-      }
-    },
     "Skip ad": {
       "localizations": {
         "fr": {
@@ -3789,16 +3829,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sous-titres"
-          }
-        }
-      }
-    },
-    "Subtitles look as set in iPhone Settings: Accessibility, Subtitles & Captioning, Style.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les sous-titres ont l’apparence réglée dans les Réglages de l’iPhone : Accessibilité, Sous-titres, Style."
           }
         }
       }
@@ -4063,16 +4093,6 @@
         }
       }
     },
-    "Their order, and which show, on this iPhone.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leur ordre, et celles qui s’affichent, sur cet iPhone."
-          }
-        }
-      }
-    },
     "Then sign in to Tailscale, once, with your Tailscale account.": {
       "localizations": {
         "fr": {
@@ -4139,16 +4159,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ce groupe n’existe plus."
-          }
-        }
-      }
-    },
-    "This iPhone": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cet iPhone"
           }
         }
       }
@@ -4633,6 +4643,26 @@
         }
       }
     },
+    "Watching now": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En ce moment"
+          }
+        }
+      }
+    },
+    "What goes out, and how to stop it": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qui sort, et comment l’arrêter"
+          }
+        }
+      }
+    },
     "What Jellyfin sends: its IP address and its program name.": {
       "localizations": {
         "fr": {
@@ -4653,12 +4683,12 @@
         }
       }
     },
-    "What you watched this month and this year.": {
+    "When a title has a Japanese track": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce que tu as regardé ce mois-ci et cette année."
+            "value": "Quand un titre a une piste japonaise"
           }
         }
       }
@@ -4669,16 +4699,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quand Jellyfin cherche les mises à jour de ses extensions."
-          }
-        }
-      }
-    },
-    "When Jellyfin or the file’s chapters mark them, playback jumps over them. Otherwise, a button offers it.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quand Jellyfin ou les chapitres du fichier les repèrent, la lecture saute par-dessus. Sinon, un bouton le propose."
           }
         }
       }
@@ -4713,16 +4733,6 @@
         }
       }
     },
-    "Who watches what, and whether Jellyfin converts it.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qui regarde quoi, et si Jellyfin le convertit."
-          }
-        }
-      }
-    },
     "Wrong username or password.": {
       "localizations": {
         "fr": {
@@ -4749,6 +4759,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu as quitté le groupe : la lecture continue ici seulement."
+          }
+        }
+      }
+    },
+    "Your account can’t download on the server PC: ask an administrator to turn on Can download for you in Settings → Family.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ton compte ne peut pas télécharger sur le PC serveur : demande à un administrateur de cocher « Can download » pour toi dans Réglages → Famille."
           }
         }
       }
@@ -7023,16 +7043,6 @@
         }
       }
     },
-    "Profiles, titles to fix, automatic subtitles and your party’s guests are in Mira for Windows and Mac.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les profils, les titres à corriger, les sous-titres automatiques et les invités de ta party sont dans Mira pour Windows et Mac."
-          }
-        }
-      }
-    },
     "Mira knows %@’s addresses now, at home and away.": {
       "localizations": {
         "fr": {
@@ -7079,16 +7089,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Données mobiles"
-          }
-        }
-      }
-    },
-    "On cellular or a personal hotspot. Data saver uses about 0.9 GB an hour, and stays on with Low Data Mode.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En 4G ou en partage de connexion. L’économie de données consomme environ 0,9 Go par heure, et reste active en mode Données réduites."
           }
         }
       }
@@ -7153,16 +7153,6 @@
         }
       }
     },
-    "Episodes you haven’t started yet show a blurred picture and no summary.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les épisodes que tu n’as pas encore commencés montrent une image floutée et pas de résumé."
-          }
-        }
-      }
-    },
     "Not watched yet: summary hidden.": {
       "localizations": {
         "fr": {
@@ -7189,16 +7179,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Demander si tu regardes toujours"
-          }
-        }
-      }
-    },
-    "After 3 episodes in a row without touching anything, Mira stops and asks before the next one.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Après 3 épisodes de suite sans rien toucher, Mira s’arrête et demande avant le suivant."
           }
         }
       }
@@ -7715,32 +7695,12 @@
         }
       }
     },
-    "When a title has a Japanese track, as most anime do.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quand un titre a une piste japonaise, comme la plupart des animes."
-          }
-        }
-      }
-    },
     "Show missing episodes": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Montrer les épisodes manquants"
-          }
-        }
-      }
-    },
-    "On a series’ page, aired episodes that aren’t in your library, from TheTVDB. Coming ones stay.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sur la page d’une série, les épisodes sortis qui ne sont pas dans ta bibliothèque, d’après TheTVDB. Ceux à venir restent."
           }
         }
       }
@@ -8445,32 +8405,12 @@
         }
       }
     },
-    "No profiles in this home yet: ask its administrator to turn one on in Settings → Family & profiles.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun profil dans ce foyer pour l’instant : demande à son administrateur d’en cocher un dans Réglages → Famille & profils."
-          }
-        }
-      }
-    },
     "Once only: Mira makes the home links’ keys on your Tailscale network itself. The home’s devices see only Jellyfin there.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Une seule fois : Mira crée lui-même les clés des liens du foyer sur ton réseau Tailscale. Les appareils du foyer n’y voient que Jellyfin."
-          }
-        }
-      }
-    },
-    "One password for the family, then “Who’s watching?”: profiles, PINs, devices, the home link.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un mot de passe pour la famille, puis « Qui regarde ? » : profils, codes, appareils, lien du foyer."
           }
         }
       }
@@ -8811,16 +8751,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cet iPhone n’est plus dans le foyer %@. Pour revenir, demande un nouveau lien du foyer."
-          }
-        }
-      }
-    },
-    "This iPhone left %@’s home here; the server didn’t hear it: its administrator can remove it in Settings → Family & profiles.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cet iPhone a quitté le foyer %@ ici ; le serveur ne l’a pas su : son administrateur peut le retirer dans Réglages → Famille & profils."
           }
         }
       }
@@ -10171,16 +10101,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "La règle %lld ne couvre plus les amis avec qui tu partages ce PC : ils allaient plus loin que Jellyfin."
-          }
-        }
-      }
-    },
-    "Family & profiles": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Famille & profils"
           }
         }
       }

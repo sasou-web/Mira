@@ -32,6 +32,7 @@
 - **What's new, sorted (Windows, Mac)**: “What's new” now lists each version under New, Improved and Fixed instead of one long list, the last versions included; the release page on GitHub, Discord, winget and AltStore do the same.
 - **Cast shows each character once (Windows, Mac, iPhone)**: on many anime, Cast listed the voices of every dub, so the same character came back up to eight times or more and the others never showed. Each character now has one card, with its original voice whenever your Jellyfin can tell which one it is.
 - **“What's new” reads with the keyboard (Windows, Mac)**: ↓ ↑, Page Down, Page Up, Home and End did nothing there, and on Windows ↓ could even land on a button hidden behind. They now scroll the list, and once it closes on Windows, Tab goes on from the button that opened it. In French, an opening « no longer sits alone at the end of a line.
+- **Lighter Settings (iPhone)**: the same names and short lines as on Windows and Mac, in a list with clearer sections: Server, General, Playback & subtitles, Home & library. “Family & profiles” is now Family, “Now on Jellyfin” is Watching now, “Download on the server PC” is Downloads, and “Authorize a device” is Allow a device with a code. No setting was removed; the longer explanations are in the [wiki](https://wiki.miracinema.app).
 
 ## 0.9.32 — 2026-12-22
 

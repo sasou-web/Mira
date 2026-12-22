@@ -489,7 +489,7 @@ final class AppModel {
         return PlaybackPlan.capped(PlaybackPlan.autoBitrate(speed: speed, fileBitrate: fileBitrate), by: cap)
     }
 
-    /// The cap of the connection now (Settings → Playback → Mobile data); nil on Wi-Fi or a cable.
+    /// The cap of the connection now (Settings → Playback & subtitles → Mobile data); nil on Wi-Fi or a cable.
     var mobileCap: Int? { PlaybackPlan.mobileCap(preferences.mobileData, expensive: cost.expensive, constrained: cost.constrained) }
 
     /// Another connection: the title playing follows its cap once it has held 4 s (leaving the home's Wi-Fi, the
@@ -567,7 +567,7 @@ final class AppModel {
     }
 
     /// Jellyfin refused this token (401) to any request: its session has ended, from whichever screen asked (before,
-    /// a recap, Now on Jellyfin, Downloads or joining a group said « Wrong username or password. » and kept the session).
+    /// a recap, Watching now, Downloads or joining a group said « Wrong username or password. » and kept the session).
     /// The guest's token of a friend's party: the party is over. A token of before (signed in again since) changes nothing:
     /// a page that catches the refusal itself (JellyfinError.unauthorized) only stops, since a late answer to the account
     /// left (a home profile opened after a sign-in of one's own) would otherwise end the new session (GPT-I02).

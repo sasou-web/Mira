@@ -22,7 +22,7 @@ Two sets of screenshots live in the repository. Neither shows a personal account
 
 They are made by the [`gallery.yml`](../.github/workflows/gallery.yml) workflow (**Run workflow**, `en` or `fr`), from a branch other than `main`: its `windows`, `iphone` and `mac` jobs capture, and the captures are committed to that branch and reach `main` through its pull request. `windows-player.jpg` is the one exception: it comes from a release banner's shot of the player (`MIRA_GALLERY_BANNER`), redone by hand. `header.jpg` and `header-fr.jpg` are the README's banner (`tools/readme/header.mjs`). Last refreshed on 2026-12-04, after the design system and the player and library work of 0.9.19; the iPhone's on 2026-12-05 (`iphone_only`, the series page's missing episodes fixed). A capture named `*-failed` (taken when a step of `testGallery` goes wrong, shown in the log as `MIRA-PREVIEW`) is never committed. The `commit` job takes whatever the apps captured, so one failing app keeps its earlier captures.
 
-Not captured yet: Settings (Family & profiles, Friends & guests, Security, Discord, Privacy), couch mode, Downloads, a season's subtitles, the chapter list, Random and recent searches. Add them through `gallery.yml`; never draw or edit a capture by hand.
+Not captured yet: Settings (Family, Friends, Security, Discord, Privacy), couch mode, Downloads, a season's subtitles, the chapter list, Random and recent searches. Add them through `gallery.yml`; never draw or edit a capture by hand.
 
 ## The offline demo gallery (0.7.5)
 
