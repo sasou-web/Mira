@@ -33,6 +33,7 @@ public sealed partial class MainWindow
         // As on Windows: the veil fades in, the card rises 16 px a little longer, landing softly.
         Motion.Reveal(sheet, Motion.Slow, 0); Motion.Reveal(sheet.Card, Motion.Slow, 16);
         _sheets.Children.Add(sheet);
+        HoldRing(TimeSpan.FromMilliseconds(Motion.Slow + 200));
         Dispatcher.UIThread.Post(() => { sheet.FirstFocus?.Focus(); sheet.Opened(); }, DispatcherPriority.Input);
     }
     public void CloseSheet(Sheet sheet)

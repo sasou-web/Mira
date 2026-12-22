@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
@@ -49,9 +51,25 @@ public static class Motion
         target.Visibility = Visibility.Visible; target.IsHitTestVisible = true;
         Picture(target, version, delay + ms + 60);
         var move = target.RenderTransform as TranslateTransform ?? new TranslateTransform(); target.RenderTransform = move;
+        if (!Reduced && distance != 0) HoldRing(target, delay + ms + 60);
         if (Reduced || delay <= 0) { Animate(move, TranslateTransform.YProperty, 0, ms + 60, Reduced ? 0 : distance, Enter); Fade(target, 1, ms, Reduced ? 1 : 0, Enter); return; }
         move.BeginAnimation(TranslateTransform.YProperty, Delayed(distance, 0, delay, ms), HandoffBehavior.SnapshotAndReplace);
         target.BeginAnimation(UIElement.OpacityProperty, Delayed(0, 1, delay, ms), HandoffBehavior.SnapshotAndReplace);
+    }
+    /// <summary>
+    /// The keyboard's ring kept on its button while <paramref name="target"/> rises: WPF places it only when the page is laid
+    /// out, and a move is not, so it stayed as low as the first frame until something else changed (« What's new », the
+    /// welcome: a second on the Dell, 2026-12-22).
+    /// </summary>
+    private static void HoldRing(FrameworkElement target, int ms)
+    {
+        var until = Environment.TickCount64 + ms + 50;
+        CompositionTarget.Rendering += Frame;
+        void Frame(object? sender, EventArgs e)
+        {
+            if (Environment.TickCount64 > until || !target.IsVisible) CompositionTarget.Rendering -= Frame;
+            if (Accessible.GetFocusRingShown(target) && target.IsKeyboardFocusWithin && Keyboard.FocusedElement is Visual focused) AdornerLayer.GetAdornerLayer(focused)?.Update();
+        }
     }
     private static DoubleAnimationUsingKeyFrames Delayed(double from, double to, int delay, int ms)
     {

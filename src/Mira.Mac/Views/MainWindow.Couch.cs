@@ -30,6 +30,7 @@ public sealed partial class MainWindow
     private readonly PadReader _padReader = new();
     private readonly System.Diagnostics.Stopwatch _padClock = System.Diagnostics.Stopwatch.StartNew();
     private bool _padOffered, _padConnected;
+    private WeakReference<Control>? _couchLast;
     /// <summary>A controller is connected (read at the last look): for the self-check.</summary>
     public bool PadConnected => _padConnected;
     private WindowState _beforeCouch = WindowState.Normal;
@@ -52,7 +53,14 @@ public sealed partial class MainWindow
         AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => PlaceRing(), RoutingStrategies.Bubble, handledEventsToo: true);
         LayoutUpdated += (_, _) => PlaceRing();
         SizeChanged += (_, _) => FitCouch();
-        _overlay.Children.CollectionChanged += (_, _) => FitCouch();
+        _overlay.Children.CollectionChanged += (_, e) =>
+        {
+            FitCouch();
+            // A screen over the pages gone (the account…): the focus back where it was on the page.
+            if (InCouchMode && e.OldItems is not null) Dispatcher.UIThread.Post(RestoreFocus, DispatcherPriority.Background);
+        };
+        // The page's control that had the focus: given back once what covered it is gone.
+        AddHandler(GotFocusEvent, (_, e) => { if (InCouchMode && CurrentSheet is null && e.Source is Control control && Current is { } page && (page.IsVisualAncestorOf(control) || _rail.IsVisualAncestorOf(control)) && CouchScope().Contains(page)) _couchLast = new(control); }, RoutingStrategies.Bubble, handledEventsToo: true);
         // The controller is read 60 times a second while one is connected and Mira is in front; otherwise asked for every 2 s.
         _pad.Tick += (_, _) => ReadPad();
         Activated += (_, _) => { if (MacGamepad.Read() is { } state) _padReader.Reset(state); _pad.Start(); };
@@ -189,7 +197,15 @@ public sealed partial class MainWindow
     }
 
     /// <summary>One arrow: the focus to the nearest control that way (<see cref="Couch.Next"/>), brought into view.</summary>
-    public bool Move(CoreGrid.Direction way) => Move(way, CouchTargets(CouchScope()), FocusManager?.GetFocusedElement() as Control);
+    public bool Move(CoreGrid.Direction way)
+    {
+        var scope = CouchScope();
+        var targets = CouchTargets(scope);
+        // A cover's long text first (« What's new »): it holds no control for the focus to bring into view.
+        if (scope is [Control cover] && cover != Current && Text(cover, targets) is { } text && Couch.Read(text.Offset.Y, text.Viewport.Height, text.Extent.Height - text.Viewport.Height, way) is { } to)
+        { text.Offset = new Vector(text.Offset.X, to); return true; }
+        return Move(way, targets, FocusManager?.GetFocusedElement() as Control);
+    }
     /// <summary>The same in a menu, a window of its own: from one of its controls to another, never out of it.</summary>
     public bool MoveIn(Control menu, CoreGrid.Direction way) => Move(way, CouchTargets([menu], menu), TopLevel.GetTopLevel(menu)?.FocusManager?.GetFocusedElement() as Control);
     private bool Move(CoreGrid.Direction way, List<(Control Control, CoreGrid.Box Box)> targets, Control? focused)
@@ -197,10 +213,38 @@ public sealed partial class MainWindow
         if (targets.Count == 0) return false;
         // The focus somewhere else (on the window, under a sheet now closed, on a page gone): it starts again on this screen.
         var from = focused is null ? -1 : targets.FindIndex(x => x.Control == focused || x.Control.IsVisualAncestorOf(focused));
-        if (from < 0) return FocusFirst(targets);
-        if (Couch.Next([.. targets.Select(x => x.Box)], targets[from].Box, way) is not { } next) return true;
-        Give(targets[next].Control);
+        if (from < 0) return FocusLast(targets) || FocusFirst(targets);
+        if (Couch.Step([.. targets.Select(x => new Couch.Target(x.Box, _rail.IsVisualAncestorOf(x.Control), x.Control is TextBox))], from, way) is not { } next) return true;
+        var control = targets[next].Control;
+        Give(control);
+        if (control.GetVisualAncestors().OfType<ScrollViewer>().LastOrDefault(x => x.Extent.Height > x.Viewport.Height + 1) is { } page
+            && control.TranslatePoint(new Point(0, control.Bounds.Height), page) is { } bottom && Couch.ToTop(way, bottom.Y + page.Offset.Y, page.Viewport.Height)) page.Offset = new Vector(page.Offset.X, 0);
         return true;
+    }
+    /// <summary>The scroller of <paramref name="cover"/> whose text is longer than its place and holds none of <paramref name="targets"/>.</summary>
+    private static ScrollViewer? Text(Control cover, List<(Control Control, CoreGrid.Box Box)> targets) =>
+        cover.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(x => x.IsEffectivelyVisible && x.Extent.Height > x.Viewport.Height + 1 && x.FindAncestorOfType<TextBox>() is null && !targets.Any(t => x.IsVisualAncestorOf(t.Control)));
+    /// <summary>A cover gone: the focus back where it was on the page, unless the page took it.</summary>
+    private void RestoreFocus()
+    {
+        if (!InCouchMode || Player is { IsMini: false } || CurrentSheet is not null) return;
+        var scope = CouchScope();
+        if (FocusManager?.GetFocusedElement() is Control focused && focused != this && focused.IsEffectivelyVisible && scope.Any(x => x == focused || x.IsVisualAncestorOf(focused))) return;
+        var targets = CouchTargets(scope);
+        if (!FocusLast(targets)) FocusFirst(targets);
+    }
+    private bool FocusLast(List<(Control Control, CoreGrid.Box Box)> targets)
+    {
+        if (_couchLast?.TryGetTarget(out var last) != true || !targets.Any(x => x.Control == last)) return false;
+        Give(last!); return true;
+    }
+    /// <summary>The ring kept on its control while a sheet rises: a move lays nothing out, so nothing else would place it again.</summary>
+    private void HoldRing(TimeSpan time)
+    {
+        if (!InCouchMode) return;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        void Frame(TimeSpan _) { PlaceRing(); if (clock.Elapsed < time) RequestAnimationFrame(Frame); }
+        RequestAnimationFrame(Frame);
     }
 
     /// <summary>The first control of the screen in reading order, among those in view.</summary>

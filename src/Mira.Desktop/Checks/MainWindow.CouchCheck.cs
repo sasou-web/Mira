@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using Mira.Core;
@@ -20,6 +21,13 @@ public partial class MainWindow
         void Fail(string what) => throw new InvalidOperationException("Couch mode: " + what);
         FrameworkElement? Focused() => Keyboard.FocusedElement as FrameworkElement;
         Rect Where(FrameworkElement control) => control.TransformToAncestor((Visual)Content).TransformBounds(new Rect(control.RenderSize));
+        // How far the ring WPF draws is from the control it is around.
+        double? RingOffset(FrameworkElement control)
+        {
+            if (AdornerLayer.GetAdornerLayer(control) is not { } layer || layer.GetAdorners(control)?.FirstOrDefault() is not { } ring) return null;
+            var drawn = ring.TransformToAncestor((Visual)Content).Transform(new Point()); var at = Where(control).TopLeft;
+            return (drawn - at).Length;
+        }
         async Task Key(Key key) { Press(key); await Task.Delay(250); }
 
         SettingsOverlay.Visibility = DetailOverlay.Visibility = LoginOverlay.Visibility = Visibility.Collapsed;
@@ -45,13 +53,38 @@ public partial class MainWindow
         await Key(System.Windows.Input.Key.Right);
         if (Focused()?.IsDescendantOf(LibraryShell) != true) Fail("→ does not come back into the page.");
 
-        // Down to a poster, opened by a controller's A, closed by its B.
+        // Down to a poster, back up to the banner's button: the page at its very top, the banner's title shown.
+        for (var i = 0; i < 10 && Focused() is not MediaCard; i++) { Do(Couch.Action.Down); await Task.Delay(200); }
+        if (Focused() is not MediaCard) Fail("↓ never reaches a poster.");
+        for (var i = 0; i < 10 && Focused() is MediaCard; i++) { Do(Couch.Action.Up); await Task.Delay(200); }
+        await Task.Delay(800);
+        if (LibraryScroll.VerticalOffset > 1) Fail($"↑ stops {LibraryScroll.VerticalOffset:0} px short of the page's top.");
+        // « What's new » over the page: ↓ reads its list, the ring sits on its button, then the page's control has the focus again.
+        var under = Focused();
+        ShowWhatsNew(WhatsNew.Recent(new Version(99, 0))); await Task.Delay(700);
+        if (Focused() != WhatsNewDone) Fail("« What's new » does not start on its button: " + Focused()?.GetType().Name);
+        // Only when WPF drew one: it does after a real key, not after those of this check.
+        if (RingOffset(WhatsNewDone) is > 1 and var off) Fail($"the ring is {off:0.0} px off its button on « What's new ».");
+        Do(Couch.Action.Down); await Task.Delay(900);
+        if (WhatsNewScroll.VerticalOffset < 50 || Focused() != WhatsNewDone) Fail($"↓ does not read « What's new »: {WhatsNewScroll.VerticalOffset:0} px, {Focused()?.GetType().Name}");
+        Do(Couch.Action.Back); await Task.Delay(700);
+        if (Focused() != under) Fail("« What's new » closed, the focus is not back where it was: " + Focused()?.GetType().Name);
+        // The sign-in's eye, in its field: ↓ goes to it.
+        Motion.Show(LoginOverlay); PasswordBox.Focus(); await Task.Delay(300);
+        Do(Couch.Action.Down); await Task.Delay(250);
+        if (Focused() is not Button || !new Rect(0, 0, PasswordBox.ActualWidth, PasswordBox.ActualHeight).Contains(Focused()!.TransformToVisual(PasswordBox).Transform(new Point(1, 1)))) Fail("↓ does not reach the password's eye: " + Focused()?.GetType().Name);
+        LoginOverlay.Visibility = Visibility.Collapsed; await Task.Delay(300);
+        if (Focused() != under) Fail("the sign-in gone, the focus is not back where it was: " + Focused()?.GetType().Name);
+
+        // A poster again, opened by a controller's A, closed by its B.
         for (var i = 0; i < 10 && Focused() is not MediaCard; i++) { Do(Couch.Action.Down); await Task.Delay(200); }
         if (Focused() is not MediaCard card) { Fail("↓ never reaches a poster."); return ""; }
         await CaptureAsync(output, "25b-couch-poster");
         Do(Couch.Action.Select); await Task.Delay(1200);
         if (DetailOverlay.Visibility != Visibility.Visible) Fail("A does not open the title.");
         await CaptureAsync(output, "25c-couch-title");
+        Do(Couch.Action.Right); await Task.Delay(200); Do(Couch.Action.Up); await Task.Delay(300);
+        if (Focused()?.IsDescendantOf(DetailOverlay) != true) Fail("↑ from the title's buttons leaves its page: " + Focused()?.GetType().Name);
         Do(Couch.Action.Back); await Task.Delay(1200);
         if (DetailOverlay.Visibility == Visibility.Visible) Fail("B does not close the title.");
         // Backspace steps back too.
@@ -88,6 +121,8 @@ public partial class MainWindow
             if (DetailOverlay.Visibility != Visibility.Visible) Fail("B on the hall closed the title behind it.");
         }
         finally { FamilyOverlay.Visibility = Visibility.Collapsed; _home = null; }
+        await Task.Delay(300);
+        if (Focused()?.IsDescendantOf(DetailOverlay) != true) Fail("the hall gone, the title does not have the focus again: " + Focused()?.GetType().Name);
         Do(Couch.Action.Back); await Task.Delay(1200);
         if (DetailOverlay.Visibility == Visibility.Visible) Fail("B does not close the title once the hall is gone.");
 
