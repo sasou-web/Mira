@@ -66,7 +66,8 @@ public sealed partial class DownloadsPage : Page
     private readonly ScrollViewer _resultsScroll;
     // —— At rest: the queue in columns, the series followed, the titles placed ——
     private readonly ScrollViewer _restScroll;
-    private readonly Control _resultsEmpty;
+    private readonly EmptyState _resultsEmpty = new(centered: false) { VerticalAlignment = VerticalAlignment.Top };
+    private string? _resultsOrder;
     private readonly TextBlock _summary = new() { FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 0, 2) };
     private readonly StackPanel _queue = new(), _follows = new();
     private readonly Control _queueEmpty;
@@ -124,6 +125,8 @@ public sealed partial class DownloadsPage : Page
     public bool Ready => _ready;
     /// <summary>The page at rest shows its series followed and its titles placed side by side (the self-check).</summary>
     public bool AtRest => !_searchShown && _followsSection.IsVisible && _placedSection.IsVisible;
+    /// <summary>What the page at rest says of the order of its results, and whether it is on screen (the self-check).</summary>
+    public (string? Order, bool Shown) ResultsHint => (_resultsOrder, _resultsEmpty.IsVisible);
     /// <summary>Types a search and runs it, as the field and Entrée do (the self-check).</summary>
     public Task SearchAsync(string text) { _query.Text = text; return SearchAsync(); }
     /// <summary>What the search field holds (the self-check: « Get » on Discover).</summary>
@@ -257,11 +260,7 @@ public sealed partial class DownloadsPage : Page
         _placedSection.Children.Add(placedHead); _placedSection.Children.Add(_placed);
         _columns.Children.Add(_followsSection);
         Grid.SetColumn(_placedSection, 2); _columns.Children.Add(_placedSection);
-        var best = ReleaseRanking.LanguageOrder(Shell.Settings.PrefersFrench);
-        _resultsEmpty = Empty("search", L("Cherche un film, une série ou un anime", "Search for a movie, a show or an anime"),
-            L($"TorLink le cherche sur le PC serveur. Mira regroupe les versions par titre et par épisode, et met la meilleure en avant : la qualité de la source d’abord, le 1080p, puis {best}.",
-                $"TorLink searches for it on the server PC. Mira groups the versions by title and by episode, and puts the best one first: the quality of the source first, then 1080p, then {best}."),
-            L("Ne télécharge que ce que tu as le droit d’obtenir.", "Only download what you have the right to get."));
+        DescribeResults();
         _resultsEmpty.Margin = new Thickness(2, 36, 0, 0); _resultsEmpty.MaxWidth = 540; _resultsEmpty.HorizontalAlignment = HorizontalAlignment.Left;
         var rest = Ui.Column(0, queueHead, queueCard, _columns, _resultsEmpty);
         rest.Margin = new Thickness(0, 0, 0, 40);
@@ -451,7 +450,23 @@ public sealed partial class DownloadsPage : Page
     {
         // Not under the player, nor while the window is in the Dock or minimized (the timer stops then too: Page.IsShowing).
         if (Shell.Watching || Shell.Away) return;
+        DescribeResults();
         await LoadStatusAsync();
+    }
+
+    /// <summary>What comes first among the results: read again as the page ticks, the track languages may have changed in Settings meanwhile.</summary>
+    private void DescribeResults()
+    {
+        var best = ReleaseRanking.LanguageOrder(Shell.Settings.PrefersFrench);
+        if (best == _resultsOrder) return;
+        // Showing the words must not bring them back over a queue that hides them.
+        var shown = _resultsOrder is null || _resultsEmpty.IsVisible;
+        _resultsOrder = best;
+        _resultsEmpty.Show("search", L("Cherche un film, une série ou un anime", "Search for a movie, a show or an anime"),
+            L($"TorLink le cherche sur le PC serveur. Mira regroupe les versions par titre et par épisode, et met la meilleure en avant : la qualité de la source d’abord, le 1080p, puis {best}.",
+                $"TorLink searches for it on the server PC. Mira groups the versions by title and by episode, and puts the best one first: the quality of the source first, then 1080p, then {best}."),
+            note: L("Ne télécharge que ce que tu as le droit d’obtenir.", "Only download what you have the right to get."));
+        _resultsEmpty.IsVisible = shown;
     }
 
     private static EmptyState Empty(string icon, string title, string text, string? note)

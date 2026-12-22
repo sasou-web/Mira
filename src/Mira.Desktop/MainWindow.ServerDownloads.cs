@@ -125,12 +125,11 @@ public partial class MainWindow
     /// <summary>The words of the screen: the server PC, or this PC's TorLink.</summary>
     private void DescribeServerPlace()
     {
-        var here = _serverLocal; var best = ReleaseRanking.LanguageOrder(_settings.PrefersFrench);
+        var here = _serverLocal;
         ServerQueueTitle.Text = ServerSideTitle.Text = here ? L("Dans TorLink", "In TorLink") : L("Sur le PC serveur", "On the server PC");
         ServerQueueHint.Text = here ? L("Ce que tu télécharges apparaît ici avec sa progression et le temps restant, puis rejoint ta bibliothèque.", "What you download shows up here with its progress and the time left, then joins your library.")
             : L("Ce que tu envoies apparaît ici avec sa progression et le temps restant, puis rejoint ta bibliothèque.", "What you send shows up here with its progress and the time left, then joins your library.");
-        ServerResultsHint.Text = here ? L($"TorLink le cherche depuis ce PC. Mira regroupe les versions par titre et par épisode, et met la meilleure en avant : la qualité de la source d’abord, le 1080p, puis {best}.", $"TorLink searches for it from this PC. Mira groups the versions by title and by episode, and puts the best one first: the source’s quality first, 1080p, then {best}.")
-            : L($"TorLink le cherche sur le PC serveur. Mira regroupe les versions par titre et par épisode, et met la meilleure en avant : la qualité de la source d’abord, le 1080p, puis {best}.", $"TorLink searches for it on the server PC. Mira groups the versions by title and by episode, and puts the best one first: the source’s quality first, 1080p, then {best}.");
+        DescribeServerResults();
         ServerMagnetHint.Text = here ? QBittorrentInstalled() ? L("Le lien d’un site que tu connais : qBittorrent le télécharge sur ce PC, puis Mira le range dans ta bibliothèque.", "A link from a site you know: qBittorrent downloads it on this PC, then Mira sorts it into your library.")
                 : L("Le lien d’un site que tu connais : TorLink le télécharge sur ce PC, puis Mira le range dans ta bibliothèque.", "A link from a site you know: TorLink downloads it on this PC, then Mira sorts it into your library.")
             : L("Le lien d’un site que tu connais : le PC serveur le télécharge, puis Mira le range dans ta bibliothèque.", "A link from a site you know: the server PC downloads it, then Mira sorts it into your library.");
@@ -140,6 +139,14 @@ public partial class MainWindow
         DescribeQBittorrent();
     }
 
+    /// <summary>What comes first among the results: read again as the page ticks, the track languages may have changed in Settings over it.</summary>
+    private void DescribeServerResults()
+    {
+        var best = ReleaseRanking.LanguageOrder(_settings.PrefersFrench);
+        ServerResultsHint.Text = _serverLocal ? L($"TorLink le cherche depuis ce PC. Mira regroupe les versions par titre et par épisode, et met la meilleure en avant : la qualité de la source d’abord, le 1080p, puis {best}.", $"TorLink searches for it from this PC. Mira groups the versions by title and by episode, and puts the best one first: the source’s quality first, 1080p, then {best}.")
+            : L($"TorLink le cherche sur le PC serveur. Mira regroupe les versions par titre et par épisode, et met la meilleure en avant : la qualité de la source d’abord, le 1080p, puis {best}.", $"TorLink searches for it on the server PC. Mira groups the versions by title and by episode, and puts the best one first: the source’s quality first, 1080p, then {best}.");
+    }
+
     private async Task ServerTickAsync()
     {
         if (!_serverScreen || TorLinkOverlay.Visibility != Visibility.Visible || !TorLinkOverlay.IsHitTestVisible) { _serverTimer.Stop(); return; }
@@ -147,6 +154,7 @@ public partial class MainWindow
         if (WindowState == WindowState.Minimized || SettingsOverlay.Visibility == Visibility.Visible || DetailOverlay.Visibility == Visibility.Visible) return;
         // Another account meanwhile: its Jellyfin may be on this PC, where TorLink's own page belongs.
         if (!ReferenceEquals(_serverClient, _client)) { await ShowTorLinkAsync(); return; }
+        DescribeServerResults();
         await LoadServerDownloadsAsync();
     }
 

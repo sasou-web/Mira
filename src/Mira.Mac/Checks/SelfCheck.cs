@@ -1296,6 +1296,15 @@ public static partial class SelfCheck
                     // « Régie »: at rest, the queue in full, the series followed and the titles placed side by side.
                     Check(await Until(() => downloads.AtRest, 5), "téléchargements : au repos, la file, les séries suivies et les titres rangés");
                     await Task.Delay(600); Capture(window, output, "07a-downloads-rest");
+                    // The track languages changed in Settings over the page: its words follow, and stay hidden under a full queue.
+                    var (audio, subtitles) = (window.Settings.AudioLanguage, window.Settings.SubtitleLanguage);
+                    var (orderBefore, hintBefore) = downloads.ResultsHint;
+                    var frenchFirst = window.Settings.PrefersFrench;
+                    window.Settings.AudioLanguage = window.Settings.SubtitleLanguage = frenchFirst ? "eng,en" : "fre,fra,fr";
+                    var followed = await Until(() => downloads.ResultsHint.Order == Mira.Core.TorLink.ReleaseRanking.LanguageOrder(!frenchFirst), 6);
+                    Check(followed && downloads.ResultsHint.Shown == hintBefore, "téléchargements : l’ordre annoncé suit les langues des pistes changées dans les Réglages",
+                        $"{orderBefore} → {downloads.ResultsHint.Order}, {(downloads.ResultsHint.Shown ? "affiché" : "caché")}");
+                    window.Settings.AudioLanguage = audio; window.Settings.SubtitleLanguage = subtitles;
                     // A name cut short slides to show its end while the pointer rests on its row, and comes back once it has left.
                     MacMotion.Override(reduced: false);
                     var slider = downloads.GetVisualDescendants().OfType<SlidingText>().Where(x => x.IsCut).MaxBy(x => x.Overflow);
