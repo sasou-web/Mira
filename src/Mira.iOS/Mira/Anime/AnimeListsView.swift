@@ -23,7 +23,13 @@ struct SiteMark: View {
 /// What a list asks: its lead in bold, the rest, its button.
 struct AnimeBanner: View {
     let words: (lead: String, text: String)
-    var action: (title: String, act: () -> Void)?
+    var action: Action?
+
+    /// Its button. Not a tuple: swiftc 6.2 and 6.3 crash on an optional one that holds a closure.
+    struct Action {
+        let title: String
+        let act: @MainActor () -> Void
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -136,7 +142,7 @@ struct AnimeListsView: View {
         }
         ForEach(connected) { site in
             if let banner = AnimeText.banner(site, state.sites) {
-                AnimeBanner(words: banner, action: site.problem == .signIn ? (title: AnimeText.signInAgain, act: { Task { await lists.connect(site.site) } }) : nil)
+                AnimeBanner(words: banner, action: site.problem == .signIn ? .init(title: AnimeText.signInAgain) { Task { await lists.connect(site.site) } } : nil)
                     .listRowBackground(Palette.surface)
             }
         }

@@ -86,10 +86,10 @@ struct MyListView: View {
         }
     }
 
-    private func act(_ page: AnimePage) -> (title: String, act: () -> Void)? {
+    private func act(_ page: AnimePage) -> AnimeBanner.Action? {
         switch page.problem {
-        case .signIn: (title: AnimeText.signInAgain, act: { Task { await app.lists.connect(page.site) } })
-        case .down: (title: AnimeText.again, act: { Task { await load(again: true) } })
+        case .signIn: .init(title: AnimeText.signInAgain) { Task { await app.lists.connect(page.site) } }
+        case .down: .init(title: AnimeText.again) { Task { await load(again: true) } }
         case .works, .refused: nil
         }
     }
