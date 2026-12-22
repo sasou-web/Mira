@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Mira.Core;
 
 /// <summary>
-/// « Sortie audio » of Mira for Windows (Réglages → Audio et sous-titres, and the player's ⋮): the device mpv plays to,
+/// « Sortie audio » of Mira for Windows (Réglages → Lecture & sous-titres, and the player's ⋮): the device mpv plays to,
 /// the channels it sends, and the compressed formats it hands untouched to an amplifier or a sound bar (passthrough:
 /// they decode it, Dolby Atmos and DTS:X included, which a PCM signal loses; an optical cable carries 5.1 only that way).
 /// Windows' default device and channels are mpv's own defaults; a device chosen but unplugged plays to the default.

@@ -6,13 +6,13 @@ using Mira.Desktop.Views;
 namespace Mira.Desktop;
 
 /// <summary>
-/// « Ton bilan » (Réglages → Ton bilan, as in Mira web and on Mac): the month or the year from Jellyfin's record of what
+/// « Ton bilan » (Réglages → Compte → Ton bilan, as in Mira web and on Mac): the month or the year from Jellyfin's record of what
 /// this account played to the end (<see cref="WatchReport"/>).
 /// </summary>
 public partial class MainWindow
 {
     private int _reportVersion;
-    private void ReportPeriod_Changed(object sender, SelectionChangedEventArgs e) { if (!_initializing && ReportSettings.IsVisible) _ = ShowReportAsync(); }
+    private void ReportPeriod_Changed(object sender, SelectionChangedEventArgs e) { if (!_initializing && RecapFold.IsVisible && RecapFold.IsExpanded) _ = ShowReportAsync(); }
     private async Task ShowReportAsync()
     {
         var version = ++_reportVersion; var year = Choice(ReportPeriod) == "year"; var period = year ? L("cette année", "this year") : L("ce mois-ci", "this month");

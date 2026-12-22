@@ -35,7 +35,7 @@ public partial class MainWindow
         if (changed && SettingsOverlay.Visibility == Visibility.Visible) ShowSignInStart();
     }
 
-    /// <summary>The row of Réglages → Serveur Jellyfin: only on the PC of the account's Jellyfin.</summary>
+    /// <summary>The row of Réglages → Serveur → Jellyfin: only on the PC of the account's Jellyfin.</summary>
     private void ShowSignInStart()
     {
         var here = !_demo && !App.ShellValidation && _client is { } client && _awakeServer is { Local: true } known && known.Server == client.Connection.Server;

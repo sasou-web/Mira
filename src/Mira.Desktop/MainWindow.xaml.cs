@@ -66,7 +66,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         StartTimes.Mark(StartupTimeline.Interface, DateTimeOffset.Now);
         AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(Window_PreviewMouseDownSwallowed), true);
-        KeepFootOut(SettingsNavigationScroll, SettingsFoot); KeepFootOut(GuideNavigationScroll, GuideFoot);
+        KeepFootOut(GuideNavigationScroll, GuideFoot);
         LoginOverlay.SizeChanged += LoginOverlay_SizeChanged;
         LoginOverlay.IsVisibleChanged += (_, _) => { if (LoginOverlay.IsVisible) Dispatcher.BeginInvoke(ComposeLoginBackdrop, DispatcherPriority.Loaded); };
         Views.PasswordReveal.Attach(PasswordBox, PasswordBoxPlain, PasswordBoxEye, PasswordBoxEyeIcon, PasswordBoxCaps);
@@ -121,7 +121,6 @@ public partial class MainWindow : Window
         PosterCards.IsVisibleChanged += (_, _) => { GridShapeChanged(); ScheduleVisibleArtwork(); };
         DpiChanged += (_, _) => { if (_images is { } cache) FitArtwork(cache); };
         LocationChanged += (_, _) => TrackNormalCorner(); SizeChanged += (_, _) => TrackNormalCorner();
-        SettingsVersion.Text = $"Mira {JellyfinClient.AppVersion} · Jellyfin + mpv";
         _searchTimer.Tick += async (_, _) => { _searchTimer.Stop(); await RefreshAsync(); };
         _externalRefresh.Tick += async (_, _) =>
         {
@@ -745,7 +744,7 @@ public partial class MainWindow : Window
         var brush = warning ? SyncWarning : SyncFine;
         if (!ReferenceEquals(SyncLabel.Foreground, brush)) SyncLabel.Foreground = brush;
         ShowOffline(SyncStatus.Offline(_sync.LastSynced, _offlineSince), text);
-        if (SettingsOverlay.Visibility == Visibility.Visible && EssentialsSettings.Visibility == Visibility.Visible) ShowEssentialsAccount();
+        if (SettingsOverlay.Visibility == Visibility.Visible) SettingsServerChanged();
     });
     private readonly DispatcherTimer _noticeTimer = new();
     private Action? _noticeAction;

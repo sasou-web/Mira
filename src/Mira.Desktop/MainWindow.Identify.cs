@@ -212,6 +212,7 @@ public partial class MainWindow
     {
         FixPanel.Children.Clear();
         FixRow.Visibility = _fixEntries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        MarkSettingsNav(CareSettingsNav, _fixEntries.Count > 0 ? _fixEntries.Count.ToString(Lang.Culture) : null, null, _fixEntries.Count > 0 ? Count(_fixEntries.Count, "titre à corriger", "titres à corriger", "title to fix", "titles to fix") : null);
         FixRow.State = _fixEntries.Count.ToString(Lang.Culture); FixRow.Dot = Palette.Get("Warning");
         foreach (var entry in _fixAll ? _fixEntries : _fixEntries.Take(FixShown))
         {

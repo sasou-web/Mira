@@ -82,7 +82,7 @@ public static class AccountSecurity
     public const int MinLength = 10;
     public const string HomePrefix = "mira-home-", FriendPrefix = "mira-friend-";
     public static readonly TimeSpan StaleAfter = TimeSpan.FromDays(90);
-    /// <summary>« Skip » or « Yes, keep it »: not asked again, nor counted on « Essentials », for 30 days.</summary>
+    /// <summary>« Skip » or « Yes, keep it »: not asked again, nor counted by the list's dot, for 30 days.</summary>
     public static readonly TimeSpan QuietFor = TimeSpan.FromDays(30);
 
     public static string AccountKey(string id) => "account:" + id;
@@ -151,7 +151,7 @@ public static class AccountSecurity
 
     /// <summary>
     /// What to fix, in the order « Fix all… » asks: accounts without a password, your short one, devices not used for
-    /// months. <paramref name="quiet"/>: those skipped or kept within 30 days are left out (« Essentials », the list's dot).
+    /// months. <paramref name="quiet"/>: those skipped or kept within 30 days are left out (the list's dot).
     /// </summary>
     public static IReadOnlyList<SecurityIssue> Issues(SecurityReport report, Func<string, bool>? quiet = null)
     {

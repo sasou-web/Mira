@@ -14,7 +14,7 @@ namespace Mira.Mac.Views;
 /// <summary>
 /// « Sécurité », as on Windows (MainWindow.Security.cs there; ogsas, 2026-11-20, maquette A « La page Security » with the
 /// steps of C behind « Tout régler… »): a banner, the accounts from the most urgent to the safest, every device signed in
-/// with its « Déconnecter »; an amber or green dot in the list, a line on « L’essentiel » while something is to fix.
+/// with its « Déconnecter »; an amber or green dot in the list, on « Serveur » too while something is to fix.
 /// </summary>
 public sealed partial class SettingsPage
 {
@@ -27,17 +27,14 @@ public sealed partial class SettingsPage
     {
         var tab = _tabs["security"];
         var button = _tabButtons["security"];
-        var dot = new Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 2, 0), IsHitTestVisible = false, IsVisible = false };
-        if (button.Content is DockPanel row) { DockPanel.SetDock(dot, Dock.Right); row.Children.Insert(1, dot); }
         void Tell()
         {
             var report = Shell.Security;
-            button.IsVisible = report is not null || Shell.SecurityProblem.Length > 0 && Shell.Administrator == true;
+            button.IsVisible = report is not null || (Shell.SecurityProblem.Length > 0 || Shell.NotAnswering) && Shell.Administrator == true;
             var nagging = report is null ? [] : AccountSecurity.Issues(report, Shell.SecurityQuiet);
-            dot.IsVisible = report is not null; dot.Fill = nagging.Count > 0 ? Ui.Warning : Ui.Success;
-            Avalonia.Automation.AutomationProperties.SetHelpText(button, report is null ? "" : SecurityText.Headline(nagging.Count));
+            Mark("security", null, report is null ? null : nagging.Count > 0 ? Ui.Warning : Ui.Success, report is null ? null : SecurityText.Headline(nagging.Count), rises: nagging.Count > 0);
             if (CurrentTab == "security" || _searching || tab.Children.Count == 0 || _securityDrawn != (report, Shell.SecurityProblem)) DrawSecurity();
-            if (CurrentTab == "security" && HelpTopic is null && !button.IsVisible) Show("home");
+            if (CurrentTab == "security" && HelpTopic is null && !button.IsVisible) Show(SettingsList.First);
         }
         Page.WhileShown(button, shown => { if (shown) { Shell.SecurityChanged += Tell; Tell(); _ = Shell.ReadSecurityAsync(again: true); } else Shell.SecurityChanged -= Tell; });
     }
@@ -202,33 +199,6 @@ public sealed partial class SettingsPage
         Background = Ui.Raised2, CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 1, 6, 2), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
         Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary },
     };
-
-    /// <summary>« L’essentiel »: one line, only while something is to fix (and not quieted).</summary>
-    private Control EssentialsSecurity()
-    {
-        var title = new TextBlock { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-        var text = Description("", 3);
-        var review = Ui.Action(SecurityText.Review, null, "", () => Go("security"));
-        review.VerticalAlignment = VerticalAlignment.Center; review.Margin = new Thickness(14, 0, 0, 0);
-        Avalonia.Automation.AutomationProperties.SetName(review, SecurityText.Review + " · " + SecurityText.Title);
-        var line = new DockPanel();
-        DockPanel.SetDock(review, Dock.Right); line.Children.Add(review);
-        var icon = new Icon("warning", 18) { Foreground = Ui.Warning, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(icon, Dock.Left); line.Children.Add(icon);
-        var words = Ui.Column(0, title, text); words.VerticalAlignment = VerticalAlignment.Center;
-        line.Children.Add(words);
-        var card = Card(line);
-        card.Background = Ui.WarningSurface; card.BorderBrush = Ui.WarningLine; card.BorderThickness = new Thickness(1); card.Padding = new Thickness(18, 14, 14, 14);
-        card.IsVisible = false;
-        void Show()
-        {
-            var issues = Shell.Security is { } report ? AccountSecurity.Issues(report, Shell.SecurityQuiet) : [];
-            card.IsVisible = issues.Count > 0;
-            title.Text = SecurityText.Alert(issues.Count); text.Text = SecurityText.AlertLine(issues); text.IsVisible = text.Text.Length > 0;
-        }
-        Page.WhileShown(card, shown => { if (shown) { Shell.SecurityChanged += Show; Show(); _ = Shell.ReadSecurityAsync(); } else Shell.SecurityChanged -= Show; });
-        return card;
-    }
 
     // ---- The questions ----
 

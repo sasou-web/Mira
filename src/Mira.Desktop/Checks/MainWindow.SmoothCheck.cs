@@ -129,7 +129,7 @@ public partial class MainWindow
             await Shot("reglages");
             // The section with the most to scroll at this size (Lecture fits on a large screen: nothing would move).
             var longest = "playback"; var most = -1d;
-            foreach (var tab in new[] { "playback", "subtitles", "appearance", "server", "updates" })
+            foreach (var tab in new[] { "playback", "library", "general", "server", "privacy" })
             { SelectSettingsTab(tab, animate: false); SettingsScroll.UpdateLayout(); if (SettingsScroll.ScrollableHeight > most) (longest, most) = (tab, SettingsScroll.ScrollableHeight); }
             SelectSettingsTab(longest, animate: false); await Task.Delay(400);
             await Measure("Réglages : molette", async () => { await Wheel(SettingsScroll, 10, 70, down: true); note += $" ; section {longest}"; }, SettingsScroll);

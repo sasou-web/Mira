@@ -9,39 +9,24 @@ Each change applies and is saved at once: there is no Save button. A line with a
 
 ## Windows and Mac
 
-Settings open from the gear in the left rail (<kbd>⌘</kbd> + <kbd>,</kbd> on Mac), on **Essentials**: Mira's version and where its update stands (with **Restart and update** when a new version is ready), your account and whether Jellyfin answers (the little camera on your picture changes your photo), **Your people** (family, friends, away from home, each with its state), and the six settings people change most (quality, audio and subtitle languages, subtitle style, next episode, skip intros, Mira's language). They are the same settings as in their own parts: changed here, changed there. A dot on the gear and on **Updates** says a new version is ready. The search (<kbd>Ctrl</kbd> + <kbd>F</kbd>, <kbd>⌘</kbd> + <kbd>F</kbd>) finds any setting, by its name or a common word ("update", "blurry", "away from home").
+Settings open from the gear in the left rail (<kbd>⌘</kbd> + <kbd>,</kbd> on Mac). The left side is where you move, the right side is where you change things: seven entries, with your account above them. An entry with an arrow holds several pages and opens them right under it, in the list; what it holds depends on your account, and an entry with a single page opens that page.
 
-First, **You & your people**:
+The search (<kbd>Ctrl</kbd> + <kbd>F</kbd>, <kbd>⌘</kbd> + <kbd>F</kbd>) finds any setting, by its name or a common word ("update", "blurry", "amplifier"): only the lines that match show, with the page each one is on. Click that page's name to go there.
 
-| Part | What is in it |
+| Entry | What is in it |
 | --- | --- |
-| **Account** | Your Jellyfin account and photo, your libraries, sign out or switch account, and **Retry** while Jellyfin doesn't answer |
-| **Family & profiles** | For Jellyfin's administrator: the home password and link, the profiles of **Who's watching?** and their PINs, the devices in the home |
-| **Friends & guests** | For Jellyfin's administrator: invite a friend (an account of their own), your party link and its guests, allow a device with a code |
-| **Away from home** | Its state first (ready, or to set up), then the three ways in from elsewhere: you on this computer (Built-in Tailscale), your family and friends by a link (the home's Tailscale), a party's guests from the Internet (Tailscale Funnel) |
-
-Then **Mira**:
-
-| Part | What is in it |
-| --- | --- |
-| **Playback** | Quality, resuming a little earlier, play episodes back to back, "still watching?", skip intros and recaps, trailer before the film, and under **Picture and sound** the picture, hardware decoding, the audio output and the amplifier |
-| **Audio & subtitles** | Audio and subtitle languages, and **Subtitle look**: size, color, height, with a preview |
+| **Your account** (your picture, at the top) | Your Jellyfin account and photo, **Your recap** (what you watched this month and this year, from Jellyfin), a new phone, sign out or switch account, and **Retry** while Jellyfin doesn't answer |
+| **General** | Mira's version and its updates (with **Restart and update** when a new version is ready), Mira's language, new episode notifications, couch mode, reduce animations (Windows) |
+| **Playback & subtitles** | Audio and subtitle languages, quality, resuming a little earlier, play episodes back to back, "still watching?", skip intros and recaps, trailer before the film; **Subtitle look** (size, color, height, with a preview); **Picture and sound** (the picture, hardware decoding, the audio output and the amplifier, and on Windows the video engine) |
 | **Home & library** | Home rows, automatic carousel, poster size (Windows), hide spoilers, show missing episodes, the titles kept to watch offline |
-| **Anime lists** | Your AniList and MyAnimeList: connect, tick episodes when you finish them, what was sent lately ([guide](anime-lists.md)) |
-| **General** | Mira's language, couch mode, reduce animations (Windows), new episode notifications |
+| **Family & friends** | **Family**: the home password and link, the profiles of **Who's watching?** and their PINs, the devices in the home. **Friends**: invite a friend (an account of their own), your party link and its guests, allow a device with a code. **Away from home**: its state first, then the three ways in from elsewhere: you on this computer (Built-in Tailscale), your family and friends by a link (the home's Tailscale), a party's guests from the Internet (Tailscale Funnel) |
+| **Discord** | What your Discord profile shows of what you watch |
+| **Server** | For Jellyfin's administrator. **Jellyfin**: who is watching right now, and on the Jellyfin PC, backup and update of Jellyfin, conversions with the graphics card (Windows); Mira's extension to install when Jellyfin doesn't have it (Mac). **Library care**: titles to fix, automatic subtitles, missing episodes, movie collections, seek bar previews, playback failures reported (Windows). **Downloads** (Windows). **Security**: accounts without a password, devices signed in, who can reach your server |
 | **Privacy** | Everything Mira sends, to whom and when, with the switch of each connection that has one |
-| **Updates** | Mira's version, its updates, and on Windows the mpv engine |
 
-**Your recap** (what you watched this month and this year, from Jellyfin) opens from the account's card of **Essentials**.
+**Family** and **Friends** are for Jellyfin's administrator too. While your server doesn't answer, the pages kept on it say so, and come back as soon as it does. A dot on the gear says a new version is ready: it is at the top of **General**.
 
-Your picture at the bottom of the rail opens a menu: who is signed in (and its camera for the photo), the home's profiles, **Family & profiles**, **Invite a friend…**, **Away from home** with its state, **Account**. In a home, <kbd>Ctrl</kbd> + <kbd>P</kbd> (<kbd>⌘</kbd> + <kbd>P</kbd>) opens it too.
-
-Under **Your server**, for Jellyfin's administrator:
-
-| Part | What is in it |
-| --- | --- |
-| **Library care** | Titles to fix, automatic subtitles, missing episodes, movie collections, seek bar previews, playback failures reported (Windows) |
-| **Jellyfin server** | Who is watching on Jellyfin right now, and on the Jellyfin PC: backup and update of Jellyfin, conversions with the graphics card (Windows); Mira's extension to install when Jellyfin doesn't have it (Mac) |
+Your picture at the bottom of the rail opens a menu: who is signed in (and its camera for the photo), the home's profiles, **Family**, **Invite a friend…**, **Away from home** with its state, **Account**. In a home, <kbd>Ctrl</kbd> + <kbd>P</kbd> (<kbd>⌘</kbd> + <kbd>P</kbd>) opens it too.
 
 Help (**?** in the rail, <kbd>F1</kbd> on Windows) is separate: where your videos go, the **Mira on your iPhone** card that gets the server ready, and **Report a problem** (a report to export).
 

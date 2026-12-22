@@ -78,8 +78,14 @@ public sealed class FriendsSection
     private void ShowEmpty()
     {
         var empty = _offered && !Section.IsExpanded && !Lines.IsVisible;
-        Start.IsVisible = empty; Section.IsVisible = _offered && !empty;
+        // With friends already, « Invite a friend… » is beside the page's title: its form shows only while it is open.
+        Start.IsVisible = empty; Section.IsVisible = _offered && Section.IsExpanded;
+        Changed?.Invoke();
     }
+    /// <summary>A friend can be invited from beside the page's title: friends already, the form not open.</summary>
+    public bool CanStart => _offered && !Section.IsExpanded && !Start.IsVisible;
+    /// <summary><see cref="CanStart"/> may have changed.</summary>
+    public event Action? Changed;
     /// <summary>« Inviter un ami » unfolded, the keyboard on their name.</summary>
     public void Open()
     {

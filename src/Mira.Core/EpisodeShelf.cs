@@ -108,7 +108,7 @@ public static class EpisodeShelf
         return [.. all.Where(x => x.Season == 0), .. all.Where(x => x.Season != 0).OrderBy(x => x.Season).ThenBy(x => x.Skip)];
     }
 
-    /// <summary>The setting, Réglages → Lecture (<see cref="PlayerSettings.ShowMissingEpisodes"/>).</summary>
+    /// <summary>The setting, Réglages → Lecture & sous-titres (<see cref="PlayerSettings.ShowMissingEpisodes"/>).</summary>
     public static string Setting => L("Montrer les épisodes manquants", "Show missing episodes");
     public static string SettingHelp => L("Sur la page d’une série, les épisodes sortis qui ne sont pas dans ta bibliothèque, d’après TheTVDB. Ceux à venir restent.", "On a series’ page, aired episodes that aren’t in your library, from TheTVDB. Coming ones stay.");
 

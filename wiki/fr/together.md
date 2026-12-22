@@ -19,7 +19,7 @@ Dans un groupe, le lecteur dit ce que fait le groupe (« On attend quelqu’un d
 
 ## Ton lien de party
 
-Ta party est un lien, toujours le même, qui amène un ami droit dans ton groupe, **même sans compte sur ton Jellyfin et sans Tailscale**. Il est dans **Réglages → Amis & invités → Ton lien de party** : **Copier**.
+Ta party est un lien, toujours le même, qui amène un ami droit dans ton groupe, **même sans compte sur ton Jellyfin et sans Tailscale**. Il est dans **Réglages → Famille & amis → Amis → Ton lien de party** : **Copier**.
 
 Envoie-le sur Discord, dans Messages ou ailleurs : il montre une carte avec qui invite et ce que vous regardez. Ton ami :
 

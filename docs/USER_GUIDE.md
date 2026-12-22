@@ -42,7 +42,7 @@ From Mira for Windows on Jellyfin's PC, **Help → Mira on your phone** ticks wh
 - A title's page shows the picture quality (“4K · HDR10”), when it ends if you start now, up to twelve actors (a name shows their titles), extras (making-of, openings and endings), and for a series its seasons and episodes. A series' poster shows how many episodes you have left.
 - A title in a collection shows the whole collection in your order, with **THIS TITLE** at its place, **UP NEXT** on the next one to watch and “4 of 9” after its name; the row's name opens the collection's page. A collection grouped as one card in the library shows its titles one by one again under a filter, **Favorites** or a sort by rating or length.
 - **Play** resumes a few seconds before where you stopped (5 s by default); on the iPhone, a tap on a **Continue watching** card resumes too (a long press offers **View show** and **Play from the beginning**). With **Play episodes back to back**, the next episode starts after a 10-second countdown over the end credits; **Cancel** beside it stays on the episode, on the three apps.
-- **Skip intros and recaps** (Settings → Playback) skips them without a key; otherwise **S** or the **Skip intro** button. They come from Jellyfin's segments (10.10 and later) or the file's chapters.
+- **Skip intros and recaps** (Settings → Playback & subtitles) skips them without a key; otherwise **S** or the **Skip intro** button. They come from Jellyfin's segments (10.10 and later) or the file's chapters.
 - Right-click (or long press on the iPhone) a poster: mark as watched, add to favorites, **Add to collection…**, remove from **Continue watching** (with **Undo**).
 - Your audio and subtitle languages, the tracks you chose for each show and **Skip intros and recaps** follow your account to your other devices.
 
@@ -62,21 +62,21 @@ For a PC or Mac plugged into the TV: **Settings → General → Couch mode**. Mi
 
 ## Subtitles
 
-- In the player, the audio and subtitles menu lists the file's tracks by language, **Off**, then **Load a file…** and **Search…**. With **Keep loaded subtitles on Jellyfin** (Settings → Audio and subtitles, on by default), a file you load is sent to Jellyfin, so your other devices offer it too. **Size and color**, beside the Subtitles title, sets their look with a preview.
+- In the player, the audio and subtitles menu lists the file's tracks by language, **Off**, then **Load a file…** and **Search…**. With **Keep loaded subtitles on Jellyfin** (Settings → Playback & subtitles, on by default), a file you load is sent to Jellyfin, so your other devices offer it too. **Size and color**, beside the Subtitles title, sets their look with a preview.
 - **Search…** asks the subtitle sources set on Jellyfin and says first what goes to that service.
 - **A whole season at once** (Windows, Mac): on a series' page, the subtitles button beside “x of y watched” takes a `.zip` or several files. Mira puts each file on its episode from its name (`S01E03`, `E03`, `- 03`); a file it cannot place shows in orange with a list to choose its episode. **Keep 12 on Jellyfin** sends them one by one.
-- **Automatic subtitles** (Jellyfin administrator, **Settings → Library care**): Mira's extension looks for subtitles in your languages for each new film or episode, by itself, once a minute and never while someone is watching. It uses OpenSubtitles.com and SubDL, takes only a subtitle that fits the file, and can realign one made for another release. **Settings → Privacy** lists what goes to these services.
-- Size, colour and background of subtitles: **Settings → Audio & subtitles**, with a preview.
+- **Automatic subtitles** (Jellyfin administrator, **Settings → Server → Library care**): Mira's extension looks for subtitles in your languages for each new film or episode, by itself, once a minute and never while someone is watching. It uses OpenSubtitles.com and SubDL, takes only a subtitle that fits the file, and can realign one made for another release. **Settings → Privacy** lists what goes to these services.
+- Size, colour and background of subtitles: **Settings → Playback & subtitles**, with a preview.
 
 The [subtitles page](https://wiki.miracinema.app/subtitles/) has the details.
 
 ## Your people
 
-Settings starts with them. Three ways to share your Jellyfin, from the closest to the furthest:
+Settings → **Family & friends**. Three ways to share your Jellyfin, from the closest to the furthest:
 
-### Family & profiles: one password for the home
+### Family: one password for the home
 
-For the people who live with you. **Settings → Family & profiles**: turn the home on and choose its password. Each person you add is a profile, a Jellyfin account of its own (with its own progress), with an optional 4-digit PIN.
+For the people who live with you. **Settings → Family & friends → Family**: turn the home on and choose its password. Each person you add is a profile, a Jellyfin account of its own (with its own progress), with an optional 4-digit PIN.
 
 On a new device, Mira asks for the home's password once, then shows **Who’s watching?**: each person taps their profile. After that, Mira opens straight on the last profile used on that device; switch from your picture at the bottom of the left bar (<kbd>Ctrl</kbd> + <kbd>P</kbd>, <kbd>⌘</kbd> + <kbd>P</kbd> on the Mac, a long press on the Settings tab on the iPhone). On a device everyone shares, turn on **Ask every time Mira opens** at the bottom of **Who’s watching?** to see the profiles at every opening. A home link (**Add a device**) brings a device in from anywhere, without typing an address; it works once and ends after 48 hours.
 
@@ -84,9 +84,9 @@ On a new device, Mira asks for the home's password once, then shows **Who’s wa
 - **An administrator** can be a profile too, but only with a PIN, so that the home's password alone never opens your server. Five wrong PINs lock a profile for 5 minutes, an administrator's for an hour.
 - The home's devices are listed in the same place, with a way to remove each one.
 
-### Friends & guests
+### Friends
 
-**Settings → Friends & guests**:
+**Settings → Family & friends → Friends**:
 
 - **Invite a friend…** gives a friend an account of their own that sees only the libraries you choose.
 - **Invite a friend with a link** makes a short link (`miracinema.app/join#…`). Your friend opens it on a device with Mira: no address, no password, no Tailscale account. Their device then waits until you **Let in** (or **Refuse**) it in Mira. The link works once and ends after 48 hours.
@@ -100,7 +100,7 @@ On a title's page, **Watch together → Create a group and invite…**, or from 
 
 At home, Mira reaches Jellyfin on your network. Away, it goes through **Tailscale**, a free private network between your devices: Jellyfin then accepts your Tailscale devices, and the rest of the Internet sees nothing.
 
-- On a computer without the Tailscale app, **Built-in Tailscale** joins your Tailscale network as one more device: **Sign in to Tailscale** at sign-in, then **Settings → Away from home** shows its state. **Sign out of Tailscale** erases its keys.
+- On a computer without the Tailscale app, **Built-in Tailscale** joins your Tailscale network as one more device: **Sign in to Tailscale** at sign-in, then **Settings → Family & friends → Away from home** shows its state. **Sign out of Tailscale** erases its keys.
 - For the home and friends' links, the administrator sets up **Away from home** once with a guide: one step per screen, each with the button that opens the right Tailscale page. Mira then checks that the home's devices reach Jellyfin and nothing else.
 - Your party link goes through Tailscale Funnel, which opens only Mira's page to the Internet, never the rest of Jellyfin.
 
@@ -108,7 +108,7 @@ At home, Mira reaches Jellyfin on your network. Away, it goes through **Tailscal
 
 ## Security
 
-**Settings → Security** (Jellyfin administrator, Windows and Mac) says in one banner whether something needs fixing:
+**Settings → Server → Security** (Jellyfin administrator, Windows and Mac) says in one banner whether something needs fixing:
 
 - the accounts that open **without a password**, and your own password if it is short;
 - **Your server**: whether Jellyfin is open to the whole Internet, with the devices that came from outside lately, and a plan (**Make these 2 changes**) that closes it to everything but your home network and Tailscale;

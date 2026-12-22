@@ -7,7 +7,7 @@ platforms: Windows, Mac, iPhone
 
 ## Tes langues, série par série
 
-Dans **Réglages → Audio & sous-titres**, choisis ta langue audio et ta langue de sous-titres parmi 30. Mira choisit parmi les pistes de chaque fichier : ta langue d’abord, puis l’anglais. **Le japonais d’abord** fait passer une piste japonaise devant les autres, comme il vaut mieux pour la plupart des animes. Tant que tu n’as rien choisi, Mira part de la langue de ton appareil (Windows, Mac ou iPhone). Sous Windows, **Ordre personnalisé** prend des codes de langues dans ton ordre (`ger,deu,de,eng,en`).
+Dans **Réglages → Lecture & sous-titres**, choisis ta langue audio et ta langue de sous-titres parmi 30. Mira choisit parmi les pistes de chaque fichier : ta langue d’abord, puis l’anglais. **Le japonais d’abord** fait passer une piste japonaise devant les autres, comme il vaut mieux pour la plupart des animes. Tant que tu n’as rien choisi, Mira part de la langue de ton appareil (Windows, Mac ou iPhone). Sous Windows, **Ordre personnalisé** prend des codes de langues dans ton ordre (`ger,deu,de,eng,en`).
 
 Les sous-titres suivent une seule règle sur tous tes appareils. Un film dans ta langue (la première de tes langues de sous-titres) démarre sans sous-titres, sauf les forcés (panneaux, répliques dans une autre langue). Tout autre film démarre avec des sous-titres complets dans la première de tes langues qui en a, jamais dans la langue parlée ; sinon, avec ses sous-titres forcés.
 
@@ -19,14 +19,14 @@ La même page règle la taille et le style des sous-titres (fond sombre, blanc o
 
 Le menu **audio et sous-titres** montre les deux listes côte à côte, la piste en cours cochée : sa langue d’abord, puis son nom, son codec et ses canaux. Sous un trait : **Son de nuit** sous l’audio, le **Décalage** des sous-titres et **Synchroniser automatiquement** sous les sous-titres. **Taille et couleur**, à côté du titre Sous-titres, règle leur taille et leur couleur avec un aperçu, gardées pour les vidéos suivantes.
 
-- **Charger un fichier…** lit un fichier de sous-titres à toi (`.srt`, `.ass`, `.vtt`). Avec **Garder sur Jellyfin les sous-titres chargés** allumé (Réglages → Audio et sous-titres, c’est le réglage par défaut), Mira l’envoie à Jellyfin dès que tu le charges, pour que tes autres appareils l’aient aussi ; le lecteur dit quand Jellyfin l’a. Éteins-le pour garder un fichier pour la lecture seulement.
+- **Charger un fichier…** lit un fichier de sous-titres à toi (`.srt`, `.ass`, `.vtt`). Avec **Garder sur Jellyfin les sous-titres chargés** allumé (Réglages → Lecture & sous-titres, c’est le réglage par défaut), Mira l’envoie à Jellyfin dès que tu le charges, pour que tes autres appareils l’aient aussi ; le lecteur dit quand Jellyfin l’a. Éteins-le pour garder un fichier pour la lecture seulement.
 - **Toute une saison d’un coup** : sur la fiche d’une série, le bouton sous-titres à côté de « x vus sur y » prend un `.zip` ou plusieurs fichiers. Mira range chaque fichier sur son épisode d’après son nom (`S02E05`, `E05`, `- 05`, ou un numéro compté depuis le début de la série) et te le montre avant l’envoi ; choisis l’épisode d’un fichier qu’il n’a pas su placer, puis **Garder sur Jellyfin**.
 - **Chercher…**, à côté, apparaît quand Jellyfin a une extension de sous-titres, comme Open Subtitles ou les sous-titres automatiques de Mira. Mira dit d’abord ce qui sera envoyé au service.
 - **Décalage des sous-titres** (menu ⋮) les décale s’ils arrivent trop tôt ou trop tard, jusqu’à la fermeture du lecteur. Sur iPhone, il est dans le menu des sous-titres, par pas de 0,5 s.
 
 ## Sous-titres automatiques
 
-L’extension de Mira sur Jellyfin peut trouver seule des sous-titres pour chaque nouveau film ou épisode, dans les langues que tu choisis, vérifier qu’ils vont avec la vidéo et les recaler dessus. Sous Windows et Mac, connecté avec le compte administrateur de Jellyfin : **Réglages → Soin de la bibliothèque → Sous-titres automatiques**.
+L’extension de Mira sur Jellyfin peut trouver seule des sous-titres pour chaque nouveau film ou épisode, dans les langues que tu choisis, vérifier qu’ils vont avec la vidéo et les recaler dessus. Sous Windows et Mac, connecté avec le compte administrateur de Jellyfin : **Réglages → Serveur → Soin de la bibliothèque → Sous-titres automatiques**.
 
 1. Choisis tes **Langues**, et si les sous-titres pour sourds et malentendants (SDH) sont préférés, indifférents ou évités.
 2. Choisis les sources : **OpenSubtitles** marche sans compte (un compte ne fait que relever le quota du jour) ; **SubDL** demande une clé API gratuite à toi.

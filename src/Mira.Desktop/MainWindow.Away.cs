@@ -15,8 +15,8 @@ namespace Mira.Desktop;
 
 /// <summary>
 /// The connection and the family, easy to find (ogsas, 2026-11-20: « pas intuitif »; maquette A « En tête de liste » with
-/// D « Le menu du profil »): « Toi et tes proches » first in Réglages, one page « Loin de chez toi » for the three ways in
-/// from elsewhere, their state on « L’essentiel » and in the list, and the rail's picture opening a menu that leads to them.
+/// D « Le menu du profil »): one page « Loin de chez toi » for the three ways in from elsewhere, their state in the list,
+/// and the rail's picture opening a menu that leads to it and to the family and friends.
 /// </summary>
 public partial class MainWindow
 {
@@ -29,7 +29,7 @@ public partial class MainWindow
 
     /// <summary>
     /// The home and its Tailscale read again for this account (an administrator's), then told everywhere: the page, the
-    /// list's dot, the tiles of « L’essentiel ». <paramref name="again"/>: even when already read for this client.
+    /// list's dot. <paramref name="again"/>: even when already read for this client.
     /// </summary>
     private async Task ReadAwayAsync(bool again = false)
     {
@@ -65,7 +65,7 @@ public partial class MainWindow
 
     private AwayState AwayNow => AwayFromHome.For(_awayHome, _awayKnown, YouReachAway);
 
-    /// <summary>Where away from home stands, told on its page, beside its name in the list and on « L’essentiel ».</summary>
+    /// <summary>Where away from home stands, told on its page, and beside its name in the list.</summary>
     private void ShowAway()
     {
         var away = AwayNow;
@@ -89,69 +89,13 @@ public partial class MainWindow
         // Listed for whoever has a way in to set: built-in Tailscale on this PC, or a home's or a party's.
         AwaySettingsNav.Visibility = any || away.Level != AwayLevel.Unknown ? Visibility.Visible : Visibility.Collapsed;
         MarkSettingsNav(AwaySettingsNav, null, dot, away.Word);
-        MarkSettingsNav(FamilySettingsNav, _awayFamily is { } family ? family.Profiles.Count(x => x.Offered).ToString(Lang.Culture) : null, null, null);
-        ShowEssentialsPeople(away, dot);
-    }
-
-    /// <summary>A count or a coloured dot beside a section's name (its search count, first in the row, stays apart).</summary>
-    private void MarkSettingsNav(Button nav, string? count, string? dot, string? said)
-    {
-        if (!_settingsNavDrawn || nav.Content is not DockPanel row) return;
-        var mark = row.Children.OfType<FrameworkElement>().FirstOrDefault(x => Equals(x.Tag, "mark"));
-        if (mark is null)
-        {
-            mark = new StackPanel { Orientation = Orientation.Horizontal, Tag = "mark", VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Margin = new Thickness(8, 0, 2, 0) };
-            DockPanel.SetDock(mark, Dock.Right); row.Children.Insert(1, mark);
-        }
-        var marks = (StackPanel)mark;
-        marks.Children.Clear();
-        if (count is { Length: > 0 })
-        {
-            // The button's own ink, a little quieter: white on the quiet list, dark on the lit one.
-            var text = new TextBlock { Text = count, FontSize = 12, FontWeight = FontWeights.SemiBold, Opacity = .7, VerticalAlignment = VerticalAlignment.Center };
-            text.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(nameof(Button.Foreground)) { Source = nav });
-            marks.Children.Add(text);
-        }
-        if (dot is not null) marks.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = Palette.Get(dot), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(count is null ? 0 : 8, 0, 0, 0) });
-        mark.Visibility = marks.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetHelpText(nav, said ?? "");
-    }
-
-    /// <summary>« Tes proches » on « L’essentiel »: the family, friends and away from home, each with its state and its way there.</summary>
-    private void ShowEssentialsPeople(AwayState away, string? dot)
-    {
-        var admin = Administers;
-        var family = _awayFamily;
-        EssentialsFamily.Visibility = family is not null ? Visibility.Visible : Visibility.Collapsed;
-        if (family is not null)
-        {
-            var profiles = family.Profiles.Count(x => x.Offered);
-            EssentialsFamilyState.Text = Count(profiles, "profil", "profils", "profile", "profiles") + " · " + Count(family.Devices.Count, "appareil", "appareils", "device", "devices");
-            EssentialsFamilyText.Text = L("Un mot de passe pour ta famille, puis chacun son profil.", "One password for your family, then a profile each.");
-        }
-        EssentialsFriends.Visibility = admin && SharingSettingsNav.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
-        EssentialsFriendsState.Text = L("Leur propre compte", "Their own account");
-        EssentialsFriendsText.Text = L("Pour regarder ensemble ou chacun de son côté.", "To watch together or each on their own.");
-        EssentialsAway.Visibility = away.Level == AwayLevel.Unknown ? Visibility.Collapsed : Visibility.Visible;
-        EssentialsAwayDot.Visibility = dot is null ? Visibility.Collapsed : Visibility.Visible;
-        if (dot is not null) EssentialsAwayDot.Fill = Palette.Get(dot);
-        EssentialsAwayState.Text = away.Word;
-        EssentialsAwayText.Text = AwayFromHome.Short(away.Level);
-        EssentialsAwayButton.Content = away.Level == AwayLevel.Ready ? L("Détails", "Details") : L("Régler…", "Set up…");
-        EssentialsPeople.Visibility = new[] { EssentialsFamily, EssentialsFriends, EssentialsAway }.Any(x => x.Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
+        ShowSettingsAction();
     }
 
     private void AwayCheck_Click(object sender, RoutedEventArgs e)
     {
         _ = ReadAwayAsync(again: true); _ = ReadTailscaleAppAsync();
         if (FamilySettingsNav.Visibility == Visibility.Visible) _ = ShowFamilySettingsAsync();
-    }
-
-    /// <summary>« L’essentiel » → « Changer de profil »: « Qui regarde ? » of the home.</summary>
-    private async void EssentialsSwitch_Click(object sender, RoutedEventArgs e)
-    {
-        await CloseSettingsAnimatedAsync();
-        ShowHall(); _ = RefreshHallAsync();
     }
 
     /// <summary>Réglages opened on a section, from outside them (the profile menu).</summary>
@@ -189,7 +133,7 @@ public partial class MainWindow
             else _ = asked.ContinueWith(x => _ = x.Exception, TaskScheduler.Default);
         }
         if (_familyMenu is { IsOpen: true }) return;
-        ShowEssentialsAccount();
+        var (accountName, _, accountState, accountDot) = AccountNow();
         var admin = Administers;
         var body = new Squircle { Style = (Style)FindResource("PopoverWindow"), Width = 320, Padding = new Thickness(8) };
         TextElement.SetFontFamily(body, (FontFamily)FindResource("AppFont")); TextElement.SetForeground(body, Palette.Get("Text"));
@@ -200,7 +144,7 @@ public partial class MainWindow
         var face = new Grid { Width = 48, Height = 48, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
         face.Children.Add(new Ellipse { Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Fill = Palette.Get("LineStrong") });
         face.Children.Add(new TextBlock { Text = AvatarLetter.Text, Width = 44, Padding = new Thickness(0, 11, 0, 0), TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") });
-        if (EssentialsPhoto.Visibility == Visibility.Visible) face.Children.Add(new Ellipse { Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Fill = EssentialsPhoto.Fill });
+        if (AccountNavPhoto.Visibility == Visibility.Visible) face.Children.Add(new Ellipse { Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Fill = AccountNavPhoto.Fill });
         if (_client is not null)
         {
             var camera = new Button { Style = (Style)FindResource("IconButton"), Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Background = Palette.Get("Raised2"), BorderBrush = Palette.Get("Bg"), BorderThickness = new Thickness(2), Content = new Icon { Kind = "camera", Width = 12, Height = 12 }, ToolTip = L("Changer ta photo", "Change your photo") };
@@ -211,11 +155,11 @@ public partial class MainWindow
         }
         DockPanel.SetDock(face, Dock.Left); head.Children.Add(face);
         var who = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        who.Children.Add(new TextBlock { Text = EssentialsName.Text, FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        who.Children.Add(new TextBlock { Text = accountName, FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         var state = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
-        var stateDot = new Ellipse { Width = 7, Height = 7, Fill = EssentialsServerDot.Fill, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
+        var stateDot = new Ellipse { Width = 7, Height = 7, Fill = Palette.Get(accountDot), Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(stateDot, Dock.Left); state.Children.Add(stateDot);
-        state.Children.Add(new TextBlock { Text = EssentialsServerState.Text, FontSize = 12, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
+        state.Children.Add(new TextBlock { Text = accountState, FontSize = 12, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
         who.Children.Add(state);
         head.Children.Add(who);
         list.Children.Add(head);
@@ -250,11 +194,11 @@ public partial class MainWindow
         // The family, friends and away from home: their pages of Réglages, for whom they are.
         var ways = new List<Button>();
         if (admin && FamilySettingsNav.Visibility == Visibility.Visible)
-            ways.Add(MenuRow(MenuLine("home", L("Famille & profils", "Family & profiles"), _awayFamily is { } family ? Count(family.Profiles.Count(x => x.Offered), "profil", "profils", "profile", "profiles") : null), L("Famille & profils", "Family & profiles"), () => { CloseFamilyMenu(); OpenSettingsAt("family"); }));
+            ways.Add(MenuRow(MenuLine("home", SettingsList.Place("family").Name, _awayFamily is { } family ? Count(family.Profiles.Count(x => x.Offered), "profil", "profils", "profile", "profiles") : null), SettingsList.Place("family").Name, () => { CloseFamilyMenu(); OpenSettingsAt("family"); }));
         if (admin && SharingSettingsNav.Visibility == Visibility.Visible)
             ways.Add(MenuRow(MenuLine("users", L("Inviter un ami…", "Invite a friend…")), L("Inviter un ami…", "Invite a friend…"), () => { CloseFamilyMenu(); InviteAddFriend_Click(this, new()); }));
         if (AwaySettingsNav.Visibility == Visibility.Visible)
-            ways.Add(MenuRow(MenuLine("globe", L("Loin de chez toi", "Away from home"), AwayNow.Word), L("Loin de chez toi", "Away from home"), () => { CloseFamilyMenu(); OpenSettingsAt("away"); }));
+            ways.Add(MenuRow(MenuLine("globe", SettingsList.Place("away").Name, AwayNow.Word), SettingsList.Place("away").Name, () => { CloseFamilyMenu(); OpenSettingsAt("away"); }));
         if (ways.Count > 0)
         {
             list.Children.Add(new Border { Height = 1, Background = Palette.Get("Line"), Margin = new Thickness(8, 4, 8, 4) });

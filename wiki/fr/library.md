@@ -29,7 +29,7 @@ Les boutons à côté de **Lecture** gardent leur forme et ne changent que d’�
 
 Quand un titre a une bande-annonce, un bouton **Bande-annonce** apparaît sur sa fiche (sur iPhone, dans **…**). Une bande-annonce gardée sur ton serveur se lit dans Mira, comme un film : mets-la dans un dossier `trailers` à côté du film, ou nomme-la `Film (2020)-trailer.mkv`. Sinon, Jellyfin en connaît souvent une sur YouTube (par TMDb) : le bouton le dit (« Bande-annonce sur YouTube, dans ton navigateur ») et l’ouvre dans ton navigateur, jamais dans Mira.
 
-Avec **Réglages → Lecture → Bande-annonce avant le film** (Windows et Mac, coupé par défaut), un film lancé depuis le début passe d’abord sa bande-annonce gardée sur ton serveur, comme au cinéma ; **Passer la bande-annonce** va droit au film. Jamais une bande-annonce du web, jamais en reprise, jamais dans un groupe.
+Avec **Réglages → Lecture & sous-titres → Bande-annonce avant le film** (Windows et Mac, coupé par défaut), un film lancé depuis le début passe d’abord sa bande-annonce gardée sur ton serveur, comme au cinéma ; **Passer la bande-annonce** va droit au film. Jamais une bande-annonce du web, jamais en reprise, jamais dans un groupe.
 ## Marquer comme vu
 
 Un titre compte comme vu quand il se termine, quand tu t’arrêtes après 90 %, ou quand tu passes à l’épisode suivant depuis le générique. Tu peux aussi le marquer à la main, depuis sa fiche ou son menu (clic droit ou appui long). Au-dessus des épisodes d’une saison, son compteur (« 2 vus sur 6 ») dit où tu en es ; un clic dessus marque toute la saison comme vue d’un coup, ou non vue une fois toute vue.
@@ -42,7 +42,7 @@ Dans **Réglages → Accueil & bibliothèque**, **Cacher les spoilers** (coupé 
 
 Avec l’extension TheTVDB, les séries et les animes prennent aussi leurs noms, noms de saisons et titres d’épisodes chez TheTVDB (les films et les images restent ceux de TMDb), et chaque série est montrée dans l’ordre d’épisodes de TheTVDB que suivent ses fichiers : diffusion, DVD, absolu (de 1 à 500) ou alternatif (un pack numéroté d’après les romans, par exemple). Un ordre que tu as choisi toi-même dans Jellyfin est gardé.
 
-Avec l’extension TheTVDB sur ton Jellyfin (**Réglages → Soin de la bibliothèque → Épisodes manquants et sorties** de Mira pour Windows l’active, pour un administrateur), la page d’une série montre ce que ta bibliothèque n’a pas, chacun à sa place. Les épisodes sortis qui n’y sont pas forment une case vide entre ceux que tu as (« É3–4 », « Pas dans ta bibliothèque », « Sortis du 25 oct. au 1 nov. ») ; **Voir les 2** l’ouvre en une case par épisode. Le prochain épisode à sortir est une case vide à sa place, avec son jour. Une saison dont tu n’as aucun épisode est dans la liste des saisons (« Saison 1 · absente »), montrée par une carte qui dit combien d’épisodes elle compte et quand ils sont sortis. Rien à lancer, rien d’urgent : **Réglages → Accueil & bibliothèque → Montrer les épisodes manquants** coupé ne garde que ceux à venir.
+Avec l’extension TheTVDB sur ton Jellyfin (**Réglages → Serveur → Soin de la bibliothèque → Épisodes manquants et sorties** de Mira pour Windows l’active, pour un administrateur), la page d’une série montre ce que ta bibliothèque n’a pas, chacun à sa place. Les épisodes sortis qui n’y sont pas forment une case vide entre ceux que tu as (« É3–4 », « Pas dans ta bibliothèque », « Sortis du 25 oct. au 1 nov. ») ; **Voir les 2** l’ouvre en une case par épisode. Le prochain épisode à sortir est une case vide à sa place, avec son jour. Une saison dont tu n’as aucun épisode est dans la liste des saisons (« Saison 1 · absente »), montrée par une carte qui dit combien d’épisodes elle compte et quand ils sont sortis. Rien à lancer, rien d’urgent : **Réglages → Accueil & bibliothèque → Montrer les épisodes manquants** coupé ne garde que ceux à venir.
 
 ## Lire sur un autre appareil
 
@@ -61,7 +61,7 @@ Sous Windows et Mac, le menu d’un film ou d’une série propose **Ajouter à 
 Il faut le compte administrateur de Jellyfin, ou un compte que Jellyfin autorise à gérer les collections.
 
 > [!TIP]
-> **Réglages → Soin de la bibliothèque → Sagas de films** (administrateur) demande à Jellyfin de regrouper tout seul les films d’une même saga, d’après TMDb.
+> **Réglages → Serveur → Soin de la bibliothèque → Sagas de films** (administrateur) demande à Jellyfin de regrouper tout seul les films d’une même saga, d’après TMDb.
 
 ## Regarder sans connexion
 

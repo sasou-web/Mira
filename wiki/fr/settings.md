@@ -9,39 +9,24 @@ Chaque changement s’applique et s’enregistre tout de suite : il n’y a pas 
 
 ## Windows et Mac
 
-Les réglages s’ouvrent par la roue dentée de la barre de gauche (<kbd>⌘</kbd> + <kbd>,</kbd> sur Mac), sur **L’essentiel** : la version de Mira et où en est sa mise à jour (avec **Redémarrer et mettre à jour** quand une nouvelle version est prête), ton compte et si Jellyfin répond (le petit appareil photo sur ta photo la change), **Tes proches** (famille, amis, loin de chez toi, chacun avec son état), et les six réglages qu’on change le plus (qualité, langues de l’audio et des sous-titres, style des sous-titres, épisode suivant, passer les intros, langue de Mira). Ce sont les mêmes réglages que dans leur partie : changés ici, changés là-bas. Un point sur la roue et sur **Mises à jour** dit qu’une nouvelle version est prête. La recherche (<kbd>Ctrl</kbd> + <kbd>F</kbd>, <kbd>⌘</kbd> + <kbd>F</kbd>) trouve n’importe quel réglage, par son nom ou un mot courant (« mise à jour », « flou », « loin de chez moi »).
+Les réglages s’ouvrent par la roue dentée de la barre de gauche (<kbd>⌘</kbd> + <kbd>,</kbd> sur Mac). À gauche on se déplace, à droite on règle : sept entrées, avec ton compte au-dessus. Une entrée avec une flèche contient plusieurs pages et les ouvre juste en dessous, dans la liste ; ce qu’elle contient dépend de ton compte, et une entrée qui n’a qu’une page ouvre cette page.
 
-D’abord, **Toi et tes proches** :
+La recherche (<kbd>Ctrl</kbd> + <kbd>F</kbd>, <kbd>⌘</kbd> + <kbd>F</kbd>) trouve n’importe quel réglage, par son nom ou un mot courant (« mise à jour », « flou », « ampli ») : seules les lignes trouvées s’affichent, avec la page de chacune. Clique sur le nom de cette page pour y aller.
 
-| Partie | Ce qu’on y trouve |
+| Entrée | Ce qu’on y trouve |
 | --- | --- |
-| **Compte** | Ton compte Jellyfin et ta photo, tes bibliothèques, se déconnecter ou changer de compte, et **Réessayer** quand Jellyfin ne répond pas |
-| **Famille & profils** | Pour l’administrateur de Jellyfin : le mot de passe et le lien du foyer, les profils de **Qui regarde ?** et leurs codes, les appareils du foyer |
-| **Amis & invités** | Pour l’administrateur de Jellyfin : inviter un ami (un compte à lui), ton lien de party et ses invités, autoriser un appareil avec un code |
-| **Loin de chez toi** | Son état d’abord (prêt, ou à régler), puis les trois façons d’entrer d’ailleurs : toi sur cet ordinateur (Tailscale intégré), ta famille et tes amis par un lien (le Tailscale du foyer), les invités d’une party depuis Internet (Tailscale Funnel) |
-
-Puis **Mira** :
-
-| Partie | Ce qu’on y trouve |
-| --- | --- |
-| **Lecture** | Qualité, reprise un peu avant, enchaîner les épisodes, « Tu regardes toujours ? », passer les intros et les récaps, bande-annonce avant le film, et sous **Image et son** l’image, le décodage matériel, la sortie audio et l’ampli |
-| **Audio & sous-titres** | Langues de l’audio et des sous-titres, et **Aspect des sous-titres** : taille, couleur, hauteur, avec un aperçu |
+| **Ton compte** (ta photo, tout en haut) | Ton compte Jellyfin et ta photo, **Ton bilan** (ce que tu as regardé ce mois-ci et cette année, d’après Jellyfin), un nouveau téléphone, se déconnecter ou changer de compte, et **Réessayer** quand Jellyfin ne répond pas |
+| **Général** | La version de Mira et ses mises à jour (avec **Redémarrer et mettre à jour** quand une nouvelle version est prête), la langue de Mira, les notifications de nouveaux épisodes, le mode canapé, réduire les animations (Windows) |
+| **Lecture & sous-titres** | Langues de l’audio et des sous-titres, qualité, reprise un peu avant, enchaîner les épisodes, « Tu regardes toujours ? », passer les intros et les récaps, bande-annonce avant le film ; **Aspect des sous-titres** (taille, couleur, hauteur, avec un aperçu) ; **Image et son** (l’image, le décodage matériel, la sortie audio et l’ampli, et sous Windows le moteur vidéo) |
 | **Accueil & bibliothèque** | Rangées de l’accueil, carrousel automatique, taille des affiches (Windows), cacher les spoilers, montrer les épisodes manquants, les titres gardés pour regarder sans connexion |
-| **Listes d’anime** | Ton AniList et ton MyAnimeList : les connecter, cocher les épisodes quand tu les finis, ce qui a été envoyé dernièrement ([guide](anime-lists.md)) |
-| **Général** | Langue de Mira, mode canapé, réduire les animations (Windows), notifications de nouveaux épisodes |
+| **Famille & amis** | **Famille** : le mot de passe et le lien du foyer, les profils de **Qui regarde ?** et leurs codes, les appareils du foyer. **Amis** : inviter un ami (un compte à lui), ton lien de party et ses invités, autoriser un appareil avec un code. **Loin de chez toi** : son état d’abord, puis les trois façons d’entrer d’ailleurs : toi sur cet ordinateur (Tailscale intégré), ta famille et tes amis par un lien (le Tailscale du foyer), les invités d’une party depuis Internet (Tailscale Funnel) |
+| **Discord** | Ce que ton profil Discord montre de ce que tu regardes |
+| **Serveur** | Pour l’administrateur de Jellyfin. **Jellyfin** : qui regarde en ce moment, et sur le PC de Jellyfin, sauvegarde et mise à jour de Jellyfin, conversions par la carte graphique (Windows) ; l’extension de Mira à installer quand Jellyfin ne l’a pas (Mac). **Soin de la bibliothèque** : titres à corriger, sous-titres automatiques, épisodes manquants, sagas de films, aperçus de la barre de lecture, lectures ratées signalées (Windows). **Téléchargements** (Windows). **Sécurité** : comptes sans mot de passe, appareils connectés, qui peut joindre ton serveur |
 | **Confidentialité** | Tout ce que Mira envoie, à qui et quand, avec l’interrupteur de chaque connexion qui en a un |
-| **Mises à jour** | La version de Mira, ses mises à jour, et sous Windows le moteur mpv |
 
-**Ton bilan** (ce que tu as regardé ce mois-ci et cette année, d’après Jellyfin) s’ouvre depuis la carte du compte de **L’essentiel**.
+**Famille** et **Amis** sont aussi pour l’administrateur de Jellyfin. Tant que ton serveur ne répond pas, les pages gardées chez lui le disent, et reviennent dès qu’il répond. Un point sur la roue dit qu’une nouvelle version est prête : elle est en haut de **Général**.
 
-Ta photo en bas de la barre ouvre un menu : qui est connecté (et son appareil photo pour la changer), les profils du foyer, **Famille & profils**, **Inviter un ami…**, **Loin de chez toi** avec son état, **Compte**. Dans un foyer, <kbd>Ctrl</kbd> + <kbd>P</kbd> (<kbd>⌘</kbd> + <kbd>P</kbd>) l’ouvre aussi.
-
-Sous **Ton serveur**, pour l’administrateur de Jellyfin :
-
-| Partie | Ce qu’on y trouve |
-| --- | --- |
-| **Soin de la bibliothèque** | Titres à corriger, sous-titres automatiques, épisodes manquants, sagas de films, aperçus de la barre de lecture, lectures impossibles signalées (Windows) |
-| **Serveur Jellyfin** | Qui regarde sur Jellyfin en ce moment, et sur le PC de Jellyfin : sauvegarde et mise à jour de Jellyfin, conversions par la carte graphique (Windows) ; l’extension de Mira à installer quand Jellyfin ne l’a pas (Mac) |
+Ta photo en bas de la barre ouvre un menu : qui est connecté (et son appareil photo pour la changer), les profils du foyer, **Famille**, **Inviter un ami…**, **Loin de chez toi** avec son état, **Compte**. Dans un foyer, <kbd>Ctrl</kbd> + <kbd>P</kbd> (<kbd>⌘</kbd> + <kbd>P</kbd>) l’ouvre aussi.
 
 L’aide (**?** dans la barre, <kbd>F1</kbd> sous Windows) est à part : où vont tes vidéos, la carte **Mira sur ton iPhone** qui prépare le serveur, et **Signaler un problème** (un rapport à exporter).
 

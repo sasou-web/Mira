@@ -103,6 +103,31 @@ internal static class AccessibilityTests
             Assert(written.IsMatch("Color.FromRgb(245, 245, 247)") && written.IsMatch("FromArgb(255, 14, 14, 16)") && written.IsMatch("Color(hex: 0x8A8A90)") && written.IsMatch("Tint(red: 245, green: 245, blue: 247)"), "The three ways a colour is written");
             return Task.CompletedTask;
         });
+        await test("Liste des réglages : 7 entrées et le compte, un groupe ouvert sur ses pages, les anciens noms gardés", () =>
+        {
+            static string Shown(IEnumerable<SettingsListed> rows) => string.Join(" ", rows.Select(x => (x.Row == SettingsRow.Child ? "-" : "") + x.Tag + (x.Row == SettingsRow.Group ? x.Open ? "+" : ">" : "")));
+            var was = Lang.Code;
+            try
+            {
+                Lang.Use(Lang.English);
+                Func<string, bool> all = _ => true, simple = x => x is not ("family" or "sharing" or "anime" or "jellyfin" or "care" or "torlink" or "security");
+                Assert(Shown(SettingsList.Rows(all, "general")) == "server general playback library group:people> group:apps> group:server> privacy", Shown(SettingsList.Rows(all, "general")));
+                Assert(Shown(SettingsList.Rows(all, "care")) == "server general playback library group:people> group:apps> group:server+ -jellyfin -care -torlink -security privacy", Shown(SettingsList.Rows(all, "care")));
+                // A plain account: no server, and a group with one page is that page.
+                Assert(Shown(SettingsList.Rows(simple, "away")) == "server general playback library away discord privacy", Shown(SettingsList.Rows(simple, "away")));
+                Assert(Shown(SettingsList.Rows(x => simple(x) && x != "away", "general")) == "server general playback library discord privacy", "A group with nothing is left out");
+                // Every tag the apps, the notices and the checks open Settings by still opens a page that exists.
+                foreach (var (tag, page) in new[] { ("home", "general"), ("updates", "general"), ("subtitles", "playback"), ("audio", "playback"), ("report", "server"), ("nowhere", "general") }.Concat(SettingsList.Pages.Select(x => (x.Tag, x.Tag))))
+                    Assert(SettingsList.Page(tag) == page, tag + " opens " + SettingsList.Page(tag));
+                Assert(SettingsList.Path("security", all) == "Server › Security" && SettingsList.Path("privacy", all) == "Privacy" && SettingsList.Path("away", simple) == "Away from home", SettingsList.Path("security", all));
+                Assert(SettingsList.In("family") == "Settings → Family & friends → Family", SettingsList.In("family"));
+                Assert(SettingsList.Groups.All(x => SettingsList.Pages.Count(p => p.Group == x.Tag) > 1) && SettingsList.Pages.All(x => x.Group.Length == 0 || SettingsList.Groups.Any(g => g.Tag == x.Group)), "A page in no group, or a group of one");
+                Assert(SettingsList.Names("privacy", "telemetry") && SettingsList.Names("security", "secur") && SettingsList.Names("torlink", "torrent") && !SettingsList.Names("general", "torrent"), "A page found by its name or its words");
+                Assert(SettingsList.Heights(600) == (37, 32) && SettingsList.Heights(840) == (42, 37), "Lower rows in a short window");
+            }
+            finally { Lang.Use(was); }
+            return Task.CompletedTask;
+        });
         await test("Réglages allégés : 60 signes au plus sous un nom, et chaque ligne trouvée par les mots des gens, dans les deux langues", () =>
         {
             var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
@@ -114,8 +139,8 @@ internal static class AccessibilityTests
                 ("password", ["accounts", "home-password"]), ("mot de passe", ["accounts", "home-password"]), ("PIN", ["accounts", "home-password"]),
                 ("gpu", ["gpu", "hardware", "picture"]), ("carte graphique", ["gpu", "hardware"]), ("bluetooth", ["audio-device", "audio-delay", "picture-sound"]),
                 ("tailscale", ["away-you", "away-family", "away-party"]), ("sous-titres", ["subtitle-language", "subtitle-look", "auto-subtitles"]), ("subtitles", ["subtitle-language", "subtitle-look", "auto-subtitles"]),
-                ("update", ["auto-update", "jellyfin-updates"]), ("mise à jour", ["auto-update", "jellyfin-updates"]), ("manette", ["couch"]), ("offline", ["offline"]), ("hors ligne", ["offline"]), ("trickplay", ["previews"]),
-                ("dolby", ["passthrough"]), ("quick connect", ["allow-device"]), ("stats", ["recap"]), ("nas", ["move"]), ("restore", ["backup"]), ("firewall", ["reach"]), ("VF", ["audio-language"]), ("anilist", ["anime-tick", "anime-private", "anime-discover", "anime-sent"]), ("undo", ["anime-sent"]), ("flou", ["quality"]),
+                ("update", ["auto-update"]), ("mise à jour", ["auto-update"]), ("manette", ["couch"]), ("offline", ["offline"]), ("hors ligne", ["offline"]), ("trickplay", ["previews"]),
+                ("dolby", ["passthrough"]), ("quick connect", ["allow-device"]), ("stats", ["recap"]), ("nas", ["move"]), ("restore", ["backup"]), ("firewall", ["reach"]), ("VF", ["audio-language"]), ("flou", ["quality"]),
             ];
             var was = Lang.Code;
             try

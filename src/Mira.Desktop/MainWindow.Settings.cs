@@ -33,7 +33,7 @@ public partial class MainWindow
     {
         _settingsApply.Stop();
         if (SettingsOverlay.Visibility != Visibility.Visible || _settingsBusy || !SettingsChanged()) return;
-        if (!ApplySettings()) SetNotice(SettingsNotSaved);
+        ApplySettings();
     }
     /// <summary>A switch, a choice or a slider changed, or a field was left: applied a moment later (a slider moves in steps).</summary>
     private readonly DispatcherTimer _settingsApply = new() { Interval = TimeSpan.FromMilliseconds(350) };
@@ -147,18 +147,16 @@ public partial class MainWindow
             DescribeTorLinkSettings(); _friendShowing = ShowFriendAsync(); _ = ShowFriendLinesAsync(); _ = ShowPhotoAsync(); _guestShowing = ShowGuestLinksAsync(); _approveShowing = ShowApproveDeviceAsync(); _ = ShowSagasAsync(); _ = ShowTrickplaySettingAsync(); _ = ShowGpuAsync(); _ = ShowAudioSettingsAsync(); _jellyfinHereShowing = ShowJellyfinHereAsync(); ShowSignInStart(); ShowDiskHealth(); ShowOfflineSettings();
         }
         using (FrameProbe.Time("settings: updates, Jellyfin, away, security")) { AutoUpdateCheck.IsChecked = _settings.AutoUpdate; ShowUpdateState(); _ = ShowJellyfinServerAsync(); _ = ReadAwayAsync(again: true); _ = ReadSecurityAsync(again: true); }
-        using (FrameProbe.Time("settings: essentials")) { MirrorEssentials(); ShowEssentials(); }
+        using (FrameProbe.Time("settings: account")) { ShowAccount(); ShowPlaybackStates(); }
         using (FrameProbe.Time("settings: sheet")) { SettingsSearchBox.Clear(); ShowSheet(SettingsOverlay); UpdateHeroClock(); }
         using (FrameProbe.Time("settings: languages")) { _settingsBusy = false; LanguageChoice_Changed(this, null!); }
-        using (FrameProbe.Time("settings: section")) { SelectSettingsTab("home", animate: false); UpdateNavigation(); }
-        SettingsSaveStatus.Text = SettingsApplyAtOnce;
-        _ = Dispatcher.BeginInvoke(() => EssentialsSettingsNav.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+        using (FrameProbe.Time("settings: section")) { SelectSettingsTab(SettingsList.First, animate: false); UpdateNavigation(); }
+        _ = Dispatcher.BeginInvoke(() => GeneralSettingsNav.Focus(), System.Windows.Threading.DispatcherPriority.Input);
     }
     private const string ResumeOff = "off";
     /// <summary>The resume choice the saved settings make: off, else a distance the list has (5 s otherwise).</summary>
     private string ResumeShown() => !_settings.RememberPosition ? ResumeOff
         : (PlaybackSession.ResumeBackChoices.Contains(_settings.ResumeBack) ? _settings.ResumeBack : 5).ToString(CultureInfo.InvariantCulture);
-    private static string SettingsApplyAtOnce => L("Chaque changement s’applique et s’enregistre tout de suite.", "Each change applies and is saved at once.");
     private static void SelectChoice(ComboBox box, string value) => box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == value) ?? box.Items.OfType<ComboBoxItem>().Last();
     private void SettingsTab_Click(object sender, RoutedEventArgs e)
     {
@@ -178,13 +176,10 @@ public partial class MainWindow
         {
             // « Serveur Jellyfin » for any administrator: « En ce moment sur Jellyfin » is read only while it shows.
             var any = PageRows(panel).Any(x => x.Row.Visibility == Visibility.Visible && x.Group?.Visibility != Visibility.Collapsed) || panel == JellyfinSettings && _jellyfinAdmin;
-            nav.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+            // A server that stopped answering takes nothing out of the list: its pages say so (ShowSettingsPage).
+            if (any || !NotAnswering) nav.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
             empty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
         }
-        // Jellyfin's updates are told from « Mises à jour » too, while there is a Jellyfin on this PC to update.
-        JellyfinUpdatesLink.Visibility = JellyfinHereRow.Visibility;
-        // « Ton serveur » heads what only its owner sees, under what everyone uses.
-        ServerToolsLabel.Visibility = new[] { CareSettingsNav, JellyfinSettingsNav, TorLinkSettingsNav }.Any(x => x.Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
     }
     /// <summary>A page's settings with the card each one is in (none: a card of its own).</summary>
     // A status line joined to its row is no row of its own: alone, its page has nothing to show.
@@ -207,44 +202,44 @@ public partial class MainWindow
     /// </summary>
     private void SettingsScroll_SizeChanged(object sender, SizeChangedEventArgs e) =>
         SettingsPage.Width = Math.Max(0, Math.Min(940, e.NewSize.Width - SettingsPage.Margin.Left - SettingsPage.Margin.Right));
-    private bool _settingsNavDrawn;
-    /// <summary>Each section of the list with its icon, read by its text (<see cref="DrawSheetNav"/>).</summary>
-    private void DrawSettingsNavigation()
-    {
-        if (_settingsNavDrawn) return; _settingsNavDrawn = true;
-        foreach (var button in SettingsNavigation.Children.OfType<Button>())
-            DrawSheetNav(button, button.Tag?.ToString() switch { "home" => "home", "subtitles" => "subtitles", "library" => "library", "general" => "sliders", "server" => "user", "family" => "home", "away" => "globe", "security" => "lock", "sharing" => "users", "care" => "pencil", "jellyfin" => "server", "report" => "clock", "torlink" => "download", "updates" => "refresh", "privacy" => "shield", "discord" => "status", "anime" => "list", _ => "play" });
-        ShowUpdateDots(); ShowAway(); ShowSecurity(); ShowAnimeDot();
-    }
+    /// <param name="tab">A page, or a section of before (<see cref="SettingsList.Page"/>): its page, where its settings went.</param>
     /// <param name="animate">False as Réglages opens: the page comes as one, its section with it.</param>
     private void SelectSettingsTab(string tab, bool animate = true)
     {
         DrawSettingsNavigation();
+        var page = SettingsList.Page(tab);
         // Asked for a section while a search shows: the search ends there.
-        if (_settingsSearching) { _settingsTab = tab; SettingsSearchBox.Clear(); return; }
-        _settingsTab = tab;
-        foreach (var (name, panel, _, _) in SettingsTabs) panel.Visibility = name == tab ? Visibility.Visible : Visibility.Collapsed;
-        var shown = SettingsTabs.FirstOrDefault(x => x.Tag == tab);
-        if (shown.Panel is null) { tab = _settingsTab = "home"; shown = SettingsTabs[0]; shown.Panel.Visibility = Visibility.Visible; }
-        SettingsSectionTitle.Text = shown.Title;
-        SettingsSectionDescription.Text = shown.About;
-        LightSheetNav(SettingsNavigation, tab);
+        if (_settingsSearching) { _settingsTab = page; SettingsSearchBox.Clear(); return; }
+        _settingsTab = page;
+        ShowSettingsPage(); ShowSettingsList();
+        SettingsSectionTitle.Text = SettingsList.Place(page).Name;
+        // Its name says it all, but for what Mira promises about privacy.
+        DescribeSettings(page == "privacy" ? Privacy.Summary : "");
         SettingsScroll.ScrollToTop();
-        SmoothScroll.Jump(SettingsScroll); if (animate) Motion.Reveal(shown.Panel, Motion.Normal, 7);
-        WatchViewers(tab == "jellyfin");
-        if (tab == "home") ShowEssentials();
-        if (tab == "away") { _ = ReadTailscaleAppAsync(); _ = ReadAwayAsync(again: true); if (FamilySettingsNav.Visibility == Visibility.Visible) _ = ShowFamilySettingsAsync(); }
-        if (tab == "home") { _ = ReadAwayAsync(); _ = ReadSecurityAsync(); }
-        if (tab == "security") _ = ReadSecurityAsync(again: true);
-        if (tab == "care") { _ = ShowFailuresAsync(); _ = ShowFixAsync(); _ = ShowAutoSubtitlesAsync(); _ = ShowTvdbAsync(); _ = ShowIntroSkipperAsync(); ShowFileChecksSetting(); }
-        if (tab == "jellyfin") { _ = ShowJellyfinServerAsync(); ShowDiskHealth(); }
+        SmoothScroll.Jump(SettingsScroll); if (animate && SettingsUnanswered.Visibility != Visibility.Visible) Motion.Reveal(SettingsTabs.First(x => x.Tag == page).Panel, Motion.Normal, 7);
+        BringNavIntoView();
+        WatchViewers(page == "jellyfin");
+        if (page == SettingsList.Account) ShowAccount();
+        if (page == "playback") ShowPlaybackStates();
+        if (page == "away") { _ = ReadTailscaleAppAsync(); _ = ReadAwayAsync(again: true); if (FamilySettingsNav.Visibility == Visibility.Visible) _ = ShowFamilySettingsAsync(); }
+        if (page == SettingsList.First) { _ = ReadAwayAsync(); _ = ReadSecurityAsync(); }
+        if (page == "security") _ = ReadSecurityAsync(again: true);
+        if (page == "care") { _ = ShowFailuresAsync(); _ = ShowFixAsync(); _ = ShowAutoSubtitlesAsync(); _ = ShowTvdbAsync(); _ = ShowIntroSkipperAsync(); ShowFileChecksSetting(); }
+        if (page == "jellyfin") { _ = ShowJellyfinServerAsync(); ShowDiskHealth(); }
         ShowSettingsGroups();
-        if (tab == "report") _ = ShowReportAsync();
-        if (tab == "privacy") ShowPrivacy();
-        if (tab == "discord") ShowDiscordSettings();
-        if (tab == "anime") ShowAnimePage(again: true);
-        if (tab == "family") _ = ShowFamilySettingsAsync();
+        if (page == "privacy") ShowPrivacy();
+        if (page == "discord") ShowDiscordSettings();
+        if (page == "family") _ = ShowFamilySettingsAsync();
         _ = ProbeFamilySettingsAsync();
+        // A section that became a part of a page: that part in view.
+        if (tab == "report" && RecapFold.Visibility == Visibility.Visible) { RecapFold.IsExpanded = true; ShowPart(RecapFold); }
+        if (tab is "subtitles" or "audio") ShowPart(LanguagesCard);
+        void ShowPart(FrameworkElement part) => _ = Dispatcher.BeginInvoke(() => { if (part.IsVisible) part.BringIntoView(new Rect(0, 0, part.ActualWidth, Math.Max(part.ActualHeight, SettingsScroll.ViewportHeight))); }, DispatcherPriority.Loaded);
+    }
+    private void DescribeSettings(string text)
+    {
+        SettingsSectionDescription.Text = text;
+        SettingsSectionDescription.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
     private const string CustomOrder = "custom";
     private bool _showingLanguages;
@@ -372,7 +367,8 @@ public partial class MainWindow
         if (_torlinkEnabled) ApplyTorLinkLibraries();
         if (remoteChanged) VisitRelaySoon();
         _mpv?.Set("hwdec", _settings.HardwareDecoding ? "auto" : "no"); RestyleSubtitles();
-        RenderLibrary(); UpdateHeroClock(); SettingsSaveStatus.Text = saved ? L("Enregistré.", "Saved.") : SettingsNotSaved;
+        RenderLibrary(); UpdateHeroClock(); ShowPlaybackStates();
+        if (!saved) SetNotice(SettingsNotSaved);
         return saved;
     }
     /// <summary>What Mira found: the TorLink installation and the library folders read from Jellyfin.</summary>
@@ -406,8 +402,7 @@ public partial class MainWindow
         if (Directory.Exists(target.Text.Trim())) dialog.InitialDirectory = target.Text.Trim();
         if (dialog.ShowDialog(this) == true) { target.Text = dialog.FolderName; ApplySettings(); }
     }
-    private async void SyncNow_Click(object sender, RoutedEventArgs e)
-    { await RefreshAsync(quiet: true); if (_demo) SettingsSaveStatus.Text = L("La démonstration utilise des données fictives.", "The demo uses made-up data."); else SettingsSaveStatus.Text = L("Actualisation demandée.", "Refresh requested."); }
+    private void SyncNow_Click(object sender, RoutedEventArgs e) => _ = RefreshAsync(quiet: true);
     /// <summary>
     /// « Autoriser un appareil »: shown once Jellyfin says it lets devices in by a code (Quick Connect). An
     /// administrator with other accounts on Jellyfin chooses which one the device joins (<paramref name="select"/>).

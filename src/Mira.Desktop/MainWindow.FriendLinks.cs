@@ -118,7 +118,9 @@ public partial class MainWindow
         if (empty && FriendsStart.Child is null)
             FriendsStart.Child = SettingEmpty("users", L("Pas encore d’amis", "No friends yet"), L("Un ami a son propre compte et ne voit que ce que tu choisis.", "A friend gets their own account and sees only what you choose."), L("Inviter un ami…", "Invite a friend…"), OpenFriendForm);
         FriendsStart.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-        FriendRow.Visibility = _friendOffered && !empty ? Visibility.Visible : Visibility.Collapsed;
+        // With friends already, « Invite a friend… » is beside the page's title: its form shows only while it is open.
+        FriendRow.Visibility = _friendOffered && FriendRow.IsExpanded ? Visibility.Visible : Visibility.Collapsed;
+        ShowSettingsAction();
     }
     /// <summary>« Invite a friend » unfolded, the keyboard on their name.</summary>
     private void OpenFriendForm()

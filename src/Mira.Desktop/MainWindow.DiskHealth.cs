@@ -9,7 +9,7 @@ using Mira.Desktop.Views;
 namespace Mira.Desktop;
 
 /// <summary>
-/// Disk health (<see cref="DiskHealth"/>, maquette 3 A): a row of Réglages → Serveur Jellyfin on Jellyfin's PC, for an
+/// Disk health (<see cref="DiskHealth"/>, maquette 3 A): a row of Réglages → Serveur → Jellyfin on Jellyfin's PC, for an
 /// administrator: « Turn on » downloads smartmontools once (checked), then one consent from Windows makes the reading task;
 /// each disk then has its line, opened when it isn't healthy. A disk that wears out or fails puts a banner at Home, here,
 /// until the problem goes or « Later ».

@@ -38,7 +38,7 @@ At home, no: Mira plays every file as it is, 4K and HDR included. Away from home
 
 ## Can my friends watch my library?
 
-Two ways. Give them an account of their own (**Settings → Friends & guests → Invite a friend**, as Jellyfin's administrator): they choose what to watch, when they want, and need Tailscale to reach your server from their home. Or send your [party link](together.md#your-party-link): they watch with you, in your group, with no account and no Tailscale.
+Two ways. Give them an account of their own (**Settings → Family & friends → Friends → Invite a friend**, as Jellyfin's administrator): they choose what to watch, when they want, and need Tailscale to reach your server from their home. Or send your [party link](together.md#your-party-link): they watch with you, in your group, with no account and no Tailscale.
 
 ## Is it safe to open my server to friends?
 

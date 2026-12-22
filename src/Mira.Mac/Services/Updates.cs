@@ -34,7 +34,7 @@ public static class Updates
     private static string? _image;
 
     /// <summary>
-    /// Where the search stands, for Réglages (« L’essentiel », its card, and the dots on « Mises à jour » and the rail's
+    /// Where the search stands, for Réglages (« Général », and the dots on its name and the rail's
     /// gear): said again by <see cref="Changed"/>, on the interface's thread.
     /// </summary>
     public static event Action? Changed;

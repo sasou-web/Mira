@@ -10,7 +10,7 @@ using static Mira.Mac.Views.SettingUi;
 namespace Mira.Mac.Views;
 
 /// <summary>
-/// « Move to another server » (Réglages → Serveur Jellyfin), for an administrator, as Windows' MainWindow.Move.cs: a guide
+/// « Move to another server » (Réglages → Serveur → Jellyfin), for an administrator, as Windows' MainWindow.Move.cs: a guide
 /// in four steps on Mira's card (where, what, carrying, done) on top of <see cref="ServerMigration"/>. Nothing changes on
 /// this server; the other one only gains.
 /// </summary>

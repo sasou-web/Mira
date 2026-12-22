@@ -7,7 +7,7 @@ using Mira.Desktop.Views;
 namespace Mira.Desktop;
 
 /// <summary>
-/// « Move to another server » (<see cref="ServerMigration"/>, maquette 8 A): a row of Réglages → Serveur Jellyfin for an
+/// « Move to another server » (<see cref="ServerMigration"/>, maquette 8 A): a row of Réglages → Serveur → Jellyfin for an
 /// administrator, then a guide in four steps on Mira's card: where (a server found on the network or an address, and an
 /// administrator of it), what (each account's counts, the collections, what has no equivalent), the carrying, the end.
 /// Nothing changes on this server.

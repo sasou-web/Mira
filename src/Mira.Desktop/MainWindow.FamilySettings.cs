@@ -12,7 +12,7 @@ using Mira.Desktop.Views;
 namespace Mira.Desktop;
 
 /// <summary>
-/// Réglages → Famille & profils, for the administrator of a Jellyfin with Mira's extension (/Mira/home): the home's password, the
+/// Réglages → Famille & amis → Famille, for the administrator of a Jellyfin with Mira's extension (/Mira/home): the home's password, the
 /// home link (away from home: its QR code, when it ends), which accounts are profiles of the home and their PINs, the
 /// devices in the home, and the one-time setup of Tailscale (the tag, the OAuth client, the verdict on the policy as the
 /// extension reads it, and its fix in one click). Drawn from what the extension says each time the section opens.
@@ -32,7 +32,7 @@ public partial class MainWindow
         _familyProbed = client;
         bool shown;
         try { shown = await IsAdministratorAsync(client) && await client.HomeSettingsAsync(_connectionLifetime.Token) is not null; }
-        catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { shown = false; _familyProbed = null; }
+        catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { _familyProbed = null; if (NotAnswering) return; shown = false; }
         if (!ReferenceEquals(client, _client)) return;
         FamilySettingsNav.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
         ShowSettingsGroups();
@@ -97,12 +97,13 @@ public partial class MainWindow
 
         var away = AwayNow;
         var linked = tailnet is { Connected: true };
-        var link = SettingOf("home-link", linked ? SettingAction(L("Envoyer…", "Send…"), () => _ = SendHomeLinkAsync(client)) : SettingAction(L("Régler…", "Set up…"), () => SelectSettingsTab("away")));
-        if (!linked) link.About = L("Règle d’abord « Loin de chez toi », une seule fois", "First set up “Away from home”, once only");
+        // Ready, « Send a home link » is beside the page's title (ShowSettingsAction); before, here, what it waits for.
+        var link = SettingOf("home-link", SettingAction(L("Régler…", "Set up…"), () => SelectSettingsTab("away")));
+        link.About = L("Règle d’abord « Loin de chez toi », une seule fois", "First set up “Away from home”, once only");
         var reach = SettingOf(L("Loin de chez toi", "Away from home"), AwayFromHome.Short(away.Level).TrimEnd('.'), SettingAction(away.Level == AwayLevel.Ready ? L("Ouvrir", "Open") : L("Régler…", "Set up…"), () => SelectSettingsTab("away")), away.Word, "tailscale");
         reach.Dot = away.Level switch { AwayLevel.Ready => Palette.Get("Success"), AwayLevel.Attention => Palette.Get("Warning"), _ => null };
         yield return SettingCard("",
-            link,
+            linked ? null : link,
             new SettingFold { Key = "home-devices", State = settings.Devices.Count.ToString(Lang.Culture), Content = SettingInside(FamilyDevices(client, settings)) },
             SettingOf("home-password", SettingAction(L("Changer…", "Change…"), () => _ = AskHomePasswordAsync(client, settings)), settings.Changed is { } changed ? L($"Depuis le {Date(changed.ToLocalTime())}", $"Since {Date(changed.ToLocalTime())}") : ""),
             reach);

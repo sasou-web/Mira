@@ -11,7 +11,7 @@ Mira gives three ways to share your Jellyfin, from the closest to the furthest. 
 
 For the people who live with you.
 
-1. **Settings → Family & profiles → Turn on the home**, and choose the home's password.
+1. **Settings → Family & friends → Family → Turn on the home**, and choose the home's password.
 2. Add each person: each one is a **profile**, a Jellyfin account of its own (with its own progress and favourites), with an optional 4-digit PIN.
 3. On a new device, Mira asks for the home's password once, then shows **Who’s watching?**: each person taps their profile. After that, Mira opens straight on the last profile used on that device.
 
@@ -36,7 +36,7 @@ On a device several people use, such as the living-room PC, turn on **Ask every 
 
 ## Friends
 
-**Settings → Friends & guests**:
+**Settings → Family & friends → Friends**:
 
 - **Invite a friend…** gives a friend an account of their own that sees only the libraries you choose.
 - **Invite a friend with a link** makes a short link (`miracinema.app/join#…`). Your friend opens it on a device with Mira: no address, no password, no Tailscale account. Their device then waits until you **Let in** (or **Refuse**) it in Mira. The link works once and ends after 48 hours.

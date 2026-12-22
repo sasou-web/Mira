@@ -88,11 +88,10 @@ internal static class SecurityTests
             return Task.CompletedTask;
         });
 
-        await Test("Sécurité : le bandeau et l’alerte de « L’essentiel » en une phrase", () =>
+        await Test("Sécurité : le bandeau en une phrase", () =>
         {
             var issues = AccountSecurity.Issues(Report());
             Assert(SecurityText.Summary(issues) == "2 comptes n’ont pas de mot de passe, ton propre mot de passe est court et 1 appareil ne sert plus depuis des mois.", SecurityText.Summary(issues));
-            Assert(SecurityText.AlertLine(issues) == "Noa et Sam n’ont pas de mot de passe · ton mot de passe est court · 1 appareil inutilisé depuis des mois", SecurityText.AlertLine(issues));
             Assert(SecurityText.Headline(issues.Count) == "4 choses à régler" && SecurityText.Headline(0) == "Tout va bien", "Headline");
             return Task.CompletedTask;
         });

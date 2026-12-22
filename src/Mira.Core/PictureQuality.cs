@@ -1,7 +1,7 @@
 namespace Mira.Core;
 
 /// <summary>
-/// « Image » of Mira for Windows and Mac (Réglages → Lecture): how mpv draws the video. « Standard » is mpv's own; « Cinéma »
+/// « Image » of Mira for Windows and Mac (Réglages → Lecture & sous-titres): how mpv draws the video. « Standard » is mpv's own; « Cinéma »
 /// (default) times each frame to the screen (a 24 images/s film on a 60 Hz screen without judder) and smooths banding,
 /// cheap enough for a laptop's integrated graphics; « Maximale » adds mpv's high-quality scaling (its
 /// <c>high-quality</c> profile), for a graphics card. Applied when a playback starts: <c>interpolation</c> sizes the

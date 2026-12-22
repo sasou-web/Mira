@@ -106,10 +106,10 @@ public partial class MainWindow
                 again ? "the node started with Mira, before Jellyfin was asked anything: Home loads through it at once" : $"Home shows the server's titles ({_catalog.Items.Count}) through the node");
             await Shot(again ? "tailnet-home-again" : "tailnet-home");
             Settings_Click(this, new()); SelectSettingsTab("away");
-            await Until("Réglages → Jellyfin", () => TailnetRow.Visibility == Visibility.Visible, 10);
+            await Until("Réglages → Loin de chez toi", () => TailnetRow.Visibility == Visibility.Visible, 10);
             RenderTailnetRow();
             Require(TailnetWayText.Text == TailnetText.Path(TailnetText.ThroughNode) && TailnetSignOutButton.Visibility == Visibility.Visible && TailnetSignInButton.Visibility == Visibility.Collapsed,
-                "Réglages → Jellyfin: « " + TailnetWayText.Text + " », with « Se déconnecter de Tailscale »");
+                "Réglages → Loin de chez toi: « " + TailnetWayText.Text + " », with « Se déconnecter de Tailscale »");
             await Shot(again ? "tailnet-settings-again" : "tailnet-settings");
             SettingsOverlay.Visibility = Visibility.Collapsed;
 

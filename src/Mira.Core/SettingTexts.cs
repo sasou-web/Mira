@@ -34,7 +34,6 @@ public static class SettingTexts
         // General, updates
         new("auto-update", "Mettre à jour automatiquement", "Update automatically", "Quand tu fermes Mira", "When you close Mira", "upgrade version install installer"),
         new("auto-update/mac", "Mettre à jour automatiquement", "Update automatically", "Quand tu quittes Mira", "When you quit Mira", "upgrade version install installer"),
-        new("jellyfin-updates", "Mises à jour de Jellyfin", "Jellyfin’s own updates", "Dans « Serveur Jellyfin », avec sa sauvegarde", "In “Jellyfin server”, with its backup", "server serveur version"),
         new("project", "Projet", "Project", "Le code et toutes les versions", "The code and every version", "github source open source"),
         new("language", "Langue", "Language", "Change à la prochaine ouverture de Mira", "Changes the next time Mira opens", "english french français anglais translation traduction"),
         new("episode-notices", "Notifications de nouveaux épisodes", "New episode notifications", "", "", "notify prévenir alert alerte"),
@@ -121,7 +120,7 @@ public static class SettingTexts
         // Family
         new("home-devices", "Appareils du foyer", "Devices in the home", "", "", "remove retirer phone tv téléphone"),
         new("home-link", "Lien du foyer", "Home link", "Pour un appareil loin de chez toi", "For a device away from home", "send envoyer qr family famille tailscale"),
-        new("home-password", "Mot de passe du foyer", "Home password", "Le changer déconnecte chaque appareil", "Changing it signs every device out", "change changer family famille pin"),
+        new("home-password", "Mot de passe du foyer", "Home password", "Le changer déconnecte chaque appareil", "Changing it signs every device out", "change changer family famille pin home link lien du foyer qr send envoyer"),
         // Discord
         new("discord", "Montrer ce que je regarde sur Discord", "Show what I watch on Discord", "", "", "rich presence status statut activity activité"),
         new("discord-card", "Ce que tes amis voient", "What friends see", "", "", "discord style card carte buttons boutons poster"),
@@ -213,7 +212,7 @@ public static class SettingTexts
             Line("anime-discover", "« Ma liste » : prêts à voir, à récupérer, et les nouvelles saisons de ce que tu as fini.", "“My list”: ready to watch, to get, and new seasons of what you finished."),
             Line("anime-follows", "Avec deux listes, celle que montrent Découvrir et les fiches. Mira ne recopie jamais une liste dans l’autre.", "With two lists, the one Discover and title pages show. Mira never copies one list into the other."),
             (Of("auto-subtitles", mac).Name, L("La recherche part à l’arrivée d’un titre, puis pendant un mois, jamais pendant une lecture. Un titre qui a déjà ses sous-titres n’est pas touché. Le recalage se fait sur une piste du fichier, sinon sur les voix, en une minute ou deux.", "The search starts when a title arrives, then goes on for a month, never while something plays. A title that has its subtitles is left alone. They are matched to a track of the file, or else to the voices, in a minute or two.")),
-            (Mira.Core.Family.HomeText.CanDownload, L("Dans « Famille et profils » : ouvre Téléchargements à ce profil sans en faire un administrateur.", "In “Family & profiles”: opens Downloads to this profile without making it an administrator.")),
+            (Mira.Core.Family.HomeText.CanDownload, L("Dans « Famille » : ouvre Téléchargements à ce profil sans en faire un administrateur.", "In “Family”: opens Downloads to this profile without making it an administrator.")),
             Line("episode-notices", "Quand un épisode d’une série que tu suis arrive. Tant que Mira est ouvert, même réduit.", "When an episode of a show you follow arrives. While Mira is open, even minimized."),
             Line("recap", "D’après Jellyfin : chaque film ou épisode vu jusqu’au bout compte une fois, à sa dernière lecture, sur tous tes appareils.", "From Jellyfin: each movie or episode watched to the end counts once, at its last playback, on all your devices."),
         ];

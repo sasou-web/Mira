@@ -144,6 +144,9 @@ public sealed partial class MainWindow
         if (Session is not null && Login is null && !InParty) _rail.IsVisible = true;
     }
 
+    /// <summary>This Mac is in a home: « Changer de profil » of « Compte » opens its « Qui regarde ? ».</summary>
+    internal bool InHome => _home is not null;
+    internal void SwitchProfile() { CloseSettingsWindow(); ShowHall(); _ = RefreshHallAsync(); }
     private void ShowHall(string? said = null, bool retry = false)
     {
         if (_home is not { } home) return;

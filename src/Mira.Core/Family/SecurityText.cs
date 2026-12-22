@@ -13,8 +13,8 @@ public static class SecurityText
     public static string Reading => L("Lecture des comptes et des appareils…", "Reading the accounts and devices…");
     public static string SignOutNote => L("Déconnecter un appareil ne supprime rien : il redemande simplement le mot de passe, ou celui du foyer, sur cet appareil.",
         "Signing a device out deletes nothing: it just asks for the password, or the home password, again on that device.");
-    public static string Unknown => L("L’extension Mira de ce Jellyfin est trop ancienne pour dire quels comptes n’ont pas de mot de passe : mets-la à jour dans « Serveur Jellyfin ».",
-        "This Jellyfin’s Mira extension is too old to tell which accounts have no password: update it in « Jellyfin server ».");
+    public static string Unknown => L("L’extension Mira de ce Jellyfin est trop ancienne pour dire quels comptes n’ont pas de mot de passe : mets-la à jour dans Serveur → Jellyfin.",
+        "This Jellyfin’s Mira extension is too old to tell which accounts have no password: update it in Server → Jellyfin.");
     public static string NotAdmin => L("Seul un administrateur de Jellyfin voit les comptes et les appareils.", "Only a Jellyfin administrator sees the accounts and devices.");
 
     // ---- The summary ----
@@ -43,22 +43,6 @@ public static class SecurityText
     public static string Good(SecurityReport report) =>
         L("Chaque compte a un mot de passe", "Every account has a password") + " · " + Count(report.Devices.Count, "appareil connecté", "appareils connectés", "device connected", "devices connected")
         + " · " + L($"vérifié à {Time(report.Checked.ToLocalTime())}", $"checked at {Time(report.Checked.ToLocalTime())}");
-
-    /// <summary>« Essentials »: the alert's title and its line (« Sam and Noa have no password · your own password is short »).</summary>
-    public static string Alert(int issues) => Count(issues, "chose à régler", "choses à régler", "thing to fix", "things to fix") + L(" pour garder ton serveur sûr", " to keep your server safe");
-    public static string AlertLine(IReadOnlyList<SecurityIssue> issues)
-    {
-        var parts = new List<string>();
-        if (issues.Any(x => x.Server == ServerOpening.Internet)) parts.Add(L("Jellyfin est ouvert à tout Internet", "Jellyfin is open to the whole Internet"));
-        if (issues.Any(x => x.Server == ServerOpening.PublicWifi)) parts.Add(L("Jellyfin est ouvert aux Wi-Fi publics", "Jellyfin is open to public Wi-Fi"));
-        var names = issues.Where(x => x.Account is { NoPassword: true, You: false }).Select(x => x.Account!.Name).ToList();
-        if (names.Count > 0) parts.Add(Names(names) + (names.Count == 1 ? L(" n’a pas de mot de passe", " has no password") : L(" n’ont pas de mot de passe", " have no password")));
-        if (issues.Any(x => x.Account is { NoPassword: true, You: true })) parts.Add(L("ton compte n’a pas de mot de passe", "your account has no password"));
-        if (issues.Any(x => x.Account is { Short: true })) parts.Add(L("ton mot de passe est court", "your own password is short"));
-        var stale = issues.Count(x => x.Device is not null);
-        if (stale > 0) parts.Add(Count(stale, "appareil inutilisé depuis des mois", "appareils inutilisés depuis des mois", "device unused for months", "devices unused for months"));
-        return string.Join(" · ", parts);
-    }
 
     // ---- Your server ----
 

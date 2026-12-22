@@ -22,7 +22,7 @@ As long as the files aren’t signed (code signing policy in the repository’s 
 
 1. Open Mira. A Mira shortcut is added to the Start menu the first time the main profile starts, or right at installation.
 2. Enter your username and password. Mira looks for Jellyfin and fills in its address: on this PC, on your home network, or on your Tailscale devices (a line under the address says where it found it, and other servers it found are offered next to it). If it finds nothing, type the address: the PC’s IP address or name is enough (`192.168.1.20`, `nas:8096`), as is the Tailscale address (`100.x.y.z`) or the address copied from Jellyfin’s web page. A Jellyfin on a Windows PC is only found on the home network once **Set everything up** has been run again on that PC with a version of Mira later than 0.8.0 (before that, only through Tailscale). Jellyfin 10.9 or later is required.
-3. The video engine: with the installer, leave **Download the mpv video engine** ticked. Otherwise, **Settings → Playback → Install the mpv engine**, also offered the first time you play something.
+3. The video engine: with the installer, leave **Download the mpv video engine** ticked. Otherwise, **Settings → Playback & subtitles → Picture and sound → Video engine**, also offered the first time you play something.
 
 Without a Jellyfin server, **No server yet: Mira installs Jellyfin on this PC** installs it and sets it up (next section).
 
@@ -49,7 +49,7 @@ If Jellyfin is already installed and set up on this PC, Mira says so and offers 
 
 ## Back up and update Jellyfin
 
-On Jellyfin’s PC, signed in with an administrator account, **Settings → Jellyfin server → Jellyfin on this PC** shows its version and its latest backup (Jellyfin 10.11 or later).
+On Jellyfin’s PC, signed in with an administrator account, **Settings → Server → Jellyfin → Jellyfin on this PC** shows its version and its latest backup (Jellyfin 10.11 or later).
 
 - **Back up now** asks Jellyfin for its built-in backup: its accounts, everyone’s progress, the libraries, their images, extracted subtitles and its settings, not your videos or its plugins. It goes in `%ProgramData%\Jellyfin\Server\data\backups` (Jellyfin needs 5 GB free on that drive). **Also copy to…** picks a folder on a USB stick or another drive: each backup is copied there, and Mira keeps the three most recent. It contains your devices’ sign-in tokens: don’t copy it to a shared folder.
 - After 30 days without a backup, Mira reminds you with a notice (**Back up**), then every week.
@@ -66,15 +66,15 @@ Mira only updates a Jellyfin installed as a service by its own installer (the on
 
 ## Get the video engine
 
-**Automatically.** The installer’s **Download the mpv video engine** box (ticked by default), the **Install the mpv engine** button in **Settings → Playback**, or the **Install** button offered the first time you play something all do the same thing: Mira downloads a specific build from the [Windows builds of mpv](https://mpv.io/installation/) (shinchiro, published on SourceForge, 31 MB), checks its SHA-256 hash, extracts `libmpv-2.dll` and checks that one’s hash too, then puts it in `data\mpv`. This engine follows the build Mira pins: a newer build, pinned by a new version of Mira, is downloaded in the background, checked the same way and used at the next start; an engine chosen in the settings or found on the PC is never touched. A file other than the expected one is never installed. With the installer, a failed download (no connection) doesn’t stop the installation: Mira offers it again the first time you play something.
+**Automatically.** The installer’s **Download the mpv video engine** box (ticked by default), the **Install** button of **Settings → Playback & subtitles → Picture and sound → Video engine**, or the **Install** button offered the first time you play something all do the same thing: Mira downloads a specific build from the [Windows builds of mpv](https://mpv.io/installation/) (shinchiro, published on SourceForge, 31 MB), checks its SHA-256 hash, extracts `libmpv-2.dll` and checks that one’s hash too, then puts it in `data\mpv`. This engine follows the build Mira pins: a newer build, pinned by a new version of Mira, is downloaded in the background, checked the same way and used at the next start; an engine chosen in the settings or found on the PC is never touched. A file other than the expected one is never installed. With the installer, a failed download (no connection) doesn’t stop the installation: Mira offers it again the first time you play something.
 
-**With an engine already on the PC.** If mpv.net or Jellyfin MPV Shim is installed in a place Mira knows, its library is reused and nothing is downloaded. Another x64 `libmpv-2.dll` or `mpv-2.dll` can be chosen in **Settings → Playback → Engine location**; it comes before Mira’s.
+**With an engine already on the PC.** If mpv.net or Jellyfin MPV Shim is installed in a place Mira knows, its library is reused and nothing is downloaded. Another x64 `libmpv-2.dll` or `mpv-2.dll` can be chosen in **Settings → Playback & subtitles → Picture and sound → Video engine**; it comes before Mira’s.
 
 The engine isn’t included in Mira’s files: it’s downloaded from its distributor, and its licenses (GPL for mpv and FFmpeg) remain its own. `data\mpv\SOURCE.txt` gives its origin and its hashes.
 
 ## Usage
 
-The Jellyfin server keeps running: it handles the library, posters, metadata and progress. Mira provides the interface and playback. A local file is played directly if the server is local and the file can be reached; otherwise Mira uses the server’s original stream. When your connection needs it, Jellyfin converts the video (**Settings → Playback → Quality**).
+The Jellyfin server keeps running: it handles the library, posters, metadata and progress. Mira provides the interface and playback. A local file is played directly if the server is local and the file can be reached; otherwise Mira uses the server’s original stream. When your connection needs it, Jellyfin converts the video (**Settings → Playback & subtitles → Quality**).
 
 | Action | Shortcut |
 | --- | --- |
@@ -105,7 +105,7 @@ On a PC where the Tailscale app isn’t installed (a laptop you take with you, a
 3. If Windows asks you to allow “Mira (Tailscale)” on its networks, accept: a direct connection is faster. Refusing works too, through a Tailscale relay.
 4. Sign in to Jellyfin as usual.
 
-After that, Mira joins your Tailscale network each time it opens, before asking Jellyfin anything, and leaves it when it closes (even when ended from Task Manager). **Settings → Away from home** shows its state, which way Mira goes (**At home (direct)**, **Through the Tailscale app** or **Through Built-in Tailscale**) and what Tailscale sees of it. At home, Mira reaches Jellyfin directly.
+After that, Mira joins your Tailscale network each time it opens, before asking Jellyfin anything, and leaves it when it closes (even when ended from Task Manager). **Settings → Family & friends → Away from home** shows its state, which way Mira goes (**At home (direct)**, **Through the Tailscale app** or **Through Built-in Tailscale**) and what Tailscale sees of it. At home, Mira reaches Jellyfin directly.
 
 - **Sign out of Tailscale** (same place) tells Tailscale, then erases Built-in Tailscale’s key and state from this PC. The device stays in the [Tailscale console](https://login.tailscale.com/admin/machines), “Logged out”, until you delete it there.
 - Its connection expires like any Tailscale device’s (180 days by default): Mira warns you two weeks before; in the console, **Disable key expiry** (the device’s `⋯` menu) prevents it.
@@ -129,7 +129,7 @@ TorLink is a terminal download client ([independent project](https://github.com/
    - **Node.js 24.21.0**: the official zip from nodejs.org (38 MB), checked by its size and SHA-256, and put in `data\node`;
    - **TorLink 1.9.0**, installed by that npm in `data\torlink`, with each of its dependencies at the version pinned by Mira and checked by its hash.
    Allow about a minute.
-3. In **Settings → Downloads**, check the Movies, Shows and Anime folders. Left empty, they’re read from Jellyfin: that takes an administrator account and a server on this PC.
+3. In **Settings → Server → Downloads**, check the Movies, Shows and Anime folders. Left empty, they’re read from Jellyfin: that takes an administrator account and a server on this PC.
 
 Turning TorLink off closes it; it stays installed. The TorLink installed by Mira follows Mira: when a new version of Mira pins a newer Node.js or TorLink, it’s prepared alongside while TorLink runs, then used the next time it opens. It runs without its optional WebRTC module, which needs build tools: TCP, uTP and DHT peers are enough.
 
@@ -137,7 +137,7 @@ Each finished download is **moved** into the library, under the names Jellyfin e
 - on the same drive, the move is instant: the file only changes folder;
 - on another drive, each file is copied then deleted right away from TorLink’s folder. To avoid this, Mira has TorLink download onto the library’s drive, in “TorLink downloads”, when TorLink doesn’t have a folder yet. Otherwise, choose that folder in TorLink’s terminal with the **o** key.
 
-TorLink stops sharing a download once it’s moved. To keep it sharing, turn on **Settings → Downloads → Keep sharing in TorLink**: on the same drive, a hard link also puts the file in the library, without taking more space. It then shows in both folders. Jellyfin is told, then the title shows up in Mira.
+TorLink stops sharing a download once it’s moved. To keep it sharing, turn on **Settings → Server → Downloads → Keep sharing in TorLink**: on the same drive, a hard link also puts the file in the library, without taking more space. It then shows in both folders. Jellyfin is told, then the title shows up in Mira.
 
 Quitting Mira closes TorLink too; its downloads resume the next time it opens. TorLink can’t run in Mira and in another window at the same time. With Jellyfin in Docker or on another PC, choose the local folders the server shares: new titles then show up at its next library scan.
 
@@ -147,7 +147,7 @@ Mira doesn’t check what is downloaded. The sources built into TorLink mostly i
 
 The `data` folder, next to `Mira.exe`, holds the protected session, preferences, pending progress, the cache and the log of TorLink sorting. Never publish it or attach it to an issue. The protected session can’t be carried over to another Windows account.
 
-**Automatic updates, from 0.5.2 on.** A few seconds after it opens, then every 6 hours, Mira looks for a new version on GitHub. It downloads in the background the file for its install type (installer, portable executable or archive), checks that it’s signed by Mira, with the announced size and SHA-256 hash, and installs it when you close Mira. **Restart**, in the message that appears or in **Settings → Updates**, installs it right away and reopens Mira. The `data` folder stays where it is; pre-releases are offered, like every version published so far. The switch in **Settings → Updates** stops the automatic check; **Check for updates** stays available. The details of each check are written to `data\updates\update.log`.
+**Automatic updates, from 0.5.2 on.** A few seconds after it opens, then every 6 hours, Mira looks for a new version on GitHub. It downloads in the background the file for its install type (installer, portable executable or archive), checks that it’s signed by Mira, with the announced size and SHA-256 hash, and installs it when you close Mira. **Restart**, in the message that appears or in **Settings → General**, installs it right away and reopens Mira. The `data` folder stays where it is; pre-releases are offered, like every version published so far. The switch in **Settings → General** stops the automatic check; **Check for updates** stays available. The details of each check are written to `data\updates\update.log`.
 
 A copy at 0.5.1 or older doesn’t update by itself: installing 0.5.2 or a later version by hand once is enough. To update by hand:
 
@@ -168,7 +168,7 @@ To move from a portable copy to the installer and keep its session: install, clo
 | Symptom | What to check |
 | --- | --- |
 | Can’t reach Jellyfin away from home | The address in the guide (192.168…) only works on your home network. Install Tailscale on this PC and on the device, with the same account, then **Help** (**?** on the left) **→ Mira on your iPhone → Set everything up**, and type the Tailscale address it gives into Mira (or into the Jellyfin app). On iPhone, Mira’s Built-in Tailscale saves you the Tailscale app. Opening your router (port forwarding) would expose Jellyfin to the whole Internet: not recommended. |
-| Can’t reach Jellyfin from a PC without the Tailscale app | **Built-in Tailscale** (section [Away from home, without the Tailscale app](#away-from-home-without-the-tailscale-app)): on the sign-in screen, with the Tailscale address of Jellyfin’s PC, or **Settings → Away from home → Sign in to Tailscale**. |
+| Can’t reach Jellyfin from a PC without the Tailscale app | **Built-in Tailscale** (section [Away from home, without the Tailscale app](#away-from-home-without-the-tailscale-app)): on the sign-in screen, with the Tailscale address of Jellyfin’s PC, or **Settings → Family & friends → Away from home → Sign in to Tailscale**. |
 | “… isn’t connected to Tailscale: it’s off, asleep or without Internet” | Jellyfin’s PC has left Tailscale: turn it on or wake it (next rows: sleep, session, expired connection). Mira reloads Home as soon as it’s back. |
 | “Waiting for approval in Tailscale’s admin console” | Your Tailscale network makes you approve each new device: **Open Tailscale’s admin console**, then approve `mira-<PC name>`. |
 | “Windows Security blocks mira-tailscale.exe” or “Built-in Tailscale stops as soon as it starts” | An antivirus is blocking Mira’s Built-in Tailscale (**Windows Security → Protection history**). The Tailscale app does the same thing: install it on this PC ([tailscale.com/download](https://tailscale.com/download)); Mira then goes through it. |
@@ -186,8 +186,8 @@ To move from a portable copy to the installer and keep its session: install, clo
 | Video sorted but missing from Jellyfin | Check that it’s in `Movies`, `Shows` or `Anime`. A file moved by another program can keep the permissions of its old folder: copy it with File Explorer instead. |
 | “This server’s HTTPS certificate isn’t recognized” | The server’s certificate isn’t trusted by Windows, and Mira doesn’t try `http://` instead: for a server at your home, type its full address with `http://` (the one Mira suggests, for example `http://nas:8096`); otherwise, install a valid certificate. |
 | “This address goes over the Internet with http://” | The password would cross the Internet in clear text: use the server’s `https://` address, or its Tailscale address. **Sign in anyway** sends it regardless. |
-| Library visible but nothing plays | **Settings → Playback**: install the mpv engine, or choose a **64-bit** libmpv DLL with its dependencies. |
-| “The video engine couldn’t be downloaded” | Check the Internet connection, then try again from **Settings → Playback**. The download goes through `downloads.sourceforge.net` and its mirrors. |
+| Library visible but nothing plays | **Settings → Playback & subtitles → Picture and sound → Video engine**: install the mpv engine, or choose a **64-bit** libmpv DLL with its dependencies. |
+| “The video engine couldn’t be downloaded” | Check the Internet connection, then try again from **Settings → Playback & subtitles → Picture and sound → Video engine**. The download goes through `downloads.sourceforge.net` and its mirrors. |
 | Progress slow to reach the server | Look in **Settings → Account**; uploads wait when the server is unavailable. |
 | Notification icon missing | Look in the hidden icons near the clock. |
 | Mira is already open | Opening the shortcut again should bring back the existing window. |
@@ -196,6 +196,6 @@ To move from a portable copy to the installer and keep its session: install, clo
 | “TorLink is already open” | Quit the other TorLink window (q or Ctrl + C), then choose **Retry**. |
 | Built-in terminal unavailable | Install the Microsoft Edge WebView2 runtime. Meanwhile, **Open in a window** runs TorLink separately; its finished downloads are still sorted, at the latest the next time Mira opens. |
 | Download not sorted | Read its state under **To Jellyfin**, on the Downloads page. Choose the missing folders in the settings, then **Retry**. |
-| Update that won’t install | **Settings → Updates** gives the last error, `data\updates\update.log` the details. Mira’s folder must stay writable; a copy run from a development folder (`bin\Release`) never updates. |
+| Update that won’t install | **Settings → General** gives the last error, `data\updates\update.log` the details. Mira’s folder must stay writable; a copy run from a development folder (`bin\Release`) never updates. |
 
 For a problem you can reproduce, [open an issue](https://github.com/sasou-web/Mira/issues/new/choose) with the versions of Mira, Windows, Jellyfin and the engine. Don’t attach any credentials or personal media.

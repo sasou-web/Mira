@@ -11,11 +11,11 @@ using Mira.Desktop.Views;
 namespace Mira.Desktop;
 
 /// <summary>
-/// « Sécurité » in « Toi et tes proches » (ogsas, 2026-11-20, maquette A « La page Security » with the steps of C behind
+/// « Sécurité », under « Serveur » (ogsas, 2026-11-20, maquette A « La page Security » with the steps of C behind
 /// « Tout régler… »), an administrator's: a banner of what to fix, the accounts from the most urgent (no password, your
 /// own short one) to the safest, then every device signed in, one « Déconnecter » each. « Protéger » sets a long password
-/// nobody keeps (the home and friends' links get in without it) or one chosen. A line on « L’essentiel » and an amber dot
-/// in the list while something is to fix; « Passer » quiets an item for 30 days there (<see cref="PlayerSettings.SecurityQuiet"/>).
+/// nobody keeps (the home and friends' links get in without it) or one chosen. An amber dot
+/// in the list, on « Serveur » too, while something is to fix; « Passer » quiets an item for 30 days there (<see cref="PlayerSettings.SecurityQuiet"/>).
 /// </summary>
 public partial class MainWindow
 {
@@ -25,8 +25,7 @@ public partial class MainWindow
     private int _securityDraw;
 
     /// <summary>
-    /// The accounts and devices read again for this administrator, then told everywhere: the page, the list's dot, the
-    /// line of « L’essentiel ». <paramref name="again"/>: even when already read for this client.
+    /// The accounts and devices read again for this administrator, then told everywhere: the page, the list's dot. <paramref name="again"/>: even when already read for this client.
     /// </summary>
     private async Task ReadSecurityAsync(bool again = false)
     {
@@ -57,42 +56,20 @@ public partial class MainWindow
 
     private bool SecurityQuiet(string key) => AccountSecurity.Quiet(_settings.SecurityQuiet, key, DateTimeOffset.UtcNow);
 
-    /// <summary>Where security stands: the list's dot, the line of « L’essentiel », and the page while it shows.</summary>
+    /// <summary>Where security stands: the list's dot (its group's too while it is closed), and the page while it shows.</summary>
     private void ShowSecurity()
     {
         var report = Security;
-        SecuritySettingsNav.Visibility = report is not null || _securityProblem.Length > 0 && ReferenceEquals(_securityRead, _client) ? Visibility.Visible : Visibility.Collapsed;
+        SecuritySettingsNav.Visibility = report is not null || (_securityProblem.Length > 0 || NotAnswering) && ReferenceEquals(_securityRead, _client) ? Visibility.Visible : Visibility.Collapsed;
         var nagging = report is null ? [] : AccountSecurity.Issues(report, SecurityQuiet);
         MarkSettingsNav(SecuritySettingsNav, null, report is null ? null : nagging.Count > 0 ? "Warning" : "Success",
-            report is null ? null : nagging.Count > 0 ? SecurityText.Headline(nagging.Count) : SecurityText.Headline(0));
-        ShowEssentialsSecurity(nagging);
+            report is null ? null : nagging.Count > 0 ? SecurityText.Headline(nagging.Count) : SecurityText.Headline(0), rises: nagging.Count > 0);
         // Drawn anew during a search of Réglages too, then searched again: its rows are found like any other (W3-3). And
         // whenever what was read changed since it was drawn: read while another section showed, the page kept « Reading
         // the accounts and devices… », and a search found only that line (the Dell, 2026-12-18).
         if (_settingsTab == "security" || _settingsSearching || SecuritySettings.Children.Count == 0 || _securityDrawn != (report, _securityProblem)) DrawSecurity();
         if (_settingsSearching && SettingsSearchBox.Text.Trim() is { Length: > 0 } query) SearchSettings(query);
-        if (_settingsTab == "security" && report is null && _securityProblem.Length == 0 && SecuritySettingsNav.Visibility != Visibility.Visible) SelectSettingsTab("home");
-    }
-
-    /// <summary>« L’essentiel »: one line, only while something is to fix (and not quieted).</summary>
-    private void ShowEssentialsSecurity(IReadOnlyList<SecurityIssue> issues)
-    {
-        EssentialsSecurity.Visibility = issues.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (issues.Count == 0) { EssentialsSecurity.Child = null; return; }
-        EssentialsSecurity.Background = Palette.Get("WarningSurface"); EssentialsSecurity.BorderBrush = Palette.Get("WarningLine");
-        EssentialsSecurity.BorderThickness = new Thickness(1); EssentialsSecurity.CornerRadius = new CornerRadius(7); EssentialsSecurity.Padding = new Thickness(18, 14, 14, 14);
-        var line = new DockPanel();
-        var review = new Button { Content = SecurityText.Review, Tag = "security", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0), Padding = new Thickness(14, 6, 14, 6) };
-        review.Click += EssentialsGo_Click;
-        AutomationProperties.SetName(review, SecurityText.Review + " · " + SecurityText.Title);
-        DockPanel.SetDock(review, Dock.Right); line.Children.Add(review);
-        var icon = new Icon { Kind = "warning", Width = 18, Height = 18, Foreground = Palette.Get("Warning"), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(icon, Dock.Left); line.Children.Add(icon);
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        words.Children.Add(new TextBlock { Text = SecurityText.Alert(issues.Count), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-        words.Children.Add(new TextBlock { Text = SecurityText.AlertLine(issues), Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(0, 3, 0, 0) });
-        line.Children.Add(words);
-        EssentialsSecurity.Child = line;
+        if (_settingsTab == "security" && report is null && _securityProblem.Length == 0 && SecuritySettingsNav.Visibility != Visibility.Visible) SelectSettingsTab(SettingsList.First);
     }
 
     // ---- The page ----
