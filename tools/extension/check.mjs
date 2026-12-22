@@ -8,13 +8,14 @@
 // server: automatic subtitles from a fake OpenSubtitles (tools/extension/fake-opensubtitles.mjs, web.yml points the
 // extension at it) and TheTVDB's order of a series (tools/web/fake-tvdb-client), quickened by MIRA_CHECK_TICK_SECONDS.
 // results.txt; exit 1 on failure. Jellyfin's log is read after, by tools/extension/log.mjs.
-//   node tools/extension/check.mjs <server> <user> <password> <out folder>
+//   node tools/extension/check.mjs <server> <user> <password> <out folder> [media folder]
+// The media folder as this machine writes it (tools/web/media.sh made it): episodes come and go in it, put back after.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import { KEY, fakeOpenSubtitles } from './fake-opensubtitles.mjs';
 
-const [server = 'http://127.0.0.1:8096', user = 'mira', password = 'mira-check', out = '.artifacts/extension'] = process.argv.slice(2);
+const [server = 'http://127.0.0.1:8096', user = 'mira', password = 'mira-check', out = '.artifacts/extension', media] = process.argv.slice(2);
 const base = server.replace(/\/$/, '');
 fs.mkdirSync(out, { recursive: true });
 const results = [];
@@ -695,6 +696,53 @@ await part('ordre TheTVDB', async () => {
   const other = await order(courte?.Id);
   check('ordre TheTVDB : une série montrée dans l’ordre des DVD où ses fichiers tombent juste, une série sans id laissée telle quelle',
     !!ordered && !!dvd && !!courte && other === '', `Ordre Test « ${await order(ordered?.Id)} » ; Courte Web « ${other} »`);
+  if (!media) { console.log('(ordre TheTVDB : pas de dossier des médias, les épisodes ajoutés ne sont pas essayés)'); return; }
+
+  // Episodes added one after the other to a series in an order Mira chose: it is not read again for them (audit of
+  // 2026-12-22, T-1: one time out of two, what someone wrote by hand was lost). Then TheTVDB failing, on an error and on a
+  // time-out: the order stays, and the loop goes on.
+  const folder = `${media}/Séries/Ordre Test [tvdbid-424242]`, down = `${media}/tvdb-down.txt`, aside = `${out}/Ordre Test S01E02.webm`;
+  const file = (code) => `${folder}/Season ${code.slice(1, 3)}/Ordre Test ${code}.webm`;
+  const episodes = async () => (await items(`parentId=${ordered.Id}&includeItemTypes=Episode&isMissing=false&fields=Overview,ProviderIds`));
+  const has = (list, code) => list.some((e) => `S0${e.ParentIndexNumber}E0${e.IndexNumber}` === code);
+  // The loop goes round every 10 s: time for it to have weighed the series.
+  const weighed = () => sleep(15_000);
+  const add = async (...codes) => {
+    for (const code of codes) fs.copyFileSync(file('S02E01'), file(code));
+    await call('POST', 'Library/Refresh', { token: host });
+    if (!await until(async () => { const list = await episodes(); return codes.every((code) => has(list, code)); }, 90)) throw new Error(`${codes} jamais vu par Jellyfin`);
+    await weighed();
+  };
+  const written = 'Résumé écrit à la main', id = '999001';
+  const first = async () => (await episodes()).find((e) => e.ParentIndexNumber === 1 && e.IndexNumber === 1);
+  try {
+    await weighed();
+    const whole = (await call('GET', `Items/${(await first()).Id}?userId=${me.Id}`, { token: host })).json;
+    const edited = await call('POST', `Items/${whole.Id}`, { token: host, body: { ...whole, Overview: written, ProviderIds: { ...whole.ProviderIds, Tvdb: id } } });
+    await add('S01E03');
+    await add('S02E02');
+    const kept = await first();
+    check('ordre TheTVDB : deux épisodes ajoutés l’un après l’autre, un résumé écrit à la main reste', edited.status < 300 && kept?.Overview === written && kept?.ProviderIds?.Tvdb === id,
+      `modifié ${edited.status} ; résumé « ${kept?.Overview ?? ''} », identifiant ${kept?.ProviderIds?.Tvdb ?? 'perdu'}`);
+    fs.writeFileSync(down, 'error');
+    await add('S02E03');
+    const failing = await order(ordered.Id);
+    check('ordre TheTVDB : TheTVDB en panne, la série garde son ordre', failing === 'dvd', `« ${failing} »`);
+    fs.writeFileSync(down, 'timeout');
+    await add('S02E04', 'S02E05');
+    const slow = await order(ordered.Id);
+    fs.rmSync(down);
+    // Without the two files the aired order lacks: back to it, by the loop still running. Six files are left, a number
+    // the series never had: it is weighed again when that number changes.
+    fs.copyFileSync(file('S01E02'), aside); fs.rmSync(file('S01E02')); fs.rmSync(file('S01E03'));
+    await call('POST', 'Library/Refresh', { token: host });
+    const aired = await until(async () => (await order(ordered.Id)) === '', 120);
+    check('ordre TheTVDB : TheTVDB trop lente, la série garde son ordre, puis suit de nouveau ses fichiers', slow === 'dvd' && !!aired, `« ${slow} », puis « ${await order(ordered.Id)} »`);
+  } finally {
+    if (fs.existsSync(aside)) { fs.copyFileSync(aside, file('S01E02')); fs.rmSync(aside); }
+    for (const extra of [down, ...['S01E03', 'S02E02', 'S02E03', 'S02E04', 'S02E05'].map(file)]) fs.rmSync(extra, { force: true });
+    await call('POST', 'Library/Refresh', { token: host });
+  }
 });
 
 // /Mira and a party's page, since Mira web is gone: where to get Mira, never the web app; their files served by the

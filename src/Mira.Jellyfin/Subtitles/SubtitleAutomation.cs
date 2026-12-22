@@ -120,7 +120,7 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
             while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
             {
                 try { await TickAsync(ct).ConfigureAwait(false); }
-                catch (Exception ex) when (ex is not OperationCanceledException) { _logger.LogError(ex, "Mira: automatic subtitles"); }
+                catch (Exception ex) when (!ct.IsCancellationRequested) { _logger.LogError(ex, "Mira: automatic subtitles"); }
             }
         }
         catch (OperationCanceledException) { }

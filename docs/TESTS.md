@@ -6,7 +6,7 @@ What checks Mira, where it runs and how to run it. The latest results run by han
 | --- | --- | --- | --- |
 | `tests/Mira.Core.Tests` | any system (.NET 10) | everything that doesn’t need WPF | `ci.yml`, on Linux; its “Built-in Tailscale” tests also in `mac.yml`, with Mira.app’s signed node |
 | `tests/Mira.Tests` | Windows | the previous suite, then the Windows app | `ci.yml`, on Windows |
-| `tools/extension/check.mjs` | Node.js 22 + Jellyfin | the extension through its API, as the apps use it: party and guest gateway, Funnel guard, TorLink relay (fake agent), the iPhone app’s HLS, automatic subtitles (settings, then the loop over the whole library from a fake local OpenSubtitles; read-only media: kept by Jellyfin 10, “failed” in the log and a new try later on 12), TheTVDB order of a series (fake client), “Identify…” posters, `/Mira` and party pages, on Jellyfin 10.9, 10.10, 10.11, 12.1, 12.4 and `latest` (on Mondays); then `tools/extension/log.mjs`: fails on any error, any warning or any exception from the extension in Jellyfin’s log | `web.yml` |
+| `tools/extension/check.mjs` | Node.js 22 + Jellyfin | the extension through its API, as the apps use it: party and guest gateway, Funnel guard, TorLink relay (fake agent), the iPhone app’s HLS, automatic subtitles (settings, then the loop over the whole library from a fake local OpenSubtitles; read-only media: kept by Jellyfin 10, “failed” in the log and a new try later on 12), TheTVDB order of a series (fake client; with the media folder: episodes added to it, TheTVDB down, then too slow), “Identify…” posters, `/Mira` and party pages, on Jellyfin 10.9, 10.10, 10.11, 12.1, 12.4 and `latest` (on Mondays); then `tools/extension/log.mjs`: fails on any error, any warning or any exception from the extension in Jellyfin’s log | `web.yml` |
 | `Mira.exe` harnesses | Windows | screenshots, real player, Windows integration, TorLink | `ci.yml` (gallery only) |
 | Mira.app harnesses | Mac | every screen and playback; “Built-in Tailscale” on a test Tailscale network | `mac.yml` |
 
@@ -43,7 +43,7 @@ Mira web was retired after 0.9.3 (its Node, Chromium and Safari tests with it). 
 ```bash
 tools/web/media.sh <folder>                     # test media (ffmpeg)
 node tools/web/setup.mjs <server> <media> <user> <password> [manifest url]   # fresh Jellyfin prepared through its API
-node tools/extension/check.mjs <server> <user> <password> <folder>             # the extension through its API, no browser
+node tools/extension/check.mjs <server> <user> <password> <folder> [media]     # the extension through its API, no browser; [media]: the media folder, to add episodes to it
 for f in src/Mira.Jellyfin/Pages/*.js tools/web/*.mjs tools/extension/*.mjs; do node --experimental-default-type=module --check "$f"; done
 ```
 

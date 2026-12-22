@@ -148,8 +148,8 @@ public static class Privacy
         list.Add(new("subtitles", L("Sous-titres automatiques", "Automatic subtitles"),
             L("OpenSubtitles et SubDL, par l’extension Mira de Jellyfin.", "OpenSubtitles and SubDL, through Jellyfin’s Mira extension."),
             L("Seulement une fois activés, quand un titre arrive ou quand tu cherches.", "Only once turned on, when a title arrives or when you search."),
-            L("L’empreinte et la taille du fichier (OpenSubtitles), ses identifiants IMDb et TMDb, la saison, l’épisode et la langue. Jamais le nom du fichier.",
-                "The file’s fingerprint and size (OpenSubtitles), its IMDb and TMDb ids, season, episode and language. Never the file name."),
+            L("L’empreinte et la taille du fichier (OpenSubtitles), ses identifiants IMDb et TMDb (son titre et son année s’il n’en a pas), la saison, l’épisode et la langue. Jamais le nom du fichier.",
+                "The file’s fingerprint and size (OpenSubtitles), its IMDb and TMDb ids (its title and year when it has none), season, episode and language. Never the file name."),
             L("Les couper, dans Soin de la bibliothèque.", "Turn them off, in Library care."), PrivacyControl.Maintenance, true, ["OpenSubtitles", "SubDL"]));
         list.Add(new("tvdb", L("Épisodes manquants (TheTVDB)", "Missing episodes (TheTVDB)"),
             L("TheTVDB, par son extension officielle de Jellyfin.", "TheTVDB, through its official Jellyfin extension."),

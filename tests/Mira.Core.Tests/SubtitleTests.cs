@@ -810,6 +810,9 @@ internal static class SubtitleTests
             var film = new SubtitleQuery(false, null, null, null, null, null, null, null, null, "Dune: Part Two", 2024);
             Assert(OpenSubtitlesApi.SearchQuery(film, "en") == "languages=en&type=movie&query=Dune%3A%20Part%20Two&year=2024&order_by=download_count", "Film without ids: " + OpenSubtitlesApi.SearchQuery(film, "en"));
             Assert(OpenSubtitlesApi.SearchQuery(film with { ImdbId = "tt15239678", HashOnly = true, Hash = "ab" }, "en") == "languages=en&moviehash=ab&moviehash_match=only&type=movie&imdb_id=15239678&order_by=download_count", "Film with an id: the name stays home");
+            // No id known: the name goes with the fingerprint, which finds nothing alone for a file the service never saw; not when only that very file is wanted.
+            Assert(OpenSubtitlesApi.SearchQuery(film with { Hash = "ab" }, "en") == "languages=en&moviehash=ab&type=movie&query=Dune%3A%20Part%20Two&year=2024&order_by=download_count", "Film without ids, its fingerprint known: " + OpenSubtitlesApi.SearchQuery(film with { Hash = "ab" }, "en"));
+            Assert(OpenSubtitlesApi.SearchQuery(film with { Hash = "ab", HashOnly = true }, "en") == "languages=en&moviehash=ab&moviehash_match=only&type=movie&order_by=download_count", "This very file only: the name stays home");
             // Portuguese and Chinese only by their variants (« pt » and « zh » find nothing at OpenSubtitles), both at once.
             Assert(OpenSubtitlesApi.SearchQuery(film with { ImdbId = "tt15239678" }, "pt").StartsWith("languages=pt-br%2Cpt-pt&type=movie&", StringComparison.Ordinal)
                 && OpenSubtitlesApi.SearchQuery(film with { ImdbId = "tt15239678" }, "zh").StartsWith("languages=zh-cn%2Czh-tw&type=movie&", StringComparison.Ordinal), "Variants: " + OpenSubtitlesApi.SearchQuery(film, "pt"));

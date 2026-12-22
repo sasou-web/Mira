@@ -58,7 +58,7 @@ struct PrivacyView: View {
                 PrivacyRow(title: "Automatic subtitles",
                            to: "OpenSubtitles and SubDL, through Jellyfin’s Mira extension.",
                            when: "Only once turned on, when a title arrives or when you search.",
-                           sends: "The file’s fingerprint and size (OpenSubtitles), its IMDb and TMDb ids, season, episode and language. Never the file name.",
+                           sends: "The file’s fingerprint and size (OpenSubtitles), its IMDb and TMDb ids (its title and year when it has none), season, episode and language. Never the file name.",
                            stop: "Turn them off in Mira for Windows or Mac, Maintenance.")
                 PrivacyRow(title: "Missing episodes (TheTVDB)",
                            to: "TheTVDB, through its official Jellyfin extension.",

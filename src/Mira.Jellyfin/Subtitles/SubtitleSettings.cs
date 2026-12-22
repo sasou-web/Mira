@@ -92,7 +92,12 @@ public sealed class SubtitleConfig
                     Save();
                 }
             }
-            catch (JsonException) { _settings = new SubtitleSettings(); }
+            catch (JsonException)
+            {
+                // Unreadable: put aside, its keys and account to be looked at by hand, never written over by the next change.
+                ServerFile.PutAside(file!, DateTimeOffset.UtcNow);
+                _settings = new SubtitleSettings();
+            }
         }
     }
 

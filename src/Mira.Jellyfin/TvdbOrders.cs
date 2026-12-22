@@ -2,6 +2,7 @@ using System.Collections;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Jellyfin.Data.Enums;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
@@ -49,8 +50,12 @@ public sealed class TvdbOrders : IHostedService, IDisposable
     /// For a series: how many files it had when weighed, the order Mira set ("" = aired), and whether its order is
     /// someone's own (chosen in Jellyfin before Mira looked, or changed there after): then never touched again.
     /// </summary>
-    /// <summary><paramref name="Reread"/>: its seasons and episodes forgot the previous order's ids when Mira switched it (absent before 0.9.15).</summary>
-    public sealed record Decision(int Files, string Order, bool Theirs = false, bool Reread = false);
+    /// <summary>
+    /// <paramref name="Reread"/>: its seasons and episodes forgot the previous order's ids when Mira switched it. Absent:
+    /// still to do (switched by 0.9.14, or Jellyfin stopped in between). False: written by 0.9.15 to 0.9.32, which lost
+    /// it at the next episode added though it was done: never read again for it.
+    /// </summary>
+    public sealed record Decision(int Files, string Order, bool Theirs = false, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Reread = null);
 
     public TvdbOrders(ILibraryManager library, ISessionManager sessions, IFileSystem fileSystem, IServiceProvider services, TitleRefresh refresh, ILogger<TvdbOrders> logger)
     {
@@ -96,7 +101,7 @@ public sealed class TvdbOrders : IHostedService, IDisposable
             while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
             {
                 try { await TickAsync(ct).ConfigureAwait(false); }
-                catch (Exception ex) when (ex is not OperationCanceledException) { _logger.LogError(ex, "Mira: TheTVDB episode order"); }
+                catch (Exception ex) when (!ct.IsCancellationRequested) { _logger.LogError(ex, "Mira: TheTVDB episode order"); }
             }
         }
         catch (OperationCanceledException) { }
@@ -126,7 +131,11 @@ public sealed class TvdbOrders : IHostedService, IDisposable
         foreach (var id in next)
         {
             ct.ThrowIfCancellationRequested();
-            if (_library.GetItemById(id) is Series series && !await WeighAsync(series, tvdb, ct).ConfigureAwait(false)) lock (_gate) if (!_dirty.Contains(id)) _dirty.Add(id);
+            var done = false;
+            try { done = _library.GetItemById(id) is not Series series || await WeighAsync(series, tvdb, ct).ConfigureAwait(false); }
+            // One series that fails never costs the others their turn, nor its own: tried again after them.
+            catch (Exception ex) when (!ct.IsCancellationRequested) { _logger.LogError(ex, "Mira: TheTVDB episode order of {Id}", id); }
+            if (!done) lock (_gate) if (!_dirty.Contains(id)) _dirty.Add(id);
         }
     }
 
@@ -144,15 +153,15 @@ public sealed class TvdbOrders : IHostedService, IDisposable
         if (before is { Theirs: true }) return true;
         // Chosen by someone in Jellyfin (or by Mira and then changed there): theirs.
         if (before is null ? current.Length > 0 : current != before.Order) { Remember(key, new Decision(files.Count, current, Theirs: true)); return true; }
-        // Switched by Mira before it made the seasons and episodes forget the previous order (0.9.14): their titles stayed.
-        if (before is { Theirs: false, Order.Length: > 0, Reread: false } && current == before.Order)
+        // Switched by Mira, its seasons and episodes not yet made to forget the previous order: their titles stayed.
+        if (before is { Theirs: false, Order.Length: > 0, Reread: null })
         {
             await RereadAsync(series, current, ct).ConfigureAwait(false);
             Remember(key, before with { Reread = true });
             return true;
         }
         if (before is not null && before.Files == files.Count) return true;
-        if (files.Count == 0 || !int.TryParse(series.GetProviderId(MetadataProvider.Tvdb), out var tvdbId)) { Remember(key, new Decision(files.Count, current)); return true; }
+        if (files.Count == 0 || !int.TryParse(series.GetProviderId(MetadataProvider.Tvdb), out var tvdbId)) { Remember(key, new Decision(files.Count, current, Reread: before?.Reread)); return true; }
         var language = series.GetPreferredMetadataLanguage() ?? "en";
         var orders = new Dictionary<string, IReadOnlyCollection<(int Season, int Episode)>>();
         if (await EpisodesAsync(tvdb, tvdbId, language, "", ct).ConfigureAwait(false) is not { } aired) return false;
@@ -161,12 +170,19 @@ public sealed class TvdbOrders : IHostedService, IDisposable
         if (!files.All(aired.Contains))
         {
             foreach (var order in TvdbOrder.Orders.Skip(1))
-                if (await EpisodesAsync(tvdb, tvdbId, language, order, ct).ConfigureAwait(false) is { Count: > 0 } episodes) orders[order] = episodes;
+            {
+                // Not known for now is not « no such order »: the series would leave the order that fits it.
+                if (await EpisodesAsync(tvdb, tvdbId, language, order, ct).ConfigureAwait(false) is not { } episodes) return false;
+                if (episodes.Count > 0) orders[order] = episodes;
+            }
         }
         var chosen = TvdbOrder.Best(files, orders) ?? "";
-        if (chosen == current) { Remember(key, new Decision(files.Count, chosen)); return true; }
+        // Its order already, read again when it was set: not once more for an episode added (what someone wrote by hand would go).
+        if (chosen == current) { Remember(key, new Decision(files.Count, chosen, Reread: before?.Reread)); return true; }
         series.DisplayOrder = chosen;
         await series.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, ct).ConfigureAwait(false);
+        // Kept at once: stopped before the end, the order would pass for someone's own; the rest is done at the next pass.
+        Remember(key, new Decision(files.Count, chosen));
         await RereadAsync(series, chosen, ct).ConfigureAwait(false);
         Remember(key, new Decision(files.Count, chosen, Reread: true));
         _logger.LogInformation("Mira: {Series} shown in TheTVDB's {Order} order, which fits its {Files} files", series.Name, TvdbOrder.SeasonType(chosen), files.Count);
@@ -223,7 +239,10 @@ public sealed class TvdbOrders : IHostedService, IDisposable
         catch (Exception ex) when (ex is not OperationCanceledException) { _logger.LogDebug(ex, "Mira: TheTVDB's plugin"); return null; }
     }
 
-    /// <summary>A series' episodes in one of TheTVDB's orders (season, number); empty when TheTVDB has no such order for it, null when it could not be asked.</summary>
+    /// <summary>
+    /// A series' episodes in one of TheTVDB's orders (season, number); empty when TheTVDB has no such order for it (none, or
+    /// its refusal of the request: 400, 404), null when it could not be asked (no answer, a time-out, an error of its own).
+    /// </summary>
     private async Task<List<(int Season, int Episode)>?> EpisodesAsync((object Manager, MethodInfo Episodes) tvdb, int id, string language, string order, CancellationToken ct)
     {
         try
@@ -240,10 +259,11 @@ public sealed class TvdbOrders : IHostedService, IDisposable
             }
             return list;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        // A time-out is a cancellation too, not Jellyfin's stop: let through, it would end the loop.
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             _logger.LogDebug(ex, "Mira: TheTVDB's {Order} order of {Id}", TvdbOrder.SeasonType(order), id);
-            return order.Length == 0 ? null : [];
+            return order.Length > 0 && ex.GetType().GetProperty("StatusCode")?.GetValue(ex) is 400 or 404 ? [] : null;
         }
     }
 

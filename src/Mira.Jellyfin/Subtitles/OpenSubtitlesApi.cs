@@ -107,7 +107,9 @@ public sealed class OpenSubtitlesApi : SubtitleSource
             if (query.TmdbId is { } t) parts.Add("tmdb_id=" + Digits(t));
         }
         var hasId = parts.Any(x => x.Contains("imdb_id=", StringComparison.Ordinal) || x.Contains("tmdb_id=", StringComparison.Ordinal));
-        if (!hasId && query.Hash is null && query.Title is { Length: > 0 } title)
+        // With the fingerprint too (known for nearly every file): alone, it finds nothing for a file the service never saw.
+        // Not when only that very file is wanted: the service then looks at nothing else.
+        if (!hasId && !(query.HashOnly && query.Hash is not null) && query.Title is { Length: > 0 } title)
         {
             parts.Add("query=" + Uri.EscapeDataString(title));
             if (!query.IsEpisode && query.Year is { } year) parts.Add("year=" + year.ToString(CultureInfo.InvariantCulture));

@@ -76,7 +76,8 @@ public sealed class TitleRefresh : IHostedService, IDisposable
             {
                 if (_library.GetItemById(id) is not { } item) continue;
                 try { await RefreshAsync(item, options, ct).ConfigureAwait(false); }
-                catch (Exception ex) when (ex is not OperationCanceledException) { _logger.LogWarning(ex, "Mira: refreshing {Title}", item.Name); }
+                // A source's time-out is a cancellation too, which Jellyfin lets through: it must not end the loop.
+                catch (Exception ex) when (!ct.IsCancellationRequested) { _logger.LogWarning(ex, "Mira: refreshing {Title}", item.Name); }
             }
         }
         catch (OperationCanceledException) { }

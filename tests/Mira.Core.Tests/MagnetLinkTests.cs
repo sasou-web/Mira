@@ -177,6 +177,29 @@ internal static class MagnetLinkTests
             Assert(relay.LookState(id!) is null, "Forgotten after 15 minutes");
             return Task.CompletedTask;
         });
+        await Test("Coller un lien magnet : le même lien renvoyé avec d’autres fichiers avant que le PC serveur l’ait pris, rien de choisi n’est perdu", () =>
+        {
+            var relay = new TorLinkRelay(() => DateTimeOffset.Parse("2026-12-22T06:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
+            AgentReport Report(List<AgentOutcome>? requests = null) => new("MAISON-PC", true, null, [], [], [], requests, [], QBittorrent: true, Looks: true);
+            relay.Exchange("pc-1", Report());
+            var (first, _) = relay.Request(Magnet, null, null, null, null, files: [0]);
+            var (second, refused) = relay.Request(Magnet, null, null, null, null, files: [2, 1]);
+            Assert(second == first && refused is null && relay.Status().Requests.Count == 1, "One request, the same: " + refused);
+            var work = relay.Exchange("pc-1", Report());
+            Assert(work.Requests is [{ Pasted: true, Files: [0, 1, 2] }], "Both choices: " + string.Join(",", work.Requests[0].Files ?? []));
+            // Gone to the PC: the same choice again is the same request, another one is said to be refused, never dropped.
+            Assert(relay.Request(Magnet, null, null, null, null, files: [1]) is { Error: null } same && same.Id == first, "Already part of it");
+            Assert(relay.Request(Magnet, null, null, null, null, files: [3]) is { Id: null, Error: not null }, "Other files, too late: said");
+            Assert(relay.Request(Magnet, null, null, null, null) is { Id: null, Error: not null }, "The whole link, too late: said");
+
+            // The whole link after a choice of its files: all of it. A choice after the whole link: already in it.
+            relay.Exchange("pc-1", Report([new(first!, "sent", null)]));
+            var (third, _) = relay.Request(Magnet, null, null, null, null, files: [0]);
+            Assert(relay.Request(Magnet, null, null, null, null).Id == third && relay.Request(Magnet, null, null, null, null, files: [1]).Id == third, "Still one request");
+            work = relay.Exchange("pc-1", Report());
+            Assert(work.Requests is [{ Pasted: true, Files: null }] && relay.Request(Magnet, null, null, null, null, files: [1]).Id == third, "All of it");
+            return Task.CompletedTask;
+        });
         await Task.CompletedTask;
     }
 }
