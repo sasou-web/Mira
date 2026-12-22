@@ -48,7 +48,7 @@ public partial class MainWindow
         _pad.Tick += (_, _) => ReadPad();
         Activated += (_, _) =>
         {
-            if (InCouchMode && _startupComplete) { SetCouchScreen(true); Accessible.SetFocusRingShown(this, true); }
+            if (InCouchMode && _startupComplete) { SetCouchScreen(true); Accessible.UseController(true); Accessible.SetFocusRingShown(this, true); }
             if (XInput.Read() is { } state) _padReader.Reset(state);
             if (_startupComplete) _pad.Start();
         };
@@ -77,6 +77,8 @@ public partial class MainWindow
     {
         var on = InCouchMode;
         SetCouchScreen(on);
+        // From the start, before any button or key: the focus given to the first page or to « What's new » is shown.
+        Accessible.UseController(on);
         _keyboardNavigation = on || _keyboardNavigation;
         Accessible.SetFocusRingShown(this, on || _keyboardNavigation);
         if (UpdateZoom()) FitPages();
@@ -309,6 +311,7 @@ public partial class MainWindow
     {
         // Someone is there, though Windows saw no input (« Tu regardes toujours ? »).
         _stillWatching.Touched(DateTimeOffset.Now);
+        Accessible.UseController(true);
         switch (action)
         {
             case Couch.Action.Up: Press(Key.Up); break;

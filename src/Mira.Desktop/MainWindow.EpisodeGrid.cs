@@ -369,7 +369,7 @@ public partial class MainWindow
         button.MouseMove += (_, _) => { if (!lifted && !PageScrolling) Lift(true); };
         button.MouseLeave += (_, _) => { if (!button.IsKeyboardFocused) Lift(false); };
         // The keyboard lights it only when its ring is in use, as the posters (MediaCard, PersonCard): never the page's own doing.
-        button.GotKeyboardFocus += (_, _) => { if (!quiet && InputManager.Current.MostRecentInputDevice is KeyboardDevice && Accessible.GetFocusRingShown(button)) Lift(true); };
+        button.GotKeyboardFocus += (_, _) => { if (!quiet && Accessible.ByKeys && Accessible.GetFocusRingShown(button)) Lift(true); };
         button.LostKeyboardFocus += (_, _) => { if (!button.IsMouseOver) Lift(false); };
         return on => quiet = on;
     }

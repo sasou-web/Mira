@@ -131,7 +131,7 @@ public partial class MainWindow
     {
         if (version != _detailVersion || DetailOverlay.Visibility != Visibility.Visible) return;
         if (DetailScroll.VerticalOffset < 1 && offset > 0) { SmoothScroll.Jump(DetailScroll, offset); DetailScroll.UpdateLayout(); }
-        if (left is null || !ReferenceEquals(Keyboard.FocusedElement, DetailPlay) || InputManager.Current.MostRecentInputDevice is not KeyboardDevice) return;
+        if (left is null || !ReferenceEquals(Keyboard.FocusedElement, DetailPlay) || !Accessible.ByKeys) return;
         var card = SagaCards.Children.OfType<MediaCard>().Concat(StudioCards.Children.OfType<MediaCard>()).Concat(SimilarCards.Children.OfType<MediaCard>())
             .FirstOrDefault(x => x.Item.Id == left.Id || x.Item.Id == left.SeriesId);
         card?.Focus();

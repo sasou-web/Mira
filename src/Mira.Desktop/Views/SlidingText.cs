@@ -111,7 +111,7 @@ public sealed class SlidingText : Decorator
     private void Left(object sender, MouseEventArgs e) => End();
     private void FocusChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        if (e.NewValue is true && InputManager.Current.MostRecentInputDevice is KeyboardDevice) Begin();
+        if (e.NewValue is true && Accessible.ByKeys) Begin();
         else if (e.NewValue is false && _zone?.IsMouseOver != true) End();
     }
 

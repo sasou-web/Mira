@@ -100,7 +100,7 @@ public partial class MainWindow : Window
         LibraryScroll.PreviewKeyDown += (_, e) => { if (_homeGroupKeys.Ignores(e.Key is Key.Enter or Key.Space, Environment.TickCount64)) e.Handled = true; };
         PreviewMouseDown += (_, e) =>
         {
-            _keyboardNavigation = false;
+            _keyboardNavigation = false; Accessible.UseController(false);
             // The banner paused for keyboard focus resumes once the mouse is used again.
             if (Hero.IsKeyboardFocusWithin) UpdateHeroClock();
             // The mouse's "back" side button steps back like Escape.
