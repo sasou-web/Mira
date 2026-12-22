@@ -342,7 +342,7 @@ public partial class MainWindow
     /// </summary>
     private void SearchSettings(string query)
     {
-        if (!_settingsSearching) { _settingsSearching = true; ShowSettingsList(); if (PrivacySettings.Children.Count == 0) ShowPrivacy(); if (DiscordPage.Children.Count == 0) ShowDiscordSettings(); }
+        if (!_settingsSearching) { _settingsSearching = true; ShowSettingsList(); if (PrivacySettings.Children.Count == 0) ShowPrivacy(); if (DiscordPage.Children.Count == 0) ShowDiscordSettings(); _ = FindFamilyAsync(); }
         WatchViewers(false);
         SettingsUnanswered.Visibility = Visibility.Collapsed; ShowSettingsAction();
         var total = 0;
@@ -368,6 +368,13 @@ public partial class MainWindow
         SettingsNothing.Visibility = total == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (total == 0) { SettingsNothingTitle.Text = SettingsList.Nothing(query); SettingsNothingAbout.Text = SettingsList.NothingAbout; }
         SettingsScroll.ScrollToTop();
+    }
+    /// <summary>« Famille » is drawn from Jellyfin once opened: read for the search too, which then looks again (« password » found nothing there: Dell, 2026-12-22).</summary>
+    private async Task FindFamilyAsync()
+    {
+        if (NotAnswering || FamilySettings.Children.Count > 0 || FamilySettingsNav.Visibility != Visibility.Visible) return;
+        await ShowFamilySettingsAsync();
+        if (_settingsSearching && SettingsSearchBox.Text.Trim() is { Length: > 0 } query) SearchSettings(query);
     }
     /// <summary>
     /// The settings found in one row of a page, the rest of it folded: a card's lines one by one, a fold by its own
@@ -411,7 +418,8 @@ public partial class MainWindow
         }
         // A note inside a fold is no setting: only what one can press or fill there is found (« password » opened « Connected
         // devices » on its note alone: Dell, 2026-12-22).
-        var hit = SettingRow(row) && (whole || Found(Words(row, controls: inside && row is not ISettingRow), query));
+        // A button on its own at a page's end is one: « Sign out… ».
+        var hit = (SettingRow(row) || row is Button) && (whole || Found(Words(row, controls: inside && row is not ISettingRow), query));
         Fold(row, !hit); return hit ? 1 : 0;
         void Unfold(FrameworkElement part)
         {
@@ -427,7 +435,7 @@ public partial class MainWindow
             if (row is SettingGroup group) { if (FirstSetting(group.Rows) is { } inner) return inner; continue; }
             if (row is Border { Child: SettingGroup or ISettingRow } holder) { if (FirstSetting([(FrameworkElement)holder.Child]) is { } held) return held; continue; }
             if (row is SettingFold fold && _searchOpened.ContainsKey(fold) && fold.Content is Panel inside && FirstSetting(inside.Children.OfType<FrameworkElement>()) is { } found) return found;
-            if (SettingRow(row)) return row;
+            if (SettingRow(row) || row is Button) return row;
         }
         return null;
     }
@@ -462,7 +470,7 @@ public partial class MainWindow
             _ = Dispatcher.BeginInvoke(() =>
             {
                 row.BringIntoView();
-                if (!row.MoveFocus(new TraversalRequest(FocusNavigationDirection.First))) SettingsPage.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+                if (!(row is Button button ? button.Focus() : row.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)))) SettingsPage.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
             }, DispatcherPriority.Loaded);
             return;
             bool Within(DependencyObject? at) { for (; at is not null; at = LogicalTreeHelper.GetParent(at)) if (ReferenceEquals(at, panel)) return true; return false; }

@@ -554,7 +554,8 @@ public sealed partial class SettingsPage
             _searchOpened.TryAdd(fold, fold.IsExpanded); fold.IsExpanded = true;
             return found;
         }
-        if (row is SettingLine || row.Classes.Contains("setting"))
+        // A button on its own at a page's end is one: « Sign out ».
+        if (row is SettingLine or Button || row.Classes.Contains("setting"))
         {
             // A note inside a fold is no setting, as on Windows: only what one can press or fill there is found.
             if (Found(Words(row, controls: inside && row is not ISettingRow), query)) return 1;

@@ -178,8 +178,17 @@ public partial class MainWindow
             var any = PageRows(panel).Any(x => x.Row.Visibility == Visibility.Visible && x.Group?.Visibility != Visibility.Collapsed) || panel == JellyfinSettings && _jellyfinAdmin;
             // A server that stopped answering takes nothing out of the list: its pages say so (ShowSettingsPage).
             if (any || !NotAnswering) nav.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
-            empty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+            SayEmpty(empty, !any);
         }
+    }
+    /// <summary>
+    /// A page with nothing to show: the administrator's to set, or, while Jellyfin does not answer, only that these settings
+    /// are kept there: who the account is cannot be told then (an administrator was told the page wasn't theirs: Dell, 2026-12-22).
+    /// </summary>
+    private void SayEmpty(TextBlock empty, bool shown)
+    {
+        empty.Text = NotAnswering || _settingsSilent ? SettingsList.UnansweredAbout : L("Rien ici pour ce compte : c’est l’administrateur de Jellyfin qui s’en occupe.", "Nothing here for this account: the Jellyfin administrator takes care of it.");
+        empty.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
     }
     /// <summary>A page's settings with the card each one is in (none: a card of its own).</summary>
     // A status line joined to its row is no row of its own: alone, its page has nothing to show.
@@ -415,7 +424,7 @@ public partial class MainWindow
         bool enabled;
         try { enabled = await client.QuickConnectEnabledAsync(); }
         // Asked of any account as Réglages opens: no answer to it, none to the others either (ReadMissingSettings).
-        catch (Exception ex) when (IsExpected(ex)) { _settingsSilent = true; return; }
+        catch (Exception ex) when (IsExpected(ex)) { _settingsSilent = true; ShowSettingsGroups(); ShowAway(); return; }
         if (!enabled || client != _client) return;
         List<AuthUser>? users = null;
         try { if (await client.IsAdministratorAsync() == true) users = await client.UsersAsync(); }

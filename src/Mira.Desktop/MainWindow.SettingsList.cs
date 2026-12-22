@@ -234,10 +234,20 @@ public partial class MainWindow
         ShowAccount();
         if (_settingsSearching) return;
         var back = _settingsSilent && !NotAnswering; _settingsSilent = NotAnswering;
+        ShowSettingsGroups(); ShowAway();
         if (back) ReadMissingSettings();
         if (!SettingsList.NeedsServer(_settingsTab) || NotAnswering == (SettingsUnanswered.Visibility == Visibility.Visible)) return;
-        if (NotAnswering) ShowSettingsPage(); else SelectSettingsTab(_settingsTab, animate: false);
+        if (NotAnswering)
+        {
+            _settingsField = Keyboard.FocusedElement is TextBox field && SettingsPage.IsAncestorOf(field) ? field : null;
+            ShowSettingsPage(); return;
+        }
+        var typed = _settingsField; SelectSettingsTab(_settingsTab, animate: false);
+        // Back in the field being typed in, unless another one was gone to meanwhile.
+        if (typed is not null) _ = Dispatcher.BeginInvoke(() => { if (typed.IsVisible && Keyboard.FocusedElement is not TextBox) typed.Focus(); }, DispatcherPriority.Input);
     }
+    /// <summary>The field being typed in when its page gave way to « isn't answering »: the keyboard goes back there with it.</summary>
+    private TextBox? _settingsField;
     /// <summary>
     /// The rows Jellyfin did not answer for when Réglages opened, asked again now that it does: without it « Invite a
     /// friend », « Movie collections » or the backup stayed away until Réglages was closed and opened (Dell, 2026-12-22).

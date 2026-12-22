@@ -546,7 +546,7 @@
         <v:SettingFold x:Name="RecapFold" Key="recap"><v:SettingGroup Inside="True"><Border Padding="20,16"><StackPanel><DockPanel><ComboBox PreviewMouseLeftButtonDown="Combo_PreviewClick" x:Name="ReportPeriod" DockPanel.Dock="Right" VerticalAlignment="Top" Width="180" SelectedIndex="0" SelectionChanged="ReportPeriod_Changed" AutomationProperties.Name="{v:L 'Période du bilan', 'Recap period'}"><ComboBoxItem Content="{v:L 'Ce mois-ci', 'This month'}" Tag="month"/><ComboBoxItem Content="{v:L 'Cette année', 'This year'}" Tag="year"/></ComboBox><StackPanel VerticalAlignment="Center"><TextBlock x:Name="ReportTime" FontSize="44" FontWeight="Bold"/><TextBlock x:Name="ReportCounts" Style="{StaticResource SettingDescription}" FontSize="14" Margin="0,4,0,0" v:Accessible.Announce="Polite"/></StackPanel></DockPanel><StackPanel x:Name="ReportBody" Margin="0,8,0,0"/></StackPanel></Border></v:SettingGroup></v:SettingFold>
         <v:SettingLine Key="browser"><Button x:Name="SettingsOpenJellyfin" Style="{StaticResource SettingButton}" Content="{v:L 'Ouvrir', 'Open'}" Click="OpenJellyfin_Click" AutomationProperties.Name="{v:L 'Ouvrir Jellyfin dans le navigateur', 'Open Jellyfin in the browser'}"/></v:SettingLine>
        </v:SettingGroup>
-       <Button Content="{v:L 'Se déconnecter…', 'Sign out…'}" Click="Account_Click" Style="{StaticResource Quiet}" HorizontalAlignment="Left" Margin="2,2,0,0" AutomationProperties.HelpText="{v:L 'Se déconnecter ou changer de compte.', 'Sign out or switch account.'}"/>
+       <Button x:Name="SignOutButton" Content="{v:L 'Se déconnecter…', 'Sign out…'}" Click="Account_Click" Style="{StaticResource Quiet}" HorizontalAlignment="Left" Margin="2,2,0,0" AutomationProperties.HelpText="{v:L 'Se déconnecter ou changer de compte.', 'Sign out or switch account.'}"/>
       </StackPanel>
       <!-- Mira as a whole: its version and its updates, its language, the couch, the animations, what it tells you on its own. The page Settings opens on. -->
       <StackPanel x:Name="GeneralSettings">
@@ -659,7 +659,7 @@
         <!-- Quick Connect: shown once Jellyfin says it lets devices in by a code (ShowApproveDeviceAsync); an administrator picks the account. -->
         <v:SettingFold x:Name="ApproveDeviceRow" Key="allow-device" Visibility="Collapsed"><v:SettingGroup Inside="True"><Border Padding="20,12,20,16"><StackPanel><TextBlock x:Name="ApproveDeviceText" Text="{v:L 'Sur ton téléphone, « Se connecter avec un code » affiche 6 chiffres : tape-les ici. N’autorise qu’un appareil que tu as sous les yeux.', 'On your phone, “Sign in with a code” shows 6 digits: type them here. Only allow a device you have in front of you.'}" Style="{StaticResource SettingDescription}" Margin="0"/><DockPanel Margin="0,14,0,0" HorizontalAlignment="Left"><ComboBox PreviewMouseLeftButtonDown="Combo_PreviewClick" x:Name="ApproveAccount" DockPanel.Dock="Left" Width="200" Margin="0,0,10,0" Visibility="Collapsed" AutomationProperties.Name="{v:L 'Compte auquel connecter l’appareil', 'Account to sign the device in to'}"/><Button x:Name="ApproveDeviceButton" DockPanel.Dock="Right" Content="{v:L 'Autoriser', 'Allow'}" Click="ApproveDevice_Click" Margin="10,0,0,0"/><Grid Width="150"><TextBox x:Name="ApproveCodeBox" Height="38" FontSize="16" MaxLength="7" InputScope="Number" KeyDown="ApproveCode_KeyDown" TextChanged="ApproveCode_TextChanged" AutomationProperties.Name="{v:L 'Code de l’appareil à autoriser', 'Code of the device to allow'}"/><TextBlock x:Name="ApproveCodePlaceholder" Text="123 456" FontSize="16" Foreground="{DynamicResource Faint}" Margin="13,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/></Grid></DockPanel><TextBlock x:Name="ApproveDeviceStatus" Style="{StaticResource SettingStatus}" Margin="0,10,0,0" v:Accessible.Announce="Polite"/></StackPanel></Border></v:SettingGroup></v:SettingFold>
        </v:SettingGroup>
-        <TextBlock x:Name="SharingEmpty" Style="{StaticResource SettingDescription}" Visibility="Collapsed" Text="{v:L 'Rien ici pour ce compte : c’est l’administrateur de Jellyfin qui s’en occupe.', 'Nothing here for this account: the Jellyfin administrator takes care of it.'}"/>
+        <TextBlock x:Name="SharingEmpty" Style="{StaticResource SettingDescription}" Visibility="Collapsed"/>
        </StackPanel>
       <!-- « Loin de chez toi » (ogsas, 2026-11-20, maquette A): the three ways in from elsewhere, said by who they are for — you on this PC
            (Tailscale intégré, MainWindow.Tailnet.cs), the family and friends by a link (the home’s Tailscale, MainWindow.FamilySettings.cs puts its card
@@ -689,7 +689,7 @@
          <TextBlock x:Name="GuestFunnelStatus" Style="{StaticResource SettingStatus}" Margin="0,10,0,0" v:Accessible.Announce="Polite"/>
         </StackPanel></Border></v:SettingGroup></v:SettingFold>
        </v:SettingGroup>
-       <TextBlock x:Name="AwayEmpty" Style="{StaticResource SettingDescription}" Visibility="Collapsed" Text="{v:L 'Rien à régler ici pour ce compte : c’est l’administrateur de Jellyfin qui s’en occupe.', 'Nothing to set up here for this account: the Jellyfin administrator takes care of it.'}"/>
+       <TextBlock x:Name="AwayEmpty" Style="{StaticResource SettingDescription}" Visibility="Collapsed"/>
       </StackPanel>
       <!-- Réglages → Discord (MainWindow.Discord.cs): built in code the first time it shows. -->
       <StackPanel x:Name="DiscordPage" Visibility="Collapsed"/>
@@ -719,7 +719,7 @@
         <!-- « Move to another server »: an administrator carries accounts, what they watched and the hand-made collections to another Jellyfin (MainWindow.Move.cs). -->
         <v:SettingLine x:Name="MoveRow" Key="move" Visibility="Collapsed"><Button Style="{StaticResource SettingButton}" Click="Move_Click" Content="{v:L 'Déménager…', 'Move…'}" AutomationProperties.Name="{v:L 'Déménager vers un autre serveur', 'Move to another server'}"/></v:SettingLine>
        </v:SettingGroup>
-         <TextBlock x:Name="JellyfinEmpty" Style="{StaticResource SettingDescription}" Visibility="Collapsed" Text="{v:L 'Rien ici pour ce compte : c’est l’administrateur de Jellyfin qui s’en occupe.', 'Nothing here for this account: the Jellyfin administrator takes care of it.'}"/>
+         <TextBlock x:Name="JellyfinEmpty" Style="{StaticResource SettingDescription}" Visibility="Collapsed"/>
         </StackPanel>
        <!-- What keeps the library well: playback failures, titles to fix, subtitles, missing episodes, Jellyfin on this PC. -->
        <StackPanel x:Name="CareSettings" Visibility="Collapsed">
@@ -742,7 +742,7 @@
         <v:SettingLine x:Name="SagasRow" Key="collections" Visibility="Collapsed"><Button x:Name="SagasButton" Style="{StaticResource SettingButton}" Content="{v:L 'Ranger mes films', 'Group my movies'}" Click="Sagas_Click"/><v:SettingLine.More><TextBlock x:Name="SagasStatus" Style="{StaticResource SettingStatus}" v:Accessible.Announce="Polite"/></v:SettingLine.More></v:SettingLine>
         <v:SettingLine x:Name="TrickplayRow" Key="previews" Visibility="Collapsed"><Button x:Name="TrickplayButton" Style="{StaticResource SettingButton}" Content="{v:L 'Préparer…', 'Prepare…'}" Click="Trickplay_Click"/><v:SettingLine.More><TextBlock x:Name="TrickplayStatus" Style="{StaticResource SettingStatus}" v:Accessible.Announce="Polite"/></v:SettingLine.More></v:SettingLine>
        </v:SettingGroup>
-        <TextBlock x:Name="CareEmpty" Style="{StaticResource SettingDescription}" Visibility="Collapsed" Text="{v:L 'Rien ici pour ce compte : c’est l’administrateur de Jellyfin qui s’en occupe.', 'Nothing here for this account: the Jellyfin administrator takes care of it.'}"/>
+        <TextBlock x:Name="CareEmpty" Style="{StaticResource SettingDescription}" Visibility="Collapsed"/>
        </StackPanel>
       <StackPanel x:Name="TorLinkSettings" Visibility="Collapsed">
        <v:SettingGroup>
