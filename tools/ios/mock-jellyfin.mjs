@@ -27,6 +27,10 @@
 // from their start (an episode then ends as it should: the countdown and the next one, not a cut); /Mock/SeasonSync has
 // Mira's extension answer, for each episode, where « Sync the season » found its French subtitles (0.3 s earlier,
 // `GET Mira/subtitles/sync/kept`). The grid's asks keep the filters (is4K, audioLanguages…), and two films are in 4K.
+// « Anime lists » (/Mira/lists of the extension): /Mock/Lists?state=none has the extension with no list connected,
+// /Mock/Lists alone AniList and MyAnimeList connected, « My list » about the titles here (Pioneer One followed, Sintel
+// planned, Spring finished, Cosmos Laundromat in doubt), with Discover on; an entry changed, a season linked, an « Undo »
+// hold until /Mock/Up; /Mock/ListsLog, what was asked to change. No site is asked anything.
 // Elephants Dream is in two files, as Jellyfin puts « cd1 » and « cd2 » together: one title (PartCount) and its second
 // file, an item of its own hidden from the library (Videos/{id}/AdditionalParts); both play media/clip.mp4.
 //   node tools/ios/mock-jellyfin.mjs [port]   (18097 by default, on 127.0.0.1)
@@ -57,6 +61,9 @@ const gridLog = [];
 let slow = 0, down = false, revoked = false, administrator = false, extension = false, discoverOn = false, shortEpisodes = false, seasonSync = false;
 // What the app asked of Discover (/Mira/discover…), with the answer given: read by testDiscover when the page is missing.
 const discoverLog = [];
+// « Anime lists »: null, no such route (an older extension); its answers otherwise (animeLists).
+let lists = null;
+const listsLog = [];
 // POST /Mock/Pages?size=2: a library's grid in pages of that size, the next page after the first answering 503 once
 // (the grid's « Try again »); size=0 or /Mock/Up go back to Jellyfin's pages.
 let pageSize = 0, pageFails = 0;
@@ -307,6 +314,83 @@ function syncPlay(what, body, logged = what) {
   }
 }
 
+/** « Anime lists » as the extension answers it (AnimeWire of Core), made anew by /Mock/Lists. */
+function animeLists(connected) {
+  const minutesAgo = (n) => new Date(Date.now() - n * 60_000).toISOString();
+  const title = (id, name, year, count, extra = {}) => ({ site: 'anilist', id, name, romaji: null, format: count === 1 ? 'MOVIE' : 'TV', year, episodes: count,
+    cover: `https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx${id}.jpg`, rating: 7.8, minutes: count === 1 ? 15 : 24, out: true, other: id + 1000, ...extra });
+  const titles = {
+    pioneer: title(101, 'Pioneer One', 2010, 6), second: title(102, 'Pioneer One Season 2', 2012, 6), sintel: title(103, 'Sintel', 2010, 1), spring: title(104, 'Spring', 2019, 1),
+    caminandes: title(105, 'Caminandes', 2013, 3), charge: title(106, 'Charge', 2022, 1), hero: title(107, 'Hero', 2018, 1),
+    cosmos: title(108, 'Cosmos Laundromat', 2015, 1), wing: title(109, 'Wing It!', 2023, 1),
+  };
+  const site = (name, there) => ({ site: name, offered: true, connected, name: connected ? there : null, format: 'POINT_10', problem: 'None', since: null, waiting: 0,
+    watching: connected ? 1 : 0, planning: connected ? 4 : 0, completed: connected ? 12 : 0, synced: connected ? minutesAgo(2) : null, ends: null });
+  const sent = (id, at, name, from, to, extra = {}) => ({ id, at: minutesAgo(at), kind: 'tick', name, from, to, sites: ['anilist', 'mal'], status: 'Watching', undone: false, ...extra });
+  return {
+    titles, chosen: false,
+    entries: { 101: { status: 'Watching', progress: 1, score: 80, again: false }, 103: { status: 'Planning', progress: 0, score: 0, again: false }, 104: { status: 'Completed', progress: 1, score: 90, again: false },
+      105: { status: 'Planning', progress: 0, score: 0, again: false }, 106: { status: 'Planning', progress: 0, score: 0, again: false } },
+    state: {
+      sites: [site('anilist', 'alex_watches'), site('mal', 'alex')], choices: { tick: true, private: false, discover: true, follows: null },
+      sent: connected ? [sent('s1', 4, 'Pioneer One', 1, 1), sent('s2', 1500, 'Spring', 1, 1, { status: 'Completed' }), sent('s3', 1600, 'Caminandes', 0, 0, { kind: 'add', status: 'Planning', sites: ['anilist'] })] : [],
+      unsure: connected ? [{ key: `film:${films[3].Id}`, itemId: films[3].Id, name: 'Cosmos Laundromat', season: null, episode: 1, said: true }] : [],
+      differ: null, first: null, admin: administrator, ownClient: false,
+    },
+  };
+}
+function answerLists(method, path, q, body, res) {
+  const { state, titles, entries } = lists, all = Object.values(titles);
+  const connected = state.sites.filter((x) => x.connected);
+  if (method !== 'GET') listsLog.push({ what: `${method} ${path}`, body });
+  if (method === 'GET' && path === '') return send(res, 200, state);
+  if (method === 'GET' && path === '/image') {
+    if (!/^https:\/\/s4\.anilist\.co\/[\w/.-]+$/.test(q.get('url') ?? '')) return send(res, 400, undefined);
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000' });
+    return res.end(png('anime' + q.get('url'), 230, 345));
+  }
+  if (method === 'PUT' && path === '/choices') { Object.assign(state.choices, body); return send(res, 204, undefined); }
+  if (method === 'DELETE') { for (const x of state.sites) if (path === '/' + x.site) x.connected = false; return send(res, 204, undefined); }
+  if (method === 'GET' && path === '/page') {
+    if (!connected.length) return send(res, 204, undefined);
+    const card = (x, more = {}) => ({ title: x, entry: entries[x.id] ?? null, itemId: null, playId: null, season: null, episode: null, tmdb: null, tmdbShow: false, ...more });
+    const next = episodes[Math.min(episodes.length - 1, entries[101].progress)];
+    return send(res, 200, {
+      site: 'anilist', name: 'alex_watches', format: 'POINT_10', watching: 1, planning: 4, completed: 12, synced: state.sites[0].synced, problem: 'None',
+      ready: [card(titles.pioneer, { itemId: SERIES, playId: next.Id, season: 1, episode: next.IndexNumber }), card(titles.sintel, { itemId: films[0].Id, playId: films[0].Id })],
+      toGet: [card(titles.charge, { tmdb: 9301 }), card(titles.caminandes)],
+      next: [titles.second, titles.wing].filter((x) => !entries[x.id]).map((x) => card(x)),
+      finished: [card(titles.spring, { itemId: films[2].Id, playId: films[2].Id })],
+    });
+  }
+  const asked = /^\/title\/(\w+)$/.exec(path);
+  if (method === 'GET' && asked) {
+    const anime = { [SERIES]: titles.pioneer, [films[0].Id]: titles.sintel, [films[2].Id]: titles.spring, [films[3].Id]: lists.chosen || null }[asked[1]];
+    if (anime === undefined || !connected.length) return send(res, 200, { state: 'none', key: null, season: null, sites: null, follows: null, chosen: false, ticked: 0 });
+    if (!anime) return send(res, 200, { state: 'unsure', key: state.unsure[0]?.key ?? null, season: null, sites: null, follows: null, chosen: false, ticked: 0 });
+    return send(res, 200, {
+      state: 'linked', key: `k${anime.id}`, season: anime === titles.pioneer ? 1 : null, follows: 'anilist', chosen: anime === lists.chosen, ticked: anime === titles.pioneer ? 1 : 0,
+      sites: connected.map((x) => ({ site: x.site, title: x.site === 'mal' ? { ...anime, site: 'mal', id: anime.other, other: anime.id } : anime, entry: entries[anime.id] ?? null, format: 'POINT_10', problem: 'None' })),
+    });
+  }
+  if (method === 'PUT' && path === '/entry') {
+    const anime = all.find((x) => x.id === body.anilist), now = entries[anime?.id] ?? { status: 'Planning', progress: 0, score: 0, again: false };
+    if (!anime) return send(res, 400, undefined);
+    entries[anime.id] = { ...now, status: body.status ?? now.status, progress: body.progress ?? now.progress, score: body.score ?? now.score };
+    return send(res, 200, { failed: [] });
+  }
+  if (method === 'GET' && path === '/search') { const text = (q.get('q') ?? '').toLowerCase(); return send(res, 200, { found: all.filter((x) => x.name.toLowerCase().includes(text)) }); }
+  if (method === 'PUT' && path === '/link') {
+    lists.chosen = all.find((x) => x.id === body.anilist) ?? false;
+    state.unsure = [];
+    return send(res, 204, undefined);
+  }
+  const undone = /^\/journal\/(\w+)\/undo$/.exec(path);
+  if (method === 'POST' && undone) { const line = state.sent.find((x) => x.id === undone[1]); if (line) line.undone = true; return send(res, 200, { whole: true }); }
+  if (method === 'POST' && ['/said', '/aside'].includes(path)) return send(res, 204, undefined);
+  return send(res, 404, undefined);
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   // The gateway of a friend's party's guests: Jellyfin's paths under /Mira/guest, with the guest's token.
@@ -321,7 +405,7 @@ const server = http.createServer(async (req, res) => {
     if (revoked) for (const socket of sockets) socket.destroy();
     if (down) for (const socket of sockets) socket.destroy();
     if (path === '/Mock/Up') {
-      administrator = extension = homeOn = discoverOn = seasonSync = false; homeTries = 5;
+      administrator = extension = homeOn = discoverOn = seasonSync = false; homeTries = 5; lists = null; listsLog.length = 0;
       if (shortEpisodes) { shortEpisodes = false; for (const [n, x] of episodes.entries()) Object.assign(x, episodesAsMade[n]); } homeDevices.clear(); pageSize = pageFails = lateSeasons = 0;
       boxSets.splice(0, boxSets.length, ...firstBoxSets());
     }
@@ -340,6 +424,8 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && path === '/Mock/Extension') { extension = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Discover') { discoverOn = true; discoverLog.length = 0; return send(res, 204, undefined); }
   if (path === '/Mock/DiscoverLog') return send(res, 200, discoverLog);
+  if (req.method === 'POST' && path === '/Mock/Lists') { lists = animeLists(q.get('state') !== 'none'); listsLog.length = 0; discoverOn = true; return send(res, 204, undefined); }
+  if (path === '/Mock/ListsLog') return send(res, 200, listsLog);
   if (req.method === 'POST' && path === '/Mock/Home') { homeOn = true; homeTries = 5; return send(res, 204, undefined); }
   if (path === '/Mock/HomeLog') return send(res, 200, homeLog);
   if (path === '/Mock/Mark' && req.method === 'POST') { marks.push({ name: q.get('name') ?? '', at: Date.now() }); return send(res, 204, undefined); }
@@ -390,6 +476,11 @@ const server = http.createServer(async (req, res) => {
         videos: { results: [{ site: 'YouTube', type: 'Trailer', key: 'mira-check-1', official: true }] }, release_dates: { results: [] } });
     }
     return send(res, 404, { status_code: 34 });
+  }
+  if (url.pathname === '/Mira/lists' || url.pathname.startsWith('/Mira/lists/')) {
+    if (!lists) return send(res, 404, undefined);
+    if (!(req.headers.authorization ?? '').includes(`Token="${TOKEN}"`)) return send(res, 401, undefined);
+    return answerLists(req.method, url.pathname.slice('/Mira/lists'.length), q, raw ? JSON.parse(raw) : {}, res);
   }
   // « Le foyer », the family's side: no Jellyfin session, the home token in X-Mira-Home (HomeController of the extension).
   if (url.pathname === '/Mira/home' || url.pathname.startsWith('/Mira/home/') && !['/Mira/home/settings', '/Mira/home/tailnet'].includes(url.pathname) && !/^\/Mira\/home\/(profiles\/[^/]+|password|devices\/)/.test(url.pathname)) {

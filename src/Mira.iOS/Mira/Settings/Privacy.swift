@@ -65,6 +65,16 @@ struct PrivacyView: View {
                            when: "Only if you installed it, at each library scan.",
                            sends: "Each series’ TheTVDB id, for its episodes in each order and the names and summaries of series, seasons and episodes. No picture from TheTVDB is kept.",
                            stop: "Uninstall it from Mira for Windows or Jellyfin’s dashboard.")
+                PrivacyRow(title: "AniList and MyAnimeList (anime lists)",
+                           to: "AniList (graphql.anilist.co, s4.anilist.co) and MyAnimeList (api.myanimelist.net, myanimelist.net, cdn.myanimelist.net), whichever you connect, through Jellyfin’s Mira extension; iOS also opens its site, once, to sign you in.",
+                           when: "Only after “Connect” in Anime lists: when you finish an episode, open “My list” or an anime’s page, or change an entry.",
+                           sends: "Which anime you watch, the episode finished, the status, the score and the day you finish a series, those you search for, under your account on that site, and the Jellyfin PC’s IP address. Neither your files nor your Jellyfin account; its key stays on the server.",
+                           stop: "Sign out, or turn “Tick episodes” off, in Anime lists.")
+                PrivacyRow(title: "Anime seasons",
+                           to: "GitHub, through Jellyfin’s Mira extension: the table that says which anime each season is (anibridge-mappings).",
+                           when: "Once a week, only if someone on your server connected an anime list.",
+                           sends: "Nothing about you or your library: a public file is read, with the Jellyfin PC’s IP address.",
+                           stop: "Sign out, in Anime lists.")
                 PrivacyRow(title: "Download searches",
                            to: "TorLink’s sites (The Pirate Bay through apibay.org, YTS, Nyaa, SubsPlease, EZTV, 1337x…), plus Knaben, AnimeTosho, Torrents-CSV and AniList (an anime’s other names) unless they’re turned off.",
                            when: "When an administrator searches in Downloads, when Mira checks a followed series and when you get missing episodes.",

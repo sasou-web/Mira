@@ -51,7 +51,7 @@ struct DiscoverEntry: View {
 struct DiscoverView: View {
     @Environment(AppModel.self) private var app
     @State private var page: DiscoverPage?
-    @State private var kind: DiscoverKind = .all
+    @State private var chosen = DiscoverTab.kind(.all)
     @State private var problem: DiscoverProblem?
     @State private var loading = false
     @State private var mayDownload = false
@@ -60,11 +60,14 @@ struct DiscoverView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                if let page, let client = app.client {
-                    if Magazine.issue(page, kind: .all, today: Discovery.today()).empty {
+                if tabs { DiscoverHead(line: line, tab: Binding(get: { tab }, set: { chosen = $0 }), list: app.lists.inDiscover) }
+                if tab == .list, let client = app.client {
+                    MyListView(client: client, width: width) { chosen = .kind(.anime) }
+                } else if let page, let client = app.client {
+                    if nothing(page) {
                         DiscoverState(words: Discovery.empty, retry: nil)
                     } else {
-                        DiscoverMagazine(page: page, kind: $kind, mayDownload: mayDownload, client: client, width: width)
+                        DiscoverMagazine(page: page, kind: kind, mayDownload: mayDownload, client: client, width: width)
                         DiscoverAttribution()
                     }
                 } else if let problem {
@@ -90,7 +93,7 @@ struct DiscoverView: View {
         .navigationTitle(Text(verbatim: Discovery.name))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
-            if let page, !Magazine.issue(page, kind: .all, today: Discovery.today()).empty {
+            if let page, !nothing(page) {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink(value: DiscoverSurpriseRoute()) {
                         Label { Text(verbatim: Surprise.button) } icon: { Image(systemName: "dice") }
@@ -100,12 +103,23 @@ struct DiscoverView: View {
                 }
             }
         }
-        .refreshable { await load(again: true) }
+        .refreshable { if tab == .list { try? await app.lists.readPage(again: true) } else { await load(again: true) } }
         .task { await load(again: false) }
         // A way to Jellyfin found again: what failed is asked again.
         .onChange(of: app.way) { _, way in
             if way != nil, problem == .unreachable { Task { await load(again: true) } }
         }
+    }
+
+    /// The tab shown: « My list » only while a list is connected and shown here.
+    private var tab: DiscoverTab { chosen == .list && !app.lists.inDiscover ? .kind(.all) : chosen }
+    private var kind: DiscoverKind { if case let .kind(kind) = tab { kind } else { .all } }
+    private func nothing(_ page: DiscoverPage) -> Bool { Magazine.issue(page, kind: .all, today: Discovery.today()).empty }
+    /// The tabs come with the page; with a list connected, at once: it needs nothing from TMDB.
+    private var tabs: Bool { app.lists.inDiscover || page.map { !nothing($0) } ?? false }
+    private var line: String {
+        if tab == .list { return app.lists.page.map { AnimeText.pageLine($0.page, now: Date()) } ?? "" }
+        return page.map { Magazine.weekOf(Discovery.today()) + "  ·  " + Magazine.pickedFrom(films: $0.films, shows: $0.shows) } ?? ""
     }
 
     private func load(again: Bool) async {

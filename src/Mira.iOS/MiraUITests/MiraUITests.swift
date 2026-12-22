@@ -477,6 +477,114 @@ final class MiraUITests: MiraUITestCase {
         capture("58c-discover-film")
     }
 
+    /// « Anime lists », once the server's extension has them (/Mock/Lists; no site is asked anything): the page before a
+    /// list is connected, then with both; « My list » in Discover, an entry changed from it and sent once; its line on a
+    /// title's page, and a film Mira could not tell, linked by hand.
+    @MainActor
+    func testAnimeLists() throws {
+        mock("/Mock/Lists?state=none")
+        let app = launch(language: "en", locale: "en_US")
+        signIn(app, password: "mira")
+        XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Home never showed Continue watching")
+        dismissSavePassword(app)
+        let any = { (id: String) in app.descendants(matching: .any)[id].firstMatch }
+        let changed = { (what: String) -> Bool in
+            let log = (try? String(contentsOf: URL(string: "http://\(Self.server)/Mock/ListsLog")!, encoding: .utf8)) ?? ""
+            return log.contains(what)
+        }
+
+        // Settings → Anime lists, nothing connected.
+        openSettings(app)
+        let row = app.buttons["settings.anime"]
+        for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(row.exists, "No Anime lists in Settings")
+        row.tap()
+        XCTAssertTrue(app.buttons["anime.connect.anilist"].waitForExistence(timeout: 10) && app.buttons["anime.connect.mal"].exists, "A site can't be connected")
+        settle()
+        capture("90-anime-lists-none")
+
+        // Both connected (on another device), read again as the page shows again.
+        mock("/Mock/Lists")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Back from Anime lists doesn't show Settings")
+        row.tap()
+        XCTAssertTrue(app.buttons["anime.site.anilist"].waitForExistence(timeout: 10) && app.buttons["anime.site.mal"].exists, "The lists connected aren't shown")
+        XCTAssertTrue(any("anime.tick").exists, "No switch for ticking")
+        settle()
+        capture("90b-anime-lists")
+        let undo = app.buttons["anime.undo"].firstMatch
+        for _ in 0..<5 where !(undo.exists && undo.isHittable) { app.swipeUp(velocity: .slow) }
+        settle()
+        capture("90c-anime-lists-sent")
+        undo.tap()
+        XCTAssertTrue(waitFor({ changed("/journal/s1/undo") }, timeout: 8), "Undo asked nothing of the server")
+
+        // Discover → « My list ».
+        openTab(app, "tab.movies")
+        let entry = any("discover.entry")
+        XCTAssertTrue(entry.waitForExistence(timeout: 15), "Movies has no Discover line")
+        entry.tap()
+        let tab = app.segmentedControls.buttons["My list"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 20), "Discover has no My list")
+        tab.tap()
+        XCTAssertTrue(app.staticTexts["list.name"].waitForExistence(timeout: 15), "My list has nothing to go on with")
+        XCTAssertEqual(app.staticTexts["list.name"].label, "Pioneer One")
+        XCTAssertTrue(app.buttons["list.play"].exists && any("list.row.ready").exists, "Nothing is ready to watch")
+        settle()
+        capture("91-my-list")
+        app.swipeUp()
+        settle()
+        XCTAssertTrue(any("list.row.toGet").exists && any("list.row.next").exists, "Nothing to get, nothing that comes next")
+        capture("91b-my-list-more")
+        app.swipeDown()
+        app.swipeDown()
+
+        // The entry: one episode more, one point more, sent together once the sheet closes.
+        app.buttons["list.place"].tap()
+        XCTAssertTrue(app.buttons["anime.done"].waitForExistence(timeout: 5), "The entry didn't open")
+        settle()
+        capture("92-my-list-entry")
+        let more = { (id: String) in
+            let named = app.buttons[id + "-Increment"]
+            return named.exists ? named : app.steppers[id].buttons.element(boundBy: 1)
+        }
+        more("anime.episodes").tap()
+        more("anime.score").tap()
+        app.buttons["anime.done"].tap()
+        XCTAssertTrue(waitFor({ changed("\"progress\":2") && changed("\"score\":90") }, timeout: 8), "The change wasn't sent")
+        XCTAssertTrue(waitFor({ app.buttons["list.place"].label.contains("2 of 6") }, timeout: 8), "My list still says \(app.buttons["list.place"].label)")
+
+        // A title's page: its line, the entry, « Not this one? ».
+        any("list.card.103").tap()
+        let line = any("title.anime")
+        XCTAssertTrue(line.waitForExistence(timeout: 15), "The title's page has no My list line")
+        settle()
+        capture("93-title-my-list")
+        line.tap()
+        XCTAssertTrue(app.buttons["anime.wrong"].waitForExistence(timeout: 5), "The line doesn't open its entry")
+        app.buttons["anime.wrong"].tap()
+        XCTAssertTrue(any("anime.choice.103").waitForExistence(timeout: 10), "The search found nothing")
+        settle()
+        capture("93b-which-anime")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["anime.done"].waitForExistence(timeout: 5), "Back from the search doesn't show the entry")
+        app.buttons["anime.done"].tap()
+
+        // A film Mira could not tell: linked from Settings.
+        openTab(app, "tab.settings")
+        let unsure = app.buttons["anime.unsure"].firstMatch
+        XCTAssertTrue(waitFor({ app.navigationBars["Anime lists"].exists || row.exists }, timeout: 8), "Settings didn't show")
+        if !app.navigationBars["Anime lists"].exists { row.tap() }
+        for _ in 0..<5 where !(unsure.exists && unsure.isHittable) { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(unsure.exists, "No season to link")
+        unsure.tap()
+        XCTAssertTrue(any("anime.choice.108").waitForExistence(timeout: 10), "The search found nothing for the film in doubt")
+        any("anime.choice.108").tap()
+        app.buttons["anime.link"].tap()
+        XCTAssertTrue(waitFor({ changed("PUT /link") }, timeout: 8), "Link asked nothing of the server")
+        XCTAssertTrue(waitFor({ !unsure.exists }, timeout: 8), "The film linked is still to link")
+    }
+
     /// The largest text a person may choose short of the accessibility sizes' last ones, in French (the longer
     /// language): every screen still reads, nothing cut.
     @MainActor

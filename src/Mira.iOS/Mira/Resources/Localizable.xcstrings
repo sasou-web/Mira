@@ -7745,6 +7745,106 @@
         }
       }
     },
+    "AniList and MyAnimeList (anime lists)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AniList et MyAnimeList (listes d’anime)"
+          }
+        }
+      }
+    },
+    "AniList (graphql.anilist.co, s4.anilist.co) and MyAnimeList (api.myanimelist.net, myanimelist.net, cdn.myanimelist.net), whichever you connect, through Jellyfin’s Mira extension; iOS also opens its site, once, to sign you in.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AniList (graphql.anilist.co, s4.anilist.co) et MyAnimeList (api.myanimelist.net, myanimelist.net, cdn.myanimelist.net), selon ce que tu connectes, par l’extension Mira de Jellyfin ; iOS ouvre aussi son site, une fois, pour te connecter."
+          }
+        }
+      }
+    },
+    "Only after “Connect” in Anime lists: when you finish an episode, open “My list” or an anime’s page, or change an entry.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seulement après « Se connecter » dans Listes d’anime : quand tu finis un épisode, ouvres « Ma liste » ou la page d’un anime, ou changes une entrée."
+          }
+        }
+      }
+    },
+    "Which anime you watch, the episode finished, the status, the score and the day you finish a series, those you search for, under your account on that site, and the Jellyfin PC’s IP address. Neither your files nor your Jellyfin account; its key stays on the server.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quels anime tu regardes, l’épisode fini, le statut, la note et le jour où tu finis une série, ceux que tu cherches, sous ton compte sur ce site, et l’adresse IP du PC de Jellyfin. Ni tes fichiers, ni ton compte Jellyfin ; sa clé reste sur le serveur."
+          }
+        }
+      }
+    },
+    "Sign out, or turn “Tick episodes” off, in Anime lists.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te déconnecter, ou couper « Cocher les épisodes », dans Listes d’anime."
+          }
+        }
+      }
+    },
+    "Anime seasons": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisons des anime"
+          }
+        }
+      }
+    },
+    "GitHub, through Jellyfin’s Mira extension: the table that says which anime each season is (anibridge-mappings).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub, par l’extension Mira de Jellyfin : la table qui dit quel anime est chaque saison (anibridge-mappings)."
+          }
+        }
+      }
+    },
+    "Once a week, only if someone on your server connected an anime list.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une fois par semaine, seulement si quelqu’un de ton serveur a connecté une liste d’anime."
+          }
+        }
+      }
+    },
+    "Nothing about you or your library: a public file is read, with the Jellyfin PC’s IP address.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien sur toi ni sur ta bibliothèque : un fichier public est lu, avec l’adresse IP du PC de Jellyfin."
+          }
+        }
+      }
+    },
+    "Sign out, in Anime lists.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te déconnecter, dans Listes d’anime."
+          }
+        }
+      }
+    },
     "Download searches": {
       "localizations": {
         "fr": {

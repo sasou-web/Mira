@@ -33,14 +33,17 @@ final class Together {
     /// The groups open on Jellyfin, read with Home and a title's page while this iPhone is in none.
     private(set) var open: [SyncGroup] = []
     /// A line said over the app for a few seconds: someone came or went, the group ended.
-    var notice: String? { didSet { if notice != oldValue { undo = nil } } }
+    var notice: String? { didSet { if notice != oldValue { undo = nil; undoLabel = nil } } }
     /// « Undo » beside the notice said last (a collection grouped in the library), gone with it.
     var undo: (@MainActor () -> Void)?
+    /// What that button says when it isn't « Undo » (« Choose… », a season of an anime Mira cannot tell).
+    private(set) var undoLabel: String?
 
     /// A notice with « Undo », as Windows and Mac say it.
-    func say(_ text: String, undo: @escaping @MainActor () -> Void) {
+    func say(_ text: String, label: String? = nil, undo: @escaping @MainActor () -> Void) {
         notice = text
         self.undo = undo
+        undoLabel = label
     }
     /// Someone came or went: the player's pill says it a few seconds.
     private(set) var member: (text: String, at: Date)?

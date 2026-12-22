@@ -50,12 +50,16 @@ struct TitleView: View {
     /// A series' season shown with its episodes (or none to show): its size, all its episodes with their files, is
     /// asked only then, never in their way.
     @State private var episodesShown = false
+    /// « My list » on an anime's page: what the lists are asked about (a film, or the season shown), and what they say.
+    @State private var animeAsk: AnimeAsk?
+    @State private var anime: AnimeFound?
     /// The round buttons beside Play, growing with the text.
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 48
 
     init(route: TitleRoute) {
         self.route = route
         _item = State(initialValue: route.item)
+        _animeAsk = State(initialValue: route.item.type == "Movie" ? AnimeAsk(itemId: route.item.id, name: route.item.name ?? "", season: nil, episode: 1) : nil)
     }
 
     var body: some View {
@@ -79,6 +83,7 @@ struct TitleView: View {
                         .accessibilityIdentifier("title.failure")
                     }
                     if let playable { TrackLine(playable: playable, loaded: loaded, audioIndex: $audioIndex, subtitleIndex: $subtitleIndex) }
+                    if let anime { AnimeLine(found: anime) }
                     if app.together.group != nil, let playable { TogetherSection(item: playable) }
                     else if !app.together.open.isEmpty { TogetherOpen() }
                     let overview = OverviewText.plain(item.overview)
@@ -90,7 +95,7 @@ struct TitleView: View {
                             .lineSpacing(2)
                     }
                     if item.isSeries {
-                        EpisodeList(series: item, next: next, ready: loaded, round: round) { episodesShown = true }.padding(.top, 6)
+                        EpisodeList(series: item, next: next, ready: loaded, round: round, episodesShown: { episodesShown = true }, seasonShown: { animeAsk = $0 }).padding(.top, 6)
                     }
                     let credits = Credits.of(item)
                     if !credits.isEmpty { CreditsRow(credits: credits) }
@@ -138,6 +143,7 @@ struct TitleView: View {
         }
         .sheet(isPresented: $showsCollections) { CollectionSheet(item: item) }
         .task { app.collectionRightsNeeded() }
+        .modifier(AnimeLineReader(ask: animeAsk, found: $anime))
         .task(id: route.item.id) { await load() }
         // A title stopped or marked: read again in place, what is shown stays until the new answer; under another page,
         // the `.task` above reads it again when it shows (as it runs at each appearance), its season with it.

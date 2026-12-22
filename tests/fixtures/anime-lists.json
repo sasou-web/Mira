@@ -1,0 +1,799 @@
+{
+ "about": "« Anime lists », shared by Mira for Windows and Mac (Core/AnimeLists) and Mira for iPhone (Anime/): an entry changed by hand, the score in the account's format, the address a site sends the sign-in back to, and what each state says in both languages.",
+ "edit": [
+  {
+   "now": {
+    "status": "Watching",
+    "progress": 17,
+    "score": 90,
+    "again": false
+   },
+   "episodes": 28,
+   "want": {
+    "status": "Completed",
+    "progress": 28,
+    "score": 90,
+    "again": false
+   },
+   "status": "Completed"
+  },
+  {
+   "now": {
+    "status": "Watching",
+    "progress": 17,
+    "score": 90,
+    "again": false
+   },
+   "episodes": 28,
+   "want": {
+    "status": "Completed",
+    "progress": 28,
+    "score": 90,
+    "again": false
+   },
+   "progress": 28
+  },
+  {
+   "now": {
+    "status": "Completed",
+    "progress": 28,
+    "score": 0,
+    "again": false
+   },
+   "episodes": 28,
+   "want": {
+    "status": "Watching",
+    "progress": 20,
+    "score": 0,
+    "again": false
+   },
+   "progress": 20
+  },
+  {
+   "now": null,
+   "episodes": 28,
+   "want": {
+    "status": "Planning",
+    "progress": 0,
+    "score": 0,
+    "again": false
+   },
+   "status": "Planning"
+  },
+  {
+   "now": {
+    "status": "Watching",
+    "progress": 17,
+    "score": 90,
+    "again": false
+   },
+   "episodes": 28,
+   "want": {
+    "status": "Completed",
+    "progress": 28,
+    "score": 100,
+    "again": false
+   },
+   "progress": 99,
+   "score": 250
+  },
+  {
+   "now": {
+    "status": "Watching",
+    "progress": 17,
+    "score": 90,
+    "again": false
+   },
+   "episodes": 28,
+   "want": {
+    "status": "Watching",
+    "progress": 0,
+    "score": 90,
+    "again": false
+   },
+   "progress": -4
+  },
+  {
+   "now": {
+    "status": "Watching",
+    "progress": 17,
+    "score": 90,
+    "again": false
+   },
+   "episodes": 28,
+   "want": {
+    "status": "Paused",
+    "progress": 17,
+    "score": 90,
+    "again": false
+   },
+   "status": "Paused"
+  },
+  {
+   "now": {
+    "status": "Planning",
+    "progress": 0,
+    "score": 0,
+    "again": false
+   },
+   "episodes": null,
+   "want": {
+    "status": "Watching",
+    "progress": 3,
+    "score": 0,
+    "again": false
+   },
+   "progress": 3
+  },
+  {
+   "now": {
+    "status": "Watching",
+    "progress": 11,
+    "score": 80,
+    "again": true
+   },
+   "episodes": 12,
+   "want": {
+    "status": "Completed",
+    "progress": 12,
+    "score": 80,
+    "again": false
+   },
+   "progress": 12
+  },
+  {
+   "now": {
+    "status": "Watching",
+    "progress": 2,
+    "score": 80,
+    "again": true
+   },
+   "episodes": 12,
+   "want": {
+    "status": "Dropped",
+    "progress": 2,
+    "score": 80,
+    "again": false
+   },
+   "status": "Dropped"
+  }
+ ],
+ "scores": [
+  {
+   "score": 87,
+   "format": "POINT_100",
+   "fr": "87",
+   "en": "87"
+  },
+  {
+   "score": 85,
+   "format": "POINT_10_DECIMAL",
+   "fr": "8,5",
+   "en": "8.5"
+  },
+  {
+   "score": 80,
+   "format": "POINT_10_DECIMAL",
+   "fr": "8",
+   "en": "8"
+  },
+  {
+   "score": 90,
+   "format": "POINT_10",
+   "fr": "9",
+   "en": "9"
+  },
+  {
+   "score": 85,
+   "format": null,
+   "fr": "9",
+   "en": "9"
+  },
+  {
+   "score": 3,
+   "format": "POINT_10",
+   "fr": "1",
+   "en": "1"
+  },
+  {
+   "score": 80,
+   "format": "POINT_5",
+   "fr": "4 / 5",
+   "en": "4 / 5"
+  },
+  {
+   "score": 35,
+   "format": "POINT_3",
+   "fr": "🙁",
+   "en": "🙁"
+  },
+  {
+   "score": 60,
+   "format": "POINT_3",
+   "fr": "😐",
+   "en": "😐"
+  },
+  {
+   "score": 85,
+   "format": "POINT_3",
+   "fr": "🙂",
+   "en": "🙂"
+  },
+  {
+   "score": 0,
+   "format": "POINT_10",
+   "fr": "",
+   "en": ""
+  }
+ ],
+ "steps": [
+  {
+   "score": 90,
+   "up": true,
+   "format": "POINT_10",
+   "want": 100
+  },
+  {
+   "score": 87,
+   "up": true,
+   "format": "POINT_10",
+   "want": 90
+  },
+  {
+   "score": 87,
+   "up": false,
+   "format": "POINT_10",
+   "want": 80
+  },
+  {
+   "score": 10,
+   "up": false,
+   "format": "POINT_10",
+   "want": 0
+  },
+  {
+   "score": 0,
+   "up": false,
+   "format": "POINT_10",
+   "want": 0
+  },
+  {
+   "score": 100,
+   "up": true,
+   "format": "POINT_100",
+   "want": 100
+  },
+  {
+   "score": 85,
+   "up": true,
+   "format": "POINT_10_DECIMAL",
+   "want": 90
+  },
+  {
+   "score": 40,
+   "up": true,
+   "format": "POINT_5",
+   "want": 60
+  },
+  {
+   "score": 35,
+   "up": true,
+   "format": "POINT_3",
+   "want": 60
+  },
+  {
+   "score": 85,
+   "up": true,
+   "format": "POINT_3",
+   "want": 85
+  }
+ ],
+ "returns": [
+  {
+   "link": "mira://anilist#access_token=abc.def-_1&token_type=Bearer&expires_in=31536000",
+   "want": {
+    "site": "anilist",
+    "token": "abc.def-_1",
+    "seconds": 31536000
+   }
+  },
+  {
+   "link": "mira://anilist/#access_token=abc",
+   "want": {
+    "site": "anilist",
+    "token": "abc"
+   }
+  },
+  {
+   "link": "mira://mal?code=def5020&state=A1",
+   "want": {
+    "site": "mal",
+    "code": "def5020",
+    "state": "A1"
+   }
+  },
+  {
+   "link": "mira://mal?error=access_denied&state=A1",
+   "want": {
+    "site": "mal",
+    "state": "A1",
+    "refused": true
+   }
+  },
+  {
+   "link": "mira://mal#access_token=abc",
+   "want": null
+  },
+  {
+   "link": "mira://party/abc",
+   "want": null
+  },
+  {
+   "link": "https://anilist.co/#access_token=x",
+   "want": null
+  },
+  {
+   "link": "mira://anilist",
+   "want": null
+  }
+ ],
+ "sites": [
+  {
+   "site": {
+    "site": "anilist",
+    "offered": true,
+    "connected": true,
+    "name": "alex_watches",
+    "format": "POINT_10",
+    "problem": "None",
+    "waiting": 0,
+    "watching": 4,
+    "planning": 23,
+    "completed": 112
+   },
+   "fr": "4 en cours · 23 à voir · 112 terminés",
+   "en": "4 watching · 23 planning · 112 completed",
+   "banner": null
+  },
+  {
+   "site": {
+    "site": "anilist",
+    "offered": true,
+    "connected": true,
+    "name": "alex_watches",
+    "format": "POINT_10",
+    "problem": "Down",
+    "waiting": 2,
+    "watching": 4,
+    "planning": 23,
+    "completed": 112
+   },
+   "fr": "Ne répond pas. 2 épisodes attendent sur ton serveur et seront cochés à son retour.",
+   "en": "Not answering. 2 episodes are waiting on your server and will be ticked when it is back.",
+   "banner": null
+  },
+  {
+   "site": {
+    "site": "mal",
+    "offered": true,
+    "connected": true,
+    "name": "alex_watches",
+    "format": "POINT_10",
+    "problem": "Refused",
+    "waiting": 1,
+    "watching": 4,
+    "planning": 23,
+    "completed": 112
+   },
+   "fr": "N’accepte plus Mira. 1 épisode attend sur ton serveur et sera coché à son retour.",
+   "en": "No longer accepts Mira. 1 episode is waiting on your server and will be ticked when it is back.",
+   "banner": {
+    "fr": [
+     "MyAnimeList n’accepte plus Mira.",
+     "Les épisodes finis sont gardés sur ton serveur."
+    ],
+    "en": [
+     "MyAnimeList no longer accepts Mira.",
+     "Finished episodes are kept on your server."
+    ]
+   }
+  },
+  {
+   "site": {
+    "site": "anilist",
+    "offered": true,
+    "connected": true,
+    "name": "alex_watches",
+    "format": "POINT_10",
+    "problem": "SignIn",
+    "waiting": 3,
+    "watching": 4,
+    "planning": 23,
+    "completed": 112
+   },
+   "fr": "Connexion terminée",
+   "en": "Connection ended",
+   "banner": {
+    "fr": [
+     "AniList demande de te reconnecter.",
+     "Sa connexion dure un an. Rien n’est perdu : 3 épisodes attendent d’y être cochés."
+    ],
+    "en": [
+     "AniList asks you to sign in again.",
+     "Its connection lasts one year. Nothing was lost: 3 episodes are waiting to be ticked there."
+    ]
+   }
+  },
+  {
+   "site": {
+    "site": "mal",
+    "offered": true,
+    "connected": true,
+    "name": "alex_watches",
+    "format": "POINT_10",
+    "problem": "SignIn",
+    "waiting": 0,
+    "watching": 4,
+    "planning": 23,
+    "completed": 112
+   },
+   "fr": "Connexion terminée",
+   "en": "Connection ended",
+   "banner": {
+    "fr": [
+     "MyAnimeList demande de te reconnecter.",
+     "Sa connexion se renouvelle seule, sauf si ton serveur reste éteint plus d’un mois. Rien n’est perdu."
+    ],
+    "en": [
+     "MyAnimeList asks you to sign in again.",
+     "Its connection renews itself, unless your server stays off for over a month. Nothing was lost."
+    ]
+   }
+  }
+ ],
+ "sent": [
+  {
+   "from": 17,
+   "to": 17,
+   "kind": "tick",
+   "status": "Watching",
+   "undone": false,
+   "fr": "épisode 17 coché",
+   "en": "episode 17 ticked"
+  },
+  {
+   "from": 8,
+   "to": 9,
+   "kind": "tick",
+   "status": "Watching",
+   "undone": false,
+   "fr": "épisodes 8 et 9 cochés",
+   "en": "episodes 8 and 9 ticked"
+  },
+  {
+   "from": 8,
+   "to": 11,
+   "kind": "tick",
+   "status": "Watching",
+   "undone": false,
+   "fr": "épisodes 8 à 11 cochés",
+   "en": "episodes 8 to 11 ticked"
+  },
+  {
+   "from": 0,
+   "to": 0,
+   "kind": "add",
+   "status": "Planning",
+   "undone": false,
+   "fr": "ajouté à « À voir »",
+   "en": "added to Planning"
+  },
+  {
+   "from": 3,
+   "to": 4,
+   "kind": "edit",
+   "status": "Watching",
+   "undone": false,
+   "fr": "modifié dans Mira",
+   "en": "changed in Mira"
+  },
+  {
+   "from": 17,
+   "to": 17,
+   "kind": "tick",
+   "status": "Watching",
+   "undone": true,
+   "fr": "annulé",
+   "en": "undone"
+  }
+ ],
+ "lines": [
+  {
+   "title": {
+    "site": "anilist",
+    "id": 1,
+    "name": "Frieren",
+    "romaji": "Sousou no Frieren",
+    "format": "TV",
+    "year": 2023,
+    "episodes": 28,
+    "rating": 8.8,
+    "minutes": 24,
+    "out": true
+   },
+   "entry": {
+    "status": "Watching",
+    "progress": 17,
+    "score": 90,
+    "again": false
+   },
+   "fr": "En cours · 17 sur 28 · ★ 9",
+   "en": "Watching · 17 of 28 · ★ 9"
+  },
+  {
+   "title": {
+    "site": "anilist",
+    "id": 1,
+    "name": "Frieren",
+    "romaji": "Sousou no Frieren",
+    "format": "TV",
+    "year": 2023,
+    "episodes": 28,
+    "rating": 8.8,
+    "minutes": 24,
+    "out": true
+   },
+   "entry": null,
+   "fr": "Pas sur ta liste",
+   "en": "Not on your list"
+  },
+  {
+   "title": {
+    "site": "anilist",
+    "id": 1,
+    "name": "Frieren",
+    "romaji": "Sousou no Frieren",
+    "format": "TV",
+    "year": 2023,
+    "episodes": 28,
+    "rating": 8.8,
+    "minutes": 24,
+    "out": true
+   },
+   "entry": {
+    "status": "Planning",
+    "progress": 0,
+    "score": 0,
+    "again": false
+   },
+   "fr": "À voir",
+   "en": "Planning"
+  },
+  {
+   "title": {
+    "site": "anilist",
+    "id": 1,
+    "name": "Frieren",
+    "romaji": "Sousou no Frieren",
+    "format": "TV",
+    "year": 2023,
+    "rating": 8.8,
+    "minutes": 24,
+    "out": true
+   },
+   "entry": {
+    "status": "Watching",
+    "progress": 4,
+    "score": 0,
+    "again": false
+   },
+   "fr": "En cours · 4",
+   "en": "Watching · 4"
+  },
+  {
+   "title": {
+    "site": "anilist",
+    "id": 1,
+    "name": "Frieren",
+    "romaji": "Sousou no Frieren",
+    "format": "MOVIE",
+    "year": 2023,
+    "episodes": 1,
+    "rating": 8.8,
+    "minutes": 107,
+    "out": true
+   },
+   "entry": {
+    "status": "Completed",
+    "progress": 1,
+    "score": 80,
+    "again": false
+   },
+   "fr": "Terminé · ★ 8",
+   "en": "Completed · ★ 8"
+  }
+ ],
+ "both": [
+  {
+   "progress": 17,
+   "status": "Watching",
+   "fr": "Les changements vont aux deux.",
+   "en": "Changes go to both."
+  },
+  {
+   "progress": 12,
+   "status": "Watching",
+   "fr": "Les changements vont aux deux. MyAnimeList en est à l’épisode 12.",
+   "en": "Changes go to both. MyAnimeList is at episode 12."
+  },
+  {
+   "progress": 17,
+   "status": "Paused",
+   "fr": "Les changements vont aux deux. MyAnimeList dit « En pause ».",
+   "en": "Changes go to both. MyAnimeList says Paused."
+  },
+  {
+   "progress": null,
+   "status": null,
+   "fr": "Les changements vont aux deux. L’anime n’est pas encore sur MyAnimeList.",
+   "en": "Changes go to both. It is not on MyAnimeList yet."
+  }
+ ],
+ "cards": [
+  {
+   "title": {
+    "site": "anilist",
+    "id": 1,
+    "name": "Frieren",
+    "romaji": "Sousou no Frieren",
+    "format": "TV",
+    "year": 2023,
+    "episodes": 28,
+    "rating": 8.8,
+    "minutes": 24,
+    "out": true
+   },
+   "entry": {
+    "status": "Watching",
+    "progress": 17,
+    "score": 90,
+    "again": false
+   },
+   "share": 0.6071428571428571,
+   "ready": {
+    "fr": "Épisode 18 à suivre",
+    "en": "Episode 18 next"
+   },
+   "card": {
+    "fr": "2023 · ★ 8,8",
+    "en": "2023 · ★ 8.8"
+   },
+   "finished": {
+    "fr": "★ 9",
+    "en": "★ 9"
+   },
+   "facts": {
+    "fr": "TV · 2023 · 28 épisodes",
+    "en": "TV · 2023 · 28 episodes"
+   }
+  },
+  {
+   "title": {
+    "site": "anilist",
+    "id": 1,
+    "name": "Frieren",
+    "romaji": "Sousou no Frieren",
+    "format": "TV",
+    "year": 2023,
+    "episodes": 10,
+    "rating": 8.8,
+    "minutes": 24,
+    "out": true
+   },
+   "entry": {
+    "status": "Planning",
+    "progress": 0,
+    "score": 0,
+    "again": false
+   },
+   "share": 0,
+   "ready": {
+    "fr": "Pas commencé · 10 épisodes",
+    "en": "Not started · 10 episodes"
+   },
+   "card": {
+    "fr": "2023 · ★ 8,8",
+    "en": "2023 · ★ 8.8"
+   },
+   "finished": {
+    "fr": "À noter",
+    "en": "Rate it"
+   },
+   "facts": {
+    "fr": "TV · 2023 · 10 épisodes",
+    "en": "TV · 2023 · 10 episodes"
+   }
+  },
+  {
+   "title": {
+    "site": "anilist",
+    "id": 1,
+    "name": "Frieren",
+    "romaji": "Sousou no Frieren",
+    "format": "MOVIE",
+    "year": 2016,
+    "episodes": 1,
+    "minutes": 107,
+    "out": true
+   },
+   "entry": {
+    "status": "Planning",
+    "progress": 0,
+    "score": 0,
+    "again": false
+   },
+   "share": 0,
+   "ready": {
+    "fr": "Pas commencé · 1 h 47",
+    "en": "Not started · 1 hr 47 min"
+   },
+   "card": {
+    "fr": "2016",
+    "en": "2016"
+   },
+   "finished": {
+    "fr": "À noter",
+    "en": "Rate it"
+   },
+   "facts": {
+    "fr": "Film · 2016 · 1 h 47",
+    "en": "Movie · 2016 · 1 hr 47 min"
+   }
+  }
+ ],
+ "notices": [
+  {
+   "what": "first",
+   "from": 17,
+   "to": 17,
+   "sites": [
+    "anilist",
+    "mal"
+   ],
+   "fr": "Épisode 17 coché sur les deux listes",
+   "en": "Episode 17 ticked on both lists"
+  },
+  {
+   "what": "first",
+   "from": 8,
+   "to": 9,
+   "sites": [
+    "mal"
+   ],
+   "fr": "Épisodes 8 à 9 cochés sur MyAnimeList",
+   "en": "Episodes 8 to 9 ticked on MyAnimeList"
+  },
+  {
+   "what": "season",
+   "season": 2,
+   "name": "Frieren",
+   "fr": "Pas coché : quel anime est la saison 2 de Frieren ?",
+   "en": "Not ticked: which anime is Season 2 of Frieren?"
+  },
+  {
+   "what": "season",
+   "season": null,
+   "name": "Your Name.",
+   "fr": "Pas coché : quel anime est Your Name. ?",
+   "en": "Not ticked: which anime is Your Name.?"
+  },
+  {
+   "what": "failed",
+   "sites": [
+    "mal"
+   ],
+   "fr": "MyAnimeList n’a pas pris le changement.",
+   "en": "MyAnimeList didn’t take the change."
+  }
+ ]
+}
