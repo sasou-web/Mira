@@ -19,6 +19,7 @@
 - **“Get season 1” finds an anime's first season (Windows, Mac, iPhone)**: packs named only by their episodes, such as “(01-28)” or “Batch”, are how most first seasons are shared, and they were left out. They are now offered for season 1.
 - **A short cut in the network no longer leaves a page stuck (iPhone)**: an episode you asked for stayed at “Downloading 38%” until you opened its show again, a search for a whole season stopped at the first missed answer, and an error stayed on screen in “Play on”, the remote and “Now on Jellyfin” after everything worked again. Mira now tries again by itself, and the message goes once Jellyfin answers. Leaving Discover while it loads no longer brings back a half-empty page, or one without “Get”, for an hour; and Family & profiles no longer asks you to update the Mira extension when Tailscale is only slow.
 - **One home, one friend at a time, said clearly (iPhone)**: opening another friend's invite now asks before leaving the first friend's server, as on Windows and Mac. Opening the link of a second home, when this iPhone already joined one by a link, now says to leave the first one first, instead of “isn't answering right now”.
+- **Built-in Tailscale brought up to date (Windows, Mac, iPhone)**: Tailscale 1.106.7, built with Go 1.27.5, which closes six security flaws of Go, two of them in the part Mira uses to reach your Jellyfin. Nothing more is sent to Tailscale than before.
 
 ## 0.9.32 — 2026-12-22
 
