@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Mira.Core;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
@@ -48,8 +49,11 @@ public sealed partial class SettingsPage
     {
         var nav = _groups.TryGetValue(key, out var group) ? group.Nav : _tabButtons[key];
         nav.Focus(); nav.RaiseEvent(new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = pressed, Source = nav });
-        return Rowed().FirstOrDefault(x => x.Nav.IsFocused).Tag;
+        return FocusedRow;
     }
+    /// <summary>For the self-check: the row of the list with the keyboard, and one given it.</summary>
+    internal string? FocusedRow => Rowed().FirstOrDefault(x => x.Nav.IsFocused).Tag;
+    internal void FocusRow(string key) => Rowed().First(x => x.Tag == key).Nav.Focus(NavigationMethod.Directional);
     /// <summary>For the self-check: the row lit.</summary>
     internal string? LitRow => Rowed().FirstOrDefault(x => x.Nav.Classes.Contains("on")).Tag;
     /// <summary>For the self-check: what the page's title has beside it.</summary>
@@ -126,15 +130,28 @@ public sealed partial class SettingsPage
         if (at < 0) return;
         e.Handled = true;
         if (e.Key is Key.Up or Key.Down) { Go(at + (e.Key == Key.Up ? -1 : 1)); return; }
-        var row = SettingsList.Rows(Has, _searching ? "" : CurrentTab, _groupFolded)[at];
-        switch (SettingsList.Arrow(e.Key == Key.Right, row.Row, row.Open))
-        {
-            case SettingsArrow.Open or SettingsArrow.Close: OpenGroup(row.Tag); break;
-            case SettingsArrow.GoIn: Go(at + 1); break;
-            case SettingsArrow.GoOut: Go(rows.FindIndex(x => x.Tag == SettingsList.Place(row.Tag).Group)); break;
-        }
+        GroupArrow(rows[at].Nav, e.Key == Key.Right);
         void Go(int to) { if (to >= 0 && to < rows.Count) rows[to].Nav.Focus(NavigationMethod.Directional); }
     }
+    /// <summary>What ← or → does on a row of the list; false when it does nothing there (couch mode then goes on to the page beside).</summary>
+    internal bool GroupArrow(Control? nav, bool right)
+    {
+        var rows = Rowed().ToList(); var at = rows.FindIndex(x => ReferenceEquals(x.Nav, nav));
+        if (at < 0) return false;
+        var row = SettingsList.Rows(Has, _searching ? "" : CurrentTab, _groupFolded)[at];
+        switch (SettingsList.Arrow(right, row.Row, row.Open))
+        {
+            case SettingsArrow.Open or SettingsArrow.Close: OpenGroup(row.Tag); return true;
+            case SettingsArrow.GoIn: rows[at + 1].Nav.Focus(NavigationMethod.Directional); return true;
+            case SettingsArrow.GoOut: rows.First(x => x.Tag == SettingsList.Place(row.Tag).Group).Nav.Focus(NavigationMethod.Directional); return true;
+            default: return false;
+        }
+    }
+    /// <summary>On the left (the list, Help's topics, the search), not on the page beside it.</summary>
+    internal bool Beside(Control control) => _side?.IsVisualAncestorOf(control) == true;
+    private Control? _side;
+    /// <summary>The row lit in the list: the page shown, or its group while that one is closed on it. None during a search.</summary>
+    internal Control? LitNav => HelpTopic is not null ? null : Rowed().FirstOrDefault(x => x.Nav.Classes.Contains("on")).Nav;
 
     /// <summary>
     /// The list as it is now: the group of the page shown open on its pages, the others closed, the page lit. A search

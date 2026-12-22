@@ -51,9 +51,12 @@ internal static class CouchTests
         await test("Mode canapé : ↑ et ↓ restent dans la page ou sur le rail, le bouton d’un champ s’atteint par ↓", () =>
         {
             // A title's page: « Back » at its top left, Play, « From the beginning » and the heart; the rail beside it.
-            var page = new Couch.Target[] { new(new(104, 50, 40, 40)), new(new(112, 500, 160, 48)), new(new(290, 500, 170, 48)), new(new(470, 500, 48, 48)), new(new(10, 420, 48, 48), Rail: true), new(new(10, 480, 48, 48), Rail: true) };
+            var page = new Couch.Target[] { new(new(104, 50, 40, 40)), new(new(112, 500, 160, 48)), new(new(290, 500, 170, 48)), new(new(470, 500, 48, 48)), new(new(10, 420, 48, 48), Beside: true), new(new(10, 480, 48, 48), Beside: true) };
             for (var from = 1; from <= 3; from++) Assert(Couch.Step(page, from, CardGrid.Direction.Up) == 0, $"↑ from {from}: {Couch.Step(page, from, CardGrid.Direction.Up)}");
             Assert(Couch.Step(page, 1, CardGrid.Direction.Left) == 5 && Couch.Step(page, 5, CardGrid.Direction.Up) == 4 && Couch.Step(page, 5, CardGrid.Direction.Down) is null && Couch.Step(page, 5, CardGrid.Direction.Right) == 1, "The rail");
+            // The foot of a page of Settings, its list on the left going lower.
+            var settings = new Couch.Target[] { new(new(300, 100, 600, 40)), new(new(20, 100, 230, 36), Beside: true), new(new(20, 160, 230, 36), Beside: true) };
+            Assert(Couch.Step(settings, 0, CardGrid.Direction.Down) is null && Couch.Step(settings, 0, CardGrid.Direction.Left) == 1 && Couch.Step(settings, 1, CardGrid.Direction.Down) == 2, "The list of Settings");
             // The sign-in: the name, the password with its eye inside, the button.
             var login = new Couch.Target[] { new(new(100, 100, 300, 42), Field: true), new(new(100, 170, 300, 42), Field: true), new(new(361, 173, 36, 36)), new(new(100, 240, 300, 42)) };
             Assert(Couch.Step(login, 0, CardGrid.Direction.Down) == 1 && Couch.Step(login, 1, CardGrid.Direction.Down) == 2 && Couch.Step(login, 2, CardGrid.Direction.Down) == 3, "Down through the eye");

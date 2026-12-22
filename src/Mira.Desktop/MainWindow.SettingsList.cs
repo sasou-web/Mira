@@ -116,17 +116,32 @@ public partial class MainWindow
     private void SettingsGroup_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key is not (Key.Left or Key.Right) || Keyboard.Modifiers != ModifierKeys.None || e.OriginalSource is not Button { Tag: string tag } nav) return;
-        if (SettingsList.Rows(HasSettings, _settingsSearching ? "" : _settingsTab, _groupFolded).FirstOrDefault(x => x.Tag == tag) is not { } row) return;
+        if (SettingsList.Rows(HasSettings, _settingsSearching ? "" : _settingsTab, _groupFolded).All(x => x.Tag != tag)) return;
         e.Handled = true;
-        var next = SettingsList.Arrow(e.Key == Key.Right, row.Row, row.Open) switch
+        GroupArrow(nav, e.Key == Key.Right);
+    }
+    /// <summary>What ← or → does on a row of the list; false when it does nothing there (couch mode then goes on to the page beside).</summary>
+    private bool GroupArrow(Button nav, bool right)
+    {
+        var tag = nav.Tag as string;
+        if (SettingsList.Rows(HasSettings, _settingsSearching ? "" : _settingsTab, _groupFolded).FirstOrDefault(x => x.Tag == tag) is not { } row) return false;
+        var next = SettingsList.Arrow(right, row.Row, row.Open) switch
         {
             SettingsArrow.GoIn => SettingsGroups.First(x => x.Tag == tag).Pages.Children.OfType<Button>().FirstOrDefault(x => x.IsVisible),
             SettingsArrow.GoOut => SettingsGroups.First(x => x.Pages.Children.Contains(nav)).Nav,
             SettingsArrow.Open or SettingsArrow.Close => nav,
             _ => null,
         };
-        if (ReferenceEquals(next, nav)) SettingsGroup_Click(nav, e);
+        if (ReferenceEquals(next, nav)) SettingsGroup_Click(nav, new());
         else if (next is not null) { next.Focus(); next.BringIntoView(); }
+        return next is not null;
+    }
+    /// <summary>The row lit in the list: the page shown, or its group while that one is closed on it. None during a search.</summary>
+    private Button? LitSettingsRow()
+    {
+        var page = _settingsSearching ? "" : _settingsTab;
+        var lit = SettingsList.Lit(SettingsList.Rows(HasSettings, page, _groupFolded), page);
+        return SettingsTabs.Select(x => (x.Tag, x.Nav)).Concat(SettingsGroups.Select(x => (x.Tag, x.Nav))).FirstOrDefault(x => x.Tag == lit).Nav;
     }
 
     // ---- Beside a name ----

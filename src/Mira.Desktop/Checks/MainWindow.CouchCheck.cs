@@ -137,10 +137,34 @@ public partial class MainWindow
         Do(Couch.Action.Back); await Task.Delay(1200);
         if (DetailOverlay.Visibility == Visibility.Visible) Fail("B does not close the title once the hall is gone.");
 
+        // Settings: → opens a group of the list, goes into it, then to its page; ← comes back to that page's row and closes the group.
+        Settings_Click(this, new()); SelectSettingsTab(SettingsList.First); await Task.Delay(700);
+        var (_, group, pages) = SettingsGroups.First(x => x.Tag == SettingsList.Apps);
+        group.Focus(); await Task.Delay(200);
+        Do(Couch.Action.Right); await Task.Delay(300);
+        if (Focused() != group || !pages.Children.OfType<Button>().Any(x => x.IsVisible)) Fail("→ does not open a group of Settings: " + Focused()?.GetType().Name);
+        Do(Couch.Action.Right); await Task.Delay(300);
+        if (Focused()?.IsDescendantOf(pages) != true) Fail("→ does not go into the group opened: " + Focused()?.GetType().Name);
+        await Lit("in Settings' list");
+        await CaptureAsync(output, "25e-couch-settings");
+        Do(Couch.Action.Right); await Task.Delay(300);
+        if (Focused()?.IsDescendantOf(SettingsPage) != true) Fail("→ does not go from the list to the page: " + Focused()?.GetType().Name);
+        // Lower on the page, where another row of the list is nearer.
+        for (var i = 0; i < 4; i++) { Do(Couch.Action.Down); await Task.Delay(200); }
+        for (var i = 0; i < 6 && Focused()?.IsDescendantOf(SettingsPage) == true; i++) { Do(Couch.Action.Left); await Task.Delay(250); }
+        if (Focused() != LitSettingsRow()) Fail("← from a page of Settings does not come back to its row: " + (Focused()?.Tag ?? Focused()?.GetType().Name));
+        Do(Couch.Action.Left); await Task.Delay(300);
+        if (Focused() != group) Fail("← does not go from a page's row to its group: " + (Focused()?.Tag ?? Focused()?.GetType().Name));
+        Do(Couch.Action.Left); await Task.Delay(300);
+        if (Focused() != group || pages.Children.OfType<Button>().Any(x => x.IsVisible)) Fail("← does not close a group of Settings.");
+        if (SettingsPage.TranslatePoint(new Point(), SettingsScroll).X < 3) Fail("the edge of Settings' page cuts the focus ring at the left.");
+        Do(Couch.Action.Back); await Task.Delay(800);
+        if (Shown(SettingsOverlay)) Fail("B does not close Settings.");
+
         var zoom = _zoom;
         SetCouchMode(false);
         await Task.Delay(600);
         if (_couchScreen || _fullscreenWindow is { Active: true } || Math.Abs(_zoom - 1) > .01 || !MaximizeButton.IsVisible) Fail("turned off, the window is not as before.");
-        return $"25-couch: zoom {zoom:0.00} at {root.ActualWidth:0} × {root.ActualHeight:0}, arrows, rail, poster {card.Item?.Name ?? "?"}, A, B, Backspace, a menu, hall";
+        return $"25-couch: zoom {zoom:0.00} at {root.ActualWidth:0} × {root.ActualHeight:0}, arrows, rail, poster {card.Item?.Name ?? "?"}, A, B, Backspace, a menu, hall, Settings";
     }
 }
