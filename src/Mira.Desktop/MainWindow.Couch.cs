@@ -27,6 +27,7 @@ public partial class MainWindow
     private readonly System.Diagnostics.Stopwatch _padClock = System.Diagnostics.Stopwatch.StartNew();
     private bool _padOffered, _padConnected;
     private static bool _menuKeys;
+    private WeakReference<FrameworkElement>? _couchLast;
 
     private void InitializeCouch()
     {
@@ -37,6 +38,13 @@ public partial class MainWindow
             _menuKeys = true;
             foreach (var kind in new[] { typeof(ToggleButton), typeof(ComboBox) }) EventManager.RegisterClassHandler(kind, PreviewKeyDownEvent, new KeyEventHandler(MenuPreviewKeyDown));
         }
+        // The page's control that had the focus: given back once what covered it is gone (« What's new », the account…).
+        AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, e) =>
+        {
+            if (InCouchMode && e.NewFocus is FrameworkElement control && !Covers.Any(Shown) && CouchScope().Any(control.IsDescendantOf)) _couchLast = new(control);
+        }), handledEventsToo: true);
+        foreach (var cover in Covers)
+            cover.IsVisibleChanged += (_, e) => { if (InCouchMode && e.NewValue is false) Dispatcher.BeginInvoke(RestoreFocus, DispatcherPriority.Background); };
         _pad.Tick += (_, _) => ReadPad();
         Activated += (_, _) =>
         {
@@ -206,14 +214,55 @@ public partial class MainWindow
     /// <summary>One arrow: the focus to the nearest control that way (<see cref="Couch.Next"/>), brought into view.</summary>
     private bool Move(CardGrid.Direction way)
     {
-        var targets = CouchTargets(CouchScope());
+        var scope = CouchScope();
+        var targets = CouchTargets(scope);
+        // A cover's long text first (« What's new »): it holds no control for the focus to bring into view.
+        if (scope is [var cover] && Covers.Contains(cover) && Text(cover, targets) is { } text && Couch.Read(text.VerticalOffset, text.ViewportHeight, text.ScrollableHeight, way) is { } to)
+        { SmoothScroll.By(text, to - text.VerticalOffset); return true; }
         if (targets.Count == 0) return false;
         var focused = Keyboard.FocusedElement as DependencyObject;
         var from = focused is null ? -1 : targets.FindIndex(x => ReferenceEquals(x.Control, focused) || focused is Visual visual && visual.IsDescendantOf(x.Control));
         // The focus somewhere else (on the window, under an overlay now closed, in the video): it starts again on this screen.
-        if (from < 0) return FocusFirst(targets);
-        if (Couch.Next([.. targets.Select(x => x.Box)], targets[from].Box, way) is { } next) Give(targets[next].Control);
+        if (from < 0) return FocusLast(targets) || FocusFirst(targets);
+        if (Couch.Step([.. targets.Select(x => new Couch.Target(x.Box, x.Control.IsDescendantOf(NavigationRail), x.Control is TextBoxBase or System.Windows.Controls.PasswordBox))], from, way) is not { } next) return true;
+        var control = targets[next].Control;
+        Give(control);
+        if (PageScroll(control) is { } page && Couch.ToTop(way, control.TransformToAncestor(page).TransformBounds(new Rect(control.RenderSize)).Bottom + page.VerticalOffset, page.ViewportHeight)) SmoothScroll.ToTop(page);
         return true;
+    }
+    /// <summary>The scroller of the page <paramref name="control"/> is in: the outermost one that moves up and down.</summary>
+    private static ScrollViewer? PageScroll(DependencyObject control)
+    {
+        ScrollViewer? page = null;
+        for (var node = VisualTreeHelper.GetParent(control); node is not null; node = VisualTreeHelper.GetParent(node))
+            if (node is ScrollViewer { ScrollableHeight: > 0 } viewer) page = viewer;
+        return page;
+    }
+    /// <summary>The scroller of <paramref name="cover"/> whose text is longer than its place and holds none of <paramref name="targets"/>.</summary>
+    private static ScrollViewer? Text(DependencyObject cover, List<(FrameworkElement Control, CardGrid.Box Box)> targets)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(cover); i++)
+        {
+            var child = VisualTreeHelper.GetChild(cover, i);
+            if (child is UIElement { IsVisible: false } or TextBoxBase or System.Windows.Controls.PasswordBox) continue;
+            if (child is ScrollViewer { ScrollableHeight: > 1 } viewer && !targets.Any(x => x.Control.IsDescendantOf(viewer))) return viewer;
+            if (Text(child, targets) is { } inside) return inside;
+        }
+        return null;
+    }
+    /// <summary>A cover gone: the focus back where it was on the page, its ring with it, unless the page or a menu took it.</summary>
+    private void RestoreFocus()
+    {
+        if (!InCouchMode || _playing && !_miniPlayer) return;
+        var scope = CouchScope();
+        if (scope.Any(x => x.IsKeyboardFocusWithin) || InAnotherWindow(Keyboard.FocusedElement as DependencyObject)) return;
+        var targets = CouchTargets(scope);
+        if (!FocusLast(targets)) FocusFirst(targets);
+    }
+    private bool FocusLast(List<(FrameworkElement Control, CardGrid.Box Box)> targets)
+    {
+        if (_couchLast?.TryGetTarget(out var last) != true || !targets.Any(x => ReferenceEquals(x.Control, last))) return false;
+        Give(last!); return true;
     }
     private bool FocusFirst() => FocusFirst(CouchTargets(CouchScope()));
     private bool FocusFirst(List<(FrameworkElement Control, CardGrid.Box Box)> targets)

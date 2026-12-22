@@ -1465,7 +1465,20 @@ public static partial class SelfCheck
             Press(window, Avalonia.Input.Key.Up); await Task.Delay(150);
             if (Focused() == railAt) { Press(window, Avalonia.Input.Key.Down); await Task.Delay(150); }
             Check(reachedRail && Focused()?.Classes.Contains("rail") == true && Focused() != railAt, "mode canapé : ← mène au rail, ↑ ou ↓ le parcourt", $"{Avalonia.Automation.AutomationProperties.GetName(railAt!)} → {(Focused() is { } f ? Avalonia.Automation.AutomationProperties.GetName(f) : "rien")}");
+            // « What's new » over the page: ↓ reads the list first, then the ring is where it was.
             Press(window, Avalonia.Input.Key.Right); await Task.Delay(300);
+            var beforeSheet = Focused();
+            window.ShowWhatsNew(WhatsNew.Recent(new Version(99, 0))); await Task.Delay(900);
+            var releases = window.CurrentSheet?.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(x => x.Extent.Height > x.Viewport.Height + 1);
+            var ringOnSheet = window.CouchRing is { } onSheet && Where(Focused()) is { } sheetAt && onSheet.Contains(sheetAt) && onSheet.Height < sheetAt.Height + 40;
+            var letsGo = Focused();
+            Press(window, Avalonia.Input.Key.Down); await Task.Delay(200);
+            var readDown = releases?.Offset.Y ?? 0;
+            var focusKept = Focused() == letsGo;
+            Press(window, Avalonia.Input.Key.Up); await Task.Delay(200);
+            Check(ringOnSheet && readDown > 100 && focusKept && releases?.Offset.Y < 1, "mode canapé : les flèches font défiler les nouveautés, l’anneau sur leur bouton", $"anneau {ringOnSheet}, descendu de {readDown:0}, focus gardé {focusKept}, remonté à {releases?.Offset.Y:0}");
+            Press(window, Avalonia.Input.Key.Escape); await Task.Delay(600);
+            Check(beforeSheet is not null && Focused() == beforeSheet, "mode canapé : les nouveautés fermées, le focus où il était", $"{beforeSheet?.GetType().Name} → {Focused()?.GetType().Name}");
             Check(Focused() is { } inPage && !inPage.Classes.Contains("rail") && window.Current?.IsVisualAncestorOf(inPage) == true, "mode canapé : → revient dans la page", Focused()?.GetType().Name ?? "rien");
             window.Go("Movie");
             await Until(() => window.Current is BrowsePage { Items.Count: > 1 }, 10); await Task.Delay(600);

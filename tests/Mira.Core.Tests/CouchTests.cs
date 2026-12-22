@@ -48,6 +48,26 @@ internal static class CouchTests
             Assert(Couch.Next([new(130, 0, 100, 100)], new(100, 0, 100, 100), CardGrid.Direction.Right) is null, "Overlapping by half");
             return Task.CompletedTask;
         });
+        await test("Mode canapé : ↑ et ↓ restent dans la page ou sur le rail, le bouton d’un champ s’atteint par ↓", () =>
+        {
+            // A title's page: « Back » at its top left, Play, « From the beginning » and the heart; the rail beside it.
+            var page = new Couch.Target[] { new(new(104, 50, 40, 40)), new(new(112, 500, 160, 48)), new(new(290, 500, 170, 48)), new(new(470, 500, 48, 48)), new(new(10, 420, 48, 48), Rail: true), new(new(10, 480, 48, 48), Rail: true) };
+            for (var from = 1; from <= 3; from++) Assert(Couch.Step(page, from, CardGrid.Direction.Up) == 0, $"↑ from {from}: {Couch.Step(page, from, CardGrid.Direction.Up)}");
+            Assert(Couch.Step(page, 1, CardGrid.Direction.Left) == 5 && Couch.Step(page, 5, CardGrid.Direction.Up) == 4 && Couch.Step(page, 5, CardGrid.Direction.Down) is null && Couch.Step(page, 5, CardGrid.Direction.Right) == 1, "The rail");
+            // The sign-in: the name, the password with its eye inside, the button.
+            var login = new Couch.Target[] { new(new(100, 100, 300, 42), Field: true), new(new(100, 170, 300, 42), Field: true), new(new(361, 173, 36, 36)), new(new(100, 240, 300, 42)) };
+            Assert(Couch.Step(login, 0, CardGrid.Direction.Down) == 1 && Couch.Step(login, 1, CardGrid.Direction.Down) == 2 && Couch.Step(login, 2, CardGrid.Direction.Down) == 3, "Down through the eye");
+            Assert(Couch.Step(login, 2, CardGrid.Direction.Left) == 1 && Couch.Step(login, 3, CardGrid.Direction.Up) == 1 && Couch.Step(login, 1, CardGrid.Direction.Up) == 0, "Back from the eye");
+            return Task.CompletedTask;
+        });
+        await test("Mode canapé : la page revient tout en haut, un long texte se lit aux flèches", () =>
+        {
+            Assert(Couch.ToTop(CardGrid.Direction.Up, 560, 720) && !Couch.ToTop(CardGrid.Direction.Up, 900, 720) && !Couch.ToTop(CardGrid.Direction.Down, 560, 720), "To the top");
+            // A list of 1000 in a place of 500: 300 at a time, then its end, then the focus.
+            Assert(Couch.Read(0, 500, 500, CardGrid.Direction.Down) == 300 && Couch.Read(300, 500, 500, CardGrid.Direction.Down) == 500 && Couch.Read(500, 500, 500, CardGrid.Direction.Down) is null, "Down");
+            Assert(Couch.Read(500, 500, 500, CardGrid.Direction.Up) == 200 && Couch.Read(0, 500, 500, CardGrid.Direction.Up) is null && Couch.Read(200, 500, 500, CardGrid.Direction.Left) is null, "Up, and across");
+            return Task.CompletedTask;
+        });
         await test("Mode canapé : le focus part du premier contrôle en haut à gauche", () =>
         {
             var boxes = new CardGrid.Box[] { new(300, 106, 40, 40), new(100, 100, 40, 40), new(10, 400, 40, 40), new(0, 0, 0, 0) };

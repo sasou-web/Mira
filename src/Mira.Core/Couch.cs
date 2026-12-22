@@ -68,6 +68,43 @@ public static class Couch
         return lane ?? best;
     }
 
+    /// <summary>A control the focus can go to: where it is drawn, whether it is on the rail, whether it is a text field.</summary>
+    public readonly record struct Target(CardGrid.Box Box, bool Rail = false, bool Field = false);
+    /// <summary>
+    /// <see cref="Next"/> among a screen's controls. ↑ and ↓ stay in the page, or on the rail: only ← reaches it (from a
+    /// title's heart, ↑ went to Downloads rather than to « Back »). A button drawn in a field (the password's eye): ↓ from
+    /// the field goes to it, ← comes back.
+    /// </summary>
+    public static int? Step(IReadOnlyList<Target> targets, int from, CardGrid.Direction direction)
+    {
+        var start = targets[from];
+        for (var i = 0; i < targets.Count; i++)
+            if (direction == CardGrid.Direction.Down && start.Field && Holds(start.Box, targets[i].Box)
+                || direction == CardGrid.Direction.Left && targets[i].Field && Holds(targets[i].Box, start.Box)) return i;
+        var vertical = direction is CardGrid.Direction.Up or CardGrid.Direction.Down;
+        // Kept in the list, without a size (never chosen): the places stay those of targets.
+        return Next([.. targets.Select(x => vertical && x.Rail != start.Rail ? default : x.Box)], start.Box, direction);
+    }
+    private static bool Holds(CardGrid.Box field, CardGrid.Box inside) => inside != field && inside.Width > 0 && inside.Height > 0
+        && inside.Left >= field.Left - 1 && inside.Top >= field.Top - 1 && inside.Left + inside.Width <= field.Left + field.Width + 1 && inside.Top + inside.Height <= field.Top + field.Height + 1;
+
+    /// <summary>
+    /// ↑ to a control that the page's first screen shows whole: the page goes back to its very top, with what is above the
+    /// control and never takes the focus (the banner's title). <paramref name="bottom"/>: the control's, from the page's top.
+    /// </summary>
+    public static bool ToTop(CardGrid.Direction direction, double bottom, double viewport) => direction == CardGrid.Direction.Up && bottom <= viewport;
+
+    /// <summary>
+    /// ↑ ↓ on a screen whose text is longer than its place and holds no control (« What's new »): where the text scrolls
+    /// to, most of its place at a time; null at its end, where the focus moves as anywhere else.
+    /// </summary>
+    public static double? Read(double offset, double viewport, double scrollable, CardGrid.Direction direction) => direction switch
+    {
+        CardGrid.Direction.Down when offset < scrollable - 1 => Math.Min(scrollable, offset + viewport * .6),
+        CardGrid.Direction.Up when offset > 1 => Math.Max(0, offset - viewport * .6),
+        _ => null,
+    };
+
     /// <summary>
     /// Where the focus starts when nothing on the screen has it (a page just opened): the first control in reading order
     /// among those in view (<paramref name="targets"/>), rows read from the top within <paramref name="rowTolerance"/>.
