@@ -131,7 +131,13 @@ public partial class MainWindow
         if (direction is not { } way) return;
         var across = way is CardGrid.Direction.Left or CardGrid.Direction.Right;
         // What reads the arrows itself keeps them: the text being typed (← →), a slider along its axis, an open list or menu.
-        if (typing && across) return;
+        if (typing && across && (e.IsRepeat || !(focused switch
+        {
+            TextBox text => Couch.LeavesText(way, text.CaretIndex, text.SelectionLength, text.Text.Length),
+            // A password's caret is not told: only when it is empty.
+            System.Windows.Controls.PasswordBox password => password.SecurePassword.Length == 0,
+            _ => false,
+        }))) return;
         if (focused is Slider slider && (slider.Orientation == Orientation.Horizontal) == across) return;
         if (focused is ComboBoxItem or MenuItem || focused is ComboBox { IsDropDownOpen: true } || InAnotherWindow(focused)) return;
         _keyboardNavigation = true; Accessible.SetFocusRingShown(this, true);

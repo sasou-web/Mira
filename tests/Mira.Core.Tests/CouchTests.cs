@@ -57,6 +57,9 @@ internal static class CouchTests
             // The foot of a page of Settings, its list on the left going lower.
             var settings = new Couch.Target[] { new(new(300, 100, 600, 40)), new(new(20, 100, 230, 36), Beside: true), new(new(20, 160, 230, 36), Beside: true) };
             Assert(Couch.Step(settings, 0, CardGrid.Direction.Down) is null && Couch.Step(settings, 0, CardGrid.Direction.Left) == 1 && Couch.Step(settings, 1, CardGrid.Direction.Down) == 2, "The list of Settings");
+            // In a field: along the text, then out of it.
+            Assert(Couch.LeavesText(CardGrid.Direction.Left, 0, 0, 5) && !Couch.LeavesText(CardGrid.Direction.Left, 2, 0, 5) && Couch.LeavesText(CardGrid.Direction.Right, 5, 0, 5) && !Couch.LeavesText(CardGrid.Direction.Right, 0, 0, 5), "At an end of the text");
+            Assert(Couch.LeavesText(CardGrid.Direction.Left, 0, 0, 0) && Couch.LeavesText(CardGrid.Direction.Right, 0, 0, 0) && !Couch.LeavesText(CardGrid.Direction.Left, 0, 5, 5), "Empty, and selected");
             // The sign-in: the name, the password with its eye inside, the button.
             var login = new Couch.Target[] { new(new(100, 100, 300, 42), Field: true), new(new(100, 170, 300, 42), Field: true), new(new(361, 173, 36, 36)), new(new(100, 240, 300, 42)) };
             Assert(Couch.Step(login, 0, CardGrid.Direction.Down) == 1 && Couch.Step(login, 1, CardGrid.Direction.Down) == 2 && Couch.Step(login, 2, CardGrid.Direction.Down) == 3, "Down through the eye");

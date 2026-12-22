@@ -85,6 +85,16 @@ public static class Couch
         // Kept in the list, without a size (never chosen): the places stay those of targets.
         return Next([.. targets.Select(x => vertical && x.Beside != start.Beside ? default : x.Box)], start.Box, direction);
     }
+    /// <summary>
+    /// ← → in a text field move in its text, then leave it from its end that way (at once when it is empty): from the last
+    /// field of a page of Settings, ← never came back to the list (Dell, 2026-12-22). Not with text selected, which the key drops.
+    /// </summary>
+    public static bool LeavesText(CardGrid.Direction direction, int caret, int selected, int length) => selected == 0 && direction switch
+    {
+        CardGrid.Direction.Left => caret <= 0,
+        CardGrid.Direction.Right => caret >= length,
+        _ => true,
+    };
     private static bool Holds(CardGrid.Box field, CardGrid.Box inside) => inside != field && inside.Width > 0 && inside.Height > 0
         && inside.Left >= field.Left - 1 && inside.Top >= field.Top - 1 && inside.Left + inside.Width <= field.Left + field.Width + 1 && inside.Top + inside.Height <= field.Top + field.Height + 1;
 
