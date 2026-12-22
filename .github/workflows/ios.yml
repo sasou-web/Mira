@@ -320,13 +320,14 @@ jobs:
           ls -la .artifacts/screens
       # Small JPEG copies of the captures, in base64, to review them without downloading the artifact.
       # Lines read: MIRA-PREVIEW <name> <part>/<parts> <base64>.
+      # Small enough for all of them (about 95): the log is cut at 4 MB, and the last captures by name were missing.
       - name: Capture previews in the log
         if: ${{ always() && !inputs.quick }}
         run: |
           for file in .artifacts/screens/*.png; do
             [ -f "$file" ] || continue
             name=$(basename "$file" .png); small=".artifacts/$name.jpg"
-            sips -s format jpeg -s formatOptions 45 -Z 900 "$file" --out "$small" >/dev/null
+            sips -s format jpeg -s formatOptions 40 -Z 780 "$file" --out "$small" >/dev/null
             data=$(base64 -i "$small" | tr -d '\n'); parts=$(( (${#data} + 3999) / 4000 ))
             for ((i = 0; i < parts; i++)); do echo "MIRA-PREVIEW $name $((i + 1))/$parts ${data:$((i * 4000)):4000}"; done
           done
