@@ -1059,6 +1059,12 @@ public static class SelfCheck
                 searched.SearchFor("");
                 Check(count > 0 && audio > 0 && searched.CurrentTab == "playback" && window.CanGo(-1) == false, "réglages : une fenêtre, la recherche dans toutes les sections",
                     $"{sections} ; section {searched.CurrentTab}");
+                // A word of a line inside a fold opens the fold on it, though the fold's own words have it too (Dell, 2026-12-22).
+                searched.SearchFor("ampli");
+                var folds = searched.GetLogicalDescendants().OfType<SettingFold>().Where(x => x.IsEffectivelyVisible).ToList();
+                var found = searched.GetLogicalDescendants().OfType<SettingLine>().Where(x => x.IsEffectivelyVisible).Select(x => x.Title).ToList();
+                searched.SearchFor("");
+                Check(folds.Count == 1 && found.SequenceEqual([SettingTexts.Of("passthrough", mac: true).Name]) && searched.GetLogicalDescendants().OfType<SettingFold>().All(x => !x.IsExpanded), "réglages : la recherche ouvre un repli sur la ligne trouvée", string.Join(", ", found));
             }
             // The categories, as on Windows: those of the server's account hold its sections (who watches what in « Serveur Jellyfin »).
             (window.Current as SettingsPage)?.Show("jellyfin");

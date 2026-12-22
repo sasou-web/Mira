@@ -521,9 +521,10 @@ public sealed partial class SettingsPage
     private void Hide(Control element) { if (!_hidden.ContainsKey(element)) _hidden[element] = element.IsVisible; element.IsVisible = false; }
     /// <summary>
     /// The rows of <paramref name="row"/> that speak of it kept, the others put away, as on Windows: a line found by its
-    /// name or its words, one that unfolds whole when its own name is found, else opened on those found inside it.
+    /// name or its words, one that unfolds whole when its own name is found, else opened on those found inside it, else
+    /// found by its other words.
     /// </summary>
-    private int SearchRow(Control row, string query)
+    private int SearchRow(Control row, string query, bool inside = false)
     {
         if (!row.IsVisible) return 0;
         if (row is SettingGroup group)
@@ -533,27 +534,35 @@ public sealed partial class SettingsPage
             {
                 // What a press said stays with the line above it, never found on its own.
                 if (SettingGroup.GetJoined(line) && line is not ISettingRow) { if (!shown) Hide(line); continue; }
-                var here = SearchRow(line, query); shown = here > 0; count += here;
+                var here = SearchRow(line, query, inside); shown = here > 0; count += here;
             }
             return count;
         }
         if (row is SettingFold fold)
         {
-            if (Found(Words(fold), query)) return 1;
-            var found = fold.Content is { } inside ? SearchRow(inside, query) : 0;
-            if (found == 0) { Hide(fold); return 0; }
+            if (SheetWindow.Matches(fold.Title, query)) return 1;
+            var before = _hidden.Keys.ToHashSet();
+            var found = fold.Content is { } content ? SearchRow(content, query, inside: true) : 0;
+            if (found == 0)
+            {
+                if (!Found(Words(fold), query)) { Hide(fold); return 0; }
+                // Found by its other words: whole again inside, and closed.
+                foreach (var part in _hidden.Keys.Where(x => !before.Contains(x)).ToList()) { part.IsVisible = _hidden[part]; _hidden.Remove(part); }
+                return 1;
+            }
             _searchOpened.TryAdd(fold, fold.IsExpanded); fold.IsExpanded = true;
             return found;
         }
         if (row is SettingLine || row.Classes.Contains("setting"))
         {
-            if (Found(Words(row), query)) return 1;
+            // A note inside a fold is no setting, as on Windows: only what one can press or fill there is found.
+            if (Found(Words(row, controls: inside && row is not ISettingRow), query)) return 1;
             Hide(row); return 0;
         }
         // A row held by another that shows or hides it (the friends' lines, « Family and friends » of « Away from home »).
         if (row is Decorator { Child: SettingGroup or SettingLine or SettingFold } holder)
         {
-            var held = SearchRow((Control)holder.Child, query);
+            var held = SearchRow((Control)holder.Child, query, inside);
             if (held == 0) Hide(row);
             return held;
         }
@@ -565,7 +574,8 @@ public sealed partial class SettingsPage
     /// lines, what its lists show), for <see cref="SheetWindow.Matches(string, string, string)"/>: « mini » never finds a
     /// « …even minimized » in an explanation.
     /// </summary>
-    private static (string Name, string Details) Words(Control root)
+    /// <param name="controls">Only its controls are read, never its texts.</param>
+    private static (string Name, string Details) Words(Control root, bool controls = false)
     {
         if (root is ISettingRow setting)
             return (setting.Title + " " + setting.SearchWords, string.Join(" ", new[] { setting.About, setting.State }.Concat(
@@ -574,6 +584,7 @@ public sealed partial class SettingsPage
         var titled = false;
         foreach (var part in root.GetLogicalDescendants())
         {
+            if (controls && part is TextBlock && part.FindLogicalAncestorOfType<Button>() is null) continue;
             if (part is TextBlock { Text: { Length: > 0 } text }) { (titled ? details : name).Add(text); titled = true; }
             else if (part is Control control && Avalonia.Automation.AutomationProperties.GetName(control) is { Length: > 0 } said) name.Add(said);
         }

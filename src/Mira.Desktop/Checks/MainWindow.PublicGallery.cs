@@ -108,6 +108,9 @@ public partial class MainWindow
             SettingsSearchBox.Text = "mettre à jour"; await CaptureAsync(output, "10f-settings-search-update");
             if (!UpdateSettings.IsVisible || EssentialsSettings.IsVisible)
                 throw new InvalidOperationException("The settings' search did not find the updates by another word for them: " + SettingsSectionTitle.Text);
+            // A word of a line inside a fold opens the fold on it, though the fold's own words have it too (Dell, 2026-12-22).
+            SettingsSearchBox.Text = "ampli"; await CaptureAsync(output, "10g-settings-search-inside");
+            if (!PictureSoundFold.IsExpanded) throw new InvalidOperationException("The settings' search did not open « Image et son » on the line found inside it.");
             if (!ClearSheetSearch() || !PlaybackSettings.IsVisible || SubtitleSettings.IsVisible || PictureSoundFold.IsExpanded)
                 throw new InvalidOperationException("Clearing the settings' search did not give « Lecture » back as it was.");
             // Aide, the other side of the same window: turned over at once, on the same picture of the app.

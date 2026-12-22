@@ -226,7 +226,7 @@ public partial class MainWindow
         foreach (var style in DiscordStyle.All)
         {
             var words = new StackPanel { Children = { new TextBlock { Text = DiscordStyle.Name(style), FontWeight = FontWeights.SemiBold }, new TextBlock { Text = DiscordStyle.About(style), FontSize = 11, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) } } };
-            var choice = new RadioButton { Style = (Style)FindResource("PopoverRadio"), GroupName = "discord-style", Content = words, Tag = style, Margin = new Thickness(0, 0, 6, 0), IsChecked = s.Style == style };
+            var choice = new RadioButton { Style = (Style)FindResource("PopoverRadio"), GroupName = "discord-style", Content = words, Tag = style, Margin = new Thickness(0), IsChecked = s.Style == style };
             AutomationProperties.SetName(choice, DiscordStyle.Name(style) + " · " + DiscordStyle.About(style));
             choice.Checked += (_, _) => { if (s.Style == style) return; DiscordPreview.Apply(s, style); ReadDiscordSwitches(); DiscordSettingChanged(); };
             styles.Children.Add(new Border { Background = Palette.Get("SheetRow"), CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 0, 6, 0), Child = choice });

@@ -148,7 +148,7 @@ public partial class MainWindow
             new SettingFold
             {
                 Key = "connected-devices", State = report.Devices.Count.ToString(Lang.Culture), Dot = stale ? Palette.Get("Warning") : null,
-                Content = SettingInside(report.Devices.Select(x => (UIElement)SecurityDeviceRow(x, report.Checked)).Append(SettingBody(SettingNote(SecurityText.SignOutNote), signOutAll is null ? null : Spaced(signOutAll, 12)))),
+                Content = SettingInside(report.Devices.Select(x => (UIElement)SecurityDeviceRow(x, report.Checked)).Append(SettingBody(SettingNote(SecurityText.SignOutNote), signOutAll is null ? null : Spaced(signOutAll, 6, -16)))),
             },
             reach);
     }
@@ -244,7 +244,7 @@ public partial class MainWindow
         };
     }
 
-    private static FrameworkElement Spaced(FrameworkElement element, double top) { element.Margin = new Thickness(0, top, 0, 0); element.HorizontalAlignment = HorizontalAlignment.Left; return element; }
+    private static FrameworkElement Spaced(FrameworkElement element, double top, double left = 0) { element.Margin = new Thickness(left, top, 0, 0); element.HorizontalAlignment = HorizontalAlignment.Left; return element; }
 
     // ---- « Protéger », your own password, a device signed out ----
 
