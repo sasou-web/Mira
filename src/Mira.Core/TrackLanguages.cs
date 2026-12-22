@@ -66,6 +66,16 @@ public static class TrackLanguages
         if (distinct[0] != Japanese || distinct.Count == 1 || distinct is [_, English]) return distinct[0];
         return distinct[1];
     }
+    /// <summary>
+    /// Whether the tracks are wanted in French: the first language known of the audio (Japanese, an anime's original,
+    /// aside) or of the subtitles; both orders empty, the language of a device that never chose. TorLink's results put
+    /// French dubs forward only then (<see cref="TorLink.ReleaseRanking.Score"/>).
+    /// </summary>
+    public static bool InFrench(string? audio, string? subtitles)
+    {
+        static string? First(string? order) => Split(order).Select(Two).FirstOrDefault(x => x is not null and not Japanese);
+        return First(audio) == French || First(subtitles) == French || Split(audio).Count == 0 && Split(subtitles).Count == 0 && Start == French;
+    }
     /// <summary>Whether a Japanese track goes before the others (an anime's original language).</summary>
     public static bool JapaneseFirst(string? order) => Split(order) is [var first, ..] && Two(first) == Japanese;
     private static List<string> Split(string? order) => (order ?? "").Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();

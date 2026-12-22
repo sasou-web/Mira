@@ -26,6 +26,7 @@ enum HomeText {
     static func notThisServer(_ name: String) -> String { String(localized: "This isn’t \(name)’s Jellyfin: the link no longer matches. Ask for a new link.") }
     static func linkExpired(_ name: String) -> String { String(localized: "This link has expired (48 h). Ask \(name) for a new home link.") }
     static func linkUsed(_ name: String) -> String { String(localized: "This link was already used or taken back. Ask \(name) for a new home link.") }
+    static var inHomeAlready: String { String(localized: "This device is already in a home joined by a link. Leave that home first, then open the link again.") }
     static var linkBroken: String { String(localized: "This home link is incomplete: copy all of it, or ask for a new one.") }
     static func reaching(_ name: String) -> String { String(localized: "Connecting to \(name)’s home network…") }
     static var noNode: String { String(localized: "Mira can’t reach this home from this iPhone right now. Close Mira and open it again.") }

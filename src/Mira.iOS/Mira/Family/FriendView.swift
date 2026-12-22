@@ -100,6 +100,12 @@ struct FriendView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .animation(.easeInOut(duration: 0.2), value: friend.stage)
+        .alert(Text(verbatim: FriendText.switchTitle), isPresented: Binding(get: { friend.asksSwitch }, set: { friend.asksSwitch = $0 })) {
+            Button("Continue") { Task { await friend.begin(switching: true) } }.accessibilityIdentifier("friend.switch")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(verbatim: FriendText.switchLine)
+        }
     }
 
     private func heading(_ stage: FriendInvite.Stage) -> String {

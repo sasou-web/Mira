@@ -26,7 +26,8 @@ public sealed record ReleaseGroup(string Key, string Show, string Title, string 
 /// <summary>
 /// « Télécharger sur le PC serveur »: the release Mira puts forward for each title or episode, as Mira web does
 /// (src/Mira.Web/js/releases.js; cases shared in tests/fixtures/releases.json): source first, 1080p before 4K for a small
-/// server and a phone, MULTI then VF; seeders only rule out dead releases and break ties.
+/// server and a phone, then the language of the tracks (MULTI then VF in French, else the original version); seeders only rule
+/// out dead releases and break ties.
 /// </summary>
 public static partial class ReleaseRanking
 {
@@ -37,7 +38,10 @@ public static partial class ReleaseRanking
     private static readonly Dictionary<string, int> SourceScore = new()
     { ["remux"] = 14, ["bluray"] = 12, ["webdl"] = 10, ["webrip"] = 7, ["hdrip"] = 5, ["hdtv"] = 4, ["dvd"] = 2, ["cam"] = -100 };
     private static readonly Dictionary<int, int> ResolutionScore = new() { [2160] = 20, [1080] = 30, [720] = 16, [576] = 4, [480] = 4 };
-    private static readonly Dictionary<string, int> LanguageScore = new() { ["MULTI"] = 8, ["VFF"] = 5, ["VFQ"] = 5, ["VF"] = 5, ["VOSTFR"] = 3 };
+    // Tracks wanted in French: MULTI, then a French dub, then French subtitles. Otherwise MULTI is worth the original
+    // version it holds, French subtitles come after it, and a French dub alone after any other picture.
+    private static readonly Dictionary<string, int> FrenchScore = new() { ["MULTI"] = 8, ["VFF"] = 5, ["VFQ"] = 5, ["VF"] = 5, ["VOSTFR"] = 3 };
+    private static readonly Dictionary<string, int> OtherScore = new() { ["MULTI"] = 0, ["VFF"] = -40, ["VFQ"] = -40, ["VF"] = -40, ["VOSTFR"] = -20 };
 
     // Words a title never goes past: the first of them ends it.
     private static readonly HashSet<string> Tags = new("""
@@ -371,11 +375,17 @@ public static partial class ReleaseRanking
             ? release with { Title = sequel.Title, Season = sequel.Season, Absolute = false } : null;
     }
 
-    /// <summary>How good a result is for us, the higher the better (releases.js: releaseScore).</summary>
-    public static int Score(RelayHit hit, ReleaseInfo release, string? category = null)
+    /// <summary>What comes last in « the best one first »: the language of the tracks, as <see cref="Score"/> reads it.</summary>
+    public static string LanguageOrder(bool french) => french ? L("MULTI ou VF", "MULTI or French audio") : L("la version originale", "the original audio");
+
+    /// <summary>
+    /// How good a result is for us, the higher the better. <paramref name="french"/>: the tracks are wanted in French
+    /// (<see cref="PlayerSettings.PrefersFrench"/>); otherwise a French dub never goes before the original version.
+    /// </summary>
+    public static int Score(RelayHit hit, ReleaseInfo release, bool french, string? category = null)
     {
         var score = (release.Resolution is { } r && ResolutionScore.TryGetValue(r, out var rs) ? rs : 12) + (release.Source is { } s ? SourceScore[s] : 5);
-        score += release.Languages.Select(x => LanguageScore.GetValueOrDefault(x)).DefaultIfEmpty(0).Max();
+        score += release.Languages.Select(x => (french ? FrenchScore : OtherScore).GetValueOrDefault(x)).DefaultIfEmpty(0).Max();
         if (release.Repack) score += 1;
         if (release.Codec == "AV1") score -= 2;
         if (release.Codec == "XviD") score -= 4;
@@ -390,6 +400,19 @@ public static partial class ReleaseRanking
             else if (hit.Seeders < 3) score -= 6;
         }
         return score;
+    }
+
+    /// <summary>
+    /// The season a pack holds: the one its name says; the first when it says none, as an anime's do (« (01-28) »,
+    /// « - 01 ~ 28 », « [Batch] ») and as MediaPlanner files it. Null for several seasons (« S01-S03 ») or every one
+    /// (« Complete Series », « Intégrale »).
+    /// </summary>
+    public static int? PackSeason(string name, ReleaseInfo release)
+    {
+        if (release.Season is not null || !release.Pack) return release.Season;
+        var spaced = name.Replace('_', ' ').Replace('.', ' ');
+        if (SeasonRange().IsMatch(spaced)) return null;
+        return release.Episode is not null || Complete().Matches(spaced) is { Count: > 0 } said && said.All(x => x.Value.Equals("batch", StringComparison.OrdinalIgnoreCase)) ? 1 : null;
     }
 
     /// <summary>« S06E05 », « S01E01-E03 », « Épisode 5 », « S03E12.5 », « Saison 2 complète », « Toutes les saisons »; empty for a film.</summary>
@@ -429,9 +452,9 @@ public static partial class ReleaseRanking
     /// and year of the search for films. A film whose name gives no year is the film of that name when only one year has it.
     /// Titles whose best release no one shares come last.
     /// </summary>
-    public static List<ReleaseGroup> Group(IEnumerable<RelayHit> hits, string? category = null)
+    public static List<ReleaseGroup> Group(IEnumerable<RelayHit> hits, bool french, string? category = null)
     {
-        var entries = hits.Select((hit, order) => { var release = Parse(hit.Name); return new RankedRelease(hit, release, order, Score(hit, release, category)); }).ToList();
+        var entries = hits.Select((hit, order) => { var release = Parse(hit.Name); return new RankedRelease(hit, release, order, Score(hit, release, french, category)); }).ToList();
         var names = new Dictionary<string, string>();
         foreach (var entry in entries)
         {

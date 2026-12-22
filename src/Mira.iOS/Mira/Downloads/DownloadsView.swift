@@ -458,7 +458,7 @@ struct DownloadsView: View {
                         let found = try await client.torLinkSearchState(id)
                         if found.state == "done" {
                             let hits = found.results ?? []
-                            results = Results(search: id, query: text, count: hits.count, groups: Releases.group(hits))
+                            results = Results(search: id, query: text, count: hits.count, groups: Releases.group(hits, french: app.preferences.prefersFrench))
                             unfolded = []
                             looking = nil
                             return

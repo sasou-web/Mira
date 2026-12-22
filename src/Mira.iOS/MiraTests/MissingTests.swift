@@ -32,7 +32,7 @@ struct MissingTests {
                 return ("s-\(row[4] as? String ?? "")", Releases.Hit(id: "h\(i + 1)", name: row[0] as? String ?? "", size: Int64(gib * 1_073_741_824),
                                                                        seeders: (row[2] as? NSNumber)?.intValue, leechers: 0, source: row[3] as? String, added: nil, category: row[4] as? String))
             }
-            let picks = MissingDownloads.choose(ask, series(try #require(c["series"] as? [String: Any])), hits)
+            let picks = MissingDownloads.choose(ask, series(try #require(c["series"] as? [String: Any])), hits, french: c["french"] as? Bool ?? true)
             #expect(picks.packs.map(\.entry.hit.name) == c["packs"] as? [String], "\(name)")
             let wanted = (c["episodes"] as? [String: String] ?? [:]).map { (Int($0.key) ?? 0, $0.value) }.sorted { $0.0 < $1.0 }
             let got = picks.episodes.map { ($0.episode, $0.best.entry.hit.name) }
@@ -56,7 +56,7 @@ struct MissingTests {
                 return ("s-\(row[4] as? String ?? "")", Releases.Hit(id: "h\(i + 1)", name: row[0] as? String ?? "", size: Int64(gib * 1_073_741_824),
                                                                        seeders: (row[2] as? NSNumber)?.intValue, leechers: 0, source: row[3] as? String, added: nil, category: row[4] as? String))
             }
-            let picks = MissingDownloads.choose(ask, series(try #require(c["series"] as? [String: Any])), hits)
+            let picks = MissingDownloads.choose(ask, series(try #require(c["series"] as? [String: Any])), hits, french: c["french"] as? Bool ?? true)
             let got = MissingDownloads.packChoices(picks.packs, episodes: ask.episodes.count)
                 .map { "\($0.kind.rawValue) \($0.option.entry.hit.name) \(MissingDownloads.doubtful($0.option, episodes: ask.episodes.count))" }
             let wanted = (c["choices"] as? [[Any]] ?? []).map { "\($0[0] as? String ?? "") \($0[1] as? String ?? "") \($0[2] as? Bool ?? false)" }

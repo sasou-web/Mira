@@ -16,6 +16,9 @@ internal static class MissingDownloadTests
     private static string Hash(int n) => n.ToString("x40");
     private static string Magnet(int n) => $"magnet:?xt=urn:btih:{Hash(n)}";
 
+    /// <summary>Whether a case wants its tracks in French (said only when it does not).</summary>
+    private static bool French(JsonNode c) => (bool?)c["french"] ?? true;
+
     public static async Task RunAsync(TestRun run)
     {
         var Test = run.Test;
@@ -31,7 +34,7 @@ internal static class MissingDownloadTests
                 var a = c["ask"]!;
                 var ask = new MissingAsk((int)a["season"]!, a["episodes"]!.AsArray().Select(x => (int)x!).ToList(), (bool)a["wholeSeason"]!);
                 var hits = c["hits"]!.AsArray().Select((x, i) => ("s-" + (string)x![4]!, new RelayHit(Hash(i + 1), (string)x[0]!, (long)((double)x[1]! * (1L << 30)), (int)x[2]!, 0, (string)x[3]!, null, (string)x[4]!))).ToList();
-                var picks = MissingDownloads.Choose(ask, series, hits);
+                var picks = MissingDownloads.Choose(ask, series, hits, French(c));
                 var packs = c["packs"]!.AsArray().Select(x => (string)x!).ToList();
                 Assert(picks.Packs.Select(x => x.Entry.Hit.Name).SequenceEqual(packs), "Packs: " + string.Join(" | ", picks.Packs.Select(x => x.Entry.Hit.Name)));
                 var episodes = c["episodes"]!.AsObject().ToDictionary(x => int.Parse(x.Key, System.Globalization.CultureInfo.InvariantCulture), x => (string)x.Value!);
@@ -74,7 +77,7 @@ internal static class MissingDownloadTests
                 var a = c["ask"]!;
                 var ask = new MissingAsk((int)a["season"]!, a["episodes"]!.AsArray().Select(x => (int)x!).ToList(), (bool)a["wholeSeason"]!);
                 var hits = c["hits"]!.AsArray().Select((x, i) => ("s-" + (string)x![4]!, new RelayHit(Hash(i + 1), (string)x[0]!, (long)((double)x[1]! * (1L << 30)), (int)x[2]!, 0, (string)x[3]!, null, (string)x[4]!))).ToList();
-                var choices = MissingDownloads.PackChoices(MissingDownloads.Choose(ask, series, hits).Packs, ask.Episodes.Count);
+                var choices = MissingDownloads.PackChoices(MissingDownloads.Choose(ask, series, hits, French(c)).Packs, ask.Episodes.Count);
                 var got = choices.Select(x => $"{x.Kind.ToString().ToLowerInvariant()} {x.Option.Entry.Hit.Name} {MissingDownloads.Doubtful(x.Option, ask.Episodes.Count).ToString().ToLowerInvariant()}").ToList();
                 var wanted = c["choices"]!.AsArray().Select(x => $"{(string)x![0]!} {(string)x[1]!} {((bool)x[2]!).ToString().ToLowerInvariant()}").ToList();
                 Assert(got.SequenceEqual(wanted), "Choices: " + string.Join(" | ", got));
@@ -84,7 +87,7 @@ internal static class MissingDownloadTests
         await Test("Télécharger les manquants : trois choix de pack, ce qu'il couvre, quand chercher encore", () =>
         {
             RelayHit Hit(string name, double gib) => new(Hash(1), name, (long)(gib * (1L << 30)), 10, 0, "nyaa", null, "anime");
-            MissingOption Pack(string name, double gib) { var hit = Hit(name, gib); var release = ReleaseRanking.Parse(name); return new("s", new RankedRelease(hit, release, 0, ReleaseRanking.Score(hit, release, "anime"))); }
+            MissingOption Pack(string name, double gib) { var hit = Hit(name, gib); var release = ReleaseRanking.Parse(name); return new("s", new RankedRelease(hit, release, 0, ReleaseRanking.Score(hit, release, french: true, "anime"))); }
             var one = Pack("JoJo.S02.1080p.WEB-DL.AV1-TRIX", 19);
             Assert(MissingDownloads.PackChoices([one], 48) is [{ Kind: MissingPackKind.Quality }], "One pack, one choice");
             Assert(MissingDownloads.PackChoices([one, Pack("JoJo.S02.1080p.WEB-DL.x265-BIG", 15)], 48).Count == 1, "Nothing at most 60 % of its size: one choice");

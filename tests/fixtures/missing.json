@@ -1,5 +1,5 @@
 {
-  "comment": "« Télécharger les manquants » of a series' page: Mira.Core MissingDownloads (Windows, Mac) and Downloads/MissingDownloads.swift (iPhone). choose: TorLink's results for what a click asked (hits: name, size in GiB, seeders, site, category; each one's id is its place in the list), the season packs kept best first, the release put forward for each episode, and the episodes nothing was found for. queries: what TorLink is asked. runs: episodes in runs, as the menu names them. packChoices: the season packs a click on « Get season 2 » offers to choose from (kind, name, and whether it is too small for all the episodes while its name leaves them unsaid: never as a lighter choice).",
+  "comment": "« Télécharger les manquants » of a series' page: Mira.Core MissingDownloads (Windows, Mac) and Downloads/MissingDownloads.swift (iPhone). choose: TorLink's results for what a click asked (hits: name, size in GiB, seeders, site, category; each one's id is its place in the list), the season packs kept best first, the release put forward for each episode, and the episodes nothing was found for (french false: tracks in another language, TrackLanguages.InFrench; true when left out). queries: what TorLink is asked. runs: episodes in runs, as the menu names them. packChoices: the season packs a click on « Get season 2 » offers to choose from (kind, name, and whether it is too small for all the episodes while its name leaves them unsaid: never as a lighter choice).",
   "choose": [
     {
       "name": "A season numbered at the title's end (« Overlord IV - 05 »): that season's episode; never another show (« Lupin III »)",
@@ -92,6 +92,52 @@
         "7": "[SubsPlease] Sousou no Frieren S2 - 07 (1080p) [7D35515F].mkv"
       },
       "notFound": [8]
+    },
+    {
+      "name": "The first season an anime's way: packs that say no season (« (01-28) », « - 01 ~ 28 », « [Batch] ») are its first; never part of it, more than it, every season, or a complete series",
+      "series": { "name": "Frieren: Beyond Journey's End", "originalTitle": "葬送のフリーレン", "year": 2023, "before": 0, "also": ["Sousou no Frieren"] },
+      "ask": { "season": 1, "episodes": [1, 2, 28], "wholeSeason": true },
+      "hits": [
+        ["[SubsPlease] Sousou no Frieren (01-28) (1080p) [Batch]", 38, 200, "nyaa", "anime"],
+        ["[Judas] Sousou no Frieren - 01 ~ 28 [1080p][HEVC x265 10bit]", 12, 150, "nyaa", "anime"],
+        ["[Anime Time] Sousou no Frieren [720p][HEVC 10bit x265][AAC][Batch]", 9, 90, "nyaa", "anime"],
+        ["[SubsPlease] Sousou no Frieren (01-12) (1080p) [Batch]", 16, 200, "nyaa", "anime"],
+        ["[Judas] Sousou no Frieren (01-38) [1080p] (Batch)", 20, 200, "nyaa", "anime"],
+        ["[Judas] Sousou no Frieren (Seasons 1-2) [1080p] (Batch)", 20, 200, "nyaa", "anime"],
+        ["Sousou no Frieren S01-S02 1080p WEB-DL x265 Batch", 20, 200, "nyaa", "anime"],
+        ["Sousou no Frieren Complete Series 1080p WEB-DL x265", 20, 200, "nyaa", "anime"],
+        ["[Judas] Sousou no Frieren (Season 2) [1080p] (Batch)", 9, 200, "nyaa", "anime"]
+      ],
+      "packs": ["[SubsPlease] Sousou no Frieren (01-28) (1080p) [Batch]", "[Judas] Sousou no Frieren - 01 ~ 28 [1080p][HEVC x265 10bit]", "[Anime Time] Sousou no Frieren [720p][HEVC 10bit x265][AAC][Batch]"],
+      "episodes": {},
+      "notFound": [1, 2, 28]
+    },
+    {
+      "name": "A later season: a pack that says no season is not it",
+      "series": { "name": "Frieren: Beyond Journey's End", "originalTitle": "葬送のフリーレン", "year": 2023, "before": 28, "also": ["Sousou no Frieren"] },
+      "ask": { "season": 2, "episodes": [1, 10], "wholeSeason": true },
+      "hits": [
+        ["[SubsPlease] Sousou no Frieren (01-10) (1080p) [Batch]", 14, 200, "nyaa", "anime"],
+        ["[Anime Time] Sousou no Frieren [1080p][Batch]", 14, 90, "nyaa", "anime"]
+      ],
+      "packs": [],
+      "episodes": {},
+      "notFound": [1, 10]
+    },
+    {
+      "name": "Tracks that are not in French: the original version first, a French dub last however good its picture",
+      "french": false,
+      "series": { "name": "Arcane", "originalTitle": "Arcane", "year": 2021, "before": 9 },
+      "ask": { "season": 2, "episodes": [6, 7], "wholeSeason": false },
+      "hits": [
+        ["Arcane.S02E06.FRENCH.1080p.WEB-DL.H264-FW", 2.0, 400, "1337x", "tv"],
+        ["Arcane.S02E06.720p.WEBRip.x264-GRP", 0.9, 60, "1337x", "tv"],
+        ["Arcane.S02E07.VOSTFR.1080p.WEB-DL.H264-FW", 2.0, 400, "1337x", "tv"],
+        ["Arcane.S02E07.1080p.WEB-DL.H264-FLUX", 2.0, 60, "1337x", "tv"]
+      ],
+      "packs": [],
+      "episodes": { "6": "Arcane.S02E06.720p.WEBRip.x264-GRP", "7": "Arcane.S02E07.1080p.WEB-DL.H264-FLUX" },
+      "notFound": []
     }
   ],
   "queries": [

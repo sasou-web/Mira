@@ -68,14 +68,14 @@ internal static class RemoteDownloadTests
             foreach (var search in fixture.RootElement.GetProperty("ranked").EnumerateArray())
             {
                 var hits = search.GetProperty("hits").EnumerateArray().Select(x => new RelayHit(x[0].GetString()!, x[1].GetString()!, x[2].GetInt64(), x[3].GetInt32(), 0, x[4].GetString()!, null, x.GetArrayLength() > 5 ? x[5].GetString() : null)).ToList();
-                var found = ReleaseRanking.Group(hits, search.GetProperty("category").GetString()).Select(g => $"{g.Title} | {g.Label} | {g.Best.Hit.Id} | {string.Join(",", g.Others.Select(x => x.Hit.Id))}{(g.Category is { } kind ? " | " + kind : "")}");
+                var found = ReleaseRanking.Group(hits, !search.TryGetProperty("french", out var french) || french.GetBoolean(), search.GetProperty("category").GetString()).Select(g => $"{g.Title} | {g.Label} | {g.Best.Hit.Id} | {string.Join(",", g.Others.Select(x => x.Hit.Id))}{(g.Category is { } kind ? " | " + kind : "")}");
                 var expected = search.GetProperty("groups").EnumerateArray().Select(g => $"{g[0].GetString()} | {g[1].GetString()} | {g[2].GetString()} | {string.Join(",", g[3].EnumerateArray().Select(x => x.GetString()))}{(g.GetArrayLength() > 4 ? " | " + g[4].GetString() : "")}");
                 Assert(found.SequenceEqual(expected), "Groups: " + string.Join(" ; ", found));
             }
             Assert(ReleaseRanking.Parse("[ToonsHub] JoJos Bizarre Adventure S06E04 1080p (JoJo no Kimyou na Bouken: Steel Ball Run - 2nd - 3rd STAGE, Dual-Audio)").Alternate == "JoJo no Kimyou na Bouken: Steel Ball Run"
                 && ReleaseRanking.Parse("Film.2020.1080p.WEB-DL.MultiSub.x264").Languages.Count == 0 && ReleaseRanking.TitleKey("JoJo’s Bizarre Adventure: Éclat & Co") == "jojosbizarreadventureeclatandco", "Other name, subtitles, key");
             RelayHit Hit(string name, int seeders, string source = "1337x") => new("x", name, 3L << 30, seeders, 0, source, null);
-            Assert(ReleaseRanking.Score(Hit("Film.2020.1080p.BluRay.x264-A", 5), ReleaseRanking.Parse("Film.2020.1080p.BluRay.x264-A")) > ReleaseRanking.Score(Hit("Film.2020.1080p.WEBRip.x264-B", 5000), ReleaseRanking.Parse("Film.2020.1080p.WEBRip.x264-B"))
+            Assert(ReleaseRanking.Score(Hit("Film.2020.1080p.BluRay.x264-A", 5), ReleaseRanking.Parse("Film.2020.1080p.BluRay.x264-A"), french: true) > ReleaseRanking.Score(Hit("Film.2020.1080p.WEBRip.x264-B", 5000), ReleaseRanking.Parse("Film.2020.1080p.WEBRip.x264-B"), french: true)
                 && ReleaseRanking.Warning(new(Hit("", 0, "subsplease"), ReleaseRanking.Parse("[SubsPlease] Show - 05 (1080p)"), 0, 0)) == "", "Seeders only break ties; SubsPlease has none");
             return Task.CompletedTask;
         });
@@ -87,7 +87,7 @@ internal static class RemoteDownloadTests
             foreach (var row in fixture.RootElement.GetProperty("cases").EnumerateArray())
             {
                 var name = row.GetProperty("name").GetString()!;
-                var group = ReleaseRanking.Group([new RelayHit("x", name, 2L << 30, 10, 0, "check", null)])[0];
+                var group = ReleaseRanking.Group([new RelayHit("x", name, 2L << 30, 10, 0, "check", null)], french: true)[0];
                 var items = row.GetProperty("items").EnumerateArray().Select(x => new MediaItem { Type = x[0].GetString()!, Name = x[1].GetString()!, OriginalTitle = x[2].GetString(), ProductionYear = Int(x[3]), Id = x[4].GetString()! }).ToList();
                 var episodes = row.TryGetProperty("episodes", out var list) ? list.EnumerateArray().Select(x => new MediaItem { ParentIndexNumber = Int(x[0]), IndexNumber = Int(x[1]), IndexNumberEnd = x.GetArrayLength() > 2 ? Int(x[2]) : null }).ToList() : [];
                 var line = OwnedTitles.Line(group, items, episodes);
@@ -95,7 +95,7 @@ internal static class RemoteDownloadTests
                 Assert(expected.ValueKind == JsonValueKind.Null ? line is null : line == new OwnedLine(expected[0].GetString()!, expected[1].GetString()!, expected[2].GetBoolean()), $"« {name} »: {line}");
             }
             var many = ReleaseRanking.Group(new[] { "Mira.Check.S01E02.1080p.WEB-DL", "Mira.Check.S01E03.1080p.WEB-DL", "Mira.Check.2026.1080p.WEB-DL" }.Concat(Enumerable.Range(0, 20).Select(i => $"Film {(char)('A' + i)} 2020 1080p BluRay"))
-                .Select((n, i) => new RelayHit($"h{i}", n, 2L << 30, 9, 0, "x", null)));
+                .Select((n, i) => new RelayHit($"h{i}", n, 2L << 30, 9, 0, "x", null)), french: true);
             var lookups = OwnedTitles.Lookups(many);
             Assert(lookups.Count == OwnedTitles.MaxLookups && lookups[0] == ("show|miracheck", "Mira Check", false) && lookups[1] == ("film|miracheck", "Mira Check", true), "Lookups: " + string.Join(" ; ", lookups));
             return Task.CompletedTask;
@@ -121,7 +121,7 @@ internal static class RemoteDownloadTests
                 ("A.Bugs.Life.1998.1080p.BluRay.x264-HDEX", "bug", "A Bugs Life|Life"), ("Ocean.Waves.1993.1080p.BluRay.x264-USURY", "waves", "Ocean Waves"),
             })
             {
-                var group = ReleaseRanking.Group([new RelayHit("x", name, 2L << 30, 10, 0, "check", null)])[0];
+                var group = ReleaseRanking.Group([new RelayHit("x", name, 2L << 30, 10, 0, "check", null)], french: true)[0];
                 var lookup = OwnedTitles.Lookups([group])[0];
                 Assert(OwnedTitles.Line(group, library.Where(x => Clean(x.Name).Contains(Clean(lookup.Title), StringComparison.Ordinal))) is null == (searches.Contains('|')), $"{name}: Jellyfin's search alone");
                 asked.Clear();

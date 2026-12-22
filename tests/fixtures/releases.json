@@ -1,5 +1,5 @@
 {
- "about": "« Télécharger sur le PC serveur »: what a release name says and which release Mira puts forward. Read by tools/web/unit (js/releases.js). names: [name, title, year, episode label, quality line (a group only in brackets in front, a fansub's)]. readable: [name, title shown for a download, name shown under it or null]. ranked: hits of one search, and for each title or episode the label shown and the id of the release put forward, others in order.",
+ "about": "« Télécharger sur le PC serveur »: what a release name says and which release Mira puts forward. Read by tools/web/unit (js/releases.js). names: [name, title, year, episode label, quality line (a group only in brackets in front, a fansub's)]. readable: [name, title shown for a download, name shown under it or null]. ranked: hits of one search, and for each title or episode the label shown and the id of the release put forward, others in order; french false: tracks in another language (TrackLanguages.InFrench), true when left out.",
  "names": [
   ["Show.Name.S01E05-720p.WEB.x264-GRP", "Show Name", null, "S01E05", "720p · WEB-DL · H.264"],
   ["Show.Name.S01E01E02E03.1080p.WEB-DL.H264-GRP", "Show Name", null, "S01E01-E03", "1080p · WEB-DL · H.264"],
@@ -210,6 +210,35 @@
     ["Dune (2021)", "", "dune21", []],
     ["Dune", "", "dunex", []]
    ]
+  },
+  {
+   "category": "movies",
+   "note": "Tracks in French: MULTI, then a French dub, then VOSTFR, before the same picture without a word of it",
+   "hits": [
+    ["vff", "Dune.Part.Two.2024.TRUEFRENCH.1080p.BluRay.x264-FW", 8589934592, 400, "1337x"],
+    ["vf4k", "Dune.Part.Two.2024.VFQ.2160p.WEB-DL.H265-FW", 16106127360, 90, "1337x"],
+    ["plain", "Dune.Part.Two.2024.1080p.BluRay.x264-GRP", 8589934592, 80, "1337x"],
+    ["multi", "Dune.Part.Two.2024.MULTi.1080p.BluRay.x264-GRP", 9663676416, 60, "1337x"],
+    ["vost", "Dune.Part.Two.2024.VOSTFR.1080p.BluRay.x264-FW", 8589934592, 50, "1337x"],
+    ["small", "Dune.Part.Two.2024.DVDRip.XviD-GRP", 734003200, 9, "1337x"],
+    ["cam", "Dune.Part.Two.2024.1080p.HDCAM.x264-GRP", 3221225472, 900, "1337x"]
+   ],
+   "groups": [["Dune Part Two (2024)", "", "multi", ["vff", "vost", "plain", "vf4k", "small", "cam"]]]
+  },
+  {
+   "category": "movies",
+   "french": false,
+   "note": "Tracks in another language: MULTI (which holds the original) counts as the original, VOSTFR after, a French dub alone last, before only one filmed in a theatre",
+   "hits": [
+    ["vff", "Dune.Part.Two.2024.TRUEFRENCH.1080p.BluRay.x264-FW", 8589934592, 400, "1337x"],
+    ["vf4k", "Dune.Part.Two.2024.VFQ.2160p.WEB-DL.H265-FW", 16106127360, 90, "1337x"],
+    ["plain", "Dune.Part.Two.2024.1080p.BluRay.x264-GRP", 8589934592, 80, "1337x"],
+    ["multi", "Dune.Part.Two.2024.MULTi.1080p.BluRay.x264-GRP", 9663676416, 60, "1337x"],
+    ["vost", "Dune.Part.Two.2024.VOSTFR.1080p.BluRay.x264-FW", 8589934592, 50, "1337x"],
+    ["small", "Dune.Part.Two.2024.DVDRip.XviD-GRP", 734003200, 9, "1337x"],
+    ["cam", "Dune.Part.Two.2024.1080p.HDCAM.x264-GRP", 3221225472, 900, "1337x"]
+   ],
+   "groups": [["Dune Part Two (2024)", "", "plain", ["multi", "vost", "small", "vff", "vf4k", "cam"]]]
   }
  ]
 }

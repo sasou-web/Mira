@@ -11,7 +11,7 @@ struct HomeSettingsView: View {
     @State private var settings: HomeSettings?
     /// Read, and the extension has no home (older than it).
     @State private var missing = false
-    @State private var tailnet: HomeTailnetState?
+    @State private var away = HomeAway.unread
     @State private var loading = true
     @State private var failure: String?
     @State private var said: String?
@@ -134,7 +134,7 @@ struct HomeSettingsView: View {
 
     private var linkSection: some View {
         Section {
-            if tailnet?.connected == true {
+            if away.state?.connected == true {
                 if let link {
                     if let qr = Self.qr(link.link) {
                         Image(uiImage: qr)
@@ -159,6 +159,10 @@ struct HomeSettingsView: View {
                     }
                     .accessibilityIdentifier("home.link")
                 }
+            } else if away == .unread {
+                ProgressView()
+            } else if case let .silent(words) = away {
+                Text(verbatim: words).font(MiraFont.footnote).foregroundStyle(Palette.muted)
             } else {
                 Text("First finish “Away from home” below: it’s once only.").font(MiraFont.footnote).foregroundStyle(Palette.muted)
             }
@@ -268,7 +272,8 @@ struct HomeSettingsView: View {
 
     @ViewBuilder private var tailnetSection: some View {
         Section {
-            if let tailnet {
+            switch away {
+            case let .read(tailnet, missed):
                 let trouble = tailnet.connected
                     ? HomeGuide.trouble(tailnet.policy == "ok" ? nil : tailnet.policy, missing: tailnet.missing ?? [], broad: tailnet.broad == true, changes: tailnet.fix?.count ?? 0)
                     : nil
@@ -300,7 +305,14 @@ struct HomeSettingsView: View {
                     }
                     Button("Disconnect…", role: .destructive) { askDisconnect = true }
                 }
-            } else {
+                // Read before, not this time: the setup stands, only its news are missing.
+                if let missed { Text(verbatim: missed).font(MiraFont.footnote).foregroundStyle(Palette.muted).accessibilityIdentifier("home.tailnet.missed") }
+            case .unread:
+                ProgressView()
+            case let .silent(words):
+                Text(verbatim: words).font(MiraFont.footnote).foregroundStyle(Palette.muted).accessibilityIdentifier("home.tailnet.silent")
+                Button("Try again") { Task { await load() } }
+            case .old:
                 Text("The server says nothing about Tailscale: update the Mira extension.").font(MiraFont.footnote).foregroundStyle(Palette.muted)
             }
         } header: {
@@ -337,7 +349,13 @@ struct HomeSettingsView: View {
             }
             settings = read
             failure = nil
-            tailnet = read.home ? try? await client.homeTailnet() : nil
+            guard read.home else {
+                away = .unread
+                return
+            }
+            do { away = away.after(.success(try await client.homeTailnet()), words: "") } catch {
+                away = away.after(.failure(error), words: (error as? HomeAdminRefused)?.message ?? HomeText.policy("unreachable"))
+            }
         } catch {
             failure = words(error)
         }

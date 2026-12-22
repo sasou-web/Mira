@@ -285,6 +285,12 @@ final class Family {
             return
         }
         let expired = link.expired()
+        // One node of the kind per iPhone: the home joined by a link holds it, this one's key would not move it and the
+        // card would only say « isn't answering » (audit of 2026-12-22, H-1). Said as a friend's invite says it.
+        if !expired, let membership, membership.throughTailnet, !WayPlan.same(link.address, membership.server) {
+            app?.friend.refuse(HomeText.join(link.name), HomeText.inHomeAlready)
+            return
+        }
         said = expired ? HomeText.linkExpired(link.name) : nil
         stage = .join(JoinCard(title: HomeText.join(link.name), fromLink: true, heading: HomeText.fromLink(link.name), note: HomeText.fromLinkNote,
                                ownLabel: HomeText.ownAccount, canJoin: !expired, server: link.address, name: link.name, serverId: link.serverId.isEmpty ? nil : link.serverId, link: link))

@@ -10,7 +10,7 @@ struct PlayOnSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @State private var targets: [RemoteRules.Target]?
-    @State private var failure: String?
+    @State private var trouble = PageTrouble()
     @State private var sending: String?
     @State private var steering: RemoteRules.Target?
 
@@ -29,7 +29,7 @@ struct PlayOnSheet: View {
                         if !targets.isEmpty { Text("Jellyfin passes the title on: the other device plays it from its own copy or from the server.") }
                     }
                     .listRowBackground(Palette.surface)
-                } else if failure == nil {
+                } else if trouble.text == nil {
                     Section {
                         HStack(spacing: 10) {
                             ProgressView()
@@ -38,7 +38,7 @@ struct PlayOnSheet: View {
                     }
                     .listRowBackground(Palette.surface)
                 }
-                if let failure {
+                if let failure = trouble.text {
                     Section {
                         Text(verbatim: failure).font(MiraFont.footnote).foregroundStyle(Palette.danger).accessibilityIdentifier("playOn.failure")
                     }
@@ -108,11 +108,11 @@ struct PlayOnSheet: View {
         guard let client = app.client else { return }
         do {
             targets = try await client.remoteTargets()
-            failure = nil
+            trouble.read()
         } catch is CancellationError {
         } catch JellyfinError.unauthorized {
         } catch {
-            failure = Messages.text(error)
+            trouble.missed(Messages.text(error))
         }
     }
 
@@ -122,13 +122,13 @@ struct PlayOnSheet: View {
         defer { sending = nil }
         do {
             try await client.remotePlay(target.id, item: item.id, startTicks: RemoteRules.startTicks(item, fromStart: fromStart))
-            failure = nil
+            trouble.sent()
             steering = target
         } catch JellyfinError.unauthorized {
         } catch JellyfinError.forbidden {
-            failure = String(localized: "Jellyfin refused: this account can’t steer that device.")
+            trouble.failed(JellyfinError.forbidden, String(localized: "Jellyfin refused: this account can’t steer that device."))
         } catch {
-            failure = Messages.text(error)
+            trouble.failed(error, Messages.text(error))
         }
     }
 }
@@ -141,7 +141,7 @@ struct RemoteView: View {
     @Environment(\.scenePhase) private var phase
     @State private var target: RemoteRules.Target?
     @State private var gone = false
-    @State private var failure: String?
+    @State private var trouble = PageTrouble()
     @State private var volume: Double = 100
     @State private var sliding = false
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 56
@@ -207,7 +207,7 @@ struct RemoteView: View {
                     Text("This device no longer answers: Mira was closed there, or the computer went to sleep.").font(MiraFont.footnote).foregroundStyle(Palette.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if let failure {
+                if let failure = trouble.text {
                     Text(verbatim: failure).font(MiraFont.footnote).foregroundStyle(Palette.danger).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -255,10 +255,11 @@ struct RemoteView: View {
                 target = found
                 if !sliding { volume = Double(found.volume) }
             }
+            trouble.read()
         } catch is CancellationError {
         } catch JellyfinError.unauthorized {
         } catch {
-            failure = Messages.text(error)
+            trouble.missed(Messages.text(error))
         }
     }
 
@@ -275,17 +276,17 @@ struct RemoteView: View {
     private func run(_ work: () async throws -> Void) async {
         do {
             try await work()
-            failure = nil
+            trouble.sent()
             // The other device takes a moment to do it and tell Jellyfin.
             try? await Task.sleep(for: .seconds(0.7))
             await load()
         } catch JellyfinError.unauthorized {
         } catch JellyfinError.forbidden {
-            failure = String(localized: "Jellyfin refused: this account can’t steer that device.")
+            trouble.failed(JellyfinError.forbidden, String(localized: "Jellyfin refused: this account can’t steer that device."))
         } catch JellyfinError.http(404) {
             gone = true
         } catch {
-            failure = Messages.text(error)
+            trouble.failed(error, Messages.text(error))
         }
     }
 }

@@ -1673,12 +1673,42 @@
         }
       }
     },
+    "Switch servers?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer de serveur ?"
+          }
+        }
+      }
+    },
     "The season is on its way to this iPhone": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "La saison arrive sur cet iPhone"
+          }
+        }
+      }
+    },
+    "This device is already in a home joined by a link. Leave that home first, then open the link again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet appareil est déjà dans un foyer rejoint par un lien. Quitte ce foyer d’abord, puis rouvre le lien."
+          }
+        }
+      }
+    },
+    "This iPhone will leave your other friend’s server. Coming back will take a new invite.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet iPhone quittera le serveur de ton autre ami. Il faudra une nouvelle invitation pour y revenir."
           }
         }
       }

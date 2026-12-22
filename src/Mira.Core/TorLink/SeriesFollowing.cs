@@ -92,7 +92,7 @@ public static partial class SeriesFollowing
     /// series known on the PC of Jellyfin (<see cref="FromJournal"/>); <paramref name="prefer"/>: the release taken last;
     /// <paramref name="expected"/>: the episodes TheTVDB says are out (<see cref="FollowSchedule.Out"/>), when known.
     /// </summary>
-    public static FollowCheck Choose(WorkFollow follow, FollowedSeries series, IEnumerable<string> names, IReadOnlyList<(string Category, AgentHit Hit)> hits, FollowRelease? prefer,
+    public static FollowCheck Choose(WorkFollow follow, FollowedSeries series, IEnumerable<string> names, IReadOnlyList<(string Category, AgentHit Hit)> hits, FollowRelease? prefer, bool french,
         IReadOnlySet<FollowEpisode>? expected = null)
     {
         var library = Latest(series.Owned);
@@ -144,7 +144,7 @@ public static partial class SeriesFollowing
             // Both readings possible (« Show - 9 » after S02E03, five episodes in season 1: S02E09 or S02E04): the one TheTVDB says is out.
             if (mapped.Count == 2 && expected is not null && mapped.Where(expected.Contains).ToList() is [var aired]) mapped = [aired];
             if (mapped is not [var episode] || taken.Contains(episode) || refused.Contains(hash) || release.Source == "cam") continue;
-            candidates.Add((episode, new RankedRelease(hit, release, candidates.Count, ReleaseRanking.Score(hit, release, category)), found));
+            candidates.Add((episode, new RankedRelease(hit, release, candidates.Count, ReleaseRanking.Score(hit, release, french, category)), found));
         }
 
         // Over three times the usual size of an episode: a season in one file, or a mistake.

@@ -430,9 +430,19 @@ enum Discovery {
 
     /// The page from the library's films and series and TMDB's answers, through the server (as Core's DiscoverLoader):
     /// its rows, what « La une » picks from (Magazine).
-    static func load(_ client: JellyfinClient, today: String) async throws -> DiscoverPage {
-        guard try await client.discoverAvailable() else { throw DiscoverProblem.oldExtension }
-        let items = try await client.discoverFilms()
+    static func load(_ client: JellyfinClient, today: String) async throws -> DiscoverPage { try await load(Source(client), today: today) }
+
+    /// What the page asks of the server; the tests put their own.
+    struct Source: Sendable {
+        var available: @Sendable () async throws -> Bool
+        var films: @Sendable () async throws -> [Item]
+        var person: @Sendable (String) async throws -> Item?
+        var tmdb: @Sendable (String, [String: String]) async throws -> Data
+    }
+
+    static func load(_ source: Source, today: String) async throws -> DiscoverPage {
+        guard try await source.available() else { throw DiscoverProblem.oldExtension }
+        let items = try await source.films()
         let films = items.filter { $0.type == "Movie" }, series = items.filter { $0.type == "Series" }
         let owned = Self.owned(items)
         let language = Self.language, region = String(language.suffix(2))
@@ -464,16 +474,16 @@ enum Discovery {
                     var person: Item?
                     var latinName: String?
                     if case let .person(index) = ask {
-                        guard let known = try? await client.discoverPerson(names[index]), let id = Discovery.tmdbId(known) else { return (ask, nil, nil, nil) }
+                        guard let known = try? await source.person(names[index]), let id = Discovery.tmdbId(known) else { return (ask, nil, nil, nil) }
                         person = known
                         path = "/3/person/\(id)/movie_credits"
                         // A name Jellyfin keeps in Japanese (« 梅津泰臣 »): TMDB's, in Latin letters, for « Director in focus ».
                         if !Discovery.latin(names[index]) {
-                            let info = try? await client.tmdb("/3/person/\(id)", ["language": language])
+                            let info = try? await source.tmdb("/3/person/\(id)", ["language": language])
                             latinName = Discovery.personName(names[index], info.flatMap { try? JSONSerialization.jsonObject(with: $0) })
                         }
                     }
-                    return (ask, try? await client.tmdb(path, query.merging(["language": language]) { $1 }), person, latinName)
+                    return (ask, try? await source.tmdb(path, query.merging(["language": language]) { $1 }), person, latinName)
                 }
             }
             var answers: [Ask: Data] = [:], found: [Int: Item] = [:], latinNames: [Int: String] = [:]
@@ -484,6 +494,8 @@ enum Discovery {
             }
             return (answers, found, latinNames)
         }
+        // Left meanwhile: what was cut counted as no answer. A page made of the rest would be kept an hour.
+        try Task.checkCancellation()
         func read(_ ask: Ask) -> Any? { answers[ask].flatMap { try? JSONSerialization.jsonObject(with: $0) } }
 
         var shown = Set<Int>(), rows: [DiscoverRow] = [], picks: [DiscoverPick] = [], comingPicks: [DiscoverPick] = []
@@ -664,5 +676,12 @@ extension JellyfinClient {
     /// A person as Jellyfin keeps them (their TMDB id among their ids); nil when Jellyfin does not know them.
     func discoverPerson(_ name: String) async throws -> Item? {
         do { return try await get("Persons/\(name)", ["userId": userId]) } catch JellyfinError.http(404) { return nil }
+    }
+}
+
+extension Discovery.Source {
+    init(_ client: JellyfinClient) {
+        self.init(available: { try await client.discoverAvailable() }, films: { try await client.discoverFilms() },
+                  person: { try await client.discoverPerson($0) }, tmdb: { try await client.tmdb($0, $1) })
     }
 }

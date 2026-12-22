@@ -54,6 +54,13 @@ struct NowOnJellyfinView: View {
                 }
                 .listRowBackground(Palette.surface)
             }
+            // A hiccup over the list already read: said until the next reading that works.
+            if viewers != nil, let failure {
+                Section {
+                    Text(verbatim: failure).font(MiraFont.footnote).foregroundStyle(Palette.muted).accessibilityIdentifier("now.failure")
+                }
+                .listRowBackground(Palette.surface)
+            }
             if let notice {
                 Section {
                     Text(verbatim: notice).font(MiraFont.footnote).foregroundStyle(Palette.muted).accessibilityIdentifier("now.notice")
@@ -114,8 +121,8 @@ struct NowOnJellyfinView: View {
             failure = nil
         } catch is CancellationError {
         } catch {
-            // A list already shown stays (a hiccup on the way); an empty screen says why.
-            if viewers == nil { failure = Messages.text(error) } else { notice = Messages.text(error) }
+            // A list already shown stays (a hiccup on the way), with why under it; an empty screen says why.
+            failure = Messages.text(error)
         }
     }
 

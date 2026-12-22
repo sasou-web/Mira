@@ -257,9 +257,10 @@ public sealed partial class DownloadsPage : Page
         _placedSection.Children.Add(placedHead); _placedSection.Children.Add(_placed);
         _columns.Children.Add(_followsSection);
         Grid.SetColumn(_placedSection, 2); _columns.Children.Add(_placedSection);
+        var best = ReleaseRanking.LanguageOrder(Shell.Settings.PrefersFrench);
         _resultsEmpty = Empty("search", L("Cherche un film, une série ou un anime", "Search for a movie, a show or an anime"),
-            L("TorLink le cherche sur le PC serveur. Mira regroupe les versions par titre et par épisode, et met la meilleure en avant : la qualité de la source d’abord, le 1080p, puis MULTI ou VF.",
-                "TorLink searches for it on the server PC. Mira groups the versions by title and by episode, and puts the best one first: the quality of the source first, then 1080p, then MULTI or French audio."),
+            L($"TorLink le cherche sur le PC serveur. Mira regroupe les versions par titre et par épisode, et met la meilleure en avant : la qualité de la source d’abord, le 1080p, puis {best}.",
+                $"TorLink searches for it on the server PC. Mira groups the versions by title and by episode, and puts the best one first: the quality of the source first, then 1080p, then {best}."),
             L("Ne télécharge que ce que tu as le droit d’obtenir.", "Only download what you have the right to get."));
         _resultsEmpty.Margin = new Thickness(2, 36, 0, 0); _resultsEmpty.MaxWidth = 540; _resultsEmpty.HorizontalAlignment = HorizontalAlignment.Left;
         var rest = Ui.Column(0, queueHead, queueCard, _columns, _resultsEmpty);
@@ -1140,11 +1141,11 @@ public sealed partial class DownloadsPage : Page
                 ? L($"Aucune version meilleure que l’actuelle ({now}) parmi les {hits.Count} résultats pour « {query} ». Réessaie plus tard, ou avec un autre nom.",
                     $"No version better than the current one ({now}) among the {hits.Count} results for “{query}”. Try again later, or with another name.")
                 : L($"{count} que l’actuelle, la meilleure en premier.", $"{count} than the current one, the best first.");
-            foreach (var group in ReleaseRanking.Group(better)) _results.Children.Add(GroupView(searchId, group));
+            foreach (var group in ReleaseRanking.Group(better, Shell.Settings.PrefersFrench)) _results.Children.Add(GroupView(searchId, group));
             return;
         }
         if (hits.Count == 0) { _searchStatus.Text = L($"Aucun résultat pour « {query} » dans les films, les séries et les animes. Essaie un autre titre.", $"No results for “{query}” in movies, shows and anime. Try another title."); return; }
-        var groups = ReleaseRanking.Group(hits);
+        var groups = ReleaseRanking.Group(hits, Shell.Settings.PrefersFrench);
         var versions = Count(hits.Count, "version", "versions", "version", "versions"); var titles = Count(groups.Count, "titre", "titres", "title", "titles");
         _searchStatus.Text = L($"{versions} pour « {query} », regroupées en {titles}. La meilleure de chacun en premier.", $"{versions} for “{query}”, grouped into {titles}. The best of each first.");
         var views = groups.Select(group => (Group: group, View: GroupView(searchId, group))).ToList();

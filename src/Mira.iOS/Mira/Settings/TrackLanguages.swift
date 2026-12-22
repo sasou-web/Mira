@@ -48,6 +48,14 @@ enum TrackLanguages {
         return distinct[1]
     }
 
+    /// Whether the tracks are wanted in French (InFrench of Core): the first language known of the audio (Japanese, an
+    /// anime's original, aside) or of the subtitles; both orders empty, the language of a device that never chose.
+    /// TorLink's results put French dubs forward only then (Releases.score).
+    static func inFrench(audio: String?, subtitles: String?) -> Bool {
+        func first(_ order: String?) -> String? { split(order).lazy.compactMap { two($0) }.first { $0 != "ja" } }
+        return first(audio) == "fr" || first(subtitles) == "fr" || split(audio).isEmpty && split(subtitles).isEmpty && start == "fr"
+    }
+
     /// Whether a Japanese track goes before the others (an anime's original language).
     static func japaneseFirst(_ order: String?) -> Bool { two(split(order).first) == "ja" }
 
