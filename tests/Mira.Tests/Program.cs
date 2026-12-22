@@ -691,9 +691,12 @@ await Test("Tailscale intégré : son programme finit avec Mira, même arrêtée
     using var mira = Process.Start(new ProcessStartInfo(self, [.. prefix, "--hold-child", written]) { UseShellExecute = false, CreateNoWindow = true })!;
     try
     {
-        for (var timer = Stopwatch.StartNew(); !File.Exists(written); await Task.Delay(100))
+        // The file can show under its name while the stand-in's rename still holds it: Windows then refuses to open it, tried again.
+        string? Written() { try { return File.ReadAllText(written); } catch (IOException) { return null; } }
+        string? id;
+        for (var timer = Stopwatch.StartNew(); (id = Written()) is null; await Task.Delay(100))
             Assert(timer.Elapsed.TotalSeconds < 30 && !mira.HasExited, "The stand-in of Mira did not start its program");
-        using var child = Process.GetProcessById(int.Parse(File.ReadAllText(written), System.Globalization.CultureInfo.InvariantCulture));
+        using var child = Process.GetProcessById(int.Parse(id, System.Globalization.CultureInfo.InvariantCulture));
         Assert(!child.HasExited, "The program ended on its own");
         mira.Kill();
         Assert(child.WaitForExit(10_000), "Mira ended, its program goes on");

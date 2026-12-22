@@ -147,31 +147,40 @@ public partial class MainWindow
         if (_args.Contains("--perf-probe")) checks.Add($"INFO mini buttons' row animation {PlayerTransport.ActualWidth:0}x{PlayerTransport.ActualHeight:0} DIP: {await MeasureFpsAsync((UIElement)PauseButton.Template.FindName("Hover", PauseButton))}");
         // By itself, with the pointer elsewhere: tucked away against the edge, a sliver of the video showing, still playing.
         var pointerOn = false; _miniPointerForCheck = () => pointerOn;
+        // Past its usual time, still given up to 8 s: when the window's thread stalls (a busy runner), a delay that has run
+        // out goes on before the dock's own timer, of a lower priority, has looked at the pointer once.
+        static async Task<bool> Settles(Func<bool> there)
+        {
+            for (var timer = System.Diagnostics.Stopwatch.StartNew(); !there(); await Task.Delay(50)) if (timer.Elapsed.TotalSeconds > 8) return false;
+            return true;
+        }
+        string Dock() => $"tucked {_miniTucked}, sliding {_miniSliding}, margin {PlayerShell.Margin.Left:0} of {Root.ActualWidth:0}, controls {PlayerOverlayLayer.IsOpen}, playing {_playing}, morphing {_morphing}";
         try
         {
             _dock.Arrive(_dockClock.Elapsed); StartDock();
             await Task.Delay(MiniDock.FirstRest + TimeSpan.FromMilliseconds(MiniDock.BackMs + 400));
             var video = _videoHost!; var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            require(await Settles(() => _miniTucked && !_miniSliding && !video.Moving && Near(PlayerShell.Margin, MiniPoint(false)) && !PlayerOverlayLayer.IsOpen) && ReferenceEquals(engine, _mpv),
+                $"left alone, the mini-player tucks itself away against the right edge and keeps playing ({Dock()})");
             GetWindowRect(video.Handle, out var tucked); var edge = Root.PointToScreen(new Point(Root.ActualWidth, 0)).X;
-            require(_miniTucked && !_miniSliding && !video.Moving && Near(PlayerShell.Margin, MiniPoint(false)) && !PlayerOverlayLayer.IsOpen && ReferenceEquals(engine, _mpv),
-                $"left alone, the mini-player tucks itself away against the right edge and keeps playing (margin {PlayerShell.Margin.Left:0} of {Root.ActualWidth:0})");
             require(Math.Abs(edge - tucked.Left - MiniDock.Peek * scale) < 2 && tucked.Right > edge, $"its video's own window slid with it, {MiniDock.Peek} showing ({tucked.Left} to {tucked.Right}, window to {edge:0})");
             ShowPlayerControls();
             require(!PlayerOverlayLayer.IsOpen, "a tucked mini-player keeps its controls closed");
             // The pointer resting on the sliver: out; gone from it: back after a moment.
             pointerOn = true; await Task.Delay(MiniDock.Dwell + TimeSpan.FromMilliseconds(MiniDock.OutMs + 400));
-            GetWindowRect(video.Handle, out var shown);
-            require(!_miniTucked && !_miniSliding && Near(PlayerShell.Margin, MiniPoint(true)) && PlayerOverlayLayer.IsOpen && shown.Right < edge, "the pointer on the sliver brings the mini-player out, its controls with it");
+            NativeRect shown = default;
+            require(await Settles(() => !_miniTucked && !_miniSliding && Near(PlayerShell.Margin, MiniPoint(true)) && PlayerOverlayLayer.IsOpen && GetWindowRect(video.Handle, out shown) && shown.Right < edge),
+                $"the pointer on the sliver brings the mini-player out, its controls with it ({Dock()}, video to {shown.Right}, window to {edge:0})");
             pointerOn = false; await Task.Delay(MiniDock.Linger + TimeSpan.FromMilliseconds(MiniDock.BackMs + 400));
-            require(_miniTucked && Near(PlayerShell.Margin, MiniPoint(false)), "once the pointer has left, it goes back against the edge");
+            require(await Settles(() => _miniTucked && !_miniSliding && Near(PlayerShell.Margin, MiniPoint(false))), $"once the pointer has left, it goes back against the edge ({Dock()})");
             // Changing its mind on the way: out again from where it is.
             pointerOn = true; await Task.Delay(MiniDock.Dwell + TimeSpan.FromMilliseconds(120));
             pointerOn = false; await Task.Delay(MiniDock.Linger + TimeSpan.FromMilliseconds(MiniDock.BackMs + 500));
-            require(_miniTucked && !_miniSliding && !video.Moving && Near(PlayerShell.Margin, MiniPoint(false)) && ReferenceEquals(engine, _mpv), "a slide turned back halfway lands where it should");
+            require(await Settles(() => _miniTucked && !_miniSliding && !video.Moving && Near(PlayerShell.Margin, MiniPoint(false))) && ReferenceEquals(engine, _mpv), $"a slide turned back halfway lands where it should ({Dock()})");
             // Dragged up and let go: against the right edge again, at that height, out until the pointer leaves it.
             pointerOn = true; await Task.Delay(MiniDock.Dwell + TimeSpan.FromMilliseconds(MiniDock.OutMs + 300));
             PlaceMini(new Point(RailWidth + 60, MiniTop + 20)); _miniDragging = true; EndMiniDrag(); await Task.Delay(MiniDock.OutMs + 300);
-            require(!_miniTucked && _miniShare < .1 && Near(PlayerShell.Margin, MiniPoint(true)) && Math.Abs(PlayerShell.Margin.Top - MiniTop - 20) < 1 && ReferenceEquals(engine, _mpv), $"let go up the window, it rests against the right edge at that height ({PlayerShell.Margin.Left:0}, {PlayerShell.Margin.Top:0})");
+            require(await Settles(() => !_miniTucked && !_miniSliding && Near(PlayerShell.Margin, MiniPoint(true))) && _miniShare < .1 && Math.Abs(PlayerShell.Margin.Top - MiniTop - 20) < 1 && ReferenceEquals(engine, _mpv), $"let go up the window, it rests against the right edge at that height ({PlayerShell.Margin.Left:0}, {PlayerShell.Margin.Top:0})");
         }
         finally { pointerOn = true; _miniPointerForCheck = null; _dockTimer?.Stop(); }
         _miniShare = 1; _miniTucked = false; KeepMiniInPlace(); await Task.Delay(150);
