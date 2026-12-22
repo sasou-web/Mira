@@ -37,6 +37,8 @@ public sealed partial class SettingsPage
     private readonly Dictionary<string, Button> _helpButtons = [];
     private readonly StackPanel _helpList = new() { Spacing = 2 };
     private readonly ScrollViewer _tabScroll = new();
+    /// <summary>For the self-check: the page that scrolls beside the list.</summary>
+    public ScrollViewer PageScroll => _tabScroll;
     private readonly ContentControl _tabBody = new();
     private readonly TextBlock _tabTitle = new() { FontSize = 24, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _tabAbout = new() { FontSize = 14, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
@@ -160,6 +162,11 @@ public sealed partial class SettingsPage
         // Its lines at most 940 wide, as on Windows: a description across a whole screen is hard to follow.
         var page = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 14, 26), Children = { _tabBody } };
         _tabScroll.Content = page;
+        // The control the keyboard reaches stops clear of the page's edge, its focus ring whole (as on Windows, EdgeFade.Clear); a precise part asked for is left as asked.
+        page.AddHandler(RequestBringIntoViewEvent, (_, asked) =>
+        {
+            if (asked.TargetObject is Control part && asked.TargetRect == new Rect(part.Bounds.Size)) asked.TargetRect = asked.TargetRect.Inflate(new Thickness(0, 12));
+        });
         _tabScroll.Margin = new Thickness(38, 22, 8, 0);
         _tabScroll.SizeChanged += (_, e) => page.Width = Math.Max(0, Math.Min(940, e.NewSize.Width - 14));
         var body = new DockPanel();
