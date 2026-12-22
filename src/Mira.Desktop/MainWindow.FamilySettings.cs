@@ -37,6 +37,8 @@ public partial class MainWindow
         FamilySettingsNav.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
         ShowSettingsGroups();
         if (shown && _settingsTab == "away") _ = ShowFamilySettingsAsync();
+        // Known only once a search had begun (a slow server): looked for there too.
+        if (shown && _settingsSearching) _ = FindFamilyAsync();
     }
 
     private async Task ShowFamilySettingsAsync()
