@@ -59,11 +59,13 @@ public partial class MainWindow
 
         var stand = new AnimeStand { Page = page };
         using var client = new JellyfinClient(new Connection("http://127.0.0.1:9/", "gallery", "Alex", "", "gallery"), stand);
-        var (was, demo) = (_client, _demo); var drawn = 0;
+        var (was, demo, lifetime) = (_client, _demo, _connectionLifetime); var drawn = 0;
+        // What is not as it should be, said together at the end: every picture is drawn meanwhile.
+        var wrong = new List<string>();
         async Task Draw(string name, (FrameworkElement Element, Point At)? popup = null) { await CaptureAsync(output, "31-anime-" + name, popup: popup); drawn++; }
-        async Task Until(Func<bool> there, string what) { for (var i = 0; i < 100 && !there(); i++) await Task.Delay(50); UpdateLayout(); if (!there()) throw new InvalidOperationException("Anime lists: " + what + "."); }
+        async Task Until(Func<bool> there, string what) { for (var i = 0; i < 100 && !there(); i++) await Task.Delay(50); UpdateLayout(); if (!there()) wrong.Add($"{what} ({Descendants<AnimePoster>(DiscoverRows).Count()} posters, {_myListError?.GetType().Name ?? "no error"}{(_myListBusy ? ", still asking" : "")}): {Words(DiscoverRows)}"); }
         string Words(DependencyObject root) => string.Join(" | ", Descendants<TextBlock>(root).Where(x => x.IsVisible).Select(x => new System.Windows.Documents.TextRange(x.ContentStart, x.ContentEnd).Text));
-        void Holds(DependencyObject root, string where, params string[] texts) { var words = Words(root); foreach (var text in texts) if (!words.Contains(text, StringComparison.Ordinal)) throw new InvalidOperationException($"Anime lists, {where}: « {text} » is not there: {words}"); }
+        void Holds(DependencyObject root, string where, params string[] texts) { var words = Words(root); foreach (var text in texts) if (!words.Contains(text, StringComparison.Ordinal)) wrong.Add($"{where}: « {text} » is not there: {words}"); }
         async Task DrawMenu(string name)
         {
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
@@ -72,11 +74,12 @@ public partial class MainWindow
             var offset = MissingMenuPlace(anchor, new Size(body.ActualWidth * dpi.DpiScaleX, body.ActualHeight * dpi.DpiScaleY));
             var place = new Rect(from.X + offset.X / dpi.DpiScaleX, from.Y + offset.Y / dpi.DpiScaleY, body.ActualWidth, body.ActualHeight);
             await Draw(name, (body, place.TopLeft));
-            if (place.Left < 0 || place.Right > root.ActualWidth + 1 || place.Bottom > root.ActualHeight + 1) throw new InvalidOperationException($"Anime lists: the menu {name} leaves the window: {place} in {root.ActualWidth:0} × {root.ActualHeight:0}.");
+            if (place.Left < 0 || place.Right > root.ActualWidth + 1 || place.Bottom > root.ActualHeight + 1) wrong.Add($"the menu {name} leaves the window: {place} in {root.ActualWidth:0} × {root.ActualHeight:0}.");
         }
         try
         {
-            _client = client; _demo = false; Width = 1440; Height = 900;
+            // The demo has no connection, its lifetime is over: one for the answers made here.
+            _client = client; _demo = false; _connectionLifetime = new(); Width = 1440; Height = 900;
             SettingsOverlay.Visibility = Visibility.Visible; SettingsOverlay.Opacity = 1;
             TakeAnimeLists(none); SelectSettingsTab("anime", animate: false); await Draw("settings-none");
             Holds(AnimePage, "no list", "AniList", "MyAnimeList", AnimeText.OneIsEnough, AnimeText.Gains, AnimeText.Learns);
@@ -119,7 +122,7 @@ public partial class MainWindow
                 _demo = true; await ShowDetailsAsync(item); _demo = false; stand.Title = on; UpdateLayout();
                 if (item.Type == "Series") { _seasonBusy = true; SeasonSelector.Items.Clear(); SeasonSelector.Items.Add(new ComboBoxItem { Tag = new EpisodePage(1, 0, 28, "Season 1"), IsSelected = true }); _seasonBusy = false; }
                 await ShowAnimeLineAsync(); UpdateLayout(); await Draw(name);
-                if (_animeLine is not { IsVisible: true } line || !ReferenceEquals(line.Parent, parent)) throw new InvalidOperationException($"Anime lists: the line of {name} is not at its place ({(_animeLine?.Parent as FrameworkElement)?.Name ?? "nowhere"}).");
+                if (_animeLine is not { IsVisible: true } line || !ReferenceEquals(line.Parent, parent)) wrong.Add($"the line of {name} is not at its place ({(_animeLine?.Parent as FrameworkElement)?.Name ?? "nowhere"}).");
             }
             await Page(film, linked with { Season = null, Sites = [linked.Sites![0] with { Title = anime with { Episodes = 1, Format = "MOVIE" }, Entry = null }] }, "title-film-add", FilmColumn ? DetailAside : DetailHeroText);
             await Page(series, linked with { State = AnimeOnTitle.Unsure, Sites = null }, "title-unsure", DetailPageWidth >= SeriesListWidth ? DetailHero : DetailHeroText);
@@ -140,10 +143,16 @@ public partial class MainWindow
             Holds(chooser, "a wrong anime", AnimeText.MoveTitle, AnimeText.Move(3)); CloseAnimeMenu();
             Width = 1000; Height = 720; UpdateLayout(); await Draw("title-series-small"); Width = 1440; Height = 900;
             ForgetAnimeLists(); if (_animeLine is { IsVisible: true }) throw new InvalidOperationException("Anime lists: the line stays once the list is gone.");
+            if (wrong.Count > 0) throw new InvalidOperationException("Anime lists: " + string.Join(Environment.NewLine, wrong));
             return $"31-anime: {drawn} views of Réglages, « My list » and a title's page";
+        }
+        catch (Exception ex) when (wrong.Count > 0 && ex is not InvalidOperationException { Message: ['A', 'n', 'i', 'm', 'e', ..] })
+        {
+            throw new InvalidOperationException("Anime lists: " + string.Join(Environment.NewLine, wrong), ex);
         }
         finally
         {
+            _connectionLifetime.Dispose(); _connectionLifetime = lifetime;
             CloseAnimeMenu(); _client = client; ForgetAnimeLists(); (_client, _demo) = (was, demo);
             SettingsOverlay.Visibility = DiscoverOverlay.Visibility = DetailOverlay.Visibility = Visibility.Collapsed; _detail = null; Width = 1440; Height = 900;
         }
