@@ -684,27 +684,29 @@ public static class SelfCheck
                 still.Scroll.Offset = default;
             }
             // A series' page opened after its card was hovered (point 12), as on Windows (WarmItemAsync): its details and
-            // episodes already asked, the page takes them instead of asking again. Measured against a Jellyfin 300 ms away
-            // for each of them; cold = nothing asked before (the page before 2026-12-09 always asked again).
+            // episodes already asked, the page takes them instead of asking again: the requests counted until it shows, and not
+            // the time gained, which a slow machine drawing the page hides. Against a Jellyfin 300 ms away for each of them;
+            // cold = nothing asked before (the page before 2026-12-09 always asked again).
             if (mock is not null && window.Session is { } warmSession)
             {
                 mock.SlowDetails = TimeSpan.FromMilliseconds(300);
                 var petite = new MediaItem { Id = "series-1", Name = "Petite série", Type = "Series" };
-                async Task<long> OpenedAsync()
+                int AskedFor() { lock (mock.Calls) return mock.Calls.Count(x => x is "GET Items/series-1" or "GET Shows/series-1/Episodes"); }
+                async Task<(long Took, int Asked)> OpenedAsync()
                 {
-                    var clock = Stopwatch.StartNew();
+                    var before = AskedFor(); var clock = Stopwatch.StartNew();
                     window.Open(petite);
                     while (clock.ElapsedMilliseconds < 8000 && window.Current is not DetailPage { DetailsRead: true, EpisodesShown: true }) await Task.Delay(10);
-                    var took = clock.ElapsedMilliseconds;
+                    var opened = (clock.ElapsedMilliseconds, AskedFor() - before);
                     await Task.Delay(300); window.Back(); await Task.Delay(400);
-                    return took;
+                    return opened;
                 }
                 warmSession.Forget();
                 var cold = await OpenedAsync();
                 warmSession.Forget();
                 await warmSession.WarmDetailsAsync(petite);
                 var warm = await OpenedAsync();
-                Check(warm + 250 < cold, "fiche d’une série : ouverte après le survol de sa carte, sans redemander sa fiche ni ses épisodes", $"{cold} ms sans survol, {warm} ms après (Jellyfin à 300 ms)");
+                Check(cold.Asked >= 2 && warm.Asked == 0 && warm.Took < 8000, "fiche d’une série : ouverte après le survol de sa carte, sans redemander sa fiche ni ses épisodes", $"{cold.Asked} demandes et {cold.Took} ms sans survol, {warm.Asked} et {warm.Took} ms après (Jellyfin à 300 ms)");
                 mock.SlowDetails = default;
             }
             // A series' years and state in its facts (TitleDates): ended, then continuing.
