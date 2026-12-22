@@ -230,6 +230,35 @@ internal static class QBittorrentTests
             return Task.CompletedTask;
         });
 
+        await Test("qBittorrent : un ajout après quelques secondes de silence ne tombe pas sur la connexion que qBittorrent ferme, et n'est envoyé qu'une fois", async () =>
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30)); var ct = timeout.Token;
+            using var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start();
+            var asked = new List<string>(); var cut = 0;
+            _ = Task.Run(async () => { while (true) _ = ServeAsync(await listener.AcceptSocketAsync(ct)); }, ct);
+            using var client = new QBittorrentClient(((IPEndPoint)listener.LocalEndpoint).Port, "password");
+            Assert(await client.AddAsync("magnet:?xt=urn:btih:" + new string('a', 40), null, "/downloads", ct), "The first one");
+            await Task.Delay(TimeSpan.FromSeconds(7), ct);
+            Assert(await client.AddAsync(null, Torrent("Dune", new byte[2_000_000], isPrivate: false).Bytes, "/downloads", ct), "After 7 s");
+            lock (asked) Assert(cut == 0 && asked.Count(x => x.EndsWith("torrents/add")) == 2, $"{cut} cut; " + string.Join(", ", asked));
+
+            // As qBittorrent does: a connection silent for 7 s is closed, here just as the next request reaches it (the worst moment).
+            async Task ServeAsync(Socket socket)
+            {
+                using var stream = new NetworkStream(socket, ownsSocket: true); using var reader = new StreamReader(stream, Encoding.Latin1);
+                for (var last = Stopwatch.StartNew(); await reader.ReadLineAsync(ct) is { Length: > 0 } first; last.Restart())
+                {
+                    if (last.Elapsed.TotalSeconds > 6.5) { cut++; socket.LingerState = new LingerOption(true, 0); return; }
+                    var length = 0;
+                    while (await reader.ReadLineAsync(ct) is { Length: > 0 } header) if (header.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) length = int.Parse(header[15..]);
+                    var body = new char[length];
+                    if (await reader.ReadBlockAsync(body, ct) < length) return;
+                    lock (asked) asked.Add(first.Split(' ')[1]);
+                    await stream.WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nOk."u8.ToArray(), ct);
+                }
+            }
+        });
+
         if (Environment.GetEnvironmentVariable("MIRA_QBITTORRENT") is { Length: > 0 } program)
             await Test("qBittorrent : le vrai, dans le profil de Mira (réglages, mot de passe, .torrent privé partagé, magnet, pause, reprise, annulation)", () => RealAsync(program));
     }
