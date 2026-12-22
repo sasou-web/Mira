@@ -1083,6 +1083,19 @@ public static partial class SelfCheck
                     if (place.Y < 3 && scroll.Offset.Y > .5 || place.Y + stop.Bounds.Height > scroll.Viewport.Height - 3 && scroll.Offset.Y < scroll.Extent.Height - scroll.Viewport.Height - .5) ringsCut.Add($"{stop.GetType().Name} {place.Y:0.#}");
                 }
                 Check(ringsCut.Count == 0 && moved > 0, "réglages : le contour du clavier reste entier au bord de la page", $"{stops.Count} réglages, {moved} défilements ; coupés : {string.Join(", ", ringsCut)}");
+                // Pressed with the mouse right at the edge, the focus moves nothing under the pointer: the click would be lost.
+                var most = scroll.Extent.Height - scroll.Viewport.Height;
+                if (stops.FirstOrDefault(x => x is ToggleSwitch && x.TranslatePoint(default, scroll) is { } place && place.Y + scroll.Offset.Y is var y && y > 5 && y - 4 <= most) is { } pressed)
+                {
+                    stops.First(x => x != pressed).Focus(); await Task.Delay(50);
+                    scroll.Offset = new Vector(0, scroll.Offset.Y + pressed.TranslatePoint(default, scroll)!.Value.Y - 4); await Task.Delay(100);
+                    var held = scroll.Offset.Y; var finger = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+                    pressed.RaiseEvent(new PointerPressedEventArgs(pressed, finger, window, pressed.TranslatePoint(new Point(5, 5), window)!.Value, (ulong)Environment.TickCount64, new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
+                    await Task.Delay(50); var after = scroll.Offset.Y; var focused = pressed.IsFocused;
+                    pressed.RaiseEvent(new PointerReleasedEventArgs(pressed, finger, window, new Point(-10, -10), (ulong)Environment.TickCount64, new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left)); finger.Capture(null);
+                    Check(focused && held == after, "réglages : appuyer au bord de la page ne la fait pas bouger", $"{held:0.#} → {after:0.#}, focus {focused}");
+                }
+                else Check(false, "réglages : appuyer au bord de la page ne la fait pas bouger", "aucun interrupteur à placer au bord");
                 window.Height = height; list.Show("general"); list.Show("playback"); await Task.Delay(300);
             }
             // Réglages in a window over the page (MainWindow.Sheet.cs): its search finds settings in every section at once,

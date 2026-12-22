@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace Mira.Desktop.Views;
@@ -62,6 +63,8 @@ public static class EdgeFade
         if (d is ScrollViewer page && (double)e.OldValue == 0) KeepClear(page, (double)e.NewValue, always: false);
     }
 
+    private static bool Pressing => Mouse.LeftButton == MouseButtonState.Pressed || Mouse.RightButton == MouseButtonState.Pressed;
+
     /// <param name="always">Also when a precise part was asked for; false leaves that part as asked (a section at the top, the caret).</param>
     private static void KeepClear(ScrollViewer list, double room, bool always)
     {
@@ -74,7 +77,8 @@ public static class EdgeFade
             var again = false;
             content.AddHandler(FrameworkElement.RequestBringIntoViewEvent, new RequestBringIntoViewEventHandler((_, asked) =>
             {
-                if (again || asked.TargetObject is not FrameworkElement part || !always && !asked.TargetRect.IsEmpty) return;
+                // A press gives the focus too: the page moving under the pointer before it is released would lose the click (Dell, 2026-12-22).
+                if (again || Pressing || asked.TargetObject is not FrameworkElement part || !always && !asked.TargetRect.IsEmpty) return;
                 asked.Handled = again = true;
                 var wanted = asked.TargetRect.IsEmpty ? new Rect(part.RenderSize) : asked.TargetRect;
                 wanted.Inflate(0, room);
