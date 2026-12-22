@@ -764,7 +764,7 @@ public partial class MainWindow
         if (_session.Item?.Type == "Episode") choices.Add((0, L("Fin", "End"), L("Arrêter à la fin de l’épisode", "Stop at the end of the episode")));
         foreach (var (minutes, label, name) in choices)
         {
-            var chip = new RadioButton { Style = (Style)FindResource("PlayerSpeedChoice"), GroupName = "sleep", Content = label, ToolTip = name, IsChecked = _sleep.Chosen == minutes };
+            var chip = new ChoiceButton { Style = (Style)FindResource("PlayerSpeedChoice"), GroupName = "sleep", Content = label, ToolTip = name, IsChecked = _sleep.Chosen == minutes };
             System.Windows.Automation.AutomationProperties.SetName(chip, name);
             chip.Checked += (_, _) => { if (!_menuBuilding) ChooseSleep(minutes); };
             SleepList.Children.Add(chip);
@@ -796,7 +796,7 @@ public partial class MainWindow
         label.Children.Add(new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis });
         if (details.Length > 0) label.Children.Add(new TextBlock { Text = details, FontSize = 12, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Faint"), Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
         var full = details.Length > 0 ? text + " · " + details : text;
-        var choice = new RadioButton { Style = (Style)FindResource("PlayerMenuChoice"), GroupName = group, Content = label, IsChecked = chosen, ToolTip = full.Length > 34 ? full : null };
+        var choice = new ChoiceButton { Style = (Style)FindResource("PlayerMenuChoice"), GroupName = group, Content = label, IsChecked = chosen, ToolTip = full.Length > 34 ? full : null };
         System.Windows.Automation.AutomationProperties.SetName(choice, full);
         choice.Checked += (_, _) => { if (!_menuBuilding) choose(); };
         return choice;

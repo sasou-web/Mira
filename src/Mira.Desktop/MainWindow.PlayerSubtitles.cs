@@ -52,7 +52,7 @@ public partial class MainWindow
             foreach (var code in languages)
             {
                 var name = PlayerText.Language(code) ?? code;
-                var chip = new RadioButton { Style = (Style)FindResource("PlayerSpeedChoice"), GroupName = "subtitle-language", Content = name, MinWidth = 96, IsChecked = code == _subtitleLanguage };
+                var chip = new ChoiceButton { Style = (Style)FindResource("PlayerSpeedChoice"), GroupName = "subtitle-language", Content = name, MinWidth = 96, IsChecked = code == _subtitleLanguage };
                 AutomationProperties.SetName(chip, L("Sous-titres en " + name.ToLower(Culture), "Subtitles in " + name));
                 chip.Checked += (_, _) => { if (!_menuBuilding) _ = SearchSubtitlesAsync(code); };
                 SubtitleLanguageList.Children.Add(chip);

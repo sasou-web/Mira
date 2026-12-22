@@ -81,7 +81,7 @@ public partial class MainWindow
 
     private static CheckBox PrivacySwitch(string name, bool on, Action<bool> changed)
     {
-        var box = new CheckBox { IsChecked = on, VerticalAlignment = VerticalAlignment.Top };
+        var box = new Switch { IsChecked = on, VerticalAlignment = VerticalAlignment.Top };
         AutomationProperties.SetName(box, name);
         box.Click += (_, _) => changed(box.IsChecked == true);
         return box;

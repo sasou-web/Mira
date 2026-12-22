@@ -417,7 +417,7 @@ public partial class MainWindow
             if (option == LinkOption.Choose && link.Option == LinkOption.Choose) link.ChooseDetail = detail;
             text.Children.Add(detail);
             content.Children.Add(text);
-            var pick = new RadioButton { Style = (Style)FindResource("PopoverRadio"), GroupName = "link-option", IsChecked = option == link.Option, Content = content };
+            var pick = new ChoiceButton { Style = (Style)FindResource("PopoverRadio"), GroupName = "link-option", IsChecked = option == link.Option, Content = content };
             AutomationProperties.SetName(pick, MagnetLinks.Title(option, read, link.Owned));
             var chosen = option;
             pick.Checked += (_, _) =>

@@ -1094,6 +1094,34 @@ await Test("Boutons de la fiche à mot (« Regarder ensemble ») : icône et mot
     if (failure is not null) throw failure;
     return Task.CompletedTask;
 });
+await Test("Interrupteurs et choix : le Narrateur les presse comme la souris, le choix est donc gardé", () =>
+{
+    // WPF's own CheckBox and RadioButton change what is drawn and never raise Click for UI Automation (Dell, 2026-12-22).
+    Exception? failure = null;
+    var thread = new Thread(() =>
+    {
+        try
+        {
+            static object Pattern(System.Windows.UIElement control, System.Windows.Automation.Peers.PatternInterface pattern) =>
+                System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(control).GetPattern(pattern);
+            var pressed = 0;
+            var box = new Mira.Desktop.Views.Switch(); box.Click += (_, _) => pressed++;
+            var toggle = (System.Windows.Automation.Provider.IToggleProvider)Pattern(box, System.Windows.Automation.Peers.PatternInterface.Toggle);
+            toggle.Toggle();
+            Assert(pressed == 1 && box.IsChecked == true && toggle.ToggleState == System.Windows.Automation.ToggleState.On, $"Switch: {pressed} click, {box.IsChecked}");
+            toggle.Toggle();
+            Assert(pressed == 2 && box.IsChecked == false, $"Switch back: {pressed} clicks, {box.IsChecked}");
+            var chosen = 0;
+            var choice = new Mira.Desktop.Views.ChoiceButton(); choice.Click += (_, _) => chosen++;
+            ((System.Windows.Automation.Provider.ISelectionItemProvider)Pattern(choice, System.Windows.Automation.Peers.PatternInterface.SelectionItem)).Select();
+            Assert(chosen == 1 && choice.IsChecked == true, $"Choice: {chosen} click, {choice.IsChecked}");
+        }
+        catch (Exception ex) { failure = ex; }
+    });
+    thread.SetApartmentState(ApartmentState.STA); thread.Start(); thread.Join();
+    if (failure is not null) throw failure;
+    return Task.CompletedTask;
+});
 await DesktopSupplyChainTests.RunAsync(Test, testRoot);
 if (args.Contains("--torlink-integration"))
 {

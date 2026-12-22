@@ -69,7 +69,7 @@ public partial class MainWindow
                 Heading("Fields and choices"),
                 Row(Cell("field", field, "Field"), Cell(null, fieldHover, "Hover"), Cell(null, fieldTyping, "Typing"), Cell(null, new TextBox { Text = "Disabled", Width = 180, IsEnabled = false }, "Disabled"),
                     Cell(null, new ComboBox { Width = 180, ItemsSource = new[] { "Automatic", "1080p", "720p" }, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Left }, "List")),
-                Row(Cell("switch-on", new CheckBox { IsChecked = true }, "On", new Point(6, 12)), Cell("switch-off", new CheckBox { IsChecked = false }, "Off", new Point(36, 12)), Cell(null, new CheckBox { IsChecked = true, IsEnabled = false }, "Disabled"),
+                Row(Cell("switch-on", new Switch { IsChecked = true }, "On", new Point(6, 12)), Cell("switch-off", new Switch { IsChecked = false }, "Off", new Point(36, 12)), Cell(null, new Switch { IsChecked = true, IsEnabled = false }, "Disabled"),
                     Cell(null, new Slider { Width = 200, Minimum = 0, Maximum = 100, Value = 40 }, "Slider")),
                 Heading("States and layers"),
                 Row(banners),

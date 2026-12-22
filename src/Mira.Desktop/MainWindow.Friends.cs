@@ -46,7 +46,7 @@ public partial class MainWindow
         FriendLibraries.Children.Clear();
         foreach (var folder in Friends.Choices(_friendFolders))
         {
-            var check = new CheckBox { Tag = folder.ItemId };
+            var check = new Switch { Tag = folder.ItemId };
             AutomationProperties.SetName(check, L($"Partager « {folder.Name} »", $"Share “{folder.Name}”"));
             var line = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
             DockPanel.SetDock(check, Dock.Right); line.Children.Add(check);

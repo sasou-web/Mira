@@ -227,7 +227,7 @@ public partial class MainWindow
         foreach (var (key, label, chip, details) in StreamQuality.Choices)
         {
             // Numbers alone in the slider: « Mb/s » is said once, beside its title.
-            var choice = new RadioButton { Style = (Style)FindResource("PlayerSpeedChoice"), GroupName = "quality", Content = chip.Replace(" Mb/s", "", StringComparison.Ordinal), Tag = key, ToolTip = $"{label} · {details}", IsChecked = key == current };
+            var choice = new ChoiceButton { Style = (Style)FindResource("PlayerSpeedChoice"), GroupName = "quality", Content = chip.Replace(" Mb/s", "", StringComparison.Ordinal), Tag = key, ToolTip = $"{label} · {details}", IsChecked = key == current };
             System.Windows.Automation.AutomationProperties.SetName(choice, L("Qualité ", "Quality ") + label);
             choice.Checked += (_, _) => { if (!_menuBuilding) _ = ChooseQualityAsync(key); };
             QualityList.Children.Add(choice);

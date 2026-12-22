@@ -231,7 +231,7 @@ public partial class MainWindow
         SettingLine Row(HomeAccount account)
         {
             // An administrator's profile only with a PIN, which it keeps: turned on, the PIN is asked first.
-            var offered = new CheckBox { IsChecked = account.Offered };
+            var offered = new Switch { IsChecked = account.Offered };
             AutomationProperties.SetName(offered, L($"Proposer {account.Name} dans le foyer", $"Offer {account.Name} in the home"));
             offered.Click += async (_, _) =>
             {
@@ -243,7 +243,7 @@ public partial class MainWindow
             CheckBox? download = null;
             if (!account.Admin)
             {
-                download = new CheckBox { IsChecked = account.Download };
+                download = new Switch { IsChecked = account.Download };
                 AutomationProperties.SetName(download, L($"{account.Name} peut télécharger", $"{account.Name} can download"));
                 download.Click += async (_, _) =>
                 {

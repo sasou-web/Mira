@@ -160,7 +160,7 @@ public partial class MainWindow
         for (var i = 0; i < rows.Count; i++)
         {
             var row = rows[i]; var grid = row.Key == HomeLayout.Latest;
-            var check = new CheckBox { IsChecked = row.Shown, VerticalAlignment = VerticalAlignment.Center };
+            var check = new Switch { IsChecked = row.Shown, VerticalAlignment = VerticalAlignment.Center };
             System.Windows.Automation.AutomationProperties.SetName(check, L("Afficher « " + RowTitle(row) + " »", "Show “" + RowTitle(row) + "”"));
             check.Click += (_, _) => ApplyHomeRows(HomeLayout.Show(Ordered(rows), _homeLibraries, row.Key, check.IsChecked == true), row.Key + "check");
             var line = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
