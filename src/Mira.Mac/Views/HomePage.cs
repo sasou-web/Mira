@@ -39,6 +39,9 @@ public sealed class HomePage : Page
     private readonly CarouselTimeline _heroTime = new(6.5);
     private readonly System.Diagnostics.Stopwatch _heroRun = new();
     private Border? _heroFill;
+    /// <summary>The bar of the title shown moved on, one pixel of the screen at a time (<see cref="RunFill"/>).</summary>
+    private readonly DispatcherTimer _filling = new(DispatcherPriority.Render);
+    private const double BarWidth = 34;
     /// <summary>The banner picture's tint (ArtworkTint), on its facts, genres, heart and bars, as on Windows and the iPhone; the main button stays white (point 17 B).</summary>
     private readonly SolidColorBrush _heroTint = new(ArtworkTint.Neutral);
     private string? _heroShownId;
@@ -73,6 +76,7 @@ public sealed class HomePage : Page
         foreach (var part in new Control[] { _heroText, _heroSide, _dots }) { part.PointerEntered += (_, _) => UpdateClock(); part.PointerExited += (_, _) => UpdateClock(); }
         _hero.GotFocus += (_, _) => UpdateClock(); _hero.LostFocus += (_, _) => Dispatcher.UIThread.Post(() => UpdateClock());
         // Its time up: the next title, from the start of its own time.
+        _filling.Tick += (_, _) => { if (_heroFill is { } fill && _heroRun.IsRunning) { fill.RenderTransform = Fill(HeroElapsed / _heroTime.Duration); HeroFillSteps++; } else _filling.Stop(); };
         _rotate.Tick += (_, _) => { if (Turns) { _heroShownId = null; ShowHero(_heroIndex + 1); } else UpdateClock(); };
         _groupJoin = Ui.Action(L("Rejoindre", "Join"), null, "primary", () => _ = JoinGroupAsync());
         _groupJoin.Height = 28; _groupJoin.Padding = new Thickness(12, 0); _groupJoin.CornerRadius = new CornerRadius(14); _groupJoin.FontSize = 13; _groupJoin.VerticalAlignment = VerticalAlignment.Center; _groupJoin.Classes.Add("round");
@@ -114,6 +118,9 @@ public sealed class HomePage : Page
     public bool Turning => _rotate.IsEnabled;
     /// <summary>For the self-check: the time the title shown has had so far, in seconds.</summary>
     public double HeroElapsed => _heroTime.Elapsed + _heroRun.Elapsed.TotalSeconds;
+    /// <summary>For the self-check: how many times the bar moved on, how long it is (0 to 1), and whether a transition runs it.</summary>
+    internal int HeroFillSteps { get; private set; }
+    internal (double Share, bool Transition) HeroFill => (_heroFill?.RenderTransform?.Value.M11 ?? 0, _heroFill?.Transitions is { Count: > 0 });
     /// <summary>For the self-check: the banner's bars, and its titles.</summary>
     public (int Bars, int Titles) HeroBars => (_dots.Children.Count, _heroItems.Count);
     /// <summary>For the self-check: the page scrolled to <paramref name="y"/>.</summary>
@@ -121,7 +128,7 @@ public sealed class HomePage : Page
     /// <summary>Turning now: Accueil shown, Mira the app in front (Windows' <c>IsActive</c>), nobody reading or using the banner, the page not scrolled past it.</summary>
     private bool Runs => Turns && IsShowing && _hero.IsVisible && !Held && InFront;
     /// <summary>
-    /// Mira's window in front (Windows' <c>IsActive</c>): behind another app, the bar's transition no longer draws frames
+    /// Mira's window in front (Windows' <c>IsActive</c>): behind another app, the bar no longer draws frames
     /// for nobody. Off macOS (the self-check under Xvfb, without a window manager) no window is ever active: taken as in front.
     /// </summary>
     private bool InFront => Shell.IsActive || !OperatingSystem.IsMacOS();
@@ -129,7 +136,7 @@ public sealed class HomePage : Page
         || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused && _hero.IsVisualAncestorOf(focused) && focused.Classes.Contains(":focus-visible");
     /// <summary>
     /// The banner's clock started or held, as Windows' <c>UpdateHeroClock</c>: the time already counted kept (a pointer that
-    /// passes does not give the title its 6.5 s again), the bar run by a transition to its end, or held where it is.
+    /// passes does not give the title its 6.5 s again), the bar moving on to its end, or held where it is.
     /// <paramref name="bars"/>: the bars were just made again, their fill to set even when the clock does not change.
     /// </summary>
     private void UpdateClock(bool bars = false)
@@ -140,22 +147,22 @@ public sealed class HomePage : Page
         _rotate.Stop();
         var left = TimeSpan.FromSeconds(Math.Max(.05, _heroTime.Duration - _heroTime.Elapsed));
         if (run) { _rotate.Interval = left; _rotate.Start(); _heroRun.Start(); }
-        RunFill(run ? left : null);
+        RunFill(run);
     }
     private static ITransform Fill(double share) => TransformOperations.Parse(FormattableString.Invariant($"scaleX({Math.Clamp(share, 0, 1):0.####})"));
-    /// <summary>The bar of the title shown, where its time is, then run to its end over <paramref name="left"/>.</summary>
-    private void RunFill(TimeSpan? left)
+    /// <summary>
+    /// The bar of the title shown, where its time is, then on to its end while <paramref name="run"/>: a step each time it
+    /// is one pixel of the screen longer, about ten a second on a Retina screen. Not a transition: it has the window drawn
+    /// again at every refresh for as long as Home is open (60 to 120 times a second), most of them the same picture.
+    /// </summary>
+    private void RunFill(bool run)
     {
+        _filling.Stop();
         if (_heroFill is not { } fill) return;
-        fill.Transitions = null;
         fill.RenderTransform = Fill(Turns ? _heroTime.Progress : 1);
-        if (left is not { } time) return;
-        DispatcherTimer.RunOnce(() =>
-        {
-            if (fill != _heroFill || !_heroRun.IsRunning) return;
-            fill.Transitions = [new TransformOperationsTransition { Property = RenderTransformProperty, Duration = time - _heroRun.Elapsed }];
-            fill.RenderTransform = Fill(1);
-        }, TimeSpan.FromMilliseconds(16));
+        if (!run) return;
+        _filling.Interval = TimeSpan.FromSeconds(_heroTime.Duration / (BarWidth * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1)));
+        _filling.Start();
     }
     private static LinearGradientBrush Gradient(double x1, double y1, double x2, double y2, params (string Color, double Offset)[] stops)
     {
@@ -541,7 +548,7 @@ public sealed class HomePage : Page
             // Windows' bars (CarouselProgress): those before the title shown full, its own filling with its time, the next ones empty.
             var fill = new Border { CornerRadius = new CornerRadius(2.5), Background = _heroTint, RenderTransformOrigin = new RelativePoint(0, .5, RelativeUnit.Relative), RenderTransform = Fill(i < _heroIndex && Turns || i == _heroIndex ? 1 : 0) };
             if (i == _heroIndex) _heroFill = fill;
-            var bar = new Grid { Width = 34, Height = 5, IsHitTestVisible = false, Children = { new Border { CornerRadius = new CornerRadius(2.5), Background = Ui.Brush("#73B2B2B2") }, fill } };
+            var bar = new Grid { Width = BarWidth, Height = 5, IsHitTestVisible = false, Children = { new Border { CornerRadius = new CornerRadius(2.5), Background = Ui.Brush("#73B2B2B2") }, fill } };
             var dot = new Button { Width = 44, Height = 32, Padding = new Thickness(0), Background = Brushes.Transparent, Content = bar, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Tag = "hero dot " + i };
             // The bar alone, no wash or tooltip under the pointer, as on Windows.
             dot.Classes.Add("bare");

@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **Lighter on the battery while Home is open (Mac)**: the small bar that shows when the banner turns had the whole window drawn again at every refresh of the screen, for as long as Home was open. It now moves on one pixel at a time: it looks the same, for less than half the work (on a real Mac, 43 % of a processor core before, 20 % after). Opening Settings also asks Jellyfin for your accounts and devices once, not twice.
+
 ## 0.9.32 — 2026-12-22
 
 - **Playing an episode no longer costs you the rest of the season (Windows, Mac)**: pressing Play on one episode of a season still downloading left the other episodes out for good, and a second episode never started. The episode you chose now comes first, then the rest of the season downloads and lands in your library, even if you close or cancel on the way, or if Mira restarts on your Jellyfin PC. Two people can watch two episodes of the same download. And an episode of a season starts as soon as its beginning is there: the waiting screen stayed at 99 % until the whole episode had arrived.

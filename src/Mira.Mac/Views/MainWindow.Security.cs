@@ -18,7 +18,7 @@ namespace Mira.Mac.Views;
 public sealed partial class MainWindow
 {
     private SecurityReport? _security;
-    private Session? _securityRead;
+    private Session? _securityRead, _securityReading;
     private int _securityDraw;
     /// <summary>Why the last read failed, in words; empty when it did not.</summary>
     internal string SecurityProblem { get; private set; } = "";
@@ -31,9 +31,10 @@ public sealed partial class MainWindow
     /// <summary>The accounts and devices read again for this administrator; <paramref name="again"/>: even when already read.</summary>
     internal async Task ReadSecurityAsync(bool again = false)
     {
-        if (InParty || Session is not { } session) { ++_securityDraw; _security = null; _securityRead = null; SecurityChanged?.Invoke(); return; }
-        if (!again && ReferenceEquals(session, _securityRead)) { SecurityChanged?.Invoke(); return; }
-        var draw = ++_securityDraw;
+        if (InParty || Session is not { } session) { ++_securityDraw; _security = null; _securityRead = _securityReading = null; SecurityChanged?.Invoke(); return; }
+        // Asked by « L’essentiel » while the list's dot is having them read: the same answer does for both, as on Windows.
+        if (!again && (ReferenceEquals(session, _securityRead) || ReferenceEquals(session, _securityReading))) { SecurityChanged?.Invoke(); return; }
+        var draw = ++_securityDraw; _securityReading = session;
         try
         {
             // Its right read now, never kept (IsAdministratorAsync exact).
@@ -54,6 +55,7 @@ public sealed partial class MainWindow
             if (draw != _securityDraw || !ReferenceEquals(session, Session)) return;
             SecurityProblem = Errors.Friendly(ex);
         }
+        finally { if (draw == _securityDraw) _securityReading = null; }
         SecurityChanged?.Invoke();
     }
 
