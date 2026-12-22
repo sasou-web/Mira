@@ -24,7 +24,7 @@ public partial class MainWindow
     /// Home the slow case kept, on the same slow Jellyfin, must lift the black on that Home before Jellyfin answers; another
     /// account must draw nothing of it meanwhile. report.txt (with each step of this run's own start, <see
     /// cref="StartupTimeline"/>) and summary.md in the folder. Nothing goes on the network but the WebSocket's name, which
-    /// does not exist.
+    /// does not exist. Last, a new install whose sign-in finds a home (<see cref="CheckHomeOnNewInstallAsync"/>).
     /// </summary>
     private async Task RunStartCheckAsync()
     {
@@ -105,6 +105,7 @@ public partial class MainWindow
                     failures.Add($"{name}: errors.log took {errors.Count} line(s).");
             }
             await DisconnectServicesAsync();
+            await CheckHomeOnNewInstallAsync(lines, failures);
         }
         catch (Exception ex) { failures.Add("FAIL " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); }
         finally
@@ -116,6 +117,52 @@ public partial class MainWindow
             await File.WriteAllTextAsync(Path.Combine(output, "summary.md"), "- " + string.Join("\n- ", lines.Where(x => !x.StartsWith(' '))) + "\n\n" + (failures.Count == 0 ? "Every start held.\n" : "**Failed:** " + string.Join("; ", failures) + "\n"));
             if (failures.Count > 0) Environment.ExitCode = 1;
             Close();
+        }
+    }
+
+    /// <summary>
+    /// A new install, its welcome up, whose sign-in finds a Jellyfin with a home on this network: the home's page takes
+    /// the welcome's place, for good. The welcome stayed under it and was back once the profile was open, over its Home
+    /// (seen on 0.9.32, 2026-12-22).
+    /// </summary>
+    private async Task CheckHomeOnNewInstallAsync(List<string> lines, List<string> failures)
+    {
+        const string name = "New install, home found";
+        async Task<bool> Until(Func<bool> done)
+        {
+            for (var i = 0; i < 200 && !done(); i++) await Task.Delay(50);
+            return done();
+        }
+        void Expect(bool held, string otherwise) { if (!held) failures.Add($"{name}: {otherwise}"); }
+        ServerHandler = new StandInJellyfin { Home = true };
+        var found = new ServerSearch.Found(StandInJellyfin.Server, "Jellyfin de mesure", "stand-in-server", ServerSearch.Place.Home);
+        LoginOverlay.Visibility = Visibility.Visible; LoginOverlay.Opacity = 1; ShowSignInForm();
+        _settings.SeenVersion = ""; ShowStartupScreen();
+        Expect(WelcomeOverlay.Visibility == Visibility.Visible, "the welcome did not show.");
+        try
+        {
+            // « Use an address or my own account »: the sign-in form, not the welcome again.
+            UseServer(found); await OfferHomeAsync(found);
+            Expect(FamilyOverlay.Visibility == Visibility.Visible && FamilyJoin.Visibility == Visibility.Visible, "the home found was not offered.");
+            FamilyOwnAccount_Click(this, new());
+            Expect(LoginOverlay.Visibility == Visibility.Visible && WelcomeOverlay.Visibility != Visibility.Visible, "« Use an address or my own account » went back to the welcome, not to the sign-in form.");
+            // Its password, the profile, its PIN: the Home, nothing over it.
+            _homeDeclined = false; ShowWelcome();
+            UseServer(found); await OfferHomeAsync(found);
+            FamilyPassword.Password = StandInJellyfin.HomePassword; FamilyJoin_Click(FamilyJoinButton, new());
+            Expect(await Until(() => FamilyHall.Visibility == Visibility.Visible && !_familyBusy), "the home was not joined: " + FamilyJoinError.Text);
+            if (_home is not { Profiles: [var profile] }) return;
+            await ChooseProfileAsync(profile);
+            FamilyPinBox.Text = StandInJellyfin.HomePin;
+            Expect(await Until(() => _client is not null && !_familyBusy && FamilyOverlay.Visibility != Visibility.Visible && _catalog.Items.Count > 0), "the profile did not open: " + FamilyPinError.Text);
+            string[] over = [.. new FrameworkElement[] { WelcomeOverlay, LoginOverlay, FamilyOverlay }.Where(x => x.Visibility == Visibility.Visible).Select(x => x.Name)];
+            Expect(over.Length == 0, $"the profile open, {string.Join(" and ", over)} still over its Home.");
+            lines.Add($"{name}: password, PIN, {_catalog.Items.Count} titles, over the Home: {(over.Length == 0 ? "nothing" : string.Join(", ", over))}");
+        }
+        finally
+        {
+            _home = null; _profile.ClearHome(); _profile.ClearConnection();
+            await DisconnectServicesAsync();
         }
     }
 

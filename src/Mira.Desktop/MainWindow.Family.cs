@@ -300,7 +300,7 @@ public partial class MainWindow
         return false;
     }
 
-    private JellyfinClient HomeClient(string server) => new(new(server, "", "", "", _profile.DeviceId));
+    private JellyfinClient HomeClient(string server) => new(new(server, "", "", "", _profile.DeviceId), ServerHandler);
 
     private void SaveHome()
     {
@@ -488,6 +488,8 @@ public partial class MainWindow
             catch (Exception ex) when (IsExpected(ex)) { on = null; }
         if (on != true || LoginOverlay.Visibility != Visibility.Visible || _client is not null || ServerBox.Text != found.Address) return;
         _homeFound = (found.Address, found.Name, found.Id);
+        // On a new install the welcome is still up, under the home's pages: it would be there again once a profile is open.
+        WelcomeOverlay.Visibility = Visibility.Collapsed;
         ShowJoin(L("Se connecter", "Sign in"), "wifi", HomeText.HomeOf(found.Name), HomeText.FoundHere, null, ownAccount: L("Une adresse ou mon propre compte", "Use an address or my own account"));
     }
 
