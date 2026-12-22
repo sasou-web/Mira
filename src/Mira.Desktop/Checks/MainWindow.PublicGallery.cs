@@ -93,28 +93,43 @@ public partial class MainWindow
             SelectSettingsTab("server"); await CaptureAsync(output, "10-server-settings");
             SelectSettingsTab("privacy"); await CaptureAsync(output, "10d-privacy-settings");
             // A group opens inside the list on its pages and closes once another page shows; a page alone in its group takes its
-            // place. Made as an administrator's for the check: the demo has no home.
-            var (family, sharing) = (FamilySettingsNav.Visibility, SharingSettingsNav.Visibility);
-            FamilySettingsNav.Visibility = SharingSettingsNav.Visibility = Visibility.Visible;
+            // place. « Discord & animes »: the demo has no home, so « Famille et amis » keeps one page there.
             SelectSettingsTab("playback");
-            if (!PeopleGroupNav.IsVisible || FamilySettingsNav.IsVisible) throw new InvalidOperationException("The list shows a closed group's pages.");
-            PeopleGroupNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, PeopleGroupNav)); await SettleVisualAsync();
-            if (_settingsTab != "family" || !FamilySettingsNav.IsVisible || !FamilySettings.IsVisible) throw new InvalidOperationException("A group did not open on its first page: " + _settingsTab);
+            if (!AppsGroupNav.IsVisible || DiscordSettingsNav.IsVisible) throw new InvalidOperationException("The list shows a closed group's pages.");
+            AppsGroupNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, AppsGroupNav)); await SettleVisualAsync();
+            if (_settingsTab != "discord" || !DiscordSettingsNav.IsVisible || !DiscordPage.IsVisible) throw new InvalidOperationException("A group did not open on its first page: " + _settingsTab);
             await CaptureAsync(output, "10g-settings-group");
             // Pressed again it closes on the page shown, lit in its place, and opens again on it.
-            PeopleGroupNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, PeopleGroupNav)); await SettleVisualAsync();
-            if (_settingsTab != "family" || FamilySettingsNav.IsVisible || !ReferenceEquals(PeopleGroupNav.Background, Palette.Get("Text"))) throw new InvalidOperationException("A group pressed again did not close on its page.");
-            PeopleGroupNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, PeopleGroupNav)); await SettleVisualAsync();
-            if (_settingsTab != "family" || !FamilySettingsNav.IsVisible || !ReferenceEquals(FamilySettingsNav.Background, Palette.Get("Text"))) throw new InvalidOperationException("A closed group did not open again on its page.");
+            AppsGroupNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, AppsGroupNav)); await SettleVisualAsync();
+            if (_settingsTab != "discord" || DiscordSettingsNav.IsVisible || !ReferenceEquals(AppsGroupNav.Background, Palette.Get("Text"))) throw new InvalidOperationException("A group pressed again did not close on its page.");
+            AppsGroupNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, AppsGroupNav)); await SettleVisualAsync();
+            if (_settingsTab != "discord" || !DiscordSettingsNav.IsVisible || !ReferenceEquals(DiscordSettingsNav.Background, Palette.Get("Text"))) throw new InvalidOperationException("A closed group did not open again on its page.");
             SelectSettingsTab("updates");
-            if (_settingsTab != SettingsList.First || FamilySettingsNav.IsVisible) throw new InvalidOperationException("« updates » did not open « Général », the group left open: " + _settingsTab);
-            FamilySettingsNav.Visibility = family; SharingSettingsNav.Visibility = sharing;
+            if (_settingsTab != SettingsList.First || DiscordSettingsNav.IsVisible) throw new InvalidOperationException("« updates » did not open « Général », the group left open: " + _settingsTab);
             AnimeSettingsNav.Visibility = Visibility.Collapsed; await SettleVisualAsync();
             if (AppsGroupNav.IsVisible || !DiscordSettingsNav.IsVisible) throw new InvalidOperationException("A group with one page does not show that page in its place.");
             AnimeSettingsNav.Visibility = Visibility.Visible; await SettleVisualAsync();
             if (!AppsGroupNav.IsVisible || DiscordSettingsNav.IsVisible) throw new InvalidOperationException("« Discord & animes » does not hold its two pages.");
             // What a beginner needs first, the rest under « Image et son »: opened, it shows the picture and the decoding.
             SelectSettingsTab("playback"); PictureSoundFold.IsExpanded = true; await CaptureAsync(output, "10c-playback-advanced"); PictureSoundFold.IsExpanded = false;
+            // Down a long page and back up as Tab goes (WPF brings each control into view): the control reached keeps its whole focus ring, 3 px outside it (Dell, 2026-12-22).
+            Height = 640; await SettleVisualAsync();
+            foreach (var way in new[] { FocusNavigationDirection.Next, FocusNavigationDirection.Previous })
+            {
+                var stops = Descendants<Control>(PlaybackSettings).Where(x => x.IsVisible && x.IsEnabled && x.Focusable && x.IsTabStop && x.ActualHeight is > 0 and < 200).ToList();
+                if (way == FocusNavigationDirection.Previous) stops.Reverse();
+                var moved = false;
+                foreach (var stop in stops)
+                {
+                    var from = SettingsScroll.VerticalOffset;
+                    stop.BringIntoView(); UpdateLayout(); moved |= Math.Abs(SettingsScroll.VerticalOffset - from) > .5;
+                    var top = stop.TranslatePoint(new Point(), SettingsScroll).Y; var bottom = top + stop.ActualHeight;
+                    if (top < 3 && SettingsScroll.VerticalOffset > .5 || bottom > SettingsScroll.ViewportHeight - 3 && SettingsScroll.VerticalOffset < SettingsScroll.ScrollableHeight - .5)
+                        throw new InvalidOperationException($"The edge of « Lecture » cuts the focus ring of {AutomationProperties.GetName(stop)} ({stop.GetType().Name}): {top:0.#} to {bottom:0.#} of {SettingsScroll.ViewportHeight:0.#}.");
+                }
+                if (!moved) throw new InvalidOperationException($"The keyboard did not scroll « Lecture » ({way}, {stops.Count} controls).");
+            }
+            Height = 960; SettingsScroll.ScrollToTop(); await SettleVisualAsync();
             // The search: every section's settings at once, changed right there; Échap gives the section back as it was.
             SettingsSearchBox.Text = L("sous-titres", "subtitles"); await CaptureAsync(output, "10e-settings-search");
             if (!LanguagesCard.IsVisible || SettingsSectionTitle.Text == L("Aucun résultat", "No results"))

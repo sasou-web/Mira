@@ -1071,7 +1071,19 @@ public static partial class SelfCheck
                 await Task.Delay(400); Capture(window, output, "07l2-settings-search-nothing");
                 list.SearchFor("");
                 Check(updates > 0 && none == 0 && list.CurrentTab == "general", "réglages : « mettre à jour » trouve les mises à jour, « zzzz » rien", $"{updates}, {none}, page {list.CurrentTab}");
-                list.Show("playback");
+                var height = window.Height; window.Height = 640; list.Show("playback"); await Task.Delay(400);
+                // Down the page and back up as Tab goes: the control reached keeps its whole focus ring, 3 px outside it, clear of the page's edge.
+                var scroll = list.PageScroll; var ringsCut = new List<string>(); var moved = 0;
+                var stops = scroll.GetVisualDescendants().OfType<Control>().Where(x => x is Button or ComboBox or TextBox or Slider && x.Focusable && x.IsEffectivelyVisible && x.IsEffectivelyEnabled).ToList();
+                foreach (var stop in stops.Concat(stops.AsEnumerable().Reverse()))
+                {
+                    var from = scroll.Offset.Y;
+                    stop.Focus(NavigationMethod.Tab); await Task.Delay(20); if (Math.Abs(scroll.Offset.Y - from) > .5) moved++;
+                    if (stop.TranslatePoint(default, scroll) is not { } place) continue;
+                    if (place.Y < 3 && scroll.Offset.Y > .5 || place.Y + stop.Bounds.Height > scroll.Viewport.Height - 3 && scroll.Offset.Y < scroll.Extent.Height - scroll.Viewport.Height - .5) ringsCut.Add($"{stop.GetType().Name} {place.Y:0.#}");
+                }
+                Check(ringsCut.Count == 0 && moved > 0, "réglages : le contour du clavier reste entier au bord de la page", $"{stops.Count} réglages, {moved} défilements ; coupés : {string.Join(", ", ringsCut)}");
+                window.Height = height; list.Show("general"); list.Show("playback"); await Task.Delay(300);
             }
             // Réglages in a window over the page (MainWindow.Sheet.cs): its search finds settings in every section at once,
             // « sous titres » finding « Sous-titres », then gives back the section open before it.

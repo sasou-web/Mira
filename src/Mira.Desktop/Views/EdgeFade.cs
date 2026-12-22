@@ -45,7 +45,27 @@ public static class EdgeFade
         if (d is not ScrollViewer list || !(bool)e.NewValue) return;
         list.ScrollChanged += (_, _) => Update(list, list.VerticalOffset, list.ScrollableHeight, list.ActualHeight, Depth, sideways: false);
         // What is brought into view (the row with the keyboard, the section open) stops clear of the fade: it hid the bottom
-        // of the focus ring and greyed half of the lit row (Dell, 2026-12-22). Asked on the content, before the list scrolls.
+        // of the focus ring and greyed half of the lit row (Dell, 2026-12-22).
+        KeepClear(list, Depth, always: true);
+    }
+
+    /// <summary>
+    /// Room kept between the edge of a page that scrolls and the control the keyboard reaches: WPF scrolls just enough for the
+    /// control, and the edge cut its focus ring, drawn 3 px outside it (every page of Settings, on the Dell, 2026-12-22).
+    /// </summary>
+    public static readonly DependencyProperty ClearProperty = DependencyProperty.RegisterAttached("Clear", typeof(double), typeof(EdgeFade), new PropertyMetadata(0d, ClearChanged));
+    public static double GetClear(DependencyObject obj) => (double)obj.GetValue(ClearProperty);
+    public static void SetClear(DependencyObject obj, double value) => obj.SetValue(ClearProperty, value);
+
+    private static void ClearChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is ScrollViewer page && (double)e.OldValue == 0) KeepClear(page, (double)e.NewValue, always: false);
+    }
+
+    /// <param name="always">Also when a precise part was asked for; false leaves that part as asked (a section at the top, the caret).</param>
+    private static void KeepClear(ScrollViewer list, double room, bool always)
+    {
+        // Asked on the content, before the list scrolls.
         RoutedEventHandler? loaded = null;
         loaded = (_, _) =>
         {
@@ -54,10 +74,10 @@ public static class EdgeFade
             var again = false;
             content.AddHandler(FrameworkElement.RequestBringIntoViewEvent, new RequestBringIntoViewEventHandler((_, asked) =>
             {
-                if (again || asked.TargetObject is not FrameworkElement part) return;
+                if (again || asked.TargetObject is not FrameworkElement part || !always && !asked.TargetRect.IsEmpty) return;
                 asked.Handled = again = true;
                 var wanted = asked.TargetRect.IsEmpty ? new Rect(part.RenderSize) : asked.TargetRect;
-                wanted.Inflate(0, Depth);
+                wanted.Inflate(0, room);
                 try { part.BringIntoView(wanted); } finally { again = false; }
             }));
         };
