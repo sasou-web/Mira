@@ -575,7 +575,10 @@ final class MiraUITests: MiraUITestCase {
         let unsure = app.buttons["anime.unsure"].firstMatch
         XCTAssertTrue(waitFor({ app.navigationBars["Anime lists"].exists || row.exists }, timeout: 8), "Settings didn't show")
         if !app.navigationBars["Anime lists"].exists { row.tap() }
-        for _ in 0..<5 where !(unsure.exists && unsure.isHittable) { app.swipeDown(velocity: .slow) }
+        // Above where the page was left, or below its top when it opened again: looked for both ways.
+        for turn in 0..<12 where !(unsure.exists && unsure.isHittable) {
+            if turn < 5 { app.swipeDown(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+        }
         XCTAssertTrue(unsure.exists, "No season to link")
         unsure.tap()
         XCTAssertTrue(any("anime.choice.108").waitForExistence(timeout: 10), "The search found nothing for the film in doubt")
