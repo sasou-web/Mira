@@ -169,7 +169,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>The controls of <paramref name="scope"/> the focus can go to, where they are drawn in the window.</summary>
-    private List<(Control Control, CoreGrid.Box Box)> CouchTargets(List<Control> scope)
+    private List<(Control Control, CoreGrid.Box Box)> CouchTargets(List<Control> scope, Visual? within = null)
     {
         var found = new List<(Control, CoreGrid.Box)>();
         foreach (var root in scope)
@@ -177,23 +177,24 @@ public sealed partial class MainWindow
             {
                 if (!control.Focusable || !control.IsEffectivelyVisible || !control.IsEffectivelyEnabled || !KeyboardNavigation.GetIsTabStop(control)) continue;
                 if (control is ScrollViewer or ItemsControl and not ComboBox || control.Bounds.Width < 1 || control.Bounds.Height < 1) continue;
-                if (BoxOf(control) is { } box) found.Add((control, box));
+                if (BoxOf(control, within) is { } box) found.Add((control, box));
             }
         return found;
     }
-    private CoreGrid.Box? BoxOf(Control control)
+    private CoreGrid.Box? BoxOf(Control control, Visual? within = null)
     {
-        if (control.TransformToVisual(this) is not { } matrix) return null;
+        if (control.TransformToVisual(within ?? this) is not { } matrix) return null;
         var rect = new Rect(control.Bounds.Size).TransformToAABB(matrix);
         return new CoreGrid.Box(rect.X, rect.Y, rect.Width, rect.Height);
     }
 
     /// <summary>One arrow: the focus to the nearest control that way (<see cref="Couch.Next"/>), brought into view.</summary>
-    public bool Move(CoreGrid.Direction way)
+    public bool Move(CoreGrid.Direction way) => Move(way, CouchTargets(CouchScope()), FocusManager?.GetFocusedElement() as Control);
+    /// <summary>The same in a menu, a window of its own: from one of its controls to another, never out of it.</summary>
+    public bool MoveIn(Control menu, CoreGrid.Direction way) => Move(way, CouchTargets([menu], menu), TopLevel.GetTopLevel(menu)?.FocusManager?.GetFocusedElement() as Control);
+    private bool Move(CoreGrid.Direction way, List<(Control Control, CoreGrid.Box Box)> targets, Control? focused)
     {
-        var targets = CouchTargets(CouchScope());
         if (targets.Count == 0) return false;
-        var focused = FocusManager?.GetFocusedElement() as Control;
         // The focus somewhere else (on the window, under a sheet now closed, on a page gone): it starts again on this screen.
         var from = focused is null ? -1 : targets.FindIndex(x => x.Control == focused || x.Control.IsVisualAncestorOf(focused));
         if (from < 0) return FocusFirst(targets);

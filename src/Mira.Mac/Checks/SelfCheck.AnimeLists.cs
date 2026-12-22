@@ -117,6 +117,15 @@ public static partial class SelfCheck
             // Two presses in a row: shown at once, sent once, together.
             lock (mock.ListChanges) mock.ListChanges.Clear();
             Tap(Named(menu, "episodes-up")); Tap(Named(menu, "score-up")); window.UpdateLayout();
+            // Couch mode: ↓ goes below the steppers, never one episode less.
+            if (Named(menu, "episodes-up") is { } plus)
+            {
+                window.Settings.CouchMode = true; plus.Focus();
+                plus.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Down });
+                window.Settings.CouchMode = false;
+            }
+            var below = TopLevel.GetTopLevel(menu)?.FocusManager?.GetFocusedElement() is Control under ? AutomationProperties.GetAutomationId(under) : null;
+            check(below is "wrong" or "site", "listes d’anime : canapé, ↓ sous les épisodes va aux boutons du bas", below ?? "rien");
             Holds("+ et + se voient aussitôt", menu, MyList.Progress(18, 28), "★ 10");
             AnimeMenu.Close(); await Until(() => Changes().Count > 0, 5); await Task.Delay(900);
             var changes = Changes();

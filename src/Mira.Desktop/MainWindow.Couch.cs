@@ -110,8 +110,8 @@ public partial class MainWindow
             return;
         }
         if (e.Key == Key.Back && !typing) { if (GoBack()) e.Handled = true; return; }
-        // Enter on a check box or a list: the box ticked, the list opened (WPF reads only Space and F4 there).
-        if (e.Key == Key.Enter && focused is ToggleButton and not RadioButton && !e.IsRepeat) { Press(Key.Space); e.Handled = true; return; }
+        // Enter on a check box, a choice (« Movies », « My list ») or a list: ticked, chosen, opened (WPF reads only Space and F4 there).
+        if (e.Key == Key.Enter && focused is ToggleButton && !e.IsRepeat) { Press(Key.Space); e.Handled = true; return; }
         if (e.Key == Key.Enter && focused is ComboBox { IsDropDownOpen: false } combo && !e.IsRepeat) { combo.IsDropDownOpen = true; e.Handled = true; return; }
         CardGrid.Direction? direction = e.Key switch { Key.Left => CardGrid.Direction.Left, Key.Right => CardGrid.Direction.Right, Key.Up => CardGrid.Direction.Up, Key.Down => CardGrid.Direction.Down, _ => null };
         if (direction is not { } way) return;

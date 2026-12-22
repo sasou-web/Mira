@@ -121,7 +121,8 @@ public partial class MainWindow
     }
     private void DrawMyList(JellyfinClient client, AnimeSiteState followed)
     {
-        var opener = DiscoverRows.IsKeyboardFocusWithin && Keyboard.FocusedElement is ButtonBase focused ? DiscoverButtons().IndexOf(focused) : -1;
+        // Nothing to press while it loads: on « My list » itself, above.
+        AnimeHold(DiscoverRows, AnimeHeld(DiscoverRows), () => DiscoverKinds.Children.OfType<RadioButton>().FirstOrDefault(x => x.IsChecked == true));
         DiscoverBack.Visibility = DiscoverHero.Visibility = DiscoverState.Visibility = DiscoverAttribution.Visibility = Visibility.Collapsed; _discoverShown = null;
         DiscoverRows.Children.Clear();
         ShowDiscoverHead(_discover?.Page);
@@ -165,7 +166,6 @@ public partial class MainWindow
             DiscoverRows.Children.Add(mine);
         }
         DiscoverAttribution.Text = AnimeText.Attribution(page.Site) + "\n" + Discovery.Attribution; DiscoverAttribution.Visibility = Visibility.Visible;
-        if (opener >= 0) Dispatcher.BeginInvoke(() => { var buttons = DiscoverButtons(); if (buttons.Count > 0) buttons[Math.Min(opener, buttons.Count - 1)].Focus(); }, DispatcherPriority.Loaded);
     }
 
     private StackPanel MyListRow(string name, string why, IReadOnlyList<AnimeCard> cards, Func<AnimeCard, string> line, Action<AnimePoster> open)
@@ -221,7 +221,8 @@ public partial class MainWindow
         grid.Children.Add(MyListFeature(first, page, client));
         if (sides.Count == 0) return grid;
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MaxWidth = DiscoverSide + DiscoverGap });
-        var column = new Grid { Margin = new Thickness(DiscoverGap, 0, 0, 0) };
+        // As high as the large picture: left to themselves, the two take the height of a cover (600 for 440).
+        var column = new Grid { Height = DiscoverLead, Margin = new Thickness(DiscoverGap, 0, 0, 0) };
         for (var i = 0; i < sides.Count; i++)
         {
             column.RowDefinitions.Add(new RowDefinition());
@@ -261,12 +262,14 @@ public partial class MainWindow
         var actions = new WrapPanel { Margin = new Thickness(0, 24, 0, -8) };
         MediaItem? next = null;
         var play = ActionButton("Primary", "play", AnimeText.PlayNext(card));
+        var playing = false;
         play.Click += async (_, _) =>
         {
-            play.IsEnabled = false;
+            if (playing) return;
+            playing = true;
             try { next ??= await client.ItemAsync(card.PlayId!, _connectionLifetime.Token); if (ReferenceEquals(client, _client)) await PlayAsync(next); }
             catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); }
-            finally { play.IsEnabled = true; }
+            finally { playing = false; }
         };
         var open = ActionButton("PlayerPill", "info", AnimeText.OpenPage); open.Click += (_, _) => _ = OpenMyListAsync(card);
         actions.Children.Add(play); actions.Children.Add(open);
@@ -292,7 +295,7 @@ public partial class MainWindow
             try
             {
                 var item = card.ItemId is { } id ? await client.ItemAsync(id, _connectionLifetime.Token) : null;
-                if (card.PlayId is { } playing) next = playing == card.ItemId ? item : await client.ItemAsync(playing, _connectionLifetime.Token);
+                if (card.PlayId is { } toPlay) next = toPlay == card.ItemId ? item : await client.ItemAsync(toPlay, _connectionLifetime.Token);
                 if (!ReferenceEquals(client, _client) || _images is not { } images) return;
                 // An episode not seen yet keeps its story to itself when spoilers are hidden: the series' summary instead.
                 var hidden = next is null || next.Type != "Episode" || Spoilers.Hides(next, _settings.HideSpoilers) || string.IsNullOrWhiteSpace(next.Overview);

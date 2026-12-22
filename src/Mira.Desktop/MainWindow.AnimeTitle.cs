@@ -76,7 +76,7 @@ public partial class MainWindow
         _animeLineLate = false;
         if (!shown) { _animeAnchor = null; if (_animeLine is { Visibility: Visibility.Visible }) { _animeLine.Visibility = Visibility.Collapsed; PlaceAnimeLine(); } return; }
         var line = _animeLine ??= new StackPanel();
-        var held = line.IsKeyboardFocusWithin && Keyboard.FocusedElement is FrameworkElement focused ? AutomationProperties.GetAutomationId(focused) : null;
+        var held = AnimeHeld(line);
         line.Children.Clear(); line.Visibility = Visibility.Visible;
         line.Children.Add(new Border { Height = 1, Background = Palette.Get("Hairline"), Margin = new Thickness(0, 16, 0, 12) });
         var marks = SiteMark.Row(_animeLists!.Connected.Select(x => x.Site), 16); marks.Margin = new Thickness(0, 0, 8, 0);
@@ -116,7 +116,7 @@ public partial class MainWindow
             row.Children.Add(open); _animeAnchor = open;
         }
         PlaceAnimeLine();
-        if (held is { Length: > 0 }) Dispatcher.BeginInvoke(() => { var there = AnimeControls(line).ToList(); (there.FirstOrDefault(x => AutomationProperties.GetAutomationId(x) == held) ?? there.FirstOrDefault())?.Focus(); }, DispatcherPriority.Loaded);
+        AnimeHold(line, held);
     }
 
     /// <summary>Where the line sits, for the page and its width.</summary>
@@ -162,6 +162,8 @@ public partial class MainWindow
     // ——— The menu ———
 
     private const double AnimeListHeight = 252;
+    /// <summary>Kept inside what scrolls, which cuts at its edges, for the keyboard's outline (3 around a button).</summary>
+    private const double RingRoom = 4;
     private Popup? _animePopup;
     private void CloseAnimeMenu() { if (_animePopup is { IsOpen: true } open) open.IsOpen = false; }
     /// <summary>The keyboard back where the menu was opened from; the line drawn again meanwhile has another button there.</summary>
@@ -171,7 +173,8 @@ public partial class MainWindow
     {
         CloseAnimeMenu();
         var scroll = new ScrollViewer { Style = (Style)FindResource(typeof(ScrollViewer)), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = content };
-        var body = new Squircle { Style = (Style)FindResource("PopoverWindow"), Width = width, Padding = new Thickness(20, 16, 20, 16), Child = scroll };
+        var body = new Squircle { Style = (Style)FindResource("PopoverWindow"), Width = width, Padding = new Thickness(20 - RingRoom, 16 - RingRoom, 20 - RingRoom, 16 - RingRoom), Child = scroll };
+        content.Margin = new Thickness(RingRoom);
         TextElement.SetFontFamily(body, (FontFamily)FindResource("AppFont")); TextElement.SetForeground(body, Palette.Get("Text"));
         KeyboardNavigation.SetTabNavigation(body, KeyboardNavigationMode.Cycle);
         void Fit()
@@ -179,9 +182,9 @@ public partial class MainWindow
             if (MissingMenuArea(anchor) is not { } area) return;
             var bounds = MenuFit.Size(area.Width, area.Height, area.Anchor, width); body.Width = bounds.Width; body.MaxHeight = bounds.MaxHeight;
             if (list is null || !content.Children.Contains(list)) return;
-            // 42 and 34: the menu's own padding and border.
-            content.Measure(new Size(Math.Max(0, bounds.Width - 42), double.PositiveInfinity));
-            var rest = content.DesiredSize.Height - list.Height + 34;
+            // The menu's own padding and border.
+            content.Measure(new Size(Math.Max(0, bounds.Width - 2 * (20 - RingRoom) - 2), double.PositiveInfinity));
+            var rest = content.DesiredSize.Height - list.Height + 2 * (16 - RingRoom) + 2;
             body.MaxHeight = MenuFit.WithList(area.Height, bounds.MaxHeight, rest);
             list.Height = MenuFit.List(body.MaxHeight, rest, AnimeListHeight);
         }
@@ -234,7 +237,7 @@ public partial class MainWindow
         }
         content.Children.Add(new Border { Style = (Style)FindResource("PlayerSlider"), Margin = new Thickness(0), Child = track });
 
-        // Its episodes and its score, a press at a time (the arrows too).
+        // Its episodes and its score, a press at a time (↑ ↓ too, but in couch mode, where they go to the control above or below).
         var film = edit.Title.Episodes is 1;
         var steps = new Grid { Margin = new Thickness(0, 16, 0, 0) };
         steps.ColumnDefinitions.Add(new ColumnDefinition()); if (!film) steps.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) }); if (!film) steps.ColumnDefinitions.Add(new ColumnDefinition());
@@ -313,7 +316,7 @@ public partial class MainWindow
             }
             var row = new DockPanel { Children = { DockLeft(Press("minus", false)), DockRight(Press("plus", true)), text } };
             var frame = new Border { Style = (Style)FindResource("PlayerSlider"), Margin = new Thickness(0), Child = row };
-            frame.PreviewKeyDown += (_, e) => { if (e.Key is not (Key.Up or Key.Down)) return; step(e.Key == Key.Up); Changed(); Accessible.Say(text); e.Handled = true; };
+            frame.PreviewKeyDown += (_, e) => { if (e.Key is not (Key.Up or Key.Down) || InCouchMode) return; step(e.Key == Key.Up); Changed(); Accessible.Say(text); e.Handled = true; };
             return (new Border { Child = new StackPanel { Children = { Label(name), frame } } }, text);
         }
         static Button Small(Button button) { button.Padding = new Thickness(12, 8, 12, 8); button.FontSize = 12; return button; }
@@ -333,8 +336,8 @@ public partial class MainWindow
         var box = new TextBox { Height = 40, FontSize = 14, MaxLength = 100, Padding = new Thickness(40, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center, Text = ask.Item.Name };
         AutomationProperties.SetName(box, AnimeText.SearchHint);
         content.Children.Add(new Grid { Children = { box, new Icon { Kind = "search", Width = 15, Height = 15, Foreground = Palette.Get("Muted"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(12, 0, 0, 0), IsHitTestVisible = false } } });
-        var found = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-        var list = new ScrollViewer { Style = (Style)FindResource(typeof(ScrollViewer)), Height = AnimeListHeight, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = found };
+        var found = new StackPanel { Margin = new Thickness(RingRoom) };
+        var list = new ScrollViewer { Style = (Style)FindResource(typeof(ScrollViewer)), Height = AnimeListHeight, Margin = new Thickness(-RingRoom, 12 - RingRoom, -RingRoom, 0), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = found };
         content.Children.Add(list);
         content.Children.Add(new Border { Height = 1, Background = Palette.Get("Hairline"), Margin = new Thickness(0, 12, 0, 12) });
         var link = AnimeButton("Primary", null, AnimeText.LinkIt(ask.Season), "link", () => PickAsync(chosen, auto: false)); link.IsEnabled = false;
