@@ -27,6 +27,7 @@ Puis **Mira** :
 | **Lecture** | Qualité, reprise un peu avant, enchaîner les épisodes, « Tu regardes toujours ? », passer les intros et les récaps, bande-annonce avant le film, et sous **Image et son** l’image, le décodage matériel, la sortie audio et l’ampli |
 | **Audio & sous-titres** | Langues de l’audio et des sous-titres, et **Aspect des sous-titres** : taille, couleur, hauteur, avec un aperçu |
 | **Accueil & bibliothèque** | Rangées de l’accueil, carrousel automatique, taille des affiches (Windows), cacher les spoilers, montrer les épisodes manquants, les titres gardés pour regarder sans connexion |
+| **Listes d’anime** | Ton AniList et ton MyAnimeList : les connecter, cocher les épisodes quand tu les finis, ce qui a été envoyé dernièrement ([guide](anime-lists.md)) |
 | **Général** | Langue de Mira, mode canapé, réduire les animations (Windows), notifications de nouveaux épisodes |
 | **Confidentialité** | Tout ce que Mira envoie, à qui et quand, avec l’interrupteur de chaque connexion qui en a un |
 | **Mises à jour** | La version de Mira, ses mises à jour, et sous Windows le moteur mpv |
@@ -50,6 +51,7 @@ L’onglet **Réglages** contient :
 
 - **Compte** : ton serveur, ton compte, ta photo, **Se déconnecter**.
 - **Lecture** : langues, intros et récaps, épisode suivant, reprendre un peu avant, cacher les spoilers, montrer les épisodes manquants et **Données mobiles** (plafond de qualité en 4G, 2 Mb/s par défaut).
+- **Listes d’anime** : ton AniList et ton MyAnimeList ([guide](anime-lists.md)).
 - **Ailleurs qu’à la maison** : Tailscale intégré et le chemin que prend Mira vers Jellyfin.
 - **Administration** (administrateur de Jellyfin) : qui regarde sur Jellyfin en ce moment.
 - **Cet iPhone → Confidentialité** : tout ce que Mira envoie, à qui et quand, et l’interrupteur de Tailscale intégré.

@@ -27,6 +27,7 @@ Then **Mira**:
 | **Playback** | Quality, resuming a little earlier, play episodes back to back, "still watching?", skip intros and recaps, trailer before the film, and under **Picture and sound** the picture, hardware decoding, the audio output and the amplifier |
 | **Audio & subtitles** | Audio and subtitle languages, and **Subtitle look**: size, color, height, with a preview |
 | **Home & library** | Home rows, automatic carousel, poster size (Windows), hide spoilers, show missing episodes, the titles kept to watch offline |
+| **Anime lists** | Your AniList and MyAnimeList: connect, tick episodes when you finish them, what was sent lately ([guide](anime-lists.md)) |
 | **General** | Mira's language, couch mode, reduce animations (Windows), new episode notifications |
 | **Privacy** | Everything Mira sends, to whom and when, with the switch of each connection that has one |
 | **Updates** | Mira's version, its updates, and on Windows the mpv engine |
@@ -50,6 +51,7 @@ The **Settings** tab has:
 
 - **Account**: your server, your account, your photo, **Sign out**.
 - **Playback**: languages, intros and recaps, next episode, resume a little earlier, hide spoilers, show missing episodes, and **Mobile data** (quality cap on cellular, 2 Mb/s by default).
+- **Anime lists**: your AniList and MyAnimeList ([guide](anime-lists.md)).
 - **Away from home**: Built-in Tailscale and the path Mira takes to Jellyfin.
 - **Administration** (Jellyfin administrator): who is watching on Jellyfin right now.
 - **This iPhone → Privacy**: everything Mira sends, to whom and when, and Built-in Tailscale's switch.
