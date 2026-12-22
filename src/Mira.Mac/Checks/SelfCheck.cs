@@ -295,6 +295,12 @@ public static class SelfCheck
                 if (window.Current is HomePage { Turning: true } turning)
                 {
                     await Task.Delay(600);
+                    // A pixel at a time, not a transition: one kept the window drawn at every refresh, for as long as Home was open.
+                    var (before, steps, from) = (turning.HeroFill, turning.HeroFillSteps, turning.HeroElapsed);
+                    await Until(() => turning.HeroElapsed - from >= 1 || turning.HeroElapsed < from, 3);
+                    var (after, moved, most) = (turning.HeroFill, turning.HeroFillSteps - steps, 34 * window.RenderScaling / 6.5 * 1.5 + 2);
+                    Check(turning.HeroElapsed < from || !after.Transition && after.Share > before.Share && moved >= 2 && moved <= most, "accueil : la barre du bandeau avance d’un pixel à la fois",
+                        $"{moved} pas en {turning.HeroElapsed - from:0.00} s ({most:0} au plus), {before.Share:0.00} → {after.Share:0.00}");
                     var counted = turning.HeroElapsed;
                     turning.ScrollForCheck(10_000);
                     var held = await Until(() => !turning.Turning, 2);
