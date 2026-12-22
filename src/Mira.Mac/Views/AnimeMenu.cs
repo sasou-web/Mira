@@ -27,6 +27,8 @@ public static class AnimeMenu
     private const double ListHeight = 252;
     /// <summary>Kept inside what scrolls, which cuts at its edges, for the keyboard's outline.</summary>
     private const double RingRoom = 4;
+    /// <summary>On the sides, also for a quiet button whose words, not its edge, are in line with the rest (8 further out).</summary>
+    private const double RingSide = 12;
     private static Flyout? _open;
     public static bool IsOpen => _open is { IsOpen: true };
     public static void Close() => _open?.Hide();
@@ -39,8 +41,8 @@ public static class AnimeMenu
         Close();
         // The presenter keeps 8 around it (App.axaml): 12 more, as Windows' popover.
         var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = content };
-        var body = new Border { Width = width, Padding = new Thickness(12 - RingRoom, 8 - RingRoom, 12 - RingRoom, 8 - RingRoom), Child = scroll };
-        content.Margin = new Thickness(RingRoom);
+        var body = new Border { Width = width, Padding = new Thickness(12 - RingSide, 8 - RingRoom, 12 - RingSide, 8 - RingRoom), Child = scroll };
+        content.Margin = new Thickness(RingSide, RingRoom, RingSide, RingRoom);
         KeyboardNavigation.SetTabNavigation(body, KeyboardNavigationMode.Cycle);
         var flyout = new Flyout { Placement = PlacementMode.Custom, ShowMode = FlyoutShowMode.Standard, Content = body };
         flyout.CustomPopupPlacementCallback = placement => DetailPage.PlaceMissingMenu(anchor, placement);
@@ -48,7 +50,7 @@ public static class AnimeMenu
         {
             DetailPage.FitMissingMenu(anchor, body, width);
             if (list is null || !content.Children.Contains(list) || !double.IsFinite(body.MaxHeight)) return;
-            content.Measure(new Size(Math.Max(0, body.Width - 2 * (12 - RingRoom)), double.PositiveInfinity));
+            content.Measure(new Size(Math.Max(0, body.Width - 2 * (12 - RingSide)), double.PositiveInfinity));
             // The menu's own padding, here and in the presenter.
             var rest = content.DesiredSize.Height - list.Height + 2 * (8 - RingRoom) + DetailPage.MissingMenuFrame;
             if (TopLevel.GetTopLevel(anchor) is { } top) body.MaxHeight = MenuFit.WithList(top.Bounds.Height - DetailPage.MissingTitleBar, body.MaxHeight + DetailPage.MissingMenuFrame, rest) - DetailPage.MissingMenuFrame;
@@ -77,7 +79,7 @@ public static class AnimeMenu
     }
 
     private static TextBlock Label(string text) => new() { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary, Margin = new Thickness(0, 0, 0, 8) };
-    private static Button Small(Button button) { button.Padding = new Thickness(12, 8, 12, 8); button.FontSize = 12; return button; }
+    private static Button Small(Button button, double side = 12) { button.Padding = new Thickness(side, 8, side, 8); button.FontSize = 12; return button; }
 
     /// <summary>
     /// The entry changed. Each press shows at once and goes to the lists a moment after the last one, or as the menu closes.
@@ -120,10 +122,10 @@ public static class AnimeMenu
 
         // What it is linked to (a title's page), or where else it is.
         content.Children.Add(new Border { Height = 1, Background = Ui.Hairline, Margin = new Thickness(0, 16, 0, 12) });
-        var links = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, -12, 0) };
-        if (on is not null && ask is not null) links.Children.Add(Small(AnimeUi.Button("quiet", null, AnimeText.NotThisOne, "wrong", () => { Choose(shell, anchor, ask, on, closed); return Task.CompletedTask; }, edit.Title.Name)));
-        else if (page is not null) links.Children.Add(Small(AnimeUi.Button("quiet", "info", AnimeText.OpenPage, "page", () => { Close(); return page(); }, edit.Title.Name)));
-        links.Children.Add(Small(AnimeUi.Button("quiet", "external", AnimeText.Open, "site", () => { Updates.Open(new Uri(AnimeSites.Page(edit.Title.Site, edit.Title.Id))); return Task.CompletedTask; }, AnimeSites.Name(edit.Title.Site))));
+        var links = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, -8, 0) };
+        if (on is not null && ask is not null) links.Children.Add(Small(AnimeUi.Button("quiet", null, AnimeText.NotThisOne, "wrong", () => { Choose(shell, anchor, ask, on, closed); return Task.CompletedTask; }, edit.Title.Name), 8));
+        else if (page is not null) links.Children.Add(Small(AnimeUi.Button("quiet", "info", AnimeText.OpenPage, "page", () => { Close(); return page(); }, edit.Title.Name), 8));
+        links.Children.Add(Small(AnimeUi.Button("quiet", "external", AnimeText.Open, "site", () => { Updates.Open(new Uri(AnimeSites.Page(edit.Title.Site, edit.Title.Id))); return Task.CompletedTask; }, AnimeSites.Name(edit.Title.Site)), 8));
         var foot = new DockPanel { Children = { AnimeUi.Docked(links, Dock.Right) } };
         if (on is not null)
             foot.Children.Add(new TextBlock
@@ -217,7 +219,7 @@ public static class AnimeMenu
         content.Children.Add(new Border { Height = 1, Background = Ui.Hairline, Margin = new Thickness(0, 12, 0, 12) });
         var link = Small(AnimeUi.Button("primary", null, AnimeText.LinkIt(ask.Season), "link", () => PickAsync(chosen, auto: false))); link.IsEnabled = false;
         var cancel = Small(AnimeUi.Button("", null, AnimeText.Cancel, "cancel", () => { Close(); anchor.Focus(); return Task.CompletedTask; }));
-        var none = Small(AnimeUi.Button("quiet", null, AnimeText.NotInThisList, "none", () => PickAsync(null, auto: false))); none.Margin = new Thickness(-12, 0, 0, 0);
+        var none = Small(AnimeUi.Button("quiet", null, AnimeText.NotInThisList, "none", () => PickAsync(null, auto: false))); none.Margin = new Thickness(-8, 0, 0, 0); none.Padding = new Thickness(8);
         var left = new WrapPanel { Children = { none } };
         // Chosen by hand before: Mira's own answer can come back.
         if (on is { Chosen: true }) left.Children.Add(Small(AnimeUi.Button("quiet", null, AnimeText.LetMiraChoose, "auto", () => PickAsync(null, auto: true))));
@@ -274,6 +276,8 @@ public static class AnimeMenu
             words.VerticalAlignment = VerticalAlignment.Center;
             var choice = new RadioButton { Classes = { "pack" }, GroupName = "anime-choice", Content = new DockPanel { Children = { AnimeUi.Docked(picture, Dock.Left), words } } };
             ToolTip.SetTip(choice, title.Name); AutomationProperties.SetName(choice, title.Name + ", " + title.Facts); AutomationProperties.SetAutomationId(choice, "choice-" + title.Id);
+            // Brought whole into view by the arrows, its outline too.
+            choice.GotFocus += (_, _) => choice.BringIntoView(new Rect(-RingRoom, -RingRoom, choice.Bounds.Width + 2 * RingRoom, choice.Bounds.Height + 2 * RingRoom));
             choice.IsCheckedChanged += (_, _) => { if (choice.IsChecked == true) { chosen = title; link.IsEnabled = true; } };
             Ui.LoadWhenVisible(choice, cover, () => session.Images.AnimeAsync(title.Cover, 80));
             return choice;

@@ -464,6 +464,8 @@ internal static class AnimeListsTests
             // Two titles with the same button, and posters without an id.
             Assert(new KeyboardPlace("get", 4).In(["get", null, null, "get"]) == 3, "The nearest of the same id");
             Assert(new KeyboardPlace(null, 2).In(["get", null, null]) == 2 && new KeyboardPlace("", 1).In(["", "", ""]) == 1, "Without an id, its place");
+            // « Disconnect » gone, « Connect » of the same site: there, not on the other site's button.
+            Assert(new KeyboardPlace("out-anilist", 1).In(["connect-anilist", "open-mal", "out-mal"]) == 0, "The same site");
             Assert(new KeyboardPlace("get", 0).In([]) == -1, "Nothing to press");
             return Task.CompletedTask;
         });
