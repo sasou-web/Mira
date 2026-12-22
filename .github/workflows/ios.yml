@@ -102,7 +102,11 @@ jobs:
           mkdir -p .artifacts
           xcodebuild -exportLocalizations -project src/Mira.iOS/Mira.xcodeproj -localizationPath .artifacts/localizations -exportLanguage fr \
             -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO > .artifacts/localizations.log 2>&1 \
-            || { grep -E -A3 "error:" .artifacts/localizations.log | head -150; tail -20 .artifacts/localizations.log; exit 1; }
+            || { tail -20 .artifacts/localizations.log
+                 # Swift's own errors, which the export only calls “See the build logs”: a plain build, read from its result.
+                 xcodebuild build -project src/Mira.iOS/Mira.xcodeproj -scheme Mira -destination 'generic/platform=iOS Simulator' \
+                   -resultBundlePath .artifacts/build.xcresult CODE_SIGNING_ALLOWED=NO > .artifacts/build.log 2>&1 || true
+                 tools/ios/build-errors.sh .artifacts/build.xcresult .artifacts/build.log; exit 1; }
           node tools/ios/strings.mjs .artifacts/localizations
       - name: Simulator
         if: ${{ !inputs.quick }}
@@ -439,7 +443,7 @@ jobs:
           xcodebuild test -project src/Mira.iOS/Mira.xcodeproj -scheme Mira -destination "id=$UDID" -resultBundlePath .artifacts/recette.xcresult \
             -retry-tests-on-failure -test-iterations 2 -only-testing:MiraUITests/RecetteTests > .artifacts/recette.log 2>&1 || status=$?
           grep -E "error:|Test Case .* (passed|failed|skipped)|\*\* TEST|MIRA-RECETTE" .artifacts/recette.log | tail -120 || true
-          [ $status -eq 0 ] || tail -60 .artifacts/recette.log
+          [ $status -eq 0 ] || { tail -60 .artifacts/recette.log; tools/ios/build-errors.sh .artifacts/recette.xcresult .artifacts/recette.log; }
           exit $status
       - name: Captures
         if: always()

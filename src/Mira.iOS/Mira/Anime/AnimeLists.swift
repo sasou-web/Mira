@@ -87,7 +87,7 @@ final class AnimeLists {
 
     /// Something asked to the server, then what it says of the lists read again. What went wrong is said here: nil then.
     @discardableResult
-    func ask<Answer: Sendable>(_ site: String? = nil, read again: Bool = true, _ act: @MainActor (JellyfinClient) async throws -> Answer) async -> Answer? {
+    func ask<Answer: Sendable>(_ site: String? = nil, read again: Bool = true, act: @MainActor (JellyfinClient) async throws -> Answer) async -> Answer? {
         guard let client else { return nil }
         let account = account
         let answer: Answer
@@ -109,7 +109,7 @@ final class AnimeLists {
     }
 
     func disconnect(_ site: String) async {
-        if await ask(site, { try await $0.animeSignOut(site) }) != nil { changed() }
+        if await ask(site, act: { try await $0.animeSignOut(site) }) != nil { changed() }
     }
 
     /// A choice of the page: shown and followed at once, then told to the server; put back when it did not take it.
@@ -121,7 +121,7 @@ final class AnimeLists {
         state = now
         if now.followed?.site != before.followed?.site { page = nil }
         let choices = now.choices
-        if await ask(read: false, { try await $0.animeChoose(choices) }) != nil {
+        if await ask(read: false, act: { try await $0.animeChoose(choices) }) != nil {
             if now.followed?.site != before.followed?.site { changes += 1 }
         } else if state == now {
             state = before
@@ -129,7 +129,7 @@ final class AnimeLists {
     }
 
     func undo(_ id: String) async {
-        guard let whole = await ask({ try await $0.animeUndo(id) }) else { return }
+        guard let whole = await ask(act: { try await $0.animeUndo(id) }) else { return }
         changed()
         if !whole { app?.together.notice = AnimeText.undoneNotWhole }
     }
@@ -139,7 +139,7 @@ final class AnimeLists {
         let before = sending
         sending = Task { [weak self] in
             await before?.value
-            guard let self, let failed = await ask(title.site, { try await $0.animeChange(title.ids, key: key, change) }) else {
+            guard let self, let failed = await ask(title.site, act: { try await $0.animeChange(title.ids, key: key, change) }) else {
                 self?.changes += 1
                 return
             }
@@ -150,14 +150,14 @@ final class AnimeLists {
 
     /// Which anime a season is, chosen: nil, « It’s not in this list »; `auto`, Mira's own answer again.
     func link(_ ask: AnimeAsk, to anime: AnimeTitle?, move: Bool, auto: Bool) async -> Bool {
-        guard await self.ask({ try await $0.animeLink(ask, to: anime, move: move, auto: auto) }) != nil else { return false }
+        guard await self.ask(act: { try await $0.animeLink(ask, to: anime, move: move, auto: auto) }) != nil else { return false }
         changed()
         return true
     }
 
     /// « Not interested » in what follows an anime of the list.
     func setAside(_ anime: AnimeTitle) async {
-        if await ask(read: false, { try await $0.animeAside(anime) }) != nil { changed() }
+        if await ask(read: false, act: { try await $0.animeAside(anime) }) != nil { changed() }
     }
 
     // MARK: « My list »
@@ -187,7 +187,7 @@ final class AnimeLists {
         guard signingIn == nil else { return }
         signingIn = site
         defer { signingIn = nil }
-        guard let told = await ask(site, read: false, { try await $0.animeStart(site) }) else { return }
+        guard let told = await ask(site, read: false, act: { try await $0.animeStart(site) }) else { return }
         guard let address = AnimeSites.approval(site, told) else {
             app?.together.notice = AnimeText.failed(JellyfinError.list(.refused), site)
             return

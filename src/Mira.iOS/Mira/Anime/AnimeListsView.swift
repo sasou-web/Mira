@@ -308,7 +308,7 @@ struct AnimeListsView: View {
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("anime.client")
-                Button { Task { if await app.lists.ask(AnimeSites.mal, { try await $0.animeMalClient(typed) }) != nil { client = "" } } } label: { Text(verbatim: AnimeText.save) }
+                Button { Task { if await app.lists.ask(AnimeSites.mal, act: { try await $0.animeMalClient(typed) }) != nil { client = "" } } } label: { Text(verbatim: AnimeText.save) }
                     .disabled(typed.isEmpty && !state.ownClient || typed.count > 64)
             } header: {
                 Text(verbatim: AnimeText.clientTitle + " · " + AnimeText.clientWho)
