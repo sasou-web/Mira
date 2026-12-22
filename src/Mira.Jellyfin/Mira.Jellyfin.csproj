@@ -47,8 +47,18 @@
     <Compile Include="../Mira.Core/TorLink/WatchNow.cs" Link="Core/WatchNow.cs" />
     <!-- « Discover »: what the apps may ask TMDB through the extension (DiscoverController). -->
     <Compile Include="../Mira.Core/Discover/TmdbPaths.cs" Link="Core/TmdbPaths.cs" />
+    <!-- « Anime lists »: the rules, the table of the seasons and what the apps and the extension exchange. -->
+    <Compile Include="../Mira.Core/AnimeLists/AnimeRules.cs" Link="Core/AnimeRules.cs" />
+    <Compile Include="../Mira.Core/AnimeLists/AnimeMap.cs" Link="Core/AnimeMap.cs" />
+    <Compile Include="../Mira.Core/AnimeLists/AnimeWire.cs" Link="Core/AnimeWire.cs" />
+    <Compile Include="../Mira.Core/AnimeLists/MyList.cs" Link="Core/MyList.cs" />
     <!-- The episode order of each series (TvdbOrders): the rule shared with its tests. -->
     <Compile Include="../Mira.Core/TvdbOrder.cs" Link="Core/TvdbOrder.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- MyAnimeList's Client ID, which its agreement forbids to publish: never in the repository, given by the environment
+         when the released extension is built (web.yml, the secret MAL_CLIENT_ID). Without it, MyAnimeList is not offered. -->
+    <AssemblyMetadata Include="MiraMalClient" Value="$(MAL_CLIENT_ID)" Condition="'$(MAL_CLIENT_ID)' != ''" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Pages/**/*" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />

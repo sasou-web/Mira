@@ -38,6 +38,8 @@ public sealed class Plugin : BasePlugin<BasePluginConfiguration>
         _homeFile = Path.Combine(applicationPaths.PluginConfigurationsPath, "Mira.home.json");
         _homeTailnetFile = Path.Combine(applicationPaths.PluginConfigurationsPath, "Mira.home-tailnet.json");
         _friendsFile = Path.Combine(applicationPaths.PluginConfigurationsPath, "Mira.friends.json");
+        _listsFile = Path.Combine(applicationPaths.PluginConfigurationsPath, "Mira.lists.json");
+        ListsCache = Path.Combine(applicationPaths.CachePath, "mira-lists");
 
         // A proof key kept in clear by 0.9.15 or older is sealed at start, not only once an app first asks for a proof.
         if (File.Exists(_proofFile))
@@ -45,6 +47,15 @@ public sealed class Plugin : BasePlugin<BasePluginConfiguration>
             _ = ProofSecret;
         }
     }
+
+    private static string? _listsFile;
+    private static readonly ReadOnce<AnimeStore> OneLists = new(() => new(_listsFile));
+
+    /// <summary>« Anime lists »: each account's keys, choices, journal, and the seasons linked by hand.</summary>
+    public static AnimeStore Lists => OneLists.Value;
+
+    /// <summary>Where the lists last read and the table of the seasons are kept: lost with Jellyfin's cache, read again.</summary>
+    public static string? ListsCache { get; private set; }
 
     private static string? _friendsFile;
     private static readonly ReadOnce<FriendInvites> OneFriends = new(() => new(_friendsFile, () => DateTimeOffset.UtcNow));
