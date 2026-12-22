@@ -1,0 +1,151 @@
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
+using Mira.Core;
+using Mira.Core.AnimeLists;
+using Mira.Desktop.Views;
+
+namespace Mira.Desktop;
+
+public partial class MainWindow
+{
+    /// <summary>The extension's answers for the gallery, made here: no server, no account, neither AniList nor MyAnimeList.</summary>
+    private sealed class AnimeStand : HttpMessageHandler
+    {
+        public AnimePage? Page; public AnimeOnTitle? Title; public bool Down; public readonly List<string> Asked = [];
+        public List<AnimeTitle> Found = [];
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            Asked.Add(request.Method + " " + path + (request.Content is null ? "" : " " + await request.Content.ReadAsStringAsync(ct)));
+            static HttpResponseMessage Json(object? body) => body is null ? new(HttpStatusCode.NoContent) : new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(body, AnimeWire.Json), Encoding.UTF8, "application/json") };
+            if (path.EndsWith("/lists/page", StringComparison.Ordinal)) return Down ? new(HttpStatusCode.BadGateway) { Content = new StringContent("{\"problem\":\"Down\"}", Encoding.UTF8, "application/json") } : Json(Page);
+            if (path.Contains("/lists/title/", StringComparison.Ordinal)) return Json(Title);
+            if (path.EndsWith("/lists/search", StringComparison.Ordinal)) return Json(new { found = Found });
+            if (path.EndsWith("/lists/entry", StringComparison.Ordinal)) return Json(new { failed = Array.Empty<string>() });
+            if (path.Contains("/lists/", StringComparison.Ordinal) && request.Method != HttpMethod.Get) return new(HttpStatusCode.NoContent);
+            return new(HttpStatusCode.NotFound);
+        }
+    }
+
+    /// <summary>
+    /// « Anime lists » in the public gallery (31-anime…), every state of the mock-ups, from fictional titles: Réglages (none,
+    /// one, two lists, one that asks to sign in again), « My list » in Discover (loading, whole, empty, out of reach), the
+    /// line of a title's page, its menu, the chooser. Checks what each holds, that a change is sent once and together, and
+    /// that « My list » leaves with the last list.
+    /// </summary>
+    private async Task<string> CheckAnimeGalleryAsync(string output)
+    {
+        var now = DateTimeOffset.Now; var id = 0;
+        AnimeCard Card(string name, AnimeStatus? status = null, int progress = 0, int? episodes = 12, int score = 0, bool here = false) =>
+            new(new AnimeTitle(AnimeSites.AniList, ++id, name, null, episodes == 1 ? "MOVIE" : "TV", 2020 + id % 6, episodes, null, 7 + id % 20 / 10d, 24, true, 1000 + id),
+                status is { } s ? new AnimeEntry(s, progress, score, Updated: now.AddDays(-1)) : null, here ? "i" + id : null, here ? "p" + id : null, here && episodes != 1 ? 1 : null);
+        var page = new AnimePage(AnimeSites.AniList, "alex_watches", AnimeRules.Ten,
+            [Card("The Last Mage", AnimeStatus.Watching, 17, 28, 90, true), Card("Blue Orchestra", AnimeStatus.Watching, 9, 26, here: true), Card("Spirit Rail", AnimeStatus.Planning, here: true), Card("Moon Garden", AnimeStatus.Planning, episodes: 1, here: true)],
+            [Card("Harbour Lights", AnimeStatus.Planning, episodes: 1), Card("Iron Valley", AnimeStatus.Planning, episodes: 24), Card("Paper Moon", AnimeStatus.Planning, episodes: 13)],
+            [Card("Blue Orchestra 2nd Season", episodes: 26), Card("Glass City: Final Season", episodes: 10)],
+            [Card("Glass City", AnimeStatus.Completed, 12, 12, 80, true), Card("Night Drive", AnimeStatus.Completed, 12)], 4, 23, 112, now.AddMinutes(-2));
+        AnimeSiteState Site(string site, string name) => new(site, true, true, name, AnimeRules.Ten, Watching: 4, Planning: 23, Completed: 112, Synced: now.AddMinutes(-2));
+        AnimeSiteState off = new(AnimeSites.AniList, true, false), offMal = new(AnimeSites.Mal, true, false), anilist = Site(AnimeSites.AniList, "alex_watches"), mal = Site(AnimeSites.Mal, "alexwatches");
+        AnimeSent Sent(string name, string kind, int from, int to, int days, params string[] sites) => new("s" + ++id, now.AddDays(-days), kind, name, from, to, sites, AnimeStatus.Planning);
+        AnimeSent[] sent = [Sent("The Last Mage", "tick", 17, 17, 0, AnimeSites.AniList, AnimeSites.Mal), Sent("Blue Orchestra", "tick", 8, 9, 1, AnimeSites.AniList, AnimeSites.Mal), Sent("Moon Garden", "add", 0, 0, 3, AnimeSites.AniList)];
+        AnimeListsState none = new([off, offMal], new(), [], []), one = new([anilist, offMal], new(), sent, []), two = new([anilist, mal], new(), sent, [new("k", "i", "Tidal Hearts", 2, 1)]);
+
+        var stand = new AnimeStand { Page = page };
+        using var client = new JellyfinClient(new Connection("http://127.0.0.1:9/", "gallery", "Alex", "", "gallery"), stand);
+        var (was, demo) = (_client, _demo); var drawn = 0;
+        async Task Draw(string name, (FrameworkElement Element, Point At)? popup = null) { await CaptureAsync(output, "31-anime-" + name, popup: popup); drawn++; }
+        async Task Until(Func<bool> there, string what) { for (var i = 0; i < 100 && !there(); i++) await Task.Delay(50); UpdateLayout(); if (!there()) throw new InvalidOperationException("Anime lists: " + what + "."); }
+        string Words(DependencyObject root) => string.Join(" | ", Descendants<TextBlock>(root).Where(x => x.IsVisible).Select(x => new System.Windows.Documents.TextRange(x.ContentStart, x.ContentEnd).Text));
+        void Holds(DependencyObject root, string where, params string[] texts) { var words = Words(root); foreach (var text in texts) if (!words.Contains(text, StringComparison.Ordinal)) throw new InvalidOperationException($"Anime lists, {where}: « {text} » is not there: {words}"); }
+        async Task DrawMenu(string name)
+        {
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            if (_animePopup is not { IsOpen: true, Child: FrameworkElement body, PlacementTarget: FrameworkElement anchor }) throw new InvalidOperationException($"Anime lists: the menu {name} is not open.");
+            var root = (FrameworkElement)Content; var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(root); var from = anchor.TransformToAncestor(root).Transform(new Point(0, 0));
+            var offset = MissingMenuPlace(anchor, new Size(body.ActualWidth * dpi.DpiScaleX, body.ActualHeight * dpi.DpiScaleY));
+            var place = new Rect(from.X + offset.X / dpi.DpiScaleX, from.Y + offset.Y / dpi.DpiScaleY, body.ActualWidth, body.ActualHeight);
+            await Draw(name, (body, place.TopLeft));
+            if (place.Left < 0 || place.Right > root.ActualWidth + 1 || place.Bottom > root.ActualHeight + 1) throw new InvalidOperationException($"Anime lists: the menu {name} leaves the window: {place} in {root.ActualWidth:0} × {root.ActualHeight:0}.");
+        }
+        try
+        {
+            _client = client; _demo = false; Width = 1440; Height = 900;
+            SettingsOverlay.Visibility = Visibility.Visible; SettingsOverlay.Opacity = 1;
+            TakeAnimeLists(none); SelectSettingsTab("anime", animate: false); await Draw("settings-none");
+            Holds(AnimePage, "no list", "AniList", "MyAnimeList", AnimeText.OneIsEnough, AnimeText.Gains, AnimeText.Learns);
+            TakeAnimeLists(one); await Draw("settings-one"); Holds(AnimePage, "one list", "alex_watches", AnimeText.ConnectToo, AnimeText.TickTitle, AnimeText.PrivateTitle, AnimeText.SentTitle);
+            if (Words(AnimePage).Contains(AnimeText.FollowsTitle, StringComparison.Ordinal)) throw new InvalidOperationException("Anime lists: « My list follows » shows with one list.");
+            TakeAnimeLists(two with { Differ = 14 }); await Draw("settings-two"); Holds(AnimePage, "two lists", "alexwatches", AnimeText.FollowsTitle, AnimeText.SecondText(14), AnimeText.UnsureTitle);
+            var refused = mal with { Problem = AnimeProblem.Refused, Waiting = 2 };
+            TakeAnimeLists(new([anilist with { Problem = AnimeProblem.SignIn, Ends = now.AddDays(-1), Waiting = 3 }, refused], new(), [], []) { Admin = true });
+            await Draw("settings-asks"); SettingsScroll.ScrollToEnd(); await Draw("settings-asks-end"); Holds(AnimePage, "both ask", AnimeText.SignInAgain, AnimeText.ClientTitle);
+            Width = 1000; Height = 700; TakeAnimeLists(two); SettingsScroll.ScrollToTop(); await Draw("settings-two-small"); Width = 1440; Height = 900;
+            SettingsOverlay.Visibility = Visibility.Collapsed;
+
+            // Discover → « My list ».
+            DiscoverOverlay.Visibility = Visibility.Visible; DiscoverOverlay.Opacity = 1; DiscoverOverlay.IsHitTestVisible = true; _discoverTitle = null;
+            ShowDiscoverHead(null); ShowMyListChoice();
+            RadioButton? Choice() => DiscoverKinds.Children.OfType<RadioButton>().FirstOrDefault(x => Equals(x.Tag, MyListTag));
+            if (Choice() is not { } choice) throw new InvalidOperationException("Discover has no « My list » with two lists connected.");
+            _myList = null; _myListBusy = true; choice.IsChecked = true; await Draw("mylist-loading");
+            ForgetMyList(); await Until(() => Descendants<AnimePoster>(DiscoverRows).Count() == 11, "« My list » does not come");
+            await Draw("mylist"); Holds(DiscoverOverlay, "« My list »", MyList.ReadyTitle, MyList.ToGetTitle, MyList.NextTitle, MyList.FinishedTitle, AnimeText.PlayNext(page.Ready[0]), AnimeText.AddToPlanning, "alex_watches");
+            SmoothScroll.Jump(DiscoverScroll, 900); await Draw("mylist-more"); SmoothScroll.Jump(DiscoverScroll);
+            var finished = Descendants<AnimePoster>(DiscoverRows).First(x => x.Card.Title.Name == "Glass City");
+            finished.BringIntoView(); UpdateLayout(); finished.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await DrawMenu("mylist-menu"); CloseAnimeMenu();
+            SmoothScroll.Jump(DiscoverScroll); stand.Page = page with { Problem = AnimeProblem.Down, Synced = now.AddHours(-3) }; ForgetMyList();
+            await Until(() => Words(DiscoverRows).Contains(AnimeText.Again, StringComparison.Ordinal), "the banner of a site out of reach does not come"); await Draw("mylist-down");
+            stand.Page = page with { Ready = [], ToGet = [], Next = [], Finished = [], Watching = 0, Planning = 0, Completed = 0 }; ForgetMyList();
+            await Until(() => Words(DiscoverRows).Contains(AnimeText.EmptyTitle, StringComparison.Ordinal), "the empty list does not say so"); await Draw("mylist-empty");
+            stand.Down = true; ForgetMyList(); await Until(() => _myListError is not null, "a list that cannot be read does not say so"); await Draw("mylist-error"); stand.Down = false; stand.Page = page;
+            TakeAnimeLists(two with { Choices = new(Discover: false) });
+            if (Choice() is not null || _myListOpen) throw new InvalidOperationException("« My list » stays in Discover once it is turned off.");
+            DiscoverOverlay.Visibility = Visibility.Collapsed;
+
+            // A title's page: a film's right column, a series' wide and narrow page, the menu, the chooser.
+            var film = _demoItems!.First(x => x.Type == "Movie"); var series = _demoItems!.First(x => x.Type == "Series");
+            var anime = new AnimeTitle(AnimeSites.AniList, 77, "The Last Mage", null, "TV", 2023, 28, null, 8.8, 24, true, 1077);
+            AnimeOnTitle linked = new(AnimeOnTitle.Linked, "k", 1, [new(AnimeSites.AniList, anime, new(AnimeStatus.Watching, 17, 90), AnimeRules.Ten), new(AnimeSites.Mal, anime with { Site = AnimeSites.Mal, Id = 1077, Other = 77 }, new(AnimeStatus.Watching, 12, 90), AnimeRules.Ten)], AnimeSites.AniList) { Ticked = 3 };
+            TakeAnimeLists(two);
+            async Task Page(MediaItem item, AnimeOnTitle on, string name, Panel parent)
+            {
+                _demo = true; await ShowDetailsAsync(item); _demo = false; stand.Title = on; UpdateLayout();
+                if (item.Type == "Series") { _seasonBusy = true; SeasonSelector.Items.Clear(); SeasonSelector.Items.Add(new ComboBoxItem { Tag = new EpisodePage(1, 0, 28, "Season 1"), IsSelected = true }); _seasonBusy = false; }
+                await ShowAnimeLineAsync(); UpdateLayout(); await Draw(name);
+                if (_animeLine is not { IsVisible: true } line || !ReferenceEquals(line.Parent, parent)) throw new InvalidOperationException($"Anime lists: the line of {name} is not at its place ({(_animeLine?.Parent as FrameworkElement)?.Name ?? "nowhere"}).");
+            }
+            await Page(film, linked with { Season = null, Sites = [linked.Sites![0] with { Title = anime with { Episodes = 1, Format = "MOVIE" }, Entry = null }] }, "title-film-add", FilmColumn ? DetailAside : DetailHeroText);
+            await Page(series, linked with { State = AnimeOnTitle.Unsure, Sites = null }, "title-unsure", DetailPageWidth >= SeriesListWidth ? DetailHero : DetailHeroText);
+            await Page(series, linked, "title-series", DetailPageWidth >= SeriesListWidth ? DetailHero : DetailHeroText);
+            OpenAnimeMenu(_animeAnchor!, new(anime, linked.Main!.Entry, AnimeRules.Ten), null, linked, AnimeAsked()); await DrawMenu("title-menu");
+            Holds(_animePopup!.Child, "the menu", AnimeText.Status, "17", "★ 9", AnimeText.NotThisOne, AnimeText.Both(linked));
+            // Two presses in a row: shown at once, sent once, together, the menu closing or not.
+            stand.Asked.Clear();
+            foreach (var plus in Descendants<Button>(_animePopup.Child).Where(x => System.Windows.Automation.AutomationProperties.GetName(x).EndsWith(" +", StringComparison.Ordinal)).ToList()) plus.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Holds(_animePopup.Child, "the menu after + and +", MyList.Progress(18, 28), "★ 10"); CloseAnimeMenu();
+            await Until(() => stand.Asked.Any(x => x.StartsWith("PUT", StringComparison.Ordinal)), "a change of the menu is not sent"); await Task.Delay(900);
+            if (stand.Asked.Where(x => x.StartsWith("PUT", StringComparison.Ordinal)).ToList() is not [var change] || !change.Contains("\"progress\":18", StringComparison.Ordinal) || !change.Contains("\"score\":100", StringComparison.Ordinal) || !change.Contains("\"mal\":1077", StringComparison.Ordinal))
+                throw new InvalidOperationException("Anime lists: + and + were sent as " + string.Join(" ; ", stand.Asked));
+            stand.Found = [anime, anime with { Id = 78, Name = "The Last Mage 2nd Season", Year = 2026, Episodes = 10 }, anime with { Id = 79, Name = "The Last Mage: Little Spells", Format = "ONA", Episodes = 12 }];
+            OpenAnimeChooser(_animeAnchor!, AnimeAsked()!, linked); var chooser = _animePopup!.Child;
+            await Until(() => Descendants<RadioButton>(chooser).Count() == 3, "the chooser does not find"); Descendants<RadioButton>(chooser).ElementAt(1).IsChecked = true; await DrawMenu("title-chooser");
+            Descendants<Button>(chooser).First(x => System.Windows.Automation.AutomationProperties.GetAutomationId(x) == "link").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await DrawMenu("title-move");
+            Holds(chooser, "a wrong anime", AnimeText.MoveTitle, AnimeText.Move(3)); CloseAnimeMenu();
+            Width = 1000; Height = 720; UpdateLayout(); await Draw("title-series-small"); Width = 1440; Height = 900;
+            ForgetAnimeLists(); if (_animeLine is { IsVisible: true }) throw new InvalidOperationException("Anime lists: the line stays once the list is gone.");
+            return $"31-anime: {drawn} views of Réglages, « My list » and a title's page";
+        }
+        finally
+        {
+            CloseAnimeMenu(); _client = client; ForgetAnimeLists(); (_client, _demo) = (was, demo);
+            SettingsOverlay.Visibility = DiscoverOverlay.Visibility = DetailOverlay.Visibility = Visibility.Collapsed; _detail = null; Width = 1440; Height = 900;
+        }
+    }
+}

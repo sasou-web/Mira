@@ -71,7 +71,8 @@ public partial class MainWindow
         var comes = ShowFullPage(DiscoverOverlay);
         UpdateNavigation(); UpdateHeroClock();
         var load = Task.CompletedTask;
-        if (_discover is { } known && ReferenceEquals(known.Client, client) && DateTimeOffset.UtcNow - known.At < DiscoverAge) RenderDiscover();
+        if (MyListShown) { RenderDiscover(); if (_discover is not { } kept || !ReferenceEquals(kept.Client, client) || DateTimeOffset.UtcNow - kept.At >= DiscoverAge) load = LoadDiscoverAsync(client); }
+        else if (_discover is { } known && ReferenceEquals(known.Client, client) && DateTimeOffset.UtcNow - known.At < DiscoverAge) RenderDiscover();
         else load = LoadDiscoverAsync(client);
         if (comes) RaiseFullPage(DiscoverOverlay, DiscoverScroll, DiscoverRows.Children.OfType<FrameworkElement>().Append(DiscoverState).Where(x => x.Visibility == Visibility.Visible));
         await load;
@@ -89,7 +90,7 @@ public partial class MainWindow
             try { await MayDownloadAsync(client); } catch (Exception ex) when (IsExpected(ex)) { }
             if (version != _discoverVersion || !ReferenceEquals(client, _client)) return;
             _discover = (client, page, DateTimeOffset.UtcNow);
-            if (_discoverTitle is null) RenderDiscover();
+            if (_discoverTitle is null) { if (MyListShown) ShowDiscoverHead(page); else RenderDiscover(); }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (DiscoverException ex)
@@ -107,6 +108,7 @@ public partial class MainWindow
 
     private void ShowDiscoverLoading()
     {
+        if (MyListShown) return;
         DiscoverRows.Children.Clear(); DiscoverHero.Visibility = Visibility.Collapsed; DiscoverAttribution.Visibility = Visibility.Collapsed; ShowDiscoverHead(null);
         DiscoverStateIcon.Kind = "compass";
         DiscoverStateTitle.Text = L("Recherche de titres pour toi…", "Finding titles for you…");
@@ -115,6 +117,7 @@ public partial class MainWindow
     }
     private void ShowDiscoverState(string icon, string title, string hint, bool retry)
     {
+        if (MyListShown) return;
         DiscoverRows.Children.Clear(); DiscoverHero.Visibility = Visibility.Collapsed; ShowDiscoverHead(null);
         DiscoverStateIcon.Kind = icon; DiscoverStateTitle.Text = title; DiscoverStateHint.Text = hint;
         DiscoverRetry.Visibility = retry ? Visibility.Visible : Visibility.Collapsed;
@@ -126,6 +129,7 @@ public partial class MainWindow
     /// <summary>The page: its heading and tabs, the magazine of the tab chosen (MainWindow.DiscoverMagazine.cs), TMDB's words at the bottom.</summary>
     private void RenderDiscover()
     {
+        if (MyListShown) { RenderMyList(); SmoothScroll.Jump(DiscoverScroll, _discoverOffset); _discoverOffset = 0; return; }
         if (_discover is not { } known) return;
         var page = known.Page;
         DiscoverBack.Visibility = Visibility.Collapsed; DiscoverHero.Visibility = Visibility.Collapsed; _discoverShown = null;
@@ -236,7 +240,7 @@ public partial class MainWindow
     private async Task BackToDiscoverAsync()
     {
         _discoverTitle = null;
-        if (_discover is null) { if (_client is { } client) await LoadDiscoverAsync(client); return; }
+        if (_discover is null && !MyListShown) { if (_client is { } client) await LoadDiscoverAsync(client); return; }
         RenderDiscover();
         Motion.Reveal(DiscoverHeroText, Motion.Normal, 10);
         // The page is made again: the focus goes back to the same tile, never to the scrolling area with no name (Dell,

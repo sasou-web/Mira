@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Shapes;
 using Mira.Core;
+using Mira.Core.AnimeLists;
 using Mira.Core.Family;
 using Mira.Desktop.Services;
 using Mira.Desktop.Views;
@@ -33,6 +34,7 @@ public partial class MainWindow
         ("library", LibrarySettings, L("Accueil & bibliothèque", "Home & library"), L("Ce que montrent l’accueil et les pages : rangées, affiches, spoilers, épisodes manquants, titres gardés sur ce PC.", "What Home and the pages show: rows, posters, spoilers, missing episodes, titles kept on this PC.")),
         ("general", GeneralSettings, L("Général", "General"), L("La langue de Mira, le mode canapé, les animations et ce que Mira te signale.", "Mira’s language, couch mode, animations and what Mira tells you about.")),
         ("discord", DiscordPage, "Discord", L("Ce que tes amis voient sur ton profil Discord pendant que tu regardes.", "What your friends see on your Discord profile while you watch.")),
+        ("anime", AnimePage, AnimeText.Title, AnimeText.About),
         ("privacy", PrivacySettings, L("Confidentialité", "Privacy"), Privacy.Summary),
         ("updates", UpdateSettings, L("Mises à jour", "Updates"), L("La version de Mira, ses mises à jour et son moteur de lecture.", "Mira’s version, its updates and its playback engine.")),
         ("report", ReportSettings, L("Ton bilan", "Your recap"), L("Ce que tu as regardé, sur tous tes appareils.", "What you’ve watched, on all your devices.")),
