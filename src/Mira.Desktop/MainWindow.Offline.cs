@@ -299,10 +299,9 @@ public partial class MainWindow
     private void ShowOfflineSettings()
     {
         var kept = _offline.Where(x => x.Complete).ToList();
-        OfflineFolderBox.Text = OfflineFolder;
-        OfflineStatus.Text = L("Sur la fiche d’un film ou d’une série, le bouton ⤓ garde son fichier d’origine sur ce PC, pour le regarder sans connexion. Ils sont dans « Sur ce PC », dans la barre de gauche.", "On a movie’s or a show’s page, the ⤓ button keeps its original file on this PC, to watch it offline. They’re under “On this PC” in the sidebar.")
-            + (kept.Count > 0 ? L($" Ici : {kept.Count} titre{(kept.Count > 1 ? "s" : "")}, {OfflineCopies.SizeText(kept.Sum(x => x.TotalSize))}.", $" Here: {kept.Count} {(kept.Count == 1 ? "title" : "titles")}, {OfflineCopies.SizeText(kept.Sum(x => x.TotalSize))}.") : "");
-        OfflineClearButton.Visibility = _offline.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        OfflineFolderLine.About = OfflineFolder;
+        OfflineFold.State = kept.Count == 0 ? L("Aucun", "None") : $"{Lang.Count(kept.Count, "titre", "titres", "title", "titles")} · {OfflineCopies.SizeText(kept.Sum(x => x.TotalSize))}";
+        OfflineClearLine.Visibility = _offline.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
     private void OfflineFolder_Click(object sender, RoutedEventArgs e)
     {

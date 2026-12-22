@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Mira.Core;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -18,20 +19,19 @@ public sealed class ViewersSection
 {
     private readonly MainWindow _shell;
     private readonly StackPanel _list = new() { Spacing = 16 };
-    private readonly TextBlock _status = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = SettingSaid();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) };
     private string _shown = "";
     private bool _busy;
 
-    public Control Section { get; }
+    public SettingLine Section { get; }
     /// <summary>For the self-check: the sessions listed.</summary>
     public int Count { get; private set; } = -1;
 
-    public ViewersSection(MainWindow shell, Func<string, Control[], Control> section)
+    public ViewersSection(MainWindow shell)
     {
         _shell = shell;
-        Section = section(L("En ce moment sur Jellyfin", "Now on Jellyfin"), [Ui.Column(0, _status, _list)]);
-        Section.IsVisible = false;
+        Section = new() { Key = "viewers", More = new StackPanel { Children = { _list, _status } }, IsVisible = false };
         _timer.Tick += (_, _) => _ = LoadAsync();
         // Asked only while it can be seen: not from Réglages kept behind a title opened from it.
         Page.WhileShown(Section, shown => { if (!shown) { _timer.Stop(); return; } _shown = ""; _timer.Start(); _ = LoadAsync(); });
@@ -58,9 +58,10 @@ public sealed class ViewersSection
         var shown = string.Join("\n", lines.Select(x => $"{x.Viewer.SessionId}|{x.Who}|{x.What}|{x.How}|{x.Viewer.CanStop}"));
         if (shown == _shown) return;
         _shown = shown;
-        _status.Text = lines.Count == 0 ? L("Personne ne regarde rien pour l’instant.", "No one is watching anything right now.") : lines.Count == 1 ? L("1 lecture en cours.", "Playing on 1 device.") : L($"{lines.Count} lectures en cours.", $"Playing on {lines.Count} devices.");
+        _status.Text = "";
+        Section.State = lines.Count == 0 ? L("Personne", "No one") : Lang.Count(lines.Count, "appareil", "appareils", "device", "devices");
         _list.Children.Clear();
-        _list.Margin = new Thickness(0, lines.Count > 0 ? 16 : 0, 0, 0);
+        _list.Margin = new Thickness(0, lines.Count > 0 ? 8 : 0, 0, 0);
         foreach (var (viewer, who, what, (how, why)) in lines)
         {
             var text = Ui.Column(3,

@@ -47,7 +47,8 @@ public partial class MainWindow
         var shown = string.Join("\n", lines.Select(x => $"{x.Viewer.SessionId}|{x.Who}|{x.What}|{x.How}|{x.Viewer.CanStop}"));
         if (shown == _viewersShown) return;
         _viewersShown = shown;
-        ViewersStatus.Text = lines.Count == 0 ? L("Personne ne regarde rien pour l’instant.", "No one is watching anything right now.") : lines.Count == 1 ? L("1 lecture en cours.", "Playing on 1 device.") : L($"{lines.Count} lectures en cours.", $"Playing on {lines.Count} devices.");
+        ViewersStatus.Text = "";
+        ViewersRow.State = lines.Count == 0 ? L("Personne", "No one") : Lang.Count(lines.Count, "appareil", "appareils", "device", "devices");
         ViewersPanel.Children.Clear();
         foreach (var (viewer, who, what, (how, why)) in lines)
         {

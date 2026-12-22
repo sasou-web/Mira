@@ -9,6 +9,7 @@ using Mira.Core;
 using Mira.Core.Family;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -42,38 +43,37 @@ public sealed partial class FamilySection
         _ = LoadAsync();
     }
 
-    // —— The card ——
+    // —— The line ——
 
-    private Control TailnetCard(JellyfinClient client, HomeTailnetState? state)
+    private Control TailnetLine(JellyfinClient client, HomeTailnetState? state)
     {
         var status = Note("");
-        if (state is null) return Card(HomeGuide.EntryTitle, L("Le serveur ne dit rien de Tailscale : mets à jour l’extension Mira.", "The server says nothing about Tailscale: update the Mira extension."));
-        if (!state.Connected)
+        if (state is null)
         {
-            var start = Button(HomeGuide.SetUp, () => Go(1), "primary");
-            start.Margin = new Thickness(0, 14, 0, 0); start.HorizontalAlignment = HorizontalAlignment.Left;
-            return Card(HomeGuide.EntryTitle, HomeGuide.EntryText, Pill(HomeGuide.NotSetUp, false), start);
+            var old = SettingOf("away-family"); old.About = L("Le serveur ne dit rien de Tailscale : mets à jour l’extension Mira.", "The server says nothing about Tailscale: update the Mira extension.");
+            return old;
         }
+        if (!state.Connected)
+            return new SettingFold { Key = "away-family", State = HomeGuide.NotSetUp, Extra = SettingAction(HomeGuide.SetUp, () => Go(1)), Content = SettingInside(SettingBody(SettingNote(HomeGuide.EntryText))) };
         var trouble = HomeGuide.Trouble(state.Policy == "ok" ? null : state.Policy, state.Missing, state.Broad, state.Fix?.Count ?? 0, state.Server);
+        _fixPolicy = null;
         if (trouble is null)
         {
-            _fixPolicy = null;
-            var rows = new List<Control> { Pill(HomeGuide.Ready, true) };
-            rows.Add(Note(state.Devices.Count > 0 ? Count(state.Devices.Count, "appareil du foyer sur ton réseau", "appareils du foyer sur ton réseau", "home device on your network", "home devices on your network") : HomeGuide.FirstLinkText));
-            var buttons = new WrapPanel { Margin = new Thickness(0, 14, 0, 0), ItemSpacing = 10, LineSpacing = 8 };
-            if (state.UndoUntil is { } until && until > DateTimeOffset.UtcNow)
+            var ready = new StackPanel { Children = { SettingNote(HomeGuide.ReadyTitle + ". " + HomeGuide.ReadyText) } };
+            ready.Children.Add(Note(state.Devices.Count > 0 ? Count(state.Devices.Count, "appareil du foyer sur ton réseau", "appareils du foyer sur ton réseau", "home device on your network", "home devices on your network") : HomeGuide.FirstLinkText));
+            var changed = state.UndoUntil is { } until && until > DateTimeOffset.UtcNow;
+            if (changed)
             {
-                rows.Add(Note(HomeGuide.Changed(until)));
-                buttons.Children.Add(Button(HomeGuide.Undo, () => _ = UndoAsync(), "quiet"));
+                var undo = SettingAction(HomeGuide.Undo, () => _ = UndoAsync()); undo.HorizontalAlignment = HorizontalAlignment.Left; undo.Margin = new Thickness(0, 10, 0, 0);
+                ready.Children.Add(Note(HomeGuide.Changed(state.UndoUntil!.Value))); ready.Children.Add(undo);
             }
-            buttons.Children.Add(Button(HomeGuide.Disconnect, () => _ = DisconnectAsync(), "quiet"));
-            rows.Add(buttons); rows.Add(status);
-            return Card(HomeGuide.ReadyTitle, HomeGuide.ReadyText, [.. rows]);
+            ready.Children.Add(status);
+            // The rules just changed: said at once, with the way back.
+            return new SettingFold { Key = "away-family", State = SettingOn, Dot = Ui.Success, Extra = SettingAction(HomeGuide.Disconnect, () => _ = DisconnectAsync()), IsExpanded = changed, Content = SettingInside(SettingBody(ready)) };
         }
         var lines = Lines(state);
         var actions = new WrapPanel { Margin = new Thickness(0, 14, 0, 0), ItemSpacing = 10, LineSpacing = 8 };
         var first = true;
-        _fixPolicy = null;
         foreach (var remedy in trouble.Remedies)
         {
             Func<Task> act = () => RemedyAsync(client, remedy, status, lines);
@@ -82,8 +82,8 @@ public sealed partial class FamilySection
             first = false;
         }
         actions.Children.Add(Button(HomeGuide.Disconnect, () => _ = DisconnectAsync(), "quiet"));
-        var title = new TextBlock { Text = trouble.Title, FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = trouble.Warn ? Ui.Warning : Ui.Danger, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 30, 0) };
-        return Card(HomeGuide.EntryTitle, trouble.Text, title, actions, lines, status);
+        // What is wrong is open: it holds the links back until it is right.
+        return new SettingFold { Key = "away-family", About = trouble.Title, Dot = trouble.Warn ? Ui.Warning : Ui.Danger, IsExpanded = true, Content = SettingInside(SettingBody(SettingNote(trouble.Text), actions, lines, status)) };
 
         async Task UndoAsync()
         {
@@ -177,7 +177,7 @@ public sealed partial class FamilySection
         if (step < 4 || state.Policy == "ok" || state.Fix is { Count: > 0 }) buttons.Children.Add(forward);
         body.Children.Add(buttons); body.Children.Add(status);
         if (step == 4 && state.Fix is { Count: > 0 }) _fixPolicy = ForwardAsync;
-        return _section(HomeGuide.EntryTitle, [body]);
+        return SettingWithin(SettingBody(body));
 
         async Task ForwardAsync()
         {
@@ -305,13 +305,6 @@ public sealed partial class FamilySection
     }
 
     private static Control Labeled(string label, Control field) => Ui.Column(4, new TextBlock { Text = label, FontSize = 12, Foreground = Ui.Muted, Margin = new Thickness(2, 12, 0, 0) }, field);
-
-    private static Border Pill(string text, bool ready) => new()
-    {
-        Background = Ui.Raised, BorderBrush = ready ? Ui.Success : Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusControl, Padding = new Thickness(9, 2, 9, 3),
-        Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
-        Child = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = ready ? Ui.Success : Ui.TextSecondary },
-    };
 
     private static DockPanel CheckLine(HomeGuide.Mark mark, string text)
     {

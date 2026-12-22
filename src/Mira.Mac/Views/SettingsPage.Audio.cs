@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Mira.Core;
 using Mira.Mac.Playback;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -11,8 +12,8 @@ namespace Mira.Mac.Views;
 // A device chosen but unplugged leaves the sound to the Mac's default, and stays the choice for when it comes back.
 public sealed partial class SettingsPage
 {
-    private readonly ComboBox _audioDevice = new() { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
-    private readonly TextBlock _soundTestStatus = new() { FontSize = 12, LineHeight = 19, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Avalonia.Thickness(0, 10, 0, 0) };
+    private readonly ComboBox _audioDevice = new() { Width = 230, MinHeight = 38 };
+    private readonly TextBlock _soundTestStatus = SettingSaid();
     private Button? _soundTestButton;
     private MpvPlayer? _soundTest;
     private DispatcherTimer? _soundTestClock;
@@ -23,9 +24,9 @@ public sealed partial class SettingsPage
     /// <summary>For the self-check: the devices offered besides the Mac's default.</summary>
     public int AudioDevices { get; private set; } = -1;
 
-    private Control[] AudioRows(PlayerSettings settings)
+    private SettingLine[] AudioRows(PlayerSettings settings)
     {
-        Avalonia.Automation.AutomationProperties.SetName(_audioDevice, L("Sortie", "Output"));
+        Avalonia.Automation.AutomationProperties.SetName(_audioDevice, SettingTexts.Of("audio-device", mac: true).Name);
         _audioDevice.SelectionChanged += (_, _) =>
         {
             if (_listingDevices || _audioDevice.SelectedItem is not ComboBoxItem { Tag: string device } item || device == settings.AudioDevice) return;
@@ -38,40 +39,34 @@ public sealed partial class SettingsPage
         _ = LoadAudioDevicesAsync(settings);
         // An HDMI choice of Windows' settings is not one a Mac makes: its Dolby Digital and DTS.
         var passthrough = AudioOutput.KnownPassthrough(settings.AudioPassthrough) == AudioOutput.Hdmi ? AudioOutput.Optical : AudioOutput.KnownPassthrough(settings.AudioPassthrough);
-        _soundTestButton = Ui.Action(L("Tester", "Test"), "volume", "", SoundTest);
-        _soundTestButton.MinWidth = 96; _soundTestButton.Margin = new Avalonia.Thickness(10, 0, 0, 0);
-        Avalonia.Automation.AutomationProperties.SetName(_soundTestButton, L("Tester la sortie audio", "Test the audio output"));
-        var device = new DockPanel { Margin = new Avalonia.Thickness(0, 14, 0, 0) };
-        DockPanel.SetDock(_soundTestButton, Dock.Right); device.Children.Add(_soundTestButton); device.Children.Add(_audioDevice);
+        _soundTestButton = SettingAction(L("Tester", "Test"), SoundTest, name: L("Tester la sortie audio", "Test the audio output"));
+        var device = SettingOf("audio-device", SettingActions(_audioDevice, _soundTestButton)); device.More = _soundTestStatus;
         return
         [
-            Ui.Column(0, CardTitle(L("Sortie audio", "Audio output")),
-                Description(L("Par défaut, celle du Mac, qui suit ce que tu branches. Aussi dans le lecteur, sous Audio.", "The Mac’s own by default, which follows what you plug in. Also in the player, under Audio.")),
-                device, _soundTestStatus),
-            AudioChoice(L("Canaux", "Channels"), AudioOutput.MacChannelChoices, AudioOutput.KnownChannels(settings.AudioChannels), v => settings.AudioChannels = v,
-                L("« Automatique » suit le Mac. « Stéréo » pour un casque, 5.1 ou 7.1 pour un ampli.", "“Automatic” follows the Mac. “Stereo” for headphones, 5.1 or 7.1 for an amplifier.")),
-            AudioChoice(L("Son envoyé à l’ampli tel quel", "Sound sent to the amplifier as is"), AudioOutput.MacPassthroughChoices, passthrough, v => settings.AudioPassthrough = v,
-                L("Pour un ampli ou une barre de son qui décode le Dolby Digital et le DTS. Le volume se règle alors sur l’ampli. À la prochaine lecture.",
-                    "For an amplifier or sound bar that decodes Dolby Digital and DTS. The volume is then set on the amplifier. From the next playback.")),
+            device,
+            AudioChoice("audio-channels", AudioOutput.MacChannelChoices, AudioOutput.KnownChannels(settings.AudioChannels), v => settings.AudioChannels = v),
+            Choice("audio-delay", [.. AudioOutput.DelayChoices.Select(x => (x.Label, x.Key))], AudioOutput.Delay(settings.AudioDelay).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                v => { if (double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var delay)) { settings.AudioDelay = AudioOutput.Delay(delay); Shell.Player?.SetAudioDelay(settings.AudioDelay); } }),
+            AudioChoice("passthrough", AudioOutput.MacPassthroughChoices, passthrough, v => settings.AudioPassthrough = v),
         ];
     }
-    private Control AudioChoice(string title, IReadOnlyList<(string Key, string Label, string Details)> choices, string current, Action<string> set, string detail)
+    private SettingLine AudioChoice(string key, IReadOnlyList<(string Key, string Label, string Details)> choices, string current, Action<string> set)
     {
-        var box = new ComboBox { MinWidth = 210 };
-        foreach (var (key, label, details) in choices)
+        var box = new ComboBox { MinWidth = 184, MinHeight = 38 };
+        foreach (var (choice, label, details) in choices)
         {
-            var item = new ComboBoxItem { Content = label, Tag = key };
+            var item = new ComboBoxItem { Content = label, Tag = choice };
             ToolTip.SetTip(item, details);
             box.Items.Add(item);
         }
         box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag! == current) ?? box.Items[0];
-        Avalonia.Automation.AutomationProperties.SetName(box, title);
         box.SelectionChanged += (_, _) => { if (box.SelectedItem is ComboBoxItem { Tag: string value }) { set(value); AudioSaved(); } };
         // What the choice does, said under the row: a tooltip is never read by VoiceOver.
-        var said = Description("", 12);
-        void Say() { said.Text = box.SelectedItem is ComboBoxItem { Tag: string key } ? choices.First(x => x.Key == key).Details : ""; said.IsVisible = said.Text.Length > 0; }
+        var said = SettingSaid();
+        void Say() => said.Text = box.SelectedItem is ComboBoxItem { Tag: string chosen } ? choices.First(x => x.Key == chosen).Details : "";
         box.SelectionChanged += (_, _) => Say(); Say();
-        return Ui.Column(0, Row(title, detail, box), said);
+        var line = SettingOf(key, box); line.More = said;
+        return line;
     }
     private void AudioSaved() { Save(); Shell.Player?.AudioChanged(); }
 
@@ -141,7 +136,7 @@ public sealed partial class SettingsPage
     public string? SoundTested => _soundTestStatus.IsVisible ? _soundTestStatus.Text : null;
     public void TestSoundForCheck() => SoundTest();
     public Control AudioOutputRow => _soundTestStatus;
-    private void ShowSoundTest(string text) { _soundTestStatus.Text = text; _soundTestStatus.IsVisible = true; }
+    private void ShowSoundTest(string text) { _soundTestStatus.Text = text; }
     private void StopSoundTest()
     {
         _soundTestClock?.Stop(); _soundTestClock = null;

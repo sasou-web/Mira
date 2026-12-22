@@ -40,11 +40,11 @@ Mira.Desktop (WPF)
   │   ├─ PlayerSegments: chapters, skippable segments and next episode (also in the mini player and picture in picture)
   │   ├─ PlayerQuality: automatic quality lowered during a title when the connection weakens (Core’s `StreamQuality`)
   │   ├─ Together, GroupCatchup: Watch together’s commands, “Invite” from the player, and keeping up with the group while it plays (Core’s `Together.CatchupPlan`)
-  │   ├─ Engine: mpv engine found or installed by Mira (Settings → Playback)
+  │   ├─ Engine: mpv engine found or installed by Mira (Settings → Updates → Video engine)
   │   ├─ Power: Windows shutdown and Restart Manager (SessionEnding), sleep during playback
   │   ├─ Accessibility: Windows accessibility settings (high contrast, animations, text size), keyboard, Narrator
   │   ├─ Windows: taskbar buttons, notification icon, media session
-  │   ├─ Settings: preferences and settings sections, saving that never throws
+  │   ├─ Settings: preferences and settings sections, saving that never throws; SettingRows: SettingGroup (a card), SettingLine (a setting), SettingFold (a line that opens in place), names and search words from Core’s SettingTexts (Mac: Views/SettingRows.cs, SettingUi.cs)
   │   ├─ Updates: Settings → Updates, “ready” notice, install on close
   │   ├─ ServerSetup: “Install Jellyfin on this PC”, from the sign-in screen to the library
   │   ├─ Guide: welcome, Getting started, “Mira on your iPhone” card (Set everything up, address to type), What’s new

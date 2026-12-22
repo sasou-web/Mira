@@ -197,6 +197,7 @@ public partial class MainWindow
         var chosen = Choice(LibraryFilter);
         LibraryFilter.Items.Clear(); LibraryFilter.Items.Add(new ComboBoxItem { Content = L("Toutes les bibliothèques", "All libraries"), Tag = "" }); LibraryFilter.SelectedIndex = 0;
         foreach (var library in shown) AddLibraryButton(library.Name, library.Id);
+        LibrariesFold.State = shown.Count.ToString(Lang.Culture);
         if (chosen.Length > 0) LibraryFilter.SelectedItem = LibraryFilter.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == chosen) ?? LibraryFilter.Items[0];
         _filterBusy = false;
     }

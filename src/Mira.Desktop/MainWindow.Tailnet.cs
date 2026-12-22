@@ -2,6 +2,7 @@ using System.Windows;
 using Mira.Core;
 using Mira.Core.Tailscale;
 using Mira.Desktop.Services;
+using Mira.Desktop.Views;
 
 namespace Mira.Desktop;
 
@@ -172,7 +173,6 @@ public partial class MainWindow
         if (!TailnetOffered) return;
         var tailnet = _tailnet; var helper = tailnet?.Helper ?? TailnetHelper.Off; var state = tailnet?.State;
         var signedIn = _settings.Tailnet; var signingIn = tailnet?.SigningIn == true; var page = tailnet?.Page;
-        TailnetTitle.Text = TailnetText.Name;
         // The Tailscale app connected here (Jellyfin's PC): said, rather than « Pas connecté ».
         TailnetState.Text = _tailscaleAppHere && !signedIn && !signingIn ? TailnetText.AppHere : TailnetLine();
         TailnetWayText.Text = TailnetWay() is { } way ? TailnetText.Path(way) : "";
@@ -189,6 +189,11 @@ public partial class MainWindow
         var needsLogin = state is TailnetStates.NeedsLogin or TailnetStates.Expired;
         TailnetSignInButton.Content = signingIn && page is not null ? TailnetText.ReopenPage : stopped ? TailnetText.Retry : TailnetText.SignIn;
         TailnetSignInButton.IsEnabled = !signingIn || page is not null;
+        // On the line: in, off, or what is happening when it is neither; the whole of it is under the line.
+        var running = signedIn && state == TailnetStates.Running; var idle = !signedIn && !signingIn && tailnet?.Problem is null;
+        TailnetRow.State = running ? L("Connecté", "Signed in") : idle ? _tailscaleAppHere ? L("Par l’app Tailscale", "Through the Tailscale app") : SettingOff : "";
+        TailnetRow.About = running || idle ? SettingTexts.Of("away-you").About : TailnetState.Text;
+        TailnetRow.Dot = running || idle && _tailscaleAppHere ? Palette.Get("Success") : needsLogin || tailnet?.Problem is not null || stopped && helper != TailnetHelper.Restarting ? Palette.Get("Warning") : null;
         TailnetSignInButton.Visibility = tailnet?.Problem is null && (!signedIn || signingIn || needsLogin || stopped) && state != TailnetStates.MachineAuth ? Visibility.Visible : Visibility.Collapsed;
         TailnetSignOutButton.Content = TailnetText.SignOut;
         TailnetSignOutButton.Visibility = signedIn ? Visibility.Visible : Visibility.Collapsed;

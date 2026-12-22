@@ -18,38 +18,27 @@ public partial class MainWindow
     private void ShowPrivacy()
     {
         PrivacySettings.Children.Clear();
-        PrivacySettings.Children.Add(new TextBlock { Text = Privacy.Summary, Style = (Style)FindResource("SettingDescription"), FontSize = 13, Margin = new Thickness(0, 0, 30, 20) });
         var connections = Privacy.Connections(PrivacyApp.Windows);
-        foreach (var server in new[] { false, true })
-        {
-            var heading = new TextBlock { Text = server ? Privacy.FromServer : Privacy.FromDevice(PrivacyApp.Windows), FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Faint"), Margin = new Thickness(4, server ? 18 : 0, 0, 10) };
-            AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level3);
-            PrivacySettings.Children.Add(heading);
-            if (server) PrivacySettings.Children.Add(new TextBlock { Text = Privacy.ServerNote, Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(4, -4, 30, 12) });
-            foreach (var connection in connections.Where(x => x.FromServer == server)) PrivacySettings.Children.Add(PrivacyRow(connection));
-        }
+        PrivacySettings.Children.Add(SettingCard(Privacy.FromDevice(PrivacyApp.Windows), connections.Where(x => !x.FromServer).Select(PrivacyRow)));
+        PrivacySettings.Children.Add(SettingCard(Privacy.FromServer, connections.Where(x => x.FromServer).Select(PrivacyRow).Prepend<UIElement>(SettingBody(SettingNote(Privacy.ServerNote)))));
         var details = new Button { Content = Privacy.DocumentLabel, Style = (Style)FindResource("Quiet"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
         details.Click += (_, _) => OpenWebPage(Privacy.Document);
         PrivacySettings.Children.Add(details);
     }
 
-    private Border PrivacyRow(PrivacyConnection connection)
+    /// <summary>One connection: its name and to whom on the line, with its switch; what it sends, when, and how it stops, whole, under it.</summary>
+    private SettingFold PrivacyRow(PrivacyConnection connection)
     {
-        var text = new StackPanel { Margin = new Thickness(0, 0, 16, 0) };
-        text.Children.Add(new TextBlock { Text = connection.Title, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-        text.Children.Add(Fact(L("Vers", "To"), connection.To));
-        text.Children.Add(Fact(L("Quand", "When"), connection.When));
-        text.Children.Add(Fact(L("Envoie", "Sends"), connection.Sends));
-        text.Children.Add(Fact(L("Pour l’arrêter", "To stop it"), connection.Stop));
-        var row = new DockPanel();
-        if (PrivacyControlFor(connection) is { } control) { DockPanel.SetDock(control, Dock.Right); row.Children.Add(control); }
-        row.Children.Add(text);
-        return new Border { Style = (Style)PrivacySettings.FindResource("SettingRow"), Child = row };
+        var control = PrivacyControlFor(connection);
+        var facts = SettingBody(Fact(L("Vers", "To"), connection.To), Fact(L("Quand", "When"), connection.When), Fact(L("Envoie", "Sends"), connection.Sends), Fact(L("Pour l’arrêter", "To stop it"), connection.Stop),
+            control is Button go ? go : null);
+        var server = Uri.TryCreate(_client?.Connection.Server, UriKind.Absolute, out var address) ? address.Host : null;
+        return new() { Title = connection.Title, State = SettingTexts.Destination(connection.Key, server), Extra = control as CheckBox, Content = SettingInside(facts) };
     }
 
     private TextBlock Fact(string label, string value)
     {
-        var line = new TextBlock { Style = (Style)FindResource("SettingDescription") };
+        var line = new TextBlock { Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(0, 3, 0, 3) };
         line.Inlines.Add(new Run(label + " · ") { FontWeight = FontWeights.SemiBold });
         line.Inlines.Add(new Run(value));
         return line;
@@ -96,11 +85,10 @@ public partial class MainWindow
         return box;
     }
 
-    private static Button PrivacyGo(string label, string name, Action go)
+    private Button PrivacyGo(string label, string name, Action go)
     {
-        var button = new Button { Content = label, VerticalAlignment = VerticalAlignment.Top };
+        var button = SettingAction(label, go); button.HorizontalAlignment = HorizontalAlignment.Left; button.Margin = new Thickness(0, 10, 0, 0);
         AutomationProperties.SetName(button, label + " · " + name);
-        button.Click += (_, _) => go();
         return button;
     }
 }

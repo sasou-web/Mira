@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -21,6 +22,8 @@ public partial class MainWindow
     private FriendsState? _friends;
     private DispatcherTimer? _friendsWatch;
     private bool _friendsReading;
+    /// <summary>This account may invite a friend: an administrator, with a library to share.</summary>
+    private bool _friendOffered;
 
     /// <summary>The guide of an account just made: one link instead of Tailscale's sharing, when the extension can make them.</summary>
     private async Task OfferFriendLinkAsync(JellyfinClient client, FriendGuide? guide)
@@ -85,6 +88,7 @@ public partial class MainWindow
             var any = state is { } s && ((s.Devices?.Count ?? 0) > 0 || (s.Invites ?? []).Any(x => x.State == "open"));
             FriendLinesRow.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
             if (any) RenderFriendLines(state!);
+            ShowFriendsEmpty();
             WatchFriendLines(state);
         }
         finally { _friendsReading = false; }
@@ -107,69 +111,68 @@ public partial class MainWindow
         if (!_friendsWatch.IsEnabled) _friendsWatch.Start();
     }
 
+    /// <summary>No friend yet, for whoever may invite one: what an account of their own is, and the button that starts.</summary>
+    private void ShowFriendsEmpty()
+    {
+        var empty = _friendOffered && !FriendRow.IsExpanded && FriendLinesRow.Visibility != Visibility.Visible;
+        if (empty && FriendsStart.Child is null)
+            FriendsStart.Child = SettingEmpty("users", L("Pas encore d’amis", "No friends yet"), L("Un ami a son propre compte et ne voit que ce que tu choisis.", "A friend gets their own account and sees only what you choose."), L("Inviter un ami…", "Invite a friend…"), OpenFriendForm);
+        FriendsStart.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        FriendRow.Visibility = _friendOffered && !empty ? Visibility.Visible : Visibility.Collapsed;
+    }
+    /// <summary>« Invite a friend » unfolded, the keyboard on their name.</summary>
+    private void OpenFriendForm()
+    {
+        FriendRow.IsExpanded = true; ShowFriendsEmpty();
+        FriendRow.BringIntoView();
+        if (FriendForm.Visibility == Visibility.Visible) _ = Dispatcher.BeginInvoke(() => FriendNameBox.Focus(), DispatcherPriority.Input);
+    }
+
     private void RenderFriendLines(FriendsState state)
     {
         var now = DateTimeOffset.UtcNow;
         var names = (state.Invites ?? []).GroupBy(x => x.User).ToDictionary(x => x.Key, x => x.OrderByDescending(y => y.Created).First().Name);
         var users = (state.Devices ?? []).Select(x => x.User).Concat((state.Invites ?? []).Where(x => x.State == "open").Select(x => x.User)).Distinct().ToList();
-        FriendLines.Children.Clear();
-        foreach (var user in users)
+        Redraw(FriendLines, () =>
         {
-            var name = names.TryGetValue(user, out var known) ? known : L("Ton ami", "Your friend");
-            var (devices, waiting) = state.Of(user, now);
-            var card = new Border { Background = Palette.Get("Raised"), CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 12, 16, 12), Margin = new Thickness(0, 8, 0, 0) };
-            var stack = new StackPanel();
-            var head = new DockPanel();
-            var letter = new Border
+            FriendLines.Children.Clear();
+            foreach (var user in users)
             {
-                Width = 34, Height = 34, CornerRadius = new CornerRadius(9), Background = Palette.Get("Raised2"), Margin = new Thickness(0, 0, 12, 0),
-                Child = new TextBlock { Text = name[..1].ToUpper(Lang.Culture), FontSize = 16, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
-            };
-            DockPanel.SetDock(letter, Dock.Left); head.Children.Add(letter);
-            var add = FriendButton(FriendText.AddDevice, "plus", (_, _) => _ = AddFriendDeviceAsync(user, name), primary: false);
-            add.VerticalAlignment = VerticalAlignment.Center;
-            DockPanel.SetDock(add, Dock.Right); head.Children.Add(add);
-            var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var nameLine = new StackPanel { Orientation = Orientation.Horizontal };
-            nameLine.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeights.SemiBold });
-            if (devices.Any(x => !x.Waiting)) nameLine.Children.Add(new TextBlock { Text = "✓ " + FriendText.In, FontSize = 11, Foreground = Palette.Get("Success"), Margin = new Thickness(8, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-            title.Children.Add(nameLine);
-            head.Children.Add(title);
-            stack.Children.Add(head);
-            foreach (var device in devices) stack.Children.Add(FriendDeviceLine(device, now));
-            if (waiting is not null) stack.Children.Add(FriendInviteLine(waiting, name));
-            card.Child = stack;
-            FriendLines.Children.Add(card);
-        }
+                var name = names.TryGetValue(user, out var known) ? known : L("Ton ami", "Your friend");
+                var (devices, waiting) = state.Of(user, now);
+                var inside = devices.Count(x => !x.Waiting);
+                var add = FriendButton(FriendText.AddDevice, "plus", (_, _) => _ = AddFriendDeviceAsync(user, name), primary: false);
+                add.HorizontalAlignment = HorizontalAlignment.Left;
+                // A device at the door comes first, on the page itself: nobody unfolds a name to look for it.
+                foreach (var device in devices.Where(x => x.Waiting)) FriendLines.Children.Add(FriendDoor(device));
+                FriendLines.Children.Add(new SettingFold
+                {
+                    Title = name, SearchWords = "friend ami device appareil invite", Dot = inside > 0 ? Palette.Get("Success") : null,
+                    State = inside > 0 ? Lang.Count(inside, "appareil", "appareils", "device", "devices") : waiting is not null ? L("Invitation pas encore ouverte", "Invite not opened yet") : "",
+                    Lead = new Border
+                    {
+                        Width = 32, Height = 32, CornerRadius = new CornerRadius(9), Background = Palette.Get("Raised2"), Margin = new Thickness(0, 0, 14, 0),
+                        Child = new TextBlock { Text = name[..1].ToUpper(Lang.Culture), FontSize = 14, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                    },
+                    Content = SettingInside(devices.Where(x => !x.Waiting).Select(x => (UIElement)FriendDeviceLine(x, now)).Append(waiting is null ? null : FriendInviteLine(waiting, name)).Append(SettingBody(add))),
+                });
+            }
+        });
     }
 
-    private DockPanel FriendDeviceLine(FriendDeviceRow device, DateTimeOffset now)
+    /// <summary>A device that opened a link and waits: « Let in » or « Refuse ».</summary>
+    private SettingLine FriendDoor(FriendDeviceRow device)
     {
-        var line = new DockPanel { Margin = new Thickness(46, 10, 0, 0) };
-        if (device.Waiting)
-        {
-            var refuse = FriendButton(FriendText.Refuse, "close", (_, _) => _ = RemoveFriendDeviceAsync(device, refusing: true), primary: false);
-            DockPanel.SetDock(refuse, Dock.Right); refuse.Margin = new Thickness(8, 0, 0, 0); line.Children.Add(refuse);
-            var letIn = FriendButton(FriendText.LetIn, "check", (_, _) => _ = LetFriendInAsync(device), primary: true);
-            DockPanel.SetDock(letIn, Dock.Right); line.Children.Add(letIn);
-            line.Children.Add(new TextBlock { Text = FriendText.Knocking(device.Name), FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Warning"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
-            return line;
-        }
-        var remove = FriendButton(FriendText.RemoveDevice, "trash", (_, _) => _ = RemoveFriendDeviceAsync(device, refusing: false), primary: false);
-        DockPanel.SetDock(remove, Dock.Right); line.Children.Add(remove);
-        var seen = device.LastSeen is { } at ? " · " + FriendText.Seen(at, now) : "";
-        line.Children.Add(new TextBlock { Text = FriendText.Joined(device.Name, device.Joined, now) + seen, Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center });
+        var line = SettingOf(FriendText.Knocking(device.Name), "", SettingActions(FriendButton(FriendText.LetIn, "check", (_, _) => _ = LetFriendInAsync(device), primary: true), FriendButton(FriendText.Refuse, "close", (_, _) => _ = RemoveFriendDeviceAsync(device, refusing: true), primary: false)), words: "friend ami");
+        line.Lead = new Ellipse { Width = 8, Height = 8, Fill = Palette.Get("Warning"), VerticalAlignment = VerticalAlignment.Center };
         return line;
     }
 
-    private DockPanel FriendInviteLine(FriendInviteRow invite, string name)
-    {
-        var line = new DockPanel { Margin = new Thickness(46, 10, 0, 0) };
-        var cancel = FriendButton(FriendText.Cancel, "close", (_, _) => _ = CancelFriendInviteAsync(invite), primary: false);
-        DockPanel.SetDock(cancel, Dock.Right); line.Children.Add(cancel);
-        line.Children.Add(new TextBlock { Text = FriendText.Waiting(name), Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center });
-        return line;
-    }
+    private SettingLine FriendDeviceLine(FriendDeviceRow device, DateTimeOffset now) =>
+        SettingOf(FriendText.Joined(device.Name, device.Joined, now), device.LastSeen is { } at ? FriendText.Seen(at, now) : "", FriendButton(FriendText.RemoveDevice, "trash", (_, _) => _ = RemoveFriendDeviceAsync(device, refusing: false), primary: false), words: "friend ami");
+
+    private SettingLine FriendInviteLine(FriendInviteRow invite, string name) =>
+        SettingOf(FriendText.Waiting(name), "", FriendButton(FriendText.Cancel, "close", (_, _) => _ = CancelFriendInviteAsync(invite), primary: false), words: "friend ami");
 
     private async Task LetFriendInAsync(FriendDeviceRow device)
     {

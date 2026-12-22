@@ -94,6 +94,8 @@
   <Thickness x:Key="FocusRingRoom">-3</Thickness>
   <!-- Shown only when focus arrives from the keyboard; mouse clicks no longer leave a white outline. -->
   <Style x:Key="KeyboardFocus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><v:Squircle x:Name="Ring" Margin="{StaticResource FocusRingRoom}" CornerRadius="{StaticResource RadiusControl}" BorderBrush="{DynamicResource FocusRing}" BorderThickness="2" SnapsToDevicePixels="True"/><ControlTemplate.Triggers><Trigger Property="v:Accessible.FocusRingShown" Value="False"><Setter TargetName="Ring" Property="Visibility" Value="Hidden"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+  <!-- The same ring inside a line of Settings that is itself a button: its card's edges stay whole around it. -->
+  <Style x:Key="RowKeyboardFocus" BasedOn="{StaticResource KeyboardFocus}"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><v:Squircle x:Name="Ring" Margin="4" CornerRadius="{StaticResource RadiusControl}" BorderBrush="{DynamicResource FocusRing}" BorderThickness="2" SnapsToDevicePixels="True"/><ControlTemplate.Triggers><Trigger Property="v:Accessible.FocusRingShown" Value="False"><Setter TargetName="Ring" Property="Visibility" Value="Hidden"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   <!-- The same ring around a button with round ends, up to 34 high: Squircle keeps a radius to half the height. -->
   <Style x:Key="RoundKeyboardFocus" BasedOn="{StaticResource KeyboardFocus}"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><v:Squircle x:Name="Ring" Margin="{StaticResource FocusRingRoom}" CornerRadius="{StaticResource RadiusSheet}" BorderBrush="{DynamicResource FocusRing}" BorderThickness="2" SnapsToDevicePixels="True"/><ControlTemplate.Triggers><Trigger Property="v:Accessible.FocusRingShown" Value="False"><Setter TargetName="Ring" Property="Visibility" Value="Hidden"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   <!-- Named for screen readers after their text, also when it sits beside an icon (« Plus d’infos »); an explicit name wins. -->
@@ -284,6 +286,36 @@
   <!-- The small capitals over a column of the Downloads page's tables (« Régie »). -->
   <Style x:Key="ServerCaption" TargetType="TextBlock"><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="{DynamicResource Faint}"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
   <Style x:Key="SettingDescription" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="LineHeight" Value="19"/><Setter Property="Margin" Value="0,7,30,0"/></Style>
+  <!-- The one button of a setting's line: lower than a page's, so that the line keeps its height. -->
+  <Style x:Key="SettingButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Padding" Value="16,8"/><Setter Property="FontSize" Value="13"/></Style>
+  <!-- What a setting says after a press, under it: no room while it says nothing. -->
+  <Style x:Key="SettingStatus" TargetType="TextBlock" BasedOn="{StaticResource SettingDescription}"><Setter Property="Margin" Value="0,6,0,4"/><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style>
+  <!-- A setting unfolded in place (Views/SettingRows.cs): the whole line is the button, under its words, its switch and its chevron. -->
+  <Style TargetType="v:SettingFold"><Setter Property="FocusVisualStyle" Value="{x:Null}"/><Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="FontSize" Value="14"/><Setter Property="IsTabStop" Value="False"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="v:SettingFold"><StackPanel>
+      <Grid MinHeight="57">
+        <ToggleButton x:Name="HeaderSite" Cursor="Hand" FocusVisualStyle="{StaticResource RowKeyboardFocus}" AutomationProperties.Name="{Binding Title, RelativeSource={RelativeSource TemplatedParent}}" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+          <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent"><Border x:Name="Hover" Background="{StaticResource Text}" Opacity="0"/></Border>
+            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Opacity" Value="0.04"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="Hover" Property="Opacity" Value="0.07"/></Trigger></ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template>
+        </ToggleButton>
+        <Grid Margin="20,8"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <ContentPresenter x:Name="Lead" Content="{TemplateBinding Lead}" Margin="0,0,14,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" IsHitTestVisible="False"><TextBlock Text="{TemplateBinding Header}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock x:Name="About" Text="{TemplateBinding About}" FontSize="13" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0"/></StackPanel>
+          <StackPanel x:Name="Now" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0" IsHitTestVisible="False"><Ellipse x:Name="Dot" Width="7" Height="7" Margin="0,0,7,0" VerticalAlignment="Center" Fill="{TemplateBinding Dot}"/><TextBlock Text="{TemplateBinding State}" FontSize="13" Foreground="{DynamicResource Muted}" MaxWidth="320" TextWrapping="Wrap" TextAlignment="Right" VerticalAlignment="Center"/></StackPanel>
+          <ContentPresenter x:Name="Extra" Grid.Column="3" Content="{TemplateBinding Extra}" Margin="16,0,0,0" VerticalAlignment="Center"/>
+          <v:Icon x:Name="Chevron" Grid.Column="4" Kind="next" Width="14" Height="14" Margin="14,0,0,0" Foreground="{DynamicResource Faint}" IsHitTestVisible="False"/>
+        </Grid>
+      </Grid>
+      <ContentPresenter x:Name="Body" Visibility="Collapsed"/>
+    </StackPanel><ControlTemplate.Triggers>
+      <Trigger Property="IsExpanded" Value="True"><Setter TargetName="Body" Property="Visibility" Value="Visible"/><Setter TargetName="Chevron" Property="Kind" Value="down"/></Trigger>
+      <Trigger Property="About" Value=""><Setter TargetName="About" Property="Visibility" Value="Collapsed"/></Trigger>
+      <Trigger Property="State" Value=""><Setter TargetName="Now" Property="Visibility" Value="Collapsed"/></Trigger>
+      <Trigger Property="Dot" Value="{x:Null}"><Setter TargetName="Dot" Property="Visibility" Value="Collapsed"/></Trigger>
+      <Trigger Property="Extra" Value="{x:Null}"><Setter TargetName="Extra" Property="Visibility" Value="Collapsed"/></Trigger>
+      <Trigger Property="Lead" Value="{x:Null}"><Setter TargetName="Lead" Property="Visibility" Value="Collapsed"/></Trigger>
+    </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style TargetType="ContextMenu"><Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/><Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="FontFamily" Value="{StaticResource AppFont}"/><Setter Property="FontSize" Value="13"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><v:Squircle Style="{StaticResource PopoverWindow}" CornerRadius="{StaticResource RadiusMenu}" Padding="6" MinWidth="232"><StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/></v:Squircle></ControlTemplate></Setter.Value></Setter>
   </Style>

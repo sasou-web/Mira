@@ -191,7 +191,7 @@ public partial class MainWindow
         if (!here) return;
         FileChecksCheck.IsChecked = _settings.FileChecksOn;
         var book = FileBook();
-        FileChecksState.Text = !_settings.FileChecksOn ? L("Éteint : rien n’est lu.", "Off: nothing is read.") : FileChecks.Summary(book, _checkingFiles) + ".";
+        FileChecksState.Text = !_settings.FileChecksOn ? "" : FileChecks.Summary(book, _checkingFiles) + ".";
     }
 
     private void FileChecks_Click(object sender, RoutedEventArgs e)

@@ -43,11 +43,11 @@ public partial class MainWindow
 
     private void ShowUpdateState()
     {
-        UpdateVersionText.Text = $"Mira {JellyfinClient.AppVersion}";
+        UpdateLine.Title = $"Mira {JellyfinClient.AppVersion}";
         if (_updater is not { } updater)
         {
             SetUpdateStatus(L("Mises à jour désactivées pendant cette session de validation.", "Updates are off during this validation session."));
-            CheckUpdatesButton.IsEnabled = false; UpdateActions.Visibility = UpdateProgressTrack.Visibility = Visibility.Collapsed; UpdateInstallText.Text = "";
+            CheckUpdatesButton.IsEnabled = false; UpdateActions.Visibility = UpdateProgressTrack.Visibility = Visibility.Collapsed; UpdateLine.ToolTip = null;
             ShowEssentialsUpdate();
             return;
         }
@@ -72,13 +72,14 @@ public partial class MainWindow
         RestartUpdateButton.IsEnabled = !_restartChecking;
         UpdateNotesButton.Visibility = ReleasePage(updater.Offer) is not null ? Visibility.Visible : Visibility.Collapsed;
         UpdateActions.Visibility = RestartUpdateButton.Visibility == Visibility.Visible || UpdateNotesButton.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
-        UpdateInstallText.Text = updater.Kind switch
+        // Where this Mira is: under the pointer, not on the page.
+        UpdateLine.ToolTip = updater.Kind switch
         {
-            InstallKind.Installer => L($"Installé avec l’installateur, dans {updater.AppPath}.", $"Installed with the installer, in {updater.AppPath}."),
-            InstallKind.Portable => L($"Exécutable portable : {updater.AppPath}.", $"Portable executable: {updater.AppPath}."),
-            InstallKind.Folder => L($"Dossier de l’application : {updater.AppPath}.", $"App folder: {updater.AppPath}."),
-            _ => L($"Copie de développement : {updater.AppPath}.", $"Development copy: {updater.AppPath}.")
-        } + (updater.State == UpdateState.Disabled ? "" : L(" Chaque version téléchargée attend son installation dans data\\updates, puis y est effacée.", " Each downloaded version waits in data\\updates to be installed, then is erased from there."));
+            InstallKind.Installer => L($"Installé avec l’installateur, dans {updater.AppPath}", $"Installed with the installer, in {updater.AppPath}"),
+            InstallKind.Portable => L($"Exécutable portable : {updater.AppPath}", $"Portable executable: {updater.AppPath}"),
+            InstallKind.Folder => L($"Dossier de l’application : {updater.AppPath}", $"App folder: {updater.AppPath}"),
+            _ => L($"Copie de développement : {updater.AppPath}", $"Development copy: {updater.AppPath}")
+        };
         ShowEssentialsUpdate();
         if (updater.State == UpdateState.Ready && updater.Offer is { } offer && _announcedUpdate != offer.Version && !updater.AutomaticInstallSuspended) { _announcedUpdate = offer.Version; AnnounceUpdate(offer); }
     }

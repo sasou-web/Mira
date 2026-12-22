@@ -37,42 +37,33 @@ public partial class MainWindow
 
     // ---- The row ----
 
-    private Border FamilyTailnetRow(JellyfinClient client, HomeTailnetState? state)
+    private FrameworkElement FamilyTailnetRow(JellyfinClient client, HomeTailnetState? state)
     {
         var status = FamilyNote("");
         if (state is null)
         {
-            var old = FamilyCard(HomeGuide.EntryTitle, L("Le serveur ne dit rien de Tailscale : mets à jour l’extension Mira.", "The server says nothing about Tailscale: update the Mira extension."));
-            return FamilyRow(old);
+            var old = SettingOf("away-family"); old.About = L("Le serveur ne dit rien de Tailscale : mets à jour l’extension Mira.", "The server says nothing about Tailscale: update the Mira extension.");
+            return old;
         }
         if (!state.Connected)
-        {
-            var body = FamilyCard(HomeGuide.EntryTitle, HomeGuide.EntryText);
-            body.Children.Add(FamilyPill(HomeGuide.NotSetUp, "TextSecondary"));
-            var start = FamilyButton(HomeGuide.SetUp, () => FamilyGuideGo(1), primary: true);
-            start.Margin = new Thickness(0, 14, 0, 0); start.HorizontalAlignment = HorizontalAlignment.Left;
-            body.Children.Add(start);
-            return FamilyRow(body);
-        }
+            return new SettingFold { Key = "away-family", State = HomeGuide.NotSetUp, Extra = SettingAction(HomeGuide.SetUp, () => FamilyGuideGo(1)), Content = SettingInside(SettingBody(SettingNote(HomeGuide.EntryText))) };
         var trouble = HomeGuide.Trouble(state.Policy == "ok" ? null : state.Policy, state.Missing, state.Broad, state.Fix?.Count ?? 0, state.Server);
         if (trouble is null)
         {
-            var body = FamilyCard(HomeGuide.ReadyTitle, HomeGuide.ReadyText);
-            body.Children.Add(FamilyPill(HomeGuide.Ready, "Success"));
+            var body = new StackPanel { Children = { SettingNote(HomeGuide.ReadyTitle + ". " + HomeGuide.ReadyText) } };
             if (state.Devices.Count > 0) body.Children.Add(FamilyNote(Count(state.Devices.Count, "appareil du foyer sur ton réseau", "appareils du foyer sur ton réseau", "home device on your network", "home devices on your network")));
             else body.Children.Add(FamilyNote(HomeGuide.FirstLinkText));
-            var buttons = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
-            if (state.UndoUntil is { } until && until > DateTimeOffset.UtcNow)
+            var undo = state.UndoUntil is { } until && until > DateTimeOffset.UtcNow;
+            if (undo)
             {
-                body.Children.Add(FamilyNote(HomeGuide.Changed(until)));
-                buttons.Children.Add(FamilyButton(HomeGuide.Undo, () => _ = UndoAsync(), quiet: true));
+                body.Children.Add(FamilyNote(HomeGuide.Changed(state.UndoUntil!.Value)));
+                body.Children.Add(Spaced(SettingAction(HomeGuide.Undo, () => _ = UndoAsync()), 10));
             }
-            buttons.Children.Add(FamilyButton(HomeGuide.Disconnect, () => _ = DisconnectAsync(), quiet: true));
-            body.Children.Add(buttons); body.Children.Add(status);
-            return FamilyRow(body);
+            body.Children.Add(status);
+            // The rules just changed: said at once, with the way back.
+            return new SettingFold { Key = "away-family", State = SettingOn, Dot = Palette.Get("Success"), Extra = SettingAction(HomeGuide.Disconnect, () => _ = DisconnectAsync()), IsExpanded = undo, Content = SettingInside(SettingBody(body)) };
         }
-        var problem = FamilyCard(trouble.Title, trouble.Text);
-        ((TextBlock)problem.Children[0]).Foreground = Palette.Get(trouble.Warn ? "Warning" : "Danger");
+        var problem = new StackPanel { Children = { SettingNote(trouble.Text) } };
         var lines = FamilyGuideLines(state);
         var actions = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
         var first = true;
@@ -83,7 +74,8 @@ public partial class MainWindow
         }
         actions.Children.Add(FamilyButton(HomeGuide.Disconnect, () => _ = DisconnectAsync(), quiet: true));
         problem.Children.Add(actions); problem.Children.Add(lines); problem.Children.Add(status);
-        return FamilyRow(problem);
+        // What is wrong is open: it holds the links back until it is right.
+        return new SettingFold { Key = "away-family", About = trouble.Title, Dot = Palette.Get(trouble.Warn ? "Warning" : "Danger"), IsExpanded = true, Content = SettingInside(SettingBody(problem)) };
 
         async Task UndoAsync()
         {
@@ -127,7 +119,7 @@ public partial class MainWindow
 
     // ---- The guide ----
 
-    private Border FamilyGuide(JellyfinClient client, HomeTailnetState state)
+    private SettingGroup FamilyGuide(JellyfinClient client, HomeTailnetState state)
     {
         var step = Math.Clamp(_familyGuide, 1, HomeGuide.Steps);
         // Connected already (a key given, the guide reopened from a trouble at step 2 is the only way back): step 4 shows the check.
@@ -185,7 +177,7 @@ public partial class MainWindow
         forward = FamilyButton(page.Next, () => _ = ForwardAsync(), primary: true);
         if (step < 4 || state.Policy == "ok" || state.Fix is { Count: > 0 }) buttons.Children.Add(forward);
         body.Children.Add(buttons); body.Children.Add(status);
-        return FamilyRow(body);
+        return new SettingGroup { Within = true, Children = { SettingBody(body) } };
 
         async Task ForwardAsync()
         {
@@ -330,13 +322,6 @@ public partial class MainWindow
         stack.Children.Add(field);
         return stack;
     }
-
-    private Border FamilyPill(string text, string tone) => new()
-    {
-        Background = Palette.Get(tone == "Success" ? "SuccessSurface" : "Raised"), BorderBrush = Palette.Get(tone == "Success" ? "SuccessLine" : "Line"), BorderThickness = new Thickness(1),
-        CornerRadius = Palette.Control, Padding = new Thickness(9, 2, 9, 3), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
-        Child = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get(tone == "Success" ? "Success" : "TextSecondary") },
-    };
 
     private DockPanel FamilyCheckLine(HomeGuide.Mark mark, string text)
     {

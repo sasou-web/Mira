@@ -6,6 +6,7 @@ using Mira.Core;
 using Mira.Core.Family;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -19,15 +20,22 @@ public sealed class FriendsSection
 {
     private readonly MainWindow _shell;
     private readonly StackPanel _body = new() { Spacing = 14 };
-    private readonly TextBlock _status = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = SettingSaid();
     private List<VirtualFolder> _folders = [];
     private bool _busy;
 
-    public Control Section { get; }
+    /// <summary>« Inviter un ami »: their account, then the guide for their devices; for whoever may invite one.</summary>
+    public SettingFold Section { get; } = new() { Key = "add-friend", IsVisible = false };
+    /// <summary>No friend yet: what an account of their own is, and the button that starts.</summary>
+    public Control Start { get; }
     /// <summary>« Friends »: a line per friend invited by a link (maquette A « Le lien »), shown when there is one.</summary>
-    public Control Lines { get; }
-    private readonly StackPanel _lines = new() { Spacing = 8 };
-    private readonly TextBlock _linesStatus = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
+    public Border Lines { get; }
+    /// <summary>What the last press on a friend's line said, under them.</summary>
+    public Control Said { get; }
+    private readonly SettingGroup _lines = SettingWithin();
+    private readonly TextBlock _linesStatus = SettingSaid();
+    /// <summary>This account may invite a friend: an administrator, with a library to share.</summary>
+    private bool _offered;
     private Avalonia.Threading.DispatcherTimer? _linesWatch;
     private bool _linesReading;
     /// <summary>The lines, or the link being made, on screen: Réglages open on this tab (<see cref="Page.WhileShown"/>).</summary>
@@ -35,7 +43,7 @@ public sealed class FriendsSection
     /// <summary>For the self-check: the lines are read again every 5 s.</summary>
     internal bool LinesWatching => _linesWatch?.IsEnabled == true;
     /// <summary>For the self-check: the friends' lines as shown (name, then each device or wait).</summary>
-    public IReadOnlyList<string> LinesText => [.. _lines.Children.OfType<Decorator>().Select(x => string.Join(" | ", Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(x).OfType<TextBlock>().Select(t => t.Text)))];
+    public IReadOnlyList<string> LinesText => [.. _lines.Rows.Select(x => string.Join(" | ", Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(x).OfType<TextBlock>().Select(t => t.Text)))];
     /// <summary>For the self-check: the libraries offered.</summary>
     public int Libraries => Friends.Choices(_folders).Count;
     /// <summary>For the self-check: the account made, once Mira shows how their phone signs in.</summary>
@@ -44,17 +52,20 @@ public sealed class FriendsSection
     public void CreateForCheck(string name)
     {
         if (_body.Children.OfType<TextBox>().FirstOrDefault() is not { } box || _body.Children.OfType<Button>().LastOrDefault() is not { } button) return;
+        Open();
         box.Text = name;
         _ = CreateAsync(box, [Friends.Choices(_folders)[0].ItemId!], button);
     }
 
-    public FriendsSection(MainWindow shell, Func<string, Control[], Control> section)
+    public FriendsSection(MainWindow shell)
     {
         _shell = shell;
-        Section = section(L("Ajouter un ami", "Add a friend"), [Ui.Column(14, _body, _status)]);
-        Section.IsVisible = false;
-        Lines = section(L("Amis", "Friends"), [Ui.Column(10, Note(L("Chaque ami invité par un lien, avec ses appareils. Un appareil qui ouvre un lien attend que tu le laisses entrer.", "Each friend invited by a link, with their devices. A device that opens a link waits for you to let it in.")), _lines, _linesStatus)]);
-        Lines.IsVisible = false;
+        Section.Content = SettingInside(SettingBody(_body, _status));
+        Section.Expanded += _ => ShowEmpty();
+        Start = SettingEmpty("users", L("Pas encore d’amis", "No friends yet"), L("Un ami a son propre compte et ne voit que ce que tu choisis.", "A friend gets their own account and sees only what you choose."), L("Inviter un ami…", "Invite a friend…"), Open);
+        Start.IsVisible = false;
+        Lines = new() { Child = _lines, IsVisible = false };
+        Said = SettingJoined(_linesStatus);
         // A control out of the window stays « effectively visible » in Avalonia: Réglages closed kept reading every 5 s,
         // one more reader at each opening (M3-5). Shown again: read at once.
         Page.WhileShown(Lines, shown => { _linesShown = shown; if (shown) _ = ShowLinesAsync(); });
@@ -62,7 +73,23 @@ public sealed class FriendsSection
         _ = LoadAsync();
         _ = ShowLinesAsync();
     }
-    private static TextBlock Note(string text) => new() { Text = text, FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
+    private static TextBlock Note(string text) => SettingNote(text);
+
+    private void ShowEmpty()
+    {
+        var empty = _offered && !Section.IsExpanded && !Lines.IsVisible;
+        Start.IsVisible = empty; Section.IsVisible = _offered && !empty;
+    }
+    /// <summary>« Inviter un ami » unfolded, the keyboard on their name.</summary>
+    public void Open()
+    {
+        Section.IsExpanded = true; ShowEmpty();
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            Section.BringIntoView();
+            if (_body.Children.OfType<TextBox>().FirstOrDefault() is { } name) name.Focus();
+        }, Avalonia.Threading.DispatcherPriority.Loaded);
+    }
 
     private async Task LoadAsync()
     {
@@ -72,7 +99,7 @@ public sealed class FriendsSection
             if (await session.Client.IsAdministratorAsync(session.Lifetime) != true) return;
             var folders = await session.Client.VirtualFoldersAsync(session.Lifetime);
             if (folders is null || Friends.Choices(folders).Count == 0 || !ReferenceEquals(session, _shell.Session)) return;
-            _folders = folders; ShowForm(); Section.IsVisible = true;
+            _folders = folders; ShowForm(); _offered = true; ShowEmpty();
         }
         catch (Exception ex) when (Errors.Expected(ex)) { }
     }
@@ -90,7 +117,7 @@ public sealed class FriendsSection
             checks.Add((check, folder.ItemId!)); libraries.Children.Add(check);
         }
         Button? create = null;
-        create = Ui.Action(L("Créer son compte", "Create their account"), "plus", "primary", () => _ = CreateAsync(name, checks.Where(x => x.Box.IsChecked == true).Select(x => x.Id).ToList(), create!));
+        create = SettingAction(L("Créer son compte", "Create their account"), () => _ = CreateAsync(name, checks.Where(x => x.Box.IsChecked == true).Select(x => x.Id).ToList(), create!), "primary"); create.HorizontalAlignment = HorizontalAlignment.Left;
         name.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { e.Handled = true; _ = CreateAsync(name, checks.Where(x => x.Box.IsChecked == true).Select(x => x.Id).ToList(), create); } };
         _body.Children.Add(Note(L("Un compte à lui sur ton Jellyfin : il ne voit que les bibliothèques choisies et ne télécharge rien. Son téléphone se connecte ensuite avec un code, sans mot de passe à lui envoyer.",
             "An account of their own on your Jellyfin: they only see the libraries you choose and can’t download anything. Their phone then signs in with a code, no password to send them.")));
@@ -459,6 +486,7 @@ public sealed class FriendsSection
             var any = state is { } s && ((s.Devices?.Count ?? 0) > 0 || (s.Invites ?? []).Any(x => x.State == "open"));
             Lines.IsVisible = any;
             if (any) RenderLines(state!);
+            ShowEmpty();
             var waits = state is { } w && ((w.Devices ?? []).Any(x => x.Waiting) || (w.Invites ?? []).Any(x => x.State == "open"));
             if (!waits) { _linesWatch?.Stop(); return; }
             if (_linesWatch is null)
@@ -480,49 +508,43 @@ public sealed class FriendsSection
         var now = DateTimeOffset.UtcNow;
         var names = (state.Invites ?? []).GroupBy(x => x.User).ToDictionary(x => x.Key, x => x.OrderByDescending(y => y.Created).First().Name);
         var users = (state.Devices ?? []).Select(x => x.User).Concat((state.Invites ?? []).Where(x => x.State == "open").Select(x => x.User)).Distinct().ToList();
-        _lines.Children.Clear(); _lastWaiting = null;
-        foreach (var user in users)
+        _lastWaiting = null;
+        Redraw(_lines, () =>
         {
-            var name = names.TryGetValue(user, out var known) ? known : L("Ton ami", "Your friend");
-            var (devices, waiting) = state.Of(user, now);
-            _lastWaiting = devices.FirstOrDefault(x => x.Waiting) ?? _lastWaiting;
-            var letter = new Squircle
+            _lines.Children.Clear();
+            foreach (var user in users)
             {
-                Width = 34, Height = 34, CornerRadius = new CornerRadius(9), Background = Ui.Raised2, Margin = new Thickness(0, 0, 12, 0),
-                Child = new TextBlock { Text = name[..1].ToUpper(Lang.Culture), FontSize = 16, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-            };
-            var add = Ui.Action(FriendText.AddDevice, "plus", "quiet", () => _ = AddDeviceAsync(user));
-            var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeight.SemiBold } } };
-            if (devices.Any(x => !x.Waiting)) title.Children.Add(new TextBlock { Text = "✓ " + FriendText.In, FontSize = 12, Foreground = Ui.Success, VerticalAlignment = VerticalAlignment.Center });
-            var head = new DockPanel();
-            DockPanel.SetDock(letter, Dock.Left); head.Children.Add(letter);
-            DockPanel.SetDock(add, Dock.Right); head.Children.Add(add);
-            head.Children.Add(title);
-            var stack = Ui.Column(10, head);
-            foreach (var device in devices) stack.Children.Add(DeviceLine(device, now));
-            if (waiting is not null)
-                stack.Children.Add(Line(Ui.Action(FriendText.Cancel, "close", "quiet", () => _ = CancelAsync(waiting)), new TextBlock { Text = FriendText.Waiting(name), FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center }));
-            _lines.Children.Add(new Squircle { Background = Ui.Inset, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusCard, Padding = new Thickness(16, 12), Child = stack });
-        }
+                var name = names.TryGetValue(user, out var known) ? known : L("Ton ami", "Your friend");
+                var (devices, waiting) = state.Of(user, now);
+                var inside = devices.Count(x => !x.Waiting);
+                // A device at the door comes first, on the page itself: nobody unfolds a name to look for it.
+                foreach (var device in devices.Where(x => x.Waiting)) { _lastWaiting = device; _lines.Children.Add(Door(device)); }
+                var add = SettingAction(FriendText.AddDevice, () => _ = AddDeviceAsync(user)); add.HorizontalAlignment = HorizontalAlignment.Left;
+                _lines.Children.Add(new SettingFold
+                {
+                    Title = name, SearchWords = "friend ami device appareil invite", Dot = inside > 0 ? Ui.Success : null,
+                    State = inside > 0 ? Lang.Count(inside, "appareil", "appareils", "device", "devices") : waiting is not null ? L("Invitation pas encore ouverte", "Invite not opened yet") : "",
+                    Lead = new Squircle
+                    {
+                        Width = 32, Height = 32, CornerRadius = new CornerRadius(9), Background = Ui.Raised2,
+                        Child = new TextBlock { Text = name[..1].ToUpper(Lang.Culture), FontSize = 14, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                    },
+                    Content = SettingInside([.. devices.Where(x => !x.Waiting).Select(x => DeviceLine(x, now)),
+                        waiting is null ? null : SettingOf(FriendText.Waiting(name), "", SettingAction(FriendText.Cancel, () => _ = CancelAsync(waiting), "quiet"), words: "friend ami"), SettingBody(add)]),
+                });
+            }
+        });
     }
-    private static DockPanel Line(Control action, Control text, Control? second = null)
+    /// <summary>A device that opened a link and waits: « Let in » or « Refuse ».</summary>
+    private SettingLine Door(FriendDeviceRow device)
     {
-        var line = new DockPanel { Margin = new Thickness(46, 0, 0, 0) };
-        if (second is not null) { DockPanel.SetDock(second, Dock.Right); second.Margin = new Thickness(8, 0, 0, 0); line.Children.Add(second); }
-        DockPanel.SetDock(action, Dock.Right); line.Children.Add(action);
-        line.Children.Add(text);
+        var line = SettingOf(FriendText.Knocking(device.Name), "", SettingActions(SettingAction(FriendText.Refuse, () => _ = RemoveAsync(device, refusing: true), "quiet"), SettingAction(FriendText.LetIn, () => _ = LetInAsync(device), "primary")), words: "friend ami");
+        line.Lead = new Avalonia.Controls.Shapes.Ellipse { Width = 8, Height = 8, Fill = Ui.Warning, VerticalAlignment = VerticalAlignment.Center };
         return line;
     }
-    private DockPanel DeviceLine(FriendDeviceRow device, DateTimeOffset now)
-    {
-        if (device.Waiting)
-            return Line(Ui.Action(FriendText.LetIn, "check", "primary", () => _ = LetInAsync(device)),
-                new TextBlock { Text = FriendText.Knocking(device.Name), FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.Warning, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center },
-                Ui.Action(FriendText.Refuse, "close", "quiet", () => _ = RemoveAsync(device, refusing: true)));
-        var seen = device.LastSeen is { } at ? " · " + FriendText.Seen(at, now) : "";
-        return Line(Ui.Action(FriendText.RemoveDevice, "trash", "quiet", () => _ = RemoveAsync(device, refusing: false)),
-            new TextBlock { Text = FriendText.Joined(device.Name, device.Joined, now) + seen, FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
-    }
+    private SettingLine DeviceLine(FriendDeviceRow device, DateTimeOffset now) =>
+        SettingOf(FriendText.Joined(device.Name, device.Joined, now), device.LastSeen is { } at ? FriendText.Seen(at, now) : "",
+            SettingAction(FriendText.RemoveDevice, () => _ = RemoveAsync(device, refusing: false), "quiet", FriendText.RemoveDevice + " · " + device.Name), words: "friend ami");
     /// <summary>For the self-check: « Let in » pressed on the first device waiting.</summary>
     public Task LetInForCheck() => _shell.Session is { } session && _lastWaiting is { } device ? LetInAsync(device) : Task.CompletedTask;
     private FriendDeviceRow? _lastWaiting;

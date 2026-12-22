@@ -29,8 +29,6 @@ public partial class MainWindow
 
     private void InitializeCouch()
     {
-        CouchModeTitle.Text = Couch.Title; CouchModeDescription.Text = Couch.Description + " " + Couch.Keys;
-        System.Windows.Automation.AutomationProperties.SetName(CouchModeCheck, Couch.Title);
         // After the player's own handler (in the XAML): the player keeps its arrows.
         PreviewKeyDown += CouchPreviewKeyDown;
         _pad.Tick += (_, _) => ReadPad();

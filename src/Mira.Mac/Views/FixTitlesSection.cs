@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Mira.Core;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -18,23 +19,21 @@ public sealed class FixTitlesSection
     private const int Shown = 8;
     private readonly MainWindow _shell;
     private readonly StackPanel _list = new() { Spacing = 14 };
-    private readonly TextBlock _status = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
     private readonly Button _more;
     private List<TitleIdentity.Entry> _entries = [];
     private bool _all;
 
-    public Control Section { get; }
+    public SettingFold Section { get; }
     /// <summary>For the self-check.</summary>
     public int Count => _entries.Count;
 
-    public FixTitlesSection(MainWindow shell, Func<string, Control[], Control> section)
+    public FixTitlesSection(MainWindow shell)
     {
         _shell = shell;
-        _more = new Button { Classes = { "quiet" } };
+        _more = new Button { Classes = { "quiet" }, Margin = new Thickness(0, 10, 0, 0) };
         _more.Click += (_, _) => { _all = !_all; Render(); };
         _more.HorizontalAlignment = HorizontalAlignment.Left;
-        Section = section(L("Titres à corriger", "Titles to fix"), [Ui.Column(14, _status, _list, _more)]);
-        Section.IsVisible = false;
+        Section = new() { Key = "fix", Content = SettingInside(SettingBody(_list, _more)), IsVisible = false };
         _ = LoadAsync();
     }
 
@@ -56,7 +55,7 @@ public sealed class FixTitlesSection
     {
         _list.Children.Clear();
         Section.IsVisible = _entries.Count > 0;
-        _status.Text = TitleIdentity.Summary(_entries);
+        Section.State = _entries.Count.ToString(Lang.Culture);
         foreach (var entry in _all ? _entries : _entries.Take(Shown))
         {
             var item = entry.Item; var named = TitleIdentity.Named(item);

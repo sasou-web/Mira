@@ -38,10 +38,10 @@ Mira says what is wrong in its own words, with a button that helps when there is
 
 | Symptom | What to do |
 | --- | --- |
-| Library shows, nothing plays (Windows) | **Settings → Playback**: install the mpv engine, or pick a 64-bit libmpv DLL. |
-| "The video engine couldn't be downloaded" | Check the Internet connection, then try again from **Settings → Playback**. It comes from `downloads.sourceforge.net`. |
+| Library shows, nothing plays (Windows) | **Settings → Updates → Video engine**: install it, or pick a 64-bit libmpv DLL. |
+| "The video engine couldn't be downloaded" | Check the Internet connection, then try again from **Settings → Updates → Video engine**. It comes from `downloads.sourceforge.net`. |
 | Stutters away from home | Lower **Quality** in the player's **⋮** menu, or choose **Auto**. |
-| Picture stutters or stays black (Windows) | Turn off **Hardware decoding** in **Settings → Playback**. |
+| Picture stutters or stays black (Windows) | Turn off **Hardware decoding** in **Settings → Playback → Picture and sound**. |
 | Grey or black picture (Mac) | In the player, **⋮ → Grey or black picture? Repair**. Each repair goes one step further; Mira keeps the one that works. |
 | "Can't play this" | Mira reopened the stream and Jellyfin still could not serve the file. Jellyfin's administrator finds the reason in **Settings → Library care → Reported playback failures**. |
 | A file was added but doesn't show | Check it is in **Movies**, **Shows** or **Anime**, and named the way Jellyfin expects (see [Name your videos](jellyfin.md#name-your-videos)). Then **Refresh** in the library. |

@@ -5,6 +5,7 @@ using Mira.Core;
 using Mira.Core.Updates;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -18,11 +19,11 @@ namespace Mira.Mac.Views;
 public sealed class ExtensionSection
 {
     private readonly MainWindow _shell;
-    private readonly TextBlock _status = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _status = SettingSaid();
     private readonly Button _install;
     private bool _busy;
 
-    public Control Section { get; }
+    public SettingFold Section { get; }
     /// <summary>The self-check's stand-in for GitHub: the repository the release check would give.</summary>
     public static Func<Task<string>>? Verified { get; set; }
     /// <summary>For the self-check: where the last install stands.</summary>
@@ -30,19 +31,12 @@ public sealed class ExtensionSection
     /// <summary>How often Jellyfin is asked whether someone still watches, before it restarts.</summary>
     public static TimeSpan Wait { get; set; } = TimeSpan.FromMinutes(1);
 
-    public ExtensionSection(MainWindow shell, Func<string?, Control[], Control> section)
+    public ExtensionSection(MainWindow shell)
     {
         _shell = shell;
-        _install = Ui.Action(L("Installer", "Install"), "download", "primary", () => _ = InstallAsync());
-        Avalonia.Automation.AutomationProperties.SetName(_install, L("Installer l’extension Mira sur Jellyfin", "Install Mira’s extension on Jellyfin"));
-        var row = new DockPanel();
-        DockPanel.SetDock(_install, Dock.Right); _install.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top; _install.Margin = new Thickness(18, 0, 0, 0);
-        row.Children.Add(_install);
-        row.Children.Add(Ui.Column(6,
-            new TextBlock { Text = L("Ton Jellyfin n’a pas l’extension Mira", "Your Jellyfin doesn’t have Mira’s extension"), FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
-            new TextBlock { Text = About, FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap }));
-        Section = section(null, [Ui.Column(14, row, _status)]);
-        Section.IsVisible = false;
+        _install = SettingAction(L("Installer", "Install"), () => _ = InstallAsync(), "primary", L("Installer l’extension Mira sur Jellyfin", "Install Mira’s extension on Jellyfin"));
+        // What it brings, and that Jellyfin restarts for it, is read before the button is: unfolded from the start.
+        Section = new() { Key = "extension", State = L("Pas installée", "Not installed"), Dot = Ui.Warning, Extra = _install, Content = SettingInside(SettingBody(SettingNote(About), _status)), IsExpanded = true, IsVisible = false };
         // Asked each time it can be seen: the extension may have come (or gone) since.
         Page.WhileShown(Section, shown => { if (shown) _ = LoadAsync(); });
     }
@@ -65,7 +59,7 @@ public sealed class ExtensionSection
         catch (Exception ex) when (Errors.Expected(ex)) { }
     }
 
-    private void Say(string text) { _status.IsVisible = true; _status.Text = text; }
+    private void Say(string text) { Section.IsExpanded = true; _status.Text = text; }
 
     private async Task InstallAsync()
     {

@@ -36,13 +36,13 @@ A title counts as watched when it ends, when you stop past 90 %, or when you go 
 
 ## Spoilers
 
-In **Settings → Playback**, **Hide spoilers** (off by default) blurs the picture of an episode you have not started and replaces its summary with "Not watched yet": its name and number stay. On the wide cards (**Continue watching**, **Up next**), an unstarted episode shows its season's picture. Started or watched: everything comes back. The hidden picture is not even downloaded.
+In **Settings → Home & library**, **Hide spoilers** (off by default) blurs the picture of an episode you have not started and replaces its summary with "Not watched yet": its name and number stay. On the wide cards (**Continue watching**, **Up next**), an unstarted episode shows its season's picture. Started or watched: everything comes back. The hidden picture is not even downloaded.
 
 ## Missing and coming episodes
 
 With TheTVDB's plugin on, series and anime also take their names, season names and episode titles from TheTVDB (films and pictures keep TMDb's), and each series is shown in the TheTVDB episode order its files follow: aired, DVD, absolute (1 to 500) or alternate (a pack numbered after the novels, for instance). An order you chose yourself in Jellyfin is kept.
 
-With TheTVDB's plugin on your Jellyfin (**Settings → Library care → Missing episodes and air dates** in Mira for Windows turns it on, for an administrator), a series' page shows what your library doesn't have, each where it belongs. Episodes that aired and aren't in your library are one hollow tile between those you have ("E3–4", "Not in your library", "Aired Oct 25 – Nov 1"); **Show all** opens it into one tile each. The next episode to come out is a hollow tile at its place, with its day. A season you have none of is in the season list ("Season 1 · not in library"), shown as a card that tells how many episodes it has and when they aired. Nothing to play, nothing urgent: **Settings → Playback → Show missing episodes** off keeps only the coming ones.
+With TheTVDB's plugin on your Jellyfin (**Settings → Library care → Missing episodes and air dates** in Mira for Windows turns it on, for an administrator), a series' page shows what your library doesn't have, each where it belongs. Episodes that aired and aren't in your library are one hollow tile between those you have ("E3–4", "Not in your library", "Aired Oct 25 – Nov 1"); **Show all** opens it into one tile each. The next episode to come out is a hollow tile at its place, with its day. A season you have none of is in the season list ("Season 1 · not in library"), shown as a card that tells how many episodes it has and when they aired. Nothing to play, nothing urgent: **Settings → Home & library → Show missing episodes** off keeps only the coming ones.
 
 ## Play on another device
 
@@ -61,7 +61,7 @@ On Windows and Mac, a film's or series' menu has **Add to collection…**: tick 
 You need Jellyfin's administrator account, or an account Jellyfin allows to manage collections.
 
 > [!TIP]
-> **Settings → Library care → Group my movies into collections** (administrator) asks Jellyfin to group the films of a same saga automatically, from TMDb.
+> **Settings → Library care → Movie collections** (administrator) asks Jellyfin to group the films of a same saga automatically, from TMDb.
 
 ## Watch without a connection
 

@@ -128,6 +128,9 @@ public sealed partial class MainWindow
             var (label, icon, classes, answer) = buttons[i];
             var button = Ui.Action(label, icon, classes, () => { });
             button.Padding = new Thickness(18, 9);
+            // Enter in the card's field presses its main button.
+            if (classes.Contains("primary", StringComparison.Ordinal))
+                card.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter && e.Source is TextBox { AcceptsReturn: false, IsReadOnly: false } && button.IsEffectivelyEnabled) { e.Handled = true; button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); } };
             button.Click += async (_, _) =>
             {
                 if (busy || _card != asked) return;

@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Mira.Core;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -18,20 +19,12 @@ public sealed class MoveSection
     private readonly MainWindow _shell;
     private bool _busy;
 
-    public Control Section { get; }
+    public SettingLine Section { get; }
 
-    public MoveSection(MainWindow shell, Func<string?, Control[], Control> section)
+    public MoveSection(MainWindow shell)
     {
         _shell = shell;
-        var button = Ui.Action(L("Déménager…", "Move…"), null, "quiet", () => _ = MoveAsync());
-        Avalonia.Automation.AutomationProperties.SetName(button, L("Déménager vers un autre serveur", "Move to another server"));
-        var row = new DockPanel();
-        DockPanel.SetDock(button, Dock.Right); button.VerticalAlignment = VerticalAlignment.Top; button.Margin = new Thickness(18, 0, 0, 0);
-        row.Children.Add(button);
-        row.Children.Add(Ui.Column(6,
-            new TextBlock { Text = L("Déménager vers un autre serveur", "Move to another server"), FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
-            new TextBlock { Text = L("Un nouveau PC, un NAS : Mira emporte les comptes, ce que chacun a vu, sa progression, ses favoris et tes collections vers l’autre Jellyfin. Rien ne change sur celui-ci.", "A new PC, a NAS: Mira carries the accounts, what each one watched, their progress, their favorites and your collections to the other Jellyfin. Nothing changes on this one."), FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap }));
-        Section = section(null, [row]);
+        Section = SettingOf("move", SettingAction(L("Déménager…", "Move…"), () => _ = MoveAsync(), name: L("Déménager vers un autre serveur", "Move to another server")));
         Section.IsVisible = false;
         Page.WhileShown(Section, shown => { if (shown) _ = LoadAsync(); });
     }
@@ -86,7 +79,7 @@ public sealed class MoveSection
         body.Children.Add(Note(L("Utilisé pour ce déménagement seulement : Mira ne le garde pas.", "Used for this move only: Mira doesn’t keep it."), top: 8));
         var status = Note(""); body.Children.Add(status);
         JellyfinClient? to = null; MovePreview? preview = null; var toName = "";
-        var first = await _shell.CardAsync(L("Vers où déménages-tu ?", "Where are you moving to?"), "", body,
+        var first = await _shell.CardAsync(L("Vers où déménages-tu ?", "Where are you moving to?"), L("Les comptes, les titres vus, la progression, les favoris et tes collections partent. Rien ne change sur ce serveur.", "Accounts, watched titles, progress, favorites and your collections go. Nothing changes on this server."), body,
             [(L("Annuler", "Cancel"), null, "quiet", 0), (L("Continuer", "Continue"), null, "primary", 1)], async pressed =>
             {
                 if (pressed != 1) return true;

@@ -97,8 +97,8 @@ public partial class MainWindow
             SelectSettingsTab("server"); await CaptureAsync(output, "10-server-settings");
             SelectSettingsTab("updates"); await CaptureAsync(output, "10b-this-pc-settings");
             SelectSettingsTab("privacy"); await CaptureAsync(output, "10d-privacy-settings");
-            // What a beginner needs first, the rest behind « Réglages avancés »: opened, it shows the picture and the decoding.
-            SelectSettingsTab("playback"); PlaybackAdvanced.IsExpanded = true; await CaptureAsync(output, "10c-playback-advanced"); PlaybackAdvanced.IsExpanded = false;
+            // What a beginner needs first, the rest under « Image et son »: opened, it shows the picture and the decoding.
+            SelectSettingsTab("playback"); PictureSoundFold.IsExpanded = true; await CaptureAsync(output, "10c-playback-advanced"); PictureSoundFold.IsExpanded = false;
             // The search: every section's settings at once, changed right there; Échap gives the section back as it was.
             SettingsSearchBox.Text = L("sous-titres", "subtitles"); await CaptureAsync(output, "10e-settings-search");
             if (!SubtitleSettings.IsVisible || SettingsSectionTitle.Text == L("Aucun résultat", "No results"))
@@ -108,7 +108,7 @@ public partial class MainWindow
             SettingsSearchBox.Text = "mettre à jour"; await CaptureAsync(output, "10f-settings-search-update");
             if (!UpdateSettings.IsVisible || EssentialsSettings.IsVisible)
                 throw new InvalidOperationException("The settings' search did not find the updates by another word for them: " + SettingsSectionTitle.Text);
-            if (!ClearSheetSearch() || !PlaybackSettings.IsVisible || SubtitleSettings.IsVisible || PlaybackAdvanced.IsExpanded)
+            if (!ClearSheetSearch() || !PlaybackSettings.IsVisible || SubtitleSettings.IsVisible || PictureSoundFold.IsExpanded)
                 throw new InvalidOperationException("Clearing the settings' search did not give « Lecture » back as it was.");
             // Aide, the other side of the same window: turned over at once, on the same picture of the app.
             SheetToHelp_Click(this, new());

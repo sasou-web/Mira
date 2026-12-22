@@ -1,11 +1,13 @@
 using System.Text.Json.Nodes;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Mira.Core;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
+using static Mira.Mac.Views.SettingUi;
 
 namespace Mira.Mac.Views;
 
@@ -19,25 +21,20 @@ public sealed class AutoSubtitlesSection
 {
     private const int JournalShown = 8;
     private readonly MainWindow _shell;
-    private readonly StackPanel _body = new() { Spacing = 14 };
-    private readonly TextBlock _waiting = Note("");
-    private readonly TextBlock _status = Note("");
+    private readonly Border _body = new();
+    private readonly TextBlock _status = SettingSaid();
     private AutoSubtitleState? _state;
     private string? _tried;
     private bool _busy;
 
-    public Control Section { get; }
+    public SettingFold Section { get; }
 
-    public AutoSubtitlesSection(MainWindow shell, Func<string, Control[], Control> section)
+    public AutoSubtitlesSection(MainWindow shell)
     {
         _shell = shell;
-        Section = section(L("Sous-titres automatiques", "Automatic subtitles"), [Ui.Column(14, _waiting, _body, _status)]);
-        Section.IsVisible = false;
+        Section = new() { Key = "auto-subtitles", Content = new StackPanel { Children = { _body, SettingInside(SettingJoined(_status)) } }, IsVisible = false };
         _ = LoadAsync();
     }
-
-    private static TextBlock Note(string text) => new() { Text = text, FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
-    private static TextBlock Label(string text) => new() { Text = text, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(0, 8, 0, 0) };
 
     private async Task LoadAsync()
     {
@@ -68,127 +65,147 @@ public sealed class AutoSubtitlesSection
         finally { _busy = false; }
     }
 
-    private Control Switch(string title, string detail, bool on, Func<bool, JsonObject> change)
-    {
-        var toggle = new ToggleSwitch { IsChecked = on, OnContent = null, OffContent = null, MinWidth = 0, VerticalAlignment = VerticalAlignment.Top };
-        Avalonia.Automation.AutomationProperties.SetName(toggle, title);
-        toggle.IsCheckedChanged += (_, _) => _ = ChangeAsync(change(toggle.IsChecked == true));
-        var row = new DockPanel();
-        DockPanel.SetDock(toggle, Dock.Right); row.Children.Add(toggle);
-        var text = Ui.Column(3, new TextBlock { Text = title, FontSize = 16, TextWrapping = TextWrapping.Wrap }, Note(detail));
-        text.Margin = new Thickness(0, 0, 24, 0);
-        row.Children.Add(text);
-        return row;
-    }
+    private ToggleSwitch Switch(bool on, Func<bool, JsonObject> change) => SettingSwitch(on, now => _ = ChangeAsync(change(now)));
 
     private void Render()
     {
         if (_state is not { Settings: { } s } state) return;
-        _waiting.Text = AutoSubtitles.Waiting(state);
-        _body.Children.Clear();
+        Section.State = !s.Enabled ? SettingOff : s.Languages is { Count: > 0 } && state.PausedUntil is null && state.Waiting <= 0 ? SettingOn : AutoSubtitles.Waiting(state).TrimEnd('.');
+        Redraw(_body, () => _body.Child = SettingInside(Rows(s, state)));
+    }
+
+    private IEnumerable<Control> Rows(AutoSubtitleSettings s, AutoSubtitleState state)
+    {
+        const string words = "subtitles sous-titres captions";
         var languages = s.Languages ?? [];
+        yield return SettingOf(L("Chercher tout seul", "Search automatically"), "", Switch(s.Enabled, on =>
+        {
+            var change = new JsonObject { ["enabled"] = on };
+            if (on && languages.Count == 0) change["languages"] = new JsonArray(IsFrench ? "fre" : "eng");
+            return change;
+        }), words: words);
+        var privacy = SettingBody(SettingNote(AutoSubtitles.Privacy)); privacy.Padding = new Thickness(SettingGroup.Edge, 0, SettingGroup.Edge, 14);
+        SettingGroup.SetJoined(privacy, true);
+        yield return privacy;
 
-        _body.Children.Add(Switch(L("Chercher tout seul", "Search automatically"),
-            L("Quand un titre arrive, puis de temps en temps pendant un mois s’il n’y a rien d’assez sûr. Jamais pendant une lecture.", "When a title arrives, then now and then for a month if nothing is reliable enough. Never while something plays."),
-            s.Enabled, on =>
-            {
-                var change = new JsonObject { ["enabled"] = on };
-                if (on && languages.Count == 0) change["languages"] = new JsonArray(IsFrench ? "fre" : "eng");
-                return change;
-            }));
-        _body.Children.Add(Note(AutoSubtitles.Privacy));
-
-        _body.Children.Add(Label(L("Langues", "Languages")));
         var chips = new WrapPanel();
         foreach (var code in languages)
         {
             var name = AutoSubtitles.LanguageName(code);
-            var chip = Ui.Action(name + "  ×", null, "quiet", () => _ = ChangeAsync(new JsonObject { ["languages"] = new JsonArray([.. languages.Where(x => x != code).Select(x => (JsonNode)x)]) }));
-            Avalonia.Automation.AutomationProperties.SetName(chip, L($"Retirer {name}", $"Remove {name}"));
-            chip.Margin = new Thickness(0, 0, 8, 8);
+            var chip = new Button { Content = name + "  ×", Classes = { "quiet" }, Margin = new Thickness(0, 4, 8, 4) };
+            AutomationProperties.SetName(chip, L($"Retirer {name}", $"Remove {name}"));
+            chip.Click += async (_, _) => await ChangeAsync(new JsonObject { ["languages"] = new JsonArray([.. languages.Where(x => x != code).Select(x => (JsonNode)x)]) });
             chips.Children.Add(chip);
         }
         if (languages.Count < AutoSubtitles.MaxLanguages)
         {
-            var add = new ComboBox { MinWidth = 220, PlaceholderText = L("Ajouter une langue…", "Add a language…") };
-            Avalonia.Automation.AutomationProperties.SetName(add, L("Ajouter une langue", "Add a language"));
+            var add = new ComboBox { Width = 210, MinHeight = 38, Margin = new Thickness(0, 4), PlaceholderText = L("Ajouter une langue…", "Add a language…") };
+            AutomationProperties.SetName(add, L("Ajouter une langue", "Add a language"));
             foreach (var code in AutoSubtitles.Languages.Where(x => !languages.Contains(x))) add.Items.Add(new ComboBoxItem { Content = AutoSubtitles.LanguageName(code), Tag = code });
-            add.SelectionChanged += (_, _) =>
+            add.SelectionChanged += async (_, _) =>
             {
-                if (add.SelectedItem is ComboBoxItem { Tag: string code }) _ = ChangeAsync(new JsonObject { ["languages"] = new JsonArray([.. languages.Append(code).Select(x => (JsonNode)x)]) });
+                if (add.SelectedItem is ComboBoxItem { Tag: string code }) await ChangeAsync(new JsonObject { ["languages"] = new JsonArray([.. languages.Append(code).Select(x => (JsonNode)x)]) });
             };
             chips.Children.Add(add);
         }
-        _body.Children.Add(chips);
-        _body.Children.Add(Note(L("Une recherche par langue et par titre. Ce qui a déjà des sous-titres de cette langue, dans le fichier ou à côté, est laissé tel quel.", "One search per language and title. Titles that already have subtitles in that language, in the file or next to it, are left alone.")));
+        yield return new SettingFold { Title = L("Langues des sous-titres", "Subtitle languages"), SearchWords = words, State = languages.Count == 0 ? L("Aucune", "None") : string.Join(", ", languages.Select(AutoSubtitles.LanguageName)), Content = SettingInside(SettingBody(chips)) };
 
-        _body.Children.Add(Label(L("Ce que Mira garde", "What Mira keeps")));
-        var hearing = new ComboBox { MinWidth = 260 };
-        Avalonia.Automation.AutomationProperties.SetName(hearing, L("Pour sourds et malentendants", "SDH"));
-        foreach (var (choice, label) in new[] { ("any", L("Pour sourds : indifférent", "SDH: either")), ("prefer", L("Pour sourds : de préférence", "SDH: preferred")), ("avoid", L("Pour sourds : les éviter", "SDH: avoid them")) })
+        var hearing = new ComboBox { MinWidth = 184, MinHeight = 38 };
+        foreach (var (choice, label) in new[] { ("any", L("Indifférent", "Either")), ("prefer", L("De préférence", "Preferred")), ("avoid", L("Les éviter", "Avoid them")) })
             hearing.Items.Add(new ComboBoxItem { Content = label, Tag = choice });
         hearing.SelectedItem = hearing.Items.OfType<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag! == (s.Hearing ?? "any"));
-        hearing.SelectionChanged += (_, _) => { if (hearing.SelectedItem is ComboBoxItem { Tag: string picked } && picked != s.Hearing) _ = ChangeAsync(new JsonObject { ["hearing"] = picked }); };
-        _body.Children.Add(hearing);
-        _body.Children.Add(Switch(L("Accepter les traductions automatiques", "Accept machine translations"), L("Seulement s’il n’y a rien d’autre.", "Only when there is nothing else."),
-            s.MachineTranslated, on => new JsonObject { ["machineTranslated"] = on }));
-        _body.Children.Add(Switch(L("Recaler sur la vidéo", "Sync to the video"),
-            L("Sur une piste de sous-titres du fichier, sinon sur les voix : le PC serveur écoute le film (une minute ou deux, en priorité basse).", "On a subtitle track of the file, else on the voices: the server PC listens to the film (a minute or two, at low priority)."),
-            s.Sync, on => new JsonObject { ["sync"] = on }));
+        hearing.SelectionChanged += async (_, _) => { if (hearing.SelectedItem is ComboBoxItem { Tag: string picked } && picked != s.Hearing) await ChangeAsync(new JsonObject { ["hearing"] = picked }); };
+        yield return SettingOf(L("Pour sourds et malentendants", "SDH"), L("Avec les bruits et qui parle", "With sounds and who speaks"), hearing, words: words + " deaf hard of hearing");
+        yield return SettingOf(L("Accepter les traductions automatiques", "Accept machine translations"), L("Seulement s’il n’y a rien d’autre", "Only when there is nothing else"),
+            Switch(s.MachineTranslated, on => new JsonObject { ["machineTranslated"] = on }), words: words);
+        yield return SettingOf(L("Recaler sur la vidéo", "Sync to the video"), "", Switch(s.Sync, on => new JsonObject { ["sync"] = on }), words: words + " synchro delay décalage");
 
-        _body.Children.Add(Label(L("Sources", "Sources")));
-        var os = s.OpenSubtitles;
-        _body.Children.Add(Switch("OpenSubtitles", os?.Account is { } account
-                ? L($"Compte {account}.", $"Account {account}.")
-                : L("Sans compte : quelques téléchargements par jour. Un compte gratuit en donne plus.", "Without an account: a few downloads a day. A free account gives more."),
-            os?.Enabled == true, on => new JsonObject { ["openSubtitles"] = new JsonObject { ["enabled"] = on } }));
-        var user = new TextBox { Width = 200, FontSize = 14, Text = os?.Account ?? "", Watermark = L("Nom d’utilisateur", "Username") };
-        Avalonia.Automation.AutomationProperties.SetName(user, L("Nom d’utilisateur OpenSubtitles", "OpenSubtitles username"));
-        var password = new TextBox { Width = 200, FontSize = 14, PasswordChar = '•', Watermark = L("Mot de passe", "Password") };
-        Avalonia.Automation.AutomationProperties.SetName(password, L("Mot de passe OpenSubtitles", "OpenSubtitles password"));
-        var saveAccount = Ui.Action(L("Enregistrer le compte", "Save the account"), null, "", () =>
+        var os = s.OpenSubtitles; var sd = s.SubDl;
+        var used = new[] { os?.Enabled == true ? "OpenSubtitles" : null, sd is { Ready: true, Enabled: true } ? "SubDL" : null }.Where(x => x is not null).ToList();
+        Button test = null!;
+        test = SettingAction(L("Essayer", "Test"), () => _ = TryAsync(test));
+        var tested = SettingOf(L("Essayer les sources", "Test the sources"), "", test, words: words);
+        if (_tried is { } tried) tested.More = SettingNote(tried);
+        var account = SettingAction(L("Compte…", "Account…"), () => _ = AskSubtitleAccountAsync(os?.Account));
+        AutomationProperties.SetName(account, L("Compte OpenSubtitles", "OpenSubtitles account"));
+        var key = SettingAction(L("Clé…", "Key…"), () => _ = AskSubDlKeyAsync(sd?.Ready == true));
+        AutomationProperties.SetName(key, L("Clé d’API SubDL", "SubDL API key"));
+        var openSwitch = Switch(os?.Enabled == true, on => new JsonObject { ["openSubtitles"] = new JsonObject { ["enabled"] = on } }); AutomationProperties.SetName(openSwitch, "OpenSubtitles");
+        ToggleSwitch? subSwitch = sd?.Ready == true ? Switch(sd.Enabled, on => new JsonObject { ["subDl"] = new JsonObject { ["enabled"] = on } }) : null; if (subSwitch is not null) AutomationProperties.SetName(subSwitch, "SubDL");
+        yield return new SettingFold
         {
-            var name = (user.Text ?? "").Trim();
-            var change = new JsonObject { ["username"] = name };
-            if (!string.IsNullOrEmpty(password.Text) || name.Length == 0) change["password"] = password.Text ?? "";
-            _ = ChangeAsync(new JsonObject { ["openSubtitles"] = change }, L("Compte enregistré.", "Account saved."));
-        });
-        _body.Children.Add(Ui.Row(10, user, password, saveAccount));
-        _body.Children.Add(Note(L("Le mot de passe reste sur le PC serveur, jamais renvoyé à un appareil. Laisse le nom vide pour effacer le compte.", "The password stays on the server PC and is never sent back to a device. Leave the name empty to clear the account.")));
+            Title = L("Sources", "Sources"), SearchWords = words + " opensubtitles subdl", State = used.Count == 0 ? L("Aucune", "None") : string.Join(", ", used),
+            Content = SettingInside(
+                SettingOf("OpenSubtitles", os?.Account is { } known ? L($"Compte {known}", $"Account {known}") : L("Un compte gratuit donne plus de téléchargements", "A free account gives more downloads"), SettingActions(account, openSwitch), words: words),
+                SettingOf("SubDL", sd?.Ready == true ? L("Clé d’API enregistrée", "API key saved") : L("Avec une clé gratuite", "With a free key"), SettingActions(key, subSwitch), words: words),
+                tested),
+        };
 
-        var sd = s.SubDl;
-        if (sd?.Ready == true) _body.Children.Add(Switch("SubDL", L("Clé d’API enregistrée.", "API key saved."), sd.Enabled, on => new JsonObject { ["subDl"] = new JsonObject { ["enabled"] = on } }));
-        else _body.Children.Add(new TextBlock { Text = "SubDL", FontSize = 16 });
-        var key = new TextBox { Width = 300, FontSize = 14, PasswordChar = '•', Watermark = L("Clé d’API", "API key") };
-        Avalonia.Automation.AutomationProperties.SetName(key, L("Clé d’API SubDL", "SubDL API key"));
-        var keyRow = Ui.Row(10, key, Ui.Action(sd?.Ready == true ? L("Changer la clé", "Change the key") : L("Enregistrer la clé", "Save the key"), null, "", () =>
-        {
-            if (string.IsNullOrWhiteSpace(key.Text)) return;
-            _ = ChangeAsync(new JsonObject { ["subDl"] = new JsonObject { ["apiKey"] = key.Text, ["enabled"] = true } }, L("Clé enregistrée.", "Key saved."));
-        }));
-        if (sd?.Ready == true) keyRow.Children.Add(Ui.Action(L("Effacer la clé", "Clear the key"), null, "quiet", () => _ = ChangeAsync(new JsonObject { ["subDl"] = new JsonObject { ["apiKey"] = "", ["enabled"] = false } })));
-        _body.Children.Add(keyRow);
-        _body.Children.Add(Note(L("Une clé gratuite : crée un compte sur subdl.com, puis copie celle de ton profil. Elle reste sur le PC serveur.", "A free key: create an account on subdl.com, then copy the one from your profile. It stays on the server PC.")));
+        Button library = null!;
+        library = SettingAction(L("Chercher aussi", "Search them too"), () => _ = QueueAsync(library)); library.IsEnabled = s.Enabled && languages.Count > 0;
+        yield return SettingOf(L("Titres déjà là", "Titles already there"), L("Quelques-uns par minute, une seule fois", "A few a minute, once"), library, words: words + " library bibliothèque");
 
-        Button? test = null, library = null;
-        test = Ui.Action(L("Essayer les sources", "Test the sources"), "refresh", "", () => _ = TryAsync(test!));
-        library = Ui.Action(L("Chercher aussi pour ce qui est déjà là", "Also search for what is already there"), null, "quiet", () => _ = QueueAsync(library!));
-        library.IsEnabled = s.Enabled && languages.Count > 0;
-        _body.Children.Add(Ui.Row(10, test, library));
-        if (_tried is { } tried) _body.Children.Add(Note(tried));
-        _body.Children.Add(Note(L("« Chercher aussi pour ce qui est déjà là » : chaque film et épisode sans sous-titres de tes langues passe une fois, quelques-uns par minute, au rythme des quotas.", "“Also search for what is already there”: each film and episode without subtitles in your languages goes through once, a few a minute, as the quotas allow.")));
-
-        _body.Children.Add(Label(L("Journal", "Log")));
         var journal = state.Journal ?? [];
-        if (journal.Count == 0) _body.Children.Add(Note(L("Rien encore : ce que Mira trouve, recale ou écarte s’inscrit ici.", "Nothing yet: what Mira finds, syncs or sets aside shows here.")));
+        var log = new StackPanel();
+        if (journal.Count == 0) log.Children.Add(SettingNote(L("Rien encore : ce que Mira trouve, recale ou écarte s’inscrit ici.", "Nothing yet: what Mira finds, syncs or sets aside shows here.")));
         foreach (var entry in journal.Take(JournalShown))
         {
             var when = entry.When.ToLocalTime();
             var at = when.Date == DateTime.Today ? Time(when) : Day(when);
-            _body.Children.Add(Ui.Column(3,
-                new TextBlock { Text = entry.Name is { Length: > 0 } name ? name : L("Titre", "Title"), FontSize = 16, TextWrapping = TextWrapping.Wrap },
-                Note(string.Join(" · ", new[] { entry.Language is { } language ? AutoSubtitles.LanguageName(language) : null, AutoSubtitles.Line(entry), at }.Where(x => !string.IsNullOrEmpty(x))))));
+            log.Children.Add(new StackPanel
+            {
+                Margin = new Thickness(0, log.Children.Count == 0 ? 0 : 10, 0, 0),
+                Children =
+                {
+                    new TextBlock { Text = entry.Name is { Length: > 0 } name ? name : L("Titre", "Title"), Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap },
+                    SettingNote(string.Join(" · ", new[] { entry.Language is { } language ? AutoSubtitles.LanguageName(language) : null, AutoSubtitles.Line(entry), at }.Where(x => !string.IsNullOrEmpty(x))), top: 3),
+                },
+            });
         }
+        yield return new SettingFold { Title = L("Journal", "Log"), SearchWords = words, Content = SettingInside(SettingBody(log)) };
+    }
+
+    /// <summary>« Account… »: the OpenSubtitles account, and where its password stays, said whole where it is typed.</summary>
+    private async Task AskSubtitleAccountAsync(string? known)
+    {
+        var user = new TextBox { Text = known ?? "" };
+        AutomationProperties.SetName(user, L("Nom d’utilisateur OpenSubtitles", "OpenSubtitles username"));
+        var password = new TextBox { PasswordChar = '•' };
+        AutomationProperties.SetName(password, L("Mot de passe OpenSubtitles", "OpenSubtitles password"));
+        var body = new StackPanel { Children = { FieldLabel(L("Nom d’utilisateur", "Username")), user, FieldLabel(L("Mot de passe", "Password")), password } };
+        await _shell.CardAsync(L("Compte OpenSubtitles", "OpenSubtitles account"),
+            L("Sans compte : quelques téléchargements par jour. Un compte gratuit en donne plus.", "Without an account: a few downloads a day. A free account gives more.") + " "
+            + L("Le mot de passe reste sur le PC serveur, jamais renvoyé à un appareil. Laisse le nom vide pour effacer le compte.", "The password stays on the server PC and is never sent back to a device. Leave the name empty to clear the account."),
+            body, [(L("Annuler", "Cancel"), null, "quiet", 0), (L("Enregistrer le compte", "Save the account"), null, "primary", 1)], async pressed =>
+            {
+                if (pressed != 1) return true;
+                var name = (user.Text ?? "").Trim();
+                var change = new JsonObject { ["username"] = name };
+                if (!string.IsNullOrEmpty(password.Text) || name.Length == 0) change["password"] = password.Text ?? "";
+                await ChangeAsync(new JsonObject { ["openSubtitles"] = change }, L("Compte enregistré.", "Account saved."));
+                return true;
+            });
+    }
+
+    /// <summary>« Key… »: SubDL's free key, where to get it and where it stays.</summary>
+    private async Task AskSubDlKeyAsync(bool ready)
+    {
+        var key = new TextBox { PasswordChar = '•' };
+        AutomationProperties.SetName(key, L("Clé d’API SubDL", "SubDL API key"));
+        var save = ready ? L("Changer la clé", "Change the key") : L("Enregistrer la clé", "Save the key");
+        (string, string?, string, int)[] buttons = ready
+            ? [(L("Effacer la clé", "Clear the key"), null, "quiet", 2), (L("Annuler", "Cancel"), null, "quiet", 0), (save, null, "primary", 1)]
+            : [(L("Annuler", "Cancel"), null, "quiet", 0), (save, null, "primary", 1)];
+        await _shell.CardAsync(L("Clé d’API SubDL", "SubDL API key"),
+            L("Une clé gratuite : crée un compte sur subdl.com, puis copie celle de ton profil. Elle reste sur le PC serveur.", "A free key: create an account on subdl.com, then copy the one from your profile. It stays on the server PC."),
+            new StackPanel { Children = { FieldLabel(L("Clé d’API SubDL", "SubDL API key")), key } }, buttons, async pressed =>
+            {
+                if (pressed == 2) await ChangeAsync(new JsonObject { ["subDl"] = new JsonObject { ["apiKey"] = "", ["enabled"] = false } });
+                if (pressed != 1) return true;
+                if (string.IsNullOrWhiteSpace(key.Text)) { key.Focus(); return false; }
+                await ChangeAsync(new JsonObject { ["subDl"] = new JsonObject { ["apiKey"] = key.Text, ["enabled"] = true } }, L("Clé enregistrée.", "Key saved."));
+                return true;
+            });
     }
 
     private async Task TryAsync(Button button)

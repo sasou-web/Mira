@@ -5,7 +5,7 @@ description: La carte des réglages de Mira sous Windows, Mac et iPhone, et à q
 platforms: Windows, Mac, iPhone
 ---
 
-Chaque changement s’applique et s’enregistre tout de suite : il n’y a pas de bouton Enregistrer.
+Chaque changement s’applique et s’enregistre tout de suite : il n’y a pas de bouton Enregistrer. Une ligne avec une flèche au bout s’ouvre sur place, pour en montrer plus.
 
 ## Windows et Mac
 
@@ -17,15 +17,15 @@ D’abord, **Toi et tes proches** :
 | --- | --- |
 | **Compte** | Ton compte Jellyfin et ta photo, tes bibliothèques, se déconnecter ou changer de compte, et **Réessayer** quand Jellyfin ne répond pas |
 | **Famille & profils** | Pour l’administrateur de Jellyfin : le mot de passe et le lien du foyer, les profils de **Qui regarde ?** et leurs codes, les appareils du foyer |
-| **Amis & invités** | Pour l’administrateur de Jellyfin : ajouter un ami (un compte à lui), ton lien de party et ses invités, autoriser un appareil par son code |
+| **Amis & invités** | Pour l’administrateur de Jellyfin : inviter un ami (un compte à lui), ton lien de party et ses invités, autoriser un appareil avec un code |
 | **Loin de chez toi** | Son état d’abord (prêt, ou à régler), puis les trois façons d’entrer d’ailleurs : toi sur cet ordinateur (Tailscale intégré), ta famille et tes amis par un lien (le Tailscale du foyer), les invités d’une party depuis Internet (Tailscale Funnel) |
 
 Puis **Mira** :
 
 | Partie | Ce qu’on y trouve |
 | --- | --- |
-| **Lecture** | Reprendre là où tu t’es arrêté, enchaîner les épisodes, « Tu regardes toujours ? », passer les intros et les récaps, bande-annonce avant le film, qualité, et dans les réglages avancés l’image et le décodage matériel |
-| **Audio & sous-titres** | Langues audio et de sous-titres préférées, taille et style des sous-titres, sortie audio et ampli |
+| **Lecture** | Qualité, reprise un peu avant, enchaîner les épisodes, « Tu regardes toujours ? », passer les intros et les récaps, bande-annonce avant le film, et sous **Image et son** l’image, le décodage matériel, la sortie audio et l’ampli |
+| **Audio & sous-titres** | Langues de l’audio et des sous-titres, et **Aspect des sous-titres** : taille, couleur, hauteur, avec un aperçu |
 | **Accueil & bibliothèque** | Rangées de l’accueil, carrousel automatique, taille des affiches (Windows), cacher les spoilers, montrer les épisodes manquants, les titres gardés pour regarder sans connexion |
 | **Général** | Langue de Mira, mode canapé, réduire les animations (Windows), notifications de nouveaux épisodes |
 | **Confidentialité** | Tout ce que Mira envoie, à qui et quand, avec l’interrupteur de chaque connexion qui en a un |
@@ -57,7 +57,7 @@ L’onglet **Réglages** contient :
 
 ## Langue
 
-Mira parle anglais et français. Par défaut, il suit la langue choisie à l’installation, sinon celle du système. Change-la dans **Réglages → Général → Langue de Mira** : elle s’applique à la prochaine ouverture de Mira. Les langues audio et de sous-titres par défaut la suivent.
+Mira parle anglais et français. Par défaut, il suit la langue choisie à l’installation, sinon celle du système. Change-la dans **Réglages → Général → Langue** : elle s’applique à la prochaine ouverture de Mira. Les langues audio et de sous-titres par défaut la suivent.
 
 ## Mode canapé
 

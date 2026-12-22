@@ -28,7 +28,7 @@ public partial class MainWindow
     private async Task ShowFriendAsync()
     {
         if (_friendBusy) return;
-        FriendRow.Visibility = Visibility.Collapsed; FriendStatus.Text = "";
+        _friendOffered = false; ShowFriendsEmpty(); FriendStatus.Text = "";
         if (_demo || _client is not { } client) return;
         if (_friendMade is { } made && !ReferenceEquals(made.Client, client)) _friendMade = null;
         List<VirtualFolder>? folders = null;
@@ -37,7 +37,7 @@ public partial class MainWindow
         if (!ReferenceEquals(client, _client) || folders is null || _friendBusy || Friends.Choices(folders).Count == 0) return;
         _friendFolders = folders;
         if (_friendMade is null) ShowFriendForm();
-        FriendRow.Visibility = Visibility.Visible;
+        _friendOffered = true; ShowFriendsEmpty();
     }
     private void ShowFriendForm()
     {
@@ -392,14 +392,13 @@ public partial class MainWindow
         {
             await _approveShowing;
             if (SettingsOverlay.Visibility != Visibility.Visible || ApproveDeviceRow.Visibility != Visibility.Visible) return;
-            ApproveDeviceRow.BringIntoView();
+            ApproveDeviceRow.IsExpanded = true; ApproveDeviceRow.BringIntoView();
             _ = Dispatcher.BeginInvoke(() => ApproveCodeBox.Focus(), DispatcherPriority.Input);
         }
         else
         {
-            if (FriendRow.Visibility != Visibility.Visible) return;
-            FriendRow.BringIntoView();
-            if (FriendForm.Visibility == Visibility.Visible) _ = Dispatcher.BeginInvoke(() => FriendNameBox.Focus(), DispatcherPriority.Input);
+            if (!_friendOffered) return;
+            OpenFriendForm();
         }
     }
     /// <summary>« Only for tonight? »: this account's party link, when its Jellyfin makes one.</summary>
@@ -430,9 +429,8 @@ public partial class MainWindow
         Settings_Click(this, new());
         SelectSettingsTab("sharing");
         await _friendShowing;
-        if (FriendRow.Visibility != Visibility.Visible || SettingsOverlay.Visibility != Visibility.Visible) return;
-        FriendRow.BringIntoView();
-        if (FriendForm.Visibility == Visibility.Visible) FriendNameBox.Focus();
+        if (!_friendOffered || SettingsOverlay.Visibility != Visibility.Visible) return;
+        OpenFriendForm();
     }
     /// <summary>The invitation's « Ajouter un ami » and « Lien sans compte », for an administrator only.</summary>
     private async Task ShowInviteAddFriendAsync(JellyfinClient client)

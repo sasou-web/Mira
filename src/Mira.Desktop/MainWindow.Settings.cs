@@ -177,7 +177,7 @@ public partial class MainWindow
         foreach (var (panel, nav, empty) in new[] { (SharingSettings, SharingSettingsNav, SharingEmpty), (CareSettings, CareSettingsNav, CareEmpty), (JellyfinSettings, JellyfinSettingsNav, JellyfinEmpty) })
         {
             // « Serveur Jellyfin » for any administrator: « En ce moment sur Jellyfin » is read only while it shows.
-            var any = panel.Children.OfType<FrameworkElement>().Where(x => x is Border or Squircle).Any(x => x.Visibility == Visibility.Visible) || panel == JellyfinSettings && _jellyfinAdmin;
+            var any = PageRows(panel).Any(x => x.Row.Visibility == Visibility.Visible && x.Group?.Visibility != Visibility.Collapsed) || panel == JellyfinSettings && _jellyfinAdmin;
             nav.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
             empty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
         }
@@ -186,13 +186,17 @@ public partial class MainWindow
         // « Ton serveur » heads what only its owner sees, under what everyone uses.
         ServerToolsLabel.Visibility = new[] { CareSettingsNav, JellyfinSettingsNav, TorLinkSettingsNav }.Any(x => x.Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
     }
+    /// <summary>A page's settings with the card each one is in (none: a card of its own).</summary>
+    // A status line joined to its row is no row of its own: alone, its page has nothing to show.
+    private static IEnumerable<(FrameworkElement Row, SettingGroup? Group)> PageRows(StackPanel page) =>
+        page.Children.OfType<FrameworkElement>().SelectMany(x => x is SettingGroup group ? group.Rows.Where(row => !SettingGroup.GetJoined(row)).Select(row => (row, (SettingGroup?)group)) : SettingRow(x) ? [(x, null)] : []);
     private bool _settingsGroupsWatched;
     private void WatchSettingsGroups()
     {
         if (_settingsGroupsWatched) return;
         _settingsGroupsWatched = true;
         var visibility = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(VisibilityProperty, typeof(UIElement));
-        foreach (var row in SharingSettings.Children.OfType<FrameworkElement>().Concat(CareSettings.Children.OfType<FrameworkElement>()).Concat(JellyfinSettings.Children.OfType<FrameworkElement>()).Where(x => x is Border or Squircle)) visibility.AddValueChanged(row, (_, _) => ShowSettingsGroups());
+        foreach (var row in new[] { SharingSettings, CareSettings, JellyfinSettings }.SelectMany(PageRows).SelectMany(x => x.Group is { } group ? new[] { x.Row, group } : [x.Row]).Distinct()) visibility.AddValueChanged(row, (_, _) => ShowSettingsGroups());
         // « Loin de chez toi » follows its three ways in: built-in Tailscale, the home's card, the party's Funnel.
         foreach (var way in new FrameworkElement[] { TailnetRow, GuestFunnelPanel, GuestAddressPanel, GuestAddressLine, SharingSettingsNav, FamilySettingsNav }) visibility.AddValueChanged(way, (_, _) => ShowAway());
     }
@@ -453,12 +457,15 @@ public partial class MainWindow
         try { sagas = await client.SagasAsync(); }
         catch (Exception ex) when (IsExpected(ex)) { return; }
         if (client != _client || sagas is null || _sagasBusy) return;
-        SagasButton.Visibility = sagas == true ? Visibility.Collapsed : Visibility.Visible;
-        SagasStatus.Text = sagas == true ? SagasOn : "";
+        ShowSagasState(sagas == true);
         SagasRow.Visibility = Visibility.Visible;
     }
-    private static string SagasOn => L("Activé : Jellyfin range tes films en sagas à chaque analyse de la bibliothèque. Pour l’arrêter : Tableau de bord de Jellyfin → Médiathèques → Films → « Ajouter automatiquement à la collection ».",
-        "On: Jellyfin groups your movies into collections at each library scan. To stop it: Jellyfin’s Dashboard → Libraries → Movies → “Automatically add to collection”.");
+    /// <summary>On, Jellyfin goes on by itself; « Group again » only has it scan now.</summary>
+    private void ShowSagasState(bool on)
+    {
+        SagasRow.State = on ? SettingOn : "";
+        SagasButton.Content = on ? L("Ranger à nouveau", "Group again") : L("Ranger mes films", "Group my movies");
+    }
     /// <summary>Turns the option on in every film library, then has Jellyfin scan: the sagas exist at the end of the scan.</summary>
     private async void Sagas_Click(object sender, RoutedEventArgs e)
     {
@@ -471,10 +478,9 @@ public partial class MainWindow
             var progress = new Progress<double?>(p => SagasStatus.Text = p is { } share ? L($"Jellyfin range tes films… {share * 100:0} %", $"Jellyfin is grouping your movies… {share * 100:0}%") : L("Jellyfin range tes films…", "Jellyfin is grouping your movies…"));
             await client.ScanAndWaitAsync(progress, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(20), ct);
             var count = await client.SagaCountAsync(ct);
-            SagasButton.Visibility = Visibility.Collapsed;
-            SagasStatus.Text = count > 0 ? L($"{count} saga{(count > 1 ? "s" : "")} dans ta bibliothèque : la fiche de leurs films les montre. Jellyfin range les suivantes à chaque analyse.",
-                    $"{count} {(count == 1 ? "collection" : "collections")} in your library: the pages of their movies show them. Jellyfin groups the next ones at each scan.")
-                : L("Activé. Aucune saga pour l’instant : Jellyfin en crée une dès que deux films d’une même saga sont dans ta bibliothèque.", "On. No collections yet: Jellyfin makes one as soon as two movies of the same collection are in your library.");
+            ShowSagasState(true);
+            SagasStatus.Text = count > 0 ? L($"{Lang.Count(count, "saga", "sagas", "", "")} dans ta bibliothèque.", $"{Lang.Count(count, "", "", "collection", "collections")} in your library.")
+                : L("Aucune saga pour l’instant : il faut deux films de la même.", "No collections yet: it takes two movies of the same one.");
         }
         // Only Mira's own cancellation (another account, closing): HttpClient's 12 s limit is one too, and must be said.
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
@@ -495,24 +501,28 @@ public partial class MainWindow
         try { enabled = await client.TrickplayEnabledAsync(); if (enabled == true) progress = await client.TrickplayProgressAsync(); }
         catch (Exception ex) when (IsExpected(ex)) { return; }
         if (client != _client || enabled is null || _trickplayBusy) return;
-        TrickplayButton.Visibility = enabled == true ? Visibility.Collapsed : Visibility.Visible;
-        TrickplayStatus.Text = enabled != true ? "" : progress is { } share ? TrickplayRunning(share) : TrickplayOn;
+        ShowTrickplayState(enabled == true, progress);
         TrickplayRow.Visibility = Visibility.Visible;
     }
-    private static string TrickplayRunning(double share) => L($"Jellyfin prépare les aperçus… {share * 100:0} %. Ceux des titres déjà faits apparaissent dès maintenant.", $"Jellyfin is making the seek previews… {share * 100:0}%. Titles already done have theirs now.");
-    private static string TrickplayOn => L("Activé : Jellyfin prépare les aperçus des nouveaux titres chaque nuit. Pour l’arrêter : Tableau de bord de Jellyfin → Médiathèques → la bibliothèque → images trickplay.",
-        "On: Jellyfin makes the seek previews of new titles every night. To stop it: Jellyfin’s Dashboard → Libraries → the library → trickplay image extraction.");
+    private void ShowTrickplayState(bool on, double? progress)
+    {
+        TrickplayButton.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        TrickplayRow.State = !on ? "" : progress is { } share ? L($"En préparation · {share * 100:0} %", $"Preparing · {share * 100:0}%") : SettingOn;
+    }
     /// <summary>Turns the option on in the film and series libraries and starts Jellyfin's task, which goes on alone.</summary>
     private async void Trickplay_Click(object sender, RoutedEventArgs e)
     {
         if (_client is not { } client || _trickplayBusy) return;
+        if (!await ConfirmAsync(L("Préparer les aperçus ?", "Prepare the previews?"),
+                L("Jellyfin prend une image toutes les quelques secondes de chaque film et épisode, en fond. La première fois, son processeur est occupé un long moment (des heures pour une grande bibliothèque), puis chaque nuit pour les nouveaux titres. Elles prennent un peu de place à côté de ses fichiers.",
+                    "Jellyfin takes a picture every few seconds of every movie and episode, in the background. The first time, its processor is busy for a long while (hours for a big library), then each night for new titles. They take a little room next to its files."),
+                L("Préparer", "Prepare"), L("Annuler", "Cancel")) || client != _client || _trickplayBusy) return;
         _trickplayBusy = true; TrickplayButton.IsEnabled = false; TrickplayStatus.Text = L("Réglage de Jellyfin…", "Changing Jellyfin’s settings…");
         var ct = _connectionLifetime.Token;
         try
         {
             if (!await client.EnableTrickplayAsync(ct: ct)) { TrickplayStatus.Text = L("Seul un administrateur de Jellyfin peut changer ce réglage.", "Only a Jellyfin administrator can change this setting."); return; }
-            TrickplayButton.Visibility = Visibility.Collapsed;
-            TrickplayStatus.Text = await client.TrickplayProgressAsync(ct) is { } share ? TrickplayRunning(share) : TrickplayOn;
+            TrickplayStatus.Text = ""; ShowTrickplayState(true, await client.TrickplayProgressAsync(ct));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex) when (IsExpected(ex)) { TrickplayStatus.Text = Friendly(ex); }
@@ -541,28 +551,32 @@ public partial class MainWindow
         if (client != _client || kind is null || _gpuBusy) return;
         var on = kind != GpuEncoding.None;
         if (!on && _gpuCards.Count == 0) return;
-        ShowGpuState(on ? L($"Activé : Jellyfin convertit avec la carte graphique ({GpuEncoding.Maker(kind)}).", $"On: Jellyfin converts with the graphics card ({GpuEncoding.Maker(kind)}).") : "", on);
+        ShowGpuState("", on); GpuRow.State = on ? GpuEncoding.Maker(kind) : "";
         GpuRow.Visibility = Visibility.Visible;
     }
     private void ShowGpuState(string status, bool on)
     {
         GpuStatus.Text = status;
-        GpuButton.Visibility = on || _gpuCards.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        GpuOffButton.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        GpuCheck.IsChecked = on; GpuCheck.IsEnabled = on || _gpuCards.Count > 0;
+        if (!on) GpuRow.State = "";
     }
-    /// <summary>Tries each card of this PC on a title, keeps the first that converts it, or puts Jellyfin back as it was.</summary>
     private async void Gpu_Click(object sender, RoutedEventArgs e)
     {
-        if (_client is not { } client || _gpuBusy || _gpuCards.Count == 0) return;
+        if (GpuCheck.IsChecked == true) await UseGpuAsync(); else await LeaveGpuAsync();
+    }
+    /// <summary>Tries each card of this PC on a title, keeps the first that converts it, or puts Jellyfin and the switch back as they were.</summary>
+    private async Task UseGpuAsync()
+    {
+        if (_client is not { } client || _gpuBusy || _gpuCards.Count == 0) { GpuCheck.IsChecked = false; return; }
         _settings.GpuKeptOff = false; TrySaveSettings();
-        _gpuBusy = true; GpuButton.IsEnabled = false; GpuStatus.Text = L("Essai de conversion sur la carte graphique…", "Trying a conversion on the graphics card…");
-        var ct = _connectionLifetime.Token;
+        _gpuBusy = true; GpuCheck.IsEnabled = false; GpuStatus.Text = L("Essai de conversion sur la carte graphique… Si elle n’y arrive pas, rien ne change.", "Trying a conversion on the graphics card… If it can’t do it, nothing changes.");
+        var ct = _connectionLifetime.Token; var kept = false;
         try
         {
             var (outcome, card) = await GpuEncoding.EnableAsync(client, _gpuCards, TimeSpan.FromSeconds(30), ct);
             switch (outcome)
             {
-                case GpuOutcome.Done: ShowGpuState(L($"Activé : ta {card!.Name} convertit les vidéos pour ton téléphone.", $"On: your {card!.Name} converts videos for your phone."), true); _ = RememberGpuCheckedAsync(client); break;
+                case GpuOutcome.Done: kept = true; ShowGpuState(L($"Activé : ta {card!.Name} convertit les vidéos pour ton téléphone.", $"On: your {card!.Name} converts videos for your phone."), true); _ = RememberGpuCheckedAsync(client); break;
                 case GpuOutcome.Refused: GpuStatus.Text = L("Seul un administrateur de Jellyfin peut changer ce réglage.", "Only a Jellyfin administrator can change this setting."); break;
                 case GpuOutcome.NothingToTry: GpuStatus.Text = L("Ajoute d’abord un film ou un épisode à ta bibliothèque : Mira essaie la carte sur l’un d’eux.", "Add a movie or an episode to your library first: Mira tries the card on one of them."); break;
                 default: GpuStatus.Text = L("La carte graphique n’a pas réussi l’essai : Jellyfin continue avec le processeur. Mettre à jour son pilote peut suffire, puis réessaie.", "The graphics card failed the test: Jellyfin keeps converting with the processor. Updating its driver may be enough; then try again."); break;
@@ -571,22 +585,22 @@ public partial class MainWindow
         // Only Mira's own cancellation (another account, closing): HttpClient's 12 s limit is one too, and must be said.
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex) when (IsExpected(ex)) { GpuStatus.Text = Friendly(ex); }
-        finally { _gpuBusy = false; GpuButton.IsEnabled = true; }
+        finally { _gpuBusy = false; GpuCheck.IsChecked = kept; GpuCheck.IsEnabled = true; }
     }
-    private async void GpuOff_Click(object sender, RoutedEventArgs e)
+    private async Task LeaveGpuAsync()
     {
         if (_client is not { } client || _gpuBusy) return;
-        _gpuBusy = true; GpuOffButton.IsEnabled = false;
-        var ct = _connectionLifetime.Token;
+        _gpuBusy = true; GpuCheck.IsEnabled = false;
+        var ct = _connectionLifetime.Token; var on = true;
         try
         {
-            // The person's choice: Mira never tries the card by itself again (« Utiliser la carte graphique » still does).
-            if (await client.SetHardwareAccelerationAsync(GpuEncoding.None, ct)) { _settings.GpuKeptOff = true; TrySaveSettings(); ShowGpuState(L("Jellyfin convertit de nouveau avec le processeur.", "Jellyfin converts with the processor again."), false); }
+            // The person's choice: Mira never tries the card by itself again (the switch turned on again still does).
+            if (await client.SetHardwareAccelerationAsync(GpuEncoding.None, ct)) { _settings.GpuKeptOff = true; TrySaveSettings(); on = false; ShowGpuState(L("Jellyfin convertit de nouveau avec le processeur.", "Jellyfin converts with the processor again."), false); }
             else GpuStatus.Text = L("Seul un administrateur de Jellyfin peut changer ce réglage.", "Only a Jellyfin administrator can change this setting.");
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex) when (IsExpected(ex)) { GpuStatus.Text = Friendly(ex); }
-        finally { _gpuBusy = false; GpuOffButton.IsEnabled = true; }
+        finally { _gpuBusy = false; GpuCheck.IsChecked = on; GpuCheck.IsEnabled = on || _gpuCards.Count > 0; }
     }
     private void ApproveCode_TextChanged(object sender, TextChangedEventArgs e) => ApproveCodePlaceholder.Visibility = ApproveCodeBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     private void ApproveCode_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)

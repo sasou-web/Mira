@@ -10,6 +10,16 @@ public partial class MainWindow
     private bool _introBusy;
 
     /// <summary>« Skip intro and credits », for an administrator: where Intro Skipper is, and the button that moves it on.</summary>
+    /// <summary>One of Jellyfin's extensions Mira installs, in a word, on its line.</summary>
+    private static string ExtensionState(TvdbExtension.State state) => state switch
+    {
+        TvdbExtension.State.Active => SettingOn,
+        TvdbExtension.State.Restart => L("Redémarrage attendu", "Restart needed"),
+        _ => SettingOff
+    };
+    private static string SettingOn => L("Activé", "On");
+    private static string SettingOff => L("Coupé", "Off");
+
     private async Task ShowIntroSkipperAsync(string? said = null)
     {
         if (_demo || _client is not { } client) { IntroRow.Visibility = Visibility.Collapsed; return; }
@@ -22,7 +32,7 @@ public partial class MainWindow
             { IntroRow.Visibility = Visibility.Collapsed; return; }
             if (!ReferenceEquals(client, _client)) return;
             IntroRow.Visibility = Visibility.Visible;
-            IntroPrivacy.Text = IntroSkipperExtension.Privacy;
+            IntroPrivacy.Text = IntroSkipperExtension.Privacy; IntroRow.State = ExtensionState(state);
             IntroButton.Visibility = Visibility.Visible; IntroButton.IsEnabled = true;
             switch (state)
             {

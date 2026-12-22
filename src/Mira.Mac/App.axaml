@@ -115,6 +115,11 @@
     <Style Selector="Button.quiet"><Setter Property="Background" Value="Transparent"/></Style>
     <Style Selector="Button.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#1B1B1B"/></Style>
     <Style Selector="Button.quiet:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#2F2F2F"/></Style>
+    <!-- A line of Settings that unfolds (SettingFold): the whole line is the button, a wash across its card, its ring inside. -->
+    <Style Selector="Button.fold"><Setter Property="Background" Value="Transparent"/><Setter Property="CornerRadius" Value="{StaticResource RadiusCard}"/><Setter Property="Padding" Value="0"/>
+      <Setter Property="FocusAdorner"><FocusAdornerTemplate><Panel IsHitTestVisible="False"><v:Squircle Margin="3" CornerRadius="{StaticResource RadiusControl}" BorderBrush="{StaticResource FocusRing}" BorderThickness="2"/></Panel></FocusAdornerTemplate></Setter></Style>
+    <Style Selector="Button.fold:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#1F1F1F"/></Style>
+    <Style Selector="Button.fold:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#242424"/></Style>
     <!-- A choice that is on (« Dans tes favoris », « Vu », « Ensemble · 2 personnes »): white, the size of the buttons beside it. -->
     <Style Selector="Button.on"><Setter Property="Background" Value="{StaticResource Accent}"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Style>
     <!-- A title page's buttons beside Lecture: the same rounded square on or off, only their glyph changes (StateIcon), at once. -->

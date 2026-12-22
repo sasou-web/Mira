@@ -103,6 +103,57 @@ internal static class AccessibilityTests
             Assert(written.IsMatch("Color.FromRgb(245, 245, 247)") && written.IsMatch("FromArgb(255, 14, 14, 16)") && written.IsMatch("Color(hex: 0x8A8A90)") && written.IsMatch("Tint(red: 245, green: 245, blue: 247)"), "The three ways a colour is written");
             return Task.CompletedTask;
         });
+        await test("Réglages allégés : 60 signes au plus sous un nom, et chaque ligne trouvée par les mots des gens, dans les deux langues", () =>
+        {
+            var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            var keys = SettingTexts.Keys.ToList();
+            Assert(keys.Count == keys.Distinct().Count(), "A key written twice: " + string.Join(", ", keys.GroupBy(x => x).Where(x => x.Count() > 1).Select(x => x.Key)));
+            // What someone types, and the lines that must come: the explanations were cut, their words were not.
+            (string Query, string[] Found)[] searches =
+            [
+                ("password", ["accounts", "home-password"]), ("mot de passe", ["accounts", "home-password"]), ("PIN", ["accounts", "home-password"]),
+                ("gpu", ["gpu", "hardware", "picture"]), ("carte graphique", ["gpu", "hardware"]), ("bluetooth", ["audio-device", "audio-delay", "picture-sound"]),
+                ("tailscale", ["away-you", "away-family", "away-party"]), ("sous-titres", ["subtitle-language", "subtitle-look", "auto-subtitles"]), ("subtitles", ["subtitle-language", "subtitle-look", "auto-subtitles"]),
+                ("update", ["auto-update", "jellyfin-updates"]), ("mise à jour", ["auto-update", "jellyfin-updates"]), ("manette", ["couch"]), ("offline", ["offline"]), ("hors ligne", ["offline"]), ("trickplay", ["previews"]),
+                ("dolby", ["passthrough"]), ("quick connect", ["allow-device"]), ("stats", ["recap"]), ("nas", ["move"]), ("restore", ["backup"]), ("firewall", ["reach"]), ("VF", ["audio-language"]), ("flou", ["quality"]),
+            ];
+            var was = Lang.Code;
+            try
+            {
+                foreach (var language in new[] { Lang.French, Lang.English })
+                {
+                    Lang.Use(language);
+                    foreach (var mac in new[] { false, true })
+                    {
+                        foreach (var key in keys)
+                        {
+                            var text = SettingTexts.Of(key, mac);
+                            Assert(text.Name.Length > 0 && !(text.Name + text.About).Contains('{'), $"{key}: « {text.Name} » « {text.About} »");
+                            Assert(text.About.Length <= SettingTexts.Longest || SettingTexts.Whole.Contains(key), $"{key} says {text.About.Length} characters: {text.About}");
+                            Assert(!text.About.EndsWith('.'), $"{key}: a few words, no sentence: {text.About}");
+                        }
+                        foreach (var (query, found) in searches) foreach (var key in found) Assert(SettingTexts.Finds(key, query, mac), $"« {query} » misses « {SettingTexts.Of(key, mac).Name} » ({language})");
+                        Assert(SettingTexts.Explained(mac).All(x => x.Name.Length > 0 && x.Text.Length > 30), "Settings explained: a setting with nothing to say");
+                    }
+                    foreach (var app in Enum.GetValues<PrivacyApp>()) foreach (var connection in Privacy.Connections(app)) Assert(SettingTexts.Destination(connection.Key).Length is > 0 and < 40, connection.Key);
+                }
+            }
+            finally { Lang.Use(was); }
+            // A line that asks for a text nobody wrote would only fail as its page opens.
+            var used = new Regex("<v:Setting(?:Line|Fold)\\b[^>]*? Key=\"([^\"]+)\"|\\bKey = \"([a-z0-9-]+)\"|\\bSetting(?:Of|Fold)\\(\"([a-z0-9-]+)\"|SettingTexts\\.Of\\(\"([^\"]+)\"");
+            foreach (var app in new[] { "Mira.Desktop", "Mira.Mac" })
+                foreach (var file in Directory.EnumerateFiles(Path.Combine(repository, "src", app), "*.*", SearchOption.AllDirectories).Where(x => (x.EndsWith(".cs", StringComparison.Ordinal) || x.EndsWith(".xaml", StringComparison.Ordinal)) && !x.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !x.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")))
+                {
+                    var source = File.ReadAllText(file);
+                    if (!source.Contains("Setting", StringComparison.Ordinal)) continue;
+                    foreach (Match match in used.Matches(source))
+                    {
+                        var key = match.Groups.Cast<Group>().Skip(1).First(x => x.Success).Value;
+                        Assert(keys.Contains(key), $"{Path.GetFileName(file)} asks for a setting « {key} » that SettingTexts does not have");
+                    }
+                }
+            return Task.CompletedTask;
+        });
         await test("Réglages en fenêtre : la recherche trouve sans casse ni accents, l’app derrière devient une image douce et sombre", () =>
         {
             Assert(SheetWindow.Matches("Langue des sous-titres préférée", "SOUS-TITRES") && SheetWindow.Matches("Réglages avancés", "reglage avance"), "Case and accents");
