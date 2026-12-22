@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -38,9 +39,18 @@ public sealed partial class SettingsPage
     private bool Has(string tag) => _tabButtons.TryGetValue(tag, out var button) && button.IsVisible;
     /// <summary>For the self-check: the list as it shows, a group's pages after it (« Server ▾ », « · Security »).</summary>
     internal IReadOnlyList<string> Listing =>
-        [.. SettingsList.Rows(Has, _searching ? "" : CurrentTab).Select(x => x.Row switch { SettingsRow.Group => x.Name + (x.Open ? " ▾" : " ▸"), SettingsRow.Child => "· " + x.Name, _ => x.Name })];
+        [.. SettingsList.Rows(Has, _searching ? "" : CurrentTab, _groupFolded).Select(x => x.Row switch { SettingsRow.Group => x.Name + (x.Open ? " ▾" : " ▸"), SettingsRow.Child => "· " + x.Name, _ => x.Name })];
     /// <summary>For the self-check: a click on a page or a group of the list.</summary>
     internal void ClickTab(string key) => (_groups.TryGetValue(key, out var group) ? group.Nav : _tabButtons[key]).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    /// <summary>For the self-check: a key on a page or a group of the list, and the row that has the keyboard then.</summary>
+    internal string? PressOn(string key, Key pressed)
+    {
+        var nav = _groups.TryGetValue(key, out var group) ? group.Nav : _tabButtons[key];
+        nav.Focus(); nav.RaiseEvent(new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = pressed, Source = nav });
+        return Rowed().FirstOrDefault(x => x.Nav.IsFocused).Tag;
+    }
+    /// <summary>For the self-check: the row lit.</summary>
+    internal string? LitRow => Rowed().FirstOrDefault(x => x.Nav.Classes.Contains("on")).Tag;
     /// <summary>For the self-check: what the page's title has beside it.</summary>
     internal string? ActionShown => _action.IsVisible ? _action.Content as string : null;
     /// <summary>For the self-check: the dot on « Général », a version being ready.</summary>
@@ -69,6 +79,7 @@ public sealed partial class SettingsPage
             }
             group.Pages.Children.Add(button);
         }
+        _settingsList.KeyDown += ListKeyDown;
         // An administrator's pages come and go as Jellyfin answers: their group with them.
         foreach (var button in _tabButtons.Values) button.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) ShowList(); };
         SizeChanged += (_, e) => { if (e.HeightChanged) ShowList(); };
@@ -76,21 +87,52 @@ public sealed partial class SettingsPage
         Page.WhileShown(_settingsList, shown => { if (shown) { Updates.Changed += MarkUpdate; MarkUpdate(); } else Updates.Changed -= MarkUpdate; });
         void MarkUpdate() { var ready = Updates.ReadyVersion is not null; Mark("general", null, ready ? Ui.Warning : null, ready ? L("Une nouvelle version est prête.", "A new version is ready.") : null); }
         // Jellyfin stops answering, or answers again, while Réglages shows.
-        Page.WhileShown(_tabBody, shown => { if (shown) Shell.SyncShown += ServerChanged; else Shell.SyncShown -= ServerChanged; });
+        Page.WhileShown(_tabBody, shown => { if (shown) { Shell.SyncShown += ServerChanged; _wasSilent |= Shell.NotAnswering; } else Shell.SyncShown -= ServerChanged; });
         Page.WhileShown(_action, shown => { if (shown) { Shell.AwayChanged += ShowAction; ShowAction(); } else Shell.AwayChanged -= ShowAction; });
         Friend.Changed += ShowAction;
         _action.Click += (_, _) => { if (CurrentTab == "sharing") Friend.Open(); else if (CurrentTab == "family") Family.SendLink(); };
     }
 
-    /// <summary>A group opens in the list on its first page (during a search, the first one with something found).</summary>
+    /// <summary>
+    /// A group opens in the list on its first page (during a search, the first one with something found); the one of the page
+    /// shown closes and opens again on it, the page staying as it is.
+    /// </summary>
     private void OpenGroup(string group)
     {
         var held = Places.Where(x => x.Group == group && Has(x.Tag)).Select(x => x.Tag).ToList();
         if (held.Count == 0) return;
-        var first = _searching ? held.FirstOrDefault(x => _found.GetValueOrDefault(x) > 0, held[0]) : held[0];
-        if (Again(first == CurrentTab)) return;
+        var searched = !string.IsNullOrEmpty(_search.Text);
+        if (!searched && HelpTopic is null && held.Contains(CurrentTab))
+        {
+            _groupFolded = !_groupFolded; ShowList();
+            if (!_groupFolded) BringNavIntoView(CurrentTab);
+            return;
+        }
+        var first = searched ? held.FirstOrDefault(x => _found.GetValueOrDefault(x) > 0, held[0]) : held[0];
         _search.Text = ""; _searched = "";
         Show(first);
+    }
+    /// <summary>The group of the page shown, closed on it by a second press or by ←: until another page is chosen.</summary>
+    private bool _groupFolded;
+    /// <summary>The rows of the list that show, from the top.</summary>
+    private IEnumerable<(string Tag, Button Nav)> Rowed() =>
+        SettingsList.Rows(Has, _searching ? "" : CurrentTab, _groupFolded).Select(x => (x.Tag, _groups.TryGetValue(x.Tag, out var group) ? group.Nav : _tabButtons[x.Tag]));
+    /// <summary>↑ and ↓ from row to row; ← and → on the groups and their pages (<see cref="SettingsList.Arrow"/>), as on Windows.</summary>
+    private void ListKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Up or Key.Down or Key.Left or Key.Right)) return;
+        var rows = Rowed().ToList(); var at = rows.FindIndex(x => ReferenceEquals(x.Nav, e.Source));
+        if (at < 0) return;
+        e.Handled = true;
+        if (e.Key is Key.Up or Key.Down) { Go(at + (e.Key == Key.Up ? -1 : 1)); return; }
+        var row = SettingsList.Rows(Has, _searching ? "" : CurrentTab, _groupFolded)[at];
+        switch (SettingsList.Arrow(e.Key == Key.Right, row.Row, row.Open))
+        {
+            case SettingsArrow.Open or SettingsArrow.Close: OpenGroup(row.Tag); break;
+            case SettingsArrow.GoIn: Go(at + 1); break;
+            case SettingsArrow.GoOut: Go(rows.FindIndex(x => x.Tag == SettingsList.Place(row.Tag).Group)); break;
+        }
+        void Go(int to) { if (to >= 0 && to < rows.Count) rows[to].Nav.Focus(NavigationMethod.Directional); }
     }
 
     /// <summary>
@@ -101,14 +143,15 @@ public sealed partial class SettingsPage
     {
         if (_groups.Count == 0) return;
         var page = _searching || HelpTopic is not null ? "" : CurrentTab;
-        var rows = SettingsList.Rows(Has, page).ToDictionary(x => x.Tag);
+        var list = SettingsList.Rows(Has, page, _groupFolded); var rows = list.ToDictionary(x => x.Tag); var lit = SettingsList.Lit(list, page);
         var (row, child) = SettingsList.Heights(Bounds.Height > 0 ? Bounds.Height : Shell.Bounds.Height);
         foreach (var (tag, (nav, pages, chevron)) in _groups)
         {
             var group = rows.GetValueOrDefault(tag); var open = group is { Open: true };
             var held = Places.Where(x => x.Group == tag && Has(x.Tag)).Select(x => x.Tag).ToList();
             pages.IsVisible = held.Any(rows.ContainsKey); pages.Margin = new Thickness(0, 0, 0, open ? 4 : 0);
-            nav.IsVisible = group is not null; nav.Height = row;
+            nav.IsVisible = group is not null; nav.Height = row; nav.Padding = RowPadding;
+            nav.Classes.Set("on", lit == tag); nav.Classes.Set("quiet", lit != tag);
             nav.FontWeight = open ? FontWeight.SemiBold : FontWeight.Normal;
             chevron.RenderTransform = open ? null : new RotateTransform(-90);
             // Closed, it says what its pages ask for: a page to look at is one press away.
@@ -120,12 +163,14 @@ public sealed partial class SettingsPage
         {
             if (tag == SettingsList.Account) continue;
             var inside = rows.GetValueOrDefault(tag) is { Row: SettingsRow.Child };
-            nav.Height = inside ? child : row; nav.FontSize = inside ? 13 : 14;
+            nav.Height = inside ? child : row; nav.Padding = RowPadding; nav.FontSize = inside ? 13 : 14;
             // Under its group a page has no icon: its name starts where the group's does.
             foreach (var glyph in ((DockPanel)nav.Content!).Children.OfType<Icon>()) glyph.Opacity = inside ? 0 : 1;
         }
-        Light(_tabButtons, page);
+        Light(_tabButtons, lit);
     }
+    /// <summary>None above and below: with 10, a row of 32 or 37 cut the foot of the letters on Windows (Dell, 2026-12-22).</summary>
+    private static readonly Thickness RowPadding = new(14, 0);
 
     // —— Beside a name ——
     private readonly Dictionary<string, (string? Count, IBrush? Dot, string? Said, bool Rises)> _marks = [];
@@ -212,14 +257,36 @@ public sealed partial class SettingsPage
         _tabBody.Content = _silent ? SettingEmpty("warning", SettingsList.Unanswered(ServerName), SettingsList.UnansweredAbout, L("Réessayer", "Try again"), () => _ = Shell.SyncNowAsync()) : _tabs[CurrentTab];
         ShowAction();
     }
-    /// <summary>Jellyfin stopped answering or answers again while Réglages shows: the page follows, read again from it.</summary>
+    /// <summary>Jellyfin was not answering the last time Réglages looked (<see cref="ServerChanged"/>), or left what it opens with unread, before Mira even says so.</summary>
+    private bool _wasSilent;
+    /// <summary>
+    /// Jellyfin stopped answering or answers again while Réglages shows: the page follows, read again from it, and so does
+    /// what it could not say meanwhile on the others. During a search nothing moves: once it is over (Searched).
+    /// </summary>
     private void ServerChanged()
     {
-        if (_searching || HelpTopic is not null || !SettingsList.NeedsServer(CurrentTab) || Shell.NotAnswering == _silent) return;
+        if (_searching) return;
+        var back = _wasSilent && !Shell.NotAnswering; _wasSilent = Shell.NotAnswering;
+        if (back) ReadMissing();
+        if (HelpTopic is not null || !SettingsList.NeedsServer(CurrentTab) || Shell.NotAnswering == _silent) return;
         ShowPage();
         if (_silent) return;
         if (CurrentTab == "family") _ = Family.LoadAsync();
         if (CurrentTab == "security") _ = Shell.ReadSecurityAsync(again: true);
+    }
+    /// <summary>The rows Jellyfin did not answer for when Réglages opened, asked again now that it does, as on Windows (ReadMissingSettings).</summary>
+    private void ReadMissing()
+    {
+        if (Shell.Session is not { } session) return;
+        if (!Friend.Offered) _ = Friend.LoadAsync();
+        if (!Guests.Shown || Guests.Failed) _ = Guests.LoadAsync();
+        if (!_devices.IsVisible) _ = ShowWhenEnabledAsync(session.Client, _devices);
+        if (!Fix.Section.IsVisible) _ = Fix.LoadAsync();
+        if (!Subtitles.Section.IsVisible) _ = Subtitles.LoadAsync();
+        if (!Family.Section.IsVisible || !Has("family")) _ = Family.LoadAsync();
+        if (_libraries.Count == 0) _ = LoadLibrariesAsync(session.Client);
+        if (!Shell.InParty) _ = JellyfinAdminAsync(session);
+        _ = Shell.ReadAwayAsync(again: true); _ = Shell.ReadSecurityAsync(again: true);
     }
     /// <summary>What « Famille » and « Amis » are mostly opened for, beside their title once it can be done.</summary>
     private void ShowAction()

@@ -36,7 +36,7 @@ public sealed class AutoSubtitlesSection
         _ = LoadAsync();
     }
 
-    private async Task LoadAsync()
+    internal async Task LoadAsync()
     {
         if (_shell.Session?.Client is not { } client) return;
         try

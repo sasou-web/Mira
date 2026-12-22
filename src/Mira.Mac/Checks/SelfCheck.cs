@@ -5,6 +5,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Arrow = Avalonia.Input.Key;
 using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -1046,6 +1047,16 @@ public static partial class SelfCheck
                 var inside = list.CurrentTab; var open = string.Join(", ", list.Listing);
                 list.Show("general"); var again = string.Join(", ", list.Listing);
                 Check(first == "general" && !closed.Contains('·') && (mock is null || inside == "jellyfin" && open.Contains("· ")) && again == closed, "réglages : un groupe s’ouvre dans la liste et se referme", $"{closed} ; {inside} : {open}");
+                // Pressed again, the group closes on the page shown, lit in its place; ← and → open, enter, leave and close it.
+                if (mock is not null)
+                {
+                    list.ClickTab(SettingsList.Server); list.ClickTab(SettingsList.Server);
+                    var folded = $"{list.CurrentTab}/{list.LitRow}/{list.Listing.Count(x => x.StartsWith('·'))}";
+                    var keys = string.Join(" ", new[] { (SettingsList.Server, Arrow.Right), (SettingsList.Server, Arrow.Right), ("jellyfin", Arrow.Down), ("care", Arrow.Left), (SettingsList.Server, Arrow.Left), (SettingsList.Server, Arrow.Up), ("general", Arrow.Right) }
+                        .Select(x => list.PressOn(x.Item1, x.Item2) + (list.Listing.Any(row => row.StartsWith('·')) ? "+" : "")));
+                    Check(folded == "jellyfin/group:server/0" && keys == "group:server+ jellyfin+ care+ group:server+ group:server discord general" && list.CurrentTab == "jellyfin", "réglages : un groupe se referme, et les flèches vont dans la liste", $"{folded} ; {keys}");
+                    list.Show("general");
+                }
                 var gone = new[] { "home", "updates", "report", "audio", "subtitles", "privacy" }.Select(x => { list.Show(x); return list.CurrentTab; }).ToList();
                 Check(gone.SequenceEqual(["general", "general", "server", "playback", "playback", "privacy"]), "réglages : les sections d’avant ouvrent la page où sont leurs réglages", string.Join(", ", gone));
                 list.Show("general");
@@ -1217,6 +1228,18 @@ public static partial class SelfCheck
                 mock.Unreachable = false; await window.RetryForCheck();
                 var back = await Until(() => !silent.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == SettingsList.UnansweredAbout), 20);
                 Check(said && back && kept == before && silent.CurrentTab == "security", "réglages : serveur muet, ses pages le disent puis reviennent", $"dit {said}, revenu {back}, {before} → {kept}");
+                // Réglages opened while it is quiet: what it could not say then comes by itself once it answers.
+                window.Go("home"); await Until(() => window.Current is not SettingsPage, 5);
+                mock.Unreachable = true; await window.SyncNowAsync(); await Until(() => window.NotAnswering, 20);
+                window.Go("settings"); await Until(() => window.Current is SettingsPage, 5); await Task.Delay(1500);
+                if (window.Current is SettingsPage late)
+                {
+                    late.Show("general");
+                    var without = string.Join(", ", late.Listing);
+                    mock.Unreachable = false; await window.RetryForCheck();
+                    var here = await Until(() => { late.Show("sharing"); var friends = late.ActionShown is not null; late.Show("general"); return friends; }, 10);
+                    Check(here && string.Join(", ", late.Listing) != without, "réglages : ouverts pendant que le serveur est muet, tout revient avec lui", $"{without} → {string.Join(", ", late.Listing)}");
+                }
             }
             // Confidentialité: every connection, and the update check's switch the same as the one of « Général ».
             if (window.Current is SettingsPage privacy)

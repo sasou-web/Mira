@@ -113,6 +113,16 @@ internal static class AccessibilityTests
                 Func<string, bool> all = _ => true, simple = x => x is not ("family" or "sharing" or "anime" or "jellyfin" or "care" or "torlink" or "security");
                 Assert(Shown(SettingsList.Rows(all, "general")) == "server general playback library group:people> group:apps> group:server> privacy", Shown(SettingsList.Rows(all, "general")));
                 Assert(Shown(SettingsList.Rows(all, "care")) == "server general playback library group:people> group:apps> group:server+ -jellyfin -care -torlink -security privacy", Shown(SettingsList.Rows(all, "care")));
+                // Pressed again, the group closes on the page shown, and is the row lit.
+                var folded = SettingsList.Rows(all, "care", folded: true);
+                Assert(Shown(folded) == Shown(SettingsList.Rows(all, "general")) && SettingsList.Lit(folded, "care") == SettingsList.Server && SettingsList.Lit(SettingsList.Rows(all, "care"), "care") == "care" && SettingsList.Lit(folded, "") == "", Shown(folded));
+                Assert(SettingsList.Lit(SettingsList.Rows(simple, "away", folded: true), "away") == "away", "A page in its group's place is lit itself");
+                // ← and → as in any list with groups.
+                Assert(SettingsList.Arrow(true, SettingsRow.Group, false) == SettingsArrow.Open && SettingsList.Arrow(true, SettingsRow.Group, true) == SettingsArrow.GoIn && SettingsList.Arrow(false, SettingsRow.Child, false) == SettingsArrow.GoOut
+                    && SettingsList.Arrow(false, SettingsRow.Group, true) == SettingsArrow.Close && SettingsList.Arrow(false, SettingsRow.Group, false) == SettingsArrow.Nothing && SettingsList.Arrow(true, SettingsRow.Page, false) == SettingsArrow.Nothing && SettingsList.Arrow(true, SettingsRow.Child, false) == SettingsArrow.Nothing, "The arrows on the list");
+                // The page that is gone is still found; a fold most of whose lines answer is found once, as itself.
+                Assert(SettingsList.Names("general", "essentials") && SettingsList.Names("general", "essentiel"), "Essentials' settings are in General");
+                Assert(SettingsList.FoundWhole(true, 0, () => false) && SettingsList.FoundWhole(false, 44, () => false) && !SettingsList.FoundWhole(false, 2, () => true) && SettingsList.FoundWhole(false, 0, () => true) && !SettingsList.FoundWhole(false, 0, () => false), "A fold found whole");
                 // A plain account: no server, and a group with one page is that page.
                 Assert(Shown(SettingsList.Rows(simple, "away")) == "server general playback library away discord privacy", Shown(SettingsList.Rows(simple, "away")));
                 Assert(Shown(SettingsList.Rows(x => simple(x) && x != "away", "general")) == "server general playback library discord privacy", "A group with nothing is left out");

@@ -37,19 +37,25 @@ public sealed class GuestLinksSection
         _ = LoadAsync();
     }
 
-    private async Task LoadAsync()
+    internal bool Shown => _party.IsVisible;
+    /// <summary>The last reading did not get through, and says so under the link: the next one that does takes it away.</summary>
+    internal bool Failed => _failure.Length > 0;
+    private string _failure = "";
+    internal async Task LoadAsync()
     {
         if (_shell.Session?.Client is not { } client) return;
         try
         {
             var party = await client.PartyAsync();
             var list = await client.IsAdministratorAsync() == true ? await client.GuestLinksAsync() : null;
+            if (Failed && _status.Text == _failure) _status.Text = "";
+            _failure = "";
             if (party is null && list is null) { _party.IsVisible = _away.IsVisible = false; return; }
             _link = party;
             Render(list);
             _party.IsVisible = true;
         }
-        catch (Exception ex) when (Errors.Expected(ex)) { if (_party.IsVisible) _status.Text = Errors.Friendly(ex); }
+        catch (Exception ex) when (Errors.Expected(ex)) { if (_party.IsVisible) _status.Text = _failure = Errors.Friendly(ex); }
     }
 
     private PartyLink? _link;
