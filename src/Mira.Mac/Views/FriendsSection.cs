@@ -372,7 +372,7 @@ public sealed class FriendsSection
     }
     private StackPanel CodeField(Guide guide)
     {
-        var box = new TextBox { Text = guide.Code, Width = 120, MaxLength = 7, FontSize = 16, Watermark = "000 000" };
+        var box = new TextBox { Text = guide.Code, Width = 120, MaxLength = 7, FontSize = 16, Padding = new Thickness(14, 9), Watermark = "000 000" };
         Avalonia.Automation.AutomationProperties.SetName(box, L($"Code de l’appareil de {guide.Name}", $"Code of {guide.Name}’s device"));
         box.TextChanged += (_, _) => guide.Code = box.Text ?? "";
         Button? allow = null;

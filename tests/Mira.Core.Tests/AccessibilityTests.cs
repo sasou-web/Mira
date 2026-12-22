@@ -56,6 +56,20 @@ internal static class AccessibilityTests
             Assert(faults.Count == 0, "Text under 4.5:1 on Mira's backgrounds: " + string.Join(", ", faults));
             return Task.CompletedTask;
         });
+        await test("Windows : un champ de hauteur fixe ne coupe pas ce qu'on y tape (aucune marge en haut ni en bas)", () =>
+        {
+            // The style's 12 px above and below left 12 px of the 38 of « Allow a device » for its digits (ogsas, 2026-12-22).
+            var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            var window = File.ReadAllText(Path.Combine(repository, "src/Mira.Desktop/MainWindow.xaml")); var fields = 0; List<string> cut = [];
+            foreach (Match match in Regex.Matches(window, """<(?:TextBox|PasswordBox)\b[^>]*?\sHeight="[^>]*>"""))
+            {
+                fields++;
+                if (!Regex.IsMatch(match.Value, """\sPadding="\d+,0(?:,\d+,0)?["]""")) cut.Add($"MainWindow.xaml:{window[..match.Index].Count(x => x == '\n') + 1}");
+            }
+            Assert(fields > 8, "Too few fields found: " + fields);
+            Assert(cut.Count == 0, "Fields that may cut their text: " + string.Join(", ", cut));
+            return Task.CompletedTask;
+        });
         await test("Palette : chaque clé une seule fois dans Cinema.xaml et App.axaml (une clé en double fait planter Mira au démarrage, avant tout message)", () =>
         {
             var repository = TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);

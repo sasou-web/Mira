@@ -373,7 +373,7 @@ public sealed partial class SettingsPage : Page
     /// <summary>The code another device shows (Mira web on a phone), approved for this account.</summary>
     private Control ApproveDevice()
     {
-        var box = new TextBox { Width = 150, MaxLength = 7, FontSize = 16, Watermark = "000 000" };
+        var box = new TextBox { Width = 150, MaxLength = 7, FontSize = 16, Padding = new Thickness(14, 9), Watermark = "000 000" };
         Avalonia.Automation.AutomationProperties.SetName(box, L("Code de l’appareil à autoriser", "Code of the device to allow"));
         var status = new TextBlock { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
         Button? button = null;
