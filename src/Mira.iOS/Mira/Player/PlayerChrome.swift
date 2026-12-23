@@ -12,6 +12,7 @@ struct PlayerChrome: View {
 
     var body: some View {
         ZStack {
+            HouseLightsView(lights: model.lights, controls: shown)
             if let name = model.externalName { ExternalScreen(name: name) }
             Scrims().opacity(shown ? 1 : 0).allowsHitTesting(false)
             DrawnSubtitles(model: model, shown: shown)

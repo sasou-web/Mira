@@ -51,6 +51,15 @@ public static class Artwork
         if (Tag(item.ImageTags, "Thumb") is { } thumb) return new(item.Id, "Thumb", thumb);
         return new(item.Id, "Primary", Tag(item.ImageTags, "Primary") ?? "");
     }
+    /// <summary>
+    /// The picture that waits for the video (<see cref="HouseLights"/>): a title's own backdrop; for an episode its season's
+    /// or series', never a still of its own, which would tell what is about to happen. Only a wide picture, else none.
+    /// </summary>
+    public static ImageRef Waiting(MediaItem item)
+    {
+        if (item.Type != "Episode" && item.BackdropImageTags.Length > 0) return new(item.Id, "Backdrop", item.BackdropImageTags[0]);
+        return item.ParentBackdropItemId is { Length: > 0 } parent && parent != item.Id && item.ParentBackdropImageTags.Length > 0 ? new(parent, "Backdrop", item.ParentBackdropImageTags[0]) : None;
+    }
     /// <summary>No picture: a card or a banner keeps its placeholder, and nothing is asked of Jellyfin.</summary>
     public static ImageRef None { get; } = new("", "", "");
     /// <summary>The seasons of these episodes, each once: the ones whose thumbnail Mira asks Jellyfin for.</summary>

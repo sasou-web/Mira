@@ -285,6 +285,16 @@
     </v:Squircle>
    </Popup>
   </Grid>
+  <!-- A playback opening: the title's picture goes down as a cinema's lights do, its name on it, until the video's first picture (MainWindow.HouseLights.cs). Over the player, whose video is still hidden. -->
+  <Grid x:Name="LightsOverlay" Grid.RowSpan="2" Panel.ZIndex="35" Visibility="Collapsed" Background="Transparent">
+   <Rectangle x:Name="LightsBlack" Fill="{StaticResource Bg}"/>
+   <Canvas x:Name="LightsStage" IsHitTestVisible="False"><Image x:Name="LightsPicture" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear"/></Canvas>
+   <StackPanel x:Name="LightsWords" VerticalAlignment="Bottom" IsHitTestVisible="False">
+    <TextBlock x:Name="LightsTitle" FontSize="60" LineHeight="64" LineStackingStrategy="BlockLineHeight" FontWeight="ExtraBold" Foreground="{StaticResource Text}" TextWrapping="Wrap" MaxHeight="128" TextTrimming="CharacterEllipsis"/>
+    <TextBlock x:Name="LightsSubtitle" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis" Margin="0,8,0,0"/>
+    <Border x:Name="LightsLine" Height="2" CornerRadius="1" ClipToBounds="True" Background="{StaticResource Hairline}" HorizontalAlignment="Left" Margin="0,24,0,0"><Border x:Name="LightsRunner" CornerRadius="1" Background="{StaticResource Text}" HorizontalAlignment="Left"/></Border>
+   </StackPanel>
+  </Grid>
   <!-- TorLink page. Declared before the title page and the settings, which open above it and return to it. -->
   <!-- « Watch now »: the curtain while the start of a title arrives (maquette A, 2026-12-04; MainWindow.WatchNow.cs). -->
   <Grid x:Name="WatchNowOverlay" Grid.RowSpan="2" Panel.ZIndex="31" Visibility="Collapsed" Background="{StaticResource Bg}" KeyboardNavigation.TabNavigation="Cycle" KeyDown="WatchNowOverlay_KeyDown">

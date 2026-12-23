@@ -1,0 +1,69 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Media;
+using Mira.Core;
+using Mira.Desktop.Services;
+using Mira.Desktop.Views;
+
+namespace Mira.Desktop;
+
+public partial class MainWindow
+{
+    /// <summary>
+    /// A playback opening on the title's picture (MainWindow.HouseLights.cs), its clock moved by hand: from the title's page
+    /// (its first frame is the page as it was, given up it is again), from another page, without a picture. Drawn at each
+    /// instant (<c>26-lights-*</c>), for review. Then for real, with mpv: from the page, the next title, left, reduced and
+    /// given up meanwhile; nothing of it stays over the video, the page or the library.
+    /// </summary>
+    private async Task RunHouseLightsChecksAsync(string output, List<string> checks, Action<bool, string> require, Func<Func<bool>, Task> until)
+    {
+        if (Shade is null || Motion.Reduced) { checks.Add("INFO the lights go down: not here (no compositor, or « Reduce motion »)"); return; }
+        void Hold() { require(_lightsTicking, "the lights go down: they move"); _lightsTicking = false; CompositionTarget.Rendering -= LightsFrame; }
+        void To(double ms) { for (; ms > 0 && _lights is { } x; ms -= 10) { x.Advance(Math.Min(10, ms)); if (x.Done) { EndLights(); return; } ShowLights(x); } }
+        bool AtRest() => _lights is null && !LightsOverlay.IsVisible && _litWords is null && DetailPictures.Visibility == Visibility.Visible && DetailVeils.Opacity == 1 && DetailHeroText.Children.Cast<UIElement>().All(x => x.Opacity == 1)
+            && DetailOverlay.Background is not null && NavigationRail.Opacity == 1 && TitleBar.Opacity == 1 && System.Windows.Controls.Panel.GetZIndex(DetailOverlay) == 0;
+        var (film, next) = (DemoLibrary.Items()[0], DemoLibrary.Items()[1]);
+
+        await StopPlaybackAsync(); ReturnToLibrary(); await CloseDetailsAsync(); await Task.Delay(400);
+        // From the title's page, by hand.
+        await ShowDetailsAsync(film); EndTitle(); await Task.Delay(600);
+        var page = Pixels(); var (_, lights) = DimLights(film, null); Hold();
+        require(lights.Start == HouseLights.From.Page, $"the lights go down from the title's page ({lights.Start})");
+        var first = Different(page, Pixels()); require(first < 6000, $"the lights go down: the first frame is the page as it was ({first} pixels apart)");
+        var at = 0;
+        foreach (var moment in new[] { 60, 120, 180, 300, 420, 1100 }) { To(moment - at); at = moment; await CaptureAsync(output, $"26-lights-page-{moment:0000}"); }
+        GiveLightsBack(); To(HouseLights.Return + 20);
+        var back = Different(page, Pixels()); require(AtRest() && back < 400, $"the lights go down, given up: the page is back as it was ({back} pixels apart)");
+        await CloseDetailsAsync(); await Task.Delay(300);
+
+        // From another page, by hand; then a title with no wide picture.
+        var library = Pixels(); (_, lights) = DimLights(film, null); Hold();
+        require(lights.Start == HouseLights.From.Library && Different(library, Pixels()) < 400, $"the lights go down from the library as it was ({lights.Start})");
+        at = 0; foreach (var moment in new[] { 90, 180, 300, 1100 }) { To(moment - at); at = moment; await CaptureAsync(output, $"26-lights-library-{moment:0000}"); }
+        GiveLightsBack(); To(HouseLights.Return + 20); back = Different(library, Pixels()); require(AtRest() && back < 400, $"the lights go down, given up: the library is back as it was ({back} pixels apart)");
+
+        // For real, from the page.
+        await ShowDetailsAsync(film); EndTitle(); await Task.Delay(400);
+        var clock = Stopwatch.StartNew(); await PlayAsync(film); var (up, waited) = (clock.ElapsedMilliseconds, _lights is not null);
+        require(waited && LightsOverlay.IsVisible && PlayerShell.IsVisible && PlayerLoading.Visibility != Visibility.Visible, "the title's picture shows over the player until the video's first picture, and no spinner");
+        await until(() => _loaded && !_videoWaits && Shade is not { Over: true });
+        checks.Add($"INFO the lights go down: the player up in {up} ms, the video there after {_lightsCame:0} ms, whole in {clock.ElapsedMilliseconds} ms");
+        require(AtRest() && _controlsVisible && PlayerTransport.Opacity > 0, "the video there: nothing of the title's picture stays, the bar comes with the video");
+        // The next title, from the player.
+        var opening = PlayAsync(next); require(_lights is { Start: HouseLights.From.Player }, "the next title: the lights are down from the player");
+        await opening; await until(() => _loaded && _started && !_videoWaits && Shade is not { Over: true } && _session.Item?.Id == next.Id);
+        require(AtRest() && _mpv?.Flag("mute") == _muted, "the next title is there, its sound as it was");
+        // Left while its picture is waited for: the page is back, no sheet over it.
+        await PlayAsync(film); await LeavePlayerAsync(); await Task.Delay(LiftMs + 300);
+        require(!_playing && AtRest() && LibraryShell.IsVisible && !PlayerShell.IsVisible && Shade is not { Over: true }, "left while the title opens: the page is back, nothing over it");
+        // Reduced meanwhile: the page, and the video in the mini-player.
+        await _engineReleased; await PlayAsync(film); SetMiniPlayerSmoothly(true); await until(() => _loaded && !_videoWaits); await Task.Delay(LiftMs + 200);
+        require(_miniPlayer && AtRest() && LibraryShell.IsVisible && Shade is not { Over: true }, "reduced while the title opens: the page is back, nothing over it");
+        // Another title chosen from the page while the mini-player plays.
+        await PlayAsync(next); await until(() => _loaded && _started && !_videoWaits && Shade is not { Over: true });
+        require(!_miniPlayer && AtRest() && _mpv?.Flag("mute") == _muted, "chosen over the mini-player: the title plays in the player, nothing over it");
+        await StopPlaybackAsync(); ReturnToLibrary(); await _engineReleased; await Task.Delay(300);
+        require(AtRest() && LibraryShell.IsVisible && !PlayerShell.IsVisible, "stopped: the library is back");
+        await CloseDetailsAsync();
+    }
+}

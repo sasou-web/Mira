@@ -76,6 +76,8 @@ public sealed class ImageCache
     }
     /// <summary>A title page's backdrop: an episode opened on purpose shows everything, its own still too (see Artwork.Backdrop).</summary>
     public Task<BitmapSource?> PageBackdropAsync(MediaItem item) => Load(Artwork.Backdrop(item, ownPage: true), BackdropPixels, first: true);
+    /// <summary>The picture that waits for a video (<see cref="Artwork.Waiting"/>), as wide as a title page's: often the same one.</summary>
+    public Task<BitmapSource?> WaitingAsync(MediaItem item) => Load(Artwork.Waiting(item), BackdropPixels, first: true);
     /// <summary>The width of a title page's first, quick backdrop, while the whole one comes (a tenth of its bytes).</summary>
     public const int BackdropPreviewPixels = 640;
     /// <summary>A title page's backdrop, small: shown while the whole one downloads (2026-11-18, the Dell: 0.4 to 1 s for it).</summary>

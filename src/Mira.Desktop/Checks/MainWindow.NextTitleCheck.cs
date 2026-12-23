@@ -33,7 +33,7 @@ public partial class MainWindow
         {
             // A fresh engine, made as one would be now (the runner may have lightened the picture of the one playing).
             await StopPlaybackAsync(); ReturnToLibrary();
-            await PlayAsync(first); await until(() => _loaded && _started && !_videoWaits);
+            await PlayAsync(first); await until(() => _loaded && _started && !_videoWaits && _lights is null);
             engine = _mpv!;
             // What a title leaves on mpv: an external subtitle chosen, its subtitle timing (and « Sync automatically »'s
             // speed), a group's catch-up, a loop; the audio delay is the person's, kept from one title to the next as before.

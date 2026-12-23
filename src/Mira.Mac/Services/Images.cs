@@ -46,6 +46,8 @@ public sealed class Images
         : Get(new ImageRef(item.Id, "Primary", item.ImageTags.GetValueOrDefault("Primary") ?? ""), width);
     /// <summary>A banner's or a title page's backdrop; <paramref name="ownPage"/>: an episode opened on purpose shows everything (see Artwork.Backdrop).</summary>
     public Task<Bitmap?> BackdropAsync(MediaItem item, int width = 1920, bool ownPage = false) => Get(Artwork.Backdrop(item, ownPage), width, first: ownPage);
+    /// <summary>The picture that waits for a video (<see cref="Artwork.Waiting"/>), as wide as a title page's: often the same one.</summary>
+    public Task<Bitmap?> WaitingAsync(MediaItem item) => Get(Artwork.Waiting(item), PageBackdropWidth, first: true);
     /// <summary>
     /// A card hovered a moment: its page's backdrop downloaded to the disk (not decoded, ~15 MB in memory, the posters would
     /// leave for it) and its logo decoded, so that the page opens on them instead of waiting for Jellyfin (as on Windows).

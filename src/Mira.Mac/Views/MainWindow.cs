@@ -150,7 +150,8 @@ public sealed partial class MainWindow : Window
     /// </summary>
     internal void CoverPages()
     {
-        var covered = Watching;
+        // The page a title opens from leaves first (PlayerPage.HouseLights.cs).
+        var covered = Watching && Player is not { OverPage: true };
         if (covered == UnderPlayer) return;
         UnderPlayer = covered;
         _host.IsVisible = !covered;
@@ -1065,6 +1066,7 @@ public sealed partial class MainWindow : Window
         }
         await StopPlaybackAsync();
         var player = new PlayerPage(this);
+        player.DimLights(item);
         Player = player;
         // A friend's party keeps its card under the player, in sight again when it closes.
         foreach (var shown in _overlay.Children.Where(child => !ReferenceEquals(child, _party)).ToList()) _overlay.Children.Remove(shown);
@@ -1098,6 +1100,7 @@ public sealed partial class MainWindow : Window
         // « Now Playing » empty, the media keys back to the other apps; the Discord card gone (or « Browsing »).
         MacNowPlaying.Clear();
         TellDiscord(force: true); OfferDiscord();
+        player.EndLights();
         // « Image dans l’image »: its window goes with the playback (the video already let go by StopAsync).
         player.ClosePip();
         // The group plays on without this Mac.

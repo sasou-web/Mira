@@ -425,4 +425,12 @@ struct Artwork: Sendable, Hashable {
             return make(item.id, "Logo", own("Logo")) ?? make(item.parentLogoItemId, "Logo", item.parentLogoImageTag)
         }
     }
+
+    /// The picture that waits for the video (HouseLights), as Core's Artwork.Waiting: a title's own backdrop; for an
+    /// episode its season's or series', never one of its own, which would tell what is about to happen. Else none.
+    static func waiting(_ item: Item) -> Artwork? {
+        if !item.isEpisode, let tag = item.backdropImageTags?.first, !tag.isEmpty { return Artwork(itemId: item.id, type: "Backdrop", tag: tag) }
+        guard let parent = item.parentBackdropItemId, parent != item.id, let tag = item.parentBackdropImageTags?.first, !parent.isEmpty, !tag.isEmpty else { return nil }
+        return Artwork(itemId: parent, type: "Backdrop", tag: tag)
+    }
 }

@@ -59,6 +59,8 @@ final class PlayerModel {
     var playing = false
     /// The picture waits for its data: a spinner where the play button is.
     var loading = true
+    /// The title's picture while its video is waited for.
+    let lights = HouseLights()
     /// Chapters' starts, drawn as gaps in the timeline, and their names under the thumbnail.
     var chapters: [(start: Double, name: String?)] = []
     /// What Mira can skip and the end credits (Timeline.onBar): the bar is half as thick over them.

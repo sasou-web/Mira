@@ -121,6 +121,8 @@ public partial class MainWindow
         _lastPlayerInteraction = DateTimeOffset.UtcNow;
         if (!OpenPlayerSurface() || !PlayerInFront) return;
         PlayerSurface.Cursor = Cursors.Arrow;
+        // A title's picture waits for the video: only the way back, once the pointer moves (SetPlayerPanels).
+        if (_lights is not null && !_lightsPointer) return;
         // The keyboard help stands for the controls while it shows.
         if (_controlsVisible || KeysHelpOpen) return;
         _controlsVisible = true;
@@ -172,7 +174,11 @@ public partial class MainWindow
     private void SetPlayerPanels(bool visible, int duration)
     {
         foreach (var panel in new UIElement[] { PlayerHeader, PlayerControls, PlayerTransport, PlayerWindowChrome })
-        { panel.IsHitTestVisible = visible; Motion.Fade(panel, visible ? 1 : 0, duration); }
+        {
+            // Nothing to play yet: the title's name is where the bar would be.
+            if (visible && _lights is not null && (panel == PlayerControls || panel == PlayerTransport)) continue;
+            panel.IsHitTestVisible = visible; Motion.Fade(panel, visible ? 1 : 0, duration);
+        }
         if (!visible) { _volumeHide.Stop(); SetVolumeReveal(false); }
         SeekBar.Live = visible; UpdateSkip(); LiftSubtitlesOverBar(); UpdateGroupPill();
     }
@@ -245,7 +251,9 @@ public partial class MainWindow
     {
         var point = e.GetPosition(PlayerSurface);
         if (_lastSurfacePoint is { } previous && (point - previous).LengthSquared < 1) return;
-        _lastSurfacePoint = point; ++_surfaceMotionCount;
+        // The surface opened under a pointer that did not move.
+        if (_lights is not null && _lastSurfacePoint is null) { _lastSurfacePoint = point; return; }
+        _lastSurfacePoint = point; ++_surfaceMotionCount; if (_lights is not null) _lightsPointer = true;
         if (_miniPlayer && _miniPress is { } press && e.LeftButton == MouseButtonState.Pressed && !_miniDragging && (Mouse.GetPosition(Root) - press).Length > 5) { BeginMiniDrag(); return; }
         ShowPlayerControls();
     }
@@ -530,6 +538,7 @@ public partial class MainWindow
     private void SetMiniPlayer(bool mini, bool preserveFullscreen = false)
     {
         if (!_playing) return;
+        if (mini) EndLights();
         // Back from « Image dans l’image »: the video into this window again before the player takes it.
         if (!mini) EndPip(show: true);
         if (_fullscreen && !preserveFullscreen) ToggleFullscreen();
@@ -566,7 +575,7 @@ public partial class MainWindow
         if (mini && !wasMini && _loaded) _ = RefreshMiniResumeAsync();
         // Reduced while the title still opens under the black sheet (Back at once): the sheet goes, the page shows, and the
         // picture arrives in the mini-player (RevealVideo). Before, the sheet covered the page until the first picture.
-        if (mini && _videoWaits) _ = Shade?.LiftAsync(LiftMs);
+        if (mini && _videoWaits) { _ = Shade?.LiftAsync(LiftMs); if (!_loaded) SetPlayerLoading(true); }
         // In its own window: the library alone in this one, the mini-player's place left empty.
         if (_pip is not null) HideForPip();
     }

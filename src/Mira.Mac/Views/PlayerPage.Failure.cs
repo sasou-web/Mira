@@ -68,6 +68,8 @@ public sealed partial class PlayerPage
         // Above all the player has, the pills made since included.
         _root.Children.Remove(_failure!); _root.Children.Add(_failure!);
         _failure!.IsVisible = true; _failure.Opacity = 1;
+        // The title's picture, still waiting, goes once this screen covers it.
+        if (_lights is { } lights) DispatcherTimer.RunOnce(() => { if (_lights == lights) EndLights(); }, TimeSpan.FromMilliseconds(260));
         // The keys go to its main button, shown as the main one, as the sheets do: its ring comes with Tab, never on its own.
         Dispatcher.UIThread.Post(() => (act is null ? _failureBack : _failureAction).Focus(), DispatcherPriority.Input);
     }

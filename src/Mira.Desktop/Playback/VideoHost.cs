@@ -8,6 +8,8 @@ namespace Mira.Desktop.Playback;
 public sealed class VideoHost : HwndHost
 {
     public event Action<IntPtr>? Ready;
+    /// <summary>Made while something shows in its place (a title's picture, MainWindow.HouseLights.cs): <see cref="Conceal"/> from its first moment.</summary>
+    public bool StartsConcealed { get; init; }
     private double _radius;
     private Size _pixels;
     private bool _clipped;
@@ -36,6 +38,8 @@ public sealed class VideoHost : HwndHost
     {
         var hwnd = CreateWindowEx(0, Registered ? ClassName : "STATIC", "Mira video", 0x40000000 | 0x10000000 | 0x02000000 | 0x04000000,
             0, 0, 1, 1, parent.Handle, IntPtr.Zero, GetModuleHandle(null), IntPtr.Zero);
+        // Black over the whole window as soon as it is laid out, before anything can conceal it.
+        if (StartsConcealed && CreateRectRgn(0, 0, 0, 0) is var nothing && (_concealed = SetWindowRgn(hwnd, nothing, false) != 0) == false) DeleteObject(nothing);
         Dispatcher.BeginInvoke(() => Ready?.Invoke(hwnd));
         return new HandleRef(this, hwnd);
     }

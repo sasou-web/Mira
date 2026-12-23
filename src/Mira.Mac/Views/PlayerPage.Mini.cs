@@ -82,6 +82,7 @@ public sealed partial class PlayerPage
         foreach (var button in new[] { _tracks, _more, _episodesButton }) (button.Flyout as Avalonia.Controls.Flyout)?.Hide();
         if (mini && _keysHelp is not null) _keysHelp.IsVisible = false;
         _mini = mini; _miniDragging = _miniTucked = false; _miniPress = null; Transitions = null; RenderTransform = null;
+        EndLights(); ++_darkTurn; _dark.Opacity = 0;
         _chrome.IsVisible = _skipHost.IsVisible = !mini;
         _miniChrome.IsVisible = _miniProgress.IsVisible = mini;
         // Clipped only in its corner, to round it: over the whole window the video's OpenGL surface goes to the screen

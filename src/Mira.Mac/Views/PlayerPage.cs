@@ -120,6 +120,8 @@ public sealed partial class PlayerPage : UserControl
         _shell = shell;
         _root.Children.Add(_videoHost);
         _root.Children.Add(_spinner);
+        // Over the spinner: the title's picture and its name say it (PlayerPage.HouseLights.cs).
+        BuildLights();
         _root.Children.Add(StatusPill());
 
         // Top: back to the library only; the title sits in the bottom bar, as on Windows.
@@ -258,7 +260,7 @@ public sealed partial class PlayerPage : UserControl
             if (_clickToggled) TogglePause();
             _clickToggled = false; ToggleFullscreen();
         };
-        PointerMoved += (_, _) => ShowControls();
+        PointerMoved += (_, e) => { if (_lights is not null) LightsPointerMoved(e.GetPosition(this)); else ShowControls(); };
         _videoHost.PointerMoved += (_, e) => { if (_mini) MiniMoved(e); };
         _videoHost.PointerReleased += (_, e) => { if (_mini) MiniReleased(e); };
         _videoHost.PointerCaptureLost += (_, _) => { if (_mini) MiniLost(); };
@@ -311,6 +313,9 @@ public sealed partial class PlayerPage : UserControl
         if (_shell.Session is not { } session) return false;
         var generation = ++_generation;
         _stopped = false; _loaded = false; _session.Reported = false; _session.Failure = null; ResetMarkers();
+        // The title after another in this player; the first one's lights go down as the player opens (MainWindow.PlayAsync).
+        if (_begun) DimLights(item);
+        _begun = _begun || _lights is null;
         _spinner.IsVisible = true; ShowControls();
         try
         {
@@ -354,6 +359,7 @@ public sealed partial class PlayerPage : UserControl
             var shown = film ?? _parts?.Title ?? item;
             _title.Text = shown.DisplayTitle; _subtitle.Text = film is not null ? Trailers.Playing : _parts is { } parts ? parts.Subtitle(item.Id) : PlayerText.Subtitle(item);
             TellTitle(shown, _title.Text, _subtitle.Text);
+            TellLights(shown, film is not null ? Trailers.Playing : _parts?.Title.Type == "Movie" ? _parts.Label(item.Id) : null);
             _next.IsEnabled = false; ShowEpisodeButtons(_parts?.Title ?? item);
 
             await OpenEngineAsync();
@@ -432,6 +438,8 @@ public sealed partial class PlayerPage : UserControl
         await ReleaseEngineAsync();
         // The engine before, of this player or another title's, ended first (Destroy).
         await s_released;
+        // Still over the page left: the video comes once the title's picture covers it all.
+        if (_lightsAlone is { } alone) await alone.Task;
         // Stopped, or another title asked for, meanwhile: that start makes its own engine.
         if (opening != _generation) return;
         var player = new MpvPlayer(_shell.Settings, picture: PictureForPlayback());
@@ -441,7 +449,7 @@ public sealed partial class PlayerPage : UserControl
         if (_shell.Muted) player.Set("mute", "yes");
         player.FileLoaded += FileLoaded;
         var generation = _generation;
-        player.PlaybackRestarted += () => { if (generation == _generation && ReferenceEquals(_mpv, player)) _started = true; _session.LastReport = DateTimeOffset.MinValue; _pictureUnsteady = true; GroupRestarted(); };
+        player.PlaybackRestarted += () => { if (generation == _generation && ReferenceEquals(_mpv, player)) { _started = true; RaiseVideo(); } _session.LastReport = DateTimeOffset.MinValue; _pictureUnsteady = true; GroupRestarted(); };
         player.Ended += eof =>
         {
             // The stream replaced by its reopening (another quality or track, the connection back): not an end.
@@ -531,7 +539,7 @@ public sealed partial class PlayerPage : UserControl
     public async Task StopAsync(bool completed = false)
     {
         if (_stopped) return;
-        _stopped = true; ++_generation; ForgetStream(); CloseMenus();
+        _stopped = true; var generation = ++_generation; ForgetStream(); CloseMenus();
         _tick.Stop(); _hide.Stop(); _click.Stop(); _groupSeekSoon.Stop(); _groupPlaySoon.Stop(); Cursor = Cursor.Default;
         SleepGuard.Set(false);
         var session = _shell.Session;
@@ -551,7 +559,9 @@ public sealed partial class PlayerPage : UserControl
         _loaded = false;
         // « Now Playing » keeps the title, stopped, until the next one or the player closes.
         TellNowPlaying();
-        await ReleaseEngineAsync();
+        // To black first (the next title); another one that started meanwhile has let this engine go itself.
+        await _darkened;
+        if (generation == _generation) await ReleaseEngineAsync();
         // Quitting: mpv ended before the process does.
         if (_shell.IsClosing) await s_released;
     }
@@ -626,9 +636,8 @@ public sealed partial class PlayerPage : UserControl
     private async Task PlayNextAsync(MediaItem next, bool completed = false)
     {
         var forGroup = Group.PlaysFor(this);
-        await StopAsync(completed || _skips.ToNext && _skips.Active is not null);
         // Closed meanwhile: the group is not asked for the next title either.
-        if (!ReferenceEquals(_shell.Player, this)) return;
+        if (!await StopForNextAsync(completed || _skips.ToNext && _skips.Active is not null)) return;
         if (forGroup)
         {
             // Jellyfin puts it on for the whole group, this Mac included (PlayForGroupAsync); the player waits for it.
@@ -645,7 +654,7 @@ public sealed partial class PlayerPage : UserControl
     /// </summary>
     private async Task PlayFilmAsync(MediaItem film)
     {
-        await StopAsync();
+        if (!await StopForNextAsync()) return;
         if (!await StartAsync(film, fromStart: true, trailerDone: true)) await _shell.CloseOverlayPlayerAsync(this);
     }
     /// <summary>
@@ -660,7 +669,7 @@ public sealed partial class PlayerPage : UserControl
     /// <summary>The group's next title, in this same player.</summary>
     public async Task PlayForGroupAsync(MediaItem item, long start)
     {
-        await StopAsync();
+        if (!await StopForNextAsync()) return;
         if (!await StartAsync(item, groupStart: start)) await _shell.CloseOverlayPlayerAsync(this);
     }
     /// <summary>Between two titles of the group: the player closes if Jellyfin never sends the next one.</summary>
@@ -895,6 +904,8 @@ public sealed partial class PlayerPage : UserControl
     {
         // The keyboard help stands for the controls while it shows.
         if (FailureShown || KeysShown) return;
+        // A title's picture waits for the video: only the way back, once the pointer moves (LightsPointerMoved).
+        if (_lights is not null && !_mini) return;
         SetControls(true);
         _hide.Stop();
         _hide.Interval = TimeSpan.FromMilliseconds(_session.Paused ? 4000 : 2600);

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Input;
 using System.Windows.Interop;
+using Mira.Core;
 using Mira.Desktop.Playback;
 using Mira.Desktop.Services;
 using Mira.Desktop.Views;
@@ -38,7 +39,7 @@ public partial class MainWindow
             await shade.LiftAsync(LiftMs);
             return;
         }
-        if (Motion.Reduced || _fullscreen || WindowState == WindowState.Minimized || PlayerErrorShown || !_loaded)
+        if (Motion.Reduced || _fullscreen || WindowState == WindowState.Minimized || PlayerErrorShown || !_loaded || _lights is not null)
         {
             FrameProbe.Note($"{(mini ? "reduce" : "expand")} without movement: reduced motion {Motion.Reduced}, fullscreen {_fullscreen}, error {PlayerErrorShown}, loaded {_loaded}");
             SetMiniPlayer(mini); return;
@@ -132,13 +133,15 @@ public partial class MainWindow
     private async Task<bool> ClosePlayerSmoothlyAsync()
     {
         var shade = _miniPlayer ? null : Shade;
-        if (Motion.Reduced || PlayerShell.Visibility != Visibility.Visible || PlayerErrorShown || _mpv is not { } mpv || !_loaded || _morphing || !_miniPlayer && shade is null)
+        if (Motion.Reduced || PlayerShell.Visibility != Visibility.Visible || PlayerErrorShown || _mpv is not { } mpv || !_loaded && _lights is null || _morphing || !_miniPlayer && shade is null)
         {
             FrameProbe.Note($"close without movement: reduced motion {Motion.Reduced}, error {PlayerErrorShown}, loaded {_loaded}, moving {_morphing}, sheet {shade is not null}");
             return false;
         }
         var version = ++_morphVersion; _morphing = true; TakeOverMiniSlide();
-        mpv.Set("pause", "yes"); mpv.Set("mute", "yes"); ClosePlayerPopups();
+        // Still opening, mpv would be waited for: nothing of it is heard or seen yet.
+        if (_loaded) { mpv.Set("pause", "yes"); mpv.Set("mute", "yes"); }
+        ClosePlayerPopups();
         var moved = new TaskCompletionSource(); _releaseWhen = moved.Task;
         try
         {
@@ -231,7 +234,7 @@ public partial class MainWindow
     private async Task ShowOpeningAsync(CancellationTokenSource opening, int left)
     {
         await Task.Delay(SpinnerAfterMs);
-        if (_playOpening != opening || opening.IsCancellationRequested || _playing || left != _playerLeft || Shade is not { } shade) return;
+        if (_playOpening != opening || opening.IsCancellationRequested || _playing || _lights is not null || left != _playerLeft || Shade is not { } shade) return;
         // Another try from « Lecture impossible »: its « Trying again… » says it already.
         if (!PlayerErrorShown)
         {
@@ -248,6 +251,7 @@ public partial class MainWindow
         if (_playOpening is not { } opening || _playOpeningCommitted || opening.IsCancellationRequested) return;
         FrameProbe.Note("opening given up");
         _playerLeft++; opening.Cancel(); Mouse.OverrideCursor = null; SetPlayerLoading(false);
+        if (_lights is not null) { if (PlayerShell.Visibility == Visibility.Visible) LeaveLitPlayer(); else GiveLightsBack(); return; }
         // The player was showing (the next episode, another try): back to the library; else the page under the sheet.
         if (PlayerErrorShown || LibraryShell.Visibility != Visibility.Visible) { HidePlayerError(); ReturnToLibrary(reveal: false); }
         else PlayerShell.Visibility = Visibility.Collapsed;
@@ -267,7 +271,15 @@ public partial class MainWindow
         _videoWaits = false;
         // In the mini-player the page shows around the picture: it simply arrives there, no sheet over the window.
         if (Shade is not { } shade || _miniPlayer) { _videoHost?.Conceal(false); ShowPlayerControls(); return; }
-        await shade.CoverAsync();
+        // The title's picture goes to black first, and the video rises from it. Left or replaced meanwhile: whoever did it goes on; reduced, the page comes back.
+        if (_lights is { } lights)
+        {
+            _lightsCame = lights.Elapsed; await shade.DarkenAsync(HouseLights.Out);
+            if (_lights != lights) { if (_lights is null && !_morphing) _ = shade.LiftAsync(LiftMs); return; }
+            if (_morphing) return;
+            EndLights();
+        }
+        else await shade.CoverAsync();
         _videoHost?.Conceal(false);
         if (_playing) ShowPlayerControls();
         await shade.LiftAsync(LiftMs);

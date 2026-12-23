@@ -26,7 +26,7 @@ public partial class MainWindow
             _settings.Volume = 0; _settings.AutoNext = false; _settings.AutoSkip = false; VolumeSlider.Value = 0;
             await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded);
             Require(_mpv is not null && _videoHandle != IntPtr.Zero, "native video host loads the synthetic clip");
-            await Until(() => !_videoWaits);
+            await Until(() => !_videoWaits && _lights is null);
             checks.Add($"INFO black sheet over the window: {(Shade is null ? "not available here" : "available")}");
             var videoClass = new System.Text.StringBuilder(32); GetClassName(_videoHandle, videoClass, 32);
             Require(videoClass.ToString() == "MiraVideo", "the video's window is black behind mpv: no flash of light when a title starts");
@@ -123,7 +123,7 @@ public partial class MainWindow
             Require(!_fullscreen, "native Escape exits fullscreen without stopping playback");
             await RunNextTitleChecksAsync(checks, Require, Until);
             ToggleFullscreen();
-            await PlayAsync(DemoLibrary.Items()[1]); await Until(() => _loaded);
+            await PlayAsync(DemoLibrary.Items()[1]); await Until(() => _loaded && _lights is null);
             _mpv!.Set("pause", "yes");
             Require(_fullscreen && TitleBar.Visibility == Visibility.Collapsed, "starting the next video preserves fullscreen");
             SetMiniPlayer(true);
@@ -150,28 +150,28 @@ public partial class MainWindow
                 StopPlayer_Click(this, new()); await Task.Delay(2700); checks.Add("INFO transition " + FrameProbe.Last);
                 Require(!_playing && _mpv is null && !_morphing && LibraryShell.IsVisible, "closed smoothly: the page back");
                 // Esc twice in a row in couch mode (W2-2): the second Back while the first darkens left the sheet over everything.
-                await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded && !_videoWaits); await Task.Delay(300);
+                await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded && !_videoWaits && _lights is null); await Task.Delay(300);
                 _ = LeavePlayerAsync(); await Task.Delay(60); _ = LeavePlayerAsync(); await Task.Delay(2700);
                 Require(!_playing && !_morphing && LibraryShell.IsVisible && Shade is not { Over: true }, "Back twice in a row: the page back, no black sheet left over it");
                 // Back at once while the title opens, out of couch mode (Dell, 2026-12-18): reduced before its first picture,
                 // the opening's sheet lifted from the page, and never laid over it again when the picture comes.
                 await PlayAsync(DemoLibrary.Items()[0]); var awaited = _videoWaits; SetMiniPlayerSmoothly(true); await Task.Delay(LiftMs + 200);
                 Require(_miniPlayer && LibraryShell.IsVisible && Shade is not { Over: true }, $"reduced while the title opens: no black sheet over the page (first picture awaited {awaited})");
-                await Until(() => _loaded && !_videoWaits);
+                await Until(() => _loaded && !_videoWaits && _lights is null);
                 Require(Shade is not { Over: true }, "reduced while the title opens: its first picture lays no sheet over the page");
                 StopPlayer_Click(this, new()); await Task.Delay(1200); await _engineReleased; await Task.Delay(300);
-                await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded && !_videoWaits); SetMiniPlayerSmoothly(true); await Task.Delay(700);
+                await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded && !_videoWaits && _lights is null); SetMiniPlayerSmoothly(true); await Task.Delay(700);
                 var watch = new VideoWatch(_videoHost!.Handle, new System.Windows.Interop.WindowInteropHelper(this).Handle);
                 StopPlayer_Click(this, new()); await Task.Delay(1200); await _engineReleased; await Task.Delay(300); watch.Stop();
                 Require(!_playing && _mpv is null && !_morphing && LibraryShell.IsVisible && !_miniPlayer, "the mini-player's ✕: it slides out, the page stays");
                 Require(!_videoHost.PutBackShown, "the mini-player's ✕: its video is never put back at its place while Windows still shows it");
                 Require(watch.Left && watch.CameBack == 0, $"the mini-player's ✕: once out of the window, its video never shows in it again (seen {watch.CameBack} times after leaving)");
                 checks.Add("INFO the mini-player's place while ✕ closes it (brightness): " + watch.Story());
-                await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded && !_videoWaits); ToggleFullscreen(); await Task.Delay(300);
+                await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded && !_videoWaits && _lights is null); ToggleFullscreen(); await Task.Delay(300);
                 SetMiniPlayerSmoothly(true); await Task.Delay(1200);
                 Require(_miniPlayer && !_fullscreen && !_morphing && PlayerShell.ActualWidth == MiniWidth, "out of full screen to the mini-player");
                 await StopPlaybackAsync(); ReturnToLibrary();
-                await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded); _mpv!.Set("pause", "yes"); SetMiniPlayer(true);
+                await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded && _lights is null); _mpv!.Set("pause", "yes"); SetMiniPlayer(true);
             }
             await RunPipChecksAsync(output, checks, Require, Until);
             // From the library, the keyboard alone: Esc never stops the film in the mini-player, X closes it and keeps the keyboard's place.
@@ -183,6 +183,7 @@ public partial class MainWindow
             await StopPlaybackAsync(); ReturnToLibrary();
             Require(!_playing && _mpv is null && LibraryShell.IsVisible && !PlayerOverlayLayer.IsOpen, "stop releases mpv and closes player overlays");
             await _engineReleased;
+            await RunHouseLightsChecksAsync(output, checks, Require, Until);
             // A title's page opened from its poster: here too, as CI does not run --visual-check.
             if (!Views.Motion.Reduced)
             {
