@@ -19,6 +19,8 @@ public sealed class Sheet : Grid
     public event Action? Closed;
     /// <summary>The control the focus goes to when it opens.</summary>
     public Control? FirstFocus { get; set; }
+    /// <summary>Its long text without a control (« What's new »): the keys scroll it while the focus stays on its button.</summary>
+    public ScrollViewer? Text { get; set; }
     /// <summary>Said once it is on screen, the focus given.</summary>
     public event Action? Shown;
     /// <summary>While true, Escape does not close it: Jellyfin is doing what it asked (« Identifier… » applied).</summary>

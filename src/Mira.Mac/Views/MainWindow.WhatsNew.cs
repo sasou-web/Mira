@@ -50,6 +50,14 @@ public sealed partial class MainWindow
         _sheetOrigin = null;
     }
     private Control? _sheetOrigin;
+    /// <summary>A key that scrolls the sheet's text, as on Windows; in couch mode the arrows are its own (<see cref="Move(CoreGrid.Direction)"/>).</summary>
+    private bool ReadSheet(Sheet sheet, KeyEventArgs e)
+    {
+        if (sheet.Text is not { } text || e.KeyModifiers != KeyModifiers.None || InCouchMode && e.Key is Key.Up or Key.Down) return false;
+        if (Reading.By(e.Key.ToString(), text.Viewport.Height, text.Extent.Height) is not { } by) return false;
+        text.Offset = new Vector(text.Offset.X, Math.Clamp(text.Offset.Y + by, 0, Math.Max(0, text.Extent.Height - text.Viewport.Height)));
+        return true;
+    }
 
     /// <summary>On opening: the main points of what this profile has not seen yet, once; a new profile gets nothing.</summary>
     private void ShowStartupScreen()
@@ -96,8 +104,9 @@ public sealed partial class MainWindow
         DockPanel.SetDock(rule, Dock.Top); content.Children.Add(rule);
         var list = new StackPanel { Margin = new Thickness(38, 0, 38, 4) };
         for (var i = 0; i < releases.Count; i++) list.Children.Add(ReleaseBlock(releases[i], latest: i == 0, last: i == releases.Count - 1, today));
-        content.Children.Add(new ScrollViewer { MaxHeight = 540, Content = list });
-        sheet = new Sheet(content, 720) { FirstFocus = done };
+        var text = new ScrollViewer { MaxHeight = 540, Content = list };
+        content.Children.Add(text);
+        sheet = new Sheet(content, 720) { FirstFocus = done, Text = text };
         WhatsNewShown = true;
         ShowSheet(sheet);
     }
@@ -146,7 +155,7 @@ public sealed partial class MainWindow
             var dot = new Ellipse { Width = 6, Height = 6, Fill = Ui.Dim, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(3, 9, 11, 0) };
             DockPanel.SetDock(dot, Dock.Left); row.Children.Add(dot);
             var text = new TextBlock { FontSize = 16, LineHeight = 23, TextWrapping = TextWrapping.Wrap, Foreground = TextSecondary, Inlines = [] };
-            text.Inlines!.Add(new Run(line.Category + L(" : ", ": ")) { FontWeight = FontWeight.Bold, Foreground = Ui.Ink });
+            text.Inlines!.Add(new Run(line.Category + L("\u00A0: ", ": ")) { FontWeight = FontWeight.Bold, Foreground = Ui.Ink });
             text.Inlines.Add(new Run(line.Text));
             row.Children.Add(text);
             return row;

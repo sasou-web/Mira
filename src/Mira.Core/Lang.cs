@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Mira.Core;
 
@@ -22,6 +23,11 @@ public static class Lang
 
     /// <summary>The text in Mira's language: <c>L("Lecture", "Play")</c>.</summary>
     public static string L(string french, string english) => IsFrench ? french : english;
+    /// <summary>
+    /// A French text typed with plain spaces, its punctuation never cut from its word at the end of a line: no « alone
+    /// there, no : or ? alone on the next one (a no-break space inside « », and before » : ; ? ! %).
+    /// </summary>
+    public static string Unbroken(string french) => Regex.Replace(french, "(?<=«) | (?=[»:;?!%])", "\u00A0");
     /// <summary>
     /// A count and its noun, singular or plural by each language's rule (0 is singular in French, plural in English):
     /// <c>Count(n, "épisode", "épisodes", "episode", "episodes")</c> → "1 épisode", "0 episodes".

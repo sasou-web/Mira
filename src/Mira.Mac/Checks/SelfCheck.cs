@@ -264,6 +264,17 @@ public static partial class SelfCheck
             window.ShowWhatsNew(missed);
             var news = await Until(() => window.CurrentSheet is { IsVisible: true }, 5);
             await Task.Delay(500); Capture(window, output, "02c-whats-new");
+            // The keys read its list from its button, which keeps the focus.
+            if (window.CurrentSheet?.Text is { } story)
+            {
+                var button = window.FocusManager?.GetFocusedElement();
+                Press(window, Avalonia.Input.Key.Down); await Task.Delay(150); var line = story.Offset.Y;
+                Press(window, Avalonia.Input.Key.PageDown); await Task.Delay(150); var page = story.Offset.Y;
+                Press(window, Avalonia.Input.Key.End); await Task.Delay(150); var end = story.Offset.Y;
+                Press(window, Avalonia.Input.Key.Home); await Task.Delay(150);
+                Check(line > 40 && page > line + 200 && end > story.Extent.Height - story.Viewport.Height - 2 && story.Offset.Y < 1 && button is not null && window.FocusManager?.GetFocusedElement() == button,
+                    "nouveautés : ↓, page suivante, fin et début font défiler la liste, le focus reste sur le bouton", $"{line:0}, {page:0}, {end:0} sur {story.Extent.Height - story.Viewport.Height:0}, revenu à {story.Offset.Y:0}");
+            }
             window.RaiseEvent(new KeyEventArgs { Key = Avalonia.Input.Key.Escape, RoutedEvent = InputElement.KeyDownEvent, Source = window });
             Check(news && await Until(() => window.CurrentSheet is null, 3) && window.Current is HomePage, "nouveautés : montrées après une mise à jour, fermées par Échap",
                 missed.Count > 0 ? string.Join(", ", missed.Select(x => x.Version)) : "aucune version");

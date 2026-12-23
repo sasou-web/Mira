@@ -159,6 +159,9 @@ internal static class UpdateTests
             Assert(string.Join(" | ", sorted.Sections.Select(x => x.Title + ": " + string.Join(", ", x.Lines.Select(l => l.Text)))) == "Nouveau: Deux | Corrigé: Un, Trois", "Sections: new first, the empty one left out");
             Assert(listed[0].Sections is [{ Title: null, Lines.Count: 1 }] && listed[^1].Sections is [{ Title: null, Lines.Count: 1 }], "A version without sections stays a plain list");
             Assert(WhatsNew.ReleaseNotes(sorted).Contains("\n\nNine\n\n### New\n- **Two:** Two\n\n### Fixed\n- **One:** One\n- **Three:** Three\n\n**On Windows**"), "Sections on the release page:\n" + WhatsNew.ReleaseNotes(sorted));
+            // French punctuation stays with its word at the end of a line; English is left as written.
+            Assert(Lang.Unbroken("Dis « Piste 14 » : vraiment ? Oui, à 50 % !") == "Dis «\u00A0Piste 14\u00A0»\u00A0: vraiment\u00A0? Oui, à 50\u00A0%\u00A0!", "No-break spaces");
+            Assert(all.SelectMany(x => x.Lines).All(x => !x.FrenchText.Contains("« ") && !x.FrenchText.Contains(" »") && !x.FrenchText.Contains(" :")) && all.Any(x => x.Lines.Any(l => l.FrenchText.Contains("«\u00A0"))), "A French line of What's new can break beside its punctuation");
             var ago = new[] { 0, 1, 3, 13, 14, 59, 60, 400, 800 }.Select(days => WhatsNew.Ago(new DateOnly(2026, 11, 8).AddDays(-days), new DateOnly(2026, 11, 8))).ToArray();
             Assert(string.Join(" | ", ago) == "aujourd’hui | hier | il y a 3 j | il y a 13 j | il y a 2 sem. | il y a 8 sem. | il y a 2 mois | il y a 1 an | il y a 2 ans", "Ago: " + string.Join(" | ", ago));
             Assert(WhatsNew.Day(new DateOnly(2026, 11, 8)) == "8 nov. 2026", "Day in French: " + WhatsNew.Day(new DateOnly(2026, 11, 8)));

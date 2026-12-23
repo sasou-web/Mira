@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -68,6 +69,7 @@ public partial class MainWindow
         for (var i = 0; i < releases.Count; i++) WhatsNewItems.Children.Add(ReleaseBlock(releases[i], latest: i == 0, last: i == releases.Count - 1, today));
         WhatsNewShowing.Text = releases.Count == 1 ? L("La dernière version", "Showing 1 release") : L($"Les {releases.Count} dernières versions", $"Showing {releases.Count} releases");
         WhatsNewScroll.ScrollToTop();
+        RememberFocus(ref _whatsNewOrigin, WhatsNewOverlay);
         Motion.Reveal(WhatsNewOverlay, Motion.Slow, 0); Motion.Reveal(WhatsNewCard, Motion.Slow, 16);
         _ = Dispatcher.BeginInvoke(() => WhatsNewDone.Focus(), DispatcherPriority.Input);
     }
@@ -118,14 +120,29 @@ public partial class MainWindow
             var dot = new Ellipse { Width = 6, Height = 6, Fill = Palette.Get("Dim"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(3, 9, 11, 0) };
             DockPanel.SetDock(dot, Dock.Left); row.Children.Add(dot);
             var text = new TextBlock { FontSize = 16, LineHeight = 23, TextWrapping = TextWrapping.Wrap, Foreground = Palette.Get("TextSecondary") };
-            text.Inlines.Add(new Run(line.Category + L(" : ", ": ")) { FontWeight = FontWeights.Bold, Foreground = Palette.Get("Text") });
+            text.Inlines.Add(new Run(line.Category + L("\u00A0: ", ": ")) { FontWeight = FontWeights.Bold, Foreground = Palette.Get("Text") });
             text.Inlines.Add(new Run(line.Text));
             row.Children.Add(text);
             return row;
         }
     }
     private async void WhatsNewDone_Click(object sender, RoutedEventArgs e) => await CloseWhatsNewAsync();
-    private async Task CloseWhatsNewAsync() { await Motion.HideAsync(WhatsNewOverlay); if (LoginOverlay.Visibility == Visibility.Visible) FocusLogin(); }
+    private async Task CloseWhatsNewAsync()
+    {
+        await Motion.HideAsync(WhatsNewOverlay);
+        if (LoginOverlay.Visibility == Visibility.Visible) { _whatsNewOrigin = null; FocusLogin(); }
+        else GiveFocusBack(ref _whatsNewOrigin);
+    }
+    /// <summary>
+    /// The list of « What's new » holds no control: the keys scroll it from the button that has the focus, which stays there
+    /// (WPF sent ↓ to a button of the page behind). In couch mode the arrows are its own (<see cref="Move"/>).
+    /// </summary>
+    private void WhatsNewOverlay_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.None || InCouchMode && e.Key is Key.Up or Key.Down) return;
+        if (Reading.By(e.Key.ToString(), WhatsNewScroll.ViewportHeight, WhatsNewScroll.ExtentHeight) is not { } by) return;
+        SmoothScroll.By(WhatsNewScroll, by); e.Handled = true;
+    }
     private void WhatsNewDetails_Click(object sender, RoutedEventArgs e) => OpenWebPage("https://github.com/sasou-web/Mira/releases");
 
     // The guide, from the ? of the rail, F1, an empty library, or once after the first connection.
