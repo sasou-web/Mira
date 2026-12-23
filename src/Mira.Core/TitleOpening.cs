@@ -23,7 +23,8 @@ public sealed class TitleOpening
     private const int Leave = 90;
 
     private readonly bool _card;
-    private double _at;
+    private FrameClock _clock;
+    private double At => _clock.At;
     /// <summary>The opening's time where « Back » took it (infinite: the page was at rest); null while it opens.</summary>
     private double? _turned;
 
@@ -38,46 +39,40 @@ public sealed class TitleOpening
     /// <summary>It opens from or goes back to a card.</summary>
     public bool Card => _card;
     public bool Closing => _turned is not null;
-    public bool Done => Closing ? _at >= Closed : _at >= (_card ? Opened : Opened - Words);
+    public bool Done => Closing ? At >= Closed : At >= (_card ? Opened : Opened - Words);
     /// <summary>The picture is in place: what is heavy to lay out may come under it.</summary>
-    public bool Landed => !Closing && (!_card || _at >= Open);
+    public bool Landed => !Closing && (!_card || At >= Open);
 
-    /// <summary>
-    /// The next frame, <paramref name="gap"/> ms after the last: at most <see cref="PageCrossing.Step"/> for the first few,
-    /// so that a long first frame never eats the movement; then at most <see cref="Late"/>, so that a slow PC skips a little
-    /// instead of taking two seconds.
-    /// </summary>
-    public void Advance(double gap) => _at += Math.Clamp(gap, 0, _frames++ < First ? PageCrossing.Step : Late);
-    private const int First = 3, Late = 60;
-    private int _frames;
+    /// <summary>The next frame, <paramref name="gap"/> ms after the last (<see cref="FrameClock"/>).</summary>
+    public void Advance(double gap) => _clock.Advance(gap);
     /// <summary>« Back », Esc: from what each layer shows now.</summary>
-    public void Back() { if (Closing) return; _turned = _at; _at = 0; _frames = 0; }
+    public void Back() { if (Closing) return; _turned = At; _clock.Restart(); }
 
     /// <summary>The rectangle: 0 the card's poster, 1 the page's picture.</summary>
-    public double Grown => _turned is { } from ? GrownAt(from) * (1 - Spline(.3, 0, .15, 1, (_at - CloseWait) / Close)) : GrownAt(_at);
+    public double Grown => _turned is { } from ? GrownAt(from) * (1 - Spline(.3, 0, .15, 1, (At - CloseWait) / Close)) : GrownAt(At);
     /// <summary>The card's own face, sharp and whole, hides all that is under it.</summary>
-    public bool Face => _card && (_turned is { } from ? from < 85 || _at >= 235 : _at < 85);
+    public bool Face => _card && (_turned is { } from ? from < 85 || At >= 235 : At < 85);
     /// <summary>The soft poster over all the rest.</summary>
     public double Haze
     {
         get
         {
             if (!_card) return 0;
-            if (_turned is not { } from) return HazeAt(_at);
+            if (_turned is not { } from) return HazeAt(At);
             // Turned back before its face was gone: it only comes back into focus.
-            return from < 85 ? HazeAt(from) * (1 - Smooth(0, 120, _at)) : Math.Max(HazeAt(from), Smooth(170, 235, _at)) * (1 - Smooth(235, 330, _at));
+            return from < 85 ? HazeAt(from) * (1 - Smooth(0, 120, At)) : Math.Max(HazeAt(from), Smooth(170, 235, At)) * (1 - Smooth(235, 330, At));
         }
     }
     /// <summary>The sharp picture over its soft one.</summary>
-    public double Sharp => _turned is { } from ? SharpAt(from) * (1 - Smooth(70, 180, _at)) : SharpAt(_at);
+    public double Sharp => _turned is { } from ? SharpAt(from) * (1 - Smooth(70, 180, At)) : SharpAt(At);
     /// <summary>The black between the library and the picture.</summary>
-    public double Dark => _turned is { } from ? DarkAt(from) * (1 - Smooth(0, 1, (_at - 120 * GrownAt(from)) / 260)) : DarkAt(_at);
+    public double Dark => _turned is { } from ? DarkAt(from) * (1 - Smooth(0, 1, (At - 120 * GrownAt(from)) / 260)) : DarkAt(At);
     /// <summary>« Back »'s arrow.</summary>
-    public double Arrow => _turned is { } from ? ArrowAt(from) * (1 - Part(_at, 0, Leave)) : ArrowAt(_at);
+    public double Arrow => _turned is { } from ? ArrowAt(from) * (1 - Part(At, 0, Leave)) : ArrowAt(At);
     /// <summary>How visible the page's line of this rank (from 0) is.</summary>
-    public double Line(int rank) => _turned is { } from ? LineAt(rank, from) * (1 - Part(_at, 0, Leave)) : LineAt(rank, _at);
+    public double Line(int rank) => _turned is { } from ? LineAt(rank, from) * (1 - Part(At, 0, Leave)) : LineAt(rank, At);
     /// <summary>How far below its place it is; leaving, it stays where it was.</summary>
-    public double Lowered(int rank) => Rise * (1 - PageCrossing.EaseOut(Part(_turned ?? _at, WordAt(rank), Word)));
+    public double Lowered(int rank) => Rise * (1 - PageCrossing.EaseOut(Part(_turned ?? At, WordAt(rank), Word)));
 
     private double GrownAt(double at) => _card ? Spline(.3, 0, .1, 1, at / Open) : 1;
     private double SharpAt(double at) => _card ? Smooth(125, 240, at) : 1;
@@ -87,8 +82,8 @@ public sealed class TitleOpening
     private double LineAt(int rank, double at) => Soft(Part(at, WordAt(rank), Word));
     private double WordAt(int rank) => (_card ? Words : 0) + Math.Clamp(rank, 0, Lines) * Step;
 
-    private static double Part(double at, double start, double ms) => double.IsPositiveInfinity(at) ? 1 : Math.Clamp((at - start) / ms, 0, 1);
-    private static double Soft(double p) => 1 - (1 - p) * (1 - p);
+    private static double Part(double at, double start, double ms) => FrameClock.Part(at, start, ms);
+    private static double Soft(double p) => FrameClock.Soft(p);
     private static double Smooth(double from, double to, double at) { var p = Part(at, from, to - from); return p * p * (3 - 2 * p); }
     /// <summary>A curve between 0 and 1 by its two handles, as WPF's KeySpline and Avalonia's SplineEasing.</summary>
     public static double Spline(double x1, double y1, double x2, double y2, double p)

@@ -273,9 +273,10 @@ public partial class MainWindow
     {
         if (ReferenceEquals(DetailBackdrop.Source, image)) return;
         if (TitlePictureHidden) animate = false;
+        var previous = DetailBackdrop.Source; DetailBackdrop.Source = image;
         if (image is not null) _ = SoftenBackdropAsync(image);
-        if (!animate || DetailBackdrop.Source is null && image is null) { DetailBackdrop.Source = image; Motion.Fade(DetailBackdrop, 1, 0); MeasureFilmShade(); return; }
-        DetailBackdropPrevious.Source = DetailBackdrop.Source; DetailBackdrop.Source = image;
+        if (!animate || previous is null && image is null) { Motion.Fade(DetailBackdrop, 1, 0); MeasureFilmShade(); return; }
+        DetailBackdropPrevious.Source = previous;
         Motion.Fade(DetailBackdrop, 1, Motion.Banner, 0, Motion.Soft);
         // A film's shade dosed for this picture, with its fade.
         MeasureFilmShade(fade: true);

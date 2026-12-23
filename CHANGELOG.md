@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **A title's page opens from its poster (Windows, Mac)**: the poster you click grows into the page's picture while the library goes dark around it, instead of the page fading in over the library. Back takes it to its place in the same way, even halfway.
+
 ## 0.9.33 — 2026-12-23
 
 - **Lighter on the battery while Home is open (Mac)**: the small bar that shows when the banner turns had the whole window drawn again at every refresh of the screen, for as long as Home was open. It now moves on one pixel at a time: it looks the same, for less than half the work (on a real Mac, 43 % of a processor core before, 20 % after). Opening Settings also asks Jellyfin for your accounts and devices once, not twice.
