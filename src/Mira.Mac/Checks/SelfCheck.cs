@@ -2023,6 +2023,8 @@ public static partial class SelfCheck
                 await window.PlayAsync(episodes[0], fromStart: true);
                 var next = episodes[1].Id;
                 Check(await Until(() => window.Player?.Item?.Id == next, 60), "épisode suivant automatique", $"{episodes[0].Name} → {window.Player?.Item?.Name ?? window.NoticeText ?? "lecteur fermé"}");
+                // Read once the file is open: the player shows the next title before its engine is given anything.
+                await Until(() => window.Player is { IsFileLoaded: true } opened && opened.Item?.Id == next, 60);
                 var audioOrder = window.Player?.Engine?.Get("alang") ?? "";
                 Check(window.Player?.Item?.Id == next && audioOrder.Split(',')[0] is "jpn" or "ja", "épisode suivant : la même langue audio, posée avant l’ouverture du fichier", audioOrder);
                 window.Session.Store.ReplaceTracks(tracksBefore);
