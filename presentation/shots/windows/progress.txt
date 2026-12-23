@@ -1,13 +1,5 @@
-hall
-home
-films
-titles
 shows
-search
 discover
 mylist
-settings
-whatsnew
-player
 couch
-titles/fury: No title named « Fury Road » in the library (tools/banner/media.sh).
+player

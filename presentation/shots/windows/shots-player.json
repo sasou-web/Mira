@@ -7,32 +7,32 @@
   "playing": [
     {
       "file": "player-00.png",
-      "position": 0.5,
+      "position": 55.583,
       "fraction": null
     },
     {
       "file": "player-01.png",
-      "position": 1,
+      "position": 55.958,
       "fraction": null
     },
     {
       "file": "player-02.png",
-      "position": 1.375,
+      "position": 56.375,
       "fraction": null
     },
     {
       "file": "player-03.png",
-      "position": 1.833,
+      "position": 56.792,
       "fraction": null
     },
     {
       "file": "player-04.png",
-      "position": 2.292,
+      "position": 57.208,
       "fraction": null
     },
     {
       "file": "player-05.png",
-      "position": 2.75,
+      "position": 57.625,
       "fraction": null
     }
   ],
@@ -198,107 +198,107 @@
     "list": [
       {
         "file": "player-scrub-00.png",
-        "position": 3.458,
+        "position": 62.833,
         "fraction": 0.12
       },
       {
         "file": "player-scrub-01.png",
-        "position": 3.833,
+        "position": 63.167,
         "fraction": 0.157
       },
       {
         "file": "player-scrub-02.png",
-        "position": 4.208,
+        "position": 63.5,
         "fraction": 0.194
       },
       {
         "file": "player-scrub-03.png",
-        "position": 4.542,
+        "position": 63.875,
         "fraction": 0.23099999999999998
       },
       {
         "file": "player-scrub-04.png",
-        "position": 4.917,
+        "position": 64.25,
         "fraction": 0.268
       },
       {
         "file": "player-scrub-05.png",
-        "position": 5.292,
+        "position": 64.625,
         "fraction": 0.305
       },
       {
         "file": "player-scrub-06.png",
-        "position": 5.667,
+        "position": 65,
         "fraction": 0.34199999999999997
       },
       {
         "file": "player-scrub-07.png",
-        "position": 6,
+        "position": 65.333,
         "fraction": 0.379
       },
       {
         "file": "player-scrub-08.png",
-        "position": 6.375,
+        "position": 65.708,
         "fraction": 0.416
       },
       {
         "file": "player-scrub-09.png",
-        "position": 6.708,
+        "position": 66.042,
         "fraction": 0.453
       },
       {
         "file": "player-scrub-10.png",
-        "position": 7.083,
+        "position": 66.417,
         "fraction": 0.49
       },
       {
         "file": "player-scrub-11.png",
-        "position": 7.417,
+        "position": 66.75,
         "fraction": 0.527
       },
       {
         "file": "player-scrub-12.png",
-        "position": 7.792,
+        "position": 67.083,
         "fraction": 0.564
       },
       {
         "file": "player-scrub-13.png",
-        "position": 8.167,
+        "position": 67.458,
         "fraction": 0.601
       },
       {
         "file": "player-scrub-14.png",
-        "position": 8.542,
+        "position": 67.833,
         "fraction": 0.638
       },
       {
         "file": "player-scrub-15.png",
-        "position": 8.917,
+        "position": 68.167,
         "fraction": 0.6749999999999999
       },
       {
         "file": "player-scrub-16.png",
-        "position": 9.292,
+        "position": 68.5,
         "fraction": 0.712
       },
       {
         "file": "player-scrub-17.png",
-        "position": 9.667,
+        "position": 68.875,
         "fraction": 0.749
       },
       {
         "file": "player-scrub-18.png",
-        "position": 10,
+        "position": 69.208,
         "fraction": 0.786
       },
       {
         "file": "player-scrub-19.png",
-        "position": 10.375,
+        "position": 69.583,
         "fraction": 0.8230000000000001
       },
       {
         "file": "player-scrub-20.png",
-        "position": 10.708,
+        "position": 69.917,
         "fraction": 0.86
       }
     ]
@@ -307,7 +307,7 @@
     "file": "player-tracks.png",
     "under": {
       "file": "player-tracks-under.png",
-      "position": 11.417,
+      "position": 88.875,
       "fraction": null
     },
     "place": {
@@ -326,7 +326,7 @@
     "file": "player-more.png",
     "under": {
       "file": "player-more-under.png",
-      "position": 12.417,
+      "position": 89.75,
       "fraction": null
     },
     "place": {
@@ -339,13 +339,13 @@
   },
   "paused": {
     "file": "player-paused.png",
-    "position": 12.583,
+    "position": 89.875,
     "fraction": null
   },
   "group": {
     "controls": {
       "file": "player-group.png",
-      "position": 13.5,
+      "position": 76.917,
       "fraction": null
     },
     "chips": {

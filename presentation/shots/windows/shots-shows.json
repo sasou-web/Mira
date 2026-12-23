@@ -33,7 +33,7 @@
     "chrome": "show-arcane-chrome.png",
     "cards": [
       {
-        "name": "INVINCIBLE",
+        "name": "Cyberpunk: Edgerunners",
         "type": "Series",
         "rect": {
           "x": 964,
@@ -43,7 +43,7 @@
         }
       },
       {
-        "name": "BLUE EYE SAMURAI",
+        "name": "INVINCIBLE",
         "type": "Series",
         "rect": {
           "x": 751,
@@ -53,7 +53,7 @@
         }
       },
       {
-        "name": "Cyberpunk: Edgerunners",
+        "name": "BLUE EYE SAMURAI",
         "type": "Series",
         "rect": {
           "x": 538,
@@ -63,7 +63,7 @@
         }
       },
       {
-        "name": "Love, Death \u0026 Robots",
+        "name": "Frieren: Beyond Journey\u0027s End",
         "type": "Series",
         "rect": {
           "x": 325,
@@ -73,7 +73,7 @@
         }
       },
       {
-        "name": "Frieren: Beyond Journey\u0027s End",
+        "name": "Love, Death \u0026 Robots",
         "type": "Series",
         "rect": {
           "x": 112,
@@ -172,7 +172,22 @@
     ],
     "window": "show-arcane.jpg",
     "episodes": "show-arcane-episodes.jpg",
-    "episodesAt": 493
+    "episodesAt": 493,
+    "pills": [
+      {
+        "x": 112,
+        "y": 140,
+        "w": 88,
+        "h": 36
+      },
+      {
+        "x": 208,
+        "y": 140,
+        "w": 88,
+        "h": 36
+      }
+    ],
+    "otherSeason": "show-arcane-other.jpg"
   },
   "edgerunners": {
     "tiles": [
@@ -208,7 +223,7 @@
     "chrome": "show-edgerunners-chrome.png",
     "cards": [
       {
-        "name": "Arcane",
+        "name": "BLUE EYE SAMURAI",
         "type": "Series",
         "rect": {
           "x": 1603,
@@ -218,7 +233,7 @@
         }
       },
       {
-        "name": "BLUE EYE SAMURAI",
+        "name": "Ghost in the Shell: Stand Alone Complex",
         "type": "Series",
         "rect": {
           "x": 1390,
@@ -228,7 +243,7 @@
         }
       },
       {
-        "name": "Samurai Champloo",
+        "name": "Frieren: Beyond Journey\u0027s End",
         "type": "Series",
         "rect": {
           "x": 1177,
@@ -238,7 +253,7 @@
         }
       },
       {
-        "name": "Cowboy Bebop",
+        "name": "Arcane",
         "type": "Series",
         "rect": {
           "x": 964,
@@ -248,7 +263,7 @@
         }
       },
       {
-        "name": "INVINCIBLE",
+        "name": "Cowboy Bebop",
         "type": "Series",
         "rect": {
           "x": 751,
@@ -268,7 +283,7 @@
         }
       },
       {
-        "name": "Frieren: Beyond Journey\u0027s End",
+        "name": "Samurai Champloo",
         "type": "Series",
         "rect": {
           "x": 325,
@@ -278,7 +293,7 @@
         }
       },
       {
-        "name": "Ghost in the Shell: Stand Alone Complex",
+        "name": "INVINCIBLE",
         "type": "Series",
         "rect": {
           "x": 112,
@@ -418,7 +433,7 @@
         }
       },
       {
-        "name": "INVINCIBLE",
+        "name": "Samurai Champloo",
         "type": "Series",
         "rect": {
           "x": 964,
@@ -448,7 +463,7 @@
         }
       },
       {
-        "name": "Samurai Champloo",
+        "name": "Cyberpunk: Edgerunners",
         "type": "Series",
         "rect": {
           "x": 325,
@@ -458,7 +473,7 @@
         }
       },
       {
-        "name": "Cyberpunk: Edgerunners",
+        "name": "INVINCIBLE",
         "type": "Series",
         "rect": {
           "x": 112,

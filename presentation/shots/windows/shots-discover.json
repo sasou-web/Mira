@@ -128,9 +128,9 @@
         "h": 347
       },
       "words": [
-        "2025  \u00B7  \u2605 7.3",
-        "Marvel Zombies",
-        "Marvel Zombies"
+        "2024  \u00B7  \u2605 7.8",
+        "Creature Commandos",
+        "Creature Commandos"
       ]
     },
     {
@@ -255,12 +255,12 @@
   "surprise": [
     {
       "kind": "All",
-      "title": "The Chronicles of Riddick",
-      "why": "Because you watched Blade Runner 2049",
+      "title": "Godzilla Minus Zero",
+      "why": "Hidden gems",
       "frames": 129,
       "clock": 2133.333333333336,
       "seat": {
-        "x": 1009,
+        "x": 1257,
         "y": 286.8,
         "w": 110,
         "h": 163
@@ -269,13 +269,13 @@
     },
     {
       "kind": "Anime",
-      "title": "SPY x FAMILY",
+      "title": "Detective Conan",
       "why": "Animation, like most of what you watch",
       "frames": 112,
       "clock": 1850.0000000000027,
       "seat": {
-        "x": 513,
-        "y": 286.8,
+        "x": 389,
+        "y": 463.8,
         "w": 110,
         "h": 163
       },

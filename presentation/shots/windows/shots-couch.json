@@ -11,5 +11,18 @@
   ],
   "zoom": 1.5,
   "width": 1920,
-  "height": 1080
+  "height": 1080,
+  "seen": [
+    {
+      "type": "Grid",
+      "Name": "PlayerShell",
+      "Opacity": 1,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 1920,
+        "h": 1080
+      }
+    }
+  ]
 }
