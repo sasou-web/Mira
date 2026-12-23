@@ -234,7 +234,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         foreach (var file in left)
         {
             var held = torrent.Held.TryGetValue(file.Index, out var priority);
-            await qb.PrioritizeAsync(torrent.Hash, [file.Index], held ? priority : 1, ct);
+            await qb.WantAgainAsync(torrent.Hash, [file.Index], held ? priority : 1, ct);
             if (held) torrent.Held.Remove(file.Index); else torrent.Raised.Add(file.Index);
             torrent.EndsLost = true;
         }
@@ -361,7 +361,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         var waiting = layout.Where(x => x.Priority == 0 && torrent.Held.ContainsKey(x.Index)).ToList();
         if (waiting.Count > 0)
         {
-            foreach (var same in waiting.GroupBy(x => torrent.Held[x.Index])) await qb.PrioritizeAsync(torrent.Hash, same.Select(x => x.Index).ToList(), same.Key, ct);
+            foreach (var same in waiting.GroupBy(x => torrent.Held[x.Index])) await qb.WantAgainAsync(torrent.Hash, same.Select(x => x.Index).ToList(), same.Key, ct);
             // Stopped on its own meanwhile, « finished » with its one episode: started again. Paused by hand on the way, it stays paused.
             if (there.State is "pausedUP" or "stoppedUP") await qb.ControlAsync(torrent.Hash, "resume", ct);
             await qb.OrderAsync(torrent.Hash, on: false, ct);
@@ -434,7 +434,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         List<(string Hash, List<KeyValuePair<int, int>> Held)> held;
         lock (_gate) held = _torrents.Where(x => x.Held.Count > 0).Select(x => (x.Hash, x.Held.ToList())).ToList();
         foreach (var (hash, files) in held)
-            foreach (var same in files.GroupBy(x => x.Value)) await qb.PrioritizeAsync(hash, same.Select(x => x.Key).ToList(), same.Key, ct);
+            foreach (var same in files.GroupBy(x => x.Value)) await qb.WantAgainAsync(hash, same.Select(x => x.Key).ToList(), same.Key, ct);
     }
 
     private async Task UpdateAsync(QBittorrentClient qb, Session session, DateTimeOffset now, CancellationToken ct)
