@@ -63,6 +63,8 @@ public partial class MainWindow
         SeekBar.Seeking += Scrub;
         SeekBar.SeekCompleted += SeekTo;
         InitializeTransportLayer();
+        MiniSkip.Skip += () => Skip_Click(this, new());
+        MiniSkip.Stay += () => { SkipCancel_Click(this, new()); UpdateSkip(); };
         PlayerTransport.AddHandler(MouseLeftButtonUpEvent, new MouseButtonEventHandler(MenuButton_MouseUp), handledEventsToo: true);
         PlayerOptionsPopup.CustomPopupPlacementCallback = (size, target, _) => [new CustomPopupPlacement(MenuPlacement(size, target), PopupPrimaryAxis.None)];
         LocationChanged += (_, _) => PositionPlayerControls();
@@ -190,7 +192,7 @@ public partial class MainWindow
     /// <summary>
     /// While the bottom bar shows, the subtitles go above its title and time, as on video sites and in the small window
     /// (<see cref="PictureInPicture.SubtitleLift"/>): the bar's shade and text would otherwise sit over them each time the
-    /// pointer moves. Back to their place once the bar goes. Never in the mini-player, nor while the small window has the
+    /// pointer moves. Back to their place once the bar goes. In the mini-player, for the skip pill alone; never while the small window has the
     /// video (its own lift). <paramref name="again"/>: set again after Réglages restyled the subtitles.
     /// </summary>
     private void LiftSubtitlesOverBar(bool again = false)
@@ -206,6 +208,8 @@ public partial class MainWindow
             var top = PlayerControlsBody.TranslatePoint(new Point(), PlayerSurface).Y;
             lift = PictureInPicture.SubtitleLift(PlayerSurface.ActualHeight - top + 8, PlayerSurface.ActualHeight, SubtitleStyle.Height(_settings.SubtitleHeight));
         }
+        // In the mini-player only the skip pill moves them: its few seconds in the corner, or as long as it counts down.
+        else if (_miniPlayer && MiniSkip.Shown) lift = PictureInPicture.SubtitleLift(MiniSkip.Room, PlayerSurface.ActualHeight, SubtitleStyle.Height(_settings.SubtitleHeight));
         if (lift == _barLift && !again) return;
         if (lift is { } position) { mpv.Set("sub-margin-y", "0"); mpv.Set("sub-pos", position.ToString(CultureInfo.InvariantCulture)); }
         else if (_barLift is not null || again) { mpv.Set("sub-margin-y", _barMargin.ToString(CultureInfo.InvariantCulture)); mpv.Set("sub-pos", SubtitleStyle.Height(_settings.SubtitleHeight).ToString(CultureInfo.InvariantCulture)); }
@@ -244,7 +248,7 @@ public partial class MainWindow
         var idle = DateTimeOffset.UtcNow - _lastPlayerInteraction;
         if (_miniPlayer) { if (!PlayerSurface.IsMouseOver && !PlayerTransport.IsMouseOver && idle > MiniIdle) HidePlayerControls(); return; }
         // While playing, a pointer resting on the controls keeps them. Once paused they leave anyway.
-        if (!_session.Paused && _controlsVisible && (PointerOnBars() || SkipButton.IsMouseOver)) return;
+        if (!_session.Paused && _controlsVisible && (PointerOnBars() || SkipButton.IsMouseOver || MiniSkip.IsMouseOver)) return;
         if (idle > (_session.Paused ? PausedIdle : PlayingIdle)) HidePlayerControls();
     }
     private void PlayerSurface_MouseMove(object sender, MouseEventArgs e)

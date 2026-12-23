@@ -61,11 +61,12 @@ public sealed partial class PlayerPage
         pip.Seek += seconds => SeekBy(seconds);
         pip.SeekTo += seconds => Scrub(pip.SeekBar, seconds);
         pip.Mute += () => { ToggleMute(); UpdatePip(); };
+        pip.Skip += Skip; pip.StayHere += StayForAll;
         pip.Subtitles += () => { ToggleSubtitles(); _pipTracksAt = 0; UpdatePipSubtitles(); };
         pip.KeyPressed += PipKey;
         pip.Placed += () => RememberPip(pip);
         pip.VideoResized += SizePipSubtitles;
-        pip.ControlsChanged += LiftPipSubtitles;
+        pip.ControlsChanged += () => { LiftPipSubtitles(); UpdateSkip(); };
         _pip = pip; _pipEngine = null; _pipSubtitles = null; _pipTracksAt = 0;
         _pipMoving = true;
         bool moved;
@@ -213,13 +214,13 @@ public sealed partial class PlayerPage
         LiftPipSubtitles();
     }
     /// <summary>
-    /// While the controls show, the subtitles go above the time and the subtitles' button, as on video sites
+    /// While the controls or the skip pill show, the subtitles go above them, as on video sites
     /// (<see cref="PictureInPicture.SubtitleLift"/>); back to their place once the controls go.
     /// </summary>
     private void LiftPipSubtitles()
     {
         if (_pip is not { } pip || _mpv is not { } mpv || !ReferenceEquals(mpv, _pipEngine) || _pipMoving) return;
-        var lift = pip.ControlsShown ? PictureInPicture.SubtitleLift(pip.Fit.Lift, pip.VideoHeight, SubtitleStyle.Height(_shell.Settings.SubtitleHeight)) : null;
+        var lift = PictureInPicture.SubtitleLift(pip.Covered, pip.VideoHeight, SubtitleStyle.Height(_shell.Settings.SubtitleHeight));
         if (lift == _pipLift) return;
         if (lift is { } position) { mpv.Set("sub-margin-y", "0"); mpv.Set("sub-pos", position.ToString(CultureInfo.InvariantCulture)); }
         else LowerPipSubtitles(mpv);

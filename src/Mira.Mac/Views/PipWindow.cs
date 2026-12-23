@@ -60,6 +60,13 @@ public sealed class PipWindow : Window
     /// <summary>« Fermer »: the playback stops.</summary>
     public event Action? Stop;
     public event Action? PlayPause, Subtitles, Mute;
+    /// <summary>The skip pill, and its cross while the next episode counts down.</summary>
+    public event Action? Skip, StayHere;
+    private readonly SmallSkip _skip = new();
+    private bool _middleRoom = true;
+    internal SmallSkip SkipPill => _skip;
+    /// <summary>How much of the window's bottom the controls and the skip pill take from the subtitles.</summary>
+    public double Covered => Fit.Covered(_shown, _skip.Shown);
     /// <summary>Seconds to jump, backwards when negative.</summary>
     public event Action<double>? Seek;
     /// <summary>A place chosen on the seek bar (pressed, dragged, let go), in seconds from the start.</summary>
@@ -129,7 +136,8 @@ public sealed class PipWindow : Window
 
         foreach (var part in new Control[] { _top, _middle, _bottom, _progress }) part.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(180) }];
         _root.Children.Add(VideoHost);
-        _root.Children.Add(_top); _root.Children.Add(_middle); _root.Children.Add(_bottom); _root.Children.Add(_progress); _root.Children.Add(_mutedPill);
+        _root.Children.Add(_top); _root.Children.Add(_middle); _root.Children.Add(_bottom); _root.Children.Add(_progress); _root.Children.Add(_mutedPill); _root.Children.Add(_skip);
+        _skip.Skip += () => { Skip?.Invoke(); ShowControls(); }; _skip.Stay += () => { StayHere?.Invoke(); ShowControls(); };
         AutomationProperties.SetName(_root, L("Vidéo en image dans l’image", "Video in picture in picture"));
         Content = _root;
 
@@ -254,6 +262,14 @@ public sealed class PipWindow : Window
         var text = $"{Timeline.Clock(position)} / {Timeline.Clock(_duration)}";
         if (_time.Text != text) _time.Text = text;
     }
+    /// <summary>« Skip intro », « Next episode · 8 »: each tick of the player. With the controls, it goes above the seek bar, the play button above it.</summary>
+    public void SetSkip(bool show, string text, string name, bool counting)
+    {
+        _skip.Update(show, text, name, counting, _shown ? Fit.SkipBottom - PictureInPicture.SkipInset : 0);
+        var rise = show ? Fit.RiseForSkip(_root.Bounds.Height) : 0; _middleRoom = rise is not null;
+        _middle.Margin = new Thickness(0, 0, 0, 2 * (rise ?? 0));
+        _middle.Opacity = _shown && _middleRoom ? 1 : 0; _middle.IsHitTestVisible = _shown && _middleRoom;
+    }
     /// <summary>For the self-check: the seek bar, and « son coupé » said at rest.</summary>
     internal Timeline SeekBar => _seek;
     internal bool MutedPillShown => _mutedFor.IsEnabled;
@@ -288,7 +304,7 @@ public sealed class PipWindow : Window
         if (!_idle.IsEnabled) _idle.Start();
         if (_shown) return;
         _shown = true;
-        foreach (var part in new Control[] { _top, _middle, _bottom }) { part.Opacity = 1; part.IsHitTestVisible = true; }
+        foreach (var part in new Control[] { _top, _middle, _bottom }) { var on = part != _middle || _middleRoom; part.Opacity = on ? 1 : 0; part.IsHitTestVisible = on; }
         // The bar takes the thin line's place; the pill goes, the button says it.
         _progress.Opacity = 0; _mutedFor.Stop(); _mutedPill.Opacity = 0;
         ControlsChanged?.Invoke();

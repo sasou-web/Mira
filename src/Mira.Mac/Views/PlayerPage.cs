@@ -211,6 +211,7 @@ public sealed partial class PlayerPage : UserControl
         _skipCancel = new Button { Classes = { "pill" }, Content = L("Annuler", "Cancel"), IsVisible = false, Margin = new Thickness(0, 0, 10, 0) };
         _skipCancel.Click += (_, _) => StayForAll();
         ToolTip.SetTip(_skipCancel, L("Rester sur cet épisode", "Stay on this episode"));
+        _miniSkip.Skip += Skip; _miniSkip.Stay += StayForAll;
         _skipHost = Ui.Row(0, MakeNextCard(), _skipCancel, _skip);
         _skipHost.HorizontalAlignment = HorizontalAlignment.Right; _skipHost.VerticalAlignment = VerticalAlignment.Bottom; _skipHost.Margin = new Thickness(0, 0, 36, 36);
         _skipHost.Transitions = [new ThicknessTransition { Property = MarginProperty, Duration = TimeSpan.FromMilliseconds(260), Easing = new Avalonia.Animation.Easings.CubicEaseOut() }];
@@ -943,8 +944,8 @@ public sealed partial class PlayerPage : UserControl
     }
     /// <summary>
     /// While the bottom bar shows, the subtitles go above its title and time, as on Windows, on video sites and in the small
-    /// window (<see cref="PictureInPicture.SubtitleLift"/>); back to their place once the bar goes. Never in the mini-player,
-    /// nor while the small window has the video (its own lift).
+    /// window (<see cref="PictureInPicture.SubtitleLift"/>); back to their place once the bar goes. In the mini-player,
+    /// for the skip pill alone; never while the small window has the video (its own lift).
     /// </summary>
     private void LiftSubtitlesOverBar()
     {
@@ -957,7 +958,8 @@ public sealed partial class PlayerPage : UserControl
         var height = Bounds.Height;
         int? lift = _controlsShown && !_mini && height > 0 && _bottom.Bounds.Height > 0
             ? PictureInPicture.SubtitleLift(height - (_bottom.Bounds.Y + _bottom.Padding.Top) + 8, height, SubtitleStyle.Height(_shell.Settings.SubtitleHeight))
-            : null;
+            // In the mini-player only the skip pill moves them: its few seconds in the corner, or as long as it counts down.
+            : _mini && _miniSkip is { Shown: true, Parent: Control frame } ? PictureInPicture.SubtitleLift(SmallSkip.Room, frame.Bounds.Height, SubtitleStyle.Height(_shell.Settings.SubtitleHeight)) : null;
         if (lift == _barLift) return;
         if (lift is { } position) { mpv.Set("sub-margin-y", "0"); mpv.Set("sub-pos", position.ToString(CultureInfo.InvariantCulture)); }
         else { mpv.Set("sub-margin-y", _barMargin.ToString(CultureInfo.InvariantCulture)); mpv.Set("sub-pos", SubtitleStyle.Height(_shell.Settings.SubtitleHeight).ToString(CultureInfo.InvariantCulture)); }
@@ -1481,6 +1483,11 @@ public sealed partial class PlayerPage : UserControl
         // A player menu open over the bottom right: the pill and the card leave the corner to it; the countdown goes on.
         var menu = _tracks.Flyout?.IsOpen == true || _more.Flyout?.IsOpen == true || _episodesButton.Flyout?.IsOpen == true || _chapterButton.Flyout?.IsOpen == true;
         UpdateNextCard(card && !menu);
+        // The mini-player and the small window: the same pill, small (SmallSkip).
+        var episode = _session.Item?.Type == "Episode"; var small = _skips.SmallText(_session.Position, episode);
+        _miniSkip.Update(_mini && _pip is null && !_miniTucked && _skips.Shows(_session.Position, _controlsShown, _session.Paused), small, _skips.Label(episode), counting);
+        _pip?.SetSkip(_skips.Shows(_session.Position, _pip.ControlsShown, _session.Paused), small, _skips.Label(episode), counting);
+        if (_mini) { LiftPipSubtitles(); LiftSubtitlesOverBar(); }
         _skipCancel.IsVisible = counting && !_mini && !card && !menu;
         _skip.IsVisible = !card && !_mini && !menu && _skips.Shows(_session.Position, _controlsShown, _session.Paused);
         // Just above the bar's title and time while they are shown, near the bottom edge otherwise (as on Windows).
@@ -1492,7 +1499,7 @@ public sealed partial class PlayerPage : UserControl
         if (_skips.Active is not { } segment || _mpv is null || !_loaded) return;
         if (_skips.Film is { } film) { _ = PlayFilmAsync(film); return; }
         if (_skips.ToNext && _skips.Next is { } next) { _ = PlayNextAsync(next, completed: true); return; }
-        SeekTo(segment.End, exact: true); _skip.IsVisible = false;
+        SeekTo(segment.End, exact: true); _skip.IsVisible = false; _miniSkip.IsVisible = false;
     }
 
     // —— « Regarder ensemble » ——

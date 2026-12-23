@@ -182,6 +182,8 @@
      <Button x:Name="SkipCancel" Style="{StaticResource PlayerPill}" Padding="16,12" Margin="0,0,10,0" Visibility="Collapsed" Click="SkipCancel_Click" ToolTip="{v:L 'Rester sur cet épisode', 'Stay on this episode'}" AutomationProperties.Name="{v:L 'Annuler l’épisode suivant automatique', 'Cancel the automatic next episode'}"><TextBlock Text="{v:L 'Annuler', 'Cancel'}"/></Button>
      <Button x:Name="SkipButton" Style="{StaticResource PlayerPill}" Visibility="Collapsed" Click="Skip_Click" AutomationProperties.Name="{v:L 'Passer le passage', 'Skip this part'}"><StackPanel Orientation="Horizontal"><TextBlock x:Name="SkipText" Typography.NumeralAlignment="Tabular" Text="{v:L 'Passer l’opening', 'Skip intro'}" VerticalAlignment="Center"/><v:Icon Kind="skip" Width="16" Height="16" Margin="11,0,0,0"/></StackPanel></Button>
     </StackPanel>
+    <!-- The same pill, small, in the mini-player (mock-up A, 2026-12-23); picture in picture has its own (UpdateSmallSkip). -->
+    <v:SmallSkip x:Name="MiniSkip"/>
     <!-- « Regarder ensemble »: what the group is doing, top center (UpdateGroupPill). -->
     <v:Squircle x:Name="GroupPill" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="120,44,120,0" Padding="13,8,16,8" CornerRadius="18" Background="{StaticResource Pill}" BorderBrush="{StaticResource Hairline}" BorderThickness="1">
      <StackPanel Orientation="Horizontal"><v:Icon Kind="users" Width="16" Height="16" Foreground="White" VerticalAlignment="Center"/><TextBlock x:Name="GroupPillText" Foreground="White" FontSize="13" Margin="9,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" v:Accessible.Announce="Polite"/></StackPanel>

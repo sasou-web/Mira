@@ -89,6 +89,13 @@ public sealed partial class PlayerPage
         _skips.Offer(at, end, offering: true, autoNext: true); UpdateSkip();
         return (_nextCard.IsVisible && !_skip.IsVisible && !_skipCancel.IsVisible, _nextCount.Text ?? "", _nextTitle.Inlines?.Text ?? "", _nextRing.Value);
     }
+    /// <summary>For the self-check: a passage from here, « Skip intro » or credits that lead to <paramref name="next"/>; null: none.</summary>
+    internal void PassageForCheck(SkipKind? kind, double seconds = 60, MediaItem? next = null)
+    {
+        var at = _session.Position; var end = kind == SkipKind.Outro ? Math.Max(_session.Duration, at + seconds) : at + seconds;
+        _skips.Next = next; _skips.Segments = kind is { } passage ? [new(passage, Math.Max(0, at - 1), end)] : []; _skips.Active = null; _skips.Stay = false;
+        UpdateSkip();
+    }
     internal (bool Card, bool Pill) CancelNextForCheck()
     {
         _skipText.Text = _skips.Cancel(); ShowControls(); UpdateSkip();

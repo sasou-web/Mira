@@ -148,6 +148,14 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=pill: « Skip intro » in the mini-player and in picture in picture, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "pill")
+            {
+                await SmallSkipAsync(window, output, Check);
+                exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=title: a title's page opened from its card, then a series' page before its episodes, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "title")
             {
@@ -1614,6 +1622,8 @@ public static partial class SelfCheck
 
             // A playback opening on the title's picture, its lights going down.
             await HouseLightsAsync(window, output, Check);
+            // Its skip pill, small, in the mini-player and in picture in picture.
+            await SmallSkipAsync(window, output, Check);
             // —— Playback, OpenGL then software ——
             foreach (var software in new[] { false, true })
             {

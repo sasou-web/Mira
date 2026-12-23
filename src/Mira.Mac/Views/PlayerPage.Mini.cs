@@ -24,6 +24,9 @@ public sealed partial class PlayerPage
     private const double MiniWidth = MiniDock.Width, MiniHeight = MiniDock.Height, MiniRadius = 12, MiniGap = MiniDock.Gap;
     private Border _frame = null!;
     private Grid _miniChrome = null!;
+    private readonly SmallSkip _miniSkip = new();
+    /// <summary>For the self-check: the small pill of the mini-player.</summary>
+    internal SmallSkip MiniSkip => _miniSkip;
     private readonly TextBlock _miniTitle = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly Icon _miniPauseIcon = new("pause", 19);
     private readonly ProgressLine _miniProgress = new() { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false };
@@ -67,7 +70,7 @@ public sealed partial class PlayerPage
         _pauseIcon.PropertyChanged += (_, e) => { if (e.Property == Icon.KindProperty) _miniPauseIcon.Kind = _pauseIcon.Kind; };
         _miniChrome = new Grid { IsVisible = false, Opacity = 0, Children = { top, play } };
         _miniChrome.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(160) }];
-        var frame = new Grid { Children = { content, _miniChrome, _miniProgress } };
+        var frame = new Grid { Children = { content, _miniChrome, _miniProgress, _miniSkip } };
         _miniProgress.IsVisible = false;
         _frame = new Border { Child = frame };
         return _frame;
