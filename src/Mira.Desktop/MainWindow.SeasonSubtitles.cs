@@ -12,38 +12,46 @@ using Mira.Desktop.Views;
 
 namespace Mira.Desktop;
 
-// « Sous-titres d'une saison » (maquette A « L'écrin », ogsas 2026-11-21): the button beside the season's counter takes a
-// .zip or several subtitle files, the window under it shows each file on its episode (SeasonSubtitles of Core), one
+// « Sous-titres d'une saison » (maquette A « L'écrin », ogsas 2026-11-21): in the season's « ⋮ » (2026-12-24, a button
+// beside its counter before), « Add subtitles to Season 2… » takes a .zip or several subtitle files, the window under it shows each file on its episode (SeasonSubtitles of Core), one
 // that gives none in orange with a list to choose it, then « Keep 6 on Jellyfin » sends them one by one, each said
 // kept only once Jellyfin lists it. For an account allowed to manage subtitles.
 public partial class MainWindow
 {
     private Popup? _packPopup;
 
-    /// <summary>The button on a season the library has, once Jellyfin says this account may add subtitles; never in the demo.</summary>
-    private async Task ShowSeasonSubtitlesAsync(EpisodePage? page)
+    /// <summary>
+    /// What the season's « ⋮ » offers beside its files (<see cref="ShowSeasonMore"/>), on a season the library has: its
+    /// subtitles once Jellyfin says this account may add some, its sync once this server's extension is there. Never in the demo.
+    /// </summary>
+    private async Task ShowSeasonToolsAsync(EpisodePage? page)
     {
-        SeasonSubtitlesButton.Visibility = SeasonSyncButton.Visibility = Visibility.Collapsed;
-        if (_demo || page is not { Absent: false } || _client is not { } client || !SeasonEpisodes(page.Season).Any()) return;
-        var name = SeasonSubtitles.ButtonName(page.Season);
-        SeasonSubtitlesButton.ToolTip = name; AutomationProperties.SetName(SeasonSubtitlesButton, name);
+        if (page is not { Absent: false }) { HideSeasonTools(); return; }
+        if (_seasonTools.Season != page.Season || !_seasonTools.Known) _seasonTools = (page.Season, false, false, false);
+        ShowSeasonMore();
+        if (_demo || _client is not { } client || !SeasonEpisodes(page.Season).Any()) { Know(false, false); return; }
         if (_subtitleRight is not { } known || known.Client != client) _subtitleRight = (client, client.CanManageSubtitlesAsync(_connectionLifetime.Token));
         bool? allowed;
         try { allowed = await _subtitleRight.Value.Allowed; }
-        catch (Exception e) when (IsExpected(e)) { _subtitleRight = null; return; }
-        if (allowed != false && client == _client && (SeasonSelector.SelectedItem as ComboBoxItem)?.Tag is EpisodePage { Absent: false } shown && shown.Season == page.Season && !ExtrasShown)
+        catch (Exception e) when (IsExpected(e)) { _subtitleRight = null; if (client == _client) Know(false, false); return; }
+        if (client != _client) return;
+        if (allowed == false) { Know(false, false); return; }
+        var sync = await SyncOfferedAsync(client);
+        if (client == _client) Know(true, sync);
+
+        void Know(bool subtitles, bool sync)
         {
-            SeasonSubtitlesButton.Visibility = Visibility.Visible;
-            _ = ShowSeasonSyncAsync(client, page.Season);
+            if (SeasonOnPage?.Season != page.Season) return;
+            _seasonTools = (page.Season, subtitles, sync, true); ShowSeasonMore();
         }
     }
     /// <summary>A season's episodes the library has (TheTVDB's missing ones left out), by their numbers.</summary>
     private IEnumerable<MediaItem> SeasonEpisodes(int season) =>
         _episodes.Where(x => EpisodePages.Season(x) == season && x.IndexNumber is not null && x.LocationType != "Virtual").OrderBy(x => x.IndexNumber);
 
-    private async void SeasonSubtitles_Click(object sender, RoutedEventArgs e)
+    private async Task AddSeasonSubtitlesAsync()
     {
-        if ((SeasonSelector.SelectedItem as ComboBoxItem)?.Tag is not EpisodePage { Absent: false } page || _detail is not { Type: "Series" } series || _client is not { } client) return;
+        if (SeasonOnPage is not { } page || _detail is not { Type: "Series" } series || _client is not { } client) return;
         var dialog = new OpenFileDialog { Multiselect = true, Filter = SeasonSubtitles.PickerFilter, Title = SeasonSubtitles.PickerTitle(page.Season) };
         if (dialog.ShowDialog(this) != true) return;
         IReadOnlyList<PackFile> files;
@@ -57,8 +65,8 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// The window under one of a season's buttons (its subtitles, « Sync the season »), one at a time, kept under its
-    /// button as the page moves. Closed by hand, not by StaysOpen = false: a file's episode list is a popup of its own,
+    /// The window of a season's subtitles or of its sync, one at a time, under the season's « ⋮ », and kept there as the
+    /// page moves. Closed by hand, not by StaysOpen = false: a file's episode list is a popup of its own,
     /// and closing it (or a click on « Keep » while it was open) closed the whole window, the sending then going on unseen
     /// (seen on the Dell, 2026-11-21). A click in the window or leaving it closes it, never while <paramref name="busy"/>.
     /// A popup that stays open is a topmost window of its own: left open while sending when Mira went behind another app
@@ -96,7 +104,7 @@ public partial class MainWindow
 
     private void OpenPackPopup(JellyfinClient client, MediaItem series, int season, IReadOnlyList<MediaItem> episodes, IReadOnlyList<PackMatch> found)
     {
-        var anchor = SeasonSubtitlesButton;
+        var anchor = SeasonMoreButton;
         var body = new Squircle { Style = (Style)FindResource("PopoverWindow"), Width = MissingMenuWidth };
         var sending = false;
         var popup = SeasonPopover(anchor, body, () => sending);

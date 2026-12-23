@@ -17,8 +17,9 @@ namespace Mira.Desktop;
 /// « MY LIST » on an anime's page (ogsas, 2026-12-22, /mnt/project-files/anilist/2-fiche.jpg): its status, its episodes and
 /// its score, for the season shown; a click opens the menu that changes them (<see cref="OpenAnimeMenu"/>), and « Not this
 /// one? » the chooser of the anime a season is (<see cref="OpenAnimeChooser"/>). Only while a list is connected, only on an
-/// anime: the server says so. In a film's right column under « Your copy »; at the same place on a series' wide page; above
-/// the buttons on a narrower one.
+/// anime: the server says so. In a film's right column under « Your copy », above its buttons on a narrower page; on a
+/// series, at the right of its seasons, beside the counter of the one it speaks of (« Droit aux épisodes », ogsas,
+/// 2026-12-24, /mnt/project-files/fiche-anime/: above the buttons, it stood in the middle of the page).
 /// </summary>
 public partial class MainWindow
 {
@@ -30,9 +31,9 @@ public partial class MainWindow
     private AnimeOnTitle? _animeOnTitle;
     private int _animeLineVersion;
     private bool _animeLineLate;
-    /// <summary>From here a series' page keeps the right column for the line, its name and its summary as wide as before.</summary>
-    private const double SeriesListWidth = 1440;
-    private bool SeriesListColumn => _animeLine is { Visibility: Visibility.Visible } && _detail?.Type == "Series" && DetailPageWidth >= SeriesListWidth;
+    /// <summary>What the list said of each season shown since the page opened: the one come back to says it at once.</summary>
+    private Dictionary<(int? Season, int Episode), (AnimeOnTitle On, DateTimeOffset At)> _animeSeasons = [];
+    private static readonly TimeSpan AnimeFresh = TimeSpan.FromSeconds(30);
 
     private AnimeAsk? AnimeAsked()
     {
@@ -47,34 +48,52 @@ public partial class MainWindow
     /// <summary>The line for what the page shows now. <paramref name="again"/>: asked to the server even when it just was.</summary>
     private async Task ShowAnimeLineAsync(bool again = true)
     {
-        if (!AnimeConnected || OwnClient is not { } client || AnimeAsked() is not { } ask) { ++_animeLineVersion; _animeAsked = null; _animeOnTitle = null; DrawAnimeLine(null); return; }
-        var same = _animeAsked is { } last && ReferenceEquals(last.Client, client) && last.Ask.Item.Id == ask.Item.Id && last.Ask.Season == ask.Season && last.Ask.Episode == ask.Episode;
-        if (same && !again && DateTimeOffset.UtcNow - _animeAsked!.Value.At < TimeSpan.FromSeconds(30)) { DrawAnimeLine(ask); return; }
+        if (!AnimeConnected || OwnClient is not { } client || AnimeAsked() is not { } ask) { ++_animeLineVersion; _animeAsked = null; _animeOnTitle = null; if (again) _animeSeasons = []; DrawAnimeLine(null); return; }
+        var here = _animeAsked is { } last && ReferenceEquals(last.Client, client) && last.Ask.Item.Id == ask.Item.Id;
+        var same = here && _animeAsked!.Value.Ask.Season == ask.Season && _animeAsked.Value.Ask.Episode == ask.Episode;
+        if (same && !again && DateTimeOffset.UtcNow - _animeAsked!.Value.At < AnimeFresh) { DrawAnimeLine(ask); return; }
         // Only now: the page drawn again while the answer is on its way still wants that answer.
         var version = ++_animeLineVersion;
-        // Another title: nothing of the one before. Another season of the same: its line stays until this one's comes.
-        if (_animeAsked?.Ask.Item.Id != ask.Item.Id) { _animeOnTitle = null; DrawAnimeLine(null); }
+        if (again) _animeSeasons = [];
+        var known = _animeSeasons; var season = (ask.Season, ask.Episode);
+        if (!same)
+        {
+            // Another season of the title, its answer had before: at once, asked again behind when it is no longer fresh.
+            if (known.TryGetValue(season, out var kept))
+            {
+                _animeAsked = (client, ask, kept.At); _animeOnTitle = kept.On; DrawAnimeLine(ask);
+                if (DateTimeOffset.UtcNow - kept.At < AnimeFresh) return;
+            }
+            // Else nothing of the season (or the title) before: beside this one's counter, it would lie. A season's keeps its room.
+            else { _animeOnTitle = null; if (here && SeasonList.Visibility != Visibility.Collapsed) SeasonList.Visibility = Visibility.Hidden; else DrawAnimeLine(null); }
+        }
         _animeAsked = (client, ask, DateTimeOffset.UtcNow);
         try
         {
             var on = await client.AnimeOnTitleAsync(ask.Item.Id, ask.Season, ask.Episode, _connectionLifetime.Token);
+            if (on is not null) known[season] = (on, DateTimeOffset.UtcNow);
             if (version != _animeLineVersion || !ReferenceEquals(client, _client)) return;
             var first = _animeOnTitle is null;
-            _animeOnTitle = on; DrawAnimeLine(ask);
-            if (first && _animeLine is { Visibility: Visibility.Visible } line) Motion.Fade(line, 1, Motion.Normal, 0, Motion.Soft);
+            _animeOnTitle = on; if (SeasonList.Visibility == Visibility.Hidden) SeasonList.Visibility = Visibility.Collapsed;
+            DrawAnimeLine(ask);
+            if (first && (ask.Season is null ? _animeLine : (FrameworkElement)SeasonList) is { Visibility: Visibility.Visible } line) Motion.Fade(line, 1, Motion.Normal, 0, Motion.Soft);
         }
         // The page says nothing of a list it could not read: the list's own state is in Réglages and « My list ».
-        catch (Exception ex) when (IsExpected(ex)) { if (version == _animeLineVersion) _animeAsked = null; }
+        catch (Exception ex) when (IsExpected(ex)) { if (version == _animeLineVersion) { _animeAsked = null; if (SeasonList.Visibility == Visibility.Hidden) DrawAnimeLine(null); } }
     }
 
     private void DrawAnimeLine(AnimeAsk? ask)
     {
+        // The season's answer on its way: its room stays (ShowAnimeLineAsync).
+        if (ask?.Season is not null && _animeOnTitle is null && SeasonList.Visibility == Visibility.Hidden) return;
         var on = ask is null ? null : _animeOnTitle;
-        var shown = on is not null && (on.State == AnimeOnTitle.Unsure || on.State == AnimeOnTitle.None && on.Chosen || on.State == AnimeOnTitle.Linked && on.Main is not null);
+        var season = ask?.Season is { } number && EpisodePages.SeasonCount(_episodes, number) is var (seen, total) ? MyList.SeasonLine(on, number, seen, total) : null;
+        var shown = ask is { Season: null } && on is not null && (on.State == AnimeOnTitle.Unsure || on.State == AnimeOnTitle.None && on.Chosen || on.State == AnimeOnTitle.Linked && on.Main is not null);
         // Its menu open over it: drawn once that one closes, the menu keeps its place.
-        if (shown && _animePopup is { IsOpen: true }) { _animeLineLate = true; return; }
-        _animeLineLate = false;
-        if (!shown) { _animeAnchor = null; if (_animeLine is { Visibility: Visibility.Visible }) { _animeLine.Visibility = Visibility.Collapsed; PlaceAnimeLine(); } return; }
+        if ((shown || season is not null) && _animePopup is { IsOpen: true }) { _animeLineLate = true; return; }
+        _animeLineLate = false; _animeAnchor = null;
+        DrawSeasonList(season, on, ask);
+        if (!shown) { if (_animeLine is { Visibility: Visibility.Visible }) { _animeLine.Visibility = Visibility.Collapsed; PlaceAnimeLine(); } return; }
         var line = _animeLine ??= new StackPanel();
         var held = AnimeHeld(line);
         line.Children.Clear(); line.Visibility = Visibility.Visible;
@@ -119,23 +138,57 @@ public partial class MainWindow
         AnimeHold(line, held);
     }
 
-    /// <summary>Where the line sits, for the page and its width.</summary>
+    /// <summary>
+    /// On a series, beside the counter of the season shown (<see cref="SeasonBar"/>): « Completed · ★ 9 », without a box.
+    /// What it says and when is <see cref="MyList.SeasonLine"/>'s; a screen reader hears all of it, however little is written.
+    /// </summary>
+    private void DrawSeasonList(AnimeSeasonLine? line, AnimeOnTitle? on, AnimeAsk? ask)
+    {
+        if (line is null || on is null || ask is null) { SeasonList.Children.Clear(); SeasonList.Visibility = Visibility.Collapsed; return; }
+        var held = AnimeHeld(SeasonList);
+        FrameworkElement sign = line.Kind == AnimeSeasonKind.Unsure ? new Icon { Kind = "warning", Width = 16, Height = 16, Foreground = Palette.Get("Warning"), VerticalAlignment = VerticalAlignment.Center } : SiteMark.Row(_animeLists!.Connected.Select(x => x.Site), 16);
+        sign.Margin = new Thickness(0, 0, 8, 0);
+        var words = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        words.Inlines.Add(new Run(line.Lead) { FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Text") });
+        if (line.Rest.Length > 0) words.Inlines.Add(new Run("  ·  " + line.Rest.Replace(" · ", "  ·  ")));
+        var row = new DockPanel { Children = { DockLeft(sign) } };
+        if (line.Kind != AnimeSeasonKind.Add) row.Children.Add(DockRight(new Icon { Kind = "down", Width = 11, Height = 11, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) }));
+        row.Children.Add(words);
+        var button = new Button { Style = (Style)FindResource("SeasonList"), Content = row };
+        AutomationProperties.SetName(button, line.Said); AutomationProperties.SetAutomationId(button, line.Kind switch { AnimeSeasonKind.Entry => "line", AnimeSeasonKind.Add => "add", _ => "choose" });
+        // The anime it would add; else its own words, only where they are cut short.
+        if (line.Kind == AnimeSeasonKind.Add) button.ToolTip = on.Main!.Title.Name;
+        else button.SizeChanged += (_, _) => button.ToolTip = EpisodesHead.ListCut ? line.Whole : null;
+        var adding = false;
+        button.Click += async (_, _) =>
+        {
+            if (line.Kind == AnimeSeasonKind.Entry && on.Main is { } main) OpenAnimeMenu(button, new(main.Title, main.Entry, main.Format), null, on, ask);
+            else if (line.Kind != AnimeSeasonKind.Add) OpenAnimeChooser(button, ask, on);
+            else if (!adding)
+            {
+                adding = true;
+                try { var (anilist, mal) = AnimeEditing.Ids(on.Main!.Title); await ChangeMyListAsync(client => client.AnimeChangeAsync(anilist, mal, on.Key, AnimeStatus.Planning, ct: _connectionLifetime.Token)); }
+                finally { adding = false; }
+            }
+        };
+        SeasonList.Children.Clear(); SeasonList.Children.Add(button); SeasonList.Visibility = Visibility.Visible; _animeAnchor = button;
+        AnimeHold(SeasonList, held);
+    }
+
+    /// <summary>Where a film's line sits, for the page and its width.</summary>
     private void PlaceAnimeLine()
     {
         if (_animeLine is { } line)
         {
-            Panel parent = FilmColumn ? DetailAside : SeriesListColumn ? DetailHero : DetailHeroText;
+            Panel parent = FilmColumn ? DetailAside : DetailHeroText;
             if (!ReferenceEquals(line.Parent, parent))
             {
                 (line.Parent as Panel)?.Children.Remove(line);
                 if (parent == DetailHeroText) parent.Children.Insert(parent.Children.IndexOf(DetailActions), line); else parent.Children.Add(line);
             }
-            var aside = parent == DetailHero;
-            line.Width = parent == DetailHeroText ? 380 : aside ? FilmFront.AsideWidth : double.NaN;
-            line.HorizontalAlignment = parent == DetailAside ? HorizontalAlignment.Stretch : aside ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-            line.VerticalAlignment = aside ? VerticalAlignment.Bottom : VerticalAlignment.Top;
-            line.Margin = aside ? new Thickness(0, 0, FilmFrontLayout.Aside.Right, _seriesFront?.Text.Bottom ?? FilmFront.AsideMargin) : new Thickness(0);
-            line.Effect = aside ? (Effect)FindResource("ShadowText") : null;
+            line.Width = parent == DetailHeroText ? 380 : double.NaN;
+            line.HorizontalAlignment = parent == DetailAside ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+            line.VerticalAlignment = VerticalAlignment.Top;
             // Its rule only under something of the same column.
             line.Children[0].Visibility = parent == DetailAside ? Visibility.Visible : Visibility.Collapsed;
             if (line.Children.Count > 1) ((FrameworkElement)line.Children[1]).Margin = new Thickness(0, parent == DetailHeroText ? 16 : 0, 0, 0);
@@ -204,6 +257,8 @@ public partial class MainWindow
             if (_animeLineLate && _animePopup is null) DrawAnimeLine(AnimeAsked());
         };
         body.KeyDown += (_, e) => { if (e.Key == Key.Escape) { popup.IsOpen = false; e.Handled = true; FocusAnime(anchor); } };
+        // The season's line keeps its light while its menu is open.
+        if (anchor is Button from && ReferenceEquals(from.Parent, SeasonList)) { Motion.SetHeld(from, true); popup.Closed += (_, _) => Motion.SetHeld(from, false); }
         _animePopup = popup; popup.IsOpen = true;
         return popup;
     }

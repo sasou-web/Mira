@@ -155,6 +155,14 @@ internal static class AnimeAppsTests
         }
         foreach (var c in x["sent"]!.AsArray()) Says(AnimeWire.Said(new("1", Now, (string)c!["kind"]!, "Frieren", (int)c["from"]!, (int)c["to"]!, ["anilist"], Read<AnimeStatus>(c["status"]), (bool)c["undone"]!)), Word(c));
         foreach (var c in x["lines"]!.AsArray()) Says(MyList.Line(new(AnimeSites.AniList, Read<AnimeTitle>(c!["title"]), Read<AnimeEntry?>(c["entry"]), AnimeRules.Ten)), Word(c));
+        foreach (var c in x["season"]!.AsArray())
+        {
+            var line = MyList.SeasonLine(Read<AnimeOnTitle?>(c!["on"]), (int?)c["season"], (int)c["seen"]!, (int)c["total"]!);
+            if (c["kind"] is null) { Assert(line is null, $"Nothing to say: {line}"); continue; }
+            var said = Read<string[]>(c[language]);
+            Assert(line is not null && line.Kind.ToString() == (string?)c["kind"], $"{line}");
+            Says(line!.Lead, said[0]); Says(line.Rest, said[1]); Says(line.Said, said[2]);
+        }
         foreach (var c in x["both"]!.AsArray())
         {
             AnimeOnSite On(string site, AnimeEntry? entry) => new(site, Title(site: site), entry, AnimeRules.Ten);

@@ -21,13 +21,18 @@ public partial class MainWindow
     {
         public AnimePage? Page; public AnimeOnTitle? Title; public bool Down; public readonly List<string> Asked = [];
         public List<AnimeTitle> Found = [];
+        /// <summary>Held back until then: the list's answer for a title, and what this account may do.</summary>
+        public Task TitleLater = Task.CompletedTask, RightsLater = Task.CompletedTask;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var path = request.RequestUri!.AbsolutePath;
             Asked.Add(request.Method + " " + path + (request.Content is null ? "" : " " + await request.Content.ReadAsStringAsync(ct)));
             static HttpResponseMessage Json(object? body) => body is null ? new(HttpStatusCode.NoContent) : new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(body, AnimeWire.Json), Encoding.UTF8, "application/json") };
             if (path.EndsWith("/lists/page", StringComparison.Ordinal)) return Down ? new(HttpStatusCode.BadGateway) { Content = new StringContent("{\"problem\":\"Down\"}", Encoding.UTF8, "application/json") } : Json(Page);
-            if (path.Contains("/lists/title/", StringComparison.Ordinal)) return Json(Title);
+            if (path.Contains("/lists/title/", StringComparison.Ordinal)) { var title = Title; await TitleLater; return Json(title); }
+            // An account that may add subtitles, on a server with Mira's extension: a season's « ⋮ » has its sync and its subtitles.
+            if (path.EndsWith("/Users/Me", StringComparison.Ordinal)) { await RightsLater; return Json(new { Id = "gallery", Name = "Alex", Policy = new { EnableSubtitleManagement = true } }); }
+            if (path.EndsWith("/Mira/manifest.webmanifest", StringComparison.Ordinal)) return Json(new { });
             if (path.EndsWith("/lists/search", StringComparison.Ordinal)) return Json(new { found = Found });
             if (path.EndsWith("/lists/entry", StringComparison.Ordinal)) return Json(new { failed = Array.Empty<string>() });
             if (path.Contains("/lists/", StringComparison.Ordinal) && request.Method != HttpMethod.Get) return new(HttpStatusCode.NoContent);
@@ -38,7 +43,7 @@ public partial class MainWindow
     /// <summary>
     /// « Anime lists » in the public gallery (31-anime…), every state of the mock-ups, from fictional titles: Réglages (none,
     /// one, two lists, one that asks to sign in again), « My list » in Discover (loading, whole, empty, out of reach), the
-    /// line of a title's page, its menu, the chooser. Checks what each holds, that a change is sent once and together, and
+    /// line of a title's page (a series': <see cref="CheckSeasonLineAsync"/>), its menu, the chooser. Checks what each holds, that a change is sent once and together, and
     /// that « My list » leaves with the last list.
     /// </summary>
     private async Task<string> CheckAnimeGalleryAsync(string output)
@@ -133,21 +138,22 @@ public partial class MainWindow
             if (Choice() is not null || _myListOpen) throw new InvalidOperationException("« My list » stays in Discover once it is turned off.");
             DiscoverOverlay.Visibility = Visibility.Collapsed;
 
-            // A title's page: a film's right column, a series' wide and narrow page, the menu, the chooser.
+            // A title's page: a film's right column, a series' line of seasons, the menu, the chooser.
             var film = _demoItems!.First(x => x.Type == "Movie"); var series = _demoItems!.First(x => x.Type == "Series");
             var anime = new AnimeTitle(AnimeSites.AniList, 77, "The Last Mage", null, "TV", 2023, 28, null, 8.8, 24, true, 1077);
             AnimeOnTitle linked = new(AnimeOnTitle.Linked, "k", 1, [new(AnimeSites.AniList, anime, new(AnimeStatus.Watching, 17, 90), AnimeRules.Ten), new(AnimeSites.Mal, anime with { Site = AnimeSites.Mal, Id = 1077, Other = 77 }, new(AnimeStatus.Watching, 12, 90), AnimeRules.Ten)], AnimeSites.AniList) { Ticked = 3 };
             TakeAnimeLists(two);
-            async Task Page(MediaItem item, AnimeOnTitle on, string name, Panel parent)
+            async Task Page(MediaItem item, AnimeOnTitle on, string name, Panel? parent)
             {
                 _demo = true; await ShowDetailsAsync(item); _demo = false; stand.Title = on; UpdateLayout();
                 if (item.Type == "Series") { _seasonBusy = true; SeasonSelector.Items.Clear(); SeasonSelector.Items.Add(new ComboBoxItem { Tag = new EpisodePage(1, 0, 28, "Season 1"), IsSelected = true }); _seasonBusy = false; }
                 await ShowAnimeLineAsync(); UpdateLayout(); await Draw(name);
-                if (_animeLine is not { IsVisible: true } line || !ReferenceEquals(line.Parent, parent)) wrong.Add($"the line of {name} is not at its place ({(_animeLine?.Parent as FrameworkElement)?.Name ?? "nowhere"}).");
+                if (parent is null) { if (!SeasonList.IsVisible || _animeLine is { IsVisible: true } || !ReferenceEquals((_animeAnchor as FrameworkElement)?.Parent, SeasonList)) wrong.Add($"the line of {name} is not beside its season's counter."); }
+                else if (_animeLine is not { IsVisible: true } line || !ReferenceEquals(line.Parent, parent) || SeasonList.IsVisible) wrong.Add($"the line of {name} is not at its place ({(_animeLine?.Parent as FrameworkElement)?.Name ?? "nowhere"}).");
             }
             await Page(film, linked with { Season = null, Sites = [linked.Sites![0] with { Title = anime with { Episodes = 1, Format = "MOVIE" }, Entry = null }] }, "title-film-add", FilmColumn ? DetailAside : DetailHeroText);
-            await Page(series, linked with { State = AnimeOnTitle.Unsure, Sites = null }, "title-unsure", DetailPageWidth >= SeriesListWidth ? DetailHero : DetailHeroText);
-            await Page(series, linked, "title-series", DetailPageWidth >= SeriesListWidth ? DetailHero : DetailHeroText);
+            await Page(series, linked with { State = AnimeOnTitle.Unsure, Sites = null }, "title-unsure", null);
+            await Page(series, linked, "title-series", null);
             OpenAnimeMenu(_animeAnchor!, new(anime, linked.Main!.Entry, AnimeRules.Ten), null, linked, AnimeAsked()); await DrawMenu("title-menu");
             Holds(_animePopup!.Child, "the menu", AnimeText.Status, "17", "★ 9", AnimeText.NotThisOne, AnimeText.Both(linked));
             // Two presses in a row: shown at once, sent once, together, the menu closing or not.
@@ -167,7 +173,8 @@ public partial class MainWindow
             link.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await DrawMenu("title-move");
             Holds(chooser, "a wrong anime", AnimeText.MoveTitle, AnimeText.Move(3)); CloseAnimeMenu();
             Width = 1000; Height = 720; UpdateLayout(); await Draw("title-series-small"); Width = 1440; Height = 900;
-            ForgetAnimeLists(); if (_animeLine is { IsVisible: true }) throw new InvalidOperationException("Anime lists: the line stays once the list is gone.");
+            await CheckSeasonLineAsync(stand, series, linked, wrong, name => Draw(name)); TakeAnimeLists(two);
+            ForgetAnimeLists(); if (_animeLine is { IsVisible: true } || SeasonList.IsVisible) throw new InvalidOperationException("Anime lists: the line stays once the list is gone.");
             if (wrong.Count > 0) throw new InvalidOperationException("Anime lists: " + string.Join(Environment.NewLine, wrong));
             return $"31-anime: {drawn} views of Réglages, « My list » and a title's page";
         }

@@ -76,8 +76,7 @@ public partial class MainWindow
     private void PlaceFilmFront()
     {
         if (_seriesFront is not { } series) return;
-        // A series' name and summary stop before the line « My list » when it has the right side (MainWindow.AnimeTitle.cs).
-        if (!FilmPage) { DetailHeroText.Margin = SeriesListColumn ? new Thickness(series.Text.Left, series.Text.Top, FilmFront.AsideMargin + FilmFront.AsideWidth + 40, series.Text.Bottom) : series.Text; return; }
+        if (!FilmPage) { DetailHeroText.Margin = series.Text; return; }
         var progress = DetailProgress.Visibility == Visibility.Collapsed ? 0 : DetailProgress.Margin.Top + DetailProgress.Height;
         var right = FilmColumn ? FilmFront.AsideMargin + FilmFront.AsideWidth + 40 : series.Text.Right;
         DetailHeroText.Margin = new Thickness(series.Text.Left, 0, right, Math.Max(0, FilmFront.AsideMargin - progress));

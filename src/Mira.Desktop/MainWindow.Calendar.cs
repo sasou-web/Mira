@@ -57,10 +57,11 @@ public partial class MainWindow
         var pages = EpisodeShelf.Pages(own, _episodes, ShelfVirtuals, EpisodeCalendar.Today(), _settings.ShowMissingEpisodes);
         foreach (var page in pages) SeasonSelector.Items.Add(new ComboBoxItem { Content = page.Label, Tag = page });
         if (SeriesExtrasPill) SeasonSelector.Items.Add(new ComboBoxItem { Content = SeriesExtras.Name, Tag = ExtrasPage });
-        // Two pages or more: pills under the heading, cut to their numbers past ten (EpisodeTiles); one: none. The list
-        // itself is never shown: it only holds the choice.
+        // Two pages or more: pills; one: the title « Episodes · 12 » in their place. The list itself is never shown: it only
+        // holds the choice.
         // With bonus videos (SeriesExtras), pills for a single season too, « Extras » after it.
         FillSeasonPills(SeriesExtras.Pills(pages, SeriesExtrasPill ? _extras.Count : 0) ? pages : [], SeriesExtrasPill);
+        EpisodeHeading.Visibility = SeasonStrip.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         var resume = (previous is null ? null : pages.FirstOrDefault(x => x.Season == previous.Season && x.Skip == previous.Skip && x.Absent == previous.Absent))
             ?? EpisodePages.Holding(own, _episodes, _episodes.FirstOrDefault(x => x.Id == _detailEpisode?.Id))
             ?? EpisodePages.Holding(own, _episodes, _detailNext ?? EpisodePages.Start(_episodes));
@@ -72,7 +73,7 @@ public partial class MainWindow
     /// <summary>A season the library has none of: a calm card for its aired episodes (their tiles on demand), then those coming.</summary>
     private void RenderAbsentSeason(EpisodePage page)
     {
-        EpisodeHeading.Text = L("Épisodes", "Episodes"); SeasonMarkButton.Visibility = SeasonMoreButton.Visibility = SeasonSubtitlesButton.Visibility = SeasonSyncButton.Visibility = Visibility.Collapsed;
+        EpisodeHeading.Text = EpisodeTiles.Heading(0, 0); HideSeasonTools();
         var today = EpisodeCalendar.Today();
         var grid = TileGrid();
         foreach (var line in EpisodeShelf.Lines([], ShelfVirtuals, page.Season, true, true, today, _settings.ShowMissingEpisodes))

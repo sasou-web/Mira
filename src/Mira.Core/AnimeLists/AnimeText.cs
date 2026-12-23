@@ -152,6 +152,8 @@ public static class AnimeText
     public static string Unsure => L("Mira ne sait pas quel anime c’est", "Mira isn’t sure which anime this is");
     public static string NotLinked => L("Relié à aucun anime", "Not linked to an anime");
     public static string Add => L("Ajouter", "Add");
+    /// <summary>The same on the line of a series' seasons, which has no heading of its own.</summary>
+    public static string AddToMyList => L("Ajouter à ma liste", "Add to my list");
     public static string Status => L("Statut", "Status");
     public static string Watched => L("Épisodes vus", "Episodes watched");
     public static string YourScore => L("Ta note", "Your score");

@@ -1254,8 +1254,10 @@ internal static class LibraryTests
             var episode = new MediaItem { Id = "e", Type = "Episode", RunTimeTicks = TimeSpan.FromMinutes(24).Ticks, ParentIndexNumber = 1 };
             Assert(EpisodeTiles.Meta(episode, new DateOnly(2026, 11, 14)) == "24 min" && EpisodeTiles.Meta(episode, new DateOnly(2026, 11, 14), 1288490189) == "24 min · 1,2 Go", EpisodeTiles.Meta(episode, new DateOnly(2026, 11, 14), 1288490189));
             var page = new EpisodePage(1, 0, 1, "Saison 1");
-            Assert(EpisodeTiles.Heading([episode], page, null) == "Épisodes  ·  1" && EpisodeTiles.Heading([episode], page, new Dictionary<string, long> { ["e"] = 1288490189 }) == "Épisodes  ·  1  ·  1,2 Go"
-                && EpisodeTiles.Heading([episode], page, new Dictionary<string, long>()) == "Épisodes  ·  1", EpisodeTiles.Heading([episode], page, new Dictionary<string, long> { ["e"] = 1288490189 }));
+            var known = new Dictionary<string, long> { ["e"] = 1288490189 };
+            Assert(EpisodeTiles.SeasonFacts([episode], page, null) == "Saison 1 · 1 épisode" && EpisodeTiles.SeasonFacts([episode], page, known) == "Saison 1 · 1 épisode · 1,2 Go"
+                && EpisodeTiles.SeasonFacts([episode], page, new Dictionary<string, long>()) == "Saison 1 · 1 épisode", EpisodeTiles.SeasonFacts([episode], page, known));
+            Assert(EpisodeTiles.SeasonSize([episode], page, known) == "1,2 Go" && EpisodeTiles.SeasonSize([episode], page, null) is null, "The season's files, once known");
             return Task.CompletedTask;
         });
         await Test("Place prise : demandée une fois à Jellyfin, gardée, redemandée quand un épisode arrive ; les parties d’un film demandées", async () =>
@@ -1988,10 +1990,22 @@ internal static class LibraryTests
             Assert(EpisodeTiles.Watched(one, watched) && !EpisodeTiles.Watched(two, watched) && !EpisodeTiles.Watched(sliced[3], watched), "A season watched to its end");
             Assert(EpisodeTiles.Tip(one, watched) == ("Saison 1", "Vue") && EpisodeTiles.Tip(two, watched) == ("Saison 2", "1 vu sur 2") && EpisodeTiles.Tip(three, watched) == ("Saison 3", "1 épisode") && EpisodeTiles.Tip(sliced[3], watched) == ("Saison 3", "absente"), "The bubble: name and where you are");
             Assert(EpisodePages.SeasonCount(watched, 2) == (1, 2) && EpisodePages.SeasonCount(watched, 4) == (0, 0), "A season's counter counts its episodes");
-            Assert(EpisodeTiles.Counter(2, 6) == "2 vus sur 6" && EpisodeTiles.Counter(0, 6) == "0 vu sur 6" && EpisodeTiles.Counter(1, 6) == "1 vu sur 6" && EpisodeTiles.Counter(6, 6) == "Les 6 vus" && EpisodeTiles.Counter(1, 1) == "Vu", "The counter in French");
+            Assert(EpisodeTiles.Counter(2, 6) == "2 vus sur 6" && EpisodeTiles.Counter(0, 6) == "6 épisodes" && EpisodeTiles.Counter(0, 1) == "1 épisode" && EpisodeTiles.Counter(1, 6) == "1 vu sur 6" && EpisodeTiles.Counter(6, 6) == "Les 6 vus" && EpisodeTiles.Counter(1, 1) == "Vu", "The counter in French");
             var french = Lang.Culture;
-            try { Lang.Use("en", System.Globalization.CultureInfo.GetCultureInfo("en-US")); Assert(EpisodeTiles.Counter(2, 6) == "2 of 6 watched" && EpisodeTiles.Counter(6, 6) == "All 6 watched" && EpisodeTiles.Counter(1, 1) == "Watched", "The counter in English"); }
+            try { Lang.Use("en", System.Globalization.CultureInfo.GetCultureInfo("en-US")); Assert(EpisodeTiles.Counter(0, 24) == "24 episodes" && EpisodeTiles.Counter(0, 1) == "1 episode" && EpisodeTiles.Counter(2, 6) == "2 of 6 watched" && EpisodeTiles.Counter(6, 6) == "All 6 watched" && EpisodeTiles.Counter(1, 1) == "Watched", "The counter in English"); }
             finally { Lang.Use("fr", french); }
+            Assert(EpisodeTiles.Heading(0, 12) == "Épisodes" && EpisodeTiles.Heading(3, 12) == "Épisodes  ·  12", "A single season's title: its number once the counter no longer says it");
+            Assert(EpisodeTiles.PillSaid("Saison 3", true) == "Saison 3, à suivre" && EpisodeTiles.PillSaid("Saison 3", false) == "Saison 3", "The season to go on with, read aloud");
+            // The counter keeps its widest words for the season: a click on it moves nothing beside it.
+            var widest = EpisodeTiles.CounterWidth(24, (x, _) => x.Length);
+            Assert(widest == "10 vus sur 24".Length && Enumerable.Range(0, 25).All(x => EpisodeTiles.Counter(x, 24).Length <= widest) && EpisodeTiles.CounterWidth(1, (x, _) => x.Length) == "1 épisode".Length, $"The counter's room: {widest}");
+            // The line over the episodes: the seasons give way first (they scroll), then the list's words, never the counter.
+            Assert(SeasonLine.Share(1191, 500, 180, 188) == (771, 180), "Room for all: what is left goes to the seasons");
+            Assert(SeasonLine.Share(804, 700, 180, 188) == (384, 180), "960 px: the seasons scroll");
+            Assert(SeasonLine.Share(804, 700, 260, 188) == (360, 204), "Then the list is cut, the seasons at their least");
+            Assert(SeasonLine.Share(804, 150, 260, 188) == (304, 260), "A title alone needs less: the list stays whole");
+            Assert(SeasonLine.Share(560, 700, 260, 188) == (200, 120), "Couch mode in a small window: the list keeps its status, the seasons the rest");
+            Assert(SeasonLine.Share(804, 700, 0, 188) == (590, 0) && SeasonLine.Share(804, 700, 0, 0) == (804, 0) && SeasonLine.Share(100, 700, 260, 188) == (0, 120), "No list, nothing on the right, no room at all");
             Assert(EpisodeTiles.Pill(Page("Saison 2")) == ("Saison 2", null) && EpisodeTiles.Pill(Page("Saison 1 · absente")) == ("Saison 1", "absente"), "A pill and its note");
             Assert(EpisodeTiles.Number(new MediaItem { IndexNumber = 3 }) == "03" && EpisodeTiles.Number(new MediaItem { IndexNumber = 121 }) == "121" && EpisodeTiles.Number(new MediaItem()) == "", "Numbers");
             var today = new DateOnly(2026, 11, 12);

@@ -79,7 +79,7 @@ public partial class MainWindow
     /// <summary>
     /// « Sous-titres d'une saison » (windows-season-subtitles, 0.9.17): the window of a pack of French subtitles for the season
     /// shown, every episode but the last found from its file's name, the last file (« Finale ») in orange with its list.
-    /// Opened as SeasonSubtitles_Click opens it, without the file picker; nothing is sent.
+    /// Opened as AddSeasonSubtitlesAsync opens it, without the file picker; nothing is sent.
     /// </summary>
     private async Task SeasonSubtitlesShotAsync(string output, MediaItem series)
     {
@@ -91,20 +91,20 @@ public partial class MainWindow
         var cue = System.Text.Encoding.UTF8.GetBytes("1\n00:00:01,000 --> 00:00:03,000\nBonsoir.\n");
         List<PackFile> files = [.. episodes.SkipLast(1).Select(x => new PackFile($"{dotted}.S{page.Season:00}E{x.IndexNumber:00}.1080p.WEB.fr.srt", cue)), new($"{dotted} - Finale.fr.srt", cue)];
         var matches = SeasonSubtitles.Match(files, episodes, page.Season, SeasonSubtitles.Before(_episodes, page.Season), "fre");
-        SeasonSubtitlesButton.Visibility = Visibility.Visible; UpdateLayout();
+        SeasonMoreButton.Visibility = Visibility.Visible; UpdateLayout();
         OpenPackPopup(client, series, page.Season, episodes, matches);
         try
         {
             var popup = _packPopup ?? throw new InvalidOperationException("The pack's window did not open.");
             var body = (FrameworkElement)popup.Child;
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); UpdateLayout();
-            FitMissingMenu(SeasonSubtitlesButton, (Squircle)body); NudgeMissingMenu(popup);
+            FitMissingMenu(SeasonMoreButton, (Squircle)body); NudgeMissingMenu(popup);
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); UpdateLayout();
             Keyboard.ClearFocus(); await ArtworkAsync();
             // Where Mira asks WPF to put it, from its button (as the magnet link's gallery): WPF keeps a popup on the screen.
             var root = (FrameworkElement)Content; var dpi = VisualTreeHelper.GetDpi(root);
-            var anchor = SeasonSubtitlesButton.TransformToAncestor(root).Transform(new Point(0, 0));
-            var offset = MissingMenuPlace(SeasonSubtitlesButton, new Size(body.ActualWidth * dpi.DpiScaleX, body.ActualHeight * dpi.DpiScaleY));
+            var anchor = SeasonMoreButton.TransformToAncestor(root).Transform(new Point(0, 0));
+            var offset = MissingMenuPlace(SeasonMoreButton, new Size(body.ActualWidth * dpi.DpiScaleX, body.ActualHeight * dpi.DpiScaleY));
             await CaptureAsync(output, "windows-season-subtitles", 2, (body, new Point(anchor.X + offset.X / dpi.DpiScaleX, anchor.Y + offset.Y / dpi.DpiScaleY)));
         }
         finally { if (_packPopup is { } open) open.IsOpen = false; }
