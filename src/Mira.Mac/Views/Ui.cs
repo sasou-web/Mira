@@ -805,10 +805,12 @@ public sealed class SkeletonCard : StackPanel
     private static readonly IBrush Surface = Ui.Surface;
     private CancellationTokenSource? _pulse;
 
-    public SkeletonCard()
+    public Control Picture { get; }
+    /// <param name="ratio">The artwork's width to its height: a poster, or an episode's still.</param>
+    public SkeletonCard(double ratio = 1 / 1.48)
     {
         IsHitTestVisible = false; Focusable = false;
-        Children.Add(new AspectBox(1 / 1.48) { Child = new Squircle { CornerRadius = Ui.RadiusCard, Background = Surface } });
+        Children.Add(Picture = new AspectBox(ratio) { Child = new Squircle { CornerRadius = Ui.RadiusCard, Background = Surface } });
         Children.Add(Bar(12, 72, Ui.Raised, new Thickness(0, 16, 0, 0)));
         Children.Add(Bar(9, 42, Surface, new Thickness(0, 12, 0, 20)));
         // Only while its page shows: one kept behind another (MainWindow.Host) would keep the animations' clock going.

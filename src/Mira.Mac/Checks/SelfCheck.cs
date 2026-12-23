@@ -132,10 +132,10 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
-            // MIRA_CHECK_ONLY=title: a title's page opened from its card, alone.
+            // MIRA_CHECK_ONLY=title: a title's page opened from its card, then a series' page before its episodes, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "title")
             {
-                await TitleOpeningAsync(window, output, Check);
+                await TitleOpeningAsync(window, output, Check); await EpisodeShapesAsync(window, mock, output, Check);
                 exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
                 Finish();
                 return;
@@ -769,6 +769,7 @@ public static partial class SelfCheck
                 var warm = await OpenedAsync();
                 Check(cold.Asked >= 2 && warm.Asked == 0 && warm.Took < 8000, "fiche d’une série : ouverte après le survol de sa carte, sans redemander sa fiche ni ses épisodes", $"{cold.Asked} demandes et {cold.Took} ms sans survol, {warm.Asked} et {warm.Took} ms après (Jellyfin à 300 ms)");
                 mock.SlowDetails = default;
+                await EpisodeShapesAsync(window, mock, output, Check);
             }
             // A series' years and state in its facts (TitleDates): ended, then continuing.
             if (mock is not null)

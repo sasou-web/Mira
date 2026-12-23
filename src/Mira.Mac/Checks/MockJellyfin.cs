@@ -255,6 +255,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         if (path.Contains("/Images/") || path == "Items") await Task.Delay(Slow, cancellationToken);
         if (path.Contains("/Images/")) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(await ImageAsync(path)) };
         if (path == "UserItems/Resume") { await Task.Delay(SlowResume, cancellationToken); return Items(_movies.Where(x => Id(x) == "movie-1")); }
+        if ((path.StartsWith("Items/") && path.Split('/').Length == 2) || path == "Shows/NextUp" || (path.StartsWith("Shows/") && path.EndsWith("/Episodes"))) await Task.Delay(SlowDetails, cancellationToken);
         if (path == "Shows/NextUp") return Items(query["seriesId"] is { } series ? _episodes.GetValueOrDefault(series)?.Take(1) ?? [] : _episodes["series-1"].Take(1));
         if (path is "Items/Filters2" or "Years") await Task.Delay(SlowChoices, cancellationToken);
         if (path == "Items/Filters2") return Json(new { Genres = new[] { "Aventure", "Animation", "Comédie" }.Concat(Enumerable.Range(1, MoreGenres).Select(n => $"Science fiction {n}")).Select(name => new { Name = name }) });
@@ -271,7 +272,6 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         if (path.EndsWith("/LocalTrailers"))
             return Json(path.Split('/')[1] == "movie-3" ? new object[] { new { Id = "trailer-3", Name = "Bande-annonce", Type = "Trailer", ExtraType = "Trailer", MediaType = "Video", RunTimeTicks = 6 * TimeSpan.TicksPerSecond, UserData = new { PlaybackPositionTicks = 0L, Played = false } } } : Array.Empty<object>());
         if (path.EndsWith("/Similar")) await Task.Delay(SlowSimilar, cancellationToken);
-        if ((path.StartsWith("Items/") && path.Split('/').Length == 2) || path == "Shows/NextUp" || (path.StartsWith("Shows/") && path.EndsWith("/Episodes"))) await Task.Delay(SlowDetails, cancellationToken);
         if (path.EndsWith("/Similar")) return Items(_movies.Where(x => !path.Contains(Id(x))));
         if (path.EndsWith("/PlaybackInfo"))
         {

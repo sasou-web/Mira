@@ -37,6 +37,32 @@ public partial class MainWindow
     private static WrapPanel TileGrid() => new() { Margin = new Thickness(0, 0, -EpisodeTiles.Gap, 0) };
 
     /// <summary>
+    /// The shapes of two rows of tiles until Jellyfin gives the episodes, as the library's cards (<see cref="ShowSkeleton"/>):
+    /// the page is its size already, and the real ones take their place. They breathe only while they show.
+    /// </summary>
+    private void ShowEpisodeShapes()
+    {
+        _tiles.Clear(); EpisodesPanel.Children.Clear();
+        var width = EpisodesPanel.ActualWidth > 200 ? EpisodesPanel.ActualWidth : Math.Max(600, LibraryShell.ActualWidth - 156);
+        var shapes = TileGrid(); shapes.IsHitTestVisible = false; _tileWidth = EpisodeTiles.Width(width);
+        for (var i = 0; i < EpisodeTiles.Columns(width) * 2; i++)
+        {
+            var tile = new StackPanel(); var picture = new Border { Background = Palette.Get("Surface") };
+            tile.Children.Add(picture);
+            tile.Children.Add(Line(12, .62, "Raised", 14)); tile.Children.Add(Line(9, .34, "Surface", 10));
+            shapes.Children.Add(Tile(tile, picture));
+        }
+        shapes.IsVisibleChanged += (_, e) => Motion.Pulse(shapes, e.NewValue is true, LibraryRevealMs);
+        EpisodesPanel.Children.Add(shapes);
+
+        Border Line(double height, double share, string ink, double above) => new()
+        {
+            Height = height, Width = Math.Round(_tileWidth * share), HorizontalAlignment = HorizontalAlignment.Left,
+            Background = Palette.Get(ink), CornerRadius = new CornerRadius(3), Margin = new Thickness(0, above, 0, 0)
+        };
+    }
+
+    /// <summary>
     /// The episodes' grid, its arrows card by card as the library's grid (<see cref="Accessible.SetArrowKeys"/>: → at a
     /// row's end goes on to the next row's first episode), staying on the first and the last episode; ↑ from the first row
     /// goes back to the season's pill. Left to WPF, → on a row's last tile went to the rail's « Getting started », then ←
