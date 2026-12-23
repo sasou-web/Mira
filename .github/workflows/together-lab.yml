@@ -4,6 +4,9 @@ name: Together lab
 # how long each pause, seek or reopened stream holds the group, and whether anything loops. Asked by hand only
 # (actions_run_trigger on a branch); its numbers and timelines in the job's log and its artifact. Not a gate: CI's own
 # together check (ci.yml, job server) is; this one says how the same Mira fares away from home.
+# With `other`, one of the two is another version, built from its tag with its own checks (a release's package has none):
+# a friend who has not updated yet (`older` member), or who holds the group and its Jellyfin (`older` host, its own
+# extension too). The numbers then say what two versions do together, side by side with the same evening on one.
 on:
   workflow_dispatch:
     inputs:
@@ -27,6 +30,14 @@ on:
         description: "The evening film's video rate (600k as light as CI's; a real film is 3M to 10M)"
         required: false
         default: "3M"
+      other:
+        description: "The other version: a release's tag (v0.9.33), latest (the last release published), or empty = this build on both sides"
+        required: false
+        default: ""
+      older:
+        description: "Which side runs the other version, as a JSON list (member, host)"
+        required: false
+        default: '["member"]'
 permissions:
   contents: read
 jobs:
@@ -36,6 +47,7 @@ jobs:
       matrix:
         network: ${{ fromJSON(inputs.networks || '["lan", "tailscale", "funnel", "weak"]') }}
         way: ${{ fromJSON(inputs.ways || '["account", "link"]') }}
+        older: ${{ fromJSON(inputs.other && inputs.older || '["none"]') }}
     runs-on: windows-latest
     timeout-minutes: 120
     env:
@@ -76,6 +88,42 @@ jobs:
           dotnet build src/Mira.Desktop/Mira.Desktop.csproj -c Release --no-restore
           dotnet restore src/Mira.Jellyfin/Mira.Jellyfin.csproj --configfile NuGet.Config
           dotnet build src/Mira.Jellyfin/Mira.Jellyfin.csproj -c Release --no-restore
+      # Its sources at its tag. A version older than MIRA_CHECK_MEMBER_EXE only knows itself as the member: that one line of
+      # its check (never of the app) is changed, so that it can hold the group for this build.
+      - name: The other version, from its tag
+        if: matrix.older != 'none'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OTHER: ${{ inputs.other }}
+        run: |
+          $tag = $env:OTHER
+          if ($tag -eq 'latest') {
+            $tag = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name
+            if ($LASTEXITCODE -ne 0) { throw 'The last release could not be read.' }
+          }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+$') { throw "Not a release's tag: $tag" }
+          $folder = Join-Path $env:RUNNER_TEMP 'mira-other'
+          git -c advice.detachedHead=false clone --quiet --depth 1 --branch $tag "https://github.com/$env:GITHUB_REPOSITORY" $folder
+          if ($LASTEXITCODE -ne 0) { throw "$tag could not be fetched." }
+          $check = Join-Path $folder 'src/Mira.Desktop/Checks/MainWindow.TogetherCheck.cs'
+          $text = [IO.File]::ReadAllText($check)
+          if (-not $text.Contains('MIRA_CHECK_MEMBER_EXE')) {
+            $own = 'new ProcessStartInfo(Environment.ProcessPath!) {'
+            if (-not $text.Contains($own)) { throw "$tag starts its member otherwise: its check cannot start this build." }
+            [IO.File]::WriteAllText($check, $text.Replace($own, 'new ProcessStartInfo(Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_EXE") ?? Environment.ProcessPath!) {'))
+          }
+          Push-Location $folder
+          foreach ($project in 'Mira.Desktop', 'Mira.Jellyfin') {
+            # Vulnerabilities known since: this build is only run here, against test media.
+            dotnet restore "src/$project/$project.csproj" --configfile NuGet.Config -p:NuGetAudit=false
+            if ($LASTEXITCODE -ne 0) { throw "$tag could not be restored ($project)." }
+            dotnet build "src/$project/$project.csproj" -c Release --no-restore -p:NuGetAudit=false
+            if ($LASTEXITCODE -ne 0) { throw "$tag did not build ($project)." }
+          }
+          Pop-Location
+          "OTHER_TAG=$tag" >> $env:GITHUB_ENV
+          "OTHER_FOLDER=$folder" >> $env:GITHUB_ENV
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .artifacts/server-work/libmpv.7z
@@ -86,18 +134,28 @@ jobs:
           dotnet tool install --global dotnet-stack --verbosity quiet
           if ($LASTEXITCODE -ne 0) { Write-Output "::warning::dotnet-stack not installed: a stuck Mira will show no stacks." }
           Join-Path $HOME '.dotnet\tools' >> $env:GITHUB_PATH
-      - name: Two Mira together, the member on ${{ matrix.network }} by its ${{ matrix.way }}
+      - name: Two Mira together, the member on ${{ matrix.network }} by its ${{ matrix.way }}, the older one ${{ matrix.older }}
         shell: pwsh
         env:
           MINUTES: ${{ inputs.minutes || '20' }}
           FILM_RATE: ${{ inputs.film_rate || '3M' }}
           NETWORK: ${{ matrix.network }}
           WAY: ${{ matrix.way }}
-        run: ./tools/server-check.ps1 -Jellyfin .artifacts/jf -Extension src/Mira.Jellyfin/bin/Release/net8.0/Mira.Jellyfin.dll -TogetherOnly -TogetherNetwork $env:NETWORK -TogetherGuest:($env:WAY -eq 'link') -TogetherMinutes ([int]$env:MINUTES) -TogetherFilmRate $env:FILM_RATE
+          OLDER: ${{ matrix.older }}
+        run: |
+          $exe = 'src/Mira.Desktop/bin/Release/net10.0-windows10.0.19041.0/Mira.exe'; $dll = 'src/Mira.Jellyfin/bin/Release/net8.0/Mira.Jellyfin.dll'
+          $sides = @{ Executable = $exe; Extension = $dll }
+          if ($env:OTHER_TAG) {
+            $otherExe = Join-Path $env:OTHER_FOLDER $exe
+            if ($env:OLDER -eq 'host') { $sides = @{ Executable = $otherExe; Extension = (Join-Path $env:OTHER_FOLDER $dll); MemberExecutable = $exe } }
+            else { $sides.MemberExecutable = $otherExe }
+            Write-Output "The $env:OLDER is $env:OTHER_TAG, the other side this build ($env:GITHUB_SHA)"
+          }
+          ./tools/server-check.ps1 -Jellyfin .artifacts/jf @sides -TogetherOnly -TogetherNetwork $env:NETWORK -TogetherGuest:($env:WAY -eq 'link') -TogetherMinutes ([int]$env:MINUTES) -TogetherFilmRate $env:FILM_RATE
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: together-lab-${{ matrix.network }}-${{ matrix.way }}
+          name: together-lab-${{ matrix.network }}-${{ matrix.way }}-${{ matrix.older }}
           path: |
             .artifacts/server/netem.jsonl
             .artifacts/server/together/result.txt

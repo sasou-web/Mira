@@ -12,7 +12,8 @@ param(
     [ValidateSet('', 'lan', 'tailscale', 'funnel', 'weak')][string]$TogetherNetwork = '',
     [switch]$TogetherOnly,
     [switch]$TogetherGuest,
-    [string]$TogetherFilmRate = '600k'
+    [string]$TogetherFilmRate = '600k',
+    [string]$MemberExecutable
 )
 # Mira for Windows against a real Jellyfin (Mira.exe --server-check, see docs/TESTS.md), run by ci.yml on the Windows
 # runner: $Jellyfin is a published Jellyfin (the folder of jellyfin.dll, run by dotnet), $Media the test media of
@@ -31,6 +32,8 @@ param(
 # check, and both runs go to the end even when one fails, so that the evening still gives its numbers;
 # -TogetherFilmRate is the evening film's video rate (600k: as light as CI's; a real film is 3M to 10M); -TogetherGuest
 # (with -Extension) has the member come through the host's party link as its guest, without an account.
+# -MemberExecutable is another version's Mira.exe for the member (a friend who has not updated): built from its tag with its
+# checks (a release's package has none), as $Executable may be to have the older one hold the group.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Work = [IO.Path]::GetFullPath($Work); $Output = [IO.Path]::GetFullPath($Output); $Media = [IO.Path]::GetFullPath($Media); $Jellyfin = [IO.Path]::GetFullPath($Jellyfin)
@@ -198,6 +201,7 @@ try {
     foreach ($path in $hostProfile, $memberProfile) { & (Join-Path $PSScriptRoot 'mpv-engine.ps1') -Work $Work -ProfileFolder $path }
     $env:MIRA_CHECK_MEMBER_PROFILE = $memberProfile; $env:MIRA_CHECK_MEMBER_USER = $memberUser; $env:MIRA_CHECK_MEMBER_PASSWORD = $memberPassword
     $lab = [bool]$TogetherNetwork
+    if ($MemberExecutable) { $env:MIRA_CHECK_MEMBER_EXE = (Resolve-Path -LiteralPath $MemberExecutable).Path }
     if ($TogetherGuest) { $env:MIRA_CHECK_TOGETHER_GUEST = '1' }
     if ($lab) {
         # The member's network: everything it sends to Jellyfin and gets back goes through it (its stalls in netem.jsonl).
