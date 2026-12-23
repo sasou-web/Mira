@@ -802,6 +802,8 @@ internal static partial class WatchNowTests
         public bool Late { get; set; }
         /// <summary>How long it takes to answer.</summary>
         public TimeSpan Delay { get; set; }
+        /// <summary>Where it downloads, with the « .parts » file of the ones put aside.</summary>
+        public string Folder { get; set; } = "/data/downloads";
         /// <summary>Its drive is busy: the files' priorities are written late, over what was asked since.</summary>
         public bool Slow { get; set; }
 
@@ -829,7 +831,7 @@ internal static partial class WatchNowTests
                 "torrents/info" => Json(Torrents.Where(x => !x.Value.Hidden && (query["hashes"] is null || x.Key == query["hashes"])).Select(x => new Dictionary<string, object?>
                 {
                     ["hash"] = x.Key, ["name"] = x.Key, ["state"] = x.Value.Says, ["progress"] = x.Value.Progress, ["completed"] = (long)(x.Value.Done.Count * x.Value.PieceSize), ["dlspeed"] = x.Value.Speed, ["num_seeds"] = 3, ["num_leechs"] = 1,
-                    ["size"] = x.Value.Files.Sum(f => f.Size), ["save_path"] = "/data/downloads", ["category"] = x.Value.Category, ["seq_dl"] = x.Value.Sequential, ["f_l_piece_prio"] = x.Value.FirstLast,
+                    ["size"] = x.Value.Files.Sum(f => f.Size), ["save_path"] = Folder, ["category"] = x.Value.Category, ["seq_dl"] = x.Value.Sequential, ["f_l_piece_prio"] = x.Value.FirstLast,
                 })),
                 "torrents/files" => Of(query["hash"]) is { } t ? Json(t.Files.Select((f, i) =>
                 {
@@ -841,8 +843,8 @@ internal static partial class WatchNowTests
                     };
                 })) : null,
                 "torrents/properties" => Of(query["hash"]) is { } p ? Json(new { piece_size = p.PieceSize }) : null,
-                "torrents/pieceStates" => Of(query["hash"]) is { } s ? Json(Enumerable.Range(0, s.Count).Select(i => s.Done.Contains(i) ? 2 : 0)) : null,
-                "torrents/filePrio" => Do(form["hash"], t => Prioritize(t, form["id"].Split('|').Select(int.Parse).ToList(), int.Parse(form["priority"]))),
+                "torrents/pieceStates" => Of(query["hash"]) is { } s ? Json(s.Done.Count == 0 ? [] : Enumerable.Range(0, s.Count).Select(i => s.Done.Contains(i) ? 2 : 0)) : null,
+                "torrents/filePrio" => Do(form["hash"], t => Prioritize(form["hash"], t, form["id"].Split('|').Select(int.Parse).ToList(), int.Parse(form["priority"]))),
                 "torrents/toggleSequentialDownload" => Do(form["hashes"], t => t.Sequential = !t.Sequential),
                 "torrents/toggleFirstLastPiecePrio" => Do(form["hashes"], t => { t.FirstLast = !t.FirstLast; t.Ends = t.FirstLast && !Slow; }),
                 "torrents/delete" => Delete(form["hashes"], form["deleteFiles"]),
@@ -863,8 +865,11 @@ internal static partial class WatchNowTests
             return "Ok.";
         }
 
-        private static void Prioritize(FakeTorrent torrent, List<int> files, int priority)
+        private void Prioritize(string hash, FakeTorrent torrent, List<int> files, int priority)
         {
+            // As the real one: a half come piece at the end of its « .parts » file, and it stops on an error for good.
+            var parts = new FileInfo(Path.Combine(Folder, $".{hash}.parts"));
+            if (priority > 0 && torrent.Skipped.Any(files.Contains) && parts.Exists && (parts.Length - 1024) % torrent.PieceSize != 0) torrent.State = "error";
             torrent.Skipped.RemoveAll(files.Contains);
             torrent.Ends = false;
             foreach (var file in files)

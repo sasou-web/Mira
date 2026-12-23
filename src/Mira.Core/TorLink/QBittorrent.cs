@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -598,6 +599,47 @@ public sealed class QBittorrentClient : IDisposable
     {
         foreach (var part in files.Chunk(500))
             await TextAsync(HttpMethod.Post, "torrents/filePrio", () => new FormUrlEncodedContent([new("hash", hash), new("id", string.Join('|', part)), new("priority", priority.ToString(CultureInfo.InvariantCulture))]), ct);
+    }
+
+    /// <summary>
+    /// Files put aside (priority 0) wanted again. What had come of them waits in qBittorrent's « .parts » file, one place per
+    /// piece; the last one half come, the file ends before its place does, and qBittorrent (5.3, libtorrent 2.0.15) can't take
+    /// it out: « partfile_write… file too short », the download in error for good, without the rest of the season (1 time in
+    /// 15 on Linux, 2026-12-23). The file is brought to the end of that place first.
+    /// </summary>
+    public async Task WantAgainAsync(string hash, IReadOnlyCollection<int> files, int priority, CancellationToken ct)
+    {
+        if (await TorrentAsync(hash, ct) is { SavePath.Length: > 0 } torrent && File.Exists(PartsFile(torrent)))
+        {
+            var size = await PieceSizeAsync(hash, ct);
+            // Not from the pieces' states: qBittorrent gives none until a first piece is finished.
+            var layout = await LayoutAsync(hash, ct);
+            var pieces = layout.Count == 0 || size <= 0 ? 0 : Math.Max(layout.Max(x => x.LastPiece) + 1, (int)((layout.Sum(x => x.Size) + size - 1) / size));
+            // Refused (held by another program): wanted again all the same, as before.
+            try { FillParts(PartsFile(torrent), pieces, size); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        await PrioritizeAsync(hash, files, priority, ct);
+    }
+
+    private static string PartsFile(QBittorrentTorrent torrent) => Path.Combine(torrent.SavePath, $".{torrent.Hash}.parts");
+
+    /// <summary>
+    /// Brings a « .parts » file to the end of its last piece, with zeros. It starts with two numbers and one per piece, rounded
+    /// up to 1,024 bytes. qBittorrent may be writing to it: never cut, and on Windows only ever added to its end, wherever that
+    /// is by then, so nothing it holds can be written over.
+    /// </summary>
+    public static void FillParts(string path, int pieces, long pieceSize)
+    {
+        if (pieces <= 0 || pieceSize <= 0) return;
+        long header = ((pieces + 2) * 4L + 1023) / 1024 * 1024, length = new FileInfo(path).Length;
+        if (length <= header || (length - header) % pieceSize is not (> 0 and var over)) return;
+        const FileShare shared = FileShare.ReadWrite | FileShare.Delete;
+        using var file = OperatingSystem.IsWindows()
+            ? new FileInfo(path).Create(FileMode.Open, FileSystemRights.AppendData | FileSystemRights.Synchronize, shared, 1, FileOptions.None, null)
+            : new FileStream(path, FileMode.Open, FileAccess.Write, shared, 1) { Position = length };
+        var zeros = new byte[1 << 20];
+        for (var left = pieceSize - over; left > 0; left -= zeros.Length) file.Write(zeros, 0, (int)Math.Min(left, zeros.Length));
     }
 
     /// <summary>

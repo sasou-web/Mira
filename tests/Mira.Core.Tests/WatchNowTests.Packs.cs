@@ -122,6 +122,64 @@ internal static partial class WatchNowTests
             Assert(!show.Sequential && pc.Qb.Deleted.Count == 0, "A plain download again");
         });
 
+        await Test("Lire un téléchargement en cours : un morceau à moitié reçu des épisodes mis de côté n'arrête plus qBittorrent quand ils reprennent", async () =>
+        {
+            var folder = Directory.CreateTempSubdirectory("mira-parts-").FullName;
+            try
+            {
+                var parts = Path.Combine(folder, $".{pack}.parts");
+                // Its header, one whole piece, then the first 64 KB of another one.
+                byte[] Half() { var bytes = new byte[1024 + 4 * Mb + (64 << 10)]; Array.Fill(bytes, (byte)7); return bytes; }
+                async Task<FakeTorrent> CheckAsync(Pc pc, FakeTorrent show, Func<Task> again)
+                {
+                    await File.WriteAllBytesAsync(parts, Half());
+                    await again();
+                    var bytes = await File.ReadAllBytesAsync(parts);
+                    Assert(show.State != "error" && bytes.Length == 1024 + 8 * Mb && bytes.AsSpan(0, Half().Length).SequenceEqual(Half()), $"{show.State}, {bytes.Length} bytes");
+                    return show;
+                }
+                foreach (var closed in new[] { false, true })
+                {
+                    using var pc = new Pc();
+                    pc.Qb.Folder = folder;
+                    await pc.AskAsync(Episode(First, pack, 2));
+                    var show = pc.Qb.Torrents[pack] = Season();
+                    await pc.StepAsync();
+                    if (!closed) pc.Qb.Arrive(pack, 16, 16);
+                    await CheckAsync(pc, show, async () => { if (closed) Assert(await pc.CloseAsync(), "Closed in time"); else await pc.StepAsync(); });
+                    Assert(Skipped(show) == "", "The others wanted again: " + Skipped(show));
+                }
+
+                // An episode left out until someone watches it.
+                using var other = new Pc();
+                other.Qb.Folder = folder;
+                var left = other.Qb.Torrents[pack] = Season();
+                left.Skipped.AddRange([1, 2]);
+                await CheckAsync(other, left, () => other.AskAsync(Episode(First, pack, 2, underWay: false)));
+                Assert(!left.Skipped.Contains(1), "Watched: " + Skipped(left));
+
+                // Held by another program: wanted again all the same.
+                using (var held = new Pc())
+                {
+                    held.Qb.Folder = folder;
+                    var show = held.Qb.Torrents[pack] = Season();
+                    show.Skipped.Add(1);
+                    await File.WriteAllBytesAsync(parts, Half());
+                    using (new FileStream(parts, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) await held.AskAsync(Episode(First, pack, 2, underWay: false));
+                    Assert(!show.Skipped.Contains(1) && new FileInfo(parts).Length == Half().Length, "Wanted, the file left alone: " + Skipped(show));
+                }
+
+                // Whole already, or its header alone: left as it is.
+                foreach (var length in new long[] { 0, 1024, 1024 + 4 * Mb })
+                {
+                    await File.WriteAllBytesAsync(parts, new byte[length]);
+                    QBittorrentClient.FillParts(parts, 49, 4 * Mb);
+                    Assert(new FileInfo(parts).Length == length, $"{length} changed");
+                }
+            }
+            finally { Directory.Delete(folder, recursive: true); }
+        });
+
         await Test("Lire un téléchargement en cours : la fin d'un épisode redemandée quand le début avance sans elle (disque occupé), pas à chaque lecture", async () =>
         {
             using var pc = new Pc();
@@ -587,6 +645,7 @@ internal static partial class WatchNowTests
             await LimitAsync(12);
             var own = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().Where(x => x.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up)
                 .SelectMany(x => x.GetIPProperties().UnicastAddresses).Select(x => x.Address).FirstOrDefault(x => x.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !System.Net.IPAddress.IsLoopback(x))?.ToString() ?? "127.0.0.1";
+            // Given again every few seconds while something is awaited from it: a connection lost at its start (a busy machine) isn't tried again by itself.
             Task PeerAsync(string hash, int from) => pc.Client.AddPeersAsync(hash, [$"{(from == 0 ? "127.0.0.1" : own)}:{seeders[from].Peers}"], ct);
 
             // Episodes just over what « Watch now » leaves alone in a pack (50 MB), in pieces of 1 MB.
@@ -629,16 +688,25 @@ internal static partial class WatchNowTests
                 var fresh = history.ReadHistory()!.Select(x => x.Id).Where(x => importer.Find(x) is null).ToList();
                 await importer.ProcessAsync(history, new MediaLibraries(null, series, null), ImportMode.Share, automatic: false, fresh, ct);
             }
+            // What came is what was shared, to the last byte.
+            async Task SameAsync(string name)
+            {
+                foreach (var file in Directory.EnumerateFiles(Path.Combine(pc.Downloads, name), "*.mkv"))
+                {
+                    byte[] came = await File.ReadAllBytesAsync(file, ct), was = await File.ReadAllBytesAsync(Path.Combine(shared, name, Path.GetFileName(file)), ct);
+                    Assert(came.AsSpan().SequenceEqual(was), Path.GetFileName(file) + " isn't what was shared");
+                }
+            }
             string Placed(string show) => string.Join(",", Directory.Exists(Path.Combine(series, show)) ? Directory.EnumerateFiles(Path.Combine(series, show), "*.mkv", SearchOption.AllDirectories).Select(x => Path.GetFileName(x)[^10..^4]).Order() : []);
             // Watches an episode until it is all there, checking what arrives meanwhile.
             async Task WatchAsync(string id, string hash, string name, int episode, bool underWay, int from, Func<Task> meanwhile)
             {
                 read.Add(id); work.Enqueue(new([Episode(id, hash, episode, underWay, name)], [], [.. read], 1));
-                var peered = false; var early = false; var edge = 0L;
+                var asked = DateTime.MinValue; var early = false; var edge = 0L;
                 while (true)
                 {
                     await agent.StepAsync(ct);
-                    if (!peered && await pc.Client.TorrentAsync(hash, ct) is { } there && (from == 0 || !QBittorrentDownloads.Finished(there))) { await PeerAsync(hash, from); peered = true; }
+                    if (DateTime.UtcNow - asked > TimeSpan.FromSeconds(5) && await pc.Client.TorrentAsync(hash, ct) is { } there && (from == 0 || !QBittorrentDownloads.Finished(there))) { await PeerAsync(hash, from); asked = DateTime.UtcNow; }
                     var report = agent.Reports.Single(x => x.State.Id == id);
                     Assert(report.State.Phase is not (LivePhase.Failed or LivePhase.Stalled), $"{report.State} — {await pc.Client.TorrentAsync(hash, ct)} — {clients.Output}");
                     if (LivePieces.FromBits(report.PieceSize, report.FileOffset, size, report.Bits) is { } pieces)
@@ -666,10 +734,14 @@ internal static partial class WatchNowTests
             Assert(torlink.SequenceEqual(["pause", "delete"]), "TorLink's copy gone: " + string.Join(", ", torlink));
             await LimitAsync(40);
             while (agent.Unfinished(season)) { await agent.StepAsync(ct); await PlaceAsync(); await Task.Delay(100, ct); }
-            await PeerAsync(season, 1);
-            while (importer.Find(season) is null) { await agent.StepAsync(ct); await PlaceAsync(); await Task.Delay(100, ct); }
+            for (var asked = DateTime.MinValue; importer.Find(season) is null;)
+            {
+                if (DateTime.UtcNow - asked > TimeSpan.FromSeconds(5)) { await PeerAsync(season, 1); asked = DateTime.UtcNow; }
+                await agent.StepAsync(ct); await PlaceAsync(); await Task.Delay(100, ct);
+            }
             Assert(Placed("Frieren") == "S01E01,S01E02,S01E03" && importer.Find(season)!.State == TorLinkImportState.Imported, "The season placed whole: " + Placed("Frieren") + " " + importer.Find(season));
             Assert((await pc.Client.LayoutAsync(season, ct)).All(x => x is { Priority: 1, Progress: >= 1 }), "All of it, as before");
+            await SameAsync(frieren);
 
             // One episode the library lacks, taken alone from a season's pack, placed and stopped; then another one of it.
             var other = await ShareAsync(meshi, "Dungeon.Meshi.S01");
