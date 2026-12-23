@@ -101,7 +101,7 @@ public partial class MainWindow
         EpisodeHeading.Text = L("Épisodes", "Episodes");
         // The facts and the cast after a series' episodes, a little apart from them.
         EpisodesPanel.Margin = new Thickness(0, 0, 0, item.Type == "Series" ? 30 : 0);
-        if (item.Type == "Series") EpisodesPanel.Children.Add(new TextBlock { Text = L("Chargement des épisodes…", "Loading episodes…"), Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 20, 0, 20) });
+        if (item.Type == "Series") ShowEpisodeShapes();
         // From a page already there (a similar title, the saga, Retour): its content fades in over the page's black, not the
         // whole page from 0, which let the library show through it for 300 ms (audit, 2026-11-19).
         if (DetailOverlay.Visibility == Visibility.Visible && DetailOverlay.IsHitTestVisible) Motion.Reveal(DetailScroll, Motion.Slow, 14);
@@ -389,7 +389,7 @@ public partial class MainWindow
             EpisodesPanel.Children.Clear();
             EpisodesPanel.Children.Add(new TextBlock { Text = Friendly(ex), Foreground = Palette.Get("Danger"), TextWrapping = TextWrapping.Wrap });
             var retry = new Button { Content = L("Réessayer", "Try again"), Style = (Style)FindResource("Quiet"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0) };
-            retry.Click += async (_, _) => { _metadata?.Clear(); EpisodesPanel.Children.Clear(); await LoadDetailEpisodesAsync(item, ++_detailVersion); };
+            retry.Click += async (_, _) => { _metadata?.Clear(); ShowEpisodeShapes(); await LoadDetailEpisodesAsync(item, ++_detailVersion); };
             EpisodesPanel.Children.Add(retry);
         }
     }

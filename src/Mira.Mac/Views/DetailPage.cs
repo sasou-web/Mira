@@ -66,7 +66,7 @@ public sealed partial class DetailPage : Page
     /// <summary>The file of the episode Lecture plays on a series: its picture shows in the page (« 1080p »).</summary>
     private (string Id, MediaSource? Source)? _targetFile;
     private bool _filling;
-    /// <summary>Jellyfin gave the series' episodes (none is an answer too: bonus alone); until then, « Chargement des épisodes… ».</summary>
+    /// <summary>Jellyfin gave the series' episodes (none is an answer too: bonus alone); until then, their shapes.</summary>
     private bool _episodesRead;
     /// <summary>Why Jellyfin gave no episodes on the first try: said with « Réessayer » in their place.</summary>
     private Exception? _episodesError;
@@ -94,7 +94,7 @@ public sealed partial class DetailPage : Page
     /// <summary>For the self-check: the list of episodes on the page, as many rows as the season shown.</summary>
     /// <summary>For the self-check: the title's details read from Jellyfin and drawn.</summary>
     public bool DetailsRead => _detailsRead;
-    public bool EpisodesShown => TopLevel.GetTopLevel(_episodes) is not null && _episodes.Children.Count > 0;
+    public bool EpisodesShown => _episodesRead && TopLevel.GetTopLevel(_episodes) is not null && _episodes.Children.Count > 0;
     /// <summary>For the self-check: the seasons as pills, the tiles of the season shown, the top of the grid brought into view.</summary>
     public bool PillsShown => _pills.IsVisible && _pills.Children.Count > 1;
     /// <summary>For the self-check: where the white pill of the seasons goes, and where it stands now.</summary>
@@ -184,7 +184,7 @@ public sealed partial class DetailPage : Page
         else if (_logoPending) _ = ShowTitleLaterAsync();
         // As on Windows, the keyboard on Lecture: Return plays, Tab goes on from it (M9); its ring only after keys.
         Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (IsShowing && Shell.Current == this && Shell.Player is not { IsMini: false } && !IsKeyboardFocusWithin && _play is { IsEffectivelyVisible: true } play) play.Focus(Shell.KeysLast ? Avalonia.Input.NavigationMethod.Tab : Avalonia.Input.NavigationMethod.Unspecified); }, Avalonia.Threading.DispatcherPriority.Loaded);
-        // A series: « Chargement des épisodes… » under its picture until Jellyfin gives them, as on Windows (M4).
+        // A series: the shapes of its episodes under its picture until Jellyfin gives them, as on Windows (M4).
         if (_item.Type == "Series") _body.Children.Add(_episodeBlock = EpisodeSection());
         await ReadAsync(opening: true);
     }
@@ -1088,7 +1088,8 @@ public sealed partial class DetailPage : Page
     {
         FillSeasons();
         RenderEpisodes();
-        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+        // As tall as its buttons before they come with the episodes: the tiles then take the place of their shapes exactly.
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 4), MinHeight = 40 };
         DockPanel.SetDock(_seasons, Dock.Right); DockPanel.SetDock(_seasonMark, Dock.Right); DockPanel.SetDock(_seasonSubtitles, Dock.Right); DockPanel.SetDock(_seasonSync, Dock.Right);
         // Kept from one refresh to the next (after the player, a title marked watched): each leaves the section it was in,
         // the heading too, or adding it again throws and the page is left without its episodes, nothing to scroll.
@@ -1108,7 +1109,7 @@ public sealed partial class DetailPage : Page
     {
         var previous = (_seasons.SelectedItem as ComboBoxItem)?.Tag as EpisodePage; var extras = ExtrasShown;
         var own = EpisodePages.From(_allEpisodes);
-        // Before the episodes, no season: TheTVDB's alone would show pills over « Chargement des épisodes… ».
+        // Before the episodes, no season: TheTVDB's alone would show pills over the episodes' shapes.
         IReadOnlyList<EpisodePage> pages = _episodesRead ? EpisodeShelf.Pages(own, _allEpisodes, ShelfVirtuals, EpisodeCalendar.Today(), Shell.Settings.ShowMissingEpisodes) : [];
         _filling = true;
         _seasons.Items.Clear();
@@ -1173,7 +1174,7 @@ public sealed partial class DetailPage : Page
         LayoutTiles();
     }
     /// <summary>
-    /// Before Jellyfin gave the episodes, as on Windows: « Chargement des épisodes… »; refused or out of reach, why, and
+    /// Before Jellyfin gave the episodes, as on Windows: the shapes of two rows of tiles; refused or out of reach, why, and
     /// « Réessayer » (M4: nothing under the picture, nothing to do).
     /// </summary>
     private void DrawEpisodesComing()
@@ -1181,7 +1182,10 @@ public sealed partial class DetailPage : Page
         _episodeHeading.Text = L("Épisodes", "Episodes"); _seasonMark.IsVisible = _seasonSubtitles.IsVisible = _seasonSync.IsVisible = false;
         if (_episodesError is not { } error)
         {
-            _episodes.Children.Add(new TextBlock { Text = L("Chargement des épisodes…", "Loading episodes…"), Foreground = Ui.Muted, Margin = new Thickness(0, 8, 0, 8) });
+            var width = _episodes.Bounds.Width > 200 ? _episodes.Bounds.Width : Math.Max(600, Shell.Bounds.Width - 112 - MainWindow.RailWidth);
+            var shapes = TileGrid(); _tileWidth = EpisodeTiles.Width(width);
+            for (var i = 0; i < EpisodeTiles.Columns(width) * 2; i++) { var shape = new SkeletonCard(16 / 9d); shapes.Children.Add(Tile(shape, shape.Picture)); }
+            _episodes.Children.Add(shapes);
             return;
         }
         _episodes.Children.Add(new TextBlock { Text = Errors.Friendly(error), Foreground = Ui.Danger, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
