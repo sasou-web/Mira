@@ -26,6 +26,7 @@
 - **“Skip intro” and “Next episode” in the small players (Windows, Mac)**: the mini player and picture in picture now show the button for a few seconds, and the countdown to the next episode with a cross to stay on this one.
 - **Watch a download while it arrives (iPhone)**: a film or an episode still downloading to your Jellyfin PC now comes first in Movies and Shows, with how far it is. Touch it, then Play: it starts as soon as its beginning is there, and says so if you catch up with the download. For a season, you choose the episode. Mira on the Jellyfin PC and its extension need this version too.
 - **Watch now, a broken picture (Windows, Mac)**: a film played while it downloads could show a damaged picture or skip a second, when Mira read a part just before it arrived.
+- **Two fingers sideways move the rows (Windows)**: on a trackpad, or with a wheel that tilts, sliding sideways over a row of titles, a cast or a line of seasons did nothing. It now moves the row under the pointer.
 
 ## 0.9.33 — 2026-12-23
 
