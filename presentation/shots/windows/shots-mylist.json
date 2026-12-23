@@ -1,0 +1,512 @@
+{
+  "window": "mylist-0.jpg",
+  "holds": {
+    "buttons": [
+      {
+        "type": "AnimePoster",
+        "Name": "",
+        "says": "Paprika, Not started \u00B7 1 hr 40 min",
+        "rect": {
+          "x": 1012,
+          "y": 675,
+          "w": 160,
+          "h": 289
+        }
+      },
+      {
+        "type": "AnimePoster",
+        "Name": "",
+        "says": "Perfect Blue, Not started \u00B7 1 hr 40 min",
+        "rect": {
+          "x": 832,
+          "y": 675,
+          "w": 160,
+          "h": 289
+        }
+      },
+      {
+        "type": "AnimePoster",
+        "Name": "",
+        "says": "Samurai Champloo, Not started \u00B7 26 episodes",
+        "rect": {
+          "x": 652,
+          "y": 675,
+          "w": 160,
+          "h": 289
+        }
+      },
+      {
+        "type": "AnimePoster",
+        "Name": "",
+        "says": "Cowboy Bebop, Episode 4 next",
+        "rect": {
+          "x": 472,
+          "y": 675,
+          "w": 160,
+          "h": 289
+        }
+      },
+      {
+        "type": "AnimePoster",
+        "Name": "",
+        "says": "Cyberpunk: Edgerunners, Episode 3 next",
+        "rect": {
+          "x": 292,
+          "y": 675,
+          "w": 160,
+          "h": 289
+        }
+      },
+      {
+        "type": "AnimePoster",
+        "Name": "",
+        "says": "Frieren: Beyond Journey\u0027s End, Episode 5 next",
+        "rect": {
+          "x": 112,
+          "y": 675,
+          "w": 160,
+          "h": 289
+        }
+      },
+      {
+        "type": "Button",
+        "Name": "",
+        "says": "My list \u00B7 4 of 28",
+        "rect": {
+          "x": 492,
+          "y": 509,
+          "w": 133,
+          "h": 45
+        }
+      },
+      {
+        "type": "Button",
+        "Name": "",
+        "says": "Open its page",
+        "rect": {
+          "x": 324,
+          "y": 509,
+          "w": 156,
+          "h": 45
+        }
+      },
+      {
+        "type": "Button",
+        "Name": "",
+        "says": "Play episode 5",
+        "rect": {
+          "x": 144,
+          "y": 509,
+          "w": 168,
+          "h": 45
+        }
+      },
+      {
+        "type": "Button",
+        "Name": "",
+        "says": "Surprise me",
+        "rect": {
+          "x": 708,
+          "y": 58,
+          "w": 134,
+          "h": 45
+        }
+      },
+      {
+        "type": "RadioButton",
+        "Name": "",
+        "says": "My list \u00B7 AniList",
+        "rect": {
+          "x": 1162,
+          "y": 65,
+          "w": 89,
+          "h": 32
+        }
+      },
+      {
+        "type": "ChoiceButton",
+        "Name": "",
+        "says": "Anime",
+        "rect": {
+          "x": 1086,
+          "y": 65,
+          "w": 76,
+          "h": 32
+        }
+      },
+      {
+        "type": "ChoiceButton",
+        "Name": "",
+        "says": "Shows",
+        "rect": {
+          "x": 1010,
+          "y": 65,
+          "w": 76,
+          "h": 32
+        }
+      },
+      {
+        "type": "ChoiceButton",
+        "Name": "",
+        "says": "Movies",
+        "rect": {
+          "x": 934,
+          "y": 65,
+          "w": 76,
+          "h": 32
+        }
+      },
+      {
+        "type": "ChoiceButton",
+        "Name": "",
+        "says": "All",
+        "rect": {
+          "x": 858,
+          "y": 65,
+          "w": 76,
+          "h": 32
+        }
+      }
+    ],
+    "texts": [
+      {
+        "Name": "",
+        "text": "Paprika",
+        "size": 14,
+        "weight": "SemiBold",
+        "ink": "#FFA3A3A3",
+        "cut": false,
+        "rect": {
+          "x": 1024,
+          "y": 785,
+          "w": 136,
+          "h": 19
+        }
+      },
+      {
+        "Name": "",
+        "text": "Perfect Blue",
+        "size": 14,
+        "weight": "SemiBold",
+        "ink": "#FFA3A3A3",
+        "cut": false,
+        "rect": {
+          "x": 844,
+          "y": 785,
+          "w": 136,
+          "h": 19
+        }
+      },
+      {
+        "Name": "",
+        "text": "Samurai Champloo",
+        "size": 14,
+        "weight": "SemiBold",
+        "ink": "#FFA3A3A3",
+        "cut": false,
+        "rect": {
+          "x": 664,
+          "y": 785,
+          "w": 136,
+          "h": 19
+        }
+      },
+      {
+        "Name": "",
+        "text": "Cowboy Bebop",
+        "size": 14,
+        "weight": "SemiBold",
+        "ink": "#FFA3A3A3",
+        "cut": false,
+        "rect": {
+          "x": 484,
+          "y": 785,
+          "w": 136,
+          "h": 19
+        }
+      },
+      {
+        "Name": "",
+        "text": "Cyberpunk: Edgerunners",
+        "size": 14,
+        "weight": "SemiBold",
+        "ink": "#FFA3A3A3",
+        "cut": false,
+        "rect": {
+          "x": 304,
+          "y": 776,
+          "w": 136,
+          "h": 38
+        }
+      },
+      {
+        "Name": "",
+        "text": "Frieren: Beyond Journey\u0027s End",
+        "size": 14,
+        "weight": "SemiBold",
+        "ink": "#FFA3A3A3",
+        "cut": false,
+        "rect": {
+          "x": 124,
+          "y": 776,
+          "w": 136,
+          "h": 38
+        }
+      },
+      {
+        "Name": "",
+        "text": "Ready to watch   On your list and in your library",
+        "size": 24,
+        "weight": "Normal",
+        "ink": "#FFB9B9B9",
+        "cut": false,
+        "rect": {
+          "x": 112,
+          "y": 626,
+          "w": 1191,
+          "h": 33
+        }
+      },
+      {
+        "Name": "",
+        "text": "4 of 28",
+        "size": 14,
+        "weight": "SemiBold",
+        "ink": "#FFFFFFFF",
+        "cut": false,
+        "rect": {
+          "x": 539,
+          "y": 522,
+          "w": 45,
+          "h": 19
+        }
+      },
+      {
+        "Name": "",
+        "text": "AL",
+        "size": 9,
+        "weight": "ExtraBold",
+        "ink": "#FFFFFFFF",
+        "cut": false,
+        "rect": {
+          "x": 512,
+          "y": 525,
+          "w": 12,
+          "h": 12
+        }
+      },
+      {
+        "Name": "",
+        "text": "Open its page",
+        "size": 14,
+        "weight": "SemiBold",
+        "ink": "#FFFFFFFF",
+        "cut": false,
+        "rect": {
+          "x": 370,
+          "y": 522,
+          "w": 89,
+          "h": 19
+        }
+      },
+      {
+        "Name": "",
+        "text": "Play episode 5",
+        "size": 14,
+        "weight": "SemiBold",
+        "ink": "#FF121212",
+        "cut": false,
+        "rect": {
+          "x": 194,
+          "y": 522,
+          "w": 93,
+          "h": 19
+        }
+      },
+      {
+        "Name": "",
+        "text": "After the party of heroes defeated the Demon King, they restored peace to the land and returned to lives of solitude. Generations pass, and the elven mage Frieren comes face to face with humanity\u0027s mortality. She takes on a new apprentice and promises to fulfill old friends\u0027 dying wishes. Can an elven mind make peace with the nature of life and death? Frieren embarks on her quest to find out.",
+        "size": 16,
+        "weight": "Normal",
+        "ink": "#FFE0E0E0",
+        "cut": true,
+        "rect": {
+          "x": 144,
+          "y": 437,
+          "w": 559,
+          "h": 48
+        }
+      },
+      {
+        "Name": "",
+        "text": "4 seen  \u00B7  you gave it \u2605 9  \u00B7  updated yesterday",
+        "size": 14,
+        "weight": "Normal",
+        "ink": "#FFC7C7C7",
+        "cut": false,
+        "rect": {
+          "x": 144,
+          "y": 406,
+          "w": 579,
+          "h": 19
+        }
+      },
+      {
+        "Name": "",
+        "text": "Frieren: Beyond Journey\u0027s End",
+        "size": 48,
+        "weight": "ExtraBold",
+        "ink": "#FFF5F5F5",
+        "cut": false,
+        "rect": {
+          "x": 143,
+          "y": 290,
+          "w": 580,
+          "h": 104
+        }
+      },
+      {
+        "Name": "",
+        "text": "UP NEXT ON YOUR LIST  \u00B7  EPISODE 5 OF 28",
+        "size": 12,
+        "weight": "Bold",
+        "ink": "#FFC7C7C7",
+        "cut": false,
+        "rect": {
+          "x": 165,
+          "y": 262,
+          "w": 253,
+          "h": 16
+        }
+      },
+      {
+        "Name": "DiscoverSubheading",
+        "text": "alex_watches on AniList  \u00B7  3 watching  \u00B7  12 planning  \u00B7  MyAnimeList ticked too",
+        "size": 13,
+        "weight": "SemiBold",
+        "ink": "#FFA3A3A3",
+        "cut": false,
+        "rect": {
+          "x": 112,
+          "y": 96,
+          "w": 596,
+          "h": 18
+        }
+      },
+      {
+        "Name": "DiscoverHeading",
+        "text": "Discover",
+        "size": 32,
+        "weight": "SemiBold",
+        "ink": "#FFF5F5F5",
+        "cut": false,
+        "rect": {
+          "x": 112,
+          "y": 48,
+          "w": 596,
+          "h": 44
+        }
+      },
+      {
+        "Name": "",
+        "text": "Surprise me",
+        "size": 14,
+        "weight": "SemiBold",
+        "ink": "#FFF5F5F5",
+        "cut": false,
+        "rect": {
+          "x": 749,
+          "y": 71,
+          "w": 76,
+          "h": 19
+        }
+      },
+      {
+        "Name": "",
+        "text": "My list",
+        "size": 13,
+        "weight": "SemiBold",
+        "ink": "#FFF5F5F5",
+        "cut": false,
+        "rect": {
+          "x": 1200,
+          "y": 72,
+          "w": 39,
+          "h": 18
+        }
+      },
+      {
+        "Name": "",
+        "text": "AL",
+        "size": 9,
+        "weight": "ExtraBold",
+        "ink": "#FFFFFFFF",
+        "cut": false,
+        "rect": {
+          "x": 1177,
+          "y": 75,
+          "w": 12,
+          "h": 12
+        }
+      },
+      {
+        "Name": "",
+        "text": "Anime",
+        "size": 13,
+        "weight": "SemiBold",
+        "ink": "#FFA3A3A3",
+        "cut": false,
+        "rect": {
+          "x": 1105,
+          "y": 72,
+          "w": 38,
+          "h": 18
+        }
+      },
+      {
+        "Name": "",
+        "text": "Shows",
+        "size": 13,
+        "weight": "SemiBold",
+        "ink": "#FFA3A3A3",
+        "cut": false,
+        "rect": {
+          "x": 1028,
+          "y": 72,
+          "w": 40,
+          "h": 18
+        }
+      },
+      {
+        "Name": "",
+        "text": "Movies",
+        "size": 13,
+        "weight": "SemiBold",
+        "ink": "#FFA3A3A3",
+        "cut": false,
+        "rect": {
+          "x": 951,
+          "y": 72,
+          "w": 42,
+          "h": 18
+        }
+      },
+      {
+        "Name": "",
+        "text": "All",
+        "size": 13,
+        "weight": "SemiBold",
+        "ink": "#FFA3A3A3",
+        "cut": false,
+        "rect": {
+          "x": 887,
+          "y": 72,
+          "w": 18,
+          "h": 18
+        }
+      }
+    ]
+  },
+  "down": "mylist-1.jpg",
+  "settings": "settings-anime.jpg"
+}

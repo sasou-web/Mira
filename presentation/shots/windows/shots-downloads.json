@@ -1,0 +1,5705 @@
+{
+  "closed": {
+    "file": "downloads-closed.jpg",
+    "holds": {
+      "buttons": [
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Suzume, available in Jellyfin",
+          "rect": {
+            "x": 895,
+            "y": 627,
+            "w": 91,
+            "h": 162
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "The Wild Robot, available in Jellyfin",
+          "rect": {
+            "x": 1109,
+            "y": 415,
+            "w": 91,
+            "h": 179
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Flow, available in Jellyfin",
+          "rect": {
+            "x": 1002,
+            "y": 415,
+            "w": 91,
+            "h": 162
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Frieren: Beyond Journey\u0027s End \u00B7 S01E06, available in Jellyfin",
+          "rect": {
+            "x": 895,
+            "y": 415,
+            "w": 91,
+            "h": 196
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerPlacedAll",
+          "says": "View all the titles sorted",
+          "rect": {
+            "x": 1230,
+            "y": 375,
+            "w": 69,
+            "h": 26
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "More for \u201CBlue Eye Samurai\u201D",
+          "rect": {
+            "x": 805,
+            "y": 580,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Search now for new episodes of \u201CBlue Eye Samurai\u201D",
+          "rect": {
+            "x": 771,
+            "y": 580,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "More for \u201CInvincible\u201D",
+          "rect": {
+            "x": 805,
+            "y": 520,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Search now for new episodes of \u201CInvincible\u201D",
+          "rect": {
+            "x": 771,
+            "y": 520,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "More for \u201CFrieren: Beyond Journey\u0027s End\u201D",
+          "rect": {
+            "x": 805,
+            "y": 460,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Search now for new episodes of \u201CFrieren: Beyond Journey\u0027s End\u201D",
+          "rect": {
+            "x": 771,
+            "y": 460,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerTorrentButton",
+          "says": "Add a .torrent file",
+          "rect": {
+            "x": 1156,
+            "y": 146,
+            "w": 151,
+            "h": 43
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerMagnetButton",
+          "says": "Paste a magnet link",
+          "rect": {
+            "x": 956,
+            "y": 146,
+            "w": 188,
+            "h": 43
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerSearchButton",
+          "says": "Search",
+          "rect": {
+            "x": 797,
+            "y": 144,
+            "w": 136,
+            "h": 48
+          }
+        },
+        {
+          "type": "TextBox",
+          "Name": "ServerQueryBox",
+          "says": "What do you want to download?",
+          "rect": {
+            "x": 112,
+            "y": 144,
+            "w": 673,
+            "h": 48
+          }
+        }
+      ],
+      "texts": [
+        {
+          "Name": "",
+          "text": "Suzume",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 896,
+            "y": 770,
+            "w": 89,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "The Wild Robot",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 1110,
+            "y": 558,
+            "w": 89,
+            "h": 35
+          }
+        },
+        {
+          "Name": "",
+          "text": "Flow",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 1003,
+            "y": 558,
+            "w": 89,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "S01E06",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 896,
+            "y": 594,
+            "w": 89,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Frieren: Beyond Journey\u0027s End",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": true,
+          "rect": {
+            "x": 896,
+            "y": 558,
+            "w": 89,
+            "h": 35
+          }
+        },
+        {
+          "Name": "ServerPlacedCount",
+          "text": "16",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 1098,
+            "y": 375,
+            "w": 22,
+            "h": 26
+          }
+        },
+        {
+          "Name": "ServerPlacedTitle",
+          "text": "Sorted into your library",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 895,
+            "y": 375,
+            "w": 191,
+            "h": 26
+          }
+        },
+        {
+          "Name": "",
+          "text": "View all",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 1240,
+            "y": 381,
+            "w": 49,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Nothing new after S01E03. Taken 9 days ago.",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 599,
+            "w": 321,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Blue Eye Samurai",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 579,
+            "w": 321,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "in 10\u00A0hr",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 661,
+            "y": 588,
+            "w": 104,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "airs Sunday",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 598,
+            "w": 134,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "S02E01",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 580,
+            "w": 134,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Found: S01E04",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 539,
+            "w": 321,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Invincible",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 519,
+            "w": 321,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "in 10\u00A0hr",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 661,
+            "y": 528,
+            "w": 104,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "airs Thursday, June 24, 2027",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": true,
+          "rect": {
+            "x": 515,
+            "y": 538,
+            "w": 134,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "S02E01",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 520,
+            "w": 134,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Nothing new after S01E07. Taken 6 days ago.",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 479,
+            "w": 321,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Frieren: Beyond Journey\u0027s End",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 459,
+            "w": 321,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "in 10\u00A0hr",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 661,
+            "y": 468,
+            "w": 104,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "airs tomorrow",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 478,
+            "w": 134,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "S01E07",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 460,
+            "w": 134,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "NEXT SEARCH",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 657,
+            "y": 425,
+            "w": 104,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "NEXT EPISODE",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 511,
+            "y": 425,
+            "w": 146,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "SERIES",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 425,
+            "w": 329,
+            "h": 15
+          }
+        },
+        {
+          "Name": "ServerFollowsCount",
+          "text": "3",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 253,
+            "y": 375,
+            "w": 11,
+            "h": 26
+          }
+        },
+        {
+          "Name": "ServerFollowsTitle",
+          "text": "Followed series",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 375,
+            "w": 129,
+            "h": 26
+          }
+        },
+        {
+          "Name": "ServerQueueHint",
+          "text": "What you send shows up here with its progress and the time left, then joins your library.",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 166,
+            "y": 304,
+            "w": 1113,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Nothing in progress",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 166,
+            "y": 281,
+            "w": 1113,
+            "h": 19
+          }
+        },
+        {
+          "Name": "ServerQueueTitle",
+          "text": "On the server PC",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 224,
+            "w": 140,
+            "h": 25
+          }
+        },
+        {
+          "Name": "",
+          "text": "Add a .torrent",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 1199,
+            "y": 158,
+            "w": 89,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Paste a magnet link",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 999,
+            "y": 158,
+            "w": 126,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Search",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 843,
+            "y": 158,
+            "w": 43,
+            "h": 19
+          }
+        },
+        {
+          "Name": "ServerQueryPlaceholder",
+          "text": "A movie, a show, an anime\u2026",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 157,
+            "y": 158,
+            "w": 588,
+            "h": 19
+          }
+        },
+        {
+          "Name": "TorLinkSubtitle",
+          "text": "Mira isn\u2019t open on LIVING-ROOM-PC (seen 68 min ago): your requests wait for it and it\u2019ll handle them when it\u2019s back.",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 103,
+            "w": 734,
+            "h": 19
+          }
+        },
+        {
+          "Name": "TorLinkStatusText",
+          "text": "Server PC \u00B7 Mira closed",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 317,
+            "y": 68,
+            "w": 114,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Downloads",
+          "size": 32,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 50,
+            "w": 167,
+            "h": 44
+          }
+        },
+        {
+          "Name": "ServerFreeText",
+          "text": "4.4 TB free",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 1229,
+            "y": 104,
+            "w": 66,
+            "h": 18
+          }
+        },
+        {
+          "Name": "ServerPlaceName",
+          "text": "LIVING-ROOM-PC",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 1093,
+            "y": 104,
+            "w": 111,
+            "h": 18
+          }
+        }
+      ]
+    }
+  },
+  "rest": {
+    "file": "downloads-rest.jpg",
+    "holds": {
+      "buttons": [
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Suzume, available in Jellyfin",
+          "rect": {
+            "x": 895,
+            "y": 627,
+            "w": 91,
+            "h": 162
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "The Wild Robot, available in Jellyfin",
+          "rect": {
+            "x": 1109,
+            "y": 415,
+            "w": 91,
+            "h": 179
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Flow, available in Jellyfin",
+          "rect": {
+            "x": 1002,
+            "y": 415,
+            "w": 91,
+            "h": 162
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Frieren: Beyond Journey\u0027s End \u00B7 S01E06, available in Jellyfin",
+          "rect": {
+            "x": 895,
+            "y": 415,
+            "w": 91,
+            "h": 196
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerPlacedAll",
+          "says": "View all the titles sorted",
+          "rect": {
+            "x": 1230,
+            "y": 375,
+            "w": 69,
+            "h": 26
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "More for \u201CBlue Eye Samurai\u201D",
+          "rect": {
+            "x": 805,
+            "y": 580,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Search now for new episodes of \u201CBlue Eye Samurai\u201D",
+          "rect": {
+            "x": 771,
+            "y": 580,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "More for \u201CInvincible\u201D",
+          "rect": {
+            "x": 805,
+            "y": 520,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Search now for new episodes of \u201CInvincible\u201D",
+          "rect": {
+            "x": 771,
+            "y": 520,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "More for \u201CFrieren: Beyond Journey\u0027s End\u201D",
+          "rect": {
+            "x": 805,
+            "y": 460,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Search now for new episodes of \u201CFrieren: Beyond Journey\u0027s End\u201D",
+          "rect": {
+            "x": 771,
+            "y": 460,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerTorrentButton",
+          "says": "Add a .torrent file",
+          "rect": {
+            "x": 1156,
+            "y": 146,
+            "w": 151,
+            "h": 43
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerMagnetButton",
+          "says": "Paste a magnet link",
+          "rect": {
+            "x": 956,
+            "y": 146,
+            "w": 188,
+            "h": 43
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerSearchButton",
+          "says": "Search",
+          "rect": {
+            "x": 797,
+            "y": 144,
+            "w": 136,
+            "h": 48
+          }
+        },
+        {
+          "type": "TextBox",
+          "Name": "ServerQueryBox",
+          "says": "What do you want to download?",
+          "rect": {
+            "x": 112,
+            "y": 144,
+            "w": 673,
+            "h": 48
+          }
+        }
+      ],
+      "texts": [
+        {
+          "Name": "",
+          "text": "Suzume",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 896,
+            "y": 770,
+            "w": 89,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "The Wild Robot",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 1110,
+            "y": 558,
+            "w": 89,
+            "h": 35
+          }
+        },
+        {
+          "Name": "",
+          "text": "Flow",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 1003,
+            "y": 558,
+            "w": 89,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "S01E06",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 896,
+            "y": 594,
+            "w": 89,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Frieren: Beyond Journey\u0027s End",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": true,
+          "rect": {
+            "x": 896,
+            "y": 558,
+            "w": 89,
+            "h": 35
+          }
+        },
+        {
+          "Name": "ServerPlacedCount",
+          "text": "16",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 1098,
+            "y": 375,
+            "w": 22,
+            "h": 26
+          }
+        },
+        {
+          "Name": "ServerPlacedTitle",
+          "text": "Sorted into your library",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 895,
+            "y": 375,
+            "w": 191,
+            "h": 26
+          }
+        },
+        {
+          "Name": "",
+          "text": "View all",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 1240,
+            "y": 381,
+            "w": 49,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Nothing new after S01E03. Taken 9 days ago.",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 599,
+            "w": 321,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Blue Eye Samurai",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 579,
+            "w": 321,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "in 10\u00A0hr",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 661,
+            "y": 588,
+            "w": 104,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "airs Sunday",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 598,
+            "w": 134,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "S02E01",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 580,
+            "w": 134,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Found: S01E04",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 539,
+            "w": 321,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Invincible",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 519,
+            "w": 321,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "in 10\u00A0hr",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 661,
+            "y": 528,
+            "w": 104,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "airs Thursday, June 24, 2027",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": true,
+          "rect": {
+            "x": 515,
+            "y": 538,
+            "w": 134,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "S02E01",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 520,
+            "w": 134,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Nothing new after S01E07. Taken 6 days ago.",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 479,
+            "w": 321,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Frieren: Beyond Journey\u0027s End",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 459,
+            "w": 321,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "in 10\u00A0hr",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 661,
+            "y": 468,
+            "w": 104,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "airs tomorrow",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 478,
+            "w": 134,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "S01E07",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 460,
+            "w": 134,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "NEXT SEARCH",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 657,
+            "y": 425,
+            "w": 104,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "NEXT EPISODE",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 511,
+            "y": 425,
+            "w": 146,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "SERIES",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 425,
+            "w": 329,
+            "h": 15
+          }
+        },
+        {
+          "Name": "ServerFollowsCount",
+          "text": "3",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 253,
+            "y": 375,
+            "w": 11,
+            "h": 26
+          }
+        },
+        {
+          "Name": "ServerFollowsTitle",
+          "text": "Followed series",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 375,
+            "w": 129,
+            "h": 26
+          }
+        },
+        {
+          "Name": "ServerQueueHint",
+          "text": "What you send shows up here with its progress and the time left, then joins your library.",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 166,
+            "y": 304,
+            "w": 1113,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Nothing in progress",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 166,
+            "y": 281,
+            "w": 1113,
+            "h": 19
+          }
+        },
+        {
+          "Name": "ServerQueueTitle",
+          "text": "On the server PC",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 224,
+            "w": 140,
+            "h": 25
+          }
+        },
+        {
+          "Name": "",
+          "text": "Add a .torrent",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 1199,
+            "y": 158,
+            "w": 89,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Paste a magnet link",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 999,
+            "y": 158,
+            "w": 126,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Search",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 843,
+            "y": 158,
+            "w": 43,
+            "h": 19
+          }
+        },
+        {
+          "Name": "ServerQueryPlaceholder",
+          "text": "A movie, a show, an anime\u2026",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 157,
+            "y": 158,
+            "w": 588,
+            "h": 19
+          }
+        },
+        {
+          "Name": "TorLinkSubtitle",
+          "text": "LIVING-ROOM-PC is ready: TorLink downloads there, then Mira puts the title in your library.",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 103,
+            "w": 575,
+            "h": 19
+          }
+        },
+        {
+          "Name": "TorLinkStatusText",
+          "text": "Server PC \u00B7 Ready",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 317,
+            "y": 68,
+            "w": 89,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Downloads",
+          "size": 32,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 50,
+            "w": 167,
+            "h": 44
+          }
+        },
+        {
+          "Name": "ServerFreeText",
+          "text": "4.4 TB free",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 1229,
+            "y": 104,
+            "w": 66,
+            "h": 18
+          }
+        },
+        {
+          "Name": "ServerPlaceName",
+          "text": "LIVING-ROOM-PC",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 1093,
+            "y": 104,
+            "w": 111,
+            "h": 18
+          }
+        }
+      ]
+    }
+  },
+  "active": {
+    "file": "downloads-active.jpg",
+    "holds": {
+      "buttons": [
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Suzume, available in Jellyfin",
+          "rect": {
+            "x": 895,
+            "y": 833,
+            "w": 91,
+            "h": 162
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "The Wild Robot, available in Jellyfin",
+          "rect": {
+            "x": 1109,
+            "y": 621,
+            "w": 91,
+            "h": 179
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Flow, available in Jellyfin",
+          "rect": {
+            "x": 1002,
+            "y": 621,
+            "w": 91,
+            "h": 162
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Frieren: Beyond Journey\u0027s End \u00B7 S01E06, available in Jellyfin",
+          "rect": {
+            "x": 895,
+            "y": 621,
+            "w": 91,
+            "h": 196
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerPlacedAll",
+          "says": "View all the titles sorted",
+          "rect": {
+            "x": 1230,
+            "y": 581,
+            "w": 69,
+            "h": 26
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "More for \u201CBlue Eye Samurai\u201D",
+          "rect": {
+            "x": 805,
+            "y": 786,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Search now for new episodes of \u201CBlue Eye Samurai\u201D",
+          "rect": {
+            "x": 771,
+            "y": 786,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "More for \u201CInvincible\u201D",
+          "rect": {
+            "x": 805,
+            "y": 726,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Search now for new episodes of \u201CInvincible\u201D",
+          "rect": {
+            "x": 771,
+            "y": 726,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "More for \u201CFrieren: Beyond Journey\u0027s End\u201D",
+          "rect": {
+            "x": 805,
+            "y": 666,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Search now for new episodes of \u201CFrieren: Beyond Journey\u0027s End\u201D",
+          "rect": {
+            "x": 771,
+            "y": 666,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Cancel \u201CPonyo\u201D",
+          "rect": {
+            "x": 1249,
+            "y": 493,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Resume \u201CPonyo\u201D",
+          "rect": {
+            "x": 1215,
+            "y": 493,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Play \u201CPonyo\u201D while it downloads",
+          "rect": {
+            "x": 1131,
+            "y": 495,
+            "w": 76,
+            "h": 30
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Cancel \u201CLove Death and Robots \u00B7 Complete season 1\u201D",
+          "rect": {
+            "x": 1249,
+            "y": 423,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Pause \u201CLove Death and Robots \u00B7 Complete season 1\u201D",
+          "rect": {
+            "x": 1215,
+            "y": 423,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Play \u201CLove Death and Robots \u00B7 Complete season 1\u201D while it downloads",
+          "rect": {
+            "x": 1122,
+            "y": 425,
+            "w": 85,
+            "h": 30
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Cancel \u201CInvincible \u00B7 S01E04\u201D",
+          "rect": {
+            "x": 1249,
+            "y": 353,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Pause \u201CInvincible \u00B7 S01E04\u201D",
+          "rect": {
+            "x": 1215,
+            "y": 353,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Play \u201CInvincible \u00B7 S01E04\u201D while it downloads",
+          "rect": {
+            "x": 1131,
+            "y": 355,
+            "w": 76,
+            "h": 30
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Cancel \u201CSpirited Away\u201D",
+          "rect": {
+            "x": 1249,
+            "y": 283,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerTorrentButton",
+          "says": "Add a .torrent file",
+          "rect": {
+            "x": 1156,
+            "y": 146,
+            "w": 151,
+            "h": 43
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerMagnetButton",
+          "says": "Paste a magnet link",
+          "rect": {
+            "x": 956,
+            "y": 146,
+            "w": 188,
+            "h": 43
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerSearchButton",
+          "says": "Search",
+          "rect": {
+            "x": 797,
+            "y": 144,
+            "w": 136,
+            "h": 48
+          }
+        },
+        {
+          "type": "TextBox",
+          "Name": "ServerQueryBox",
+          "says": "What do you want to download?",
+          "rect": {
+            "x": 112,
+            "y": 144,
+            "w": 673,
+            "h": 48
+          }
+        }
+      ],
+      "texts": [
+        {
+          "Name": "",
+          "text": "The Wild Robot",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 1110,
+            "y": 764,
+            "w": 89,
+            "h": 35
+          }
+        },
+        {
+          "Name": "",
+          "text": "Flow",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 1003,
+            "y": 764,
+            "w": 89,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "S01E06",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 896,
+            "y": 800,
+            "w": 89,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Frieren: Beyond Journey\u0027s End",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": true,
+          "rect": {
+            "x": 896,
+            "y": 764,
+            "w": 89,
+            "h": 35
+          }
+        },
+        {
+          "Name": "ServerPlacedCount",
+          "text": "16",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 1098,
+            "y": 581,
+            "w": 22,
+            "h": 26
+          }
+        },
+        {
+          "Name": "ServerPlacedTitle",
+          "text": "Sorted into your library",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 895,
+            "y": 581,
+            "w": 191,
+            "h": 26
+          }
+        },
+        {
+          "Name": "",
+          "text": "View all",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 1240,
+            "y": 587,
+            "w": 49,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Nothing new after S01E03. Taken 9 days ago.",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 805,
+            "w": 321,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Blue Eye Samurai",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 785,
+            "w": 321,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "in 10\u00A0hr",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 661,
+            "y": 794,
+            "w": 104,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "airs Sunday",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 804,
+            "w": 134,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "S02E01",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 786,
+            "w": 134,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "S01E04 \u00B7 downloading, 64%",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 745,
+            "w": 321,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Invincible",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 725,
+            "w": 321,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "in 10\u00A0hr",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 661,
+            "y": 734,
+            "w": 104,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "airs Thursday, June 24, 2027",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": true,
+          "rect": {
+            "x": 515,
+            "y": 744,
+            "w": 134,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "S02E01",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 726,
+            "w": 134,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Nothing new after S01E07. Taken 6 days ago.",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 685,
+            "w": 321,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Frieren: Beyond Journey\u0027s End",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 665,
+            "w": 321,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "in 10\u00A0hr",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 661,
+            "y": 674,
+            "w": 104,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "airs tomorrow",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 684,
+            "w": 134,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "S01E07",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 515,
+            "y": 666,
+            "w": 134,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "NEXT SEARCH",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 657,
+            "y": 631,
+            "w": 104,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "NEXT EPISODE",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 511,
+            "y": 631,
+            "w": 146,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "SERIES",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 182,
+            "y": 631,
+            "w": 329,
+            "h": 15
+          }
+        },
+        {
+          "Name": "ServerFollowsCount",
+          "text": "3",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 253,
+            "y": 581,
+            "w": 11,
+            "h": 26
+          }
+        },
+        {
+          "Name": "ServerFollowsTitle",
+          "text": "Followed series",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 581,
+            "w": 129,
+            "h": 26
+          }
+        },
+        {
+          "Name": "",
+          "text": "Play",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 1164,
+            "y": 501,
+            "w": 26,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Paused",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 803,
+            "y": 501,
+            "w": 110,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "6.0 GB of 10 GB",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 635,
+            "y": 501,
+            "w": 150,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "63%",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 571,
+            "y": 499,
+            "w": 46,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 BluRay \u00B7 H.264",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 186,
+            "y": 514,
+            "w": 175,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Ponyo (2008)",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 186,
+            "y": 490,
+            "w": 175,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Play\u2026",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 1155,
+            "y": 431,
+            "w": 35,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "21 peers",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 1033,
+            "y": 431,
+            "w": 68,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "16 min left",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 931,
+            "y": 431,
+            "w": 84,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "8.0 MB/s",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 803,
+            "y": 431,
+            "w": 110,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "2.3 GB of 9.8 GB",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 635,
+            "y": 431,
+            "w": 150,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "23%",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 571,
+            "y": 429,
+            "w": 46,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 WEB-DL \u00B7 H.264",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 186,
+            "y": 444,
+            "w": 175,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Love Death and Robots \u00B7 Complete season 1",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": true,
+          "rect": {
+            "x": 186,
+            "y": 420,
+            "w": 175,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Play",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 1164,
+            "y": 361,
+            "w": 26,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "37 peers",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 1033,
+            "y": 361,
+            "w": 68,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "2 min left",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 931,
+            "y": 361,
+            "w": 84,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "4.0 MB/s",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 803,
+            "y": 361,
+            "w": 110,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "1.0 GB of 1.6 GB",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 635,
+            "y": 361,
+            "w": 150,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "64%",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 571,
+            "y": 359,
+            "w": 46,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 WEB-DL \u00B7 H.264",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 186,
+            "y": 374,
+            "w": 175,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Invincible \u00B7 S01E04",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": true,
+          "rect": {
+            "x": 186,
+            "y": 350,
+            "w": 91,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Followed",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 293,
+            "y": 354,
+            "w": 47,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Waiting for the server PC",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 404,
+            "y": 291,
+            "w": 697,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "4K \u00B7 BluRay \u00B7 HEVC \u00B7 HDR",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 186,
+            "y": 304,
+            "w": 175,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Spirited Away (2001)",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 186,
+            "y": 280,
+            "w": 175,
+            "h": 22
+          }
+        },
+        {
+          "Name": "ServerQueueSummary",
+          "text": "2 downloading \u00B7 12 MB/s \u00B7 1 paused \u00B7 1 waiting",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 264,
+            "y": 229,
+            "w": 273,
+            "h": 18
+          }
+        },
+        {
+          "Name": "ServerQueueTitle",
+          "text": "On the server PC",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 224,
+            "w": 140,
+            "h": 25
+          }
+        },
+        {
+          "Name": "",
+          "text": "Add a .torrent",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 1199,
+            "y": 158,
+            "w": 89,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Paste a magnet link",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 999,
+            "y": 158,
+            "w": 126,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Search",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 843,
+            "y": 158,
+            "w": 43,
+            "h": 19
+          }
+        },
+        {
+          "Name": "ServerQueryPlaceholder",
+          "text": "A movie, a show, an anime\u2026",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 157,
+            "y": 158,
+            "w": 588,
+            "h": 19
+          }
+        },
+        {
+          "Name": "TorLinkSubtitle",
+          "text": "LIVING-ROOM-PC is ready: TorLink downloads there, then Mira puts the title in your library.",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 103,
+            "w": 575,
+            "h": 19
+          }
+        },
+        {
+          "Name": "TorLinkStatusText",
+          "text": "Server PC \u00B7 Ready",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 317,
+            "y": 68,
+            "w": 89,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Downloads",
+          "size": 32,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 50,
+            "w": 167,
+            "h": 44
+          }
+        },
+        {
+          "Name": "ServerFreeText",
+          "text": "4.4 TB free",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 1229,
+            "y": 104,
+            "w": 66,
+            "h": 18
+          }
+        },
+        {
+          "Name": "ServerPlaceName",
+          "text": "LIVING-ROOM-PC",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 1093,
+            "y": 104,
+            "w": 111,
+            "h": 18
+          }
+        }
+      ]
+    }
+  },
+  "active-down": "downloads-active-down.jpg",
+  "small": "downloads-small.jpg",
+  "large": "downloads-large.jpg",
+  "search": {
+    "file": "downloads-search.jpg",
+    "holds": {
+      "buttons": [
+        {
+          "type": "Button",
+          "Name": "ServerPlacedFold",
+          "says": "Sorted into your library",
+          "rect": {
+            "x": 879,
+            "y": 635,
+            "w": 420,
+            "h": 52
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerFollowsFold",
+          "says": "Followed series",
+          "rect": {
+            "x": 879,
+            "y": 573,
+            "w": 420,
+            "h": 52
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Cancel \u201CPonyo\u201D",
+          "rect": {
+            "x": 1252,
+            "y": 503,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Resume \u201CPonyo\u201D",
+          "rect": {
+            "x": 1218,
+            "y": 503,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Play \u201CPonyo\u201D while it downloads",
+          "rect": {
+            "x": 1134,
+            "y": 505,
+            "w": 76,
+            "h": 30
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Cancel \u201CLove Death and Robots \u00B7 Complete season 1\u201D",
+          "rect": {
+            "x": 1252,
+            "y": 427,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Pause \u201CLove Death and Robots \u00B7 Complete season 1\u201D",
+          "rect": {
+            "x": 1218,
+            "y": 427,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Play \u201CLove Death and Robots \u00B7 Complete season 1\u201D while it downloads",
+          "rect": {
+            "x": 1125,
+            "y": 429,
+            "w": 85,
+            "h": 30
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Cancel \u201CInvincible \u00B7 S01E04\u201D",
+          "rect": {
+            "x": 1252,
+            "y": 351,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Pause \u201CInvincible \u00B7 S01E04\u201D",
+          "rect": {
+            "x": 1218,
+            "y": 351,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Play \u201CInvincible \u00B7 S01E04\u201D while it downloads",
+          "rect": {
+            "x": 1134,
+            "y": 353,
+            "w": 76,
+            "h": 30
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Cancel \u201CSpirited Away\u201D",
+          "rect": {
+            "x": 1252,
+            "y": 275,
+            "w": 34,
+            "h": 34
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Download Severance.S01E01.1080p.WEB.H264-GLHF",
+          "rect": {
+            "x": 703,
+            "y": 754,
+            "w": 118,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Watch now : Severance S01E01",
+          "rect": {
+            "x": 576,
+            "y": 754,
+            "w": 119,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "You already have S01E01: open \u201CSeverance\u201D",
+          "rect": {
+            "x": 636,
+            "y": 727,
+            "w": 191,
+            "h": 22
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Download Severance.S02E01.1080p.ATVP.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "rect": {
+            "x": 703,
+            "y": 660,
+            "w": 118,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Watch now : Severance S02E01",
+          "rect": {
+            "x": 576,
+            "y": 660,
+            "w": 119,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "2 other versions of Severance",
+          "rect": {
+            "x": 520,
+            "y": 664,
+            "w": 48,
+            "h": 28
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Show in your library, not this episode: open \u201CSeverance\u201D",
+          "rect": {
+            "x": 572,
+            "y": 633,
+            "w": 255,
+            "h": 22
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Download Severance.S02E09.1080p.ATVP.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "rect": {
+            "x": 703,
+            "y": 566,
+            "w": 118,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Watch now : Severance S02E09",
+          "rect": {
+            "x": 576,
+            "y": 566,
+            "w": 119,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Show in your library, not this episode: open \u201CSeverance\u201D",
+          "rect": {
+            "x": 572,
+            "y": 539,
+            "w": 255,
+            "h": 22
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Download Severance.S02E10.1080p.ATVP.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "rect": {
+            "x": 703,
+            "y": 472,
+            "w": 118,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Watch now : Severance S02E10",
+          "rect": {
+            "x": 576,
+            "y": 472,
+            "w": 119,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Show in your library, not this episode: open \u201CSeverance\u201D",
+          "rect": {
+            "x": 572,
+            "y": 445,
+            "w": 255,
+            "h": 22
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Download Severance.S01.COMPLETE.1080p.BluRay.x265-iVy",
+          "rect": {
+            "x": 703,
+            "y": 378,
+            "w": 118,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "1 other version of Severance",
+          "rect": {
+            "x": 647,
+            "y": 382,
+            "w": 48,
+            "h": 28
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "You already have 4 episodes of season 1: open \u201CSeverance\u201D",
+          "rect": {
+            "x": 554,
+            "y": 351,
+            "w": 273,
+            "h": 22
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Download Severance.S02.COMPLETE.1080p.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "rect": {
+            "x": 703,
+            "y": 284,
+            "w": 118,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "1 other version of Severance",
+          "rect": {
+            "x": 647,
+            "y": 288,
+            "w": 48,
+            "h": 28
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Show in your library, not this season: open \u201CSeverance\u201D",
+          "rect": {
+            "x": 577,
+            "y": 257,
+            "w": 250,
+            "h": 22
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerTorrentButton",
+          "says": "Add a .torrent file",
+          "rect": {
+            "x": 1156,
+            "y": 146,
+            "w": 151,
+            "h": 43
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerMagnetButton",
+          "says": "Paste a magnet link",
+          "rect": {
+            "x": 956,
+            "y": 146,
+            "w": 188,
+            "h": 43
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerSearchButton",
+          "says": "Search",
+          "rect": {
+            "x": 797,
+            "y": 144,
+            "w": 136,
+            "h": 48
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerQueryClear",
+          "says": "Clear the search",
+          "rect": {
+            "x": 747,
+            "y": 152,
+            "w": 32,
+            "h": 32
+          }
+        },
+        {
+          "type": "TextBox",
+          "Name": "ServerQueryBox",
+          "says": "What do you want to download?",
+          "rect": {
+            "x": 112,
+            "y": 144,
+            "w": 673,
+            "h": 48
+          }
+        }
+      ],
+      "texts": [
+        {
+          "Name": "ServerPlacedFoldLine",
+          "text": "Frieren: Beyond Journey\u0027s End \u00B7 S01E06, Flow, The Wild Robot\u2026",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": true,
+          "rect": {
+            "x": 1113,
+            "y": 651,
+            "w": 145,
+            "h": 18
+          }
+        },
+        {
+          "Name": "ServerPlacedFoldCount",
+          "text": "16",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 1084,
+            "y": 651,
+            "w": 17,
+            "h": 19
+          }
+        },
+        {
+          "Name": "ServerPlacedFoldTitle",
+          "text": "Sorted into your library",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 926,
+            "y": 651,
+            "w": 148,
+            "h": 19
+          }
+        },
+        {
+          "Name": "ServerFollowsFoldLine",
+          "text": "Frieren: Beyond Journey\u0027s End S01E07 airs tomorrow",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": true,
+          "rect": {
+            "x": 1056,
+            "y": 589,
+            "w": 202,
+            "h": 18
+          }
+        },
+        {
+          "Name": "ServerFollowsFoldCount",
+          "text": "3",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 1036,
+            "y": 589,
+            "w": 8,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Followed series",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 926,
+            "y": 589,
+            "w": 100,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Play",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 1167,
+            "y": 511,
+            "w": 26,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Paused \u00B7 63% \u00B7 6.0 GB of 10 GB",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 945,
+            "y": 530,
+            "w": 183,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Ponyo (2008)",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 945,
+            "y": 493,
+            "w": 183,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Play\u2026",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 1158,
+            "y": 435,
+            "w": 35,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "23% \u00B7 2.3 GB of 9.8 GB \u00B7 8.0 MB/s \u00B7 16 min left \u00B7 21 peers",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": true,
+          "rect": {
+            "x": 945,
+            "y": 454,
+            "w": 174,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Love Death and Robots \u00B7 Complete season 1",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": true,
+          "rect": {
+            "x": 945,
+            "y": 417,
+            "w": 174,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Play",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 1167,
+            "y": 359,
+            "w": 26,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "64% \u00B7 1.0 GB of 1.6 GB \u00B7 4.0 MB/s \u00B7 2 min left \u00B7 37 peers",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": true,
+          "rect": {
+            "x": 945,
+            "y": 378,
+            "w": 183,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Invincible \u00B7 S01E04",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": true,
+          "rect": {
+            "x": 945,
+            "y": 341,
+            "w": 109,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Followed",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 1070,
+            "y": 343,
+            "w": 47,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Waiting for the server PC",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 945,
+            "y": 295,
+            "w": 301,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Spirited Away (2001)",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 945,
+            "y": 273,
+            "w": 301,
+            "h": 19
+          }
+        },
+        {
+          "Name": "ServerSideSummary",
+          "text": "2 downloading \u00B7 12 MB/s \u00B7 1 paused \u00B7 1 waiting",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": true,
+          "rect": {
+            "x": 1031,
+            "y": 219,
+            "w": 268,
+            "h": 18
+          }
+        },
+        {
+          "Name": "ServerSideTitle",
+          "text": "On the server PC",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 879,
+            "y": 214,
+            "w": 140,
+            "h": 25
+          }
+        },
+        {
+          "Name": "",
+          "text": "Download",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 743,
+            "y": 763,
+            "w": 61,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch now",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 612,
+            "y": 763,
+            "w": 68,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance.S01E01.1080p.WEB.H264-GLHF",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 272,
+            "y": 775,
+            "w": 290,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "3.0 GB \u00B7 95 sources \u00B7 tpb",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 775,
+            "w": 132,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 WEB-DL \u00B7 H.264",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 754,
+            "w": 162,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Best pick",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 307,
+            "y": 755,
+            "w": 47,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "You already have S01E01",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFD5B787",
+          "cut": false,
+          "rect": {
+            "x": 663,
+            "y": 730,
+            "w": 139,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 727,
+            "w": 76,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "S01E01",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 222,
+            "y": 730,
+            "w": 40,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 280,
+            "y": 730,
+            "w": 31,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Download",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 743,
+            "y": 669,
+            "w": 61,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch now",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 612,
+            "y": 669,
+            "w": 68,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "\u002B2",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 528,
+            "y": 670,
+            "w": 14,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance.S02E01.1080p.ATVP.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": true,
+          "rect": {
+            "x": 296,
+            "y": 681,
+            "w": 210,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "3.0 GB \u00B7 850 sources \u00B7 1337x",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 681,
+            "w": 156,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 WEB-DL \u00B7 H.264",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 660,
+            "w": 162,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Best pick",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 307,
+            "y": 661,
+            "w": 47,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show in your library, not this episode",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 599,
+            "y": 636,
+            "w": 203,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 633,
+            "w": 76,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "S02E01",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 222,
+            "y": 636,
+            "w": 40,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 280,
+            "y": 636,
+            "w": 31,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Download",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 743,
+            "y": 575,
+            "w": 61,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch now",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 612,
+            "y": 575,
+            "w": 68,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance.S02E09.1080p.ATVP.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": true,
+          "rect": {
+            "x": 296,
+            "y": 587,
+            "w": 266,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "3.0 GB \u00B7 640 sources \u00B7 1337x",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 587,
+            "w": 156,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 WEB-DL \u00B7 H.264",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 566,
+            "w": 162,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Best pick",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 307,
+            "y": 567,
+            "w": 47,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show in your library, not this episode",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 599,
+            "y": 542,
+            "w": 203,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 539,
+            "w": 76,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "S02E09",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 222,
+            "y": 542,
+            "w": 40,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 280,
+            "y": 542,
+            "w": 31,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Download",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 743,
+            "y": 481,
+            "w": 61,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch now",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 612,
+            "y": 481,
+            "w": 68,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance.S02E10.1080p.ATVP.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": true,
+          "rect": {
+            "x": 296,
+            "y": 493,
+            "w": 266,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "4.0 GB \u00B7 730 sources \u00B7 1337x",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 493,
+            "w": 156,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 WEB-DL \u00B7 H.264",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 472,
+            "w": 162,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Best pick",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 307,
+            "y": 473,
+            "w": 47,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show in your library, not this episode",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 599,
+            "y": 448,
+            "w": 203,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 445,
+            "w": 76,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "S02E10",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 222,
+            "y": 448,
+            "w": 40,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 280,
+            "y": 448,
+            "w": 31,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Download",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 743,
+            "y": 387,
+            "w": 61,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "\u002B1",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 655,
+            "y": 388,
+            "w": 14,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance.S01.COMPLETE.1080p.BluRay.x265-iVy",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 293,
+            "y": 399,
+            "w": 340,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "18 GB \u00B7 340 sources \u00B7 1337x",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 399,
+            "w": 153,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 BluRay \u00B7 HEVC",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 378,
+            "w": 149,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Best pick",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 294,
+            "y": 379,
+            "w": 47,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "You already have 4 episodes of season 1",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFD5B787",
+          "cut": false,
+          "rect": {
+            "x": 581,
+            "y": 354,
+            "w": 221,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 351,
+            "w": 76,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Complete season 1",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 222,
+            "y": 354,
+            "w": 96,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 336,
+            "y": 354,
+            "w": 31,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Download",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 743,
+            "y": 293,
+            "w": 61,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "\u002B1",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 655,
+            "y": 294,
+            "w": 14,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance.S02.COMPLETE.1080p.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": true,
+          "rect": {
+            "x": 293,
+            "y": 305,
+            "w": 340,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "31 GB \u00B7 610 sources \u00B7 1337x",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 305,
+            "w": 153,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 WEB-DL \u00B7 H.264",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 284,
+            "w": 162,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Best pick",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 307,
+            "y": 285,
+            "w": 47,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show in your library, not this season",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 604,
+            "y": 260,
+            "w": 198,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 257,
+            "w": 76,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Complete season 2",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 222,
+            "y": 260,
+            "w": 96,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 336,
+            "y": 260,
+            "w": 31,
+            "h": 16
+          }
+        },
+        {
+          "Name": "ServerSearchStatus",
+          "text": "10 versions for \u201CSeverance\u201D, grouped into 6 titles. The best of each comes first.",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 114,
+            "y": 214,
+            "w": 729,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Add a .torrent",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 1199,
+            "y": 158,
+            "w": 89,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Paste a magnet link",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 999,
+            "y": 158,
+            "w": 126,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Search",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 843,
+            "y": 158,
+            "w": 43,
+            "h": 19
+          }
+        },
+        {
+          "Name": "TorLinkSubtitle",
+          "text": "LIVING-ROOM-PC is ready: TorLink downloads there, then Mira puts the title in your library.",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 103,
+            "w": 575,
+            "h": 19
+          }
+        },
+        {
+          "Name": "TorLinkStatusText",
+          "text": "Server PC \u00B7 Ready",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 317,
+            "y": 68,
+            "w": 89,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Downloads",
+          "size": 32,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 50,
+            "w": 167,
+            "h": 44
+          }
+        },
+        {
+          "Name": "ServerFreeText",
+          "text": "4.4 TB free",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 1229,
+            "y": 104,
+            "w": 66,
+            "h": 18
+          }
+        },
+        {
+          "Name": "ServerPlaceName",
+          "text": "LIVING-ROOM-PC",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 1093,
+            "y": 104,
+            "w": 111,
+            "h": 18
+          }
+        }
+      ]
+    }
+  },
+  "search-quiet": {
+    "file": "downloads-search-quiet.jpg",
+    "holds": {
+      "buttons": [
+        {
+          "type": "Button",
+          "Name": "ServerPlacedFold",
+          "says": "Sorted into your library",
+          "rect": {
+            "x": 879,
+            "y": 373,
+            "w": 420,
+            "h": 52
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerFollowsFold",
+          "says": "Followed series",
+          "rect": {
+            "x": 879,
+            "y": 311,
+            "w": 420,
+            "h": 52
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Download Severance.S01E01.1080p.WEB.H264-GLHF",
+          "rect": {
+            "x": 703,
+            "y": 754,
+            "w": 118,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Watch now : Severance S01E01",
+          "rect": {
+            "x": 576,
+            "y": 754,
+            "w": 119,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "You already have S01E01: open \u201CSeverance\u201D",
+          "rect": {
+            "x": 636,
+            "y": 727,
+            "w": 191,
+            "h": 22
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Download Severance.S02E01.1080p.ATVP.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "rect": {
+            "x": 703,
+            "y": 660,
+            "w": 118,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Watch now : Severance S02E01",
+          "rect": {
+            "x": 576,
+            "y": 660,
+            "w": 119,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "2 other versions of Severance",
+          "rect": {
+            "x": 520,
+            "y": 664,
+            "w": 48,
+            "h": 28
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Show in your library, not this episode: open \u201CSeverance\u201D",
+          "rect": {
+            "x": 572,
+            "y": 633,
+            "w": 255,
+            "h": 22
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Download Severance.S02E09.1080p.ATVP.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "rect": {
+            "x": 703,
+            "y": 566,
+            "w": 118,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Watch now : Severance S02E09",
+          "rect": {
+            "x": 576,
+            "y": 566,
+            "w": 119,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Show in your library, not this episode: open \u201CSeverance\u201D",
+          "rect": {
+            "x": 572,
+            "y": 539,
+            "w": 255,
+            "h": 22
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Download Severance.S02E10.1080p.ATVP.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "rect": {
+            "x": 703,
+            "y": 472,
+            "w": 118,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Watch now : Severance S02E10",
+          "rect": {
+            "x": 576,
+            "y": 472,
+            "w": 119,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Show in your library, not this episode: open \u201CSeverance\u201D",
+          "rect": {
+            "x": 572,
+            "y": 445,
+            "w": 255,
+            "h": 22
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Download Severance.S01.COMPLETE.1080p.BluRay.x265-iVy",
+          "rect": {
+            "x": 703,
+            "y": 378,
+            "w": 118,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "1 other version of Severance",
+          "rect": {
+            "x": 647,
+            "y": 382,
+            "w": 48,
+            "h": 28
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "You already have 4 episodes of season 1: open \u201CSeverance\u201D",
+          "rect": {
+            "x": 554,
+            "y": 351,
+            "w": 273,
+            "h": 22
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Download Severance.S02.COMPLETE.1080p.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "rect": {
+            "x": 703,
+            "y": 284,
+            "w": 118,
+            "h": 36
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "1 other version of Severance",
+          "rect": {
+            "x": 647,
+            "y": 288,
+            "w": 48,
+            "h": 28
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Show in your library, not this season: open \u201CSeverance\u201D",
+          "rect": {
+            "x": 577,
+            "y": 257,
+            "w": 250,
+            "h": 22
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerTorrentButton",
+          "says": "Add a .torrent file",
+          "rect": {
+            "x": 1156,
+            "y": 146,
+            "w": 151,
+            "h": 43
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerMagnetButton",
+          "says": "Paste a magnet link",
+          "rect": {
+            "x": 956,
+            "y": 146,
+            "w": 188,
+            "h": 43
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerSearchButton",
+          "says": "Search",
+          "rect": {
+            "x": 797,
+            "y": 144,
+            "w": 136,
+            "h": 48
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "ServerQueryClear",
+          "says": "Clear the search",
+          "rect": {
+            "x": 747,
+            "y": 152,
+            "w": 32,
+            "h": 32
+          }
+        },
+        {
+          "type": "TextBox",
+          "Name": "ServerQueryBox",
+          "says": "What do you want to download?",
+          "rect": {
+            "x": 112,
+            "y": 144,
+            "w": 673,
+            "h": 48
+          }
+        }
+      ],
+      "texts": [
+        {
+          "Name": "ServerPlacedFoldLine",
+          "text": "Frieren: Beyond Journey\u0027s End \u00B7 S01E06, Flow, The Wild Robot\u2026",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": true,
+          "rect": {
+            "x": 1113,
+            "y": 389,
+            "w": 145,
+            "h": 18
+          }
+        },
+        {
+          "Name": "ServerPlacedFoldCount",
+          "text": "16",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 1084,
+            "y": 389,
+            "w": 17,
+            "h": 19
+          }
+        },
+        {
+          "Name": "ServerPlacedFoldTitle",
+          "text": "Sorted into your library",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 926,
+            "y": 389,
+            "w": 148,
+            "h": 19
+          }
+        },
+        {
+          "Name": "ServerFollowsFoldLine",
+          "text": "Frieren: Beyond Journey\u0027s End S01E07 airs tomorrow",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": true,
+          "rect": {
+            "x": 1056,
+            "y": 327,
+            "w": 202,
+            "h": 18
+          }
+        },
+        {
+          "Name": "ServerFollowsFoldCount",
+          "text": "3",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 1036,
+            "y": 327,
+            "w": 8,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Followed series",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 926,
+            "y": 327,
+            "w": 100,
+            "h": 19
+          }
+        },
+        {
+          "Name": "ServerQueueCompactEmpty",
+          "text": "Nothing in progress.",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 897,
+            "y": 266,
+            "w": 384,
+            "h": 18
+          }
+        },
+        {
+          "Name": "ServerSideTitle",
+          "text": "On the server PC",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 879,
+            "y": 214,
+            "w": 140,
+            "h": 25
+          }
+        },
+        {
+          "Name": "",
+          "text": "Download",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 743,
+            "y": 763,
+            "w": 61,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch now",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 612,
+            "y": 763,
+            "w": 68,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance.S01E01.1080p.WEB.H264-GLHF",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 272,
+            "y": 775,
+            "w": 290,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "3.0 GB \u00B7 95 sources \u00B7 tpb",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 775,
+            "w": 132,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 WEB-DL \u00B7 H.264",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 754,
+            "w": 162,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Best pick",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 307,
+            "y": 755,
+            "w": 47,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "You already have S01E01",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFD5B787",
+          "cut": false,
+          "rect": {
+            "x": 663,
+            "y": 730,
+            "w": 139,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 727,
+            "w": 76,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "S01E01",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 222,
+            "y": 730,
+            "w": 40,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 280,
+            "y": 730,
+            "w": 31,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Download",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 743,
+            "y": 669,
+            "w": 61,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch now",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 612,
+            "y": 669,
+            "w": 68,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "\u002B2",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 528,
+            "y": 670,
+            "w": 14,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance.S02E01.1080p.ATVP.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": true,
+          "rect": {
+            "x": 296,
+            "y": 681,
+            "w": 210,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "3.0 GB \u00B7 850 sources \u00B7 1337x",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 681,
+            "w": 156,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 WEB-DL \u00B7 H.264",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 660,
+            "w": 162,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Best pick",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 307,
+            "y": 661,
+            "w": 47,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show in your library, not this episode",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 599,
+            "y": 636,
+            "w": 203,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 633,
+            "w": 76,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "S02E01",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 222,
+            "y": 636,
+            "w": 40,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 280,
+            "y": 636,
+            "w": 31,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Download",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 743,
+            "y": 575,
+            "w": 61,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch now",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 612,
+            "y": 575,
+            "w": 68,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance.S02E09.1080p.ATVP.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": true,
+          "rect": {
+            "x": 296,
+            "y": 587,
+            "w": 266,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "3.0 GB \u00B7 640 sources \u00B7 1337x",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 587,
+            "w": 156,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 WEB-DL \u00B7 H.264",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 566,
+            "w": 162,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Best pick",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 307,
+            "y": 567,
+            "w": 47,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show in your library, not this episode",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 599,
+            "y": 542,
+            "w": 203,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 539,
+            "w": 76,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "S02E09",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 222,
+            "y": 542,
+            "w": 40,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 280,
+            "y": 542,
+            "w": 31,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Download",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 743,
+            "y": 481,
+            "w": 61,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch now",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 612,
+            "y": 481,
+            "w": 68,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance.S02E10.1080p.ATVP.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": true,
+          "rect": {
+            "x": 296,
+            "y": 493,
+            "w": 266,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "4.0 GB \u00B7 730 sources \u00B7 1337x",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 493,
+            "w": 156,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 WEB-DL \u00B7 H.264",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 472,
+            "w": 162,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Best pick",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 307,
+            "y": 473,
+            "w": 47,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show in your library, not this episode",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 599,
+            "y": 448,
+            "w": 203,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 445,
+            "w": 76,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "S02E10",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 222,
+            "y": 448,
+            "w": 40,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 280,
+            "y": 448,
+            "w": 31,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Download",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 743,
+            "y": 387,
+            "w": 61,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "\u002B1",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 655,
+            "y": 388,
+            "w": 14,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance.S01.COMPLETE.1080p.BluRay.x265-iVy",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 293,
+            "y": 399,
+            "w": 340,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "18 GB \u00B7 340 sources \u00B7 1337x",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 399,
+            "w": 153,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 BluRay \u00B7 HEVC",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 378,
+            "w": 149,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Best pick",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 294,
+            "y": 379,
+            "w": 47,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "You already have 4 episodes of season 1",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFD5B787",
+          "cut": false,
+          "rect": {
+            "x": 581,
+            "y": 354,
+            "w": 221,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 351,
+            "w": 76,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Complete season 1",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 222,
+            "y": 354,
+            "w": 96,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 336,
+            "y": 354,
+            "w": 31,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Download",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 743,
+            "y": 293,
+            "w": 61,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "\u002B1",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 655,
+            "y": 294,
+            "w": 14,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance.S02.COMPLETE.1080p.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FF8C8C8C",
+          "cut": true,
+          "rect": {
+            "x": 293,
+            "y": 305,
+            "w": 340,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "31 GB \u00B7 610 sources \u00B7 1337x",
+          "size": 12,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 305,
+            "w": 153,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p \u00B7 WEB-DL \u00B7 H.264",
+          "size": 14,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 284,
+            "w": 162,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Best pick",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 307,
+            "y": 285,
+            "w": 47,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show in your library, not this season",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 604,
+            "y": 260,
+            "w": 198,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Severance",
+          "size": 16,
+          "weight": "Bold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 128,
+            "y": 257,
+            "w": 76,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Complete season 2",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 222,
+            "y": 260,
+            "w": 96,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Show",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 336,
+            "y": 260,
+            "w": 31,
+            "h": 16
+          }
+        },
+        {
+          "Name": "ServerSearchStatus",
+          "text": "10 versions for \u201CSeverance\u201D, grouped into 6 titles. The best of each comes first.",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 114,
+            "y": 214,
+            "w": 729,
+            "h": 18
+          }
+        },
+        {
+          "Name": "",
+          "text": "Add a .torrent",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 1199,
+            "y": 158,
+            "w": 89,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Paste a magnet link",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 999,
+            "y": 158,
+            "w": 126,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Search",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 843,
+            "y": 158,
+            "w": 43,
+            "h": 19
+          }
+        },
+        {
+          "Name": "TorLinkSubtitle",
+          "text": "LIVING-ROOM-PC is ready: TorLink downloads there, then Mira puts the title in your library.",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 103,
+            "w": 575,
+            "h": 19
+          }
+        },
+        {
+          "Name": "TorLinkStatusText",
+          "text": "Server PC \u00B7 Ready",
+          "size": 11,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 317,
+            "y": 68,
+            "w": 89,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Downloads",
+          "size": 32,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 50,
+            "w": 167,
+            "h": 44
+          }
+        },
+        {
+          "Name": "ServerFreeText",
+          "text": "4.4 TB free",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 1229,
+            "y": 104,
+            "w": 66,
+            "h": 18
+          }
+        },
+        {
+          "Name": "ServerPlaceName",
+          "text": "LIVING-ROOM-PC",
+          "size": 13,
+          "weight": "SemiBold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 1093,
+            "y": 104,
+            "w": 111,
+            "h": 18
+          }
+        }
+      ]
+    }
+  }
+}

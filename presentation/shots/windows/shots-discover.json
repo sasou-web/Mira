@@ -1,0 +1,2564 @@
+{
+  "All": {
+    "screens": [
+      {
+        "at": 0,
+        "file": "discover-all-0.jpg",
+        "holds": {
+          "buttons": [
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Eshref Tek, 2026",
+              "rect": {
+                "x": 1192,
+                "y": 708,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Ray Gunn, 2026  \u00B7  \u2605 7.9",
+              "rect": {
+                "x": 940,
+                "y": 708,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH, 2026  \u00B7  \u2605 7.6",
+              "rect": {
+                "x": 680,
+                "y": 708,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Dune: Part Three, 2026  \u00B7  \u2605 7.5",
+              "rect": {
+                "x": 427,
+                "y": 708,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Avengers: Doomsday, 2026  \u00B7  \u2605 6.6",
+              "rect": {
+                "x": 174,
+                "y": 708,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Next titles",
+              "rect": {
+                "x": 1263,
+                "y": 652,
+                "w": 40,
+                "h": 40
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Previous titles",
+              "rect": {
+                "x": 1223,
+                "y": 652,
+                "w": 40,
+                "h": 40
+              }
+            },
+            {
+              "type": "DiscoverTile",
+              "Name": "",
+              "says": "Avengers: Doomsday, No. 1 this week among titles you don\u2019t have",
+              "rect": {
+                "x": 903,
+                "y": 387,
+                "w": 400,
+                "h": 225
+              }
+            },
+            {
+              "type": "DiscoverTile",
+              "Name": "",
+              "says": "Kill Bill Collection, You have 1 of 2. Kill Bill: Vol. 2 is waiting.",
+              "rect": {
+                "x": 903,
+                "y": 146,
+                "w": 400,
+                "h": 225
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "More info",
+              "rect": {
+                "x": 526,
+                "y": 522,
+                "w": 127,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Trailer",
+              "rect": {
+                "x": 406,
+                "y": 522,
+                "w": 108,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Watch now",
+              "rect": {
+                "x": 254,
+                "y": 522,
+                "w": 140,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Get",
+              "rect": {
+                "x": 144,
+                "y": 522,
+                "w": 98,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Surprise me",
+              "rect": {
+                "x": 797,
+                "y": 58,
+                "w": 134,
+                "h": 45
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "Anime",
+              "rect": {
+                "x": 1175,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "Shows",
+              "rect": {
+                "x": 1099,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "Movies",
+              "rect": {
+                "x": 1023,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "All",
+              "rect": {
+                "x": 947,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            }
+          ],
+          "texts": [
+            {
+              "Name": "",
+              "text": "Eshref Tek",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 1204,
+                "y": 818,
+                "w": 136,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Ray Gunn",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 952,
+                "y": 818,
+                "w": 136,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 692,
+                "y": 800,
+                "w": 136,
+                "h": 57
+              }
+            },
+            {
+              "Name": "",
+              "text": "Dune: Part Three",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 439,
+                "y": 818,
+                "w": 136,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Avengers: Doomsday",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 186,
+                "y": 818,
+                "w": 136,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Top 10 you don\u2019t have   This week, everywhere",
+              "size": 24,
+              "weight": "Normal",
+              "ink": "#FFB9B9B9",
+              "cut": false,
+              "rect": {
+                "x": 112,
+                "y": 656,
+                "w": 1111,
+                "h": 33
+              }
+            },
+            {
+              "Name": "",
+              "text": "No. 1 this week among titles you don\u2019t have",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 574,
+                "w": 352,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "Avengers: Doomsday",
+              "size": 24,
+              "weight": "ExtraBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 537,
+                "w": 352,
+                "h": 33
+              }
+            },
+            {
+              "Name": "",
+              "text": "EVERYONE IS WATCHING",
+              "size": 12,
+              "weight": "Bold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 513,
+                "w": 352,
+                "h": 16
+              }
+            },
+            {
+              "Name": "",
+              "text": "You have 1 of 2. Kill Bill: Vol. 2 is waiting.",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 317,
+                "w": 352,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "Kill Bill Collection",
+              "size": 24,
+              "weight": "ExtraBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 280,
+                "w": 352,
+                "h": 33
+              }
+            },
+            {
+              "Name": "",
+              "text": "A SAGA TO COMPLETE",
+              "size": 12,
+              "weight": "Bold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 256,
+                "w": 352,
+                "h": 16
+              }
+            },
+            {
+              "Name": "",
+              "text": "More info",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 572,
+                "y": 535,
+                "w": 60,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Trailer",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 452,
+                "y": 535,
+                "w": 41,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Watch now",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 300,
+                "y": 535,
+                "w": 73,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Get",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FF121212",
+              "cut": false,
+              "rect": {
+                "x": 194,
+                "y": 535,
+                "w": 23,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "In Nazi-occupied France during World War II, a group of Jewish-American soldiers known as \u0022The Basterds\u0022 are chosen specifically to spread fear throughout the Third Reich by scalping and brutally killing Nazis. The Basterds, lead by Lt. Aldo Raine soon cross paths with a French-Jewish teenage girl who runs a movie theater in Paris which is targeted by the soldiers.",
+              "size": 16,
+              "weight": "Normal",
+              "ink": "#FFE0E0E0",
+              "cut": true,
+              "rect": {
+                "x": 144,
+                "y": 450,
+                "w": 525,
+                "h": 48
+              }
+            },
+            {
+              "Name": "",
+              "text": "2009  \u00B7  2 hr 33 min  \u00B7  Drama, Thriller  \u00B7  R  \u00B7  \u2605 8.2",
+              "size": 14,
+              "weight": "Normal",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 144,
+                "y": 419,
+                "w": 551,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Inglourious Basterds",
+              "size": 56,
+              "weight": "ExtraBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 144,
+                "y": 347,
+                "w": 551,
+                "h": 60
+              }
+            },
+            {
+              "Name": "",
+              "text": "THIS WEEK\u2019S PICK  \u00B7  BY QUENTIN TARANTINO",
+              "size": 12,
+              "weight": "Bold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 167,
+                "y": 319,
+                "w": 271,
+                "h": 16
+              }
+            },
+            {
+              "Name": "DiscoverSubheading",
+              "text": "Week of December 21  \u00B7  picked from your 48 films and 11 shows",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 112,
+                "y": 96,
+                "w": 685,
+                "h": 18
+              }
+            },
+            {
+              "Name": "DiscoverHeading",
+              "text": "Discover",
+              "size": 32,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 112,
+                "y": 48,
+                "w": 685,
+                "h": 44
+              }
+            },
+            {
+              "Name": "",
+              "text": "Surprise me",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 838,
+                "y": 71,
+                "w": 76,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Anime",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 1194,
+                "y": 72,
+                "w": 38,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "Shows",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 1117,
+                "y": 72,
+                "w": 40,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "Movies",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 1040,
+                "y": 72,
+                "w": 42,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "All",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 976,
+                "y": 72,
+                "w": 18,
+                "h": 18
+              }
+            }
+          ]
+        }
+      },
+      {
+        "at": 640,
+        "file": "discover-all-1.jpg",
+        "holds": null
+      },
+      {
+        "at": 1280,
+        "file": "discover-all-2.jpg",
+        "holds": null
+      },
+      {
+        "at": 1920,
+        "file": "discover-all-3.jpg",
+        "holds": null
+      },
+      {
+        "at": 2560,
+        "file": "discover-all-4.jpg",
+        "holds": null
+      },
+      {
+        "at": 3200,
+        "file": "discover-all-5.jpg",
+        "holds": null
+      }
+    ],
+    "height": 5495
+  },
+  "Movies": {
+    "screens": [
+      {
+        "at": 0,
+        "file": "discover-movies-0.jpg",
+        "holds": {
+          "buttons": [
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Spider-Man: Brand New Day, 2026  \u00B7  \u2605 8.4",
+              "rect": {
+                "x": 1192,
+                "y": 708,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Ray Gunn, 2026  \u00B7  \u2605 7.9",
+              "rect": {
+                "x": 940,
+                "y": 708,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH, 2026  \u00B7  \u2605 7.6",
+              "rect": {
+                "x": 680,
+                "y": 708,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Dune: Part Three, 2026  \u00B7  \u2605 7.5",
+              "rect": {
+                "x": 427,
+                "y": 708,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Avengers: Doomsday, 2026  \u00B7  \u2605 6.6",
+              "rect": {
+                "x": 174,
+                "y": 708,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Next titles",
+              "rect": {
+                "x": 1263,
+                "y": 652,
+                "w": 40,
+                "h": 40
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Previous titles",
+              "rect": {
+                "x": 1223,
+                "y": 652,
+                "w": 40,
+                "h": 40
+              }
+            },
+            {
+              "type": "DiscoverTile",
+              "Name": "",
+              "says": "Avengers: Doomsday, No. 1 this week among titles you don\u2019t have",
+              "rect": {
+                "x": 903,
+                "y": 387,
+                "w": 400,
+                "h": 225
+              }
+            },
+            {
+              "type": "DiscoverTile",
+              "Name": "",
+              "says": "Kill Bill Collection, You have 1 of 2. Kill Bill: Vol. 2 is waiting.",
+              "rect": {
+                "x": 903,
+                "y": 146,
+                "w": 400,
+                "h": 225
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "More info",
+              "rect": {
+                "x": 526,
+                "y": 522,
+                "w": 127,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Trailer",
+              "rect": {
+                "x": 406,
+                "y": 522,
+                "w": 108,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Watch now",
+              "rect": {
+                "x": 254,
+                "y": 522,
+                "w": 140,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Get",
+              "rect": {
+                "x": 144,
+                "y": 522,
+                "w": 98,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Surprise me",
+              "rect": {
+                "x": 797,
+                "y": 58,
+                "w": 134,
+                "h": 45
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "Anime",
+              "rect": {
+                "x": 1175,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "Shows",
+              "rect": {
+                "x": 1099,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "Movies",
+              "rect": {
+                "x": 1023,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "All",
+              "rect": {
+                "x": 947,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            }
+          ],
+          "texts": [
+            {
+              "Name": "",
+              "text": "Spider-Man: Brand New Day",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 1204,
+                "y": 809,
+                "w": 136,
+                "h": 38
+              }
+            },
+            {
+              "Name": "",
+              "text": "Ray Gunn",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 952,
+                "y": 818,
+                "w": 136,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 692,
+                "y": 800,
+                "w": 136,
+                "h": 57
+              }
+            },
+            {
+              "Name": "",
+              "text": "Dune: Part Three",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 439,
+                "y": 818,
+                "w": 136,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Avengers: Doomsday",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 186,
+                "y": 818,
+                "w": 136,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Top 10 you don\u2019t have   This week, everywhere",
+              "size": 24,
+              "weight": "Normal",
+              "ink": "#FFB9B9B9",
+              "cut": false,
+              "rect": {
+                "x": 112,
+                "y": 656,
+                "w": 1111,
+                "h": 33
+              }
+            },
+            {
+              "Name": "",
+              "text": "No. 1 this week among titles you don\u2019t have",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 574,
+                "w": 352,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "Avengers: Doomsday",
+              "size": 24,
+              "weight": "ExtraBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 537,
+                "w": 352,
+                "h": 33
+              }
+            },
+            {
+              "Name": "",
+              "text": "EVERYONE IS WATCHING",
+              "size": 12,
+              "weight": "Bold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 513,
+                "w": 352,
+                "h": 16
+              }
+            },
+            {
+              "Name": "",
+              "text": "You have 1 of 2. Kill Bill: Vol. 2 is waiting.",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 317,
+                "w": 352,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "Kill Bill Collection",
+              "size": 24,
+              "weight": "ExtraBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 280,
+                "w": 352,
+                "h": 33
+              }
+            },
+            {
+              "Name": "",
+              "text": "A SAGA TO COMPLETE",
+              "size": 12,
+              "weight": "Bold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 256,
+                "w": 352,
+                "h": 16
+              }
+            },
+            {
+              "Name": "",
+              "text": "More info",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 572,
+                "y": 535,
+                "w": 60,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Trailer",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 452,
+                "y": 535,
+                "w": 41,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Watch now",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 300,
+                "y": 535,
+                "w": 73,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Get",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FF121212",
+              "cut": false,
+              "rect": {
+                "x": 194,
+                "y": 535,
+                "w": 23,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "In Nazi-occupied France during World War II, a group of Jewish-American soldiers known as \u0022The Basterds\u0022 are chosen specifically to spread fear throughout the Third Reich by scalping and brutally killing Nazis. The Basterds, lead by Lt. Aldo Raine soon cross paths with a French-Jewish teenage girl who runs a movie theater in Paris which is targeted by the soldiers.",
+              "size": 16,
+              "weight": "Normal",
+              "ink": "#FFE0E0E0",
+              "cut": true,
+              "rect": {
+                "x": 144,
+                "y": 450,
+                "w": 525,
+                "h": 48
+              }
+            },
+            {
+              "Name": "",
+              "text": "2009  \u00B7  2 hr 33 min  \u00B7  Drama, Thriller  \u00B7  R  \u00B7  \u2605 8.2",
+              "size": 14,
+              "weight": "Normal",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 144,
+                "y": 419,
+                "w": 551,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Inglourious Basterds",
+              "size": 56,
+              "weight": "ExtraBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 144,
+                "y": 347,
+                "w": 551,
+                "h": 60
+              }
+            },
+            {
+              "Name": "",
+              "text": "THIS WEEK\u2019S PICK  \u00B7  BY QUENTIN TARANTINO",
+              "size": 12,
+              "weight": "Bold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 167,
+                "y": 319,
+                "w": 271,
+                "h": 16
+              }
+            },
+            {
+              "Name": "DiscoverSubheading",
+              "text": "Week of December 21  \u00B7  picked from your 48 films and 11 shows",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 112,
+                "y": 96,
+                "w": 685,
+                "h": 18
+              }
+            },
+            {
+              "Name": "DiscoverHeading",
+              "text": "Discover",
+              "size": 32,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 112,
+                "y": 48,
+                "w": 685,
+                "h": 44
+              }
+            },
+            {
+              "Name": "",
+              "text": "Surprise me",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 838,
+                "y": 71,
+                "w": 76,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Anime",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 1194,
+                "y": 72,
+                "w": 38,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "Shows",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 1117,
+                "y": 72,
+                "w": 40,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "Movies",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 1040,
+                "y": 72,
+                "w": 42,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "All",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 976,
+                "y": 72,
+                "w": 18,
+                "h": 18
+              }
+            }
+          ]
+        }
+      },
+      {
+        "at": 640,
+        "file": "discover-movies-1.jpg",
+        "holds": null
+      }
+    ],
+    "height": 3987
+  },
+  "Shows": {
+    "screens": [
+      {
+        "at": 0,
+        "file": "discover-shows-0.jpg",
+        "holds": {
+          "buttons": [
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Nocturne, 2026  \u00B7  \u2605 7.6",
+              "rect": {
+                "x": 1192,
+                "y": 682,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Frisco King, 2026",
+              "rect": {
+                "x": 940,
+                "y": 682,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Dexter: Resurrection, 2025  \u00B7  \u2605 8.6",
+              "rect": {
+                "x": 680,
+                "y": 682,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "12 12 12, 2026  \u00B7  \u2605 6.1",
+              "rect": {
+                "x": 427,
+                "y": 682,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Eshref Tek, 2026",
+              "rect": {
+                "x": 174,
+                "y": 682,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Next titles",
+              "rect": {
+                "x": 1263,
+                "y": 626,
+                "w": 40,
+                "h": 40
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Previous titles",
+              "rect": {
+                "x": 1223,
+                "y": 626,
+                "w": 40,
+                "h": 40
+              }
+            },
+            {
+              "type": "DiscoverTile",
+              "Name": "",
+              "says": "Eshref Tek, No. 1 this week among titles you don\u2019t have",
+              "rect": {
+                "x": 903,
+                "y": 146,
+                "w": 400,
+                "h": 440
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "More info",
+              "rect": {
+                "x": 374,
+                "y": 509,
+                "w": 127,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Trailer",
+              "rect": {
+                "x": 254,
+                "y": 509,
+                "w": 108,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Get",
+              "rect": {
+                "x": 144,
+                "y": 509,
+                "w": 98,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Surprise me",
+              "rect": {
+                "x": 797,
+                "y": 58,
+                "w": 134,
+                "h": 45
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "Anime",
+              "rect": {
+                "x": 1175,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "Shows",
+              "rect": {
+                "x": 1099,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "Movies",
+              "rect": {
+                "x": 1023,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "All",
+              "rect": {
+                "x": 947,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            }
+          ],
+          "texts": [
+            {
+              "Name": "",
+              "text": "Nocturne",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 1204,
+                "y": 792,
+                "w": 136,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Frisco King",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 952,
+                "y": 792,
+                "w": 136,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Dexter: Resurrection",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 692,
+                "y": 792,
+                "w": 136,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "12 12 12",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 439,
+                "y": 792,
+                "w": 136,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Eshref Tek",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 186,
+                "y": 792,
+                "w": 136,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Top 10 you don\u2019t have   This week, everywhere",
+              "size": 24,
+              "weight": "Normal",
+              "ink": "#FFB9B9B9",
+              "cut": false,
+              "rect": {
+                "x": 112,
+                "y": 630,
+                "w": 1111,
+                "h": 33
+              }
+            },
+            {
+              "Name": "",
+              "text": "No. 1 this week among titles you don\u2019t have",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 548,
+                "w": 352,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "Eshref Tek",
+              "size": 24,
+              "weight": "ExtraBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 511,
+                "w": 352,
+                "h": 33
+              }
+            },
+            {
+              "Name": "",
+              "text": "EVERYONE IS WATCHING",
+              "size": 12,
+              "weight": "Bold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 487,
+                "w": 352,
+                "h": 16
+              }
+            },
+            {
+              "Name": "",
+              "text": "More info",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 420,
+                "y": 522,
+                "w": 60,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Trailer",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 300,
+                "y": 522,
+                "w": 41,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Get",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FF121212",
+              "cut": false,
+              "rect": {
+                "x": 194,
+                "y": 522,
+                "w": 23,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "A virus has decimated humankind. Those who survived emerged blind. Centuries later when twins are born with the mythic ability to see, their father must protect his tribe against a threatened queen.",
+              "size": 16,
+              "weight": "Normal",
+              "ink": "#FFE0E0E0",
+              "cut": true,
+              "rect": {
+                "x": 144,
+                "y": 437,
+                "w": 555,
+                "h": 48
+              }
+            },
+            {
+              "Name": "",
+              "text": "2019  \u00B7  3 seasons  \u00B7  Drama, Sci-Fi \u0026 Fantasy  \u00B7  TV-MA  \u00B7  \u2605 8.1",
+              "size": 14,
+              "weight": "Normal",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 144,
+                "y": 406,
+                "w": 555,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "See",
+              "size": 56,
+              "weight": "ExtraBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 144,
+                "y": 334,
+                "w": 555,
+                "h": 60
+              }
+            },
+            {
+              "Name": "",
+              "text": "THIS WEEK\u2019S PICK  \u00B7  BECAUSE YOU WATCHED ARCANE",
+              "size": 12,
+              "weight": "Bold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 167,
+                "y": 306,
+                "w": 326,
+                "h": 16
+              }
+            },
+            {
+              "Name": "DiscoverSubheading",
+              "text": "Week of December 21  \u00B7  picked from your 48 films and 11 shows",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 112,
+                "y": 96,
+                "w": 685,
+                "h": 18
+              }
+            },
+            {
+              "Name": "DiscoverHeading",
+              "text": "Discover",
+              "size": 32,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 112,
+                "y": 48,
+                "w": 685,
+                "h": 44
+              }
+            },
+            {
+              "Name": "",
+              "text": "Surprise me",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 838,
+                "y": 71,
+                "w": 76,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Anime",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 1194,
+                "y": 72,
+                "w": 38,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "Shows",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 1117,
+                "y": 72,
+                "w": 40,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "Movies",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 1040,
+                "y": 72,
+                "w": 42,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "All",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 976,
+                "y": 72,
+                "w": 18,
+                "h": 18
+              }
+            }
+          ]
+        }
+      },
+      {
+        "at": 603,
+        "file": "discover-shows-1.jpg",
+        "holds": null
+      }
+    ],
+    "height": 1454
+  },
+  "Anime": {
+    "screens": [
+      {
+        "at": 0,
+        "file": "discover-anime-0.jpg",
+        "holds": {
+          "buttons": [
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Mei and the Kittenbus, 2002  \u00B7  \u2605 7.2",
+              "rect": {
+                "x": 1157,
+                "y": 659,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Yuki\u0027s Sun, 1972  \u00B7  \u2605 5.9",
+              "rect": {
+                "x": 979,
+                "y": 659,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "The Castle of Cagliostro, 1979  \u00B7  \u2605 7.5",
+              "rect": {
+                "x": 801,
+                "y": 659,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Warriors of the Wind, 1984  \u00B7  \u2605 7.9",
+              "rect": {
+                "x": 623,
+                "y": 659,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverCard",
+              "Name": "",
+              "says": "Ponyo, 2008  \u00B7  \u2605 7.8",
+              "rect": {
+                "x": 445,
+                "y": 659,
+                "w": 160,
+                "h": 287
+              }
+            },
+            {
+              "type": "DiscoverTile",
+              "Name": "",
+              "says": "Ghost in the Shell Collection, You have 1 of 2. Ghost in the Shell 2: Innocence is waiting.",
+              "rect": {
+                "x": 903,
+                "y": 146,
+                "w": 400,
+                "h": 440
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "More info",
+              "rect": {
+                "x": 526,
+                "y": 509,
+                "w": 127,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Trailer",
+              "rect": {
+                "x": 406,
+                "y": 509,
+                "w": 108,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Watch now",
+              "rect": {
+                "x": 254,
+                "y": 509,
+                "w": 140,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Get",
+              "rect": {
+                "x": 144,
+                "y": 509,
+                "w": 98,
+                "h": 45
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Surprise me",
+              "rect": {
+                "x": 797,
+                "y": 58,
+                "w": 134,
+                "h": 45
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "Anime",
+              "rect": {
+                "x": 1175,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "Shows",
+              "rect": {
+                "x": 1099,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "Movies",
+              "rect": {
+                "x": 1023,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            },
+            {
+              "type": "ChoiceButton",
+              "Name": "",
+              "says": "All",
+              "rect": {
+                "x": 947,
+                "y": 65,
+                "w": 76,
+                "h": 32
+              }
+            }
+          ],
+          "texts": [
+            {
+              "Name": "",
+              "text": "Mei and the Kittenbus",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 1169,
+                "y": 760,
+                "w": 136,
+                "h": 38
+              }
+            },
+            {
+              "Name": "",
+              "text": "Yuki\u0027s Sun",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 991,
+                "y": 769,
+                "w": 136,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "The Castle of Cagliostro",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 813,
+                "y": 760,
+                "w": 136,
+                "h": 38
+              }
+            },
+            {
+              "Name": "",
+              "text": "Warriors of the Wind",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 635,
+                "y": 760,
+                "w": 136,
+                "h": 38
+              }
+            },
+            {
+              "Name": "",
+              "text": "Ponyo",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 457,
+                "y": 769,
+                "w": 136,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Hayao Miyazaki",
+              "size": 32,
+              "weight": "ExtraBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 145,
+                "y": 843,
+                "w": 268,
+                "h": 44
+              }
+            },
+            {
+              "Name": "",
+              "text": "DIRECTOR IN FOCUS",
+              "size": 12,
+              "weight": "Bold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 145,
+                "y": 819,
+                "w": 268,
+                "h": 16
+              }
+            },
+            {
+              "Name": "",
+              "text": "HM",
+              "size": 32,
+              "weight": "ExtraBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 171,
+                "y": 725,
+                "w": 53,
+                "h": 44
+              }
+            },
+            {
+              "Name": "",
+              "text": "You have 1 of 2. Ghost in the Shell 2: Innocence is waiting.",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 532,
+                "w": 352,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "Ghost in the Shell Collection",
+              "size": 24,
+              "weight": "ExtraBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 495,
+                "w": 352,
+                "h": 33
+              }
+            },
+            {
+              "Name": "",
+              "text": "A SAGA TO COMPLETE",
+              "size": 12,
+              "weight": "Bold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 927,
+                "y": 471,
+                "w": 352,
+                "h": 16
+              }
+            },
+            {
+              "Name": "",
+              "text": "More info",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 572,
+                "y": 522,
+                "w": 60,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Trailer",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 452,
+                "y": 522,
+                "w": 41,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Watch now",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 300,
+                "y": 522,
+                "w": 73,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Get",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FF121212",
+              "cut": false,
+              "rect": {
+                "x": 194,
+                "y": 522,
+                "w": 23,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "When Sosuke, a young boy who lives on a clifftop overlooking the sea, rescues a stranded goldfish named Ponyo, he discovers more than he bargained for. Ponyo is a curious, energetic young creature who yearns to be human, but even as she causes chaos around the house, her father, a powerful sorcerer, schemes to return Ponyo to the sea.",
+              "size": 16,
+              "weight": "Normal",
+              "ink": "#FFE0E0E0",
+              "cut": true,
+              "rect": {
+                "x": 144,
+                "y": 437,
+                "w": 560,
+                "h": 48
+              }
+            },
+            {
+              "Name": "",
+              "text": "2008  \u00B7  1 hr 40 min  \u00B7  Animation, Fantasy  \u00B7  G  \u00B7  \u2605 7.8",
+              "size": 14,
+              "weight": "Normal",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 144,
+                "y": 406,
+                "w": 560,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Ponyo",
+              "size": 56,
+              "weight": "ExtraBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 144,
+                "y": 334,
+                "w": 560,
+                "h": 60
+              }
+            },
+            {
+              "Name": "",
+              "text": "THIS WEEK\u2019S PICK  \u00B7  BY HAYAO MIYAZAKI",
+              "size": 12,
+              "weight": "Bold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 167,
+                "y": 306,
+                "w": 245,
+                "h": 16
+              }
+            },
+            {
+              "Name": "DiscoverSubheading",
+              "text": "Week of December 21  \u00B7  picked from your 48 films and 11 shows",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 112,
+                "y": 96,
+                "w": 685,
+                "h": 18
+              }
+            },
+            {
+              "Name": "DiscoverHeading",
+              "text": "Discover",
+              "size": 32,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 112,
+                "y": 48,
+                "w": 685,
+                "h": 44
+              }
+            },
+            {
+              "Name": "",
+              "text": "Surprise me",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 838,
+                "y": 71,
+                "w": 76,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "Anime",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 1194,
+                "y": 72,
+                "w": 38,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "Shows",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 1117,
+                "y": 72,
+                "w": 40,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "Movies",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 1040,
+                "y": 72,
+                "w": 42,
+                "h": 18
+              }
+            },
+            {
+              "Name": "",
+              "text": "All",
+              "size": 13,
+              "weight": "SemiBold",
+              "ink": "#FFA3A3A3",
+              "cut": false,
+              "rect": {
+                "x": 976,
+                "y": 72,
+                "w": 18,
+                "h": 18
+              }
+            }
+          ]
+        }
+      },
+      {
+        "at": 640,
+        "file": "discover-anime-1.jpg",
+        "holds": null
+      }
+    ],
+    "height": 1851
+  },
+  "sizes": {
+    "small": "discover-small.jpg",
+    "large": "discover-large.jpg"
+  },
+  "title": {
+    "file": "discover-title.jpg",
+    "holds": {
+      "buttons": [
+        {
+          "type": "DiscoverCard",
+          "Name": "",
+          "says": "Mei and the Kittenbus, 2002  \u00B7  \u2605 7.2",
+          "rect": {
+            "x": 646,
+            "y": 597,
+            "w": 160,
+            "h": 287
+          }
+        },
+        {
+          "type": "DiscoverCard",
+          "Name": "",
+          "says": "Yuki\u0027s Sun, 1972  \u00B7  \u2605 5.9",
+          "rect": {
+            "x": 468,
+            "y": 597,
+            "w": 160,
+            "h": 287
+          }
+        },
+        {
+          "type": "DiscoverCard",
+          "Name": "",
+          "says": "The Castle of Cagliostro, 1979  \u00B7  \u2605 7.5",
+          "rect": {
+            "x": 290,
+            "y": 597,
+            "w": 160,
+            "h": 287
+          }
+        },
+        {
+          "type": "DiscoverCard",
+          "Name": "",
+          "says": "Ponyo, 2008  \u00B7  \u2605 7.8",
+          "rect": {
+            "x": 112,
+            "y": 597,
+            "w": 160,
+            "h": 287
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DiscoverTrailer",
+          "says": "Trailer",
+          "rect": {
+            "x": 378,
+            "y": 453,
+            "w": 108,
+            "h": 47
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DiscoverWatch",
+          "says": "Watch now",
+          "rect": {
+            "x": 226,
+            "y": 453,
+            "w": 140,
+            "h": 47
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DiscoverGet",
+          "says": "Get",
+          "rect": {
+            "x": 112,
+            "y": 453,
+            "w": 102,
+            "h": 47
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DiscoverBack",
+          "says": "Back to Discover",
+          "rect": {
+            "x": 104,
+            "y": 50,
+            "w": 40,
+            "h": 40
+          }
+        }
+      ],
+      "texts": [
+        {
+          "Name": "",
+          "text": "Mei and the Kittenbus",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 658,
+            "y": 698,
+            "w": 136,
+            "h": 38
+          }
+        },
+        {
+          "Name": "",
+          "text": "Yuki\u0027s Sun",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 480,
+            "y": 707,
+            "w": 136,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "The Castle of Cagliostro",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 302,
+            "y": 698,
+            "w": 136,
+            "h": 38
+          }
+        },
+        {
+          "Name": "",
+          "text": "Ponyo",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFA3A3A3",
+          "cut": false,
+          "rect": {
+            "x": 124,
+            "y": 707,
+            "w": 136,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "More from Hayao Miyazaki   You have 9 of their films",
+          "size": 24,
+          "weight": "Normal",
+          "ink": "#FFB9B9B9",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 548,
+            "w": 1191,
+            "h": 33
+          }
+        },
+        {
+          "Name": "",
+          "text": "Trailer",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 424,
+            "y": 467,
+            "w": 41,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch now",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 272,
+            "y": 467,
+            "w": 73,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Get",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 165,
+            "y": 467,
+            "w": 23,
+            "h": 19
+          }
+        },
+        {
+          "Name": "DiscoverOverview",
+          "text": "After a global war, the seaside kingdom known as the Valley of the Wind remains one of the last strongholds on Earth untouched by a poisonous jungle and the powerful insects that guard it. Led by the courageous Princess Nausica\u00E4, the people of the Valley engage in an epic struggle to restore the bond between humanity and Earth.",
+          "size": 16,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 359,
+            "w": 804,
+            "h": 72
+          }
+        },
+        {
+          "Name": "DiscoverFacts",
+          "text": "1984  \u00B7  1 hr 35 min  \u00B7  Adventure, Animation  \u00B7  PG  \u00B7  \u2605 7.9",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 328,
+            "w": 804,
+            "h": 19
+          }
+        },
+        {
+          "Name": "DiscoverTagline",
+          "text": "Flee, fly, foe, fun! Here\u0027s an adventure for everyone.",
+          "size": 18,
+          "weight": "SemiBold",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 291,
+            "w": 804,
+            "h": 25
+          }
+        },
+        {
+          "Name": "DiscoverName",
+          "text": "Warriors of the Wind",
+          "size": 56,
+          "weight": "ExtraBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 207,
+            "w": 804,
+            "h": 76
+          }
+        },
+        {
+          "Name": "DiscoverEyebrow",
+          "text": "NOT IN YOUR LIBRARY  \u00B7  MORE FROM HAYAO MIYAZAKI",
+          "size": 12,
+          "weight": "Bold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 181,
+            "w": 804,
+            "h": 16
+          }
+        }
+      ]
+    }
+  }
+}

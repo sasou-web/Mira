@@ -1,0 +1,7 @@
+home
+films
+discover
+mylist
+downloads
+player
+films/madmax: No title named « Mad Max: Fury Road » in the library (tools/banner/media.sh).

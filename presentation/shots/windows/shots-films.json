@@ -1,0 +1,2737 @@
+{
+  "akira": {
+    "screens": [
+      {
+        "at": 0,
+        "file": "film-akira-0.jpg",
+        "holds": {
+          "buttons": [
+            {
+              "type": "PersonCard",
+              "Name": "",
+              "says": "Kazuhiro Kamifuji",
+              "rect": {
+                "x": 1332,
+                "y": 841,
+                "w": 104,
+                "h": 118
+              }
+            },
+            {
+              "type": "PersonCard",
+              "Name": "",
+              "says": "Takeshi Kusao",
+              "rect": {
+                "x": 1210,
+                "y": 841,
+                "w": 104,
+                "h": 118
+              }
+            },
+            {
+              "type": "PersonCard",
+              "Name": "",
+              "says": "Masaaki Okura",
+              "rect": {
+                "x": 1088,
+                "y": 841,
+                "w": 104,
+                "h": 118
+              }
+            },
+            {
+              "type": "PersonCard",
+              "Name": "",
+              "says": "Yuriko Fuchizaki",
+              "rect": {
+                "x": 966,
+                "y": 841,
+                "w": 104,
+                "h": 118
+              }
+            },
+            {
+              "type": "PersonCard",
+              "Name": "",
+              "says": "Koichi Kitamura",
+              "rect": {
+                "x": 844,
+                "y": 841,
+                "w": 104,
+                "h": 118
+              }
+            },
+            {
+              "type": "PersonCard",
+              "Name": "",
+              "says": "Tessyo Genda",
+              "rect": {
+                "x": 722,
+                "y": 841,
+                "w": 104,
+                "h": 118
+              }
+            },
+            {
+              "type": "PersonCard",
+              "Name": "",
+              "says": "Mizuho Suzuki",
+              "rect": {
+                "x": 600,
+                "y": 841,
+                "w": 104,
+                "h": 118
+              }
+            },
+            {
+              "type": "PersonCard",
+              "Name": "",
+              "says": "Taro Ishida",
+              "rect": {
+                "x": 478,
+                "y": 841,
+                "w": 104,
+                "h": 118
+              }
+            },
+            {
+              "type": "PersonCard",
+              "Name": "",
+              "says": "Mami Koyama",
+              "rect": {
+                "x": 356,
+                "y": 841,
+                "w": 104,
+                "h": 118
+              }
+            },
+            {
+              "type": "PersonCard",
+              "Name": "",
+              "says": "Nozomu Sasaki",
+              "rect": {
+                "x": 234,
+                "y": 841,
+                "w": 104,
+                "h": 118
+              }
+            },
+            {
+              "type": "PersonCard",
+              "Name": "",
+              "says": "Mitsuo Iwata",
+              "rect": {
+                "x": 112,
+                "y": 841,
+                "w": 104,
+                "h": 118
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "CastNextButton",
+              "says": "Next people",
+              "rect": {
+                "x": 1263,
+                "y": 783,
+                "w": 40,
+                "h": 40
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "CastPreviousButton",
+              "says": "Previous people",
+              "rect": {
+                "x": 1223,
+                "y": 783,
+                "w": 40,
+                "h": 40
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Mami Koyama",
+              "rect": {
+                "x": 973,
+                "y": 617,
+                "w": 105,
+                "h": 24
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Nozomu Sasaki",
+              "rect": {
+                "x": 973,
+                "y": 593,
+                "w": 113,
+                "h": 24
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Mitsuo Iwata",
+              "rect": {
+                "x": 973,
+                "y": 569,
+                "w": 96,
+                "h": 24
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "DetailAsideMore",
+              "says": "Read more",
+              "rect": {
+                "x": 973,
+                "y": 491,
+                "w": 71,
+                "h": 29
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "FilesButton",
+              "says": "More actions for this title",
+              "rect": {
+                "x": 845,
+                "y": 679,
+                "w": 46,
+                "h": 46
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "TrailerButton",
+              "says": "Trailer on YouTube, in your browser",
+              "rect": {
+                "x": 787,
+                "y": 679,
+                "w": 46,
+                "h": 46
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "OfflineButton",
+              "says": "Keep this movie on this PC, to watch it offline",
+              "rect": {
+                "x": 729,
+                "y": 679,
+                "w": 46,
+                "h": 46
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "WatchedButton",
+              "says": "Mark as watched",
+              "rect": {
+                "x": 671,
+                "y": 679,
+                "w": 46,
+                "h": 46
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "FavoriteButton",
+              "says": "Favorite",
+              "rect": {
+                "x": 613,
+                "y": 679,
+                "w": 46,
+                "h": 46
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "TogetherButton",
+              "says": "Watch together",
+              "rect": {
+                "x": 432,
+                "y": 679,
+                "w": 169,
+                "h": 46
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "DetailRestart",
+              "says": "From the beginning",
+              "rect": {
+                "x": 374,
+                "y": 679,
+                "w": 46,
+                "h": 46
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "DetailPlay",
+              "says": "Resume 1 hr 7 min left",
+              "rect": {
+                "x": 112,
+                "y": 665,
+                "w": 250,
+                "h": 74
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "DetailBack",
+              "says": "Back",
+              "rect": {
+                "x": 104,
+                "y": 50,
+                "w": 40,
+                "h": 40
+              }
+            }
+          ],
+          "texts": [
+            {
+              "Name": "",
+              "text": "Cast",
+              "size": 24,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 112,
+                "y": 787,
+                "w": 1111,
+                "h": 33
+              }
+            },
+            {
+              "Name": "DetailCopyLanguages",
+              "text": "Audio English",
+              "size": 13,
+              "weight": "Normal",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 973,
+                "y": 719,
+                "w": 330,
+                "h": 20
+              }
+            },
+            {
+              "Name": "",
+              "text": "1080p",
+              "size": 11,
+              "weight": "Bold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 978,
+                "y": 695,
+                "w": 33,
+                "h": 15
+              }
+            },
+            {
+              "Name": "",
+              "text": "Mami Koyama",
+              "size": 16,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 974,
+                "y": 618,
+                "w": 103,
+                "h": 22
+              }
+            },
+            {
+              "Name": "",
+              "text": "Nozomu Sasaki",
+              "size": 16,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 974,
+                "y": 594,
+                "w": 111,
+                "h": 22
+              }
+            },
+            {
+              "Name": "",
+              "text": "Mitsuo Iwata",
+              "size": 16,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 974,
+                "y": 570,
+                "w": 94,
+                "h": 22
+              }
+            },
+            {
+              "Name": "",
+              "text": "Read more",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 974,
+                "y": 496,
+                "w": 69,
+                "h": 19
+              }
+            },
+            {
+              "Name": "DetailAsideOverview",
+              "text": "A secret military project endangers Neo-Tokyo when it turns a biker gang member into a rampaging psychic psychopath that only two teenagers and a group of psychics can stop.",
+              "size": 16,
+              "weight": "Normal",
+              "ink": "#FFE0E0E0",
+              "cut": true,
+              "rect": {
+                "x": 973,
+                "y": 383,
+                "w": 330,
+                "h": 104
+              }
+            },
+            {
+              "Name": "",
+              "text": "Watch together",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 480,
+                "y": 693,
+                "w": 100,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "1 hr 7 min left",
+              "size": 12,
+              "weight": "SemiBold",
+              "ink": "#FF121212",
+              "cut": false,
+              "rect": {
+                "x": 216,
+                "y": 707,
+                "w": 77,
+                "h": 16
+              }
+            },
+            {
+              "Name": "",
+              "text": "Resume",
+              "size": 18,
+              "weight": "Bold",
+              "ink": "#FF121212",
+              "cut": false,
+              "rect": {
+                "x": 216,
+                "y": 681,
+                "w": 77,
+                "h": 25
+              }
+            },
+            {
+              "Name": "DetailMeta",
+              "text": "Animation, Science Fiction, Action  \u00B7  2 hr 4 min  \u00B7  \u2605 7.9  \u00B7  ",
+              "size": 14,
+              "weight": "Normal",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 113,
+                "y": 622,
+                "w": 820,
+                "h": 19
+              }
+            },
+            {
+              "Name": "",
+              "text": "R",
+              "size": 11,
+              "weight": "Bold",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 482,
+                "y": 624,
+                "w": 7.5,
+                "h": 15
+              }
+            },
+            {
+              "Name": "DetailTagline",
+              "text": "Neo-Tokyo is about to E.X.P.L.O.D.E.",
+              "size": 24,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 112,
+                "y": 573,
+                "w": 393,
+                "h": 33
+              }
+            }
+          ]
+        }
+      },
+      {
+        "at": 640,
+        "file": "film-akira-1.jpg",
+        "holds": null
+      },
+      {
+        "at": 1221,
+        "file": "film-akira-2.jpg",
+        "holds": null
+      }
+    ],
+    "height": 2072
+  },
+  "small": {
+    "small": "film-small.jpg",
+    "large": "film-large.jpg"
+  },
+  "blade": {
+    "file": "film-blade.jpg",
+    "holds": {
+      "buttons": [
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Lennie James",
+          "rect": {
+            "x": 1332,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Hiam Abbass",
+          "rect": {
+            "x": 1210,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Carla Juri",
+          "rect": {
+            "x": 1088,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Jared Leto",
+          "rect": {
+            "x": 966,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Mackenzie Davis",
+          "rect": {
+            "x": 844,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Sylvia Hoeks",
+          "rect": {
+            "x": 722,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Robin Wright",
+          "rect": {
+            "x": 600,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Dave Bautista",
+          "rect": {
+            "x": 478,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Ana de Armas",
+          "rect": {
+            "x": 356,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Harrison Ford",
+          "rect": {
+            "x": 234,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Ryan Gosling",
+          "rect": {
+            "x": 112,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "CastNextButton",
+          "says": "Next people",
+          "rect": {
+            "x": 1263,
+            "y": 783,
+            "w": 40,
+            "h": 40
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "CastPreviousButton",
+          "says": "Previous people",
+          "rect": {
+            "x": 1223,
+            "y": 783,
+            "w": 40,
+            "h": 40
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Ana de Armas",
+          "rect": {
+            "x": 973,
+            "y": 617,
+            "w": 106,
+            "h": 24
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Harrison Ford",
+          "rect": {
+            "x": 973,
+            "y": 593,
+            "w": 102,
+            "h": 24
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Ryan Gosling",
+          "rect": {
+            "x": 973,
+            "y": 569,
+            "w": 99,
+            "h": 24
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailAsideMore",
+          "says": "Read more",
+          "rect": {
+            "x": 973,
+            "y": 491,
+            "w": 71,
+            "h": 29
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "FilesButton",
+          "says": "More actions for this title",
+          "rect": {
+            "x": 845,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "TrailerButton",
+          "says": "Trailer on YouTube, in your browser",
+          "rect": {
+            "x": 787,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "OfflineButton",
+          "says": "Keep this movie on this PC, to watch it offline",
+          "rect": {
+            "x": 729,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "WatchedButton",
+          "says": "Mark as watched",
+          "rect": {
+            "x": 671,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "FavoriteButton",
+          "says": "Add to favorites",
+          "rect": {
+            "x": 613,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "TogetherButton",
+          "says": "Watch together",
+          "rect": {
+            "x": 432,
+            "y": 679,
+            "w": 169,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailRestart",
+          "says": "From the beginning",
+          "rect": {
+            "x": 374,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailPlay",
+          "says": "Resume 1 hr 14 min left",
+          "rect": {
+            "x": 112,
+            "y": 665,
+            "w": 250,
+            "h": 74
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailBack",
+          "says": "Back",
+          "rect": {
+            "x": 104,
+            "y": 50,
+            "w": 40,
+            "h": 40
+          }
+        }
+      ],
+      "texts": [
+        {
+          "Name": "",
+          "text": "Cast",
+          "size": 24,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 787,
+            "w": 1111,
+            "h": 33
+          }
+        },
+        {
+          "Name": "DetailCopyLanguages",
+          "text": "Audio English",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 973,
+            "y": 719,
+            "w": 330,
+            "h": 20
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 978,
+            "y": 695,
+            "w": 33,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Ana de Armas",
+          "size": 16,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 618,
+            "w": 104,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Harrison Ford",
+          "size": 16,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 594,
+            "w": 100,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Ryan Gosling",
+          "size": 16,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 570,
+            "w": 97,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Read more",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 496,
+            "w": 69,
+            "h": 19
+          }
+        },
+        {
+          "Name": "DetailAsideOverview",
+          "text": "Thirty years after the events of the first film, a new blade runner, LAPD Officer K, unearths a long-buried secret that has the potential to plunge what\u0027s left of society into chaos. K\u0027s discovery leads him on a quest to find Rick Deckard, a former LAPD blade runner who has been missing for 30 years.",
+          "size": 16,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": true,
+          "rect": {
+            "x": 973,
+            "y": 383,
+            "w": 330,
+            "h": 104
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch together",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 480,
+            "y": 693,
+            "w": 100,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "1 hr 14 min left",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 212,
+            "y": 707,
+            "w": 84,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Resume",
+          "size": 18,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 212,
+            "y": 681,
+            "w": 84,
+            "h": 25
+          }
+        },
+        {
+          "Name": "DetailMeta",
+          "text": "Science Fiction, Drama  \u00B7  2 hr 44 min  \u00B7  \u2605 7.6  \u00B7  ",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 113,
+            "y": 622,
+            "w": 820,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "R",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 420,
+            "y": 624,
+            "w": 7.5,
+            "h": 15
+          }
+        },
+        {
+          "Name": "DetailTagline",
+          "text": "The key to the future is finally unearthed.",
+          "size": 24,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 573,
+            "w": 451,
+            "h": 33
+          }
+        }
+      ]
+    }
+  },
+  "verse": {
+    "file": "film-verse.jpg",
+    "holds": {
+      "buttons": [
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Shea Whigham",
+          "rect": {
+            "x": 1332,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Karan Soni",
+          "rect": {
+            "x": 1210,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Daniel Kaluuya",
+          "rect": {
+            "x": 1088,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Issa Rae",
+          "rect": {
+            "x": 966,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Jason Schwartzman",
+          "rect": {
+            "x": 844,
+            "y": 841,
+            "w": 104,
+            "h": 136
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Jake Johnson",
+          "rect": {
+            "x": 722,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Luna Lauren V\u00E9lez",
+          "rect": {
+            "x": 600,
+            "y": 841,
+            "w": 104,
+            "h": 136
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Brian Tyree Henry",
+          "rect": {
+            "x": 478,
+            "y": 841,
+            "w": 104,
+            "h": 136
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Oscar Isaac",
+          "rect": {
+            "x": 356,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Hailee Steinfeld",
+          "rect": {
+            "x": 234,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Shameik Moore",
+          "rect": {
+            "x": 112,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "CastNextButton",
+          "says": "Next people",
+          "rect": {
+            "x": 1263,
+            "y": 783,
+            "w": 40,
+            "h": 40
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "CastPreviousButton",
+          "says": "Previous people",
+          "rect": {
+            "x": 1223,
+            "y": 783,
+            "w": 40,
+            "h": 40
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Oscar Isaac",
+          "rect": {
+            "x": 973,
+            "y": 617,
+            "w": 85,
+            "h": 24
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Hailee Steinfeld",
+          "rect": {
+            "x": 973,
+            "y": 593,
+            "w": 119,
+            "h": 24
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Shameik Moore",
+          "rect": {
+            "x": 973,
+            "y": 569,
+            "w": 115,
+            "h": 24
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailAsideMore",
+          "says": "Read more",
+          "rect": {
+            "x": 973,
+            "y": 491,
+            "w": 71,
+            "h": 29
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "FilesButton",
+          "says": "More actions for this title",
+          "rect": {
+            "x": 845,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "TrailerButton",
+          "says": "Trailer on YouTube, in your browser",
+          "rect": {
+            "x": 787,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "OfflineButton",
+          "says": "Keep this movie on this PC, to watch it offline",
+          "rect": {
+            "x": 729,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "WatchedButton",
+          "says": "Mark as watched",
+          "rect": {
+            "x": 671,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "FavoriteButton",
+          "says": "Favorite",
+          "rect": {
+            "x": 613,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "TogetherButton",
+          "says": "Watch together",
+          "rect": {
+            "x": 432,
+            "y": 679,
+            "w": 169,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailRestart",
+          "says": "From the beginning",
+          "rect": {
+            "x": 374,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailPlay",
+          "says": "Resume 1 hr 23 min left",
+          "rect": {
+            "x": 112,
+            "y": 665,
+            "w": 250,
+            "h": 74
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailBack",
+          "says": "Back",
+          "rect": {
+            "x": 104,
+            "y": 50,
+            "w": 40,
+            "h": 40
+          }
+        }
+      ],
+      "texts": [
+        {
+          "Name": "",
+          "text": "Cast",
+          "size": 24,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 787,
+            "w": 1111,
+            "h": 33
+          }
+        },
+        {
+          "Name": "DetailCopyLanguages",
+          "text": "Audio English",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 973,
+            "y": 719,
+            "w": 330,
+            "h": 20
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 978,
+            "y": 695,
+            "w": 33,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Oscar Isaac",
+          "size": 16,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 618,
+            "w": 83,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Hailee Steinfeld",
+          "size": 16,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 594,
+            "w": 117,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Shameik Moore",
+          "size": 16,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 570,
+            "w": 113,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Read more",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 496,
+            "w": 69,
+            "h": 19
+          }
+        },
+        {
+          "Name": "DetailAsideOverview",
+          "text": "After reuniting with Gwen Stacy, Brooklyn\u2019s full-time, friendly neighborhood Spider-Man is catapulted across the Multiverse, where he encounters the Spider Society, a team of Spider-People charged with protecting the Multiverse\u0027s very existence. But when the heroes clash on how to handle a new threat, Miles finds himself pitted against the other Spiders and must set out on his own to save those he loves most.",
+          "size": 16,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": true,
+          "rect": {
+            "x": 973,
+            "y": 383,
+            "w": 330,
+            "h": 104
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch together",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 480,
+            "y": 693,
+            "w": 100,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "1 hr 23 min left",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 212,
+            "y": 707,
+            "w": 84,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Resume",
+          "size": 18,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 212,
+            "y": 681,
+            "w": 84,
+            "h": 25
+          }
+        },
+        {
+          "Name": "DetailMeta",
+          "text": "Animation, Action, Adventure  \u00B7  2 hr 20 min  \u00B7  \u2605 8.3  \u00B7  ",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 113,
+            "y": 622,
+            "w": 820,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "PG",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 463,
+            "y": 624,
+            "w": 15.2,
+            "h": 15
+          }
+        },
+        {
+          "Name": "DetailTagline",
+          "text": "It\u0027s how you wear the mask that matters.",
+          "size": 24,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 573,
+            "w": 446,
+            "h": 33
+          }
+        }
+      ]
+    }
+  },
+  "perfect": {
+    "file": "film-perfect.jpg",
+    "holds": {
+      "buttons": [
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Toru Furusawa",
+          "rect": {
+            "x": 1332,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Kiyoyuki Yanada",
+          "rect": {
+            "x": 1210,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Masashi Ebara",
+          "rect": {
+            "x": 1088,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Emi Shinohara",
+          "rect": {
+            "x": 966,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Hideyuki Hori",
+          "rect": {
+            "x": 844,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Yoku Shioya",
+          "rect": {
+            "x": 722,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Yosuke Akimoto",
+          "rect": {
+            "x": 600,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Masaaki Okura",
+          "rect": {
+            "x": 478,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Shinpachi Tsuji",
+          "rect": {
+            "x": 356,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Rica Matsumoto",
+          "rect": {
+            "x": 234,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Junko Iwao",
+          "rect": {
+            "x": 112,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "CastNextButton",
+          "says": "Next people",
+          "rect": {
+            "x": 1263,
+            "y": 783,
+            "w": 40,
+            "h": 40
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "CastPreviousButton",
+          "says": "Previous people",
+          "rect": {
+            "x": 1223,
+            "y": 783,
+            "w": 40,
+            "h": 40
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Shinpachi Tsuji",
+          "rect": {
+            "x": 973,
+            "y": 617,
+            "w": 110,
+            "h": 24
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Rica Matsumoto",
+          "rect": {
+            "x": 973,
+            "y": 593,
+            "w": 120,
+            "h": 24
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Junko Iwao",
+          "rect": {
+            "x": 973,
+            "y": 569,
+            "w": 82,
+            "h": 24
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailAsideMore",
+          "says": "Read more",
+          "rect": {
+            "x": 973,
+            "y": 491,
+            "w": 71,
+            "h": 29
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "FilesButton",
+          "says": "More actions for this title",
+          "rect": {
+            "x": 787,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "TrailerButton",
+          "says": "Trailer on YouTube, in your browser",
+          "rect": {
+            "x": 729,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "OfflineButton",
+          "says": "Keep this movie on this PC, to watch it offline",
+          "rect": {
+            "x": 671,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "WatchedButton",
+          "says": "Mark as watched",
+          "rect": {
+            "x": 613,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "FavoriteButton",
+          "says": "Favorite",
+          "rect": {
+            "x": 555,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "TogetherButton",
+          "says": "Watch together",
+          "rect": {
+            "x": 374,
+            "y": 679,
+            "w": 169,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailPlay",
+          "says": "Watch Ends at 12:51 AM",
+          "rect": {
+            "x": 112,
+            "y": 665,
+            "w": 250,
+            "h": 74
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailBack",
+          "says": "Back",
+          "rect": {
+            "x": 104,
+            "y": 50,
+            "w": 40,
+            "h": 40
+          }
+        }
+      ],
+      "texts": [
+        {
+          "Name": "",
+          "text": "Cast",
+          "size": 24,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 787,
+            "w": 1111,
+            "h": 33
+          }
+        },
+        {
+          "Name": "DetailCopyLanguages",
+          "text": "Audio English",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 973,
+            "y": 719,
+            "w": 330,
+            "h": 20
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 978,
+            "y": 695,
+            "w": 33,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Shinpachi Tsuji",
+          "size": 16,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 618,
+            "w": 108,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Rica Matsumoto",
+          "size": 16,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 594,
+            "w": 118,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Junko Iwao",
+          "size": 16,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 570,
+            "w": 80,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Read more",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 496,
+            "w": 69,
+            "h": 19
+          }
+        },
+        {
+          "Name": "DetailAsideOverview",
+          "text": "Rising pop star Mima Kirigoe quits singing to pursue a career as an actress. After she takes up a role on a popular detective show, her handlers and collaborators begin turning up murdered. Harboring feelings of guilt and haunted by visions of her former self, Mima\u0027s reality and fantasy meld into a frenzied paranoia.",
+          "size": 16,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": true,
+          "rect": {
+            "x": 973,
+            "y": 383,
+            "w": 330,
+            "h": 104
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch together",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 422,
+            "y": 693,
+            "w": 100,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Ends at 12:51 AM",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 205,
+            "y": 707,
+            "w": 98,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch",
+          "size": 18,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 205,
+            "y": 681,
+            "w": 98,
+            "h": 25
+          }
+        },
+        {
+          "Name": "DetailMeta",
+          "text": "Animation, Thriller  \u00B7  1 hr 21 min  \u00B7  \u2605 8.3  \u00B7  ",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 113,
+            "y": 622,
+            "w": 820,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "R",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 396,
+            "y": 624,
+            "w": 7.5,
+            "h": 15
+          }
+        },
+        {
+          "Name": "DetailTagline",
+          "text": "\u0022excuse me... who are you?\u0022",
+          "size": 24,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 573,
+            "w": 303,
+            "h": 33
+          }
+        }
+      ]
+    }
+  },
+  "django": {
+    "file": "film-django.jpg",
+    "holds": {
+      "buttons": [
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Nichole Galicia",
+          "rect": {
+            "x": 1332,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Dana Gourrier",
+          "rect": {
+            "x": 1210,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "David Steen",
+          "rect": {
+            "x": 1088,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "James Remar",
+          "rect": {
+            "x": 966,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Dennis Christopher",
+          "rect": {
+            "x": 844,
+            "y": 841,
+            "w": 104,
+            "h": 136
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Walton Goggins",
+          "rect": {
+            "x": 722,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Samuel L. Jackson",
+          "rect": {
+            "x": 600,
+            "y": 841,
+            "w": 104,
+            "h": 136
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Kerry Washington",
+          "rect": {
+            "x": 478,
+            "y": 841,
+            "w": 104,
+            "h": 136
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Leonardo DiCaprio",
+          "rect": {
+            "x": 356,
+            "y": 841,
+            "w": 104,
+            "h": 136
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Christoph Waltz",
+          "rect": {
+            "x": 234,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "PersonCard",
+          "Name": "",
+          "says": "Jamie Foxx",
+          "rect": {
+            "x": 112,
+            "y": 841,
+            "w": 104,
+            "h": 118
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "CastNextButton",
+          "says": "Next people",
+          "rect": {
+            "x": 1263,
+            "y": 783,
+            "w": 40,
+            "h": 40
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "CastPreviousButton",
+          "says": "Previous people",
+          "rect": {
+            "x": 1223,
+            "y": 783,
+            "w": 40,
+            "h": 40
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Leonardo DiCaprio",
+          "rect": {
+            "x": 973,
+            "y": 617,
+            "w": 138,
+            "h": 24
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Christoph Waltz",
+          "rect": {
+            "x": 973,
+            "y": 593,
+            "w": 121,
+            "h": 24
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "",
+          "says": "Jamie Foxx",
+          "rect": {
+            "x": 973,
+            "y": 569,
+            "w": 81,
+            "h": 24
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "FilesButton",
+          "says": "More actions for this title",
+          "rect": {
+            "x": 787,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "TrailerButton",
+          "says": "Trailer on YouTube, in your browser",
+          "rect": {
+            "x": 729,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "OfflineButton",
+          "says": "Keep this movie on this PC, to watch it offline",
+          "rect": {
+            "x": 671,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "WatchedButton",
+          "says": "Watched on December 16",
+          "rect": {
+            "x": 613,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "FavoriteButton",
+          "says": "Favorite",
+          "rect": {
+            "x": 555,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "TogetherButton",
+          "says": "Watch together",
+          "rect": {
+            "x": 374,
+            "y": 679,
+            "w": 169,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailPlay",
+          "says": "Watch again Ends at 2:15 AM",
+          "rect": {
+            "x": 112,
+            "y": 665,
+            "w": 250,
+            "h": 74
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailBack",
+          "says": "Back",
+          "rect": {
+            "x": 104,
+            "y": 50,
+            "w": 40,
+            "h": 40
+          }
+        }
+      ],
+      "texts": [
+        {
+          "Name": "",
+          "text": "Cast",
+          "size": 24,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 787,
+            "w": 1111,
+            "h": 33
+          }
+        },
+        {
+          "Name": "DetailCopyLanguages",
+          "text": "Audio English",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 973,
+            "y": 719,
+            "w": 330,
+            "h": 20
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 978,
+            "y": 695,
+            "w": 33,
+            "h": 15
+          }
+        },
+        {
+          "Name": "",
+          "text": "Leonardo DiCaprio",
+          "size": 16,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 618,
+            "w": 136,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Christoph Waltz",
+          "size": 16,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 594,
+            "w": 119,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "Jamie Foxx",
+          "size": 16,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 974,
+            "y": 570,
+            "w": 79,
+            "h": 22
+          }
+        },
+        {
+          "Name": "DetailAsideOverview",
+          "text": "With the help of a German bounty hunter, a freed slave sets out to rescue his wife from a brutal Mississippi plantation owner.",
+          "size": 16,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 973,
+            "y": 442,
+            "w": 330,
+            "h": 78
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch together",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 422,
+            "y": 693,
+            "w": 100,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Ends at 2:15 AM",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 202,
+            "y": 707,
+            "w": 105,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch again",
+          "size": 18,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 202,
+            "y": 681,
+            "w": 105,
+            "h": 25
+          }
+        },
+        {
+          "Name": "DetailMeta",
+          "text": "Drama, Western  \u00B7  2 hr 45 min  \u00B7  \u2605 8.2  \u00B7  ",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 113,
+            "y": 622,
+            "w": 820,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "R",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 381,
+            "y": 624,
+            "w": 7.5,
+            "h": 15
+          }
+        },
+        {
+          "Name": "DetailTagline",
+          "text": "Life, liberty, and the pursuit of vengeance.",
+          "size": 24,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 573,
+            "w": 457,
+            "h": 33
+          }
+        }
+      ]
+    }
+  },
+  "flow": {
+    "file": "film-flow.jpg",
+    "holds": {
+      "buttons": [
+        {
+          "type": "Button",
+          "Name": "FilesButton",
+          "says": "More actions for this title",
+          "rect": {
+            "x": 787,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "TrailerButton",
+          "says": "Trailer on YouTube, in your browser",
+          "rect": {
+            "x": 729,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "OfflineButton",
+          "says": "Keep this movie on this PC, to watch it offline",
+          "rect": {
+            "x": 671,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "WatchedButton",
+          "says": "Mark as watched",
+          "rect": {
+            "x": 613,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "FavoriteButton",
+          "says": "Add to favorites",
+          "rect": {
+            "x": 555,
+            "y": 679,
+            "w": 46,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "TogetherButton",
+          "says": "Watch together",
+          "rect": {
+            "x": 374,
+            "y": 679,
+            "w": 169,
+            "h": 46
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailPlay",
+          "says": "Watch Ends at 12:56 AM",
+          "rect": {
+            "x": 112,
+            "y": 665,
+            "w": 250,
+            "h": 74
+          }
+        },
+        {
+          "type": "Button",
+          "Name": "DetailBack",
+          "says": "Back",
+          "rect": {
+            "x": 104,
+            "y": 50,
+            "w": 40,
+            "h": 40
+          }
+        }
+      ],
+      "texts": [
+        {
+          "Name": "DetailStudios",
+          "text": "  \u00B7  Sacrebleu Productions  \u00B7  ",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 818,
+            "y": 791,
+            "w": 485,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "STUDIO",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 708,
+            "y": 795,
+            "w": 110,
+            "h": 18
+          }
+        },
+        {
+          "Name": "DetailDirectors",
+          "text": "Gints Zilbalodis",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 222,
+            "y": 823,
+            "w": 446,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "DIRECTED BY",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 827,
+            "w": 110,
+            "h": 18
+          }
+        },
+        {
+          "Name": "DetailGenres",
+          "text": "  \u00B7  Animation  \u00B7  Family  \u00B7  ",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 222,
+            "y": 791,
+            "w": 446,
+            "h": 22
+          }
+        },
+        {
+          "Name": "",
+          "text": "GENRES",
+          "size": 11,
+          "weight": "SemiBold",
+          "ink": "#FF8C8C8C",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 795,
+            "w": 110,
+            "h": 18
+          }
+        },
+        {
+          "Name": "DetailCopyLanguages",
+          "text": "Audio English",
+          "size": 13,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 973,
+            "y": 719,
+            "w": 330,
+            "h": 20
+          }
+        },
+        {
+          "Name": "",
+          "text": "1080p",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 978,
+            "y": 695,
+            "w": 33,
+            "h": 15
+          }
+        },
+        {
+          "Name": "DetailAsideOverview",
+          "text": "A solitary cat, displaced by a great flood, finds refuge on a boat with various species and must navigate the challenges of adapting to a transformed world together.",
+          "size": 16,
+          "weight": "Normal",
+          "ink": "#FFE0E0E0",
+          "cut": false,
+          "rect": {
+            "x": 973,
+            "y": 537,
+            "w": 330,
+            "h": 104
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch together",
+          "size": 14,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 422,
+            "y": 693,
+            "w": 100,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "Ends at 12:56 AM",
+          "size": 12,
+          "weight": "SemiBold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 205,
+            "y": 707,
+            "w": 98,
+            "h": 16
+          }
+        },
+        {
+          "Name": "",
+          "text": "Watch",
+          "size": 18,
+          "weight": "Bold",
+          "ink": "#FF121212",
+          "cut": false,
+          "rect": {
+            "x": 205,
+            "y": 681,
+            "w": 98,
+            "h": 25
+          }
+        },
+        {
+          "Name": "DetailMeta",
+          "text": "Adventure, Animation, Family  \u00B7  1 hr 25 min  \u00B7  \u2605 8.0  \u00B7  ",
+          "size": 14,
+          "weight": "Normal",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 113,
+            "y": 622,
+            "w": 820,
+            "h": 19
+          }
+        },
+        {
+          "Name": "",
+          "text": "PG",
+          "size": 11,
+          "weight": "Bold",
+          "ink": "#FFC7C7C7",
+          "cut": false,
+          "rect": {
+            "x": 464,
+            "y": 624,
+            "w": 15.2,
+            "h": 15
+          }
+        },
+        {
+          "Name": "DetailTagline",
+          "text": "Disaster tore their world apart. Friendship will bring them together.",
+          "size": 24,
+          "weight": "SemiBold",
+          "ink": "#FFF5F5F5",
+          "cut": false,
+          "rect": {
+            "x": 112,
+            "y": 541,
+            "w": 569,
+            "h": 65
+          }
+        }
+      ]
+    }
+  }
+}

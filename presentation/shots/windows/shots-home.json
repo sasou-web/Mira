@@ -1,0 +1,380 @@
+{
+  "home": {
+    "screens": [
+      {
+        "at": 0,
+        "file": "home-0.jpg",
+        "holds": {
+          "buttons": [
+            {
+              "type": "MediaCard",
+              "Name": "",
+              "says": "Resume Arcane",
+              "rect": {
+                "x": 1046,
+                "y": 652,
+                "w": 290,
+                "h": 222
+              }
+            },
+            {
+              "type": "MediaCard",
+              "Name": "",
+              "says": "Resume Blade Runner 2049",
+              "rect": {
+                "x": 734,
+                "y": 652,
+                "w": 290,
+                "h": 222
+              }
+            },
+            {
+              "type": "MediaCard",
+              "Name": "",
+              "says": "Resume Cyberpunk: Edgerunners",
+              "rect": {
+                "x": 422,
+                "y": 652,
+                "w": 290,
+                "h": 222
+              }
+            },
+            {
+              "type": "MediaCard",
+              "Name": "",
+              "says": "Resume Akira",
+              "rect": {
+                "x": 110,
+                "y": 652,
+                "w": 290,
+                "h": 222
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "ResumeNextButton",
+              "says": "Next titles",
+              "rect": {
+                "x": 1267,
+                "y": 596,
+                "w": 40,
+                "h": 40
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "ResumePreviousButton",
+              "says": "Previous titles",
+              "rect": {
+                "x": 1227,
+                "y": 596,
+                "w": 40,
+                "h": 40
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Featured: Samurai Champloo",
+              "rect": {
+                "x": 774,
+                "y": 541,
+                "w": 44,
+                "h": 32
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Featured: Severance",
+              "rect": {
+                "x": 730,
+                "y": 541,
+                "w": 44,
+                "h": 32
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Featured: True Detective",
+              "rect": {
+                "x": 686,
+                "y": 541,
+                "w": 44,
+                "h": 32
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Featured: Cyberpunk: Edgerunners",
+              "rect": {
+                "x": 642,
+                "y": 541,
+                "w": 44,
+                "h": 32
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "Featured: Akira",
+              "rect": {
+                "x": 598,
+                "y": 541,
+                "w": 44,
+                "h": 32
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "HeroFavorite",
+              "says": "Remove from favorites",
+              "rect": {
+                "x": 425,
+                "y": 472,
+                "w": 40,
+                "h": 40
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "",
+              "says": "More info",
+              "rect": {
+                "x": 285,
+                "y": 468,
+                "w": 130,
+                "h": 47
+              }
+            },
+            {
+              "type": "Button",
+              "Name": "HeroPlay",
+              "says": "Resume",
+              "rect": {
+                "x": 110,
+                "y": 468,
+                "w": 165,
+                "h": 47
+              }
+            }
+          ],
+          "texts": [
+            {
+              "Name": "",
+              "text": "Arcane",
+              "size": 16,
+              "weight": "ExtraBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 1046,
+                "y": 827,
+                "w": 287,
+                "h": 22
+              }
+            },
+            {
+              "Name": "",
+              "text": "Blade Runner 2049",
+              "size": 16,
+              "weight": "ExtraBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 734,
+                "y": 827,
+                "w": 287,
+                "h": 22
+              }
+            },
+            {
+              "Name": "",
+              "text": "Cyberpunk: Edgerunners",
+              "size": 16,
+              "weight": "ExtraBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 422,
+                "y": 827,
+                "w": 287,
+                "h": 22
+              }
+            },
+            {
+              "Name": "",
+              "text": "Akira",
+              "size": 16,
+              "weight": "ExtraBold",
+              "ink": "#FFFFFFFF",
+              "cut": false,
+              "rect": {
+                "x": 110,
+                "y": 827,
+                "w": 287,
+                "h": 22
+              }
+            },
+            {
+              "Name": "",
+              "text": "Continue watching",
+              "size": 24,
+              "weight": "Normal",
+              "ink": "#FFB9B9B9",
+              "cut": false,
+              "rect": {
+                "x": 110,
+                "y": 600,
+                "w": 1117,
+                "h": 33
+              }
+            },
+            {
+              "Name": "",
+              "text": "More info",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FFF5F5F5",
+              "cut": false,
+              "rect": {
+                "x": 334,
+                "y": 482,
+                "w": 60,
+                "h": 19
+              }
+            },
+            {
+              "Name": "HeroPlayText",
+              "text": "Resume",
+              "size": 14,
+              "weight": "SemiBold",
+              "ink": "#FF121212",
+              "cut": false,
+              "rect": {
+                "x": 181,
+                "y": 482,
+                "w": 51,
+                "h": 19
+              }
+            },
+            {
+              "Name": "HeroSmallOverview",
+              "text": "A secret military project endangers Neo-Tokyo when it turns a biker gang member into a rampaging psychic psychopath that only two teenagers and a group of psychics can stop.",
+              "size": 14,
+              "weight": "Normal",
+              "ink": "#FFC7C7C7",
+              "cut": false,
+              "rect": {
+                "x": 110,
+                "y": 405,
+                "w": 633,
+                "h": 42
+              }
+            },
+            {
+              "Name": "",
+              "text": "\u2605  7.9",
+              "size": 11,
+              "weight": "SemiBold",
+              "ink": "sc#1, 0.67244315, 0.5149177, 0.43415368",
+              "cut": false,
+              "rect": {
+                "x": 308,
+                "y": 359,
+                "w": 31,
+                "h": 15
+              }
+            },
+            {
+              "Name": "",
+              "text": "2 hr 4 min",
+              "size": 11,
+              "weight": "SemiBold",
+              "ink": "sc#1, 0.67244315, 0.5149177, 0.43415368",
+              "cut": false,
+              "rect": {
+                "x": 230,
+                "y": 359,
+                "w": 51,
+                "h": 15
+              }
+            },
+            {
+              "Name": "",
+              "text": "Movie",
+              "size": 11,
+              "weight": "SemiBold",
+              "ink": "sc#1, 0.67244315, 0.5149177, 0.43415368",
+              "cut": false,
+              "rect": {
+                "x": 173,
+                "y": 359,
+                "w": 30,
+                "h": 15
+              }
+            },
+            {
+              "Name": "",
+              "text": "1988",
+              "size": 11,
+              "weight": "SemiBold",
+              "ink": "sc#1, 0.67244315, 0.5149177, 0.43415368",
+              "cut": false,
+              "rect": {
+                "x": 120,
+                "y": 359,
+                "w": 26,
+                "h": 15
+              }
+            }
+          ]
+        }
+      },
+      {
+        "at": 640,
+        "file": "home-1.jpg",
+        "holds": null
+      },
+      {
+        "at": 1280,
+        "file": "home-2.jpg",
+        "holds": null
+      },
+      {
+        "at": 1920,
+        "file": "home-3.jpg",
+        "holds": null
+      },
+      {
+        "at": 2560,
+        "file": "home-4.jpg",
+        "holds": null
+      }
+    ],
+    "height": 5724
+  },
+  "banners": [
+    {
+      "name": "Smooth Criminal",
+      "file": "home-banner-1.jpg"
+    },
+    {
+      "name": "True Detective",
+      "file": "home-banner-2.jpg"
+    },
+    {
+      "name": "Severance",
+      "file": "home-banner-3.jpg"
+    },
+    {
+      "name": "Samurai Champloo",
+      "file": "home-banner-4.jpg"
+    }
+  ],
+  "group": "home-group.jpg",
+  "small": "home-small.jpg",
+  "large": "home-large.jpg"
+}

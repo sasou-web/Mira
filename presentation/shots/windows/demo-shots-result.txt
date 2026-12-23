@@ -1,0 +1,2 @@
+PARTIAL: 6 parts, 1 failures.
+films/madmax: No title named « Mad Max: Fury Road » in the library (tools/banner/media.sh).

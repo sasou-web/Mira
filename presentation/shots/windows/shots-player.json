@@ -1,0 +1,462 @@
+{
+  "film": {
+    "file": "player-film.png",
+    "position": 62.75,
+    "size": {
+      "Width": 1347,
+      "Height": 851
+    }
+  },
+  "film-buttons": [
+    {
+      "Name": "FullscreenButton",
+      "label": "Full screen",
+      "rect": {
+        "x": 1291,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PipButton",
+      "label": "Picture in picture",
+      "rect": {
+        "x": 1245,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "MiniPlayerButton",
+      "label": "Mini player",
+      "rect": {
+        "x": 1199,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PlayerTracksButton",
+      "label": "Audio and subtitles",
+      "rect": {
+        "x": 1153,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PlayerMoreButton",
+      "label": "More options",
+      "rect": {
+        "x": 1107,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PlayerKeysButton",
+      "label": "Keyboard shortcuts",
+      "rect": {
+        "x": 1061,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "MuteButton",
+      "label": "Mute",
+      "rect": {
+        "x": 62,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PauseButton",
+      "label": "Pause",
+      "rect": {
+        "x": 16,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "",
+      "label": "Close Mira",
+      "rect": {
+        "x": 1301,
+        "y": 1,
+        "w": 46,
+        "h": 32
+      }
+    },
+    {
+      "Name": "PlayerMaximizeButton",
+      "label": "Maximize the window",
+      "rect": {
+        "x": 1255,
+        "y": 1,
+        "w": 46,
+        "h": 32
+      }
+    },
+    {
+      "Name": "",
+      "label": "Minimize the window",
+      "rect": {
+        "x": 1209,
+        "y": 1,
+        "w": 46,
+        "h": 32
+      }
+    },
+    {
+      "Name": "PlayerTimeButton",
+      "label": "Time played or left",
+      "rect": {
+        "x": 1260,
+        "y": 744,
+        "w": 63,
+        "h": 18
+      }
+    },
+    {
+      "Name": "PlayingSubtitle",
+      "label": "2022  \u00B7  4 min",
+      "rect": {
+        "x": 24,
+        "y": 746,
+        "w": 74,
+        "h": 16
+      }
+    },
+    {
+      "Name": "PlayingTitle",
+      "label": "Charge",
+      "rect": {
+        "x": 24,
+        "y": 722,
+        "w": 53,
+        "h": 22
+      }
+    },
+    {
+      "Name": "PlayerBackButton",
+      "label": "Back to the library",
+      "rect": {
+        "x": 24,
+        "y": 42,
+        "w": 44,
+        "h": 44
+      }
+    }
+  ],
+  "film-paused": {
+    "file": "player-film-paused.png",
+    "position": 62.75,
+    "size": {
+      "Width": 1347,
+      "Height": 851
+    }
+  },
+  "tracks": {
+    "file": "player-tracks.png",
+    "under": {
+      "file": "player-tracks-under.png",
+      "position": 63.417,
+      "size": {
+        "Width": 1347,
+        "Height": 851
+      }
+    },
+    "place": {
+      "x": 647,
+      "y": 255,
+      "w": 546,
+      "h": 457
+    }
+  },
+  "more": {
+    "file": "player-more.png",
+    "under": {
+      "file": "player-more-under.png",
+      "position": 64.167,
+      "size": {
+        "Width": 1347,
+        "Height": 851
+      }
+    },
+    "place": {
+      "x": 781,
+      "y": 247,
+      "w": 366,
+      "h": 465
+    }
+  },
+  "episode": {
+    "file": "player-episode.png",
+    "position": 402,
+    "size": {
+      "Width": 1347,
+      "Height": 851
+    }
+  },
+  "episode-buttons": [
+    {
+      "Name": "FullscreenButton",
+      "label": "Full screen",
+      "rect": {
+        "x": 1291,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PipButton",
+      "label": "Picture in picture",
+      "rect": {
+        "x": 1245,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "MiniPlayerButton",
+      "label": "Mini player",
+      "rect": {
+        "x": 1199,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PlayerTracksButton",
+      "label": "Audio and subtitles",
+      "rect": {
+        "x": 1153,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PlayerMoreButton",
+      "label": "More options",
+      "rect": {
+        "x": 1107,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PlayerEpisodesButton",
+      "label": "Episodes",
+      "rect": {
+        "x": 1061,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PlayerKeysButton",
+      "label": "Keyboard shortcuts",
+      "rect": {
+        "x": 1015,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "MuteButton",
+      "label": "Mute",
+      "rect": {
+        "x": 154,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "NextButton",
+      "label": "Next episode",
+      "rect": {
+        "x": 108,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PreviousButton",
+      "label": "Previous episode",
+      "rect": {
+        "x": 62,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PauseButton",
+      "label": "Pause",
+      "rect": {
+        "x": 16,
+        "y": 795,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "",
+      "label": "Close Mira",
+      "rect": {
+        "x": 1301,
+        "y": 1,
+        "w": 46,
+        "h": 32
+      }
+    },
+    {
+      "Name": "PlayerMaximizeButton",
+      "label": "Maximize the window",
+      "rect": {
+        "x": 1255,
+        "y": 1,
+        "w": 46,
+        "h": 32
+      }
+    },
+    {
+      "Name": "",
+      "label": "Minimize the window",
+      "rect": {
+        "x": 1209,
+        "y": 1,
+        "w": 46,
+        "h": 32
+      }
+    },
+    {
+      "Name": "PlayerTimeButton",
+      "label": "Time played or left",
+      "rect": {
+        "x": 1252,
+        "y": 744,
+        "w": 71,
+        "h": 18
+      }
+    },
+    {
+      "Name": "ChapterButton",
+      "label": "Chapters",
+      "rect": {
+        "x": 1162,
+        "y": 717,
+        "w": 56,
+        "h": 31
+      }
+    },
+    {
+      "Name": "PlayingSubtitle",
+      "label": "Episode 3 / 5 \u00B7 Smooth Criminal",
+      "rect": {
+        "x": 24,
+        "y": 746,
+        "w": 169,
+        "h": 16
+      }
+    },
+    {
+      "Name": "PlayingTitle",
+      "label": "Cyberpunk: Edgerunners",
+      "rect": {
+        "x": 24,
+        "y": 722,
+        "w": 179,
+        "h": 22
+      }
+    },
+    {
+      "Name": "PlayerBackButton",
+      "label": "Back to the library",
+      "rect": {
+        "x": 24,
+        "y": 42,
+        "w": 44,
+        "h": 44
+      }
+    }
+  ],
+  "group": {
+    "file": "player-group.png",
+    "position": 404,
+    "size": {
+      "Width": 1347,
+      "Height": 851
+    }
+  },
+  "episodes": {
+    "file": "player-episodes.png",
+    "under": {
+      "file": "player-episodes-under.png",
+      "position": 406,
+      "size": {
+        "Width": 1347,
+        "Height": 851
+      }
+    },
+    "place": {
+      "x": 651,
+      "y": 250,
+      "w": 450,
+      "h": 462
+    }
+  },
+  "chapters": {
+    "file": "player-chapters.png",
+    "under": {
+      "file": "player-chapters-under.png",
+      "position": 408,
+      "size": {
+        "Width": 1347,
+        "Height": 851
+      }
+    },
+    "place": {
+      "x": 920,
+      "y": 457,
+      "w": 298,
+      "h": 250
+    }
+  },
+  "skip": {
+    "file": "player-skip.png",
+    "position": 82,
+    "size": {
+      "Width": 1347,
+      "Height": 851
+    }
+  },
+  "next": {
+    "file": "player-next.png",
+    "position": 1294.042,
+    "size": {
+      "Width": 1347,
+      "Height": 851
+    }
+  }
+}
