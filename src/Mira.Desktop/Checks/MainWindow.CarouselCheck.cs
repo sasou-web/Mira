@@ -41,11 +41,21 @@ public partial class MainWindow
             var point = ((int)Math.Round(spot.X), (int)Math.Round(spot.Y));
             // The pointer moved by Windows reaches WPF as a message: on a busy runner, later than 300 ms (8 failures with the
             // bar not yet under it, 2026-11-14 to 12-09). Waited for, then the wash given the time it would take to show.
-            SetCursorPos(point.Item1, point.Item2);
-            for (var timer = Stopwatch.StartNew(); !bars[target].IsMouseOver && timer.Elapsed.TotalSeconds < 5; await Task.Delay(100)) System.Windows.Input.Mouse.Synchronize();
+            // The title just shown is still loading: its text moves the bars, and Home read again makes new ones. Looked for
+            // again each time (one more failure, 2026-12-23, the title still loading: the bar had most likely moved from under the pointer).
+            for (var timer = Stopwatch.StartNew(); timer.Elapsed.TotalSeconds < 5; await Task.Delay(100))
+            {
+                bars = HeroDots.Children.OfType<Button>().ToList();
+                if (target >= bars.Count) { checks.Add("INFO bars and titles differ: " + State()); return; }
+                if (!_heroLoads.Busy && bars[target].IsMouseOver) break;
+                spot = bars[target].PointToScreen(new Point(bars[target].ActualWidth / 2, bars[target].ActualHeight / 2));
+                point = ((int)Math.Round(spot.X), (int)Math.Round(spot.Y));
+                SetCursorPos(point.Item1, point.Item2);
+                System.Windows.Input.Mouse.Synchronize();
+            }
             await Task.Delay(300);
             var wash = bars[target].Template?.FindName("Hover", bars[target]) is UIElement layer ? layer.Opacity : 0;
-            require(bars[target].IsMouseOver && wash == 0, $"a bar under the pointer shows no wash (under it {bars[target].IsMouseOver}, wash {wash:0.00})");
+            require(bars[target].IsMouseOver && wash == 0, $"a bar under the pointer shows no wash (under it {bars[target].IsMouseOver}, wash {wash:0.00}; {State()})");
             var wanted = _heroCandidates[target].Id;
             await Press(point);
             for (var timer = Stopwatch.StartNew(); _hero?.Id != wanted; await Task.Delay(100))
