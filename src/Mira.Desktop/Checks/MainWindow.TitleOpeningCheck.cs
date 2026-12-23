@@ -25,6 +25,8 @@ public partial class MainWindow
         SmoothScroll.Jump(LibraryScroll, Math.Max(0, PosterCards.TransformToVisual(LibraryScroll).Transform(new Point()).Y - 160)); await Task.Delay(500);
         var card = PosterCards.Children.OfType<MediaCard>().Where(x => CardPlace(x) is { } at && TitleOpening.Shows((at.X, at.Y, at.Width, at.Height), ActualWidth, ActualHeight - 100)).ElementAtOrDefault(2);
         Require(card is not null, "no poster of the grid shows whole."); ClosePreview();
+        // The machine's pointer may rest over a card: it would light up and grow once the page is gone.
+        PosterCards.IsHitTestVisible = false;
         await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         await CaptureAsync(output, "25-title-opening-library"); var library = Pixels();
         void Hold() { Require(_titleTicking, "nothing moves."); _titleTicking = false; CompositionTarget.Rendering -= TitleFrame; }
@@ -75,6 +77,7 @@ public partial class MainWindow
         var reduced = Motion.Reduced; Motion.Reduced = true;
         await ShowDetailsAsync(card.Item, from: card); Require(_titleOpening is null && DetailOverlay is { IsVisible: true, Opacity: 1 } && LibraryShell.Opacity == 0, "« Reduce motion » still moves it.");
         await BackFromDetailsAsync(); Require(!DetailOverlay.IsVisible && LibraryShell.Opacity == 1, "« Reduce motion » does not give the library back."); Motion.Reduced = reduced;
+        PosterCards.IsHitTestVisible = true;
         return found;
 
         int DifferentFrom(byte[] before) => Different(before, Pixels());
