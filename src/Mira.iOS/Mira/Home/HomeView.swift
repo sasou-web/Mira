@@ -573,7 +573,10 @@ struct BannerView: View {
 
     private var currentId: String { current ?? entries.first?.id ?? "" }
     /// Turns by itself: never with Reduce Motion or VoiceOver (a bar per title is then only where you are).
-    private var animated: Bool { !reduceMotion && !voiceOver && entries.count > 1 }
+    private var animated: Bool { !reduceMotion && !voiceOver && !Self.still && entries.count > 1 }
+    /// Never turns by itself in the UI tests that audit Home (`-mira-banner-still`): a banner that turns during Apple's
+    /// audit takes away the element an issue is about, and a text clipped on purpose can no longer be told from a fault.
+    private static let still = ProcessInfo.processInfo.arguments.contains("-mira-banner-still")
     private var turns: Bool { animated && shown && visible && !touching && scenePhase == .active }
 
     var body: some View {
