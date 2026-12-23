@@ -77,6 +77,9 @@ public partial class MainWindow
         Require(DetailOverlay.IsVisible && DetailTitle.Text == poster.Item.DisplayTitle, "Detail content waits for the network.");
         checks.Add($"PASS detail title is presented synchronously in {timer.ElapsedMilliseconds} ms before awaiting metadata");
         await details; await CaptureAsync(output, "17-detail-ready");
+        await CloseDetailsAsync(); Require(!DetailOverlay.IsVisible && LibraryShell.Opacity == 1, "A page opened without a card does not close.");
+        checks.AddRange(await CheckTitleOpeningAsync(output));
+        await ShowDetailsAsync(poster.Item); await CaptureAsync(output, "17-detail-again");
         var oldReduced = Motion.Reduced; Motion.Reduced = true;
         SmoothScroll.Jump(DetailScroll); await Task.Delay(50); SmoothScroll.By(DetailScroll, 80); await Task.Delay(50);
         Require(DetailScroll.ScrollableHeight == 0 || Math.Abs(DetailScroll.VerticalOffset - Math.Min(80, DetailScroll.ScrollableHeight)) < 1, "Reduced motion must scroll immediately.");

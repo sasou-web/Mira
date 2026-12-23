@@ -712,9 +712,9 @@ public partial class MainWindow
             ClosePreview();
             if (item.Arriving is not null) await OpenArrivingAsync(card);
             else if (item.Type == "BoxSet") await ShowShelfAsync(item);
-            else if (found && item.Type == "Episode") await ShowDetailsAsync(await PageItemAsync(item), item);
+            else if (found && item.Type == "Episode") await ShowDetailsAsync(await PageItemAsync(item), item, from: card);
             else if (wide || _catalog.View == "offline") await PlayAsync(item, chosen: true);
-            else await ShowDetailsAsync(item);
+            else await ShowDetailsAsync(item, from: card);
         };
         card.HoverEntered += CardHoverEntered; card.FocusEntered += CardFocusEntered; card.HoverLeft += CardHoverLeft;
         card.ContextMenu = CardMenu(card, wide && !found);
@@ -786,7 +786,7 @@ public partial class MainWindow
             var resume = item.Resumable && _settings.RememberPosition;
             menu.Items.Add(MenuAction(resume ? L("Reprendre", "Resume") : L("Regarder", "Watch"), "play", async () => await PlayAsync(item, chosen: true)));
             if (resume) menu.Items.Add(MenuAction(L("Lire depuis le début", "Play from the beginning"), "refresh", async () => await PlayAsync(item, fromStart: true, chosen: true)));
-            menu.Items.Add(MenuAction(item.Type == "Episode" ? L("Voir la série", "View show") : L("Voir la fiche", "View details"), "info", async () => await ShowDetailsAsync(await PageItemAsync(item))));
+            menu.Items.Add(MenuAction(item.Type == "Episode" ? L("Voir la série", "View show") : L("Voir la fiche", "View details"), "info", async () => await ShowDetailsAsync(await PageItemAsync(item), from: card)));
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuAction(item.UserData.Played ? L("Marquer comme non vu", "Mark as unwatched") : item.Type == "Series" ? L("Marquer la série comme vue", "Mark show as watched") : L("Marquer comme vu", "Mark as watched"), item.UserData.Played ? "refresh" : "check", async () => await SetPlayedAsync(item, !item.UserData.Played)));
             menu.Items.Add(FavoriteEntry(menu, item));
