@@ -616,12 +616,13 @@ public partial class MainWindow
     /// </summary>
     private void CurtainButtons(LiveWatch live, params (string Text, Action Click)[] wanted)
     {
-        var row = WatchNowButtons; var held = row.IsKeyboardFocusWithin;
+        // The button itself: a row still says it has the focus just after the button that had it left.
+        var row = WatchNowButtons; var focused = Keyboard.FocusedElement as Button; var held = focused is not null && row.Children.Contains(focused);
         if (!ReferenceEquals(row.Tag, live)) { row.Children.Clear(); row.Tag = live; }
         foreach (var gone in row.Children.OfType<Button>().Where(x => !wanted.Any(w => w.Text == x.Content as string)).ToList()) row.Children.Remove(gone);
         for (var i = 0; i < wanted.Length; i++)
             if (i >= row.Children.Count || (row.Children[i] as Button)?.Content as string != wanted[i].Text) row.Children.Insert(i, CurtainButton(wanted[i].Text, raised: i == 0, wanted[i].Click));
-        if (held && !row.IsKeyboardFocusWithin) row.Children[0].Focus();
+        if (held && !row.Children.Contains(focused)) row.Children[0].Focus();
     }
 
     /// <summary>A step: done (a check in a white disc), active, loading, another source tried, or still to come.</summary>
