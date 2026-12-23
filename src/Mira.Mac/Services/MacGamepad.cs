@@ -24,13 +24,15 @@ public static partial class MacGamepad
     private static PadState? _forced;
     private static bool _forcedSet;
     /// <summary>For the self-check: a controller as if one were paired (null: none), whatever this machine has.</summary>
-    public static void Override(PadState? state) { _forced = state; _forcedSet = true; }
+    public static void Override(PadState? state) { _forced = state; _forcedSet = true; ForcedRead = false; }
+    /// <summary>For the self-check: Mira has read what <see cref="Override"/> last set.</summary>
+    public static bool ForcedRead { get; private set; }
     public static void StopOverride() => _forcedSet = false;
 
     /// <summary>The first controller with a full set of buttons, as read now; null when none is connected.</summary>
     public static PadState? Read()
     {
-        if (_forcedSet) return _forced;
+        if (_forcedSet) { ForcedRead = true; return _forced; }
         if (!OperatingSystem.IsMacOS() || !Load()) return null;
         try
         {

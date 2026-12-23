@@ -1518,7 +1518,11 @@ public static partial class SelfCheck
             MacGamepad.Override(new PadState(Mira.Core.Pad.None));
             var padSeen = await Until(() => window.PadConnected, 4);
             firstPoster?.Focus(NavigationMethod.Directional);
-            async Task PadPress(Mira.Core.Pad button) { MacGamepad.Override(new PadState(button)); await Task.Delay(120); MacGamepad.Override(new PadState(Mira.Core.Pad.None)); await Task.Delay(120); }
+            // Held until Mira has read it, then released until it has read that: on a busy runner, 120 ms went by between two reads and A was never seen.
+            async Task PadPress(Mira.Core.Pad button)
+            {
+                foreach (var state in new[] { button, Mira.Core.Pad.None }) { MacGamepad.Override(new PadState(state)); await Until(() => MacGamepad.ForcedRead, 5); await Task.Delay(120); }
+            }
             await PadPress(Mira.Core.Pad.Right);
             var padMoved = Focused() != firstPoster;
             await PadPress(Mira.Core.Pad.A);
