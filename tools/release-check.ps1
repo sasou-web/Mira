@@ -9,6 +9,7 @@
 #   B. ios.yml failed three times: the launch stops; the next one picks up the same draft and runs, re-runs only
 #      ios.yml and publishes, without starting the three other workflows again.
 #   C. -Quick: no banner needed, quick=true for mac.yml and ios.yml only, the same 14 files published.
+#   D. no Mac at GitHub, four times in a row, then a failure: neither stops the launch.
 # Run by ci.yml in Windows PowerShell 5.1. Writes only in .artifacts and dist (ignored by git) and a temporary folder.
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -52,7 +53,8 @@ function New-Run([string]$workflow, [string]$branch, [string]$sha, [string[]]$pl
     $run
 }
 # One step of a run each time someone looks at it: queued, in progress, then completed as its plan says for that
-# attempt (success, success-warn: an other job failed, success-wrong: a wrong copy on the draft, fail).
+# attempt (success, success-warn: an other job failed, success-wrong: a wrong copy on the draft, fail, lost: no machine
+# came).
 function Step-Run($run) {
     $hub = $global:MiraHub
     if ($run.Status -eq 'queued') { $run.Status = 'in_progress'; return }
@@ -62,6 +64,7 @@ function Step-Run($run) {
     $passed = $outcome -like 'success*'
     $hub.NextId++
     $build = [pscustomobject]@{ name = 'build'; conclusion = $(if ($passed) { 'success' } else { 'failure' }); databaseId = $hub.NextId; steps = @([pscustomobject]@{ name = 'Tests'; conclusion = $(if ($outcome -eq 'success-warn') { 'failure' } else { 'success' }) }) }
+    if ($outcome -eq 'lost') { $build.conclusion = 'cancelled'; $build.steps = @() }
     $hub.NextId++
     $attach = [pscustomobject]@{ name = 'release'; conclusion = $(if ($passed) { 'success' } else { 'skipped' }); databaseId = $hub.NextId; steps = @() }
     $run.Jobs = @($build, $attach)
@@ -309,6 +312,13 @@ try {
     Assert ((@($global:MiraHub.Quick | Sort-Object) -join ' ') -eq 'ios.yml mac.yml') "C : quick=true pour mac.yml et ios.yml seulement ($($global:MiraHub.Quick -join ' '))"
     Assert ($global:MiraHub.Dispatches -eq 4) "C : quatre workflows lancés ($($global:MiraHub.Dispatches))"
     Assert-Published 'C'
+
+    Write-Output 'D. Aucun Mac chez GitHub pendant une heure'
+    New-Hub @{ 'windows.yml' = @('success'); 'web.yml' = @('success'); 'mac.yml' = @('lost', 'lost', 'lost', 'lost', 'fail', 'success'); 'ios.yml' = @('success') } @('success')
+    $error1 = Invoke-Release
+    Assert (-not $error1) "D : aucun arrêt ($error1)"
+    Assert ($global:MiraHub.Reruns -eq 5) "D : redemandé quatre fois, relancé une ($($global:MiraHub.Reruns))"
+    Assert-Published 'D'
 } finally {
     $env:APPDATA = $appData
     Remove-Item -LiteralPath $keyFolder -Recurse -Force -ErrorAction SilentlyContinue
