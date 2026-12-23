@@ -44,7 +44,7 @@ public sealed partial class MainWindow
             Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative), GradientStops = { new GradientStop(Color.Parse("#00000000"), 0), new GradientStop(Color.Parse("#59000000"), 1) } }
         });
         _slideSheet.RenderTransform = _sheetShift;
-        _host.Children.Add(_slideDim); _host.Children.Add(_slideSheet);
+        _host.Children.Add(_slideDim); _host.Children.Add(_slideSheet); _host.Children.Add(_titleDark);
         _gestureEnd.Tick += (_, _) => GestureEnded();
         AddHandler(PointerWheelChangedEvent, SwipeWheel, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerWheelChangedEvent, EaseWheel, RoutingStrategies.Tunnel);
@@ -179,6 +179,7 @@ public sealed partial class MainWindow
 
     private void StartSlide(int way)
     {
+        EndTitle();
         if (Current is not { } current || !CanGo(way)) return;
         var other = way < 0 ? _history[^1] : _forward[^1];
         if (!_host.Children.Contains(other)) _host.Children.Add(other);

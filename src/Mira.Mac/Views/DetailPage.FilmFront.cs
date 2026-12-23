@@ -47,7 +47,7 @@ public sealed partial class DetailPage
             foreach (var (offset, alpha) in FilmFront.Stops(veil)) stops.Add(new GradientStop(Color.FromArgb((byte)Math.Round(alpha * 255), 0, 0, 0), offset));
             return stops;
         }
-        _header.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative), GradientStops = Stops(FilmFront.LeftVeil) }, IsHitTestVisible = false });
+        _veils.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative), GradientStops = Stops(FilmFront.LeftVeil) }, IsHitTestVisible = false });
         _shade = new Border
         {
             Width = FilmFront.ShadeWidth, Height = FilmFront.ShadeHeight, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, IsVisible = false, Opacity = _shadeStrength,
@@ -58,11 +58,11 @@ public sealed partial class DetailPage
             },
             Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Banner) }],
         };
-        _header.Children.Add(_shade);
-        _header.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = Stops(FilmFront.VerticalVeil) }, IsHitTestVisible = false });
+        _veils.Children.Add(_shade);
+        _veils.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = Stops(FilmFront.VerticalVeil) }, IsHitTestVisible = false });
         _grain = new Rectangle { IsHitTestVisible = false };
         RenderOptions.SetBitmapInterpolationMode(_grain, BitmapInterpolationMode.None);
-        _header.Children.Add(_grain);
+        _veils.Children.Add(_grain);
         AttachedToVisualTree += (_, _) => PaintGrain();
     }
     /// <summary>The grain's tile at the screen's own pixels: one grain pixel to one pixel of the screen.</summary>
@@ -220,7 +220,12 @@ public sealed partial class DetailPage
         }
         catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException) { return image; }
     });
-    private void MeasureShade() => Avalonia.Threading.Dispatcher.UIThread.Post(ApplyShade, Avalonia.Threading.DispatcherPriority.Background);
+    private async void MeasureShade()
+    {
+        // Never while the page opens from its card: the picture read again would cost it a frame or two.
+        await Shell.TitleLandedAsync(this);
+        Avalonia.Threading.Dispatcher.UIThread.Post(ApplyShade, Avalonia.Threading.DispatcherPriority.Background);
+    }
     private Bitmap? _measured;
     private (byte[] Bgra, int Width, int Height)? _measuredPixels;
     private void ApplyShade()
