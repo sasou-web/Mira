@@ -26,7 +26,7 @@ public partial class MainWindow
         var card = PosterCards.Children.OfType<MediaCard>().Where(x => CardPlace(x) is { } at && TitleOpening.Shows((at.X, at.Y, at.Width, at.Height), ActualWidth, ActualHeight - 100)).ElementAtOrDefault(2);
         Require(card is not null, "no poster of the grid shows whole."); ClosePreview();
         await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        var library = Pixels();
+        await CaptureAsync(output, "25-title-opening-library"); var library = Pixels();
         void Hold() { Require(_titleTicking, "nothing moves."); _titleTicking = false; CompositionTarget.Rendering -= TitleFrame; }
         void To(double ms)
         {
@@ -51,8 +51,8 @@ public partial class MainWindow
         Require(last < 4000, $"the first frame of « Back » differs from the page at rest by {last} pixels.");
         at = 0;
         foreach (var next in new[] { 60, 140, 200, 260, 340 }) { To(next - at); at = next; await CaptureAsync(output, $"25-title-opening-back-{next:000}"); }
-        To(419 - at); var end = Different(library, Pixels());
-        Require(end < 400, $"the last frame of « Back » differs from the library by {end} pixels."); found.Add($"PASS title opening: « Back » ends on the library as it was ({end} pixels apart)");
+        To(419 - at); await CaptureAsync(output, "25-title-opening-back-419"); var ended = Pixels(); var end = Different(library, ended);
+        Require(end < 400, $"the last frame of « Back » differs from the library by {end} pixels, {Where(library, ended)}."); found.Add($"PASS title opening: « Back » ends on the library as it was ({end} pixels apart)");
         To(100); await closing;
         Require(!DetailOverlay.IsVisible && LibraryShell.Opacity == 1 && DetailArt.Clip is null, "the library is not there alone after « Back ».");
 
@@ -78,19 +78,32 @@ public partial class MainWindow
         return found;
 
         int DifferentFrom(byte[] before) => Different(before, Pixels());
-        byte[] Pixels()
+    }
+    /// <summary>What the window shows, but the video.</summary>
+    private byte[] Pixels()
+    {
+        UpdateLayout(); var visual = (FrameworkElement)Content;
+        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(visual.ActualWidth), (int)Math.Ceiling(visual.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual); var pixels = new byte[bitmap.PixelWidth * bitmap.PixelHeight * 4]; bitmap.CopyPixels(pixels, bitmap.PixelWidth * 4, 0); return pixels;
+    }
+    /// <summary>The rectangle that holds the pixels far enough apart for the eye.</summary>
+    private string Where(byte[] a, byte[] b)
+    {
+        var width = (int)Math.Ceiling(((FrameworkElement)Content).ActualWidth); int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
+        for (var i = 0; i < Math.Min(a.Length, b.Length); i += 4)
         {
-            UpdateLayout(); var visual = (FrameworkElement)Content;
-            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(visual.ActualWidth), (int)Math.Ceiling(visual.ActualHeight), 96, 96, PixelFormats.Pbgra32);
-            bitmap.Render(visual); var pixels = new byte[bitmap.PixelWidth * bitmap.PixelHeight * 4]; bitmap.CopyPixels(pixels, bitmap.PixelWidth * 4, 0); return pixels;
+            if (!Apart(a, b, i)) continue;
+            int x = i / 4 % width, y = i / 4 / width; left = Math.Min(left, x); top = Math.Min(top, y); right = Math.Max(right, x); bottom = Math.Max(bottom, y);
         }
-        // Far enough apart for the eye.
-        static int Different(byte[] a, byte[] b)
-        {
-            if (a.Length != b.Length) return int.MaxValue;
-            var count = 0;
-            for (var i = 0; i < a.Length; i += 4) if (Math.Abs(a[i] - b[i]) > 24 || Math.Abs(a[i + 1] - b[i + 1]) > 24 || Math.Abs(a[i + 2] - b[i + 2]) > 24) count++;
-            return count;
-        }
+        return $"from {left},{top} to {right},{bottom}";
+    }
+    private static bool Apart(byte[] a, byte[] b, int i) => Math.Abs(a[i] - b[i]) > 24 || Math.Abs(a[i + 1] - b[i + 1]) > 24 || Math.Abs(a[i + 2] - b[i + 2]) > 24;
+    /// <summary>How many pixels are far enough apart for the eye.</summary>
+    private static int Different(byte[] a, byte[] b)
+    {
+        if (a.Length != b.Length) return int.MaxValue;
+        var count = 0;
+        for (var i = 0; i < a.Length; i += 4) if (Apart(a, b, i)) count++;
+        return count;
     }
 }

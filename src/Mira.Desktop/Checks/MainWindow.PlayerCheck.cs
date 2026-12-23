@@ -176,6 +176,12 @@ public partial class MainWindow
             await StopPlaybackAsync(); ReturnToLibrary();
             Require(!_playing && _mpv is null && LibraryShell.IsVisible && !PlayerOverlayLayer.IsOpen, "stop releases mpv and closes player overlays");
             await _engineReleased;
+            // A title's page opened from its poster: here too, as CI does not run --visual-check.
+            if (!Views.Motion.Reduced)
+            {
+                _catalog.View = "library"; await NavigateLibraryAsync(); await SettleVisualAsync();
+                checks.AddRange(await CheckTitleOpeningAsync(output));
+            }
             Require(Playback.MpvEngine.ShaderFolder() is { } shaders && Directory.EnumerateFiles(shaders).Any(), "mpv keeps its compiled shaders for the next playback");
             await RunColourChecksAsync(checks, Require);
             await RunPlayerSafetyChecksAsync(checks, Require);

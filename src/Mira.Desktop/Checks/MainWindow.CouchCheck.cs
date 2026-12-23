@@ -118,7 +118,7 @@ public partial class MainWindow
         if (DetailOverlay.Visibility == Visibility.Visible) Fail($"B does not close the title: {(_titleOpening is null ? "nothing moves" : $"grown {_titleOpening.Grown:0.00}, closing {_titleOpening.Closing}")}.");
         // Backspace steps back too.
         Do(Couch.Action.Select); await Task.Delay(1200);
-        await Key(System.Windows.Input.Key.Back); await Task.Delay(1000);
+        await Key(System.Windows.Input.Key.Back); await Gone();
         if (DetailOverlay.Visibility == Visibility.Visible) Fail("Backspace does not close the title.");
 
         // A menu opened by the code is outside the window's tree: A chooses in it all the same, B closes it.
