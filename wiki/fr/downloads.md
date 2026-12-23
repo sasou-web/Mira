@@ -46,4 +46,4 @@ Depuis un autre appareil (Mac, iPhone, un autre PC), un administrateur ou un pro
 
 ## Les sous-titres de toute une saison
 
-Sur la fiche d’une série, le bouton des sous-titres à côté de « x sur y vus » prend un `.zip` ou plusieurs fichiers et met chacun sur son épisode. Voir [Sous-titres](subtitles.md).
+Sur la fiche d’une série, **⋮** au bout de la ligne des saisons, puis **Ajouter des sous-titres à la saison 2…**, prend un `.zip` ou plusieurs fichiers et met chacun sur son épisode. Voir [Sous-titres](subtitles.md).
