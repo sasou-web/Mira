@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 0.9.33 — 2026-12-23
+
 - **Lighter on the battery while Home is open (Mac)**: the small bar that shows when the banner turns had the whole window drawn again at every refresh of the screen, for as long as Home was open. It now moves on one pixel at a time: it looks the same, for less than half the work (on a real Mac, 43 % of a processor core before, 20 % after). Opening Settings also asks Jellyfin for your accounts and devices once, not twice.
 - **What you wrote by hand stays on a show in a special order (Jellyfin extension)**: for a show Mira put in one of TheTVDB's other orders (DVD, absolute, Monogatari's books…), one episode added out of two, or a restart of Jellyfin, had the whole show read again: summaries and titles written by hand in Jellyfin were lost. A new episode now leaves the rest of the show alone.
 - **TheTVDB down or slow no longer changes a show's order (Jellyfin extension)**: with TheTVDB failing at the wrong moment, a show could go back to the order it aired in, its episodes under the wrong titles; and an answer too slow stopped Mira from looking after any show until Jellyfin restarted. The show now keeps its order and Mira asks again later.
