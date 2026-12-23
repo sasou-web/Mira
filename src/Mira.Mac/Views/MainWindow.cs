@@ -870,10 +870,12 @@ public sealed partial class MainWindow : Window
     /// page). The others leave it.
     /// </summary>
     /// <param name="keepLeft">The page shown stays shown until the new one is laid out (<see cref="Cross"/>), which puts it away.</param>
-    private void Host(Page? page, bool keepLeft = false)
+    /// <param name="keepTitle">A title's page opening goes on (turned back into its card).</param>
+    private void Host(Page? page, bool keepLeft = false, bool keepTitle = false)
     {
         // A page turn under the fingers, stopped where it was: this page shows instead. So does a crossing under way.
         EndSlide(turn: false); EndCrossing();
+        if (!keepTitle) EndTitle();
         var left = Current;
         if (page is not null && !_host.Children.Contains(page)) _host.Children.Add(page);
         Current = page;
@@ -901,12 +903,14 @@ public sealed partial class MainWindow : Window
         _forward.Clear();
         if (page.Rail.Length == 0 && page.CameFrom.Length == 0) page.CameFrom = LitRail ?? "";
         // A page of the rail in place of the page shown: its rows rise, as on Windows (MainWindow.Crossing.cs).
-        var old = root && CanCross(page) ? Current : null;
+        // A title's page over the page shown: from its card (MainWindow.TitleOpening.cs).
+        var old = (root || page is DetailPage) && CanCross(page) ? Current : null;
         Host(page, keepLeft: old is not null);
         Light(page.Lit);
-        if (old is not null) Cross(old, page);
-        // As on Windows: faded in while rising into place, a title's page a little further and slower.
-        else if (page is DetailPage) Motion.Reveal(page, Motion.Slow, 14); else Motion.Reveal(page);
+        if (old is not null && page is DetailPage title) OpenTitle(old, title);
+        else if (old is not null) Cross(old, page);
+        // As on Windows: faded in while rising into place.
+        else Motion.Reveal(page);
         var asked = Session;
         try { if (fresh) await page.LoadAsync(); else await page.RefreshAsync(); _unanswered = false; }
         catch (Exception ex) when (LeftBehind(asked, ex)) { }
@@ -936,8 +940,9 @@ public sealed partial class MainWindow : Window
         if (_history.Count == 0) return false;
         var previous = _history[^1]; _history.RemoveAt(_history.Count - 1);
         if (Current is { } current) _forward.Add(current);
-        Host(previous); Light(previous.Lit);
-        _ = RefreshPageAsync(previous, say: false);
+        if (Current is not DetailPage title || !CloseTitle(title, previous)) Host(previous);
+        Light(previous.Lit);
+        _ = RefreshBackAsync(previous);
         FocusWhereLeft(previous);
         return true;
     }
@@ -986,10 +991,10 @@ public sealed partial class MainWindow : Window
     {
         // A collection plays nothing by itself: its page (« L'étagère »), its titles in their watch order.
         if (item.Type == "BoxSet") { _ = NavigateAsync(new ShelfPage(this, item)); return; }
-        var opening = ++_opens;
+        var opening = ++_opens; var from = CardOf(item);
         // An episode opens its series' page, at its season.
-        if (item.Type == "Episode" && item.SeriesId is { } seriesId) { _ = OpenSeriesAsync(item, seriesId, opening); return; }
-        _ = NavigateAsync(new DetailPage(this, item));
+        if (item.Type == "Episode" && item.SeriesId is { } seriesId) { _ = OpenSeriesAsync(item, seriesId, opening, from); return; }
+        _ = NavigateAsync(new DetailPage(this, item) { From = from });
     }
     private int _opens;
     /// <summary>The keyboard used last, not the pointer: a page's first control gets a focus ring it can see.</summary>
@@ -999,7 +1004,7 @@ public sealed partial class MainWindow : Window
     /// from the first frame, never black with its name in text and « No summary available » (audit 2026-11-19, M5). Not
     /// answered within a moment, the page opens bare and reads them itself.
     /// </summary>
-    private async Task OpenSeriesAsync(MediaItem episode, string seriesId, int opening)
+    private async Task OpenSeriesAsync(MediaItem episode, string seriesId, int opening, TitleCard? from)
     {
         var series = new MediaItem { Id = seriesId, Name = episode.SeriesName ?? episode.Name, Type = "Series" };
         if (Session is { } session)
@@ -1010,7 +1015,7 @@ public sealed partial class MainWindow : Window
         }
         // Another title chosen meanwhile: that one opens, not this one after it.
         if (opening != _opens) return;
-        await NavigateAsync(new DetailPage(this, series, episode));
+        await NavigateAsync(new DetailPage(this, series, episode) { From = from });
     }
     /// <summary>A person's titles: <paramref name="director"/> says what they did, null when it is not known (found by a search).</summary>
     public void OpenPerson(PersonInfo person, bool? director) => _ = NavigateAsync(new BrowsePage(this, BrowseKind.All, person, director));

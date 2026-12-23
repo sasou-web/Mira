@@ -112,17 +112,18 @@ public sealed partial class DetailPage : Page
     {
         _item = item; _found = atEpisode;
         _backdrop.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Banner) }];
-        _header.Children.Add(new Border { Background = Ui.Brush("#0F0F0F") });
-        _header.Children.Add(_blur);
-        _header.Children.Add(_backdrop);
+        _pictures.Children.Add(new Border { Background = Ui.Brush("#0F0F0F") });
+        _pictures.Children.Add(_blur); _pictures.Children.Add(_backdrop); _pictures.Children.Add(_soft);
+        _art.Children.Add(_pictures); _art.Children.Add(_veils); _art.Children.Add(_cards);
+        _header.Children.Add(_art);
         // Shaded from the left and the bottom, where the text and the buttons sit, as on Windows; a film's veils are its own (« La une »).
         if (Film) AddFilmVeils();
         else
         {
-            _header.Children.Add(new Border { Background = Gradient(0, 0.5, 1, 0.5, ("#F0000000", 0), ("#C4000000", 0.3), ("#40000000", 0.62), ("#00000000", 0.86)) });
-            _header.Children.Add(new Border { Background = Gradient(0.5, 0, 0.5, 1, ("#66000000", 0), ("#00000000", 0.2), ("#00000000", 0.5), ("#A6000000", 0.8), ("#FF000000", 1)) });
+            _veils.Children.Add(new Border { Background = Gradient(0, 0.5, 1, 0.5, ("#F0000000", 0), ("#C4000000", 0.3), ("#40000000", 0.62), ("#00000000", 0.86)) });
+            _veils.Children.Add(new Border { Background = Gradient(0.5, 0, 0.5, 1, ("#66000000", 0), ("#00000000", 0.2), ("#00000000", 0.5), ("#A6000000", 0.8), ("#FF000000", 1)) });
         }
-        var back = Ui.IconButton("back", L("Retour · Échap", "Back · Esc"), () => Shell.Back(), "icon", 24);
+        var back = _back = Ui.IconButton("back", L("Retour · Échap", "Back · Esc"), () => Shell.Back(), "icon", 24);
         back.HorizontalAlignment = HorizontalAlignment.Left; back.VerticalAlignment = VerticalAlignment.Top; back.Margin = new Thickness(44 + MainWindow.RailWidth, 30 + shell.TitleBarInset, 0, 0);
         back.Width = back.Height = 46;
         _header.Children.Add(_top); _header.Children.Add(_aside); _header.Children.Add(back);
@@ -213,6 +214,7 @@ public sealed partial class DetailPage : Page
         if (episodes is not null && await Task.WhenAny(reading, episodes) == episodes && !reading.IsCompleted)
         {
             applied = true;
+            await Shell.TitleLandedAsync(this);
             if (ApplyEpisodes(episodes.Result)) { FillSeasons(); RenderEpisodes(); }
         }
         MediaItem full;
@@ -239,6 +241,8 @@ public sealed partial class DetailPage : Page
         // Its rows (collection, studio, bonus, similar) asked now, beside a series' episodes still coming.
         _ = LoadSimilarAsync(session);
         if (episodes is not null && !applied) ApplyEpisodes(await episodes);
+        // What is heavy to lay out comes once the picture is in place (MainWindow.TitleOpening.cs).
+        await Shell.TitleLandedAsync(this);
         RenderTop(); RenderBody(session);
         _ = LoadSizeAsync(session);
         if (series) { _ = LoadFollowAsync(session); _ = LoadMissingAsync(session); }
@@ -427,9 +431,12 @@ public sealed partial class DetailPage : Page
         }
         if (await request is not { } art) return;
         var fade = _backdrop.Transitions;
+        // Nor while it is out of focus: the opening brings it in itself.
+        ready |= PictureHidden;
         if (ready) _backdrop.Transitions = null;
         _backdrop.Source = art; _backdrop.Opacity = 1;
         if (ready) _backdrop.Transitions = fade;
+        _ = SoftenBackdropAsync(art);
         MeasureShade();
     }
     private async Task LoadLogoAsync(Session session)
@@ -441,8 +448,7 @@ public sealed partial class DetailPage : Page
         // After « Identifier… » the former logo stays until this one is known (M10): never the name in between.
         if (logo is null && _logo is null) { _title.Opacity = 1; return; }
         _logo = logo;
-        var index = _titleShown is null ? -1 : _top.Children.IndexOf(_titleShown);
-        if (index >= 0) _top.Children[index] = Title();
+        if (_titleShown is not null) { _titleShown.Children.Clear(); _titleShown.Children.Add(MakeTitle()); }
     }
     private async Task ShowTitleLaterAsync()
     {
@@ -455,8 +461,9 @@ public sealed partial class DetailPage : Page
     /// <summary>Its name in large type, the page's heading; its logo instead once Jellyfin gave one.</summary>
     private TextBlock _title = new();
     /// <summary>What stands for the title in the page now: its logo or its name.</summary>
-    private Control? _titleShown;
-    private Control Title() => _titleShown = MakeTitle();
+    private Panel? _titleShown;
+    /// <summary>In a panel of its own: the name waits unseen for the logo, whatever the page's opening does with the line.</summary>
+    private Control Title() => _titleShown = new Panel { Children = { MakeTitle() } };
     private Control MakeTitle()
     {
         if (_logo is { } logo)
@@ -518,6 +525,7 @@ public sealed partial class DetailPage : Page
         if (Film) _top.Margin = FilmTopMargin();
         PlaceAnimeLine();
         SizeHero();
+        if (_opening is { } opening) ShowWords(opening);
     }
     /// <summary>A series' tagline and facts, as they were: years, seasons, rating, age, size, the file and when it ends.</summary>
     private void AddSeriesWords(Action<Control> add)
@@ -549,7 +557,7 @@ public sealed partial class DetailPage : Page
         RenderAside(summary, none);
         if (Film && _column) { _measureOverview = null; return; }
         var lines = Film ? 2 : OverviewLines;
-        var overview = new TextBlock { Text = summary, Opacity = none && !_detailsRead ? 0 : 1, FontSize = 16, LineHeight = 26, Foreground = Ui.TextSecondary, TextWrapping = TextWrapping.Wrap, MaxWidth = 660, HorizontalAlignment = HorizontalAlignment.Left, MaxLines = _overviewOpen ? 0 : lines, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(1, 16, 0, 0) };
+        var overview = new TextBlock { Text = summary, FontSize = 16, LineHeight = 26, Foreground = none && !_detailsRead ? Brushes.Transparent : Ui.TextSecondary, TextWrapping = TextWrapping.Wrap, MaxWidth = 660, HorizontalAlignment = HorizontalAlignment.Left, MaxLines = _overviewOpen ? 0 : lines, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(1, 16, 0, 0) };
         add(overview);
         // « Lire la suite » only when the three lines cut it, measured at the width it has (as the iPhone's ClampedText):
         // a short summary in two paragraphs was cut without one, a long one that fit got one that changed nothing.
@@ -1520,6 +1528,7 @@ public sealed partial class DetailPage : Page
         // A series' bonus: the pill « Extras » after its seasons (DetailPage.SeriesExtras.cs), no row of cards.
         if (_item.Type == "Series") { if (extras.Count > 0 || _seriesExtras.Count > 0) ShowSeriesExtras(extras); extras = []; }
         if (saga is null && studio is null && extras.Count == 0 && similar.Count == 0) return;
+        await Shell.TitleLandedAsync(this);
         try { await Task.Run(() => { if (saga is not null) session.Store.ApplyLocalProgress(saga.Items); if (studio is { } found) session.Store.ApplyLocalProgress(found.Items); session.Store.ApplyLocalProgress(similar); }); }
         catch (Exception ex) when (Errors.Expected(ex)) { }
         // The same titles in the same state (a refresh): the rows stay as they are, cards and pictures, the scroll with them.

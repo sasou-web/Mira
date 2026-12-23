@@ -83,7 +83,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         object Person(string id, string name, string type, string role = "") => new { Id = id, Name = name, Type = type, Role = role };
         // Jellyfin's BlurHash of each poster (samples of blurha.sh): the cards' soft placeholder until the poster comes.
         string[] hashes = ["LEHV6nWB2yk8pyo0adR*.7kCMdnj", "LGF5]+Yk^6#M@-5c,1J5@[or[Q6.", "L6PZfSi_.AyE_3t7t7R**0o#DgR4", "LKN]Rv%2Tw=w]~RBVZRi};RPxuwH"];
-        object Blurs(string id) => new Dictionary<string, Dictionary<string, string>> { ["Primary"] = new() { ["p" + id] = hashes[Math.Abs(id.Sum(x => x)) % hashes.Length] } };
+        object Blurs(string id) => new Dictionary<string, Dictionary<string, string>> { ["Primary"] = new() { ["p" + id] = hashes[Math.Abs(id.Sum(x => x)) % hashes.Length] }, ["Backdrop"] = new() { ["b" + id] = hashes[Math.Abs(id.Sum(x => x) + 1) % hashes.Length] } };
         object Movie(string id, string name, int year, double progress, string overview) => new
         {
             Id = id, Name = name, Type = "Movie", ProductionYear = year, RunTimeTicks = FilmSeconds * TimeSpan.TicksPerSecond, CommunityRating = 7.8,

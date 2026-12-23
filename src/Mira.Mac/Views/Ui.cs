@@ -460,6 +460,13 @@ public sealed class CardGrid : Panel
     }
 }
 
+/// <summary>A card's picture, which its title's page opens from and closes back into (MainWindow.TitleOpening.cs).</summary>
+public sealed record CardFace(Button Card, Squircle Art, Image Image, Control Placeholder, MediaItem Item)
+{
+    /// <summary>On its way with the page: its place stays empty.</summary>
+    public bool Away { set { if (value) Art.Opacity = 0; else Art.ClearValue(Visual.OpacityProperty); } }
+}
+
 /// <summary>Posters and wide cards, with their progress and watched marks.</summary>
 public static class Cards
 {
@@ -513,9 +520,10 @@ public static class Cards
             return button;
         }
         Hover(button, ring, [placeholder, image]);
+        var face = Remember(new(button, art, image, placeholder, item));
         if (images is not null && item.Type is "Movie" or "Series") WarmOnRest(button, () => Task.WhenAll(images.WarmPageAsync(item), images.WarmDetails?.Invoke(item) ?? Task.CompletedTask));
-        button.Click += (_, _) => open(item);
-        Menu(button, item, menu);
+        button.Click += (_, _) => { Chosen = face; open(item); Chosen = null; };
+        Menu(button, face, menu);
         Avalonia.Automation.AutomationProperties.SetName(button, string.Join(", ", new[] { number, item.DisplayTitle, line ?? (item.Shelf is { } said ? CollectionShelf.CardLine(said.Count) : Caption(item)), upNext ? L("à suivre", "up next") : null, number is null ? item.EpisodesToWatchText : null }.Where(x => !string.IsNullOrEmpty(x))));
         if (images is not null) Ui.LoadWhenVisible(button, image, () => images.PosterAsync(item, pixels));
         else if (artwork is not null) Ui.LoadWhenVisible(button, image, artwork);
@@ -591,8 +599,9 @@ public static class Cards
         body.Children.Add(art); body.Children.Add(caption);
         var button = new Button { Content = body, Classes = { "card" } };
         Hover(button, ring, [placeholder, image]);
-        button.Click += (_, _) => open(item);
-        Menu(button, item, menu);
+        var face = Remember(new(button, art, image, placeholder, item));
+        button.Click += (_, _) => { Chosen = face; open(item); Chosen = null; };
+        Menu(button, face, menu);
         Avalonia.Automation.AutomationProperties.SetName(button, $"{item.DisplayTitle}, {line}");
         if (images is not null) Ui.LoadWhenVisible(button, image, () => images.LandscapeAsync(item, (int)(width * 2)));
         return button;
@@ -601,10 +610,23 @@ public static class Cards
     /// The card's right-click menu, made as it opens: what it offers (rights read after the card was drawn, a copy on this
     /// Mac, the collection shown) is as it is then, even on a card kept from an earlier refresh (<see cref="Update"/>).
     /// </summary>
-    private static void Menu(Button button, MediaItem item, Func<MediaItem, ContextMenu?>? make)
+    private static void Menu(Button button, CardFace face, Func<MediaItem, ContextMenu?>? make)
     {
-        if (make is not null) Ui.MenuOn(button, () => make(item));
+        if (make is not null) Ui.MenuOn(button, () => { MenuOf = face; return make(face.Item); });
     }
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, CardFace> Faces = new();
+    private static CardFace Remember(CardFace face) { Faces.Add(face.Card, face); return face; }
+    /// <summary>The card being clicked, and the one whose menu opened last.</summary>
+    private static CardFace? Chosen { get; set; }
+    private static CardFace? MenuOf { get; set; }
+    /// <summary>The card <paramref name="item"/>'s page is asked from (clicked, or « View details » in its menu), for the page to open from it; asked once.</summary>
+    public static CardFace? TakeChosen(MediaItem item)
+    {
+        var face = Chosen ?? MenuOf; Chosen = MenuOf = null;
+        return face is not null && ReferenceEquals(face.Item, item) ? face : null;
+    }
+    /// <summary>The picture of a card drawn by <see cref="Poster"/> or <see cref="Wide"/>.</summary>
+    public static CardFace? FaceOf(Control card) => Faces.TryGetValue(card, out var face) ? face : null;
     /// <summary>What a card shows of <paramref name="item"/>: the same key, the same card (title, line, marks, picture).</summary>
     public static string Key(MediaItem item) => string.Join('|', item.Id, item.Type, item.Name, item.SeriesName, item.ProductionYear, item.ParentIndexNumber, item.IndexNumber, item.RunTimeTicks,
         item.ExtraType, item.UserData.Played, item.UserData.IsFavorite, item.UserData.PlaybackPositionTicks, item.EpisodesToWatchBadge, item.Shelf?.Count, item.UserData.PlayedPercentage, string.Join(',', item.ImageTags.Select(x => x.Key + ":" + x.Value)),
