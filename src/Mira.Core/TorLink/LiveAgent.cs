@@ -512,9 +512,9 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         // Its end first, as its start (a player reads it before anything): lost when the other episodes were put aside, and it
         // stayed at 99 % until all of it was there (seen on a real PC, 2026-12-21). At the next step, once qBittorrent wrote
         // the files' priorities; again while the start goes on without it.
-        if (!session.Played && focused && !WatchNow.Ended(pieces) && (download.EndsLost || WatchNow.EndForgotten(pieces) && now - download.EndsAsked >= TimeSpan.FromSeconds(10)))
+        if (!session.Played && focused && (download.EndsLost || WatchNow.EndForgotten(pieces) && now - download.EndsAsked >= TimeSpan.FromSeconds(10)))
         {
-            await qb.EndsFirstAsync(hash, ct);
+            await qb.OrderAgainAsync(hash, ct);
             (download.EndsLost, download.EndsAsked) = (false, now);
         }
 

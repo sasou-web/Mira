@@ -180,6 +180,22 @@ internal static partial class WatchNowTests
             finally { Directory.Delete(folder, recursive: true); }
         });
 
+        await Test("Lire un téléchargement en cours : l'épisode suivant d'un pack arrive dans l'ordre lui aussi, sa fin déjà là ou non", async () =>
+        {
+            foreach (var ended in new[] { false, true })
+            {
+                using var pc = new Pc();
+                var show = pc.Qb.Torrents[pack] = Season();
+                show.Skipped.AddRange([1, 2]);
+                pc.Qb.Arrive(pack, 0, 16);
+                if (ended) pc.Qb.Arrive(pack, 28, 4);
+                await pc.AskAsync(Episode(First, pack, 2, underWay: false));
+                Assert(!show.Skipped.Contains(1), "Wanted: " + Skipped(show));
+                await pc.StepAsync();
+                Assert(show is { InOrder: true, Sequential: true, Ends: true, FirstLast: true }, $"In order, its end first: {show.InOrder}, {show.Ends}");
+            }
+        });
+
         await Test("Lire un téléchargement en cours : la fin d'un épisode redemandée quand le début avance sans elle (disque occupé), pas à chaque lecture", async () =>
         {
             using var pc = new Pc();

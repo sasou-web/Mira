@@ -655,14 +655,16 @@ public sealed class QBittorrentClient : IDisposable
     }
 
     /// <summary>
-    /// Its first and last pieces first, asked again: qBittorrent forgets them when a file's priority changes, and still says
-    /// they are (libtorrent writes the files' priorities a moment later, over the pieces'). Off, then on.
+    /// In order and its first and last pieces first, asked again: qBittorrent forgets them when a file's priority changes, and
+    /// still says they are (libtorrent writes the files' priorities a moment later, over the pieces'; since 2.1, in
+    /// qBittorrent 5.3 for Windows, a file wanted again comes in no order at all). Off, then on.
     /// </summary>
-    public async Task EndsFirstAsync(string hash, CancellationToken ct)
+    public async Task OrderAgainAsync(string hash, CancellationToken ct)
     {
-        if (await TorrentAsync(hash, ct) is not { FirstLast: { } firstLast }) return;
-        for (var i = firstLast ? 2 : 1; i > 0; i--)
-            await TextAsync(HttpMethod.Post, "torrents/toggleFirstLastPiecePrio", () => new FormUrlEncodedContent([new("hashes", hash)]), ct);
+        if (await TorrentAsync(hash, ct) is not { } torrent) return;
+        foreach (var (path, on) in new[] { ("torrents/toggleSequentialDownload", torrent.Sequential), ("torrents/toggleFirstLastPiecePrio", torrent.FirstLast) })
+            for (var i = on switch { true => 2, false => 1, null => 0 }; i > 0; i--)
+                await TextAsync(HttpMethod.Post, path, () => new FormUrlEncodedContent([new("hashes", hash)]), ct);
     }
 
     /// <summary>The links read and not downloaded (<see cref="MagnetLinks.LookCategory"/>), with when they were added.</summary>

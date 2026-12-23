@@ -772,6 +772,8 @@ internal static partial class WatchNowTests
         public bool FirstLast { get; set; }
         /// <summary>Its first and last pieces really come first: lost each time a file's priority changes, whatever <see cref="FirstLast"/> says.</summary>
         public bool Ends { get; set; }
+        /// <summary>Its pieces really come in order: lost when a file left out is wanted again (libtorrent 2.1), whatever <see cref="Sequential"/> says.</summary>
+        public bool InOrder { get; set; } = true;
         public long Speed { get; set; }
         public string Category { get; set; } = "";
         public string State { get; set; } = "downloading";
@@ -845,7 +847,7 @@ internal static partial class WatchNowTests
                 "torrents/properties" => Of(query["hash"]) is { } p ? Json(new { piece_size = p.PieceSize }) : null,
                 "torrents/pieceStates" => Of(query["hash"]) is { } s ? Json(s.Done.Count == 0 ? [] : Enumerable.Range(0, s.Count).Select(i => s.Done.Contains(i) ? 2 : 0)) : null,
                 "torrents/filePrio" => Do(form["hash"], t => Prioritize(form["hash"], t, form["id"].Split('|').Select(int.Parse).ToList(), int.Parse(form["priority"]))),
-                "torrents/toggleSequentialDownload" => Do(form["hashes"], t => t.Sequential = !t.Sequential),
+                "torrents/toggleSequentialDownload" => Do(form["hashes"], t => t.InOrder = t.Sequential = !t.Sequential),
                 "torrents/toggleFirstLastPiecePrio" => Do(form["hashes"], t => { t.FirstLast = !t.FirstLast; t.Ends = t.FirstLast && !Slow; }),
                 "torrents/delete" => Delete(form["hashes"], form["deleteFiles"]),
                 "torrents/start" => Do(form["hashes"], t => t.State = "downloading"),
@@ -870,7 +872,7 @@ internal static partial class WatchNowTests
             // As the real one: a half come piece at the end of its « .parts » file, and it stops on an error for good.
             var parts = new FileInfo(Path.Combine(Folder, $".{hash}.parts"));
             if (priority > 0 && torrent.Skipped.Any(files.Contains) && parts.Exists && (parts.Length - 1024) % torrent.PieceSize != 0) torrent.State = "error";
-            torrent.Skipped.RemoveAll(files.Contains);
+            if (torrent.Skipped.RemoveAll(files.Contains) > 0 && priority > 0) torrent.InOrder = false;
             torrent.Ends = false;
             foreach (var file in files)
                 if (priority == 0) torrent.Skipped.Add(file); else torrent.Priorities[file] = priority;
