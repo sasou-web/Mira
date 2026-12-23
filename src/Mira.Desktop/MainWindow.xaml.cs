@@ -84,7 +84,7 @@ public partial class MainWindow : Window
         InitializeUpdates();
         InitializePower();
         InitializeHeroClock();
-        InitializeSnapLayouts();
+        InitializeSnapLayouts(); InitializeSideways();
         InitializeSmoothness(); InitializeRail();
         InitializeCouch(); WatchReminders();
         // Windows' text size is read again each time Mira comes back to the front: changed in Settings meanwhile.

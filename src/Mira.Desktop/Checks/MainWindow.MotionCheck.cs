@@ -78,7 +78,7 @@ public partial class MainWindow
         checks.Add($"PASS detail title is presented synchronously in {timer.ElapsedMilliseconds} ms before awaiting metadata");
         await details; await CaptureAsync(output, "17-detail-ready");
         await CloseDetailsAsync(); Require(!DetailOverlay.IsVisible && LibraryShell.Opacity == 1, "A page opened without a card does not close.");
-        checks.AddRange(await CheckTitleOpeningAsync(output));
+        checks.AddRange(await CheckTitleOpeningAsync(output)); checks.AddRange(await CheckSidewaysAsync());
         await ShowDetailsAsync(poster.Item); await CaptureAsync(output, "17-detail-again");
         var oldReduced = Motion.Reduced; Motion.Reduced = true;
         SmoothScroll.Jump(DetailScroll); await Task.Delay(50); SmoothScroll.By(DetailScroll, 80); await Task.Delay(50);
