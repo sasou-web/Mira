@@ -191,7 +191,7 @@ public partial class MainWindow
             if (!Views.Motion.Reduced)
             {
                 _catalog.View = "library"; await NavigateLibraryAsync(); await SettleVisualAsync();
-                checks.AddRange(await CheckTitleOpeningAsync(output));
+                checks.AddRange(await CheckTitleOpeningAsync(output)); checks.AddRange(await CheckSidewaysAsync());
             }
             Require(Playback.MpvEngine.ShaderFolder() is { } shaders && Directory.EnumerateFiles(shaders).Any(), "mpv keeps its compiled shaders for the next playback");
             await RunColourChecksAsync(checks, Require);

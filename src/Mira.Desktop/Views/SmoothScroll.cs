@@ -47,10 +47,26 @@ public static class SmoothScroll
             if (node is ScrollViewer nested && (horizontal ? nested.ScrollableWidth > 0 : CanMove(nested, e.Delta))) { target = nested; break; }
         }
         if (horizontal && target.ScrollableWidth <= 0) return;
-        var pixels = SystemParameters.WheelScrollLines < 0 ? outer.ViewportHeight * .85 : Math.Max(1, SystemParameters.WheelScrollLines) * 36;
-        By(target, -e.Delta / 120d * pixels, horizontal);
+        By(target, -e.Delta / 120d * Notch(outer), horizontal);
         // Handle in the tunneling phase, before a horizontal child consumes vertical wheel input.
         e.Handled = true;
+    }
+    /// <summary>How far a notch of the wheel goes, as Windows is set.</summary>
+    private static double Notch(ScrollViewer outer) => SystemParameters.WheelScrollLines < 0 ? outer.ViewportHeight * .85 : Math.Max(1, SystemParameters.WheelScrollLines) * 36;
+    /// <summary>
+    /// Two fingers sideways on a trackpad, or a tilted wheel, over <paramref name="under"/> (120 a notch, right is positive):
+    /// the innermost row that is wider than its place moves, and stays still at its end. False: no such row there.
+    /// </summary>
+    public static bool Sideways(DependencyObject? under, int delta)
+    {
+        if (Mouse.Captured is ComboBox { IsDropDownOpen: true }) return false;
+        for (var node = under; node is not null; node = Parent(node))
+        {
+            if (node is TextBoxBase) return false;
+            if (node is not ScrollViewer { ScrollableWidth: > 0 } row || !GetEnabled(row)) continue;
+            By(row, delta / 120d * Notch(row), true); return true;
+        }
+        return false;
     }
     private static bool CanMove(ScrollViewer viewer, int delta) => viewer.ScrollableHeight > 0 && (delta > 0 ? viewer.VerticalOffset > .5 : viewer.VerticalOffset < viewer.ScrollableHeight - .5);
     /// <summary>The top of the visual tree holding <paramref name="node"/>: the window, or the root of a popup.</summary>
