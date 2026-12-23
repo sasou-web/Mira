@@ -43,6 +43,9 @@ $repository = 'sasou-web/Mira'
 $workflows = @('windows.yml', 'web.yml', 'mac.yml', 'ios.yml')
 # Re-runs of a release workflow's failed jobs, per workflow and per launch of this script.
 $rerunsAllowed = 2
+# Re-runs, counted apart, of jobs GitHub found no machine for: it gives up after a quarter of an hour, one Mac job in
+# three on 2026-12-22, and nothing was tried. About two hours in all.
+$lostAllowed = 8
 # Seconds between two looks at GitHub while waiting.
 $pollSeconds = 30
 # The branch the release workflows run on (release/vX.Y.Z, or main when GitHub refuses that branch).
@@ -153,7 +156,7 @@ function Restart-Run([string]$id) {
 # passed), re-running what failed $rerunsAllowed times at most. $after: workflow -> the first attempt to look at (a
 # re-run asked before). Returns workflow -> run as last seen (progress goes to the host, not to what it returns).
 function Wait-ReleaseRuns([hashtable]$ids, [hashtable]$after = @{}) {
-    $finished = @{}; $expected = @{}; $reruns = @{}; $shown = @{}; $askedAt = @{}; $silent = 0
+    $finished = @{}; $expected = @{}; $reruns = @{}; $lost = @{}; $shown = @{}; $askedAt = @{}; $silent = 0
     foreach ($workflow in $after.Keys) { $expected[$workflow] = $after[$workflow]; $askedAt[$workflow] = Get-Date }
     while ($finished.Count -lt $ids.Count) {
         foreach ($workflow in @($ids.Keys)) {
@@ -182,7 +185,17 @@ function Wait-ReleaseRuns([hashtable]$ids, [hashtable]$after = @{}) {
                 foreach ($warning in @(Get-Warnings $run)) { Write-Warning "$workflow : $warning n’a pas réussi, sans bloquer la release ; à regarder : $($run.url)" }
                 continue
             }
-            $failed = @($run.jobs | Where-Object { $_.conclusion -and @('success', 'skipped', 'neutral') -notcontains $_.conclusion } | ForEach-Object { "« $($_.name) » ($($_.conclusion))" })
+            $stopped = @($run.jobs | Where-Object { $_.conclusion -and @('success', 'skipped', 'neutral') -notcontains $_.conclusion })
+            $failed = @($stopped | ForEach-Object { "« $($_.name) » ($($_.conclusion))" })
+            # Cancelled before its first step: no machine came.
+            if ($stopped.Count -and -not @($stopped | Where-Object { $_.conclusion -ne 'cancelled' -or @($_.steps | Where-Object { $_ }).Count }).Count -and [int]$lost[$workflow] -lt $lostAllowed) {
+                $lost[$workflow] = [int]$lost[$workflow] + 1
+                Write-Warning "$workflow : GitHub n’a pas trouvé de machine pour $($failed -join ', ') : je redemande ($($lost[$workflow])/$lostAllowed)."
+                Restart-Run $ids[$workflow]
+                $expected[$workflow] = [int]$run.attempt + 1
+                $askedAt[$workflow] = Get-Date
+                continue
+            }
             $why = if ($failed.Count) { $failed -join ', ' } else { "conclusion $($run.conclusion)" }
             $done = [int]$reruns[$workflow]
             if ($done -ge $rerunsAllowed) {
