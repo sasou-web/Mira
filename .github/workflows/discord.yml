@@ -37,7 +37,9 @@ jobs:
       - name: Message of the latest version
         run: |
           version=$(node -e "console.log(JSON.parse(require('fs').readFileSync('src/Mira.Core/WhatsNew.json','utf8'))[0].version)")
-          node tools/discord/announce.mjs "$version" --dry-run
+          # From a copy apart, as « Announce » runs it: a file it imports and that is not copied (0.9.33) fails here.
+          git archive HEAD tools/discord tools/notes.mjs | tar -x -C "$RUNNER_TEMP"
+          node "$RUNNER_TEMP/tools/discord/announce.mjs" "$version" --dry-run
   announce:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -70,9 +72,9 @@ jobs:
           RELEASE_DATE: ${{ steps.release.outputs.date }}
           VERSION: ${{ steps.release.outputs.version }}
           DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
-        # The script of the default branch, the words of the release's tag: a release made before this file existed
+        # The script of the default branch (with what it imports), the words of the release's tag: a release made before this file existed
         # (0.9.4) is announced too.
         run: |
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git show "$GITHUB_SHA:tools/discord/announce.mjs" > "$RUNNER_TEMP/announce.mjs"
-          node "$RUNNER_TEMP/announce.mjs" "$VERSION" $DRY_RUN
+          git archive "$GITHUB_SHA" tools/discord tools/notes.mjs | tar -x -C "$RUNNER_TEMP"
+          node "$RUNNER_TEMP/tools/discord/announce.mjs" "$VERSION" $DRY_RUN
