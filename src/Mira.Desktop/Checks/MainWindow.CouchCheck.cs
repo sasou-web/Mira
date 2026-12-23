@@ -79,6 +79,23 @@ public partial class MainWindow
         if (WhatsNewScroll.VerticalOffset < 50 || Focused() != WhatsNewDone) Fail($"↓ does not read « What's new »: {WhatsNewScroll.VerticalOffset:0} px, {Focused()?.GetType().Name}");
         Do(Couch.Action.Back); await Task.Delay(700);
         if (Focused() != under) Fail("« What's new » closed, the focus is not back where it was: " + Focused()?.GetType().Name);
+        // Outside couch mode too: the keys read the list, the focus never goes to the page behind, and comes back to it at the end.
+        _settings.CouchMode = false;
+        try
+        {
+            ShowWhatsNew(WhatsNew.Recent(new Version(99, 0))); await Task.Delay(700);
+            await Key(System.Windows.Input.Key.Down); await Task.Delay(500); var line = WhatsNewScroll.VerticalOffset;
+            await Key(System.Windows.Input.Key.PageDown); await Task.Delay(700); var page = WhatsNewScroll.VerticalOffset;
+            await Key(System.Windows.Input.Key.End); await Task.Delay(900); var end = WhatsNewScroll.VerticalOffset;
+            await Key(System.Windows.Input.Key.Down); await Task.Delay(300);
+            if (!(line > 40 && page > line + 200 && end > WhatsNewScroll.ScrollableHeight - 2) || Focused() != WhatsNewDone)
+                Fail($"the keys do not read « What's new » outside couch mode: {line:0}, {page:0}, {end:0} of {WhatsNewScroll.ScrollableHeight:0}, {Focused()?.GetType().Name}");
+            await Key(System.Windows.Input.Key.Home); await Task.Delay(900);
+            if (WhatsNewScroll.VerticalOffset > 1) Fail($"Home stops {WhatsNewScroll.VerticalOffset:0} px short of the top of « What's new ».");
+            await Key(System.Windows.Input.Key.Escape); await Task.Delay(700);
+            if (WhatsNewOverlay.Visibility == Visibility.Visible || Focused() != under) Fail("« What's new » closed outside couch mode, the focus is not back where it was: " + Focused()?.GetType().Name);
+        }
+        finally { _settings.CouchMode = true; }
         // The sign-in's eye, in its field: ↓ goes to it.
         Motion.Show(LoginOverlay); PasswordBox.Focus(); await Task.Delay(300);
         Do(Couch.Action.Down); await Task.Delay(250);

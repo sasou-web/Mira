@@ -74,6 +74,15 @@ internal static class CouchTests
             Assert(Couch.Read(500, 500, 500, CardGrid.Direction.Up) == 200 && Couch.Read(0, 500, 500, CardGrid.Direction.Up) is null && Couch.Read(200, 500, 500, CardGrid.Direction.Left) is null, "Up, and across");
             return Task.CompletedTask;
         });
+        await test("Nouveautés : les touches font défiler la liste sans quitter son bouton", () =>
+        {
+            Assert(Reading.By("Down", 500, 2000) == Reading.Line && Reading.By("Up", 500, 2000) == -Reading.Line, "A few lines");
+            // Page Down is « Next » for WPF, « PageDown » for Avalonia.
+            Assert(Reading.By("PageDown", 500, 2000) == 450 && Reading.By("Next", 500, 2000) == 450 && Reading.By("PageUp", 500, 2000) == -450 && Reading.By("Prior", 500, 2000) == -450, "Almost a place");
+            Assert(Reading.By("End", 500, 2000) == 2000 && Reading.By("Home", 500, 2000) == -2000, "Its ends");
+            Assert(Reading.By("Tab", 500, 2000) is null && Reading.By("Return", 500, 2000) is null && Reading.By("Space", 500, 2000) is null, "The others keep their use");
+            return Task.CompletedTask;
+        });
         await test("Mode canapé : le focus part du premier contrôle en haut à gauche", () =>
         {
             var boxes = new CardGrid.Box[] { new(300, 106, 40, 40), new(100, 100, 40, 40), new(10, 400, 40, 40), new(0, 0, 0, 0) };

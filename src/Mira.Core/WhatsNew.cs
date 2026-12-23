@@ -70,14 +70,17 @@ public static class WhatsNew
 {
     public static IReadOnlyList<ReleaseHighlights> All { get; } = Parse(Embedded());
 
-    /// <summary>The entries of WhatsNew.json: French in "summary", "title", "text", English in their "en" (French without it).</summary>
+    /// <summary>
+    /// The entries of WhatsNew.json: French in "summary", "title", "text" (its spaces before punctuation made unbreakable,
+    /// <see cref="Unbroken"/>), English in their "en" (French without it).
+    /// </summary>
     public static IReadOnlyList<ReleaseHighlights> Parse(string json)
     {
         var entries = JsonSerializer.Deserialize<List<Entry>>(json, Json.Options) ?? [];
-        return entries.Select(x => new ReleaseHighlights(x.Version ?? "", x.Summary ?? "", x.En?.Summary ?? x.Summary ?? "",
-                (x.Items ?? []).Select(i => new Highlight(i.Icon ?? "", i.Title ?? "", i.Text ?? "", i.En?.Title ?? i.Title ?? "", i.En?.Text ?? i.Text ?? "", i.Web)).ToList(),
+        return entries.Select(x => new ReleaseHighlights(x.Version ?? "", Unbroken(x.Summary ?? ""), x.En?.Summary ?? x.Summary ?? "",
+                (x.Items ?? []).Select(i => new Highlight(i.Icon ?? "", Unbroken(i.Title ?? ""), Unbroken(i.Text ?? ""), i.En?.Title ?? i.Title ?? "", i.En?.Text ?? i.Text ?? "", i.Web)).ToList(),
                 DateOnly.TryParseExact(x.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null,
-                (x.Changes ?? []).Select(c => new Change(c.Category ?? "", c.Text ?? "", c.En?.Category ?? c.Category ?? "", c.En?.Text ?? c.Text ?? "", Kind(c.Kind))).ToList(), x.Fix))
+                (x.Changes ?? []).Select(c => new Change(Unbroken(c.Category ?? ""), Unbroken(c.Text ?? ""), c.En?.Category ?? c.Category ?? "", c.En?.Text ?? c.Text ?? "", Kind(c.Kind))).ToList(), x.Fix))
             .OrderByDescending(x => x.Number).ToList();
     }
     private static ChangeKind Kind(string? kind) => kind switch { "new" => ChangeKind.New, "improved" => ChangeKind.Improved, "fixed" => ChangeKind.Fixed, _ => ChangeKind.None };

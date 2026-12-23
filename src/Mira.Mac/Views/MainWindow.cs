@@ -236,8 +236,8 @@ public sealed partial class MainWindow : Window
         // The player takes its keys before the control that has the focus: Space never clicks again the last button pressed,
         // and the arrows never move a slider or a page behind the video.
         // The mini-player takes its keys only when it has the focus: the library around it keeps its own.
-        // A sheet over the window has the keys first: Escape closes it, nothing reaches the page or the player under it.
-        AddHandler(KeyDownEvent, (_, e) => { if (CurrentSheet is { } sheet) { if (e.Key == Key.Escape) { if (!sheet.Busy) CloseSheet(sheet); e.Handled = true; } return; } if (Player is { } player && (!player.IsMini || e.Source is Visual source && player.IsVisualAncestorOf(source))) player.HandleKey(e); }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        // A sheet over the window has the keys first: Escape closes it, ↑ ↓ read its text, nothing reaches the page or the player under it.
+        AddHandler(KeyDownEvent, (_, e) => { if (CurrentSheet is { } sheet) { if (e.Key == Key.Escape) { if (!sheet.Busy) CloseSheet(sheet); e.Handled = true; } else if (ReadSheet(sheet, e)) e.Handled = true; return; } if (Player is { } player && (!player.IsMini || e.Source is Visual source && player.IsVisualAncestorOf(source))) player.HandleKey(e); }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         // Its releases always: a key held is read once where acting again would undo it, and the release of a key it took
         // is its own too: Avalonia presses a focused button when Space is released (PlayerPage.Keys.cs).
         AddHandler(KeyUpEvent, (_, e) => Player?.HandleKeyUp(e), Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);

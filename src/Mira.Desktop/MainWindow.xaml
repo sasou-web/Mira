@@ -1059,7 +1059,7 @@
    <!-- Joining, opening a profile: what Mira is doing. -->
    <StackPanel x:Name="FamilyBusy" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,48" Orientation="Horizontal" IsHitTestVisible="False"><v:Icon Kind="refresh" Width="15" Height="15" Foreground="{DynamicResource Muted}" Margin="0,0,9,0"/><TextBlock x:Name="FamilyBusyText" FontSize="12" Foreground="{DynamicResource Muted}" v:Accessible.Announce="Polite"/></StackPanel>
   </Grid>
-  <Grid x:Name="WhatsNewOverlay" Grid.RowSpan="2" Panel.ZIndex="75" Visibility="Collapsed" Background="{StaticResource Scrim}" KeyboardNavigation.TabNavigation="Cycle">
+  <Grid x:Name="WhatsNewOverlay" Grid.RowSpan="2" Panel.ZIndex="75" Visibility="Collapsed" Background="{StaticResource Scrim}" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained" PreviewKeyDown="WhatsNewOverlay_PreviewKeyDown">
    <Viewbox Margin="28,44,28,24" Stretch="Uniform" StretchDirection="DownOnly" TextOptions.TextFormattingMode="Ideal">
     <v:Squircle x:Name="WhatsNewCard" Width="720" Padding="0" Background="{StaticResource Sheet}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusSheet}">
      <DockPanel>
@@ -1071,7 +1071,7 @@
     </v:Squircle>
    </Viewbox>
   </Grid>
-  <Grid x:Name="InviteOverlay" Grid.RowSpan="2" Panel.ZIndex="76" Visibility="Collapsed" Background="{StaticResource Scrim}" KeyboardNavigation.TabNavigation="Cycle">
+  <Grid x:Name="InviteOverlay" Grid.RowSpan="2" Panel.ZIndex="76" Visibility="Collapsed" Background="{StaticResource Scrim}" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
    <Viewbox Margin="28,44,28,24" Stretch="Uniform" StretchDirection="DownOnly" TextOptions.TextFormattingMode="Ideal">
     <v:Squircle x:Name="InviteCard" Width="600" Padding="38,34" Background="{StaticResource Sheet}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusSheet}">
      <StackPanel>
@@ -1086,7 +1086,7 @@
    </Viewbox>
   </Grid>
   <!-- « Identifier… » (MainWindow.Identify.cs): what Jellyfin's metadata sources propose for a film or series, one given to it. -->
-  <Grid x:Name="IdentifyOverlay" Grid.RowSpan="2" Panel.ZIndex="76" Visibility="Collapsed" Background="{StaticResource Scrim}" KeyboardNavigation.TabNavigation="Cycle">
+  <Grid x:Name="IdentifyOverlay" Grid.RowSpan="2" Panel.ZIndex="76" Visibility="Collapsed" Background="{StaticResource Scrim}" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
    <Viewbox Margin="28,44,28,24" Stretch="Uniform" StretchDirection="DownOnly" TextOptions.TextFormattingMode="Ideal">
     <v:Squircle x:Name="IdentifyCard" Width="660" Padding="38,34" Background="{StaticResource Sheet}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusSheet}">
      <StackPanel>
@@ -1103,7 +1103,7 @@
    </Viewbox>
   </Grid>
   <!-- « Ajouter à une collection » and a collection's name (MainWindow.Collections.cs): the collections ticked, a new one named, a name refused before Jellyfin sees it. -->
-  <Grid x:Name="CollectionOverlay" Grid.RowSpan="2" Panel.ZIndex="76" Visibility="Collapsed" Background="{StaticResource Scrim}" KeyboardNavigation.TabNavigation="Cycle">
+  <Grid x:Name="CollectionOverlay" Grid.RowSpan="2" Panel.ZIndex="76" Visibility="Collapsed" Background="{StaticResource Scrim}" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
    <Viewbox Margin="28,44,28,24" Stretch="Uniform" StretchDirection="DownOnly" TextOptions.TextFormattingMode="Ideal">
     <v:Squircle x:Name="CollectionCard" Width="560" Padding="38,34" Background="{StaticResource Sheet}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusSheet}">
      <StackPanel>
@@ -1120,7 +1120,7 @@
    </Viewbox>
   </Grid>
   <!-- A question answered by two buttons (MainWindow.Confirm.cs): Mira's own card in place of Windows' grey message box. -->
-  <Grid x:Name="ConfirmOverlay" Grid.RowSpan="2" Panel.ZIndex="78" Visibility="Collapsed" Background="{StaticResource Scrim}" KeyboardNavigation.TabNavigation="Cycle">
+  <Grid x:Name="ConfirmOverlay" Grid.RowSpan="2" Panel.ZIndex="78" Visibility="Collapsed" Background="{StaticResource Scrim}" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
    <Viewbox Margin="28,44,28,24" Stretch="Uniform" StretchDirection="DownOnly" TextOptions.TextFormattingMode="Ideal">
     <v:Squircle x:Name="ConfirmCard" Width="480" Padding="34,30" Background="{StaticResource Sheet}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusSheet}">
      <!-- Its own adorner layer: the focus ring moves with the card as it slides in (Motion.Reveal), not 16 px below. -->

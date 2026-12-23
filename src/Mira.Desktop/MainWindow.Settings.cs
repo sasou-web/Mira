@@ -17,8 +17,8 @@ namespace Mira.Desktop;
 public partial class MainWindow
 {
     private async Task CloseSettingsAnimatedAsync() { AutoSaveSettings(); await HideSheetAsync(SettingsOverlay, SettingsSheet); ForgetBackdrop(); UpdateNavigation(); UpdateHeroClock(); GiveFocusBack(ref _settingsOrigin); }
-    /// <summary>What had the keyboard focus when a page opened (settings, guide, collections): it gets it back on closing.</summary>
-    private IInputElement? _settingsOrigin, _guideOrigin, _collectionOrigin;
+    /// <summary>What had the keyboard focus when a page opened (settings, guide, collections, « What's new »): it gets it back on closing.</summary>
+    private IInputElement? _settingsOrigin, _guideOrigin, _collectionOrigin, _whatsNewOrigin;
     private static void RememberFocus(ref IInputElement? origin, UIElement page) { if (page.Visibility != Visibility.Visible) origin = Keyboard.FocusedElement; }
     private static void GiveFocusBack(ref IInputElement? origin)
     {
