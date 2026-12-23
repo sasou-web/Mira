@@ -43,6 +43,7 @@ public sealed partial class PlayerPage
         { _shell.Notice(L("Ce titre n’a pas d’image à mettre dans sa propre fenêtre.", "This title has no picture to put in a window of its own.")); return; }
         // Out of macOS's full screen first: the small window shows on the desktop Mira's window goes back to.
         if (_shell.WindowState == WindowState.FullScreen) { ToggleFullscreen(); await Task.Delay(800); if (!CanMovePicture()) return; }
+        EndLights();
         var mpv = _mpv!;
         foreach (var button in new[] { _tracks, _more, _episodesButton }) (button.Flyout as Flyout)?.Hide();
         var screens = PipWindow.ScreensOf(_shell);

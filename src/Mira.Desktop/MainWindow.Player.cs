@@ -47,7 +47,7 @@ public partial class MainWindow
     /// next episode or part, looked for after the end of one. Closed since, nothing opens.</param>
     private async Task PlayAsync(MediaItem item, bool keepMini = false, bool completePrevious = false, bool fromStart = false, long? groupStart = null, bool chosen = false, bool trailerDone = false, int? since = null)
     {
-        ClosePreview(); var asked = item; Task? darkening = null; CancellationTokenSource? opening = null; MpvEngine? keep = null;
+        ClosePreview(); var asked = item; Task? darkening = null; HouseLights? lights = null; CancellationTokenSource? opening = null; MpvEngine? keep = null;
         // The countdown or the end of the previous episode: started by itself (« Tu regardes toujours ? »).
         var byItself = _nextByItself; _nextByItself = false;
         if (_playBusy) return; _playBusy = true;
@@ -97,10 +97,12 @@ public partial class MainWindow
             // « Bande-annonce avant le film »: its trailer kept on the server first, the film waiting behind the pill (MainWindow.Trailers.cs).
             MediaItem? film = null;
             if (!trailerDone && !_demo && groupStart is null && LiveLocation(item) is null && await TrailerBeforeAsync(item, fromStart) is { } trailer) { film = item; item = trailer; }
-            // The page darkens while the stream opens: the player comes up behind black, not in one cut.
-            if (!_playing && !keepMini && !(_demo && _testMedia is null) && Shade is { } shade)
+            // The page leaves while the stream opens: the title's picture stays and its lights go down (MainWindow.HouseLights.cs),
+            // or, where it cannot, the page darkens. The player comes up behind it, not in one cut.
+            if (!keepMini && CanDimLights) (darkening, lights) = DimLights(film ?? _parts?.Title ?? item, film is not null ? Trailers.Playing : _parts?.Title.Type == "Movie" ? _parts.Label(item.Id) : null);
+            else if (!_playing && !keepMini && !(_demo && _testMedia is null) && Shade is { } shade) darkening = shade.DarkenAsync(DarkenMs);
+            if (!_playing && darkening is not null)
             {
-                darkening = shade.DarkenAsync(DarkenMs);
                 // Until the player is up, Échap gives the opening up (never the page hidden under the sheet), and a slow
                 // stream shows the spinner instead of a black window (ShowOpeningAsync).
                 opening = _playOpening = new CancellationTokenSource(); _playOpeningCommitted = false; _ = ShowOpeningAsync(opening, left);
@@ -157,6 +159,7 @@ public partial class MainWindow
             ShowPlayingLinks(shown);
             // The next episode can start while the settings page is open over the mini-player: it leaves it.
             AutoSaveSettings(); DetailOverlay.Visibility = ShelfOverlay.Visibility = Visibility.Collapsed; SettingsOverlay.Visibility = Visibility.Collapsed;
+            if (_lights is not null) { ReleaseLitPage(); _videoHost?.Conceal(true); }
             HidePlayerError();
             // Another title chosen in the library while one plays in « Image dans l’image »: it opens in the player.
             if (!keepMini) EndPip(show: false);
@@ -169,7 +172,7 @@ public partial class MainWindow
             if (_videoHost is null)
             {
                 var ready = new TaskCompletionSource<IntPtr>(TaskCreationOptions.RunContinuationsAsynchronously);
-                _videoHost = new VideoHost { Corners = Layers is { } layers ? new VideoCorners(layers) : null }; _videoHost.Ready += hwnd => { _videoHandle = hwnd; ready.TrySetResult(hwnd); };
+                _videoHost = new VideoHost { StartsConcealed = _lights is not null, Corners = Layers is { } layers ? new VideoCorners(layers) : null }; _videoHost.Ready += hwnd => { _videoHandle = hwnd; ready.TrySetResult(hwnd); };
                 VideoContainer.Children.Add(_videoHost); _videoHandle = await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
             }
             ResetMarkers(); _skips.Film = film; SeekBar.SetPlayback(_session.Position, _session.Duration, false, 1);
@@ -195,8 +198,8 @@ public partial class MainWindow
             if (engineKept) _skipEnds = 1;
             var refused = !LoadTitle(location, authorization, paused: groupStart is not null, engineKept);
             SetMiniPlayer(keepMini, preserveFullscreen: true); _playerTimer.Start();
-            // The sheet stays until the first picture rises from it; a slow start shows its spinner.
-            if (darkening is not null) { darkening = null; _ = LiftForSpinnerAsync(generation); }
+            // The sheet stays until the first picture rises from it; a slow start shows its spinner. The title's picture waits with its name.
+            if (darkening is not null) { darkening = null; if (lights is null) _ = LiftForSpinnerAsync(generation); }
             if (refused) await NewEngineForTitleAsync(generation);
         }
         // Given up with Échap while Jellyfin prepared the stream (GiveUpOpening): the page is back already.
@@ -226,7 +229,7 @@ public partial class MainWindow
                 if (!_videoWaits) _videoHost?.Conceal(false);
             }
             // Stopped before the player came up (a stream that cannot open): the page is back, or the error's screen is.
-            if (darkening is not null) _ = Shade?.LiftAsync(LiftMs);
+            if (darkening is not null) { if (lights is null) _ = Shade?.LiftAsync(LiftMs); else if (_lights == lights) GiveLightsBack(); }
         }
     }
     /// <summary>
@@ -499,6 +502,8 @@ public partial class MainWindow
     {
         if (loading)
         {
+            // The title's picture and its name say it.
+            if (_lights is not null) return;
             PlayerLoading.Visibility = Visibility.Visible; Motion.Fade(PlayerLoading, 1, 200, 0);
             LoadingSpin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(Motion.Reduced ? 2400 : 850)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
             return;
@@ -517,7 +522,9 @@ public partial class MainWindow
         if (nextFollows && hadPlayback && _nextTitleFrom == 0) { _nextTitleFrom = System.Diagnostics.Stopwatch.GetTimestamp(); FrameProbe.Begin("next title", 8000); }
         else if (!nextFollows) _nextTitleFrom = 0;
         // Stopped before its first picture: no picture will lift the sheet.
-        if (_videoWaits) { _videoWaits = false; _videoHost?.Conceal(false); _ = Shade?.LiftAsync(LiftMs); }
+        if (_videoWaits && _lights is null) { _videoWaits = false; _videoHost?.Conceal(false); _ = Shade?.LiftAsync(LiftMs); }
+        // The next title's picture is over the player already, or this one's still waited: it goes to black, what follows comes from it.
+        else if (_lights is not null && !nextFollows) await PutLightsOutAsync();
         ++_playGeneration; ClosePlayerPopups(); _playerTimer.Stop(); SeekBar.IsEnabled = false; SetPlayerLoading(false);
         // Still opening (no first picture): where it starts, as Mira asked; a read would wait for mpv's core.
         if (_playing && _loaded && _mpv is { Opening: false } && !completed) _session.Position = ReportedPosition(_mpv.Number("time-pos", _session.Position));
@@ -805,7 +812,7 @@ public partial class MainWindow
     }
     private void ReturnToLibrary(bool reveal = true)
     {
-        EndPip(show: false);
+        EndPip(show: false); EndLights();
         if (_fullscreen) ToggleFullscreen(); ClosePlayerPopups(); _miniPlayer = false; ResetMiniPlacement(); _sleep.Clear();
         // The group plays on without this PC.
         SetGroupAway(true);

@@ -65,6 +65,26 @@ public sealed partial class DetailPage
         _moved.Clear(); _back.ClearValue(OpacityProperty);
     }
 
+    /// <summary>The page's picture, for the player to wait on (PlayerPage.HouseLights.cs), and where it is in the window.</summary>
+    internal IImage? LitPicture => _backdrop.Source ?? _blur.Source;
+    internal Rect? LitPlace(Visual over) => HasPicture && PictureLeft > 160 && _header.TranslatePoint(default, over) is { } at ? new Rect(at, _header.Bounds.Size) : null;
+    internal bool Holds(MediaItem title) => HouseLights.Owns(_item, title);
+    /// <summary>The picture given to the player, under the page: what stays of it is its words and their veils, which leave.</summary>
+    /// <param name="place">Where the picture is now, from the page's own place for it: the veils stay on it.</param>
+    internal void Lend(HouseLights lights, Rect place)
+    {
+        _header.ClipToBounds = false; _veils.RenderTransform = new MatrixTransform(Veiling(place));
+        _pictures.Opacity = 0; _veils.Opacity = lights.Veils; _back.Opacity = lights.Frame;
+        foreach (var words in new Control?[] { _top, _aside, _body, _animeLine })
+        {
+            if (words is null || ReferenceEquals(words, _animeLine) && !ReferenceEquals(words.Parent, _header)) continue;
+            if (!_moved.Contains(words)) _moved.Add(words);
+            words.Opacity = lights.Words;
+        }
+    }
+    /// <summary>The page as it was.</summary>
+    internal void TakeBack() { EndOpening(); _header.ClipToBounds = true; _veils.RenderTransform = null; _pictures.Opacity = _veils.Opacity = 1; }
+
     /// <summary>What the opening shows at its clock's time.</summary>
     internal void ShowOpening(TitleOpening opening)
     {
@@ -85,13 +105,13 @@ public sealed partial class DetailPage
         _pictures.Opacity = _veils.Opacity = opening.Face ? 0 : 1;
         _soft.Opacity = 1 - opening.Sharp;
         _pictures.RenderTransform = new MatrixTransform(Covering(width, height, cut));
-        // 2 px past the rectangle: their edge would show as a bright line along it.
-        const double past = 2;
-        _veils.RenderTransform = new MatrixTransform(new Matrix((cut.Width + 2 * past) / width, 0, 0, (cut.Height + 2 * past) / height, cut.X - past, cut.Y - past));
+        _veils.RenderTransform = new MatrixTransform(Veiling(cut));
         if (_cards.Children is not [Image face, Image haze]) return;
         face.RenderTransform = haze.RenderTransform = new MatrixTransform(Covering(face.Width, face.Height, cut));
         face.Opacity = opening.Face && opening.Haze < 1 ? 1 : 0; haze.Opacity = opening.Haze;
     }
+    /// <summary>The veils over <paramref name="cut"/>, and 2 px past it: their edge would show as a bright line along it.</summary>
+    private Matrix Veiling(Rect cut) => new((cut.Width + 4) / _header.Bounds.Width, 0, 0, (cut.Height + 4) / _header.Bounds.Height, cut.X - 2, cut.Y - 2);
     /// <summary>Scaled from its middle to cover <paramref name="over"/>, keeping its shape.</summary>
     private static Matrix Covering(double width, double height, Rect over)
     {

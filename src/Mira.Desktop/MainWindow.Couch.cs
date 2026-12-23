@@ -174,7 +174,7 @@ public partial class MainWindow
     /// of the XAML is missing from it or from <see cref="Pages"/> (« Who's watching? » and « Watch now » were: couch mode
     /// moved in the library behind them).
     /// </summary>
-    private FrameworkElement[] Covers => [ConfirmOverlay, CollectionOverlay, IdentifyOverlay, InviteOverlay, WhatsNewOverlay, WatchNowOverlay, FamilyOverlay, PartyOverlay, WelcomeOverlay, LoginOverlay];
+    private FrameworkElement[] Covers => [ConfirmOverlay, CollectionOverlay, IdentifyOverlay, InviteOverlay, WhatsNewOverlay, LightsOverlay, WatchNowOverlay, FamilyOverlay, PartyOverlay, WelcomeOverlay, LoginOverlay];
     /// <summary>The pages beside the rail, the topmost first.</summary>
     private FrameworkElement[] Pages => [GuideOverlay, SettingsOverlay, DetailOverlay, DiscoverOverlay, ShelfOverlay, TorLinkOverlay];
 

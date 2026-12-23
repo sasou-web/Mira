@@ -146,4 +146,25 @@ public sealed partial class MainWindow
         if (closing) PutAway(page); else if (under is not null) PutAway(under);
         _titleLanded?.TrySetResult(); _titleLanded = null; _titleDone?.TrySetResult(); _titleDone = null;
     }
+
+    /// <summary>
+    /// The page of <paramref name="title"/> gives its picture to the player opening on it (PlayerPage.HouseLights.cs): it goes
+    /// over the player, its words and veils leaving. Null: another page, or its picture scrolled away.
+    /// </summary>
+    internal DetailPage? LendPage(MediaItem title, out Rect place)
+    {
+        EndTitle(); place = default;
+        _host.IsHitTestVisible = _rail.IsHitTestVisible = false;
+        if (UnderPlayer || CurrentSheet is not null || Current is not DetailPage page || !page.Holds(title) || page.LitPlace(_host) is not { } at) return null;
+        place = at; _overlay.ZIndex = -1; return page;
+    }
+    /// <summary>The page left, as it was: under the player, or shown again.</summary>
+    internal void TakeBackPage(DetailPage? page)
+    {
+        page?.TakeBack(); _overlay.ZIndex = 0;
+        _host.IsHitTestVisible = _rail.IsHitTestVisible = true; _rail.ClearValue(OpacityProperty);
+    }
+    internal void DimRail(double opacity) => _rail.Opacity = opacity;
+    /// <summary>The room of the pages and the player: the whole window.</summary>
+    internal Size StageSize => _root.Bounds.Size;
 }

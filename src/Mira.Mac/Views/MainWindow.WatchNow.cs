@@ -229,6 +229,7 @@ public sealed partial class MainWindow
         }
         await StopPlaybackAsync();
         var page = new PlayerPage(this) { Live = source };
+        page.DimLights(live.Item);
         live.Player = page; Player = page;
         _overlay.Children.Add(page);
         LeavePageFocus(page);

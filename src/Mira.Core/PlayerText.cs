@@ -155,4 +155,13 @@ public static class PlayerText
         if (name.Length > 0 && !GenericName.IsMatch(name) && !string.Equals(name, item.SeriesName, StringComparison.CurrentCultureIgnoreCase)) parts.Add(name);
         return string.Join(" · ", parts);
     }
+    /// <summary>An episode under its series' name, in short: « S1 E3 · Its name », its name left out when it only repeats its number. Nothing for a film.</summary>
+    public static string Short(MediaItem item)
+    {
+        if (item.Type != "Episode") return "";
+        var number = item.IndexNumber is { } n ? L($"É{n}", $"E{n}") : ""; var season = item.ParentIndexNumber is { } s and > 0 ? $"S{s}" : "";
+        var name = item.Name.Trim();
+        if (GenericName.IsMatch(name) || string.Equals(name, item.SeriesName, StringComparison.CurrentCultureIgnoreCase)) name = "";
+        return string.Join(" · ", new[] { $"{season} {number}".Trim(), name }.Where(x => x.Length > 0));
+    }
 }

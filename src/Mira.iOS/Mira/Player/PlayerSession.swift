@@ -67,6 +67,8 @@ final class PlayerSession: NSObject {
     private var observers: [NSObjectProtocol] = []
     /// The status of the item playing, watched: ready, it starts at once rather than at the next tick (up to 0.5 s later).
     private var statusWatch: NSKeyValueObservation?
+    /// The first picture of a stream on the screen: the lights go up at once (HouseLights).
+    private var pictureWatch: NSKeyValueObservation?
     /// The frames of the item playing, read for « Capture the picture »; the last picture made, given again while paused on it.
     private var frames: AVPlayerItemVideoOutput?
     private var captured: (time: Double, image: UIImage)?
@@ -174,6 +176,10 @@ final class PlayerSession: NSObject {
     func start(fromStart: Bool, groupStart: Int64? = nil) {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
+        lowerLights(over: false)
+        pictureWatch = controller.video.playerLayer.observe(\.isReadyForDisplay, options: [.new]) { @Sendable [weak self] _, _ in
+            Task { @MainActor in self?.refresh() }
+        }
         present()
         TouchWatch.install()
         stillWatching.started(.now, byItself: false)
@@ -404,6 +410,7 @@ final class PlayerSession: NSObject {
         // Jellyfin, another stream): drawn again once it is ready, if they are to be (chooseSubtitles, showKept).
         model.drawnSubtitles = nil
         pendingStart = startSeconds
+        model.lights.attach()
         reopening = nil
         landing = nil
         look = StallWatch()
@@ -497,6 +504,7 @@ final class PlayerSession: NSObject {
         let reason = player.reasonForWaitingToPlay
         let stalled = status == .waitingToPlayAtSpecifiedRate && (reason == .toMinimizeStalls || reason == .evaluatingBufferingRate)
         model.set(\.loading, !waitingForServer && (!ready || stalled))
+        raiseLights(ready: ready)
         let television = AVAudioSession.sharedInstance().currentRoute.outputs.first { $0.portType == .airPlay }?.portName
         if player.isExternalPlaybackActive != wasExternal {
             wasExternal = player.isExternalPlaybackActive
@@ -965,6 +973,33 @@ final class PlayerSession: NSObject {
 
     // MARK: Passages and the next episode
 
+    // MARK: The picture before the video
+
+    /// The title's picture while its video is waited for. Not between two parts of a film: they follow each other.
+    /// `over`: another title plays, and goes to black before its stream is let go (its sound would go on under it).
+    private func lowerLights(over: Bool) {
+        guard !over || playingParts == nil || playingParts?.title.id == item.id else { return }
+        let art = Artwork.waiting(playingTitle)
+        guard model.lights.lower(art.map { client.imageURL($0, width: 1920, scale: 1) }, over: over), over, !inPictureInPicture, let last = player.currentItem else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(HouseLights.out))
+            guard let self, !self.closed, self.player.currentItem === last, !self.model.lights.attached else { return }
+            self.player.replaceCurrentItem(with: nil)
+        }
+    }
+
+    /// Once the title asked for shows, where it starts; at once when nobody looks at the player, or on a television.
+    /// A video that plays without ever saying it shows is not kept in the dark.
+    private func raiseLights(ready: Bool) {
+        let lights = model.lights
+        guard lights.waiting, lights.attached, ready, landing == nil else { return }
+        if minimized || inPictureInPicture || player.isExternalPlaybackActive {
+            lights.clear()
+        } else if controller.video.playerLayer.isReadyForDisplay || playhead > startedAt + 1.5 {
+            lights.raise()
+        }
+    }
+
     /// Another title in the same player: its own timeline.
     private func newTitle(at seconds: Double) {
         keptRefused = false
@@ -980,6 +1015,7 @@ final class PlayerSession: NSObject {
         trickplay = nil
         model.time = seconds
         describe()
+        lowerLights(over: true)
     }
 
     /// Jellyfin's segments, filled by what the file's chapters name; its trickplay pictures; the next episode.

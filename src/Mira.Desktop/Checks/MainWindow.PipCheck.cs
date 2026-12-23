@@ -25,7 +25,7 @@ public partial class MainWindow
         await until(() => engine.Get("sid") is not (null or "no" or ""));
 
         // Its first picture shown first: never out to the small window while it still rises from black.
-        await until(() => !_videoWaits);
+        await until(() => !_videoWaits && _lights is null);
         SetMiniPlayer(true); await Task.Delay(150);
         EnterPip(); await Task.Delay(600);
         var pip = _pip;

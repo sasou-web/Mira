@@ -193,7 +193,7 @@ public partial class MainWindow
         try
         {
             await PlayAsync(film);
-            for (var i = 0; i < 300 && (!_loaded || _videoWaits); i++) await Task.Delay(100);
+            for (var i = 0; i < 300 && (!_loaded || _videoWaits || _lights is not null); i++) await Task.Delay(100);
             if (!_loaded || _mpv is null || _videoWaits) throw new InvalidOperationException("The film did not start: is libmpv in the profile (tools/mpv-engine.ps1)?");
             _mpv.Set("pause", "yes"); await Task.Delay(400);
             SetMiniPlayer(true); UpdateLayout(); await Task.Delay(600);
