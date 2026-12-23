@@ -14,6 +14,13 @@
     <Compile Include="../../src/Mira.Jellyfin/TorLinkRelay.Missing.cs" Link="Plugin/TorLinkRelay.Missing.cs" />
     <Compile Include="../../src/Mira.Jellyfin/TorLinkRelay.Live.cs" Link="Plugin/TorLinkRelay.Live.cs" />
     <Compile Include="../../src/Mira.Jellyfin/LiveRange.cs" Link="Plugin/LiveRange.cs" />
+    <Compile Include="../../src/Mira.Jellyfin/LivePlay/LiveKeyframes.cs" Link="Plugin/LiveKeyframes.cs" />
+    <Compile Include="../../src/Mira.Jellyfin/LivePlay/LiveFragments.cs" Link="Plugin/LiveFragments.cs" />
+    <Compile Include="../../src/Mira.Jellyfin/LivePlay/LiveMedia.cs" Link="Plugin/LiveMedia.cs" />
+    <Compile Include="../../src/Mira.Jellyfin/LivePlay/LivePlan.cs" Link="Plugin/LivePlan.cs" />
+    <Compile Include="../../src/Mira.Jellyfin/LivePlay/LiveCommand.cs" Link="Plugin/LiveCommand.cs" />
+    <Compile Include="../../src/Mira.Jellyfin/LivePlay/LivePlaylists.cs" Link="Plugin/LivePlaylists.cs" />
+    <Compile Include="../../src/Mira.Jellyfin/LivePlay/LiveCues.cs" Link="Plugin/LiveCues.cs" />
     <Compile Include="../../src/Mira.Jellyfin/GuestRoutes.cs" Link="Plugin/GuestRoutes.cs" />
     <Compile Include="../../src/Mira.Jellyfin/SessionTokens.cs" Link="Plugin/SessionTokens.cs" />
     <Compile Include="../../src/Mira.Jellyfin/ServerSecrets.cs" Link="Plugin/ServerSecrets.cs" />

@@ -5,13 +5,14 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Mira.Jellyfin.LivePlay;
 
 namespace Mira.Jellyfin;
 
 /// <summary>
 /// What the extension adds to Jellyfin's services: « Mira » among its subtitle providers (<see cref="MiraSubtitleProvider"/>),
 /// the loop of « Sous-titres automatiques » (<see cref="SubtitleAutomation"/>), « Sync automatically » read ahead (<see cref="SubtitlePrefetch"/>), the episode order of each series
-/// (<see cref="TvdbOrders"/>), a title refreshed without all its extras at once (<see cref="TitleRefresh"/>), a name without the code a download tool put before its file's (<see cref="TitleNameRepair"/>), what is finished ticked on AniList and MyAnimeList (<see cref="AnimeListsService"/>), the guard of what comes in through
+/// (<see cref="TvdbOrders"/>), a title refreshed without all its extras at once (<see cref="TitleRefresh"/>), a name without the code a download tool put before its file's (<see cref="TitleNameRepair"/>), what is finished ticked on AniList and MyAnimeList (<see cref="AnimeListsService"/>), a video still arriving sent to an iPhone (<see cref="LiveStreams"/>), the guard of what comes in through
 /// Tailscale Funnel (<see cref="TunnelGuard"/>), the title a party's guest may reach (<see cref="PartyTitles"/>) and the
 /// sweep of the guests' accounts from Jellyfin's start (<see cref="GuestCleanupService"/>).
 /// </summary>
@@ -28,6 +29,8 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddHostedService<TitleNameRepair>();
         serviceCollection.AddSingleton<AnimeListsService>();
         serviceCollection.AddHostedService(services => services.GetRequiredService<AnimeListsService>());
+        serviceCollection.AddSingleton<LiveStreams>();
+        serviceCollection.AddHostedService(services => services.GetRequiredService<LiveStreams>());
         serviceCollection.AddTransient<IStartupFilter, TunnelGuard>();
         serviceCollection.AddSingleton<PartyTitles>();
         serviceCollection.AddHostedService<GuestCleanupService>();
