@@ -53,7 +53,7 @@ public sealed partial class PlayerPage
     {
         var pip = Ui.IconButton("pip", L("Image dans l’image : la vidéo dans sa propre fenêtre, au-dessus des autres", "Picture in picture: the video in its own window, above the others"), () => _ = EnterPipAsync(), "player", 17, L("Image dans l’image", "Picture in picture"));
         var expand = Ui.IconButton("expand", L("Agrandir le lecteur · I", "Expand the player · I"), () => SetMini(false), "player", 17);
-        var close = Ui.IconButton("close", L("Fermer le mini-lecteur", "Close the mini player"), () => _ = _shell.StopPlaybackAsync(), "player", 17);
+        var close = Ui.IconButton("close", L("Fermer le mini-lecteur · X", "Close the mini player · X"), () => _ = _shell.StopPlaybackAsync(), "player", 17);
         foreach (var button in new[] { pip, expand, close }) { button.Width = button.Height = 32; button.CornerRadius = new CornerRadius(16); }
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), VerticalAlignment = VerticalAlignment.Top, Height = 52 };
         top.Background = Fade(true);

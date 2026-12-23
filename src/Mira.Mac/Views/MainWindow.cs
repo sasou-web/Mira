@@ -1102,12 +1102,14 @@ public sealed partial class MainWindow : Window
         player.ClosePip();
         // The group plays on without this Mac.
         Group.SetAway(true);
+        // The mini player closed from the library: the keyboard stays where it was there.
+        var browsing = player.IsMini && FocusManager?.GetFocusedElement() is Visual focused && focused != this && !player.IsVisualAncestorOf(focused);
         _overlay.Children.Remove(player);
         ReleasePointer();
         // In couch mode the window stays full screen: it is the TV's; full screen before the player too (M2-1).
         if (player.LeavesFullScreen) WindowState = WindowState.Normal;
         Profile.SaveSettings(Settings);
-        Focus();
+        if (!browsing) Focus();
         _ = FollowAnimeAfterPlaybackAsync();
         await RefreshPagesAsync();
     }
@@ -1435,7 +1437,8 @@ public sealed partial class MainWindow : Window
         // On a Mac the Go menu has them (macOS gives it the keys): here, for the keys it does not take.
         if (command && RailKey(e.Key) is { } rail) { GoFromMenu(rail); e.Handled = true; return; }
         // I brings the mini-player back over the window, as on Windows; never while typing.
-        if (e.Key == Key.I && e.KeyModifiers == KeyModifiers.None && Player is { IsMini: true } mini && e.Source is not TextBox) { mini.SetMini(false); e.Handled = true; }
+        // X closes it, as on Windows: a key of its own, one Escape too many on the way back would stop the film.
+        if (e.Key is Key.I or Key.X && e.KeyModifiers == KeyModifiers.None && Player is { IsMini: true } mini && e.Source is not TextBox) { if (e.Key == Key.I) mini.SetMini(false); else _ = StopPlaybackAsync(); e.Handled = true; }
     }
     private bool _closing, _started;
     /// <summary>From the first close request: the window is hidden and the session is being closed.</summary>

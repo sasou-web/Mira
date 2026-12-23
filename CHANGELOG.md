@@ -9,6 +9,7 @@
 - **The keyboard and the controller keep their place on “Watch now” (Windows, Mac)**: while the film was on its way, the outline left its button every second. It now stays where you put it, and goes back where it was once the screen closes.
 - **The outline of a genre is whole (Windows, Mac)**: in Movies and Shows, the genre you reached with the keyboard was cut at the top and bottom, or half hidden at the edge of the window.
 - **Back where you were after an invitation (Windows, Mac)**: closing “Invite someone…” or “Identify…” from anywhere but a title's page lost the keyboard's place.
+- **X closes the mini player (Windows, Mac)**: its buttons only showed under the mouse, so the keyboard could bring it back to full size but never close it. X now does, and leaves you where you were in the library.
 
 ## 0.9.33 — 2026-12-23
 

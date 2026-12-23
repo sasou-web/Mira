@@ -31,6 +31,7 @@ La barre montre le titre et l’épisode à gauche, le chapitre et le temps à d
 | Sous-titres coupés / remis | <kbd>C</kbd> | <kbd>C</kbd> |
 | Plein écran | <kbd>F</kbd>, <kbd>F11</kbd>, double clic | <kbd>F</kbd>, <kbd>⌃</kbd> + <kbd>⌘</kbd> + <kbd>F</kbd>, double clic |
 | Mini-lecteur | <kbd>I</kbd> | <kbd>I</kbd>, <kbd>⌘</kbd> + <kbd>[</kbd> |
+| Fermer le mini-lecteur | <kbd>X</kbd> | <kbd>X</kbd> |
 | Passer l’intro, le récap ou le générique | <kbd>S</kbd> | <kbd>S</kbd> |
 | Chapitre précédent / suivant | <kbd>Page préc.</kbd> / <kbd>Page suiv.</kbd> | <kbd>fn</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> |
 | Épisode suivant | <kbd>N</kbd> | <kbd>N</kbd> |

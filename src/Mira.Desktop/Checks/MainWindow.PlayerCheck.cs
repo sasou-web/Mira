@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Mira.Desktop.Services;
@@ -173,6 +174,12 @@ public partial class MainWindow
                 await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded); _mpv!.Set("pause", "yes"); SetMiniPlayer(true);
             }
             await RunPipChecksAsync(output, checks, Require, Until);
+            // From the library, the keyboard alone: Esc never stops the film in the mini-player, X closes it and keeps the keyboard's place.
+            if (!_miniPlayer) SetMiniPlayer(true);
+            SearchNav.Focus(); var placed = SearchNav.IsKeyboardFocused;
+            Press(Key.Escape); await Task.Delay(300); Require(_playing && _miniPlayer, "Esc in the library leaves the mini-player playing");
+            Press(Key.X); await Until(() => !_playing && !_miniPlayer); await Task.Delay(500);
+            Require(!_playing && !_miniPlayer && (!placed || SearchNav.IsKeyboardFocused), $"X closes the mini-player from the library, the keyboard's place kept (held {placed})");
             await StopPlaybackAsync(); ReturnToLibrary();
             Require(!_playing && _mpv is null && LibraryShell.IsVisible && !PlayerOverlayLayer.IsOpen, "stop releases mpv and closes player overlays");
             await _engineReleased;
