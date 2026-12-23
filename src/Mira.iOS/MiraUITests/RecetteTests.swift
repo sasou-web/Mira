@@ -286,7 +286,7 @@ final class RecetteTests: MiraUITestCase {
     /// (Apple's audit « sufficient element description »), never « button » alone.
     @MainActor
     func testI13VoiceOverNames() throws {
-        let app = home()
+        let app = home(extra: ["-mira-banner-still"])
         var found: [String] = []
         audit(app, [.sufficientElementDescription], at: "Home", into: &found)
         capture("I13-home")
@@ -316,7 +316,7 @@ final class RecetteTests: MiraUITestCase {
     /// Settings still read, nothing cut (Apple's audit « text clipped »).
     @MainActor
     func testI14LargestText() throws {
-        let app = launch(language: "fr", locale: "fr_FR", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let app = launch(language: "fr", locale: "fr_FR", extra: ["-mira-banner-still", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         signIn(app, password: "mira")
         XCTAssertTrue(app.staticTexts["Continuer à regarder"].waitForExistence(timeout: 20), "L'Accueil n'a pas montré Continuer à regarder")
         dismissSavePassword(app)
@@ -357,8 +357,8 @@ final class RecetteTests: MiraUITestCase {
 
     /// Mira signed in from nothing, on Home.
     @MainActor
-    private func home() -> XCUIApplication {
-        let app = launch(language: "en", locale: "en_US")
+    private func home(extra: [String] = []) -> XCUIApplication {
+        let app = launch(language: "en", locale: "en_US", extra: extra)
         signIn(app, password: "mira")
         XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Home never showed Continue watching")
         dismissSavePassword(app)
