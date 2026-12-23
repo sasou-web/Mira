@@ -927,7 +927,7 @@ internal static class LibraryTests
             }
             return Task.CompletedTask;
         });
-        await Test("Série : une saison marquée vue d’un coup, « À suivre » dans une autre saison, comme l’iPhone (tests/fixtures/seasons.json)", () =>
+        await Test("Série : une saison marquée vue d’un coup, la saison à reprendre, comme l’iPhone (tests/fixtures/seasons.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
             using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "seasons.json")));
@@ -948,7 +948,8 @@ internal static class LibraryTests
                 foreach (var next in row[3].EnumerateArray())
                 {
                     var shown = pages.First(x => x.Season == next[0].GetInt32());
-                    var found = EpisodePages.NextElsewhere(pages, episodes, shown, episodes.FirstOrDefault(x => x.Id == next[1].GetString()));
+                    // The ▶ is on that season's pill; the iPhone says it only when another is shown.
+                    var found = EpisodePages.Holding(pages, episodes, episodes.FirstOrDefault(x => x.Id == next[1].GetString())) is { } holding && holding.Season != shown.Season ? holding : null;
                     Assert(found?.Season == (next[2].ValueKind == JsonValueKind.Null ? null : next[2].GetInt32()), $"{name}: shown {next[0]}, next {next[1]}: {found?.Label}");
                 }
             }

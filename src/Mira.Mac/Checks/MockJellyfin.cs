@@ -196,6 +196,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         if (request.Method == HttpMethod.Post && path == "Users/AuthenticateByName") return Json(new { AccessToken = "check-token", ServerId = "check-server", User = new { Id = UserId, Name = "Contrôle" } });
         // Jellyfin forgot this session's token (signed out from its dashboard): every request of the account refused.
         if (Expired && path != "Sessions/Logout") return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        if (await SeasonLineAsync(request, path, query, cancellationToken) is { } line) return line;
         if (path == "Playback/BitrateTest") return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[Math.Clamp(int.TryParse(query["size"], out var size) ? size : 0, 0, 10_000_000)]) };
         if (path.StartsWith("Videos/") && path.EndsWith("/stream")) return await FileAsync(request, Short(path.Split('/')[1]) ? _short : _media, cancellationToken);
         if (path == "Videos/parts-1/AdditionalParts") return Items([PartTwo()]);

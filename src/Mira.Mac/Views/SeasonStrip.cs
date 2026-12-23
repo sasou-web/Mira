@@ -11,9 +11,9 @@ namespace Mira.Mac.Views;
 
 /// <summary>
 /// The season pills on one line that scrolls, as on Windows (Views/SeasonStrip.cs of Mira.Desktop, maquette A « Le
-/// fondu », ogsas 2026-11-19): their whole names, the line stopping at <see cref="Layoutable.MaxWidth"/> (the end of the
-/// page's buttons, under « ⋮ ») and its last name fading into the dark over <see cref="Fade"/>; scrolled, a fade at the
-/// left too (<see cref="EdgeFade"/>). An arrow only while the pointer is over the line, on the fade, a click gliding a
+/// fondu », ogsas 2026-11-19): their whole names, the line stopping short of what stands at its right
+/// (<see cref="SeasonBar"/>) and its last name fading into the dark over <see cref="Fade"/>; scrolled, a fade at the left
+/// too (<see cref="EdgeFade"/>). An arrow only while the pointer is over the line, on the fade, a click gliding a
 /// page of names; the trackpad moves it sideways. The season shown is brought into view. A short series fits: nothing
 /// fades, no arrow.
 /// </summary>
@@ -42,7 +42,12 @@ public sealed class SeasonStrip : Grid
         _scroll.ScrollChanged += (_, _) => UpdateArrows();
         PointerEntered += (_, _) => UpdateArrows();
         PointerExited += (_, _) => UpdateArrows();
+        // Narrower (the list of an anime came at its right, the window): the season shown stays whole.
+        SizeChanged += (_, e) => { if (e.NewSize.Width < e.PreviousSize.Width && _revealed >= 0) Reveal(_revealed); };
     }
+
+    /// <summary>The width that shows every name, whatever the line has.</summary>
+    public double Whole { get { _row.Measure(Size.Infinity); return _row.DesiredSize.Width; } }
 
     /// <summary>For the self-check: how far the line has moved, how far it can.</summary>
     public double Offset => _scroll.Offset.X;

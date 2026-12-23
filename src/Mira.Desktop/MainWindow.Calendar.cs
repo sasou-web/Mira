@@ -62,9 +62,11 @@ public partial class MainWindow
         // With bonus videos (SeriesExtras), pills for a single season too, « Extras » after it.
         FillSeasonPills(SeriesExtras.Pills(pages, SeriesExtrasPill ? _extras.Count : 0) ? pages : [], SeriesExtrasPill);
         EpisodeHeading.Visibility = SeasonStrip.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        // Among the pages shown, not `own`: with a season missing they are made again (EpisodeShelf.Pages), and a series
+        // whose first season is missing opened on that one.
         var resume = (previous is null ? null : pages.FirstOrDefault(x => x.Season == previous.Season && x.Skip == previous.Skip && x.Absent == previous.Absent))
-            ?? EpisodePages.Holding(own, _episodes, _episodes.FirstOrDefault(x => x.Id == _detailEpisode?.Id))
-            ?? EpisodePages.Holding(own, _episodes, _detailNext ?? EpisodePages.Start(_episodes));
+            ?? EpisodePages.Holding(pages, _episodes, _episodes.FirstOrDefault(x => x.Id == _detailEpisode?.Id))
+            ?? EpisodePages.Holding(pages, _episodes, _detailNext ?? EpisodePages.Start(_episodes));
         var shown = extras && SeriesExtrasPill ? ExtrasPage : resume;
         SeasonSelector.SelectedItem = SeasonSelector.Items.OfType<ComboBoxItem>().FirstOrDefault(x => ReferenceEquals(x.Tag, shown)) ?? SeasonSelector.Items.Cast<object>().FirstOrDefault();
         _seasonBusy = false;

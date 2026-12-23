@@ -160,6 +160,13 @@ public static class Ui
         if (action is not null) entry.Click += (_, _) => action();
         return entry;
     }
+    /// <summary>What a menu is about, at its head: quieter, neither pressed nor reached by the arrows (a separator with words, to Avalonia).</summary>
+    public static Separator MenuHeading(string text)
+    {
+        var heading = new Separator { Height = double.NaN, Margin = default, Background = Brushes.Transparent, Template = new Avalonia.Controls.Templates.FuncControlTemplate<Separator>((_, _) => new TextBlock { Text = text, FontSize = 12, Foreground = Muted, Margin = new Thickness(12, 8, 16, 8) }) };
+        Avalonia.Automation.AutomationProperties.SetName(heading, text);
+        return heading;
+    }
     /// <summary>
     /// <paramref name="control"/>'s right-click menu, made as it opens: what it offers (rights read after the control was drawn,
     /// a copy on this Mac, a mark changed) is as it is then. No line: no menu.
