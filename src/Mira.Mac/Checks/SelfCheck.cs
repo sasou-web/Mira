@@ -1927,7 +1927,8 @@ public static partial class SelfCheck
             // « Lecture impossible » when it stops again at once ——
             if (mock is not null)
             {
-                using var streams = StreamServer.TryStart(mock);
+                // Away from the window's thread: HttpListener asks the network for the machine's name first, 35 s on GitHub's Macs.
+                using var streams = await Task.Run(() => StreamServer.TryStart(mock));
                 if (streams is null) Check(false, "réseau : le Jellyfin du contrôle sert ses vidéos", $"{StreamServer.Prefix} déjà pris");
                 else
                 {
