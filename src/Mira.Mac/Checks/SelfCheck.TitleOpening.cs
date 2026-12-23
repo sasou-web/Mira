@@ -27,7 +27,9 @@ public static partial class SelfCheck
             window.Go("Movie");
             var shown = await Until(() => window.Current is BrowsePage { IsShowing: true } page && Cards(page).Count > 2, 15);
             await Task.Delay(1500);
-            if (!shown || window.Current is not BrowsePage films || Cards(films).ElementAtOrDefault(2) is not { } card) { check(false, what + "une affiche à cliquer", ""); return; }
+            if (!shown || window.Current is not BrowsePage films || Cards(films).ElementAtOrDefault(2) is not { } card) { check(false, what + "une affiche à cliquer", $"{(window.Current as Page)?.GetType().Name}"); return; }
+            // Whole in the window: on the runner's small screen the banner leaves only its top there.
+            card.BringIntoView(); await Task.Delay(600);
             // Its picture in memory, as a page seen a moment ago.
             await window.Session!.Images.BackdropAsync(Views.Cards.FaceOf(card)!.Item, Services.Images.PageBackdropWidth, ownPage: true);
             window.FocusManager?.ClearFocus(); await Task.Delay(300);
@@ -74,8 +76,7 @@ public static partial class SelfCheck
         finally { window.TitleHeld = false; MacMotion.Override(null); }
 
         void Take(string name) => CaptureWindow(window, output, "25-title-opening-" + name);
-        static List<Button> Cards(Page page) => [.. page.GetVisualDescendants().OfType<Button>().Where(x => Views.Cards.FaceOf(x) is { } face && face.Art.IsEffectivelyVisible && face.Image.Source is not null
-            && x.TranslatePoint(new Point(0, x.Bounds.Height), page) is { Y: var bottom } && bottom < page.Bounds.Height)];
+        static List<Button> Cards(Page page) => [.. page.GetVisualDescendants().OfType<Button>().Where(x => Views.Cards.FaceOf(x) is { } face && face.Art.IsEffectivelyVisible && face.Image.Source is not null)];
         static void Tap(Button card) => card.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
     private static byte[] WindowPixels(MainWindow window)
