@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
@@ -29,7 +30,11 @@ public static partial class SelfCheck
             await Task.Delay(1500);
             if (!shown || window.Current is not BrowsePage films || Cards(films).ElementAtOrDefault(2) is not { } card) { check(false, what + "une affiche à cliquer", $"{(window.Current as Page)?.GetType().Name}"); return; }
             // Whole in the window: on the runner's small screen the banner leaves only its top there.
-            card.BringIntoView(); await Task.Delay(600);
+            // The machine's pointer may rest over a card, which would light up before or after the page: none answers it, and
+            // the one already lit is drawn again, for the pointer to be seen gone from it.
+            if (card.Parent is InputElement cards) cards.IsHitTestVisible = false;
+            card.BringIntoView(); foreach (var lit in Cards(films)) lit.InvalidateVisual();
+            await Task.Delay(600);
             // Its picture in memory, as a page seen a moment ago.
             await window.Session!.Images.BackdropAsync(Views.Cards.FaceOf(card)!.Item, Services.Images.PageBackdropWidth, ownPage: true);
             window.FocusManager?.ClearFocus(); await Task.Delay(300);
@@ -55,8 +60,8 @@ public static partial class SelfCheck
             at = 0;
             foreach (var next in new[] { 60, 140, 200, 260, 340 }) { window.StepTitle(next - at); at = next; Take($"back-{next:000}"); }
             window.StepTitle(419 - at); var end = Different(library, WindowPixels(window));
-            window.StepTitle(100); await Task.Delay(400); var after = Different(library, WindowPixels(window));
-            check(end < 1500 && after < 400 && window.TitleShown is null && page is { IsVisible: false }, what + "Retour finit sur la bibliothèque", $"{end} puis {after} px différents");
+            window.StepTitle(100); await Task.Delay(400); var ended = WindowPixels(window); var after = Different(library, ended);
+            check(end < 1500 && after < 400 && window.TitleShown is null && page is { IsVisible: false }, what + "Retour finit sur la bibliothèque", $"{end} puis {after} px différents, {Where(library, ended, (int)window.Bounds.Width)}");
 
             // For real: opened to its end and closed; then « Back » in full movement.
             window.TitleHeld = false; var clock = Stopwatch.StartNew(); Tap(card);
@@ -73,7 +78,11 @@ public static partial class SelfCheck
             var atOnce = window.TitleShown is null && window.Current is DetailPage { Opacity: 1 } && !films.IsVisible; await Task.Delay(300); window.Back();
             check(atOnce && window.TitleShown is null && window.Current == films && films.IsVisible, what + "« Réduire les animations » : aussitôt", "");
         }
-        finally { window.TitleHeld = false; MacMotion.Override(null); }
+        finally
+        {
+            window.TitleHeld = false; MacMotion.Override(null);
+            foreach (var cards in window.GetVisualDescendants().OfType<Button>().Where(x => Views.Cards.FaceOf(x) is not null).Select(x => x.Parent).OfType<InputElement>().Distinct()) cards.IsHitTestVisible = true;
+        }
 
         void Take(string name) => CaptureWindow(window, output, "25-title-opening-" + name);
         static List<Button> Cards(Page page) => [.. page.GetVisualDescendants().OfType<Button>().Where(x => Views.Cards.FaceOf(x) is { } face && face.Art.IsEffectivelyVisible && face.Image.Source is not null)];
