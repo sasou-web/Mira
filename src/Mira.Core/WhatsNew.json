@@ -1,5 +1,29 @@
 [
   {
+    "version": "0.9.33", "date": "2026-12-23",
+    "summary": "Regarde tes animes, tes listes suivent toutes seules, dans un Mira plus simple à régler.",
+    "en": { "summary": "Watch your anime and your lists follow by themselves, in a Mira that’s simpler to set up." },
+    "changes": [
+      { "kind": "new", "category": "Listes d’anime", "text": "Les épisodes que tu finis se cochent seuls sur AniList et MyAnimeList, avec « Annuler » au besoin.", "en": { "category": "Anime lists", "text": "Episodes you finish tick themselves on AniList and MyAnimeList, with “Undo”." } },
+      { "kind": "new", "category": "Découvrir", "text": "« Ma liste » montre les animes que tu voulais voir et que tu peux lancer maintenant.", "en": { "category": "Discover", "text": "“My list” shows the anime you planned to watch and can play now." } },
+      { "kind": "improved", "category": "Réglages", "text": "Une liste plus courte et des lignes plus claires : tu trouves le bon réglage plus vite.", "en": { "category": "Settings", "text": "Shorter and clearer, so you find what you want faster." } },
+      { "kind": "improved", "category": "Téléchargements", "text": "Les premiers choix suivent la langue dans laquelle tu regardes.", "en": { "category": "Downloads", "text": "The first choices now follow the language you watch in." } },
+      { "kind": "improved", "category": "Animes", "text": "« Télécharger la saison 1 » trouve la première saison de bien plus d’animes.", "en": { "category": "Anime", "text": "“Get season 1” finds the first season of many more anime." } },
+      { "kind": "improved", "category": "Nouveautés", "text": "Chaque version est rangée en Nouveau, Amélioré et Corrigé (Windows, Mac).", "en": { "category": "What’s new", "text": "Each version is sorted into New, Improved and Fixed (Windows, Mac)." } },
+      { "kind": "improved", "category": "Batterie", "text": "Laisser l’Accueil ouvert use bien moins ta batterie (Mac).", "en": { "category": "Battery", "text": "Leaving Home open is much easier on your battery (Mac)." } },
+      { "kind": "fixed", "category": "Distribution", "text": "Un personnage d’anime apparaît une seule fois, avec sa voix d’origine, et plus à chaque doublage.", "en": { "category": "Cast", "text": "Anime characters show once, with their original voice, not once per dub." } },
+      { "kind": "fixed", "category": "Saisons", "text": "Regarder un épisode pendant le téléchargement n’arrête plus le reste de la saison (Windows).", "en": { "category": "Seasons", "text": "An episode watched while downloading no longer stops the others (Windows)." } },
+      { "kind": "fixed", "category": "Mode canapé", "text": "Tu vois toujours ce qui est sélectionné, sur tous les écrans (Windows).", "en": { "category": "Couch mode", "text": "You always see what’s selected, on every screen (Windows)." } },
+      { "kind": "fixed", "category": "Réseau", "text": "Une page ne reste plus bloquée après une petite coupure (iPhone).", "en": { "category": "Network", "text": "A page no longer stays stuck after a brief cut (iPhone)." } }
+    ],
+    "items": [
+      { "icon": "check", "title": "Tes listes d’anime suivent", "text": "Connecte AniList, MyAnimeList ou les deux dans les Réglages. Finis un épisode et il se coche tout seul ; « Ma liste », dans Découvrir, te dit quoi regarder ensuite.", "en": { "title": "Your anime lists keep up", "text": "Connect AniList, MyAnimeList or both in Settings. Finish an episode and it ticks itself; “My list”, in Discover, tells you what to watch next." } },
+      { "icon": "sliders", "title": "Des Réglages où tu t’y retrouves", "text": "Moins d’entrées, une ligne claire par réglage, et une recherche qui comprend les mots de tous les jours. Rien n’a été supprimé.", "en": { "title": "Settings you find your way in", "text": "Fewer entries, one clear line per setting, and a search that understands everyday words. Nothing was removed." } },
+      { "icon": "download", "title": "Des téléchargements dans ta langue", "text": "Tu regardes en version originale ? Elle passe devant. Tu regardes en français ? Rien ne change.", "en": { "title": "Downloads in your language", "text": "You watch in the original version? It now comes first. You watch in French? Nothing changes." } },
+      { "icon": "users", "title": "Chaque personnage, une seule fois", "text": "Sur un anime, la distribution montre enfin tout le monde, avec les voix d’origine, au lieu de répéter le même héros pour chaque doublage.", "en": { "title": "Every character, just once", "text": "On an anime, Cast finally shows everyone, with the original voices, instead of repeating the same hero for every dub." } }
+    ]
+  },
+  {
     "version": "0.9.32", "date": "2026-12-22",
     "summary": "Commence une saison pendant qu’elle se télécharge, avec des sous-titres lisibles même en anime.",
     "en": { "summary": "Start a season while it downloads, with subtitles you can read, even in anime." },
