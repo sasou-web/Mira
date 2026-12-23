@@ -49,7 +49,7 @@ public partial class MainWindow
         var offered = $"{waits.Waiting.ToString(3)} {session.Connection.Server}";
         if (_extensionOffered == offered) return;
         _extensionOffered = offered; _extensionOffer = MiraWeb.RestartWaits(waits.Waiting, waits.Viewers);
-        Notice(_extensionOffer, MiraWeb.RestartNow, () => _ = RestartJellyfinForExtensionAsync(session, waits.Waiting, asked: true));
+        Remind(_extensionOffer, MiraWeb.RestartNow, () => _ = RestartJellyfinForExtensionAsync(session, waits.Waiting, asked: true));
     }
 
     /// <summary>

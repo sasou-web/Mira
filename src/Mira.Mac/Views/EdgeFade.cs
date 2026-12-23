@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 
 namespace Mira.Mac.Views;
@@ -44,5 +46,23 @@ public static class EdgeFade
         row.ScrollChanged += (_, _) => Update();
         row.SizeChanged += (_, _) => Update();
         return row;
+    }
+
+    /// <summary>
+    /// The control the keyboard reaches stops clear of the edge, by <paramref name="room"/>: its focus ring whole on a page, the
+    /// control out of the fade in a row (as on Windows, EdgeFade.Clear). A precise part asked for is left as asked. Not while the
+    /// mouse presses, which gives the focus too: what moves under the pointer would lose the click.
+    /// </summary>
+    /// <param name="content">What scrolls, inside its ScrollViewer.</param>
+    public static void KeepClear(Control content, Thickness room)
+    {
+        var pressing = false;
+        content.AddHandler(InputElement.PointerPressedEvent, (_, _) => pressing = true, RoutingStrategies.Tunnel, handledEventsToo: true);
+        content.AddHandler(InputElement.PointerReleasedEvent, (_, _) => pressing = false, RoutingStrategies.Tunnel, handledEventsToo: true);
+        content.AddHandler(InputElement.PointerCaptureLostEvent, (_, _) => pressing = false, handledEventsToo: true);
+        content.AddHandler(Control.RequestBringIntoViewEvent, (_, asked) =>
+        {
+            if (!pressing && asked.TargetObject is Control part && asked.TargetRect == new Rect(part.Bounds.Size)) asked.TargetRect = asked.TargetRect.Inflate(room);
+        });
     }
 }

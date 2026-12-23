@@ -128,6 +128,8 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<string, Button> _railButtons = [];
     /// <summary>« Regarder ensemble »: the rail's group button, above Réglages, in sight while this Mac is in a group (ShowGroupRail).</summary>
     private readonly Button _groupRail = new() { IsVisible = false };
+    /// <summary>The rail's group button: for the self-check.</summary>
+    internal Button GroupRail => _groupRail;
     /// <summary>The rail's « ? » (Aide) and its avatar (the account), under the group button, as on Windows.</summary>
     private Button _helpRail = null!;
     private readonly Button _accountRail = new() { Padding = new Thickness(0) };
@@ -245,7 +247,7 @@ public sealed partial class MainWindow : Window
         // A popup is a window of its own on macOS, floating above every app: none outlives Mira being in front.
         OpenPopups.Follow();
         KeyDown += OnKeyDown;
-        InitializeCouch();
+        InitializeCouch(); WatchReminders();
         ListenToMediaKeys();
         InitializeNotifications();
         InitializePower();
@@ -376,19 +378,36 @@ public sealed partial class MainWindow : Window
     /// </summary>
     public void Notice(string text, string? action = null, Action? click = null, bool? sticky = null, NoticeTone tone = NoticeTone.Info)
     {
-        if (_toastOn && _toastSticky && _toastClick is { } waiting && _toastAction.Content is string label && _toastText.Text != text)
+        _parkedNotices.RemoveAll(parked => parked.Text == text);
+        // A reminder waits its turn again, with the others.
+        if (!_reminders.StepBack() && _toastOn && _toastSticky && _toastClick is { } waiting && _toastAction.Content is string label && _toastText.Text != text)
         {
-            _parkedNotices.RemoveAll(parked => parked.Text == text);
             _parkedNotices.Add(new(_toastText.Text ?? "", label, waiting, _toastTone));
             if (_parkedNotices.Count > 5) _parkedNotices.RemoveAt(0);
         }
-        else _parkedNotices.RemoveAll(parked => parked.Text == text);
         ShowNotice(text, action, click, sticky ?? click is not null, tone);
     }
+    /// <summary>
+    /// Said by Mira on its own, with its button and no hurry (an update ready, Jellyfin to restart…), as on Windows: never over
+    /// a sheet, Settings, a screen that covers the pages or a film, nor in place of another notice. It leaves when one opens and comes back after.
+    /// </summary>
+    public void Remind(string text, string action, Action click) { _reminders.Add(new(text, action, click)); ShowReminder(); }
+    private readonly Reminders _reminders = new();
+    /// <summary>Called again whenever something that hides the pages comes or goes (<see cref="WatchReminders"/>).</summary>
+    private void ShowReminder()
+    {
+        var free = RemindersFree;
+        if (!free && _reminders.StepBack()) { HideNotice(); return; }
+        if (_reminders.Next(free && !_toastOn) is { } next) ShowNotice(next.Text, next.Action, next.Act, true, NoticeTone.Info);
+    }
+    // The sign-in form is a page one may stay on: an update ready is still said there.
+    private bool RemindersFree => !Watching && CurrentSheet is null && Current is not SettingsPage && !_overlay.Children.Any(x => x is not (PlayerPage or LoginPage) && x.IsVisible);
+    private void WatchReminders() => _overlay.Children.CollectionChanged += (_, _) => ShowReminder();
     /// <summary>Said under the message still on screen, which keeps its button, instead of replacing it.</summary>
     public void AddNotice(string text)
     {
-        if (NoticeText is { Length: > 0 } shown) ShowNotice(shown + "\n" + text, _toastAction.Content as string, _toastClick, _toastSticky, _toastTone);
+        // Not under a reminder, which leaves as soon as a screen opens: what is said now would leave with it.
+        if (_reminders.Shown is null && NoticeText is { Length: > 0 } shown) ShowNotice(shown + "\n" + text, _toastAction.Content as string, _toastClick, _toastSticky, _toastTone);
         else Notice(text);
     }
     private readonly List<ParkedNotice> _parkedNotices = [];
@@ -413,18 +432,21 @@ public sealed partial class MainWindow : Window
     /// <summary>A message with a button that no longer holds (what it offered happened another way): gone from the screen, and from under the next one.</summary>
     public void WithdrawNotice(string text)
     {
+        _reminders.Withdraw(text);
         _parkedNotices.RemoveAll(parked => parked.Text == text);
         if (_toastOn && _toastText.Text == text) HideNotice();
     }
     /// <summary>Closed (its button, ×, its time run out): the message that was waiting under it comes back, with its button.</summary>
     public void HideNotice()
     {
+        _reminders.Close();
         if (_parkedNotices.Count > 0)
         {
             var next = _parkedNotices[^1]; _parkedNotices.RemoveAt(_parkedNotices.Count - 1);
             ShowNotice(next.Text, next.Action, next.Click, true, next.Tone);
             return;
         }
+        if (_reminders.Next(RemindersFree) is { } reminder) { ShowNotice(reminder.Text, reminder.Action, reminder.Act, true, NoticeTone.Info); return; }
         _toastTimer.Stop(); _toastSticky = _toastOn = false; _toast.Opacity = 0;
         DispatcherTimer.RunOnce(() => { if (!_toastOn) _toast.IsVisible = false; }, TimeSpan.FromMilliseconds(200));
     }
@@ -888,7 +910,7 @@ public sealed partial class MainWindow : Window
         }
         if (page is not null) page.IsVisible = true;
         // Réglages and Aide's window covers the rail too, with the picture of the app behind it (MainWindow.Sheet.cs).
-        _rail.ZIndex = page is SettingsPage ? -1 : 0;
+        _rail.ZIndex = page is SettingsPage ? -1 : 0; ShowReminder();
         if (page is null) { _underSheet = null; SheetBackdrop = null; }
         foreach (var gone in _host.Children.OfType<Page>().Where(x => x != page && !(keepLeft && x == left) && x != _underSheet && x != _leaving && !_kept.ContainsValue(x) && !_history.Contains(x) && !_forward.Contains(x)).ToList())
             _host.Children.Remove(gone);
@@ -1061,7 +1083,7 @@ public sealed partial class MainWindow : Window
     internal void MiniChanged(PlayerPage player)
     {
         if (player != Player) return;
-        CoverPages();
+        CoverPages(); ShowReminder();
         if (player.IsMini) { Focus(); _ = RefreshPagesAsync(); } else LeavePageFocus(player);
     }
     /// <summary>The player over the whole window: the focus is no longer left on a control of the page it covers.</summary>

@@ -5,6 +5,10 @@
 ## Unreleased
 
 - **A title's page opens from its poster (Windows, Mac)**: the poster you click grows into the page's picture while the library goes dark around it, instead of the page fading in over the library. Back takes it to its place in the same way, even halfway.
+- **Mira's reminders wait their turn (Windows, Mac)**: a firewall rule to update, a new version ready or Jellyfin to restart could cover “Let's go” in “What's new”, then stay there. They now leave when a screen or a film opens, and come back once your library is in sight again.
+- **The keyboard and the controller keep their place on “Watch now” (Windows, Mac)**: while the film was on its way, the outline left its button every second. It now stays where you put it, and goes back where it was once the screen closes.
+- **The outline of a genre is whole (Windows, Mac)**: in Movies and Shows, the genre you reached with the keyboard was cut at the top and bottom, or half hidden at the edge of the window.
+- **Back where you were after an invitation (Windows, Mac)**: closing “Invite someone…” or “Identify…” from anywhere but a title's page lost the keyboard's place.
 
 ## 0.9.33 — 2026-12-23
 

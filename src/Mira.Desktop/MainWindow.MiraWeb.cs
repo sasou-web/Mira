@@ -122,7 +122,7 @@ public partial class MainWindow
         var offered = $"{waits.Waiting.ToString(3)} {client.Connection.Server}";
         if (_miraWebOffered == offered) return;
         _miraWebOffered = offered; _miraWebOffer = MiraWeb.RestartWaits(waits.Waiting, waits.Viewers);
-        SetNotice(_miraWebOffer, MiraWeb.RestartNow, () => _ = RestartJellyfinForMiraWebAsync(client, waits.Waiting, asked: true));
+        SetReminder(_miraWebOffer, MiraWeb.RestartNow, () => _ = RestartJellyfinForMiraWebAsync(client, waits.Waiting, asked: true));
     }
 
     /// <summary>

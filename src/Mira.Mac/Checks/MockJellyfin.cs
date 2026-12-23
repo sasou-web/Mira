@@ -39,6 +39,10 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public bool NoExtension { get; set; }
     /// <summary>The account's session ended on Jellyfin: every request of it answered 401.</summary>
     public bool Expired { get; set; }
+    /// <summary>Genres besides the library's own three, for their row to be longer than the window.</summary>
+    public int MoreGenres { get; set; }
+    /// <summary>Where the « Watch now » under way stands (the PC of Jellyfin's Mira says it); null: the relay forgot it.</summary>
+    public Mira.Core.TorLink.LiveState? Live { get; set; }
     /// <summary>Someone plays something on this Jellyfin (« En ce moment sur Jellyfin »): a friend's iPhone.</summary>
     public bool Watching { get; set; } = true;
     /// <summary>« Extension Mira sur Jellyfin »: Jellyfin was asked to install the plugin from Mira's checked repository.</summary>
@@ -214,6 +218,10 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         if (path.StartsWith("Mira/friend")) return FriendLinks(request, path);
         if (path == "Mira/manifest.webmanifest") return Json(new { name = "Mira" });
         if (path.StartsWith("Mira/torlink")) return await RelayAsync(request, path, cancellationToken);
+        // « Watch now »: taken, then where it stands, as the check says it.
+        if (path == "Mira/live") return Json(new { id = "live-1" });
+        if (path == "Mira/live/live-1" && Live is { } live) return new(HttpStatusCode.OK) { Content = System.Net.Http.Json.JsonContent.Create(live, options: Mira.Core.TorLink.RemoteProtocol.Json) };
+        if (path.StartsWith("Mira/live/live-1/")) return Json(new { });
         if (path.StartsWith("Mira/discover")) return await DiscoverAsync(path, query);
         if (path.StartsWith("Mira/lists")) return await ListsAsync(request, path, cancellationToken);
         // Discover asks Jellyfin who directed the library's films, for their TMDB id.
@@ -249,7 +257,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         if (path == "UserItems/Resume") { await Task.Delay(SlowResume, cancellationToken); return Items(_movies.Where(x => Id(x) == "movie-1")); }
         if (path == "Shows/NextUp") return Items(query["seriesId"] is { } series ? _episodes.GetValueOrDefault(series)?.Take(1) ?? [] : _episodes["series-1"].Take(1));
         if (path is "Items/Filters2" or "Years") await Task.Delay(SlowChoices, cancellationToken);
-        if (path == "Items/Filters2") return Json(new { Genres = new[] { new { Name = "Aventure" }, new { Name = "Animation" }, new { Name = "Comédie" } } });
+        if (path == "Items/Filters2") return Json(new { Genres = new[] { "Aventure", "Animation", "Comédie" }.Concat(Enumerable.Range(1, MoreGenres).Select(n => $"Science fiction {n}")).Select(name => new { Name = name }) });
         if (path == "UserViews") return Items(new object[] { new { Id = "view-movies", Name = "Films", CollectionType = "movies" }, new { Id = "view-series", Name = "Séries", CollectionType = "tvshows" } });
         if (path == "Years") return Items(new object[] { new { Id = "y1", Name = "2025" }, new { Id = "y2", Name = "2024" } });
         if (path.StartsWith("Shows/") && path.EndsWith("/Episodes") && RefuseEpisodes) return new HttpResponseMessage(HttpStatusCode.InternalServerError);

@@ -4,6 +4,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -29,10 +30,10 @@ public sealed partial class MainWindow
     {
         foreach (var shown in _sheets.Children.OfType<Sheet>().Where(x => !x.Leaving).ToList()) CloseSheet(shown);
         // As on Windows, the focus goes back where it was once the sheet closes (the button that opened it).
-        _sheetOrigin = FocusManager?.GetFocusedElement() as Control;
+        _sheetOrigin = FocusOrigin();
         // As on Windows: the veil fades in, the card rises 16 px a little longer, landing softly.
         Motion.Reveal(sheet, Motion.Slow, 0); Motion.Reveal(sheet.Card, Motion.Slow, 16);
-        _sheets.Children.Add(sheet);
+        _sheets.Children.Add(sheet); ShowReminder();
         HoldRing(TimeSpan.FromMilliseconds(Motion.Slow + 200));
         Dispatcher.UIThread.Post(() => { sheet.FirstFocus?.Focus(); sheet.Opened(); }, DispatcherPriority.Input);
     }
@@ -43,13 +44,20 @@ public sealed partial class MainWindow
         sheet.Leaving = true;
         Motion.FadeOut(sheet, () => _sheets.Children.Remove(sheet));
         sheet.Close();
-        // Back to the control that opened it, else to the page: the focus would otherwise stay on a control no longer there.
         if (CurrentSheet is not null) return;
+        ShowReminder();
+        // Back to the control that opened it, else to the page: the focus would otherwise stay on a control no longer there.
         if (_sheetOrigin is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } origin && origin.GetVisualRoot() == this) origin.Focus(NavigationMethod.Tab);
         else (Current as Control)?.Focus();
         _sheetOrigin = null;
     }
     private Control? _sheetOrigin;
+    /// <summary>What has the focus, to give it back once what opens is gone; from a menu that still has it as it closes, the button the menu hangs from.</summary>
+    private Control? FocusOrigin()
+    {
+        var focused = FocusManager?.GetFocusedElement() as Control;
+        return focused?.GetLogicalAncestors().OfType<ContextMenu>().FirstOrDefault()?.PlacementTarget ?? focused;
+    }
     /// <summary>A key that scrolls the sheet's text, as on Windows; in couch mode the arrows are its own (<see cref="Move(CoreGrid.Direction)"/>).</summary>
     private bool ReadSheet(Sheet sheet, KeyEventArgs e)
     {

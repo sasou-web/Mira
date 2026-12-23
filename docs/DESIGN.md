@@ -98,7 +98,8 @@ A value kept different on purpose goes in `exceptions` with its reason (none tod
 - **Loading.** The screen's own shape in grey, breathing slowly (opacity 1 ↔ 0.45), still with reduce motion; a lone
   spinner only at the foot of a list loading more.
 - **Notices.** Only an error, what the screen does not show, or a notice with a button (“Undo”, “Restart”): never to
-  repeat what just changed on screen.
+  repeat what just changed on screen. What Mira says on its own and can wait (an update ready, a firewall rule) is a
+  reminder (`SetReminder`, `Remind`): never over a screen, Settings or a film.
 - **Touch (iPhone).** Every target answers a 44 pt touch, even when drawn smaller.
 
 ## Type

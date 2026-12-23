@@ -244,6 +244,7 @@ public sealed partial class BrowsePage : Page
         }
         else { page.Children.Add(tools); page.Children.Add(filtersLayer); }
         _genreRow = EdgeFade.Across(new ScrollViewer { Content = _genreChips, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Margin = new Thickness(0, 0, 0, 24), IsVisible = false });
+        EdgeFade.KeepClear(_genreChips, new Thickness(EdgeFade.Width, 0));
         if (kind is BrowseKind.Movies or BrowseKind.Series && person is null && saga is null && studio is null) { page.Children.Add(_genreRow); page.Children.Add(_pickUp); }
         if (person is not null)
         {

@@ -86,7 +86,7 @@ public partial class MainWindow : Window
         InitializeHeroClock();
         InitializeSnapLayouts();
         InitializeSmoothness(); InitializeRail();
-        InitializeCouch();
+        InitializeCouch(); WatchReminders();
         // Windows' text size is read again each time Mira comes back to the front: changed in Settings meanwhile.
         Activated += (_, _) =>
         {
@@ -760,7 +760,8 @@ public partial class MainWindow : Window
     /// <summary>Said under a message still on screen, which keeps its button, instead of replacing it.</summary>
     private void AddNotice(string message)
     {
-        if (Notice.Visibility == Visibility.Visible && Notice.IsHitTestVisible && NoticeText.Text.Length > 0) ShowNotice(NoticeText.Text + "\n" + message, NoticeAction.Content as string, _noticeAction, _noticeSticky, _noticeTone);
+        // A reminder waits its turn again instead: what is said now would leave with it when a screen opens.
+        if (NoticeShown && _reminders.Shown is null) ShowNotice(NoticeText.Text + "\n" + message, NoticeAction.Content as string, _noticeAction, _noticeSticky, _noticeTone);
         else SetNotice(message);
     }
     /// <summary>
@@ -782,16 +783,32 @@ public partial class MainWindow : Window
             ShowPlayerStatus(message, Legibility.NoticeDuration(message).TotalSeconds);
             if (onAction is null && sticky != true) return;
         }
-        // A message with a button that stays (« Redémarrer ») is not lost under the next one: it waits its turn.
-        if (Notice.Visibility == Visibility.Visible && Notice.IsHitTestVisible && _noticeSticky && _noticeAction is not null && NoticeAction.Content is string label && NoticeText.Text != message)
+        // A message with a button that stays (« Réessayer ») is not lost under the next one: it waits its turn, as a reminder does.
+        _parkedNotices.RemoveAll(parked => parked.Message == message);
+        if (!_reminders.StepBack() && NoticeShown && _noticeSticky && _noticeAction is not null && NoticeAction.Content is string label && NoticeText.Text != message)
         {
-            _parkedNotices.RemoveAll(parked => parked.Message == message);
             _parkedNotices.Add(new(NoticeText.Text, label, _noticeAction, _noticeTone));
             if (_parkedNotices.Count > 5) _parkedNotices.RemoveAt(0);
         }
-        else _parkedNotices.RemoveAll(parked => parked.Message == message);
         ShowNotice(message, action, onAction, sticky, tone);
     }
+    /// <summary>
+    /// Said by Mira on its own, with its button and no hurry (the firewall's rule, an update ready…): never over a screen
+    /// that covers the library, Settings, Help or a film, nor in place of another notice. It leaves when one opens and comes back after.
+    /// </summary>
+    private void SetReminder(string message, string action, Action onAction) { _reminders.Add(new(message, action, onAction)); ShowReminder(); }
+    private readonly Reminders _reminders = new();
+    /// <summary>Called again whenever something that hides the library comes or goes (<see cref="WatchReminders"/>).</summary>
+    private void ShowReminder()
+    {
+        var free = RemindersFree;
+        if (!free && _reminders.StepBack()) { HideNotice(); return; }
+        if (_reminders.Next(free && !NoticeShown) is { } next) ShowNotice(next.Text, next.Action, next.Act, true, NoticeTone.Info);
+    }
+    // The sign-in form is a page one may stay on: an update ready is still said there.
+    private bool RemindersFree => !Covers.Any(x => x != LoginOverlay && x.Visibility == Visibility.Visible) && GuideOverlay.Visibility != Visibility.Visible && SettingsOverlay.Visibility != Visibility.Visible
+        && (PlayerShell.Visibility != Visibility.Visible || _miniPlayer);
+    private void WatchReminders() { foreach (var over in (FrameworkElement[])[.. Covers, GuideOverlay, SettingsOverlay, PlayerShell]) over.IsVisibleChanged += (_, _) => ShowReminder(); }
     private readonly List<ParkedNotice> _parkedNotices = [];
     /// <summary>A playback fills the window: neither the mini player, nor the small window, nor loading the player.</summary>
     private bool NoticeOverVideo => _playing && !_miniPlayer && _pip is null && PlayerShell.Visibility == Visibility.Visible;
@@ -813,13 +830,15 @@ public partial class MainWindow : Window
     /// <summary>A message with a button that no longer holds (what it offered happened another way): gone from the screen, and from under the next one.</summary>
     private void WithdrawNotice(string message)
     {
+        _reminders.Withdraw(message);
         _parkedNotices.RemoveAll(parked => parked.Message == message);
-        if (Notice.Visibility == Visibility.Visible && Notice.IsHitTestVisible && NoticeText.Text == message) HideNotice();
+        if (NoticeShown && NoticeText.Text == message) HideNotice();
     }
     /// <param name="transientOnly">Leaves a message that stays until closed (an update ready, an error with « Réessayer »).</param>
     private void HideNotice(bool transientOnly = false)
     {
         if (transientOnly && _noticeSticky) return;
+        _reminders.Close();
         if (_parkedNotices.Count > 0)
         {
             // The message that was waiting under this one comes back, with its button.
@@ -827,6 +846,7 @@ public partial class MainWindow : Window
             ShowNotice(next.Message, next.Action, next.OnAction, true, next.Tone);
             return;
         }
+        if (_reminders.Next(RemindersFree) is { } reminder) { ShowNotice(reminder.Text, reminder.Action, reminder.Act, true, NoticeTone.Info); return; }
         _noticeTimer.Stop(); _noticeSticky = false; if (Notice.Visibility == Visibility.Visible) _ = Motion.HideAsync(Notice, Motion.Normal);
     }
     private void NoticeAction_Click(object sender, RoutedEventArgs e) { var action = _noticeAction; HideNotice(); action?.Invoke(); }

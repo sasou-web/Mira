@@ -570,6 +570,7 @@ public partial class MainWindow
         for (var i = 0; i < steps.Count; i++)
             InviteSteps.Children.Add(new TextBlock { Text = $"{i + 1}. {steps[i]}", FontSize = 13, LineHeight = 19, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
         InviteCopy.Content = ActionLabel("link", L("Copier le lien", "Copy link"));
+        RememberFocus(ref _inviteOrigin, InviteOverlay);
         Motion.Reveal(InviteOverlay, Motion.Slow, 0); Motion.Reveal(InviteCard, Motion.Slow, 16);
         InviteAddFriend.Visibility = Visibility.Collapsed; InviteGuestLink.Visibility = Visibility.Collapsed;
         _ = ShowPartyAsync(client);
@@ -619,7 +620,8 @@ public partial class MainWindow
         catch (System.Runtime.InteropServices.ExternalException) { SetNotice(L("Le presse-papiers est occupé : réessaie.", "The clipboard is busy: try again.")); }
     }
     private async void InviteClose_Click(object sender, RoutedEventArgs e) => await CloseInviteAsync();
-    private async Task CloseInviteAsync() { await Motion.HideAsync(InviteOverlay); if (DetailOverlay.Visibility == Visibility.Visible) TogetherButton.Focus(); }
+    /// <summary>Opened from a title page or from the rail's group, on any page: the keyboard back on that button.</summary>
+    private async Task CloseInviteAsync() { await Motion.HideAsync(InviteOverlay); GiveFocusBack(ref _inviteOrigin); }
     /// <summary>An invitation opened in Mira (a mira:// link), kept until an account of a Jellyfin is open to answer it.</summary>
     private Together.Invitation? _invite;
     /// <summary>

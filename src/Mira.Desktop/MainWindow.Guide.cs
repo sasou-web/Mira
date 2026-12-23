@@ -397,26 +397,26 @@ public partial class MainWindow
     /// <summary>
     /// At start, for a Jellyfin on this PC: Mira's firewall rule not as Mira writes it now (an older version's, which lets
     /// public networks in too, or one left on another port) is said, with the way to the guide, where « Tout préparer »
-    /// replaces it. Nothing else brings someone set up before back to the card. Said only when no other notice is.
+    /// replaces it. Nothing else brings someone set up before back to the card. A reminder: over « What's new », it covered « Let's go ».
     /// </summary>
     private async Task NoticeStaleRuleAsync()
     {
         if (_demo || _client?.Connection.Server is not { } server || !Uri.TryCreate(server, UriKind.Absolute, out var uri)) return;
         var stale = await Task.Run(() => (uri.IsLoopback || LocalNetwork.IsThisPc(uri.Host)) && JellyfinAutostart.Program() is { } program
             && JellyfinAutostart.MiraRule(program, uri.Port) == JellyfinFirewall.RuleState.Stale);
-        if (stale && Notice.Visibility != Visibility.Visible && GuideOverlay.Visibility != Visibility.Visible)
-            SetNotice(L("Pour ton téléphone et tes autres ordinateurs, la règle de Mira dans le pare-feu de Windows est à mettre à jour : le guide s’en charge.", "For your phone and your other computers, Mira’s rule in Windows’ firewall needs an update: the guide takes care of it."), L("Ouvrir l’aide", "Open help"), () => OpenGuide(topic: "phone"));
+        if (stale)
+            SetReminder(L("Pour ton téléphone et tes autres ordinateurs, la règle de Mira dans le pare-feu de Windows est à mettre à jour : le guide s’en charge.", "For your phone and your other computers, Mira’s rule in Windows’ firewall needs an update: the guide takes care of it."), L("Ouvrir l’aide", "Open help"), () => OpenGuide(topic: "phone"));
     }
     /// <summary>
     /// At start, for a Jellyfin on this PC: this PC's connection to Tailscale expiring within two weeks, or expired, is
-    /// said, with Tailscale's page where it stops expiring. Said only when no other notice is.
+    /// said, with Tailscale's page where it stops expiring.
     /// </summary>
     private async Task NoticeTailscaleExpiryAsync()
     {
         if (_demo || _client?.Connection.Server is not { } server || !Uri.TryCreate(server, UriKind.Absolute, out var uri)) return;
         var node = await Task.Run(() => (uri.IsLoopback || LocalNetwork.IsThisPc(uri.Host)) && LocalNetwork.ThisPcOnTailnet() is not null ? TailscaleCli.Read() : null);
-        if (node is not null && TailscaleNode.Warning(node) is { } warning && Notice.Visibility != Visibility.Visible && GuideOverlay.Visibility != Visibility.Visible)
-            SetNotice(warning, TailscaleNode.OpenMachines, () => OpenWebPage(TailscaleNode.Machines));
+        if (node is not null && TailscaleNode.Warning(node) is { } warning)
+            SetReminder(warning, TailscaleNode.OpenMachines, () => OpenWebPage(TailscaleNode.Machines));
     }
     /// <summary>A Jellyfin restarting (after Mira web's installation) or stopped: the card reads again once it answers.</summary>
     private async Task WaitForJellyfinAsync(JellyfinClient client, int version)

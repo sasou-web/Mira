@@ -177,10 +177,10 @@ public partial class MainWindow
                     return;
                 }
             }
-            if (await CheckJellyfinReleaseAsync(client, ct) is { } release && release != _settings.JellyfinReleaseSaid && !NoticeShown && ReferenceEquals(client, _client))
+            if (await CheckJellyfinReleaseAsync(client, ct) is { } release && release != _settings.JellyfinReleaseSaid && !NoticeShown && RemindersFree && ReferenceEquals(client, _client))
             {
                 _settings.JellyfinReleaseSaid = release; TrySaveSettings();
-                SetNotice(L($"Jellyfin {release} est disponible pour ce PC.", $"Jellyfin {release} is available for this PC."), L("Voir", "See"), OpenJellyfinHere);
+                SetReminder(L($"Jellyfin {release} est disponible pour ce PC.", $"Jellyfin {release} is available for this PC."), L("Voir", "See"), OpenJellyfinHere);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }

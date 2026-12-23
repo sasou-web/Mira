@@ -168,7 +168,7 @@ public sealed partial class MainWindow
         var settings = Settings.Discord;
         if (!settings.Enabled || settings.Offered || !DiscordAllowed || InParty || !DiscordIpc.Available()) return;
         settings.Offered = true; Profile.SaveSettings(Settings);
-        Notice(DiscordPreview.Told, L("Réglages", "Settings"), () => { SettingsPage.OpenAt("discord"); OpenSheet(); }, sticky: true);
+        Remind(DiscordPreview.Told, L("Réglages", "Settings"), () => { SettingsPage.OpenAt("discord"); OpenSheet(); });
     }
 
     private async Task CloseDiscordAsync()

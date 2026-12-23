@@ -561,7 +561,8 @@ public partial class MainWindow
         PauseIcon.Width = PauseIcon.Height = mini ? 19 : 24;
         _changingPlayerLayout = false; PositionPlayerControls(); ShowPlayerControls(); UpdateSkip();
         // Under the video that shrinks, the page is simply there: a fade would show the library, or black, behind it first.
-        if (mini) { if (!_morphing) Motion.Reveal(LibraryScroll, 220, 5); if (!wasMini) RestoreDetailPage(refresh: false, at: _morphing); UpdateNavigation(); ShowPendingUpdateNotice(); }
+        if (mini) { if (!_morphing) Motion.Reveal(LibraryScroll, 220, 5); if (!wasMini) RestoreDetailPage(refresh: false, at: _morphing); UpdateNavigation(); }
+        ShowReminder();
         if (mini && !wasMini && _loaded) _ = RefreshMiniResumeAsync();
         // Reduced while the title still opens under the black sheet (Back at once): the sheet goes, the page shows, and the
         // picture arrives in the mini-player (RevealVideo). Before, the sheet covered the page until the first picture.
