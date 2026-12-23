@@ -133,10 +133,15 @@ public partial class MainWindow
             }
             Require(episodes.Select(x => x.IndexNumber).SequenceEqual([1, 2, 3]), $"the film and the three episodes are in the library ({string.Join(", ", episodes.Select(x => x.Name))})");
 
-            // The member: Mira.exe again, on its own profile, as another account of this Jellyfin.
+            // The member: Mira.exe again, or another version's (MIRA_CHECK_MEMBER_EXE, tools/server-check.ps1 -MemberExecutable:
+            // a friend who has not updated yet), on its own profile, as another account of this Jellyfin.
             step = "the member starts";
-            second = Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { ArgumentList = { "--data", memberProfile, "--together-member", folder, "--host", Environment.ProcessId.ToString() }, UseShellExecute = false })
-                ?? throw new InvalidOperationException("The member did not start.");
+            var memberExe = Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_EXE") is { Length: > 0 } otherExe ? otherExe : Environment.ProcessPath!;
+            var memberStart = new ProcessStartInfo(memberExe) { ArgumentList = { "--data", memberProfile, "--together-member", folder, "--host", Environment.ProcessId.ToString() }, UseShellExecute = false };
+            // A version older than the together lab (0.9.31) knows only MIRA_CHECK_SERVER: its own way to Jellyfin goes there too.
+            if (Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_SERVER") is { Length: > 0 } memberServer) memberStart.Environment["MIRA_CHECK_SERVER"] = memberServer;
+            Info($"the host is Mira {JellyfinClient.AppVersion}, the member Mira {FileVersionInfo.GetVersionInfo(memberExe).ProductVersion ?? "?"}");
+            second = Process.Start(memberStart) ?? throw new InvalidOperationException("The member did not start.");
             await Until("the member signs in and listens", () => Heard() && Member().Listening, 120);
             if (Member().Error is { } failed) throw new InvalidOperationException("The member: " + failed);
             Require(true, "a second Mira, another account, signs in to the same Jellyfin");
