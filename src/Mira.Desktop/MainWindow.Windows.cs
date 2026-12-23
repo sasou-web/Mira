@@ -42,7 +42,7 @@ public partial class MainWindow
     /// expects. Never for a check run, which ends by closing.
     /// </summary>
     private bool KeptByTheClock() => _windows is not null && !IsCheckRun && (_servingRelay || _torlinkHeadless.Running || _torlinkTerminal?.Running == true || _offlineRunning);
-    private bool IsCheckRun => _args.Any(x => x.EndsWith("-check", StringComparison.Ordinal) || x is "--ui-audit" or "--public-gallery" or "--readme-gallery" or "--visual-check");
+    private bool IsCheckRun => _args.Any(x => x.EndsWith("-check", StringComparison.Ordinal) || x is "--ui-audit" or "--public-gallery" or "--readme-gallery" or "--demo-shots" or "--visual-check");
     /// <summary>
     /// Put away by the clock: a playback ends first (nothing plays in a hidden window), said the first time. Notifications
     /// of Mira turned off in Windows, it is asked on Mira's card before the window goes (« Ranger » the safe answer).

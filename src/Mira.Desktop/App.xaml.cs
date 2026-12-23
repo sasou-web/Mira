@@ -23,7 +23,7 @@ public partial class App : Application
     internal static bool ShellValidation { get; private set; }
     /// <summary>Options of the validation harnesses: refused by a package, never handed over to an unelevated start.</summary>
     private static readonly string[] ValidationOptions = ["--visual-check", "--player-check", "--windows-check", "--torlink-check", "--public-gallery",
-        "--readme-gallery", "--server-check", "--together-check", "--together-member", "--tailnet-check", "--smooth-check", "--start-check", "--ui-audit",
+        "--readme-gallery", "--demo-shots", "--server-check", "--together-check", "--together-member", "--tailnet-check", "--smooth-check", "--start-check", "--ui-audit",
         "--qa-window", "--perf-probe", "--test-media", "--colour-media", "--loop-test-media", "--tailnet-control"];
     protected override void OnStartup(StartupEventArgs e)
     {
