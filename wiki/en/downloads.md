@@ -46,4 +46,4 @@ From another device (Mac, iPhone, another PC), an administrator or a profile tha
 
 ## Subtitles for a whole season
 
-On a series' page, the subtitles button beside "x of y watched" takes a `.zip` or several files and puts each one on its episode. See [Subtitles](subtitles.md).
+On a series' page, **⋮** at the end of the line of its seasons, then **Add subtitles to Season 2…**, takes a `.zip` or several files and puts each one on its episode. See [Subtitles](subtitles.md).

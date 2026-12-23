@@ -114,6 +114,7 @@ Mira.Core (shared by Windows and Mac, no WPF)
   ├─ Artwork, ArtworkPalette, SeasonThumbs: images of a card and a banner, dominant color, season thumbnails
   ├─ WhatsNew: highlights of each version (embedded WhatsNew.json), screen at opening, short text of the releases
   ├─ ContinueWatching, EpisodePages, PlaybackMarkers, MpvLists, SeriesTracks, StartSubtitles, PlayerText, VolumeBoost: resume, seasons in slices, segments, tracks, tracks remembered per show, subtitles at start, player texts, volume above 100 %
+  ├─ SeasonLine: the one line over a show’s episodes (seasons, an anime’s list, counter, “⋮”), who gives way first; drawn by `SeasonBar` on Windows and Mac; what the list says there: `MyList.SeasonLine`
   ├─ MediaQuality: the file’s picture (“4K · HDR10”, cases in `tests/fixtures/quality.json`) and end time on the title page
   ├─ MotionState, ScreenFit, Legibility, IconPaths: scrolling and carousel, window size, contrast and text size, icon paths
   ├─ ErrorLog, ExpectedErrors: errors.log (type, the way through Mira’s own methods, “Fatal:” first; never a message, path or file), expected errors

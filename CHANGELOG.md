@@ -12,6 +12,10 @@
 - **Back where you were after an invitation (Windows, Mac)**: closing “Invite someone…” or “Identify…” from anywhere but a title's page lost the keyboard's place.
 - **X closes the mini player (Windows, Mac)**: its buttons only showed under the mouse, so the keyboard could bring it back to full size but never close it. X now does, and leaves you where you were in the library.
 - **Opening an actor's page no longer stops on an error (Windows)**: now and then, a person chosen in the Cast opened with “Something didn’t go through”.
+- **A show's page goes straight to its episodes (Windows, Mac)**: one line over them says it all, instead of four. On the left the seasons, with a ▶ on the one to go on with; on the right your AniList or MyAnimeList status for that season, how many episodes you watched, and “⋮” with what you use less: the season's size, its sync, its subtitles. The list no longer lands in the middle of the page, and pressing something moves nothing else.
+- **A season you haven't started says how long it is (Windows, Mac)**: “24 episodes” instead of “0 of 24 watched”.
+- **A show's page no longer jumps when its episodes arrive (Windows, Mac)**: grey shapes hold their place from the start, at their size, instead of “Loading episodes…” and a page that moves.
+- **A show whose first season is missing opens at the right place (Windows, Mac)**: its page could open on the missing season instead of the one you are watching.
 
 ## 0.9.33 — 2026-12-23
 

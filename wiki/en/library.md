@@ -20,7 +20,7 @@ Filters add up: "4K, not watched, French audio" is one list. **Picture** is 4K, 
 
 On a series' poster, a number says how many episodes are left to watch: a new episode of a series you follow shows up in the library.
 
-A title's page shows the picture of the file you would play ("4K · HDR10", "1080p") and the time it would end if you started now. On a series, it shows the next episode ("Resume · S01 E07"), and its episodes as a grid of pictures, the seasons as pills above: the episode **Play** plays is framed in white with **UP NEXT**, a watched one has a check on its picture, one begun its progress bar. A click on a picture plays the episode; on its name, it opens the episode's page. Below: the cast and crew (a click shows their titles in your library), the extras (making-of, deleted scenes; trailers have [their own button](library.md#trailers)), similar titles and the title's collection: all its titles in your order, this one marked **THIS TITLE**, the next to watch **UP NEXT**, and "4 of 9" after the collection's name, which opens its page.
+A title's page shows the picture of the file you would play ("4K · HDR10", "1080p") and the time it would end if you started now. On a series, it shows the next episode ("Resume · S01 E07"), and its episodes as a grid of pictures, the seasons as pills above (a ▶ marks the season to go on with): the episode **Play** plays is framed in white with **UP NEXT**, a watched one has a check on its picture, one begun its progress bar. A click on a picture plays the episode; on its name, it opens the episode's page. Below: the cast and crew (a click shows their titles in your library), the extras (making-of, deleted scenes; trailers have [their own button](library.md#trailers)), similar titles and the title's collection: all its titles in your order, this one marked **THIS TITLE**, the next to watch **UP NEXT**, and "4 of 9" after the collection's name, which opens its page.
 
 The buttons next to **Play** keep their shape and only change state: **Favorite**, **Watched**, and **Keep on this PC** (Windows) or **Keep on this Mac**. Their names show on hover.
 
@@ -32,7 +32,7 @@ With **Settings → Playback & subtitles → Trailer before the film** (Windows 
 
 ## Marking watched
 
-A title counts as watched when it ends, when you stop past 90 %, or when you go to the next episode from the credits. You can also mark it by hand, from its page or its menu (right-click, or long press). Over a season's episodes, its counter (“2 of 6 watched”) says where you are; click it to mark the whole season watched at once, or unwatched once it all is.
+A title counts as watched when it ends, when you stop past 90 %, or when you go to the next episode from the credits. You can also mark it by hand, from its page or its menu (right-click, or long press). Over a season's episodes, its counter (“2 of 6 watched”, or “6 episodes” before you start) says where you are; click it to mark the whole season watched at once, or unwatched once it all is. **⋮** beside it holds the rest: the season's size on the server, its subtitles and their sync.
 
 ## Spoilers
 
