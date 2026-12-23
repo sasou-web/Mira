@@ -70,7 +70,8 @@ public partial class MainWindow
             var cancel = Focused(); live.Id = "gallery"; live.Found = new("gallery", []);
             for (var percent = 10; percent < 40; percent += 10) { live.State = new("gallery", LivePhase.Loading, percent, 20, 4_000_000, 12, 9_000_000_000, 1_000_000, null, "1080p", 1, 1, null); RenderCurtain(live); await Task.Delay(120); }
             if (Focused() != cancel || row.Children.Count != 2) Fail($"« Watch now » written again: the focus is on {On()}, {row.Children.Count} buttons.");
-            Press(Key.Tab); await Task.Delay(100); var download = Focused();
+            // Tab, as Windows moves it: a key raised by the window moves nothing.
+            cancel?.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)); await Task.Delay(100); var download = Focused();
             if (download != row.Children[1]) Fail($"Tab does not go to « {WatchNow.JustDownload} »: {On()}.");
             live.State = live.State! with { Percent = 60 }; RenderCurtain(live); await Task.Delay(120);
             if (Focused() != download) Fail($"« {WatchNow.JustDownload} » loses the focus when the text changes: {On()}.");

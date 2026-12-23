@@ -56,8 +56,9 @@ public static partial class SelfCheck
             window.OpenSheet(); var settings = await Until(() => window.Current is SettingsPage, 5); var overSettings = window.NoticeText is not null;
             window.Back(); var afterSettings = await Until(Said, 3);
             check(settings && !overSettings && afterSettings, "rappel : jamais par-dessus Réglages", $"ouverts {settings}, par-dessus {overSettings}, après {afterSettings}");
-            var movie = ((BrowsePage)window.Current!).Items.First(x => x.Type == "Movie");
-            await window.PlayAsync(movie, fromStart: true); var playing = await Until(() => window.Player is { IsFileLoaded: true }, 40); var overFilm = window.NoticeText is not null;
+            // Picked up where it is: started again, the checks after this one would find a film no longer halfway.
+            var movie = ((BrowsePage)window.Current!).Items.First(x => x.Id == "movie-1");
+            await window.PlayAsync(movie); var playing = await Until(() => window.Player is { IsFileLoaded: true }, 40); var overFilm = window.NoticeText is not null;
             window.Player?.SetMini(true); var withMini = Said(); window.Player?.SetMini(false); var expanded = window.NoticeText is not null;
             await window.StopPlaybackAsync(); var afterFilm = await Until(Said, 3);
             check(playing && !overFilm && withMini && !expanded && afterFilm, "rappel : jamais par-dessus un film", $"lu {playing}, par-dessus {overFilm}, avec le mini-lecteur {withMini}, agrandi {expanded}, après {afterFilm}");
