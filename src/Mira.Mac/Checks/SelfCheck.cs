@@ -140,6 +140,14 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=places: the keyboard's place and the reminders', alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "places")
+            {
+                await PlacesAsync(window, mock, output, Check);
+                exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             if (mock is not null) Check(home.Continue.Any(x => x.Id == "movie-1"), "accueil : continuer à regarder", string.Join(", ", home.Continue.Select(x => x.Name)));
             await Task.Delay(1500); Capture(window, output, "02-home");
             // « Regarder ensemble »: a group open on Jellyfin, a chip on the banner, no row moved; this account's own said so.
@@ -598,6 +606,7 @@ public static partial class SelfCheck
 
             // —— Title pages ——
             await TitleOpeningAsync(window, output, Check);
+            if (mock is not null) await PlacesAsync(window, mock, output, Check);
             window.Open(movie);
             Check(await Until(() => window.Current is DetailPage { Item.People.Count: > 0 } or DetailPage { Item.Overview: not null }, 15), "fiche d’un film", movie.Name);
             await Task.Delay(1200); Capture(window, output, "05-film");

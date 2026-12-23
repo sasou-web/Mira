@@ -17,9 +17,16 @@ namespace Mira.Desktop;
 public partial class MainWindow
 {
     private async Task CloseSettingsAnimatedAsync() { AutoSaveSettings(); await HideSheetAsync(SettingsOverlay, SettingsSheet); ForgetBackdrop(); UpdateNavigation(); UpdateHeroClock(); GiveFocusBack(ref _settingsOrigin); }
-    /// <summary>What had the keyboard focus when a page opened (settings, guide, collections, « What's new »): it gets it back on closing.</summary>
-    private IInputElement? _settingsOrigin, _guideOrigin, _collectionOrigin, _whatsNewOrigin;
-    private static void RememberFocus(ref IInputElement? origin, UIElement page) { if (page.Visibility != Visibility.Visible) origin = Keyboard.FocusedElement; }
+    /// <summary>What had the keyboard focus when a page opened (settings, guide, collections, « What's new », an invitation, « Identify… », « Watch now »): it gets it back on closing.</summary>
+    private IInputElement? _settingsOrigin, _guideOrigin, _collectionOrigin, _whatsNewOrigin, _inviteOrigin, _identifyOrigin, _watchNowOrigin;
+    private static void RememberFocus(ref IInputElement? origin, UIElement page)
+    {
+        if (page.Visibility == Visibility.Visible) return;
+        origin = Keyboard.FocusedElement;
+        // Opened from a menu that still has the keyboard as it closes: the button the menu hangs from.
+        for (var at = origin as DependencyObject; at is not null; at = LogicalTreeHelper.GetParent(at))
+            if (at is ContextMenu { PlacementTarget: IInputElement button }) { origin = button; return; }
+    }
     private static void GiveFocusBack(ref IInputElement? origin)
     {
         if (origin is UIElement { IsVisible: true } element) element.Focus();

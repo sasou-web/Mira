@@ -84,6 +84,7 @@ public partial class MainWindow
         IdentifySearch.Content = ActionLabel("search", L("Chercher", "Search"));
         IdentifyResults.Children.Clear(); IdentifyStatus.Text = "";
         IdentifyConfirm.Visibility = Visibility.Collapsed; IdentifyScroll.Visibility = Visibility.Visible;
+        RememberFocus(ref _identifyOrigin, IdentifyOverlay);
         Motion.Reveal(IdentifyOverlay, Motion.Slow, 0); Motion.Reveal(IdentifyCard, Motion.Slow, 16);
         _ = Dispatcher.BeginInvoke(() => { IdentifyName.Focus(); IdentifyName.SelectAll(); }, DispatcherPriority.Input);
         _ = SearchMatchesAsync();
@@ -184,7 +185,7 @@ public partial class MainWindow
     {
         ++_identifyVersion;
         await Motion.HideAsync(IdentifyOverlay);
-        if (DetailOverlay.Visibility == Visibility.Visible) FilesButton.Focus();
+        GiveFocusBack(ref _identifyOrigin);
     }
 
     // —— « Titres à corriger » (Réglages → Jellyfin) ——

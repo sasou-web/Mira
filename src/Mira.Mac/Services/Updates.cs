@@ -97,7 +97,7 @@ public static class Updates
     {
         // Off: nothing leaves for GitHub unless asked.
         if (!asked && !window.Settings.AutoUpdate) return;
-        if (_ready is { } waiting) { if (asked) Ready(window, waiting); return; }
+        if (_ready is { } waiting) { if (asked) Ready(window, waiting, asked); return; }
         if (_busy) { if (asked) window.Notice(L("Mira cherche déjà une mise à jour.", "Mira is already looking for an update.")); return; }
         _busy = true; Changed?.Invoke();
         try
@@ -115,7 +115,7 @@ public static class Updates
             // A build run outside Mira.app (dotnet run): there is nothing to replace, the release page says what is new.
             if (SystemLanguage.Bundle() is not { } bundle)
             {
-                window.Notice(L($"Mira {version} est disponible.", $"Mira {version} is available."), L("Télécharger", "Download"), () => Open(ReleaseFeed.ReleasePage(offer.Page) ?? new Uri(Releases)));
+                Say(window, asked, L($"Mira {version} est disponible.", $"Mira {version} is available."), L("Télécharger", "Download"), () => Open(ReleaseFeed.ReleasePage(offer.Page) ?? new Uri(Releases)));
                 return;
             }
             if (asked) window.Notice(L($"Téléchargement de Mira {version}…", $"Downloading Mira {version}…"), sticky: true);
@@ -128,12 +128,12 @@ public static class Updates
             if (problem != MacInstallProblem.None || Failed(folder) == version)
             {
                 var why = problem != MacInstallProblem.None ? MacInstall.Text(problem) : L("Elle n’a pas pu s’installer seule la dernière fois : ouvre l’image disque et glisse Mira dans Applications.", "It couldn’t install by itself last time: open the disk image and drag Mira to Applications.");
-                window.Notice(L($"Mira {version} est téléchargée et vérifiée. ", $"Mira {version} is downloaded and checked. ") + why, L("Ouvrir l’image disque", "Open the disk image"), () => OpenFile(image), sticky: true);
+                Say(window, asked, L($"Mira {version} est téléchargée et vérifiée. ", $"Mira {version} is downloaded and checked. ") + why, L("Ouvrir l’image disque", "Open the disk image"), () => OpenFile(image));
                 return;
             }
             await Task.Run(() => Stage(folder, bundle, image, offer.Version));
             _ready = offer.Version;
-            Ready(window, offer.Version);
+            Ready(window, offer.Version, asked);
         }
         catch (UpdateException ex)
         {
@@ -154,9 +154,14 @@ public static class Updates
         finally { _busy = false; Changed?.Invoke(); }
     }
 
-    private static void Ready(MainWindow window, Version version) =>
-        window.Notice(L($"Mira {version.ToString(3)} est prête : elle s’installera quand tu quitteras Mira ou fermeras sa fenêtre.", $"Mira {version.ToString(3)} is ready: it’ll install when you quit Mira or close its window."),
-            L("Redémarrer", "Restart"), () => Restart(window), sticky: true, tone: NoticeTone.Done);
+    private static void Ready(MainWindow window, Version version, bool asked) =>
+        Say(window, asked, L($"Mira {version.ToString(3)} est prête : elle s’installera quand tu quitteras Mira ou fermeras sa fenêtre.", $"Mira {version.ToString(3)} is ready: it’ll install when you quit Mira or close its window."),
+            L("Redémarrer", "Restart"), () => Restart(window), NoticeTone.Done);
+    /// <summary>The answer to « Rechercher une mise à jour » at once, where it was asked; found on its own, it waits for the pages to be in sight.</summary>
+    private static void Say(MainWindow window, bool asked, string text, string action, Action click, NoticeTone tone = NoticeTone.Info)
+    {
+        if (asked) window.Notice(text, action, click, sticky: true, tone: tone); else window.Remind(text, action, click);
+    }
 
     /// <summary>A new version waits beside this one, ready to be swapped in.</summary>
     public static bool Waiting => _ready is not null && SystemLanguage.Bundle() is { } bundle && Directory.Exists(MacInstall.Staging(bundle));

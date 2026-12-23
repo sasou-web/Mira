@@ -11,7 +11,7 @@ namespace Mira.Desktop;
 public partial class MainWindow
 {
     private Updater? _updater;
-    private bool _restartForUpdate, _restartHidden, _sessionEnding, _updateNoticePending, _restartChecking;
+    private bool _restartForUpdate, _restartHidden, _sessionEnding, _restartChecking;
     /// <summary>Since when the window has been hidden by the clock, read once a minute (<see cref="InstallByTheClock"/>).</summary>
     private DateTime? _hiddenSince;
     private Version? _announcedUpdate;
@@ -90,14 +90,8 @@ public partial class MainWindow
         UpdateStatusText.Text = text;
         UIElementAutomationPeer.CreatePeerForElement(UpdateStatusText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
-    private void AnnounceUpdate(UpdateOffer offer)
-    {
-        // Over the native video a notice would stay hidden: it waits until the full player is left.
-        if (_playing && !_miniPlayer) { _updateNoticePending = true; return; }
-        _updateNoticePending = false;
-        SetNotice(_settings.AutoUpdate ? L($"Mira {offer.Version.ToString(3)} est prête : elle s’installera quand tu fermeras Mira.", $"Mira {offer.Version.ToString(3)} is ready: it’ll install when you close Mira.") : L($"Mira {offer.Version.ToString(3)} est prête.", $"Mira {offer.Version.ToString(3)} is ready."), L("Redémarrer", "Restart"), RestartForUpdate);
-    }
-    private void ShowPendingUpdateNotice() { if (_updateNoticePending && _updater?.Offer is { } offer) AnnounceUpdate(offer); }
+    private void AnnounceUpdate(UpdateOffer offer) =>
+        SetReminder(_settings.AutoUpdate ? L($"Mira {offer.Version.ToString(3)} est prête : elle s’installera quand tu fermeras Mira.", $"Mira {offer.Version.ToString(3)} is ready: it’ll install when you close Mira.") : L($"Mira {offer.Version.ToString(3)} est prête.", $"Mira {offer.Version.ToString(3)} is ready."), L("Redémarrer", "Restart"), RestartForUpdate);
     /// <summary>After an installation Mira says whether the new version is the one running: from what the updater recorded
     /// before closing, or from --updated-from for a validation profile. A success shown by the "what's new" screen needs no notice.</summary>
     private void AnnounceUpdateResult(bool whatsNewShown)

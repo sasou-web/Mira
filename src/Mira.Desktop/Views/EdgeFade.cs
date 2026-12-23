@@ -52,7 +52,8 @@ public static class EdgeFade
 
     /// <summary>
     /// Room kept between the edge of a page that scrolls and the control the keyboard reaches: WPF scrolls just enough for the
-    /// control, and the edge cut its focus ring, drawn 3 px outside it (every page of Settings, on the Dell, 2026-12-22).
+    /// control, and the edge cut its focus ring, drawn 3 px outside it (every page of Settings, on the Dell, 2026-12-22). In a row
+    /// that scrolls sideways, room on its sides: the chip reached stopped under the fade, half gone.
     /// </summary>
     public static readonly DependencyProperty ClearProperty = DependencyProperty.RegisterAttached("Clear", typeof(double), typeof(EdgeFade), new PropertyMetadata(0d, ClearChanged));
     public static double GetClear(DependencyObject obj) => (double)obj.GetValue(ClearProperty);
@@ -81,7 +82,7 @@ public static class EdgeFade
                 if (again || Pressing || asked.TargetObject is not FrameworkElement part || !always && !asked.TargetRect.IsEmpty) return;
                 asked.Handled = again = true;
                 var wanted = asked.TargetRect.IsEmpty ? new Rect(part.RenderSize) : asked.TargetRect;
-                wanted.Inflate(0, room);
+                wanted.Inflate(GetAcross(list) ? room : 0, GetAcross(list) ? 0 : room);
                 try { part.BringIntoView(wanted); } finally { again = false; }
             }));
         };

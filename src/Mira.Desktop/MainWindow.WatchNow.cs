@@ -541,12 +541,13 @@ public partial class MainWindow
 
     private void ShowCurtain(LiveWatch live)
     {
+        RememberFocus(ref _watchNowOrigin, WatchNowOverlay);
         WatchNowOverlay.Visibility = Visibility.Visible;
         RenderCurtain(live);
         Dispatcher.BeginInvoke(() => WatchNowOverlay.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)), DispatcherPriority.Input);
     }
 
-    private void HideCurtain() => WatchNowOverlay.Visibility = Visibility.Collapsed;
+    private void HideCurtain() { WatchNowOverlay.Visibility = Visibility.Collapsed; GiveFocusBack(ref _watchNowOrigin); }
 
     private void RenderCurtain(LiveWatch live)
     {
@@ -558,7 +559,6 @@ public partial class MainWindow
         var under = target.Series ? $"S{target.Season ?? 1} · E{target.Episode}" : target.Year?.ToString(Lang.Culture) ?? "";
         if (under.Length > 0) panel.Children.Add(new TextBlock { Text = under, FontSize = 18, Foreground = Palette.Get("TextSecondary"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) });
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 30, 0, 0) };
         if (live.Failure is { } failure)
         {
             var box = new StackPanel { Margin = new Thickness(0, 34, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 520 };
@@ -569,8 +569,7 @@ public partial class MainWindow
             if (failure.Detail.Length > 0) box.Children.Add(new TextBlock { Text = failure.Detail, FontSize = 14, Foreground = Palette.Get("TextSecondary"), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
             panel.Children.Add(box);
             Accessible.Say(box);
-            buttons.Children.Add(CurtainButton(L("Retour", "Back"), raised: true, () => { HideCurtain(); ForgetLive(live); }));
-            panel.Children.Add(buttons);
+            CurtainButtons(live, (L("Retour", "Back"), () => { HideCurtain(); ForgetLive(live); }));
             return;
         }
 
@@ -606,9 +605,23 @@ public partial class MainWindow
             _ => "",
         };
         if (note.Length > 0) panel.Children.Add(new TextBlock { Text = note, FontSize = 14, Foreground = Palette.Get("TextSecondary"), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 22, 0, 0) });
-        buttons.Children.Add(CurtainButton(L("Annuler", "Cancel"), raised: true, () => _ = CancelLiveAsync(live)));
-        if (live.Id is not null) buttons.Children.Add(CurtainButton(WatchNow.JustDownload, raised: false, () => _ = JustDownloadAsync(live)));
-        panel.Children.Add(buttons);
+        (string, Action) cancel = (L("Annuler", "Cancel"), () => _ = CancelLiveAsync(live));
+        if (live.Id is null) CurtainButtons(live, cancel); else CurtainButtons(live, cancel, (WatchNow.JustDownload, () => _ = JustDownloadAsync(live)));
+    }
+
+    /// <summary>
+    /// The curtain's buttons, kept while they stay the same: the text above is written again every second, and made again
+    /// with it they lost the keyboard's place (the Dell, 2026-12-23), a click begun just before, and the Narrator said them over
+    /// and over. A button that leaves gives its place to the first one.
+    /// </summary>
+    private void CurtainButtons(LiveWatch live, params (string Text, Action Click)[] wanted)
+    {
+        var row = WatchNowButtons; var held = row.IsKeyboardFocusWithin;
+        if (!ReferenceEquals(row.Tag, live)) { row.Children.Clear(); row.Tag = live; }
+        foreach (var gone in row.Children.OfType<Button>().Where(x => !wanted.Any(w => w.Text == x.Content as string)).ToList()) row.Children.Remove(gone);
+        for (var i = 0; i < wanted.Length; i++)
+            if (i >= row.Children.Count || (row.Children[i] as Button)?.Content as string != wanted[i].Text) row.Children.Insert(i, CurtainButton(wanted[i].Text, raised: i == 0, wanted[i].Click));
+        if (held && !row.IsKeyboardFocusWithin) row.Children[0].Focus();
     }
 
     /// <summary>A step: done (a check in a white disc), active, loading, another source tried, or still to come.</summary>

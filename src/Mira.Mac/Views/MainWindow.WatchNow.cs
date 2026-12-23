@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Mira.Core;
 using Mira.Core.TorLink;
 using Mira.Mac.Services;
@@ -51,7 +52,9 @@ public sealed partial class MainWindow
     /// <summary>The one under way, and the one still playing in the mini-player while another is asked.</summary>
     private readonly LiveWatches<LiveWatch> _lives = new();
     private Grid? _curtain;
-    private StackPanel? _curtainPanel;
+    private StackPanel? _curtainPanel, _curtainButtons;
+    /// <summary>What had the focus when the curtain came: it goes back there once it is gone, as with a sheet.</summary>
+    private Control? _curtainOrigin;
     /// <summary>What the relay last said of Mira on the PC of Jellyfin (Downloads, a title page): whether it takes « Watch now ».</summary>
     internal RelayAgent? LiveAgent { get; set; }
 
@@ -299,8 +302,13 @@ public sealed partial class MainWindow
     {
         if (_curtain is null)
         {
-            _curtainPanel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 640, Margin = new Thickness(24, 40, 24, 24) };
-            _curtain = new Grid { Background = Brushes.Black, Children = { _curtainPanel } };
+            _curtainPanel = new StackPanel();
+            _curtainButtons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 30, 0, 0), Spacing = 12 };
+            _curtain = new Grid
+            {
+                Background = Brushes.Black,
+                Children = { new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 640, Margin = new Thickness(24, 40, 24, 24), Children = { _curtainPanel, _curtainButtons } } },
+            };
             _curtain.KeyDown += (_, e) =>
             {
                 if (e.Key != Key.Escape || _lives.Current is not { } current) return;
@@ -310,11 +318,28 @@ public sealed partial class MainWindow
             };
         }
         // Another title still plays in the mini-player: it stays in its corner over the curtain, as on Windows.
-        if (!_overlay.Children.Contains(_curtain)) _overlay.Children.Insert(Player is { IsMini: true } ? 0 : _overlay.Children.Count, _curtain);
+        if (!_overlay.Children.Contains(_curtain))
+        {
+            _curtainOrigin = FocusOrigin();
+            _overlay.Children.Insert(Player is { IsMini: true } ? 0 : _overlay.Children.Count, _curtain);
+        }
         RenderCurtain(live);
+        // As on Windows: the keyboard starts on its first button, or Escape would reach the page behind.
+        Dispatcher.UIThread.Post(() => { if (_curtainButtons is { IsKeyboardFocusWithin: false, Children: [Button first, ..] } && _overlay.Children.Contains(_curtain)) first.Focus(); }, DispatcherPriority.Input);
     }
 
-    private void HideCurtain() { if (_curtain is not null) _overlay.Children.Remove(_curtain); }
+    private void HideCurtain()
+    {
+        if (_curtain is null || !_overlay.Children.Contains(_curtain)) return;
+        var held = _curtain.IsKeyboardFocusWithin;
+        _overlay.Children.Remove(_curtain);
+        if (held && CurrentSheet is null)
+        {
+            if (_curtainOrigin is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } origin && origin.GetVisualRoot() == this) origin.Focus(NavigationMethod.Tab);
+            else (Current as Control)?.Focus();
+        }
+        _curtainOrigin = null;
+    }
 
     private void RenderCurtain(LiveWatch live)
     {
@@ -325,7 +350,6 @@ public sealed partial class MainWindow
         panel.Children.Add(new TextBlock { Text = target.Title, FontSize = 44, FontWeight = FontWeight.Bold, Foreground = Ui.Ink, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
         var under = target.Series ? $"S{target.Season ?? 1} · E{target.Episode}" : target.Year?.ToString(Lang.Culture) ?? "";
         if (under.Length > 0) panel.Children.Add(new TextBlock { Text = under, FontSize = 18, Foreground = Ui.TextTertiary, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) });
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 30, 0, 0), Spacing = 12 };
         if (live.Failure is { } failure)
         {
             var box = new StackPanel { Margin = new Thickness(0, 34, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 520 };
@@ -334,8 +358,7 @@ public sealed partial class MainWindow
             ((StackPanel)box.Children[0]).HorizontalAlignment = HorizontalAlignment.Center;
             if (failure.Detail.Length > 0) box.Children.Add(new TextBlock { Text = failure.Detail, FontSize = 14, Foreground = Ui.TextTertiary, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
             panel.Children.Add(box);
-            buttons.Children.Add(CurtainButton(L("Retour", "Back"), raised: true, () => { HideCurtain(); ForgetLive(live); }));
-            panel.Children.Add(buttons);
+            CurtainButtons(live, (L("Retour", "Back"), () => { HideCurtain(); ForgetLive(live); }));
             return;
         }
         var state = live.State;
@@ -367,9 +390,23 @@ public sealed partial class MainWindow
             _ => "",
         };
         if (note.Length > 0) panel.Children.Add(new TextBlock { Text = note, FontSize = 14, Foreground = Ui.TextTertiary, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 22, 0, 0) });
-        buttons.Children.Add(CurtainButton(L("Annuler", "Cancel"), raised: true, () => _ = CancelLiveAsync(live)));
-        if (live.Id is not null) buttons.Children.Add(CurtainButton(WatchNow.JustDownload, raised: false, () => _ = JustDownloadAsync(live)));
-        panel.Children.Add(buttons);
+        (string, Action) cancel = (L("Annuler", "Cancel"), () => _ = CancelLiveAsync(live));
+        if (live.Id is null) CurtainButtons(live, cancel); else CurtainButtons(live, cancel, (WatchNow.JustDownload, () => _ = JustDownloadAsync(live)));
+    }
+
+    /// <summary>
+    /// The curtain's buttons, kept while they stay the same, as on Windows: the text above is written again every second, and
+    /// made again with it they lost the keyboard's place and a click begun just before. A button that leaves gives its place to the first one.
+    /// </summary>
+    private void CurtainButtons(LiveWatch live, params (string Text, Action Click)[] wanted)
+    {
+        if (_curtainButtons is not { } row) return;
+        var held = row.IsKeyboardFocusWithin;
+        if (!ReferenceEquals(row.Tag, live)) { row.Children.Clear(); row.Tag = live; }
+        foreach (var gone in row.Children.OfType<Button>().Where(x => !wanted.Any(w => w.Text == x.Content as string)).ToList()) row.Children.Remove(gone);
+        for (var i = 0; i < wanted.Length; i++)
+            if (i >= row.Children.Count || (row.Children[i] as Button)?.Content as string != wanted[i].Text) row.Children.Insert(i, CurtainButton(wanted[i].Text, raised: i == 0, wanted[i].Click));
+        if (held && !row.IsKeyboardFocusWithin) row.Children[0].Focus();
     }
 
     private static Grid Step(string kind, string text, string detail)

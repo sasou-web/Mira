@@ -159,7 +159,7 @@ public partial class MainWindow
         var settings = _settings.Discord;
         if (!settings.Enabled || settings.Offered || !DiscordAllowed || InParty || !DiscordIpc.Available()) return;
         settings.Offered = true; TrySaveSettings();
-        SetNotice(DiscordPreview.Told, L("Réglages", "Settings"), OpenDiscordSettings, sticky: true);
+        SetReminder(DiscordPreview.Told, L("Réglages", "Settings"), OpenDiscordSettings);
     }
 
     private void OpenDiscordSettings() { Settings_Click(this, new()); SelectSettingsTab("discord"); }

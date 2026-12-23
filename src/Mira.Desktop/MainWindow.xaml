@@ -55,8 +55,8 @@
         </v:Squircle>
        </Grid>
       </Canvas>
-      <!-- Films and Séries: their genres one click away, as chips (the same choice as Genre under « Filtrer »). -->
-      <ScrollViewer x:Name="GenreChipsScroll" Style="{StaticResource {x:Type ScrollViewer}}" v:SmoothScroll.Across="True" v:EdgeFade.Across="True" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Margin="0,0,0,24" Visibility="Collapsed"><StackPanel x:Name="GenreChips" Orientation="Horizontal" v:Accessible.ArrowKeys="True"/></ScrollViewer>
+      <!-- Films and Séries: their genres one click away, as chips (the same choice as Genre under « Filtrer »). 4 px of room inside the row, which cut the outline of the chip the keyboard is on. -->
+      <ScrollViewer x:Name="GenreChipsScroll" Style="{StaticResource {x:Type ScrollViewer}}" v:SmoothScroll.Across="True" v:EdgeFade.Across="True" v:EdgeFade.Clear="48" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Margin="-4,-4,0,20" Visibility="Collapsed"><StackPanel x:Name="GenreChips" Margin="4" Orientation="Horizontal" v:Accessible.ArrowKeys="True"/></ScrollViewer>
      </StackPanel>
      <StackPanel x:Name="LibraryRows" Margin="110,0,40,42" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2">
       <!-- On top of Films the film last started, of Séries the episode to pick up (Catalog.PickUp): each page its own way back in. -->
@@ -288,7 +288,7 @@
   <!-- TorLink page. Declared before the title page and the settings, which open above it and return to it. -->
   <!-- « Watch now »: the curtain while the start of a title arrives (maquette A, 2026-12-04; MainWindow.WatchNow.cs). -->
   <Grid x:Name="WatchNowOverlay" Grid.RowSpan="2" Panel.ZIndex="31" Visibility="Collapsed" Background="{StaticResource Bg}" KeyboardNavigation.TabNavigation="Cycle" KeyDown="WatchNowOverlay_KeyDown">
-   <StackPanel x:Name="WatchNowPanel" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="640" Margin="24,40,24,24"/>
+   <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="640" Margin="24,40,24,24"><StackPanel x:Name="WatchNowPanel"/><StackPanel x:Name="WatchNowButtons" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,30,0,0"/></StackPanel>
   </Grid>
   <Grid x:Name="TorLinkOverlay" Grid.RowSpan="2" Visibility="Collapsed" Background="{StaticResource Bg}" KeyboardNavigation.TabNavigation="Cycle">
    <Grid Margin="112,50,40,22"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>

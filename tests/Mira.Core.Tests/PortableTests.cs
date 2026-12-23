@@ -68,6 +68,7 @@ internal static class PortableTests
         await PageCrossingTests.RunAsync(run.Test);
         await TitleOpeningTests.RunAsync(run.Test);
         await SurpriseWallTests.RunAsync(run.Test);
+        await ReminderTests.RunAsync(run.Test);
         await TrayMenuTests.RunAsync(run.Test);
         await SignInStartTests.RunAsync(run.Test);
         await UnelevatedTests.RunAsync(run.Test);
