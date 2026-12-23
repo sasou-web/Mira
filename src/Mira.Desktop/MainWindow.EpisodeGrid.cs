@@ -43,6 +43,8 @@ public partial class MainWindow
     private void ShowEpisodeShapes()
     {
         _tiles.Clear(); EpisodesPanel.Children.Clear();
+        // Its line stays empty until then: the seasons, or the title of a single one.
+        EpisodeHeading.Visibility = Visibility.Collapsed;
         var width = EpisodesPanel.ActualWidth > 200 ? EpisodesPanel.ActualWidth : Math.Max(600, LibraryShell.ActualWidth - 156);
         var shapes = TileGrid(); shapes.IsHitTestVisible = false; _tileWidth = EpisodeTiles.Width(width);
         for (var i = 0; i < EpisodeTiles.Columns(width) * 2; i++)
@@ -84,12 +86,15 @@ public partial class MainWindow
         SeasonStrip.IsVisible ? SeasonPills.Children.OfType<Button>().FirstOrDefault(x => AutomationProperties.GetItemStatus(x).Length > 0 && x.IsVisible) : null;
     /// <summary>
     /// ↓ from a season's pill: the first tile of its episodes (WPF found none below the line of pills: recette W-e, the Dell,
-    /// 2026-12-19). ← and → stay among the pills (<see cref="Accessible.SetArrowKeys"/>), Tab stops on the line once.
+    /// 2026-12-19); from the list, the counter or « ⋮ », at the other end of the line, the last tile of the first row, under
+    /// them. ← and → stay among the pills (<see cref="Accessible.SetArrowKeys"/>), Tab stops on them once.
     /// </summary>
-    private void SeasonPills_PreviewKeyDown(object sender, KeyEventArgs e)
+    private void SeasonLine_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Handled || e.Key != Key.Down || Keyboard.Modifiers != ModifierKeys.None) return;
-        if (_episodeGrid?.Children.OfType<FrameworkElement>().FirstOrDefault(x => x.IsVisible && x.Focusable && x.IsEnabled) is not { } tile) return;
+        var tiles = _episodeGrid?.Children.OfType<FrameworkElement>().Where(x => x.IsVisible && x.Focusable && x.IsEnabled).ToList() ?? [];
+        var row = e.OriginalSource is DependencyObject from && SeasonStrip.IsAncestorOf(from) ? 1 : EpisodeTiles.Columns(EpisodesPanel.ActualWidth);
+        if (tiles.Take(row).LastOrDefault() is not { } tile) return;
         tile.Focus(); tile.BringIntoView(); e.Handled = true;
     }
 
@@ -121,19 +126,15 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// The season's grid with these tiles, « À suivre » from another season above it. The grid drawn last stays, and the
-    /// tiles it already holds where they are: the same tiles in the same order, nothing is measured or drawn again.
+    /// The season's grid with these tiles. The grid drawn last stays, and the tiles it already holds where they are: the same
+    /// tiles in the same order, nothing is measured or drawn again.
     /// </summary>
-    private void PlaceEpisodeGrid(FrameworkElement? head, List<FrameworkElement> tiles)
+    private void PlaceEpisodeGrid(List<FrameworkElement> tiles)
     {
         var grid = _episodeGrid ??= KeyedTileGrid(); EpisodeGridsDrawn++;
         var panel = EpisodesPanel.Children;
-        if (!panel.Contains(grid)) { panel.Clear(); if (head is not null) panel.Add(head); panel.Add(grid); }
-        else
-        {
-            for (var i = panel.Count - 1; i >= 0; i--) if (!ReferenceEquals(panel[i], grid)) panel.RemoveAt(i);
-            if (head is not null) panel.Insert(0, head);
-        }
+        if (!panel.Contains(grid)) { panel.Clear(); panel.Add(grid); }
+        else for (var i = panel.Count - 1; i >= 0; i--) if (!ReferenceEquals(panel[i], grid)) panel.RemoveAt(i);
         if (PlaceTiles(grid.Children, tiles)) EpisodeGridsKept++;
     }
     /// <summary>
@@ -445,10 +446,11 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// The seasons as pills under the heading, each by its whole name; a click shows that one (the hidden list stays the
-    /// source). One line that stops under the page's « ⋮ » and fades, scrolling (<see cref="SeasonStrip"/>, maquette A « Le
-    /// fondu », ogsas 2026-11-19: the names, as on the iPhone, past ten seasons too, instead of « Les numéros »). The row
-    /// (<see cref="SeasonRow"/>) draws the white pill under the one shown and sends it as a jelly to the next.
+    /// The seasons as pills, each by its whole name; a click shows that one (the hidden list stays the source). One line that
+    /// stops short of the season's list and counter and fades, scrolling (<see cref="SeasonStrip"/>, maquette A « Le fondu »,
+    /// ogsas 2026-11-19: the names, as on the iPhone, past ten seasons too, instead of « Les numéros »). The row
+    /// (<see cref="SeasonRow"/>) draws the white pill under the one shown and sends it as a jelly to the next. A ▶ before the
+    /// name of the season to go on with (<see cref="UpdateSeasonPills"/>), which took a line of its own over the episodes.
     /// </summary>
     private void FillSeasonPills(IReadOnlyList<EpisodePage> pages, bool extras = false)
     {
@@ -464,11 +466,14 @@ public partial class MainWindow
             var pill = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(16, 8, 16, 8), Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Tag = page };
             Motion.SetRadius(pill, new CornerRadius(18));
             var label = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            // In the pill's own ink, which the row tints as its white pill comes and goes: an icon does not inherit it.
+            var next = new Icon { Kind = "play", Width = 11, Height = 11, Margin = new Thickness(-3, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+            next.SetBinding(Views.Icon.ForegroundProperty, new System.Windows.Data.Binding(nameof(Foreground)) { Source = pill });
+            label.Children.Add(next);
             label.Children.Add(new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeights.SemiBold });
             if (note is not null) label.Children.Add(new TextBlock { Text = note, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.62 });
             if (coming is not null) label.Children.Add(coming);
             pill.Content = label;
-            AutomationProperties.SetName(pill, page.Label);
             pill.Click += (_, _) => SeasonSelector.SelectedItem = SeasonSelector.Items.OfType<ComboBoxItem>().FirstOrDefault(x => ReferenceEquals(x.Tag, page)) ?? SeasonSelector.SelectedItem;
             SeasonPills.Children.Add(pill);
         }
@@ -478,11 +483,17 @@ public partial class MainWindow
     private void UpdateSeasonPills(object? shown)
     {
         var index = -1;
+        var goesOn = EpisodePages.Holding(SeasonPages(), _episodes, _detailNext ?? EpisodePages.Start(_episodes));
         foreach (var pill in SeasonPills.Children.OfType<Button>())
         {
             var on = ReferenceEquals(pill.Tag, shown);
             if (on) index = SeasonPills.Children.IndexOf(pill);
             AutomationProperties.SetItemStatus(pill, on ? L("affichée", "shown") : "");
+            if (pill is { Tag: EpisodePage season, Content: StackPanel { Children: [Icon play, ..] } })
+            {
+                var next = ReferenceEquals(season, goesOn);
+                play.Visibility = next ? Visibility.Visible : Visibility.Collapsed; AutomationProperties.SetName(pill, EpisodeTiles.PillSaid(season.Label, next));
+            }
             if (pill.Tag is not EpisodePage page || pill.Content is not SeasonRow.Face) continue;
             // A cut pill: its number quieter for a season watched to its end or one the library lacks, and its bubble.
             SeasonRow.SetQuiet(pill, page.Absent || EpisodeTiles.Watched(page, _episodes));
@@ -498,7 +509,7 @@ public partial class MainWindow
         foreach (var pill in SeasonPills.Children.OfType<Button>()) KeyboardNavigation.SetIsTabStop(pill, index < 0 || SeasonPills.Children.IndexOf(pill) == index);
         SeasonPills.Show(index, animate: true);
         SeasonStrip.Reveal(index);
+        // The ▶ gone to another season: two pills have another width.
+        EpisodesHead.InvalidateMeasure();
     }
-    /// <summary>The season line as long as the buttons above it: it stops under « ⋮ » (maquette A « Le fondu »).</summary>
-    private void DetailActions_SizeChanged(object sender, SizeChangedEventArgs e) => SeasonStrip.MaxWidth = Math.Max(360, DetailActions.ActualWidth);
 }

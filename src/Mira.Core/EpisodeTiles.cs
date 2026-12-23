@@ -65,13 +65,31 @@ public static class EpisodeTiles
     }
 
     /// <summary>
-    /// The words of a season's counter, beside its ring: « 2 vus sur 6 », « 2 of 6 watched »; « Les 6 vus », « All 6
-    /// watched » once all are; « Vu », « Watched » for a season of one episode. The iPhone's SeasonCounter says the same.
+    /// The words of a season's counter, beside its ring: « 24 épisodes », « 24 episodes » while none is watched (« 0 of 24
+    /// watched » stood against the list's « Completed » beside it, 2026-12-24), « 2 vus sur 6 », « 2 of 6 watched », then
+    /// « Les 6 vus », « All 6 watched »; « Vu », « Watched » for a season of one episode. The iPhone's SeasonCounter still
+    /// says « 0 of 24 watched »: the number of episodes is on the line above it there.
     /// </summary>
     public static string Counter(int seen, int total) =>
         total > 0 && seen >= total
             ? total == 1 ? L("Vu", "Watched") : L($"Les {total.ToString(Culture)} vus", $"All {total.ToString(Culture)} watched")
+            : seen <= 0 ? Count(total, "épisode", "épisodes", "episode", "episodes")
             : L($"{Count(seen, "vu", "vus", "", "")} sur {total.ToString(Culture)}", $"{seen.ToString(Culture)} of {total.ToString(Culture)} watched");
+
+    /// <summary>
+    /// The room the counter keeps for a season of <paramref name="total"/> episodes: its widest words, whatever is watched.
+    /// A click on it (« 24 episodes », then « All 24 watched ») then moves nothing beside it. <paramref name="measure"/>: the
+    /// words, and how many are watched (their number is in bold while the season is under way).
+    /// </summary>
+    public static double CounterWidth(int total, Func<string, int, double> measure)
+    {
+        var width = 0d;
+        for (var seen = 0; seen <= total; seen++) width = Math.Max(width, measure(Counter(seen, total), seen));
+        return width;
+    }
+
+    /// <summary>What a season's pill is called: « Saison 3, à suivre » for the one Lecture goes on with, the ▶ before its name.</summary>
+    public static string PillSaid(string label, bool next) => next ? label + L(", à suivre", ", up next") : label;
 
     /// <summary>
     /// A pill's name and its lighter note: « Saison 2 », « Saison 1 » + « absente », « Saison 1 » + « 1–100 »; the last
@@ -91,14 +109,23 @@ public static class EpisodeTiles
         string.Join(" · ", new[] { episode.Resumable ? MediaQuality.Left(episode) : episode.DurationLabel, EpisodeCalendar.AirDay(episode) is { } day ? EpisodeShelf.ShortDay(day, today) : null, TitleStorage.Text(size) }.Where(x => !string.IsNullOrEmpty(x)));
 
     /// <summary>
-    /// Over the grid: « Épisodes · 12 », the whole season's count (also on a slice of a long one), then the room its files
-    /// take once known (« · 48 Go »).
+    /// In place of the pills, for a series of a single season: « Épisodes · 12 »; « Épisodes » alone while none is watched,
+    /// the counter at the other end of the line says how many (<see cref="Counter"/>).
     /// </summary>
-    public static string Heading(IReadOnlyList<MediaItem> episodes, EpisodePage? page, IReadOnlyDictionary<string, long>? sizes)
+    public static string Heading(int seen, int total) => seen > 0 ? $"{L("Épisodes", "Episodes")}  ·  {total.ToString(Culture)}" : L("Épisodes", "Episodes");
+
+    /// <summary>
+    /// The season at the head of its « ⋮ »: « Saison 2 · 24 épisodes · 26 Go », the whole season (also on a slice of a long
+    /// one), and the room its files take once known.
+    /// </summary>
+    public static string SeasonFacts(IReadOnlyList<MediaItem> episodes, EpisodePage page, IReadOnlyDictionary<string, long>? sizes)
     {
-        var season = page is null ? [] : episodes.Where(x => (x.ParentIndexNumber ?? 1) == page.Season).ToList();
-        return string.Join("  ·  ", new[] { L("Épisodes", "Episodes"), season.Count.ToString(Culture), sizes is null ? null : TitleStorage.Text(TitleStorage.Sum(season, sizes)) }.Where(x => !string.IsNullOrEmpty(x)));
+        var season = episodes.Where(x => EpisodePages.Season(x) == page.Season).ToList();
+        return string.Join(" · ", new[] { Pill(page).Name, Count(season.Count, "épisode", "épisodes", "episode", "episodes"), SeasonSize(episodes, page, sizes) }.Where(x => !string.IsNullOrEmpty(x)));
     }
+    /// <summary>« 26 Go », the whole season's files; null while not known.</summary>
+    public static string? SeasonSize(IReadOnlyList<MediaItem> episodes, EpisodePage page, IReadOnlyDictionary<string, long>? sizes) =>
+        sizes is null ? null : TitleStorage.Text(TitleStorage.Sum(episodes.Where(x => EpisodePages.Season(x) == page.Season), sizes));
 
     /// <summary>A tile's title: « 03  Le nom », the number lighter.</summary>
     public static string Number(MediaItem episode) => episode.IndexNumber is { } number ? $"{number:00}" : "";

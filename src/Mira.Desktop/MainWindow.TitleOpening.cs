@@ -218,7 +218,6 @@ public partial class MainWindow
         var rank = 0;
         foreach (FrameworkElement line in DetailHeroText.Children) if (line.Visibility == Visibility.Visible) yield return (line, rank++);
         yield return (DetailAside, 2);
-        if (_animeLine is { } list && ReferenceEquals(list.Parent, DetailHero)) yield return (list, 2);
         yield return (DetailBody, 5);
     }
     private double TopShade => Math.Clamp(DetailScroll.VerticalOffset / 160, 0, 1);

@@ -80,7 +80,7 @@ public partial class MainWindow
         _detailArtDone = _similarDone = false; _detailSize = null; _episodeSizes = null; _episodeMeta.Clear();
         SimilarCards.Children.Clear(); SimilarSection.Visibility = Visibility.Collapsed; SagaCards.Children.Clear(); SagaSection.Visibility = Visibility.Collapsed;
         SagaScroll.ScrollToHorizontalOffset(0); StudioScroll.ScrollToHorizontalOffset(0); SimilarScroll.ScrollToHorizontalOffset(0);
-        StudioCards.Children.Clear(); StudioSection.Visibility = Visibility.Collapsed; SeasonMarkButton.Visibility = SeasonMoreButton.Visibility = SeasonSubtitlesButton.Visibility = SeasonSyncButton.Visibility = Visibility.Collapsed;
+        StudioCards.Children.Clear(); StudioSection.Visibility = Visibility.Collapsed; HideSeasonTools();
         _extras = []; _extrasOpen.Clear(); ExtrasCards.Children.Clear(); ExtrasSection.Visibility = Visibility.Collapsed;
         // Over Settings or Help (a notification, the mini player's title): the page is what was asked for.
         AutoSaveSettings(); _ = Motion.HideAsync(SettingsOverlay); _ = Motion.HideAsync(GuideOverlay); SmoothScroll.Jump(DetailScroll);
@@ -96,9 +96,7 @@ public partial class MainWindow
         _seasonBusy = true; SeasonSelector.Items.Clear(); _seasonBusy = false; _ = ShowAnimeLineAsync();
         // The previous series' seasons go with it (its pills stayed under a film's buttons); this one's come with its episodes (FillSeasons).
         _tiles.Clear(); ForgetEpisodeTiles(); FillSeasonPills([]);
-        EpisodesHead.Visibility = EpisodeHeading.Visibility = item.Type == "Series" ? Visibility.Visible : Visibility.Collapsed;
-        // Not the previous series' count and size while this one's episodes come (seen on the Dell, 2026-11-18).
-        EpisodeHeading.Text = L("Épisodes", "Episodes");
+        EpisodesHead.Visibility = item.Type == "Series" ? Visibility.Visible : Visibility.Collapsed; EpisodeHeading.Visibility = Visibility.Collapsed;
         // The facts and the cast after a series' episodes, a little apart from them.
         EpisodesPanel.Margin = new Thickness(0, 0, 0, item.Type == "Series" ? 30 : 0);
         if (item.Type == "Series") ShowEpisodeShapes();
@@ -214,7 +212,7 @@ public partial class MainWindow
         // A wider or narrower page (the window, couch mode's zoom): the summary may now fit, or no longer; a film's
         // right column may come or go, its shade measured again.
         if (e.WidthChanged) ShowOverviewMore();
-        if (FilmPage) { ShapeDetailFront(); MeasureFilmShade(); } else if (e.WidthChanged) PlaceAnimeLine();
+        if (FilmPage) { ShapeDetailFront(); MeasureFilmShade(); }
     }
     /// <summary>The shade under the window's buttons: none on the picture at the top, whole once the page has gone 160 px down.</summary>
     /// <remarks>Tiles of episodes may now be near the screen: their stills asked (<see cref="LoadVisibleStills"/>).</remarks>
@@ -386,7 +384,7 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex))
         {
             if (version != _detailVersion) return;
-            EpisodesPanel.Children.Clear();
+            EpisodesPanel.Children.Clear(); EpisodeHeading.Text = EpisodeTiles.Heading(0, 0); EpisodeHeading.Visibility = SeasonStrip.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
             EpisodesPanel.Children.Add(new TextBlock { Text = Friendly(ex), Foreground = Palette.Get("Danger"), TextWrapping = TextWrapping.Wrap });
             var retry = new Button { Content = L("Réessayer", "Try again"), Style = (Style)FindResource("Quiet"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0) };
             retry.Click += async (_, _) => { _metadata?.Clear(); ShowEpisodeShapes(); await LoadDetailEpisodesAsync(item, ++_detailVersion); };
@@ -408,7 +406,7 @@ public partial class MainWindow
     /// for, kept for the next time (TitleSizes).
     /// </summary>
     private long? _detailSize;
-    /// <summary>A series' episodes' sizes by id, once known: the series' total, the season's after its count, each tile's.</summary>
+    /// <summary>A series' episodes' sizes by id, once known: the series' total, the season's at the head of its « ⋮ », each tile's.</summary>
     private Dictionary<string, long>? _episodeSizes;
     /// <summary>The line under each tile's title, said again with its size when the sizes arrive (the grid is not redrawn).</summary>
     private readonly Dictionary<string, (TextBlock Text, MediaItem Episode)> _episodeMeta = [];
@@ -432,7 +430,7 @@ public partial class MainWindow
             var found = await sizes.EpisodesAsync(series.Id, _episodes.Count);
             if (version != _detailVersion || _detail?.Id != series.Id) return;
             _episodeSizes = found; _detailSize = TitleStorage.Sum(_episodes, found); RenderDetailMeta();
-            if ((SeasonSelector.SelectedItem as ComboBoxItem)?.Tag is EpisodePage { Absent: false } page) EpisodeHeading.Text = EpisodeTiles.Heading(_episodes, page, found);
+            ShowSeasonMore();
             var today = EpisodeCalendar.Today();
             foreach (var (text, episode) in _episodeMeta.Values) text.Text = EpisodeTiles.Meta(episode, today, found.TryGetValue(episode.Id, out var size) ? size : null);
         }
@@ -807,45 +805,26 @@ public partial class MainWindow
         UpdateSeasonPills(page); _ = ShowAnimeLineAsync(again: false);
         if (page is { Absent: true }) { ForgetEpisodeTiles(); EpisodesPanel.Children.Clear(); RenderAbsentSeason(page); return; }
         var episodes = page is null ? [] : EpisodePages.Episodes(_episodes, page);
-        // The whole season's count, also on a slice of a long one, and the room it takes once known.
-        EpisodeHeading.Text = EpisodeTiles.Heading(_episodes, page, _episodeSizes);
-        ShowSeasonMark(page); ShowSeasonMore(page); _ = ShowSeasonSubtitlesAsync(page);
+        // The title of a single season (the pills have the place otherwise), with its count.
+        var (seen, total) = page is null ? (0, 0) : EpisodePages.SeasonCount(_episodes, page.Season);
+        EpisodeHeading.Text = EpisodeTiles.Heading(seen, total);
+        ShowSeasonMark(page); _ = ShowSeasonToolsAsync(page);
         if (episodes.Count == 0) { ForgetEpisodeTiles(); EpisodesPanel.Children.Clear(); EpisodesPanel.Children.Add(new TextBlock { Text = L("Aucun épisode disponible dans cette bibliothèque.", "No episodes available in this library."), Foreground = Palette.Get("Muted") }); return; }
-        // The episode Lecture plays is in another season than the one shown (a long anime opened on its first): a click brings it.
-        var head = _detailEpisode is null && _detailNext is { } next && EpisodePages.NextElsewhere(SeasonPages(), _episodes, page, next) is { } elsewhere ? NextElsewhereButton(next, elsewhere) : null;
         // A grid of stills (EpisodeTiles); those the library lacks at their place (TheTVDB's, EpisodeShelf), hollow.
         var today = EpisodeCalendar.Today();
         var last = page!.Skip + page.Take >= _episodes.Count(x => EpisodePages.Season(x) == page.Season);
         var tiles = new List<FrameworkElement>();
         foreach (var line in EpisodeShelf.Lines(episodes, ShelfVirtuals, page.Season, page.Skip == 0, last, today, _settings.ShowMissingEpisodes, _episodes))
             AddTiles(tiles, line, today, kept);
-        PlaceEpisodeGrid(head, tiles);
+        PlaceEpisodeGrid(tiles);
         LayoutTiles(); ScheduleStills();
     }
     private List<EpisodePage> SeasonPages() => SeasonSelector.Items.OfType<ComboBoxItem>().Select(x => x.Tag).OfType<EpisodePage>().ToList();
-    /// <summary>« À suivre : S02 E01 · Le titre », above the episodes of another season; « Saison 2 › » shows its own.</summary>
-    private Button NextElsewhereButton(MediaItem next, EpisodePage elsewhere)
-    {
-        var button = new Button { Background = Palette.Get("Surface"), BorderBrush = Brushes.Transparent, Padding = new Thickness(15, 12, 15, 12), Margin = new Thickness(0, 0, 0, 12), HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        var code = $"S{next.ParentIndexNumber ?? 1:00} E{next.IndexNumber ?? 1:00}";
-        var grid = new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); grid.ColumnDefinitions.Add(new ColumnDefinition()); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(new Icon { Kind = "play", Width = 18, Height = 18, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center });
-        var text = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeights.Normal, Foreground = Palette.Get("TextSecondary") }; Grid.SetColumn(text, 1);
-        text.Inlines.Add(new System.Windows.Documents.Run(L("À suivre : ", "Up next: "))); text.Inlines.Add(new System.Windows.Documents.Run(code) { FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Text") });
-        if (next.Name.Length > 0) text.Inlines.Add(new System.Windows.Documents.Run("  ·  " + next.Name));
-        grid.Children.Add(text);
-        var go = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) }; Grid.SetColumn(go, 2);
-        go.Children.Add(new TextBlock { Text = elsewhere.Label, FontSize = 13, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center });
-        go.Children.Add(new Icon { Kind = "next", Width = 14, Height = 14, Margin = new Thickness(8, 0, 0, 0), Foreground = Palette.Get("Muted") });
-        grid.Children.Add(go); button.Content = grid;
-        AutomationProperties.SetName(button, L($"À suivre : {code} {next.Name}, afficher {elsewhere.Label}", $"Up next: {code} {next.Name}, show {elsewhere.Label}"));
-        button.Click += (_, _) => SeasonSelector.SelectedItem = SeasonSelector.Items.OfType<ComboBoxItem>().FirstOrDefault(x => ReferenceEquals(x.Tag, elsewhere)) ?? SeasonSelector.SelectedItem;
-        return button;
-    }
     /// <summary>
     /// The season's counter over its episodes, « 2 of 6 watched » beside a ring (maquette B, ogsas 2026-11-18): a click
     /// marks the whole season watched, or unwatched once all its episodes are, as its tooltip and its name say. On every
-    /// season, one alone too; never on a season the library lacks. Its place never moves: a season changed redraws it.
+    /// season, one alone too; never on a season the library lacks. It keeps the room of its widest words for the season
+    /// (<see cref="EpisodeTiles.CounterWidth"/>): a click on it does not move the list at its left.
     /// </summary>
     private void ShowSeasonMark(EpisodePage? page)
     {
@@ -854,15 +833,30 @@ public partial class MainWindow
         var played = seen >= total;
         var action = played ? L("Marquer la saison comme non vue", "Mark season as unwatched") : L("Marquer la saison comme vue", "Mark season as watched");
         var words = EpisodeTiles.Counter(seen, total);
-        var text = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 0, 0) };
+        var text = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
         // The number lit while the season is under way, as on the maquette: « 2 of 6 watched ».
-        var lead = words.IndexOf(' ');
-        if (!played && lead > 0) { text.Inlines.Add(new System.Windows.Documents.Run(words[..lead]) { FontWeight = FontWeights.Bold }); text.Inlines.Add(new System.Windows.Documents.Run(words[lead..])); }
+        var lead = CounterLead(words, seen, total);
+        if (lead > 0) { text.Inlines.Add(new System.Windows.Documents.Run(words[..lead]) { FontWeight = FontWeights.Bold }); text.Inlines.Add(new System.Windows.Documents.Run(words[lead..])); }
         else text.Text = words;
         var row = new StackPanel { Orientation = Orientation.Horizontal }; row.Children.Add(new SeasonRing(seen, total)); row.Children.Add(text);
-        SeasonMarkButton.Content = row; SeasonMarkButton.ToolTip = action;
+        SeasonMarkButton.Content = row; SeasonBar.SetRoom(SeasonMarkButton, CounterRoom(total));
         AutomationProperties.SetName(SeasonMarkButton, action); AutomationProperties.SetHelpText(SeasonMarkButton, words);
-        SeasonMarkButton.Tag = (page!.Season, !played); SeasonMarkButton.Visibility = Visibility.Visible;
+        SeasonMarkButton.Tag = (page!.Season, !played); SeasonMarkButton.Visibility = Visibility.Visible; ShowSeasonMore();
+    }
+    private static int CounterLead(string words, int seen, int total) => seen > 0 && seen < total ? words.IndexOf(' ') : 0;
+    private readonly Dictionary<(int Total, string Language), double> _counterRooms = [];
+    /// <summary>The counter's room for a season of <paramref name="total"/> episodes: its ring, then its widest words, their number in bold as it is drawn.</summary>
+    private double CounterRoom(int total)
+    {
+        var key = (total, Culture.Name);
+        if (_counterRooms.TryGetValue(key, out var room)) return room;
+        var face = new Typeface(SeasonMarkButton.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal); var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        return _counterRooms[key] = 20 + 10 + Math.Ceiling(EpisodeTiles.CounterWidth(total, (words, seen) =>
+        {
+            var text = new FormattedText(words, Culture, FlowDirection.LeftToRight, face, SeasonMarkButton.FontSize, Brushes.White, dpi);
+            if (CounterLead(words, seen, total) is > 0 and var lead) text.SetFontWeight(FontWeights.Bold, 0, lead);
+            return text.WidthIncludingTrailingWhitespace;
+        }));
     }
     /// <summary>A whole season watched or not: Jellyfin is told (the season in one call, else each episode), then the page follows it.</summary>
     private async void SeasonMark_Click(object sender, RoutedEventArgs e)

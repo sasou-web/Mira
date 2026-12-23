@@ -201,6 +201,13 @@ public static class Motion
     public static CornerRadius GetRadius(DependencyObject value) => (CornerRadius)value.GetValue(RadiusProperty);
     public static void SetRadius(DependencyObject value, CornerRadius radius) => value.SetValue(RadiusProperty, radius);
     public const double HoverWash = .11, PressWash = .19;
+    /// <summary>Lit as pressed while what it opened is open (a menu under it), whatever the pointer does meanwhile.</summary>
+    public static readonly DependencyProperty HeldProperty = DependencyProperty.RegisterAttached("Held", typeof(bool), typeof(Motion), new PropertyMetadata(false, (sender, e) =>
+    {
+        if (sender is Button button) Wash(button, e.NewValue is true ? PressWash : button.IsMouseOver && GetInteractive(button) ? HoverWash : 0);
+    }));
+    public static bool GetHeld(DependencyObject value) => (bool)value.GetValue(HeldProperty);
+    public static void SetHeld(DependencyObject value, bool held) => value.SetValue(HeldProperty, held);
     /// <summary>Its pointer handlers in place: added once, whatever turns <see cref="InteractiveProperty"/> on and off.</summary>
     private static readonly DependencyProperty WiredProperty = DependencyProperty.RegisterAttached("Wired", typeof(bool), typeof(Motion), new PropertyMetadata(false));
     /// <summary>
@@ -222,6 +229,7 @@ public static class Motion
         var lifted = false;
         void To(double wash)
         {
+            if (GetHeld(button)) { lifted = true; return; }
             if (!GetInteractive(button)) wash = 0;
             if (!lifted && wash == 0) return;
             lifted = wash > 0;

@@ -11,8 +11,8 @@ namespace Mira.Desktop.Views;
 
 /// <summary>
 /// The season pills on one line that scrolls (maquette A « Le fondu », ogsas 2026-11-19): their whole names, never cut to
-/// their number, the line stopping at <see cref="FrameworkElement.MaxWidth"/> (the end of the page's buttons, under « ⋮ »)
-/// and its last name fading into the dark over <see cref="Fade"/>; scrolled, a fade at the left too (<see cref="EdgeFade"/>).
+/// their number, the line stopping short of what stands at its right (<see cref="SeasonBar"/>) and its last name fading into
+/// the dark over <see cref="Fade"/>; scrolled, a fade at the left too (<see cref="EdgeFade"/>).
 /// An arrow only while the pointer is over the line, on the fade, a click moving a page of names; the wheel over the line
 /// moves it along until its end (<see cref="SmoothScroll"/>). The season shown is brought into view. A short series fits:
 /// nothing fades, no arrow.
@@ -45,10 +45,15 @@ public sealed class SeasonStrip : Grid
         _scroll.ScrollChanged += (_, _) => UpdateArrows();
         MouseEnter += (_, _) => UpdateArrows();
         MouseLeave += (_, _) => UpdateArrows();
+        // Narrower (the list of an anime came at its right, the window): the season shown stays whole.
+        SizeChanged += (_, e) => { if (e.NewSize.Width < e.PreviousSize.Width && _revealed >= 0) Reveal(_revealed); };
     }
 
     /// <summary>The pills, in the line that scrolls.</summary>
     public SeasonRow? Pills { get => _row; set { _row = value; _scroll.Content = value; } }
+
+    /// <summary>The width that shows every name, whatever the line has.</summary>
+    public double Whole { get { if (_row is null) return 0; _row.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); return _row.DesiredSize.Width; } }
 
     /// <summary>For the checks: how far the line has moved, how far it can, and whether an arrow shows.</summary>
     public double Offset => _scroll.HorizontalOffset;

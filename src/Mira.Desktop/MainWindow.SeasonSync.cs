@@ -11,13 +11,13 @@ using Mira.Desktop.Views;
 
 namespace Mira.Desktop;
 
-// « Sync the season » (ogsas, 2026-12-18: « so I don't have to press Sync on every episode »): the button beside the
-// season's subtitles opens a window under it with each episode and what an earlier run kept for it; « Sync 12
+// « Sync the season » (ogsas, 2026-12-18: « so I don't have to press Sync on every episode »): « Sync Season 2 », in the
+// season's « ⋮ », opens a window under it with each episode and what an earlier run kept for it; « Sync 12
 // episodes » asks Mira's extension to sync each of their subtitle tracks and keep the answer on Jellyfin
 // (SeasonSubtitleSync of Core), one episode after the other, each line saying how it went; every player then applies it
 // (MainWindow.PlayerSubtitleSync.cs). For an account allowed to manage subtitles, on a server whose extension keeps them.
 // In the background (ogsas, 2026-12-20, maquette A « Le cercle »): the window closes as any menu while it runs
-// (SeasonSyncQueue of Core, one season at a time, the next waiting its turn); a circle turns around the button and at the
+// (SeasonSyncQueue of Core, one season at a time, the next waiting its turn); a circle turns around « ⋮ » and at the
 // foot of the rail on every page, which brings back to the season and its window; the end said by a notice with « See »
 // when its window is closed. « Stop » ends it after nothing more than the track being read.
 public partial class MainWindow
@@ -29,24 +29,17 @@ public partial class MainWindow
     /// <summary>The run the open window follows.</summary>
     private SeasonSyncRun? _seasonSyncShown;
 
-    /// <summary>Beside the season's subtitles (shown already), once this server's extension is there.</summary>
-    private async Task ShowSeasonSyncAsync(JellyfinClient client, int season)
+    /// <summary>This server's extension is there to read a season's tracks: asked once.</summary>
+    private async Task<bool> SyncOfferedAsync(JellyfinClient client)
     {
-        var name = SeasonSubtitleSync.ButtonName(season);
-        SeasonSyncButton.ToolTip = name; AutomationProperties.SetName(SeasonSyncButton, name);
         if (_syncExtension is not { } known || known.Client != client || known.Has.IsFaulted) _syncExtension = (client, client.HasExtensionAsync(_connectionLifetime.Token));
-        bool? has;
-        try { has = await _syncExtension.Value.Has; }
-        catch (Exception e) when (IsExpected(e)) { _syncExtension = null; return; }
-        if (has == true && client == _client && SeasonSubtitlesButton.Visibility == Visibility.Visible
-            && (SeasonSelector.SelectedItem as ComboBoxItem)?.Tag is EpisodePage { Absent: false } shown && shown.Season == season)
-            SeasonSyncButton.Visibility = Visibility.Visible;
-        ShowSeasonSyncProgress();
+        try { return await _syncExtension.Value.Has == true; }
+        catch (Exception e) when (IsExpected(e)) { _syncExtension = null; return false; }
     }
 
-    private async void SeasonSync_Click(object sender, RoutedEventArgs e)
+    private async Task OpenSeasonSyncAsync()
     {
-        if ((SeasonSelector.SelectedItem as ComboBoxItem)?.Tag is not EpisodePage { Absent: false } page || _detail is not { Type: "Series" } series || _client is not { } client) return;
+        if (SeasonOnPage is not { } page || _detail is not { Type: "Series" } series || _client is not { } client) return;
         // Going, waiting or just over: its window as it is now.
         if (KnownSeasonSync(client, series.Id, page.Season) is { } known) { OpenSeasonSyncPopup(known); return; }
         var episodes = SeasonEpisodes(page.Season).ToList();
@@ -71,7 +64,7 @@ public partial class MainWindow
 
     private void OpenSeasonSyncPopup(SeasonSyncRun run)
     {
-        var anchor = SeasonSyncButton;
+        var anchor = SeasonMoreButton;
         var body = new Squircle { Style = (Style)FindResource("PopoverWindow"), Width = MissingMenuWidth };
         var popup = SeasonPopover(anchor, body, () => false);
         var queued = _seasonSyncs.Runs.Contains(run);
@@ -210,7 +203,7 @@ public partial class MainWindow
     /// <summary>Another account, signed out: every run stopped (what is done stays kept on Jellyfin).</summary>
     private void StopSeasonSyncs() { _seasonSyncs.StopAll(); _seasonSyncsDone.Clear(); ShowSeasonSyncProgress(); }
 
-    /// <summary>The circle at the foot of the rail and around the season's button, while a run of this account goes or waits.</summary>
+    /// <summary>The circle at the foot of the rail and around the season's « ⋮ », while a run of this account goes or waits.</summary>
     private void ShowSeasonSyncProgress()
     {
         var mine = _seasonSyncs.Runs.Where(x => ReferenceEquals(x.Client, _client)).ToList();
@@ -222,13 +215,11 @@ public partial class MainWindow
             SeasonSyncNav.ToolTip = text; AutomationProperties.SetName(SeasonSyncNav, text);
             SeasonSyncNav.Visibility = Visibility.Visible; Turning(SeasonSyncNavBody, 40);
         }
-        // The button turns for the season shown, if it syncs; a still circle while it waits its turn.
-        var shown = _detail is { Type: "Series" } series && (SeasonSelector.SelectedItem as ComboBoxItem)?.Tag is EpisodePage { Absent: false } page
-            ? mine.FirstOrDefault(x => x.Is(series.Id, page.Season)) : null;
-        if (SeasonSyncButton.Content is not Grid grid) { var icon = (UIElement)SeasonSyncButton.Content; SeasonSyncButton.Content = null; SeasonSyncButton.Content = grid = new Grid { Children = { icon } }; }
-        Turning(grid, shown is null ? null : 36, still: shown is { Running: false });
-        var name = (SeasonSyncButton.ToolTip as string) ?? "";
-        AutomationProperties.SetName(SeasonSyncButton, shown is null ? name : name + " · " + (shown.Running ? SeasonSubtitleSync.Running(shown) : SeasonSubtitleSync.Waiting(mine[0])));
+        // « ⋮ » turns for the season shown, if it syncs; a still circle while it waits its turn. Its dots make room for it.
+        var shown = _detail is { Type: "Series" } series && SeasonOnPage is { } page ? mine.FirstOrDefault(x => x.Is(series.Id, page.Season)) : null;
+        SeasonMoreIcon.Width = SeasonMoreIcon.Height = shown is null ? 18 : 15;
+        Turning(SeasonMoreBody, shown is null ? null : 32, still: shown is { Running: false });
+        AutomationProperties.SetName(SeasonMoreButton, (SeasonMoreButton.ToolTip as string ?? "") + (shown is null ? "" : " · " + (shown.Running ? SeasonSubtitleSync.Running(shown) : SeasonSubtitleSync.Waiting(mine[0]))));
     }
 
     /// <summary>A turning circle (or a still one) around an icon's grid; null takes it away.</summary>
@@ -258,18 +249,19 @@ public partial class MainWindow
         if (!ReferenceEquals(run.Client, _client)) return;
         if (_playing && !_miniPlayer) return;
         if (!(DetailOverlay.Visibility == Visibility.Visible && _detail?.Id == run.Series.Id)) await ShowDetailsAsync(run.Series, run.Episodes.FirstOrDefault());
-        // The season's page, then its button (shown once Jellyfin said this account may manage subtitles).
+        // The season's page, then its « ⋮ » once it holds the sync (Jellyfin said this account may manage subtitles).
         for (var waited = 0; waited < 100 && _detail?.Id == run.Series.Id; waited++)
         {
             var item = SeasonSelector.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag is EpisodePage { Absent: false } page && page.Season == run.Season);
             if (item is not null && !ReferenceEquals(SeasonSelector.SelectedItem, item)) SeasonSelector.SelectedItem = item;
-            if (item is not null && ReferenceEquals(SeasonSelector.SelectedItem, item) && SeasonSyncButton.IsVisible) break;
+            if (item is not null && ReferenceEquals(SeasonSelector.SelectedItem, item) && SyncReady()) break;
             await Task.Delay(50);
         }
-        if (_detail?.Id != run.Series.Id || !SeasonSyncButton.IsVisible) return;
+        if (_detail?.Id != run.Series.Id || !SyncReady()) return;
         // The button with room under it for its window.
-        SeasonSyncButton.BringIntoView(new Rect(0, 0, SeasonSyncButton.ActualWidth, 560));
+        SeasonMoreButton.BringIntoView(new Rect(0, 0, SeasonMoreButton.ActualWidth, 560));
         await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
         OpenSeasonSyncPopup(run);
+        bool SyncReady() => SeasonMoreButton.IsVisible && _seasonTools.Sync && _seasonTools.Season == run.Season;
     }
 }

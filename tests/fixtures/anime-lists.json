@@ -613,6 +613,561 @@
    "en": "Completed · ★ 8"
   }
  ],
+ "season": [
+  {
+   "on": {
+    "state": "linked",
+    "key": "k",
+    "season": 2,
+    "sites": [
+     {
+      "site": "anilist",
+      "title": {
+       "site": "anilist",
+       "id": 2,
+       "name": "Frieren Season 2",
+       "format": "TV",
+       "year": 2026,
+       "minutes": 24,
+       "out": true,
+       "episodes": 24
+      },
+      "entry": {
+       "status": "Completed",
+       "progress": 24,
+       "score": 90,
+       "again": false
+      },
+      "format": "POINT_10"
+     }
+    ],
+    "follows": "anilist"
+   },
+   "season": 2,
+   "seen": 0,
+   "total": 24,
+   "kind": "Entry",
+   "fr": [
+    "Terminé",
+    "★ 9",
+    "Ma liste · Terminé · 24 sur 24 · ★ 9"
+   ],
+   "en": [
+    "Completed",
+    "★ 9",
+    "My list · Completed · 24 of 24 · ★ 9"
+   ]
+  },
+  {
+   "on": {
+    "state": "linked",
+    "key": "k",
+    "season": 2,
+    "sites": [
+     {
+      "site": "anilist",
+      "title": {
+       "site": "anilist",
+       "id": 2,
+       "name": "Frieren Season 2",
+       "format": "TV",
+       "year": 2026,
+       "minutes": 24,
+       "out": true,
+       "episodes": 12
+      },
+      "entry": {
+       "status": "Watching",
+       "progress": 7,
+       "score": 0,
+       "again": false
+      },
+      "format": "POINT_10"
+     }
+    ],
+    "follows": "anilist"
+   },
+   "season": 2,
+   "seen": 7,
+   "total": 12,
+   "kind": "Entry",
+   "fr": [
+    "En cours",
+    "",
+    "Ma liste · En cours · 7 sur 12"
+   ],
+   "en": [
+    "Watching",
+    "",
+    "My list · Watching · 7 of 12"
+   ]
+  },
+  {
+   "on": {
+    "state": "linked",
+    "key": "k",
+    "season": 2,
+    "sites": [
+     {
+      "site": "anilist",
+      "title": {
+       "site": "anilist",
+       "id": 2,
+       "name": "Frieren Season 2",
+       "format": "TV",
+       "year": 2026,
+       "minutes": 24,
+       "out": true,
+       "episodes": 12
+      },
+      "entry": {
+       "status": "Watching",
+       "progress": 5,
+       "score": 0,
+       "again": false
+      },
+      "format": "POINT_10"
+     }
+    ],
+    "follows": "anilist"
+   },
+   "season": 2,
+   "seen": 7,
+   "total": 12,
+   "kind": "Entry",
+   "fr": [
+    "En cours",
+    "5 sur 12",
+    "Ma liste · En cours · 5 sur 12"
+   ],
+   "en": [
+    "Watching",
+    "5 of 12",
+    "My list · Watching · 5 of 12"
+   ]
+  },
+  {
+   "on": {
+    "state": "linked",
+    "key": "k",
+    "season": 2,
+    "sites": [
+     {
+      "site": "anilist",
+      "title": {
+       "site": "anilist",
+       "id": 2,
+       "name": "Frieren Season 2",
+       "format": "TV",
+       "year": 2026,
+       "minutes": 24,
+       "out": true,
+       "episodes": 12
+      },
+      "entry": {
+       "status": "Watching",
+       "progress": 12,
+       "score": 0,
+       "again": false
+      },
+      "format": "POINT_10"
+     }
+    ],
+    "follows": "anilist"
+   },
+   "season": 2,
+   "seen": 12,
+   "total": 24,
+   "kind": "Entry",
+   "fr": [
+    "En cours",
+    "12 sur 12",
+    "Ma liste · En cours · 12 sur 12"
+   ],
+   "en": [
+    "Watching",
+    "12 of 12",
+    "My list · Watching · 12 of 12"
+   ]
+  },
+  {
+   "on": {
+    "state": "linked",
+    "key": "k",
+    "season": 2,
+    "sites": [
+     {
+      "site": "anilist",
+      "title": {
+       "site": "anilist",
+       "id": 2,
+       "name": "Frieren Season 2",
+       "format": "TV",
+       "year": 2026,
+       "minutes": 24,
+       "out": true
+      },
+      "entry": {
+       "status": "Watching",
+       "progress": 7,
+       "score": 0,
+       "again": false
+      },
+      "format": "POINT_10"
+     }
+    ],
+    "follows": "anilist"
+   },
+   "season": 2,
+   "seen": 7,
+   "total": 12,
+   "kind": "Entry",
+   "fr": [
+    "En cours",
+    "",
+    "Ma liste · En cours · 7"
+   ],
+   "en": [
+    "Watching",
+    "",
+    "My list · Watching · 7"
+   ]
+  },
+  {
+   "on": {
+    "state": "linked",
+    "key": "k",
+    "season": 2,
+    "sites": [
+     {
+      "site": "anilist",
+      "title": {
+       "site": "anilist",
+       "id": 2,
+       "name": "Frieren Season 2",
+       "format": "TV",
+       "year": 2026,
+       "minutes": 24,
+       "out": true
+      },
+      "entry": {
+       "status": "Watching",
+       "progress": 5,
+       "score": 80,
+       "again": false
+      },
+      "format": "POINT_10"
+     }
+    ],
+    "follows": "anilist"
+   },
+   "season": 2,
+   "seen": 7,
+   "total": 12,
+   "kind": "Entry",
+   "fr": [
+    "En cours",
+    "5 · ★ 8",
+    "Ma liste · En cours · 5 · ★ 8"
+   ],
+   "en": [
+    "Watching",
+    "5 · ★ 8",
+    "My list · Watching · 5 · ★ 8"
+   ]
+  },
+  {
+   "on": {
+    "state": "linked",
+    "key": "k",
+    "season": 2,
+    "sites": [
+     {
+      "site": "anilist",
+      "title": {
+       "site": "anilist",
+       "id": 2,
+       "name": "Frieren Season 2",
+       "format": "TV",
+       "year": 2026,
+       "minutes": 24,
+       "out": true,
+       "episodes": 24
+      },
+      "entry": {
+       "status": "Completed",
+       "progress": 24,
+       "score": 90,
+       "again": false
+      },
+      "format": "POINT_10"
+     },
+     {
+      "site": "mal",
+      "title": {
+       "site": "mal",
+       "id": 3,
+       "name": "Frieren Season 2",
+       "format": "TV",
+       "year": 2026,
+       "minutes": 24,
+       "out": true,
+       "episodes": 24
+      },
+      "entry": {
+       "status": "Watching",
+       "progress": 20,
+       "score": 80,
+       "again": false
+      },
+      "format": "POINT_10"
+     }
+    ],
+    "follows": "anilist"
+   },
+   "season": 2,
+   "seen": 0,
+   "total": 24,
+   "kind": "Entry",
+   "fr": [
+    "Terminé",
+    "★ 9",
+    "Ma liste · Terminé · 24 sur 24 · ★ 9"
+   ],
+   "en": [
+    "Completed",
+    "★ 9",
+    "My list · Completed · 24 of 24 · ★ 9"
+   ]
+  },
+  {
+   "on": {
+    "state": "linked",
+    "key": "k",
+    "season": 2,
+    "sites": [
+     {
+      "site": "anilist",
+      "title": {
+       "site": "anilist",
+       "id": 2,
+       "name": "Frieren Season 2",
+       "format": "TV",
+       "year": 2026,
+       "minutes": 24,
+       "out": true,
+       "episodes": 24
+      },
+      "entry": {
+       "status": "Planning",
+       "progress": 0,
+       "score": 0,
+       "again": false
+      },
+      "format": "POINT_10"
+     }
+    ],
+    "follows": "anilist"
+   },
+   "season": 2,
+   "seen": 0,
+   "total": 24,
+   "kind": "Entry",
+   "fr": [
+    "À voir",
+    "",
+    "Ma liste · À voir"
+   ],
+   "en": [
+    "Planning",
+    "",
+    "My list · Planning"
+   ]
+  },
+  {
+   "on": {
+    "state": "linked",
+    "key": "k",
+    "season": 2,
+    "sites": [
+     {
+      "site": "anilist",
+      "title": {
+       "site": "anilist",
+       "id": 2,
+       "name": "Frieren Season 2",
+       "format": "TV",
+       "year": 2026,
+       "minutes": 24,
+       "out": true,
+       "episodes": 24
+      },
+      "entry": {
+       "status": "Paused",
+       "progress": 9,
+       "score": 0,
+       "again": false
+      },
+      "format": "POINT_10"
+     }
+    ],
+    "follows": "anilist"
+   },
+   "season": 2,
+   "seen": 0,
+   "total": 24,
+   "kind": "Entry",
+   "fr": [
+    "En pause",
+    "9 sur 24",
+    "Ma liste · En pause · 9 sur 24"
+   ],
+   "en": [
+    "Paused",
+    "9 of 24",
+    "My list · Paused · 9 of 24"
+   ]
+  },
+  {
+   "on": {
+    "state": "linked",
+    "key": "k",
+    "season": 2,
+    "sites": [
+     {
+      "site": "anilist",
+      "title": {
+       "site": "anilist",
+       "id": 2,
+       "name": "Frieren Season 2",
+       "format": "TV",
+       "year": 2026,
+       "minutes": 24,
+       "out": true,
+       "episodes": 1
+      },
+      "entry": {
+       "status": "Watching",
+       "progress": 0,
+       "score": 0,
+       "again": false
+      },
+      "format": "POINT_10"
+     }
+    ],
+    "follows": "anilist"
+   },
+   "season": 2,
+   "seen": 1,
+   "total": 2,
+   "kind": "Entry",
+   "fr": [
+    "En cours",
+    "",
+    "Ma liste · En cours"
+   ],
+   "en": [
+    "Watching",
+    "",
+    "My list · Watching"
+   ]
+  },
+  {
+   "on": {
+    "state": "linked",
+    "key": "k",
+    "season": 2,
+    "sites": [
+     {
+      "site": "anilist",
+      "title": {
+       "site": "anilist",
+       "id": 2,
+       "name": "Frieren Season 2",
+       "format": "TV",
+       "year": 2026,
+       "minutes": 24,
+       "out": true,
+       "episodes": 24
+      },
+      "format": "POINT_10"
+     }
+    ],
+    "follows": "anilist"
+   },
+   "season": 2,
+   "seen": 0,
+   "total": 24,
+   "kind": "Add",
+   "fr": [
+    "Ajouter à ma liste",
+    "",
+    "Ajouter à ma liste · Frieren Season 2"
+   ],
+   "en": [
+    "Add to my list",
+    "",
+    "Add to my list · Frieren Season 2"
+   ]
+  },
+  {
+   "on": {
+    "state": "unsure",
+    "key": "k",
+    "season": 2
+   },
+   "season": 2,
+   "seen": 0,
+   "total": 24,
+   "kind": "Unsure",
+   "fr": [
+    "Quel anime est la saison 2 ?",
+    "",
+    "Quel anime est la saison 2 ?"
+   ],
+   "en": [
+    "Which anime is Season 2?",
+    "",
+    "Which anime is Season 2?"
+   ]
+  },
+  {
+   "on": {
+    "state": "none",
+    "key": "k",
+    "season": 2,
+    "chosen": true
+   },
+   "season": 2,
+   "seen": 0,
+   "total": 24,
+   "kind": "NotLinked",
+   "fr": [
+    "Relié à aucun anime",
+    "",
+    "Relié à aucun anime · Quel anime est la saison 2 ?"
+   ],
+   "en": [
+    "Not linked to an anime",
+    "",
+    "Not linked to an anime · Which anime is Season 2?"
+   ]
+  },
+  {
+   "on": {
+    "state": "none"
+   },
+   "season": 2,
+   "seen": 0,
+   "total": 24
+  },
+  {
+   "on": null,
+   "season": 2,
+   "seen": 0,
+   "total": 24
+  }
+ ],
  "both": [
   {
    "progress": 17,

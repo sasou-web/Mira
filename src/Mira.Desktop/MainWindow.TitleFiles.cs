@@ -1,11 +1,14 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
+using System.Windows.Media;
 using Mira.Core;
 using Mira.Desktop.Services;
+using Mira.Desktop.Views;
 
 namespace Mira.Desktop;
 
@@ -19,6 +22,8 @@ public partial class MainWindow
 {
     /// <summary>What the « … » of the page holds: the title's files, on the PC of Jellyfin; « Identifier… », for an administrator; « Chercher une meilleure version », for « Can download » too.</summary>
     private (string Id, bool Files, bool Admin, bool Download) _titleMore;
+    /// <summary>The title whose <see cref="_titleMore"/> is answered, not only waited for.</summary>
+    private string? _titleMoreKnown;
     /// <summary>
     /// The button beside the others of the page, once its title's place is known: for its files when Jellyfin is on
     /// this PC, for « Identifier… » and « Actualiser les métadonnées » when this account administers Jellyfin.
@@ -26,8 +31,8 @@ public partial class MainWindow
     private async Task ShowFilesButtonAsync(MediaItem item)
     {
         // Drawn again for the same title (after « Vu »), « … » stays while Mira asks again: the row does not jump.
-        if (_titleMore.Id != item.Id) { FilesButton.Visibility = DiscordHideable(item) ? Visibility.Visible : Visibility.Collapsed; _titleMore = (item.Id, false, false, false); }
-        if (_demo || _client is not { } client) { FilesButton.Visibility = Visibility.Collapsed; return; }
+        if (_titleMore.Id != item.Id) { _titleMoreKnown = null; FilesButton.Visibility = DiscordHideable(item) ? Visibility.Visible : Visibility.Collapsed; _titleMore = (item.Id, false, false, false); }
+        if (_demo || _client is not { } client) { FilesButton.Visibility = Visibility.Collapsed; _titleMoreKnown = item.Id; ShowSeasonMore(); return; }
         bool files = false, admin = false, download = false;
         try { files = TitleFiles.Location(item) is not null && await JellyfinOnThisPcAsync(client); }
         catch (Exception ex) when (IsExpected(ex)) { }
@@ -37,9 +42,9 @@ public partial class MainWindow
         try { download = UpgradeMenuItem(item) is not null && await MayDownloadAsync(client); }
         catch (Exception ex) when (IsExpected(ex)) { }
         if (_detail?.Id != item.Id) return;
-        _titleMore = (item.Id, files, admin, download);
+        _titleMore = (item.Id, files, admin, download); _titleMoreKnown = item.Id;
         FilesButton.Visibility = files || admin || download || DiscordHideable(item) ? Visibility.Visible : Visibility.Collapsed;
-        ShowSeasonMore((SeasonSelector.SelectedItem as ComboBoxItem)?.Tag as EpisodePage);
+        ShowSeasonMore();
     }
 
     private void Files_Click(object sender, RoutedEventArgs e)
@@ -73,21 +78,76 @@ public partial class MainWindow
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { SetNotice(L($"L’explorateur ne s’est pas ouvert. Le titre est ici : {location}", $"File Explorer didn’t open. The title is here: {location}")); }
     }
 
+    /// <summary>What this account may do to the season shown, but for its files (<see cref="SeasonFiles"/>): add subtitles, sync them; known once Jellyfin said so.</summary>
+    private (int Season, bool Subtitles, bool Sync, bool Known) _seasonTools;
+    /// <summary>The season the page shows and the library has some of; none on « Extras » or one it lacks.</summary>
+    private EpisodePage? SeasonOnPage => _detail?.Type == "Series" && (SeasonSelector.SelectedItem as ComboBoxItem)?.Tag is EpisodePage { Absent: false } page && _episodes.Any(x => EpisodePages.Season(x) == page.Season) ? page : null;
+    /// <summary>Its files are on this PC, Jellyfin's, for an administrator.</summary>
+    private bool SeasonFiles => _titleMore is { Files: true, Admin: true } more && more.Id == _detail?.Id;
+    /// <summary>« Extras », a season the library lacks, another title: nothing of a season at the right of its line.</summary>
+    private void HideSeasonTools() { _seasonTools = default; SeasonMarkButton.Visibility = SeasonMoreButton.Visibility = Visibility.Collapsed; }
+
     /// <summary>
-    /// « … » at the end of the Episodes line, on the PC of Jellyfin for an administrator (as the page's « … »): the season
-    /// shown in File Explorer, or to the Recycle Bin.
+    /// The season's « ⋮ », last on its line (« Droit aux épisodes », ogsas, 2026-12-24): its sync and its subtitles, which
+    /// had a button each, then its files. Its room is kept while Mira does not know yet what it holds, for the counter and
+    /// the list not to move; with nothing in it, it goes, and the season's size is in the counter's bubble.
     /// </summary>
-    private void ShowSeasonMore(EpisodePage? page) =>
-        SeasonMoreButton.Visibility = page is { Absent: false } && _detail is { Type: "Series" } series && _titleMore is { Files: true, Admin: true } more && more.Id == series.Id
-            && _episodes.Any(x => EpisodePages.Season(x) == page.Season) ? Visibility.Visible : Visibility.Collapsed;
+    private void ShowSeasonMore()
+    {
+        var page = SeasonOnPage;
+        var tools = page is not null && _seasonTools.Season == page.Season ? _seasonTools : default;
+        SeasonMoreButton.Visibility = page is null ? Visibility.Collapsed : SeasonFiles || tools.Subtitles || tools.Sync ? Visibility.Visible
+            : tools.Known && _titleMoreKnown == _detail?.Id ? Visibility.Collapsed : Visibility.Hidden;
+        if (SeasonMarkButton.Visibility == Visibility.Visible)
+            SeasonMarkButton.ToolTip = AutomationProperties.GetName(SeasonMarkButton) + (page is not null && SeasonMoreButton.Visibility == Visibility.Collapsed && EpisodeTiles.SeasonSize(_episodes, page, _episodeSizes) is { } size ? "  ·  " + size : "");
+        ShowSeasonSyncProgress();
+    }
 
     private void SeasonMore_Click(object sender, RoutedEventArgs e)
     {
-        if ((SeasonSelector.SelectedItem as ComboBoxItem)?.Tag is not EpisodePage { Absent: false } page || _detail is not { Type: "Series" } series) return;
-        var menu = new ContextMenu { PlacementTarget = SeasonMoreButton, Placement = PlacementMode.Bottom };
-        menu.Items.Add(MenuAction(L("Afficher dans l’explorateur", "Show in File Explorer"), "folder", () => ShowSeasonInExplorerAsync(series, page.Season)));
-        menu.Items.Add(MenuAction(L($"Mettre {SeasonName(page.Season, true)} à la Corbeille…", $"Move {SeasonName(page.Season, false)} to the Recycle Bin…"), "trash", () => AskToRecycleSeasonAsync(series, page.Season)));
+        if (SeasonMenu() is not { } menu) return;
+        Motion.SetHeld(SeasonMoreButton, true); menu.Closed += (_, _) => Motion.SetHeld(SeasonMoreButton, false);
         menu.IsOpen = true;
+    }
+    private ContextMenu? SeasonMenu()
+    {
+        if (SeasonOnPage is not { } page || _detail is not { Type: "Series" } series) return null;
+        var menu = new ContextMenu { PlacementTarget = SeasonMoreButton, Placement = PlacementMode.Custom };
+        // Its right edge on the button's, which is the page's: under it, else over it.
+        menu.CustomPopupPlacementCallback = (size, target, _) =>
+        {
+            var gap = 8 * VisualTreeHelper.GetDpi(SeasonMoreButton).DpiScaleY;
+            return [new(new Point(target.Width - size.Width, target.Height + gap), PopupPrimaryAxis.Horizontal), new(new Point(target.Width - size.Width, -size.Height - gap), PopupPrimaryAxis.Horizontal)];
+        };
+        menu.Items.Add(MenuHeading(EpisodeTiles.SeasonFacts(_episodes, page, _episodeSizes)));
+        if (_seasonTools is { Sync: true } && _seasonTools.Season == page.Season) menu.Items.Add(MenuAction(SeasonSubtitleSync.Heading(page.Season), "wave", () => AfterMenuAsync(menu, OpenSeasonSyncAsync)));
+        if (_seasonTools is { Subtitles: true } && _seasonTools.Season == page.Season) menu.Items.Add(MenuAction(SeasonSubtitles.ButtonName(page.Season), "subtitles", () => AfterMenuAsync(menu, AddSeasonSubtitlesAsync)));
+        if (SeasonFiles)
+        {
+            if (menu.Items.Count > 1) menu.Items.Add(new Separator());
+            menu.Items.Add(MenuAction(L("Afficher dans l’explorateur", "Show in File Explorer"), "folder", () => ShowSeasonInExplorerAsync(series, page.Season)));
+            menu.Items.Add(MenuAction(L($"Mettre {SeasonName(page.Season, true)} à la Corbeille…", $"Move {SeasonName(page.Season, false)} to the Recycle Bin…"), "trash", () => AskToRecycleSeasonAsync(series, page.Season)));
+        }
+        return menu.Items.Count < 2 ? null : menu;
+    }
+    /// <summary>What a menu is about, at its head: quieter, neither pressed nor reached by the arrows (a separator with words, to WPF).</summary>
+    private Separator MenuHeading(string text)
+    {
+        var words = new FrameworkElementFactory(typeof(TextBlock));
+        words.SetValue(TextBlock.TextProperty, text); words.SetValue(TextBlock.FontSizeProperty, 12d); words.SetValue(TextBlock.ForegroundProperty, Palette.Get("Muted")); words.SetValue(MarginProperty, new Thickness(12, 8, 16, 8));
+        var heading = new Separator { Template = new ControlTemplate(typeof(Separator)) { VisualTree = words } };
+        AutomationProperties.SetName(heading, text);
+        return heading;
+    }
+    /// <summary>
+    /// Once <paramref name="menu"/> is closed and the keyboard back on its button: a menu gives it back as it closes, which
+    /// would take it from the window opened meanwhile.
+    /// </summary>
+    private async Task AfterMenuAsync(ContextMenu menu, Func<Task> act)
+    {
+        if (menu.IsOpen) { var closed = new TaskCompletionSource(); menu.Closed += (_, _) => closed.TrySetResult(); await closed.Task; }
+        await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Input);
+        await act();
     }
 
     /// <summary>« la saison 10 », « les épisodes spéciaux » (French when <paramref name="french"/>), as a sentence says it.</summary>

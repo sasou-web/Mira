@@ -38,10 +38,10 @@ public partial class MainWindow
         SeasonPills.Children.Add(pill);
     }
 
-    /// <summary>The bonus videos in place of the episodes: « Bonus · 48 · 1 h 12 », then a row for each kind.</summary>
+    /// <summary>The bonus videos in place of the episodes: a row for each kind (« Bonus · 48 · 1 h 12 » is the pill's help).</summary>
     private void RenderExtras()
     {
-        EpisodeHeading.Text = SeriesExtras.Heading(_extras); SeasonMarkButton.Visibility = SeasonMoreButton.Visibility = SeasonSubtitlesButton.Visibility = SeasonSyncButton.Visibility = Visibility.Collapsed;
+        HideSeasonTools();
         var width = EpisodesPanel.ActualWidth > 200 ? EpisodesPanel.ActualWidth : Math.Max(600, DetailScroll.ActualWidth - 156);
         _extrasColumns = EpisodeTiles.Columns(width);
         foreach (var group in SeriesExtras.Groups(_extras, _detail?.Name))
