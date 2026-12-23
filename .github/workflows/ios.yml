@@ -7,10 +7,11 @@ name: iPhone build
 # once every platform is there. The site's AltStore source (tools/site/altstore.mjs) points at the .ipa of the latest
 # release.
 on:
-  push:
-    branches: [main]
-    paths: ["src/Mira.iOS/**", "src/Mira.Tailscale/**", "tools/ios/**", "tools/recette/**", "tools/perf/**", "tests/fixtures/**", ".github/workflows/ios.yml"]
+  # Not at each push to main: its pull request just passed the same checks, and GitHub's Macs are few. macs.yml checks
+  # main once a night, and runs again what got no Mac. A draft pull request is only compiled; marked ready, it is checked
+  # whole.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: ["src/Mira.iOS/**", "src/Mira.Tailscale/**", "tools/ios/**", "tools/recette/**", "tools/perf/**", "tests/fixtures/**", ".github/workflows/ios.yml"]
   # No "release: published": GitHub runs nothing for a draft, and an immutable release takes no file once published.
   workflow_dispatch:
@@ -109,7 +110,7 @@ jobs:
                  tools/ios/build-errors.sh .artifacts/build.xcresult .artifacts/build.log; exit 1; }
           node tools/ios/strings.mjs .artifacts/localizations
       - name: Simulator
-        if: ${{ !inputs.quick }}
+        if: ${{ !inputs.quick && !github.event.pull_request.draft }}
         id: simulator
         # Repeats a check pull requests already passed: in a release, a failure here (a hosted runner's hiccup) is a
         # warning tools/release.ps1 shows, not a stop.
@@ -138,13 +139,13 @@ jobs:
       # Kept between runs (download.blender.org was out on 2026-11-18); when neither the cache nor the site has it, a
       # film of the same length made by ffmpeg, never the 10 s clip: testPlayer needs a film that is still playing.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: ${{ !inputs.quick }}
+        if: ${{ !inputs.quick && !github.event.pull_request.draft }}
         id: trailer
         with:
           path: tools/ios/media/film.mp4
           key: sintel-trailer-720p-v1
       - name: Film for the player's captures
-        if: ${{ !inputs.quick }}
+        if: ${{ !inputs.quick && !github.event.pull_request.draft }}
         id: film
         run: |
           echo 'imageio-ffmpeg==0.6.0 --hash=sha256:b1ae3173414b5fc5f538a726c4e48ea97edc0d2cdc11f103afee655c463fa742' > "$RUNNER_TEMP/ffmpeg.txt"
@@ -172,7 +173,7 @@ jobs:
           path: tools/ios/media/film.mp4
           key: sintel-trailer-720p-v1
       - name: Tests on the simulator
-        if: ${{ !inputs.quick }}
+        if: ${{ !inputs.quick && !github.event.pull_request.draft }}
         # In a release, the tests pull requests passed are run again for the record: a failure (a missed tap on a slow
         # simulator, 0.9.0 and 0.9.2) is a warning tools/release.ps1 shows, and the .ipa is still built and attached.
         continue-on-error: ${{ inputs.release != '' }}
@@ -203,7 +204,7 @@ jobs:
       # The log Built-in Tailscale kept in the app's folder (testTailscale runs last: no reset after it; read before
       # testOpening may run again), and the stand-in network's: on a failure, the end of each here, all in the artifact.
       - name: Tailscale logs
-        if: ${{ always() && !inputs.quick }}
+        if: ${{ always() && !inputs.quick && !github.event.pull_request.draft }}
         env:
           UDID: ${{ steps.simulator.outputs.udid }}
           STATUS: ${{ job.status }}
@@ -302,7 +303,7 @@ jobs:
           retention-days: 7
       # The captures the UI tests attached, named as they named them.
       - name: Captures
-        if: ${{ always() && !inputs.quick }}
+        if: ${{ always() && !inputs.quick && !github.event.pull_request.draft }}
         run: |
           [ -d .artifacts/tests.xcresult ] || exit 0
           mkdir -p .artifacts/screens .artifacts/attachments
@@ -322,7 +323,7 @@ jobs:
       # Lines read: MIRA-PREVIEW <name> <part>/<parts> <base64>.
       # Small enough for all of them (about 95): the log is cut at 4 MB, and the last captures by name were missing.
       - name: Capture previews in the log
-        if: ${{ always() && !inputs.quick }}
+        if: ${{ always() && !inputs.quick && !github.event.pull_request.draft }}
         run: |
           for file in .artifacts/screens/*.png; do
             [ -f "$file" ] || continue
@@ -332,7 +333,7 @@ jobs:
             for ((i = 0; i < parts; i++)); do echo "MIRA-PREVIEW $name $((i + 1))/$parts ${data:$((i * 4000)):4000}"; done
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() && !inputs.quick }}
+        if: ${{ always() && !inputs.quick && !github.event.pull_request.draft }}
         with:
           name: Mira-ios-check
           # A re-run of this job (tools/release.ps1 re-runs what failed) replaces the earlier attempt's copy.
@@ -348,6 +349,7 @@ jobs:
           retention-days: 7
       # The app for iPhones, unsigned: AltStore signs it on the iPhone with the Apple account of whoever installs it.
       - name: Unsigned .ipa
+        if: ${{ !github.event.pull_request.draft }}
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -368,6 +370,7 @@ jobs:
           (cd dist/ios && shasum -a 256 "$ipa" > "$ipa.sha256" && cat "$ipa.sha256")
           ls -la dist/ios
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !github.event.pull_request.draft }}
         with:
           name: Mira-ios
           # A re-run of this job (tools/release.ps1 re-runs what failed) replaces the earlier attempt's copy.
@@ -380,7 +383,7 @@ jobs:
     # The iPhone steps of the short recette that the simulator plays instead of a person (MiraUITests/RecetteTests,
     # tools/recette): beside the build's tests, on a simulator of its own, so that neither waits for the other. Its
     # report says, step by step, what passed and what is left for a real iPhone (tools/recette/steps.json).
-    if: ${{ !inputs.quick && inputs.release == '' }}
+    if: ${{ !inputs.quick && inputs.release == '' && !github.event.pull_request.draft }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -482,7 +485,7 @@ jobs:
   recette-report:
     # The recette's report, step by step (tools/recette/report.mjs): the build's UI tests and the recette's, read from
     # their logs. In the run's summary.
-    if: ${{ always() && !inputs.quick && inputs.release == '' }}
+    if: ${{ always() && !inputs.quick && inputs.release == '' && !github.event.pull_request.draft }}
     needs: [build, recette]
     runs-on: ubuntu-latest
     timeout-minutes: 10
