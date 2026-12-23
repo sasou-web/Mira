@@ -193,10 +193,6 @@ public static class EpisodePages
         return (list.Count(x => x.UserData.Played), list.Count);
     }
 
-    /// <summary>The page holding the episode Lecture plays when another season is shown (« À suivre », above its episodes); else null.</summary>
-    public static EpisodePage? NextElsewhere(IReadOnlyList<EpisodePage> pages, IReadOnlyList<MediaItem> episodes, EpisodePage? shown, MediaItem? next) =>
-        Holding(pages, episodes, next) is { } holding && shown is not null && (holding.Season != shown.Season || holding.Skip != shown.Skip) ? holding : null;
-
     /// <summary>
     /// The episode Lecture opens on a series when Jellyfin's next up says none (a series watched to its end, or watched
     /// out of order; Shows/NextUp also leaves the specials out): <see cref="Unfinished"/>, else <see cref="Again"/>, else

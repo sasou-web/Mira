@@ -112,7 +112,6 @@ public sealed partial class DetailPage
         // Its progress gone keeps its room, unseen.
         foreach (var line in _top.Children) if (line.IsVisible && (!ReferenceEquals(line, _progressLine) || Resumes(_item))) Show(line, rank++);
         Show(_aside, 2);
-        if (_animeLine is { } list && ReferenceEquals(list.Parent, _header)) Show(list, 2);
         Show(_body, 5);
         _back.Opacity = opening.Arrow;
     }

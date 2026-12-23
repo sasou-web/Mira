@@ -39,7 +39,7 @@ public sealed partial class MockJellyfin
             if (SlowList > TimeSpan.Zero) await Task.Delay(SlowList, ct);
             return ListDown ? new(HttpStatusCode.BadGateway) { Content = new StringContent("{\"problem\":\"Down\"}", Encoding.UTF8, "application/json") } : Answer(ListPage);
         }
-        if (asked.StartsWith("title/", StringComparison.Ordinal)) return Answer(ListTitles.GetValueOrDefault(asked[6..]));
+        if (asked.StartsWith("title/", StringComparison.Ordinal)) { await Task.Delay(SlowTitle, ct); return Answer(ListTitles.GetValueOrDefault(asked[6..])); }
         return asked == "search" ? Answer(new { found = ListFound }) : new(HttpStatusCode.NotFound);
     }
 }

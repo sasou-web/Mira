@@ -12,33 +12,13 @@ using static Mira.Core.Lang;
 
 namespace Mira.Mac.Views;
 
-// « Sous-titres d'une saison », as on Windows (MainWindow.SeasonSubtitles.cs, maquette A « L'écrin »): the button beside
-// the season's counter takes a .zip or several subtitle files, the menu under it shows each file on its episode
+// « Sous-titres d'une saison », as on Windows (MainWindow.SeasonSubtitles.cs, maquette A « L'écrin »): in the season's
+// « ⋮ » (DetailPage.SeasonLine.cs), « Add subtitles to Season 2… » takes a .zip or several subtitle files, the menu under it shows each file on its episode
 // (SeasonSubtitles of Core), one that gives none with a list to choose it, then « Keep 6 on Jellyfin » sends them.
 public sealed partial class DetailPage
 {
-    private readonly Button _seasonSubtitles = new() { Classes = { "icon" }, IsVisible = false, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Content = new Icon("subtitles", 18) };
-    private static (JellyfinClient Client, Task<bool?> Allowed)? _subtitleRight;
     private FlyoutPark? _packFlyout;
-    private bool _packWired;
 
-    private async Task ShowSeasonSubtitlesAsync(EpisodePage? page)
-    {
-        if (!_packWired) { _packWired = true; _seasonSubtitles.Click += (_, _) => _ = PickSeasonSubtitlesAsync(); }
-        _seasonSubtitles.IsVisible = _seasonSync.IsVisible = false;
-        if (page is not { Absent: false } || Shell.Session is not { } session || !SeasonEpisodes(page.Season).Any()) return;
-        var name = SeasonSubtitles.ButtonName(page.Season);
-        ToolTip.SetTip(_seasonSubtitles, name); Avalonia.Automation.AutomationProperties.SetName(_seasonSubtitles, name);
-        if (_subtitleRight is not { } known || known.Client != session.Client) _subtitleRight = (session.Client, session.Client.CanManageSubtitlesAsync(session.Lifetime));
-        bool? allowed;
-        try { allowed = await _subtitleRight.Value.Allowed; }
-        catch (Exception ex) when (Errors.Expected(ex)) { _subtitleRight = null; return; }
-        if (allowed != false && (_seasons.SelectedItem as ComboBoxItem)?.Tag is EpisodePage { Absent: false } shown && shown.Season == page.Season && !ExtrasShown)
-        {
-            _seasonSubtitles.IsVisible = true;
-            _ = ShowSeasonSyncAsync(session, page.Season);
-        }
-    }
     private IEnumerable<MediaItem> SeasonEpisodes(int season) =>
         _allEpisodes.Where(x => EpisodePages.Season(x) == season && x.IndexNumber is not null && x.LocationType != "Virtual").OrderBy(x => x.IndexNumber);
 
@@ -63,7 +43,7 @@ public sealed partial class DetailPage
     private void OpenPackMenu(Session session, int season, IReadOnlyList<MediaItem> episodes, IReadOnlyList<PackMatch> found)
     {
         _packFlyout?.Close();
-        var anchor = _seasonSubtitles;
+        var anchor = _seasonMore;
         var body = new Border { Width = MissingMenuWidth };
         var flyout = new Flyout { Placement = PlacementMode.Custom, ShowMode = FlyoutShowMode.Standard, Content = body };
         flyout.CustomPopupPlacementCallback = placement => PlaceMissingMenu(anchor, placement);

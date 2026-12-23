@@ -41,7 +41,8 @@ public partial class MainWindow
     /// <summary>The bonus videos in place of the episodes: a row for each kind (« Bonus · 48 · 1 h 12 » is the pill's help).</summary>
     private void RenderExtras()
     {
-        HideSeasonTools();
+        // Said by the pill's help where there are pills; a series of bonus alone has this title in their place.
+        EpisodeHeading.Text = SeriesExtras.Heading(_extras); HideSeasonTools();
         var width = EpisodesPanel.ActualWidth > 200 ? EpisodesPanel.ActualWidth : Math.Max(600, DetailScroll.ActualWidth - 156);
         _extrasColumns = EpisodeTiles.Columns(width);
         foreach (var group in SeriesExtras.Groups(_extras, _detail?.Name))

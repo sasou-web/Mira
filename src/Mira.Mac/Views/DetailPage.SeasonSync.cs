@@ -10,55 +10,49 @@ using static Mira.Core.Lang;
 
 namespace Mira.Mac.Views;
 
-// « Sync the season », as on Windows (MainWindow.SeasonSync.cs, ogsas 2026-12-18): the button beside the season's
-// subtitles opens a menu under it with each episode and what an earlier run kept for it; « Sync 12 episodes » asks Mira's
+// « Sync the season », as on Windows (MainWindow.SeasonSync.cs, ogsas 2026-12-18): « Sync Season 2 », in the season's
+// « ⋮ » (DetailPage.SeasonLine.cs), opens a menu under it with each episode and what an earlier run kept for it; « Sync 12 episodes » asks Mira's
 // extension to sync each of their subtitle tracks and keep the answer on Jellyfin (SeasonSubtitleSync of Core); every
 // player then applies it (PlayerPage.SubtitleSync.cs). In the background (ogsas, 2026-12-20, maquette A « Le cercle »):
 // the menu closes as any other while it runs, the run kept by the window (MainWindow.SeasonSync.cs); a circle turns around
-// the button while its season syncs.
+// « ⋮ » while its season syncs.
 public sealed partial class DetailPage
 {
-    private readonly Button _seasonSync = new() { Classes = { "icon" }, IsVisible = false, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center, Content = new Grid { Children = { new Icon("wave", 18) } } };
     private static (JellyfinClient Client, Task<bool?> Has)? _syncExtension;
-    private bool _syncWired;
 
     /// <summary>The series shown (the window's « See » and rail come back to it).</summary>
     internal string ItemId => _item.Id;
 
-    /// <summary>Beside the season's subtitles (shown already), once this server's extension is there.</summary>
-    private async Task ShowSeasonSyncAsync(Session session, int season)
+    /// <summary>This server's extension is there to read a season's tracks: asked once.</summary>
+    private static async Task<bool> SyncOfferedAsync(Session session)
     {
-        if (!_syncWired) { _syncWired = true; _seasonSync.Click += (_, _) => _ = OpenSeasonSyncAsync(); }
-        var name = SeasonSubtitleSync.ButtonName(season);
-        ToolTip.SetTip(_seasonSync, name); Avalonia.Automation.AutomationProperties.SetName(_seasonSync, name);
         if (_syncExtension is not { } known || known.Client != session.Client || known.Has.IsFaulted) _syncExtension = (session.Client, session.Client.HasExtensionAsync(session.Lifetime));
-        bool? has;
-        try { has = await _syncExtension.Value.Has; }
-        catch (Exception ex) when (Errors.Expected(ex)) { _syncExtension = null; return; }
-        if (has == true && Shell.Session == session && _seasonSubtitles.IsVisible && (_seasons.SelectedItem as ComboBoxItem)?.Tag is EpisodePage { Absent: false } shown && shown.Season == season)
-            _seasonSync.IsVisible = true;
-        ShowSeasonSyncProgress();
+        try { return await _syncExtension.Value.Has == true; }
+        catch (Exception ex) when (Errors.Expected(ex)) { _syncExtension = null; return false; }
     }
 
-    /// <summary>The button turns while the season shown syncs; a still circle while it waits its turn.</summary>
+    /// <summary>« ⋮ » turns while the season shown syncs; a still circle while it waits its turn. Its dots make room for it.</summary>
     internal void ShowSeasonSyncProgress()
     {
-        var shown = (_seasons.SelectedItem as ComboBoxItem)?.Tag is EpisodePage { Absent: false } page ? Shell.MySeasonSyncs().FirstOrDefault(x => x.Is(_item.Id, page.Season)) : null;
-        if (_seasonSync.Content is Grid grid) MainWindow.Turning(grid, shown is null ? null : 36, still: shown is { Running: false });
-        var name = ToolTip.GetTip(_seasonSync) as string ?? "";
-        Avalonia.Automation.AutomationProperties.SetName(_seasonSync, shown is null ? name
-            : name + " · " + (shown.Running ? SeasonSubtitleSync.Running(shown) : Shell.FirstSeasonSync is { } first ? SeasonSubtitleSync.Waiting(first) : ""));
+        var shown = SeasonOnPage is { } page ? Shell.MySeasonSyncs().FirstOrDefault(x => x.Is(_item.Id, page.Season)) : null;
+        if (_seasonMore.Content is Grid { Children: [Icon dots, ..] } grid)
+        {
+            dots.Width = dots.Height = shown is null ? 18 : 15;
+            MainWindow.Turning(grid, shown is null ? null : 32, still: shown is { Running: false });
+        }
+        Avalonia.Automation.AutomationProperties.SetName(_seasonMore, shown is null ? SeasonMoreName
+            : SeasonMoreName + " · " + (shown.Running ? SeasonSubtitleSync.Running(shown) : Shell.FirstSeasonSync is { } first ? SeasonSubtitleSync.Waiting(first) : ""));
     }
 
-    /// <summary>The run's season shown, then its menu, once its button is there (the rail, the notice's « See »); false: not yet.</summary>
+    /// <summary>The run's season shown, then its menu, once its « ⋮ » holds it (the rail, the notice's « See »); false: not yet.</summary>
     internal bool ShowSeasonSyncOf(SeasonSyncRun run)
     {
         var item = _seasons.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag is EpisodePage { Absent: false } page && page.Season == run.Season);
         if (item is null) return false;
         if (!ReferenceEquals(_seasons.SelectedItem, item)) { _seasons.SelectedItem = item; return false; }
-        if (!_seasonSync.IsEffectivelyVisible) return false;
+        if (!_seasonMore.IsEffectivelyVisible || !_seasonTools.Sync || _seasonTools.Season != run.Season) return false;
         // The button with room under it for its menu.
-        _seasonSync.BringIntoView(new Rect(0, 0, _seasonSync.Bounds.Width, 560));
+        _seasonMore.BringIntoView(new Rect(0, 0, _seasonMore.Bounds.Width, 560));
         Avalonia.Threading.Dispatcher.UIThread.Post(() => OpenSeasonSyncMenu(run), Avalonia.Threading.DispatcherPriority.Loaded);
         return true;
     }
@@ -87,7 +81,7 @@ public sealed partial class DetailPage
     {
         if (Shell.Session is not { } session || !ReferenceEquals(session.Client, run.Client)) return;
         _packFlyout?.Close();
-        var anchor = _seasonSync;
+        var anchor = _seasonMore;
         var body = new Border { Width = MissingMenuWidth };
         var flyout = new Flyout { Placement = PlacementMode.Custom, ShowMode = FlyoutShowMode.Standard, Content = body };
         flyout.CustomPopupPlacementCallback = placement => PlaceMissingMenu(anchor, placement);

@@ -25,6 +25,7 @@
     <SolidColorBrush x:Key="Rule" Color="#222222"/>
     <SolidColorBrush x:Key="Inset" Color="#0A0A0A"/>
     <SolidColorBrush x:Key="TextBody" Color="#E0E0E0"/>
+    <SolidColorBrush x:Key="TextSecondary" Color="#C7C7C7"/>
     <SolidColorBrush x:Key="Dim" Color="#757575"/>
     <SolidColorBrush x:Key="OnAccent" Color="#121212"/>
     <SolidColorBrush x:Key="TextTertiary" Color="#B9B9B9"/>
@@ -148,10 +149,15 @@
     <Style Selector="Button.link"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="FontWeight" Value="Normal"/><Setter Property="FontSize" Value="16"/></Style>
     <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/><Setter Property="TextBlock.TextDecorations" Value="Underline"/></Style>
     <!-- A season's counter over its episodes, which also marks it (maquette B, 2026-11-18): no card, grey at rest, white under the pointer and the keyboard. -->
-    <Style Selector="Button.counter"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="FontWeight" Value="Normal"/><Setter Property="FontSize" Value="16"/><Setter Property="Foreground" Value="{StaticResource Muted}"/></Style>
+    <Style Selector="Button.counter"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0,6"/><Setter Property="FontWeight" Value="Normal"/><Setter Property="FontSize" Value="14"/><Setter Property="Foreground" Value="{StaticResource Muted}"/></Style>
     <Style Selector="Button.counter /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Foreground" Value="{StaticResource Muted}"/></Style>
     <Style Selector="Button.counter:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.counter:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.counter:focus-visible /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{StaticResource Ink}"/></Style>
     <Style Selector="Button.counter:disabled /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
+    <!-- An anime's list on the line of the seasons (maquette A « Droit aux épisodes », 2026-12-24): words without a box, in line with the tiles by their text; its wash, 10 px wider, under the pointer and while its menu is open. -->
+    <Style Selector="Button.seasonlist"><Setter Property="Background" Value="Transparent"/><Setter Property="Height" Value="36"/><Setter Property="Padding" Value="10,0"/><Setter Property="Margin" Value="-10,0"/><Setter Property="CornerRadius" Value="{StaticResource RadiusCard}"/><Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="Normal"/><Setter Property="Foreground" Value="{StaticResource TextSecondary}"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+    <Style Selector="Button.seasonlist:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#1B1B1B"/><Setter Property="Foreground" Value="{StaticResource TextSecondary}"/></Style>
+    <Style Selector="Button.seasonlist:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.seasonlist.held /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#2F2F2F"/><Setter Property="Foreground" Value="{StaticResource TextSecondary}"/></Style>
+    <Style Selector="Button.icon.held /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#30FFFFFF"/></Style>
     <Style Selector="Button.card"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="CornerRadius" Value="{StaticResource RadiusControl}"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
     <Style Selector="Button.card:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
     <Style Selector="Button.card:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>

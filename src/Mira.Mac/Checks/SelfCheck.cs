@@ -124,10 +124,10 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
-            // MIRA_CHECK_ONLY=anime: « Anime lists » alone, a minute instead of seven.
-            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "anime")
+            // MIRA_CHECK_ONLY=anime: « Anime lists » alone, a minute instead of seven; season-line: only the line of a series' seasons.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") is { } only && only is "anime" or "season-line")
             {
-                await AnimeListsAsync(window, mock, output, Check, Capture);
+                await SeasonLineAsync(window, mock, output, Check, Capture); if (only == "anime") await AnimeListsAsync(window, mock, output, Check, Capture);
                 exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
                 Finish();
                 return;
@@ -968,7 +968,7 @@ public static partial class SelfCheck
             }
             else Check(false, swipeCheck, "rien sous le pointeur");
             MacMotion.Override(null);
-            // Fourteen seasons (as Monogatari): every name on one line that stops under « ⋮ » and fades (maquette A « Le fondu »), and the episodes under them, not an empty page.
+            // Fourteen seasons (as Monogatari): every name on one line that stops before the counter and fades (maquette A « Le fondu »), and the episodes under them, not an empty page.
             window.Go("Series");
             if (await Until(() => window.Current is BrowsePage { Items.Count: > 0 }, 15) && ((BrowsePage)window.Current!).Items.FirstOrDefault(x => x.Name == "Série-fleuve") is { } river)
             {
@@ -976,14 +976,14 @@ public static partial class SelfCheck
                 var riverShown = await Until(() => window.Current is DetailPage { Episodes.Count: > 0, PillsShown: true, TilesShown: > 0 }, 20);
                 var riverPage = window.Current as DetailPage;
                 await Task.Delay(600);
-                // Each pill by its name, all on one line, the line as wide as the buttons above and scrolling the rest.
+                // Each pill by its name, all on one line, which stops before the season's counter and scrolls the rest.
                 var riverPills = riverPage?.GetVisualDescendants().OfType<SeasonRow>().FirstOrDefault()?.Children.OfType<Button>().ToList() ?? [];
                 var strip = riverPage?.GetVisualDescendants().OfType<SeasonStrip>().FirstOrDefault();
                 var named = riverPills.Count(x => x.Content is StackPanel);
                 var pillLines = riverPills.Select(x => Math.Round(x.Bounds.Top)).Distinct().Count();
-                Check(riverShown && riverPage?.SeasonLabels.Count() == 14 && riverPills.Count == 14 && named == 14 && pillLines == 1 && strip is { Scrollable: > 0 } && strip.Bounds.Width <= strip.MaxWidth + 1,
+                Check(riverShown && riverPage?.SeasonLabels.Count() == 14 && riverPills.Count == 14 && named == 14 && pillLines == 1 && strip is { Scrollable: > 0 } && riverPage!.SeasonLineForCheck.Counter is { } count && strip.TranslatePoint(new Point(strip.Bounds.Width, 0), count) is { X: < 0 },
                     "fiche d’une série de 14 saisons : noms sur une ligne qui s’estompe, et épisodes",
-                    $"{riverPage?.SeasonLabels.Count()} saisons, {riverPage?.TilesShown} tuiles, {riverPills.Count} pastilles, {named} noms, {pillLines} ligne(s), largeur {strip?.Bounds.Width:0}/{strip?.MaxWidth:0}, défilement {strip?.Scrollable:0}");
+                    $"{riverPage?.SeasonLabels.Count()} saisons, {riverPage?.TilesShown} tuiles, {riverPills.Count} pastilles, {named} noms, {pillLines} ligne(s), largeur {strip?.Bounds.Width:0}, défilement {strip?.Scrollable:0}");
                 Capture(window, output, "06h-series-fourteen-seasons");
                 // An episode found by a search (its last one): its series opens at its season, the tile brought into view once, as on Windows.
                 if (riverPage?.Episodes.LastOrDefault() is { } found)
@@ -1460,7 +1460,7 @@ public static partial class SelfCheck
             }
 
             // —— « Anime lists »: AniList and MyAnimeList, through the extension (the stand-in's), never the sites themselves ——
-            if (mock is not null) await AnimeListsAsync(window, mock, output, Check, Capture);
+            if (mock is not null) { await AnimeListsAsync(window, mock, output, Check, Capture); await SeasonLineAsync(window, mock, output, Check, Capture); }
 
             // ⌘1 to ⌘5 as Ctrl+1 to Ctrl+5 on Windows: on a Mac the Go menu takes them, here the window reads them.
             Press(window, Avalonia.Input.Key.D2, command);
