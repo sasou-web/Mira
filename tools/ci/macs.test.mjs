@@ -56,5 +56,6 @@ test('what a pull request starts a Mac for is also checked on main at night', ()
     const text = readFileSync(new URL(`../../.github/workflows/${workflow}`, import.meta.url), 'utf8');
     const listed = [...text.match(/pull_request:[\s\S]*?paths: \[(.*)\]/)[1].matchAll(/"([^"]+)"/g)].map((match) => match[1].replace(/\/\*\*$/, ''));
     for (const path of listed) assert.ok(paths.some((mine) => path === mine || path.startsWith(`${mine}/`)), `${workflow}: ${path}`);
+    assert.doesNotMatch(text, /^ {2}push:/m, `${workflow} would take a Mac at every merge again`);
   }
 });

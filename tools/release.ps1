@@ -365,7 +365,9 @@ try {
     Wait-WindowsBuild $commit
     # The last checks of the other platforms on main: they run again in the release and only warn there.
     foreach ($workflow in @('mac.yml', 'ios.yml', 'web.yml')) {
-        $last = [string](Get-Answer { gh run list --repo $repository --workflow $workflow --branch main --event push --limit 1 --json conclusion,url --jq '.[] | [.conclusion, .url] | @tsv' })
+        # The Mac and the iPhone are checked at night (macs.yml), not at each push.
+        $event = if ($workflow -eq 'web.yml') { 'push' } else { 'workflow_dispatch' }
+        $last = [string](Get-Answer { gh run list --repo $repository --workflow $workflow --branch main --event $event --limit 1 --json conclusion,url --jq '.[] | [.conclusion, .url] | @tsv' })
         $conclusion, $url = $last -split "`t"
         if ($conclusion -and @('success', 'skipped', 'neutral') -notcontains $conclusion) {
             Write-Warning "Le dernier $workflow de main n’a pas réussi ($url) : ses tests ne bloquent pas la release, mais regarde si c’est un vrai problème."

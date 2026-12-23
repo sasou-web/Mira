@@ -2,12 +2,11 @@ name: Mac build
 # Mira for Mac (Apple Silicon): built, packaged with libmpv, checked on a real Mac, then attached with its SHA-256 to
 # the draft of each release, which tools/release.ps1 publishes once every platform is there.
 on:
-  push:
-    branches: [main]
-    paths: ["src/Mira.Mac/**", "tools/recette/**", "src/Mira.Core/**", "src/Mira.Tailscale/**", "tools/mac/**", "tools/tailscale/**", "tools/perf/**", "tests/Mira.Core.Tests/*Tailnet*", ".github/workflows/mac.yml"]
-  # A pull request that changes only Mira.Core waits for main: ci.yml compiles Mira.Mac against it on Linux in a minute,
-  # and every push to main builds and checks the whole Mac app as before (as does each release, from tools/release.ps1).
+  # Not at each push to main: GitHub's Macs are few. macs.yml checks main once a night (Mira.Core included), and runs
+  # again what got no Mac. A pull request that changes only Mira.Core waits for that night: ci.yml compiles Mira.Mac
+  # against it on Linux in a minute. A draft pull request starts no Mac; marked ready, it is checked whole.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: ["src/Mira.Mac/**", "tools/recette/**", "src/Mira.Core/Tailscale/**", "src/Mira.Tailscale/**", "tools/mac/**", "tools/tailscale/**", "tools/perf/**", "tests/Mira.Core.Tests/*Tailnet*", ".github/workflows/mac.yml"]
   # No "release: published": GitHub runs nothing for a draft, and an immutable release takes no file once published.
   workflow_dispatch:
@@ -40,9 +39,10 @@ env:
 jobs:
   icon:
     # Is Assets.car already made for this icon? Its sources rarely change: a hit spares a macOS 26 runner (and its queue)
-    # for icon-car and, on a pull request, for icon-check. Never for a release, which makes its icon afresh. The cache's
+    # for icon-car and for icon-check. Never for a release, which makes its icon afresh. The cache's
     # path is the same relative one in the three jobs: an absolute one (runner.temp) differs between Linux and macOS, and
-    # the path is part of what a cache entry must match.
+    # the path is part of what a cache entry must match. Skipped on a draft pull request, and with it every job below.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -443,10 +443,10 @@ jobs:
   icon-check:
     # Mira's icon as macOS 26 shows it, from the disk image built above: drawn by macOS from Mira.icon (Assets.car), never
     # on the grey tile macOS 26 gives an icon it does not recognise. Lines read: MIRA-PREVIEW <name> <part>/<parts> <base64>.
-    # On a pull request, only when the icon changed (no Assets.car cached for it): otherwise main's run shows it.
+    # Only when the icon changed (no Assets.car cached for it) and for a release: a Mac more for a minute's look.
     needs: [icon, build]
     # Explicit: icon-car skipped upstream would otherwise skip this job too.
-    if: ${{ !cancelled() && !inputs.quick && needs.build.result == 'success' && (github.event_name != 'pull_request' || needs.icon.outputs.hit != 'true') }}
+    if: ${{ !cancelled() && !inputs.quick && needs.build.result == 'success' && needs.icon.outputs.hit != 'true' }}
     runs-on: macos-26
     timeout-minutes: 15
     steps:
