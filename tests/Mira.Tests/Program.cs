@@ -142,12 +142,22 @@ await Test("qBittorrent : un port que Windows réserve (Hyper-V, WSL) est reconn
         tcp.Start();
         Assert(!QBittorrentHost.Reserved(((IPEndPoint)tcp.LocalEndpoint).Port, udp: false), "Taken, not reserved");
     }
+    // Windows keeps one list for TCP, another for UDP: a UDP port it hands out can be one it reserves for TCP, which Mira
+    // is right to refuse for the peers. Such ports are held aside until one is free of the TCP list.
     int udpPort;
-    using (var udp = new System.Net.Sockets.UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+    var udps = new List<System.Net.Sockets.UdpClient>();
+    try
     {
-        udpPort = ((IPEndPoint)udp.Client.LocalEndPoint!).Port;
+        do
+        {
+            Assert(udps.Count < 1_000, "No UDP port outside the TCP ranges");
+            udps.Add(new System.Net.Sockets.UdpClient(new IPEndPoint(IPAddress.Loopback, 0)));
+            udpPort = ((IPEndPoint)udps[^1].Client.LocalEndPoint!).Port;
+        }
+        while (QBittorrentHost.Reserved(udpPort, udp: false));
         Assert(!QBittorrentHost.Reserved(udpPort, udp: true), "Taken, not reserved (UDP)");
     }
+    finally { foreach (var udp in udps) udp.Dispose(); }
     Assert(!QBittorrentHost.Reserved(udpPort, udp: true), "Free");
     // The ranges of this PC, when it has some: the ones with a star are only kept from being drawn, a program can still ask for them.
     foreach (var protocol in new[] { "tcp", "udp" })
@@ -156,7 +166,11 @@ await Test("qBittorrent : un port que Windows réserve (Hyper-V, WSL) est reconn
         var ranges = System.Text.RegularExpressions.Regex.Matches(await netsh.StandardOutput.ReadToEndAsync(), @"^\s*(\d+)\s+(\d+)\s*$", System.Text.RegularExpressions.RegexOptions.Multiline);
         await netsh.WaitForExitAsync();
         foreach (var port in ranges.Select(x => int.Parse(x.Groups[1].Value)).Where(x => x >= 20_000 && QBittorrentHost.ListenerOwner(x) is null).Take(3))
-            Assert(QBittorrentHost.Reserved(port, udp: protocol == "udp"), $"Port {port} reserved for {protocol}");
+        {
+            // The peers' port needs both protocols: reserved for either one, it is refused. The Web UI's is TCP alone.
+            Assert(QBittorrentHost.Reserved(port, udp: true), $"Port {port} reserved for {protocol}, for the peers");
+            if (protocol == "tcp") Assert(QBittorrentHost.Reserved(port, udp: false), $"Port {port} reserved for tcp, for the Web UI");
+        }
     }
 });
 
