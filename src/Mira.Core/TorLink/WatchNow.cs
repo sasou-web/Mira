@@ -111,9 +111,13 @@ public sealed record LivePieces(long PieceSize, long FileOffset, long FileSize, 
 /// <summary>When to start, and what to say meanwhile (<see cref="WatchNow.Judge"/>).</summary>
 public sealed record LiveVerdict(LivePhase Phase, int Percent, TimeSpan? Eta);
 
-/// <summary>What the apps read of a « Watch now » (GET /Mira/live/{id}).</summary>
+/// <summary>
+/// What the apps read of a « Watch now » (GET /Mira/live/{id}). <paramref name="Seconds"/>: how far the film can be played from its
+/// start, said by the extension once an iPhone opened a stream of it (its player doesn't read the file, whose bytes say nothing to it).
+/// </summary>
 public sealed record LiveState(string Id, LivePhase Phase, int Percent, long? Eta, long Speed, int Peers, long Size, long Arrived,
-    string? Name, string? Quality, int Source, int Sources, string? Error, LiveFailure? Failure = null, string? ItemId = null, int? Next = null, long Edge = 0);
+    string? Name, string? Quality, int Source, int Sources, string? Error, LiveFailure? Failure = null, string? ItemId = null, int? Next = null, long Edge = 0,
+    double? Seconds = null);
 
 /// <summary>
 /// What to watch, as any page knows it (Downloads' result, a title page's missing episodes, « Discover »): a title, its year,

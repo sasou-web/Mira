@@ -18,6 +18,10 @@ internal static class RelayText
         ["Trop de « Regarder maintenant » en cours sur le PC de Jellyfin."] = "Too many Watch now already running on the PC that runs Jellyfin.",
         ["Ce téléchargement n’est plus en cours."] = "This download is no longer under way.",
         ["Mets à jour Mira sur le PC de Jellyfin pour lire un téléchargement en cours."] = "Update Mira on the PC that runs Jellyfin to play a download that’s still coming.",
+        // A video still arriving, for the iPhone (LiveStreams).
+        ["Jellyfin n’a pas de ffmpeg : l’iPhone ne peut pas lire ce titre avant qu’il soit dans la bibliothèque."] = "Jellyfin has no ffmpeg: the iPhone can’t play this title until it’s in the library.",
+        ["Jellyfin n’a pas pu lire ce fichier."] = "Jellyfin couldn’t read this file.",
+        ["Le PC de Jellyfin n’a presque plus de place pour préparer la vidéo."] = "The Jellyfin PC is almost out of space to prepare the video.",
         ["Choisis Films, Séries ou Animes."] = "Choose Movies, Shows or Anime.",
         ["Mira n’est pas ouvert sur le PC serveur : c’est lui qui cherche, avec TorLink."] = "Mira isn’t open on the server PC: that’s where the search runs, with TorLink.",
         ["Ce résultat n’est plus là : cherche de nouveau."] = "This result is gone: search again.",

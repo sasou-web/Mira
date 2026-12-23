@@ -4,7 +4,7 @@
 // joined, the guest removed, a new link); Tailscale Funnel's guard; the TorLink relay with a fake agent (Mira for
 // Windows on the PC of Jellyfin): search in the three categories, a download asked, paused and cancelled, a magnet,
 // a non-administrator refused, errors in the language asked; « Le foyer » (a password for the family, its profiles, their PIN, its devices, away from home before Tailscale); the HLS playlists of the iPhone app (/Mira/hls); the
-// settings of automatic subtitles; the poster relay of « Identifier… »; the extension's own loops, as they run on a
+// settings of automatic subtitles; the poster relay of « Identifier… »; a video still arriving sent to an iPhone (live.mjs); the extension's own loops, as they run on a
 // server: automatic subtitles from a fake OpenSubtitles (tools/extension/fake-opensubtitles.mjs, web.yml points the
 // extension at it) and TheTVDB's order of a series (tools/web/fake-tvdb-client), quickened by MIRA_CHECK_TICK_SECONDS.
 // results.txt; exit 1 on failure. Jellyfin's log is read after, by tools/extension/log.mjs.
@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { CODE, TOKEN, fakeAnimeLists } from './fake-anime-lists.mjs';
 import { KEY, fakeOpenSubtitles } from './fake-opensubtitles.mjs';
+import { checkLive } from './live.mjs';
 
 const [server = 'http://127.0.0.1:8096', user = 'mira', password = 'mira-check', out = '.artifacts/extension', media] = process.argv.slice(2);
 const base = server.replace(/\/$/, '');
@@ -838,6 +839,13 @@ await part('ordre TheTVDB', async () => {
     for (const extra of [down, ...['S01E03', 'S02E02', 'S02E03', 'S02E04', 'S02E05'].map(file)]) fs.rmSync(extra, { force: true });
     await call('POST', 'Library/Refresh', { token: host });
   }
+});
+
+// A video still arriving on the PC of Jellyfin, sent to an iPhone (live.mjs); Jellyfin reads the media folder at /media (web.yml)
+// or at MIRA_CHECK_MEDIA.
+await part('live', async () => {
+  if (!media) { console.log('(live: no media folder, not tried)'); return; }
+  await checkLive({ call, check, base, host, friend, media, seen: process.env.MIRA_CHECK_MEDIA ?? '/media' });
 });
 
 // /Mira and a party's page, since Mira web is gone: where to get Mira, never the web app; their files served by the

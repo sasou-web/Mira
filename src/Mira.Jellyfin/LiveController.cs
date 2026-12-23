@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Mira.Core.TorLink;
+using Mira.Jellyfin.LivePlay;
 
 namespace Mira.Jellyfin;
 
@@ -17,14 +18,12 @@ namespace Mira.Jellyfin;
 [Authorize]
 [TorLinkAccess]
 [Route("Mira/live")]
-public sealed class LiveController : ControllerBase
+public sealed class LiveController(LiveStreams streams) : ControllerBase
 {
     private const string DeviceClaim = "Jellyfin-DeviceId";
     private const string UserClaim = "Jellyfin-UserId";
     /// <summary>A read stays open this long for a piece that hasn't arrived, then ends (the player asks again, and says it waits).</summary>
     public static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan Step = TimeSpan.FromMilliseconds(250);
-    private const int Chunk = 256 * 1024;
 
     private static TorLinkRelay Relay => TorLinkRelay.Shared;
     private string? Account => User.FindFirst(UserClaim)?.Value?.Replace("-", "", StringComparison.Ordinal).ToLowerInvariant();
@@ -45,7 +44,7 @@ public sealed class LiveController : ControllerBase
 
     [HttpGet("{id:regex(^[[0-9a-f]]{{32}}$)}")]
     public IActionResult State(string id) => Relay.LiveStateOf(id, Account, Administrator) is { } state
-        ? Answer(state with { Error = RelayText.For(state.Error, French) }) : NotFound();
+        ? Answer(state with { Error = RelayText.For(state.Error, French), Seconds = streams.Arrived(id) }) : NotFound();
 
     [HttpPost("{id:regex(^[[0-9a-f]]{{32}}$)}/{order:regex(^(next|stop|keep)$)}")]
     public IActionResult Order(string id, string order) => Relay.LiveOrder(id, Account, Administrator, order) switch
@@ -57,80 +56,10 @@ public sealed class LiveController : ControllerBase
 
     /// <summary>The file, as far as it has arrived: a Range from where the player is, served as pieces arrive.</summary>
     [HttpGet("{id:regex(^[[0-9a-f]]{{32}}$)}/file")]
-    public async Task File(string id, CancellationToken cancellationToken)
+    public Task File(string id, CancellationToken cancellationToken)
     {
-        if (Relay.LiveFile(id, Account, Administrator) is not { } file)
-        {
-            Response.StatusCode = StatusCodes.Status404NotFound;
-            return;
-        }
-
-        var size = file.Pieces.FileSize;
-        if (LiveRange.Parse(Request.Headers.Range.ToString(), size) is not { } range)
-        {
-            Response.StatusCode = StatusCodes.Status416RangeNotSatisfiable;
-            Response.Headers.ContentRange = $"bytes */{size}";
-            return;
-        }
-
-        FileStream stream;
-        try
-        {
-            // qBittorrent still writes it: shared for writing and deleting (a « Stop and delete » never waits for a reader).
-            stream = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, Chunk, FileOptions.Asynchronous);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Response.StatusCode = StatusCodes.Status409Conflict;
-            return;
-        }
-
-        await using (stream.ConfigureAwait(false))
-        {
-            Response.StatusCode = range.Partial ? StatusCodes.Status206PartialContent : StatusCodes.Status200OK;
-            Response.Headers.AcceptRanges = "bytes";
-            Response.Headers.CacheControl = "no-store";
-            if (range.Partial) Response.Headers.ContentRange = $"bytes {range.From}-{range.To}/{size}";
-            Response.ContentLength = range.To - range.From + 1;
-            Response.ContentType = LiveRange.ContentType(file.Path);
-            if (HttpMethods.IsHead(Request.Method)) return;
-
-            var buffer = new byte[Chunk];
-            var position = range.From;
-            var waited = TimeSpan.Zero;
-            while (position <= range.To && !cancellationToken.IsCancellationRequested)
-            {
-                // Read again each time: the agent reports what has arrived every second.
-                var pieces = Relay.LiveFile(id, Account, Administrator)?.Pieces;
-                var ready = pieces?.Available(position) ?? 0;
-                if (ready <= 0)
-                {
-                    if (waited >= Patience || pieces is null)
-                    {
-                        // Nothing more within the wait: the response ends short, the player asks again from there.
-                        HttpContext.Abort();
-                        return;
-                    }
-
-                    await Task.Delay(Step, cancellationToken).ConfigureAwait(false);
-                    waited += Step;
-                    continue;
-                }
-
-                waited = TimeSpan.Zero;
-                var count = (int)Math.Min(Math.Min(ready, buffer.Length), range.To - position + 1);
-                stream.Position = position;
-                var read = await stream.ReadAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
-                if (read <= 0)
-                {
-                    HttpContext.Abort();
-                    return;
-                }
-
-                await Response.Body.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                position += read;
-            }
-        }
+        var (account, administrator) = (Account, Administrator);
+        return LiveBytes.SendAsync(HttpContext, () => Relay.LiveFile(id, account, administrator), Patience, TimeSpan.Zero, cancellationToken);
     }
 
     /// <summary>Mira for Windows on the PC of Jellyfin: its « Watch now » reports, and the work it leaves with.</summary>

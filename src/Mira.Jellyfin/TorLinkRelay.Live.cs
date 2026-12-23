@@ -174,6 +174,12 @@ public sealed partial class TorLinkRelay
         }
     }
 
+    /// <summary>A « Watch now » nothing more comes of: unknown, stopped or failed. A silent agent may come back: not over. Asking doesn't count as reading it.</summary>
+    public bool LiveOver(string id)
+    {
+        lock (_gate) return _live.FirstOrDefault(x => x.Id == id) is not { } live || live.Phase == LivePhase.Failed;
+    }
+
     /// <summary>The agent's exchange: its reports in, the new « Watch now » and the orders out, and which ones someone still reads.</summary>
     public LiveAgentWork LiveExchange(string device, LiveAgentReport report)
     {
