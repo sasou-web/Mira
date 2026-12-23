@@ -94,8 +94,6 @@ jobs:
     if: contains(needs.plan.outputs.jobs, 'windows')
     runs-on: windows-latest
     timeout-minutes: 90
-    env:
-      LIBRARY: video-library-${{ hashFiles('presentation/media.sh', 'presentation/library.mjs', 'presentation/avatars/*', 'tools/banner/media.sh') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -127,7 +125,7 @@ jobs:
           path: |
             .artifacts/media
             .artifacts/jf-data
-          key: ${{ env.LIBRARY }}
+          key: video-library-${{ hashFiles('presentation/media.sh', 'presentation/library.mjs', 'presentation/avatars/*', 'tools/banner/media.sh') }}
       - name: Mira's extension
         shell: pwsh
         run: |
@@ -204,7 +202,7 @@ jobs:
           path: |
             .artifacts/media
             .artifacts/jf-data
-          key: ${{ env.LIBRARY }}
+          key: video-library-${{ hashFiles('presentation/media.sh', 'presentation/library.mjs', 'presentation/avatars/*', 'tools/banner/media.sh') }}
 
   commit:
     needs: [film, mac, windows]
