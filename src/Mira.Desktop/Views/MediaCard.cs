@@ -40,6 +40,12 @@ public sealed class MediaCard : Button
     /// not on it: WPF lays a picture's own clip again at every frame, a parent's is in the picture.
     /// </summary>
     private readonly Decorator _artwork;
+    /// <summary>Its picture as it is drawn, badges and corners with it: what a title's page opens from (MainWindow.TitleOpening.cs).</summary>
+    internal FrameworkElement Face => _visual;
+    /// <summary>Its picture is on its way to its title's page or back: its place is empty meanwhile.</summary>
+    internal bool Away { set => _artwork.Opacity = value ? 0 : 1; }
+    /// <summary>Its BlurHash, when its poster has not come.</summary>
+    internal BitmapSource? Placeholder => Blur(Item, _wide);
     /// <summary>
     /// The cards in the window, for <c>MainWindow.UpdateCardPictures</c>: each keeps its picture near the screen and lets
     /// it go far from it (a picture takes memory, 0.7 MB for a poster at 175 %; WPF makes one only for a card drawn).

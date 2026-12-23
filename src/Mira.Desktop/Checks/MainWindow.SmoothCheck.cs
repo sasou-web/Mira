@@ -109,8 +109,8 @@ public partial class MainWindow
             await Measure("Séries : molette vers le bas", () => Wheel(LibraryScroll, 14, 60, down: true), LibraryScroll);
             await Measure("Films : ouverture (2e fois)", async () => { await GoToPageAsync("Movie"); await Task.Delay(1000); });
             await Until("a film on Films", () => PosterCards.Children.OfType<MediaCard>().Any(), 10);
-            var film = PosterCards.Children.OfType<MediaCard>().First().Item;
-            await Measure("Fiche : ouverture", async () => { await ShowDetailsAsync(film); await Task.Delay(1200); });
+            var filmCard = PosterCards.Children.OfType<MediaCard>().First();
+            await Measure("Fiche : ouverture", async () => { await ShowDetailsAsync(filmCard.Item, from: filmCard); await Task.Delay(1200); });
             await Shot("fiche");
             await Measure("Fiche : molette", () => Wheel(DetailScroll, 12, 70, down: true), DetailScroll);
             await Measure("Fiche : fermeture", async () => { await CloseDetailsAsync(); await Task.Delay(500); });
