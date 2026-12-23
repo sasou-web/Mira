@@ -51,10 +51,12 @@ public partial class MainWindow
         pip.SeekCompleted += SeekTo;
         pip.Mute += () => { Mute_Click(this, new()); UpdatePip(); };
         pip.Subtitles += () => { ToggleSubtitles(); _pipTracksAt = 0; UpdatePipSubtitles(); };
+        pip.Skip += () => Skip_Click(this, new());
+        pip.StayHere += () => { SkipCancel_Click(this, new()); UpdateSkip(); };
         pip.Key += PipKey;
         pip.Placed += () => RememberPip(pip);
         pip.Resized += SizePipSubtitles;
-        pip.ControlsChanged += () => LiftPipSubtitles();
+        pip.ControlsChanged += () => { LiftPipSubtitles(); UpdateSkip(); };
         pip.PointerFreed += by => { if (!ValidationRun) ErrorLog.Note(AppFiles.ProfileDirectory, $"Picture in picture: the pointer was held by {by}, taken back"); };
         _pip = pip; _pipEngine = null; _pipSubtitles = null; _pipTracksAt = 0;
         // Nothing of this window keeps the pointer: it would have every move over the small one too.
@@ -171,14 +173,14 @@ public partial class MainWindow
         LiftPipSubtitles();
     }
     /// <summary>
-    /// While the controls show, the subtitles go above the time and the subtitles' button, as on video sites
+    /// While the controls or the skip pill show, the subtitles go above them, as on video sites
     /// (<see cref="PictureInPicture.SubtitleLift"/>); back to their place once the controls go. <paramref name="again"/>:
     /// set again after Réglages restyled the subtitles (their own height, maybe changed, put back over the lift).
     /// </summary>
     private void LiftPipSubtitles(bool again = false)
     {
         if (_pip is not { } pip || _mpv is not { } mpv || !ReferenceEquals(mpv, _pipEngine)) return;
-        var lift = pip.ControlsShown ? PictureInPicture.SubtitleLift(pip.Fit.Lift, pip.VideoHeight, SubtitleStyle.Height(_settings.SubtitleHeight)) : null;
+        var lift = PictureInPicture.SubtitleLift(pip.Covered, pip.VideoHeight, SubtitleStyle.Height(_settings.SubtitleHeight));
         if (lift == _pipLift && !again) return;
         if (lift is { } position) { mpv.Set("sub-margin-y", "0"); mpv.Set("sub-pos", position.ToString(CultureInfo.InvariantCulture)); }
         else LowerPipSubtitles(mpv);

@@ -150,7 +150,7 @@ public partial class MainWindow
             else if (TryCommand(seek)) HoldPosition(passage.End);
         }
         // Without a credits marker, the next episode during the last seconds. In the mini player and picture in picture too,
-        // « as full size » (ogsas, 2026-12-03): the countdown runs and S skips; nothing of it is drawn there yet (mock-ups first).
+        // « as full size » (ogsas, 2026-12-03): the countdown runs and S skips; the pill is theirs there (UpdateSmallSkip).
         var small = _miniPlayer;
         if (_skips.Offer(_session.Position, _session.Duration, offering: _playing && _loaded, _settings.AutoNext && !_sleep.AtEnd && !AsksStillWatching()))
         {
@@ -174,7 +174,7 @@ public partial class MainWindow
         // A player menu open over the bottom right: the pill and the card leave the corner to it (they touched the
         // Audio and subtitles menu); the countdown goes on and they are back when it closes.
         var menu = PlayerOptionsPopup.IsOpen;
-        UpdateNextCard(card && !menu && !small);
+        UpdateNextCard(card && !menu && !small); UpdateSmallSkip(small);
         if (counting && !card && !small && SkipCancel.Visibility != Visibility.Visible) Motion.Reveal(SkipCancel, 200, 8);
         else if ((!counting || card || small) && SkipCancel.Visibility == Visibility.Visible && SkipCancel.IsHitTestVisible) _ = Motion.HideAsync(SkipCancel, 140);
         // A few seconds when its passage starts, then only with the controls (SkipPlanner.Shows): over the whole opening
@@ -184,8 +184,18 @@ public partial class MainWindow
         var lift = _controlsVisible ? -Math.Max(0, PlayerControlsBody.ActualHeight + PlayerControlsBody.Margin.Bottom + 16 - SkipHost.Margin.Bottom) : 0;
         if (lift != _skipLift) { _skipLift = lift; Motion.Animate(SkipShift, TranslateTransform.YProperty, lift, 260, ease: Motion.EaseOut); }
     }
+    /// <summary>The small pill, in the mini-player or in picture in picture: above the bar while the controls show, its corner otherwise.</summary>
+    private void UpdateSmallSkip(bool small)
+    {
+        var episode = _session.Item?.Type == "Episode"; var text = _skips.SmallText(_session.Position, episode); var name = _skips.Label(episode);
+        var lift = _controlsVisible ? PlayerControlsBody.ActualHeight + PlayerControlsBody.Margin.Bottom + 8 - Mira.Core.PictureInPicture.SkipInset : 0;
+        MiniSkip.Update(small && _pip is null && !_miniTucked && _skips.Shows(_session.Position, _controlsVisible, _session.Paused), text, name, _skips.Counting, Math.Max(0, lift));
+        _pip?.SetSkip(_skips.Shows(_session.Position, _pip.ControlsShown, _session.Paused), text, name, _skips.Counting);
+        if (small) { LiftPipSubtitles(); LiftSubtitlesOverBar(); }
+    }
     private void SetSkipVisible(bool show, bool immediate = false)
     {
+        if (immediate) { MiniSkip.Clear(); _pip?.SetSkip(false, "", "", false); }
         if (show == _skipShown && !immediate) return;
         _skipShown = show;
         if (show) Motion.Reveal(SkipButton, 220, 10);

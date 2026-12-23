@@ -111,6 +111,9 @@ public sealed class SkipPlanner
     /// <summary>The pill during the countdown, null without one.</summary>
     public string? CountdownText(double position) =>
         Counting ? L("Épisode suivant dans ", "Next episode in ") + $"{Math.Max(1, (int)Math.Ceiling(CountdownEnd!.Value - position))} s" : null;
+    /// <summary>The same pill in the mini-player and the small window, where there is little room: « Next episode · 8 ».</summary>
+    public string SmallText(double position, bool episode) =>
+        Counting ? L("Épisode suivant · ", "Next episode · ") + Math.Max(1, (int)Math.Ceiling(CountdownEnd!.Value - position)) : Label(episode);
     /// <summary>How much of the countdown has gone at <paramref name="position"/>, 0 to 1: the ring of the next episode's card.</summary>
     public double CountdownDone(double position) =>
         Counting && double.IsFinite(position) ? Math.Clamp(1 - (CountdownEnd!.Value - position) / PlaybackMarkers.CountdownLength, 0, 1) : 0;

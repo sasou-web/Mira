@@ -21,6 +21,7 @@
 - **Menus stay inside Mira (Windows, Mac)**: right-clicking a poster near the bottom of the window opened a menu that ran over the apps behind. Menus, lists and tooltips now open on the side with room, and a menu too long for the window scrolls.
 - **No more error while a group is open (Windows)**: with someone watching together, going from Home to another page, or opening an actor's page, could show “Something didn’t go through”.
 - **A film starts on its own picture (Windows, Mac, iPhone)**: instead of a black screen, the title's picture stays and its lights go down, as in a cinema, then the film rises from black. For an episode it is the show's picture, so nothing is given away.
+- **“Skip intro” and “Next episode” in the small players (Windows, Mac)**: the mini player and picture in picture now show the button for a few seconds, and the countdown to the next episode with a cross to stay on this one.
 
 ## 0.9.33 — 2026-12-23
 

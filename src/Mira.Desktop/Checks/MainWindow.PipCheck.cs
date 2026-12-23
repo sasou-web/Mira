@@ -27,6 +27,7 @@ public partial class MainWindow
         // Its first picture shown first: never out to the small window while it still rises from black.
         await until(() => !_videoWaits && _lights is null);
         SetMiniPlayer(true); await Task.Delay(150);
+        await MiniSkipCheck(output, engine, require);
         EnterPip(); await Task.Delay(600);
         var pip = _pip;
         var small = pip is null ? IntPtr.Zero : new WindowInteropHelper(pip).Handle;
@@ -96,6 +97,8 @@ public partial class MainWindow
         Mute_Click(this, new()); UpdatePip(); await Task.Delay(300);
         require(!Off() && !pip.MutedPillShown, $"picture in picture: the sound back, the pill gone (mute {engine.Flag("mute")}, volume {VolumeSlider.Value:0})");
         VolumeSlider.Value = volume; engine.Set("mute", muted ? "yes" : "no"); _muted = muted; UpdateMuteIcon(); UpdatePip();
+
+        await PipSkipCheck(output, pip, small, bounds, smallest, require);
 
         // A real click, through Windows' own input as a mouse gives it, while the small window is not the active one: the
         // pointer over it shows its controls, and the click lands on the play button, in the controls' window above the

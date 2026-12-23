@@ -18,6 +18,11 @@ public static class PictureInPicture
     public const double Grip = 8;
     /// <summary>The font size subtitles are raised to at least, in device-independent pixels (<see cref="SubtitleScale"/>).</summary>
     public const double Readable = 20;
+    /// <summary>
+    /// The skip pill in the small views (mock-up A « the same pill, small », 2026-12-23: the mini-player and this window):
+    /// its height, its distance from the bottom right corner, and between it and the cross that cancels the countdown.
+    /// </summary>
+    public const double SkipHeight = 34, SkipInset = 12, SkipGap = 7;
 
     /// <summary>The video's shape, width over height: 16:9 while it is unknown, held between 1:2 and 2.4:1.</summary>
     public static double Aspect(double width, double height) =>
@@ -168,6 +173,19 @@ public static class PictureInPicture
         public double Bottom => Bar + SeekRoom;
         /// <summary>How high the subtitles go while the controls show: above the seek bar, the time and the buttons.</summary>
         public double Lift => Inset + CornerGlyph + 8 + SeekRoom;
+        /// <summary>From the window's bottom to the skip pill while the controls show: just clear of what the seek bar catches.</summary>
+        public double SkipBottom => Lift + 5;
+        /// <summary>From the window's bottom to where the subtitles go: over the skip pill, over the controls alone, or 0, their own place.</summary>
+        public double Covered(bool controls, bool skip) => skip ? (controls ? SkipBottom : SkipInset) + SkipHeight + 4 : controls ? Lift : 0;
+        /// <summary>
+        /// How far the play button and the jumps go up for « Skip intro » to sit under them, above the seek bar, in a window
+        /// <paramref name="height"/> high: 0 where there is room. Null: none at all, they leave (a click on the picture pauses).
+        /// </summary>
+        public double? RiseForSkip(double height)
+        {
+            var rise = Math.Max(0, height / 2 + Play / 2 + 6 - (height - SkipBottom - SkipHeight));
+            return height / 2 - Play / 2 - rise >= Margin + Corner ? rise : null;
+        }
     }
 
     /// <summary>The controls for a window <paramref name="width"/> × <paramref name="height"/> device-independent pixels.</summary>
@@ -178,7 +196,7 @@ public static class PictureInPicture
     }
 
     /// <summary>
-    /// Where the subtitles go while the controls show: mpv's sub-pos that keeps them <paramref name="lift"/> above the
+    /// Where the subtitles go while the controls or the skip pill show: mpv's sub-pos that keeps them <paramref name="lift"/> above the
     /// bottom of a window <paramref name="height"/> high (device-independent pixels), sub-margin-y at 0 meanwhile. A share
     /// of the window, whatever the subtitles' size: a recent mpv grows sub-margin-y with sub-scale (the small window's
     /// larger subtitles went halfway up, over the play button), an older one does not. Null: their own height

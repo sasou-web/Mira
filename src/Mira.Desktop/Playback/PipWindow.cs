@@ -37,6 +37,8 @@ internal sealed class PipWindow : Window
     private readonly Button _back, _close, _rewind, _play, _forward, _mute, _subtitles;
     private readonly Border _subtitlesOn, _progress, _mutedPill;
     private readonly Timeline _seek;
+    private readonly SmallSkip _skip = new();
+    private readonly TranslateTransform _middleShift = new();
     private readonly Icon _muteIcon = new() { Kind = "volume", Width = 17, Height = 17 }, _mutedIcon = new() { Kind = "mute", Width = 17, Height = 17 },
         _pillIcon = new() { Kind = "mute", Width = 17, Height = 17 };
     private readonly DispatcherTimer _idle = new() { Interval = TimeSpan.FromMilliseconds(250) }, _click = new() { Interval = TimeSpan.FromMilliseconds(220) },
@@ -70,6 +72,8 @@ internal sealed class PipWindow : Window
     /// <summary>« Fermer », or Alt+F4: the playback stops.</summary>
     public event Action? Stop;
     public event Action? PlayPause, Subtitles, Mute;
+    /// <summary>The skip pill, and its cross while the next episode counts down.</summary>
+    public event Action? Skip, StayHere;
     /// <summary>Seconds to jump, backwards when negative.</summary>
     public event Action<double>? Seek;
     /// <summary>The seek bar: pressed, dragged (a quick seek to follow), let go (the exact one), in seconds from the start.</summary>
@@ -145,7 +149,9 @@ internal sealed class PipWindow : Window
         _mutedFor.Tick += (_, _) => { _mutedFor.Stop(); Motion.Fade(_mutedPill, 0, Motion.Slow); };
 
         // Nearly transparent rather than transparent: the layered window takes the pointer only where it draws.
-        _surface = new Grid { Background = Palette.Tint("Bg", 1), Cursor = Cursors.Arrow, Focusable = true, FocusVisualStyle = null, Children = { _top, _middle, _bottom, _track, _mutedPill } };
+        _surface = new Grid { Background = Palette.Tint("Bg", 1), Cursor = Cursors.Arrow, Focusable = true, FocusVisualStyle = null, Children = { _top, _middle, _bottom, _track, _mutedPill, _skip } };
+        _middle.RenderTransform = _middleShift;
+        _skip.Skip += () => { Skip?.Invoke(); ShowControls(); }; _skip.Stay += () => { StayHere?.Invoke(); ShowControls(); };
         TextElement.SetFontFamily(_surface, (FontFamily)FindResource("AppFont"));
         KeyboardNavigation.SetTabNavigation(_surface, KeyboardNavigationMode.Cycle);
         AutomationProperties.SetName(_surface, L("Vidéo en image dans l’image", "Video in picture in picture"));
@@ -234,6 +240,24 @@ internal sealed class PipWindow : Window
         _timeText = $"{Timeline.Label(position)} / {Timeline.Label(_duration)}";
         if (_shown && _time.Text != _timeText) _time.Text = _timeText;
     }
+    /// <summary>« Skip intro », « Next episode · 8 »: each tick of the player. With the controls, it goes above the seek bar, the play button above it.</summary>
+    public void SetSkip(bool show, string text, string name, bool counting)
+    {
+        _skip.Update(show, text, name, counting, _shown ? Fit.SkipBottom - PictureInPicture.SkipInset : 0);
+        MakeRoomForSkip();
+    }
+    private void MakeRoomForSkip()
+    {
+        var rise = _skip.Shown ? Fit.RiseForSkip(_root.ActualHeight) : 0; var room = rise is not null;
+        if (_middleRise != (rise ?? 0)) { _middleRise = rise ?? 0; Motion.Animate(_middleShift, TranslateTransform.YProperty, -_middleRise, Motion.Quick, ease: Motion.EaseOut); }
+        if (_middleRoom == room) return;
+        _middleRoom = room; _middle.IsHitTestVisible = _shown && room; Motion.Fade(_middle, _shown && room ? 1 : 0, Motion.Quick);
+    }
+    private double _middleRise;
+    private bool _middleRoom = true;
+    internal SmallSkip SkipPill => _skip;
+    /// <summary>How much of the window's bottom the controls and the skip pill take from the subtitles.</summary>
+    public double Covered => Fit.Covered(_shown, _skip.Shown);
     /// <summary>For the player check: the seek bar.</summary>
     internal Timeline SeekBar => _seek;
     /// <summary>The sound's button, and the pill said once the controls go while it is cut.</summary>
@@ -277,7 +301,7 @@ internal sealed class PipWindow : Window
         if (!_idle.IsEnabled) _idle.Start();
         if (_shown) return;
         _shown = true; _time.Text = _timeText; _seek.Live = true;
-        foreach (var panel in new UIElement[] { _top, _middle, _bottom }) { panel.IsHitTestVisible = true; Motion.Fade(panel, 1, Motion.Quick); }
+        foreach (var panel in new UIElement[] { _top, _middle, _bottom }) { var on = panel != _middle || _middleRoom; panel.IsHitTestVisible = on; Motion.Fade(panel, on ? 1 : 0, Motion.Quick); }
         // The bar takes the thin line's place; the pill goes, the button says it.
         Motion.Fade(_track, 0, Motion.Quick); _mutedFor.Stop(); Motion.Fade(_mutedPill, 0, Motion.Quick);
         ControlsChanged?.Invoke();

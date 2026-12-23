@@ -484,6 +484,15 @@ internal static class PlayerTests
             Assert(PictureInPicture.Open([primary, small, scaled], new(5600, 100, 320), null, Wide) is { Left: 5366, Top: 100 }, "Mostly on its screen: moved inside it");
             Assert(PictureInPicture.Open([primary], new(-2000, 100, 480), null, Wide) is { Left: 1416, Top: 738 }, "Its screen unplugged: at the bottom right of one present");
             Assert(PictureInPicture.Open([primary], new(double.NaN, 100, 480), null, Wide) is { Left: 1416 } && PictureInPicture.Open([primary], new(100, 100, 0), null, Wide) is { Left: 1416 }, "A broken saved place is ignored");
+            // The skip pill over the seek bar: the play button leaves it its row, or leaves (a window too low for both).
+            foreach (var height in new[] { 144d, 162, 200, 240, 270, 340, 405, 620 })
+            {
+                var fit = PictureInPicture.ControlsFor(height * Wide, height);
+                if (fit.RiseForSkip(height) is not { } rise) { Assert(height < 200, $"The play button leaves at {height}"); continue; }
+                var top = height / 2 - fit.Play / 2 - rise; var bottom = top + fit.Play;
+                Assert(rise >= 0 && top >= PictureInPicture.Controls.Margin + fit.Corner && bottom + 6 <= height - fit.SkipBottom - PictureInPicture.SkipHeight + .01, $"At {height}: play from {top} to {bottom}, rise {rise}");
+            }
+            Assert(PictureInPicture.ControlsFor(1100, 620).RiseForSkip(620) == 0, "Room enough: the play button stays in the middle");
             Assert(PictureInPicture.Open([], null, null, Wide) is null && PictureInPicture.Open([Screen(0, 0, 0, 0), Screen(0, 0, 1920, 1032, double.NaN)], null, null, Wide) is null, "No usable screen");
             // A tall video stays within 60 % of the screen's height; the narrowest keeps 144 on its shorter side.
             Assert(PictureInPicture.Open([primary], null, null, 9d / 16) is { Width: 348, Height: 619 }, "A portrait video, narrower");
@@ -1381,6 +1390,7 @@ internal static class PlayerTests
             Assert(skips.Offer(1300, 1410, offering: true, autoNext: true) && skips.ToNext && skips.Label(episode: true) == "Épisode suivant" && skips.CountdownEnd == 1310, "Credits then a preview lead to the next episode, with a countdown");
             Assert(skips.CountdownText(1302.5) == "Épisode suivant dans 8 s" && skips.CountdownDone(1302.5) == .25 && skips.CountdownDone(1290) == 0 && skips.Due(1309.5) is null && skips.Due(1310) == skips.Next && skips.CountdownEnd is null, "Countdown text or end");
             skips.Active = null; skips.Offer(1300, 1410, offering: true, autoNext: true);
+            Assert(skips.SmallText(1302.5, episode: true) == "Épisode suivant · 8", "The small pill counts down: " + skips.SmallText(1302.5, episode: true));
             skips.Seeked(1311);
             Assert(skips.CountdownEnd == 1321 && skips.Due(1311.1) is null && skips.CountdownText(1311) == "Épisode suivant dans 10 s", "A seek forward during the countdown started the next episode");
             skips.Seeked(1305);
@@ -1392,7 +1402,7 @@ internal static class PlayerTests
             still.Seeked(1300);
             Assert(still.CountdownEnd is null, "A seek with no countdown started one");
             skips.Active = null; skips.Offer(1300, 1410, offering: true, autoNext: true);
-            Assert(skips.Cancel() == "Épisode suivant" && skips.Stay && !skips.Counting, "Cancelling stops the countdown");
+            Assert(skips.Cancel() == "Épisode suivant" && skips.Stay && !skips.Counting && skips.SmallText(1301, episode: true) == "Épisode suivant", "Cancelling stops the countdown");
             skips.Active = null; skips.Offer(1300, 1410, offering: true, autoNext: true);
             Assert(!skips.Counting && skips.CountdownText(1300) is null, "No countdown once the viewer stays on the episode");
             skips.Reset();
