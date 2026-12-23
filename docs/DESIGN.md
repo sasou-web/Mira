@@ -67,6 +67,12 @@ A value kept different on purpose goes in `exceptions` with its reason (none tod
   top of the page never moves. No crossfade with the old page: its still cost too much on Windows (decision of
   2026-12-10). Windows' full pages (Discover, Downloads) follow it too: never faded in over the library, which would show
   through. Reduce motion: the page changes at once. The iPhone's tabs stay iOS's.
+- **A title's page opens from its poster** (Windows and Mac; Core's `TitleOpening` holds every value). One rectangle
+  goes from the card to the page's picture in 480 ms, back in 400, the library going to black around it. Inside it the
+  poster and the picture never cross sharp: the poster goes out of focus, its colours turn into the picture's, the
+  picture comes into focus (pictures softened beforehand, `SoftPicture`, never a live blur). Words from 290 ms, 30 ms
+  apart, 12 px lower; they leave in 90 ms without moving. It can be turned back at any moment. Without a card on
+  screen: the page at once. The iPhone keeps iOS's zoom from the poster.
 - **« Surprise me » draws on a wall** (Core's `SurpriseRun` holds every value; Windows and Mac draw it frame by frame,
   the iPhone's `SurpriseWall.swift` ports the times). At most 30 posters, each title once, light up from the middle (220 ms,
   the farthest 160 ms later); they go out to 10 % in waves, then one by one, in 820 ms (620 ms for another draw); the last
