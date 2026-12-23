@@ -64,6 +64,15 @@ internal static class TitleOpeningTests
             Run(opening, 400); Assert(opening.Done && opening.Line(8) == 1, "not done at 480 ms");
             return Task.CompletedTask;
         });
+        await test("Fiche ouverte depuis son affiche : une première image longue ne mange rien, un PC lent ne traîne pas", () =>
+        {
+            var opening = TitleOpening.FromCard(); opening.Advance(300);
+            Assert(opening.Grown < .02 && opening.Face, "a first frame of 300 ms ate the movement");
+            var closing = TitleOpening.ToCard(); var frames = 0;
+            while (!closing.Done) { closing.Advance(80); frames++; }
+            Assert(frames <= 10, $"closed in {frames} frames of 80 ms");
+            return Task.CompletedTask;
+        });
         await test("Fiche ouverte depuis son affiche : la courbe est celle des KeySpline, une affiche presque sortie n’en reprend pas", () =>
         {
             Assert(Math.Abs(TitleOpening.Spline(.25, .1, .25, 1, .5) - .8024) < .001, "CSS « ease » at its half: " + TitleOpening.Spline(.25, .1, .25, 1, .5));

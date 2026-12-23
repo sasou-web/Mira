@@ -42,10 +42,16 @@ public sealed class TitleOpening
     /// <summary>The picture is in place: what is heavy to lay out may come under it.</summary>
     public bool Landed => !Closing && (!_card || _at >= Open);
 
-    /// <summary>The next frame, <paramref name="gap"/> ms after the last: at most <see cref="PageCrossing.Step"/>, so that a long first frame never eats the movement.</summary>
-    public void Advance(double gap) => _at = PageCrossing.Advance(_at, gap);
+    /// <summary>
+    /// The next frame, <paramref name="gap"/> ms after the last: at most <see cref="PageCrossing.Step"/> for the first few,
+    /// so that a long first frame never eats the movement; then at most <see cref="Late"/>, so that a slow PC skips a little
+    /// instead of taking two seconds.
+    /// </summary>
+    public void Advance(double gap) => _at += Math.Clamp(gap, 0, _frames++ < First ? PageCrossing.Step : Late);
+    private const int First = 3, Late = 60;
+    private int _frames;
     /// <summary>« Back », Esc: from what each layer shows now.</summary>
-    public void Back() { if (Closing) return; _turned = _at; _at = 0; }
+    public void Back() { if (Closing) return; _turned = _at; _at = 0; _frames = 0; }
 
     /// <summary>The rectangle: 0 the card's poster, 1 the page's picture.</summary>
     public double Grown => _turned is { } from ? GrownAt(from) * (1 - Spline(.3, 0, .15, 1, (_at - CloseWait) / Close)) : GrownAt(_at);

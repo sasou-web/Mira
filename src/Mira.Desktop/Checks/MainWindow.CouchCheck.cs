@@ -103,6 +103,8 @@ public partial class MainWindow
         LoginOverlay.Visibility = Visibility.Collapsed; await Task.Delay(300);
         if (Focused() != under) Fail("the sign-in gone, the focus is not back where it was: " + Focused()?.GetType().Name);
 
+        // The title goes back into its card, which a slow machine takes its time to draw.
+        async Task Gone() { for (var i = 0; i < 40 && DetailOverlay.Visibility == Visibility.Visible; i++) await Task.Delay(100); await Task.Delay(300); }
         // A poster again, opened by a controller's A, closed by its B.
         for (var i = 0; i < 10 && Focused() is not MediaCard; i++) { Do(Couch.Action.Down); await Task.Delay(200); }
         if (Focused() is not MediaCard card) { Fail("↓ never reaches a poster."); return ""; }
@@ -112,8 +114,8 @@ public partial class MainWindow
         await CaptureAsync(output, "25c-couch-title");
         Do(Couch.Action.Right); await Task.Delay(200); Do(Couch.Action.Up); await Task.Delay(300);
         if (Focused()?.IsDescendantOf(DetailOverlay) != true) Fail("↑ from the title's buttons leaves its page: " + Focused()?.GetType().Name);
-        Do(Couch.Action.Back); await Task.Delay(1200);
-        if (DetailOverlay.Visibility == Visibility.Visible) Fail("B does not close the title.");
+        Do(Couch.Action.Back); await Gone();
+        if (DetailOverlay.Visibility == Visibility.Visible) Fail($"B does not close the title: {(_titleOpening is null ? "nothing moves" : $"grown {_titleOpening.Grown:0.00}, closing {_titleOpening.Closing}")}.");
         // Backspace steps back too.
         Do(Couch.Action.Select); await Task.Delay(1200);
         await Key(System.Windows.Input.Key.Back); await Task.Delay(1000);
@@ -151,7 +153,7 @@ public partial class MainWindow
         finally { FamilyOverlay.Visibility = Visibility.Collapsed; _home = null; }
         await Task.Delay(300);
         if (Focused()?.IsDescendantOf(DetailOverlay) != true) Fail("the hall gone, the title does not have the focus again: " + Focused()?.GetType().Name);
-        Do(Couch.Action.Back); await Task.Delay(1200);
+        Do(Couch.Action.Back); await Gone();
         if (DetailOverlay.Visibility == Visibility.Visible) Fail("B does not close the title once the hall is gone.");
 
         // Settings: → opens a group of the list, goes into it, then to its page; ← comes back to that page's row and closes the group.
