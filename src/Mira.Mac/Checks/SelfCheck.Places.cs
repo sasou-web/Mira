@@ -16,7 +16,7 @@ public static partial class SelfCheck
     /// <summary>
     /// The keyboard's place and the reminders', as Windows' check (MainWindow.PlacesCheck.cs there; lost on the Dell,
     /// 2026-12-23): the chip of a genre reached clear of the fade, a reminder never over a sheet, Settings nor a film,
-    /// « Watch now » written again each second without losing its button, an invitation giving the focus back to the
+    /// the mini player closed by the keyboard, « Watch now » written again each second without losing its button, an invitation giving the focus back to the
     /// button its menu hangs from. The window is left on Films.
     /// </summary>
     private static async Task PlacesAsync(MainWindow window, MockJellyfin mock, string output, Action<bool, string, string> check)
@@ -60,6 +60,12 @@ public static partial class SelfCheck
             var movie = ((BrowsePage)window.Current!).Items.First(x => x.Id == "movie-1");
             await window.PlayAsync(movie); var playing = await Until(() => window.Player is { IsFileLoaded: true }, 40); var overFilm = window.NoticeText is not null;
             window.Player?.SetMini(true); var withMini = Said(); window.Player?.SetMini(false); var expanded = window.NoticeText is not null;
+            window.Player?.SetMini(true); await Task.Delay(300);
+            // From the library, the keyboard alone: Escape never stops the film in the mini-player, X closes it and keeps the keyboard's place.
+            var held = ((Control)window.Current!).GetVisualDescendants().OfType<Button>().First(x => x.Classes.Contains("genre")); held.Focus(NavigationMethod.Tab);
+            Escape(); await Task.Delay(300); var plays = window.Player is { IsMini: true };
+            Press(window, Avalonia.Input.Key.X); var closed = await Until(() => window.Player is null, 5); await Task.Delay(300);
+            check(plays && closed && Focused() == held, "mini-lecteur : X le ferme depuis la bibliothèque, le focus reste où il était", $"après Échap {plays}, fermé {closed}, ensuite {On()}");
             await window.StopPlaybackAsync(); var afterFilm = await Until(Said, 3);
             check(playing && !overFilm && withMini && !expanded && afterFilm, "rappel : jamais par-dessus un film", $"lu {playing}, par-dessus {overFilm}, avec le mini-lecteur {withMini}, agrandi {expanded}, après {afterFilm}");
             window.HideNotice(); window.OpenSheet(); await Until(() => window.Current is SettingsPage, 5); window.Back(); await Until(() => window.Current is BrowsePage, 5); await Task.Delay(300);

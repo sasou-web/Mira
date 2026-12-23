@@ -964,7 +964,9 @@ public partial class MainWindow
         if (e.Key == Key.F1 && (!_playing || _miniPlayer)) { Guide_Click(this, new()); e.Handled = true; return; }
         if (IsTyping(e) || !_playing) return;
         // Space, arrows, M, F and S are handled earlier by Player_PreviewKeyDown, before any focused control.
-        if (e.Key == Key.I && !e.IsRepeat) { if (_pip is not null) ReturnFromPip(); else SetMiniPlayerSmoothly(!_miniPlayer); e.Handled = true; }
+        if (e.Key == Key.I && !e.IsRepeat) { if (_pip is not null) ReturnFromPip(); else SetMiniPlayerSmoothly(!_miniPlayer); e.Handled = true; return; }
+        // X: the mini player closed, whose buttons only the mouse shows. A key of its own: one Escape too many on the way back would stop the film.
+        if (e.Key == Key.X && Keyboard.Modifiers == ModifierKeys.None && _miniPlayer && _pip is null) { if (!e.IsRepeat) StopPlayer_Click(this, new()); e.Handled = true; }
     }
     /// <summary>Alt+← or the "back" key. WPF reports Alt+← as Key.System; keys forwarded by WebView2 carry the arrow itself.</summary>
     private static bool IsBackKey(KeyEventArgs e) => e.Key == Key.BrowserBack || Keyboard.Modifiers == ModifierKeys.Alt && (e.SystemKey == Key.Left || e.Key == Key.Left);

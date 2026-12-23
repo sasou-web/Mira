@@ -50,6 +50,7 @@ public sealed partial class MainWindow
             ([",", "."], L("image précédente, suivante (« ; » sur un AZERTY)", "previous, next frame (“;” on an AZERTY)")),
             (["?"], L("tous les raccourcis sur le clavier", "every shortcut on the keyboard")),
             (["I"], L("mini-lecteur", "mini player")),
+            (["X"], L("fermer le mini-lecteur", "close the mini player")),
             (["⌘", "["], L("réduire le lecteur", "shrink the player")),
             ([L("Échap", "Esc")], L("quitter le plein écran, sinon réduire le lecteur", "leave full screen, else shrink the player")),
         ]),
