@@ -211,16 +211,20 @@ internal sealed class QBittorrentHost(string profile) : IDisposable
     }
 
     /// <summary>
-    /// The Web UI's port or the peers' port listened on by another program than Mira's own qBittorrent: new ones drawn and
-    /// kept, Mira's qBittorrent stopped when it was running (its Web UI, unable to listen, never answers; it starts again
+    /// The Web UI's port or the peers' port listened on by another program than Mira's own qBittorrent, or reserved by
+    /// Windows since it was drawn (<see cref="Reserved"/>): new ones drawn and kept, Mira's qBittorrent stopped when it was running (its Web UI, unable to listen, never answers; it starts again
     /// on the new port). Null when both are free or its own, or when Windows can't tell.
     /// </summary>
     private Secret? Moved(Secret secret)
     {
         var (web, peers) = (ListenerOwner(secret.Port), ListenerOwner(secret.PeerPort));
-        if (web is null && peers is null) return null;
-        if (OwnIds() is not { } own) return null;
-        var (webTaken, peersTaken) = (web is { } w && !own.Contains(w), peers is { } p && !own.Contains(p));
+        var (webTaken, peersTaken) = (web is null && Reserved(secret.Port, udp: false), peers is null && Reserved(secret.PeerPort, udp: true));
+        if (web is not null || peers is not null)
+        {
+            if (OwnIds() is not { } own) return null;
+            webTaken |= web is { } w && !own.Contains(w);
+            peersTaken |= peers is { } p && !own.Contains(p);
+        }
         if (!webTaken && !peersTaken) return null;
         var moved = secret with { Port = webTaken ? FreePort() : secret.Port, PeerPort = peersTaken ? PeerPort() : secret.PeerPort };
         try { SaveSecret(moved); }
@@ -230,11 +234,27 @@ internal sealed class QBittorrentHost(string profile) : IDisposable
         return moved;
     }
 
-    /// <summary>A port for peers, among those nobody listens on.</summary>
+    /// <summary>A port for peers, among those nobody listens on and Windows doesn't reserve.</summary>
     private static int PeerPort()
     {
         for (var attempt = 0; ; attempt++)
-            if (RandomNumberGenerator.GetInt32(20_000, 60_000) is var port && (attempt >= 20 || ListenerOwner(port) is null)) return port;
+            if (RandomNumberGenerator.GetInt32(20_000, 60_000) is var port && (attempt >= 20 || ListenerOwner(port) is null && !Reserved(port, udp: true))) return port;
+    }
+
+    /// <summary>
+    /// A port nobody uses and Windows refuses all the same (WSAEACCES): Hyper-V, WSL or Docker reserve ranges of them, others
+    /// after a restart. On one of those, for TCP or UDP alone, qBittorrent listens nowhere and says so only in its journal
+    /// (1 port in 20 on a real PC, 2026-12-23). Tried on 127.0.0.1 without listening: on any address, the firewall would ask.
+    /// </summary>
+    internal static bool Reserved(int port, bool udp)
+    {
+        bool Refused(SocketType type, ProtocolType protocol)
+        {
+            using var socket = new Socket(AddressFamily.InterNetwork, type, protocol);
+            try { socket.Bind(new IPEndPoint(IPAddress.Loopback, port)); return false; }
+            catch (SocketException ex) { return ex.SocketErrorCode == SocketError.AccessDenied; }
+        }
+        return Refused(SocketType.Stream, ProtocolType.Tcp) || udp && Refused(SocketType.Dgram, ProtocolType.Udp);
     }
 
     [DllImport("iphlpapi.dll")] private static extern uint GetExtendedTcpTable(IntPtr table, ref int size, [MarshalAs(UnmanagedType.Bool)] bool sort, int family, int tableClass, uint reserved);
