@@ -1,0 +1,387 @@
+{
+  "title": "film-playing.jpg",
+  "surface": {
+    "w": 1440,
+    "h": 810
+  },
+  "playing": [
+    {
+      "file": "player-00.png",
+      "position": 0.5,
+      "fraction": null
+    },
+    {
+      "file": "player-01.png",
+      "position": 1,
+      "fraction": null
+    },
+    {
+      "file": "player-02.png",
+      "position": 1.375,
+      "fraction": null
+    },
+    {
+      "file": "player-03.png",
+      "position": 1.833,
+      "fraction": null
+    },
+    {
+      "file": "player-04.png",
+      "position": 2.292,
+      "fraction": null
+    },
+    {
+      "file": "player-05.png",
+      "position": 2.75,
+      "fraction": null
+    }
+  ],
+  "buttons": [
+    {
+      "Name": "FullscreenButton",
+      "label": "Full screen",
+      "rect": {
+        "x": 1384,
+        "y": 754,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PipButton",
+      "label": "Picture in picture",
+      "rect": {
+        "x": 1338,
+        "y": 754,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "MiniPlayerButton",
+      "label": "Mini player",
+      "rect": {
+        "x": 1292,
+        "y": 754,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PlayerTracksButton",
+      "label": "Audio and subtitles",
+      "rect": {
+        "x": 1246,
+        "y": 754,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PlayerMoreButton",
+      "label": "More options",
+      "rect": {
+        "x": 1200,
+        "y": 754,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PlayerKeysButton",
+      "label": "Keyboard shortcuts",
+      "rect": {
+        "x": 1154,
+        "y": 754,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "MuteButton",
+      "label": "Mute",
+      "rect": {
+        "x": 62,
+        "y": 754,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "PauseButton",
+      "label": "Pause",
+      "rect": {
+        "x": 16,
+        "y": 754,
+        "w": 40,
+        "h": 40
+      }
+    },
+    {
+      "Name": "",
+      "label": "Close Mira",
+      "rect": {
+        "x": 1394,
+        "y": 1,
+        "w": 46,
+        "h": 32
+      }
+    },
+    {
+      "Name": "PlayerMaximizeButton",
+      "label": "Maximize the window",
+      "rect": {
+        "x": 1348,
+        "y": 1,
+        "w": 46,
+        "h": 32
+      }
+    },
+    {
+      "Name": "",
+      "label": "Minimize the window",
+      "rect": {
+        "x": 1302,
+        "y": 1,
+        "w": 46,
+        "h": 32
+      }
+    },
+    {
+      "Name": "PlayerTimeButton",
+      "label": "Time played or left",
+      "rect": {
+        "x": 1353,
+        "y": 703,
+        "w": 63,
+        "h": 18
+      }
+    },
+    {
+      "Name": "PlayingSubtitle",
+      "label": "2022  \u00B7  4 min",
+      "rect": {
+        "x": 24,
+        "y": 705,
+        "w": 74,
+        "h": 16
+      }
+    },
+    {
+      "Name": "PlayingTitle",
+      "label": "Charge",
+      "rect": {
+        "x": 24,
+        "y": 681,
+        "w": 53,
+        "h": 22
+      }
+    },
+    {
+      "Name": "PlayerBackButton",
+      "label": "Back to the library",
+      "rect": {
+        "x": 24,
+        "y": 42,
+        "w": 44,
+        "h": 44
+      }
+    }
+  ],
+  "scrub": {
+    "bar": {
+      "x": 24,
+      "y": 726,
+      "w": 1392,
+      "h": 24
+    },
+    "list": [
+      {
+        "file": "player-scrub-00.png",
+        "position": 3.458,
+        "fraction": 0.12
+      },
+      {
+        "file": "player-scrub-01.png",
+        "position": 3.833,
+        "fraction": 0.157
+      },
+      {
+        "file": "player-scrub-02.png",
+        "position": 4.208,
+        "fraction": 0.194
+      },
+      {
+        "file": "player-scrub-03.png",
+        "position": 4.542,
+        "fraction": 0.23099999999999998
+      },
+      {
+        "file": "player-scrub-04.png",
+        "position": 4.917,
+        "fraction": 0.268
+      },
+      {
+        "file": "player-scrub-05.png",
+        "position": 5.292,
+        "fraction": 0.305
+      },
+      {
+        "file": "player-scrub-06.png",
+        "position": 5.667,
+        "fraction": 0.34199999999999997
+      },
+      {
+        "file": "player-scrub-07.png",
+        "position": 6,
+        "fraction": 0.379
+      },
+      {
+        "file": "player-scrub-08.png",
+        "position": 6.375,
+        "fraction": 0.416
+      },
+      {
+        "file": "player-scrub-09.png",
+        "position": 6.708,
+        "fraction": 0.453
+      },
+      {
+        "file": "player-scrub-10.png",
+        "position": 7.083,
+        "fraction": 0.49
+      },
+      {
+        "file": "player-scrub-11.png",
+        "position": 7.417,
+        "fraction": 0.527
+      },
+      {
+        "file": "player-scrub-12.png",
+        "position": 7.792,
+        "fraction": 0.564
+      },
+      {
+        "file": "player-scrub-13.png",
+        "position": 8.167,
+        "fraction": 0.601
+      },
+      {
+        "file": "player-scrub-14.png",
+        "position": 8.542,
+        "fraction": 0.638
+      },
+      {
+        "file": "player-scrub-15.png",
+        "position": 8.917,
+        "fraction": 0.6749999999999999
+      },
+      {
+        "file": "player-scrub-16.png",
+        "position": 9.292,
+        "fraction": 0.712
+      },
+      {
+        "file": "player-scrub-17.png",
+        "position": 9.667,
+        "fraction": 0.749
+      },
+      {
+        "file": "player-scrub-18.png",
+        "position": 10,
+        "fraction": 0.786
+      },
+      {
+        "file": "player-scrub-19.png",
+        "position": 10.375,
+        "fraction": 0.8230000000000001
+      },
+      {
+        "file": "player-scrub-20.png",
+        "position": 10.708,
+        "fraction": 0.86
+      }
+    ]
+  },
+  "tracks": {
+    "file": "player-tracks.png",
+    "under": {
+      "file": "player-tracks-under.png",
+      "position": 11.417,
+      "fraction": null
+    },
+    "place": {
+      "x": 740,
+      "y": 214,
+      "w": 546,
+      "h": 457
+    },
+    "look": {
+      "file": "player-look.png",
+      "w": 318,
+      "h": 266
+    }
+  },
+  "more": {
+    "file": "player-more.png",
+    "under": {
+      "file": "player-more-under.png",
+      "position": 12.417,
+      "fraction": null
+    },
+    "place": {
+      "x": 874,
+      "y": 206,
+      "w": 366,
+      "h": 465
+    },
+    "look": null
+  },
+  "paused": {
+    "file": "player-paused.png",
+    "position": 12.583,
+    "fraction": null
+  },
+  "group": {
+    "controls": {
+      "file": "player-group.png",
+      "position": 13.5,
+      "fraction": null
+    },
+    "chips": {
+      "x": 1151,
+      "y": 40,
+      "w": 265,
+      "h": 36
+    }
+  },
+  "mini": {
+    "window": "mini-window.jpg",
+    "frame": {
+      "x": 1036,
+      "y": 574,
+      "w": 384,
+      "h": 216
+    },
+    "shell": {
+      "x": 1036,
+      "y": 574,
+      "w": 384,
+      "h": 216
+    },
+    "controls": "mini-controls.png",
+    "w": 384,
+    "h": 216
+  },
+  "pip": {
+    "controls": "pip-controls.png",
+    "w": 480,
+    "h": 201,
+    "bounds": {
+      "x": 1416,
+      "y": 807,
+      "w": 480,
+      "h": 201
+    }
+  }
+}

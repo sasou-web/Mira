@@ -1,0 +1,172 @@
+{
+  "empty": "search-empty.jpg",
+  "field": {
+    "x": 110,
+    "y": 130,
+    "w": 1284,
+    "h": 52
+  },
+  "typing": [
+    {
+      "text": "m",
+      "file": "search-type-1.jpg"
+    },
+    {
+      "text": "ma",
+      "file": "search-type-2.jpg"
+    },
+    {
+      "text": "mad",
+      "file": "search-type-3.jpg"
+    },
+    {
+      "text": "mad ",
+      "file": "search-type-4.jpg"
+    },
+    {
+      "text": "mad m",
+      "file": "search-type-5.jpg"
+    },
+    {
+      "text": "mad ma",
+      "file": "search-type-6.jpg"
+    },
+    {
+      "text": "mad max",
+      "file": "search-type-7.jpg"
+    }
+  ],
+  "page": {
+    "tiles": [
+      {
+        "y": 0,
+        "h": 810,
+        "file": "search-tile-00.jpg"
+      },
+      {
+        "y": 810,
+        "h": 342,
+        "file": "search-tile-01.jpg"
+      }
+    ],
+    "width": 1440,
+    "height": 1152,
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 810
+    },
+    "chrome": "search-chrome.png",
+    "cards": [
+      {
+        "name": "Mad Max Collection",
+        "type": "BoxSet",
+        "rect": {
+          "x": 110,
+          "y": 728,
+          "w": 185,
+          "h": 352
+        }
+      },
+      {
+        "name": "Furiosa: A Mad Max Saga",
+        "type": "Movie",
+        "rect": {
+          "x": 982,
+          "y": 267,
+          "w": 196,
+          "h": 368
+        }
+      },
+      {
+        "name": "Mad Max: Fury Road",
+        "type": "Movie",
+        "rect": {
+          "x": 764,
+          "y": 267,
+          "w": 196,
+          "h": 368
+        }
+      },
+      {
+        "name": "Mad Max Beyond Thunderdome",
+        "type": "Movie",
+        "rect": {
+          "x": 546,
+          "y": 267,
+          "w": 196,
+          "h": 368
+        }
+      },
+      {
+        "name": "Mad Max 2",
+        "type": "Movie",
+        "rect": {
+          "x": 328,
+          "y": 267,
+          "w": 196,
+          "h": 368
+        }
+      },
+      {
+        "name": "Mad Max",
+        "type": "Movie",
+        "rect": {
+          "x": 110,
+          "y": 267,
+          "w": 196,
+          "h": 368
+        }
+      }
+    ],
+    "hovers": [
+      {
+        "name": "Mad Max",
+        "rect": {
+          "x": 98,
+          "y": 255,
+          "w": 220,
+          "h": 392
+        },
+        "scrolled": 0,
+        "file": "search-hover-00.jpg"
+      },
+      {
+        "name": "Mad Max 2",
+        "rect": {
+          "x": 316,
+          "y": 255,
+          "w": 220,
+          "h": 392
+        },
+        "scrolled": 0,
+        "file": "search-hover-01.jpg"
+      },
+      {
+        "name": "Mad Max Beyond Thunderdome",
+        "rect": {
+          "x": 534,
+          "y": 255,
+          "w": 220,
+          "h": 392
+        },
+        "scrolled": 0,
+        "file": "search-hover-02.jpg"
+      },
+      {
+        "name": "Mad Max: Fury Road",
+        "rect": {
+          "x": 752,
+          "y": 255,
+          "w": 220,
+          "h": 392
+        },
+        "scrolled": 0,
+        "file": "search-hover-03.jpg"
+      }
+    ]
+  },
+  "window": "search.jpg",
+  "ghost": "search-ghost.jpg"
+}

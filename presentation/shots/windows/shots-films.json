@@ -1,0 +1,439 @@
+{
+  "tiles": [
+    {
+      "y": 0,
+      "h": 810,
+      "file": "films-tile-00.jpg"
+    },
+    {
+      "y": 810,
+      "h": 810,
+      "file": "films-tile-01.jpg"
+    },
+    {
+      "y": 1620,
+      "h": 810,
+      "file": "films-tile-02.jpg"
+    },
+    {
+      "y": 2430,
+      "h": 810,
+      "file": "films-tile-03.jpg"
+    },
+    {
+      "y": 3240,
+      "h": 112,
+      "file": "films-tile-04.jpg"
+    }
+  ],
+  "width": 1440,
+  "height": 3352,
+  "viewport": {
+    "x": 0,
+    "y": 0,
+    "w": 1440,
+    "h": 810
+  },
+  "chrome": "films-chrome.png",
+  "cards": [
+    {
+      "name": "Castle in the Sky",
+      "type": "Movie",
+      "rect": {
+        "x": 1200,
+        "y": 1320,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "Kiki\u0027s Delivery Service",
+      "type": "Movie",
+      "rect": {
+        "x": 982,
+        "y": 1320,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "Porco Rosso",
+      "type": "Movie",
+      "rect": {
+        "x": 764,
+        "y": 1320,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "The Wind Rises",
+      "type": "Movie",
+      "rect": {
+        "x": 546,
+        "y": 1320,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "Akira",
+      "type": "Movie",
+      "rect": {
+        "x": 328,
+        "y": 1320,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "Perfect Blue",
+      "type": "Movie",
+      "rect": {
+        "x": 110,
+        "y": 1320,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "Paprika",
+      "type": "Movie",
+      "rect": {
+        "x": 1200,
+        "y": 922,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "5 Centimeters per Second",
+      "type": "Movie",
+      "rect": {
+        "x": 982,
+        "y": 922,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "Drive",
+      "type": "Movie",
+      "rect": {
+        "x": 764,
+        "y": 922,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "Nightcrawler",
+      "type": "Movie",
+      "rect": {
+        "x": 546,
+        "y": 922,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "In the Mood for Love",
+      "type": "Movie",
+      "rect": {
+        "x": 328,
+        "y": 922,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "Django Unchained",
+      "type": "Movie",
+      "rect": {
+        "x": 110,
+        "y": 922,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "Pulp Fiction",
+      "type": "Movie",
+      "rect": {
+        "x": 1200,
+        "y": 524,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "Kill Bill: Vol. 1",
+      "type": "Movie",
+      "rect": {
+        "x": 982,
+        "y": 524,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "Once Upon a Time in... Hollywood",
+      "type": "Movie",
+      "rect": {
+        "x": 764,
+        "y": 524,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "Arrival",
+      "type": "Movie",
+      "rect": {
+        "x": 546,
+        "y": 524,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "Dune",
+      "type": "Movie",
+      "rect": {
+        "x": 328,
+        "y": 524,
+        "w": 196,
+        "h": 368
+      }
+    },
+    {
+      "name": "Charge",
+      "type": "Movie",
+      "rect": {
+        "x": 110,
+        "y": 524,
+        "w": 196,
+        "h": 368
+      }
+    }
+  ],
+  "hovers": [
+    {
+      "name": "Charge",
+      "rect": {
+        "x": 98,
+        "y": 512,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-00.jpg"
+    },
+    {
+      "name": "Dune",
+      "rect": {
+        "x": 316,
+        "y": 512,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-01.jpg"
+    },
+    {
+      "name": "Arrival",
+      "rect": {
+        "x": 534,
+        "y": 512,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-02.jpg"
+    },
+    {
+      "name": "Once Upon a Time in... Hollywood",
+      "rect": {
+        "x": 752,
+        "y": 512,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-03.jpg"
+    },
+    {
+      "name": "Kill Bill: Vol. 1",
+      "rect": {
+        "x": 970,
+        "y": 512,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-04.jpg"
+    },
+    {
+      "name": "Pulp Fiction",
+      "rect": {
+        "x": 1188,
+        "y": 512,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-05.jpg"
+    },
+    {
+      "name": "Django Unchained",
+      "rect": {
+        "x": 98,
+        "y": 910,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-06.jpg"
+    },
+    {
+      "name": "In the Mood for Love",
+      "rect": {
+        "x": 316,
+        "y": 910,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-07.jpg"
+    },
+    {
+      "name": "Nightcrawler",
+      "rect": {
+        "x": 534,
+        "y": 910,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-08.jpg"
+    },
+    {
+      "name": "Drive",
+      "rect": {
+        "x": 752,
+        "y": 910,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-09.jpg"
+    },
+    {
+      "name": "5 Centimeters per Second",
+      "rect": {
+        "x": 970,
+        "y": 910,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-10.jpg"
+    },
+    {
+      "name": "Paprika",
+      "rect": {
+        "x": 1188,
+        "y": 910,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-11.jpg"
+    },
+    {
+      "name": "Perfect Blue",
+      "rect": {
+        "x": 98,
+        "y": 1308,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-12.jpg"
+    },
+    {
+      "name": "Akira",
+      "rect": {
+        "x": 316,
+        "y": 1308,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-13.jpg"
+    },
+    {
+      "name": "The Wind Rises",
+      "rect": {
+        "x": 534,
+        "y": 1308,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-14.jpg"
+    },
+    {
+      "name": "Porco Rosso",
+      "rect": {
+        "x": 752,
+        "y": 1308,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-15.jpg"
+    },
+    {
+      "name": "Kiki\u0027s Delivery Service",
+      "rect": {
+        "x": 970,
+        "y": 1308,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-16.jpg"
+    },
+    {
+      "name": "Castle in the Sky",
+      "rect": {
+        "x": 1188,
+        "y": 1308,
+        "w": 220,
+        "h": 392
+      },
+      "scrolled": 0,
+      "file": "films-hover-17.jpg"
+    }
+  ],
+  "filters": {
+    "file": "films-filters.jpg",
+    "panel": {
+      "x": 110,
+      "y": 181,
+      "w": 560,
+      "h": 382
+    },
+    "toggle": {
+      "x": 110,
+      "y": 130,
+      "w": 123,
+      "h": 43
+    }
+  },
+  "shelf": {
+    "file": "shelf.jpg",
+    "name": "Mad Max Collection"
+  }
+}

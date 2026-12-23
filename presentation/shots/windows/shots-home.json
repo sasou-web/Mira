@@ -1,0 +1,463 @@
+{
+  "tiles": [
+    {
+      "y": 0,
+      "h": 810,
+      "file": "home-tile-00.jpg"
+    },
+    {
+      "y": 810,
+      "h": 810,
+      "file": "home-tile-01.jpg"
+    },
+    {
+      "y": 1620,
+      "h": 810,
+      "file": "home-tile-02.jpg"
+    },
+    {
+      "y": 2430,
+      "h": 810,
+      "file": "home-tile-03.jpg"
+    },
+    {
+      "y": 3240,
+      "h": 810,
+      "file": "home-tile-04.jpg"
+    },
+    {
+      "y": 4050,
+      "h": 810,
+      "file": "home-tile-05.jpg"
+    },
+    {
+      "y": 4860,
+      "h": 810,
+      "file": "home-tile-06.jpg"
+    },
+    {
+      "y": 5670,
+      "h": 246,
+      "file": "home-tile-07.jpg"
+    }
+  ],
+  "width": 1440,
+  "height": 5917,
+  "viewport": {
+    "x": 0,
+    "y": 0,
+    "w": 1440,
+    "h": 810
+  },
+  "chrome": "home-chrome.png",
+  "cards": [
+    {
+      "name": "Spider-Man: Spider-Verse Collection",
+      "type": "BoxSet",
+      "rect": {
+        "x": 538,
+        "y": 1417,
+        "w": 192,
+        "h": 362
+      }
+    },
+    {
+      "name": "Mad Max Collection",
+      "type": "BoxSet",
+      "rect": {
+        "x": 324,
+        "y": 1417,
+        "w": 192,
+        "h": 362
+      }
+    },
+    {
+      "name": "Blade Runner Collection",
+      "type": "BoxSet",
+      "rect": {
+        "x": 110,
+        "y": 1417,
+        "w": 192,
+        "h": 362
+      }
+    },
+    {
+      "name": "Spider-Man: Into the Spider-Verse",
+      "type": "Movie",
+      "rect": {
+        "x": 2036,
+        "y": 936,
+        "w": 192,
+        "h": 362
+      }
+    },
+    {
+      "name": "Spider-Man: Across the Spider-Verse",
+      "type": "Movie",
+      "rect": {
+        "x": 1822,
+        "y": 936,
+        "w": 192,
+        "h": 362
+      }
+    },
+    {
+      "name": "Princess Mononoke",
+      "type": "Movie",
+      "rect": {
+        "x": 1608,
+        "y": 936,
+        "w": 192,
+        "h": 362
+      }
+    },
+    {
+      "name": "Blade Runner",
+      "type": "Movie",
+      "rect": {
+        "x": 1394,
+        "y": 936,
+        "w": 192,
+        "h": 362
+      }
+    },
+    {
+      "name": "Ghost in the Shell",
+      "type": "Movie",
+      "rect": {
+        "x": 1180,
+        "y": 936,
+        "w": 192,
+        "h": 362
+      }
+    },
+    {
+      "name": "Akira",
+      "type": "Movie",
+      "rect": {
+        "x": 966,
+        "y": 936,
+        "w": 192,
+        "h": 362
+      }
+    },
+    {
+      "name": "Perfect Blue",
+      "type": "Movie",
+      "rect": {
+        "x": 752,
+        "y": 936,
+        "w": 192,
+        "h": 362
+      }
+    },
+    {
+      "name": "Paprika",
+      "type": "Movie",
+      "rect": {
+        "x": 538,
+        "y": 936,
+        "w": 192,
+        "h": 362
+      }
+    },
+    {
+      "name": "Drive",
+      "type": "Movie",
+      "rect": {
+        "x": 324,
+        "y": 936,
+        "w": 192,
+        "h": 362
+      }
+    },
+    {
+      "name": "Django Unchained",
+      "type": "Movie",
+      "rect": {
+        "x": 110,
+        "y": 936,
+        "w": 192,
+        "h": 362
+      }
+    },
+    {
+      "name": "Kill Bill: Vol. 1",
+      "type": "Movie",
+      "rect": {
+        "x": 2606,
+        "y": 623,
+        "w": 290,
+        "h": 222
+      }
+    },
+    {
+      "name": "Drive",
+      "type": "Movie",
+      "rect": {
+        "x": 2294,
+        "y": 623,
+        "w": 290,
+        "h": 222
+      }
+    },
+    {
+      "name": "Ghost in the Shell",
+      "type": "Movie",
+      "rect": {
+        "x": 1982,
+        "y": 623,
+        "w": 290,
+        "h": 222
+      }
+    },
+    {
+      "name": "Heavy Metal Queen",
+      "type": "Episode",
+      "rect": {
+        "x": 1670,
+        "y": 623,
+        "w": 290,
+        "h": 222
+      }
+    },
+    {
+      "name": "Spider-Man: Across the Spider-Verse",
+      "type": "Movie",
+      "rect": {
+        "x": 1358,
+        "y": 623,
+        "w": 290,
+        "h": 222
+      }
+    },
+    {
+      "name": "The Base Violence Necessary for Change",
+      "type": "Episode",
+      "rect": {
+        "x": 1046,
+        "y": 623,
+        "w": 290,
+        "h": 222
+      }
+    },
+    {
+      "name": "Blade Runner 2049",
+      "type": "Movie",
+      "rect": {
+        "x": 734,
+        "y": 623,
+        "w": 290,
+        "h": 222
+      }
+    },
+    {
+      "name": "Smooth Criminal",
+      "type": "Episode",
+      "rect": {
+        "x": 422,
+        "y": 623,
+        "w": 290,
+        "h": 222
+      }
+    },
+    {
+      "name": "Akira",
+      "type": "Movie",
+      "rect": {
+        "x": 110,
+        "y": 623,
+        "w": 290,
+        "h": 222
+      }
+    }
+  ],
+  "hovers": [
+    {
+      "name": "Resume",
+      "rect": {
+        "x": 98,
+        "y": 427,
+        "w": 189,
+        "h": 71
+      },
+      "scrolled": 57.5,
+      "file": "home-hover-00.jpg"
+    },
+    {
+      "name": "Akira",
+      "rect": {
+        "x": 98,
+        "y": 611,
+        "w": 314,
+        "h": 246
+      },
+      "scrolled": 0,
+      "file": "home-hover-01.jpg"
+    },
+    {
+      "name": "Smooth Criminal",
+      "rect": {
+        "x": 410,
+        "y": 611,
+        "w": 314,
+        "h": 246
+      },
+      "scrolled": 0,
+      "file": "home-hover-02.jpg"
+    },
+    {
+      "name": "Blade Runner 2049",
+      "rect": {
+        "x": 722,
+        "y": 611,
+        "w": 314,
+        "h": 246
+      },
+      "scrolled": 0,
+      "file": "home-hover-03.jpg"
+    },
+    {
+      "name": "The Base Violence Necessary for Change",
+      "rect": {
+        "x": 1034,
+        "y": 611,
+        "w": 314,
+        "h": 246
+      },
+      "scrolled": 0,
+      "file": "home-hover-04.jpg"
+    },
+    {
+      "name": "Django Unchained",
+      "rect": {
+        "x": 98,
+        "y": 924,
+        "w": 216,
+        "h": 386
+      },
+      "scrolled": 0,
+      "file": "home-hover-05.jpg"
+    },
+    {
+      "name": "Drive",
+      "rect": {
+        "x": 312,
+        "y": 924,
+        "w": 216,
+        "h": 386
+      },
+      "scrolled": 0,
+      "file": "home-hover-06.jpg"
+    },
+    {
+      "name": "Paprika",
+      "rect": {
+        "x": 526,
+        "y": 924,
+        "w": 216,
+        "h": 386
+      },
+      "scrolled": 0,
+      "file": "home-hover-07.jpg"
+    },
+    {
+      "name": "Perfect Blue",
+      "rect": {
+        "x": 740,
+        "y": 924,
+        "w": 216,
+        "h": 386
+      },
+      "scrolled": 0,
+      "file": "home-hover-08.jpg"
+    },
+    {
+      "name": "Akira",
+      "rect": {
+        "x": 954,
+        "y": 924,
+        "w": 216,
+        "h": 386
+      },
+      "scrolled": 0,
+      "file": "home-hover-09.jpg"
+    },
+    {
+      "name": "Ghost in the Shell",
+      "rect": {
+        "x": 1168,
+        "y": 924,
+        "w": 216,
+        "h": 386
+      },
+      "scrolled": 0,
+      "file": "home-hover-10.jpg"
+    },
+    {
+      "name": "Blade Runner Collection",
+      "rect": {
+        "x": 98,
+        "y": 1405,
+        "w": 216,
+        "h": 386
+      },
+      "scrolled": 0,
+      "file": "home-hover-11.jpg"
+    },
+    {
+      "name": "Mad Max Collection",
+      "rect": {
+        "x": 312,
+        "y": 1405,
+        "w": 216,
+        "h": 386
+      },
+      "scrolled": 0,
+      "file": "home-hover-12.jpg"
+    },
+    {
+      "name": "Spider-Man: Spider-Verse Collection",
+      "rect": {
+        "x": 526,
+        "y": 1405,
+        "w": 216,
+        "h": 386
+      },
+      "scrolled": 0,
+      "file": "home-hover-13.jpg"
+    }
+  ],
+  "banners": [
+    {
+      "name": "Smooth Criminal",
+      "file": "home-banner-1.jpg"
+    },
+    {
+      "name": "True Detective",
+      "file": "home-banner-2.jpg"
+    },
+    {
+      "name": "Severance",
+      "file": "home-banner-3.jpg"
+    },
+    {
+      "name": "Samurai Champloo",
+      "file": "home-banner-4.jpg"
+    }
+  ],
+  "banner": {
+    "x": 0,
+    "y": 0,
+    "w": 1440,
+    "h": 567
+  },
+  "hero": "Akira",
+  "group": "home-group.jpg",
+  "groupRect": {
+    "x": 1112,
+    "y": 44,
+    "w": 282,
+    "h": 36
+  }
+}

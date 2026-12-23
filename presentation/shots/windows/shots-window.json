@@ -1,0 +1,141 @@
+{
+  "width": 1440,
+  "height": 810,
+  "scale": 2.5,
+  "nav": {
+    "home": {
+      "x": 10,
+      "y": 76,
+      "w": 48,
+      "h": 46
+    },
+    "search": {
+      "x": 10,
+      "y": 130,
+      "w": 48,
+      "h": 46
+    },
+    "movies": {
+      "x": 10,
+      "y": 184,
+      "w": 48,
+      "h": 46
+    },
+    "series": {
+      "x": 10,
+      "y": 238,
+      "w": 48,
+      "h": 46
+    },
+    "discover": [
+      {
+        "Name": "TorLinkNav",
+        "rect": {
+          "x": 10,
+          "y": 400,
+          "w": 48,
+          "h": 46
+        }
+      },
+      {
+        "Name": "OfflineNav",
+        "rect": {
+          "x": 0,
+          "y": 72,
+          "w": 0,
+          "h": 0
+        }
+      },
+      {
+        "Name": "DiscoverNav",
+        "rect": {
+          "x": 10,
+          "y": 346,
+          "w": 48,
+          "h": 46
+        }
+      },
+      {
+        "Name": "LibraryNav",
+        "rect": {
+          "x": 10,
+          "y": 292,
+          "w": 48,
+          "h": 46
+        }
+      },
+      {
+        "Name": "SeriesNav",
+        "rect": {
+          "x": 10,
+          "y": 238,
+          "w": 48,
+          "h": 46
+        }
+      },
+      {
+        "Name": "MoviesNav",
+        "rect": {
+          "x": 10,
+          "y": 184,
+          "w": 48,
+          "h": 46
+        }
+      },
+      {
+        "Name": "SearchNav",
+        "rect": {
+          "x": 10,
+          "y": 130,
+          "w": 48,
+          "h": 46
+        }
+      },
+      {
+        "Name": "HomeNav",
+        "rect": {
+          "x": 10,
+          "y": 76,
+          "w": 48,
+          "h": 46
+        }
+      },
+      {
+        "Name": "SettingsNav",
+        "rect": {
+          "x": 10,
+          "y": 688,
+          "w": 48,
+          "h": 46
+        }
+      },
+      {
+        "Name": "GuideNav",
+        "rect": {
+          "x": 10,
+          "y": 634,
+          "w": 48,
+          "h": 46
+        }
+      },
+      {
+        "Name": "SeasonSyncNav",
+        "rect": {
+          "x": 0,
+          "y": 630,
+          "w": 0,
+          "h": 0
+        }
+      },
+      {
+        "Name": "GroupNav",
+        "rect": {
+          "x": 0,
+          "y": 630,
+          "w": 0,
+          "h": 0
+        }
+      }
+    ]
+  }
+}

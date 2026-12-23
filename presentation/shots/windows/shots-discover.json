@@ -1,0 +1,285 @@
+{
+  "tiles": [
+    {
+      "y": 0,
+      "h": 810,
+      "file": "discover-tile-00.jpg"
+    },
+    {
+      "y": 810,
+      "h": 810,
+      "file": "discover-tile-01.jpg"
+    },
+    {
+      "y": 1620,
+      "h": 810,
+      "file": "discover-tile-02.jpg"
+    },
+    {
+      "y": 2430,
+      "h": 810,
+      "file": "discover-tile-03.jpg"
+    },
+    {
+      "y": 3240,
+      "h": 810,
+      "file": "discover-tile-04.jpg"
+    },
+    {
+      "y": 4050,
+      "h": 810,
+      "file": "discover-tile-05.jpg"
+    },
+    {
+      "y": 4860,
+      "h": 628,
+      "file": "discover-tile-06.jpg"
+    }
+  ],
+  "width": 1440,
+  "height": 5488,
+  "viewport": {
+    "x": 0,
+    "y": 0,
+    "w": 1440,
+    "h": 810
+  },
+  "chrome": "discover-chrome.png",
+  "cards": [],
+  "hovers": [],
+  "window": "discover.jpg",
+  "blocks": [
+    {
+      "type": "Grid",
+      "rect": {
+        "x": 112,
+        "y": 146,
+        "w": 1284,
+        "h": 466
+      },
+      "words": [
+        "No. 1 this week among titles you don\u2019t have",
+        "Avengers: Doomsday",
+        "EVERYONE IS WATCHING"
+      ]
+    },
+    {
+      "type": "StackPanel",
+      "rect": {
+        "x": 112,
+        "y": 652,
+        "w": 1284,
+        "h": 347
+      },
+      "words": [
+        "2026",
+        "Frisco King",
+        "Frisco King"
+      ]
+    },
+    {
+      "type": "Squircle",
+      "rect": {
+        "x": 112,
+        "y": 1029,
+        "w": 1284,
+        "h": 357
+      },
+      "words": [
+        "2002  \u00B7  \u2605 7.2",
+        "Mei and the Kittenbus",
+        "Mei and the Kittenbus"
+      ]
+    },
+    {
+      "type": "StackPanel",
+      "rect": {
+        "x": 112,
+        "y": 1426,
+        "w": 1284,
+        "h": 347
+      },
+      "words": [
+        "2024  \u00B7  \u2605 7.2",
+        "Justice League: Crisis on Infinite Earths Part One",
+        "Justice League: Crisis on Infinite Earths Part One"
+      ]
+    },
+    {
+      "type": "StackPanel",
+      "rect": {
+        "x": 112,
+        "y": 1803,
+        "w": 1284,
+        "h": 347
+      },
+      "words": [
+        "2024  \u00B7  \u2605 6.7",
+        "2073",
+        "2073"
+      ]
+    },
+    {
+      "type": "StackPanel",
+      "rect": {
+        "x": 112,
+        "y": 2180,
+        "w": 1284,
+        "h": 347
+      },
+      "words": [
+        "2025  \u00B7  \u2605 7.3",
+        "Marvel Zombies",
+        "Marvel Zombies"
+      ]
+    },
+    {
+      "type": "StackPanel",
+      "rect": {
+        "x": 112,
+        "y": 2557,
+        "w": 1284,
+        "h": 340
+      },
+      "words": [
+        "2011  \u00B7  \u2605 6.6",
+        "Puss in Boots",
+        "Puss in Boots"
+      ]
+    },
+    {
+      "type": "StackPanel",
+      "rect": {
+        "x": 112,
+        "y": 2927,
+        "w": 1284,
+        "h": 340
+      },
+      "words": [
+        "1992  \u00B7  \u2605 7.1",
+        "Lorenzo\u0027s Oil",
+        "Lorenzo\u0027s Oil"
+      ]
+    },
+    {
+      "type": "StackPanel",
+      "rect": {
+        "x": 112,
+        "y": 3297,
+        "w": 1284,
+        "h": 347
+      },
+      "words": [
+        "2025  \u00B7  \u2605 6.0",
+        "The Lost Chapter: Yuki\u0027s Revenge",
+        "The Lost Chapter: Yuki\u0027s Revenge"
+      ]
+    },
+    {
+      "type": "StackPanel",
+      "rect": {
+        "x": 112,
+        "y": 3674,
+        "w": 1284,
+        "h": 347
+      },
+      "words": [
+        "Date to come",
+        "Untitled James Bond Film",
+        "Untitled James Bond Film"
+      ]
+    },
+    {
+      "type": "StackPanel",
+      "rect": {
+        "x": 112,
+        "y": 4051,
+        "w": 1284,
+        "h": 347
+      },
+      "words": [
+        "2015  \u00B7  \u2605 7.9",
+        "Inside Out",
+        "Inside Out"
+      ]
+    },
+    {
+      "type": "StackPanel",
+      "rect": {
+        "x": 112,
+        "y": 4428,
+        "w": 1284,
+        "h": 347
+      },
+      "words": [
+        "2022  \u00B7  \u2605 8.5",
+        "SPY x FAMILY",
+        "SPY x FAMILY"
+      ]
+    },
+    {
+      "type": "StackPanel",
+      "rect": {
+        "x": 112,
+        "y": 4805,
+        "w": 1284,
+        "h": 339
+      },
+      "words": [
+        "In cinemas",
+        "Hold On, Pain Ends",
+        "JAN 15"
+      ]
+    },
+    {
+      "type": "StackPanel",
+      "rect": {
+        "x": 112,
+        "y": 5174,
+        "w": 1284,
+        "h": 210
+      },
+      "words": [
+        "20 titles",
+        "Hidden gems",
+        "19 titles"
+      ]
+    }
+  ],
+  "surpriseButton": {
+    "x": 890,
+    "y": 58,
+    "w": 134,
+    "h": 45
+  },
+  "surprise": [
+    {
+      "kind": "All",
+      "title": "The Chronicles of Riddick",
+      "why": "Because you watched Blade Runner 2049",
+      "frames": 129,
+      "clock": 2133.333333333336,
+      "seat": {
+        "x": 1009,
+        "y": 286.8,
+        "w": 110,
+        "h": 163
+      },
+      "window": "surprise-0.jpg"
+    },
+    {
+      "kind": "Anime",
+      "title": "SPY x FAMILY",
+      "why": "Animation, like most of what you watch",
+      "frames": 112,
+      "clock": 1850.0000000000027,
+      "seat": {
+        "x": 513,
+        "y": 286.8,
+        "w": 110,
+        "h": 163
+      },
+      "window": "surprise-1.jpg"
+    }
+  ]
+}

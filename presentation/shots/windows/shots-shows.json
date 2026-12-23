@@ -1,0 +1,552 @@
+{
+  "arcane": {
+    "tiles": [
+      {
+        "y": 0,
+        "h": 810,
+        "file": "show-arcane-tile-00.jpg"
+      },
+      {
+        "y": 810,
+        "h": 810,
+        "file": "show-arcane-tile-01.jpg"
+      },
+      {
+        "y": 1620,
+        "h": 810,
+        "file": "show-arcane-tile-02.jpg"
+      },
+      {
+        "y": 2430,
+        "h": 553,
+        "file": "show-arcane-tile-03.jpg"
+      }
+    ],
+    "width": 1440,
+    "height": 2983,
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 810
+    },
+    "chrome": "show-arcane-chrome.png",
+    "cards": [
+      {
+        "name": "INVINCIBLE",
+        "type": "Series",
+        "rect": {
+          "x": 964,
+          "y": 2542,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "BLUE EYE SAMURAI",
+        "type": "Series",
+        "rect": {
+          "x": 751,
+          "y": 2542,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Cyberpunk: Edgerunners",
+        "type": "Series",
+        "rect": {
+          "x": 538,
+          "y": 2542,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Love, Death \u0026 Robots",
+        "type": "Series",
+        "rect": {
+          "x": 325,
+          "y": 2542,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Frieren: Beyond Journey\u0027s End",
+        "type": "Series",
+        "rect": {
+          "x": 112,
+          "y": 2542,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Love, Death \u0026 Robots",
+        "type": "Series",
+        "rect": {
+          "x": 538,
+          "y": 2026,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Cyberpunk: Edgerunners",
+        "type": "Series",
+        "rect": {
+          "x": 325,
+          "y": 2026,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "BLUE EYE SAMURAI",
+        "type": "Series",
+        "rect": {
+          "x": 112,
+          "y": 2026,
+          "w": 191,
+          "h": 361
+        }
+      }
+    ],
+    "hovers": [
+      {
+        "name": "Resume \u00B7 S01 E03",
+        "rect": {
+          "x": 100,
+          "y": 468,
+          "w": 293,
+          "h": 71
+        },
+        "scrolled": 98.5,
+        "file": "show-arcane-hover-00.jpg"
+      },
+      {
+        "name": "Episode 9: The Monster You Created, 40 min",
+        "rect": {
+          "x": 100,
+          "y": 1299,
+          "w": 330,
+          "h": 306
+        },
+        "scrolled": 1047,
+        "file": "show-arcane-hover-01.jpg"
+      },
+      {
+        "name": "Episode 8: Oil and Water, 40 min",
+        "rect": {
+          "x": 1078,
+          "y": 989,
+          "w": 330,
+          "h": 306
+        },
+        "scrolled": 737,
+        "file": "show-arcane-hover-02.jpg"
+      },
+      {
+        "name": "Episode 7: The Boy Savior, 40 min",
+        "rect": {
+          "x": 752,
+          "y": 989,
+          "w": 330,
+          "h": 306
+        },
+        "scrolled": 737,
+        "file": "show-arcane-hover-03.jpg"
+      },
+      {
+        "name": "Episode 6: When These Walls Come Tumbling Down, 40 min",
+        "rect": {
+          "x": 426,
+          "y": 989,
+          "w": 330,
+          "h": 306
+        },
+        "scrolled": 737,
+        "file": "show-arcane-hover-04.jpg"
+      }
+    ],
+    "window": "show-arcane.jpg",
+    "episodes": "show-arcane-episodes.jpg",
+    "episodesAt": 493
+  },
+  "edgerunners": {
+    "tiles": [
+      {
+        "y": 0,
+        "h": 810,
+        "file": "show-edgerunners-tile-00.jpg"
+      },
+      {
+        "y": 810,
+        "h": 810,
+        "file": "show-edgerunners-tile-01.jpg"
+      },
+      {
+        "y": 1620,
+        "h": 810,
+        "file": "show-edgerunners-tile-02.jpg"
+      },
+      {
+        "y": 2430,
+        "h": 196,
+        "file": "show-edgerunners-tile-03.jpg"
+      }
+    ],
+    "width": 1440,
+    "height": 2626,
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 810
+    },
+    "chrome": "show-edgerunners-chrome.png",
+    "cards": [
+      {
+        "name": "Arcane",
+        "type": "Series",
+        "rect": {
+          "x": 1603,
+          "y": 2185,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "BLUE EYE SAMURAI",
+        "type": "Series",
+        "rect": {
+          "x": 1390,
+          "y": 2185,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Samurai Champloo",
+        "type": "Series",
+        "rect": {
+          "x": 1177,
+          "y": 2185,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Cowboy Bebop",
+        "type": "Series",
+        "rect": {
+          "x": 964,
+          "y": 2185,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "INVINCIBLE",
+        "type": "Series",
+        "rect": {
+          "x": 751,
+          "y": 2185,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Love, Death \u0026 Robots",
+        "type": "Series",
+        "rect": {
+          "x": 538,
+          "y": 2185,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Frieren: Beyond Journey\u0027s End",
+        "type": "Series",
+        "rect": {
+          "x": 325,
+          "y": 2185,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Ghost in the Shell: Stand Alone Complex",
+        "type": "Series",
+        "rect": {
+          "x": 112,
+          "y": 2185,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Love, Death \u0026 Robots",
+        "type": "Series",
+        "rect": {
+          "x": 538,
+          "y": 1662,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Arcane",
+        "type": "Series",
+        "rect": {
+          "x": 325,
+          "y": 1662,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "BLUE EYE SAMURAI",
+        "type": "Series",
+        "rect": {
+          "x": 112,
+          "y": 1662,
+          "w": 191,
+          "h": 361
+        }
+      }
+    ],
+    "hovers": [
+      {
+        "name": "Resume \u00B7 S01 E03",
+        "rect": {
+          "x": 100,
+          "y": 468,
+          "w": 293,
+          "h": 71
+        },
+        "scrolled": 98.5,
+        "file": "show-edgerunners-hover-00.jpg"
+      },
+      {
+        "name": "Episode 5: All Eyez on Me, 25 min",
+        "rect": {
+          "x": 100,
+          "y": 935,
+          "w": 330,
+          "h": 306
+        },
+        "scrolled": 683,
+        "file": "show-edgerunners-hover-01.jpg"
+      },
+      {
+        "name": "Episode 4: Lucky You, 25 min",
+        "rect": {
+          "x": 1078,
+          "y": 625,
+          "w": 330,
+          "h": 306
+        },
+        "scrolled": 373,
+        "file": "show-edgerunners-hover-02.jpg"
+      },
+      {
+        "name": "Episode 3: Smooth Criminal, 25 min, up next",
+        "rect": {
+          "x": 752,
+          "y": 625,
+          "w": 330,
+          "h": 306
+        },
+        "scrolled": 373,
+        "file": "show-edgerunners-hover-03.jpg"
+      },
+      {
+        "name": "Episode 2: Like a Boy, 25 min, watched",
+        "rect": {
+          "x": 426,
+          "y": 625,
+          "w": 330,
+          "h": 306
+        },
+        "scrolled": 373,
+        "file": "show-edgerunners-hover-04.jpg"
+      }
+    ],
+    "window": "show-edgerunners.jpg",
+    "episodes": "show-edgerunners-episodes.jpg",
+    "episodesAt": 493
+  },
+  "bebop": {
+    "tiles": [
+      {
+        "y": 0,
+        "h": 810,
+        "file": "show-bebop-tile-00.jpg"
+      },
+      {
+        "y": 810,
+        "h": 810,
+        "file": "show-bebop-tile-01.jpg"
+      },
+      {
+        "y": 1620,
+        "h": 509,
+        "file": "show-bebop-tile-02.jpg"
+      }
+    ],
+    "width": 1440,
+    "height": 2129,
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 810
+    },
+    "chrome": "show-bebop-chrome.png",
+    "cards": [
+      {
+        "name": "Frieren: Beyond Journey\u0027s End",
+        "type": "Series",
+        "rect": {
+          "x": 1177,
+          "y": 1688,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "INVINCIBLE",
+        "type": "Series",
+        "rect": {
+          "x": 964,
+          "y": 1688,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Love, Death \u0026 Robots",
+        "type": "Series",
+        "rect": {
+          "x": 751,
+          "y": 1688,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Ghost in the Shell: Stand Alone Complex",
+        "type": "Series",
+        "rect": {
+          "x": 538,
+          "y": 1688,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Samurai Champloo",
+        "type": "Series",
+        "rect": {
+          "x": 325,
+          "y": 1688,
+          "w": 191,
+          "h": 361
+        }
+      },
+      {
+        "name": "Cyberpunk: Edgerunners",
+        "type": "Series",
+        "rect": {
+          "x": 112,
+          "y": 1688,
+          "w": 191,
+          "h": 361
+        }
+      }
+    ],
+    "hovers": [
+      {
+        "name": "Resume \u00B7 S01 E03",
+        "rect": {
+          "x": 100,
+          "y": 468,
+          "w": 293,
+          "h": 71
+        },
+        "scrolled": 98.5,
+        "file": "show-bebop-hover-00.jpg"
+      },
+      {
+        "name": "Episode 6: Ganymede Elegy, 24 min",
+        "rect": {
+          "x": 426,
+          "y": 935,
+          "w": 330,
+          "h": 306
+        },
+        "scrolled": 683,
+        "file": "show-bebop-hover-01.jpg"
+      },
+      {
+        "name": "Episode 5: Jamming with Edward, 24 min",
+        "rect": {
+          "x": 100,
+          "y": 935,
+          "w": 330,
+          "h": 306
+        },
+        "scrolled": 683,
+        "file": "show-bebop-hover-02.jpg"
+      },
+      {
+        "name": "Episode 4: Waltz for Venus, 24 min",
+        "rect": {
+          "x": 1078,
+          "y": 625,
+          "w": 330,
+          "h": 306
+        },
+        "scrolled": 373,
+        "file": "show-bebop-hover-03.jpg"
+      },
+      {
+        "name": "Episode 3: Heavy Metal Queen, 24 min, up next",
+        "rect": {
+          "x": 752,
+          "y": 625,
+          "w": 330,
+          "h": 306
+        },
+        "scrolled": 373,
+        "file": "show-bebop-hover-04.jpg"
+      }
+    ],
+    "window": "show-bebop.jpg",
+    "episodes": "show-bebop-episodes.jpg",
+    "episodesAt": 493
+  },
+  "samurai": {
+    "window": "show-samurai.jpg",
+    "episodes": "show-samurai-episodes.jpg",
+    "episodesAt": 493
+  },
+  "frieren": {
+    "window": "show-frieren.jpg",
+    "episodes": "show-frieren-episodes.jpg",
+    "episodesAt": 493
+  },
+  "champloo": {
+    "window": "show-champloo.jpg",
+    "episodes": "show-champloo-episodes.jpg",
+    "episodesAt": 493
+  },
+  "severance": {
+    "window": "show-severance.jpg",
+    "episodes": "show-severance-episodes.jpg",
+    "episodesAt": 493
+  }
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "tab": "general",
+    "file": "settings-general.jpg",
+    "scroll": {
+      "x": 427,
+      "y": 137,
+      "w": 874,
+      "h": 636
+    }
+  },
+  {
+    "tab": "playback",
+    "file": "settings-playback.jpg",
+    "scroll": {
+      "x": 427,
+      "y": 137,
+      "w": 874,
+      "h": 636
+    }
+  },
+  {
+    "tab": "subtitles",
+    "file": "settings-subtitles.jpg",
+    "scroll": {
+      "x": 427,
+      "y": 137,
+      "w": 874,
+      "h": 636
+    }
+  },
+  {
+    "tab": "appearance",
+    "file": "settings-appearance.jpg",
+    "scroll": {
+      "x": 427,
+      "y": 137,
+      "w": 874,
+      "h": 636
+    }
+  },
+  {
+    "tab": "privacy",
+    "file": "settings-privacy.jpg",
+    "scroll": {
+      "x": 427,
+      "y": 159,
+      "w": 874,
+      "h": 614
+    }
+  },
+  {
+    "tab": "discord",
+    "file": "settings-discord.jpg",
+    "scroll": {
+      "x": 427,
+      "y": 137,
+      "w": 874,
+      "h": 636
+    }
+  }
+]
