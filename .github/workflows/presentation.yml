@@ -204,8 +204,113 @@ jobs:
             .artifacts/jf-data
           key: video-library-${{ hashFiles('presentation/media.sh', 'presentation/library.mjs', 'presentation/avatars/*', 'tools/banner/media.sh') }}
 
+  iphone:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, 'iphone')
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: jellyfin/jellyfin
+          ref: v12.1
+          path: .artifacts/jellyfin-src
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      # The Go of src/Mira.Tailscale: the app links Built-in Tailscale.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: src/Mira.Tailscale/go.mod
+          cache-dependency-path: src/Mira.Tailscale/go.sum
+      - name: XcodeGen and ffmpeg
+        run: |
+          # Tried three times: Homebrew's downloads sometimes stall.
+          for attempt in 1 2 3; do brew install xcodegen ffmpeg && break; [ "$attempt" = 3 ] && exit 1; sleep 30; done
+          ffmpeg -hide_banner -version | head -1
+      - name: Jellyfin 12.1 from its sources
+        working-directory: .artifacts/jellyfin-src
+        run: dotnet publish Jellyfin.Server/Jellyfin.Server.csproj -c Release -o ../jf -p:DebugType=none -nologo -v q
+      - name: The library
+        run: |
+          presentation/media.sh "$PWD/.artifacts/media"
+          echo "TITLES=$(( $(find .artifacts/media -name '*.mkv' | wc -l) + $(ls .artifacts/media/Séries | wc -l) ))" >> "$GITHUB_ENV"
+      - name: Jellyfin, its library and a viewer's traces
+        run: |
+          j="$PWD/.artifacts/jf-data"; mkdir -p "$j/data/plugins/Mira_9999.0.0.0" "$j/cache" "$j/config" "$j/log"
+          dotnet build src/Mira.Jellyfin/Mira.Jellyfin.csproj -c Release -o .artifacts/mira-jellyfin -nologo -v q
+          cp .artifacts/mira-jellyfin/Mira.Jellyfin.dll "$j/data/plugins/Mira_9999.0.0.0/"
+          nohup dotnet .artifacts/jf/jellyfin.dll --datadir "$j/data" --cachedir "$j/cache" --configdir "$j/config" --logdir "$j/log" \
+            --nowebclient --ffmpeg "$(command -v ffmpeg)" > .artifacts/jellyfin.log 2>&1 &
+          node presentation/library.mjs http://127.0.0.1:8096 "$PWD/.artifacts/media" "$TITLES"
+      - name: Built-in Tailscale
+        run: tools/ios/tailscale.sh
+      - name: Generate the Xcode project
+        working-directory: src/Mira.iOS
+        run: xcodegen generate
+      - name: Simulator
+        id: simulator
+        run: |
+          # The newest iPhone 17 Pro the runner has, its status bar as on Apple's pictures (as ios.yml).
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          found = []
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              if "iOS" not in runtime: continue
+              version = tuple(int(x) for x in runtime.rsplit("iOS-", 1)[1].split("-"))
+              found += [(version, d["udid"]) for d in devices if d["name"] == "iPhone 17 Pro"]
+          print(max(found)[1])')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid"
+          xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+      - name: The pictures
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          mkdir -p .artifacts/out .artifacts/attachments
+          status=0
+          TEST_RUNNER_MIRA_SHOTS_SERVER=127.0.0.1:8096 xcodebuild test -project src/Mira.iOS/Mira.xcodeproj -scheme Mira -destination "id=$UDID" \
+            -resultBundlePath .artifacts/shots.xcresult -only-testing:MiraUITests/PresentationTests/testShots > .artifacts/shots.log 2>&1 || status=$?
+          grep -o "MIRA-SHOT .*" .artifacts/shots.log | sort -u -k3n > .artifacts/out/iphone-steps.txt || true
+          grep -E "error:|Test Case .* (passed|failed|skipped)|\*\* TEST" .artifacts/shots.log | tail -60 || true
+          grep -o "MIRA-TEXT .*" .artifacts/shots.log | cut -c 1-400 || true
+          [ $status -eq 0 ] || tail -25 .artifacts/shots.log | cut -c 1-300
+          xcrun xcresulttool export attachments --path .artifacts/shots.xcresult --output-path .artifacts/attachments || true
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          root = ".artifacts/attachments"
+          for test in json.load(open(os.path.join(root, "manifest.json"))):
+              for attachment in test.get("attachments", []):
+                  name = attachment.get("suggestedHumanReadableName", "").split("_")[0]
+                  if re.fullmatch(r"shot-[a-z0-9-]+", name) and attachment["exportedFileName"].endswith(".png"):
+                      subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "95", os.path.join(root, attachment["exportedFileName"]), "--out", os.path.join(".artifacts/out", name[5:] + ".jpg")], check=True, capture_output=True)
+          PY
+          ls -la .artifacts/out
+          # The pictures count, not the test's verdict: a screen that did not come is one picture less.
+          [ "$(ls .artifacts/out/*.jpg 2>/dev/null | wc -l)" -ge 20 ]
+      - name: Jellyfin log
+        if: failure()
+        run: |
+          tail -60 .artifacts/jellyfin.log
+          tail -80 .artifacts/jf-data/log/*.log 2>/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: iphone
+          path: .artifacts/out/*
+          retention-days: 3
+
   commit:
-    needs: [film, mac, windows]
+    needs: [film, mac, windows, iphone]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -230,13 +335,18 @@ jobs:
         with:
           name: windows
           path: .artifacts/new/windows
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: iphone
+          path: .artifacts/new/iphone
       - name: Commit
         env:
           BRANCH: ${{ github.ref_name }}
         run: |
           ls .artifacts/new || exit 0
           # What this run made, over what was there: the parts it did not make stay.
-          for part in film mac windows; do
+          for part in film mac windows iphone; do
             [ -n "$(ls -A ".artifacts/new/$part" 2>/dev/null)" ] || continue
             mkdir -p "presentation/shots/$part"; cp -r ".artifacts/new/$part/." "presentation/shots/$part/"
             git add -f "presentation/shots/$part"
