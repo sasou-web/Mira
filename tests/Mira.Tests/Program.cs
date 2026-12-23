@@ -135,6 +135,31 @@ await Test("qBittorrent : le programme qui écoute sur un port lu dans la table 
     return Task.CompletedTask;
 });
 
+await Test("qBittorrent : un port que Windows réserve (Hyper-V, WSL) est reconnu, ni un port libre ni un port pris", async () =>
+{
+    using (var tcp = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0))
+    {
+        tcp.Start();
+        Assert(!QBittorrentHost.Reserved(((IPEndPoint)tcp.LocalEndpoint).Port, udp: false), "Taken, not reserved");
+    }
+    int udpPort;
+    using (var udp = new System.Net.Sockets.UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+    {
+        udpPort = ((IPEndPoint)udp.Client.LocalEndPoint!).Port;
+        Assert(!QBittorrentHost.Reserved(udpPort, udp: true), "Taken, not reserved (UDP)");
+    }
+    Assert(!QBittorrentHost.Reserved(udpPort, udp: true), "Free");
+    // The ranges of this PC, when it has some: the ones with a star are only kept from being drawn, a program can still ask for them.
+    foreach (var protocol in new[] { "tcp", "udp" })
+    {
+        using var netsh = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("netsh", $"int ipv4 show excludedportrange protocol={protocol}") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
+        var ranges = System.Text.RegularExpressions.Regex.Matches(await netsh.StandardOutput.ReadToEndAsync(), @"^\s*(\d+)\s+(\d+)\s*$", System.Text.RegularExpressions.RegexOptions.Multiline);
+        await netsh.WaitForExitAsync();
+        foreach (var port in ranges.Select(x => int.Parse(x.Groups[1].Value)).Where(x => x >= 20_000 && QBittorrentHost.ListenerOwner(x) is null).Take(3))
+            Assert(QBittorrentHost.Reserved(port, udp: protocol == "udp"), $"Port {port} reserved for {protocol}");
+    }
+});
+
 await Test("Moteur mpv : celui installé par Mira est trouvé, un chemin choisi passe avant, un mpv qui n’est pas x64 est ignoré", () =>
 {
     // The headers of a PE file: DOS stub, signature, COFF header (machine), optional header (PE32 or PE32+).
