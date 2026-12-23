@@ -113,7 +113,7 @@ public partial class MainWindow
             await Part("titles", async () =>
             {
                 var pages = new Dictionary<string, object>();
-                foreach (var (key, name, whole) in new[] { ("akira", "Akira", true), ("blade", "Blade Runner 2049", true), ("verse", "Across the Spider-Verse", true), ("perfect", "Perfect Blue", false), ("mononoke", "Princess Mononoke", false), ("killbill", "Kill Bill", false), ("ghost", "Ghost in the Shell", false), ("drive", "Drive", false), ("fury", "Fury Road", false) })
+                foreach (var (key, name, whole) in new[] { ("akira", "Akira", true), ("blade", "Blade Runner 2049", true), ("verse", "Across the Spider-Verse", true), ("perfect", "Perfect Blue", false), ("mononoke", "Princess Mononoke", false), ("killbill", "Kill Bill", false), ("ghost", "Ghost in the Shell", false), ("drive", "Drive", false) })
                     try
                     {
                         await ShowDetailsAsync(await GalleryTitleAsync(name, "Movie")); await DetailsAsync(); await Task.Delay(700);
@@ -136,14 +136,10 @@ public partial class MainWindow
                         page["window"] = WindowShot(output, "show-" + key);
                         DetailScroll.UpdateLayout(); SmoothScroll.Jump(DetailScroll, Math.Max(0, EpisodesHead.TranslatePoint(new Point(0, 0), DetailScroll).Y + DetailScroll.VerticalOffset - 90)); await DetailsAsync();
                         page["episodes"] = WindowShot(output, $"show-{key}-episodes"); page["episodesAt"] = DetailScroll.VerticalOffset;
-                        if (key == "arcane" && SeasonSelector.IsVisible)
+                        if (key == "arcane" && SeasonSelector.Items.Count > 1)
                         {
-                            // Its seasons' list open (a popup: drawn alone), then the other season's episodes.
-                            SeasonSelector.IsDropDownOpen = true; await Task.Delay(900);
-                            page["seasonsAt"] = Rounded(Box(SeasonSelector, root));
-                            if (OpenPopups(root).Select(x => x.Item1).OfType<FrameworkElement>().FirstOrDefault() is { } list)
-                                page["seasons"] = new { file = SaveShot(output, "show-arcane-seasons.png", RenderArea(list, new Rect(list.RenderSize), null)), w = list.ActualWidth, h = list.ActualHeight };
-                            SeasonSelector.IsDropDownOpen = false; await Task.Delay(300);
+                            // The other season's episodes, by its pill.
+                            page["pills"] = SeasonPills.Children.OfType<FrameworkElement>().Select(x => Rounded(Box(x, root))).ToList();
                             SeasonSelector.SelectedIndex = SeasonSelector.SelectedIndex == 0 ? 1 : 0; await Task.Delay(1500); await DetailsAsync();
                             page["otherSeason"] = WindowShot(output, "show-arcane-other");
                         }
@@ -196,25 +192,32 @@ public partial class MainWindow
                 return shot;
             });
             await Clean();
-            await Part("player", () => PlayerShotsAsync(output, failed), 420);
-            await Clean();
             await Part("couch", async () =>
             {
                 await BrowseAsync("home"); await Task.Delay(800); UpdateLibraryCover();
                 SetCouchMode(true); await Task.Delay(2200); CloseNoticeForGallery(); await ArtworkAsync(); UpdateLayout(); UpdateLibraryCover(); await Task.Delay(500);
                 var shots = new List<string>(); var screen = (FrameworkElement)Content;
                 string Screen(string file) => SaveShot(output, file, RenderArea(screen, new Rect(screen.RenderSize), Background, 3840 / Math.Max(1, screen.ActualWidth)));
-                FocusFirst(); await Task.Delay(700); shots.Add(Screen("couch-00.jpg"));
+                // The same another way (the check's), kept beside: one of the two was all black.
+                async Task Again(string name)
+                {
+                    await CaptureAsync(output, name, 2); var png = Path.Combine(output, name + ".png");
+                    using (var from = File.OpenRead(png)) SaveShot(output, name + ".jpg", BitmapFrame.Create(from, BitmapCreateOptions.None, BitmapCacheOption.OnLoad));
+                    File.Delete(png);
+                }
+                FocusFirst(); await Task.Delay(700); shots.Add(Screen("couch-00.jpg")); await Again("couchb-00");
                 for (var i = 1; i <= 6; i++)
                 {
                     Do(i is 1 or 5 ? Couch.Action.Down : Couch.Action.Right); await Task.Delay(800); await ArtworkAsync(); CloseNoticeForGallery();
-                    shots.Add(Screen($"couch-{i:00}.jpg"));
+                    shots.Add(Screen($"couch-{i:00}.jpg")); await Again($"couchb-{i:00}");
                 }
-                Do(Couch.Action.Select); await Task.Delay(2500); await DetailsAsync(); shots.Add(Screen("couch-title.jpg"));
-                object shot = new { files = shots, zoom = _zoom, width = screen.ActualWidth, height = screen.ActualHeight };
+                Do(Couch.Action.Select); await Task.Delay(2500); await DetailsAsync(); shots.Add(Screen("couch-title.jpg")); await Again("couchb-title");
+                object shot = new { files = shots, zoom = _zoom, width = screen.ActualWidth, height = screen.ActualHeight, seen = Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(screen)).Select(i => VisualTreeHelper.GetChild(screen, i)).OfType<FrameworkElement>().Where(x => x.IsVisible).Select(x => new { type = x.GetType().Name, x.Name, x.Opacity, rect = Rounded(Box(x, screen)) }).ToList() };
                 SetCouchMode(false); await Task.Delay(1200);
                 return shot;
             });
+            await Clean();
+            await Part("player", () => PlayerShotsAsync(output, failed), 420);
             await File.WriteAllTextAsync(Path.Combine(output, "demo-shots-result.txt"), (failed.Count == 0 ? "PASS" : "PARTIAL") + $": {done.Count} parts, {failed.Count} failures.\n" + string.Join("\n", failed));
         }
         catch (Exception ex)
@@ -302,6 +305,11 @@ public partial class MainWindow
         {
             var path = request.RequestUri!.AbsolutePath;
             if (!path.Contains("/lists/", StringComparison.Ordinal)) return base.SendAsync(request, ct);
+            if (path.EndsWith("/lists/image", StringComparison.Ordinal))
+            {
+                var id = Uri.UnescapeDataString(request.RequestUri.Query).Split('/')[^1];
+                return base.SendAsync(new HttpRequestMessage(HttpMethod.Get, new Uri(request.RequestUri, $"/Items/{id}/Images/Primary?maxWidth=700&quality=95")), ct);
+            }
             return Task.FromResult(path.EndsWith("/lists/page", StringComparison.Ordinal)
                 ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(Page, AnimeWire.Json), Encoding.UTF8, "application/json") } : new(HttpStatusCode.NoContent));
         }
@@ -315,7 +323,7 @@ public partial class MainWindow
         AnimeCard Card(string name, int year, int episodes, AnimeStatus status, int progress = 0, int score = 0)
         {
             var item = all.FirstOrDefault(x => x.Name.Contains(name, StringComparison.OrdinalIgnoreCase)) ?? throw new InvalidOperationException($"No title named {name}.");
-            return new(new AnimeTitle(AnimeSites.AniList, ++id, item.Name, null, episodes == 1 ? "MOVIE" : "TV", year, episodes, null, 8.4, episodes == 1 ? 100 : 24, true, 1000 + id),
+            return new(new AnimeTitle(AnimeSites.AniList, ++id, item.Name, null, episodes == 1 ? "MOVIE" : "TV", year, episodes, "https://s4.anilist.co/" + item.Id, 8.4, episodes == 1 ? 100 : 24, true, 1000 + id),
                 new AnimeEntry(status, progress, score, Updated: now.AddDays(-1)), item.Id, item.Id, episodes == 1 ? null : 1, episodes == 1 ? null : progress + 1);
         }
         var page = new AnimePage(AnimeSites.AniList, "alex_watches", AnimeRules.Ten,
@@ -381,11 +389,14 @@ public partial class MainWindow
         {
             try { shots[name] = await make().WaitAsync(TimeSpan.FromSeconds(90)); } catch (Exception ex) { failed.Add($"player/{name}: {ex.GetType().Name}: {ex.Message}"); }
         }
+        async Task Seek(double seconds) { TryCommand("seek", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture), "absolute+exact"); await Task.Delay(1500); }
+        await Seek(55);
         await Extra("playing", async () => { var list = new List<object>(); for (var i = 0; i < 6; i++) { list.Add(await Controls($"player-{i:00}.png")); await Task.Delay(700); } return list; });
         await Extra("buttons", () => Task.FromResult<object>(Descendants<Button>(PlayerTransport).Concat(Descendants<Button>(PlayerSurface)).Where(x => x.IsVisible && x.ActualWidth > 0)
             .Select(x => new { x.Name, label = AutomationProperties.GetName(x), rect = Rounded(new Rect(InSurface(x, new Point()), x.RenderSize)) }).ToList()));
         await Extra("scrub", async () =>
         {
+            await Seek(62);
             var list = new List<object>();
             for (var i = 0; i <= 20; i++)
             {
@@ -395,7 +406,7 @@ public partial class MainWindow
             }
             return new { bar = Rounded(new Rect(InSurface(SeekBar, new Point()), SeekBar.RenderSize)), list };
         });
-        SetCursorPos(700, 300); await Task.Delay(500);
+        SetCursorPos(700, 300); await Seek(88);
         foreach (var (key, button) in new[] { ("tracks", PlayerTracksButton), ("more", PlayerMoreButton) })
             await Extra(key, async () =>
             {
@@ -416,6 +427,7 @@ public partial class MainWindow
         await Extra("paused", async () => { mpv.Set("pause", "yes"); await Task.Delay(900); var shot = await Controls("player-paused.png"); mpv.Set("pause", "no"); await Task.Delay(700); return shot; });
         await Extra("group", async () =>
         {
+            await Seek(76);
             _group = new Together.Group("demo", Together.GroupName("Alex"), ["Alex", "Sam", "Noa", "Lina"], "Playing"); UpdateGroupChips(); await Task.Delay(900);
             _group ??= new Together.Group("demo", Together.GroupName("Alex"), ["Alex", "Sam", "Noa", "Lina"], "Playing"); UpdateGroupChips(); await Task.Delay(300);
             var shot = new { controls = await Controls("player-group.png"), chips = Rounded(new Rect(InSurface(GroupChipsPanel, new Point()), GroupChipsPanel.RenderSize)) };

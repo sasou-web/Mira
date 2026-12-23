@@ -7,8 +7,7 @@ ROOT="$(mkdir -p "${1:?folder}" && cd "$1" && pwd)"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
 "$HERE/../tools/banner/media.sh" "$ROOT"
-# Left out of the video.
-mv "$ROOT/Films/Spirited Away (2001)" "$work/"
+# Spirited Away stays in the library, so that Discover does not suggest it; its page is never shown.
 cd "$work"
 curl -fsSL --retry 3 -o charge.mp4 https://github.com/lakson-llc/kyte-demo-media/releases/download/v1/charge.mp4
 for l in en fr ja es; do printf '1\n00:00:01,000 --> 00:00:02,000\n…\n' > "$l.srt"; done

@@ -39,6 +39,18 @@ jobs:
         run: |
           mkdir -p out
           curl -fsSL --retry 3 -o out/charge.mp4 https://github.com/lakson-llc/kyte-demo-media/releases/download/v1/charge.mp4
+          # Blender's own PeerTube: the same film, sharper (the passage shown only).
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+          api=https://video.blender.org/api/v1
+          for id in $(curl -fsSL --retry 2 "$api/search/videos?search=charge&count=15" | jq -r '.data[] | select((.name | ascii_downcase | startswith("charge")) and .duration > 240 and .duration < 300) | .uuid'); do
+            curl -fsSL "$api/videos/$id" | jq '{name, duration, licence, channel: .channel.displayName, files: [(.files + [.streamingPlaylists[]?.files[]?])[] | {r: .resolution.id, size, fps}]}'
+            url=$(curl -fsSL "$api/videos/$id" | jq -r '[(.files + [.streamingPlaylists[]?.files[]?])[] | select(.resolution.id >= 720 and .resolution.id <= 1440)] | sort_by(-.resolution.id) | .[0].fileUrl // empty')
+            [ -n "$url" ] || continue
+            curl -fsSL --retry 2 -o big.mp4 "$url" || continue
+            ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate:format=duration -of compact big.mp4
+            for crf in 16 20 24; do ffmpeg -loglevel error -y -ss 50 -i big.mp4 -t 80 -an -c:v libx264 -preset medium -crf $crf -pix_fmt yuv420p out/charge-sharp.mp4; [ "$(stat -c %s out/charge-sharp.mp4)" -gt 95000000 ] || break; done
+            break
+          done || true
           ls -la out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
