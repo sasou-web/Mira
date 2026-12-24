@@ -39,7 +39,7 @@ public static class WindowRoom
     {
         var menu = (ContextMenu)sender;
         if (menu.Parent is not Popup popup || menu.PlacementTarget is not { } target || Around(target) is not { } around) return;
-        menu.MaxHeight = MenuFit.Tallest(around.Area.Height / around.Dpi.DpiScaleY);
+        menu.MaxHeight = MenuFit.Tallest(Seen(around, menu.Placement is PlacementMode.Mouse or PlacementMode.MousePoint ? Pointer() : OnScreen(target).TopLeft).Height / around.Dpi.DpiScaleY);
         if (menu.GetValue(RoomProperty) is Room) return;
         var room = new Room(menu, popup);
         menu.SetValue(RoomProperty, room);
@@ -124,18 +124,26 @@ public static class WindowRoom
     private static Point Keep(UIElement target, Rect wanted, Rect anchor)
     {
         if (Around(target) is not { } around) return wanted.TopLeft;
-        var (area, dpi) = around;
-        // The part of the window that hangs off its screen is no place for a menu; opened on another screen, WPF's own rule does.
-        if (area.IntersectsWith(around.Screen) && around.Screen.Contains(anchor.TopLeft)) area.Intersect(around.Screen);
+        var area = Seen(around, anchor.TopLeft); var dpi = around.Dpi;
         MenuFit.Box Box(Rect rect) => new((rect.X - area.X) / dpi.DpiScaleX, (rect.Y - area.Y) / dpi.DpiScaleY, rect.Width / dpi.DpiScaleX, rect.Height / dpi.DpiScaleY);
         var at = MenuFit.Keep(area.Width / dpi.DpiScaleX, area.Height / dpi.DpiScaleY, Box(wanted), Box(anchor));
         return new Point(area.X + at.X * dpi.DpiScaleX, area.Y + at.Y * dpi.DpiScaleY);
     }
 
-    private readonly record struct Surroundings(Rect Area, DpiScale Dpi, Rect Screen)
+    /// <summary>
+    /// The part of <paramref name="root"/> (the window's content) that shows on the screen, in its own units: the room of what opens
+    /// from <paramref name="from"/> (<see cref="DropDownRoom"/>).
+    /// </summary>
+    public static Rect Shown(FrameworkElement root, UIElement from)
     {
-        public void Deconstruct(out Rect area, out DpiScale dpi) { area = Area; dpi = Dpi; }
+        if (Around(root) is not { } around) return new(root.RenderSize);
+        var seen = Seen(around, OnScreen(from).TopLeft);
+        return new((seen.X - around.Area.X) / around.Dpi.DpiScaleX, (seen.Y - around.Area.Y) / around.Dpi.DpiScaleY, seen.Width / around.Dpi.DpiScaleX, seen.Height / around.Dpi.DpiScaleY);
     }
+    /// <summary>The part of the window that hangs off its screen is no place for a menu; opened on another screen, WPF's own rule does.</summary>
+    private static Rect Seen(Surroundings around, Point from) => around.Screen.Contains(from) && Rect.Intersect(around.Area, around.Screen) is { IsEmpty: false, Width: > 0, Height: > 0 } seen ? seen : around.Area;
+
+    private readonly record struct Surroundings(Rect Area, DpiScale Dpi, Rect Screen);
     /// <summary>
     /// The window <paramref name="element"/> shows in, on the screen, in its pixels. From the player's controls (a child window)
     /// or from a menu (a window of its own), it is the one above them. None for the picture-in-picture (a tooltip kept in so small

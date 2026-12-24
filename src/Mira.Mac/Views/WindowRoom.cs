@@ -26,8 +26,21 @@ public static class WindowRoom
     private static PixelPoint? _pointer;
     private static bool _listening;
 
-    public static void Follow()
+    /// <summary>
+    /// The tallest a right-click menu may be in the window as it is now, read by the style of <c>ContextMenu</c> (App.axaml): known
+    /// before the menu opens. Taken down once open, a menu longer than the screen kept the screen's height on macOS.
+    /// </summary>
+    public sealed class Limit : AvaloniaObject
     {
+        public static readonly StyledProperty<double> HeightProperty = AvaloniaProperty.Register<Limit, double>(nameof(Height), double.PositiveInfinity);
+        public double Height { get => GetValue(HeightProperty); set => SetValue(HeightProperty, value); }
+    }
+    public static Limit Menus { get; } = new();
+
+    public static void Follow(Window window)
+    {
+        Menus.Height = MenuFit.Tallest(window.ClientSize.Height);
+        window.Resized += (_, e) => Menus.Height = MenuFit.Tallest(e.ClientSize.Height);
         if (_listening) return;
         _listening = true;
         InputElement.PointerMovedEvent.AddClassHandler<TopLevel>(Seen, RoutingStrategies.Tunnel, handledEventsToo: true);
