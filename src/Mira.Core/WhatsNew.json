@@ -1,5 +1,30 @@
 [
   {
+    "version": "0.9.34", "date": "2026-12-25",
+    "summary": "Choisis le look de tes sous-titres, et retrouve tes séries ouvertes droit sur leurs épisodes.",
+    "en": { "summary": "Give your subtitles the look you like, and open your shows right on their episodes." },
+    "changes": [
+      { "kind": "new", "category": "Sous-titres", "text": "Six looks en un clic, ou ta police, ton contour et ton fond (Windows, Mac).", "en": { "category": "Subtitles", "text": "Six looks in a click, or your own font, outline and box (Windows, Mac)." } },
+      { "kind": "new", "category": "Téléchargements", "text": "Lance un film ou un épisode pendant qu’il se télécharge (iPhone).", "en": { "category": "Downloads", "text": "Play a film or an episode while it’s still downloading (iPhone)." } },
+      { "kind": "new", "category": "Regarder ensemble", "text": "Tu vois qui a une version plus ancienne de Mira et risque d’être en retard sur le groupe.", "en": { "category": "Watch together", "text": "See who has an older Mira and may lag behind the group." } },
+      { "kind": "improved", "category": "Séries", "text": "La fiche s’ouvre sur les épisodes, et le reste est rangé à portée de clic (Windows, Mac).", "en": { "category": "Shows", "text": "The page opens on the episodes, the rest one click away (Windows, Mac)." } },
+      { "kind": "improved", "category": "Accueil", "text": "L’image remplit la fenêtre, avec « Continuer à regarder » posé dessus (Windows, Mac).", "en": { "category": "Home", "text": "The picture fills the window, under “Continue watching” (Windows, Mac)." } },
+      { "kind": "improved", "category": "Téléchargements", "text": "Tes séries suivies en grandes images, avec ce qui arrive ensuite (Windows, Mac).", "en": { "category": "Downloads", "text": "The shows you follow are wide pictures that say what comes next (Windows, Mac)." } },
+      { "kind": "improved", "category": "Lecture", "text": "Fini l’écran noir au départ : l’image du titre reste, puis le film commence.", "en": { "category": "Playback", "text": "No more black screen: the title’s picture stays until the film begins." } },
+      { "kind": "improved", "category": "Mini-lecteur", "text": "Passe l’intro ou lance l’épisode suivant sans l’agrandir (Windows, Mac).", "en": { "category": "Mini player", "text": "Skip the intro or go to the next episode from it (Windows, Mac)." } },
+      { "kind": "fixed", "category": "Regarder maintenant", "text": "L’image ne s’abîme plus pendant le téléchargement (Windows, Mac).", "en": { "category": "Watch now", "text": "The picture no longer breaks up during the download (Windows, Mac)." } },
+      { "kind": "fixed", "category": "Choix de l’épisode", "text": "Les numéros se lisent à nouveau en entier (Windows, Mac).", "en": { "category": "Episode choice", "text": "The numbers are readable again (Windows, Mac)." } },
+      { "kind": "fixed", "category": "Titres supprimés", "text": "Ils ne restent plus dans « Rangés dans ta bibliothèque ».", "en": { "category": "Deleted titles", "text": "They no longer stay in “Sorted into your library”." } }
+    ],
+    "items": [
+      { "icon": "subtitles", "title": "Des sous-titres à ton goût", "text": "Contour noir, fond noir, façon cinéma : choisis un look dans le lecteur, ou règle la police et les couleurs (Windows, Mac). Sur iPhone, choisis un style d’iOS.", "en": { "title": "Subtitles that look your way", "text": "Black outline, black box, cinema style: pick a look in the player, or set the font and colors yourself (Windows, Mac). On iPhone, pick an iOS style." } },
+      { "icon": "series", "title": "Droit aux épisodes", "text": "Ouvre une série : ses épisodes sont là, avec la saison à reprendre. Le reste est dans « ⋮ » ou juste en dessous (Windows, Mac).", "en": { "title": "Straight to the episodes", "text": "Open a show and its episodes are right there, on the season to go on with. The rest is in “⋮” or just below (Windows, Mac)." } },
+      { "icon": "home", "title": "Ton film en grand sur l’Accueil", "text": "L’image remplit toute la fenêtre, et « Continuer à regarder » est posé dessus, prêt à reprendre (Windows, Mac).", "en": { "title": "Home, all in pictures", "text": "The picture fills the whole window, and “Continue watching” rests on it, ready to go on (Windows, Mac)." } },
+      { "icon": "phone", "title": "Regarde pendant que ça télécharge, sur iPhone", "text": "Un film qui arrive sur ton serveur est en tête de Films. Touche-le, puis Lire : il démarre dès que son début est là.", "en": { "title": "Watch while it downloads, on iPhone", "text": "A film on its way to your server comes first in Movies. Touch it, then Play: it starts as soon as its beginning is there." } },
+      { "icon": "users", "title": "Qui a une version plus ancienne ?", "text": "Quand vous regardez ensemble, la version de Mira s’affiche à côté du prénom de celui qui doit la mettre à jour.", "en": { "title": "See who has an older Mira", "text": "When you watch together, the version shows beside the name of anyone who needs to update." } }
+    ]
+  },
+  {
     "version": "0.9.33", "date": "2026-12-23",
     "summary": "Regarde tes animes, tes listes suivent toutes seules, dans un Mira plus simple à régler.",
     "en": { "summary": "Watch your anime and your lists follow by themselves, in a Mira that’s simpler to set up." },
