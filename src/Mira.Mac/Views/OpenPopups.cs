@@ -53,6 +53,7 @@ public static class OpenPopups
 
     /// <summary>The popups open now (for the self-check).</summary>
     public static int Count => _open.Count;
+    internal static IReadOnlyCollection<Popup> Shown => _open;
 
     /// <summary>Closes them all; a flyout or a context menu hears its popup close and ends as by light dismiss.</summary>
     public static void CloseAll()

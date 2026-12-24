@@ -245,7 +245,7 @@ public sealed partial class MainWindow : Window
         AddHandler(KeyUpEvent, (_, e) => Player?.HandleKeyUp(e), Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         Deactivated += (_, _) => { Player?.ForgetHeldKeys(); OpenPopups.WhenLeft(this); };
         // A popup is a window of its own on macOS, floating above every app: none outlives Mira being in front.
-        OpenPopups.Follow();
+        OpenPopups.Follow(); WindowRoom.Follow();
         KeyDown += OnKeyDown;
         InitializeCouch(); WatchReminders();
         ListenToMediaKeys();

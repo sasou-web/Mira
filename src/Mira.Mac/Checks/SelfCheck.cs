@@ -132,6 +132,14 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=menus: what opens over Mira stays in its window, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "menus")
+            {
+                await Task.Delay(1500); await MenusInWindowAsync(window, home, output, Check);
+                exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=title: a title's page opened from its card, then a series' page before its episodes, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "title")
             {
@@ -227,6 +235,7 @@ public static partial class SelfCheck
                 MacMotion.Override(null);
             }
             home.ScrollToEnd(); await Task.Delay(800); Capture(window, output, "02b-home-grid"); home.ScrollToHome();
+            await MenusInWindowAsync(window, home, output, Check);
             // « Ajoutés récemment » goes on as the page scrolls, as Windows' grid (point 15): the next 30 when its end comes
             // near, no button. A page that does not come says so under it with « Try again ». Home refreshed (come back to,
             // the player closed, a change on the server) keeps every title shown, as Windows' grid keeps its pages.
@@ -1776,6 +1785,7 @@ public static partial class SelfCheck
                     player.MoreButton.Flyout.Hide();
                     await Task.Delay(200);
                     Check(!player.MoreButton.Classes.Contains("open"), "lecteur : bouton « ⋮ » éteint, son menu fermé");
+                    await PlayerMenusInWindowAsync(window, player, Check);
                     // Maquette B (2026-11-14): when the title ends, above the time; a click on the time shows what is left, another what is played.
                     var endLine = player.ChapterLine;
                     player.TimeButton?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); await Task.Delay(100);
@@ -2505,14 +2515,14 @@ public static partial class SelfCheck
         player?.HandleKeyUp(new KeyEventArgs { Key = key, KeyModifiers = modifiers, RoutedEvent = InputElement.KeyUpEvent });
     }
 
-    /// <summary>A left click as macOS sends it: pressed and released on what Avalonia hits at <paramref name="at"/> (window coordinates).</summary>
-    private static void Click(MainWindow window, Point at)
+    /// <summary>A click as macOS sends it, the left button's unless told: pressed and released on what Avalonia hits at <paramref name="at"/> (window coordinates).</summary>
+    private static void Click(MainWindow window, Point at, bool right = false)
     {
         if (window.InputHitTest(at) is not Avalonia.Interactivity.Interactive target) return;
         var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         var time = (ulong)Environment.TickCount64;
-        target.RaiseEvent(new PointerPressedEventArgs(target, pointer, window, at, time, new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
-        target.RaiseEvent(new PointerReleasedEventArgs(target, pointer, window, at, time + 80, new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
+        target.RaiseEvent(new PointerPressedEventArgs(target, pointer, window, at, time, new PointerPointProperties(right ? RawInputModifiers.RightMouseButton : RawInputModifiers.LeftMouseButton, right ? PointerUpdateKind.RightButtonPressed : PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
+        target.RaiseEvent(new PointerReleasedEventArgs(target, pointer, window, at, time + 80, new PointerPointProperties(RawInputModifiers.None, right ? PointerUpdateKind.RightButtonReleased : PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, right ? MouseButton.Right : MouseButton.Left));
     }
 
     /// <summary>A key as macOS sends it: down then up to what has the keyboard focus (else the window), through every handler.</summary>
