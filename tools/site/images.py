@@ -7,8 +7,7 @@ the wall of posters behind the title (« Le vidéoclub »).
 (windows-home.png, iphone-home.jpg…), and for the posters of the demo library (poster-<title>.jpg, the artwork/ folder
 of a gallery run): each becomes site/img/p/<title>.webp, and the wall is written again between <!-- wall --> and
 <!-- /wall --> in site/index.html and site/fr/index.html. Without posters, the wall is left as it is.
-The tour's still (site/img/film-still-*.webp) and the tour are the tour's own (tools/site/tour.py); the share cards
-come after, from these images (tools/site/share.mjs).
+The share cards come after, from these images (tools/site/share.mjs).
 """
 import re
 import sys
