@@ -35,6 +35,8 @@ public sealed partial class PlayerPage
                 Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(200) }],
             };
             _root.Children.Add(_groupChips);
+            // Measured by Avalonia, then the pill placed, before anything is drawn.
+            foreach (var part in new Control[] { _groupChips, _groupPill, _root }) part.SizeChanged += (_, e) => PlaceGroupPill(ReferenceEquals(part, _root) && e.WidthChanged);
         }
         var now = DateTimeOffset.UtcNow;
         var chips = _mini || FailureShown || _shell.Session is not { } session ? [] : GroupChips.For(Group.Active ? Group.Group : null, session.Connection.UserName,
@@ -49,6 +51,22 @@ public sealed partial class PlayerPage
         if (chips.Count > 0) _groupChips.IsVisible = true;
         _groupChips.Opacity = chips.Count > 0 ? 1 : 0;
     }
+
+    /// <summary>
+    /// The pill on the chips' row, or under it where they would touch (<see cref="GroupChips.PillBelow"/>). Once under, it
+    /// stays there until it goes: the chips leave with the controls, and it would jump back up while it is read.
+    /// </summary>
+    private void PlaceGroupPill(bool resized = false)
+    {
+        var shown = _groupPill is { IsVisible: true, Opacity: > 0 };
+        var below = GroupChips.PillBelow(_root.Bounds.Width, shown ? _groupPill.Bounds.Width : 0, _groupChips is { IsVisible: true, Opacity: > 0 } chips ? chips.Bounds.Width : 0);
+        var row = 20 + _shell.TitleBarInset;
+        if (!below && !resized && shown && _groupPill.Margin.Top > row) return;
+        _groupPill.Margin = new Thickness(120, row + (below ? GroupChips.PillDrop : 0), 120, 0);
+    }
+
+    /// <summary>Where the pill, the chips and the player are, for the self-check.</summary>
+    internal (Rect Pill, Rect Chips, Rect Room) GroupRowForCheck => (_groupPill is { IsVisible: true, Opacity: > 0 } ? _groupPill.Bounds : default, _groupChips is { IsVisible: true, Opacity: > 0 } chips ? chips.Bounds : default, _root.Bounds);
 
     internal static Control ChipView(GroupChips.Chip chip)
     {
@@ -70,7 +88,7 @@ public sealed partial class PlayerPage
         Control face = chip.Kind == GroupChips.Kind.Person && chip.Ring
             ? new Grid { Width = 34, Height = 34, Margin = new Thickness(-3), VerticalAlignment = VerticalAlignment.Center, Children = { avatar, Spinner(34, 2) } }
             : avatar;
-        var row = Ui.Row(0, face, new TextBlock { Text = chip.Text, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        var row = Ui.Row(0, face, new TextBlock { Text = chip.Text, MaxWidth = GroupChips.WidestText(chip), TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         if (chip.Note is { } note) row.Children.Add(new TextBlock { Text = note, FontSize = 13, Foreground = chip.Older ? Ui.Warning : Ui.Muted, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         row.VerticalAlignment = VerticalAlignment.Center;
         pill.Child = row;

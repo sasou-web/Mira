@@ -114,7 +114,7 @@
    <playback:PlayerOverlay x:Name="PlayerOverlayLayer" PlacementTarget="{Binding ElementName=PlayerShell}">
     <!-- The decorator gives the separate overlay window an adorner layer for keyboard focus rings. -->
     <AdornerDecorator>
-    <Grid x:Name="PlayerSurface" Background="#01000000" KeyboardNavigation.TabNavigation="Contained" Focusable="True" FocusVisualStyle="{x:Null}" ClipToBounds="True" Cursor="Arrow" TextElement.FontFamily="{StaticResource AppFont}" MouseMove="PlayerSurface_MouseMove" MouseLeave="PlayerSurface_MouseLeave" MouseLeftButtonDown="PlayerSurface_MouseDown" MouseLeftButtonUp="PlayerSurface_MouseUp" MouseRightButtonUp="PlayerSurface_RightUp" PreviewKeyDown="Player_PreviewKeyDown" MouseWheel="PlayerSurface_MouseWheel" KeyDown="Window_KeyDown">
+    <Grid x:Name="PlayerSurface" SizeChanged="GroupRow_SizeChanged" Background="#01000000" KeyboardNavigation.TabNavigation="Contained" Focusable="True" FocusVisualStyle="{x:Null}" ClipToBounds="True" Cursor="Arrow" TextElement.FontFamily="{StaticResource AppFont}" MouseMove="PlayerSurface_MouseMove" MouseLeave="PlayerSurface_MouseLeave" MouseLeftButtonDown="PlayerSurface_MouseDown" MouseLeftButtonUp="PlayerSurface_MouseUp" MouseRightButtonUp="PlayerSurface_RightUp" PreviewKeyDown="Player_PreviewKeyDown" MouseWheel="PlayerSurface_MouseWheel" KeyDown="Window_KeyDown">
     <!-- Top: back to the library, or the mini-player's title and buttons. The title of a full player sits in the bottom bar.
          The shades take no clicks, but a click in the band of a bar never pauses (InBarBand).
          Every bar starts hidden, as SetPlayerPanels leaves it: the first playback opens on its title's name. -->
@@ -186,11 +186,11 @@
     <!-- The same pill, small, in the mini-player (mock-up A, 2026-12-23); picture in picture has its own (UpdateSmallSkip). -->
     <v:SmallSkip x:Name="MiniSkip"/>
     <!-- « Regarder ensemble »: what the group is doing, top center (UpdateGroupPill). -->
-    <v:Squircle x:Name="GroupPill" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="120,44,120,0" Padding="13,8,16,8" CornerRadius="18" Background="{StaticResource Pill}" BorderBrush="{StaticResource Hairline}" BorderThickness="1">
+    <v:Squircle x:Name="GroupPill" Visibility="Collapsed" SizeChanged="GroupRow_SizeChanged" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="120,44,120,0" Padding="13,8,16,8" CornerRadius="18" Background="{StaticResource Pill}" BorderBrush="{StaticResource Hairline}" BorderThickness="1">
      <StackPanel Orientation="Horizontal"><v:Icon Kind="users" Width="16" Height="16" Foreground="White" VerticalAlignment="Center"/><TextBlock x:Name="GroupPillText" Foreground="White" FontSize="13" Margin="9,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" v:Accessible.Announce="Polite"/></StackPanel>
     </v:Squircle>
     <!-- « Regarder ensemble »: who is there, top right, a chip each, the group's wait, catching up (UpdateGroupChips). -->
-    <StackPanel x:Name="GroupChipsPanel" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,40,24,0" Visibility="Collapsed"/>
+    <StackPanel x:Name="GroupChipsPanel" SizeChanged="GroupRow_SizeChanged" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,40,24,0" Visibility="Collapsed"/>
     <!-- The jump just made (+10 s, 40 %) or the subtitles switched with C, in the middle of the picture (ShowSeekPill). -->
     <v:Squircle x:Name="SeekPill" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="18,10" CornerRadius="{StaticResource RadiusSheet}" Background="{StaticResource Pill}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" IsHitTestVisible="False">
      <TextBlock x:Name="SeekPillText" Foreground="White" FontSize="16" FontWeight="SemiBold" v:Accessible.Announce="Polite"/>

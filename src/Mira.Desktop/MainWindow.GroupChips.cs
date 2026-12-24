@@ -41,6 +41,22 @@ public partial class MainWindow
         if (show) Motion.Reveal(GroupChipsPanel, Motion.Normal, 6); else _ = Motion.HideAsync(GroupChipsPanel, Motion.Quick);
     }
 
+    // Measured by WPF, then the pill placed, before anything is drawn.
+    private void GroupRow_SizeChanged(object sender, SizeChangedEventArgs e) => PlaceGroupPill(ReferenceEquals(sender, PlayerSurface) && e.WidthChanged);
+
+    /// <summary>
+    /// The pill on the chips' row, or under it where they would touch (<see cref="GroupChips.PillBelow"/>). Once under, it
+    /// stays there until it goes: the chips leave with the controls, and it would jump back up while it is read.
+    /// </summary>
+    private void PlaceGroupPill(bool resized = false)
+    {
+        var shown = GroupPill.Visibility == Visibility.Visible;
+        var below = GroupChips.PillBelow(PlayerSurface.ActualWidth, shown ? GroupPill.ActualWidth : 0, GroupChipsPanel.Visibility == Visibility.Visible ? GroupChipsPanel.ActualWidth : 0);
+        if (!below && !resized && shown && GroupPill.Margin.Top > GroupPillTop) return;
+        GroupPill.Margin = new Thickness(120, GroupPillTop + (below ? GroupChips.PillDrop : 0), 120, 0);
+    }
+    private const double GroupPillTop = 44;
+
     private static FrameworkElement ChipView(GroupChips.Chip chip, bool after)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -63,7 +79,7 @@ public partial class MainWindow
         row.Children.Add(chip.Kind == GroupChips.Kind.Person && chip.Ring
             ? new Grid { Width = 34, Height = 34, Margin = new Thickness(-3), VerticalAlignment = VerticalAlignment.Center, Children = { avatar, Spinner(34, 2) } }
             : avatar);
-        row.Children.Add(new TextBlock { Text = chip.Text, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = chip.Text, MaxWidth = GroupChips.WidestText(chip), TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         if (chip.Note is { } note) row.Children.Add(new TextBlock { Text = note, FontSize = 13, Foreground = Palette.Get(chip.Older ? "Warning" : "Muted"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         NameChip(pill, chip.Note is null ? chip.Text : $"{chip.Text}, {chip.Note}");
         return pill;

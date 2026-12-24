@@ -42,5 +42,34 @@ public static partial class SelfCheck
         var note = row.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(x => x.Text == "Mira 0.9.30"); var icons = row.GetVisualDescendants().OfType<Icon>().Select(x => x.Kind).ToList();
         check(note?.Foreground == Ui.Warning && icons is ["download"], "lecteur, à plusieurs : un Mira plus ancien est dit sur le prénom", $"{note?.Text ?? "aucune"}, icônes {string.Join(" ", icons)}");
         CaptureVisual(row, output, "26-group-chips");
+        await GroupPillAsync(window, mock, output, check);
+    }
+
+    /// <summary>
+    /// « Sam joined the group », top center of the player, with chips as wide as they get, top right (« Your Mira is older »,
+    /// three long names): one never over the other in the smallest window (Dell, 2026-12-24), on one row in a wide one.
+    /// </summary>
+    private static async Task GroupPillAsync(MainWindow window, MockJellyfin mock, string output, Action<bool, string, string> check)
+    {
+        var (width, height) = (window.Width, window.Height); var mine = window.Session!.Connection.UserName;
+        window.Go("Movie");
+        if (!await Until(() => window.Current is BrowsePage { IsShowing: true, Items.Count: > 2 }, 15) || window.Current is not BrowsePage films) { check(false, "lecteur, à plusieurs : des films", ""); return; }
+        await window.PlayAsync(films.Items.First(x => x.Id == "movie-1"), fromStart: true); var player = window.Player!;
+        await Until(() => player is { IsFileLoaded: true, LightsShown: null, RisesFromBlack: false }, 20);
+        void Group(object message) { using var told = JsonDocument.Parse(JsonSerializer.Serialize(message)); window.Group.Message(window.Session!, "SyncPlayGroupUpdate", told.RootElement.Clone()); }
+        string[] people = [mine, "Sam", "Maximilienne-Alexandrine", "Bartholomew Featherstonehaugh", "Léa", "Noa"];
+        mock.GroupApps = [new(mine, "Mira", JellyfinClient.AppVersion), new("Sam", "Mira", "99.0.0")];
+        Group(new { Type = "GroupJoined", Data = new { GroupId = "pill-group", GroupName = "Alex's group", Participants = people, State = "Playing" } });
+        await Until(() => window.Group.AppsKnown, 5);
+        foreach (var (wide, high, below) in new[] { (960d, 600d, true), (1900d, 1000d, false) })
+        {
+            window.Width = wide; window.Height = high; await Task.Delay(700);
+            window.Remote(window.Session!, new RemoteCommand(RemoteAction.Message) { Text = "Sam a rejoint le groupe" }); player.ShowControlsForCheck(); await Task.Delay(500);
+            var (pill, chips, room) = player.GroupRowForCheck;
+            check(pill.Width > 100 && chips.Width > 300 && !pill.Intersects(chips) && chips.X >= 0 && (pill.Y > chips.Bottom) == below, $"lecteur, à plusieurs : « Sam a rejoint le groupe » à côté des prénoms ou dessous, jamais caché ({wide:0} de large)", $"message {pill}, prénoms {chips}, lecteur {room}");
+            CaptureVisual(window, output, $"26-group-row-{wide:0}");
+        }
+        Group(new { Type = "GroupLeft", Data = "pill-group" }); mock.GroupApps = [];
+        await window.StopPlaybackAsync(); window.Width = width; window.Height = height; await Task.Delay(500);
     }
 }

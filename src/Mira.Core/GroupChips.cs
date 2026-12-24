@@ -25,6 +25,18 @@ public static class GroupChips
     /// <summary>How long « Back with the group » and « The group ended » stay.</summary>
     public static readonly TimeSpan BackFor = TimeSpan.FromSeconds(3), EndedFor = TimeSpan.FromSeconds(6);
 
+    /// <summary>How wide a chip's words may be before « … »: a name is cut before a sentence, so that three long ones stay in the smallest window.</summary>
+    public static double WidestText(Chip chip) => chip.Kind == Kind.Person && (!chip.Ring || chip.Note is not null) ? 120 : 280;
+
+    /// <summary>
+    /// Whether the player's pill, top center (« Sam joined the group », a pause), goes under the chips' row instead of
+    /// beside them: a <paramref name="pill"/> that wide in the middle of the player (<paramref name="width"/>) would touch
+    /// the <paramref name="chips"/>, 24 from its right edge. Zero: not shown.
+    /// </summary>
+    public static bool PillBelow(double width, double pill, double chips) => pill > 0 && chips > 0 && (width + pill) / 2 + 8 > width - 24 - chips;
+    /// <summary>How far down it then goes: a chip's height and 8.</summary>
+    public const double PillDrop = 44;
+
     /// <summary>
     /// The chips for <paramref name="group"/> (null: out of a group), as this account (<paramref name="me"/>) sees it:
     /// <paramref name="loading"/> while this device loads for the group, <paramref name="controls"/> while the player's

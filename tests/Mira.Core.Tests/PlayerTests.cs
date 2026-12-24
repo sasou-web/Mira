@@ -91,6 +91,11 @@ internal static class PlayerTests
             var many = Group("Playing", "mira", "Alex", "Sam", "Noa", "Léa", "Zoé", "Éloi");
             Assert(GroupChips.For(many, "mira", false, true) is [_, _, _, { Kind: GroupChips.Kind.More, Text: "+3", Names: "Léa, Zoé et Éloi" }], "beyond three: « +3 », its names to hover");
             Assert(GroupChips.Initial(" éloi") == "É" && GroupChips.Initial("") == "?", "initials");
+            // Top center, the pill (« Sam a rejoint le groupe »): beside the chips while there is room, under them otherwise (Dell, 2026-12-24).
+            Assert(!GroupChips.PillBelow(1480, 200, 330) && GroupChips.PillBelow(960, 200, 370), "« Ta version est plus ancienne » and two names: beside in a normal window, under in the smallest");
+            Assert(!GroupChips.PillBelow(960, 200, 348) && GroupChips.PillBelow(960, 200, 349), "8 between them at least");
+            Assert(!GroupChips.PillBelow(960, 0, 900) && !GroupChips.PillBelow(960, 700, 0), "one of them alone keeps the row");
+            Assert(GroupChips.WidestText(new(GroupChips.Kind.Person, "Sam", "S")) == 120 && GroupChips.WidestText(new(GroupChips.Kind.Person, "On attend Sam", "S", Ring: true)) == 280, "a name is cut before a sentence");
             return Task.CompletedTask;
         });
         await Test("Regarder ensemble : la version de chacun, sur le prénom et dans le menu du groupe (GroupVersions, tests/fixtures/syncplay.json)", () =>

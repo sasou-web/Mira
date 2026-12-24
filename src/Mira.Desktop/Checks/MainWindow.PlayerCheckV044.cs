@@ -45,6 +45,22 @@ public partial class MainWindow
         if (older.FirstOrDefault(x => x.Text == "Mira 0.9.30")?.Foreground != Palette.Get("Warning") || behind is not [{ Kind: "download" }])
             throw new InvalidOperationException($"an older Mira is not said by the group's chips ({string.Join(" ", older.Select(x => x.Text))}; {string.Join(" ", behind.Select(x => x.Kind))})");
         checks.Add("PASS an older Mira is said by the group's chips");
+        // « Sam joined the group », top center, never under the chips, top right, as wide as they get (Dell, 2026-12-24): under their row in the smallest window, on it in a wide player.
+        var room = PlayerSurface.Width;
+        List<string> people = ["mira", "Sam", "Maximilienne-Alexandrine", "Bartholomew Featherstonehaugh", "Léa", "Noa"];
+        foreach (var chip in GroupChips.For(new("g", "Groupe de mira", people, "Playing"), "mira", false, controls: true, versions: [new("mira", true, "0.9.30", true), new("Sam", false, "99.0.0", false)])) GroupChipsPanel.Children.Add(ChipView(chip, GroupChipsPanel.Children.Count > 0));
+        GroupPillText.Text = "Sam a rejoint le groupe"; GroupPill.Visibility = GroupChipsPanel.Visibility = Visibility.Visible;
+        var rows = new List<string>();
+        foreach (var (wide, below) in new[] { (960d, true), (1900d, false) })
+        {
+            PlayerSurface.Width = wide; PlayerSurface.UpdateLayout();
+            Rect Place(FrameworkElement part) => new(part.TranslatePoint(new Point(), PlayerSurface), new Size(part.ActualWidth, part.ActualHeight));
+            var (pill, names) = (Place(GroupPill), Place(GroupChipsPanel));
+            if (pill.IntersectsWith(names) || names.Left < 0 || pill.Top > names.Bottom != below) throw new InvalidOperationException($"the group's message and its chips in a player {wide:0} wide: message {pill}, chips {names}");
+            rows.Add($"{wide:0}: message at {pill.Top:0}, chips {names.Width:0} wide");
+        }
+        PlayerSurface.Width = room; GroupPill.Visibility = GroupChipsPanel.Visibility = Visibility.Collapsed; GroupChipsPanel.Children.Clear(); PlaceGroupPill(); PlayerSurface.UpdateLayout();
+        checks.Add($"PASS the group's message is never hidden by its chips ({string.Join("; ", rows)})");
         if (_args.Contains("--perf-probe"))
         {
             mpv.Set("pause", "yes"); ShowPlayerControls(); _lastPlayerInteraction = DateTimeOffset.UtcNow.AddSeconds(30); await Task.Delay(400);

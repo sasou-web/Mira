@@ -31,7 +31,7 @@ on:
         required: false
         default: "3M"
       other:
-        description: "The other version: a release's tag (v0.9.33), latest (the last release published), or empty = this build on both sides"
+        description: "The other version: a release's tag (v0.9.33; the party link needs v0.9.31 or later), latest (the last release published), or empty = this build on both sides"
         required: false
         default: ""
       older:
