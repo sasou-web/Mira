@@ -27,6 +27,8 @@ A group, seen from someone else's Mira: on Home on a computer, on the title's pa
 
 While you are in a group, the player says what the group is doing ("Waiting for someone in the group…", "Paused for the group"), and an icon shows how many are in it. **Leave the group** when you are done.
 
+The **Group** button on the left bar (on the iPhone, the sheet the group's button opens) lists who is there, with the version of Mira each one runs. {since 0.9.34}
+
 ## Your party link
 
 Your party is a link, always the same, that brings a friend straight into your group, **even without an account on your Jellyfin and without Tailscale**. Find it in **Settings → Family & friends → Friends → Your party link**, and **Copy** it.
@@ -52,6 +54,7 @@ Without Funnel, the link still works at home, and for friends on your Tailscale 
 
 ## Good to know
 
+- An older Mira shows in amber beside its owner's name, and that person reads "Your Mira is older" in the player: **Group → Update Mira** on Windows and Mac, AltStore on the iPhone. It needs Mira's extension on the host's Jellyfin. {since 0.9.34}
 - Use the latest Mira on every device. Groups between your own accounts work on any Jellyfin; the party link and its guests need Mira's extension on the host's Jellyfin (see [Set up Jellyfin](jellyfin.md#get-the-server-ready)).
 - Each device plays from Jellyfin on its own. A friend far away needs a connection fast enough for the file, or a lower **Quality** in their player (see [The player](player.md#away-from-home-quality)).
 - Someone who loads more slowly holds the group for a moment: Mira says "Loading for the group…" rather than leaving them behind.

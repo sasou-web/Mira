@@ -168,11 +168,13 @@ public static class Ui
         return entry;
     }
     /// <summary>What a menu is about, at its head: quieter, neither pressed nor reached by the arrows (a separator with words, to Avalonia).</summary>
-    public static Separator MenuHeading(string text)
+    public static Separator MenuHeading(string text) => MenuPlate(() => new TextBlock { Text = text, FontSize = 12, Foreground = Muted, Margin = new Thickness(12, 8, 16, 8) }, text);
+    /// <summary>Something a menu shows and does not do, said by VoiceOver as <paramref name="said"/>: neither pressed nor reached by the arrows.</summary>
+    public static Separator MenuPlate(Func<Control> content, string said)
     {
-        var heading = new Separator { Height = double.NaN, Margin = default, Background = Brushes.Transparent, Template = new Avalonia.Controls.Templates.FuncControlTemplate<Separator>((_, _) => new TextBlock { Text = text, FontSize = 12, Foreground = Muted, Margin = new Thickness(12, 8, 16, 8) }) };
-        Avalonia.Automation.AutomationProperties.SetName(heading, text);
-        return heading;
+        var plate = new Separator { Height = double.NaN, Margin = default, Background = Brushes.Transparent, Template = new Avalonia.Controls.Templates.FuncControlTemplate<Separator>((_, _) => content()) };
+        Avalonia.Automation.AutomationProperties.SetName(plate, said);
+        return plate;
     }
     /// <summary>
     /// <paramref name="control"/>'s right-click menu, made as it opens: what it offers (rights read after the control was drawn,

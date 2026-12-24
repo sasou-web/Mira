@@ -86,15 +86,15 @@ public partial class MainWindow
                 // The same group again (back after a break): its title stays until Jellyfin sends it again. Jellyfin
                 // takes this PC as a newcomer, which it does not tell to wait or not: said again with the title.
                 var again = _group is { } was && Together.SameGroup(was.GroupId, group.GroupId);
-                if (!again) _groupQueue = null;
+                if (!again) { _groupQueue = null; _groupApps = []; }
                 _groupRejoined = again && _groupQueue is not null; _groupAway = false;
                 _group = group; _groupJoined?.TrySetResult(); _groupJoined = null;
-                _groupClock.Start(); _ = SyncGroupClockAsync(); GroupChanged();
+                _groupClock.Start(); _ = SyncGroupClockAsync(); _ = ReadGroupAppsAsync(client); GroupChanged();
                 if (!again && _groupMade) _ = ShareTitleAsync(client);
                 break;
             case "UserJoined" or "UserLeft" when _group is not null:
                 if (body.ValueKind == JsonValueKind.String && body.GetString() is { Length: > 0 } name) GroupMember(name, kind == "UserJoined");
-                _ = RefreshGroupAsync(client);
+                _ = RefreshGroupAsync(client); _ = ReadGroupAppsAsync(client);
                 break;
             // Idle, Waiting (for a device to load), Paused or Playing: never who caused it (Together.GroupStatus).
             case "StateUpdate" when _group is not null:
@@ -130,7 +130,7 @@ public partial class MainWindow
     {
         var was = _group is not null;
         if (was) GroupJournal.Add("out of the group");
-        _group = null; _groupQueue = null; _groupOffset = 0; _groupAway = false; _groupReadyPending = false; _groupStallSince = null; _groupStalled = false; _groupCompletes = null;
+        _group = null; _groupQueue = null; _groupApps = []; _groupOffset = 0; _groupAway = false; _groupReadyPending = false; _groupStallSince = null; _groupStalled = false; _groupCompletes = null;
         _groupMade = false; _groupRejoined = false;
         _groupClock.Stop(); _groupSeekSoon.Stop(); _groupPlaySoon.Stop(); EndGroupCatchup();
         _groupJoined?.TrySetResult(); _groupJoined = null;
@@ -779,7 +779,7 @@ public partial class MainWindow
 
     /// <summary>
     /// The rail's group button, above the Guide: in sight on every page while this PC is in a group, with how many are in
-    /// it (Jellyfin names each account once). Clicked: the group, its title, « Inviter » and « Quitter ».
+    /// it (Jellyfin names each account once). Clicked: who is in it, each with their Mira, its title, « Inviter » and « Quitter ».
     /// </summary>
     private void ShowGroupNav()
     {
@@ -792,19 +792,23 @@ public partial class MainWindow
     private async void GroupNav_Click(object sender, RoutedEventArgs e)
     {
         if (!InGroup || _group is not { } group || _client is not { } client) return;
+        // Each one's Mira not known (the request as this PC entered did not go through): asked again, for a moment.
+        var apps = _groupApps.Count == 0 ? ReadGroupAppsAsync(client) : Task.CompletedTask;
         // The group's title, named: one request, skipped when Jellyfin is slow to answer.
-        MediaItem? title = null;
+        MediaItem? title = null; var waited = false;
         if (_groupQueue is { } queue && !(_playing && _session.Item?.Id == queue.ItemId))
         {
+            waited = true;
             try { title = await client.ItemAsync(queue.ItemId, _connectionLifetime.Token).WaitAsync(TimeSpan.FromSeconds(3)); }
             catch (Exception ex) when (ex is TimeoutException || IsExpected(ex)) { }
-            // Left meanwhile, or another account: nothing to show. Mira left for another app meanwhile: no menu over it
-            // (as « Watch together »'s list of groups).
-            if (!ReferenceEquals(client, _client) || _group is null || !IsActive) return;
-            group = _group;
         }
+        if (!apps.IsCompleted) { waited = true; await Task.WhenAny(apps, Task.Delay(1000)); }
+        // Left meanwhile, or another account: nothing to show. Mira left for another app meanwhile: no menu over it
+        // (as « Watch together »'s list of groups).
+        if (!ReferenceEquals(client, _client) || _group is null || waited && !IsActive) return;
+        group = _group;
         var menu = new ContextMenu { PlacementTarget = GroupNav, Placement = PlacementMode.Right, HorizontalOffset = 8 };
-        menu.Items.Add(new MenuItem { Header = Together.GroupText(group) + (group.Participants.Count > 0 ? L(" : ", ": ") + string.Join(", ", group.Participants) : ""), Tag = "users", IsEnabled = false });
+        AddGroupPeople(menu, group);
         if (Together.GroupStatus(group, client.Connection.UserName) is { Alert: true } status) menu.Items.Add(new MenuItem { Header = status.Text, Tag = group.State == "Paused" ? "pause" : "clock", IsEnabled = false });
         menu.Items.Add(new Separator());
         if (_playing && _miniPlayer && _groupQueue is { } playing && _session.Item?.Id == playing.ItemId)

@@ -39,6 +39,12 @@ public partial class MainWindow
         if (Descendants<FrameworkElement>(waiting).FirstOrDefault(x => LayoutInformation.GetLayoutClip(x) is not null) is { } cut)
             throw new InvalidOperationException($"the waiting ring of a group chip is cut ({cut.GetType().Name} {cut.ActualWidth}×{cut.ActualHeight})");
         checks.Add("PASS the waiting ring of a group chip is whole");
+        // An older Mira in the group: its version in amber beside the name, « Your Mira is older » with its arrow when it is this one.
+        var older = Descendants<TextBlock>(ChipView(new GroupChips.Chip(GroupChips.Kind.Person, "Sam", "S", false, "Mira 0.9.30", Older: true), false)).ToList();
+        var behind = Descendants<Icon>(ChipView(new GroupChips.Chip(GroupChips.Kind.Behind, "Your Mira is older", null, false), false)).ToList();
+        if (older.FirstOrDefault(x => x.Text == "Mira 0.9.30")?.Foreground != Palette.Get("Warning") || behind is not [{ Kind: "download" }])
+            throw new InvalidOperationException($"an older Mira is not said by the group's chips ({string.Join(" ", older.Select(x => x.Text))}; {string.Join(" ", behind.Select(x => x.Kind))})");
+        checks.Add("PASS an older Mira is said by the group's chips");
         if (_args.Contains("--perf-probe"))
         {
             mpv.Set("pause", "yes"); ShowPlayerControls(); _lastPlayerInteraction = DateTimeOffset.UtcNow.AddSeconds(30); await Task.Delay(400);

@@ -27,6 +27,8 @@ Un groupe, vu depuis le Mira de quelqu’un d’autre : sur l’accueil d’un o
 
 Dans un groupe, le lecteur dit ce que fait le groupe (« On attend quelqu’un du groupe… », « En pause pour le groupe »), et une icône montre combien vous êtes. **Quitter le groupe** quand c’est fini.
 
+Le bouton **Groupe** de la barre de gauche (sur iPhone, la feuille qu’ouvre le bouton du groupe) liste qui est là, avec la version de Mira de chacun. {since 0.9.34}
+
 ## Ton lien de party
 
 Ta party est un lien, toujours le même, qui amène un ami droit dans ton groupe, **même sans compte sur ton Jellyfin et sans Tailscale**. Il est dans **Réglages → Famille & amis → Amis → Ton lien de party** : **Copier**.
@@ -52,6 +54,7 @@ Sans Funnel, le lien marche quand même à la maison, et pour les amis sur ton r
 
 ## Bon à savoir
 
+- Une Mira plus ancienne s’affiche en ambre à côté du prénom, et la personne lit « Ta version est plus ancienne » dans son lecteur : **Groupe → Mettre Mira à jour** sur Windows et Mac, AltStore sur iPhone. Il faut l’extension de Mira sur le Jellyfin de l’hôte. {since 0.9.34}
 - Prends la dernière Mira sur chaque appareil. Un groupe entre vos propres comptes marche sur n’importe quel Jellyfin ; le lien de party et ses invités demandent l’extension de Mira sur le Jellyfin de l’hôte (voir [Préparer Jellyfin](jellyfin.md#preparer-le-serveur)).
 - Chaque appareil lit depuis Jellyfin de son côté. Un ami loin doit avoir une connexion assez rapide pour le fichier, ou baisser la **Qualité** dans son lecteur (voir [Le lecteur](player.md#loin-de-la-maison-la-qualite)).
 - Quelqu’un qui charge plus lentement retient le groupe un instant : Mira dit « Chargement pour le groupe… » plutôt que de le laisser derrière.

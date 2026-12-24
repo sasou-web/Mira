@@ -158,6 +158,30 @@ struct TogetherTests {
         #expect(SyncRules.countText(crowd) == "99+")
     }
 
+    @Test("La version de Mira de chacun, dans la feuille du groupe (syncplay.json)")
+    func versions() throws {
+        let fixture = try SyncFixture.load()
+        for case let entry as [Any] in try #require(fixture["versions"] as? [Any]) {
+            let seen = try #require(entry[0] as? [String: Any])
+            let apps = try #require(seen["apps"] as? [[String]]).map { GroupApp(name: $0[0], client: $0[1], version: $0[2]) }
+            let me = seen["me"] as? String
+            let lines = GroupVersions.lines(try #require(seen["people"] as? [String]), me: me, mine: try #require(seen["mine"] as? String), apps: apps)
+            let expected = try #require(entry[1] as? [[Any]])
+            #expect(lines.map(\.name) == expected.map { $0[0] as? String }, "\(entry)")
+            #expect(lines.map(\.says) == expected.map { $0[1] as? String }, "\(entry)")
+            #expect(lines.map(\.older) == expected.map { $0[2] as? Bool }, "\(entry)")
+            #expect(lines.filter(\.me).count == (me == nil ? 0 : 1) && (me == nil || lines[0].me), "\(entry)")
+            #expect(GroupVersions.behind(lines) == entry[2] as? Bool, "\(entry)")
+        }
+        #expect(GroupVersions.spoken(.init(name: "Sam", me: false, says: "0.9.30", older: false)) == "Sam, Mira 0.9.30")
+        #expect(GroupVersions.spoken(.init(name: "Léa", me: false, says: "Jellyfin Web", older: false)) == "Léa, Jellyfin Web")
+        #expect(GroupVersions.spoken(.init(name: "Noa", me: false, says: nil, older: false)) == "Noa")
+        let answer = Data(#"{"apps":[{"name":"Sam","client":"Mira","version":"0.9.30"},{"name":"Léa","client":"Jellyfin Web"},{"client":"Mira"},3]}"#.utf8)
+        #expect(GroupVersions.parse(answer) == [GroupApp(name: "Sam", client: "Mira", version: "0.9.30"), GroupApp(name: "Léa", client: "Jellyfin Web", version: "")])
+        // An older extension answers with its page.
+        #expect(GroupVersions.parse(Data("<html></html>".utf8)).isEmpty)
+    }
+
     @Test("Invité d'une party : appareil tiré de celui de l'iPhone, prénom nettoyé, comme Core")
     func partyGuest() {
         // The same as Together.GuestDevice of Core for this id.

@@ -14,7 +14,7 @@ public partial class MainWindow
     /// <summary>
     /// The keyboard's place, and the reminders', in the public gallery's real window (seen lost on the Dell, 2026-12-23): the
     /// chip of a genre reached whole, a reminder never over « What's new » nor a film, « Watch now » written again without
-    /// losing its button, an invitation giving the focus back to the button of the rail's group.
+    /// losing its button, the menu of the rail's group saying each one's Mira, an invitation giving the focus back to its button.
     /// </summary>
     private async Task<string> CheckKeyboardPlacesAsync(string output)
     {
@@ -81,8 +81,24 @@ public partial class MainWindow
             Press(Key.Escape); await Until(() => !WatchNowOverlay.IsVisible && Focused() == origin, "« Watch now » closed, the focus is not back where it was");
 
             // « Invite someone… » chosen in the menu of the rail's group: Escape, and the keyboard is on that button again.
-            _group = new("gallery", "Alex", ["Alex", "Sam"], "Idle"); ShowGroupNav(); UpdateLayout(); GroupNav.Focus();
-            GroupNav_Click(this, new());
+            // Its menu says who runs which Mira first (GroupVersions): lines to read, the arrows going straight to what presses.
+            ContextMenu? Open() => PresentationSource.CurrentSources.OfType<HwndSource>().SelectMany(x => x.RootVisual is { } root ? Descendants<ContextMenu>(root) : []).FirstOrDefault(x => x.IsOpen);
+            string Said() => string.Join(" / ", Open()!.Items.OfType<Separator>().Select(System.Windows.Automation.AutomationProperties.GetName).Where(x => x.Length > 0));
+            _group = new("gallery", "Alex's group", ["Sam", "Alex", "Léa"], "Idle"); ShowGroupNav(); UpdateLayout(); GroupNav.Focus();
+            foreach (var (sams, said) in new[] { ("0.0.1", $"Alex's group / Alex, {GroupVersions.You}, Mira {JellyfinClient.AppVersion} / Sam, Mira 0.0.1, {L("plus ancienne", "older")} / Léa, Jellyfin Web"),
+                ("99.0.0", $"Alex's group / Alex, {GroupVersions.You}, Mira {JellyfinClient.AppVersion}, {L("plus ancienne", "older")} / Sam, Mira 99.0.0 / Léa, Jellyfin Web") })
+            {
+                _groupApps = [new("Alex", "Mira", JellyfinClient.AppVersion), new("Sam", "Mira", sams), new("Léa", "Jellyfin Web", "10.11.0")];
+                GroupNav_Click(this, new()); await Until(() => Open() is not null, "the group's menu does not open"); await Task.Delay(250);
+                if (Said() != said) Fail($"the group's menu says « {Said()} » instead of « {said} ».");
+                var update = Open()!.Items.OfType<MenuItem>().FirstOrDefault(x => x.Header as string == GroupVersions.Update);
+                if (update is null != (sams == "0.0.1")) Fail($"« {GroupVersions.Update} » in the group's menu, Sam's Mira being {sams}: {update is not null}.");
+                await CaptureAsync(output, sams == "0.0.1" ? "24b-group-menu" : "24b-group-menu-older", popup: (Open()!, GroupNav.TranslatePoint(new Point(GroupNav.ActualWidth + 8, -200), this)));
+                Press(Key.Down); await Task.Delay(100);
+                if (Focused() is not MenuItem first || first.Tag as string != (update is null ? "link" : "download")) Fail($"the first arrow in the group's menu goes to {On()}.");
+                Press(Key.Escape); await Until(() => Open() is null, "Escape leaves the group's menu open");
+            }
+            GroupNav.Focus(); GroupNav_Click(this, new());
             MenuItem? invite = null;
             await Until(() => (invite = PresentationSource.CurrentSources.OfType<HwndSource>().SelectMany(x => x.RootVisual is { } root ? Descendants<MenuItem>(root) : []).FirstOrDefault(x => x.IsVisible && x.Tag as string == "link")) is not null, "the group's menu does not open");
             invite!.Focus(); Press(Key.Enter);
@@ -93,7 +109,7 @@ public partial class MainWindow
         finally
         {
             _lives.Current?.Lifetime.Cancel(); if (_lives.Current is { } left) _lives.Forget(left);
-            WatchNowOverlay.Visibility = InviteOverlay.Visibility = Visibility.Collapsed; _group = null; (_client, _demo) = (was, demo); ShowGroupNav();
+            WatchNowOverlay.Visibility = InviteOverlay.Visibility = Visibility.Collapsed; _group = null; _groupApps = []; (_client, _demo) = (was, demo); ShowGroupNav();
             _pageGenres.Remove("Movie"); _pageGenresAsked.Remove("Movie"); HideNotice(); RenderDemo(); Width = 1440; Height = 900;
         }
         return $"24b: {chips.Count} genres whole, a reminder never over a screen, « Watch now » and an invitation keep the keyboard's place";

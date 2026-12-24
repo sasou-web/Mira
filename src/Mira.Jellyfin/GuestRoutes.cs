@@ -65,6 +65,8 @@ public static partial class GuestRoutes
         ("POST", Route("sessions/capabilities(?:/full)?"), Access.Guest),
         ("POST", Route("sessions/logout"), Access.Guest),
         ("GET", Route("getutctime"), Access.Guest),
+        // The app and version of each one in the guest's own group (GroupController), nothing of the others'.
+        ("GET", Route("mira/group"), Access.Guest),
         ("GET", Route("playback/bitratetest"), Access.Guest),
         ("GET", Route("syncplay/list"), Access.Groups),
         ("GET", Route($"syncplay/(?:{Id})"), Access.Group),
@@ -173,6 +175,20 @@ public static partial class GuestRoutes
     public static bool InParty(IReadOnlyList<Guid> named, IReadOnlyCollection<Guid> queue, IReadOnlyCollection<Guid> series, Func<Guid, Guid?> seriesOf) =>
         named.Count > 0 && queue.Count > 0
         && named.All(id => queue.Contains(id) || series.Contains(id) || (seriesOf(id) is { } of && series.Contains(of)));
+
+    /// <summary>
+    /// The version a guest's app says in its Authorization header (<paramref name="authorization"/>, each value of it),
+    /// read as Jellyfin reads it: the gateway passes that one on, so that the group sees which Mira the guest runs. Null
+    /// when it is not said (a stream asked by its address alone) or is no version: Jellyfin then keeps the one it knows.
+    /// </summary>
+    public static string? AppVersion(IEnumerable<string?> authorization) =>
+        authorization.OfType<string>()
+            .SelectMany(value => SessionTokens.Parts(value[(value.IndexOf(' ', StringComparison.Ordinal) + 1)..]))
+            .Where(part => part.Key.Equals("Version", StringComparison.OrdinalIgnoreCase) && VersionText().IsMatch(part.Value))
+            .Select(part => part.Value).LastOrDefault();
+
+    [GeneratedRegex("^\\d{1,5}(?:\\.\\d{1,5}){1,3}\\z", RegexOptions.CultureInvariant)]
+    private static partial Regex VersionText();
 
     public static bool IsId(string? value) => value is not null && Regex.IsMatch(value, "^(?:" + Id + ")$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 

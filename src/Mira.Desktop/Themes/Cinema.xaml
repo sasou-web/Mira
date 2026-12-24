@@ -329,5 +329,12 @@
       <Trigger Property="Tag" Value="{x:Null}"><Setter TargetName="Glyph" Property="Visibility" Value="Collapsed"/></Trigger>
     </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>
+  <!-- The one thing a menu is there to do now (« Update Mira » in the group's): the pages' white button, in a menu. -->
+  <Style x:Key="MenuPrimary" TargetType="MenuItem"><Setter Property="Foreground" Value="{StaticResource OnAccent}"/><Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="MinHeight" Value="38"/><Setter Property="Margin" Value="8,6,8,6"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem"><Grid MinHeight="{TemplateBinding MinHeight}">
+      <v:Squircle Background="{StaticResource Accent}" CornerRadius="{StaticResource RadiusControl}"/><v:Squircle x:Name="Hover" Background="{StaticResource OnAccent}" Opacity="0" CornerRadius="{StaticResource RadiusControl}"/>
+      <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,0"/>
+    </Grid><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Hover" Property="Opacity" Value="0.14"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Separator"><Border Height="1" Background="{StaticResource Rule}" Margin="10,6"/></ControlTemplate></Setter.Value></Setter></Style>
 </ResourceDictionary>
