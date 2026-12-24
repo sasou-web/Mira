@@ -743,6 +743,58 @@ internal static class TorLinkTests
             Assert(importer.Entries.Single().State == TorLinkImportState.Imported && File.Exists(Path.Combine(shows, "Breaking Bad", "Season 02", "Breaking Bad - S02E04.mkv")),
                 "Not placed once back: " + importer.Entries.Single());
         });
+        await Test("TorLink : un titre rangé dont le fichier est parti de la bibliothèque quitte la liste, et y revient avec lui", async () =>
+        {
+            // ogsas, 2026-12-24: two releases of one film, the second « already in the library », then the film deleted: its
+            // line stayed, as nothing had looked at the library again.
+            var dir = Path.Combine(testRoot, "torlink-gone"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));
+            var downloads = Path.Combine(dir, "downloads"); var films = Path.Combine(dir, "FILMS"); var profile = Path.Combine(dir, "profile");
+            foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, downloads, films }) Directory.CreateDirectory(folder);
+            File.WriteAllText(state.ConfigFile, JsonSerializer.Serialize(new { downloadDir = downloads }));
+            using var torlink = new TorLinkPlacement(state, new TorLinkImporter(profile)); var importer = torlink.Importer;
+            object Item(char c, string name, int second) => new { id = new string(c, 40), name, source = "yts", sizeBytes = 10, dir = downloads, completedAt = importer.Baseline.AddSeconds(second).ToUnixTimeMilliseconds() };
+            File.WriteAllBytes(Path.Combine(downloads, "Big.Film.2005.1080p.BluRay.mkv"), new byte[10]); File.WriteAllBytes(Path.Combine(downloads, "Big.Film.2005.1080p.WEB.mkv"), new byte[20]);
+            File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { Item('a', "Big.Film.2005.1080p.BluRay.mkv", 5), Item('b', "Big.Film.2005.1080p.WEB.mkv", 6) }));
+            var libraries = new MediaLibraries(films, null, null);
+            await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true);
+            TorLinkImportEntry Of(char c) => importer.Find(new string(c, 40))!;
+            string Listed() => string.Join(",", TorLinkRemote.Placed(importer.Entries).Select(x => x.Id[0]).Order());
+            Assert(Of('a').State == TorLinkImportState.Imported && Of('b') is { State: TorLinkImportState.Conflict, JellyfinId: null }, $"Two releases of one film: {Of('a').State}, {Of('b').State}");
+            importer.MarkAvailable(Of('a').Id, "film");
+            await torlink.CheckPresentAsync(CancellationToken.None);
+            Assert(Listed() == "a,b" && !Of('a').Gone && !Of('b').Gone, "The film is there: both listed, " + Listed());
+
+            // The library's drive unplugged says nothing of what it holds.
+            var away = films + "-away"; Directory.Move(films, away);
+            await torlink.CheckPresentAsync(CancellationToken.None);
+            Assert(Listed() == "a,b", "Drive unplugged: " + Listed());
+            Directory.Move(away, films);
+
+            // Deleted: neither is listed for any device, nothing is placed again by itself, and nothing is announced.
+            var title = Path.Combine(films, "Big Film (2005)"); var bin = Path.Combine(dir, "bin"); Directory.Move(title, bin);
+            await torlink.CheckPresentAsync(CancellationToken.None);
+            Assert(Listed() == "" && Of('b') is { Gone: true, State: TorLinkImportState.Conflict } && TorLinkPlacement.StatusOf(Of('b')) == "fichier parti de la bibliothèque" && !torlink.FirstOutcome(Of('b')),
+                "Deleted, still listed: " + Listed() + " · " + TorLinkPlacement.StatusOf(Of('b')));
+            await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true);
+            Assert(!Directory.Exists(title) && new TorLinkImporter(profile).Entries.All(x => x.Gone), "A film deleted came back by itself, or the journal forgot it left");
+
+            // Restored from the Recycle Bin: listed again.
+            Directory.Move(bin, title);
+            await torlink.CheckPresentAsync(CancellationToken.None);
+            Assert(Listed() == "a,b" && TorLinkPlacement.StatusOf(Of('b')) == "déjà dans la bibliothèque", "Restored: " + Listed());
+
+            // Asked again once deleted: placed, and listed.
+            Directory.Delete(title, true);
+            await torlink.CheckPresentAsync(CancellationToken.None);
+            await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true, requested: [Of('b').Id]);
+            Assert(Of('b') is { State: TorLinkImportState.Imported, Gone: false } && Listed() == "b", "Asked again: " + Of('b'));
+
+            // A journal of 0.9.33 kept only the title's folder of one « already in the library ».
+            bool? Present(TorLinkImportEntry entry) => TorLinkImporter.Present(entry);
+            var older = new TorLinkImportEntry { State = TorLinkImportState.Conflict, LibraryRoot = films, Folders = [title] };
+            Assert(Present(older) == true && Present(older with { Folders = [Path.Combine(films, "Kraken (2026)")] }) == false && Present(older with { Folders = [] }) is null
+                && Present(older with { LibraryRoot = Path.Combine(dir, "nowhere") }) is null && Present(older with { Occupied = [Path.Combine(title, "other.mkv")] }) == false, "Older journal");
+        });
         await Test("TorLink : une plateforme entre parenthèses (« (WKN) ») n’est pas un autre nom de série", () =>
         {
             // Real names of nyaa (Tsundere-Raws). Their batches gave Wakanim in parentheses: taken for another name of the

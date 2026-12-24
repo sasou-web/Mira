@@ -37,6 +37,7 @@
 - **Downloads, lighter and in pictures (Windows, Mac)**: the shows you follow are now wide pictures, with one line that says what comes next: “S01E07 · airs tomorrow”, or how far its download is. When nothing downloads, there is no empty box any more, and the last titles sorted fill the whole width. The state of your Jellyfin PC fits beside the title, and a search takes the whole page. When you send a version, nothing moves under the mouse.
 - **Hints in empty fields easier to read (Mac)**: what a field asks for was written too dark.
 - **The number of titles sorted stays whole (Windows, Mac)**: in Downloads, beside a search in a small window, “Sorted into your library” could show 1 instead of 15 in French. The title now gives way, never the number.
+- **A title you deleted leaves “Sorted into your library” (Windows, Mac, iPhone)**: a movie downloaded twice, then deleted, stayed there as “Already in the library”, and the iPhone went on listing any deleted title. The list now follows what is really in your library, and a title you restore from the Recycle Bin comes back to it. Mira on the Jellyfin PC needs this version.
 
 ## 0.9.33 — 2026-12-23
 

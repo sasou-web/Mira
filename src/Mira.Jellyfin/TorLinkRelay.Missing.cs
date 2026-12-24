@@ -83,6 +83,8 @@ public sealed partial class TorLinkRelay
         var asked = _requests.Select(x => x.Id).ToHashSet();
         _missing.RemoveAll(x => now - x.Created > MissingLife
             || x.PlacedAt is { } at && now - at > (x.PlacedOk ? MissingPlacedLife : Kept)
+            // « Already in the library », then deleted from it: the agent lists it no more.
+            || _agent is not null && x is { PlacedAt: not null, PlacedOk: false } && !placed.ContainsKey(x.InfoHash) && !sorting.Contains(x.InfoHash)
             || x.State == "failed" && !asked.Contains(x.Id) && x.Changed is { } failed && now - failed > Kept
             // Listed by TorLink once, now in no list before it finished: cancelled from the Downloads page (or TorLink lost it).
             || x.GoneAt is { } left && !x.Finished && x.PlacedAt is null && now - left > MissingGrace);

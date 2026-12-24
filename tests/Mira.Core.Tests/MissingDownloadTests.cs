@@ -206,6 +206,19 @@ internal static class MissingDownloadTests
             now = now.AddMinutes(2);
             relay.Exchange("pc-1", Report());
             Assert(relay.Status().Missing is [], "Gone from TorLink's list: forgotten");
+
+            // « Already in the library », then that episode deleted: the agent lists it no more, the button comes back at once.
+            var (more, _) = relay.Search("Arcane S02", "tv");
+            relay.Exchange("pc-1", Report());
+            relay.Exchange("pc-1", Report(searches: [new(more!, "done", [new(Hash(4), "Arcane.S02E08.1080p.WEB-DL-FLUX", 2L << 30, 120, 1, "1337x", Magnet(4), null)], null)]));
+            var (eight, _) = relay.Request(null, more, Hash(4), null, null, missing: new MissingPlace(SeriesId, 2, [8]));
+            relay.Exchange("pc-1", Report());
+            relay.Exchange("pc-1", Report(requests: [new(eight!, "sent", null)], placed: [new(Hash(4), "Arcane · S02E08", "déjà dans la bibliothèque", null, false)]));
+            Assert(MissingDownloads.Progress(relay.Status(), SeriesId, 2, [8]) is { Stage: MissingStage.Failed }, "Already in the library: said");
+            relay.Exchange("pc-1", Report(sorting: [Hash(4)]));
+            Assert(MissingDownloads.Progress(relay.Status(), SeriesId, 2, [8]) is { Stage: MissingStage.Adding }, "Placed again: under way");
+            relay.Exchange("pc-1", Report());
+            Assert(relay.Status().Missing is [], "Deleted since: forgotten, never « Adding to your library »");
             return Task.CompletedTask;
         });
 

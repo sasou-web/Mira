@@ -158,7 +158,9 @@ public partial class MainWindow
 
     private async Task CheckTorLinkAvailabilityAsync()
     {
-        if (_client is not { } client || _demo || _torlink is not { } torlink) return;
+        if (_demo || _torlink is not { } torlink) return;
+        await torlink.CheckPresentAsync(_torlinkLifetime.Token);
+        if (_client is not { } client) return;
         await torlink.FindIndexedAsync(client, _torlinkLifetime.Token);
         // A pack numbered from the series' start: its episodes renamed to their season's numbers.
         await torlink.RenumberAsync(client, _torlinkLifetime.Token);
@@ -600,6 +602,7 @@ public partial class MainWindow
     {
         var (icon, color) = entry.State switch
         {
+            _ when entry.Gone => ("info", "Faint"),
             TorLinkImportState.Imported when entry.JellyfinId is not null => ("check", "Success"),
             TorLinkImportState.Imported or TorLinkImportState.Partial => (entry.Kind == MediaKind.Movie ? "film" : "series", "TextBody"),
             TorLinkImportState.Waiting or TorLinkImportState.Importing => ("clock", "Warning"),
@@ -608,7 +611,7 @@ public partial class MainWindow
             _ => ("info", "Danger")
         };
         var actions = new WrapPanel { Margin = new Thickness(-6, 6, 0, 0) };
-        if (entry.JellyfinId is { } id && !_demo) actions.Children.Add(RowButton(L("Voir", "View"), "play", async () => await OpenTorLinkItemAsync(id)));
+        if (entry is { JellyfinId: { } id, Gone: false } && !_demo) actions.Children.Add(RowButton(L("Voir", "View"), "play", async () => await OpenTorLinkItemAsync(id)));
         // The folder is looked up on click only: a library on an offline network drive must not freeze this list.
         if (entry.Folders.Count > 0)
             actions.Children.Add(RowButton(L("Dossier", "Folder"), "folder", async () =>
@@ -621,7 +624,7 @@ public partial class MainWindow
             actions.Children.Add(RowButton(L("Réessayer", "Try again"), "refresh", () => { RequestTorLinkImport(entry.Id); return Task.CompletedTask; }));
         ContextMenu? menu = null;
         // Only what Mira placed can be moved to another library; files found already there stay put.
-        if (entry.State is TorLinkImportState.Imported or TorLinkImportState.Partial && entry.Files.Any(x => !x.Found))
+        if (!entry.Gone && entry.State is TorLinkImportState.Imported or TorLinkImportState.Partial && entry.Files.Any(x => !x.Found))
         {
             menu = new ContextMenu();
             foreach (var (kind, label, glyph) in new[] { (MediaKind.Movie, L("Classer comme film", "File as a movie"), "film"), (MediaKind.Series, L("Classer comme série", "File as a show"), "series"), (MediaKind.Anime, L("Classer comme anime", "File as anime"), "series") })

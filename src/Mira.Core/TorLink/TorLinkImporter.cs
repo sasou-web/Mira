@@ -43,6 +43,13 @@ public sealed record TorLinkImportEntry
     public DateTimeOffset? RetryAt { get; init; }
     public bool Notified { get; init; }
     public string? JellyfinId { get; init; }
+    /// <summary>
+    /// Files of the library that kept its own from being placed (<see cref="TorLinkImportState.Conflict"/>). Null in a
+    /// journal of 0.9.33 or earlier: only <see cref="Folders"/> tells where they were.
+    /// </summary>
+    public IReadOnlyList<string>? Occupied { get; init; }
+    /// <summary>What it says is in the library is no longer there (deleted, moved): no longer listed, never placed again by itself.</summary>
+    public bool Gone { get; init; }
     /// <summary>Its episodes' numbers looked at once Jellyfin listed them (<see cref="TorLinkPlacement.RenumberAsync"/>): renamed or not, never again.</summary>
     public bool NumbersChecked { get; init; }
     public DateTimeOffset UpdatedAt { get; init; }
@@ -541,6 +548,35 @@ public sealed class TorLinkImporter
         finally { _gate.Release(); }
     }
 
+    /// <summary>
+    /// Whether the library still has what <paramref name="entry"/> says it has: a video it placed or found there, or the file
+    /// that took its place. Null when nothing tells: not placed, or the library's drive unplugged.
+    /// </summary>
+    public static bool? Present(TorLinkImportEntry entry)
+    {
+        if (entry.State is not (TorLinkImportState.Imported or TorLinkImportState.Partial or TorLinkImportState.Conflict) || entry.LibraryRoot is not { Length: > 0 } root) return null;
+        try
+        {
+            if (!Directory.Exists(root)) return null;
+            var files = entry.State is TorLinkImportState.Conflict ? entry.Occupied ?? [] : entry.Files.Where(f => f.Role == "video").Select(f => f.Destination).ToList();
+            if (files.Count > 0) return files.Any(File.Exists);
+            if (entry.Folders.Count == 0) return null;
+            return entry.Folders.Any(x => Directory.Exists(x) && Directory.EnumerateFiles(x, "*", SearchOption.AllDirectories).Any(ReleaseName.IsVideo));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
+    }
+    /// <summary>
+    /// The latest entries placed looked for in the library again (<see cref="Present"/>): one deleted since is marked
+    /// <see cref="TorLinkImportEntry.Gone"/>, one restored from the Recycle Bin no longer is. Only the journal changes.
+    /// </summary>
+    public void CheckPresent()
+    {
+        foreach (var entry in Entries.Take(60))
+            // Placed again meanwhile: its new outcome stands.
+            if (Present(entry) is { } present && present == entry.Gone && Find(entry.Id) is { } now && now.State == entry.State && now.UpdatedAt == entry.UpdatedAt)
+                Change(entry.Id, x => x with { Gone = !present });
+    }
+
     public void MarkNotified(string id) => Change(id, x => x with { Notified = true });
     /// <summary>
     /// Downloads TorLink must stop sharing, not paused yet: moved out of its folder, and, unless the person keeps them
@@ -681,6 +717,8 @@ public sealed class TorLinkImporter
             MovedOut = entry.MovedOut || result.Moved,
             Notified = false,
             JellyfinId = null,
+            Occupied = state is TorLinkImportState.Conflict ? result.Conflicts.Select(x => x.Operation).Where(x => x.Role == "video").Select(x => x.Destination).ToList() is { Count: > 0 } videos ? videos : null : null,
+            Gone = false,
             Extras = held.Count > 0 ? new HeldExtras(held, mode, DateTimeOffset.UtcNow) : null,
             UpdatedAt = DateTimeOffset.UtcNow
         };
