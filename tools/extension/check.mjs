@@ -590,12 +590,22 @@ await part('sous-titres supprimés', async () => {
   const after = await streams();
   const name = (s) => `${s.Index} ${s.Type} ${s.IsExternal ? s.Path?.split('/').at(-1) : s.Codec}`;
   const expected = before.filter((s) => s !== first).map((s) => name({ ...s, Index: s.Index > first?.Index ? s.Index - 1 : s.Index }));
-  check('sous-titres supprimés : par un administrateur seulement, le fichier parti dès la réponse, les pistes d’après une place plus bas',
+  // The media are read-only (web.yml): Jellyfin 10.x keeps a file sent to it in its own folder, Jellyfin 12 answers 500 and
+  // keeps nothing. Deleting one there is then tried on a real computer only.
+  const kept = sent.every((status) => status < 300);
+  if (kept || sent.some((status) => status !== 500)) check('sous-titres supprimés : par un administrateur seulement, le fichier parti dès la réponse, les pistes d’après une place plus bas',
     !!first && !!second && refused.status === 403 && deleted.status === 204 && after.map(name).join() === expected.join(),
     `${film?.Name ?? 'aucun film avec un fichier à côté'} : envoyés ${sent.join()} ; autre compte ${refused.status} ; supprimé ${deleted.status} ; avant [${before.map(name).join(' | ')}] ; après [${after.map(name).join(' | ')}]`);
   const last = added(after)[0];
   if (last) await call('DELETE', `Videos/${film.Id}/Subtitles/${last.Index}`, { token: host });
   check('sous-titres supprimés : le second aussi, le titre comme avant', added(await streams()).length === 0);
+  // « Jellyfin can’t delete this file »: one beside the video, in a folder Jellyfin may only read.
+  const beside = (await streams()).find((s) => s.IsExternal && s.Type === 'Subtitle' && s.Path?.startsWith('/media/'));
+  const stranger = friend ? await call('DELETE', `Videos/${film.Id}/Subtitles/${beside?.Index}`, { token: friend, device: 'check-friend' }) : { status: 403 };
+  const stuck = await call('DELETE', `Videos/${film.Id}/Subtitles/${beside?.Index}`, { token: host });
+  check('sous-titres supprimés : un fichier que Jellyfin peut seulement lire reste, et Jellyfin répond 500 (403 à un autre compte)',
+    !!beside && stranger.status === 403 && stuck.status === 500 && (await streams()).some((s) => s.Path === beside.Path),
+    `${beside?.Path ?? 'aucun fichier'} : autre compte ${stranger.status}, administrateur ${stuck.status}`);
 });
 
 // « Sync automatically » of the player: any account that sees the title; its lines aligned on a stretch of the video

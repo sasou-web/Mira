@@ -23,8 +23,11 @@ public static partial class SelfCheck
         engine.TryCommand("sub-add", Lines("test.srt"), "select", "Test", "fre"); var shown = engine.Get("sid");
         var flyout = (Flyout)player.TracksButton.Flyout!;
         player.ShowControlsForCheck(); flyout.ShowAt(player.TracksButton); await Task.Delay(300);
-        Button? Named(string name) => (flyout.Content as Control)?.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => AutomationProperties.GetName(x)?.StartsWith(name, StringComparison.Ordinal) == true || (x.Content as TextBlock)?.Text == name);
-        var before = Named(JellyfinSubtitles.DeleteName);
+        IEnumerable<Button> Buttons() => (flyout.Content as Control)?.GetVisualDescendants().OfType<Button>() ?? [];
+        // An answer by its words: the bins' own name starts with « Delete » too.
+        Button? Bin() => Buttons().FirstOrDefault(x => AutomationProperties.GetName(x)?.StartsWith(JellyfinSubtitles.DeleteName, StringComparison.Ordinal) == true);
+        Button? Named(string words) => Buttons().FirstOrDefault(x => (x.Content as TextBlock)?.Text == words);
+        var before = Bin();
         player.AskDeleteForCheck(other, stays); player.AskDeleteForCheck(shown, gone); await Task.Delay(400);
         var keep = Named(JellyfinSubtitles.DeleteKeep); var delete = Named(JellyfinSubtitles.Delete);
         ScreenColour(Path.Combine(output, "08e-subtitle-delete.png"));
