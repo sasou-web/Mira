@@ -33,6 +33,8 @@ With qBittorrent on Jellyfin's PC, **Watch now** beside **Download** plays a fil
 
 Close the player halfway and the download goes on into your library. **Stop and delete** in the notice is the only way it is deleted. On a series with a single missing episode, **Watch E4** does the same.
 
+On the iPhone, a title still downloading comes first in **Movies** or **Shows**, with how far it is. Touch it, then **Play**: it starts once its beginning is here. For a season, Mira asks which episode. {since 0.9.34}
+
 > [!PRIVACY]
 > Jellyfin's PC joins the torrent's peers as soon as you click, before the film starts.
 
