@@ -12,7 +12,7 @@ using static Mira.Core.Lang;
 namespace Mira.Mac.Views;
 
 /// <summary>
-/// A film's first screen, « La une allégée », as on Windows (MainWindow.FilmFront.cs; ogsas, 2026-12-10, films only):
+/// A film's first screen, « La une allégée », as on Windows (MainWindow.FilmFront.cs; ogsas, 2026-12-10; a series' is in DetailPage.SeriesFront.cs, an episode's page is as it was):
 /// its directors and year in spaced capitals over its logo, a larger tagline, its facts without the year or the file,
 /// « Ends at » in Lecture; on a wide window a column on the right (summary, three of its cast, its copy) under a shade
 /// dosed for its picture; soft veils and a fine grain against banding; the picture 68 px short of the window.
@@ -32,7 +32,6 @@ public sealed partial class DetailPage
         Width = FilmFront.AsideWidth, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
         Margin = new Thickness(0, 0, FilmFront.AsideMargin, FilmFront.AsideMargin), IsVisible = false, Effect = Ui.ShadowText,
     };
-    private double _shadeStrength = FilmFront.DefaultStrength;
     /// <summary>For the self-check: the right column on screen.</summary>
     public bool FilmColumnShown => _aside.IsVisible;
     /// <summary>The line the page shows first, over a film's title (« A FILM BY … · 1976 »): what the self-check reads.</summary>
@@ -41,16 +40,10 @@ public sealed partial class DetailPage
     /// <summary>A film's veils over its picture: soft slopes from the left and from the top and bottom, the shade under the column, the grain.</summary>
     private void AddFilmVeils()
     {
-        static GradientStops Stops(Func<double, double> veil)
-        {
-            var stops = new GradientStops();
-            foreach (var (offset, alpha) in FilmFront.Stops(veil)) stops.Add(new GradientStop(Color.FromArgb((byte)Math.Round(alpha * 255), 0, 0, 0), offset));
-            return stops;
-        }
         _veils.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative), GradientStops = Stops(FilmFront.LeftVeil) }, IsHitTestVisible = false });
         _shade = new Border
         {
-            Width = FilmFront.ShadeWidth, Height = FilmFront.ShadeHeight, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, IsVisible = false, Opacity = _shadeStrength,
+            Width = FilmFront.ShadeWidth, Height = FilmFront.ShadeHeight, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, IsVisible = false, Opacity = FilmFront.DefaultStrength,
             Background = new RadialGradientBrush
             {
                 Center = new RelativePoint(1, 1, RelativeUnit.Relative), GradientOrigin = new RelativePoint(1, 1, RelativeUnit.Relative),
@@ -60,6 +53,17 @@ public sealed partial class DetailPage
         };
         _veils.Children.Add(_shade);
         _veils.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = Stops(FilmFront.VerticalVeil) }, IsHitTestVisible = false });
+        AddGrain();
+    }
+    /// <summary>A slope as black of more or less, by its place along the gradient.</summary>
+    private static GradientStops Stops(Func<double, double> veil)
+    {
+        var stops = new GradientStops();
+        foreach (var (offset, alpha) in FilmFront.Stops(veil)) stops.Add(new GradientStop(Color.FromArgb((byte)Math.Round(alpha * 255), 0, 0, 0), offset));
+        return stops;
+    }
+    private void AddGrain()
+    {
         _grain = new Rectangle { IsHitTestVisible = false };
         RenderOptions.SetBitmapInterpolationMode(_grain, BitmapInterpolationMode.None);
         _veils.Children.Add(_grain);
@@ -120,7 +124,7 @@ public sealed partial class DetailPage
     {
         _aside.Children.Clear();
         _aside.IsVisible = Film && _column;
-        if (_shade is not null) _shade.IsVisible = _aside.IsVisible;
+        if (Film && _shade is not null) _shade.IsVisible = _aside.IsVisible;
         if (!_aside.IsVisible) return;
         const int lines = 4;
         var overview = new TextBlock { Text = summary, Opacity = none && !_detailsRead ? 0 : 1, FontSize = 16, LineHeight = 26, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = _overviewOpen ? 0 : lines, TextTrimming = TextTrimming.WordEllipsis };
@@ -186,7 +190,6 @@ public sealed partial class DetailPage
         DetachedFromVisualTree += (_, _) => _filmClock.Stop();
     }
 
-    /// <summary>The shade's strength measured for the picture shown and the column's place, once laid out.</summary>
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Bitmap, System.Runtime.CompilerServices.StrongBox<bool>> DarkLogos = new();
     /// <summary>A film's logo too dark for its black veils (FilmFront.DarkLogo), read on a copy at most 256 wide, once per logo.</summary>
     private static bool DarkLogo(Bitmap logo) => DarkLogos.GetValue(logo, image =>
@@ -220,6 +223,7 @@ public sealed partial class DetailPage
         }
         catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException) { return image; }
     });
+    /// <summary>The shade's strength measured for the picture shown and the place of the text over it, once laid out.</summary>
     private async void MeasureShade()
     {
         // Never while the page opens from its card: the picture read again would cost it a frame or two.
@@ -230,8 +234,8 @@ public sealed partial class DetailPage
     private (byte[] Bgra, int Width, int Height)? _measuredPixels;
     private void ApplyShade()
     {
-        if (!Film || _shade is null || !_aside.IsVisible || _backdrop.Source is not Bitmap picture || _header.Bounds.Width < 1) return;
-        var strength = FilmFront.DefaultStrength;
+        if (_shade is null || (Series ? _place is null : !Film || !_aside.IsVisible) || _backdrop.Source is not Bitmap picture || _header.Bounds.Width < 1) return;
+        var strength = Series ? SeriesFront.ShadeLeast : FilmFront.DefaultStrength;
         try
         {
             if (!ReferenceEquals(picture, _measured) || _measuredPixels is null)
@@ -250,9 +254,11 @@ public sealed partial class DetailPage
             double heroWidth = _header.Bounds.Width, heroHeight = _header.Bounds.Height;
             var aside = _aside.Bounds.Height > 0 ? _aside.Bounds.Height : 320;
             double right = heroWidth - FilmFront.AsideMargin, bottom = heroHeight - FilmFront.AsideMargin;
-            strength = FilmFront.Strength(bgra, w, h, heroWidth, heroHeight, right - FilmFront.AsideWidth, bottom - aside, right, bottom);
+            strength = Series && _place is { } place
+                ? SeriesFront.Strength(bgra, w, h, heroWidth, heroHeight, _top.Margin.Left, _words.Top, _words.Bottom, place.Buttons, _words.Open, middle: true)
+                : FilmFront.Strength(bgra, w, h, heroWidth, heroHeight, right - FilmFront.AsideWidth, bottom - aside, right, bottom);
         }
         catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException) { }
-        _shadeStrength = strength; _shade.Opacity = strength;
+        _shade.Opacity = strength;
     }
 }

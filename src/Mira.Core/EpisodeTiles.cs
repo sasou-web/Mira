@@ -10,8 +10,8 @@ public static class EpisodeTiles
 {
     /// <summary>Between two tiles, across and down.</summary>
     public const double Gap = 20, RowGap = 28;
-    /// <summary>A tile is never narrower: past it, one column less.</summary>
-    public const double MinWidth = 250;
+    /// <summary>A tile is never narrower: past it, one column less. Three fit the smallest window of the Mac (772 of tiles), whose first row is then whole as a series opens (<see cref="SeriesFront"/>).</summary>
+    public const double MinWidth = 244;
     public const int MaxColumns = 6;
     /// <summary>
     /// More pages than this (Monogatari Series: 13 seasons and its specials): « Les numéros » (ogsas, 2026-11-18, mock-up C of

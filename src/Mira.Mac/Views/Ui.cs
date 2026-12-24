@@ -153,9 +153,16 @@ public static class Ui
     /// A menu's line as on Windows (MenuAction): its glyph (IconPaths, 16 px), then its label; without
     /// <paramref name="action"/>, a line that only says something (greyed).
     /// </summary>
-    public static MenuItem Entry(string label, string? icon, Action? action)
+    /// <param name="ticked">On already: a tick at its end.</param>
+    public static MenuItem Entry(string label, string? icon, Action? action, bool ticked = false)
     {
         var entry = new MenuItem { Header = label, IsEnabled = action is not null };
+        Avalonia.Automation.AutomationProperties.SetName(entry, label);
+        if (ticked)
+        {
+            var tick = new Icon("check", 15) { Foreground = Ink, Margin = new Thickness(20, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(tick, Dock.Right);
+            entry.Classes.Add("ticked"); entry.Header = new DockPanel { Children = { tick, new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center } } };
+        }
         if (icon is not null) entry.Icon = new Icon(icon, 17) { Foreground = TextSecondary };
         if (action is not null) entry.Click += (_, _) => action();
         return entry;

@@ -226,28 +226,32 @@ public partial class MainWindow
         RenderLibrary();
     }
 
-    /// <summary>The title page's button: keep the film, or the season shown; how far it is; or remove it.</summary>
+    /// <summary>A film's or an episode's button: keep it, how far it is, or remove it; a series' is in its « ⋮ » (<see cref="AddSeriesActions"/>).</summary>
     private void ShowOfflineButton()
     {
-        if (_detail is not { } item || _demo) { OfflineButton.Visibility = Visibility.Collapsed; return; }
-        var targets = OfflineTargets();
-        OfflineButton.Visibility = targets.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (targets.Count == 0) return;
-        var copies = targets.Select(x => CopyOf(x.Id)).OfType<OfflineCopy>().ToList();
-        var complete = copies.Count(x => x.Complete);
-        // Off, an arrow in a circle; coming, a ring of how far it is (its words in the tooltip); kept, a solid disc.
+        var state = _detail is { Type: not "Series" } ? OfflineState() : null;
+        OfflineButton.Visibility = state is null ? Visibility.Collapsed : Visibility.Visible;
+        if (state is { } kept) ShowState(OfflineButton, "offline", kept.On, kept.Name, kept.Tip, kept.Progress);
+        else if (_detail is { } item) ShowTitleMore(item);
+    }
+    /// <summary>What the page may keep on this PC and how far it is: off, an arrow in a circle; coming, a ring (its words in the tooltip); kept, a solid disc. Null for nothing to keep.</summary>
+    private (string Name, string Tip, bool On, double? Progress)? OfflineState()
+    {
+        if (_detail is not { } item || _demo) return null;
+        var targets = OfflineTargets(); if (targets.Count == 0) return null;
+        var copies = targets.Select(x => CopyOf(x.Id)).OfType<OfflineCopy>().ToList(); var series = item.Type == "Series"; var season = SeasonShown();
+        var complete = copies.Count(x => x.Complete); var size = OfflineCopies.SizeText(copies.Sum(x => x.TotalSize));
         if (copies.Count == 0)
         {
-            var keep = item.Type == "Series" ? L($"Garder la saison {SeasonShown()} sur ce PC ({Episodes(targets.Count)}), pour la regarder sans connexion", $"Keep season {SeasonShown()} on this PC ({Episodes(targets.Count)}), to watch it offline") : L("Garder ce film sur ce PC, pour le regarder sans connexion", "Keep this movie on this PC, to watch it offline");
-            ShowState(OfflineButton, "offline", false, keep, keep);
+            if (!series) { var keep = L("Garder ce film sur ce PC, pour le regarder sans connexion", "Keep this movie on this PC, to watch it offline"); return (keep, keep, false, null); }
+            return (L($"Garder {SeasonName(season, true)} sur ce PC", $"Keep {SeasonName(season, false)} on this PC"), L($"{Episodes(targets.Count)}, à regarder sans connexion", $"{Episodes(targets.Count)}, to watch offline"), false, null);
         }
-        else if (complete == targets.Count)
-            ShowState(OfflineButton, "offline", true, L("Sur ce PC", "On this PC"), L($"Sur ce PC · {OfflineCopies.SizeText(copies.Sum(x => x.TotalSize))}. Clique pour le retirer", $"On this PC · {OfflineCopies.SizeText(copies.Sum(x => x.TotalSize))}. Click to remove it"));
-        else
-        {
-            var label = item.Type == "Series" ? $"{complete}/{targets.Count}" + (_offlineProgress is { } running && copies.Any(x => x.Item.Id == running.Id) ? " · " + CopyState(running.Id) : "") : CopyState(item.Id) ?? "";
-            ShowState(OfflineButton, "offline", false, L($"Arrive sur ce PC · {label}", $"Coming to this PC · {label}"), L($"Arrive sur ce PC · {label}. Clique pour l’arrêter", $"Coming to this PC · {label}. Click to stop it"), targets.Sum(CopyDone) / targets.Count);
-        }
+        if (complete == targets.Count)
+            return (series ? L($"Sur ce PC · {size}", $"On this PC · {size}") : L("Sur ce PC", "On this PC"),
+                series ? L("Pour la retirer de ce PC", "To remove it from this PC") : L($"Sur ce PC · {size}. Clique pour le retirer", $"On this PC · {size}. Click to remove it"), true, null);
+        var label = series ? $"{complete}/{targets.Count}" + (_offlineProgress is { } running && copies.Any(x => x.Item.Id == running.Id) ? " · " + CopyState(running.Id) : "") : CopyState(item.Id) ?? "";
+        var coming = L($"Arrive sur ce PC · {label}", $"Coming to this PC · {label}");
+        return (coming, series ? L("Pour l’arrêter", "To stop it") : L($"Arrive sur ce PC · {label}. Clique pour l’arrêter", $"Coming to this PC · {label}. Click to stop it"), false, targets.Sum(CopyDone) / targets.Count);
     }
     /// <summary>How much of a title is on this PC, from 0 to 1: kept whole, or as far as its copy came.</summary>
     private double CopyDone(MediaItem item) => CopyOf(item.Id) is not { } copy ? 0 : copy.Complete ? 1
@@ -261,19 +265,20 @@ public partial class MainWindow
         if (item.Type == "Series") { var season = SeasonShown(); return _episodes.Where(x => (x.ParentIndexNumber ?? 1) == season && CanKeep(x)).ToList(); }
         return CanKeep(item) ? [item] : [];
     }
-    private void Offline_Click(object sender, RoutedEventArgs e)
+    private void Offline_Click(object sender, RoutedEventArgs e) => _ = ActOffline();
+    private Task ActOffline()
     {
-        var targets = OfflineTargets(); if (targets.Count == 0) return;
+        var targets = OfflineTargets(); if (targets.Count == 0) return Task.CompletedTask;
         var copies = targets.Select(x => CopyOf(x.Id)).OfType<OfflineCopy>().ToList();
-        if (copies.Count == 0) { _ = KeepOfflineAsync(targets); return; }
-        var menu = new ContextMenu { PlacementTarget = OfflineButton, Placement = PlacementMode.Bottom };
+        if (copies.Count == 0) return KeepOfflineAsync(targets);
+        var menu = new ContextMenu { PlacementTarget = SeriesPage ? FilesButton : OfflineButton, Placement = PlacementMode.Bottom };
         var missing = targets.Count - copies.Count;
         if (missing > 0) menu.Items.Add(MenuAction(L($"Garder {(missing == 1 ? "l’épisode qui manque" : $"les {missing} épisodes qui manquent")}", $"Keep {(missing == 1 ? "the missing episode" : $"the {missing} missing episodes")}"), "download", () => KeepOfflineAsync(targets)));
         var paused = copies.Where(x => !x.Complete && CopyState(x.Item.Id) == Paused).ToList();
         if (paused.Count > 0) menu.Items.Add(MenuAction(L("Reprendre", "Resume"), "download", () => { ResumeOffline(paused); return Task.CompletedTask; }));
         var whole = _detail?.Type == "Series" ? L("la saison", "the season") : L("le film", "the movie");
         menu.Items.Add(MenuAction(copies.All(x => x.Complete) ? L($"Retirer {whole} de ce PC · {OfflineCopies.SizeText(copies.Sum(x => x.TotalSize))}", $"Remove {whole} from this PC · {OfflineCopies.SizeText(copies.Sum(x => x.TotalSize))}") : L("Arrêter et retirer de ce PC", "Stop and remove from this PC"), "close", () => ForgetOfflineAsync(copies)));
-        menu.IsOpen = true;
+        menu.IsOpen = true; return Task.CompletedTask;
     }
     private void ResumeOffline(IEnumerable<OfflineCopy> copies)
     {

@@ -282,12 +282,13 @@ public partial class MainWindow
         // The poster's light ring, under the pointer or the keyboard, the one to watch included: no frame of its own, so the two never look alike.
         var quiet = Hover(button, picture, zoom, play, isNext);
         root.Children.Add(picture);
-        var title = new TextBlock { FontSize = 14, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 11, 0, 0) };
+        // Its name and its date take 49 whatever font draws them, which a series' first screen counts on (SeriesFront.Names).
+        var title = new TextBlock { FontSize = 14, LineHeight = 19, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 11, 0, 0) };
         if (EpisodeTiles.Number(episode) is { Length: > 0 } number) title.Inlines.Add(new Run(number + "  ") { FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Muted") });
         title.Inlines.Add(new Run(episode.Name));
         root.Children.Add(SlidingText.Wrap(title));
         long? size = _episodeSizes is { } sizes && sizes.TryGetValue(episode.Id, out var known) ? known : null;
-        var meta = new TextBlock { Text = EpisodeTiles.Meta(episode, EpisodeCalendar.Today(), size), FontSize = 12, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        var meta = new TextBlock { Text = EpisodeTiles.Meta(episode, EpisodeCalendar.Today(), size), FontSize = 12, LineHeight = 16, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Muted"), Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         root.Children.Add(meta); _episodeMeta[episode.Id] = (meta, episode);
         var overview = hidden ? Spoilers.HiddenSummary : OverviewText.Plain(episode.Overview, flat: true);
         if (overview.Length > 0)

@@ -76,7 +76,7 @@ public partial class MainWindow
             else _detailTrail.Clear();
         }
         // Pictures of cards hovered before and not fetched yet: dropped, this page's backdrop and logo go first.
-        ClosePreview(); _images?.DropWarming(); _detail = item; _detailSettled = null; DetailOverview.Text = ""; _episodes = []; _detailNext = null; _detailFile = null; _favoriteOverride = null; _similar = []; _saga = null; _sagaPlaced = false; _studioTitles = null;
+        ClosePreview(); _images?.DropWarming(); _detail = item; _detailSettled = null; _overview = ""; _episodes = []; _detailNext = null; _detailFile = null; _favoriteOverride = null; _similar = []; _saga = null; _sagaPlaced = false; _studioTitles = null;
         _detailArtDone = _similarDone = false; _detailSize = null; _episodeSizes = null; _episodeMeta.Clear();
         SimilarCards.Children.Clear(); SimilarSection.Visibility = Visibility.Collapsed; SagaCards.Children.Clear(); SagaSection.Visibility = Visibility.Collapsed;
         SagaScroll.ScrollToHorizontalOffset(0); StudioScroll.ScrollToHorizontalOffset(0); SimilarScroll.ScrollToHorizontalOffset(0);
@@ -196,23 +196,26 @@ public partial class MainWindow
     private static ImageSource? DetailBlur(MediaItem item) =>
         BlurHash.Of(item, Artwork.Backdrop(item, ownPage: true)) is { } hash ? MediaCard.Blur(hash, 16 / 9d) : null;
     /// <summary>
-    /// The picture as tall as the window but 68 px for a film, most of it for a series (its episodes lead below the picture); never
-    /// shorter than what sits on it (a summary opened, a narrow window).
+    /// The picture as tall as the window but 68 px for a film, what its first row of episodes leaves for a series
+    /// (<see cref="LaySeries"/>), the whole window for an episode; never shorter than what sits on it (a summary opened, a
+    /// narrow window).
     /// </summary>
     private void SizeDetailHero()
     {
+        if (SeriesPage) { LaySeries(); return; }
         var view = DetailScroll.ActualHeight > 0 ? DetailScroll.ActualHeight : LayoutHeight;
         // A film's picture stops 68 px short of the window, for the next section's title to show (« La une », 2026-12-10).
-        var wanted = _detail?.Type == "Series" ? Math.Max(470, view * .72) : FilmPage ? Math.Max(470, view - FilmFront.PeekHeight) : Math.Max(470, view);
+        var wanted = FilmPage ? Math.Max(470, view - FilmFront.PeekHeight) : Math.Max(470, view);
         DetailHero.Height = Math.Max(wanted, DetailHeroText.ActualHeight + DetailHeroText.Margin.Bottom + 110);
     }
     private void DetailScroll_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (e.HeightChanged) SizeDetailHero();
+        if (e.HeightChanged || SeriesPage) SizeDetailHero();
         // A wider or narrower page (the window, couch mode's zoom): the summary may now fit, or no longer; a film's
         // right column may come or go, its shade measured again.
         if (e.WidthChanged) ShowOverviewMore();
-        if (FilmPage) { ShapeDetailFront(); MeasureFilmShade(); }
+        if (FilmPage) ShapeDetailFront();
+        MeasureShade();
     }
     /// <summary>The shade under the window's buttons: none on the picture at the top, whole once the page has gone 160 px down.</summary>
     /// <remarks>Tiles of episodes may now be near the screen: their stills asked (<see cref="LoadVisibleStills"/>).</remarks>
@@ -222,7 +225,7 @@ public partial class MainWindow
         if (e.VerticalChange != 0 || e.ViewportHeightChange != 0 || e.ExtentHeightChange != 0) ScheduleStills();
     }
     private void DetailHeroText_SizeChanged(object sender, SizeChangedEventArgs e) { if (e.HeightChanged) SizeDetailHero(); }
-    /// <summary>The summary's three lines; a film's under its facts (a window too narrow for its right column), two.</summary>
+    /// <summary>An episode's summary: three lines; a film's under its facts (a window too narrow for its right column), two.</summary>
     private double OverviewClamp => (FilmPage ? 2 : 3) * DetailOverview.LineHeight;
     /// <summary>A film's summary in its right column: four lines.</summary>
     private double AsideClamp => 4 * DetailAsideOverview.LineHeight;
@@ -233,20 +236,21 @@ public partial class MainWindow
     /// </summary>
     private void ShowOverviewMore()
     {
+        // A series' says it at the end of its second line (DrawSeriesSummary).
+        if (SeriesPage) { DetailOverviewMore.Visibility = DetailAsideMore.Visibility = Visibility.Collapsed; return; }
         if (DetailOverview.Parent is not FrameworkElement host || host.ActualWidth < 1) { ShowOverviewMoreLater(); return; }
         var width = Math.Min(DetailOverview.MaxWidth, host.ActualWidth - DetailOverview.Margin.Left - DetailOverview.Margin.Right);
         var whole = new TextBlock
         {
-            Text = DetailOverview.Text, TextWrapping = DetailOverview.TextWrapping, FontFamily = DetailOverview.FontFamily, FontSize = DetailOverview.FontSize, FontWeight = DetailOverview.FontWeight,
+            Text = _overview, TextWrapping = DetailOverview.TextWrapping, FontFamily = DetailOverview.FontFamily, FontSize = DetailOverview.FontSize, FontWeight = DetailOverview.FontWeight,
             FontStyle = DetailOverview.FontStyle, FontStretch = DetailOverview.FontStretch, LineHeight = DetailOverview.LineHeight, LineStackingStrategy = DetailOverview.LineStackingStrategy,
         };
         whole.Measure(new Size(Math.Max(1, width), double.PositiveInfinity));
-        var open = double.IsPositiveInfinity(DetailOverview.MaxHeight);
-        DetailOverviewMore.Visibility = DetailOverview.Visibility == Visibility.Visible && (open || whole.DesiredSize.Height > OverviewClamp + 1) ? Visibility.Visible : Visibility.Collapsed;
+        DetailOverviewMore.Visibility = DetailOverview.Visibility == Visibility.Visible && (_overviewOpen || whole.DesiredSize.Height > OverviewClamp + 1) ? Visibility.Visible : Visibility.Collapsed;
         // A film's right column: its four lines, measured the same way.
         if (DetailAside.Visibility != Visibility.Visible) { DetailAsideMore.Visibility = Visibility.Collapsed; return; }
         whole.Measure(new Size(DetailAside.Width, double.PositiveInfinity));
-        DetailAsideMore.Visibility = double.IsPositiveInfinity(DetailAsideOverview.MaxHeight) || whole.DesiredSize.Height > AsideClamp + 1 ? Visibility.Visible : Visibility.Collapsed;
+        DetailAsideMore.Visibility = _overviewOpen || whole.DesiredSize.Height > AsideClamp + 1 ? Visibility.Visible : Visibility.Collapsed;
     }
     private bool _overviewMoreWaiting;
     /// <summary>A page not laid out yet (opening): measured once it is.</summary>
@@ -259,13 +263,18 @@ public partial class MainWindow
     /// <summary>« Lire la suite »: the whole summary, then three lines again (a film's: two under its facts, four in its column).</summary>
     private void DetailOverviewMore_Click(object sender, RoutedEventArgs e)
     {
-        var open = double.IsPositiveInfinity(DetailOverview.MaxHeight);
-        DetailOverview.MaxHeight = open ? OverviewClamp : double.PositiveInfinity;
-        DetailAsideOverview.MaxHeight = open ? AsideClamp : double.PositiveInfinity;
-        DetailOverviewMore.Content = DetailAsideMore.Content = open ? L("Lire la suite", "Read more") : L("Réduire", "Show less");
+        _overviewOpen = !_overviewOpen;
+        DetailOverview.MaxHeight = _overviewOpen ? double.PositiveInfinity : OverviewClamp;
+        DetailAsideOverview.MaxHeight = _overviewOpen ? double.PositiveInfinity : AsideClamp;
+        DetailOverviewMore.Content = DetailAsideMore.Content = _overviewOpen ? ReadLess : ReadMore;
         // The column grows upward over the picture: its shade follows.
-        MeasureFilmShade();
+        MeasureShade();
     }
+    /// <summary>The open page's whole summary, and whether it shows whole.</summary>
+    private string _overview = "";
+    private bool _overviewOpen;
+    private static string ReadMore => L("Lire la suite", "Read more");
+    private static string ReadLess => L("Réduire", "Show less");
     /// <summary>New artwork fades in over the previous one instead of flashing through black.</summary>
     private void SetDetailBackdrop(ImageSource? image, bool animate)
     {
@@ -273,11 +282,11 @@ public partial class MainWindow
         if (TitlePictureHidden) animate = false;
         var previous = DetailBackdrop.Source; DetailBackdrop.Source = image;
         if (image is not null) _ = SoftenBackdropAsync(image);
-        if (!animate || previous is null && image is null) { Motion.Fade(DetailBackdrop, 1, 0); MeasureFilmShade(); return; }
+        if (!animate || previous is null && image is null) { Motion.Fade(DetailBackdrop, 1, 0); MeasureShade(); return; }
         DetailBackdropPrevious.Source = previous;
         Motion.Fade(DetailBackdrop, 1, Motion.Banner, 0, Motion.Soft);
-        // A film's shade dosed for this picture, with its fade.
-        MeasureFilmShade(fade: true);
+        // The shade under its text dosed for this picture, with its fade.
+        MeasureShade(fade: true);
     }
     private async Task LoadDetailBackdropAsync(MediaItem item, int version)
     {
@@ -588,6 +597,7 @@ public partial class MainWindow
         // A series watched again: the episode after the one watched last (EpisodePages.Again), as Lecture plays it.
         var target = _detailNext ?? EpisodePages.Unfinished(_episodes) ?? EpisodePages.Again(_episodes);
         KeepPlayWidth();
+        DescribeSeriesPlay(target);
         if (target is null) { DetailPlay.Content = SeriesPlayLabel(_episodes.Count > 0 ? L("Revoir", "Watch again") : L("Regarder", "Watch"), null); ShowRestart(false); return; }
         var resume = target.Resumable && _settings.RememberPosition;
         var code = $"S{target.ParentIndexNumber ?? 1:00} E{target.IndexNumber ?? 1:00}";
@@ -646,8 +656,10 @@ public partial class MainWindow
     /// </summary>
     private void ShapeDetailPlay(bool film)
     {
-        SizeDetailHero();
         DetailPlay.Padding = film ? new Thickness(32, 15, 36, 15) : new Thickness(25, 13, 25, 13);
+        // A series': as tall as the buttons beside it, which its first screen counts on.
+        DetailPlay.Height = SeriesPage ? ActionRow.Round : double.NaN;
+        SizeDetailHero();
         var floor = DetailSettled ? DetailPlay.MinWidth : 0;
         DetailPlay.MinWidth = Math.Max(film ? 250 : 0, floor);
         // The same corners as the buttons beside it (they were 11 for a film, 6 for a series: tighter than the rest).
@@ -668,6 +680,7 @@ public partial class MainWindow
     {
         KeepPlayWidth(); ShapeDetailPlay(item.Type == "Movie");
         if (item.Type == "Series") { DetailProgress.Visibility = Visibility.Collapsed; UpdateDetailPlayLabel(); return; }
+        DetailPlay.ToolTip = null; DetailPlay.ClearValue(AutomationProperties.HelpTextProperty);
         var resume = item.Resumable && _settings.RememberPosition;
         // A film: when it would end, rather than its length again (it is in the facts); a film begun, its time left.
         _filmPlayDetail = item.Type == "Movie" ? FilmPlayDetail(item) : null;
@@ -684,14 +697,15 @@ public partial class MainWindow
         RenderDetailMeta();
         // The same summary drawn again (after a click on Vu) stays as it was, opened or not.
         var overview = OverviewText.Plain(item.Overview ?? L("Aucun résumé disponible pour ce titre.", "No summary available for this title."));
-        if (DetailOverview.Text != overview)
+        if (_overview != overview)
         {
-            DetailOverview.Text = overview; DetailOverview.MaxHeight = OverviewClamp; DetailOverviewMore.Content = L("Lire la suite", "Read more");
+            _overview = DetailAsideOverview.Text = overview; _overviewOpen = false;
+            if (!SeriesPage) DetailOverview.Text = overview;
+            DetailOverview.MaxHeight = OverviewClamp; DetailAsideOverview.MaxHeight = AsideClamp; DetailOverviewMore.Content = DetailAsideMore.Content = ReadMore;
         }
         ShowOverviewMore();
         var tagline = item.Taglines?.Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0);
         DetailTagline.Text = tagline ?? ""; DetailTagline.Visibility = tagline is null ? Visibility.Collapsed : Visibility.Visible;
-        if (DetailAsideOverview.Text != overview) { DetailAsideOverview.Text = overview; DetailAsideOverview.MaxHeight = AsideClamp; DetailAsideMore.Content = L("Lire la suite", "Read more"); }
         RenderFilmFront(item); ShapeDetailFront(); PlaceDetailFacts(item); FollowFilmClock();
         ShowGenres(item); ShowCast(item);
         ShowPeople(DetailDirectors, item.DirectorPeople, true); DetailDirectorsBlock.Visibility = item.Directors.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -702,7 +716,7 @@ public partial class MainWindow
         ShowDetailPlayLabel(item);
         DetailRestart.Content ??= ActionLabel("refresh", L("Depuis le début", "From the beginning"));
         ShowFavorite(item.UserData.IsFavorite); ShowWatched(item, item.UserData.Played);
-        ShowTogetherButton(); ShowOfflineButton(); ShowTrailerButton(item); _ = ShowFilesButtonAsync(item); _ = ShowFollowButtonAsync(item); _ = ShowMissingDownloadsAsync(item);
+        ShowTogetherButton(); ShowOfflineButton(); ShowTrailerButton(item); _ = ShowFilesButtonAsync(item); _ = ShowFollowAsync(item); _ = ShowMissingDownloadsAsync(item);
     }
     private void ShowFavorite(bool favorite) => ShowState(FavoriteButton, "favorite", favorite, favorite ? L("Favori", "Favorite") : L("Ajouter aux favoris", "Add to favorites"),
         favorite ? L("Dans tes favoris. Clique pour le retirer", "In your favorites. Click to remove it") : L("Ajouter aux favoris", "Add to favorites"));
@@ -719,25 +733,18 @@ public partial class MainWindow
     {
         if (!ActionRow.Relabel(button, icon, label)) button.Content = ActionLabel(icon, label);
     }
-    /// <summary>Length and ratings, then the picture of the file Lecture plays and when it ends (the episode it picks up at, on a series).</summary>
+    /// <summary>An episode's length and ratings, then the picture of its file and when it ends; a film's and a series' lines are their own (<see cref="RenderFilmFacts"/>, <see cref="RenderSeriesFacts"/>).</summary>
     private void RenderDetailMeta()
     {
         if (_detail is not { } item) return;
         // A film: genres, length, rating and age; its year went into the line over its logo, its file into « Your copy ».
         if (item.Type == "Movie") { RenderFilmFacts(item); return; }
-        var target = item.Type == "Series" ? _detailNext : item;
-        var file = item.Type != "Series" ? MediaQuality.Label(item) : _detailFile is { } known && known.Id == target?.Id ? MediaQuality.Label(known.Source) : null;
-        var resume = target is not null && target.Resumable && _settings.RememberPosition;
-        // The facts say the type and the year once, the year first (no kicker above the logo): « 2021 · 2 seasons »,
-        // « 2023 · 2 hr 20 min », « 2021 · S01 · E03 — Name »; the cards keep item.Subtitle (« 2021 · Series »).
-        var kind = item.Type switch
-        {
-            "Series" => item.ChildCount is > 0 ? Lang.Count(item.ChildCount.Value, "saison", "saisons", "season", "seasons") : "",
-            "Episode" => item.Subtitle,
-            _ => item.DurationLabel,
-        };
-        DetailMeta.Text = string.Join("  ·  ", TitleDates.Years(item).Concat(new[] { kind, item.CommunityRating is { } rating and > 0 ? $"★ {Number(rating, "0.0")}" : "", item.OfficialRating ?? "",
-            TitleStorage.Text(_detailSize) ?? "", file ?? "", MediaQuality.EndsAt(target, DateTime.Now, resume, named: item.Type == "Series") ?? "" }).Where(x => x.Length > 0));
+        if (item.Type == "Series") { RenderSeriesFacts(item); return; }
+        var resume = item.Resumable && _settings.RememberPosition;
+        // The facts say the type and the year once, the year first (no kicker above the logo): « 2021 · S01 · E03 — Name »;
+        // the cards keep item.Subtitle (« 2021 · Series »).
+        DetailMeta.Text = string.Join("  ·  ", TitleDates.Years(item).Concat(new[] { item.Type == "Episode" ? item.Subtitle : item.DurationLabel, item.CommunityRating is { } rating and > 0 ? $"★ {Number(rating, "0.0")}" : "", item.OfficialRating ?? "",
+            TitleStorage.Text(_detailSize) ?? "", MediaQuality.Label(item) ?? "", MediaQuality.EndsAt(item, DateTime.Now, resume) ?? "" }).Where(x => x.Length > 0));
     }
     /// <summary>
     /// A state button of the page (Favori, Vu, Suivre, Garder sur ce PC): the same rounded square on or off, its glyph
@@ -955,19 +962,22 @@ public partial class MainWindow
             var (name, tip, open) = links[i];
             if (i > 0) target.Inlines.Add(new System.Windows.Documents.Run("  ·  "));
             if (_demo || open is null) { target.Inlines.Add(new System.Windows.Documents.Run(name)); continue; }
-            var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(name))
-            {
-                Foreground = target.Foreground, TextDecorations = null, Cursor = Cursors.Hand, ToolTip = tip
-            };
-            // Underlined under the pointer and with the keyboard focus, ringed like the other controls (WPF's own ring is
-            // a black dotted line, unseen on this page).
-            link.FocusVisualStyle = (Style)FindResource("KeyboardFocus");
-            void Underline() => link.TextDecorations = link.IsMouseOver || link.IsKeyboardFocused ? TextDecorations.Underline : null;
-            link.MouseEnter += (_, _) => Underline(); link.MouseLeave += (_, _) => Underline();
-            link.GotKeyboardFocus += (_, _) => Underline(); link.LostKeyboardFocus += (_, _) => Underline();
+            var link = PageLink(name, target.Foreground); link.ToolTip = tip;
             link.Click += async (_, _) => await open();
             target.Inlines.Add(link);
         }
+    }
+    /// <summary>
+    /// Words of the page that open something: underlined under the pointer and with the keyboard focus, ringed like the
+    /// other controls (WPF's own ring is a black dotted line, unseen on this page).
+    /// </summary>
+    private System.Windows.Documents.Hyperlink PageLink(string words, Brush ink)
+    {
+        var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(words)) { Foreground = ink, TextDecorations = null, Cursor = Cursors.Hand, FocusVisualStyle = (Style)FindResource("KeyboardFocus") };
+        void Underline() => link.TextDecorations = link.IsMouseOver || link.IsKeyboardFocused ? TextDecorations.Underline : null;
+        link.MouseEnter += (_, _) => Underline(); link.MouseLeave += (_, _) => Underline();
+        link.GotKeyboardFocus += (_, _) => Underline(); link.LostKeyboardFocus += (_, _) => Underline();
+        return link;
     }
     /// <returns>False when Jellyfin refused it (said by the notice).</returns>
     private async Task<bool> ToggleFavoriteAsync(MediaItem item)

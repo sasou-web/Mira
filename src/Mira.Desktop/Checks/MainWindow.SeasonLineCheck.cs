@@ -1,8 +1,11 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Mira.Core;
 using Mira.Core.AnimeLists;
@@ -12,6 +15,28 @@ namespace Mira.Desktop;
 
 public partial class MainWindow
 {
+    /// <summary>
+    /// Windows holds a window within its screen (1024 × 768 on GitHub's runners): any size meanwhile, for a page to be
+    /// checked at the size it has on a real one.
+    /// </summary>
+    private async Task AtAnySizeAsync(Func<Task> check)
+    {
+        static IntPtr Free(IntPtr window, int message, IntPtr w, IntPtr l, ref bool handled)
+        {
+            // WM_GETMINMAXINFO: the greatest size a window may be given (ptMaxTrackSize).
+            if (message == 0x24) { Marshal.WriteInt32(l, 32, 8000); Marshal.WriteInt32(l, 36, 8000); }
+            return IntPtr.Zero;
+        }
+        var source = (HwndSource)PresentationSource.FromVisual(this)!; source.AddHook(Free);
+        try { await check(); } finally { source.RemoveHook(Free); }
+    }
+    /// <summary>Everything drawn, and the season's episodes no longer rising (<see cref="Season_Changed"/>): their places can be read.</summary>
+    private async Task AtRestAsync()
+    {
+        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); UpdateLayout();
+        for (var i = 0; i < 100 && EpisodesPanel.RenderTransform is TranslateTransform { Y: > .05 or < -.05 }; i++) await Task.Delay(20);
+    }
+
     /// <summary>
     /// The line of a series' seasons (« Droit aux épisodes », 2026-12-24) with an anime's list on it, at ogsas's window and at
     /// Mira's smallest: each part at its place and none over another, the ▶ on the season to go on with; nothing moves as
@@ -34,7 +59,7 @@ public partial class MainWindow
             _episodes = episodes; _detailNext = next; _seriesVirtuals = absent; _episodesRead = true; _seasonBusy = true; SeasonSelector.Items.Clear(); _seasonBusy = false;
             FillSeasons(); RenderEpisodes(); await Settled();
         }
-        async Task Settled() { await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); UpdateLayout(); }
+        async Task Settled() { await AtRestAsync(); }
         async Task Come(Func<bool> there, string what) { for (var i = 0; i < 100 && !there(); i++) await Task.Delay(20); await Settled(); if (!there()) wrong.Add($"the seasons' line: {what}."); }
         Rect At(FrameworkElement element) => element.TransformToAncestor(EpisodesHead).TransformBounds(new Rect(element.RenderSize));
         Button Pill(int season) => SeasonPills.Children.OfType<Button>().First(x => x.Tag is EpisodePage page && page.Season == season);
@@ -58,7 +83,7 @@ public partial class MainWindow
 
         foreach (var (width, height, name) in new[] { (1347d, 851d, "his"), (960d, 600d, "small") })
         {
-            Width = width; Height = height; UpdateLayout();
+            Width = width; Height = height; UpdateLayout(); Wrong(Math.Abs(ActualWidth - width) > 1 || Math.Abs(ActualHeight - height) > 1, $"the window is {ActualWidth:0} × {ActualHeight:0}");
             // The list and the rights late: the counter stays where it is, « ⋮ » has its room from the start.
             var rights = new TaskCompletionSource(); var answer = new TaskCompletionSource();
             stand.RightsLater = rights.Task; stand.TitleLater = answer.Task; stand.Title = On(AnimeStatus.Watching, 5, 0);

@@ -116,8 +116,9 @@ public sealed partial class DetailPage : Page
         _pictures.Children.Add(_blur); _pictures.Children.Add(_backdrop); _pictures.Children.Add(_soft);
         _art.Children.Add(_pictures); _art.Children.Add(_veils); _art.Children.Add(_cards);
         _header.Children.Add(_art);
-        // Shaded from the left and the bottom, where the text and the buttons sit, as on Windows; a film's veils are its own (« La une »).
+        // Shaded from the left and the bottom, where the text and the buttons sit, as on Windows; a film's veils are its own (« La une »), a series' too (« Droit aux épisodes »).
         if (Film) AddFilmVeils();
+        else if (Series) AddSeriesVeils();
         else
         {
             _veils.Children.Add(new Border { Background = Gradient(0, 0.5, 1, 0.5, ("#F0000000", 0), ("#C4000000", 0.3), ("#40000000", 0.62), ("#00000000", 0.86)) });
@@ -132,7 +133,7 @@ public sealed partial class DetailPage : Page
         _body.Margin += new Thickness(MainWindow.RailWidth, 0, 0, 0);
         page.Children.Add(_header); page.Children.Add(_body);
         Content = new ScrollViewer { Content = page };
-        SizeChanged += (_, e) => { _viewport = e.NewSize.Height; SizeHero(); FitFilmFront(e.NewSize); };
+        SizeChanged += (_, e) => { _page = e.NewSize; _viewport = e.NewSize.Height; SizeHero(); FitFilmFront(e.NewSize); };
         _aside.SizeChanged += (_, e) => { if (e.HeightChanged) MeasureShade(); };
         FollowFilmClock(); FollowAnimeLists();
         _top.SizeChanged += (_, e) => { if (e.HeightChanged) SizeHero(); if (e.WidthChanged) _measureOverview?.Invoke(); };
@@ -159,14 +160,16 @@ public sealed partial class DetailPage : Page
         return brush;
     }
     /// <summary>
-    /// The picture as tall as the window for a film, most of it for a series (its episodes lead below the picture); never
-    /// shorter than what sits on it (a summary opened, a small window).
+    /// The picture as tall as the window but 68 px for a film, what its first row of episodes leaves for a series
+    /// (<see cref="LaySeries"/>), the whole window for an episode; never shorter than what sits on it (a summary opened, a
+    /// small window).
     /// </summary>
     private void SizeHero()
     {
+        if (Series) { LaySeries(); return; }
         var view = _viewport > 0 ? _viewport : 760;
         // A film's picture stops 68 short of the window, for the next section's title to show (« La une », 2026-12-10).
-        var wanted = _item.Type == "Series" ? Math.Max(470, view * .72) : Film ? Math.Max(470, view - FilmFront.PeekHeight) : Math.Max(470, view);
+        var wanted = Film ? Math.Max(470, view - FilmFront.PeekHeight) : Math.Max(470, view);
         _header.Height = Math.Max(wanted, _top.Bounds.Height + _top.Margin.Bottom + 110 + Shell.TitleBarInset);
     }
 
@@ -448,7 +451,7 @@ public sealed partial class DetailPage : Page
         // After « Identifier… » the former logo stays until this one is known (M10): never the name in between.
         if (logo is null && _logo is null) { _title.Opacity = 1; return; }
         _logo = logo;
-        if (_titleShown is not null) { _titleShown.Children.Clear(); _titleShown.Children.Add(MakeTitle()); }
+        if (_titleShown is not null) { _titleShown.Children.Clear(); _titleShown.Children.Add(MakeTitle()); if (Series) SizeTitle(); }
     }
     private async Task ShowTitleLaterAsync()
     {
@@ -470,7 +473,7 @@ public sealed partial class DetailPage : Page
         {
             // A film's: 112 × 640 at most (92 × 520 on a short window), as on Windows.
             // A film's logo too dark for its black veils: its nearly black parts lightened, their colour kept (as on Windows).
-            var image = new Image { Source = Film && DarkLogo(logo) ? LiftedLogo(logo) : logo, MaxWidth = !Film ? 520 : _short ? 520 : 640, MaxHeight = !Film ? 160 : _short ? 92 : 112, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform, Margin = Film ? new Thickness(0) : new Thickness(0, 2, 0, 4) };
+            var image = new Image { Source = Film && DarkLogo(logo) ? LiftedLogo(logo) : logo, MaxWidth = !Film || _short ? 520 : 640, MaxHeight = Series ? _place?.Logo ?? SeriesFront.LogoUsual : !Film ? 160 : _short ? 92 : 112, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform, Margin = Film || Series ? new Thickness(0) : new Thickness(0, 2, 0, 4) };
             Avalonia.Automation.AutomationProperties.SetName(image, _item.DisplayTitle);
             Avalonia.Automation.AutomationProperties.SetHeadingLevel(image, 1);
             return image;
@@ -496,7 +499,7 @@ public sealed partial class DetailPage : Page
     private bool _settled;
     /// <summary>The line of buttons, made once for the page and changed where it is, its buttons too: a click never rebuilds it.</summary>
     private ActionLine? _line;
-    private Button? _play, _restart, _together, _favorite, _watched, _followButton, _trailer, _fix;
+    private Button? _play, _restart, _together, _favorite, _watched, _trailer, _fix;
     /// <summary>What « Depuis le début » plays: the film, or the episode Lecture picks up.</summary>
     private MediaItem? _restartFrom;
     private string? _togetherShown;
@@ -509,40 +512,42 @@ public sealed partial class DetailPage : Page
     private void RenderTop()
     {
         var line = _line ??= Actions();
-        foreach (var child in _top.Children.Where(x => !ReferenceEquals(x, line) && !ReferenceEquals(x, _progressLine) && !ReferenceEquals(x, _animeLine)).ToList()) _top.Children.Remove(child);
+        foreach (var child in _top.Children.Where(x => !ReferenceEquals(x, line) && !ReferenceEquals(x, _progressLine) && !ReferenceEquals(x, _animeLine) && !ReferenceEquals(x, _summaryBox)).ToList()) _top.Children.Remove(child);
         var at = 0;
         void Add(Control control) => _top.Children.Insert(at++, control);
         // No kicker above a series' logo (« SERIES · 2021 »): its facts below say the type and the year once, the year
         // first. A film's directors and year over its logo (« La une », 2026-12-10).
         if (Film && FilmKicker() is { } kicker) Add(kicker);
         Add(Title());
-        if (Film) AddFilmWords(Add);
-        else AddSeriesWords(Add);
-        RenderOverview(Add);
+        if (Series) AddSeriesWords(Add);
+        else
+        {
+            if (Film) AddFilmWords(Add); else AddEpisodeWords(Add);
+            RenderOverview(Add);
+        }
         if (line.Parent is null) _top.Children.Add(line);
         if (Film) line.Margin = new Thickness(0, 24, 0, 0);
         ShowActions(); ShowProgress();
+        if (Series) ShowSeriesCopy();
         if (Film) _top.Margin = FilmTopMargin();
         PlaceAnimeLine();
         SizeHero();
         if (_opening is { } opening) ShowWords(opening);
     }
-    /// <summary>A series' tagline and facts, as they were: years, seasons, rating, age, size, the file and when it ends.</summary>
-    private void AddSeriesWords(Action<Control> add)
+    /// <summary>An episode's tagline and facts: year, length, rating, age, size, its file and when it ends.</summary>
+    private void AddEpisodeWords(Action<Control> add)
     {
         if (_item.Taglines?.Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0) is { } tagline)
             add(new TextBlock { Text = tagline, FontSize = 18, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(1, 12, 0, 0) });
         var meta = new List<string>();
         meta.AddRange(TitleDates.Years(_item));
-        if (_item.Type == "Series") { if (_item.ChildCount is > 0) meta.Add(Count(_item.ChildCount.Value, "saison", "saisons", "season", "seasons")); }
-        else if (_item.DurationLabel.Length > 0) meta.Add(_item.DurationLabel);
+        if (_item.DurationLabel.Length > 0) meta.Add(_item.DurationLabel);
         if (_item.CommunityRating is { } rating and > 0) meta.Add("★ " + Number(rating, "0.0"));
         if (!string.IsNullOrWhiteSpace(_item.OfficialRating)) meta.Add(_item.OfficialRating!);
         if (TitleStorage.Text(_size) is { } size) meta.Add(size);
-        // The picture of the file Lecture plays and when it ends: the film's, or the episode's it picks up at.
-        var played = _item.Type == "Series" ? SeriesTarget : _item;
-        if ((_item.Type != "Series" ? MediaQuality.Label(_item) : _targetFile is { } known && known.Id == played?.Id ? MediaQuality.Label(known.Source) : null) is { } file) meta.Add(file);
-        if (MediaQuality.EndsAt(played, DateTime.Now, played is not null && Resumes(played), named: _item.Type == "Series") is { } end) meta.Add(end);
+        // The picture of its file and when it ends.
+        if (MediaQuality.Label(_item) is { } file) meta.Add(file);
+        if (MediaQuality.EndsAt(_item, DateTime.Now, Resumes(_item)) is { } end) meta.Add(end);
         add(new TextBlock { Text = string.Join("  ·  ", meta), FontSize = 14, Foreground = Ui.TextSecondary, Margin = new Thickness(1, 16, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
     }
     /// <summary>
@@ -599,8 +604,8 @@ public sealed partial class DetailPage : Page
     }
 
     /// <summary>
-    /// Lecture, then « Depuis le début », « Regarder ensemble », Favori, Vu, « Suivre… », « Garder sur ce Mac » and « ⋮ »,
-    /// in Windows' order, made once for the page: Lecture and « Regarder ensemble » with their words, the others the
+    /// Lecture, then « Depuis le début », « Regarder ensemble », Favori, Vu, « Garder sur ce Mac », « Bande-annonce » (both in
+    /// the « ⋮ » of a series, with « Suivre… ») and « ⋮ », in Windows' order, made once for the page: Lecture and « Regarder ensemble » with their words, the others the
     /// same rounded squares on or off, their words in their tooltip (<see cref="ShowActions"/> sets what each shows).
     /// </summary>
     private ActionLine Actions()
@@ -612,6 +617,7 @@ public sealed partial class DetailPage : Page
             _settled = false;
             if (_item.Type == "Series" && SeriesTarget is { } episode) _ = Shell.PlayAsync(episode); else _ = Shell.PlayAsync(_item);
         };
+        _play.PointerEntered += (_, _) => ShowPlayTip(); _play.GotFocus += (_, _) => ShowPlayTip();
         line.Children.Add(_play);
         _restart = LineButton("refresh", L("Depuis le début", "From the beginning"), () => { _settled = false; if (_restartFrom is { } from) _ = Shell.PlayAsync(from, fromStart: true); });
         ToolTip.SetTip(_restart, L("Depuis le début", "From the beginning"));
@@ -622,8 +628,6 @@ public sealed partial class DetailPage : Page
         line.Children.Add(together);
         _favorite = StateButton("favorite", () => _ = FlipFavoriteAsync()); line.Children.Add(_favorite);
         _watched = StateButton("watched", () => _ = FlipWatchedAsync()); line.Children.Add(_watched);
-        Button? follow = null;
-        follow = _followButton = StateButton("follow", () => FollowMenu(follow!)); line.Children.Add(follow);
         _offlineButton = StateButton("offline", OfflineClicked); line.Children.Add(_offlineButton);
         // « Bande-annonce »: kept on the server, it plays in Mira; on the web, it opens in the browser, its tooltip saying so before the click.
         _trailer = Ui.IconButton("trailer", Trailers.Label, () => _ = TrailerAsync(), "state", 18, Trailers.Label);
@@ -658,7 +662,7 @@ public sealed partial class DetailPage : Page
             var room = new TextBlock { Text = L("Reprendre · S01 E01", "Resume · S01 E01"), Opacity = 0, VerticalAlignment = VerticalAlignment.Center };
             play.Content = Ui.Row(9, new Icon("play", 18) { VerticalAlignment = VerticalAlignment.Center }, new Grid { Children = { room, text } });
             play.Height = ActionLine.Round; play.Padding = new Thickness(25, 0); play.MinWidth = floor;
-            Avalonia.Automation.AutomationProperties.SetName(play, detail is null ? label : $"{label}, {detail}");
+            Avalonia.Automation.AutomationProperties.SetName(play, detail is null ? label : $"{label}, {detail}"); ShowPlayTip();
             if (resume) restart = target;
         }
         else
@@ -694,19 +698,23 @@ public sealed partial class DetailPage : Page
         Avalonia.Automation.AutomationProperties.SetName(together, group is null ? togetherLabel : togetherTip);
         Avalonia.Automation.AutomationProperties.SetHelpText(together, group is null ? togetherTip : null);
         ShowFavorite(_favoriteWant ?? _item.UserData.IsFavorite); ShowWatched(_watchedWant ?? _item.UserData.Played);
-        var follow = _followButton!;
-        follow.IsVisible = _followKnown;
-        if (_followKnown)
-            // « Suivre… » off, « Suivie » on (its calendar solid, with a tick): the state of the series seen at a glance.
-            ShowState(follow, "follow", _follow is not null, _follow is null ? L("Suivre…", "Follow…") : L("Suivie", "Following"), _follow is null
-                ? L("Suivre les nouveaux épisodes : le PC serveur les cherche et les télécharge tout seul, avec TorLink", "Follow new episodes: the server PC looks for them and downloads them on its own, with TorLink")
-                : string.Join(" · ", new[] { L("Suivie", "Following"), RemoteLines.FollowNote(_follow.Note), RemoteLines.Follow(_follow, DateTimeOffset.UtcNow) }.Where(x => x.Length > 0)));
         ShowOffline();
         var trailer = _trailer!;
-        trailer.IsVisible = Trailers.Source(_item) != TrailerSource.None;
+        trailer.IsVisible = !Series && Trailers.Source(_item) != TrailerSource.None;
         if (trailer.IsVisible) { ToolTip.SetTip(trailer, Trailers.Tip(_item)); Avalonia.Automation.AutomationProperties.SetName(trailer, Trailers.Tip(_item)); }
-        _fix!.IsVisible = _admin && _item.Type is "Movie" or "Series" || OffersBetter || Shell.DiscordHideable(_item);
+        ShowMore();
     }
+    /// <summary>« ⋮ » once it holds something: the last of its row, it moves nothing when it comes late.</summary>
+    private void ShowMore()
+    {
+        if (_fix is not { } more) return;
+        more.IsVisible = _admin && _item.Type is "Movie" or "Series" || OffersBetter || Shell.DiscordHideable(_item) || HasSeriesActions;
+        if (Series) ToolTip.SetTip(more, L("Suivre la série, garder une saison sur ce Mac, sa bande-annonce", "Follow the show, keep a season on this Mac, its trailer"));
+    }
+    /// <summary>What following does, or how it goes for a series followed.</summary>
+    private string FollowTip() => _follow is null
+        ? L("Suivre les nouveaux épisodes : le PC serveur les cherche et les télécharge tout seul, avec TorLink", "Follow new episodes: the server PC looks for them and downloads them on its own, with TorLink")
+        : string.Join(" · ", new[] { L("Suivie", "Following"), RemoteLines.FollowNote(_follow.Note), RemoteLines.Follow(_follow, DateTimeOffset.UtcNow) }.Where(x => x.Length > 0));
     /// <summary>For the self-check: Lecture.</summary>
     public Button? PlayButton => _play;
     /// <summary>For the self-check: the buttons beside Lecture, whether each shows its words, and whether a state button is on.</summary>
@@ -751,34 +759,38 @@ public sealed partial class DetailPage : Page
         return MainWindow.CanKeep(_item) ? [_item] : [];
     }
     private int SeasonShown() => ((_seasons.SelectedItem as ComboBoxItem)?.Tag as EpisodePage)?.Season ?? 1;
-    /// <summary>Keep the film or the season shown; how far it is; or, kept, a click to remove it.</summary>
+    /// <summary>A film's or an episode's button: keep it, how far it is, or remove it; a series' is in its « ⋮ » (<see cref="AddSeriesActions"/>).</summary>
     private void ShowOffline()
     {
         if (_offlineButton is not { } button) return;
-        var targets = OfflineTargets();
-        button.IsVisible = targets.Count > 0 && Shell.Session is not null;
-        if (!button.IsVisible) return;
-        var copies = targets.Select(x => Shell.CopyOf(x.Id)).OfType<OfflineCopy>().ToList();
-        var complete = copies.Count(x => x.Complete);
-        // Off, an arrow in a circle; coming, a ring of how far it is (its words in the tooltip); kept, a solid disc.
+        var state = Series ? null : OfflineState();
+        button.IsVisible = state is not null;
+        if (state is { } kept) ShowState(button, "offline", kept.On, kept.Name, kept.Tip, kept.Progress);
+        else if (Series) ShowMore();
+    }
+    /// <summary>What the page may keep on this Mac and how far it is: off, an arrow in a circle; coming, a ring (its words in the tooltip); kept, a solid disc. Null for nothing to keep.</summary>
+    private (string Name, string Tip, bool On, double? Progress)? OfflineState()
+    {
+        var targets = OfflineTargets(); if (targets.Count == 0 || Shell.Session is null) return null;
+        var copies = targets.Select(x => Shell.CopyOf(x.Id)).OfType<OfflineCopy>().ToList(); var season = SeasonShown();
+        var complete = copies.Count(x => x.Complete); var size = OfflineCopies.SizeText(copies.Sum(x => x.TotalSize));
         if (copies.Count == 0)
         {
-            var keep = _item.Type == "Series" ? L($"Garder la saison {SeasonShown()} sur ce Mac ({Lang.Count(targets.Count, "épisode", "épisodes", "episode", "episodes")}), pour la regarder sans connexion", $"Keep season {SeasonShown()} on this Mac ({Lang.Count(targets.Count, "épisode", "épisodes", "episode", "episodes")}), to watch it offline") : L("Garder ce film sur ce Mac, pour le regarder sans connexion", "Keep this movie on this Mac, to watch it offline");
-            ShowState(button, "offline", false, keep, keep);
+            if (!Series) { var keep = L("Garder ce film sur ce Mac, pour le regarder sans connexion", "Keep this movie on this Mac, to watch it offline"); return (keep, keep, false, null); }
+            var episodes = Lang.Count(targets.Count, "épisode", "épisodes", "episode", "episodes");
+            return (season == 0 ? L("Garder les épisodes spéciaux sur ce Mac", "Keep the specials on this Mac") : L($"Garder la saison {season} sur ce Mac", $"Keep season {season} on this Mac"), L($"{episodes}, à regarder sans connexion", $"{episodes}, to watch offline"), false, null);
         }
-        else if (complete == targets.Count)
-            ShowState(button, "offline", true, L("Sur ce Mac", "On this Mac"), L($"Sur ce Mac · {OfflineCopies.SizeText(copies.Sum(x => x.TotalSize))}. Clique pour le retirer", $"On this Mac · {OfflineCopies.SizeText(copies.Sum(x => x.TotalSize))}. Click to remove it"));
-        else
-        {
-            var running = copies.FirstOrDefault(x => !x.Complete && Shell.CopyState(x.Item.Id) is { } state && state.Any(char.IsDigit));
-            var label = _item.Type == "Series" ? $"{complete}/{targets.Count}" + (running is null ? "" : " · " + Shell.CopyState(running.Item.Id)) : Shell.CopyState(_item.Id) ?? "";
-            ShowState(button, "offline", false, L($"Arrive sur ce Mac · {label}", $"Coming to this Mac · {label}"), L($"Arrive sur ce Mac · {label}. Clique pour l’arrêter", $"Coming to this Mac · {label}. Click to stop it"),
-                targets.Sum(x => Shell.CopyDone(x.Id)) / targets.Count);
-        }
+        if (complete == targets.Count)
+            return (Series ? L($"Sur ce Mac · {size}", $"On this Mac · {size}") : L("Sur ce Mac", "On this Mac"),
+                Series ? L("Pour la retirer de ce Mac", "To remove it from this Mac") : L($"Sur ce Mac · {size}. Clique pour le retirer", $"On this Mac · {size}. Click to remove it"), true, null);
+        var running = copies.FirstOrDefault(x => !x.Complete && Shell.CopyState(x.Item.Id) is { } state && state.Any(char.IsDigit));
+        var label = Series ? $"{complete}/{targets.Count}" + (running is null ? "" : " · " + Shell.CopyState(running.Item.Id)) : Shell.CopyState(_item.Id) ?? "";
+        return (L($"Arrive sur ce Mac · {label}", $"Coming to this Mac · {label}"), Series ? L("Pour l’arrêter", "To stop it") : L($"Arrive sur ce Mac · {label}. Clique pour l’arrêter", $"Coming to this Mac · {label}. Click to stop it"),
+            false, targets.Sum(x => Shell.CopyDone(x.Id)) / targets.Count);
     }
     private void OfflineClicked()
     {
-        if (_offlineButton is not { } button) return;
+        if ((Series ? _fix : _offlineButton) is not { } button) return;
         var targets = OfflineTargets(); if (targets.Count == 0) return;
         var copies = targets.Select(x => Shell.CopyOf(x.Id)).OfType<OfflineCopy>().ToList();
         if (copies.Count == 0) { _ = Shell.KeepOfflineAsync(targets); return; }
@@ -841,7 +853,7 @@ public sealed partial class DetailPage : Page
     private async void FollowMenu(Button button)
     {
         if (Shell.Session is not { } session) return;
-        // Said when the page cannot show it (what following does, a search started); « Ne plus suivre » shows on the button.
+        // Said, for the page shows none of it: it is in its « ⋮ ».
         async Task Run(Func<Task> action, string? done)
         {
             try { await action(); if (done is not null) Shell.Notice(done); }
@@ -851,12 +863,11 @@ public sealed partial class DetailPage : Page
         var item = _item;
         if (_follow is not { } follow)
         {
-            // What following does is said by the question: the button, now « Suivie », says the rest.
             if (await Shell.ConfirmAsync(L($"Suivre « {item.Name} » ?", $"Follow “{item.Name}”?"),
                 L("Le PC serveur cherchera ses nouveaux épisodes toutes les 6 h et les téléchargera avec TorLink. Chacun attend 10 min dans Téléchargements, le temps de l’annuler.",
                     "The server PC will look for its new episodes every 6 hours and download them with TorLink. Each one waits 10 min in Downloads, time to cancel it."),
                 L("Suivre la série", "Follow the series"), L("Annuler", "Cancel")) && ReferenceEquals(session, Shell.Session) && _item.Id == item.Id)
-                await Run(() => session.Client.TorLinkFollowAsync(item.Id, item.Name, null, session.Lifetime), null);
+                await Run(() => session.Client.TorLinkFollowAsync(item.Id, item.Name, null, session.Lifetime), L($"« {item.Name} » est suivie.", $"“{item.Name}” is followed."));
             return;
         }
         var menu = new ContextMenu();
@@ -871,7 +882,7 @@ public sealed partial class DetailPage : Page
             if (!await Shell.ConfirmAsync(L($"Ne plus suivre « {item.Name} » ?", $"Stop following “{item.Name}”?"),
                 L("Le PC serveur ne cherchera plus ses nouveaux épisodes. Ceux déjà dans ta bibliothèque restent.", "The server PC will stop looking for its new episodes. Those already in your library stay."),
                 L("Ne plus suivre", "Stop following"), L("Continuer à suivre", "Keep following"))) return;
-            await Run(() => session.Client.TorLinkUnfollowAsync(follow.Id, session.Lifetime), null);
+            await Run(() => session.Client.TorLinkUnfollowAsync(follow.Id, session.Lifetime), L($"« {item.Name} » n’est plus suivie.", $"“{item.Name}” is no longer followed."));
         }
     }
     /// <summary>An administrator of Jellyfin: « ⋮ » offers « Identifier… » and « Actualiser les métadonnées ».</summary>
@@ -891,10 +902,13 @@ public sealed partial class DetailPage : Page
     private bool OffersBetter => _item.Type == "Movie" && Shell.Offers("downloads");
     /// <summary>For the self-check.</summary>
     public bool OffersBetterVersion => OffersBetter;
-    private void FixMenu(Button button)
+    private void FixMenu(Button button) { if (TitleMenu() is { } menu) { _titleMenu = menu; Ui.OpenUnder(menu, button); } }
+    private ContextMenu? _titleMenu;
+    private ContextMenu? TitleMenu()
     {
-        if (Shell.Session is not { } session) return;
+        if (Shell.Session is not { } session) return null;
         var menu = new ContextMenu();
+        if (HasSeriesActions) AddSeriesActions(menu);
         async Task IdentifyAsync()
         {
             var sheet = new IdentifySheet(session, _item);
@@ -918,6 +932,7 @@ public sealed partial class DetailPage : Page
         }
         if (_admin && _item.Type is "Movie" or "Series")
         {
+            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
             menu.Items.Add(Ui.Entry(L("Identifier…", "Identify…"), "search", () => _ = IdentifyAsync()));
             menu.Items.Add(Ui.Entry(L("Actualiser les métadonnées", "Refresh metadata"), "refresh", () => _ = RefreshMetadataAsync()));
         }
@@ -930,7 +945,7 @@ public sealed partial class DetailPage : Page
             var item = _item; var hidden = Shell.HiddenOnDiscord(item);
             menu.Items.Add(Ui.Entry(hidden ? L("Montrer sur Discord", "Show on Discord") : L("Masquer sur Discord", "Hide on Discord"), hidden ? "eye" : "eye-off", () => Shell.HideOnDiscord(item, !hidden)));
         }
-        Ui.OpenUnder(menu, button);
+        return menu.Items.Count > 0 ? menu : null;
     }
     /// <summary>« Lancer pour le groupe », « Reprendre pour le groupe à 42 min », « Regarder avec le groupe » (Together.GroupPlayLabel); null outside a group.</summary>
     private string? GroupPlayLabel(MediaItem target, string code) =>
@@ -1021,6 +1036,8 @@ public sealed partial class DetailPage : Page
         var studios = _item.Studios.Where(x => x.Name.Trim().Length > 0).Take(3).ToList();
         if (studios.Count > 0) right.Children.Add(Fact("STUDIO", Links(studios.Select(studio => (studio.Name, L($"Les titres de {studio.Name} dans ta bibliothèque", $"Titles from {studio.Name} in your library"),
             studio.Id is { Length: > 0 } ? () => Shell.OpenStudio(studio) : (Action?)null)))));
+        // A series' seasons, picture and size, which stood among its facts on the first screen.
+        if (Series) { (_copyText.Parent as Panel)?.Children.Remove(_copyText); right.Children.Add(_copyRow = Fact(SeriesFront.CopyLabel, _copyText)); ShowSeriesCopy(); }
         if (left.Children.Count + right.Children.Count == 0) return null;
         var facts = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
         facts.Children.Add(left); facts.Children.Add(right);
@@ -1089,7 +1106,8 @@ public sealed partial class DetailPage : Page
         // Kept from one refresh to the next (after the player, a title marked watched): each leaves the section it was in,
         // or adding it again throws and the page is left without its episodes, nothing to scroll.
         foreach (var kept in new Control[] { _seasonBar, _episodes }) (kept.Parent as Panel)?.Children.Remove(kept);
-        return Ui.Column(18, _seasonBar, _episodes);
+        // The room between the two: SeriesFront's (LaySeries).
+        return Ui.Column(0, _seasonBar, _episodes);
     }
     /// <summary>
     /// The season list: the library's seasons (slices of a long one), then those it has none of (« Saison 1 · absente »);

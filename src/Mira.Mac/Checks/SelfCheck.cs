@@ -124,10 +124,11 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
-            // MIRA_CHECK_ONLY=anime: « Anime lists » alone, a minute instead of seven; season-line: only the line of a series' seasons.
-            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") is { } only && only is "anime" or "season-line")
+            // MIRA_CHECK_ONLY=anime: « Anime lists » alone, a minute instead of seven; season-line: only the line of a series' seasons; series-front: only its first screen.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") is { } only && only is "anime" or "season-line" or "series-front")
             {
-                await SeasonLineAsync(window, mock, output, Check, Capture); if (only == "anime") await AnimeListsAsync(window, mock, output, Check, Capture);
+                if (only == "series-front") await SeriesFrontAsync(window, mock, output, Check, Capture); else await SeasonLineAsync(window, mock, output, Check, Capture);
+                if (only == "anime") await AnimeListsAsync(window, mock, output, Check, Capture);
                 exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
                 Finish();
                 return;
@@ -1485,7 +1486,7 @@ public static partial class SelfCheck
             }
 
             // —— « Anime lists »: AniList and MyAnimeList, through the extension (the stand-in's), never the sites themselves ——
-            if (mock is not null) { await AnimeListsAsync(window, mock, output, Check, Capture); await SeasonLineAsync(window, mock, output, Check, Capture); }
+            if (mock is not null) { await AnimeListsAsync(window, mock, output, Check, Capture); await SeasonLineAsync(window, mock, output, Check, Capture); await SeriesFrontAsync(window, mock, output, Check, Capture); }
 
             // ⌘1 to ⌘5 as Ctrl+1 to Ctrl+5 on Windows: on a Mac the Go menu takes them, here the window reads them.
             Press(window, Avalonia.Input.Key.D2, command);

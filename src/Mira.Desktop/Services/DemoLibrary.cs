@@ -45,6 +45,8 @@ public static class DemoLibrary
         var drawing = new DrawingGroup();
         using (var dc = drawing.Open())
         {
+            // The trees at the edges go past the picture: without this it was wider than its sky, with a black strip on each side.
+            dc.PushClip(new RectangleGeometry(new Rect(0, 0, w, h)));
             dc.DrawRectangle(new LinearGradientBrush((Color)ColorConverter.ConvertFromString(colors[0]), (Color)ColorConverter.ConvertFromString(colors[1]), 90), null, new Rect(0, 0, w, h));
             var random = new Random(42 + index);
             for (var i = 0; i < 85; i++)

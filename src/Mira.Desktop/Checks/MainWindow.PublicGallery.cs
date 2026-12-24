@@ -65,14 +65,14 @@ public partial class MainWindow
                     throw new InvalidOperationException($"« {AutomationProperties.GetName(grown)} » is not a 46 px square {when}: {grown.ActualWidth:0} × {grown.ActualHeight:0}.");
             }
             AssertActions("at 960 px");
-            TogetherButton.Visibility = OfflineButton.Visibility = FollowButton.Visibility = Visibility.Collapsed;
+            TogetherButton.Visibility = OfflineButton.Visibility = Visibility.Collapsed;
             await CaptureAsync(output, "06-film-actions-fewer"); AssertActions("with four buttons at 960 px");
             Width = 1440; Height = 960;
             // Every state button on, then off with a copy a little under half way: the same squares, their glyphs alone changed.
             ShowEveryDetailAction(); var shown = _detail!;
-            ShowFavorite(true); ShowWatched(shown, true); ShowState(FollowButton, "follow", true, L("Suivie", "Following"), L("Suivie", "Following"));
+            ShowFavorite(true); ShowWatched(shown, true);
             await CaptureAsync(output, "06-film-states-on"); AssertActions("all on");
-            ShowFavorite(false); ShowWatched(shown, false); ShowState(FollowButton, "follow", false, L("Suivre…", "Follow…"), L("Suivre…", "Follow…"));
+            ShowFavorite(false); ShowWatched(shown, false);
             ShowState(OfflineButton, "offline", false, L("Arrive sur ce PC · 42 %", "Coming to this PC · 42%"), L("Arrive sur ce PC · 42 %", "Coming to this PC · 42%"), .42);
             await CaptureAsync(output, "06-film-states-off"); AssertActions("all off, a copy coming");
             // Réglages opens on « Général »: Mira's version and its updates, then Mira as a whole.
@@ -297,8 +297,7 @@ public partial class MainWindow
         DetailPlay.Content = ActionLabel("play", L("Reprendre", "Resume")); DetailRestart.Visibility = Visibility.Visible;
         TogetherButton.Content = ActionLabel("users", L("Regarder ensemble", "Watch together"));
         ShowState(OfflineButton, "offline", true, L("Sur ce PC", "On this PC"), L("Sur ce PC · 4,2 Go. Clique pour le retirer", "On this PC · 4.2 GB. Click to remove it"));
-        _detailFollow = null; DescribeFollowButton();
-        TogetherButton.Visibility = OfflineButton.Visibility = FilesButton.Visibility = FollowButton.Visibility = Visibility.Visible;
+        TogetherButton.Visibility = OfflineButton.Visibility = FilesButton.Visibility = Visibility.Visible;
     }
 
     /// <summary>The Windows account of the captures' sample paths.</summary>

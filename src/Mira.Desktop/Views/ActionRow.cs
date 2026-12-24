@@ -31,7 +31,8 @@ public sealed class ActionRow : Panel
     /// </summary>
     public static readonly DependencyProperty IconsOnlyProperty = DependencyProperty.Register(nameof(IconsOnly), typeof(bool), typeof(ActionRow), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure));
     public bool IconsOnly { get => (bool)GetValue(IconsOnlyProperty); set => SetValue(IconsOnlyProperty, value); }
-    private const double Round = 46;
+    /// <summary>The height of the row's buttons, and the width of those that are an icon alone.</summary>
+    internal const double Round = 46;
     /// <summary>The corners of every button of the row, Lecture's too: one curve along the whole line.</summary>
     public static readonly CornerRadius Corners = new(Round * .32);
     /// <summary>The padding of an icon alone, as the page's buttons that never have a label (« … »).</summary>

@@ -16,6 +16,11 @@ public sealed partial class MockJellyfin
     public TimeSpan SlowTitle { get; set; }
     public TimeSpan SlowRights { get; set; }
 
+    /// <summary>« The Last Mage » as <c>SelfCheck.SeriesFront.cs</c> looks at it: its name, what is said of it, a trailer on the web. Null: as the line of its seasons does.</summary>
+    public (string Name, string Overview, string? Tagline)? LineFront { get; set; }
+    /// <summary>« Follow… » on it: the relay's list of series followed has it, or not.</summary>
+    public bool LineFollowed { get; set; }
+
     /// <summary>From here « The Last Mage » is answered, seven episodes of its season 3 watched; not any more with <paramref name="over"/>.</summary>
     public void StartSeasonLine(bool over = false)
     {
@@ -46,11 +51,17 @@ public sealed partial class MockJellyfin
                     if (played) _lineSeen.Add(one); else _lineSeen.Remove(one);
             return Json(new { });
         }
+        if (LineFront is not null && path.StartsWith("Mira/torlink/follows", StringComparison.Ordinal))
+        {
+            if (request.Method != HttpMethod.Get) { LineFollowed = request.Method == HttpMethod.Post; return Json(new { id = "follow-line" }); }
+            return Json(LineFollowed ? new object[] { new { id = "follow-line", seriesId = LineSeries, name = "The Last Mage", created = DateTimeOffset.UtcNow, @checked = (DateTimeOffset?)null, next = (DateTimeOffset?)null, checking = false, taken = Array.Empty<object>(), picks = Array.Empty<object>() } } : []);
+        }
         if (path == "Items/" + LineSeries)
             return Json(new
             {
-                Id = LineSeries, Name = "The Last Mage", Type = "Series", ProductionYear = 2023, Status = "Ended", EndDate = new DateTimeOffset(2024, 3, 22, 0, 0, 0, TimeSpan.Zero), CommunityRating = 8.8, OfficialRating = "FR-12", ChildCount = 2, Genres = new[] { "Animation" },
-                Overview = "An elf mage outlives the friends she saved the world with, and sets out again on the road they took together, to learn what she missed of them.",
+                Id = LineSeries, Name = LineFront?.Name ?? "The Last Mage", Type = "Series", ProductionYear = 2023, Status = "Ended", EndDate = new DateTimeOffset(2024, 3, 22, 0, 0, 0, TimeSpan.Zero), CommunityRating = 8.8, OfficialRating = "FR-12", ChildCount = 2, Genres = new[] { "Animation" },
+                Taglines = LineFront?.Tagline is { } said ? new[] { said } : [], RemoteTrailers = LineFront is null ? Array.Empty<object>() : new object[] { new { Url = "https://www.youtube.com/watch?v=mira-check", Name = "Trailer" } },
+                Overview = LineFront?.Overview ?? "An elf mage outlives the friends she saved the world with, and sets out again on the road they took together, to learn what she missed of them.",
                 ImageTags = new Dictionary<string, string> { ["Primary"] = "pline" }, BackdropImageTags = new[] { "bline" }, UserData = new { PlaybackPositionTicks = 0L, Played = false, IsFavorite = false }
             });
         if (path == $"Shows/{LineSeries}/Episodes") return Items(LineEpisodes());

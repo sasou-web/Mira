@@ -1,0 +1,14 @@
+{
+  "_about": "A series' first screen (« Droit aux épisodes », ogsas 2026-12-24): its first row of episodes whole as the page opens, the picture takes the rest. grid = the tiles' width, height = the page's, words = the text over the buttons' bottom without its logo, open = what an opened summary adds; still = a tile's picture, logo = the logo's greatest height, then from the page's top: the buttons' bottom, the season line, the tiles, the picture's end.",
+  "cases": [
+    { "about": "the smallest window (960 × 600): the logo at its least, the row whole to its date (599)", "grid": 804, "height": 600, "words": 167, "open": 0, "still": 143, "logo": 72, "buttons": 331, "line": 353, "tiles": 407, "hero": 387 },
+    { "about": "wide and low (1191 × 600): the row’s pictures whole (593), its names under the window", "grid": 1035, "height": 600, "words": 167, "open": 0, "still": 186, "logo": 72, "buttons": 331, "line": 353, "tiles": 407, "hero": 387 },
+    { "about": "1280 × 720", "grid": 1124, "height": 720, "words": 167, "open": 0, "still": 150, "logo": 140, "buttons": 426, "line": 458, "tiles": 516, "hero": 496 },
+    { "about": "1347 × 851, the window of the mock-ups", "grid": 1191, "height": 851, "words": 167, "open": 0, "still": 159, "logo": 140, "buttons": 548, "line": 580, "tiles": 638, "hero": 618 },
+    { "about": "1920 × 1040: the logo grows from 900", "grid": 1764, "height": 1040, "words": 167, "open": 0, "still": 156, "logo": 154, "buttons": 740, "line": 772, "tiles": 830, "hero": 810 },
+    { "about": "2194 × 1234, a 4K screen at 175 %: six columns, the logo at its most", "grid": 2038, "height": 1234, "words": 167, "open": 0, "still": 182, "logo": 160, "buttons": 908, "line": 940, "tiles": 998, "hero": 978 },
+    { "about": "no summary (64 less): the buttons do not move", "grid": 1191, "height": 851, "words": 103, "open": 0, "still": 159, "logo": 140, "buttons": 548, "line": 580, "tiles": 638, "hero": 618 },
+    { "about": "a tagline (40 more): the text goes up, the buttons do not move", "grid": 1191, "height": 851, "words": 207, "open": 0, "still": 159, "logo": 140, "buttons": 548, "line": 580, "tiles": 638, "hero": 618 },
+    { "about": "« Read more » opened, three lines more (78): all under it goes down by as much", "grid": 1191, "height": 851, "words": 167, "open": 78, "still": 159, "logo": 140, "buttons": 626, "line": 658, "tiles": 716, "hero": 696 }
+  ]
+}

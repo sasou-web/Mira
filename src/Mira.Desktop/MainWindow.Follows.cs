@@ -139,41 +139,38 @@ public partial class MainWindow
 
     // ---- The page of a series ------------------------------------------------------------------------------
 
-    /// <summary>« Nouveaux épisodes », for an administrator or « Can download », on a series' page, when the extension knows how to follow it.</summary>
-    private async Task ShowFollowButtonAsync(MediaItem item)
+    /// <summary>
+    /// « Suivre… » in a series' « ⋮ », for an administrator or « Can download », when the extension knows how to follow it
+    /// (it had a button of its own until « Droit aux épisodes », 2026-12-24).
+    /// </summary>
+    private bool _mayFollow;
+    private async Task ShowFollowAsync(MediaItem item)
     {
-        // Drawn again for the same series (after « Vu »), the button stays while Mira asks again: the row does not jump.
-        if (_followShownFor != item.Id) { FollowButton.Visibility = Visibility.Collapsed; _detailFollow = null; _followShownFor = item.Id; }
-        void Hide() { if (_detail?.Id == item.Id) { FollowButton.Visibility = Visibility.Collapsed; _detailFollow = null; } }
-        if (_demo || item.Type != "Series" || _client is not { } client) { Hide(); return; }
+        // Drawn again for the same series (after « Vu »), it stays while Mira asks again.
+        if (_followShownFor != item.Id) { _mayFollow = false; _detailFollow = null; _followShownFor = item.Id; }
+        void Say(bool may, RelayFollow? follow) { if (_detail?.Id == item.Id) { _mayFollow = may; _detailFollow = follow; ShowTitleMore(item); } }
+        if (_demo || item.Type != "Series" || _client is not { } client) { Say(false, null); return; }
         var ct = _connectionLifetime.Token;
         List<RelayFollow> follows;
         try
         {
-            if (!await MayDownloadAsync(client)) { Hide(); return; }
+            if (!await MayDownloadAsync(client)) { Say(false, null); return; }
             follows = await client.TorLinkFollowsAsync(ct);
         }
-        catch (Exception ex) when (IsExpected(ex)) { Hide(); return; }
-        if (_detail?.Id != item.Id || !ReferenceEquals(client, _client)) return;
-        _detailFollow = follows.FirstOrDefault(x => string.Equals(x.SeriesId, item.Id, StringComparison.OrdinalIgnoreCase));
-        DescribeFollowButton();
-        FollowButton.Visibility = Visibility.Visible;
+        catch (Exception ex) when (IsExpected(ex)) { Say(false, null); return; }
+        if (!ReferenceEquals(client, _client)) return;
+        Say(true, follows.FirstOrDefault(x => string.Equals(x.SeriesId, item.Id, StringComparison.OrdinalIgnoreCase)));
     }
-
-    /// <summary>« Suivre… » off, « Suivie » on (its calendar solid, with a tick): the state of the series seen at a glance.</summary>
-    private void DescribeFollowButton()
-    {
-        var follow = _detailFollow;
-        var tip = follow is null ? JellyfinHere ? L("Suivre les nouveaux épisodes : ce PC les cherche et les télécharge tout seul, avec TorLink", "Follow new episodes: this PC looks for them and downloads them on its own, with TorLink") : L("Suivre les nouveaux épisodes : le PC serveur les cherche et les télécharge tout seul, avec TorLink", "Follow new episodes: the server PC looks for them and downloads them on its own, with TorLink")
-            : string.Join(" · ", new[] { L("Suivie", "Following"), RemoteLines.FollowNote(follow.Note), RemoteLines.Follow(follow, DateTimeOffset.UtcNow) }.Where(x => x.Length > 0));
-        ShowState(FollowButton, "follow", follow is not null, follow is null ? L("Suivre…", "Follow…") : L("Suivie", "Following"), tip);
-    }
+    /// <summary>What following does, or how it goes for a series followed.</summary>
+    private string FollowTip() => _detailFollow is not { } follow
+        ? JellyfinHere ? L("Suivre les nouveaux épisodes : ce PC les cherche et les télécharge tout seul, avec TorLink", "Follow new episodes: this PC looks for them and downloads them on its own, with TorLink") : L("Suivre les nouveaux épisodes : le PC serveur les cherche et les télécharge tout seul, avec TorLink", "Follow new episodes: the server PC looks for them and downloads them on its own, with TorLink")
+        : string.Join(" · ", new[] { L("Suivie", "Following"), RemoteLines.FollowNote(follow.Note), RemoteLines.Follow(follow, DateTimeOffset.UtcNow) }.Where(x => x.Length > 0));
 
     /// <summary>
     /// Following downloads on its own from then on: asked first on Mira's card, saying what happens; once followed, its
     /// menu (search now, Downloads, stop, asked again).
     /// </summary>
-    private async void Follow_Click(object sender, RoutedEventArgs e)
+    private async Task FollowAsync()
     {
         if (_detail is not { } item) return;
         if (_detailFollow is not { } follow)
@@ -187,7 +184,7 @@ public partial class MainWindow
                 await FollowSeriesAsync(item);
             return;
         }
-        var menu = new ContextMenu { PlacementTarget = FollowButton, Placement = PlacementMode.Bottom };
+        var menu = new ContextMenu { PlacementTarget = FilesButton, Placement = PlacementMode.Bottom };
         menu.Items.Add(MenuAction(L("Chercher maintenant", "Search now"), "refresh", () => CheckFollowNowAsync(follow)));
         menu.Items.Add(MenuAction(L("Voir dans Téléchargements", "See in Downloads"), "download", ShowTorLinkAsync));
         menu.Items.Add(MenuAction(L("Ne plus suivre…", "Stop following…"), "close", () => UnfollowAskedAsync(item, follow)));
@@ -199,8 +196,11 @@ public partial class MainWindow
         if (!await ConfirmAsync(L($"Ne plus suivre « {item.Name} » ?", $"Stop following “{item.Name}”?"),
             StopFollowingLine,
             L("Ne plus suivre", "Stop following"), L("Continuer à suivre", "Keep following"))) return;
-        await UnfollowAsync(follow);
-        if (_detail?.Id == item.Id) await ShowFollowButtonAsync(item);
+        var stopped = await UnfollowAsync(follow);
+        if (_detail?.Id != item.Id) return;
+        await ShowFollowAsync(item);
+        // The page shows none of it: it is in the « ⋮ ».
+        if (stopped) SetNotice(L($"« {item.Name} » n’est plus suivie.", $"“{item.Name}” is no longer followed."));
     }
 
     private string StopFollowingLine => JellyfinHere
@@ -215,11 +215,12 @@ public partial class MainWindow
         if (_client is not { } client) return;
         try
         {
-            // What following does was said by the question before: the button, now « Suivie », says the rest.
             await client.TorLinkFollowAsync(item.Id, item.Name, null, _connectionLifetime.Token);
         }
         catch (Exception ex) when (IsExpected(ex)) { SetNotice(ServerError(ex)); return; }
-        if (_detail?.Id == item.Id) await ShowFollowButtonAsync(item);
+        // The page shows none of it: it is in the « ⋮ », and its episodes come in Downloads.
+        SetNotice(L($"« {item.Name} » est suivie.", $"“{item.Name}” is followed."));
+        if (_detail?.Id == item.Id) await ShowFollowAsync(item);
     }
 
     private async Task CheckFollowNowAsync(RelayFollow follow)
@@ -230,12 +231,15 @@ public partial class MainWindow
         if (_serverScreen) await LoadServerDownloadsAsync();
     }
 
-    private async Task UnfollowAsync(RelayFollow follow)
+    /// <returns>False when it could not be, said by the notice.</returns>
+    private async Task<bool> UnfollowAsync(RelayFollow follow)
     {
-        if (_client is not { } client) return;
+        if (_client is not { } client) return false;
+        var done = true;
         try { await client.TorLinkUnfollowAsync(follow.Id, _connectionLifetime.Token); }
-        catch (Exception ex) when (IsExpected(ex)) { SetNotice(ServerError(ex)); }
+        catch (Exception ex) when (IsExpected(ex)) { SetNotice(ServerError(ex)); done = false; }
         if (_serverScreen) await LoadServerDownloadsAsync();
+        return done;
     }
 
     private async Task RenameFollowAsync(RelayFollow follow, string? query)

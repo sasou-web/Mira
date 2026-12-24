@@ -10,10 +10,10 @@ namespace Mira.Desktop;
 /// </summary>
 public partial class MainWindow
 {
-    /// <summary>Shown when the title has a trailer, its tooltip saying where it leads (the browser for one on the web).</summary>
+    /// <summary>Shown when a film or an episode has a trailer (a series' is in its « ⋮ »), its tooltip saying where it leads (the browser for one on the web).</summary>
     private void ShowTrailerButton(MediaItem item)
     {
-        var source = _demo ? TrailerSource.None : Trailers.Source(item);
+        var source = _demo || item.Type == "Series" ? TrailerSource.None : Trailers.Source(item);
         TrailerButton.Visibility = source == TrailerSource.None ? Visibility.Collapsed : Visibility.Visible;
         if (source == TrailerSource.None) return;
         var tip = Trailers.Tip(item);
