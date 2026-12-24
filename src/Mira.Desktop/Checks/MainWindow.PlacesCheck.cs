@@ -98,10 +98,11 @@ public partial class MainWindow
                 if (Focused() is not MenuItem first || first.Tag as string != (update is null ? "link" : "download")) Fail($"the first arrow in the group's menu goes to {On()}.");
                 Press(Key.Escape); await Until(() => Open() is null, "Escape leaves the group's menu open");
             }
-            GroupNav.Focus(); GroupNav_Click(this, new());
-            MenuItem? invite = null;
-            await Until(() => (invite = PresentationSource.CurrentSources.OfType<HwndSource>().SelectMany(x => x.RootVisual is { } root ? Descendants<MenuItem>(root) : []).FirstOrDefault(x => x.IsVisible && x.Tag as string == "link")) is not null, "the group's menu does not open");
-            invite!.Focus(); Press(Key.Enter);
+            // By the arrows, past « Update Mira », in the menu that is open: the one just closed may still be on its way out.
+            GroupNav.Focus(); GroupNav_Click(this, new()); await Until(() => Open() is not null, "the group's menu does not open"); await Task.Delay(250);
+            for (var i = 0; i < 4 && (Focused() as MenuItem)?.Tag as string != "link"; i++) { Press(Key.Down); await Task.Delay(100); }
+            if ((Focused() as MenuItem)?.Tag as string != "link") Fail($"the arrows do not reach « Invite someone… »: {On()}.");
+            Press(Key.Enter);
             await Until(() => InviteOverlay.IsVisible && Focused()?.IsDescendantOf(InviteOverlay) == true, "« Invite someone… » does not open");
             await Task.Delay(500); Press(Key.Escape);
             await Until(() => !InviteOverlay.IsVisible && Focused() == GroupNav, "« Invite someone » closed, the focus is not back on the group's button");
