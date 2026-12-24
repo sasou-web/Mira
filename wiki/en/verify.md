@@ -5,7 +5,7 @@ description: Why Windows and macOS warn about Mira, and three ways to check that
 platforms: Windows, Mac, iPhone
 ---
 
-Mira's files are not signed by a paid certificate yet. Windows SmartScreen and macOS Gatekeeper warn about every app they do not know, signed or not: an unsigned file starts with no reputation at each new version. The warning says nothing about the file itself. Here is how to check it, in a minute.
+Mira's files are not signed by a paid certificate yet. Windows SmartScreen and macOS Gatekeeper warn about every app they do not know, signed or not: an unsigned file starts with no reputation at each new version. The warning says nothing about the file itself. Here is how to check it, in a minute. On some Windows 11 PCs, another protection blocks unsigned apps altogether: see [If Smart App Control blocks Mira](windows.md#if-smart-app-control-blocks-mira).
 
 ## 1. Compare the SHA-256
 

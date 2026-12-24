@@ -5,7 +5,7 @@ description: Pourquoi Windows et macOS préviennent pour Mira, et trois façons 
 platforms: Windows, Mac, iPhone
 ---
 
-Les fichiers de Mira ne sont pas encore signés par un certificat payant. Windows SmartScreen et Gatekeeper de macOS préviennent pour toute app qu’ils ne connaissent pas, signée ou non : un fichier non signé repart sans réputation à chaque nouvelle version. L’avertissement ne dit rien du fichier lui-même. Voici comment le vérifier, en une minute.
+Les fichiers de Mira ne sont pas encore signés par un certificat payant. Windows SmartScreen et Gatekeeper de macOS préviennent pour toute app qu’ils ne connaissent pas, signée ou non : un fichier non signé repart sans réputation à chaque nouvelle version. L’avertissement ne dit rien du fichier lui-même. Voici comment le vérifier, en une minute. Sur certains PC sous Windows 11, une autre protection bloque carrément les apps non signées : voir [Si le Contrôle intelligent des applications bloque Mira](windows.md#si-le-controle-intelligent-des-applications-bloque-mira).
 
 ## 1. Comparer le SHA-256
 
@@ -48,10 +48,10 @@ Le workflow de publication envoie l’installateur Windows, le portable et l’i
 - **Mac** : `brew install --cask sasou-web/mira/mira` depuis [le tap Homebrew de Mira](https://github.com/sasou-web/homebrew-mira) : Homebrew vérifie lui-même le SHA-256 de l’image. Voir [Installer sur Mac](mac.md#avec-homebrew).
 - **Windows** : winget arrive ; d’ici là, l’installateur de la version.
 
-## Ce que Mira vérifie elle-même
+## Ce que Mira vérifie lui-même
 
-Une fois installée, Mira se met à jour seule : elle n’installe qu’une version dont le manifeste est signé par la clé de Mira et dont les fichiers ont la taille et le SHA-256 annoncés. Voir [Installer sur Windows](windows.md#mises-a-jour) et [Installer sur Mac](mac.md#mises-a-jour).
+Une fois installé, Mira se met à jour seul : il n’installe qu’une version dont le manifeste est signé par la clé de Mira et dont les fichiers ont la taille et le SHA-256 annoncés. Voir [Installer sur Windows](windows.md#mises-a-jour) et [Installer sur Mac](mac.md#mises-a-jour).
 
 ## Le code
 
-Mira est open source sous licence MIT : [github.com/sasou-web/Mira](https://github.com/sasou-web/Mira). Ce qu’elle envoie et à qui : [Confidentialité](privacy.md). Un problème ? [Signale-le](privacy.md#signaler-un-probleme).
+Mira est open source sous licence MIT : [github.com/sasou-web/Mira](https://github.com/sasou-web/Mira). Ce qu’il envoie et à qui : [Vie privée](privacy.md). Un problème ? [Signale-le](privacy.md#signaler-un-probleme).

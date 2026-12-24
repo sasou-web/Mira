@@ -32,10 +32,10 @@ Without `http://` or `https://`, Mira tries HTTPS, then port 8096, then HTTP, an
 
 Mira checks the address before your password leaves:
 
-- **"This isn't a Jellyfin server"**: something answers, but not Jellyfin (a router, a NAS page, Emby). Check the port, 8096 by default.
-- **"Mira needs Jellyfin 10.9"**: update Jellyfin.
-- **"HTTPS certificate not recognised"**: Mira never falls back to `http://` by itself, since your password would travel in clear. For a server at home, type its full `http://` address.
-- **"This address goes over the Internet, in http://"**: your password would cross the Internet unencrypted. Use the server's `https://` address or its Tailscale address. **Sign in anyway** sends it regardless.
+- **"This address answers, but it isn't a Jellyfin server"**: something answers, but not Jellyfin (a router, a NAS page, Emby). Check the port, 8096 by default.
+- **"Mira needs Jellyfin 10.9 or later"**: update Jellyfin.
+- **"This server's HTTPS certificate isn't recognized"**: Mira never falls back to `http://` by itself, since your password would travel in clear. For a server at home, type its full `http://` address.
+- **"This address goes over the Internet with http://"**: your password would cross the Internet unencrypted. Use the server's `https://` address or its Tailscale address. **Sign in anyway** sends it regardless.
 
 At home, on this PC and over Tailscale, nothing is asked: Tailscale already encrypts everything.
 

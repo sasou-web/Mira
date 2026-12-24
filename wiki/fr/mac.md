@@ -21,17 +21,17 @@ Si tu utilises [Homebrew](https://brew.sh), une commande dans le Terminal rempla
 brew install --cask sasou-web/mira/mira
 ```
 
-Elle vient du tap de Mira, [sasou-web/homebrew-mira](https://github.com/sasou-web/homebrew-mira) : le catalogue principal de Homebrew n’accepte que les apps notarisées par Apple. Homebrew vérifie le SHA-256 de l’image et garde la protection de macOS : la première ouverture se fait comme ci-dessous. Mira se met ensuite à jour seule ; `brew uninstall --cask --zap mira` la retire avec ses réglages.
+Il vient du tap de Mira, [sasou-web/homebrew-mira](https://github.com/sasou-web/homebrew-mira) : le catalogue principal de Homebrew n’accepte que les apps notarisées par Apple. Homebrew vérifie le SHA-256 de l’image et garde la protection de macOS : la première ouverture se fait comme ci-dessous. Mira se met ensuite à jour seul ; `brew uninstall --cask --zap mira` le retire avec ses réglages.
 
 ## Autoriser Mira la première fois
 
-Mira n’est pas signée par un compte développeur Apple payant : macOS ne peut pas la vérifier et refuse de l’ouvrir la première fois. Une seule fois :
+Mira n’est pas signé par un compte développeur Apple payant : macOS ne peut pas le vérifier et refuse de l’ouvrir la première fois. Une seule fois :
 
 1. Ouvre Mira, puis ferme le message.
 2. Va dans **Réglages Système → Confidentialité et sécurité**.
 3. En bas, à côté de « Mira a été bloquée », clique sur **Ouvrir quand même**, puis confirme.
 
-Si macOS dit que Mira est « endommagée », ou si le bouton n’apparaît pas, tape ceci dans le Terminal :
+Si macOS dit que Mira est « endommagé », ou si le bouton n’apparaît pas, tape ceci dans le Terminal :
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Mira.app
@@ -47,12 +47,12 @@ Ton mot de passe n’est jamais gardé : Mira garde seulement la session ouverte
 
 ## Mises à jour
 
-Mira se met à jour seule. À l’ouverture, puis toutes les 6 heures, elle demande à GitHub s’il existe une nouvelle version, télécharge l’image disque et ne la garde que si sa taille et son SHA-256 sont ceux du manifeste signé de la version. Elle l’installe quand tu quittes Mira, quand le Mac s’éteint ou redémarre, ou tout de suite avec **Redémarrer** dans l’avis. Fenêtre fermée (Mira dans le Dock), elle s’installe quelques minutes plus tard, quand rien ne joue : Mira quitte et se rouvre dans le Dock, cachée.
+Mira se met à jour seul. À l’ouverture, puis toutes les 6 heures, il demande à GitHub s’il existe une nouvelle version, télécharge l’image disque et ne la garde que si sa taille et son SHA-256 sont ceux du manifeste signé de la version. Il l’installe quand tu quittes Mira, quand le Mac s’éteint ou redémarre, ou tout de suite avec **Redémarrer** dans l’avis. Fenêtre fermée (Mira dans le Dock), la nouvelle version s’installe quelques minutes plus tard, quand rien ne joue : Mira quitte et se rouvre dans le Dock, caché.
 
 > [!NOTE]
-> Quand Mira se met à jour seule, l’ancienne version passe ta session à la nouvelle en quittant : macOS ne demande rien (depuis la version d’après la 0.9.4 : la mise à jour vers elle demande encore une fois). Après une mise à jour faite autrement (Homebrew, ou l’image disque glissée à la main), macOS demande une fois ton mot de passe de session pour laisser Mira lire son propre élément du trousseau : choisis **Toujours autoriser**. Ça arrive parce que Mira n’est pas signée par un compte développeur Apple. Si tu refuses, Mira te demande simplement de te reconnecter à Jellyfin.
+> Quand Mira se met à jour seul, l’ancienne version passe ta session à la nouvelle en quittant : macOS ne demande rien (depuis la version d’après la 0.9.4 : la mise à jour vers elle demande encore une fois). Après une mise à jour faite autrement (Homebrew, ou l’image disque glissée à la main), macOS demande une fois ton mot de passe de session pour laisser Mira lire son propre élément du trousseau : choisis **Toujours autoriser**. Ça arrive parce que Mira n’est pas signé par un compte développeur Apple. Si tu refuses, Mira te demande simplement de te reconnecter à Jellyfin.
 
-Mira ne peut pas se remplacer quand elle tourne depuis l’image disque, depuis le dossier Téléchargements (macOS lance une copie protégée), ou depuis un dossier que ton compte ne peut pas modifier. Elle télécharge et vérifie quand même la nouvelle version, et **Ouvrir l’image disque** te laisse la glisser dans Applications.
+Mira ne peut pas se remplacer quand il tourne depuis l’image disque, depuis le dossier Téléchargements (macOS lance une copie protégée), ou depuis un dossier que ton compte ne peut pas modifier. Il télécharge et vérifie quand même la nouvelle version, et **Ouvrir l’image disque** te laisse la glisser dans Applications.
 
 Pour arrêter la recherche automatique, désactive **Réglages → Général → Mettre à jour automatiquement**.
 

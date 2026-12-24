@@ -31,13 +31,20 @@ La barre montre le titre et l’épisode à gauche, le chapitre et le temps à d
 | Sous-titres coupés / remis | <kbd>C</kbd> | <kbd>C</kbd> |
 | Plein écran | <kbd>F</kbd>, <kbd>F11</kbd>, double clic | <kbd>F</kbd>, <kbd>⌃</kbd> + <kbd>⌘</kbd> + <kbd>F</kbd>, double clic |
 | Mini-lecteur | <kbd>I</kbd> | <kbd>I</kbd>, <kbd>⌘</kbd> + <kbd>[</kbd> |
-| Fermer le mini-lecteur | <kbd>X</kbd> | <kbd>X</kbd> |
+| Fermer le mini-lecteur | <kbd>X</kbd> | <kbd>X</kbd> | {since 0.9.34}
 | Passer l’intro, le récap ou le générique | <kbd>S</kbd> | <kbd>S</kbd> |
 | Chapitre précédent / suivant | <kbd>Page préc.</kbd> / <kbd>Page suiv.</kbd> | <kbd>fn</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> |
 | Épisode suivant | <kbd>N</kbd> | <kbd>N</kbd> |
+| Image précédente / suivante | <kbd>,</kbd> / <kbd>;</kbd> | <kbd>,</kbd> / <kbd>;</kbd> |
+| Capturer l’image | <kbd>Ctrl</kbd> + <kbd>S</kbd> | <kbd>⌘</kbd> + <kbd>S</kbd> |
+| Voir tous les raccourcis | <kbd>?</kbd> | <kbd>?</kbd> |
 | Revenir, quitter le plein écran | <kbd>Échap</kbd> | <kbd>Échap</kbd> |
 
-Sur Mac, **Aide → Raccourcis clavier** (<kbd>⌘</kbd> + <kbd>/</kbd>) les montre tous, ceux de la bibliothèque aussi.
+<kbd>?</kbd> dessine un clavier avec ce que fait chaque touche. Sur Mac, **Aide → Raccourcis clavier** (<kbd>⌘</kbd> + <kbd>/</kbd>) les montre tous, ceux de la bibliothèque aussi.
+
+### Capturer l’image
+
+**Capturer l’image** enregistre ce qui est à l’écran en PNG dans **Images › Mira** et le copie, prêt à coller. Les sous-titres y sont, pas les commandes. Mets d’abord en pause et avance image par image pour trouver la bonne. Un clic droit sur l’image le propose aussi, avec **Ouvrir le dossier des captures**. Sur iPhone, c’est dans le menu ⚙ du lecteur, et ça ouvre la feuille de partage.
 
 ### Touches multimédias
 
@@ -54,7 +61,7 @@ Touche l’image pour afficher les commandes. Double toucher sur un côté pour 
 
 ## Intros, génériques et épisode suivant
 
-Les boutons **Passer l’intro**, **Passer le générique** et **Passer le récap** viennent des segments de Jellyfin (Jellyfin 10.10 ou plus récent, du serveur ou d’une extension comme Intro Skipper) ou des noms de chapitres du fichier. Un chapitre « Intro » suivi d’un chapitre nommé comme l’opening (« Opening », « OP ») est l’avant-générique, qui fait partie de l’épisode : aucun bouton dessus. Avec **Réglages → Lecture & sous-titres → Passer les intros et les récaps** (sur iPhone, **Réglages → Lecture**), Mira les passe sans demander, une fois chacun : revenir dedans les rejoue.
+Les boutons **Passer l’intro**, **Passer le générique** et **Passer le récap** viennent des segments de Jellyfin (Jellyfin 10.10 ou plus récent, du serveur ou d’une extension comme Intro Skipper) ou des noms de chapitres du fichier. Un chapitre « Intro » suivi d’un chapitre nommé comme l’opening (« Opening », « OP ») est l’avant-générique, qui fait partie de l’épisode : aucun bouton dessus. Avec **Réglages → Lecture & sous-titres → Passer les intros et les récaps** (sur iPhone aussi), Mira les passe sans demander, une fois chacun : revenir dedans les rejoue.
 
 **Épisode suivant** apparaît pendant le générique de fin ou dans les 20 dernières secondes. Avec **Enchaîner les épisodes**, un compte à rebours de 10 secondes démarre ; **Annuler** reste sur cet épisode, sous Windows, sur Mac et sur iPhone. Le mini-lecteur et l’image dans l’image suivent la même règle.
 
@@ -81,6 +88,6 @@ Dans le menu **⋮** du lecteur : pause dans 15, 30, 60, 90 ou 120 minutes, ou �
 
 ## Loin de la maison : la qualité
 
-À la maison, Mira lit le fichier tel quel. Ailleurs, un film en 4K peut ne pas passer par ta connexion : **Qualité** (Réglages → Lecture & sous-titres et menu **⋮** du lecteur) fixe une limite, ou **Auto** mesure la connexion jusqu’à Jellyfin. Sous la limite, Jellyfin convertit le fichier pendant que tu regardes. **Auto** suit aussi la connexion pendant le film : si elle faiblit (le Wi-Fi d’un ami, un train) et que le film s’arrête sans cesse pour charger, Mira le rouvre là où il en est dans une qualité plus basse et le dit sur la vidéo (« Connexion plus lente : qualité baissée à 4 Mb/s »). Elle ne remonte jamais pendant le même titre ; le suivant est mesuré à nouveau. Si la connexion tombe, ou que la vidéo n’arrive plus pendant 15 secondes, Mira attend Jellyfin, rouvre le flux une fois là où il en était, et seulement ensuite dit qu’il ne peut pas lire. Quand l’ordinateur se met en veille (capot d’un portable refermé), le film se met en pause, et au réveil Mira le rouvre là où il en était, toujours en pause.
+À la maison, Mira lit le fichier tel quel. Ailleurs, un film en 4K peut ne pas passer par ta connexion : **Qualité** (Réglages → Lecture & sous-titres et menu **⋮** du lecteur) fixe une limite, ou **Automatique** mesure la connexion jusqu’à Jellyfin. Sous la limite, Jellyfin convertit le fichier pendant que tu regardes. **Automatique** suit aussi la connexion pendant le film : si elle faiblit (le Wi-Fi d’un ami, un train) et que le film s’arrête sans cesse pour charger, Mira le rouvre là où il en est dans une qualité plus basse et le dit sur la vidéo (« Connexion plus lente : qualité baissée à 4 Mb/s »). La qualité ne remonte jamais pendant le même titre ; le suivant est mesuré à nouveau. Si la connexion tombe, ou que la vidéo n’arrive plus pendant 15 secondes, Mira attend Jellyfin, rouvre le flux une fois là où il en était, et seulement ensuite dit qu’il ne peut pas lire. Quand l’ordinateur se met en veille (capot d’un portable refermé), le film se met en pause, et au réveil Mira le rouvre là où il en était, toujours en pause.
 
 Convertir est lourd pour le serveur. Sur le PC de Jellyfin, Mira peut le confier à la carte graphique : **Réglages → Serveur → Jellyfin → Convertir avec la carte graphique**, essayé d’abord sur un de tes titres.

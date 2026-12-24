@@ -13,16 +13,35 @@ Les sous-titres suivent une seule règle sur tous tes appareils. Un film dans ta
 
 Change l’audio ou les sous-titres d’un épisode, et Mira s’en souvient pour toute la série : les épisodes suivants reçoivent le même choix, reconnu par la langue et le nom de la piste (« Full » plutôt que « Signs », sous-titres coupés…). Un épisode sans piste semblable revient à tes langues préférées. Ces choix suivent ton compte sur tes autres appareils.
 
-La même page règle la taille et le style des sous-titres (fond sombre, blanc ou jaune, gras, hauteur à l’écran), avec un aperçu. Tous les sous-titres les suivent, ceux stylés des animés compris : seuls les panneaux et les karaokés posés sur l’image gardent leur look. Les sous-titres en images (Blu-ray, DVD) suivent la taille et la hauteur, pas la couleur, le gras ni le fond.
+La même page règle la taille et le style des sous-titres (fond sombre, blanc ou jaune, gras, hauteur à l’écran), avec un aperçu. Tous les sous-titres les suivent, ceux stylés des animes compris : seuls les panneaux et les karaokés posés sur l’image gardent leur look. Les sous-titres en images (Blu-ray, DVD) suivent la taille et la hauteur, pas la couleur, le gras ni le fond.
 
 ## Dans le lecteur
 
 Le menu **audio et sous-titres** montre les deux listes côte à côte, la piste en cours cochée : sa langue d’abord, puis son nom, son codec et ses canaux. Sous un trait : **Son de nuit** sous l’audio, le **Décalage** des sous-titres et **Synchroniser automatiquement** sous les sous-titres. **Taille et couleur**, à côté du titre Sous-titres, règle leur taille et leur couleur avec un aperçu, gardées pour les vidéos suivantes.
 
 - **Charger un fichier…** lit un fichier de sous-titres à toi (`.srt`, `.ass`, `.vtt`). Avec **Garder sur Jellyfin les sous-titres chargés** allumé (Réglages → Lecture & sous-titres, c’est le réglage par défaut), Mira l’envoie à Jellyfin dès que tu le charges, pour que tes autres appareils l’aient aussi ; le lecteur dit quand Jellyfin l’a. Éteins-le pour garder un fichier pour la lecture seulement.
-- **Toute une saison d’un coup** : sur la fiche d’une série, **⋮** au bout de la ligne des saisons, puis **Ajouter des sous-titres à la saison 2…**, prend un `.zip` ou plusieurs fichiers. Mira range chaque fichier sur son épisode d’après son nom (`S02E05`, `E05`, `- 05`, ou un numéro compté depuis le début de la série) et te le montre avant l’envoi ; choisis l’épisode d’un fichier qu’il n’a pas su placer, puis **Garder sur Jellyfin**.
+- **Toute une saison d’un coup** : sur la fiche d’une série, le bouton sous-titres à côté de « x vus sur y » prend un `.zip` ou plusieurs fichiers. Mira range chaque fichier sur son épisode d’après son nom (`S02E05`, `E05`, `- 05`, ou un numéro compté depuis le début de la série) et te le montre avant l’envoi ; choisis l’épisode d’un fichier qu’il n’a pas su placer, puis **Garder sur Jellyfin**. {until 0.9.34}
+- **Toute une saison d’un coup** : sur la fiche d’une série, **⋮** au bout de la ligne des saisons, puis **Ajouter des sous-titres à la saison 2…**, prend un `.zip` ou plusieurs fichiers. Mira range chaque fichier sur son épisode d’après son nom (`S02E05`, `E05`, `- 05`, ou un numéro compté depuis le début de la série) et te le montre avant l’envoi ; choisis l’épisode d’un fichier qu’il n’a pas su placer, puis **Garder sur Jellyfin**. {since 0.9.34}
 - **Chercher…**, à côté, apparaît quand Jellyfin a une extension de sous-titres, comme Open Subtitles ou les sous-titres automatiques de Mira. Mira dit d’abord ce qui sera envoyé au service.
-- **Décalage des sous-titres** (menu ⋮) les décale s’ils arrivent trop tôt ou trop tard, jusqu’à la fermeture du lecteur. Sur iPhone, il est dans le menu des sous-titres, par pas de 0,5 s.
+- **Décalage**, sous les sous-titres, les décale par pas de 0,5 s s’ils arrivent trop tôt ou trop tard, pour cette vidéo seulement. Sur iPhone, il est aussi dans le menu des sous-titres.
+- **Synchroniser automatiquement** le fait pour toi : il cale les sous-titres sur une autre piste texte du fichier, ou sur les voix, en une ou deux minutes au plus. Il faut l’extension de Mira sur Jellyfin. S’il n’est pas sûr, il ne change rien et le dit.
+
+## Synchroniser toute une saison
+
+Quand tous les épisodes d’une saison sont décalés, ouvre la fiche de la série sous Windows ou Mac et clique sur le bouton en forme d’onde, à côté de celui des sous-titres : **Synchroniser la saison 1**. Mira fait un épisode après l’autre et continue pendant que tu fais autre chose : un petit cercle dans la barre de gauche montre où il en est. {until 0.9.34}
+Quand tous les épisodes d’une saison sont décalés, ouvre la fiche de la série sous Windows ou Mac et ouvre **⋮** au bout de la ligne des saisons, puis **Synchroniser la saison 1**. Mira fait un épisode après l’autre et continue pendant que tu fais autre chose : un petit cercle dans la barre de gauche montre où il en est. {since 0.9.34}
+
+À la fin, il dit ce qu’est devenu chaque épisode :
+
+| Résultat | Ce que ça veut dire |
+| --- | --- |
+| **Recalés** | Ils étaient décalés, ils sont maintenant bons |
+| **Déjà bons** | Rien à changer |
+| **Impossible à caler** | Mira n’était pas assez sûr et n’y a pas touché |
+| **Jellyfin occupé** | Relance plus tard : ce qui est fait est sauté |
+| **Pas de sous-titres texte** | Des sous-titres en images, ou aucun : rien à synchroniser |
+
+Les sous-titres recalés sont gardés sur Jellyfin, pour tous tes appareils, et tes fichiers ne sont pas touchés. Il faut le compte administrateur, ou un compte que Jellyfin autorise à gérer les sous-titres.
 
 ## Sous-titres automatiques
 

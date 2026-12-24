@@ -70,10 +70,32 @@ Jellyfin met ensuite l’extension à jour à chaque version de Mira. Avec un PC
 
 Dans Mira pour Windows, sur le PC de Jellyfin : **Réglages → Serveur → Jellyfin → Jellyfin sur ce PC** montre sa version et sa dernière sauvegarde (Jellyfin 10.11 ou plus récent).
 
-- **Sauvegarder maintenant** fait la sauvegarde intégrée de Jellyfin : comptes, progression de chacun, bibliothèques, images et réglages, pas tes vidéos. Mira peut copier chaque sauvegarde sur un autre disque (**Copier aussi dans…**) et y garde les trois plus récentes. Il te la rappelle après 30 jours sans sauvegarde.
+- **Sauvegarder maintenant** fait la sauvegarde intégrée de Jellyfin : comptes, progression de chacun, bibliothèques, images et réglages, pas tes vidéos. Mira peut copier chaque sauvegarde sur un autre disque (**Copier aussi vers**) et y garde les trois plus récentes. Il te la rappelle après 30 jours sans sauvegarde.
 - Quand un Jellyfin plus récent sort, Mira le dit une fois. **Mettre à jour Jellyfin** sauvegarde d’abord, télécharge l’installateur officiel, le vérifie, puis Windows demande une autorisation. C’est refusé pendant que quelqu’un regarde.
 
 > [!WARNING]
 > Une sauvegarde contient les jetons de connexion de tes appareils. Garde-la dans un dossier à toi, jamais dans un dossier partagé.
 
 Pour la remettre : installe Jellyfin (même version ou plus récente), copie `jellyfin-backup-<date>.zip` dans `C:\ProgramData\Jellyfin\Server\data\backups`, ouvre `http://127.0.0.1:8096` → **Tableau de bord → Sauvegardes**, et restaure-la.
+
+## Surveiller tes fichiers et tes disques
+
+Sur le PC de Jellyfin, avec le compte administrateur, Mira pour Windows peut veiller sur ce qui garde ta bibliothèque.
+
+- **Réglages → Serveur → Jellyfin → Santé des disques** : **Activer**, et Mira demande à chaque disque comment il va, puis te prévient sur l’accueil avant qu’il lâche, tant qu’il est encore temps de le copier. Il installe smartmontools, un outil gratuit, depuis GitHub. Certains boîtiers USB ne disent rien de leur disque.
+- **Réglages → Serveur → Soin de la bibliothèque → Vérifier l’état des fichiers** lit chaque vidéo en entier, la nuit entre 1 h et 7 h, puis de nouveau tous les trois mois. Un fichier abîmé attend dans **Téléchargements → À remplacer**. Rien n’est jamais supprimé sans toi.
+- **Quand un disque ne répond plus**, Mira a encore la liste de ce qu’il contenait et demande : **Il est juste débranché**, ou **Il est perdu**. Dans le second cas, **Les faire revenir** liste ses titres pour que tu puisses les télécharger de nouveau.
+
+## Les boutons Passer sur chaque épisode
+
+**Réglages → Serveur → Soin de la bibliothèque → Repérer intros et génériques** (administrateur) ajoute l’extension Intro Skipper à Jellyfin. Elle écoute les épisodes de chaque saison pour trouver ce qui se répète, et le lecteur propose ensuite [Passer l’intro et Passer le générique](player.md#intros-generiques-et-episode-suivant).
+
+## Déménager vers un autre serveur
+
+Un nouveau PC, ou un NAS ? **Réglages → Serveur → Jellyfin → Déménager vers un autre serveur** (Windows et Mac, administrateur) emporte ce que chacun a fait : les comptes, les titres vus, la progression, les favoris et les collections que tu as faites.
+
+1. Installe Jellyfin sur la nouvelle machine et donne-lui les mêmes vidéos. Laisse son analyse se terminer.
+2. Dans Mira, encore connecté à l’ancien serveur, clique sur **Déménager…**, choisis le nouveau et connecte-toi avec son compte administrateur.
+3. Regarde ce qui va partir, puis lance.
+
+Les bibliothèques, les réglages de Jellyfin et les mots de passe ne sont pas emportés. Rien ne change sur l’ancien serveur : tu peux y revenir.

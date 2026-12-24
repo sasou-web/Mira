@@ -1,7 +1,7 @@
 ---
 title: Your library
 short: Your library
-description: Home, films and series, search, favourites, collections, and titles kept on your computer to watch offline.
+description: Home, films and series, search, favourites, collections, and titles kept on your device to watch offline.
 platforms: Windows, Mac, iPhone
 ---
 
@@ -11,6 +11,8 @@ Home opens on a large banner: the first two titles you are watching, then the la
 
 - **Home rows** (Settings → Home & library) lets you reorder rows or hide them, including a "New in…" row per library. The layout is kept per device.
 - Right-click a card in Continue watching (long press on iPhone) and choose **Remove from Continue watching** to forget it until you play it again. **Undo** puts it back.
+- **See all**, at the end of a row that is cut short, opens the whole of it.
+- When people of your server are watching together, the banner says who ("Watch with Sam and Noa") with **Join** (Windows, Mac). See [Watch together](together.md).
 
 ## Movies and series
 
@@ -18,9 +20,12 @@ Home opens on a large banner: the first two titles you are watching, then the la
 
 Filters add up: "4K, not watched, French audio" is one list. **Picture** is 4K, HD (720p and 1080p) or SD; a show counts by its episodes. **Rating** is the community rating (TMDb's, out of 10) at least. **Audio language** and the languages under **Subtitles** need Jellyfin 12 or later (older versions can't filter by language, so Mira doesn't offer it); **With subtitles** and **Without subtitles** work everywhere, files beside the video included. A file whose audio has no language tag isn't found by a language.
 
+If your account sees Downloads, a title still on its way comes first on the page, with how far it is (Windows, Mac). Press it to [watch it while it arrives](downloads.md#watch-now).
+
 On a series' poster, a number says how many episodes are left to watch: a new episode of a series you follow shows up in the library.
 
-A title's page shows the picture of the file you would play ("4K · HDR10", "1080p") and the time it would end if you started now. On a series, it shows the next episode ("Resume · S01 E07"), and its episodes as a grid of pictures, the seasons as pills above (a ▶ marks the season to go on with): the episode **Play** plays is framed in white with **UP NEXT**, a watched one has a check on its picture, one begun its progress bar. A click on a picture plays the episode; on its name, it opens the episode's page. Below: the cast and crew (a click shows their titles in your library), the extras (making-of, deleted scenes; trailers have [their own button](library.md#trailers)), similar titles and the title's collection: all its titles in your order, this one marked **THIS TITLE**, the next to watch **UP NEXT**, and "4 of 9" after the collection's name, which opens its page.
+A title's page shows the picture of the file you would play ("4K · HDR10", "1080p") and the time it would end if you started now. On a series, it shows the next episode ("Resume · S01 E07"), and its episodes as a grid of pictures, the seasons as pills above: the episode **Play** plays is framed in white with **UP NEXT**, a watched one has a check on its picture, one begun its progress bar. A click on a picture plays the episode; on its name, it opens the episode's page. Below: the cast and crew (a click shows their titles in your library), the extras (making-of, deleted scenes; trailers have [their own button](library.md#trailers)), similar titles and the title's collection: all its titles in your order, this one marked **THIS TITLE**, the next to watch **UP NEXT**, and "4 of 9" after the collection's name, which opens its page. {until 0.9.34}
+A title's page shows the picture of the file you would play ("4K · HDR10", "1080p") and the time it would end if you started now. On a series, it shows the next episode ("Resume · S01 E07"), and its episodes as a grid of pictures, the seasons as pills above (a ▶ marks the season to go on with): the episode **Play** plays is framed in white with **UP NEXT**, a watched one has a check on its picture, one begun its progress bar. A click on a picture plays the episode; on its name, it opens the episode's page. Below: the cast and crew (a click shows their titles in your library), the extras (making-of, deleted scenes; trailers have [their own button](library.md#trailers)), similar titles and the title's collection: all its titles in your order, this one marked **THIS TITLE**, the next to watch **UP NEXT**, and "4 of 9" after the collection's name, which opens its page. {since 0.9.34}
 
 The buttons next to **Play** keep their shape and only change state: **Favorite**, **Watched**, and **Keep on this PC** (Windows) or **Keep on this Mac**. Their names show on hover.
 
@@ -32,7 +37,8 @@ With **Settings → Playback & subtitles → Trailer before the film** (Windows 
 
 ## Marking watched
 
-A title counts as watched when it ends, when you stop past 90 %, or when you go to the next episode from the credits. You can also mark it by hand, from its page or its menu (right-click, or long press). Over a season's episodes, its counter (“2 of 6 watched”, or “6 episodes” before you start) says where you are; click it to mark the whole season watched at once, or unwatched once it all is. **⋮** beside it holds the rest: the season's size on the server, its subtitles and their sync.
+A title counts as watched when it ends, when you stop past 90 %, or when you go to the next episode from the credits. You can also mark it by hand, from its page or its menu (right-click, or long press). Over a season's episodes, its counter (“2 of 6 watched”) says where you are; click it to mark the whole season watched at once, or unwatched once it all is. {until 0.9.34}
+A title counts as watched when it ends, when you stop past 90 %, or when you go to the next episode from the credits. You can also mark it by hand, from its page or its menu (right-click, or long press). Over a season's episodes, its counter (“2 of 6 watched”, or “6 episodes” before you start) says where you are; click it to mark the whole season watched at once, or unwatched once it all is. **⋮** beside it holds the rest: the season's size on the server, its subtitles and their sync. {since 0.9.34}
 
 ## Spoilers
 
@@ -40,9 +46,9 @@ In **Settings → Home & library**, **Hide spoilers** (off by default) blurs the
 
 ## Missing and coming episodes
 
-With TheTVDB's plugin on, series and anime also take their names, season names and episode titles from TheTVDB (films and pictures keep TMDb's), and each series is shown in the TheTVDB episode order its files follow: aired, DVD, absolute (1 to 500) or alternate (a pack numbered after the novels, for instance). An order you chose yourself in Jellyfin is kept.
-
 With TheTVDB's plugin on your Jellyfin (**Settings → Server → Library care → Missing episodes and air dates** in Mira for Windows turns it on, for an administrator), a series' page shows what your library doesn't have, each where it belongs. Episodes that aired and aren't in your library are one hollow tile between those you have ("E3–4", "Not in your library", "Aired Oct 25 – Nov 1"); **Show all** opens it into one tile each. The next episode to come out is a hollow tile at its place, with its day. A season you have none of is in the season list ("Season 1 · not in library"), shown as a card that tells how many episodes it has and when they aired. Nothing to play, nothing urgent: **Settings → Home & library → Show missing episodes** off keeps only the coming ones.
+
+With TheTVDB's plugin on, series and anime also take their names, season names and episode titles from TheTVDB (films and pictures keep TMDb's), and each series is shown in the TheTVDB episode order its files follow: aired, DVD, absolute (1 to 500) or alternate (a pack numbered after the novels, for instance). An order you chose yourself in Jellyfin is kept.
 
 ## Play on another device
 
@@ -63,9 +69,25 @@ You need Jellyfin's administrator account, or an account Jellyfin allows to mana
 > [!TIP]
 > **Settings → Server → Library care → Movie collections** (administrator) asks Jellyfin to group the films of a same saga automatically, from TMDb.
 
+### One card for a whole saga
+
+The films of a collection can take a single place in the library: open the collection's menu and choose **Group in the library**. Its card opens a page with every title, in the order to watch them. **Stop grouping in the library** brings the separate posters back.
+
+**Change the watch order…** lets you put the titles in your own order; **Back to release order** forgets it.
+
+## A wrong poster or title
+
+Jellyfin sometimes takes a film for another. In the title's menu, **Identify…** (administrator) searches again: pick the right one, and its poster, name and summary change. The titles Jellyfin did not recognise are listed in **Settings → Server → Library care → Titles to fix**.
+
+## Remove a title from your disk
+
+On the PC that runs Jellyfin, with the administrator account, the menu of a film, a show, a season or an episode has **Move to the Recycle Bin…**: its files go to Windows' Recycle Bin, never deleted for good, so you can bring them back. Mira refuses on a drive that has no Recycle Bin. **Show in File Explorer** opens the folder.
+
 ## Watch without a connection
 
 On Windows and Mac, **Keep on this PC** (or **Keep on this Mac**) on a title's page downloads the original file from Jellyfin, with its subtitles, to watch it on a train or a plane. Kept titles are in **On this PC** in the left rail. Mira plays them before asking Jellyfin, and the next episode follows if you kept it too. Your Jellyfin account needs the right to download.
+
+On iPhone, **Keep on this iPhone** does the same for a film or an episode. On mobile data, it waits for Wi-Fi, and it always leaves 1.5 GB free on the iPhone. Find what you kept in **Settings → On this iPhone**. Signing out removes it.
 
 ## Keyboard (Windows)
 
