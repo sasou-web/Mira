@@ -46,6 +46,15 @@ internal static class MenuFitTests
             var high = new MenuFit.Box(300, 60, 120, 40);
             place = MenuFit.Keep(1347, 851, new(300, 60 - 10 - 200, 268, 200), high);
             Assert(place == new MenuFit.Place(300, 110, false), "Below: " + place);
+            // Too long for either side (a series' ⋮ in the smallest window, on the Dell, 2026-12-24): beside it, not on it with
+            // a line under the pointer. To the side it opens towards first.
+            var middle = new MenuFit.Box(420, 300, 44, 44);
+            place = MenuFit.Keep(960, 600, new(420, 350, 320, 400), middle);
+            Assert(place == new MenuFit.Place(464 + 6, 600 - 12 - 400, false), "Beside it, on its right: " + place);
+            place = MenuFit.Keep(960, 600, new(464 - 320, 350, 320, 400), middle);
+            Assert(place == new MenuFit.Place(420 - 6 - 320, 600 - 12 - 400, false), "Right-aligned, on its left: " + place);
+            place = MenuFit.Keep(960, 600, new(700, 350, 320, 400), middle with { Left = 700 });
+            Assert(place == new MenuFit.Place(700 - 6 - 320, 600 - 12 - 400, false), "No room on its right: " + place);
             return Task.CompletedTask;
         });
 
@@ -60,6 +69,9 @@ internal static class MenuFitTests
                                 {
                                     var at = MenuFit.Keep(w, h, wanted, anchor);
                                     Assert(at.X >= 12 && at.Y >= 12 && at.X + width <= w - 12 + 1e-6 && at.Y + height <= h - 12 + 1e-6, $"{wanted} from {anchor} in {w} × {h}: {at}");
+                                    var over = at.X < anchor.Right - 1 && at.X + width > anchor.Left + 1 && at.Y < anchor.Bottom - 1 && at.Y + height > anchor.Top + 1;
+                                    var room = Math.Max(anchor.Left, w - anchor.Right) - 12 - 8 >= width || Math.Max(anchor.Top, h - anchor.Bottom) - 12 - 8 >= height;
+                                    Assert(!over || !room || anchor.Width == 0 || wanted.Left >= anchor.Right, $"{wanted} covers {anchor} in {w} × {h}, with room beside it: {at}");
                                 }
             return Task.CompletedTask;
         });

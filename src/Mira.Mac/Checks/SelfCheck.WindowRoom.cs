@@ -92,6 +92,14 @@ public static partial class SelfCheck
                     }
                     await CloseMenusAsync();
                 }
+                // In the middle of the window, too long for either side of its button: beside it, not on it.
+                button.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center; button.Margin = new Thickness(0, 0, 420, 0); await Task.Delay(150);
+                var half = new ContextMenu { Height = 380 };
+                for (var i = 1; i <= 6; i++) half.Items.Add(Ui.Entry("Ligne " + i, "check", () => { }));
+                Ui.OpenUnder(half, button, fromEnd: true); await Task.Delay(400);
+                var beside = Opened(window); var on = new Rect(button.TranslatePoint(default, window)!.Value, button.Bounds.Size);
+                check(beside is { } aside && Fits(window, aside) && aside.Height > 300 && !aside.Deflate(2).Intersects(on), RoomCheck + "un menu trop long pour le dessus et le dessous de son bouton se met à côté", $"bouton {on}, menu {beside}");
+                await CloseMenusAsync();
             }
             finally { root.Children.Remove(button); }
 
