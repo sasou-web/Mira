@@ -127,6 +127,17 @@ public partial class MainWindow
             More()!.DoClick(); await Settled(); Wrong(DetailScroll.VerticalOffset > .5, $"a long summary folded back leaves the page at {DetailScroll.VerticalOffset:0}"); Still(before, "a long summary folded back");
         }
 
+        // A film opened between two visits: it takes nothing from the series, and the series finds its own summary again.
+        Width = 1347; Height = 851; UpdateLayout(); await Open(series); _detailSize = 42_000_000_000; RenderDetailMeta();
+        Wrong(DetailFilesBlock.Visibility != Visibility.Visible, "its copy is not said before a film is opened");
+        var film = like with { Id = "front-film", Type = "Movie", Name = "The Lantern", Overview = "A keeper of lanterns walks down to the sea.", Taglines = [], ChildCount = null };
+        _demo = true; await ShowDetailsAsync(film); _demo = false; for (var i = 0; i < 150 && _titleOpening is not null; i++) await Task.Delay(20);
+        await Settled();
+        Wrong(DetailFilesBlock.Visibility == Visibility.Visible, $"a film opened after it keeps its copy, « {DetailFiles.Text} »");
+        Wrong(DetailAsideOverview.Text != film.Overview || Said() != film.Overview || AutomationProperties.GetName(DetailOverview) == summary, $"a film opened after it says « {Said()} »");
+        await Open(series); Placed("opened again after a film");
+        Wrong(More() is null || !Said().StartsWith(summary[..40], StringComparison.Ordinal) || AutomationProperties.GetName(DetailOverview) != summary, $"opened again after a film, its summary reads « {Said()} »");
+
         // Its « ⋮ », in the order of the mock-ups; ticked once followed.
         Width = 1347; Height = 851; UpdateLayout(); await Open(series); _titleMore = (series.Id, false, true, true); _mayFollow = true; _detailFollow = null;
         List<string> Held() => TitleMenu()?.Items.Cast<Control>().Select(x => x is MenuItem item ? (item.IsChecked ? "✓ " : "") + item.Header : "—").ToList() ?? [];

@@ -114,6 +114,14 @@ public partial class MainWindow
         AutomationProperties.SetName(DetailOverview, _overview);
         _seriesSummary = (_overview, width, _overviewOpen, folded, shown);
     }
+    /// <summary>
+    /// A film's or an episode's summary where a series' stood: what was drawn there is forgotten, or the series opened again
+    /// would keep these words (seen on the Dell, 2026-12-24), and a screen reader would still hear the series'.
+    /// </summary>
+    private void ShowPlainSummary(string text)
+    {
+        _seriesSummary = null; DetailOverview.Text = text; DetailOverview.ClearValue(AutomationProperties.NameProperty);
+    }
     /// <summary>« Read more »: never cut between its words.</summary>
     private Hyperlink SummaryLink(string words)
     {
