@@ -62,9 +62,12 @@ public sealed class HouseLights
     public double Grown => Value(at => _from == From.Page ? Glide(FrameClock.Part(at, 0, Down)) : 1, _from == From.Page ? 0 : 1);
     /// <summary>The picture's own size when no page showed it: a little larger, then at rest.</summary>
     public double Zoom => _from == From.Page || _picture is not { } since ? 1 : Value(at => 1.03 - .03 * PageCrossing.EaseOut(FrameClock.Part(at, since, 900)), 1);
-    /// <summary>How bright the picture is, over black.</summary>
+    /// <summary>
+    /// How bright the picture is, over black. From its page, most of it at once: the veils on it leave meanwhile
+    /// (<see cref="Veils"/>), and with a slow start the whole grew lighter before it went down (Dell, 2026-12-24).
+    /// </summary>
     public double Light => Value(LightAt, _from == From.Page ? 1 : 0);
-    private double LightAt(double at) => _from == From.Page ? 1 - (1 - Dimmed) * Glide(FrameClock.Part(at, 0, Down))
+    private double LightAt(double at) => _from == From.Page ? 1 - (1 - Dimmed) * PageCrossing.EaseOut(FrameClock.Part(at, 0, Down))
         // After the page left has gone to black: never the two at once.
         : _picture is { } since ? Dimmed * FrameClock.Soft(FrameClock.Part(at, Math.Max(since, _from == From.Library ? Left : 0), 260)) : 0;
     /// <summary>The black over the page left; under the picture of the title's own page, at once.</summary>

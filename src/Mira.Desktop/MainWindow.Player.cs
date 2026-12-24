@@ -144,7 +144,10 @@ public partial class MainWindow
             // The engine playing, kept for this title when it is the one a new engine would be (smoothness lot 7).
             keep = EngineToKeep(item, engine, groupStart, keepMini);
             await StopPlaybackAsync(completePrevious, nextFollows: true, keep);
+            // Its title stops here, sound included: playing on until the next one is loaded, it was heard over that one's picture.
+            keep?.Set("pause", "yes");
             if (darkening is not null) await darkening;
+            FrameProbe.Mark("the page left gone");
             _playingCopy = kept; UseStream(stream); _startTracks = memory;
             // After the previous playback stopped: it may have been this title, now further on or watched.
             _session.Begin(item, source, session, StartAt(), stream?.PlayMethod ?? "DirectPlay"); _loaded = false; _started = false;
@@ -156,7 +159,7 @@ public partial class MainWindow
             SeekBar.Reset(); SeekBar.SetPlayback(_session.Position, _session.Duration, false, 1);
             PositionText.Text = PlayerTime.Position(_session.Position, _session.Duration, _settings.TimeLeft); DurationText.Text = _session.Duration > 0 ? TimeLabel(_session.Duration) : "";
             PlayingSubtitle.Content = _demo ? L("Vidéo locale · mode démonstration", "Local video · demo mode") : film is not null ? Trailers.Playing : _parts is { } parts ? parts.Subtitle(item.Id) : PlayerText.Subtitle(item);
-            ShowPlayingLinks(shown);
+            ShowPlayingLinks(shown); FrameProbe.Mark("title written");
             // The next episode can start while the settings page is open over the mini-player: it leaves it.
             AutoSaveSettings(); DetailOverlay.Visibility = ShelfOverlay.Visibility = Visibility.Collapsed; SettingsOverlay.Visibility = Visibility.Collapsed;
             if (_lights is not null) { ReleaseLitPage(); _videoHost?.Conceal(true); }
@@ -175,11 +178,12 @@ public partial class MainWindow
                 _videoHost = new VideoHost { StartsConcealed = _lights is not null, Corners = Layers is { } layers ? new VideoCorners(layers) : null }; _videoHost.Ready += hwnd => { _videoHandle = hwnd; ready.TrySetResult(hwnd); };
                 VideoContainer.Children.Add(_videoHost); _videoHandle = await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
             }
+            FrameProbe.Mark("player in place");
             ResetMarkers(); _skips.Film = film; SeekBar.SetPlayback(_session.Position, _session.Duration, false, 1);
             var picture = PictureForPlayback();
             // Now owned by _mpv, or released when mpv refused to set an option back.
-            var engineKept = keep is not null && KeepEngine(keep); keep = null;
-            if (!engineKept) { await _engineReleased; await engineLoaded; _mpv = new MpvEngine(_videoHandle, _settings, picture: picture); }
+            bool engineKept; using (FrameProbe.Time("keep engine")) engineKept = keep is not null && KeepEngine(keep); keep = null;
+            if (!engineKept) { await _engineReleased; await engineLoaded; using (FrameProbe.Time("new engine")) _mpv = new MpvEngine(_videoHandle, _settings, picture: picture); }
             PrepareEngine(_mpv!, engineKept);
             // Kept to reopen the stream at its position after the PC slept (MainWindow.Power.cs) or a cut (MainWindow.PlayerStream.cs).
             // Someone starting a playback has the PC awake: no earlier sleep is left to handle.
@@ -196,8 +200,9 @@ public partial class MainWindow
             if (!keepMini && Shade is not null) { _videoWaits = true; _videoHost.Conceal(true); }
             // The title before is still open in the kept engine: its end comes first, never this title's.
             if (engineKept) _skipEnds = 1;
-            var refused = !LoadTitle(location, authorization, paused: groupStart is not null, engineKept);
-            SetMiniPlayer(keepMini, preserveFullscreen: true); _playerTimer.Start();
+            bool refused; using (FrameProbe.Time("load")) refused = !LoadTitle(location, authorization, paused: groupStart is not null, engineKept);
+            using (FrameProbe.Time("player layout")) SetMiniPlayer(keepMini, preserveFullscreen: true);
+            _playerTimer.Start();
             // The sheet stays until the first picture rises from it; a slow start shows its spinner. The title's picture waits with its name.
             if (darkening is not null) { darkening = null; if (lights is null) _ = LiftForSpinnerAsync(generation); }
             if (refused) await NewEngineForTitleAsync(generation);
@@ -525,7 +530,7 @@ public partial class MainWindow
         if (_videoWaits && _lights is null) { _videoWaits = false; _videoHost?.Conceal(false); _ = Shade?.LiftAsync(LiftMs); }
         // The next title's picture is over the player already, or this one's still waited: it goes to black, what follows comes from it.
         else if (_lights is not null && !nextFollows) await PutLightsOutAsync();
-        ++_playGeneration; ClosePlayerPopups(); _playerTimer.Stop(); SeekBar.IsEnabled = false; SetPlayerLoading(false);
+        ++_playGeneration; ClosePlayerPopups(keep: nextFollows || _lights is not null); _playerTimer.Stop(); SeekBar.IsEnabled = false; SetPlayerLoading(false);
         // Still opening (no first picture): where it starts, as Mira asked; a read would wait for mpv's core.
         if (_playing && _loaded && _mpv is { Opening: false } && !completed) _session.Position = ReportedPosition(_mpv.Number("time-pos", _session.Position));
         completed = _session.Completes(_loaded, completed);

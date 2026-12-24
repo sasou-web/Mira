@@ -68,6 +68,8 @@ public partial class MainWindow
             using (held = new HeldThread(Dispatcher)) { await PlayAsync(first); await until(() => _loaded && _started && _session.Item?.Id == first.Id); }
             require(!ReferenceEquals(engine, _mpv) && _engineRefusal == "switched off" && _nextTitleShown is { Kept: false }, $"switched off: a new engine plays the next title ({_engineRefusal})");
             require(_mpv!.CalledWhileOpening.Count == 0, "nothing waited for the new engine's core while it opened the title: " + string.Join(", ", _mpv.CalledWhileOpening));
+            // The measure of the title before this one ended with this one's.
+            checks.Add("INFO next title in the engine playing, step by step: " + FrameProbe.LastSteps);
             // Said only: a new engine is made on the interface's thread (mpv_initialize), as before 2026-12-07.
             checks.Add("INFO next title with a new engine (switched off): shown " + Shown() + ", longest hold " + held);
         }

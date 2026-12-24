@@ -15,6 +15,9 @@ internal static class HouseLightsTests
             Assert(lights is { Grown: 0, Light: 1, Words: 1, Veils: 1, Frame: 1, Told: 0, Line: 0, Zoom: 1, Alone: false }, "the first frame is not the page as it was");
             Run(lights, HouseLights.Left); Assert(lights is { Words: 0, Veils: 0, Frame: 0, Alone: true } && lights.Light > HouseLights.Dimmed, "something of the page still shows when the player takes its place");
             Run(lights, HouseLights.Down - HouseLights.Left); Assert(lights is { Grown: 1, Told: 1, Lowered: 0, Line: 0 } && Math.Abs(lights.Light - HouseLights.Dimmed) < 1e-9, "the lights are not down at 420 ms");
+            // Veils that hide half of the picture leave while it goes down: the eye sees it darken all along (34, 45 then 27 of brightness on the Dell).
+            var seen = new HouseLights(HouseLights.From.Page, picture: true, quick: false); var darkest = 1.0;
+            for (var ms = 0; ms <= HouseLights.Down; ms += 4) { var now = seen.Light * (1 - .47 * seen.Veils); Assert(now < darkest * 1.03, $"the picture grows lighter at {ms} ms"); darkest = Math.Min(darkest, now); seen.Advance(4); }
             Run(lights, 600); Assert(lights is { Line: 1, Done: false } && lights.Runs is >= -HouseLights.Runner and < HouseLights.Track, "a long wait shows no light running");
             return Task.CompletedTask;
         });

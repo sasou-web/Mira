@@ -175,6 +175,8 @@ public partial class MainWindow
         if (opening.Card && !opening.Landed) ShowTitlePicture(opening);
         foreach (var (line, rank) in TitleLines())
         {
+            // A line still fading in by itself (« My list », come late) holds its own opacity over what is set here.
+            if (line.HasAnimatedProperties) line.BeginAnimation(OpacityProperty, null);
             line.Opacity = opening.Line(rank);
             if (line.RenderTransform is not TranslateTransform move || move.IsFrozen) line.RenderTransform = move = new TranslateTransform();
             move.Y = opening.Lowered(rank);

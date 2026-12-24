@@ -51,41 +51,67 @@ public sealed class PlayerOverlay : FrameworkElement
     /// input there. Empty: closed to the pointer and drawn nowhere until the next reposition.
     /// </summary>
     public Func<Rect>? Region { get; set; }
+    /// <summary>
+    /// Making the window, showing it and each new size of it wait for WPF's drawing thread (HwndTarget: SyncFlush, CompleteRender):
+    /// long while that thread draws a picture as large as the window. <see cref="Prepare"/> makes it ahead, at its size,
+    /// unseen; <see cref="Rest"/> hides it for the next title. Closed for good, it is destroyed.
+    /// </summary>
     public bool IsOpen
     {
-        get => _source is not null;
+        get => _shown;
         set
         {
-            if (value == IsOpen) return;
-            if (!value)
+            if (value)
             {
-                if (_source is { } source)
-                {
-                    // The keyboard was here (the Pause button, the bar): a window destroyed with the focus leaves the thread
-                    // with none, and every key of the player dead until a click (Dell, 2026-12-09, each next episode).
-                    // Given back to the main window, and said, so that the controls take it again when they reopen.
-                    var focused = GetFocus();
-                    if (focused != IntPtr.Zero && (focused == source.Handle || IsChild(source.Handle, focused))) { HadFocus = true; SetFocus(GetParent(source.Handle)); }
-                    _source = null; source.RootVisual = null; source.Dispose();
-                }
-                return;
+                if (_shown || !Make()) return;
+                _shown = true; _placed = Rect.Empty; Reposition(); return;
             }
-            if (Child is null || PresentationSource.FromVisual(PlacementTarget) is not HwndSource owner) return;
-            var rect = Bounds(owner.Handle); _placed = Rect.Empty;
-            var parameters = new HwndSourceParameters(L("Mira · commandes de lecture", "Mira · playback controls"))
-            {
-                // WS_CHILD | WS_CLIPSIBLINGS. WS_EX_NOACTIVATE keeps the keyboard where it is, as WPF does for its
-                // menus: the window's own focus, routed by WPF to the control focused here.
-                // A box adds WS_EX_TRANSPARENT: clicks go through it to the controls' window under it.
-                ParentWindow = owner.Handle, WindowStyle = 0x40000000 | 0x04000000, ExtendedWindowStyle = 0x08000000 | (Box.IsEmpty ? 0 : 0x20),
-                UsesPerPixelTransparency = true,
-                PositionX = (int)rect.X, PositionY = (int)rect.Y,
-                Width = Math.Max(1, (int)rect.Width), Height = Math.Max(1, (int)rect.Height)
-            };
-            _source = new HwndSource(parameters) { SizeToContent = SizeToContent.Manual, RootVisual = Child };
-            _source.AddHook(Hook);
-            Reposition();
+            if (_source is not { } source) return;
+            GiveFocusBack(source);
+            _shown = false; _source = null; source.RootVisual = null; source.Dispose();
         }
+    }
+    /// <summary>The window made but not shown, ready for <see cref="IsOpen"/>.</summary>
+    public void Prepare() => Make();
+    /// <summary>No longer shown, kept for the next title.</summary>
+    public void Rest()
+    {
+        if (!_shown || _source is not { } source) return;
+        GiveFocusBack(source); _shown = false;
+        // SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW.
+        SetWindowPos(source.Handle, IntPtr.Zero, 0, 0, 0, 0, 0x0097);
+    }
+    /// <summary>
+    /// The keyboard was here (the Pause button, the bar): a window gone with the focus leaves the thread with none, and every key
+    /// of the player dead until a click (Dell, 2026-12-09, each next episode). Given back to the main window, and said, so that
+    /// the controls take it again when they reopen.
+    /// </summary>
+    private void GiveFocusBack(HwndSource source)
+    {
+        var focused = GetFocus();
+        if (focused != IntPtr.Zero && (focused == source.Handle || IsChild(source.Handle, focused))) { HadFocus = true; SetFocus(GetParent(source.Handle)); }
+    }
+    private bool _shown;
+    private bool Make()
+    {
+        if (_source is not null) return true;
+        if (Child is null || PresentationSource.FromVisual(PlacementTarget) is not HwndSource owner) return false;
+        // The player not up yet: it will fill the window. A part of it (Region) is placed once it shows.
+        var rect = PlacementTarget.IsVisible ? Bounds(owner.Handle) : Region is null && GetClientRect(owner.Handle, out var client) ? new Rect(0, 0, client.Right, client.Bottom) : new Rect(0, 0, 1, 1);
+        if (Region is null && Box.IsEmpty && owner.CompositionTarget is { } screen) { var size = screen.TransformFromDevice.Transform(new Point(rect.Width, rect.Height)); Child.Width = size.X; Child.Height = size.Y; }
+        var parameters = new HwndSourceParameters(L("Mira · commandes de lecture", "Mira · playback controls"))
+        {
+            // WS_CHILD | WS_CLIPSIBLINGS. WS_EX_NOACTIVATE keeps the keyboard where it is, as WPF does for its
+            // menus: the window's own focus, routed by WPF to the control focused here.
+            // A box adds WS_EX_TRANSPARENT: clicks go through it to the controls' window under it.
+            ParentWindow = owner.Handle, WindowStyle = 0x40000000 | 0x04000000, ExtendedWindowStyle = 0x08000000 | (Box.IsEmpty ? 0 : 0x20),
+            UsesPerPixelTransparency = true,
+            PositionX = (int)rect.X, PositionY = (int)rect.Y,
+            Width = Math.Max(1, (int)rect.Width), Height = Math.Max(1, (int)rect.Height)
+        };
+        _source = new HwndSource(parameters) { SizeToContent = SizeToContent.Manual, RootVisual = Child };
+        _source.AddHook(Hook);
+        return true;
     }
     /// <summary>
     /// A click on the controls of a window in the background brings it to the front (as any click on a window); WPF's
@@ -109,7 +135,7 @@ public sealed class PlayerOverlay : FrameworkElement
     /// <returns>True when the window moved or changed size, which puts it above its siblings.</returns>
     public bool Reposition()
     {
-        if (_source is null || Child is null || !PlacementTarget.IsVisible) return false;
+        if (!_shown || _source is null || Child is null || !PlacementTarget.IsVisible) return false;
         var parent = GetParent(_source.Handle);
         var rect = Bounds(parent);
         if (Region?.Invoke() is { } region)
@@ -150,6 +176,8 @@ public sealed class PlayerOverlay : FrameworkElement
         return new Rect(new Point(topLeft.X - origin.X, topLeft.Y - origin.Y), new Point(bottomRight.X - origin.X, bottomRight.Y - origin.Y));
     }
     [StructLayout(LayoutKind.Sequential)] private struct NativePoint { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] private struct NativeRect { public int Left, Top, Right, Bottom; }
+    [DllImport("user32")] private static extern bool GetClientRect(IntPtr hwnd, out NativeRect rect);
     [DllImport("user32")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32")] private static extern bool ClientToScreen(IntPtr hwnd, ref NativePoint point);
     [DllImport("user32")] private static extern IntPtr GetParent(IntPtr hwnd);
