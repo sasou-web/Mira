@@ -128,6 +128,7 @@ public partial class MainWindow
             $"the bin asks under its row and leaves the choice of tracks alone, « Keep » focused (row {(_subtitleAsk is { } asked ? SubtitleTrackList.Children.IndexOf(asked.Panel) : -1)}, chosen {IsChosen(rows[1])}, « {keep?.Content} » {keep?.IsFocused}, keyboard on {Keyboard.FocusedElement})");
         CaptureElement(output, "player-menu-delete", (FrameworkElement)PlayerOptionsPopup.Child);
         require(CloseSubtitleAsk() && !CloseSubtitleAsk() && SubtitleTrackList.Children.Count == 2 && (Keyboard.FocusedElement is null || rows[1].IsFocused), "« Keep » takes the question back, the row focused again");
+        await CheckSubtitleLookAsync(output, require);
         Tracks_Click(this, new());
         require(!PlayerOptionsPopup.IsOpen, "the same button closes its menu");
 
@@ -138,6 +139,30 @@ public partial class MainWindow
         require(sleep.All(x => x.ActualWidth + .5 >= x.DesiredSize.Width), "every sleep timer choice fits in its row: " + string.Join(", ", sleep.Select(x => $"{x.Content} {x.ActualWidth:0}/{x.DesiredSize.Width:0}")));
         CaptureElement(output, "player-menu-more", panel);
         PlayerOptionsPopup.IsOpen = false;
+    }
+
+    /// <summary>« Look »: each look in a click, given to mpv and kept; « Customize » a page further, Mira's own font read from its files; the settings as they were afterwards.</summary>
+    private async Task CheckSubtitleLookAsync(string output, Action<bool, string> require)
+    {
+        var mpv = _mpv!; var before = (_settings.SubtitleFont, _settings.SubtitleColor, _settings.SubtitleOutline, Back: SubtitleStyle.Background(_settings), _settings.SubtitleBold, _settings.SubtitleSize);
+        SubtitleLookButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); UpdateLayout(); await Task.Delay(180);
+        var looks = _playerLooks!.Children.OfType<RadioButton>().ToList();
+        require(SubtitleLookMenu.IsVisible && !TracksMenu.IsVisible && looks.Count == 6 && SubtitleLooksPart.IsVisible && !SubtitleCustomPart.IsVisible, "« Look » opens on its six looks");
+        async Task<bool> Press(int index) { looks[index].IsChecked = true; await Task.Delay(200); return looks.Count(x => x.IsChecked == true) == 1 && SubtitleLook.Of(_settings) == SubtitleLook.All[index]; }
+        require(await Press(1) && mpv.Get("sub-bold") == "yes" && Math.Abs(mpv.Number("sub-outline-size", 0) - 3.0 * _settings.SubtitleSize / SubtitleStyle.DefaultSize) < .02, $"Outline: bold, its edge grown with the size ({mpv.Get("sub-outline-size")})");
+        CaptureElement(output, "player-menu-look", (FrameworkElement)PlayerOptionsPopup.Child);
+        require(await Press(3) && mpv.Get("sub-back-color") == SubtitleStyle.BlackBox && mpv.Get("sub-border-style") == "background-box" && mpv.Get("sub-bold") == "no", $"Black box: plain black behind the line ({mpv.Get("sub-back-color")})");
+        SubtitleCustomButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); UpdateLayout(); await Task.Delay(180);
+        var outlines = (UIElement)SubtitleOutlinesHost.Child; var fonts = ((UniformGrid)SubtitleFontsHost.Child).Children.OfType<RadioButton>().ToList();
+        require(SubtitleCustomPart.IsVisible && !SubtitleLooksPart.IsVisible && fonts.Count == SubtitleFont.All.Count && !outlines.IsEnabled, "« Customize » a page further, the outline greyed out on a background");
+        fonts[3].IsChecked = true; await Task.Delay(200); var folder = mpv.Get("options/sub-fonts-dir") ?? "";
+        require(mpv.Get("sub-font") == "PT Serif" && SubtitleFont.All.SelectMany(x => x.Files).All(x => File.Exists(Path.Combine(folder, x))) && SubtitleLook.Of(_settings) is null, $"the font reaches mpv, its files in « {folder} »");
+        CaptureElement(output, "player-menu-customize", (FrameworkElement)PlayerOptionsPopup.Child);
+        SubtitleLookBack.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await Task.Delay(100); var one = SubtitleLooksPart.IsVisible && looks.All(x => x.IsChecked != true);
+        SubtitleLookBack.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await Task.Delay(100);
+        require(one && TracksMenu.IsVisible && !SubtitleLookMenu.IsVisible, "back goes one page at a time, no look lit for a mix of one's own");
+        (_settings.SubtitleFont, _settings.SubtitleColor, _settings.SubtitleOutline, _, _settings.SubtitleBold, _settings.SubtitleSize) = before; SubtitleStyle.SetBackground(_settings, before.Back);
+        SubtitleLookChanged();
     }
 
     /// <summary>The overlay over the current video frame: mpv writes the frame, WPF draws the controls on it.</summary>

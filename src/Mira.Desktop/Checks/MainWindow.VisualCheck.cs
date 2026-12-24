@@ -42,7 +42,8 @@ public partial class MainWindow
             if (_images is { } cache) await Task.WhenAll(_episodes.Select(x => cache.EpisodeAsync(x)));
             await CaptureAsync(output, "03-detail");
             Settings_Click(this, new()); SelectSettingsTab("playback"); await CaptureAsync(output, "04-playback-settings");
-            SubtitleLookFold.IsExpanded = true; await CaptureAsync(output, "05-subtitle-settings"); SubtitleLookFold.IsExpanded = false;
+            SubtitleLookFold.IsExpanded = true; await CaptureAsync(output, "05-subtitle-settings");
+            SubtitleCustomFold.IsExpanded = true; UpdateLayout(); SubtitleCustomFold.BringIntoView(); await CaptureAsync(output, "05b-subtitle-customize"); SubtitleCustomFold.IsExpanded = SubtitleLookFold.IsExpanded = false;
             SelectSettingsTab("general"); await CaptureAsync(output, "06-appearance-settings");
             SelectSettingsTab("library"); await CaptureAsync(output, "06b-library-settings");
             if (HeroAutoPlayCheck.IsChecked == true && (HeroAutoPlayCheck.Template.FindName("Track", HeroAutoPlayCheck) as Squircle)?.Background is SolidColorBrush switchBrush && switchBrush.Color.R != 245) throw new InvalidOperationException("Enabled switch looks disabled.");

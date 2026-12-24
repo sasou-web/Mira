@@ -37,7 +37,7 @@ public sealed partial class PlayerPage
     /// <summary>At each title: whether the menu offers the search.</summary>
     private async Task LoadSubtitleSearchAsync(Session session, int generation)
     {
-        _canSearchSubtitles = false; _subtitleView = false; _lookView = false;
+        _canSearchSubtitles = false; _subtitleView = false; _look = LookPage.None;
         try { var providers = await SubtitleProvidersAsync(session); if (generation == _generation) _canSearchSubtitles = providers.Count > 0; }
         catch (Exception ex) when (Errors.Expected(ex)) { }
     }

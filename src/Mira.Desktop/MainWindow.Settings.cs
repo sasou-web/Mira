@@ -95,8 +95,7 @@ public partial class MainWindow
         || QualityChoice.Items.Count > 0 && StreamQuality.Known(_settings.Quality) != Choice(QualityChoice)
         || _settings.ReduceMotion != (ReduceMotionCheck.IsChecked == true) || _settings.HeroAutoPlay != (HeroAutoPlayCheck.IsChecked == true)
         || _settings.PosterDensity != Choice(DensityChoice) || _settings.AudioLanguage != AudioLanguageBox.Text.Trim() || _settings.SubtitleLanguage != SubtitleLanguageBox.Text.Trim()
-        || _settings.SubtitleSize != (int)SubtitleSizeSlider.Value || _settings.SubtitleBackground != (SubtitleBackgroundCheck.IsChecked == true) || _settings.SubtitleBold != (SubtitleBoldCheck.IsChecked == true)
-        || _settings.SubtitleColor != Choice(SubtitleColorChoice) || SubtitleStyle.Height(_settings.SubtitleHeight) != SubtitleHeight() || MpvEngine.Chosen(_settings.MpvPath) != MpvEngine.Chosen(MpvPathBox.Text)
+        || _settings.SubtitleSize != (int)SubtitleSizeSlider.Value || SubtitleStyle.Height(_settings.SubtitleHeight) != SubtitleHeight() || MpvEngine.Chosen(_settings.MpvPath) != MpvEngine.Chosen(MpvPathBox.Text)
         || _settings.TorLinkAutoImport != (TorLinkAutoImportCheck.IsChecked == true) || _settings.TorLinkKeepShared != (TorLinkKeepSharedCheck.IsChecked == true)
         || _settings.TorLinkRemote != (TorLinkRemoteCheck.IsChecked == true) || _settings.TorLinkMoreSources != (TorLinkMoreSourcesCheck.IsChecked == true)
         || _settings.TorLinkPath != TorLinkPathBox.Text.Trim() || _settings.TorLinkMoviesFolder != TorLinkMoviesBox.Text.Trim()
@@ -139,7 +138,6 @@ public partial class MainWindow
         using (FrameProbe.Time("settings: engine")) { MpvPathBox.Text = MpvEngine.Found(_settings.MpvPath) ?? _settings.MpvPath; ShowEngineState(); }
         using (FrameProbe.Time("settings: torlink"))
         {
-            SubtitlePreviewImage.Source = HeroImage.Source;
             TorLinkAutoImportCheck.IsChecked = _settings.TorLinkAutoImport; TorLinkKeepSharedCheck.IsChecked = _settings.TorLinkKeepShared;
             TorLinkRemoteCheck.IsChecked = _settings.TorLinkRemote; DescribeTorLinkRemote(); TorLinkMoreSourcesCheck.IsChecked = _settings.TorLinkMoreSources;
             TorLinkPathBox.Text = _settings.TorLinkPath; TorLinkMoviesBox.Text = _settings.TorLinkMoviesFolder;
@@ -293,38 +291,6 @@ public partial class MainWindow
         JapaneseFirstCheck.IsEnabled = audio != CustomOrder;
         CustomLanguages.Visibility = audio == CustomOrder || subtitles == CustomOrder ? Visibility.Visible : Visibility.Collapsed;
     }
-    private void SubtitleSize_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
-    { if (SubtitleSizeLabel is null) return; SubtitleSizeLabel.Text = $"{e.NewValue:0}"; PreviewSubtitles(); }
-    private void SubtitleStyle_Changed(object sender, RoutedEventArgs e) => PreviewSubtitles();
-    /// <summary>The saved style in the page: the heights come from Core, with the Mac's.</summary>
-    private void ShowSubtitleStyle()
-    {
-        if (SubtitleHeightChoice.Items.Count == 0)
-            foreach (var (position, label) in SubtitleStyle.Heights) SubtitleHeightChoice.Items.Add(new ComboBoxItem { Content = label, Tag = position.ToString(CultureInfo.InvariantCulture) });
-        SubtitleBackgroundCheck.IsChecked = _settings.SubtitleBackground; SubtitleBoldCheck.IsChecked = _settings.SubtitleBold;
-        SelectChoice(SubtitleColorChoice, _settings.SubtitleColor == SubtitleStyle.Yellow ? SubtitleStyle.Yellow : SubtitleStyle.White);
-        SubtitleHeightChoice.SelectedItem = SubtitleHeightChoice.Items.OfType<ComboBoxItem>().First(x => (string)x.Tag == SubtitleStyle.Height(_settings.SubtitleHeight).ToString(CultureInfo.InvariantCulture));
-        PreviewSubtitles();
-    }
-    private int SubtitleHeight() => int.TryParse(Choice(SubtitleHeightChoice), NumberStyles.Integer, CultureInfo.InvariantCulture, out var height) ? height : 100;
-    private System.Windows.Media.Effects.Effect? _subtitleOutline;
-    /// <summary>
-    /// The preview as mpv draws a plain text subtitle: its colour, bold or not, an outline or the dark box (mpv's margin,
-    /// at the preview's scale), and its height (mpv's sub-pos, a share of the picture's height).
-    /// </summary>
-    private void PreviewSubtitles()
-    {
-        if (SubtitlePreview is null || SubtitlePreviewBox is null || SubtitleBackgroundCheck is null || SubtitleBoldCheck is null || SubtitleColorChoice is null || SubtitleHeightChoice is null) return;
-        _subtitleOutline ??= SubtitlePreview.Effect;
-        var size = SubtitleSizeSlider.Value * .65; var box = SubtitleBackgroundCheck.IsChecked == true;
-        SubtitlePreview.FontSize = size;
-        SubtitlePreview.Foreground = Brush(SubtitleStyle.Color(Choice(SubtitleColorChoice)));
-        SubtitlePreview.FontWeight = SubtitleBoldCheck.IsChecked == true ? FontWeights.Bold : FontWeights.SemiBold;
-        SubtitlePreview.Effect = box ? null : _subtitleOutline;
-        SubtitlePreviewBox.Background = box ? Brush(SubtitleStyle.Box) : Brushes.Transparent;
-        SubtitlePreviewBox.Padding = box ? new Thickness(size * .3, size * .08, size * .3, size * .12) : new Thickness(0);
-        SubtitlePreviewBox.Margin = new Thickness(20, 0, 20, 27 + (100 - SubtitleHeight()) / 100.0 * 165);
-    }
     private void BrowseMpv_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Title = L("Sélectionner le moteur mpv 64 bits", "Select the 64-bit mpv engine"), Filter = L("Bibliothèque mpv|mpv-2.dll;libmpv-2.dll;mpv-1.dll|Bibliothèques DLL|*.dll", "mpv library|mpv-2.dll;libmpv-2.dll;mpv-1.dll|DLL libraries|*.dll") };
@@ -361,8 +327,7 @@ public partial class MainWindow
         if (!_settings.EpisodeNotices && EpisodeNoticesCheck.IsChecked == true) _settings.EpisodesSeenFor = "";
         _settings.EpisodeNotices = EpisodeNoticesCheck.IsChecked == true; if (_settings.EpisodeNotices) EpisodesMayHaveArrived();
         _settings.AudioLanguage = AudioLanguageBox.Text.Trim(); _settings.SubtitleLanguage = SubtitleLanguageBox.Text.Trim();
-        _settings.SubtitleSize = (int)SubtitleSizeSlider.Value; _settings.SubtitleBackground = SubtitleBackgroundCheck.IsChecked == true; _settings.SubtitleBold = SubtitleBoldCheck.IsChecked == true;
-        _settings.SubtitleColor = Choice(SubtitleColorChoice) is { Length: > 0 } colour ? colour : SubtitleStyle.White; _settings.SubtitleHeight = SubtitleHeight(); _settings.MpvPath = MpvEngine.Chosen(MpvPathBox.Text) ?? "";
+        _settings.SubtitleSize = (int)SubtitleSizeSlider.Value; _settings.SubtitleHeight = SubtitleHeight(); _settings.MpvPath = MpvEngine.Chosen(MpvPathBox.Text) ?? "";
         ApplyAudioSettings();
         // Switching automatic placement back on starts from now: downloads finished meanwhile stay listed, to import by hand.
         var automaticAgain = !_settings.TorLinkAutoImport && TorLinkAutoImportCheck.IsChecked == true;

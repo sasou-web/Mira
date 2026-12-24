@@ -62,10 +62,12 @@ private struct Scrims: View {
 }
 
 /// The subtitles Mira draws (shifted, late in the stream, kept on this iPhone): over the picture, at the video's time
-/// minus the delay, low on the screen and above the timeline while the controls show. Apple's player draws them otherwise.
+/// minus the delay, low on the screen and above the timeline while the controls show, in iOS's style. Apple's player
+/// draws them otherwise.
 private struct DrawnSubtitles: View {
     @Bindable var model: PlayerModel
     let shown: Bool
+    @State private var look = CaptionLook.current
 
     var body: some View {
         if let cues = model.drawnSubtitles {
@@ -73,13 +75,7 @@ private struct DrawnSubtitles: View {
                 TimelineView(.periodic(from: .now, by: 0.1)) { _ in
                     let at = ((model.videoTime?() ?? model.time) - model.subtitleDelay) / model.subtitleSpeed
                     if let text = cues.text(at: at) {
-                        Text(verbatim: text)
-                            .font(.system(size: max(15, min(box.size.width, box.size.height * 16 / 9) * 0.028), weight: .semibold))
-                            .multilineTextAlignment(.center)
-                            .shadow(color: .black.opacity(0.9), radius: 2, y: 1)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background(.black.opacity(0.45), in: .rect(cornerRadius: 6))
+                        CaptionText(text: text, look: look, size: max(15, min(box.size.width, box.size.height * 16 / 9) * 0.028))
                             .frame(maxWidth: box.size.width * 0.86)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                             .padding(.bottom, shown ? 96 : 24)
@@ -89,6 +85,8 @@ private struct DrawnSubtitles: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .animation(.easeOut(duration: 0.2), value: shown)
+            .onAppear { look = .current }
+            .onReceive(NotificationCenter.default.publisher(for: CaptionLook.changed).receive(on: DispatchQueue.main)) { _ in look = .current }
         }
     }
 }
@@ -144,6 +142,30 @@ private struct ToolCapsule: View {
     }
 }
 
+/// iOS's subtitle styles, the one in use ticked: chosen here, seen on the film at once, and used by every app.
+private struct CaptionStyleMenu: View {
+    @State private var active = CaptionStyles.active
+
+    var body: some View {
+        let styles = CaptionStyles.all
+        if styles.count > 1 {
+            Menu {
+                Section("For every app on this iPhone") {
+                    ForEach(styles) { style in
+                        Toggle(isOn: Binding(get: { active == style.id }, set: { if $0 { CaptionStyles.choose(style.id); active = CaptionStyles.active } })) {
+                            Text(verbatim: style.name)
+                        }
+                    }
+                }
+            } label: {
+                Label("Subtitle look", systemImage: "textformat")
+            }
+            .accessibilityIdentifier("player.captionStyle")
+            .onAppear { active = CaptionStyles.active }
+        }
+    }
+}
+
 private struct TracksMenu: View {
     @Bindable var model: PlayerModel
 
@@ -172,6 +194,9 @@ private struct TracksMenu: View {
                         }
                     }
                 }
+            }
+            if model.subtitleIndex >= 0 {
+                CaptionStyleMenu()
             }
             // Half a second at a time, as on Windows and Mac; the menu stays open between taps.
             if model.canShiftSubtitles && model.subtitleIndex >= 0 {

@@ -303,8 +303,7 @@ public partial class MainWindow
     /// <summary>« Aspect des sous-titres » and « Image et son » closed: what they are set to.</summary>
     private void ShowPlaybackStates()
     {
-        var colour = (SubtitleColorChoice.SelectedItem as ComboBoxItem)?.Content as string ?? "";
-        SubtitleLookFold.State = (colour.Length > 0 ? colour + ", " : "") + ((int)SubtitleSizeSlider.Value).ToString(Lang.Culture);
+        SubtitleLookFold.State = SubtitleLook.State(_settings);
         PictureSoundFold.State = EngineFold.Dot is not null ? EngineFold.State : (PictureChoice.SelectedItem as ComboBoxItem)?.Content as string ?? "";
         PictureSoundFold.Dot = EngineFold.Dot;
     }

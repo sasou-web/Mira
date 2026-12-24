@@ -1169,7 +1169,7 @@ public static partial class SelfCheck
                     Check(focused && held == after, "réglages : appuyer au bord de la page ne la fait pas bouger", $"{held:0.#} → {after:0.#}, focus {focused}");
                 }
                 else Check(false, "réglages : appuyer au bord de la page ne la fait pas bouger", "aucun interrupteur à placer au bord");
-                window.Height = height; list.Show("general"); list.Show("playback"); await Task.Delay(300);
+                window.Height = height; list.Show("general"); await SubtitleLookSettingsAsync(window, list, name => Capture(window, output, name), Check);
             }
             // Réglages in a window over the page (MainWindow.Sheet.cs): its search finds settings in every section at once,
             // « sous titres » finding « Sous-titres », then gives back the section open before it.
@@ -1866,6 +1866,7 @@ public static partial class SelfCheck
                     }
                     else Check(false, "lecteur : « Chercher des sous-titres… » proposé");
                     if (mock is not null) await SubtitleFilesAsync(player, mock, engine, output, Check);
+                    await SubtitleLookAsync(window, player, engine, output, Check);
                     // The page under the player over the whole window sleeps (not drawn, its timers held), as on Windows.
                     var asleep = window.UnderPlayer && window.Current is { IsShowing: false };
                     // The mini-player, as on Windows: Échap shrinks it to a corner, the rail works around it, I brings it back.

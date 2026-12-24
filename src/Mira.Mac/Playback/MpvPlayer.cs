@@ -55,7 +55,7 @@ public sealed class MpvPlayer : MpvClient
             // The colours of the screen: the view sets target-prim to Display P3 on a wide-gamut screen
             // (VideoView.ShowColours), never the screen's ICC profile, which turned the picture grey on a MacBook (M2).
             if (picture is not null) PictureOptions(picture, displaySync: false, deband: false);
-            PlayerOptions(settings);
+            PlayerOptions(settings, use == Use.Video ? Fonts?.Ready() : null);
             // Extra mpv options for a diagnosis, MIRA_MPV_OPTIONS="name=value;name=value".
             foreach (var pair in (Environment.GetEnvironmentVariable("MIRA_MPV_OPTIONS") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
                 if (pair.Split('=', 2) is [var name, var value]) Option(name.Trim(), value.Trim());
@@ -66,6 +66,8 @@ public sealed class MpvPlayer : MpvClient
     }
     protected override string PlaybackFailure => L("mpv n’a pas pu lire ce média. Vérifie la connexion au serveur Jellyfin.", "mpv couldn’t play this media. Check the connection to the Jellyfin server.");
     protected override bool SoundlessEndIsEnd => true;
+    /// <summary>Mira's subtitle fonts, taken out of the app into the profile for mpv; set as Mira starts, once its profile is known.</summary>
+    public static SubtitleFonts? Fonts { get; set; }
     /// <summary>The device of « Sortie audio » is unplugged: the sound goes to the Mac's default output.</summary>
     public bool AudioMissing { get; private set; }
     // Core Audio on a Mac; ALSA where the self-check runs under Linux.

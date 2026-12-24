@@ -1503,16 +1503,6 @@
       },
       "comment": "The group's button over the tabs: En groupe · Groupe de mira · mira et Marc"
     },
-    "In iPhone Settings, Accessibility": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dans Réglages iPhone, Accessibilité"
-          }
-        }
-      }
-    },
     "In Jellyfin’s dashboard, Libraries.": {
       "localizations": {
         "fr": {
@@ -10571,6 +10561,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ta version de Mira est plus ancienne : mets-la à jour dans AltStore."
+          }
+        }
+      }
+    },
+    "In the player, or iPhone Settings, Accessibility": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans le lecteur, ou Réglages iPhone, Accessibilité"
+          }
+        }
+      }
+    },
+    "For every app on this iPhone": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour toutes les apps de cet iPhone"
           }
         }
       }
