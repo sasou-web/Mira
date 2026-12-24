@@ -265,6 +265,12 @@ public partial class MainWindow
                 }
                 if (Descendants<Button>(ServerQueueCompact).FirstOrDefault(x => x.IsVisible && x.Content is FrameworkElement inside && inside.ActualWidth > x.ActualWidth) is { } cut)
                     throw new InvalidOperationException($"The search at {size.Name}: the button « {System.Windows.Automation.AutomationProperties.GetName(cut)} » of the queue is cut.");
+                // The title gives way, never the count (« 15 » read « 1 » on the Dell in French, 2026-12-24).
+                var (title, count) = (ServerPlacedFoldTitle.Text, ServerPlacedFoldCount.Text); ServerPlacedFoldTitle.Text = "Rangés dans ta bibliothèque"; ServerPlacedFoldCount.Text = "15"; UpdateLayout();
+                var number = new TextBlock { Text = "15", FontSize = 14, FontWeight = ServerPlacedFoldCount.FontWeight, FontFamily = ServerPlacedFoldCount.FontFamily }; number.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                if (ServerPlacedFold.IsVisible && (ServerPlacedFoldCount.ActualWidth < number.DesiredSize.Width - .6 || ServerPlacedFoldCount.TransformToAncestor(ServerPlacedFold).Transform(new Point(ServerPlacedFoldCount.ActualWidth, 0)).X > ServerPlacedChevron.TransformToAncestor(ServerPlacedFold).Transform(new Point()).X))
+                    throw new InvalidOperationException($"The search at {size.Name}: the count of « {ServerPlacedFoldTitle.Text} » is cut at {ServerPlacedFoldCount.ActualWidth:0.#} of {number.DesiredSize.Width:0.#} px.");
+                ServerPlacedFoldTitle.Text = title; ServerPlacedFoldCount.Text = count; UpdateLayout();
                 drawn.Add($"20b-downloads-search-{size.Name}: page {page:0} px, results {ServerResultsScroll.ActualHeight:0} × {ServerResultsScroll.ActualWidth:0} px, queue {ServerQueueScroll.ActualWidth:0} px wide");
             }
             _playsForCheck = false; ServerQueryBox.Clear();

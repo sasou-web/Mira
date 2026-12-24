@@ -65,6 +65,9 @@ public static partial class SelfCheck
         var asked = downloads.SearchLayout;
         check(alone is { Beside: false, Queue: "", Search: true } && since is { Beside: false, Queue.Length: > 0 } && Math.Abs(since.Across - alone.Across) < 1 && asked is { Beside: true, Queue: "" } && asked.Across < alone.Across - 200,
             "téléchargements : une recherche sans rien en cours prend toute la page, la file vient à la demande", $"{alone.Across:0} px, puis « {since.Queue} » {since.Across:0} px, puis {asked.Across:0} px et la file");
+        window.Width = 960; window.Height = 600; await Task.Delay(300);
+        var fold = downloads.PlacedFoldForCheck("15"); capture(window, output, "07-downloads-beside-small");
+        check(fold.Whole, "téléchargements : à côté d’une recherche dans la plus petite fenêtre, le nombre de titres rangés est entier", $"une ligne de {fold.Wide:0} px");
         downloads.ClearForCheck();
         window.Width = wide; window.Height = high; await State("");
         await Until(() => downloads.RestLayout.Queue, 5); await Task.Delay(300);

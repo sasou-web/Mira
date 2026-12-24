@@ -134,6 +134,17 @@ public sealed partial class DownloadsPage : Page
         _placed.Children.Count, _placed.Children.Select(x => Math.Round(x.Bounds.Y)).Distinct().Count(), $"{_placeName.Text} {_placeState.Text}".Trim(), _followsNext.Text ?? "", _subtitle.IsVisible);
     /// <summary>The press on what is coming, over the results; the « Search name… » window of a series (the self-check).</summary>
     public void QueueBesideForCheck() => ShowQueueBeside();
+    /// <summary>For the self-check: the longest title and <paramref name="count"/> on the closed line of what was sorted; whether the count is whole, left of the chevron, and how wide the line is.</summary>
+    internal (bool Whole, double Wide) PlacedFoldForCheck(string count)
+    {
+        var name = ((Grid)_placedFoldCount.Parent!).Children.OfType<TextBlock>().First(); var (title, kept) = (name.Text, _placedFoldCount.Text);
+        name.Text = "Rangés dans ta bibliothèque"; _placedFoldCount.Text = count; UpdateLayout();
+        var number = new TextBlock { Text = count, FontSize = 14, FontWeight = FontWeight.SemiBold }; number.Measure(Size.Infinity);
+        var end = _placedFoldCount.TranslatePoint(new Point(_placedFoldCount.Bounds.Width, 0), _placedFold)?.X ?? double.MaxValue; var chevron = _placedChevron.TranslatePoint(default, _placedFold)?.X ?? 0;
+        var whole = _placedFold.IsVisible && _placedFoldCount.Bounds.Width > number.DesiredSize.Width - .6 && end <= chevron; var wide = _placedFold.Bounds.Width;
+        name.Text = title; _placedFoldCount.Text = kept; UpdateLayout();
+        return (whole, wide);
+    }
     public void ClearForCheck() => _query.Text = "";
     internal void SearchNameForCheck(FollowCard card) => EditQuery(card.Card, card.Follow);
     /// <summary>What the page at rest says of the order of its results, and whether it is on screen (the self-check).</summary>
@@ -309,8 +320,11 @@ public sealed partial class DownloadsPage : Page
     {
         var dock = new DockPanel();
         DockPanel.SetDock(chevron, Dock.Right); dock.Children.Add(chevron);
-        var start = Ui.Row(0, new Icon(icon, 18) { Foreground = Ui.Faint, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center },
-            new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, count);
+        // The title gives way in a thin queue, never the count (« 15 » read « 1 » on the Dell, 2026-12-24).
+        var name = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var start = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), HorizontalAlignment = HorizontalAlignment.Left };
+        start.Children.Add(new Icon(icon, 18) { Foreground = Ui.Faint, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
+        Grid.SetColumn(name, 1); start.Children.Add(name); Grid.SetColumn(count, 2); start.Children.Add(count);
         DockPanel.SetDock(start, Dock.Left); dock.Children.Add(start);
         dock.Children.Add(line);
         var button = new Button
