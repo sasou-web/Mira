@@ -1,17 +1,15 @@
 name: GitHub's Macs
 # GitHub has fewer Macs than asked for since November 2026: a job left a quarter of an hour without one is cancelled
 # (“The job was not acquired by Runner of type hosted”), whatever the plan. tools/ci/macs.mjs runs those again, and
-# checks main on a Mac once a night instead of at every merge (docs/DECISIONS.md, 2026-12-23).
+# checks main on a Mac once a day instead of at every merge (docs/DECISIONS.md, 2026-12-23).
 on:
   workflow_run:
-    workflows: ["iPhone build", "Mac build"]
+    # Any of these ending is an occasion to look, whatever it says: GitHub announces the end of no run that a workflow
+    # started (main's nightly ones, lost without a word on 2026-12-24), and drops most scheduled runs when it is busy.
+    workflows: ["iPhone build", "Mac build", "Windows build"]
     types: [completed]
   schedule:
-    # The runs that lacked a Mac and that no event announced.
     - cron: "11 * * * *"
-    # More occasions for the night's check of main: GitHub drops scheduled runs when it is busy, so any run of this
-    # workflow at night asks for it, once (tonight, in tools/ci/macs.mjs).
-    - cron: "41 1-8 * * *"
   workflow_dispatch:
     inputs:
       nightly:
@@ -23,7 +21,7 @@ permissions:
   contents: read
 jobs:
   macs:
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure' }}
+    if: ${{ github.event_name != 'workflow_run' || contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # One at a time: two at once would ask for the same run twice.
@@ -46,6 +44,6 @@ jobs:
       - name: Run again what lacked a Mac
         if: ${{ !inputs.nightly }}
         run: node tools/ci/macs.mjs retry
-      - name: Check main, once a night
+      - name: Check main, once a day
         if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.nightly) }}
         run: node tools/ci/macs.mjs nightly ${{ inputs.nightly && 'now' || '' }}
