@@ -160,7 +160,7 @@ public partial class MainWindow
                     lead.Text = SeasonSubtitles.Sending(sent.Count + 1, send.Count);
                     var upload = new SubtitleUpload(JellyfinSubtitles.FormatOf(match.File.Data, match.Guess.Format, match.Guess.Language), match.Guess.Language, match.Guess.Forced, match.Guess.HearingImpaired, match.File.Data);
                     var (kept, listed) = await JellyfinSubtitles.KeepAsync(client, match.Episode!.Id, null, upload, null, TimeSpan.FromSeconds(20), _connectionLifetime.Token);
-                    sent.Add((match, kept, listed)); bar.Value = sent.Count;
+                    sent.Add((match, kept, listed is not null)); bar.Value = sent.Count;
                     // Refused for one is refused for all: the account may not add subtitles.
                     if (kept == SubtitleKept.Refused) break;
                 }

@@ -67,6 +67,8 @@ public sealed class PlaybackSession
     {
         Source = source; PlaySessionId = playSessionId; PlayMethod = playMethod; Failure = null; LastReport = DateTimeOffset.MinValue;
     }
+    /// <summary>The same stream, its tracks numbered otherwise on Jellyfin: a subtitle file beside it deleted (<see cref="BesideSubtitles"/>).</summary>
+    public void Renumbered(IReadOnlyList<MediaStream> streams) { if (Source is { } source) Source = source with { MediaStreams = [.. streams] }; }
 
     /// <summary>A seek asked for: the position is the target at once, and progress is reported at the next tick.</summary>
     public void Hold(double target, DateTimeOffset now)

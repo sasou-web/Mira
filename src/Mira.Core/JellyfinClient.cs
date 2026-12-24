@@ -711,6 +711,28 @@ public sealed partial class JellyfinClient : IDisposable
         if (JsonNode.Parse(me.Body)?["Policy"] is not JsonObject policy) return null;
         return Flag(policy, "IsAdministrator") || Flag(policy, "EnableSubtitleManagement");
     }
+    /// <summary>Whether this account may delete a subtitle file from Jellyfin, which only lets its administrators (« Manage subtitles » is not enough).</summary>
+    public async Task<bool> CanDeleteSubtitlesAsync(CancellationToken ct = default) =>
+        await MeAsync(ct) is { Ok: true } me && JsonNode.Parse(me.Body)?["Policy"] is JsonObject policy && Flag(policy, "IsAdministrator");
+    /// <summary>
+    /// Deletes a subtitle file beside a title from the server, for everyone. The file is looked for by its path in what
+    /// Jellyfin lists now, just before: Jellyfin only takes a number, and another file added or deleted since the playback
+    /// started moved them all. With it, the title's tracks as they are numbered afterwards.
+    /// </summary>
+    public async Task<(SubtitleDeleted Result, IReadOnlyList<MediaStream> Streams)> DeleteSubtitleAsync(string itemId, string? sourceId, string path, CancellationToken ct = default)
+    {
+        var sources = (await ItemAsync(itemId, ct)).MediaSources ?? [];
+        var source = sources.FirstOrDefault(x => x.Id == sourceId) ?? MediaSource.Own(sources, itemId);
+        IReadOnlyList<MediaStream> streams = source?.MediaStreams ?? [];
+        if (streams.FirstOrDefault(s => s.Type == "Subtitle" && s.IsExternal && s.Path == path) is not { } file) return (SubtitleDeleted.Gone, streams);
+        if (!BesideSubtitles.Deletable(streams, path)) return (SubtitleDeleted.NotDeleted, streams);
+        // Another version of the title is an item of its own on Jellyfin, and the file is one of its.
+        using var response = await _http.DeleteAsync($"Videos/{Uri.EscapeDataString(source is { Id.Length: > 0 } ? source.Id : itemId)}/Subtitles/{file.Index}", ct);
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return (SubtitleDeleted.Refused, streams);
+        if (response.StatusCode == HttpStatusCode.InternalServerError) return (SubtitleDeleted.NotDeleted, streams);
+        await CheckAsync(response);
+        return (SubtitleDeleted.Deleted, BesideSubtitles.Without(streams, file));
+    }
     /// <summary>The subtitle extensions installed on Jellyfin (« Open Subtitles »); empty without one, or for an account that may not use them.</summary>
     public async Task<IReadOnlyList<string>> SubtitleProvidersAsync(CancellationToken ct = default)
     {

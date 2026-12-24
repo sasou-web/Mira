@@ -1856,6 +1856,7 @@ public static partial class SelfCheck
                         player.TracksButton.Flyout.Hide();
                     }
                     else Check(false, "lecteur : « Chercher des sous-titres… » proposé");
+                    if (mock is not null) await SubtitleFilesAsync(player, mock, engine, output, Check);
                     // The page under the player over the whole window sleeps (not drawn, its timers held), as on Windows.
                     var asleep = window.UnderPlayer && window.Current is { IsShowing: false };
                     // The mini-player, as on Windows: Échap shrinks it to a corner, the rail works around it, I brings it back.

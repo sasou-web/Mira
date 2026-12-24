@@ -1,0 +1,137 @@
+using System.Net.Http;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Mira.Core;
+using Mira.Desktop.Views;
+
+namespace Mira.Desktop;
+
+// « Delete this file? » (ogsas, 2026-12-24: « c'est chiant d'avoir 2 pistes, une qu'on a voulu tester et qu'elle reste »): a
+// bin on the subtitles that are a file on Jellyfin (loaded here and kept, found by the search, or beside the video), never on a
+// track of the video itself. The file goes for everyone, so a click only asks, under the row; Jellyfin only lets its
+// administrators do it, the only ones who see the bin.
+public partial class MainWindow
+{
+    private readonly BesideSubtitles _besideSubtitles = new();
+    private (JellyfinClient Client, Task<bool> Allowed)? _subtitleDeletion;
+    /// <summary>The bins of the menu open, hidden until Jellyfin says this account may delete.</summary>
+    private readonly List<Button> _subtitleBins = [];
+    /// <summary>« Delete this file? » under a row, and the file it is about; null without one.</summary>
+    private (string Path, FrameworkElement Panel, Control Row)? _subtitleAsk;
+
+    /// <summary>Whether this account may delete a subtitle file, asked once per account (again after a failure).</summary>
+    private Task<bool> MayDeleteSubtitlesAsync()
+    {
+        if (_demo || _client is not { } client) return Task.FromResult(false);
+        if (_subtitleDeletion is { } known && known.Client == client && !known.Allowed.IsFaulted && !known.Allowed.IsCanceled) return known.Allowed;
+        var allowed = client.CanDeleteSubtitlesAsync(_connectionLifetime.Token);
+        _subtitleDeletion = (client, allowed);
+        return allowed;
+    }
+    private async Task ShowSubtitleBinsAsync()
+    {
+        try { if (!await MayDeleteSubtitlesAsync()) return; }
+        catch (Exception e) when (IsExpected(e)) { return; }
+        foreach (var bin in _subtitleBins) bin.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>A row of the subtitles; with a bin at its end when it is a file on Jellyfin (<paramref name="path"/>).</summary>
+    private RadioButton SubtitleChoice(MpvTrack track, string details, bool chosen, string? path, Action choose)
+    {
+        var row = MenuChoice("subtitles", track.Label, details, chosen, choose);
+        if (!BesideSubtitles.Deletable(_session.Source?.MediaStreams ?? [], path)) return row;
+        var bin = new Button { Style = (Style)FindResource("PlayerMenuBin"), Content = new Icon { Kind = "trash", Width = 15, Height = 15 }, ToolTip = JellyfinSubtitles.DeleteName, Visibility = Visibility.Collapsed };
+        AutomationProperties.SetName(bin, $"{JellyfinSubtitles.DeleteName} ({track.Label}{(details.Length > 0 ? ", " + details : "")})");
+        bin.Click += (_, _) => AskDeleteSubtitle(row, path!);
+        // From the keyboard, on the row itself.
+        row.KeyDown += (_, e) => { if (e.Key == Key.Delete && bin.IsVisible) { e.Handled = true; AskDeleteSubtitle(row, path!); } };
+        row.Tag = bin; _subtitleBins.Add(bin);
+        return row;
+    }
+    /// <summary>The question, under the row it is about; the same bin again takes it back.</summary>
+    private void AskDeleteSubtitle(Control row, string path)
+    {
+        var same = _subtitleAsk?.Path == path;
+        CloseSubtitleAsk();
+        if (same) return;
+        var details = new TextBlock { Text = JellyfinSubtitles.DeleteDetails, FontSize = 12, Foreground = Palette.Get("Faint"), Margin = new Thickness(0, 2, 0, 10), TextWrapping = TextWrapping.Wrap };
+        var keep = new Button { Style = (Style)FindResource("PlayerMenuPair"), Content = JellyfinSubtitles.DeleteKeep, Background = Palette.Get("Raised2"), Margin = new Thickness(0, 0, 4, 0) };
+        var delete = new Button { Style = (Style)FindResource("PlayerMenuPair"), Content = JellyfinSubtitles.Delete, Background = Palette.Get("Accent"), Foreground = Palette.Get("OnAccent"), FontWeight = FontWeights.Bold, Margin = new Thickness(4, 0, 0, 0) };
+        keep.Click += (_, _) => CloseSubtitleAsk();
+        delete.Click += (_, _) => _ = DeleteSubtitleAsync(path, details, keep, delete);
+        var buttons = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 }; buttons.Children.Add(keep); buttons.Children.Add(delete);
+        var words = new StackPanel();
+        words.Children.Add(new TextBlock { Text = JellyfinSubtitles.DeleteAsk, FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Palette.Get("Text") });
+        words.Children.Add(details); words.Children.Add(buttons);
+        var panel = new Squircle { Background = Palette.Get("Raised"), CornerRadius = (CornerRadius)FindResource("RadiusControl"), Padding = new Thickness(12, 10, 12, 12), Margin = new Thickness(0, 2, 0, 2), Child = words };
+        SubtitleTrackList.Children.Insert(SubtitleTrackList.Children.IndexOf(row) + 1, panel);
+        _subtitleAsk = (path, panel, row);
+        Motion.Reveal(panel, 160, 4);
+        // « Keep » takes the focus, not « Delete »: Enter twice in a row deletes nothing.
+        Dispatcher.BeginInvoke(() => { panel.BringIntoView(); keep.Focus(); Accessible.Say(details); }, System.Windows.Threading.DispatcherPriority.Input);
+    }
+    /// <summary>The question goes, its row focused again; false without one.</summary>
+    private bool CloseSubtitleAsk()
+    {
+        if (_subtitleAsk is not { } ask) return false;
+        _subtitleAsk = null; SubtitleTrackList.Children.Remove(ask.Panel); ask.Row.Focus();
+        return true;
+    }
+
+    private async Task DeleteSubtitleAsync(string path, TextBlock details, Button keep, Button delete)
+    {
+        if (_client is not { } client || _session.Item is not { } item) return;
+        var generation = _playGeneration; string? failed;
+        keep.IsEnabled = delete.IsEnabled = false; details.Text = JellyfinSubtitles.Deleting; details.Foreground = Palette.Get("Faint");
+        try
+        {
+            var (result, now) = await client.DeleteSubtitleAsync(item.Id, _session.Source?.Id, path, _connectionLifetime.Token);
+            failed = JellyfinSubtitles.DeletedText(result);
+            if (failed is null)
+            {
+                // The same file loaded again would be sent again.
+                foreach (var sent in _subtitlesSent.Where(x => x.Value == path).Select(x => x.Key).ToList()) _subtitlesSent.Remove(sent);
+                if (generation == _playGeneration && _mpv is not null) await SubtitleGoneAsync(path, now);
+                return;
+            }
+        }
+        catch (Exception e) when (IsExpected(e)) { failed = Friendly(e); }
+        // The menu closed meanwhile: said on the video.
+        if (!details.IsVisible) { SaySubtitle(failed, 8, true, generation); return; }
+        keep.IsEnabled = delete.IsEnabled = true; details.Text = failed; details.Foreground = Palette.Get("Danger"); Accessible.Say(details);
+    }
+    /// <summary>
+    /// The file is gone from Jellyfin (<paramref name="now"/>: its tracks since, each after it one number lower): its track
+    /// goes from the player, the subtitles off when it was the one showing. A conversion is opened again where it is: Jellyfin
+    /// reads its audio track by the number in its address, which is another track's now.
+    /// </summary>
+    private async Task SubtitleGoneAsync(string path, IReadOnlyList<MediaStream> now)
+    {
+        if (_mpv is not { } mpv) return;
+        var sid = mpv.Get("sid"); var before = _session.Source?.MediaStreams ?? [];
+        // On a conversion, a file loaded here that showed is found again as Jellyfin's.
+        var converted = _converted; var shown = converted?.Shown(sid); var loaded = shown is null ? _besideSubtitles.Of(sid) : null;
+        var gone = _besideSubtitles.Forget(path);
+        foreach (var track in gone) mpv.TryCommand("sub-remove", track);
+        if (_subtitlesBeforeOff is { } off && gone.Contains(off)) _subtitlesBeforeOff = null;
+        if (converted is not null)
+        {
+            _subtitleAsk = null; PlayerOptionsPopup.IsOpen = false;
+            if (_recovering || !_loaded) return;
+            int? Now(int? index) => index is { } known ? BesideSubtitles.IndexNow(before, now, known) : null;
+            var text = shown is { } index && !converted.IsPicture(index) ? Now(index) : loaded is null ? null : now.FirstOrDefault(s => s.IsExternal && s.Path == loaded)?.Index;
+            try { await ReopenStreamAsync(audio: Now(converted.Stream.Audio), burn: Now(converted.Stream.Burned) ?? -1, text: text ?? -1, always: true); }
+            catch (Exception ex) when (IsExpected(ex)) { EndReopenLoading(); ShowPlayerStatus(Friendly(ex), 6); }
+            return;
+        }
+        // The timing « Sync the season » gave that file goes with it, before the tracks change number.
+        if (sid is not null && gone.Contains(sid)) ApplyKeptSync();
+        _session.Renumbered(now); RenumberKeptSync(before, now);
+        if (!PlayerOptionsPopup.IsOpen || TracksMenu.Visibility != Visibility.Visible) return;
+        _menuBuilding = true;
+        try { BuildTrackMenu(); } finally { _menuBuilding = false; }
+        SubtitleTrackList.Children.OfType<RadioButton>().FirstOrDefault(IsChosen)?.Focus();
+    }
+}

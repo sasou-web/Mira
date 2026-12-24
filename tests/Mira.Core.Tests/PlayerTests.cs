@@ -964,21 +964,76 @@ internal static class PlayerTests
                     }),
                     _ => new HttpResponseMessage(HttpStatusCode.NotFound),
                 })));
-                var (said, failed) = await JellyfinSubtitles.KeepLoadedAsync(keeper, "ep", "src", file, guess, steps.Add, TimeSpan.FromSeconds(10));
-                Assert(!failed && posted == 1 && said == JellyfinSubtitles.KeptText(SubtitleKept.Kept, "fre") && steps.SequenceEqual([JellyfinSubtitles.SendingText, JellyfinSubtitles.ReadingText]), $"Kept and listed: {said} · {string.Join(" / ", steps)} · {posted}");
+                var (said, failed, kept) = await JellyfinSubtitles.KeepLoadedAsync(keeper, "ep", "src", file, guess, steps.Add, TimeSpan.FromSeconds(10));
+                Assert(!failed && posted == 1 && kept == "/media/Ep.fr.srt" && said == JellyfinSubtitles.KeptText(SubtitleKept.Kept, "fre") && steps.SequenceEqual([JellyfinSubtitles.SendingText, JellyfinSubtitles.ReadingText]), $"Kept and listed: {said} · {string.Join(" / ", steps)} · {posted}");
                 // Sent, but never listed in the time given: said, not as a failure.
                 listed = -100;
-                (said, failed) = await JellyfinSubtitles.KeepLoadedAsync(keeper, "ep", "src", file, guess, _ => { }, TimeSpan.Zero);
-                Assert(!failed && said.EndsWith(JellyfinSubtitles.NotListedText, StringComparison.Ordinal), "Not listed yet: " + said);
+                (said, failed, kept) = await JellyfinSubtitles.KeepLoadedAsync(keeper, "ep", "src", file, guess, _ => { }, TimeSpan.Zero);
+                Assert(!failed && kept is null && said.EndsWith(JellyfinSubtitles.NotListedText, StringComparison.Ordinal), "Not listed yet: " + said);
                 using var refusing = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request => Task.FromResult(request.RequestUri!.AbsolutePath == "/Videos/ep/Subtitles"
                     ? new HttpResponseMessage(HttpStatusCode.Forbidden) : JsonResponse(new { Id = "ep", MediaSources = Array.Empty<object>() }))));
                 Assert(await JellyfinSubtitles.KeepLoadedAsync(refusing, "ep", "src", file, guess, _ => { }, TimeSpan.Zero) is { Failed: true } refusal && refusal.Text == JellyfinSubtitles.KeptText(SubtitleKept.Refused, "fre"), "Refused: a failure");
                 Assert(JellyfinSubtitles.KeepDetails.Length > 0 && JellyfinSubtitles.KeepName.Length > 0, "The setting says what it does");
                 using (var stream = File.OpenWrite(file)) stream.SetLength(JellyfinSubtitles.MaxSize + 1);
                 Assert(await JellyfinSubtitles.ReadAsync(file, guess) is null, "Too big");
-                Assert(await JellyfinSubtitles.KeepLoadedAsync(keeper, "ep", "src", file, guess, _ => throw new Exception("No step for a file too big"), TimeSpan.Zero) == (JellyfinSubtitles.TooBigText, true), "Too big: nothing sent");
+                Assert(await JellyfinSubtitles.KeepLoadedAsync(keeper, "ep", "src", file, guess, _ => throw new Exception("No step for a file too big"), TimeSpan.Zero) == (JellyfinSubtitles.TooBigText, true, null), "Too big: nothing sent");
             }
             finally { File.Delete(file); }
+        });
+        await Test("Sous-titres ajoutés, supprimés de Jellyfin : le bon fichier même si sa piste a changé de numéro", async () =>
+        {
+            static object Beside(int index, string path) => new { Index = index, Type = "Subtitle", Codec = "subrip", IsExternal = true, Path = path };
+            static object Inside(int index, string type) => new { Index = index, Type = type, Codec = "ass", IsExternal = false };
+            // A file came since the playback started: the one to delete is not at the index the player knows any more. The
+            // version playing (« src ») is a Jellyfin item of its own, and the file is one of its.
+            var answer = HttpStatusCode.NoContent; var deleted = new List<string>(); var admin = true;
+            object[] streams = [Beside(0, "/media/Film.en.srt"), Beside(1, "/media/Film.fr.0.srt"), Beside(2, "/media/Film.fr.srt"), Inside(3, "Video"), Inside(4, "Audio"), Inside(5, "Subtitle")];
+            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request =>
+            {
+                if (request.Method == HttpMethod.Delete) { deleted.Add(request.RequestUri!.AbsolutePath); return Task.FromResult(new HttpResponseMessage(answer)); }
+                return Task.FromResult(request.RequestUri!.AbsolutePath == "/Users/Me" ? JsonResponse(new { Policy = new { IsAdministrator = admin, EnableSubtitleManagement = true } })
+                    : JsonResponse(new { Id = "film", MediaSources = new[] { new { Id = "film", MediaStreams = Array.Empty<object>() }, new { Id = "src", MediaStreams = streams } } }));
+            }))
+            { MeKept = TimeSpan.Zero };
+            Assert(await client.CanDeleteSubtitlesAsync(), "An administrator deletes");
+            admin = false; Assert(!await client.CanDeleteSubtitlesAsync(), "« Manage subtitles » is not enough for Jellyfin");
+            var before = await client.StreamsAsync("film", "src");
+            var (result, now) = await client.DeleteSubtitleAsync("film", "src", "/media/Film.fr.srt");
+            Assert(result == SubtitleDeleted.Deleted && deleted.SequenceEqual(["/Videos/src/Subtitles/2"]), "Deleted: " + string.Join(", ", deleted));
+            Assert(now.Select(s => (s.Index, s.Path)).SequenceEqual([(0, "/media/Film.en.srt"), (1, "/media/Film.fr.0.srt"), (2, null), (3, null), (4, null)]), "Renumbered as Jellyfin does");
+            // The tracks known before, found again: a file by its path, a track of the video by its place.
+            Assert(BesideSubtitles.IndexNow(before, now, 1) == 1 && BesideSubtitles.IndexNow(before, now, 2) is null && BesideSubtitles.IndexNow(before, now, 4) == 3 && BesideSubtitles.IndexNow(before, now, 5) == 4
+                && BesideSubtitles.IndexNow(before, now, 9) is null, "Indexes now");
+            // Gone already (another device): nothing to delete, and never the track that took its number.
+            deleted.Clear();
+            Assert((await client.DeleteSubtitleAsync("film", "src", "/media/Film.de.srt")).Result == SubtitleDeleted.Gone && deleted.Count == 0, "Gone");
+            answer = HttpStatusCode.Forbidden; Assert((await client.DeleteSubtitleAsync("film", "src", "/media/Film.fr.srt")).Result == SubtitleDeleted.Refused, "Refused");
+            answer = HttpStatusCode.InternalServerError; Assert((await client.DeleteSubtitleAsync("film", "src", "/media/Film.fr.srt")).Result == SubtitleDeleted.NotDeleted, "A folder Jellyfin only reads");
+            Assert(JellyfinSubtitles.DeletedText(SubtitleDeleted.Deleted) is null && JellyfinSubtitles.DeletedText(SubtitleDeleted.Gone) is null
+                && JellyfinSubtitles.DeletedText(SubtitleDeleted.Refused)!.Contains("administrateur") && JellyfinSubtitles.DeletedText(SubtitleDeleted.NotDeleted)!.Contains("dossier"), "Said only when it failed");
+            // Several tracks in one file (.mks): deleting one would take the others.
+            streams = [Beside(0, "/media/Film.mks"), Beside(1, "/media/Film.mks")];
+            deleted.Clear();
+            Assert((await client.DeleteSubtitleAsync("film", "src", "/media/Film.mks")).Result == SubtitleDeleted.NotDeleted && deleted.Count == 0, "A file of several tracks");
+        });
+        await Test("Sous-titres ajoutés dans le lecteur : la corbeille sur les fichiers de Jellyfin seulement", () =>
+        {
+            const string first = "http://jf/Videos/a/a/Subtitles/0/0/Stream.srt", second = "http://jf/Videos/a/a/Subtitles/1/0/Stream.srt";
+            MediaStream Beside(int index, string path) => new() { Index = index, Type = "Subtitle", IsExternal = true, Path = path };
+            List<MediaStream> streams = [Beside(0, "/media/a.srt"), Beside(1, "/media/b.srt"), Beside(2, "/media/c.mks"), Beside(3, "/media/c.mks"), new() { Index = 4, Type = "Subtitle" }];
+            var files = new BesideSubtitles();
+            files.Opened($$"""[{"id":1,"type":"audio"},{"id":1,"type":"sub"},{"id":2,"type":"sub","external":true,"external-filename":"{{second}}"},{"id":3,"type":"sub","external":true,"external-filename":"{{first}}"},{"id":4,"type":"sub","external":true,"external-filename":"C:\\Temp\\d.srt"}]""",
+                [(first, streams[0]), (second, streams[1])]);
+            Assert(files.Of("1") is null && files.Of("2") == "/media/b.srt" && files.Of("3") == "/media/a.srt" && files.Of("4") is null, "Each track's file");
+            Assert(BesideSubtitles.Deletable(streams, files.Of("2")) && !BesideSubtitles.Deletable(streams, files.Of("1")) && !BesideSubtitles.Deletable(streams, "/media/c.mks"), "Which ones get a bin");
+            // A file loaded here, once kept on Jellyfin; Jellyfin's list as the player knows it has it not yet.
+            files.Added("4", "/config/d.srt");
+            Assert(files.Of("4") == "/config/d.srt" && BesideSubtitles.Deletable(streams, files.Of("4")), "Loaded, then kept");
+            files.Added("5", "/media/b.srt"); files.Added(null, "/media/x.srt"); files.Added("6", null);
+            Assert(files.Forget("/media/b.srt").Order().SequenceEqual(["2", "5"]) && files.Of("2") is null && files.Of("3") == "/media/a.srt" && files.Of("6") is null, "Every track of the file deleted");
+            files.Opened("[]", []); Assert(files.Of("3") is null, "Another stream starts afresh");
+            files.Opened("not json", [(first, streams[0])]); Assert(files.Of("3") is null, "A list mpv did not give");
+            return Task.CompletedTask;
         });
         await Test("Progression bornée et libellés d’épisodes", () =>
         {

@@ -24,6 +24,9 @@ public sealed record KeptSubtitleSync(int Stream, double Shift, double Ratio)
 {
     /// <summary>As an answer of « Sync automatically », for <see cref="SubtitleSyncText.Moves"/> and <see cref="SubtitleSyncText.Mpv"/>.</summary>
     public SubtitleSyncAnswer Answer => new(true, true, Shift, Ratio, null, 0, null);
+    /// <summary>The same, once a subtitle file deleted moved the tracks' numbers (<see cref="BesideSubtitles.IndexNow"/>); its own goes.</summary>
+    public static IReadOnlyList<KeptSubtitleSync> Renumbered(IReadOnlyList<KeptSubtitleSync> kept, IReadOnlyList<MediaStream> before, IReadOnlyList<MediaStream> now) =>
+        [.. kept.Select(x => BesideSubtitles.IndexNow(before, now, x.Stream) is { } stream ? x with { Stream = stream } : null).OfType<KeptSubtitleSync>()];
 }
 
 /// <summary>Where the subtitles on screen come from, for « Sync automatically »: a file of this device, an address of Jellyfin, a track of the video.</summary>

@@ -140,7 +140,7 @@ public sealed partial class PlayerPage : UserControl
         _more = Ui.IconButton("more", L("Qualité, sous-titres et minuterie", "Quality, subtitles and sleep timer"), () => { }, "player", 22);
         _tracks.Flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight, ShowMode = FlyoutShowMode.Standard };
         _more.Flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight, ShowMode = FlyoutShowMode.Standard };
-        ((Flyout)_tracks.Flyout).Opening += (_, _) => { _subtitleView = false; _lookView = false; ((Flyout)_tracks.Flyout).Content = TracksMenu(); AboveBar((Flyout)_tracks.Flyout, _tracks); };
+        ((Flyout)_tracks.Flyout).Opening += (_, _) => { _subtitleView = false; _lookView = false; _subtitleAsk = null; ((Flyout)_tracks.Flyout).Content = TracksMenu(); AboveBar((Flyout)_tracks.Flyout, _tracks); };
         ((Flyout)_more.Flyout).Opening += (_, _) => { ((Flyout)_more.Flyout).Content = FitAbove(MoreMenu()); AboveBar((Flyout)_more.Flyout, _more); };
         MarkWhileOpen(_tracks); MarkWhileOpen(_more);
         var play = new Button { Content = _pauseIcon, Classes = { "player" } }; play.Click += (_, _) => TogglePause();
@@ -380,7 +380,7 @@ public sealed partial class PlayerPage : UserControl
             _session.LastReport = DateTimeOffset.Now;
             _tick.Start();
             _ = LoadMarkersAsync(session, item, generation);
-            _ = LoadSubtitleSearchAsync(session, generation);
+            _ = LoadSubtitleSearchAsync(session, generation); _ = LoadSubtitleDeletionAsync(session, generation);
             _ = LoadSubtitleSyncAsync(session, generation);
             _ = LoadKeptSyncAsync(session, item, generation);
             return true;
@@ -699,8 +699,8 @@ public sealed partial class PlayerPage : UserControl
         _session.LastReport = reopened ? DateTimeOffset.MinValue : DateTimeOffset.Now;
         // The tracks before the report (2026-12-06): Jellyfin's subtitle files asked for first, so they come while the
         // start is written; the series' audio at once, the subtitles once those files are in (ChooseStartTracksAsync).
-        _forcedFiles.Clear();
-        var fetched = new List<Task>();
+        _forcedFiles.Clear(); _besideSubtitles.Opened(null, []);
+        var fetched = new List<Task>(); var asked = new List<(string Address, MediaStream Stream)>();
         if (_stream is { } stream)
         {
             // Subtitles fetched from Jellyfin take the token in their header too (its file on this Mac opens without it), and
@@ -720,6 +720,7 @@ public sealed partial class PlayerPage : UserControl
                     // Sent without waiting: a request to Jellyfin, which mpv answers once the file is open (MpvClient.CommandAsync).
                     var url = session.Client.ServerUri(path).AbsoluteUri;
                     if (track.IsForced) _forcedFiles.Add(url);
+                    asked.Add((url, track));
                     fetched.Add(mpv.CommandAsync("sub-add", url, "auto", track.AddedTitle, track.Language ?? ""));
                 }
             if (!reopened && _converted is null && _startTracks is { } memory && SeriesTracks.Choose(mpv.Get("track-list"), memory).Audio is { } audio && audio != mpv.Get("aid")) mpv.Set("aid", audio);
@@ -729,6 +730,8 @@ public sealed partial class PlayerPage : UserControl
         if (generation != _generation || _mpv is null || _stream is null) return;
         // The start tracks are chosen among all of them: mpv never picks one added later.
         if (fetched.Count > 0) { await Task.WhenAll(fetched); if (generation != _generation || _mpv is null) return; }
+        // Each file asked, by the number mpv gave its track (« Delete this file? »).
+        if (asked.Count > 0) _besideSubtitles.Opened(_mpv.Get("track-list"), asked);
         await ChooseStartTracksAsync(session, reopened, generation);
     }
     private PlaybackReport Report() => _session.Report(_mpv?.Level ?? _volume.Value, _mpv?.Flag("mute") ?? false);
@@ -980,7 +983,7 @@ public sealed partial class PlayerPage : UserControl
         var subtitles = SubtitleColumn();
         subtitles.Children.Add(Entry(L("Désactivés", "Off"), null, current.Sub is "no" or null, () => ChooseTrack("sid", "no")));
         foreach (var track in tracks.Where(x => x.Type == "sub"))
-            subtitles.Children.Add(Entry(track.Label, track.Details, current.Sub == track.Id, () => ChooseTrack("sid", track.Id)));
+            AddSubtitleEntry(subtitles, track, track.Details, current.Sub == track.Id, _besideSubtitles.Of(track.Id), () => ChooseTrack("sid", track.Id));
         return TwoFloors(audio, subtitles);
     }
     /// <summary>A column of audio and subtitles: 260 px, its title in sentence case.</summary>
@@ -1366,20 +1369,23 @@ public sealed partial class PlayerPage : UserControl
         if (!_shell.Settings.KeepLoadedSubtitles || _shell.Session is not { } session || _session.Item is not { } item) return;
         if (JellyfinSubtitles.Guess(Path.GetFileName(file), _shell.Settings.SubtitleLanguage) is not { } guess) return;
         var sent = (item.Id, Path.GetFullPath(file));
-        if (!_subtitlesSent.Add(sent)) return;
+        // The track just added, while this stream plays: its row gets its bin once Jellyfin lists the file.
+        var mpv = _mpv; var track = mpv?.Get("sid"); var load = mpv?.Loads;
+        void Listed(string? path) { if (mpv is not null && ReferenceEquals(mpv, _mpv) && mpv.Loads == load) _besideSubtitles.Added(track, path); }
+        if (!_subtitlesSent.TryAdd(sent, null)) { Listed(_subtitlesSent[sent]); return; }
         var generation = _generation; var client = session.Client;
         try
         {
             if (await client.CanManageSubtitlesAsync(session.Lifetime) == false) { _subtitlesSent.Remove(sent); return; }
-            var (said, failed) = await JellyfinSubtitles.KeepLoadedAsync(client, item.Id, _session.Source?.Id, file, guess,
+            var (said, failed, path) = await JellyfinSubtitles.KeepLoadedAsync(client, item.Id, _session.Source?.Id, file, guess,
                 step => { if (generation == _generation) SaySubtitle(step, 0); }, TimeSpan.FromSeconds(30), session.Lifetime);
-            if (failed) _subtitlesSent.Remove(sent);
+            if (failed) _subtitlesSent.Remove(sent); else { _subtitlesSent[sent] = path; Listed(path); }
             SaySubtitle(said, 8, failed, generation);
         }
         catch (Exception ex) when (Errors.Expected(ex)) { _subtitlesSent.Remove(sent); SaySubtitle(JellyfinSubtitles.NotKeptText + Errors.Friendly(ex), 8, true, generation); }
     }
-    /// <summary>Files already kept on Jellyfin, by title: loaded again, they are not sent twice.</summary>
-    private static readonly HashSet<(string Item, string File)> _subtitlesSent = [];
+    /// <summary>Files already kept on Jellyfin, by title, and where on the server (null until it lists them): loaded again, they are not sent twice.</summary>
+    private static readonly Dictionary<(string Item, string File), string?> _subtitlesSent = [];
     /// <summary>What became of subtitles sent to Jellyfin: on the video while it plays full size, else as a notice.</summary>
     private void SaySubtitle(string text, double seconds, bool failed = false, int? generation = null)
     {

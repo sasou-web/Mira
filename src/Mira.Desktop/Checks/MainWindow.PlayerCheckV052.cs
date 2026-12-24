@@ -3,8 +3,10 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Mira.Core;
 using Mira.Desktop.Views;
 
 namespace Mira.Desktop;
@@ -112,6 +114,17 @@ public partial class MainWindow
         require((mpv.Get("sid") ?? "no") is "no" or "false" && IsChosen(rows[0]) && !IsChosen(rows[1]) && PlayerOptionsPopup.IsOpen, "choosing « Désactivés » reaches mpv, unchecks the track and keeps the menu open");
         rows[1].IsChecked = true; await Task.Delay(150);
         require((mpv.Get("sid") ?? "no") is not ("no" or "false") && IsChosen(rows[1]), "choosing the track again turns the subtitles back on");
+        // The same track as a file kept on Jellyfin, for an administrator: its bin asks under the row, « Keep » focused, and Escape takes the question back before the menu.
+        _besideSubtitles.Added(mpv.Get("sid"), "/media/Essai.fr.srt");
+        Tracks_Click(this, new()); await Task.Delay(120); Tracks_Click(this, new()); UpdateLayout(); await Task.Delay(180);
+        rows = SubtitleTrackList.Children.OfType<RadioButton>().ToList(); var height = rows[1].ActualHeight;
+        require(_subtitleBins.Count == 1 && rows[0].Tag is null && !_subtitleBins[0].IsVisible, "a bin on Jellyfin's file only, hidden while the account may not delete");
+        _subtitleBins[0].Visibility = Visibility.Visible; UpdateLayout();
+        require(Math.Abs(rows[1].ActualHeight - height) < .5, "the bin doesn't make its row taller");
+        _subtitleBins[0].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await Task.Delay(260);
+        require(_subtitleAsk is { } ask && SubtitleTrackList.Children.IndexOf(ask.Panel) == 2 && IsChosen(rows[1]) && (Keyboard.FocusedElement as Button)?.Content as string == JellyfinSubtitles.DeleteKeep, "the bin asks under its row and leaves the choice of tracks alone, « Keep » focused");
+        CaptureElement(output, "player-menu-delete", (FrameworkElement)PlayerOptionsPopup.Child);
+        require(CloseSubtitleAsk() && !CloseSubtitleAsk() && SubtitleTrackList.Children.Count == 2 && rows[1].IsKeyboardFocused, "« Keep » takes the question back, the row focused again");
         Tracks_Click(this, new());
         require(!PlayerOptionsPopup.IsOpen, "the same button closes its menu");
 

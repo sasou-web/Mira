@@ -85,6 +85,15 @@ public sealed partial class PlayerPage
             list.Children.Add(MenuAction("wave", SubtitleSyncText.Name, () => _ = SyncSubtitlesAsync()));
     }
 
+    /// <summary>Where Jellyfin serves the file on screen now: another file deleted moved its number, and the address mpv read it from is another track's.</summary>
+    private Uri? BesideAddress(MpvClient mpv) => _shell.Session is { } session && _session is { Item: { } item, Source: { } source } && _besideSubtitles.Of(mpv.Get("current-tracks/sub/id")) is { } path
+        && source.MediaStreams.FirstOrDefault(s => s.IsExternal && s.Path == path) is { } stream ? session.Client.SubtitleUri(item.Id, source.Id, stream) : null;
+    /// <summary>A subtitle file deleted from Jellyfin: what « Sync the season » kept, under the numbers the tracks have now.</summary>
+    private void RenumberKeptSync(IReadOnlyList<MediaStream> before, IReadOnlyList<MediaStream> now)
+    {
+        if (_keptSync is { } kept) _keptSync = (kept.Generation, KeptSubtitleSync.Renumbered(kept.Tracks, before, now));
+        if (_keptApplied is { } applied) _keptApplied = BesideSubtitles.IndexNow(before, now, applied.Stream) is { } stream ? applied with { Stream = stream } : null;
+    }
     /// <summary>
     /// Where the subtitles on screen come from: a file of this Mac, Jellyfin's address mpv was given, or a track of the
     /// video (its index in Jellyfin, from its number in the file); null for none, pictures, or a track inside a conversion.
@@ -94,7 +103,7 @@ public sealed partial class PlayerPage
         if (_mpv is not { } mpv || mpv.Get("current-tracks/sub/id") is not { Length: > 0 }) return null;
         if (SubtitleSyncText.IsPicture(mpv.Get("current-tracks/sub/codec"))) return null;
         if (mpv.Get("current-tracks/sub/external-filename") is { Length: > 0 } external)
-            return Uri.TryCreate(external, UriKind.Absolute, out var address) && address.Scheme is "http" or "https" ? new(null, address, null)
+            return Uri.TryCreate(external, UriKind.Absolute, out var address) && address.Scheme is "http" or "https" ? new(null, BesideAddress(mpv) ?? address, null)
                 : File.Exists(external) ? new(external, null, null) : null;
         if (_converted is not null) return null;
         return int.TryParse(mpv.Get("current-tracks/sub/ff-index"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) ? SubtitleSyncSource.Embedded(_session.Source, index) : null;

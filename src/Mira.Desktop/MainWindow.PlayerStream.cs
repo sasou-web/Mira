@@ -267,10 +267,11 @@ public partial class MainWindow
             // Text that Jellyfin serves from another address: never fetched with the token.
             if (!picture && converted.Path(index) is null) continue;
             var details = picture ? string.Join(" · ", new[] { track.Details, L("incrustés par Jellyfin", "burned in by Jellyfin") }.Where(x => x.Length > 0)) : track.Details;
-            SubtitleTrackList.Children.Add(MenuChoice("subtitles", track.Label, details, index == shown, () => _ = ChooseConvertedAsync(text: picture ? null : index, burn: picture ? index : null)));
+            var file = stream.Source.MediaStreams.FirstOrDefault(s => s.Index == index) is { IsExternal: true } beside ? beside.Path : null;
+            SubtitleTrackList.Children.Add(SubtitleChoice(track, details, index == shown, file, () => _ = ChooseConvertedAsync(text: picture ? null : index, burn: picture ? index : null)));
         }
         foreach (var track in _mpv.Tracks().Where(t => t.Type == "sub" && !converted.Fetched(t.Id)))
-            SubtitleTrackList.Children.Add(MenuChoice("subtitles", track.Label, track.Details, track.Id == sid, () => ChooseTrack("sid", track.Id)));
+            SubtitleTrackList.Children.Add(SubtitleChoice(track, track.Details, track.Id == sid, _besideSubtitles.Of(track.Id), () => ChooseTrack("sid", track.Id)));
     }
     /// <summary>A track of a conversion chosen: text subtitles at once; another audio track or pictures, another conversion from where it is.</summary>
     private async Task ChooseConvertedAsync(int? audio = null, int? text = null, int? burn = null)

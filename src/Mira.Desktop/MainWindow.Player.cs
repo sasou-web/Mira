@@ -275,8 +275,8 @@ public partial class MainWindow
         _session.LastReport = reopened ? DateTimeOffset.MinValue : DateTimeOffset.Now;
         // The tracks before the reports (2026-12-06): Jellyfin's subtitle files asked for first, so they come while the
         // start is written; the series' audio at once, the subtitles once those files are in (ChooseStartTracks).
-        _forcedFiles.Clear();
-        var fetched = new List<Task>();
+        _forcedFiles.Clear(); _besideSubtitles.Opened(null, []);
+        var fetched = new List<Task>(); var asked = new List<(string Address, MediaStream Stream)>();
         if (!_demo && _client is not null && _stream is { } stream)
         {
             // Subtitles fetched from Jellyfin take the token in their header too (its file on this PC opens without it):
@@ -289,6 +289,7 @@ public partial class MainWindow
                 {
                     var url = _client.ServerUri(path).AbsoluteUri;
                     if (track.IsForced) _forcedFiles.Add(url);
+                    asked.Add((url, track));
                     fetched.Add(mpv.CommandAsync("sub-add", url, "auto", track.AddedTitle, track.Language ?? ""));
                 }
         }
@@ -327,8 +328,8 @@ public partial class MainWindow
         if (generation != _playGeneration || _mpv is null) return;
         await RememberCurrentPlaybackAsync();
         if (generation != _playGeneration || _mpv is null) return;
-        // Whether « Chercher des sous-titres… » shows, known before the menu opens.
-        if (LivePlaying is null) _ = ShowSubtitleSearchAsync();
+        // Whether « Chercher des sous-titres… » and the bins show, known before the menu opens.
+        if (LivePlaying is null) { _ = ShowSubtitleSearchAsync(); _ = ShowSubtitleBinsAsync(); }
         // What « Sync the season » kept for this title: its subtitles timed by themselves.
         if (LivePlaying is null) _ = LoadKeptSyncAsync();
         // The start tracks are chosen among all of them: mpv never picks one added later.
@@ -336,6 +337,8 @@ public partial class MainWindow
         // Read and set as they always were, once the first picture is there: they no longer wait for mpv's core.
         while (ReferenceEquals(_mpv, mpv) && mpv.Opening) { await mpv.Opened; if (generation != _playGeneration) return; }
         if (!ReferenceEquals(_mpv, mpv) || mpv.Loads != load) return;
+        // Each file asked, by the number mpv gave its track (« Delete this file? »).
+        if (asked.Count > 0) _besideSubtitles.Opened(mpv.Get("track-list"), asked);
         ChooseStartTracks(reopened);
         static double Number(string? text, double fallback) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : fallback;
     }

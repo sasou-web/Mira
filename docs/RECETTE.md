@@ -27,6 +27,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] A download that lands on the 6 TB USB drive mounted in `MEDIAS` (as soon as it’s there)
 - [ ] Follow a series: the next episode arrives on its own (let it run for a week)
 - [ ] Automatic subtitles on: a movie without subtitles gets some, well synced
+- [ ] Delete a subtitle file (from the version after 0.9.33; Windows, then Mac): load a `.srt` in the player, wait until it says Jellyfin has it, open Audio and subtitles: a bin on its line, none on the video’s own tracks; Delete: the line goes, the subtitles are off, the file is gone from the server; the same while Jellyfin converts (a low quality in “⋮”): the film goes on where it was, same audio
 - [ ] Upcoming episodes (TheTVDB) on: on a series, a thin line “E3–4 · not in your library” between the episodes, or the next one as an empty line at the end of its season; a missing season in the season list
 - [ ] Metadata beside the files: a few hours after opening Mira, a `movie.nfo` and a `folder.jpg` in a movie’s folder, a `tvshow.nfo` in a series’ folder; a title corrected with “Identify…” keeps its correction in its NFO
 - [ ] Sealed secrets (0.9.16): after the extension update, `Mira.home-tailnet.json`, `Mira.invites.json`, `Mira.subtitles.json` and `Mira.proof.key` in `plugins\configurations` no longer hold a secret in clear (`dpapi:…`), no more `"password"` in `Mira.invites.json`; the home away from the house, a party link and a guest link already given still work, automatic subtitles too

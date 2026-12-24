@@ -38,7 +38,7 @@ public partial class MainWindow
         if (_mpv is not { } mpv || mpv.Get("current-tracks/sub/id") is not { Length: > 0 }) return null;
         if (mpv.Get("current-tracks/sub/codec") is { } codec && SubtitleSyncText.IsPicture(codec)) return null;
         if (mpv.Get("current-tracks/sub/external-filename") is { Length: > 0 } external)
-            return Uri.TryCreate(external, UriKind.Absolute, out var address) && address.Scheme is "http" or "https" ? new(null, address, null)
+            return Uri.TryCreate(external, UriKind.Absolute, out var address) && address.Scheme is "http" or "https" ? new(null, BesideAddress(mpv) ?? address, null)
                 : System.IO.File.Exists(external) ? new(external, null, null) : null;
         if (_converted is not null) return null;
         return int.TryParse(mpv.Get("current-tracks/sub/ff-index"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) ? Core.SubtitleSyncSource.Embedded(_session.Source, index) : null;
@@ -89,6 +89,16 @@ public partial class MainWindow
             _keptApplied = (_playGeneration, stream, mpv.Number("sub-delay"), mpv.Number("sub-speed", 1));
         }
         SubtitleDelayReset.Content = DelayLabel(mpv.Number("sub-delay"));
+    }
+
+    /// <summary>Where Jellyfin serves the file on screen now: another file deleted moved its number, and the address mpv read it from is another track's.</summary>
+    private Uri? BesideAddress(MpvClient mpv) => _client is { } client && _session is { Item: { } item, Source: { } source } && _besideSubtitles.Of(mpv.Get("current-tracks/sub/id")) is { } path
+        && source.MediaStreams.FirstOrDefault(s => s.IsExternal && s.Path == path) is { } stream ? client.SubtitleUri(item.Id, source.Id, stream) : null;
+    /// <summary>A subtitle file deleted from Jellyfin: what « Sync the season » kept, under the numbers the tracks have now.</summary>
+    private void RenumberKeptSync(IReadOnlyList<MediaStream> before, IReadOnlyList<MediaStream> now)
+    {
+        if (_keptSync is { } kept) _keptSync = (kept.Generation, KeptSubtitleSync.Renumbered(kept.Tracks, before, now));
+        if (_keptApplied is { } applied) _keptApplied = BesideSubtitles.IndexNow(before, now, applied.Stream) is { } stream ? applied with { Stream = stream } : null;
     }
 
     private void SubtitleSync_Click(object sender, RoutedEventArgs e) => _ = SyncSubtitlesAsync();
