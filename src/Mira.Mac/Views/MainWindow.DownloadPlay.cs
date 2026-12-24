@@ -15,14 +15,26 @@ namespace Mira.Mac.Views;
 
 /// <summary>
 /// A title still downloading to the server PC, played while it comes, as on Windows (MainWindow.DownloadPlay.cs there;
-/// maquette D, ogsas, 2026-12-19): its card first in Films or Séries, a « Play » on its row in Downloads. One press plays it
-/// as « Watch now » does: the PC of Jellyfin hands it from TorLink to qBittorrent in order.
+/// maquette D, ogsas, 2026-12-19): its card first in Films, a « Play » on its row in Downloads. One press plays it as « Watch
+/// now » does: the PC of Jellyfin hands it from TorLink to qBittorrent in order. Seasons and episodes go into their series
+/// (« Dans les pastilles », ogsas, 2026-12-24: <see cref="ArrivingShows"/>, DetailPage.Arriving.cs).
 /// </summary>
 public sealed partial class MainWindow
 {
     private Flyout? _episodeFlyout;
     /// <summary>« Which episode? » as it stands, for the self-check; null once closed.</summary>
     internal Control? EpisodePickerForCheck => _episodeFlyout?.Content as Control;
+    private readonly ArrivingReader _arrivals = new();
+    private JellyfinClient? _arrivalsOf;
+    /// <summary>The series still coming, for Séries and for each one's page; none of another account's or server's.</summary>
+    internal ArrivingReader Arrivals
+    {
+        get
+        {
+            if (!ReferenceEquals(_arrivalsOf, Session?.Client)) { _arrivalsOf = Session?.Client; _arrivals.Clear(); }
+            return _arrivals;
+        }
+    }
 
     /// <summary>« Play » on a download still coming: Mira on the PC of Jellyfin hands one over (said by the relay).</summary>
     internal bool CanPlayDownloads => Session is not null && LiveAgent is { Online: true, Live: true, Handover: true };
@@ -32,9 +44,11 @@ public sealed partial class MainWindow
     {
         var menu = new ContextMenu();
         menu.Items.Add(Ui.Entry(DownloadPlays.Play, "play", () => _ = PlayDownloadAsync(download, anchor)));
-        menu.Items.Add(Ui.Entry(L("Voir dans Téléchargements", "Show in Downloads"), "download", () => Go("downloads")));
+        menu.Items.Add(ShowInDownloads());
         return menu;
     }
+    /// <summary>« Show in Downloads », in the menu of what still comes.</summary>
+    internal MenuItem ShowInDownloads() => Ui.Entry(L("Voir dans Téléchargements", "Show in Downloads"), "download", () => Go("downloads"));
 
     /// <summary>« Play » for a download: a film or an episode at once; a pack asks which episode, under <paramref name="anchor"/>.</summary>
     internal async Task PlayDownloadAsync(RelayDownload download, Control anchor)
@@ -75,7 +89,7 @@ public sealed partial class MainWindow
     /// Plays a download while it comes: the curtain while the PC of Jellyfin hands it to qBittorrent in order and its start
     /// arrives, then the player, as « Watch now ».
     /// </summary>
-    private async Task WatchDownloadAsync(RelayDownload download, DownloadPlay play, int? episode)
+    internal async Task WatchDownloadAsync(RelayDownload download, DownloadPlay play, int? episode)
     {
         if (Session is not { } session) return;
         var target = new WatchNowTarget(play.Title, play.Year, play.Series, play.Series ? play.Season ?? 1 : null, episode, Anime: play.Anime);

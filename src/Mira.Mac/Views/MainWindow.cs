@@ -1287,6 +1287,8 @@ public sealed partial class MainWindow : Window
                 entry.Icon = new Icon(Kept() ? "minus" : "heart", 17) { Foreground = Ui.TextSecondary };
             }), TaskScheduler.Default);
         }
+        // A series the library doesn't have yet: nothing of Jellyfin's.
+        if (item.Coming is { Series: null }) { Add(L("Voir la fiche", "View details"), "info", () => Open(item)); menu.Items.Add(ShowInDownloads()); return menu; }
         // A collection (a saga or one made by hand) plays nothing by itself: its titles do, from their page.
         if (item.Type == "BoxSet")
         {
@@ -1317,6 +1319,7 @@ public sealed partial class MainWindow : Window
             else if (Current is ShelfPage { Box: var box }) Add(L("Retirer de la collection", "Remove from collection"), "minus", () => _ = PutInCollectionAsync(item, box, false));
         }
         if (OfflineMenuItem(item) is { } offline) { menu.Items.Add(new Separator()); menu.Items.Add(offline); }
+        if (item.Coming is not null) { menu.Items.Add(new Separator()); menu.Items.Add(ShowInDownloads()); }
         return menu;
     }
     /// <summary>

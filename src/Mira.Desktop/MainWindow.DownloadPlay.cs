@@ -28,6 +28,8 @@ public partial class MainWindow
     private List<RelayDownload> _arriving = [];
     /// <summary>The series they are of, for Séries and for each one's page.</summary>
     private readonly ArrivingReader _arrivals = new();
+    /// <summary>What was read is this account's: another one, on the same PC, may not see the downloads.</summary>
+    private bool ArrivingIsOurs => _arrivingClient is not null && ReferenceEquals(_arrivingClient, _client);
     private RelayAgent? _arrivingAgent;
     private DateTime _arrivingRead = DateTime.MinValue;
     private bool _arrivingReading;
@@ -58,7 +60,7 @@ public partial class MainWindow
     /// <summary>The grid's titles with those still coming: the films first, newest first; the series, each once, with what comes for it.</summary>
     private List<MediaItem> WithArriving(List<MediaItem> items)
     {
-        if (!ShowsArriving) return items;
+        if (!ShowsArriving || !ArrivingIsOurs) return items;
         if (_catalog.View == "Series") return _arrivals.Shows.Count == 0 ? items : ArrivingShows.Place(items, _arrivals.Shows, CurrentQuery().Sort is "" or "recent");
         if (!CanPlayDownloads || _arriving.Count == 0) return items;
         var coming = new List<MediaItem>();
@@ -83,7 +85,7 @@ public partial class MainWindow
     }
 
     /// <summary>« 42 titles · 1 arriving », « 21 titles · 2 seasons arriving »: the count line says what isn't Jellyfin's yet.</summary>
-    private string ArrivingCount(int shown) => ShowsArriving && _catalog.View == "Series" ? ArrivingShows.CountLine(_arrivals.Shows)
+    private string ArrivingCount(int shown) => ShowsArriving && ArrivingIsOurs && _catalog.View == "Series" ? ArrivingShows.CountLine(_arrivals.Shows)
         : shown == 0 ? "" : L($" · {shown} en route", $" · {shown} arriving");
 
     /// <summary>The downloads read again when Films or Séries shows (at most every 20 s), then every 20 s while it does.</summary>

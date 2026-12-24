@@ -34,8 +34,8 @@ public sealed partial class DetailPage
     private void BuildSeasonBar()
     {
         _seasons.IsVisible = false; _episodeHeading.IsVisible = false;
-        SeasonBar.SetPart(_seasonList, SeasonBar.Place.List); SeasonBar.SetPart(_seasonMark, SeasonBar.Place.Kept); SeasonBar.SetPart(_seasonMore, SeasonBar.Place.Kept);
-        _seasonBar.Children.AddRange([_seasons, _episodeHeading, Strip, _seasonList, _seasonMark, _seasonMore]);
+        SeasonBar.SetPart(_seasonList, SeasonBar.Place.List); SeasonBar.SetPart(_seasonComing, SeasonBar.Place.Kept); SeasonBar.SetPart(_seasonMark, SeasonBar.Place.Kept); SeasonBar.SetPart(_seasonMore, SeasonBar.Place.Kept);
+        _seasonBar.Children.AddRange([_seasons, _episodeHeading, Strip, _seasonList, _seasonComing, _seasonMark, _seasonMore]);
         ToolTip.SetTip(_seasonMore, SeasonMoreName); AutomationProperties.SetName(_seasonMore, SeasonMoreName);
         _seasonMore.Click += (_, _) => OpenSeasonMenu();
         // As on Windows: Tab stops on the seasons once, ← and → go from one to the next, ↓ to the episodes under them.
@@ -99,9 +99,10 @@ public sealed partial class DetailPage
     /// </summary>
     private void ShowSeasonMore()
     {
+        if (ComingOnPage is not null) { _seasonMore.IsVisible = true; SeasonBar.SetAwaited(_seasonMore, 0); ShowSeasonSyncProgress(); return; }
         var page = SeasonOnPage;
         var tools = page is not null && _seasonTools.Season == page.Season ? _seasonTools : default;
-        _seasonMore.IsVisible = page is not null && (tools.Subtitles || tools.Sync);
+        _seasonMore.IsVisible = page is not null && (tools.Subtitles || tools.Sync || _coming.ContainsKey(page.Season));
         SeasonBar.SetAwaited(_seasonMore, page is not null && !tools.Known ? SeasonMoreWidth : 0);
         if (_seasonMark.IsVisible)
             ToolTip.SetTip(_seasonMark, AutomationProperties.GetName(_seasonMark) + (page is not null && tools.Known && !_seasonMore.IsVisible && EpisodeTiles.SeasonSize(_allEpisodes, page, _episodeSizes) is { } size ? "  ·  " + size : ""));
@@ -119,13 +120,16 @@ public sealed partial class DetailPage
     /// <summary>What it is about, its sync, its subtitles; null with neither.</summary>
     private ContextMenu? SeasonMenu()
     {
-        if (SeasonOnPage is not { } page || _seasonTools.Season != page.Season) return null;
         var menu = new ContextMenu();
+        if (ComingOnPage is { } coming) { menu.Items.Add(Ui.MenuHeading(coming.Facts)); AddComingActions(menu, coming); return menu; }
+        if (SeasonOnPage is not { } page || _seasonTools.Season != page.Season) return null;
         menu.Items.Add(Ui.MenuHeading(EpisodeTiles.SeasonFacts(_allEpisodes, page, _episodeSizes)));
         // Once the menu is closed and the keyboard back on its button, or it would take it from the window opened meanwhile.
         static Action After(Func<Task> act) => () => Dispatcher.UIThread.Post(() => _ = act(), DispatcherPriority.Background);
         if (_seasonTools.Sync) menu.Items.Add(Ui.Entry(SeasonSubtitleSync.Heading(page.Season), "wave", After(OpenSeasonSyncAsync)));
         if (_seasonTools.Subtitles) menu.Items.Add(Ui.Entry(SeasonSubtitles.ButtonName(page.Season), "subtitles", After(PickSeasonSubtitlesAsync)));
+        // Some of its episodes are still coming.
+        if (_coming.GetValueOrDefault(page.Season) is { } others) { if (menu.Items.Count > 1) menu.Items.Add(new Separator()); AddComingActions(menu, others); }
         return menu.Items.Count < 2 ? null : menu;
     }
 

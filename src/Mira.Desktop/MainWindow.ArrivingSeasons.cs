@@ -37,7 +37,7 @@ public partial class MainWindow
     /// <summary>What comes for the open page, from what the relay said last and the episodes known now.</summary>
     private void ReadComing()
     {
-        if (_detail is not { Type: "Series" } series || _demo && !_playsForCheck) { _coming = []; _comingFor = null; return; }
+        if (_detail is not { Type: "Series" } series || !ArrivingIsOurs || _demo && !_playsForCheck) { _coming = []; _comingFor = null; return; }
         if (_comingFor != series.Id) { _comingFor = series.Id; _comingTiles.Clear(); _comingLine = null; }
         _coming = ArrivingShows.Seasons(_arrivals.Of(series), _episodes, ShelfVirtuals);
     }
