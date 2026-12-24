@@ -1,3 +1,4 @@
+using System.IO;
 using Mira.Core;
 using static TestSupport;
 
