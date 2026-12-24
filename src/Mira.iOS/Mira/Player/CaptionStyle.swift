@@ -4,7 +4,7 @@ import SwiftUI
 /// iOS's own subtitle styles (iPhone Settings → Accessibility → Subtitles & Captioning), offered in the player: iOS draws
 /// Jellyfin's subtitles with the one chosen, in every app, and Mira draws its own the same way (`CaptionLook`).
 enum CaptionStyles {
-    struct Style: Identifiable, Equatable {
+    struct Style: Identifiable, Equatable, Sendable {
         let id: String
         let name: String
     }
@@ -26,6 +26,41 @@ enum CaptionStyles {
     private static func name(_ id: String) -> String {
         let name: CFString? = MACaptionAppearanceCopyProfileName(id as CFString)
         return name.map { $0 as String } ?? ""
+    }
+}
+
+/// iOS's styles as the player's menu shows them: asked once, away from the main thread, and again when they change. The
+/// controls are made again each time they show: asked there, iOS would be asked over and over, on the main thread.
+@MainActor @Observable
+final class CaptionStyleList {
+    static let shared = CaptionStyleList()
+
+    private(set) var styles: [CaptionStyles.Style] = []
+    private(set) var active = ""
+    @ObservationIgnored private var watching = false
+
+    func load() {
+        guard !watching else { return }
+        watching = true
+        // For as long as Mira runs: never taken off.
+        _ = NotificationCenter.default.addObserver(forName: CaptionLook.changed, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { CaptionStyleList.shared.read() }
+        }
+        read()
+    }
+
+    /// Ticked at once; iOS then says it changed, and it is read again.
+    func choose(_ id: String) {
+        active = id
+        CaptionStyles.choose(id)
+    }
+
+    private func read() {
+        Task {
+            let (all, used) = await Task.detached(priority: .utility) { (CaptionStyles.all, CaptionStyles.active) }.value
+            styles = all
+            active = used
+        }
     }
 }
 
