@@ -101,6 +101,12 @@ public static partial class SelfCheck
                 if (beside != Pill(3)) wrong.Add("→ ne va pas à la saison suivante");
                 Press(window, Avalonia.Input.Key.Down); await Task.Delay(50);
                 if (page.DrawnForCheck.Tile is not { } first || window.FocusManager?.GetFocusedElement() is not Visual reached || !(reached == first || first.IsVisualAncestorOf(reached))) wrong.Add($"↓ ne va pas au premier épisode : {window.FocusManager?.GetFocusedElement()}");
+                // On the couch: from a season to the next, then the list; ← from there comes back among the seasons.
+                foreach (var (from, way, to) in new[] { (Pill(2), Mira.Core.CardGrid.Direction.Left, Pill(1)), (Pill(2), Mira.Core.CardGrid.Direction.Right, Pill(3)), (Pill(3), Mira.Core.CardGrid.Direction.Right, List()) })
+                {
+                    from.Focus(NavigationMethod.Tab); window.Move(way); await Task.Delay(50);
+                    if (window.FocusManager?.GetFocusedElement() is not Control got || got != to) wrong.Add($"mode canapé, {way} depuis {AutomationProperties.GetName(from)} : {(window.FocusManager?.GetFocusedElement() is Control other ? AutomationProperties.GetName(other) : "rien")}");
+                }
 
                 // Its « ⋮ »: what it is about, its sync, its subtitles.
                 string[] holds = [EpisodeTiles.SeasonFacts(page.Episodes, (EpisodePage)Pill(2).Tag!, page.SizesForCheck), SeasonSubtitleSync.Heading(2), SeasonSubtitles.ButtonName(2)];

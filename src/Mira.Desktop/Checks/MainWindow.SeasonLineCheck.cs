@@ -129,6 +129,16 @@ public partial class MainWindow
                 from.Focus(); from.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(this)!, 0, Key.Down) { RoutedEvent = PreviewKeyDownEvent });
                 Wrong(!ReferenceEquals(FocusManager.GetFocusedElement(this), to), $"↓ from {AutomationProperties.GetName(from)} goes to {FocusManager.GetFocusedElement(this)}");
             }
+            // On the couch: from a season to the next, then the list; from the list, back to the season shown.
+            foreach (var (from, way, to) in new (Control, CardGrid.Direction, Control)[] { (Pill(2), CardGrid.Direction.Left, Pill(1)), (Pill(2), CardGrid.Direction.Right, Pill(3)), (Pill(3), CardGrid.Direction.Right, List()!), (List()!, CardGrid.Direction.Left, Pill(2)) })
+            {
+                from.Focus(); from.BringIntoView(); await Settled();
+                // Its outline, 3 px outside it, whole in the line, which cuts what it scrolls.
+                if (from is Button { Tag: EpisodePage } pill && Descendants<ScrollViewer>(SeasonStrip).First() is var line && pill.TransformToAncestor(line).TransformBounds(new Rect(pill.RenderSize)) is var ringed)
+                    Wrong(ringed.Top < 3 || ringed.Bottom > line.ActualHeight - 3 || ringed.Left < 3 || ringed.Right > line.ActualWidth - 3, $"the outline of {AutomationProperties.GetName(pill)} is cut: {ringed} in {line.ActualWidth:0} × {line.ActualHeight:0}");
+                Move(way);
+                Wrong(!ReferenceEquals(FocusManager.GetFocusedElement(this), to), $"on the couch, {way} from {AutomationProperties.GetName(from)} goes to {(FocusManager.GetFocusedElement(this) is DependencyObject on ? AutomationProperties.GetName(on) : "nothing")}");
+            }
             Keyboard.ClearFocus();
         }
 
