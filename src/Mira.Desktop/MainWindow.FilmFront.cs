@@ -11,7 +11,7 @@ using Mira.Desktop.Views;
 namespace Mira.Desktop;
 
 /// <summary>
-/// A film's first screen, « La une allégée » (ogsas, 2026-12-10, films only: a series' page is as it was): its
+/// A film's first screen, « La une allégée » (ogsas, 2026-12-10; a series' is in MainWindow.SeriesFront.cs, an episode's page is as it was): its
 /// directors and year in spaced capitals over its logo, a larger tagline, its facts without the year or the file,
 /// « Ends at » in Lecture; on a wide window a column on the right (summary, three of its cast, its copy) under a shade
 /// dosed for its picture; soft veils and a fine grain against banding; the picture 68 px short of the window.
@@ -25,47 +25,59 @@ public partial class MainWindow
     private bool FilmColumn => FilmPage && DetailPageWidth >= FilmFront.ColumnWidth;
     private double DetailPageWidth => DetailScroll.ActualWidth > 0 ? DetailScroll.ActualWidth : ActualWidth;
     private double DetailPageHeight => DetailScroll.ActualHeight > 0 ? DetailScroll.ActualHeight : LayoutHeight;
-    /// <summary>A series' look of the shared elements, read from MainWindow.xaml once, to put back after a film.</summary>
-    private (Thickness Text, Thickness Logo, double LogoHeight, double LogoWidth, double Tagline, double TaglineLine, Brush TaglineInk, double TaglineWidth, Thickness TaglineMargin, Thickness Actions)? _seriesFront;
-    private Border? _filmShade;
-    private Border? _filmVeils;
-    private (int Width, int Height, double Scale)? _filmVeilsSize;
-    private long _filmVeilsAt;
-    private DispatcherTimer? _filmVeilsLater;
-    /// <summary>The shade's strength for the picture shown (<see cref="FilmFront.Strength"/>).</summary>
-    private double _filmShadeStrength = FilmFront.DefaultStrength;
+    /// <summary>An episode's look of the shared elements, read from MainWindow.xaml once, to put back after a film or a series.</summary>
+    private (Thickness Text, Thickness Logo, double LogoHeight, double LogoWidth, double Tagline, double TaglineLine, Brush TaglineInk, double TaglineWidth, Thickness TaglineMargin, Thickness Actions, Thickness Overview, double OverviewWidth)? _plainFront;
+    /// <summary>The shade under a film's right column and under a series' text, as strong as the picture shown needs (<see cref="FilmFront.Strength"/>, <see cref="SeriesFront.Strength"/>).</summary>
+    private Border? _filmShade, _seriesShade;
+    /// <summary>The soft slopes and the grain over a page's picture: one picture, the size it was drawn for, and when.</summary>
+    private sealed class VeilLayer(Func<int, int, double, byte[]> draw)
+    {
+        public Border Layer { get; } = new();
+        public Func<int, int, double, byte[]> Draw => draw;
+        public (int Width, int Height, double Scale)? Size;
+        public long At;
+    }
+    private VeilLayer? _filmVeils, _seriesVeils;
+    private DispatcherTimer? _veilsLater;
 
-    /// <summary>The page's shared elements shaped for a film (wide or narrow, tall or short) or as they are for a series.</summary>
+    /// <summary>The page's shared elements shaped for a film (wide or narrow, tall or short), for a series, or as they are for an episode.</summary>
     private void ShapeDetailFront()
     {
-        _seriesFront ??= (DetailHeroText.Margin, DetailLogo.Margin, DetailLogo.MaxHeight, DetailLogo.MaxWidth, DetailTagline.FontSize, DetailTagline.LineHeight, DetailTagline.Foreground, DetailTagline.MaxWidth, DetailTagline.Margin, DetailActions.Margin);
-        var series = _seriesFront.Value;
+        _plainFront ??= (DetailHeroText.Margin, DetailLogo.Margin, DetailLogo.MaxHeight, DetailLogo.MaxWidth, DetailTagline.FontSize, DetailTagline.LineHeight, DetailTagline.Foreground, DetailTagline.MaxWidth, DetailTagline.Margin, DetailActions.Margin, DetailOverview.Margin, DetailOverview.MaxWidth);
+        var plain = _plainFront.Value;
         var film = FilmPage; var column = FilmColumn; var small = film && DetailPageHeight < FilmFront.ShortHeight;
-        SeriesVeilLeft.Visibility = SeriesVeilBottom.Visibility = film ? Visibility.Collapsed : Visibility.Visible;
-        FilmVeils.Visibility = film ? Visibility.Visible : Visibility.Collapsed;
-        if (film) BuildFilmVeils();
+        var soft = film || SeriesPage;
+        PlainVeilLeft.Visibility = PlainVeilBottom.Visibility = soft ? Visibility.Collapsed : Visibility.Visible;
+        SoftVeils.Visibility = soft ? Visibility.Visible : Visibility.Collapsed;
+        if (soft) { BuildSoftVeils(); PaintVeils(); }
         if (_filmShade is not null) _filmShade.Visibility = column ? Visibility.Visible : Visibility.Collapsed;
         DetailAside.Visibility = column ? Visibility.Visible : Visibility.Collapsed;
         DetailKicker.Visibility = film && DetailKicker.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         DetailKicker.Margin = new Thickness(0, 0, 0, small ? 12 : 16);
-        DetailLogo.Margin = film ? new Thickness(0) : series.Logo;
-        DetailLogo.MaxHeight = !film ? series.LogoHeight : small ? 92 : 112;
-        DetailLogo.MaxWidth = !film ? series.LogoWidth : small ? 520 : 640;
+        DetailLogo.Margin = film ? new Thickness(0) : plain.Logo;
+        DetailLogo.MaxHeight = !film ? plain.LogoHeight : small ? 92 : 112;
+        DetailLogo.MaxWidth = !film ? plain.LogoWidth : small ? 520 : 640;
         DetailTitle.FontSize = small ? 53 : 68; DetailTitle.LineHeight = small ? 56 : 70; DetailTitle.MaxHeight = small ? 115 : 145;
-        // The tagline: 24/32 in Text over three lines at most (18/25 over two on a short window); a series' as it was.
-        DetailTagline.FontSize = !film ? series.Tagline : small ? 18 : 24;
-        DetailTagline.LineHeight = !film ? series.TaglineLine : small ? 25 : 32;
-        DetailTagline.Foreground = film ? Palette.Get("Text") : series.TaglineInk;
-        DetailTagline.MaxWidth = film ? 610 : series.TaglineWidth;
+        // The tagline: 24/32 in Text over three lines at most (18/25 over two on a short window); an episode's as it was.
+        DetailTagline.FontSize = !film ? plain.Tagline : small ? 18 : 24;
+        DetailTagline.LineHeight = !film ? plain.TaglineLine : small ? 25 : 32;
+        DetailTagline.Foreground = film ? Palette.Get("Text") : plain.TaglineInk;
+        DetailTagline.MaxWidth = film ? 610 : plain.TaglineWidth;
         DetailTagline.MaxHeight = film ? (small ? 2 * 25 : 3 * 32) : double.PositiveInfinity;
         DetailTagline.TextTrimming = film ? TextTrimming.WordEllipsis : TextTrimming.None;
-        DetailTagline.Margin = film ? new Thickness(0, small ? 16 : 24, 0, 0) : series.TaglineMargin;
+        DetailTagline.Margin = film ? new Thickness(0, small ? 16 : 24, 0, 0) : plain.TaglineMargin;
         DetailMeta.Margin = new Thickness(1, 16, 0, 0);
-        // The summary under the facts: a series' as it was, a narrow film's on two lines, none beside a film's column.
+        // A series' facts keep their line's height whatever font draws the « ★ » (Nunito has none).
+        DetailMeta.LineHeight = SeriesPage ? SeriesFront.FactsLine : double.NaN; DetailMeta.LineStackingStrategy = SeriesPage ? LineStackingStrategy.BlockLineHeight : LineStackingStrategy.MaxHeight;
+        DetailTitle.LineStackingStrategy = SeriesPage ? LineStackingStrategy.BlockLineHeight : LineStackingStrategy.MaxHeight;
+        DetailActions.Margin = film ? new Thickness(0, 24, 0, 0) : plain.Actions;
+        if (SeriesPage) { ShapeSeriesFront(plain.Text); return; }
+        DetailBody.Margin = new Thickness(DetailBody.Margin.Left, 0, DetailBody.Margin.Right, DetailBody.Margin.Bottom);
+        DetailOverview.Margin = plain.Overview; DetailOverview.MaxWidth = plain.OverviewWidth; DetailOverview.TextTrimming = TextTrimming.WordEllipsis;
+        // The summary under the facts: an episode's as it was, a narrow film's on two lines, none beside a film's column.
         DetailOverview.Visibility = column ? Visibility.Collapsed : Visibility.Visible;
-        if (!double.IsPositiveInfinity(DetailOverview.MaxHeight)) DetailOverview.MaxHeight = OverviewClamp;
+        DetailOverview.MaxHeight = _overviewOpen ? double.PositiveInfinity : OverviewClamp;
         if (column) DetailOverviewMore.Visibility = Visibility.Collapsed;
-        DetailActions.Margin = film ? new Thickness(0, 24, 0, 0) : series.Actions;
         PlaceAnimeLine();
         ShowOverviewMore();
     }
@@ -75,11 +87,12 @@ public partial class MainWindow
     /// </summary>
     private void PlaceFilmFront()
     {
-        if (_seriesFront is not { } series) return;
-        if (!FilmPage) { DetailHeroText.Margin = series.Text; return; }
+        // A series' places come all together from the page's size (LaySeries).
+        if (_plainFront is not { } plain || SeriesPage) return;
+        if (!FilmPage) { DetailHeroText.Margin = plain.Text; return; }
         var progress = DetailProgress.Visibility == Visibility.Collapsed ? 0 : DetailProgress.Margin.Top + DetailProgress.Height;
-        var right = FilmColumn ? FilmFront.AsideMargin + FilmFront.AsideWidth + 40 : series.Text.Right;
-        DetailHeroText.Margin = new Thickness(series.Text.Left, 0, right, Math.Max(0, FilmFront.AsideMargin - progress));
+        var right = FilmColumn ? FilmFront.AsideMargin + FilmFront.AsideWidth + 40 : plain.Text.Right;
+        DetailHeroText.Margin = new Thickness(plain.Text.Left, 0, right, Math.Max(0, FilmFront.AsideMargin - progress));
     }
 
     /// <summary>
@@ -100,7 +113,7 @@ public partial class MainWindow
     {
         if (item.Type != "Movie") { DetailKicker.Text = ""; return; }
         DetailKicker.Text = FilmFront.Kicker(item)?.ToUpper(Lang.Culture) ?? "";
-        DetailAsideOverview.Text = DetailOverview.Text;
+        DetailAsideOverview.Text = _overview;
         // Three of its cast, one a line, each to their page.
         var cast = item.CastPeople.Take(3).ToList();
         DetailStarring.Children.Clear();
@@ -161,56 +174,71 @@ public partial class MainWindow
     };
 
     /// <summary>
-    /// A film's veils, made once: the shade under the column, then the soft slopes from the left and from the top and
-    /// bottom with the grain over them, one picture at the screen's own pixels (FilmFront.Veils). Gradients of 97 stops
+    /// The veils of a film and of a series, made once: the shade under its text, then the soft slopes from the left and from
+    /// the top and bottom with the grain over them, one picture at the screen's own pixels (FilmFront.Veils). Gradients of 97 stops
     /// made every title page of the session cost ~100 ms more on the window's thread, and each full layer over the picture
     /// (a slope stretched, the grain tiled) cost a software renderer ~30 ms more (smoothness check, 2026-12-10).
     /// </summary>
-    private void BuildFilmVeils()
+    private void BuildSoftVeils()
     {
-        if (_filmShade is not null) return;
-        var corner = new ImageBrush(Corner(FilmFront.ShadeVeil, FilmFront.ShadeWidth / 4, FilmFront.ShadeHeight / 4)) { Stretch = Stretch.Fill };
-        corner.Freeze();
-        _filmShade = new Border { Background = corner, Width = FilmFront.ShadeWidth, Height = FilmFront.ShadeHeight, Opacity = _filmShadeStrength, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
-        RenderOptions.SetBitmapScalingMode(_filmShade, BitmapScalingMode.Linear);
-        FilmVeils.Children.Add(_filmShade);
-        _filmVeils = new Border();
-        RenderOptions.SetBitmapScalingMode(_filmVeils, BitmapScalingMode.NearestNeighbor);
-        FilmVeils.Children.Add(_filmVeils);
-        FilmVeils.SizeChanged += (_, _) => PaintFilmVeils();
-        DpiChanged += (_, _) => PaintFilmVeils();
+        if (_filmVeils is not null) return;
+        _filmShade = Shade(Corner(FilmFront.ShadeVeil, FilmFront.ShadeWidth / 4, FilmFront.ShadeHeight / 4), FilmFront.ShadeWidth, FilmFront.ShadeHeight, FilmFront.DefaultStrength);
+        _filmShade.HorizontalAlignment = HorizontalAlignment.Right; _filmShade.VerticalAlignment = VerticalAlignment.Bottom;
+        _seriesShade = Shade(Oval(SeriesFront.ShadeVeil, SeriesFront.ShadeAcross / 2, SeriesFront.ShadeDown / 2), 2 * SeriesFront.ShadeAcross, 2 * SeriesFront.ShadeDown, SeriesFront.ShadeLeast);
+        _seriesShade.HorizontalAlignment = HorizontalAlignment.Left; _seriesShade.VerticalAlignment = VerticalAlignment.Top;
+        _filmVeils = new((width, height, _) => FilmFront.Veils(width, height));
+        _seriesVeils = new((width, height, scale) => SeriesFront.Veils(width, height, width / scale));
+        foreach (var veils in new[] { _filmVeils, _seriesVeils }) { RenderOptions.SetBitmapScalingMode(veils.Layer, BitmapScalingMode.NearestNeighbor); SoftVeils.Children.Add(veils.Layer); }
+        SoftVeils.SizeChanged += (_, _) => PaintVeils();
+        DpiChanged += (_, _) => PaintVeils();
+
+        Border Shade(BitmapSource picture, double width, double height, double strength)
+        {
+            var ink = new ImageBrush(picture) { Stretch = Stretch.Fill }; ink.Freeze();
+            var shade = new Border { Background = ink, Width = width, Height = height, Opacity = strength, Tag = strength };
+            RenderOptions.SetBitmapScalingMode(shade, BitmapScalingMode.Linear);
+            SoftVeils.Children.Add(shade); return shade;
+        }
     }
     /// <summary>
     /// The veils' picture at the page's size in pixels of the screen, made again when that size changes: during a resize,
-    /// the last one stretched to fit, made again at most every 150 ms and once the window rests.
+    /// the last one stretched to fit, made again at most every 150 ms and once the window rests. A film's and a series' are
+    /// each kept: from one page to the other, nothing to draw again.
     /// </summary>
-    private void PaintFilmVeils()
+    private void PaintVeils()
     {
-        if (_filmVeils is null || FilmVeils.ActualWidth < 1 || FilmVeils.ActualHeight < 1) return;
+        if (_filmVeils is null || _seriesVeils is null) return;
+        var veils = SeriesPage ? _seriesVeils : _filmVeils;
+        _filmVeils.Layer.Visibility = SeriesPage ? Visibility.Collapsed : Visibility.Visible;
+        _seriesVeils.Layer.Visibility = _seriesShade!.Visibility = SeriesPage ? Visibility.Visible : Visibility.Collapsed;
+        if (SoftVeils.ActualWidth < 1 || SoftVeils.ActualHeight < 1) return;
         var dpi = VisualTreeHelper.GetDpi(this);
-        var size = ((int)Math.Round(FilmVeils.ActualWidth * dpi.DpiScaleX), (int)Math.Round(FilmVeils.ActualHeight * dpi.DpiScaleY), dpi.DpiScaleX);
-        if (_filmVeilsSize == size) return;
-        if (_filmVeilsSize is not null && Environment.TickCount64 - _filmVeilsAt < 150)
+        var size = ((int)Math.Round(SoftVeils.ActualWidth * dpi.DpiScaleX), (int)Math.Round(SoftVeils.ActualHeight * dpi.DpiScaleY), dpi.DpiScaleX);
+        if (veils.Size == size) return;
+        if (veils.Size is not null && Environment.TickCount64 - veils.At < 150)
         {
-            _filmVeilsLater ??= new DispatcherTimer(TimeSpan.FromMilliseconds(150), DispatcherPriority.Background, (_, _) => { _filmVeilsLater!.Stop(); PaintFilmVeils(); }, Dispatcher);
-            _filmVeilsLater.Stop(); _filmVeilsLater.Start(); return;
+            _veilsLater ??= new DispatcherTimer(TimeSpan.FromMilliseconds(150), DispatcherPriority.Background, (_, _) => { _veilsLater!.Stop(); PaintVeils(); }, Dispatcher);
+            _veilsLater.Stop(); _veilsLater.Start(); return;
         }
-        _filmVeilsLater?.Stop(); _filmVeilsAt = Environment.TickCount64; _filmVeilsSize = size;
-        var (width, height, _) = size;
-        var picture = BitmapSource.Create(width, height, 96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32, null, FilmFront.Veils(width, height), width * 4);
+        _veilsLater?.Stop(); veils.At = Environment.TickCount64; veils.Size = size;
+        var (width, height, scale) = size;
+        var picture = BitmapSource.Create(width, height, 96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32, null, veils.Draw(width, height, scale), width * 4);
         picture.Freeze();
         var brush = new ImageBrush(picture) { Stretch = Stretch.Fill };
         brush.Freeze();
-        _filmVeils.Background = brush;
+        veils.Layer.Background = brush;
     }
-    /// <summary>The shade: black around the bottom right corner, its alpha by the distance to that corner (1 at the box's edges).</summary>
-    private static BitmapSource Corner(Func<double, double> veil, double width, double height)
+    /// <summary>A film's shade: black around the bottom right corner, its alpha by the distance to that corner (1 at the box's edges).</summary>
+    private static BitmapSource Corner(Func<double, double> veil, double width, double height) => Shadow(veil, width, height, (x, y) => (1 - x, 1 - y));
+    /// <summary>A series' shade: a black oval, its alpha by the distance to its centre (1 at the box's edges).</summary>
+    private static BitmapSource Oval(Func<double, double> veil, double width, double height) => Shadow(veil, width, height, (x, y) => (2 * x - 1, 2 * y - 1));
+    private static BitmapSource Shadow(Func<double, double> veil, double width, double height, Func<double, double, (double X, double Y)> from)
     {
         int w = (int)width, h = (int)height; var pixels = new byte[w * h * 4];
         for (var y = 0; y < h; y++)
             for (var x = 0; x < w; x++)
             {
-                double u = 1 - (x + .5) / w, v = 1 - (y + .5) / h;
+                var (u, v) = from((x + .5) / w, (y + .5) / h);
                 pixels[(y * w + x) * 4 + 3] = (byte)Math.Round(Math.Clamp(veil(Math.Min(1, Math.Sqrt(u * u + v * v))), 0, 1) * 255);
             }
         var picture = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, pixels, w * 4);
@@ -248,25 +276,27 @@ public partial class MainWindow
 
     private sealed record FilmPixels(byte[] Bgra, int Width, int Height);
     private static readonly ConditionalWeakTable<BitmapSource, FilmPixels> MeasuredPictures = new();
-    private bool _filmShadeWaiting;
-    /// <summary>The shade's strength measured again (a new picture, a new size of the page or of the column), once the layout settles.</summary>
-    private void MeasureFilmShade(bool fade = false)
+    private bool _shadeWaiting;
+    /// <summary>The shade's strength measured again (a new picture, a new size of the page, of a film's column or of a series' text), once the layout settles.</summary>
+    private void MeasureShade(bool fade = false)
     {
-        if (!FilmPage || _filmShadeWaiting) return;
-        _filmShadeWaiting = true;
-        _ = Dispatcher.BeginInvoke(() => { _filmShadeWaiting = false; ApplyFilmShade(fade); }, DispatcherPriority.Background);
+        if (!FilmPage && !SeriesPage || _shadeWaiting) return;
+        _shadeWaiting = true;
+        _ = Dispatcher.BeginInvoke(() => { _shadeWaiting = false; ApplyShade(fade); }, DispatcherPriority.Background);
     }
-    private int _filmShadeTurn;
+    private int _shadeTurn;
     /// <summary>
     /// The picture's pixels read and the shade's strength worked out away from the window's thread (a frozen picture: the
-    /// cache's), so that a film's page opens without waiting for it; the shade fades to it when it is known.
+    /// cache's), so that the page opens without waiting for it; the shade fades to it when it is known.
     /// </summary>
-    private async void ApplyFilmShade(bool fade)
+    private async void ApplyShade(bool fade)
     {
-        if (!FilmPage || _filmShade is null || DetailBackdrop.Source is not BitmapSource picture || DetailHero.ActualWidth < 1) return;
+        var place = SeriesPage ? _seriesPlace : null; var shade = place is not null ? _seriesShade : FilmPage ? _filmShade : null;
+        if (shade is null || DetailBackdrop.Source is not BitmapSource picture || DetailHero.ActualWidth < 1) return;
         double width = DetailHero.ActualWidth, height = DetailBackdrop.ActualHeight > 0 ? DetailBackdrop.ActualHeight : DetailHero.ActualHeight;
         var aside = DetailAside.ActualHeight > 0 ? DetailAside.ActualHeight : 320;
         double right = width - FilmFront.AsideMargin, bottom = DetailHero.ActualHeight - FilmFront.AsideMargin;
+        var words = _seriesWords; var left = DetailBody.Margin.Left;
         double Measure()
         {
             try
@@ -279,19 +309,21 @@ public partial class MainWindow
                     var bytes = new byte[formatted.PixelWidth * formatted.PixelHeight * 4]; formatted.CopyPixels(bytes, formatted.PixelWidth * 4, 0);
                     return new FilmPixels(bytes, formatted.PixelWidth, formatted.PixelHeight);
                 });
+                // A series' picture keeps its top left corner in its place: WPF centres none of it.
+                if (place is not null) return SeriesFront.Strength(pixels.Bgra, pixels.Width, pixels.Height, width, DetailHero.ActualHeight, left, words.Top, words.Bottom, place.Buttons, words.Open, middle: false);
                 return FilmFront.Strength(pixels.Bgra, pixels.Width, pixels.Height, width, height, right - FilmFront.AsideWidth, bottom - aside, right, bottom);
             }
-            catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException or System.IO.IOException) { return FilmFront.DefaultStrength; }
+            catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException or System.IO.IOException) { return place is not null ? SeriesFront.ShadeLeast : FilmFront.DefaultStrength; }
         }
-        var turn = ++_filmShadeTurn;
+        var turn = ++_shadeTurn;
         var strength = picture.IsFrozen ? await Task.Run(Measure) : Measure();
         // A newer measure, another page or another picture since: theirs counts.
-        if (turn != _filmShadeTurn || !FilmPage || !ReferenceEquals(DetailBackdrop.Source, picture)) return;
-        if (Math.Abs(strength - _filmShadeStrength) < .005 && Math.Abs(_filmShade.Opacity - strength) < .005) return;
-        _filmShadeStrength = strength;
-        Motion.Fade(_filmShade, strength, fade ? Motion.Banner : 0, null, Motion.Soft);
+        if (turn != _shadeTurn || (place is not null ? !SeriesPage : !FilmPage) || !ReferenceEquals(DetailBackdrop.Source, picture)) return;
+        if (shade.Tag is double set && Math.Abs(strength - set) < .005 && Math.Abs(shade.Opacity - strength) < .005) return;
+        shade.Tag = strength;
+        Motion.Fade(shade, strength, fade ? Motion.Banner : 0, null, Motion.Soft);
     }
-    private void DetailAside_SizeChanged(object sender, SizeChangedEventArgs e) { if (e.HeightChanged) MeasureFilmShade(); }
+    private void DetailAside_SizeChanged(object sender, SizeChangedEventArgs e) { if (e.HeightChanged) MeasureShade(); }
 
     /// <summary>« Ends at 23:12 » in Lecture follows the clock while a film's page is open.</summary>
     private DispatcherTimer? _filmClock;

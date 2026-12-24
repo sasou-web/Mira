@@ -34,7 +34,7 @@ public partial class MainWindow
             var root = (FrameworkElement)Content; var places = new Dictionary<string, Rect>();
             void Add(string name, FrameworkElement element) { if (element.IsVisible && element.ActualWidth > 0) places[name] = element.TransformToAncestor(root).TransformBounds(new Rect(element.RenderSize)); }
             Add("Lecture", DetailPlay); Add("« Depuis le début »", DetailRestart); Add("« Regarder ensemble »", TogetherButton); Add("Favori", FavoriteButton);
-            Add("Vu", WatchedButton); Add("« Suivre »", FollowButton); Add("« Garder sur ce PC »", OfflineButton); Add("« … »", FilesButton);
+            Add("Vu", WatchedButton); Add("« Garder sur ce PC »", OfflineButton); Add("« … »", FilesButton);
             Add("the title", DetailTitle); Add("the facts", DetailMeta); Add("the summary", DetailOverview); Add("the progress line", DetailProgress);
             return places;
         }

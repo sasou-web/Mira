@@ -13,8 +13,8 @@ using Mira.Desktop.Views;
 namespace Mira.Desktop;
 
 /// <summary>
-/// The « … » of a title's page (with « Identifier… » of an administrator, MainWindow.Identify.cs), and there the files of
-/// a film or series, on the PC of Jellyfin only (elsewhere they are not on this computer): « Afficher dans
+/// The « ⋮ » of a title's page (a series' first actions, MainWindow.SeriesFront.cs; « Identifier… » of an administrator,
+/// MainWindow.Identify.cs), and there the files of a film or series, on the PC of Jellyfin only (elsewhere they are not on this computer): « Afficher dans
 /// l'explorateur », and « Mettre à la Corbeille » for an administrator, asked once more, never for good (the Recycle Bin
 /// keeps it), then said to Jellyfin, which takes it out of the library (<see cref="TitleFiles"/>).
 /// </summary>
@@ -31,7 +31,7 @@ public partial class MainWindow
     private async Task ShowFilesButtonAsync(MediaItem item)
     {
         // Drawn again for the same title (after « Vu »), « … » stays while Mira asks again: the row does not jump.
-        if (_titleMore.Id != item.Id) { _titleMoreKnown = null; FilesButton.Visibility = DiscordHideable(item) ? Visibility.Visible : Visibility.Collapsed; _titleMore = (item.Id, false, false, false); }
+        if (_titleMore.Id != item.Id) { _titleMoreKnown = null; _titleMore = (item.Id, false, false, false); ShowTitleMore(item); }
         if (_demo || _client is not { } client) { FilesButton.Visibility = Visibility.Collapsed; _titleMoreKnown = item.Id; ShowSeasonMore(); return; }
         bool files = false, admin = false, download = false;
         try { files = TitleFiles.Location(item) is not null && await JellyfinOnThisPcAsync(client); }
@@ -43,17 +43,30 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex)) { }
         if (_detail?.Id != item.Id) return;
         _titleMore = (item.Id, files, admin, download); _titleMoreKnown = item.Id;
-        FilesButton.Visibility = files || admin || download || DiscordHideable(item) ? Visibility.Visible : Visibility.Collapsed;
-        ShowSeasonMore();
+        ShowTitleMore(item); ShowSeasonMore();
+    }
+    /// <summary>Shown once it holds something: the last of its row, it moves nothing when it comes late.</summary>
+    private void ShowTitleMore(MediaItem item)
+    {
+        if (_detail?.Id != item.Id) return;
+        var more = _titleMore.Id == item.Id ? _titleMore : default;
+        FilesButton.Visibility = !_demo && (more.Files || more.Admin || more.Download || DiscordHideable(item) || HasSeriesActions(item)) ? Visibility.Visible : Visibility.Collapsed;
+        FilesButton.ToolTip = item.Type == "Series" ? L("Suivre la série, garder une saison sur ce PC, sa bande-annonce, ses fichiers", "Follow the show, keep a season on this PC, its trailer, its files")
+            : L("Identifier le titre, actualiser ses informations, ses fichiers", "Identify the title, refresh its details, its files");
     }
 
-    private void Files_Click(object sender, RoutedEventArgs e)
+    private void Files_Click(object sender, RoutedEventArgs e) { if (TitleMenu() is { } menu) menu.IsOpen = true; }
+    private ContextMenu? TitleMenu()
     {
-        if (_detail is not { } item || _titleMore.Id != item.Id && !DiscordHideable(item)) return;
+        if (_detail is not { } item) return null;
         var menu = new ContextMenu { PlacementTarget = FilesButton, Placement = PlacementMode.Bottom };
-        if (_titleMore.Admin) AddIdentifyActions(menu, item);
-        if ((_titleMore.Admin || _titleMore.Download) && UpgradeMenuItem(item) is { } upgrade) menu.Items.Add(upgrade);
-        if (_titleMore.Files && TitleFiles.Location(item) is { } location)
+        var more = _titleMore.Id == item.Id ? _titleMore : default;
+        if (HasSeriesActions(item)) AddSeriesActions(menu, item);
+        var known = menu.Items.Count;
+        if (more.Admin) AddIdentifyActions(menu, item);
+        if ((more.Admin || more.Download) && UpgradeMenuItem(item) is { } upgrade) menu.Items.Add(upgrade);
+        if (known > 0 && menu.Items.Count > known) menu.Items.Insert(known, new Separator());
+        if (more.Files && TitleFiles.Location(item) is { } location)
         {
             if (menu.Items.Count > 0) menu.Items.Add(new Separator());
             menu.Items.Add(MenuAction(L("Afficher dans l’explorateur", "Show in File Explorer"), "folder", () => { ShowInExplorer(item, location); return Task.CompletedTask; }));
@@ -64,7 +77,7 @@ public partial class MainWindow
             if (menu.Items.Count > 0) menu.Items.Add(new Separator());
             menu.Items.Add(DiscordHideMenuItem(item));
         }
-        if (menu.Items.Count > 0) menu.IsOpen = true;
+        return menu.Items.Count > 0 ? menu : null;
     }
 
     /// <summary>A series' folder opened; a film's file (or disc folder) selected in its folder.</summary>

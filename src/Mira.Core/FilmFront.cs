@@ -1,7 +1,7 @@
 namespace Mira.Core;
 
 /// <summary>
-/// The first screen of a film's page, « La une allégée » (ogsas, 2026-12-10; films only, a series' page is unchanged):
+/// The first screen of a film's page, « La une allégée » (ogsas, 2026-12-10; films only: a series' page has its own, <see cref="SeriesFront"/>):
 /// the line in capitals over its logo, its facts, its copy in the right column, the veils over its picture and how
 /// dark the shade under that column must be for its text to stay readable. Shared by Windows and the Mac.
 /// </summary>
@@ -108,11 +108,24 @@ public static class FilmFront
     /// <param name="bgra">A small copy of the picture, 4 bytes a pixel (blue, green, red, alpha).</param>
     public static double Strength(ReadOnlySpan<byte> bgra, int width, int height, double heroWidth, double heroHeight, double left, double top, double right, double bottom)
     {
-        if (width < 1 || height < 1 || bgra.Length < width * height * 4 || !(heroWidth > 0) || !(heroHeight > 0) || !(right > left) || !(bottom > top)) return DefaultStrength;
-        // Uniform to Fill: the picture's scale that covers the hero, the overflow split on both sides.
+        return Dose(bgra, width, height, heroWidth, heroHeight, (left, top, right, bottom), .5, (x, y) => (1 - LeftVeil(x / heroWidth)) * (1 - VerticalVeil(y / heroHeight)),
+            (x, y) => { double dx = (heroWidth - x) / ShadeWidth, dy = (heroHeight - y) / ShadeHeight; return ShadeVeil(Math.Min(1, Math.Sqrt(dx * dx + dy * dy))); }, AimedContrast) ?? DefaultStrength;
+    }
+    /// <summary>
+    /// The least strength (0 to 1) of a shade for light grey text to keep <paramref name="aimed"/>:1 over the lightest point
+    /// of <paramref name="area"/>, under veils that keep <paramref name="kept"/> of the light at a point of the page;
+    /// <paramref name="shade"/> is that shade's own opacity there, at full strength. <paramref name="align"/>: where a
+    /// picture larger than its place is held, 0 its top left corner, .5 its middle. Null without a picture.
+    /// </summary>
+    internal static double? Dose(ReadOnlySpan<byte> bgra, int width, int height, double heroWidth, double heroHeight, (double Left, double Top, double Right, double Bottom) area, double align,
+        Func<double, double, double> kept, Func<double, double, double> shade, double aimed)
+    {
+        var (left, top, right, bottom) = area;
+        if (width < 1 || height < 1 || bgra.Length < width * height * 4 || !(heroWidth > 0) || !(heroHeight > 0) || !(right > left) || !(bottom > top)) return null;
+        // Uniform to Fill: the picture's scale that covers the hero, the overflow split as it is held.
         var scale = Math.Max(heroWidth / width, heroHeight / height);
-        double offsetX = (heroWidth - width * scale) / 2, offsetY = (heroHeight - height * scale) / 2;
-        var samples = new List<(double R, double G, double B, double Veil, double T)>();
+        double offsetX = (heroWidth - width * scale) * align, offsetY = (heroHeight - height * scale) * align;
+        var samples = new List<(double R, double G, double B, double Veil, double Shade)>();
         const int across = 64, down = 64;
         for (var j = 0; j < down; j++)
             for (var i = 0; i < across; i++)
@@ -120,14 +133,12 @@ public static class FilmFront
                 double x = left + (right - left) * (i + .5) / across, y = top + (bottom - top) * (j + .5) / down;
                 var px = Math.Clamp((int)((x - offsetX) / scale), 0, width - 1); var py = Math.Clamp((int)((y - offsetY) / scale), 0, height - 1);
                 var at = (py * width + px) * 4;
-                var veil = (1 - LeftVeil(x / heroWidth)) * (1 - VerticalVeil(y / heroHeight));
-                double dx = (heroWidth - x) / ShadeWidth, dy = (heroHeight - y) / ShadeHeight;
-                samples.Add((bgra[at + 2] / 255d, bgra[at + 1] / 255d, bgra[at] / 255d, veil, Math.Sqrt(dx * dx + dy * dy)));
+                samples.Add((bgra[at + 2] / 255d, bgra[at + 1] / 255d, bgra[at] / 255d, kept(x, y), shade(x, y)));
             }
-        var ceiling = (Luminance(0xC7 / 255d, 0xC7 / 255d, 0xC7 / 255d) + .05) / AimedContrast - .05;
+        var ceiling = (Luminance(0xC7 / 255d, 0xC7 / 255d, 0xC7 / 255d) + .05) / aimed - .05;
         bool Readable(double strength)
         {
-            var lights = samples.Select(s => { var keep = s.Veil * (1 - strength * ShadeVeil(Math.Min(1, s.T))); return Luminance(s.R * keep, s.G * keep, s.B * keep); }).Order().ToList();
+            var lights = samples.Select(s => { var keep = s.Veil * (1 - strength * s.Shade); return Luminance(s.R * keep, s.G * keep, s.B * keep); }).Order().ToList();
             return lights[(int)Math.Floor(.99 * (lights.Count - 1))] <= ceiling;
         }
         if (Readable(0)) return 0;
@@ -235,21 +246,23 @@ public static class FilmFront
     /// <paramref name="height"/> screen pixels, premultiplied BGRA: black at the two veils together, the grain over them,
     /// one grain pixel per pixel. One layer to draw where three cost a software renderer a full pass each (Windows).
     /// </summary>
-    public static byte[] Veils(int width, int height)
+    public static byte[] Veils(int width, int height) => Veils(width, height, LeftVeil, VerticalVeil, null);
+    /// <summary>The same with other slopes (a series'), and <paramref name="grain"/> how much of the grain is left at a height (0 to 1).</summary>
+    internal static byte[] Veils(int width, int height, Func<double, double> left, Func<double, double> vertical, Func<double, double>? grain)
     {
         const int size = 256;
         var across = new double[width]; var down = new double[height];
-        for (var x = 0; x < width; x++) across[x] = 1 - Math.Clamp(LeftVeil((x + .5) / width), 0, 1);
-        for (var y = 0; y < height; y++) down[y] = 1 - Math.Clamp(VerticalVeil((y + .5) / height), 0, 1);
+        for (var x = 0; x < width; x++) across[x] = 1 - Math.Clamp(left((x + .5) / width), 0, 1);
+        for (var y = 0; y < height; y++) down[y] = 1 - Math.Clamp(vertical((y + .5) / height), 0, 1);
         var pixels = new byte[width * height * 4];
         Parallel.For(0, height, y =>
         {
-            int row = y * width * 4, tile = y % size * size * 4; var keep = down[y];
+            int row = y * width * 4, tile = y % size * size * 4; var keep = down[y]; var share = grain?.Invoke((y + .5) / height) ?? 1;
             for (var x = 0; x < width; x++)
             {
-                int at = row + x * 4, grain = tile + x % size * 4;
-                var ink = GrainTile[grain + 3] / 255d;
-                pixels[at] = pixels[at + 1] = pixels[at + 2] = GrainTile[grain];
+                int at = row + x * 4, speck = tile + x % size * 4;
+                var ink = GrainTile[speck + 3] / 255d * share;
+                pixels[at] = pixels[at + 1] = pixels[at + 2] = share < 1 ? (byte)Math.Round(GrainTile[speck] * share) : GrainTile[speck];
                 pixels[at + 3] = (byte)Math.Round((ink + (1 - across[x] * keep) * (1 - ink)) * 255);
             }
         });

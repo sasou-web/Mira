@@ -30,20 +30,13 @@ public static class MediaQuality
         var parts = new[] { size, range }.Where(x => x is not null).ToArray();
         return parts.Length > 0 ? string.Join("  ·  ", parts) : null;
     }
-    /// <summary>
-    /// « Fin à 23 h 12 »: when the title ends if started now, from where it resumes; null without a length. On a series'
-    /// page (<paramref name="named"/>), the episode Lecture opens says it is its own end: « S01 E03 finit à 23 h 12 ».
-    /// </summary>
-    public static string? EndsAt(MediaItem? item, DateTime now, bool resume, bool named = false)
+    /// <summary>« Fin à 23 h 12 »: when the title ends if started now, from where it resumes; null without a length.</summary>
+    public static string? EndsAt(MediaItem? item, DateTime now, bool resume)
     {
         if (item?.RunTimeTicks is not > 0) return null;
         var left = item.RunTimeTicks.Value - (resume ? Math.Max(0, item.UserData.PlaybackPositionTicks) : 0);
         if (left <= 0) return null;
-        var end = now + TimeSpan.FromTicks(left);
-        var at = Clock(end);
-        if (named && item.Type == "Episode")
-            return string.Create(CultureInfo.InvariantCulture, $"S{item.ParentIndexNumber ?? 1:00} E{item.IndexNumber ?? 1:00} ") + L("finit à ", "ends at ") + at;
-        return L("Fin à ", "Ends at ") + at;
+        return L("Fin à ", "Ends at ") + Clock(now + TimeSpan.FromTicks(left));
     }
     /// <summary>« 23 h 12 », « 11:12 PM »: an hour of the day, as the ends of titles say it.</summary>
     public static string Clock(DateTime at) => IsFrench ? string.Create(CultureInfo.InvariantCulture, $"{at.Hour} h {at.Minute:00}") : Time(at);

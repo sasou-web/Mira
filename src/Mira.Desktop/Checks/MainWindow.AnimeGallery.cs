@@ -43,7 +43,7 @@ public partial class MainWindow
     /// <summary>
     /// « Anime lists » in the public gallery (31-anime…), every state of the mock-ups, from fictional titles: Réglages (none,
     /// one, two lists, one that asks to sign in again), « My list » in Discover (loading, whole, empty, out of reach), the
-    /// line of a title's page (a series': <see cref="CheckSeasonLineAsync"/>), its menu, the chooser. Checks what each holds, that a change is sent once and together, and
+    /// line of a title's page (a series': <see cref="CheckSeasonLineAsync"/>, and its first screen, <see cref="CheckSeriesFrontAsync"/>), its menu, the chooser. Checks what each holds, that a change is sent once and together, and
     /// that « My list » leaves with the last list.
     /// </summary>
     private async Task<string> CheckAnimeGalleryAsync(string output)
@@ -174,7 +174,7 @@ public partial class MainWindow
             link.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await DrawMenu("title-move");
             Holds(chooser, "a wrong anime", AnimeText.MoveTitle, AnimeText.Move(3)); CloseAnimeMenu();
             Width = 1000; Height = 720; UpdateLayout(); await Draw("title-series-small"); Width = 1440; Height = 900;
-            await CheckSeasonLineAsync(stand, series, linked, wrong, name => Draw(name)); TakeAnimeLists(two);
+            await AtAnySizeAsync(async () => { await CheckSeasonLineAsync(stand, series, linked, wrong, name => Draw(name)); await CheckSeriesFrontAsync(stand, series, linked, wrong, name => Draw(name)); }); TakeAnimeLists(two);
             ForgetAnimeLists(); if (_animeLine is { IsVisible: true } || SeasonList.IsVisible) throw new InvalidOperationException("Anime lists: the line stays once the list is gone.");
             if (wrong.Count > 0) throw new InvalidOperationException("Anime lists: " + string.Join(Environment.NewLine, wrong));
             return $"31-anime: {drawn} views of Réglages, « My list » and a title's page";
