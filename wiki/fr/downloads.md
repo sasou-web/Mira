@@ -39,7 +39,8 @@ Ferme le lecteur en route et le téléchargement continue vers ta bibliothèque.
 ## Depuis la fiche d’un titre
 
 - **Télécharger É6–9** ou **Télécharger la saison 2** récupère les épisodes manquants.
-- **Suivre…** récupère les nouveaux épisodes d’une série à leur sortie.
+- **Suivre…** récupère les nouveaux épisodes d’une série à leur sortie. {until 0.9.34}
+- **Suivre…** récupère les nouveaux épisodes d’une série à leur sortie (sous Windows et Mac, dans le **⋮** à côté de **Lecture**). {since 0.9.34}
 - **Chercher une meilleure version** remplace un fichier par un meilleur, après l’avoir vérifié : même durée, lisible.
 
 Depuis un autre appareil (Mac, iPhone, un autre PC), un administrateur ou un profil qui **Peut télécharger** (voir [Famille & amis](family.md#peut-telecharger)) les lance sur le PC de Jellyfin par l’extension de Mira.

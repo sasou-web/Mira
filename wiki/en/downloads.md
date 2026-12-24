@@ -39,7 +39,8 @@ Close the player halfway and the download goes on into your library. **Stop and 
 ## From a title's page
 
 - **Get E6–9** or **Get season 2** fetches missing episodes.
-- **Follow…** fetches a series' new episodes as they air.
+- **Follow…** fetches a series' new episodes as they air. {until 0.9.34}
+- **Follow…** fetches a series' new episodes as they air (on Windows and Mac, in the **⋮** beside **Play**). {since 0.9.34}
 - **Find a better version** replaces a file with a better one, after checking it: same length, readable.
 
 From another device (Mac, iPhone, another PC), an administrator or a profile that **Can download** (see [Family & friends](family.md#can-download)) starts these on Jellyfin's PC through Mira's extension.
