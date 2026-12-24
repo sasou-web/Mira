@@ -36,6 +36,7 @@
 - **The arrow keys leave a row (Windows)**: in a row of posters, on Home or in Discover, ↑ and ↓ did nothing. They now take you to what is above or below.
 - **Downloads, lighter and in pictures (Windows, Mac)**: the shows you follow are now wide pictures, with one line that says what comes next: “S01E07 · airs tomorrow”, or how far its download is. When nothing downloads, there is no empty box any more, and the last titles sorted fill the whole width. The state of your Jellyfin PC fits beside the title, and a search takes the whole page. When you send a version, nothing moves under the mouse.
 - **Hints in empty fields easier to read (Mac)**: what a field asks for was written too dark.
+- **The number of titles sorted stays whole (Windows, Mac)**: in Downloads, beside a search in a small window, “Sorted into your library” could show 1 instead of 15 in French. The title now gives way, never the number.
 
 ## 0.9.33 — 2026-12-23
 
