@@ -239,7 +239,7 @@ public partial class MainWindow
             && pills.ElementAtOrDefault(pills.IndexOf(pill) + (way == CardGrid.Direction.Right ? 1 : -1)) is { IsVisible: true } beside) { Give(beside); return true; }
         // The focus somewhere else (on the window, under an overlay now closed, in the video): it starts again on this screen.
         if (from < 0) return FocusLast(targets) || FocusFirst(targets);
-        if (Couch.Step([.. targets.Select(x => new Couch.Target(x.Box, x.Control.IsDescendantOf(NavigationRail) || x.Control.IsDescendantOf(SettingsSide) || x.Control.IsDescendantOf(GuideSide), x.Control is TextBoxBase or System.Windows.Controls.PasswordBox))], from, way) is not { } next) return true;
+        if (Couch.Step([.. targets.Select(x => new Couch.Target(x.Box, x.Control.IsDescendantOf(NavigationRail) || x.Control.IsDescendantOf(SettingsSide) || x.Control.IsDescendantOf(GuideSide), x.Control is TextBoxBase or System.Windows.Controls.PasswordBox || x.Control.Parent is Views.IHoldsCard holds && holds.Card == x.Control))], from, way) is not { } next) return true;
         var control = targets[next].Control;
         // From a page of Settings back to its list: the row of that page, not the nearest one.
         if (across && control.IsDescendantOf(SettingsSide) && !targets[from].Control.IsDescendantOf(SettingsSide) && LitSettingsRow() is { IsVisible: true } lit) control = lit;

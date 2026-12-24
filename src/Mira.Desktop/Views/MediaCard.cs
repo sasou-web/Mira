@@ -61,7 +61,7 @@ public sealed class MediaCard : Button
     /// Its template: the content alone. The default button's rounded background, invisible on a card, was still a shape
     /// drawn at each frame for every card in view.
     /// </summary>
-    private static readonly ControlTemplate Plain = MakePlain();
+    internal static readonly ControlTemplate Plain = MakePlain();
     private static ControlTemplate MakePlain()
     {
         var template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };

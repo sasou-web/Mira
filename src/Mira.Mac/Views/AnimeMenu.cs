@@ -36,7 +36,7 @@ public static class AnimeMenu
     internal static Control? ContentForCheck => IsOpen ? _open!.Content as Control : null;
 
     /// <summary>A menu under <paramref name="anchor"/>, following it; Escape closes it and gives the keyboard back. In a low window <paramref name="list"/> gives way, so that the buttons under it stay in sight.</summary>
-    private static void Show(Control anchor, double width, StackPanel content, Action? closed, ScrollViewer? list = null)
+    internal static void Show(Control anchor, double width, StackPanel content, Action? closed, ScrollViewer? list = null)
     {
         Close();
         // The presenter keeps 8 around it (App.axaml): 12 more, as Windows' popover.

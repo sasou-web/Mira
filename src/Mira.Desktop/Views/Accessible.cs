@@ -165,7 +165,7 @@ public static class Accessible
     }
     /// <summary>A panel inside it that asks for the arrows too is part of the same list (the pages of a group, in Réglages).</summary>
     private static IEnumerable<FrameworkElement> Cards(Panel panel) =>
-        panel.Children.OfType<FrameworkElement>().SelectMany(x => x is Panel inside && GetArrowKeys(inside) ? Cards(inside) : [x]);
+        panel.Children.OfType<FrameworkElement>().SelectMany(x => x is IHoldsCard tile ? [tile.Card] : x is Panel inside && GetArrowKeys(inside) ? Cards(inside) : [x]);
     /// <summary>The part of <paramref name="panel"/> its lists show, in its own coordinates; null when no list holds it.</summary>
     private static Rect? Shown(Panel panel)
     {

@@ -230,12 +230,22 @@ public partial class MainWindow
             foreach (var size in new[] { sizes[0], sizes[2] }) await At(size, "20-downloads", null, DownloadersPanel);
             // Away from the PC of Jellyfin, the same page sends to it: what it has under way, and a search with the best
             // release of each episode first (fictional names; no relay is asked).
-            // « Régie »: the page at rest (the queue in columns, the series followed, the titles placed), then during a search.
+            // « En images »: at rest (the series followed as wide pictures, one row of the titles placed), with something
+            // coming, Mira closed there, never opened; then during a search.
+            drawn.AddRange(await CheckDownloadsAtRestAsync(output, At));
             ShowServerDownloadsSample();
-            foreach (var size in new[] { sizes[0], sizes[2] }) await At(size, "20-downloads-server", null, ServerDownloadsPanel);
             // « Coller un lien magnet »: the window under « + », each state, still inside the window.
             drawn.AddRange(await CheckLinkWindowAsync(output, sizes));
-            ShowServerSearchSample();
+            // Nothing coming: the results over the whole page. What is sent meanwhile shows over them; a press brings the queue.
+            ServerQueryBox.Clear(); ShowServerDownloadsSample(queue: false); ShowServerSearchSample();
+            await At((1347, 851, "175"), "20b-downloads-search-alone", null, ServerDownloadsPanel);
+            if (ServerQueueScroll.IsVisible || ServerSearchQueue.IsVisible || ServerResultsScroll.ActualWidth < ServerDownloadsPanel.ActualWidth - 1)
+                throw new InvalidOperationException($"A search with nothing coming: results {ServerResultsScroll.ActualWidth:0} of {ServerDownloadsPanel.ActualWidth:0} px, queue {(ServerQueueScroll.IsVisible ? "shown" : "hidden")}.");
+            ShowServerDownloadsSample(); await At((1347, 851, "175"), "20b-downloads-search-sent", null, ServerDownloadsPanel);
+            if (ServerQueueScroll.IsVisible || !ServerSearchQueue.IsVisible) throw new InvalidOperationException("A download sent during a search: the results moved, or nothing says what is coming.");
+            ServerSearchQueue_Click(this, new RoutedEventArgs()); UpdateLayout();
+            if (!ServerQueueScroll.IsVisible || ServerSearchQueue.IsVisible) throw new InvalidOperationException("The queue does not come beside the results when asked.");
+            ServerQueryBox.Clear(); ShowServerSearchSample();
             // Two columns down to the smallest window (maquette C, 2026-11-14): the results keep most of the height, the
             // queue a thin column beside them. 1152 × 676 = a 1080p laptop's screen at 150 % less the taskbar.
             foreach (var size in new[] { sizes[0], (Width: 1152, Height: 676, Name: "small"), sizes[2], sizes[3] })
@@ -243,8 +253,8 @@ public partial class MainWindow
                 await At(size, "20b-downloads-search", null, ServerDownloadsPanel);
                 // The page's own width decides (the runner's screen, 1024 × 768, holds the window smaller than asked).
                 var page = ServerDownloadsPanel.ActualWidth;
-                if (Grid.GetColumn(ServerQueueScroll) != 2 || ServerResultsScroll.ActualHeight < 300 || ServerAddButton.IsVisible != page < ServerWideFrom || ServerQueueScroll.ActualWidth > (page < ServerWideFrom ? 296 : 428) + 1)
-                    throw new InvalidOperationException($"The search at {size.Name} ({page:0} px of page): results {ServerResultsScroll.ActualHeight:0} px high, queue in column {Grid.GetColumn(ServerQueueScroll)}, {ServerQueueScroll.ActualWidth:0} px wide, « + » {(ServerAddButton.IsVisible ? "shown" : "hidden")}.");
+                if (Grid.GetColumn(ServerQueueScroll) != 2 || ServerResultsScroll.ActualHeight < 300 || !ServerAddButton.IsVisible || !ServerSearchButton.IsVisible || ServerQueueScroll.ActualWidth > (page < ServerWideFrom ? 296 : 428) + 1)
+                    throw new InvalidOperationException($"The search at {size.Name} ({page:0} px of page): results {ServerResultsScroll.ActualHeight:0} px high, queue in column {Grid.GetColumn(ServerQueueScroll)}, {ServerQueueScroll.ActualWidth:0} px wide, « + » {(ServerAddButton.IsVisible ? "shown" : "hidden")}, « Search » {(ServerSearchButton.IsVisible ? "shown" : "hidden")}.");
                 drawn.Add($"20b-downloads-search-{size.Name}: page {page:0} px, results {ServerResultsScroll.ActualHeight:0} × {ServerResultsScroll.ActualWidth:0} px, queue {ServerQueueScroll.ActualWidth:0} px wide");
             }
             ServerQueryBox.Clear();
@@ -303,17 +313,64 @@ public partial class MainWindow
     /// <summary>The Windows account of the captures' sample paths.</summary>
     private static string You => L("Toi", "You");
 
-    /// <summary>The Downloads page « Régie » as the captures fill it, no relay asked (<paramref name="status"/>: what it shows).</summary>
+    /// <summary>
+    /// The Downloads page at rest, each state at each size: the pictures and the posters fit their one row, the queue only
+    /// with a line, « Search » only with words, the server PC's line at its right place; and the window of « Search name… ».
+    /// </summary>
+    private async Task<List<string>> CheckDownloadsAtRestAsync(string output, Func<(int Width, int Height, string Name), string, FrameworkElement?, FrameworkElement?, Task> at)
+    {
+        List<string> drawn = [];
+        (int, int, string)[] sizes = [(1920, 1032, "1080p-100"), (1347, 851, "175"), (960, 600, "minimum")];
+        async Task Rest(string name, (int, int, string) size, bool queue, bool searches)
+        {
+            await at(size, name, null, ServerDownloadsPanel);
+            var page = ServerDownloadsPanel.ActualWidth;
+            var cards = ServerFollows.Children.OfType<FollowCard>().ToList(); var posters = ServerPlaced.Children.OfType<Button>().ToList();
+            double Right(FrameworkElement x) => x.TransformToAncestor(ServerDownloadsPanel).TransformBounds(new Rect(x.RenderSize)).Right;
+            double Top(FrameworkElement x) => x.TransformToAncestor(ServerPlaced).Transform(default).Y;
+            var (columns, _) = RemoteBoard.FollowRow(page);
+            if (cards.Count != 3 || Right(cards[Math.Min(columns, 3) - 1]) > page + 1 || posters.Count == 0 || posters.Any(x => Right(x) > page + 1 || Math.Abs(Top(x) - Top(posters[0])) > 1))
+                throw new InvalidOperationException($"{name} at {size.Item3} ({page:0} px of page): {cards.Count} series, {posters.Count} posters on {posters.Select(Top).Distinct().Count()} row(s), the last ending at {posters.Select(Right).DefaultIfEmpty().Max():0}.");
+            if (ServerQueueSection.IsVisible != queue || ServerSearchButton.IsVisible || !ServerAddButton.IsVisible || TorLinkStatusPill.IsVisible || !ServerPlaceState.IsVisible || TorLinkSubtitle.IsVisible || ServerFollowsNext.Text.Length > 0 != searches)
+                throw new InvalidOperationException($"{name} at {size.Item3}: queue {ServerQueueSection.IsVisible}, « Search » {ServerSearchButton.IsVisible}, « + » {ServerAddButton.IsVisible}, pill {TorLinkStatusPill.IsVisible}, head « {ServerPlaceState.Text} », line under the title {TorLinkSubtitle.IsVisible}, next search « {ServerFollowsNext.Text} ».");
+            drawn.Add($"{name}-{size.Item3}: page {page:0} px, {columns} columns of {cards[0].ActualWidth:0}, posters {posters.Count} of {posters[0].ActualWidth:0}, rest {ServerRestScroll.ExtentHeight:0}/{ServerRestScroll.ViewportHeight:0} px high; « {cards[0].Line} »");
+        }
+        foreach (var size in sizes)
+        {
+            ShowServerDownloadsSample(queue: false); await Rest("20-downloads-rest", size, queue: false, searches: true);
+            ShowServerDownloadsSample(); await Rest("20-downloads-server", size, queue: true, searches: true);
+        }
+        ShowServerDownloadsSample(queue: false, closed: true); await Rest("20-downloads-closed", sizes[1], queue: false, searches: false);
+        ShowServerBoardForCheck(new RelayStatus(null, [], [], [], [], []), DateTimeOffset.UtcNow); await at(sizes[2], "20-downloads-never", null, ServerDownloadsPanel);
+        if (!ServerResultsEmpty.IsVisible || ServerFollowsSection.IsVisible || ServerPlacedSection.IsVisible) throw new InvalidOperationException("A page with nothing: its help is not the only thing under the field.");
+        // « Search name… », its small window under the series, inside Mira's.
+        ShowServerDownloadsSample(queue: false); Width = sizes[2].Item1; Height = sizes[2].Item2;
+        await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); UpdateLayout();
+        var card = ServerFollows.Children.OfType<FollowCard>().Last(); card.MenuOpen = true;
+        var popup = EditFollowQuery(card.Card, card.Follow); var body = (FrameworkElement)popup.Child;
+        await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); UpdateLayout();
+        var root = (FrameworkElement)Content; var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(root);
+        var corner = card.Card.TransformToAncestor(root).Transform(default); var offset = MissingMenuPlace(card.Card, new Size(body.ActualWidth * dpi.DpiScaleX, body.ActualHeight * dpi.DpiScaleY));
+        var place = new Rect(corner.X + offset.X / dpi.DpiScaleX, corner.Y + offset.Y / dpi.DpiScaleY, body.ActualWidth, body.ActualHeight);
+        await CaptureAsync(output, "20c-downloads-name-minimum", popup: (body, place.TopLeft));
+        if (place.Left < -1 || place.Top < TitleHeight - 1 || place.Right > root.ActualWidth + 1 || place.Bottom > root.ActualHeight + 1) throw new InvalidOperationException($"« Search name… » leaves Mira's window: {place} in {root.ActualWidth:0} × {root.ActualHeight:0}.");
+        popup.IsOpen = false; card.MenuOpen = false;
+        return drawn;
+    }
+
+    /// <summary>The Downloads page as the captures fill it, no relay asked (<paramref name="status"/>: what it shows).</summary>
     private void ShowServerBoardForCheck(RelayStatus status, DateTimeOffset now)
     {
-        _serverScreen = true;
+        _serverScreen = true; TorLinkStatusPill.Visibility = Visibility.Collapsed;
         DownloadersPanel.Visibility = TorLinkTerminalHost.Visibility = Visibility.Collapsed;
         DownloadersButton.Visibility = TorLinkFolderButton.Visibility = TorLinkSettingsButton.Visibility = TorLinkKeysHint.Visibility = TorLinkViewButton.Visibility = Visibility.Collapsed;
         ServerDownloadsPanel.Visibility = Visibility.Visible; ServerDownloadsPanel.Opacity = 1;
         RenderServerStatus(status, now);
     }
 
-    private void ShowServerDownloadsSample()
+    /// <param name="queue">Something coming, or the page at rest.</param>
+    /// <param name="closed">Mira closed on the server PC.</param>
+    private void ShowServerDownloadsSample(bool queue = true, bool closed = false)
     {
         const long GiB = 1L << 30, MiB = 1L << 20, TiB = 1L << 40;
         var now = DateTimeOffset.UtcNow;
@@ -329,7 +386,8 @@ public partial class MainWindow
             new("f3", "s3", "Ville Haute", null, now.AddDays(-12), now.AddMinutes(-20), now.AddHours(6), false, new FollowNote("found", "S01E07"), "S01E06",
                 [], [new("p1", "S01E07", "Ville.Haute.S01E07.1080p.WEB.H264-NOTAG", 14 * GiB / 10, "waiting", now.AddMinutes(8), null)], null),
         ];
-        ShowServerBoardForCheck(new RelayStatus(new("SALON-PC", true, now, true, null, Free: 5 * TiB + 4 * TiB / 10),
+        if (!queue) follows = [.. follows.Select(x => x with { Picks = [], Note = new FollowNote("nothing", x.Latest) })];
+        var status = new RelayStatus(new("SALON-PC", !closed, closed ? now.AddHours(-3) : now, !closed, null, Free: 5 * TiB + 4 * TiB / 10),
             [new("r1", "La.Riviere.Lente.2021.1080p.BluRay.x264-NOTAG", 9 * GiB / 2, Hash('b'), "waiting", null, now)], [],
             [new(Hash('a'), next, "downloading", 41, 9 * MiB, 34, 29 * GiB / 10, 12 * GiB / 10, 190),
              new(Hash('e'), "Les.Jardins.Suspendus.2019.2160p.UHD.BluRay.x265.10bit.HDR-NOTAG", "downloading", 12, 5 * MiB, 18, 22 * GiB, 26 * GiB / 10, 3900),
@@ -338,7 +396,9 @@ public partial class MainWindow
              new(Hash('f'), "Les Étoiles du Nord · S01E03", L("disponible dans Jellyfin", "available in Jellyfin"), null, true),
              new(Hash('g'), "Papier Lune", L("disponible dans Jellyfin", "available in Jellyfin"), null, true),
              new(Hash('h'), "Brume · S02E08", L("disponible dans Jellyfin", "available in Jellyfin"), null, true),
-             new(Hash('i'), "Le Col", L("disponible dans Jellyfin", "available in Jellyfin"), null, true)], follows), now);
+             new(Hash('i'), "Le Col", L("disponible dans Jellyfin", "available in Jellyfin"), null, true),
+             .. "jklmnop".Select((x, i) => new RelayPlaced(Hash(x), L($"Film rangé {i + 1}", $"Sorted movie {i + 1}"), L("disponible dans Jellyfin", "available in Jellyfin"), null, true))], follows);
+        ShowServerBoardForCheck(queue ? status : status with { Requests = [], Downloads = [] }, now);
     }
 
     private void ShowServerSearchSample()

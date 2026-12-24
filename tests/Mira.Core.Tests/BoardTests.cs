@@ -77,6 +77,43 @@ internal static class BoardTests
             Assert(RemoteBoard.Latest([new("1", "Flow", "", null, true), new("2", "Nimona", "", null, true), new("3", "Arcane · S02E05", "", null, true), new("4", "Le Col", "", null, true)]) == "Flow, Nimona, Arcane · S02E05…", "Derniers rangés.");
             return Task.CompletedTask;
         });
+        await Test("Téléchargements « En images » : une seule ligne sous une série suivie, la même raison d’abord", () =>
+        {
+            var bare = follow with { Picks = [], Note = null };
+            FollowTile Tile(RelayFollow of, params RelayDownload[] downloads) => RemoteBoard.Tile(status with { Downloads = [.. downloads] }, of, now);
+            RelayDownload Of(string state, int progress = 64) => new(new string('a', 40), taken, state, progress, 0, 0);
+            Assert(Tile(follow, Of("downloading")) is { Line: "S01E04 en téléchargement, 64 %", Progress: 64, Paused: false, Warning: false }, "L’épisode qui arrive passe avant celui qui attend : " + Tile(follow, Of("downloading")).Line);
+            Assert(Tile(bare, Of("paused")) is { Line: "S01E04 en pause, 64 %", Progress: 64, Paused: true } && Tile(bare, Of("queued")) is { Line: "S01E04 en file d’attente", Progress: null }, "En pause, en file.");
+            Assert(Tile(follow).Line == RemoteLines.Pick(follow.Picks[0], now), "L’épisode choisi : " + Tile(follow).Line);
+            Assert(Tile(bare with { Checking = true }).Line == "Recherche en cours sur le PC serveur…", "Une recherche en cours.");
+            Assert(Tile(bare, Of("completed", 100)).Line == "S01E06 · sort demain", "Fini : le prochain épisode.");
+            foreach (var kind in new[] { "held", "failed", "missing", "unknown" })
+                Assert(Tile(bare with { Note = new FollowNote(kind, "S01E06") }) is { Progress: null } tile && tile.Line == RemoteLines.FollowNote(new FollowNote(kind, "S01E06")) && tile.Warning == (kind != "held"), kind + " : sa phrase, en avertissement sauf « held ».");
+            Assert(Tile(bare with { Airs = new("S01E07", now.AddDays(-1)) }).Line == "S01E07 · sorti hier, toujours cherché", "Déjà diffusé : " + Tile(bare with { Airs = new("S01E07", now.AddDays(-1)) }).Line);
+            var none = RemoteBoard.Tile(status, quiet, now);
+            Assert(none.Line == "Pas encore de date pour le prochain épisode" && none.Said == "Rien de nouveau après S02E08. S02E08 pris il y a 6 jours. Cherchée sous « Brume (2024) ».", "Sans date ; le reste seulement lu : " + none.Said);
+            Assert(RemoteBoard.NextSearch(status.Follows, true, now).Replace('\u00a0', ' ') == "Prochaine recherche dans 3 h" && RemoteBoard.NextSearch(status.Follows, false, now) == "" && RemoteBoard.NextSearch([], true, now) == ""
+                && RemoteBoard.NextSearch([quiet, bare with { Checking = true }], true, now) == "Recherche…", "La plus proche de toutes ; rien si le PC est fermé : " + RemoteBoard.NextSearch(status.Follows, true, now));
+            return Task.CompletedTask;
+        });
+        await Test("Téléchargements « En images » : 3, 4 et 6 séries de front, deux fois plus d’affiches, jamais plus large que la page", () =>
+        {
+            foreach (var (window, columns) in new[] { (960, 3), (1347, 4), (2194, 6), (400, 2), (4000, 6) })
+            {
+                double page = window - 160;
+                var (series, wide) = RemoteBoard.FollowRow(page); var (posters, tall) = RemoteBoard.PosterRow(page);
+                Assert(series == columns && posters == 2 * columns, $"Fenêtre de {window} : {series} séries, {posters} affiches.");
+                Assert(wide == Math.Floor(wide) && series * wide + (series - 1) * RemoteBoard.FollowGap <= page && posters * tall + (posters - 1) * RemoteBoard.PosterGap <= page, $"Fenêtre de {window} : {wide} et {tall} dans {page}.");
+            }
+            return Task.CompletedTask;
+        });
+        await Test("Images larges : le fond ou la vignette d’une série, jamais son affiche étirée", () =>
+        {
+            var series = new MediaItem { Id = "s", Name = "Brume", Type = "Series", ImageTags = new() { ["Primary"] = "p" } };
+            Assert(Artwork.Wide(series) == Artwork.None, "Sans image large : rien.");
+            Assert(Artwork.Wide(series with { ImageTags = new() { ["Primary"] = "p", ["Thumb"] = "t" } }).Type == "Thumb" && Artwork.Wide(series with { BackdropImageTags = ["b"] }).Type == "Backdrop", "Sa vignette, son fond.");
+            return Task.CompletedTask;
+        });
         await Test("Téléchargements « Régie » : place libre des disques des bibliothèques, chaque disque une fois", () =>
         {
             var free = new Dictionary<string, long?> { ["D:\\"] = 4 * TiB, ["E:\\"] = 900 * GiB, ["F:\\"] = null };

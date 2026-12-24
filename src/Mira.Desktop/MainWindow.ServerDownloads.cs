@@ -55,6 +55,7 @@ public partial class MainWindow
         System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock)).AddValueChanged(TorLinkSubtitle, (_, _) => ShowTorLinkSubtitle());
         // The lists that pass under the search field fade there rather than end cut short.
         foreach (var scroll in new[] { ServerRestScroll, ServerResultsScroll, ServerQueueScroll }) ScrollFade.Top(scroll);
+        ServerFollowsTools.Children.Add(RowArrows(ServerFollowsScroll));
         ServerDownloadsPanel.PreviewKeyDown += ServerDownloads_PreviewKeyDown;
         // TorLink's own columns under the server's page: drawn over, yet the Narrator and UI Automation still read them (« To
         // Jellyfin »'s rows taken for the queue's on the Dell, 2026-12-09). Hidden while the server's page covers them.
@@ -73,6 +74,7 @@ public partial class MainWindow
     {
         if (!ReferenceEquals(_serverClient, _client) || local != _serverLocal) { ResetServerDownloads(); _serverClient = _client; _serverLocal = local; }
         DescribeServerPlace();
+        TorLinkStatusPill.Visibility = Visibility.Collapsed;
         if (!_serverScreen)
         {
             _serverScreen = true;
@@ -101,7 +103,7 @@ public partial class MainWindow
     {
         if (!_serverScreen) return;
         _serverScreen = _serverLocal = false; _serverTimer.Stop(); EndUpgrade();
-        ServerDownloadsPanel.Visibility = Visibility.Collapsed; TorLinkTerminalHost.Visibility = TorLinkSettingsButton.Visibility = Visibility.Visible;
+        ServerDownloadsPanel.Visibility = Visibility.Collapsed; TorLinkTerminalHost.Visibility = TorLinkSettingsButton.Visibility = TorLinkStatusPill.Visibility = Visibility.Visible;
         TorLinkSubtitle.Text = TorLinkPageLine;
         ResetServerDownloads();
     }
@@ -114,8 +116,7 @@ public partial class MainWindow
         _serverPlacedAll = _serverFollowsOpen = _serverPlacedOpen = false;
         ServerQueue.Children.Clear(); ServerFollows.Children.Clear(); ServerPlaced.Children.Clear(); ServerPlacedList.Children.Clear(); ServerResults.Children.Clear();
         ServerQueueCompact.Children.Clear(); ServerFollowsCompact.Children.Clear(); ServerPlacedCompact.Children.Clear();
-        ServerFollowsSection.Visibility = ServerPlacedSection.Visibility = ServerProblem.Visibility = ServerPlace.Visibility = Visibility.Collapsed;
-        ServerQueueEmpty.Visibility = ServerResultsEmpty.Visibility = ServerColumns.Visibility = Visibility.Visible;
+        ServerRest.Visibility = ServerProblem.Visibility = ServerPlace.Visibility = Visibility.Collapsed; _serverHeadSaid = null;
         ServerQueueSummary.Text = ServerSideSummary.Text = ServerSearchStatus.Text = "";
         _serverSearchShown = true; ShowServerSearch(false);
         ServerSearchButton.Content = L("Chercher", "Search"); ServerResults.Opacity = 1;
@@ -127,8 +128,6 @@ public partial class MainWindow
     {
         var here = _serverLocal;
         ServerQueueTitle.Text = ServerSideTitle.Text = here ? L("Dans TorLink", "In TorLink") : L("Sur le PC serveur", "On the server PC");
-        ServerQueueHint.Text = here ? L("Ce que tu télécharges apparaît ici avec sa progression et le temps restant, puis rejoint ta bibliothèque.", "What you download shows up here with its progress and the time left, then joins your library.")
-            : L("Ce que tu envoies apparaît ici avec sa progression et le temps restant, puis rejoint ta bibliothèque.", "What you send shows up here with its progress and the time left, then joins your library.");
         DescribeServerResults();
         ServerMagnetHint.Text = here ? QBittorrentInstalled() ? L("Le lien d’un site que tu connais : qBittorrent le télécharge sur ce PC, puis Mira le range dans ta bibliothèque.", "A link from a site you know: qBittorrent downloads it on this PC, then Mira sorts it into your library.")
                 : L("Le lien d’un site que tu connais : TorLink le télécharge sur ce PC, puis Mira le range dans ta bibliothèque.", "A link from a site you know: TorLink downloads it on this PC, then Mira sorts it into your library.")
@@ -269,9 +268,8 @@ public partial class MainWindow
     private void ShowServerProblem(string icon, string title, string hint)
     {
         ServerProblemIcon.Kind = icon; ServerProblemTitle.Text = title; ServerProblemHint.Text = hint;
-        TorLinkStatusText.Text = L("PC serveur · Indisponible", "Server PC · Unavailable"); TorLinkStatusDot.Fill = Palette.Get("Warning");
-        TorLinkSubtitle.Text = TorLinkPageLine;
         if (ServerProblem.Visibility != Visibility.Visible) Motion.Reveal(ServerProblem, Motion.Normal, 0);
+        ShowServerHead(RemoteLines.HeadUnread);
     }
 
     private async void ServerRetry_Click(object sender, RoutedEventArgs e)
@@ -280,43 +278,42 @@ public partial class MainWindow
         await LoadServerDownloadsAsync();
     }
 
-    /// <summary>The header: where the PC stands, in Mira web's words, and its pill.</summary>
+    /// <summary>The head's right, the search field's words and a problem's sentence, from where the PC stands.</summary>
     private void DescribeServerAgent(DateTimeOffset now)
     {
-        DescribeServerMachine();
         if (_serverLocal)
         {
             // Searches run on their own (« torlnk search »): only downloads wait for TorLink without a window.
             _serverReady = _torlinkInstallation is { Headless: true };
-            TorLinkSubtitle.Text = _localProblem ?? TorLinkPageLine;
-            var (local, color) = _localProblem is not null ? (L("Indisponible", "Unavailable"), "Warning") : _torlinkHeadless.Running ? (L("En cours", "Running"), "Success") : (L("Prêt", "Ready"), "Success");
-            TorLinkStatusText.Text = "TorLink · " + local; TorLinkStatusDot.Fill = Palette.Get(color);
-            ServerSearchButton.IsEnabled = _serverReady && !_serverSearching;
+            ShowServerHead(RemoteLines.HeadHere(Environment.MachineName, _mediaFree.Bytes, _localProblem));
+            if (DateTime.UtcNow - _mediaFree.At >= TimeSpan.FromMinutes(1)) _ = AgainAsync();
             return;
         }
-        var (text, ready) = _serverFilled ? RemoteLines.Agent(_serverAgent, now) : (L("Lecture du PC serveur…", "Checking the server PC…"), false);
-        _serverReady = ready;
-        TorLinkSubtitle.Text = text;
-        var (status, dot) = !_serverFilled ? (L("Lecture…", "Checking…"), "Dim") : _serverAgent is null ? (L("Jamais ouvert", "Never opened"), "Dim") : !_serverAgent.Online ? (L("Mira fermé", "Mira closed"), "Dim")
-            : !string.IsNullOrEmpty(_serverAgent.Problem) ? (L("Occupé", "Busy"), "Warning") : (L("Prêt", "Ready"), "Success");
-        TorLinkStatusText.Text = L("PC serveur · ", "Server PC · ") + status; TorLinkStatusDot.Fill = Palette.Get(dot);
-        ServerSearchButton.IsEnabled = ready && !_serverSearching;
+        _serverReady = _serverFilled && RemoteLines.Agent(_serverAgent, now).Ready;
+        ShowServerHead(ServerProblem.Visibility == Visibility.Visible ? RemoteLines.HeadUnread : RemoteLines.Head(_serverAgent, now, _serverFilled));
+        async Task AgainAsync() { await MediaFreeAsync(); if (_serverScreen && _serverLocal) DescribeServerAgent(DateTimeOffset.UtcNow); }
     }
 
-    /// <summary>Beside the pill: the PC that downloads, and what is left on its media disks (sent by its Mira, never elsewhere).</summary>
-    private void DescribeServerMachine()
+    /// <summary>What a screen reader was last told of the PC.</summary>
+    private string? _serverHeadSaid;
+    /// <summary>One line at the right of « Downloads » (<see cref="RemoteLines.Head"/>): the PC that downloads and where it stands, or what is left on its media disks (sent by its Mira, never elsewhere).</summary>
+    private void ShowServerHead(ServerHead head)
     {
-        var name = _serverLocal ? Environment.MachineName : _serverAgent?.Name;
-        var free = _serverLocal ? _mediaFree.Bytes : _serverAgent?.Free;
-        // Out of the head on one line in the smallest windows: the title and its buttons first.
-        ServerPlace.Visibility = _serverScreen && !_headThin && !string.IsNullOrEmpty(name) ? Visibility.Visible : Visibility.Collapsed;
-        ServerPlaceName.Text = name ?? "";
-        ServerFreeText.Text = free is { } bytes ? RemoteBoard.Free(bytes) : "";
-        ServerFreeRule.Visibility = ServerFreeText.Visibility = free is null ? Visibility.Collapsed : Visibility.Visible;
-        // The PC ready or not changes whether the line under the title says anything new (its pill says it).
-        ShowTorLinkSubtitle();
-        if (_serverLocal && DateTime.UtcNow - _mediaFree.At >= TimeSpan.FromMinutes(1)) _ = AgainAsync();
-        async Task AgainAsync() { await MediaFreeAsync(); if (_serverScreen) DescribeServerMachine(); }
+        ServerPlace.Visibility = Visibility.Visible;
+        ServerPlaceDot.Fill = Palette.Get(head.Tone switch { ServerTone.Ready => "Success", ServerTone.Problem => "Warning", _ => "Dim" });
+        ServerPlaceName.Text = head.Name; ServerPlaceName.ToolTip = head.Name.Length > 0 ? head.Name : null;
+        ServerPlaceName.Visibility = head.Name.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ServerPlaceState.Text = head.Text;
+        // The outline alone while nothing can be searched, and what to do about it in the field itself.
+        ServerQueryPlaceholder.Text = head.Placeholder; ServerQueryPlaceholder.Foreground = Palette.Get(head.Searches ? "Faint" : "Muted");
+        AutomationProperties.SetHelpText(ServerQueryBox, head.Placeholder);
+        if (head.Searches) ServerQueryBox.ClearValue(BackgroundProperty); else ServerQueryBox.Background = Brushes.Transparent;
+        TorLinkSubtitle.Text = head.Problem ?? "";
+        // Said when where it stands changes, not at each read of the space left.
+        if (_serverHeadSaid == head.Said) return;
+        AutomationProperties.SetName(ServerPlaceState, head.Said);
+        if (_serverHeadSaid is not null) Accessible.Say(ServerPlaceState);
+        _serverHeadSaid = head.Said;
     }
 
     private static string Sentence(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
@@ -364,7 +361,8 @@ public partial class MainWindow
     private void ServerQuery_Changed(object sender, TextChangedEventArgs e)
     {
         ServerQueryPlaceholder.Visibility = ServerQueryBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        ServerQueryClear.Visibility = ServerQueryBox.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        // « Search » only with something to search; never greyed without a word (Mira closed there: a press says so).
+        ServerSearchButton.Visibility = ServerQueryClear.Visibility = ServerQueryBox.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         // The search emptied: back to the page at rest (the queue in full, the series and the titles).
         if (ServerQueryBox.Text.Length == 0) LeaveServerSearch();
     }
@@ -389,7 +387,8 @@ public partial class MainWindow
         if (RemoteDownloads.InfoHash(ServerQueryBox.Text.Trim()) is not null && ServerQueryBox.Text.Trim().StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
         { var pasted = ServerQueryBox.Text.Trim(); ServerQueryBox.Clear(); OpenLinkWindow(pasted); return; }
         if (RemoteDownloads.CleanQuery(ServerQueryBox.Text) is not { } query) { ServerQueryBox.Focus(); return; }
-        ShowServerSearch(true);
+        ShowServerSearch(true, launch: true);
+        if (!_serverReady && !_serverLocal && !_serverFilled) { ServerSearchStatus.Text = L("Lecture du PC serveur…", "Checking the server PC…"); return; }
         if (!_serverReady) { ServerSearchStatus.Text = _serverLocal ? L("TorLink n’est pas prêt sur ce PC.", "TorLink isn’t ready on this PC.") : RemoteLines.Agent(_serverAgent, DateTimeOffset.UtcNow).Text; return; }
         var mine = ++_serverSearchVersion; var ct = _connectionLifetime.Token;
         _serverSearching = true; ServerSearchButton.IsEnabled = false; ServerSearchButton.Content = L("Recherche…", "Searching…");
@@ -446,7 +445,7 @@ public partial class MainWindow
         {
             if (mine == _serverSearchVersion)
             {
-                _serverSearching = false; ServerSearchButton.Content = L("Chercher", "Search"); ServerSearchButton.IsEnabled = _serverReady; ServerResults.Opacity = 1;
+                _serverSearching = false; ServerSearchButton.Content = L("Chercher", "Search"); ServerSearchButton.IsEnabled = true; ServerResults.Opacity = 1;
             }
         }
     }
@@ -644,7 +643,7 @@ public partial class MainWindow
         var client = _client;
         if (client is null && !_serverLocal) return;
         // One better version at a time: the second would only replace the first.
-        if (_upgrade is not null && _upgradeSent) { SetNotice(L("Une meilleure version de ce titre est déjà demandée : elle s’affiche à droite.", "A better version of this title is already requested: it shows on the right.")); return; }
+        if (_upgrade is not null && _upgradeSent) { SetNotice(L("Une meilleure version de ce titre est déjà demandée : elle est dans la file.", "A better version of this title is already requested: it’s in the queue.")); return; }
         var replace = _upgrade?.Id;
         button.IsEnabled = false;
         try
@@ -662,8 +661,9 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Its row, with its progress, is at the top of the right column, where the list goes back to: that says it is on its
-    /// way. A notice only for what the row cannot show: a better version replacing the old one, a request kept until Mira
+    /// Its row, with its progress, is at the top of the queue beside the results, where the list goes back to; over the whole
+    /// page (nothing was coming as the search started), its button says « Sent » and the queue's summary shows over the
+    /// results. A notice only for what neither shows: a better version replacing the old one, a request kept until Mira
     /// opens on the server PC.
     /// </summary>
     private async Task SentToServerAsync(bool replacing = false)
@@ -680,13 +680,13 @@ public partial class MainWindow
     {
         // A link on the clipboard: its window at once (« Coller un lien magnet », MainWindow.MagnetLink.cs).
         if (OpenClipboardLink()) return;
-        ServerMagnetRow.Visibility = Visibility.Visible; ServerMagnetButton.Visibility = ServerMagnetError.Visibility = Visibility.Collapsed;
+        ServerMagnetRow.Visibility = Visibility.Visible; ServerMagnetError.Visibility = Visibility.Collapsed;
         _ = Dispatcher.BeginInvoke(() => ServerMagnetBox.Focus(), DispatcherPriority.Input);
     }
     private void ServerMagnetClose_Click(object sender, RoutedEventArgs e) { CloseServerMagnet(); MagnetReturn().Focus(); }
     private void CloseServerMagnet()
     {
-        ServerMagnetRow.Visibility = ServerMagnetError.Visibility = Visibility.Collapsed; ServerMagnetButton.Visibility = Visibility.Visible;
+        ServerMagnetRow.Visibility = ServerMagnetError.Visibility = Visibility.Collapsed;
         ServerMagnetBox.Clear(); ServerMagnetSend.IsEnabled = true;
     }
     private void ServerMagnet_Changed(object sender, TextChangedEventArgs e)

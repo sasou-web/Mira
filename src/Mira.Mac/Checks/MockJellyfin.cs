@@ -330,6 +330,9 @@ public sealed partial class MockJellyfin : HttpMessageHandler
             // « Nouvel épisode »: Jellyfin's newest episodes not watched yet, and the series they belong to (a favourite).
             if (query["includeItemTypes"] == "Episode" && query["sortBy"] == "DateCreated")
                 return Items(NewEpisodeAt is { } added ? [new { Id = "series-1-e4", Name = "Le retour", Type = "Episode", SeriesId = "series-1", SeriesName = "Petite série", ParentIndexNumber = 1, IndexNumber = 4, DateCreated = added, ImageTags = new Dictionary<string, string>(), UserData = new { Played = false } }] : []);
+            // The Downloads page: the posters and wide pictures of what it shows (JellyfinClient.PostersAsync).
+            if (query["enableImageTypes"] == "Primary,Backdrop,Thumb" && query["ids"] is { } shown)
+                return Items(shown.Split(',').Select(x => (object)new { Id = x, Name = x, Type = x[0] == 'a' ? "Series" : "Movie", ImageTags = new Dictionary<string, string> { ["Primary"] = "p" + x }, BackdropImageTags = new[] { "b" + x } }));
             if (query["ids"] == "series-1") return Items([new { Id = "series-1", Name = "Petite série", Type = "Series", UserData = new { IsFavorite = true, Played = false } }]);
             if (query["ids"] is { } ids) return Items(ids.Split(',').Select(x => (object)new { Id = x, Name = "Saison 1", Type = "Season", ImageTags = new Dictionary<string, string>() }));
             if (query["includeItemTypes"] == "BoxSet" && BoxSets > 0)
@@ -495,6 +498,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         }
         if (request.Method != HttpMethod.Get || path != "Mira/torlink") return new HttpResponseMessage(HttpStatusCode.NotFound);
         List<string> sent; lock (Requests) sent = [.. Requests];
+        if (DownloadsState != "") return Json(ServerAtRest());
         return Json(new
         {
             agent = new { name = "SALON-PC", online = true, seen = DateTimeOffset.UtcNow, accepting = true, problem = (string?)null, seasons = true, free = 54 * (1L << 40) / 10, looks = true },
@@ -520,6 +524,25 @@ public sealed partial class MockJellyfin : HttpMessageHandler
                 }
             }
         });
+    }
+    /// <summary>The server PC as the Downloads page asks for it: "" busy (above), « rest » nothing coming, five series followed and a shelf of titles placed, « closed » the same with Mira closed there, « never » Mira never opened there.</summary>
+    public string DownloadsState { get; set; } = "";
+    private object ServerAtRest()
+    {
+        var now = DateTimeOffset.UtcNow; var closed = DownloadsState == "closed";
+        if (DownloadsState == "never") return new { agent = (object?)null, requests = Array.Empty<object>(), controls = Array.Empty<object>(), downloads = Array.Empty<object>(), placed = Array.Empty<object>(), follows = Array.Empty<object>() };
+        return new
+        {
+            agent = new { name = "SALON-PC", online = !closed, seen = closed ? now.AddHours(-3) : now, accepting = !closed, problem = (string?)null, seasons = true, free = 54 * (1L << 40) / 10, looks = true },
+            requests = Array.Empty<object>(), controls = Array.Empty<object>(), downloads = Array.Empty<object>(),
+            placed = Enumerable.Range(1, 16).Select(i => new { id = $"placed-{i}", title = i == 1 ? "Les heures bleues" : $"Film rangé {i}", status = "rangé dans Films", itemId = "b" + i.ToString("x31"), ok = true }),
+            follows = Enumerable.Range(1, 5).Select(i => new
+            {
+                id = $"follow-{i}", seriesId = "a" + i.ToString("x31"), name = i == 2 ? "Longue série" : $"Série suivie {i}, au nom assez long pour être coupé dans une petite fenêtre", query = i == 3 ? "Shirizu" : null, created = now.AddDays(-10), @checked = now.AddHours(-1),
+                next = now.AddHours(4 + i), checking = false, note = new { kind = i == 4 ? "unknown" : "nothing", episode = "S01E01" }, latest = "S01E01", taken = Array.Empty<object>(), picks = Array.Empty<object>(),
+                airs = i == 5 ? null : new { episode = $"S01E{i + 1:00}", day = now.Date.AddDays(i) }
+            })
+        };
     }
     /// <summary>A video as Jellyfin streams the file as it is (Videos/{id}/stream?static=true): whole, or the range mpv asks for.</summary>
     private static async Task<HttpResponseMessage> FileAsync(HttpRequestMessage request, string file, CancellationToken ct)

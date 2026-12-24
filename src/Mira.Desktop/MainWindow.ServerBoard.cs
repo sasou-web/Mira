@@ -14,21 +14,23 @@ using Mira.Desktop.Views;
 namespace Mira.Desktop;
 
 /// <summary>
-/// The Downloads page as « Régie » lays it out (maquette A chosen by ogsas, 2026-11-14): at rest the whole width is the
-/// server PC's, its queue in columns (picture, name and quality, bar, share, size, speed, time left, peers), then the series
-/// followed in a table and the latest titles placed as posters, side by side (one under the other below ~1150 px); during a
-/// search the results take the left and the queue goes tight on the right, the series and the titles folded under it, in a
-/// window of any size (maquette C of the small window, 2026-11-14: the queue thinner, the head on one line).
+/// The Downloads page (« En images », maquette B chosen by ogsas, 2026-12-24, over the « Régie » of 2026-11-14): at rest the
+/// queue in columns only when it has a line (picture, name and quality, bar, share, size, speed, time left, peers), then the
+/// series followed as wide pictures (<see cref="FollowCard"/>), then one row of the latest titles placed. During a search the
+/// results take the whole page, or its left when something was coming as it started: the queue tight on the right, the series
+/// and the titles folded under it, thinner in a small window.
 /// Pictures only from Jellyfin: a series followed, a title placed, the series a page asked for; anything else a plain tile.
 /// </summary>
 public partial class MainWindow
 {
-    /// <summary>Below this width of the page, one column (« Régie » keeps both side by side above it).</summary>
+    /// <summary>Below this width of the page, the queue's columns fewer, the queue beside a search thinner, the head's buttons as icons.</summary>
     private const double ServerWideFrom = 1150;
-    /// <summary>Below this width of the page, the queue beside a search thinner still, the server PC's name out of the head.</summary>
+    /// <summary>Below this width of the page, the queue beside a search thinner still.</summary>
     private const double ServerThinFrom = 900;
     /// <summary>The width of the queue beside a search: 428, 296 or 264.</summary>
     private double _serverSide = 428;
+    /// <summary>The queue beside the results: decided as a search starts, then only by the person (<see cref="ServerSearchQueue_Click"/>).</summary>
+    private bool _serverSideShown = true;
     private bool _serverNarrow, _serverSearchShown, _serverPlacedAll, _serverFollowsOpen, _serverPlacedOpen;
     /// <summary>What the page last showed, drawn again when a picture arrives or the width changes.</summary>
     private RelayStatus? _serverStatus;
@@ -44,9 +46,11 @@ public partial class MainWindow
 
     // ---- Rest and search ----------------------------------------------------------------------------
 
-    /// <summary>A search shown (its results on the left, the queue tight on the right), or the page at rest.</summary>
-    private void ShowServerSearch(bool on)
+    /// <summary>A search shown (its results, the queue beside them when something is coming), or the page at rest.</summary>
+    /// <param name="launch">A search starts: the page's layout is decided again, then stays (the first « Download » would else move the buttons under the pointer).</param>
+    private void ShowServerSearch(bool on, bool launch = false)
     {
+        if (on && (launch || !_serverSearchShown)) { _serverSideShown = _serverStatus is { } known && RemoteBoard.Queue(known).Count > 0; LayServerSide(); }
         if (_serverSearchShown == on && (on ? ServerSearchView.Visibility : ServerRestScroll.Visibility) == Visibility.Visible) return;
         _serverSearchShown = on;
         ServerRestScroll.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
@@ -54,52 +58,70 @@ public partial class MainWindow
         if (_serverStatus is { } status) RenderServerStatus(status, DateTimeOffset.UtcNow);
     }
 
+    /// <summary>The results' column and the queue's: 428, 296 or 264 wide, or none.</summary>
+    private void LayServerSide()
+    {
+        ServerQueueScroll.Visibility = _serverSideShown ? Visibility.Visible : Visibility.Collapsed;
+        ServerSearchView.ColumnDefinitions[1].Width = new GridLength(!_serverSideShown ? 0 : _serverSide switch { 264 => 22, 296 => 28, _ => 36 });
+        ServerSearchView.ColumnDefinitions[2].Width = new GridLength(_serverSideShown ? _serverSide : 0);
+        ShowServerSearchQueue();
+    }
+    /// <summary>Over the results when they have the whole page: what is coming since, in a few words.</summary>
+    private void ShowServerSearchQueue()
+    {
+        var summary = _serverSideShown ? "" : ServerSideSummary.Text;
+        ServerSearchQueueText.Text = summary; ServerSearchQueue.Visibility = summary.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(ServerSearchQueue, L($"Voir la file : {summary}", $"Show the queue: {summary}"));
+    }
+    private void ServerSearchQueue_Click(object sender, RoutedEventArgs e)
+    {
+        var keys = ServerSearchQueue.IsKeyboardFocused;
+        _serverSideShown = true; LayServerSide(); UpdateLayout();
+        if (keys) ServerQueueScroll.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
     /// <summary>Back to the page at rest: the search is let go (one still running comes to nothing).</summary>
     private void LeaveServerSearch()
     {
         if (!_serverSearchShown) return;
-        if (_serverSearching) { ++_serverSearchVersion; _serverSearching = false; ServerSearchButton.Content = L("Chercher", "Search"); ServerSearchButton.IsEnabled = _serverReady; }
+        if (_serverSearching) { ++_serverSearchVersion; _serverSearching = false; ServerSearchButton.Content = L("Chercher", "Search"); ServerSearchButton.IsEnabled = true; }
         ServerResults.Children.Clear(); ServerResults.Opacity = 1; ServerSearchStatus.Text = "";
         ShowServerSearch(false);
     }
 
     /// <summary>
-    /// Below <see cref="ServerWideFrom"/> the page at rest lays its sections one under the other, and a search keeps the large
-    /// window's two columns with a thinner queue (maquette C, 2026-11-14): 296 px, 264 below <see cref="ServerThinFrom"/>.
+    /// The series followed and the titles placed sized for the page (<see cref="RemoteBoard.FollowRow"/>); a search keeps the
+    /// large window's two columns with a thinner queue (maquette C, 2026-11-14): 296 px, 264 below <see cref="ServerThinFrom"/>.
     /// </summary>
     private void ServerDownloads_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         var width = e.NewSize.Width;
         var narrow = width < ServerWideFrom;
         var side = narrow ? width < ServerThinFrom ? 264 : 296 : 428;
-        if (narrow == _serverNarrow && side == _serverSide && e.PreviousSize.Width > 0) { if (_serverStatus is { } same && !_serverPlacedAll) RenderServerPlaced(same); return; }
+        if (narrow == _serverNarrow && side == _serverSide && e.PreviousSize.Width > 0)
+        {
+            if (_serverSearchShown || _serverStatus is not { } same) return;
+            var card = RemoteBoard.FollowRow(width).Width;
+            foreach (var follow in ServerFollows.Children.OfType<FollowCard>()) follow.Resize(card);
+            RenderServerPlaced(same);
+            return;
+        }
         _serverNarrow = narrow; _serverSide = side;
-        // Side by side, or one under the other: the series followed, then the titles placed.
-        ServerColumns.ColumnDefinitions[1].Width = new GridLength(narrow ? 0 : 40);
-        ServerColumns.ColumnDefinitions[2].Width = narrow ? new GridLength(0) : new GridLength(404);
-        Grid.SetColumn(ServerPlacedSection, narrow ? 0 : 2); Grid.SetRow(ServerPlacedSection, narrow ? 1 : 0);
-        // During a search, the results on the left and the queue on the right whatever the width: only the queue thins.
-        ServerSearchView.ColumnDefinitions[1].Width = new GridLength(side switch { 264 => 22, 296 => 28, _ => 36 });
-        ServerSearchView.ColumnDefinitions[2].Width = new GridLength(side);
+        LayServerSide();
         // The summary beside the title, cut short; under it in the thinner column.
         DockPanel.SetDock(ServerSideTitle, narrow ? Dock.Top : Dock.Left);
         ServerSideSummary.Margin = new Thickness(narrow ? 0 : 12, narrow ? 1 : 0, 0, narrow ? 0 : 2);
-        ServerSideTitle.FontSize = narrow ? 18 : 18;
         foreach (var (fold, line) in new[] { (ServerFollowsFold, ServerFollowsFoldLine), (ServerPlacedFold, ServerPlacedFoldLine) })
         {
             fold.Height = narrow ? 44 : 52; fold.Padding = new Thickness(narrow ? 14 : 18, 0, narrow ? 12 : 16, 0); fold.Margin = new Thickness(0, narrow ? 8 : 10, 0, 0);
             line.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         }
-        // The magnet link and the .torrent behind a « + » rather than squeezed beside the search field.
-        ServerSearchRule.Visibility = ServerSearchTools.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
-        ServerAddButton.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
-        if (narrow && ServerMagnetRow.Visibility != Visibility.Visible && (ServerMagnetButton.IsKeyboardFocused || ServerTorrentButton.IsKeyboardFocused)) ServerAddButton.Focus();
         // The queue's columns change: its rows are made again.
         foreach (var key in _serverRows.Keys.Where(x => x.StartsWith("w:", StringComparison.Ordinal)).ToList()) _serverRows.Remove(key);
         if (_serverStatus is { } status) RenderServerStatus(status, DateTimeOffset.UtcNow);
     }
 
-    /// <summary>The « + » beside « Search » in a small window: a magnet link, a .torrent, qBittorrent when it is offered.</summary>
+    /// <summary>The « + » beside the search field: a magnet link, a .torrent, qBittorrent when it is offered.</summary>
     private void ServerAdd_Click(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu { PlacementTarget = ServerAddButton, Placement = PlacementMode.Custom };
@@ -107,13 +129,13 @@ public partial class MainWindow
         menu.CustomPopupPlacementCallback = (size, target, _) => [new CustomPopupPlacement(new Point(target.Width - size.Width, target.Height + 6), PopupPrimaryAxis.Vertical)];
         menu.Items.Add(MenuAction(L("Coller un lien magnet", "Paste a magnet link"), "link", () => { ServerMagnet_Click(ServerAddButton, e); return Task.CompletedTask; }));
         menu.Items.Add(MenuAction(L("Ajouter un .torrent", "Add a .torrent"), "folder", () => { ServerTorrent_Click(ServerAddButton, e); return Task.CompletedTask; }));
-        if (QBittorrentInstallTop.Visibility == Visibility.Visible)
+        if (QBittorrentInstallButton.Visibility == Visibility.Visible)
             menu.Items.Add(MenuAction(L("Installer qBittorrent", "Install qBittorrent"), "download", () => { QBittorrentInstall_Click(ServerAddButton, e); return Task.CompletedTask; }));
         menu.IsOpen = true;
     }
 
-    /// <summary>Where the keyboard goes back once the magnet link's row closes: its button, or the « + » that hides it.</summary>
-    private Button MagnetReturn() => _serverNarrow ? ServerAddButton : ServerMagnetButton;
+    /// <summary>Where the keyboard goes back once the magnet link's row or window closes.</summary>
+    private Button MagnetReturn() => ServerAddButton;
 
     // ---- The page's head ---------------------------------------------------------------------------------
 
@@ -124,13 +146,11 @@ public partial class MainWindow
     /// <summary>
     /// Below <see cref="ServerWideFrom"/> the head holds on one line, so that nothing jumps when a search starts: the line
     /// under the title only when it says something other than its usual words (a problem, TorLink's state), the four
-    /// buttons as icons with their names in a tooltip, and the server PC's name only from <see cref="ServerThinFrom"/>.
+    /// buttons as icons with their names in a tooltip.
     /// </summary>
     private void TorLinkHead_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         var icons = e.NewSize.Width < ServerWideFrom;
-        _headThin = e.NewSize.Width < ServerThinFrom;
-        if (_serverScreen) DescribeServerMachine();
         ShowTorLinkSubtitle();
         if (_headIcons == icons) return;
         _headIcons = icons;
@@ -147,17 +167,15 @@ public partial class MainWindow
         }
     }
 
-    private bool _headThin;
-
     /// <summary>
-    /// The line under the title, hidden when it only says its usual words (this page's line, or the server PC ready: its pill
-    /// says it) and the head is on one line or the line would take two, squeezed between the title and the buttons. A problem,
-    /// a PC closed or never opened always shows.
+    /// The line under the title: on the Downloads page, only a problem's sentence (its head says the rest). On TorLink's own
+    /// page, hidden when it only says its usual words and the head is on one line or the line would take two, squeezed
+    /// between the title and the buttons.
     /// </summary>
     private void ShowTorLinkSubtitle()
     {
         var text = TorLinkSubtitle.Text;
-        var usual = text.Length == 0 || text == TorLinkPageLine || (_serverScreen && !_serverLocal && _serverAgent is { Online: true } agent && string.IsNullOrEmpty(agent.Problem));
+        var usual = text.Length == 0 || text == TorLinkPageLine;
         TorLinkSubtitle.Visibility = usual && (_headIcons == true || !SubtitleFits(text)) ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -195,11 +213,14 @@ public partial class MainWindow
     {
         _serverFilled = true; _serverAgent = status.Agent; _serverStatus = status;
         DescribeServerAgent(now);
+        // What it says comes in together once the PC answered; nothing under the search field before.
+        if (ServerRest.Visibility != Visibility.Visible) Motion.Reveal(ServerRest, Motion.Normal, 0);
         var queue = RemoteBoard.Queue(status);
         var follows = RemoteBoard.Follows(status, now);
         var placed = PlacedOf(status);
         var summary = RemoteBoard.Summary(queue);
         ServerQueueSummary.Text = ServerSideSummary.Text = summary;
+        ShowServerSearchQueue();
         // The rows of the page shown are kept up to date; those of the other are made when it shows.
         if (_serverSearchShown)
         {
@@ -209,26 +230,20 @@ public partial class MainWindow
             ServerFollowsFoldCount.Text = follows.Count.ToString(Lang.Culture); ServerFollowsFoldLine.Text = _serverFollowsOpen ? "" : RemoteBoard.Coming(status.Follows, now);
             ServerFollowsChevron.Kind = _serverFollowsOpen ? "down" : "next";
             ServerFollowsCompactCard.Visibility = _serverFollowsOpen && follows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            UpdateServerRows(ServerFollowsCompact, _serverFollowsOpen ? [.. follows.Select(x => FollowLine(x, compact: true))] : []);
+            UpdateServerRows(ServerFollowsCompact, _serverFollowsOpen ? [.. follows.Select(FollowLine)] : []);
             ServerPlacedFold.Visibility = placed.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             ServerPlacedFoldCount.Text = placed.Count.ToString(Lang.Culture); ServerPlacedFoldLine.Text = _serverPlacedOpen ? "" : RemoteBoard.Latest(placed);
             ServerPlacedChevron.Kind = _serverPlacedOpen ? "down" : "next";
             ServerPlacedCompact.Visibility = _serverPlacedOpen && placed.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (_serverPlacedOpen) FillPosters(ServerPlacedCompact, placed, placed.Count);
+            if (_serverPlacedOpen) FillPosters(ServerPlacedCompact, placed, placed.Count, 89);
         }
         else
         {
             UpdateServerRows(ServerQueue, [.. queue.Select(x => WideLine(x, now))]);
-            ServerQueueEmpty.Visibility = queue.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            ServerFollowsSection.Visibility = follows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            ServerFollowsCount.Text = follows.Count.ToString(Lang.Culture);
-            UpdateServerRows(ServerFollows, [.. follows.Select(x => FollowLine(x, compact: false))]);
+            ServerQueueSection.Visibility = queue.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            RenderFollowCards(status, now);
             RenderServerPlaced(status);
-            // One under the other: a gap between them only when both show.
-            ServerPlacedSection.Margin = new Thickness(0, _serverNarrow && follows.Count > 0 ? 32 : 0, 0, 0);
-            var any = follows.Count > 0 || ServerPlacedSection.Visibility == Visibility.Visible;
-            ServerColumns.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
-            ServerResultsEmpty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+            ServerResultsEmpty.Visibility = queue.Count > 0 || ServerFollowsSection.Visibility == Visibility.Visible || ServerPlacedSection.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         }
         // Rows no longer shown are let go (those of the page hidden too: made again when it shows).
         foreach (var key in _serverRows.Keys.Except(_serverShownKeys).ToList()) _serverRows.Remove(key);
@@ -244,10 +259,8 @@ public partial class MainWindow
     {
         var placed = PlacedOf(status);
         ServerPlacedSection.Visibility = placed.Count > 0 || (_serverLocal && ServerPlacedList.Children.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
-        ServerPlacedCount.Text = placed.Count.ToString(Lang.Culture);
-        // As many as one row holds; « View all » the rest (on the PC of Jellyfin, TorLink's page's list, with its actions).
-        var width = _serverNarrow ? Math.Max(0, ServerDownloadsPanel.ActualWidth - 8) : 404;
-        var fit = Math.Max(1, (int)((width + 16) / 105));
+        // One row, twice as many as the series followed above; « View all » the rest (on the PC of Jellyfin, TorLink's page's list, with its actions).
+        var (fit, width) = RemoteBoard.PosterRow(ServerDownloadsPanel.ActualWidth);
         var more = RemoteBoard.Shelf(placed).Count > fit || _serverLocal;
         ServerPlacedAll.Visibility = more ? Visibility.Visible : Visibility.Collapsed;
         ServerPlacedAll.Content = _serverPlacedAll ? L("Moins", "Show less") : L("Tout voir", "View all");
@@ -255,7 +268,7 @@ public partial class MainWindow
         var list = _serverLocal && _serverPlacedAll;
         ServerPlaced.Visibility = list ? Visibility.Collapsed : Visibility.Visible;
         ServerPlacedList.Visibility = list ? Visibility.Visible : Visibility.Collapsed;
-        if (!list) FillPosters(ServerPlaced, placed, _serverPlacedAll ? placed.Count : fit);
+        if (!list) FillPosters(ServerPlaced, placed, _serverPlacedAll ? placed.Count : fit, width);
     }
 
     /// <summary>On the PC of Jellyfin, « Tout voir » shows TorLink's page's own list: its folder, a retry, another library.</summary>
@@ -322,27 +335,16 @@ public partial class MainWindow
         Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed
     };
 
-    /// <summary>« Suzume (2022) », « Blue Eye Samurai · S01E04 », and « Followed » after it.</summary>
-    private static FrameworkElement LineName(BoardLine line, double size)
+    /// <summary>« Suzume (2022) », « Blue Eye Samurai · S01E04 ».</summary>
+    private static SlidingText LineName(BoardLine line, double size)
     {
         var name = new TextBlock { FontSize = size, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = line.Full ?? line.Title };
         name.Inlines.Add(new Run(line.Title));
         if (line.Year is { } year) name.Inlines.Add(new Run($" ({year})") { Foreground = Palette.Get("Muted"), FontWeight = FontWeights.SemiBold });
         if (line.Episode.Length > 0) { name.Inlines.Add(new Run(" · ") { Foreground = Palette.Get("Faint") }); name.Inlines.Add(new Run(line.Episode)); }
         // Cut short, it slides to show its end under the pointer.
-        if (!line.Followed) return SlidingText.Wrap(name);
-        var row = new DockPanel { LastChildFill = true };
-        var tag = FollowedTag(L("Suivie", "Followed"));
-        DockPanel.SetDock(tag, Dock.Right); row.Children.Add(tag); row.Children.Add(SlidingText.Wrap(name));
-        // The tag stays right after the name, not at the far end of the column.
-        row.HorizontalAlignment = HorizontalAlignment.Left;
-        return row;
+        return SlidingText.Wrap(name);
     }
-    private static Border FollowedTag(string text) => new()
-    {
-        CornerRadius = Palette.Small, Background = Palette.Get("Raised"), Padding = new Thickness(7, 2, 7, 2), Margin = new Thickness(9, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-        Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Palette.Get("TextSecondary") }
-    };
 
     /// <summary>A picture Jellyfin has (a poster), else a plain tile with the kind's icon.</summary>
     private FrameworkElement Thumb(string? id, bool episodic, double width, double height, double radius = 6)
@@ -374,13 +376,14 @@ public partial class MainWindow
         return button;
     }
 
-    /// <summary>« Play » on a download still coming: the light pill of the page's buttons, « Play… » for a pack (which episode first).</summary>
+    /// <summary>« Play » on a download still coming: a grey button (white is kept for what the page is for), « Play… » for a pack (which episode first).</summary>
     private Button PlayAction(RelayDownload download, DownloadPlay play, string name)
     {
         var label = new StackPanel { Orientation = Orientation.Horizontal };
         label.Children.Add(new Icon { Kind = "play", Width = 12, Height = 12, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
         label.Children.Add(new TextBlock { Text = play.Pack ? DownloadPlays.Play + "…" : DownloadPlays.Play, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        var button = new Button { Style = (Style)FindResource("PrimaryButton"), Height = 30, MinWidth = 0, Padding = new Thickness(12, 0, 16, 0), Margin = new Thickness(0, 0, 8, 0), Content = label, VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button { Style = (Style)FindResource("Quiet"), Background = Palette.Get("Raised2"), Height = 34, MinWidth = 0, Padding = new Thickness(11, 0, 14, 0), Margin = new Thickness(0, 0, 4, 0), Content = label, VerticalAlignment = VerticalAlignment.Center };
+        Motion.SetRadius(button, Palette.Control);
         AutomationProperties.SetName(button, L($"Lire « {name} » pendant le téléchargement", $"Play “{name}” while it downloads"));
         button.Click += async (_, _) => await PlayDownloadAsync(download, button);
         return button;
@@ -398,7 +401,8 @@ public partial class MainWindow
             // Played while it comes (maquette D): one press, as its card in the library.
             if (CanPlayDownloads && DownloadPlays.Playable(download) && DownloadPlays.Of(download) is { } play) buttons.Add(PlayAction(download, play, name));
             if (download.Status != "failed")
-                buttons.Add(RemoteLines.Paused(download) ? IconAction("play", L($"Reprendre « {name} »", $"Resume “{name}”"), () => ControlServerAsync(download, "resume"))
+                // Not the same triangle as « Play » beside it: it is the download that goes on.
+                buttons.Add(RemoteLines.Paused(download) ? IconAction("download", L($"Reprendre « {name} »", $"Resume “{name}”"), () => ControlServerAsync(download, "resume"))
                     : IconAction("pause", L($"Mettre en pause « {name} »", $"Pause “{name}”"), () => ControlServerAsync(download, "pause")));
             buttons.Add(IconAction("close", L($"Annuler « {name} »", $"Cancel “{name}”"), () => ConfirmServerCancelAsync(download, name)));
         }
@@ -536,22 +540,55 @@ public partial class MainWindow
 
     // ---- The series followed ---------------------------------------------------------------------------------
 
-    private ServerRowData FollowLine(BoardFollow row, bool compact)
+    /// <summary>At rest, one wide picture each, in a row that slides when there are more than the page holds.</summary>
+    private void RenderFollowCards(RelayStatus status, DateTimeOffset now)
     {
-        var follow = row.Follow;
-        string[] texts = compact ? [row.Line, string.Join(" · ", new[] { row.NextEpisode, row.Airs, L($"prochaine recherche {row.NextSearch}", $"next search {row.NextSearch}") }.Where(x => x.Length > 0))]
-            : [row.Line, row.NextEpisode, row.Airs, row.NextSearch];
-        var shape = $"{follow.Query}|{row.Live}|{row.Warning}|{PosterShape(follow.SeriesId)}|{compact}";
-        return new((compact ? "c:f:" : "f:") + follow.Id, shape, follow.Name, texts, null, () => MakeFollowLine(row, compact));
+        var follows = status.Follows ?? [];
+        ServerFollowsSection.Visibility = follows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ServerFollowsNext.Text = RemoteBoard.NextSearch(follows, _serverReady, now);
+        var width = RemoteBoard.FollowRow(ServerDownloadsPanel.ActualWidth).Width;
+        // Kept between reads (a button under the pointer stays put), by follow; the order is the relay's.
+        var kept = ServerFollows.Children.OfType<FollowCard>().ToDictionary(x => x.Follow.Id);
+        List<FollowCard> cards = [.. follows.Select(x => kept.GetValueOrDefault(x.Id) ?? MakeFollowCard(x))];
+        if (!cards.SequenceEqual(ServerFollows.Children.OfType<FollowCard>()))
+        {
+            ServerFollows.Children.Clear();
+            foreach (var card in cards) ServerFollows.Children.Add(card);
+        }
+        for (var i = 0; i < cards.Count; i++)
+        {
+            cards[i].Margin = new Thickness(0, 0, i == cards.Count - 1 ? 0 : RemoteBoard.FollowGap, 0);
+            cards[i].Resize(width);
+            cards[i].Show(follows[i], RemoteBoard.Tile(status, follows[i], now), _serverPosters.GetValueOrDefault(follows[i].SeriesId), _images);
+        }
     }
 
-    private ServerRow MakeFollowLine(BoardFollow row, bool compact)
+    private FollowCard MakeFollowCard(RelayFollow follow)
+    {
+        var card = new FollowCard(follow);
+        card.Card.Click += async (_, _) => { if (!_demo) await OpenTorLinkItemAsync(card.Follow.SeriesId); };
+        card.More.Click += (_, _) => { var menu = FollowMenu(card.Follow, card.Card); card.MenuOpen = true; menu.Closed += (_, _) => card.MenuOpen = false; OpenUnder(menu, card.More); };
+        // Right-click, the menu key and Shift+F10: the same menu, made for the series as it is then.
+        card.ContextMenu = new ContextMenu();
+        card.ContextMenuOpening += (_, _) => { card.ContextMenu = FollowMenu(card.Follow, card.Card); card.MenuOpen = true; card.ContextMenu.Closed += (_, _) => card.MenuOpen = false; };
+        return card;
+    }
+
+    /// <summary>The tight row of a series followed, folded under the queue beside a search.</summary>
+    private ServerRowData FollowLine(BoardFollow row)
+    {
+        var follow = row.Follow;
+        string[] texts = [row.Line, string.Join(" · ", new[] { row.NextEpisode, row.Airs, L($"prochaine recherche {row.NextSearch}", $"next search {row.NextSearch}") }.Where(x => x.Length > 0))];
+        var shape = $"{follow.Query}|{row.Live}|{row.Warning}|{PosterShape(follow.SeriesId)}";
+        return new("c:f:" + follow.Id, shape, follow.Name, texts, null, () => MakeFollowLine(row));
+    }
+
+    private ServerRow MakeFollowLine(BoardFollow row)
     {
         var follow = row.Follow;
         var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(compact ? 45 : 50) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(45) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
-        if (!compact) { grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(146) }); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(104) }); }
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(74) });
         var thumb = Thumb(follow.SeriesId, true, 32, 48); thumb.HorizontalAlignment = HorizontalAlignment.Left;
         grid.Children.Add(thumb);
@@ -561,52 +598,37 @@ public partial class MainWindow
         if (follow.Query is { Length: > 0 } query) name.Inlines.Add(new Run(L($"   cherchée sous « {query} »", $"   searched as “{query}”")) { FontSize = 12, FontWeight = FontWeights.Normal, Foreground = Palette.Get("Faint") });
         text.Children.Add(SlidingText.Wrap(name));
         var line = new TextBlock { FontSize = 12, Foreground = Palette.Get(row.Warning ? "WarningText" : row.Live ? "TextBody" : "Muted"), FontWeight = row.Live ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0), Tag = "keep" };
-        text.Children.Add(line);
-        TextBlock[] texts;
-        if (compact)
-        {
-            var next = new TextBlock { FontSize = 12, Foreground = Palette.Get("Faint"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0), Tag = "keep" };
-            text.Children.Add(next);
-            texts = [line, next];
-        }
-        else
-        {
-            // A far date (« airs Thursday, June 24, 2027 ») cut short, never against the next column; whole in its tooltip.
-            var episode = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-            var number = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") };
-            var airs = new TextBlock { FontSize = 12, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Tag = "keep" };
-            airs.SetBinding(ToolTipProperty, new System.Windows.Data.Binding(nameof(TextBlock.Text)) { RelativeSource = System.Windows.Data.RelativeSource.Self });
-            episode.Children.Add(number); episode.Children.Add(airs);
-            Grid.SetColumn(episode, 2); grid.Children.Add(episode);
-            var search = new TextBlock { FontSize = 13, Foreground = Palette.Get("TextBody"), VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
-            Grid.SetColumn(search, 3); grid.Children.Add(search);
-            texts = [line, number, airs, search];
-        }
+        var next = new TextBlock { FontSize = 12, Foreground = Palette.Get("Faint"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0), Tag = "keep" };
+        text.Children.Add(line); text.Children.Add(next);
         Grid.SetColumn(text, 1); grid.Children.Add(text);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         actions.Children.Add(IconAction("refresh", L($"Chercher maintenant les nouveaux épisodes de « {follow.Name} »", $"Search now for new episodes of “{follow.Name}”"), () => CheckFollowNowAsync(follow)));
-        var edit = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(12, 0, 12, 12) };
         var more = IconAction("more", L($"Plus d’actions pour « {follow.Name} »", $"More for “{follow.Name}”"), () => Task.CompletedTask);
-        more.Click += (_, _) => FollowMenu(more, follow, edit);
+        more.Click += (_, _) => OpenUnder(FollowMenu(follow, more), more);
         actions.Children.Add(more);
-        Grid.SetColumn(actions, compact ? 2 : 4); grid.Children.Add(actions);
-        var outer = new StackPanel();
-        outer.Children.Add(grid);
-        var (frame, rule) = RowFrame(outer, compact ? 0 : 60, compact ? new Thickness(12, 10, 8, 10) : new Thickness(12, 6, 8, 6));
-        outer.Children.Add(edit);
-        return new("", frame, texts, null, rule);
+        Grid.SetColumn(actions, 2); grid.Children.Add(actions);
+        var (frame, rule) = RowFrame(grid, 0, new Thickness(12, 10, 8, 10));
+        return new("", frame, [line, next], null, rule);
     }
 
-    /// <summary>The ⋯ of a series followed, in the « Écrin » menu: search now, the name searched, its page, stop following.</summary>
-    private void FollowMenu(Button anchor, RelayFollow follow, StackPanel edit)
+    /// <summary>
+    /// Under its ⋯, its right edge on the button's: at a row's right end, a menu opening rightwards left the window (Dell,
+    /// 2026-11-14). Above it when there is no room below.
+    /// </summary>
+    private static void OpenUnder(ContextMenu menu, Button anchor)
     {
-        // Under the ⋯, its right edge on the button's: the button is at the row's right end, a menu opening rightwards left
-        // the window (Dell, 2026-11-14). Above it when there is no room below.
-        var menu = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Custom };
+        menu.PlacementTarget = anchor; menu.Placement = PlacementMode.Custom;
         menu.CustomPopupPlacementCallback = (size, target, _) =>
             [new(new Point(target.Width - size.Width, target.Height + 4), PopupPrimaryAxis.Horizontal), new(new Point(target.Width - size.Width, -size.Height - 4), PopupPrimaryAxis.Horizontal)];
+        menu.IsOpen = true;
+    }
+
+    /// <summary>What a series followed can do: search now, the name searched (a small window under <paramref name="anchor"/>), its page, stop following.</summary>
+    private ContextMenu FollowMenu(RelayFollow follow, FrameworkElement anchor)
+    {
+        var menu = new ContextMenu();
         menu.Items.Add(MenuAction(L("Chercher maintenant", "Search now"), "refresh", () => CheckFollowNowAsync(follow)));
-        menu.Items.Add(MenuAction(L("Nom cherché…", "Search name…"), "pencil", () => { EditFollowQuery(edit, follow); return Task.CompletedTask; }));
+        menu.Items.Add(MenuAction(L("Nom cherché…", "Search name…"), "pencil", () => { EditFollowQuery(anchor, follow); return Task.CompletedTask; }));
         if (!_demo) menu.Items.Add(MenuAction(L("Ouvrir la série", "Open the series"), "tv", () => OpenTorLinkItemAsync(follow.SeriesId)));
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuAction(L("Ne plus suivre…", "Stop following…"), "close", async () =>
@@ -616,40 +638,40 @@ public partial class MainWindow
                 L("Ne plus suivre", "Stop following"), L("Continuer à suivre", "Keep following")))
                 await UnfollowAsync(follow);
         }));
-        menu.IsOpen = true;
+        return menu;
     }
 
-    /// <summary>The name TorLink searches, changed under the row: empty for the series' own.</summary>
-    private void EditFollowQuery(StackPanel edit, RelayFollow follow)
+    /// <summary>The name TorLink searches, changed in a small window under the series: empty for the series' own. Enter keeps it, Escape leaves it.</summary>
+    private Popup EditFollowQuery(FrameworkElement anchor, RelayFollow follow)
     {
-        edit.Children.Clear();
-        var box = new TextBox { Text = follow.Query ?? follow.Name, Margin = new Thickness(0, 8, 0, 0), MaxLength = RemoteDownloads.MaxQuery };
+        var content = new StackPanel();
+        var box = new TextBox { Text = follow.Query ?? follow.Name, Margin = new Thickness(0, 12, 0, 0), MaxLength = RemoteDownloads.MaxQuery };
         AutomationProperties.SetName(box, L("Nom cherché", "Search name"));
-        edit.Children.Add(new TextBlock { Text = L("Le nom sous lequel ses épisodes sortent, par exemple son nom japonais. Vide : son nom dans Jellyfin.", "The name its episodes come out under, its Japanese name for example. Empty: its name in Jellyfin."), FontSize = 12, LineHeight = 17, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
-        edit.Children.Add(box);
-        var buttons = new WrapPanel { Margin = new Thickness(-6, 6, 0, 0) };
-        Task Save() { edit.Visibility = Visibility.Collapsed; return RenameFollowAsync(follow, SeriesFollowing.ChosenQuery(box.Text, follow.Name)); }
-        box.KeyDown += async (_, e) =>
-        {
-            if (e.Key == Key.Enter) { e.Handled = true; await Save(); }
-            else if (e.Key == Key.Escape) { e.Handled = true; edit.Visibility = Visibility.Collapsed; }
-        };
+        content.Children.Add(new TextBlock { Text = L("Nom cherché", "Search name"), FontSize = 16, FontWeight = FontWeights.SemiBold });
+        content.Children.Add(new TextBlock { Text = L("Le nom sous lequel ses épisodes sortent, par exemple son nom japonais. Vide : son nom dans Jellyfin.", "The name its episodes come out under, its Japanese name for example. Empty: its name in Jellyfin."), FontSize = 12, LineHeight = 17, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+        content.Children.Add(box);
+        var buttons = new WrapPanel { Margin = new Thickness(-6, 10, 0, 0) };
+        content.Children.Add(buttons);
+        var popup = OpenAnimePopup(anchor, 340, content);
+        void Close() { popup.IsOpen = false; if (anchor.IsVisible) anchor.Focus(); }
+        Task Save() { var name = SeriesFollowing.ChosenQuery(box.Text, follow.Name); Close(); return RenameFollowAsync(follow, name); }
+        box.KeyDown += async (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; await Save(); } };
         buttons.Children.Add(Named(RowButton(L("Enregistrer", "Save"), "check", Save), L("Enregistrer le nom cherché", "Save the search name")));
-        buttons.Children.Add(Named(RowButton(L("Annuler", "Cancel"), "close", () => { edit.Visibility = Visibility.Collapsed; return Task.CompletedTask; }), L("Garder le nom cherché", "Keep the search name")));
-        edit.Children.Add(buttons);
-        edit.Visibility = Visibility.Visible;
+        buttons.Children.Add(Named(RowButton(L("Annuler", "Cancel"), "close", () => { Close(); return Task.CompletedTask; }), L("Garder le nom cherché", "Keep the search name")));
         _ = Dispatcher.BeginInvoke(() => { box.Focus(); box.SelectAll(); }, DispatcherPriority.Input);
+        return popup;
     }
 
     // ---- The titles placed ------------------------------------------------------------------------------
 
     /// <summary>The latest titles placed as posters: a click opens the title Jellyfin has; the one Jellyfin is still adding faded.</summary>
-    private void FillPosters(WrapPanel panel, IReadOnlyList<RelayPlaced> titles, int count)
+    private void FillPosters(WrapPanel panel, IReadOnlyList<RelayPlaced> titles, int count, double width)
     {
         // The episodes of one series in one poster.
         var placed = RemoteBoard.Shelf(titles);
         // Drawn again only when something changed: every 3 s would flicker the pictures and lose the mouse.
-        var drawn = string.Join("\n", placed.Take(count).Select(x => $"{x.Id}|{x.Title}|{x.Status}|{x.ItemId}|{x.Ok}|{PosterShape(x.ItemId)}"));
+        var (height, radius) = (Math.Round(width * 1.48), width > 100 ? 12 : 9);
+        var drawn = width + "\n" + string.Join("\n", placed.Take(count).Select(x => $"{x.Id}|{x.Title}|{x.Status}|{x.ItemId}|{x.Ok}|{PosterShape(x.ItemId)}"));
         if (panel.Tag is string before && before == drawn && panel.Children.Count > 0) return;
         panel.Tag = drawn;
         panel.Children.Clear();
@@ -659,14 +681,14 @@ public partial class MainWindow
             var status = RemoteLines.Placed(title.Status);
             var adding = title.ItemId is null && title.Ok;
             if (!title.Ok || adding) sub = Sentence(status);
-            var content = new StackPanel { Width = 89 };
-            var poster = Thumb(title.ItemId, sub.Length > 0 && title.Ok && !adding, 89, 133, 9);
+            var content = new StackPanel { Width = width };
+            var poster = Thumb(title.ItemId, sub.Length > 0 && title.Ok && !adding, width, height, radius);
             if (adding || !title.Ok) poster.Opacity = 0.45;
             content.Children.Add(poster);
-            content.Children.Add(new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, MaxHeight = 36, LineHeight = 17, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 9, 0, 0) });
+            content.Children.Add(new TextBlock { Text = name, FontSize = width > 110 ? 14 : 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, MaxHeight = 38, LineHeight = width > 110 ? 19 : 17, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 9, 0, 0) });
             if (sub.Length > 0) content.Children.Add(new TextBlock { Text = sub, FontSize = 12, Foreground = Palette.Get(title.Ok ? "Muted" : "WarningText"), TextWrapping = TextWrapping.Wrap, MaxHeight = 32, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) });
-            var button = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(0), Margin = new Thickness(0, 0, 16, 16), Content = content, VerticalAlignment = VerticalAlignment.Top, Focusable = title.ItemId is not null && !_demo, IsHitTestVisible = title.ItemId is not null && !_demo };
-            Motion.SetRadius(button, new CornerRadius(9));
+            var button = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(0), Margin = new Thickness(0, 0, RemoteBoard.PosterGap, 16), Content = content, VerticalAlignment = VerticalAlignment.Top, Focusable = title.ItemId is not null && !_demo, IsHitTestVisible = title.ItemId is not null && !_demo };
+            Motion.SetRadius(button, new CornerRadius(radius));
             AutomationProperties.SetName(button, string.Join(", ", new[] { title.Title, status }.Where(x => x.Length > 0)));
             if (title.ItemId is { } id) button.Click += async (_, _) => await OpenTorLinkItemAsync(id);
             panel.Children.Add(button);

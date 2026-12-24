@@ -68,11 +68,11 @@ public static class Couch
         return lane ?? best;
     }
 
-    /// <summary>A control the focus can go to: where it is drawn, whether it is beside the page (on the rail, or in the list of Settings and Help), whether it is a text field.</summary>
+    /// <summary>A control the focus can go to: where it is drawn, whether it is beside the page (on the rail, or in the list of Settings and Help), whether it is a text field, or a card with a button of its own drawn on it (a series followed and its « ⋮ », Downloads).</summary>
     public readonly record struct Target(CardGrid.Box Box, bool Beside = false, bool Field = false);
     /// <summary>
     /// <see cref="Next"/> among a screen's controls. ↑ and ↓ stay in the page, or in what is beside it: only ← reaches that
-    /// (from a title's heart, ↑ went to Downloads rather than to « Back »; from the foot of a page of Settings, ↓ went to the list). A button drawn in a field (the password's eye): ↓ from
+    /// (from a title's heart, ↑ went to Downloads rather than to « Back »; from the foot of a page of Settings, ↓ went to the list). A button drawn in a field (the password's eye, a followed series' « ⋮ »): ↓ from
     /// the field goes to it, ← comes back.
     /// </summary>
     public static int? Step(IReadOnlyList<Target> targets, int from, CardGrid.Direction direction)

@@ -143,6 +143,14 @@ internal static class RemoteDownloadTests
                 var line = RemoteLines.Agent(row.GetProperty("agent").ValueKind == JsonValueKind.Null ? null : Read<RelayAgent>(row.GetProperty("agent")), now);
                 Assert(line == (row.GetProperty("text").GetString()!, row.GetProperty("ready").GetBoolean()), $"Agent {row.GetProperty("agent")}: {line}");
             }
+            foreach (var row in root.GetProperty("heads").EnumerateArray())
+            {
+                string Text(string key) => row.GetProperty(key).GetString()!;
+                var head = RemoteLines.Head(row.GetProperty("agent").ValueKind == JsonValueKind.Null ? null : Read<RelayAgent>(row.GetProperty("agent")), now, !row.TryGetProperty("read", out _));
+                Assert((head.Tone.ToString(), head.Name, head.Text, head.Placeholder, head.Searches, head.Said) == (Text("tone"), Text("name"), Text("text"), Text("placeholder"), row.GetProperty("searches").GetBoolean(), Text("said")), $"Head {row.GetProperty("agent")}: {head} {head.Said}");
+            }
+            Assert(RemoteLines.HeadHere("MAISON-PC", 850L << 30, null) is { Tone: ServerTone.Ready, Text: "850 Go libres", Searches: true, Problem: null } && RemoteLines.HeadHere("MAISON-PC", null, "TorLink est déjà ouvert.") is { Tone: ServerTone.Problem, Text: "Occupé", Problem: "TorLink est déjà ouvert." }
+                && RemoteLines.HeadUnread is { Tone: ServerTone.Problem, Text: "indisponible" }, "This PC's head, and the page that can't be read");
             foreach (var pair in root.GetProperty("hits").EnumerateArray()) Assert(RemoteLines.Hit(Read<RelayHit>(pair[0])) == pair[1].GetString(), $"Hit {pair[0]}: {RemoteLines.Hit(Read<RelayHit>(pair[0]))}");
             foreach (var pair in root.GetProperty("requests").EnumerateArray()) Assert(RemoteLines.Request(Read<RelayRequest>(pair[0])) == pair[1].GetString(), $"Request {pair[0]}: {RemoteLines.Request(Read<RelayRequest>(pair[0]))}");
             foreach (var pair in root.GetProperty("downloads").EnumerateArray()) Assert(RemoteLines.Download(Read<RelayDownload>(pair[0])) == pair[1].GetString(), $"Download {pair[0]}: {RemoteLines.Download(Read<RelayDownload>(pair[0]))}");
