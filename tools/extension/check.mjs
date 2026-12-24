@@ -266,6 +266,12 @@ await part('party', async () => {
       && party.appLink?.startsWith(`mira://party/${code}?server=`) && new URL(party.appLink).searchParams.get('id') === info.Id,
     `adresse ${address.status} ; ${party?.link} ; ${party?.appLink}`);
 
+  // What Mira for Windows reads before it opens anything to the Internet: the guard is in front of this Jellyfin.
+  const guard = await call('GET', 'Mira/invites', { token: host });
+  check('party : l’extension dit que son barrage tient, avant et après l’adresse',
+    guard.json?.guarded === true && address.json?.guarded === true && address.json?.tunnel?.state !== 'open',
+    `liste ${guard.status} ${guard.json?.guarded} ; adresse ${address.json?.guarded} ${address.json?.tunnel?.state}`);
+
   const page = await call('GET', `Mira/party/${code}`);
   const asJson = await call('GET', `Mira/party/${code}`, { headers: { Accept: 'application/json' } });
   const title = /<meta property="og:title" content="([^"]*)"/.exec(page.text)?.[1];

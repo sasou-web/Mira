@@ -232,6 +232,14 @@ internal static class GuestTests
             var open = new TunnelCheck.Result("https://pc.ts.net", TunnelCheck.State.Open, at, "/Mira/%2e%2e/System/Info/Public");
             Assert(TunnelCheck.Text(open, true).Contains("https://pc.ts.net/Mira/%2e%2e/System/Info/Public", StringComparison.Ordinal) && TunnelCheck.Text(open, false).StartsWith("The tunnel lets more than Mira through", StringComparison.Ordinal)
                 && TunnelCheck.Text(Was(TunnelCheck.State.Closed), true).StartsWith("Adresse vérifiée", StringComparison.Ordinal) && TunnelCheck.Text(Was(TunnelCheck.State.Unreachable), false).StartsWith("Mira doesn’t answer", StringComparison.Ordinal), "Texts");
+
+            // What stays at home, asked with Funnel's mark on the loopback address: refused by the guard, or no public link.
+            Assert(GuestRoutes.ThroughTunnel("GET", TunnelCheck.Private, "", false) == GuestRoutes.Tunnel.None, "The card asked is one the guard refuses");
+            Assert(TunnelCheck.Guarded(404, second: false) == true && TunnelCheck.Guarded(200, second: false) == false && TunnelCheck.Guarded(404, second: true) == false && TunnelCheck.Guarded(200, second: true) == false, "The guard holds, or not");
+            Assert(new[] { 0, 401, 500, 502, 503 }.All(status => TunnelCheck.Guarded(status, second: false) is null), "Nothing to judge by");
+            var unguarded = new TunnelCheck.Result("https://pc.ts.net", TunnelCheck.State.Open, at, TunnelCheck.Private);
+            Assert(TunnelCheck.Text(unguarded, true).StartsWith("La protection du lien public", StringComparison.Ordinal) && TunnelCheck.Text(unguarded, false).StartsWith("The public link’s protection", StringComparison.Ordinal)
+                && !TunnelCheck.Text(unguarded, false).Contains("funnel status", StringComparison.Ordinal), "Said for what it is");
         });
 
         await Test("Inviter par lien : les playlists passent par la passerelle", () =>

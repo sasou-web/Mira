@@ -104,7 +104,8 @@ public sealed class PartyController : ControllerBase
             link = PartyPage.Link(origin, party.Code),
             appLink = PartyPage.AppLink(origin, party.Code, _host.SystemId),
             reach,
-            note = RelayText.For(note, French),
+            // An address that lets too much through is the reason the link stays at home: said, rather than « open Funnel ».
+            note = tunnel?.State is TunnelCheck.State.Open ? TunnelCheck.Text(tunnel, French) : RelayText.For(note, French),
             tunnel = tunnel is null ? null : new { state = tunnel.State.ToString().ToLowerInvariant(), text = TunnelCheck.Text(tunnel, French) },
             guests = Invites.Guests(party.Code).Select(x => new { id = x.Id, name = x.Name, device = x.DeviceName, used = x.Used }),
         });

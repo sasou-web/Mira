@@ -2,6 +2,7 @@ using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Controller.Subtitles;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -30,5 +31,8 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddTransient<IStartupFilter, TunnelGuard>();
         serviceCollection.AddSingleton<PartyTitles>();
         serviceCollection.AddHostedService<GuestCleanupService>();
+        // The guard's second lock, before every controller of Jellyfin and of the extension.
+        serviceCollection.AddSingleton<TunnelLock>();
+        serviceCollection.Configure<MvcOptions>(options => options.Filters.AddService<TunnelLock>(int.MinValue));
     }
 }
