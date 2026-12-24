@@ -282,13 +282,16 @@ jobs:
             $again = Start-Process -FilePath $exe -ArgumentList @('--demo', '--data', "`"$profile`"") -PassThru
             if (-not $again.WaitForExit(30000)) { $again.Kill(); throw 'The second launch did not end.' }
             $handle = [IntPtr]::Zero
-            for ($i = 0; $i -lt 40 -and $handle -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250; $run.Refresh(); $handle = $run.MainWindowHandle }
-            if ($handle -eq [IntPtr]::Zero -or -not [Mira.Win]::IsWindowVisible($handle)) { throw 'The second launch did not show the window.' }
+            # A runner can be much slower for a moment (2026-12-24: 20 s to compile the lines above instead of 4, then no window
+            # within 10 s, most likely Mira still starting): a minute, and how long it took is said.
+            $asked = [Diagnostics.Stopwatch]::StartNew()
+            while ($handle -eq [IntPtr]::Zero -and $asked.Elapsed.TotalSeconds -lt 60 -and -not $run.HasExited) { Start-Sleep -Milliseconds 250; $run.Refresh(); $handle = $run.MainWindowHandle }
+            if ($handle -eq [IntPtr]::Zero -or -not [Mira.Win]::IsWindowVisible($handle)) { throw "The second launch did not show the window (Mira ended: $($run.HasExited))." }
             $rect = New-Object Mira.Win+RECT; [void][Mira.Win]::GetWindowRect($handle, [ref]$rect)
             if ($rect.Left -lt -10000 -or $rect.Top -lt -10000) { throw "The window shows off every screen: $($rect.Left), $($rect.Top)." }
             # WPF keeps a window out of the taskbar by giving it a hidden owner (ShowInTaskbar): none once shown (GW_OWNER).
             if ([Mira.Win]::GetWindow($handle, 4) -ne [IntPtr]::Zero) { throw 'The window shown is still out of the taskbar.' }
-            Write-Output "PASS: shown by a second launch at $($rect.Left), $($rect.Top), $($rect.Right - $rect.Left) x $($rect.Bottom - $rect.Top)"
+            Write-Output "PASS: shown $([int]$asked.ElapsedMilliseconds) ms after a second launch at $($rect.Left), $($rect.Top), $($rect.Right - $rect.Left) x $($rect.Bottom - $rect.Top)"
           }
           finally {
             if (-not $run.HasExited) { $run.Kill(); $run.WaitForExit(10000) | Out-Null }
