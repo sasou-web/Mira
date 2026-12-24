@@ -163,7 +163,7 @@ public partial class MainWindow
             using (FrameProbe.Time("ReturnToLibrary")) ReturnToLibrary(reveal: false);
             using (FrameProbe.Time("layout")) UpdateLayout();
             EndMorph();
-            if (shade is not null) { await RenderedAsync(2); await shade.LiftAsync(LiftMs); }
+            if (shade is not null) { await ShownAsync(); await shade.LiftAsync(LiftMs); }
             return true;
         }
         finally { _releaseWhen = Task.CompletedTask; moved.TrySetResult(); }
@@ -184,6 +184,11 @@ public partial class MainWindow
         CompositionTarget.Rendering += Frame;
         return done.Task;
     }
+    /// <summary>
+    /// What was just drawn is on the screen, before the sheet over it lifts: WPF's drawing thread and Windows' compositor are
+    /// one or two frames behind (the title before showed once more after the black, Dell, 2026-12-24).
+    /// </summary>
+    private static Task ShownAsync() => Task.WhenAll(RenderedAsync(2), Task.Run(() => { VideoHost.AwaitScreen(); VideoHost.AwaitScreen(); }));
     /// <summary>Puts everything back as the player shows it.</summary>
     private void EndMorph()
     {
@@ -251,7 +256,14 @@ public partial class MainWindow
         if (_playOpening is not { } opening || _playOpeningCommitted || opening.IsCancellationRequested) return;
         FrameProbe.Note("opening given up");
         _playerLeft++; opening.Cancel(); Mouse.OverrideCursor = null; SetPlayerLoading(false);
-        if (_lights is not null) { if (PlayerShell.Visibility == Visibility.Visible) LeaveLitPlayer(); else GiveLightsBack(); return; }
+        if (_lights is not null)
+        {
+            // Chosen over the mini-player: it goes on, with its sound.
+            if (_playing && _miniPlayer) { if (_loaded && _mpv is { Opening: false } mpv) mpv.Set("mute", _muted ? "yes" : "no"); GiveLightsBack(); }
+            else if (PlayerShell.Visibility == Visibility.Visible) LeaveLitPlayer();
+            else GiveLightsBack();
+            return;
+        }
         // The player was showing (the next episode, another try): back to the library; else the page under the sheet.
         if (PlayerErrorShown || LibraryShell.Visibility != Visibility.Visible) { HidePlayerError(); ReturnToLibrary(reveal: false); }
         else PlayerShell.Visibility = Visibility.Collapsed;

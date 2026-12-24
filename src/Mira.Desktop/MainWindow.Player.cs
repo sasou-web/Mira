@@ -101,10 +101,10 @@ public partial class MainWindow
             // or, where it cannot, the page darkens. The player comes up behind it, not in one cut.
             if (!keepMini && CanDimLights) (darkening, lights) = DimLights(film ?? _parts?.Title ?? item, film is not null ? Trailers.Playing : _parts?.Title.Type == "Movie" ? _parts.Label(item.Id) : null);
             else if (!_playing && !keepMini && !(_demo && _testMedia is null) && Shade is { } shade) darkening = shade.DarkenAsync(DarkenMs);
-            if (!_playing && darkening is not null)
+            if (darkening is not null && (!_playing || lights is not null))
             {
-                // Until the player is up, Échap gives the opening up (never the page hidden under the sheet), and a slow
-                // stream shows the spinner instead of a black window (ShowOpeningAsync).
+                // Until the player is up, Échap gives the opening up (never the page hidden under the sheet, nor the title
+                // before, still playing unseen), and a slow stream shows the spinner instead of a black window (ShowOpeningAsync).
                 opening = _playOpening = new CancellationTokenSource(); _playOpeningCommitted = false; _ = ShowOpeningAsync(opening, left);
             }
             string location; string? authorization = null; MediaSource? source = null; string session = ""; OfflineCopy? kept = null; ServerStream? stream = null;
@@ -231,7 +231,8 @@ public partial class MainWindow
                 if (_playOpening == opening) _playOpening = null;
                 opening.Dispose();
                 // Hidden for the spinner (ShowOpeningAsync), and no picture to reveal it: shown again with the next one.
-                if (!_videoWaits) _videoHost?.Conceal(false);
+                // The lights still over the title before: they show it again as they end (EndLights).
+                if (!_videoWaits && _lights is null) _videoHost?.Conceal(false);
             }
             // Stopped before the player came up (a stream that cannot open): the page is back, or the error's screen is.
             if (darkening is not null) { if (lights is null) _ = Shade?.LiftAsync(LiftMs); else if (_lights == lights) GiveLightsBack(); }
