@@ -265,7 +265,7 @@ figure { margin: 0; }
 .win.mac { border-radius: 11px; box-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.22), 0 0 0 0.5px rgba(0,0,0,0.9), 0 30px 70px rgba(0,0,0,0.6), 0 8px 20px rgba(0,0,0,0.45); }
 ${lightsCss}
 .spot { position: absolute; border-radius: 8px; box-shadow: 0 0 0 2000px rgba(0,0,0,var(--dim, 0.45)), 0 0 0 1.5px rgba(255,255,255,0.9), 0 0 24px 4px rgba(255,255,255,0.18); z-index: 2; }
-/* A recent iPhone around a whole screen of Mira for iPhone (402 × 874 points), as site/css/site.css draws it. */
+/* A recent iPhone around a whole screen of Mira for iPhone (402 × 874 points), as the site first drew it. */
 .phone { position: absolute; container-type: inline-size; border-radius: 17.6% / 8.39%;
   background: linear-gradient(145deg, #75777d, #2e2f33 16%, #1c1d20 50%, #2e2f33 84%, #66686e);
   box-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.35), 0 0 0 0.5px #000, 0 30px 60px rgba(0,0,0,0.65), 0 10px 24px rgba(0,0,0,0.5); }
