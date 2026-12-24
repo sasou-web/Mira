@@ -48,7 +48,7 @@ struct GroupButton: View {
     }
 }
 
-/// The group this iPhone is in, from the button over the tabs: who is in it and what it is doing, its title (back to
+/// The group this iPhone is in, from the button over the tabs: who is in it, each with their Mira, and what it is doing, its title (back to
 /// the player reduced over the tabs, or its page), the invitation to send, and Leave. It closes when the group ends.
 struct GroupSheet: View {
     @Environment(AppModel.self) private var app
@@ -75,6 +75,8 @@ struct GroupSheet: View {
         .onChange(of: path.isEmpty) { _, empty in if !empty { detent = .large } }
         .onChange(of: app.together.group == nil) { _, gone in if gone { dismiss() } }
         .task(id: app.session?.userId) { await app.together.loadParty() }
+        // Each one's Mira not known (the request as this iPhone entered did not go through): asked again.
+        .task { if app.together.apps.isEmpty { await app.together.readApps() } }
         .task(id: app.together.queue?.itemId) {
             guard let id = app.together.queue?.itemId, !id.isEmpty, let client = app.client else {
                 title = nil
@@ -87,6 +89,7 @@ struct GroupSheet: View {
     private func content(_ group: SyncGroup) -> some View {
         let status = SyncRules.groupStatus(group, me: app.session?.userName)
         let names = group.participants ?? []
+        let people = app.together.people
         return VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 14) {
                 Image(systemName: "person.2.fill")
@@ -119,6 +122,16 @@ struct GroupSheet: View {
                     .font(MiraFont.callout)
                     .foregroundStyle(Palette.ink)
                     .accessibilityIdentifier("group.status")
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(people) { person($0) }
+                if GroupVersions.behind(people) {
+                    Label("Your Mira is older: update it in AltStore.", systemImage: "arrow.down.to.line")
+                        .font(MiraFont.footnote)
+                        .foregroundStyle(Palette.muted)
+                        .padding(.top, 8)
+                        .accessibilityIdentifier("group.update")
+                }
             }
             VStack(spacing: 10) {
                 if let reduced = app.minimizedPlayer, let id = app.together.queue?.itemId, reduced.groupItemId == id {
@@ -168,6 +181,33 @@ struct GroupSheet: View {
         .padding(.horizontal, 24)
         .padding(.top, 24)
         .padding(.bottom, 12)
+    }
+
+    /// Someone of the group: their initial, their name, and at the end their Mira's version, amber when it is an older one.
+    private func person(_ line: GroupVersions.Line) -> some View {
+        HStack(spacing: 11) {
+            Text(verbatim: String(line.name.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased())
+                .font(MiraFont.bold(13, .footnote))
+                .foregroundStyle(Palette.ink)
+                .frame(width: 32, height: 32)
+                .background(Palette.raised2, in: .circle)
+            HStack(spacing: 6) {
+                Text(verbatim: line.name).font(MiraFont.callout).foregroundStyle(Palette.ink).lineLimit(1)
+                if line.me { Text("you").font(MiraFont.regular(16, .callout)).foregroundStyle(Palette.faint).fixedSize() }
+            }
+            Spacer(minLength: 8)
+            if let says = line.says {
+                Text(verbatim: says)
+                    .font(line.older ? MiraFont.subheadline : MiraFont.regular(15, .subheadline))
+                    .monospacedDigit()
+                    .foregroundStyle(line.older ? Palette.warning : Palette.muted)
+                    .lineLimit(1)
+            }
+        }
+        .frame(minHeight: 46)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: GroupVersions.spoken(line)))
+        .accessibilityIdentifier("group.person")
     }
 
     private func wide(_ text: LocalizedStringKey, _ symbol: String) -> some View {

@@ -102,8 +102,19 @@ final class MiraUITests: MiraUITestCase {
         groupButton.tap()
         let groupLeave = app.buttons["group.leave"]
         XCTAssertTrue(groupLeave.waitForExistence(timeout: 5), "The group button did not open the group's sheet")
+        // Friends come, each with their Mira: an older one said, then this iPhone's own when a newer one is there.
+        let sam = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'group.person' AND label == 'Sam, Mira 0.0.9, older'")).firstMatch
+        let update = app.descendants(matching: .any)["group.update"]
+        mock("/Mock/GroupFriends")
+        XCTAssertTrue(sam.waitForExistence(timeout: 10), "The group's sheet does not say who has an older Mira")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'group.person' AND label == 'Léa, Jellyfin Web'")).firstMatch.exists, "Someone without Mira is not said by their app")
+        XCTAssertFalse(update.exists, "This iPhone's Mira is said to be older while it is the newest")
         settle()
         capture("05b-group-sheet")
+        mock("/Mock/GroupFriends?newer=1")
+        XCTAssertTrue(update.waitForExistence(timeout: 10), "An older Mira on this iPhone is not said")
+        settle()
+        capture("05b-group-sheet-older")
         app.buttons["group.close"].tap()
         XCTAssertTrue(groupLeave.waitForNonExistence(timeout: 5), "The group's sheet did not close")
         let play = app.buttons["title.play"]

@@ -27,6 +27,12 @@ public sealed class WatchGroup
     /// <summary>The group's title, as Jellyfin's last PlayQueue put it on.</summary>
     public Together.Entry? Queue { get; private set; }
     public Together.Group? Group { get; private set; }
+    /// <summary>The apps of the group and their versions, as Mira's extension says them (<see cref="GroupVersions"/>): asked as this Mac enters and as someone comes or goes.</summary>
+    private List<GroupVersions.App> _apps = [];
+    private int _appsAsked;
+    /// <summary>Everyone in the group with their Mira, this account first.</summary>
+    public List<GroupVersions.Line> Lines => Group is { } group ? GroupVersions.Lines(group.Participants, _session?.Connection.UserName, JellyfinClient.AppVersion, _apps) : [];
+    public bool AppsKnown => _apps.Count > 0;
     /// <summary>Jellyfin's clock minus this Mac's, in milliseconds.</summary>
     public long Offset { get; private set; }
     private TaskCompletionSource? _joined;
@@ -72,15 +78,15 @@ public sealed class WatchGroup
                 // The same group again (back after a break): its title stays until Jellyfin sends it again. Jellyfin
                 // takes this Mac as a newcomer, which it does not tell to wait or not: said again with the title.
                 var again = Active && Group is { } was && Together.SameGroup(was.GroupId, group.GroupId);
-                if (!again) Queue = null;
+                if (!again) { Queue = null; _apps = []; }
                 _rejoined = again && Queue is not null; _away = false;
                 _session = session; Group = group; _joined?.TrySetResult(); _joined = null;
-                _clock.Start(); _ = SyncClockAsync(); Changed?.Invoke();
+                _clock.Start(); _ = SyncClockAsync(); _ = ReadAppsAsync(); Changed?.Invoke();
                 if (!again && _made) _ = ShareAsync(session);
                 break;
             case "UserJoined" or "UserLeft" when Group is not null:
                 if (body.ValueKind == JsonValueKind.String && body.GetString() is { Length: > 0 } name) Member?.Invoke(Together.MemberText(name, kind == "UserJoined"), kind == "UserJoined");
-                _ = RefreshAsync(session);
+                _ = RefreshAsync(session); _ = ReadAppsAsync();
                 break;
             // Idle, Waiting (for a device to load), Paused or Playing: never who caused it (Together.GroupStatus).
             case "StateUpdate" when Group is not null:
@@ -148,12 +154,24 @@ public sealed class WatchGroup
         }
         catch (Exception ex) when (Errors.Expected(ex)) { }
     }
+    public async Task ReadAppsAsync()
+    {
+        if (!Active || Group is not { } group || _session is not { } session) return;
+        var asked = ++_appsAsked;
+        try
+        {
+            var apps = await session.Client.GroupAppsAsync(session.Lifetime);
+            // Someone came or went meanwhile: the answer asked last is the one kept.
+            if (asked == _appsAsked && ReferenceEquals(session, _session) && Group is { } now && Together.SameGroup(now.GroupId, group.GroupId)) _apps = apps;
+        }
+        catch (Exception ex) when (Errors.Expected(ex)) { }
+    }
     /// <summary>Out of the group here (left, ended, signed out): the player plays on, alone.</summary>
     public void Gone(string? notice = null)
     {
         var was = Group is not null;
         if (was) GroupJournal.Add("out of the group");
-        Group = null; Queue = null; Offset = 0; _away = false; _session = null; _listening = false; _made = false; _rejoined = false;
+        Group = null; Queue = null; _apps = []; Offset = 0; _away = false; _session = null; _listening = false; _made = false; _rejoined = false;
         _clock.Stop(); _joined?.TrySetResult(); _joined = null;
         if (was) Changed?.Invoke();
         if (notice is not null) _shell.Notice(notice);

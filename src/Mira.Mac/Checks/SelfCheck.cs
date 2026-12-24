@@ -2571,6 +2571,13 @@ public static partial class SelfCheck
         finally { foreach (var (border, shadow) in shadowed) border.BoxShadow = shadow; }
         bitmap.Save(Path.Combine(output, name + ".png"));
     }
+    /// <summary>A control alone as Avalonia draws it: a menu, which has a window of its own, or a control in none.</summary>
+    private static void CaptureVisual(Control control, string output, string name)
+    {
+        using var bitmap = new RenderTargetBitmap(new PixelSize(Math.Max(1, (int)Math.Ceiling(control.Bounds.Width * 2)), Math.Max(1, (int)Math.Ceiling(control.Bounds.Height * 2))), new Vector(192, 192));
+        bitmap.Render(control);
+        bitmap.Save(Path.Combine(output, name + ".png"));
+    }
     /// <summary>
     /// The controls shown that VoiceOver reaches but could only call « bouton » or « champ de texte »: their automation
     /// peer has no name, or only the name of their content's type (a button holding an icon and a label, without

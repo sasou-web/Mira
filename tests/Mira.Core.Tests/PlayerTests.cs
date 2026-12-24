@@ -93,6 +93,53 @@ internal static class PlayerTests
             Assert(GroupChips.Initial(" éloi") == "É" && GroupChips.Initial("") == "?", "initials");
             return Task.CompletedTask;
         });
+        await Test("Regarder ensemble : la version de chacun, sur le prénom et dans le menu du groupe (GroupVersions, tests/fixtures/syncplay.json)", () =>
+        {
+            var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "syncplay.json")));
+            foreach (var row in fixture.RootElement.GetProperty("versions").EnumerateArray())
+            {
+                var (seen, me, mine) = (row[0], row[0].GetProperty("me").GetString(), row[0].GetProperty("mine").GetString()!);
+                var people = seen.GetProperty("people").EnumerateArray().Select(x => x.GetString()!).ToList();
+                var lines = GroupVersions.Lines(people, me, mine, [.. seen.GetProperty("apps").EnumerateArray().Select(x => new GroupVersions.App(x[0].GetString()!, x[1].GetString()!, x[2].GetString()!))]);
+                var said = string.Join(" ", lines.Select(x => $"{x.Name}={x.Says ?? "-"}{(x.Older ? "!" : "")}"));
+                Assert(said == string.Join(" ", row[1].EnumerateArray().Select(x => $"{x[0].GetString()}={x[1].GetString() ?? "-"}{(x[2].GetBoolean() ? "!" : "")}")), $"{seen}: {said}");
+                Assert(lines.All(x => x.Me == (me is not null && string.Equals(x.Name, me, StringComparison.OrdinalIgnoreCase))), $"{seen}: whose line it is");
+                Assert(GroupVersions.Behind(lines) == row[2].GetBoolean(), $"{seen}: this Mira older or not");
+                // In the player: the name's version only when it is older than the group's newest and not this Mira's own.
+                var chips = GroupChips.For(new("g", "Groupe de mira", people, "Playing"), me, false, controls: true, versions: lines);
+                Assert(string.Join(" ", chips.Where(x => x.Note is not null).Select(x => $"{x.Text}={x.Note}")) == string.Join(" ", row[3].EnumerateObject().Select(x => $"{x.Name}=Mira {x.Value.GetString()}"))
+                    && chips.All(x => x.Older == (x.Note is not null)), $"{seen}: {string.Join(" ", chips)}");
+                Assert((chips is [{ Kind: GroupChips.Kind.Behind, Text: "Ta version est plus ancienne" }, ..]) == row[2].GetBoolean() && chips.Count(x => x.Kind == GroupChips.Kind.Behind) <= 1, $"{seen}: « Your Mira is older », first");
+                Assert(GroupChips.For(new("g", "Groupe de mira", people, "Playing"), me, false, controls: false, versions: lines).Count == 0, $"{seen}: never without the controls");
+            }
+            // The one the group waits for: « loading » first, its version once it plays.
+            var late = GroupVersions.Lines(["mira", "Sam"], "mira", "0.9.33", [new("Sam", "Mira", "0.9.30")]);
+            Assert(GroupChips.For(new("g", "Groupe de mira", ["mira", "Sam"], "Waiting"), "mira", false, controls: true, versions: late) is [{ Note: "charge", Older: false }], "waited for: « loading »");
+            // The menu's line as a screen reader says it.
+            Assert(GroupVersions.Spoken(new("Alex", true, "0.9.30", true)) == "Alex, toi, Mira 0.9.30, plus ancienne" && GroupVersions.Spoken(new("Sam", false, "0.9.33", false)) == "Sam, Mira 0.9.33"
+                && GroupVersions.Spoken(new("Léa", false, "Jellyfin Web", false)) == "Léa, Jellyfin Web" && GroupVersions.Spoken(new("Noa", false, null, false)) == "Noa", "said aloud");
+            // What the extension answers, and an answer that is not one (an older extension's page is never read: GroupAppsAsync).
+            using var answer = JsonDocument.Parse("""{"apps":[{"name":"Sam","client":"Mira","version":"0.9.30"},{"name":"Léa","client":"Jellyfin Web"},{"client":"Mira"},3]}""");
+            Assert(GroupVersions.Parse(answer.RootElement).SequenceEqual([new("Sam", "Mira", "0.9.30"), new("Léa", "Jellyfin Web", "")]), "the extension's answer");
+            using var other = JsonDocument.Parse("[]");
+            Assert(GroupVersions.Parse(other.RootElement).Count == 0 && GroupVersions.Parse(default).Count == 0, "not an answer");
+            return Task.CompletedTask;
+        });
+        await Test("Regarder ensemble : la version de chacun demandée à l’extension ; une extension plus ancienne ne dit rien", async () =>
+        {
+            string? asked = null; HttpStatusCode status = HttpStatusCode.OK; string type = "application/json", answer = """{"apps":[{"name":"Sam","client":"Mira","version":"0.9.30"}]}""";
+            using var client = new JellyfinClient(new Connection("http://127.0.0.1:9/", "u", "Alex", "", "d"), new Handler(request =>
+            {
+                asked = request.Method + " " + request.RequestUri!.PathAndQuery;
+                return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(answer, Encoding.UTF8, type) });
+            }));
+            Assert((await client.GroupAppsAsync()).SequenceEqual([new("Sam", "Mira", "0.9.30")]) && asked == "GET /Mira/group", "what the extension says: " + asked);
+            // No extension, or one without this route: it answers « no such address », or its page to every address.
+            foreach (var older in new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed, HttpStatusCode.Forbidden, HttpStatusCode.InternalServerError })
+            { status = older; Assert((await client.GroupAppsAsync()).Count == 0, "nothing said: " + older); }
+            status = HttpStatusCode.OK; type = "text/html"; answer = "<html>"; Assert((await client.GroupAppsAsync()).Count == 0, "its page as the answer");
+        });
         await Test("Regarder ensemble : « Entrée » deux fois ou tenu sur « Rejoindre » ne lance pas le film (KeyHandover)", () =>
         {
             var keys = new KeyHandover();

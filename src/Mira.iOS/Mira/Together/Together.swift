@@ -26,6 +26,9 @@ protocol GroupPlayer: AnyObject {
 final class Together {
     private(set) var group: SyncGroup?
     private(set) var queue: SyncQueue?
+    /// The apps of the group and their versions, asked as this iPhone enters it and as someone comes or goes.
+    private(set) var apps: [GroupApp] = []
+    @ObservationIgnored private var appsAsked = 0
     /// A member pressed « Cancel » on the countdown to the next episode of `queue` (its PlaylistItemId): the group stays on it.
     private var staysOn: String?
     /// The group stays on its title: the end of the episode does not put the next one on.
@@ -336,12 +339,28 @@ final class Together {
         }
     }
 
+    /// Everyone in the group with their Mira, this account first.
+    var people: [GroupVersions.Line] {
+        guard let group, let app else { return [] }
+        return GroupVersions.lines(group.participants ?? [], me: app.session?.userName, mine: app.device.version, apps: apps)
+    }
+
+    /// Who runs which Mira, asked of the extension; someone came or went meanwhile: the answer asked last is kept.
+    func readApps() async {
+        guard let current = group, let client = app?.client else { return }
+        appsAsked += 1
+        let asked = appsAsked
+        guard let read = await client.groupApps(), asked == appsAsked, SyncRules.sameGroup(group?.groupId, current.groupId) else { return }
+        apps = read
+    }
+
     /// Out of the group here: the socket closes.
     private func gone(_ text: String? = nil) {
         let was = group
         if was != nil { Diagnostics.journal("out of the group") }
         group = nil
         queue = nil
+        apps = []
         offset = 0
         away = false
         made = false
@@ -467,7 +486,11 @@ final class Together {
             // The same group again (back after a break): its title stays until Jellyfin sends it again.
             let again = group.map { SyncRules.sameGroup($0.groupId, joined.groupId) } ?? false
             group = joined
-            if !again { queue = nil }
+            if !again {
+                queue = nil
+                apps = []
+            }
+            Task { await readApps() }
             rejoined = again && queue != nil
             away = false
             open = []
@@ -491,6 +514,7 @@ final class Together {
                       let info = groups.first(where: { SyncRules.sameGroup($0.groupId, current.groupId) }) else { return }
                 group?.participants = info.participants
             }
+            Task { await readApps() }
         case "GroupLeft":
             gone()
         case "NotInGroup", "GroupDoesNotExist":

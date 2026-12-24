@@ -1,7 +1,7 @@
 // Mira's Jellyfin extension against a real Jellyfin, through its own API, without a browser: what Mira for Windows,
 // Mac and iPhone ask of it. Installed from its repository (tools/web/setup.mjs), it must be loaded at its version;
 // « Ta party » (the host's link, its page and its JSON, a guest opening it, the gateway's closed list, the host's group
-// joined, the guest removed, a new link); Tailscale Funnel's guard; the TorLink relay with a fake agent (Mira for
+// joined, the guest removed, a new link); the version of Mira of each one in a group; Tailscale Funnel's guard; the TorLink relay with a fake agent (Mira for
 // Windows on the PC of Jellyfin): search in the three categories, a download asked, paused and cancelled, a magnet,
 // a non-administrator refused, errors in the language asked; « Le foyer » (a password for the family, its profiles, their PIN, its devices, away from home before Tailscale); the HLS playlists of the iPhone app (/Mira/hls); the
 // settings of automatic subtitles; the poster relay of « Identifier… »; a video still arriving sent to an iPhone (live.mjs); the extension's own loops, as they run on a
@@ -421,6 +421,44 @@ await part('party', async () => {
   check('party : l’hôte supprimé de Jellyfin, son lien ne marche plus',
     /^[A-Za-z0-9_-]{22}$/.test(goneCode) && deleted.status < 300 && gonePage.status === 404 && /data-state="gone"/.test(gonePage.text ?? '') && goneJson.status === 404 && goneOpen.status === 404,
     `lien ${goneCode ? 'fait' : 'absent'} ; suppression ${deleted.status} ; page ${gonePage.status}, JSON ${goneJson.status}, ouverture ${goneOpen.status}`);
+  await call('POST', 'SyncPlay/Leave', { token: host });
+});
+
+// Which Mira each one of the group runs: a member who is no administrator, and a party's guest through the gateway, read
+// the app and version of their own group's members; the guest's version is its app's, never the extension's, even after
+// a request that says none (a stream, asked by its address alone).
+await part('versions', async () => {
+  const mira = (device, version, token) => ({ Authorization: `MediaBrowser Client="Mira", Device="check", DeviceId="${device}", Version="${version}"${token ? `, Token="${token}"` : ''}` });
+  const [sam, lea] = ['check-friend-mira-01', 'check-guest-version-01'];
+  const samToken = (await call('POST', 'Users/AuthenticateByName', { headers: mira(sam, '0.9.30'), body: { Username: friendName, Pw: friendPassword } })).json?.AccessToken;
+  const asSam = (method, path, body) => call(method, path, { headers: mira(sam, '0.9.30', samToken), body });
+  const code = (await call('GET', 'Mira/party', { token: host })).json?.code ?? '';
+  const opened = (await call('POST', 'Mira/guest/open', { headers: { ...mira(lea, '0.9.21'), ...FUNNEL }, body: { party: code, device: lea, name: 'iPhone', guest: 'Noa' } })).json ?? {};
+  const asLea = (method, path, body, headers = mira(lea, '0.9.21', opened.token)) => call(method, `Mira/guest/${path}`, { headers: { ...headers, ...FUNNEL }, body });
+  const alone = await asSam('GET', 'Mira/group');
+  await call('POST', 'SyncPlay/Leave', { token: host });
+  await call('POST', 'SyncPlay/New', { token: host, body: { GroupName: `Groupe de ${me.Name}` } });
+  const group = ((await asSam('GET', 'SyncPlay/List')).json ?? []).find((g) => g.GroupName === `Groupe de ${me.Name}`);
+  await asSam('POST', 'SyncPlay/Join', { GroupId: group?.GroupId });
+  await asLea('POST', 'SyncPlay/Join', { GroupId: group?.GroupId });
+  const bare = (await call('GET', `Mira/guest/GetUtcTime?ApiKey=${opened.token}`, { headers: { Authorization: '', ...FUNNEL } })).status;
+  await sleep(500);
+  const said = (answer) => (answer.json?.apps ?? []).map((x) => `${x.name}: ${x.client} ${x.version}`).sort().join(', ');
+  const [bySam, byLea, nobody, direct] = [await asSam('GET', 'Mira/group'), await asLea('GET', 'Mira/group'), await call('GET', 'Mira/group'), await call('GET', 'Mira/group', { headers: mira(lea, '0.9.21', opened.token) })];
+  const expected = [`${me.Name}: Mira check 1`, `${friendName}: Mira 0.9.30`, 'Noa: Mira 0.9.21'].sort().join(', ');
+  check('versions : chaque membre du groupe voit l’app et la version des autres, un invité par la passerelle aussi, avec sa vraie version',
+    bySam.status === 200 && said(bySam) === expected && byLea.status === 200 && said(byLea) === expected && bare === 200
+      && bySam.json.apps.every((x) => Object.keys(x).sort().join() === 'client,name,version'),
+    `membre ${bySam.status} « ${said(bySam)} » ; invité ${byLea.status} « ${said(byLea)} » ; requête sans version ${bare}`);
+  // Out of the group, with no session, or a guest outside the gateway: nothing.
+  await asSam('POST', 'SyncPlay/Leave');
+  await sleep(300);
+  const [left, rest] = [await asSam('GET', 'Mira/group'), await asLea('GET', 'Mira/group')];
+  check('versions : rien hors du groupe ni sans séance, et celui qui part n’est plus dit',
+    alone.status === 200 && said(alone) === '' && left.status === 200 && said(left) === '' && !said(rest).includes(friendName) && said(rest).includes('Noa') && nobody.status === 401 && direct.status === 404,
+    `avant ${alone.status} « ${said(alone)} » ; parti ${left.status} « ${said(left)} » ; les autres « ${said(rest)} » ; sans séance ${nobody.status} ; invité hors de la passerelle ${direct.status}`);
+  const invite = ((await call('GET', 'Mira/invites', { token: host })).json?.invites ?? []).find((x) => x.name === 'Noa');
+  if (invite) await call('DELETE', `Mira/invites/${invite.id}`, { token: host });
   await call('POST', 'SyncPlay/Leave', { token: host });
 });
 

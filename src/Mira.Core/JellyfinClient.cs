@@ -2431,6 +2431,14 @@ public sealed partial class JellyfinClient : IDisposable
     // From the list: `SyncPlay/{id}` answers 404 on Jellyfin 10.9 and 10.10.
     public async Task<Together.Group?> SyncGroupAsync(string groupId, CancellationToken ct = default) =>
         (await SyncGroupsAsync(ct)).FirstOrDefault(g => Together.SameGroup(g.GroupId, groupId));
+    /// <summary>The apps in this device's group and their versions, as Mira's extension says them (<see cref="GroupVersions"/>):
+    /// empty without the extension or with an older one, which answers /Mira/… with its page.</summary>
+    public async Task<List<GroupVersions.App>> GroupAppsAsync(CancellationToken ct = default)
+    {
+        using var response = await _http.GetAsync("Mira/group", ct);
+        return response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType == "application/json"
+            ? GroupVersions.Parse(await response.Content.ReadFromJsonAsync<JsonElement>(ct)) : [];
+    }
     public Task SyncNewAsync(string name, CancellationToken ct = default) => SyncSendAsync("New", new JsonObject { ["GroupName"] = name }, ct);
     public Task SyncJoinAsync(string groupId, CancellationToken ct = default) => SyncSendAsync("Join", new JsonObject { ["GroupId"] = groupId }, ct);
     public Task SyncLeaveAsync(CancellationToken ct = default) => SyncSendAsync("Leave", null, ct);

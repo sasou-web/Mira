@@ -9,13 +9,17 @@ namespace Mira.Core;
 /// Jellyfin says only that the group waits, never who for (GroupStateUpdate is its state and its reason), so the other
 /// is named only when there is one, its initial ringed; with more, or when this device loads, a chip says it. Catching
 /// up is this device's own (the others' is not known), with the controls; a jump back is said 3 s, the group's end 6 s,
-/// with or without them. The same on Windows and the Mac.
+/// with or without them. An older Mira than the group's newest is said with the controls, by its version beside the name,
+/// or by « Your Mira is older » when it is this one (<see cref="GroupVersions"/>). The same on Windows and the Mac.
 /// </summary>
 public static class GroupChips
 {
-    public enum Kind { Person, Loading, CatchingUp, Back, Ended, More }
-    /// <summary>A chip: a person (Letter, its ring while the group waits for it, Note) or a sentence with its glyph; More holds the names it hides.</summary>
-    public sealed record Chip(Kind Kind, string Text, string? Letter = null, bool Ring = false, string? Note = null, string? Names = null);
+    public enum Kind { Person, Loading, CatchingUp, Back, Ended, More, Behind }
+    /// <summary>
+    /// A chip: a person (Letter, its ring while the group waits for it, Note: « loading », or its version when it is an
+    /// Older one) or a sentence with its glyph; More holds the names it hides.
+    /// </summary>
+    public sealed record Chip(Kind Kind, string Text, string? Letter = null, bool Ring = false, string? Note = null, string? Names = null, bool Older = false);
     /// <summary>How many people show before « +N ».</summary>
     public const int Shown = 3;
     /// <summary>How long « Back with the group » and « The group ended » stay.</summary>
@@ -25,9 +29,10 @@ public static class GroupChips
     /// The chips for <paramref name="group"/> (null: out of a group), as this account (<paramref name="me"/>) sees it:
     /// <paramref name="loading"/> while this device loads for the group, <paramref name="controls"/> while the player's
     /// controls show, <paramref name="catchingUp"/> while it plays faster or slower to keep up, <paramref name="back"/>
-    /// for 3 s after a jump to the group, <paramref name="ended"/> for 6 s after the group let it go.
+    /// for 3 s after a jump to the group, <paramref name="ended"/> for 6 s after the group let it go,
+    /// <paramref name="versions"/> which Mira each one runs (<see cref="GroupVersions.Lines"/>; null: not known).
     /// </summary>
-    public static List<Chip> For(Together.Group? group, string? me, bool loading, bool controls, bool catchingUp = false, bool back = false, bool ended = false)
+    public static List<Chip> For(Together.Group? group, string? me, bool loading, bool controls, bool catchingUp = false, bool back = false, bool ended = false, IReadOnlyList<GroupVersions.Line>? versions = null)
     {
         if (group is null) return ended ? [new(Kind.Ended, L("Le groupe est terminé", "The group ended"))] : [];
         var others = group.Participants.Where(x => !string.Equals(x, me, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -43,9 +48,13 @@ public static class GroupChips
             if (waitedFor is not null) chips.Add(Person(waitedFor, L($"On attend {waitedFor}", $"Waiting for {waitedFor}"), true));
             return chips;
         }
+        if (versions is not null && GroupVersions.Behind(versions)) chips.Insert(0, new(Kind.Behind, L("Ta version est plus ancienne", "Your Mira is older")));
         if (catchingUp && !back) chips.Add(new(Kind.CatchingUp, L("Rattrapage", "Catching up")));
         var shown = Math.Min(Shown, others.Count);
-        chips.AddRange(others.Take(shown).Select(x => x == waitedFor ? Person(x, x, true) with { Note = L("charge", "loading") } : Person(x, x, false)));
+        // Only a version to update, and not when it is this Mira's too: « Your Mira is older » says that one.
+        var mine = versions?.FirstOrDefault(x => x.Me)?.Says;
+        chips.AddRange(others.Take(shown).Select(x => x == waitedFor ? Person(x, x, true) with { Note = L("charge", "loading") }
+            : versions?.FirstOrDefault(v => v.Name == x) is { Older: true } old && old.Says != mine ? Person(x, x, false) with { Note = "Mira " + old.Says, Older = true } : Person(x, x, false)));
         if (others.Count > shown) chips.Add(new(Kind.More, "+" + (others.Count - shown).ToString(Culture), Names: Together.NamesText(others.Skip(shown).ToList())));
         return chips;
     }

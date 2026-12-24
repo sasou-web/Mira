@@ -68,6 +68,8 @@ public static partial class SelfCheck
                 ToolTip.SetIsOpen(under, true); await Task.Delay(300);
                 var tip = Opened(window);
                 check(tip is { } shown && Fits(window, shown) && shown.Height > 20 && shown.Bottom <= spot.Y, RoomCheck + "une infobulle en bas passe au-dessus du pointeur", $"pointeur {spot}, infobulle {tip}");
+                var said = (OpenPopups.Shown.LastOrDefault()?.Host as Visual)?.GetVisualDescendants().OfType<ToolTip>().FirstOrDefault()?.FontFamily.Name;
+                check(said == window.FontFamily.Name, RoomCheck + "une infobulle dans la police de Mira, comme la fenêtre", $"{said}, la fenêtre {window.FontFamily.Name}");
                 ToolTip.SetIsOpen(under, false); ToolTip.SetTip(under, null); await CloseMenusAsync();
             }
 

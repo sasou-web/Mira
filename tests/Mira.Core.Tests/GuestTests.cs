@@ -71,6 +71,16 @@ internal static class GuestTests
             Assert(parts.SequenceEqual([("Client", "a,b"), ("Device", "Tél 1")]), $"parties : {string.Join(" | ", parts)}");
             return Task.CompletedTask;
         });
+        await Test("Inviter par lien : la version de l’invité est celle de son app, jamais celle de l’extension (GuestRoutes.AppVersion)", () =>
+        {
+            Assert(GuestRoutes.AppVersion(["MediaBrowser Client=\"Mira\", Device=\"iPhone\", DeviceId=\"d\", Version=\"0.9.30\", Token=\"t\""]) == "0.9.30", "its header's");
+            Assert(GuestRoutes.AppVersion([null, "Bearer x", "MediaBrowser Client=\"Mira\", version =\"0.10.2.1\""]) == "0.10.2.1", "written otherwise, after another header");
+            // Not said (a stream asked by its address alone): nothing, and Jellyfin keeps the one it knows.
+            Assert(GuestRoutes.AppVersion([]) is null && GuestRoutes.AppVersion(["MediaBrowser Client=\"Mira\", DeviceId=\"d\""]) is null, "not said");
+            foreach (var odd in new[] { "", "dev", "1", "0.9.30-beta", "1.2.3.4.5", "99999999.1", "%0d%0a0.9.30" })
+                Assert(GuestRoutes.AppVersion([$"MediaBrowser Client=\"Mira\", Version=\"{odd}\""]) is null, $"« {odd} » taken for a version");
+            return Task.CompletedTask;
+        });
         await Test("Inviter par lien : la passerelle ne laisse passer que la séance", () =>
         {
             static GuestRoutes.Access For(string method, string path, string? seriesId = null, string? size = null) =>
@@ -94,6 +104,8 @@ internal static class GuestTests
                 ("POST", "SyncPlay/Ready", GuestRoutes.Access.Guest), ("POST", "SyncPlay/SetIgnoreWait", GuestRoutes.Access.Guest),
                 // « Annuler » the countdown to the next episode: the whole group stays (Together.StayModes).
                 ("POST", "SyncPlay/SetRepeatMode", GuestRoutes.Access.Guest),
+                // The version of Mira of each one in their group (GroupController).
+                ("GET", "Mira/group", GuestRoutes.Access.Guest),
             };
             foreach (var (method, path, access) in open)
                 Assert(For(method, path) == access, $"{method} {path}: {For(method, path)}");

@@ -255,10 +255,21 @@ public partial class MainWindow
             Require(Sent("Seek") == hostSeeks && Member().SentOf("Seek") == memberSeeks && Sent("Pause") == hostPauses, "12 s together: nobody sends the group a seek or a pause");
             // Who else is there, top right (« Les prénoms »): with the controls only while all is well.
             Require(GroupChipsPanel.Children.Count == 0, "all is well and the controls hidden: no chip in the player");
-            _controlsVisible = true; UpdateGroupPill();
             var memberName = guestWay ? "Léa" : Environment.GetEnvironmentVariable("MIRA_CHECK_MEMBER_USER");
-            Require(GroupChipsPanel.Children.OfType<FrameworkElement>().Count(x => System.Windows.Automation.AutomationProperties.GetName(x) == memberName) == 1,
-                $"with the controls, the other one's chip, top right: {memberName}");
+            var chipName = memberName;
+            // Which Mira the other one runs, as the extension says it (a guest's own too, through the gateway): beside its
+            // name when it is the older one, nothing when both are the same.
+            if (Environment.GetEnvironmentVariable("MIRA_CHECK_PARTY") == "1")
+            {
+                var theirs = FileVersionInfo.GetVersionInfo(memberExe) is var file ? $"{file.FileMajorPart}.{file.FileMinorPart}.{file.FileBuildPart}" : "";
+                await Until($"the member's Mira {theirs} known here", () => GroupLines().Any(x => !x.Me && x.Name == memberName && x.Says == theirs), 10);
+                var lines = GroupLines();
+                Require(lines[0] is { Me: true } mine && mine.Says == JellyfinClient.AppVersion, $"each one's Mira: {string.Join("; ", lines.Select(GroupVersions.Spoken))}");
+                if (lines.First(x => x.Name == memberName).Older) chipName = $"{memberName}, Mira {theirs}";
+            }
+            _controlsVisible = true; UpdateGroupPill();
+            Require(GroupChipsPanel.Children.OfType<FrameworkElement>().Count(x => System.Windows.Automation.AutomationProperties.GetName(x) == chipName) == 1,
+                $"with the controls, the other one's chip, top right: {chipName}");
             await CaptureAsync(output, "together-chips");
             _controlsVisible = false; UpdateGroupPill();
 

@@ -10544,6 +10544,36 @@
           }
         }
       }
+    },
+    "you": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "toi"
+          }
+        }
+      }
+    },
+    "older": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "plus ancienne"
+          }
+        }
+      }
+    },
+    "Your Mira is older: update it in AltStore.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta version de Mira est plus ancienne : mets-la à jour dans AltStore."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

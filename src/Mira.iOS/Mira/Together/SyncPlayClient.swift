@@ -6,6 +6,13 @@ extension JellyfinClient {
         try await get("SyncPlay/List", as: [SyncGroup].self)
     }
 
+    /// The apps of this iPhone's group and their versions, as Mira's extension says them (GroupVersions): empty with an
+    /// older extension, nil when the request did not go through (no extension among the reasons).
+    func groupApps() async -> [GroupApp]? {
+        guard let data = try? await send("GET", "Mira/group", timeout: 10) else { return nil }
+        return GroupVersions.parse(data)
+    }
+
     func syncNew(_ name: String) async throws {
         try await post("SyncPlay/New", ["GroupName": name])
     }

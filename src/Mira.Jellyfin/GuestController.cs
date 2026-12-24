@@ -160,7 +160,8 @@ public sealed partial class GuestController : ControllerBase
                 UserId = guest,
                 Username = invite.Name,
                 App = "Mira",
-                AppVersion = Version,
+                // The guest's own Mira, which the group sees (GroupController), not the extension's.
+                AppVersion = AppVersion() ?? Version,
                 DeviceId = device,
                 DeviceName = name,
                 RemoteEndPoint = ClientAddress(),
@@ -212,7 +213,7 @@ public sealed partial class GuestController : ControllerBase
 
         if (!Plugin.Invites.Opened(invite!.Id, device, name, token))
         {
-            await JellyfinLoopback.CallAsync(client, Roots(), HttpMethod.Post, "Sessions/Logout", [("Authorization", Authorization(name, device, token))], null, CancellationToken.None).ConfigureAwait(false);
+            await JellyfinLoopback.CallAsync(client, Roots(), HttpMethod.Post, "Sessions/Logout", [("Authorization", Authorization(name, device, token, AppVersion()))], null, CancellationToken.None).ConfigureAwait(false);
             return Refuse(StatusCodes.Status404NotFound, "Ce lien ne marche plus : demande-en un nouveau à la personne qui t’a invité.");
         }
 
@@ -272,7 +273,7 @@ public sealed partial class GuestController : ControllerBase
             body = copy.ToArray();
         }
 
-        var auth = invite is null ? null : Authorization(invite.DeviceName ?? "Mira", invite.Device!, token);
+        var auth = invite is null ? null : Authorization(invite.DeviceName ?? "Mira", invite.Device!, token, AppVersion());
         var query = Query(invite?.Device, token);
         using var client = _clients.CreateClient();
         client.Timeout = Timeout.InfiniteTimeSpan;
@@ -472,8 +473,13 @@ public sealed partial class GuestController : ControllerBase
 
     // The device's name escaped, as Jellyfin's own clients send it (Jellyfin unescapes it): an HTTP header takes ASCII
     // only, and « Téléphone de Léa » as it is made the request fail before it left.
-    private static string Authorization(string device, string deviceId, string? token) =>
-        $"MediaBrowser Client=\"Mira\", Device=\"{Uri.EscapeDataString(device)}\", DeviceId=\"{deviceId}\", Version=\"{Version}\"" + (token is null ? "" : $", Token=\"{token}\"");
+    // The version is the guest's app's own; not said (a stream, asked by its address alone), it is left out: Jellyfin
+    // keeps the one this session last gave.
+    private static string Authorization(string device, string deviceId, string? token, string? version) =>
+        $"MediaBrowser Client=\"Mira\", Device=\"{Uri.EscapeDataString(device)}\", DeviceId=\"{deviceId}\"" + (version is null ? "" : $", Version=\"{version}\"") + (token is null ? "" : $", Token=\"{token}\"");
+
+    /// <summary>The version of Mira the guest's app says in this request; null when it says none.</summary>
+    private string? AppVersion() => GuestRoutes.AppVersion([.. Request.Headers.Authorization, .. Request.Headers["X-Emby-Authorization"]]);
 
     /// <summary>
     /// Where the request comes from, for the tries counted: the visitor's address that Tailscale Funnel (or any proxy

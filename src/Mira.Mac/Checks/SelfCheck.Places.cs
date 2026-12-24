@@ -16,8 +16,8 @@ public static partial class SelfCheck
     /// <summary>
     /// The keyboard's place and the reminders', as Windows' check (MainWindow.PlacesCheck.cs there; lost on the Dell,
     /// 2026-12-23): the chip of a genre reached clear of the fade, a reminder never over a sheet, Settings nor a film,
-    /// the mini player closed by the keyboard, « Watch now » written again each second without losing its button, an invitation giving the focus back to the
-    /// button its menu hangs from. The window is left on Films.
+    /// the mini player closed by the keyboard, « Watch now » written again each second without losing its button, the menu of the
+    /// rail's group saying each one's Mira, an invitation giving the focus back to the button its menu hangs from. The window is left on Films.
     /// </summary>
     private static async Task PlacesAsync(MainWindow window, MockJellyfin mock, string output, Action<bool, string, string> check)
     {
@@ -92,6 +92,8 @@ public static partial class SelfCheck
             Escape(); var returned = await Until(() => Focused() == origin, 3);
             check(failed && returned, "« Watch now » perdu : le focus sur « Retour », puis là où il était", $"« Retour » {failed}, ensuite {On()}");
             bool Shows(string text) => window.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == text && x.IsEffectivelyVisible);
+
+            await GroupVersionsAsync(window, mock, output, check);
 
             // —— « Invite someone… » from the menu of the rail's group ——
             using (var joined = JsonDocument.Parse("""{"Type":"GroupJoined","Data":{"GroupId":"places-group","GroupName":"Alex","Participants":["Alex","Sam"],"State":"Idle"}}"""))

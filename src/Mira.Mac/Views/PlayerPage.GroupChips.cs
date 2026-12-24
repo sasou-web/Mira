@@ -14,7 +14,7 @@ namespace Mira.Mac.Views;
 /// <summary>
 /// « Regarder ensemble » in the player, top right (<see cref="GroupChips"/>, « Les prénoms »), as on Windows: a chip per
 /// person of the group with the controls, the group's wait in sight without them, this Mac catching up, back with the
-/// group after a jump (3 s), the group gone (6 s). Never a message.
+/// group after a jump (3 s), the group gone (6 s), and who runs an older Mira (<see cref="GroupVersions"/>). Never a message.
 /// </summary>
 public sealed partial class PlayerPage
 {
@@ -38,7 +38,7 @@ public sealed partial class PlayerPage
         }
         var now = DateTimeOffset.UtcNow;
         var chips = _mini || FailureShown || _shell.Session is not { } session ? [] : GroupChips.For(Group.Active ? Group.Group : null, session.Connection.UserName,
-            !_loaded || _groupReadyPending || _groupStallSince is not null, _controlsShown, catchingUp: _catchupSpeed != 1, back: now < _groupBackUntil, ended: !Group.Active && now < GroupEndedUntil);
+            !_loaded || _groupReadyPending || _groupStallSince is not null, _controlsShown, catchingUp: _catchupSpeed != 1, back: now < _groupBackUntil, ended: !Group.Active && now < GroupEndedUntil, versions: _controlsShown && Group.Active ? Group.Lines : null);
         var key = string.Join("|", chips);
         if (key != _groupChipsKey)
         {
@@ -50,7 +50,7 @@ public sealed partial class PlayerPage
         _groupChips.Opacity = chips.Count > 0 ? 1 : 0;
     }
 
-    private static Control ChipView(GroupChips.Chip chip)
+    internal static Control ChipView(GroupChips.Chip chip)
     {
         var pill = new Squircle
         {
@@ -65,13 +65,13 @@ public sealed partial class PlayerPage
         }
         var avatar = chip.Kind == GroupChips.Kind.Person ? Face(chip.Letter, dim: chip.Ring) : new Grid { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center };
         if (chip.Kind == GroupChips.Kind.Loading) avatar.Children.Add(Spinner(16, 2));
-        else if (chip.Kind != GroupChips.Kind.Person) avatar.Children.Add(new Icon(chip.Kind == GroupChips.Kind.Ended ? "user" : "fast", 16) { Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        else if (chip.Kind != GroupChips.Kind.Person) avatar.Children.Add(new Icon(chip.Kind switch { GroupChips.Kind.Ended => "user", GroupChips.Kind.Behind => "download", _ => "fast" }, 16) { Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         // The ring is wider than the 28 initial: a 34 slot of its own that still takes 28 in the row, as on Windows.
         Control face = chip.Kind == GroupChips.Kind.Person && chip.Ring
             ? new Grid { Width = 34, Height = 34, Margin = new Thickness(-3), VerticalAlignment = VerticalAlignment.Center, Children = { avatar, Spinner(34, 2) } }
             : avatar;
         var row = Ui.Row(0, face, new TextBlock { Text = chip.Text, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-        if (chip.Note is { } note) row.Children.Add(new TextBlock { Text = note, FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        if (chip.Note is { } note) row.Children.Add(new TextBlock { Text = note, FontSize = 13, Foreground = chip.Older ? Ui.Warning : Ui.Muted, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         row.VerticalAlignment = VerticalAlignment.Center;
         pill.Child = row;
         AutomationProperties.SetName(pill, chip.Note is null ? chip.Text : $"{chip.Text}, {chip.Note}");

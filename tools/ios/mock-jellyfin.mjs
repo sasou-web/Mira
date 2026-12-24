@@ -306,10 +306,11 @@ function png(id, width, height) {
 }
 
 // « Watch together »: one group at a time, Jellyfin's messages through its WebSocket (written here by hand: frames of
-// text, masked from the app), the requests listed at /Mock/SyncPlay. Ready while the group waits plays it 1 s later.
+// text, masked from the app), the requests listed at /Mock/SyncPlay. /Mock/GroupFriends: Alex, Sam (an older Mira) and
+// Léa (Jellyfin Web) come into it, ?newer=1 with Alex's Mira newer than the app's. Ready while the group waits plays it 1 s later.
 const sockets = new Set();
 const syncLog = [];
-let group = null, queue = null;
+let group = null, queue = null, friendsNewer = false;
 const jellyfinDate = (ms) => new Date(ms).toISOString().replace('Z', '0000Z');
 function frame(text) {
   const data = Buffer.from(text);
@@ -659,6 +660,13 @@ const server = http.createServer(async (req, res) => {
   if (path === '/Mock/Reports') return send(res, 200, reports);
   if (path === '/Mock/PlaybackInfo') return send(res, 200, asks);
   if (path === '/Mock/SyncPlay') return send(res, 200, { group, queue, requests: syncLog });
+  if (path === '/Mock/GroupFriends') {
+    if (!group) return send(res, 409, undefined);
+    friendsNewer = q.get('newer') === '1';
+    group.Participants = [group.Participants[0], 'Alex', 'Sam', 'Léa'];
+    groupUpdate('UserJoined', 'Alex');
+    return send(res, 204, undefined);
+  }
   // The stream needs no header: AVPlayer reads it by its address, the session in it (ApiKey).
   const video = /^\/Videos\/([0-9a-f]+)\/stream\.mp4$/.exec(path);
   if (video) {
@@ -708,6 +716,12 @@ const server = http.createServer(async (req, res) => {
   if (path === '/Sessions/Capabilities') return send(res, 204, undefined);
   if (path === '/GetUtcTime') { const now = jellyfinDate(Date.now()); return send(res, 200, { RequestReceptionTime: now, ResponseTransmissionTime: now }); }
   if (path === '/SyncPlay/List') return send(res, 200, group ? [group] : []);
+  // Each one's app and version, to the members of the group (Mira's extension, GET Mira/group).
+  if (path === '/Mira/group') {
+    const own = /Version="([^"]*)"/.exec(req.headers.authorization ?? '')?.[1] ?? '';
+    const friends = { Alex: ['Mira', friendsNewer ? '99.0.0' : own], Sam: ['Mira', '0.0.9'], 'Léa': ['Jellyfin Web', '12.4.0'] };
+    return send(res, 200, { apps: (group?.Participants ?? []).map((name) => ({ name, client: friends[name]?.[0] ?? 'Mira', version: friends[name]?.[1] ?? own })) });
+  }
   const sync = /^\/SyncPlay\/(\w+)$/.exec(path);
   if (sync && req.method === 'POST') {
     if (guest && sync[1] === 'Join' && group && !group.Participants.includes(guestName)) group.Participants.push(guestName);

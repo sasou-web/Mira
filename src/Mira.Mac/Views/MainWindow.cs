@@ -984,10 +984,12 @@ public sealed partial class MainWindow : Window
         ToolTip.SetTip(_groupRail, said); Avalonia.Automation.AutomationProperties.SetName(_groupRail, said);
         _groupRail.IsVisible = true;
     }
-    /// <summary>The group button's menu: who is in the group, what holds it, its title, « Inviter » and « Quitter ».</summary>
+    /// <summary>The group button's menu: who is in the group and with which Mira, what holds it, its title, « Inviter » and « Quitter ».</summary>
     private async Task GroupMenuAsync()
     {
         if (!Group.Active || Group.Group is null || Session is not { } session) return;
+        // Each one's Mira not known (the request as this Mac entered did not go through): asked again, for a moment.
+        var apps = Group.AppsKnown ? Task.CompletedTask : Group.ReadAppsAsync();
         // The group's title, named: one request, left out when Jellyfin is slow to answer.
         MediaItem? title = null;
         if (Group.Queue is { } queue && Player?.Item?.Id != queue.ItemId)
@@ -995,12 +997,17 @@ public sealed partial class MainWindow : Window
             try { title = await session.Client.ItemAsync(queue.ItemId, session.Lifetime).WaitAsync(TimeSpan.FromSeconds(3)); }
             catch (Exception ex) when (Errors.Expected(ex)) { }
         }
+        if (!apps.IsCompleted) await Task.WhenAny(apps, Task.Delay(1000));
         // Mira left for another app while Jellyfin answered: no menu over it (as « Watch together »'s list of groups).
         if (!Group.Active || Group.Group is not { } group || !ReferenceEquals(session, Session) || !IsActive) return;
+        GroupMenu(session, group, title).Open(_groupRail);
+    }
+    internal ContextMenu GroupMenu(Session session, Together.Group group, MediaItem? title)
+    {
         var menu = new ContextMenu();
         // Each line with its glyph, as Windows' (GroupNav's menu).
         void Add(string label, string icon, Action? action) => menu.Items.Add(Ui.Entry(label, icon, action));
-        Add(Together.GroupText(group) + (group.Participants.Count > 0 ? L(" : ", ": ") + string.Join(", ", group.Participants) : ""), "users", null);
+        AddGroupPeople(menu, group);
         if (Together.GroupStatus(group, session.Connection.UserName) is { Alert: true } status) Add(status.Text, group.State == "Paused" ? "pause" : "clock", null);
         menu.Items.Add(new Separator());
         if (Player is { IsMini: true } mini && Group.PlaysFor(mini)) Add(L("Revenir au lecteur", "Back to the player"), "play", () => mini.SetMini(false));
@@ -1008,7 +1015,7 @@ public sealed partial class MainWindow : Window
         if (!InParty) Add(L("Inviter quelqu’un…", "Invite someone…"), "link", () => _ = Group.InviteAsync());
         Add(L("Quitter le groupe", "Leave the group"), "close", () => _ = Group.LeaveAsync());
         menu.PlacementTarget = _groupRail; menu.Placement = PlacementMode.RightEdgeAlignedBottom; menu.HorizontalOffset = 8;
-        menu.Open(_groupRail);
+        return menu;
     }
     public void Open(MediaItem item)
     {

@@ -35,6 +35,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     private string? _homeCurrent;
     /// <summary>Marc's device at the door (« Laisser entrer »): until the check lets it in.</summary>
     public bool FriendKnocking { get; set; } = true;
+    /// <summary>What the extension says of the group this Mac is in (GET Mira/group).</summary>
+    public List<Mira.Core.GroupVersions.App> GroupApps { get; set; } = [];
     /// <summary>A Jellyfin without Mira's extension (most of them): every Mira/… path answers 404.</summary>
     public bool NoExtension { get; set; }
     /// <summary>The account's session ended on Jellyfin: every request of it answered 401.</summary>
@@ -225,6 +227,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         if (path.StartsWith("Mira/live/live-1/")) return Json(new { });
         if (path.StartsWith("Mira/discover")) return await DiscoverAsync(path, query);
         if (path.StartsWith("Mira/lists")) return await ListsAsync(request, path, cancellationToken);
+        // « Regarder ensemble »: each one's app and version, to the members of the group.
+        if (path == "Mira/group") return Json(new { apps = GroupApps.Select(x => new { name = x.Name, client = x.Client, version = x.Version }) });
         // Discover asks Jellyfin who directed the library's films, for their TMDB id.
         if (Uri.UnescapeDataString(path) == "Persons/Réa Lisatrice") return Json(new { Id = "director-1", Name = "Réa Lisatrice", Type = "Person", ProviderIds = new { Tmdb = "4242" } });
         // « Extension Mira sur Jellyfin »: its repositories, the plugin installed from Mira's, a restart.
