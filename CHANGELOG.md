@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 0.9.34 — 2026-12-25
+
 - **Subtitles that look the way you like (Windows, Mac)**: six looks in one click, from the player’s audio and subtitles menu (**Look**) or from Settings: Classic, Outline with a thick black edge, Shadow, Black box, Cinema and Typewriter, each shown on a small picture of itself. **Customize** goes further: six fonts, five colors, a thin or thick outline or a shadow, a dark or black background. The film changes as you choose, and your size stays yours.
 - **Your subtitle style, from the player (iPhone)**: the audio and subtitles menu has **Subtitle look**, with the styles of your iPhone, yours included. The film changes at once, and the choice holds for every app. The subtitles Mira draws itself, on a kept film or once you shift them, now follow that style too.
 - **Delete a subtitle file you only tried (Windows, Mac)**: in the player’s audio and subtitles menu, a bin at the end of its line removes a file you loaded or found from Jellyfin, for everyone, instead of leaving a second track there for good. Mira asks before it does. Tracks inside the video have no bin, and only Jellyfin’s administrator sees it, as Jellyfin lets no one else delete a file.
