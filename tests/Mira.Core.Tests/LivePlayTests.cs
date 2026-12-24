@@ -119,7 +119,7 @@ internal static class LivePlayTests
             var drawn = Line(new(phone, Subtitle: 5), 1);
             Assert(drawn.Contains("-ss 6.5 -i") && drawn.Contains("[0:0]scale=1920:1080,tonemapx=") && drawn.Contains("[0:5]scale,") && drawn.Contains("-map [o] -map 0:1 -c:v libx264") && drawn.Contains("-force_key_frames 6.5,13 "), drawn);
             var hardware = Line(new(phone with { Hdr = false }), 0, new("h264_qsv", null));
-            Assert(hardware.Contains("-vf scale=1920:1080,format=yuv420p -c:v h264_qsv") && hardware.Contains("-force_key_frames 0,6.5,13") && hardware.Contains("-b:v "), hardware);
+            Assert(hardware.Contains("-vf scale=1920:1080,format=yuv420p -c:v h264_qsv") && hardware.Contains("-forced_idr 1") && hardware.Contains("-force_key_frames 0,6.5,13") && hardware.Contains("-b:v "), hardware);
             // Disc Dolby Vision: its HDR10 picture alone.
             var disc = film with { Tracks = [film.Tracks[0] with { DolbyVision = 7 }] };
             Assert(string.Join(' ', LiveCommand.Convert("x", LivePlan.Make(disc, new(phone), true)!, new(), [0], 0, new Dictionary<int, string>())).Contains("-tag:v hvc1 -bsf:v filter_units=remove_types=62-63"), "Profile 7");
