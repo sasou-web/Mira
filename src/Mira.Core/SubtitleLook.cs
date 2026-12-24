@@ -42,16 +42,21 @@ public sealed record SubtitleLook(string Name, string Font, string Color, string
 /// <param name="Name">Kept in the settings.</param>
 /// <param name="Family">The family's name, for mpv and the apps; null: mpv's own choice (sans-serif, the system's).</param>
 /// <param name="Files">Its files, regular then bold.</param>
-public sealed record SubtitleFont(string Name, string? Family, IReadOnlyList<string> Files)
+/// <param name="Line">Its line's height for letters of 1, as mpv measures it (OS/2 winAscent and winDescent): what mpv's font size counts.</param>
+public sealed record SubtitleFont(string Name, string? Family, IReadOnlyList<string> Files, double Line)
 {
+    /// <summary>The system's font, Arial.</summary>
+    private const double OwnLine = 1.117;
+    /// <summary>How much more to ask of mpv for letters as large as the system's: a font with taller lines would come out up to a fifth smaller.</summary>
+    public double Grown => Line / OwnLine;
     public const string Standard = "Standard";
     public static IReadOnlyList<SubtitleFont> All { get; } = [
-        new(Standard, null, []),
-        new("Rounded", "Nunito", ["Nunito-Regular.ttf", "Nunito-Bold.ttf"]),
-        new("Condensed", "Barlow Condensed", ["BarlowCondensed-Regular.ttf", "BarlowCondensed-Bold.ttf"]),
-        new("Serif", "PT Serif", ["PT_Serif-Web-Regular.ttf", "PT_Serif-Web-Bold.ttf"]),
-        new("Typewriter", "Courier Prime", ["CourierPrime-Regular.ttf", "CourierPrime-Bold.ttf"]),
-        new("Comic", "Comic Neue", ["ComicNeue-Regular.ttf", "ComicNeue-Bold.ttf"])];
+        new(Standard, null, [], OwnLine),
+        new("Rounded", "Nunito", ["Nunito-Regular.ttf", "Nunito-Bold.ttf"], 1.377),
+        new("Condensed", "Barlow Condensed", ["BarlowCondensed-Regular.ttf", "BarlowCondensed-Bold.ttf"], 1.349),
+        new("Serif", "PT Serif", ["PT_Serif-Web-Regular.ttf", "PT_Serif-Web-Bold.ttf"], 1.325),
+        new("Typewriter", "Courier Prime", ["CourierPrime-Regular.ttf", "CourierPrime-Bold.ttf"], 1.318),
+        new("Comic", "Comic Neue", ["ComicNeue-Regular.ttf", "ComicNeue-Bold.ttf"], 1.35)];
     public string Label => Name switch
     {
         "Rounded" => L("Arrondie", "Rounded"),

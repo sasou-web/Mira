@@ -194,6 +194,21 @@ internal static class PlayerSafetyTests
             var bold = Shot("styled-bold");
             Assert(mpv.Get("mpv-version")!.Contains("0.37.") ? bold.Yellow > 0 : bold.Yellow > chosen.Yellow * 1.1, $"the dialogue in bold ({chosen} → {bold})");
 
+            // In the video itself, as an anime's: the lines already on screen stay there when a look turns the bold on, then
+            // off. mpv reads its track again from where the film is, and would only have it back after a jump (Dell, 2026-12-24).
+            var film = Path.Combine(folder, "styled.mkv");
+            using (var made = Process.Start(new ProcessStartInfo(ffmpeg, ["-v", "error", "-y", "-i", Path.Combine(folder, "english.mkv"), "-i", ass, "-map", "0:v", "-map", "1", "-c:v", "copy", "-c:s", "ass", film]))!) await made.WaitForExitAsync();
+            settings.SubtitleBold = false; mpv.StyleSubtitles(settings); restarted = false;
+            mpv.Load(film, 1, paused: true); await Until(() => restarted, "the anime opened"); mpv.Set("sid", "1");
+            // mpv keeps the last line it read, never the one before.
+            bool Both() => mpv.Get("sub-text") is { } text && text.Contains("SIGN") && text.Contains("A line of dialogue");
+            await Until(Both, "its sign and its dialogue on screen");
+            foreach (var on in new[] { true, false })
+            {
+                settings.SubtitleBold = on; mpv.StyleSubtitles(settings); await Task.Delay(400); mpv.Poll();
+                Assert(Both() && mpv.Get("sid") == "1", $"both still there, bold {on} (« {mpv.Get("sub-text")} », track {mpv.Get("sid")})");
+            }
+
             settings.SubtitleSize = 40; mpv.StyleSubtitles(settings);
             Assert(mpv.TryCommand("sub-add", pictures, "select"), "the subtitles in pictures added");
             await Until(() => mpv.PictureSubtitles, "told they are pictures"); await Task.Delay(300);

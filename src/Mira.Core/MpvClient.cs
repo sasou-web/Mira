@@ -130,9 +130,13 @@ public abstract unsafe class MpvClient : IDisposable
     /// </summary>
     public void StyleSubtitles(PlayerSettings settings)
     {
+        var bold = Get("sub-ass-style-overrides");
         foreach (var (name, value) in SubtitleStyle.Options(settings))
             if ((value ?? Get($"option-info/{name}/default-value")) is { } text) Set(name, text);
         _subtitleSize = settings.SubtitleSize; ApplySubtitleScale();
+        // The bold of an ASS makes mpv start its track afresh, the lines already on screen forgotten (an anime's sign, until
+        // a jump). The track chosen again: mpv reads it from before them, the film not disturbed.
+        if (Get("sub-ass-style-overrides") != bold && Get("sid") is { } track && int.TryParse(track, out _) && Set("sid", "no")) Set("sid", track);
     }
     /// <summary>The subtitles shown are pictures (PGS, DVD), told by mpv at each change of track (<see cref="Poll"/>).</summary>
     public bool PictureSubtitles { get; private set; }
