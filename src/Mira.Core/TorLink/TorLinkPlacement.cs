@@ -10,7 +10,7 @@ public sealed class TorLinkPlacement : IDisposable
     private readonly HashSet<string> _requested = [], _announced = [];
     private FileSystemWatcher? _watcher;
     private (DateTime Stamp, long Length) _historyStamp;
-    private bool _busy, _again, _checking, _numbering, _extras;
+    private bool _busy, _again, _checking, _numbering, _extras, _presence;
     private readonly Dictionary<string, DateTimeOffset> _numbersTried = new(StringComparer.OrdinalIgnoreCase);
     public TorLinkPlacement(TorLinkState state, TorLinkImporter importer) { State = state; Importer = importer; }
     public TorLinkState State { get; }
@@ -128,7 +128,7 @@ public sealed class TorLinkPlacement : IDisposable
     public async Task FindIndexedAsync(JellyfinClient client, CancellationToken token)
     {
         if (_checking) return;
-        var pending = Importer.Entries.Where(x => x.JellyfinId is null && x.State is TorLinkImportState.Imported or TorLinkImportState.Partial
+        var pending = Importer.Entries.Where(x => x.JellyfinId is null && !x.Gone && x.State is TorLinkImportState.Imported or TorLinkImportState.Partial
             && DateTimeOffset.UtcNow - x.UpdatedAt < TimeSpan.FromHours(6) && x.Files.Any(f => f.Role == "video")).Take(20).ToList();
         if (pending.Count == 0) return;
         _checking = true;
@@ -141,6 +141,16 @@ public sealed class TorLinkPlacement : IDisposable
         }
         catch (Exception ex) when (ExpectedErrors.Are(ex)) { }
         finally { _checking = false; }
+    }
+
+    /// <summary>The titles placed looked for in the library again (<see cref="TorLinkImporter.CheckPresent"/>), on the thread pool.</summary>
+    public async Task CheckPresentAsync(CancellationToken token)
+    {
+        if (_presence) return;
+        _presence = true;
+        try { await Task.Run(Importer.CheckPresent, token); }
+        catch (OperationCanceledException) { }
+        finally { _presence = false; }
     }
 
     /// <summary>
@@ -310,9 +320,9 @@ public sealed class TorLinkPlacement : IDisposable
             && (State.ChooseDownloadDirectory(folder) || State.MoveDownloadDirectory(folder)) ? folder : null;
     }
 
-    /// <summary>An outcome not told yet (one message per outcome, not one per step): false while it is still being placed.</summary>
+    /// <summary>An outcome not told yet (one message per outcome, not one per step): false while it is still being placed, or once deleted from the library.</summary>
     public bool FirstOutcome(TorLinkImportEntry entry) =>
-        entry.State is not (TorLinkImportState.Importing or TorLinkImportState.Waiting) && _announced.Add($"{entry.Id}:{entry.State}:{entry.JellyfinId is not null}");
+        !entry.Gone && entry.State is not (TorLinkImportState.Importing or TorLinkImportState.Waiting) && _announced.Add($"{entry.Id}:{entry.State}:{entry.JellyfinId is not null}");
     /// <summary>What Mira says of an outcome, if anything.</summary>
     public static string? Outcome(TorLinkImportEntry entry) => entry.State switch
     {
@@ -341,6 +351,7 @@ public sealed class TorLinkPlacement : IDisposable
     public static string KindName(MediaKind? kind) => kind switch { MediaKind.Movie => L("Films", "Movies"), MediaKind.Series => L("Séries", "Shows"), MediaKind.Anime => L("Animes", "Anime"), _ => L("la bibliothèque", "the library") };
     public static string StatusOf(TorLinkImportEntry entry) => entry.State switch
     {
+        _ when entry.Gone => L("fichier parti de la bibliothèque", "file gone from the library"),
         TorLinkImportState.Imported when entry.Replaced is not null => L("meilleure version en place, l’ancienne dans la Corbeille", "better version in place, the old one in the Recycle Bin"),
         TorLinkImportState.Failed when entry.Replaced is not null => L($"pas remplacé : {entry.Message}", $"not replaced: {entry.Message}"),
         TorLinkImportState.Waiting => L("en attente des fichiers", "waiting for the files"),
@@ -356,6 +367,7 @@ public sealed class TorLinkPlacement : IDisposable
     public static string DetailOf(TorLinkImportEntry entry)
     {
         var status = StatusOf(entry);
+        if (entry.Gone) return $"{KindName(entry.Kind)} · {status}";
         var line = entry.Kind is { } kind && entry.State is not (TorLinkImportState.Ignored or TorLinkImportState.Waiting) ? $"{KindName(kind)} · {status}" : char.ToUpper(status[0], Culture) + status[1..];
         if (entry.Method is { } method && entry.State is TorLinkImportState.Imported or TorLinkImportState.Partial) line += " · " + method;
         // A replacement that failed says why in its status already.

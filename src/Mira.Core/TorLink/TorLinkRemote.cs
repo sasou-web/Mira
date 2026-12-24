@@ -208,9 +208,12 @@ public static class TorLinkRemote
         return Any("downloads", "downloading", "queued") || Any("seeds", "seeding");
     }
 
-    /// <summary>The latest titles Mira placed, for Mira web: in Mira's words, with their title in Jellyfin once it has them.</summary>
+    /// <summary>
+    /// The latest titles Mira placed, for the Downloads page of every device: in Mira's words, with their title in Jellyfin
+    /// once it has them. Those deleted from the library since are left out here, as a page can't tell them without a title.
+    /// </summary>
     public static List<RelayPlaced> Placed(IEnumerable<TorLinkImportEntry> entries) => entries
-        .Where(x => x.State is not (TorLinkImportState.Ignored or TorLinkImportState.Waiting or TorLinkImportState.Importing) && RemoteDownloads.IsInfoHash(x.Id)).Take(20)
+        .Where(x => !x.Gone && x.State is not (TorLinkImportState.Ignored or TorLinkImportState.Waiting or TorLinkImportState.Importing) && RemoteDownloads.IsInfoHash(x.Id)).Take(20)
         .Select(x => new RelayPlaced(x.Id, TorLinkPlacement.TitleOf(x), TorLinkPlacement.StatusOf(x), x.JellyfinId is { } item ? item.Replace("-", "") : null,
             x.State is TorLinkImportState.Imported or TorLinkImportState.Partial))
         .ToList();
