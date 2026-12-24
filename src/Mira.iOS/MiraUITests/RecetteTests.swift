@@ -252,7 +252,8 @@ final class RecetteTests: MiraUITestCase {
         XCTAssertTrue(reveal(play, app), "Back in Mira, the player is gone")
         let back = try XCTUnwrap(seconds(app), "The timeline says no time")
         XCTAssertGreaterThanOrEqual(back, before - 1, "Back in Mira, the film went back: \(before) → \(back) s")
-        if play.label == "Play" { play.tap() }
+        // Shown again first: the controls may have gone while the time was read.
+        if reveal(play, app), play.label == "Play" { play.tap() }
         XCTAssertTrue(waitFor({ (self.seconds(app) ?? 0) >= back + 2 }, timeout: 10), "Back in Mira, the film does not play on")
         capture("I10-back")
         closePlayer(app)
