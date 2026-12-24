@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -6,8 +7,11 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Mira.Core;
 using Mira.Core.TorLink;
+using Mira.Desktop.Services;
 using Mira.Desktop.Views;
 
 namespace Mira.Desktop;
@@ -17,6 +21,15 @@ public partial class MainWindow
     /// <summary>The PC of Jellyfin and Jellyfin itself for the seasons still coming, made here: no server, no download.</summary>
     private sealed class ArrivingStand : HttpMessageHandler
     {
+        /// <summary>What TMDB's pictures are here: an evening sky, drawn on the window's thread.</summary>
+        private readonly byte[] Picture = Sky();
+        private static byte[] Sky()
+        {
+            var drawing = new DrawingVisual();
+            using (var context = drawing.RenderOpen()) context.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0x2B, 0x3A, 0x67), Color.FromRgb(0xE0, 0x8E, 0x5A), 90), null, new Rect(0, 0, 1280, 720));
+            var bitmap = new RenderTargetBitmap(1280, 720, 96, 96, PixelFormats.Pbgra32); bitmap.Render(drawing);
+            var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(bitmap)); using var stream = new MemoryStream(); png.Save(stream); return stream.ToArray();
+        }
         public List<RelayDownload> Downloads = []; public List<MediaItem> Series = []; public readonly List<string> Asked = [];
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -27,7 +40,8 @@ public partial class MainWindow
             if (path.EndsWith("/Mira/torlink/control", StringComparison.Ordinal)) return Json("""{"id":"c1"}""");
             if (path.EndsWith("/Mira/torlink", StringComparison.Ordinal)) return Json(JsonSerializer.Serialize(new RelayStatus(new RelayAgent("SERVER", true, DateTimeOffset.UtcNow, true, null, Live: true, Handover: true), [], [], Downloads, []), RemoteProtocol.Json));
             if (path.Contains("includeItemTypes=Series", StringComparison.Ordinal) || path.Contains("&ids=", StringComparison.Ordinal)) return Json(JsonSerializer.Serialize(new { Items = Series.Select(x => new { x.Id, x.Name, x.Type, x.ProductionYear }), TotalRecordCount = Series.Count }));
-            if (path.Contains("/3/search/tv", StringComparison.Ordinal)) return Json("""{"results":[{"id":5,"name":"Harbour Lights","first_air_date":"2023-04-01","vote_average":8.76,"overview":"Every evening, the keeper of a small harbour lights a lamp for a ship that has not come back. One night, another lamp answers from the sea, and the whole town learns why he waited for so long."}]}""");
+            if (path.Contains("/3/search/tv", StringComparison.Ordinal)) return Json("""{"results":[{"id":5,"name":"Harbour Lights","first_air_date":"2023-04-01","vote_average":8.76,"poster_path":"/harbour.jpg","backdrop_path":"/harbour-wide.jpg","overview":"Every evening, the keeper of a small harbour lights a lamp for a ship that has not come back. One night, another lamp answers from the sea, and the whole town learns why he waited for so long."}]}""");
+            if (path.Contains("/Mira/discover/image", StringComparison.Ordinal)) return new(HttpStatusCode.OK) { Content = new ByteArrayContent(Picture) { Headers = { ContentType = new("image/png") } } };
             return new(HttpStatusCode.NotFound);
         }
     }
@@ -42,7 +56,7 @@ public partial class MainWindow
     {
         const string S2 = "a1", S3 = "a2", New = "a3";
         var stand = new ArrivingStand(); using var client = new JellyfinClient(new Connection("http://127.0.0.1:9/", "gallery", "Alex", "", "gallery"), stand) { MeKept = TimeSpan.Zero };
-        var (was, demo, lifetime) = (_client, _demo, _connectionLifetime); var drawn = 0; var wrong = new List<string>();
+        var (was, demo, lifetime, images) = (_client, _demo, _connectionLifetime, _images); var drawn = 0; var wrong = new List<string>();
         void Wrong(bool bad, string what) { if (bad) wrong.Add(what + "."); }
         async Task Draw(string name) { await CaptureAsync(output, "32-arriving-" + name); drawn++; }
         static string Said(TextBlock text) => new System.Windows.Documents.TextRange(text.ContentStart, text.ContentEnd).Text;
@@ -126,17 +140,19 @@ public partial class MainWindow
                 }
             });
 
-            // The whole page of a series the library doesn't have.
+            // The whole page of a series the library doesn't have, on TMDB's picture.
+            _images = new ImageCache(client, _profile.DirectoryPath);
             Width = 1347; Height = 851; stand.Downloads = [unseen]; _missingFor = null; await _arrivals.ReadAsync(client, await client.TorLinkStatusAsync(), CancellationToken.None);
             await ShowDetailsAsync(ArrivingShows.Card(_arrivals.Shows[0])); await AtRestAsync();
             for (var i = 0; i < 100 && DetailTitle.Text != "Harbour Lights"; i++) await Task.Delay(20);
-            await AtRestAsync(); await Draw("unseen");
+            for (var i = 0; i < 100 && !stand.Asked.Any(x => x.Contains("harbour-wide", StringComparison.Ordinal)); i++) await Task.Delay(20);
+            await Task.Delay(600); await AtRestAsync(); await Draw("unseen");
             Wrong(!Words(DetailPlay).Contains("S01 E01", StringComparison.Ordinal) || !DetailPlay.IsEnabled, $"its « Watch » says « {Words(DetailPlay)} »");
             Wrong(FavoriteButton.IsVisible || WatchedButton.IsVisible || TogetherButton.IsVisible || !FilesButton.IsVisible, "a series the library doesn't have can be marked");
             Wrong(EpisodeHeading.Text != _coming[1].Heading || _tiles.Count != 28 || !DetailMeta.Text.Contains("2023", StringComparison.Ordinal), $"it says « {EpisodeHeading.Text} », « {DetailMeta.Text} », with {_tiles.Count} tiles");
             Wrong(stand.Asked.Any(x => x.Contains("arriving-", StringComparison.Ordinal)), "Jellyfin is asked about a title it doesn't have: " + string.Join(" ; ", stand.Asked.Where(x => x.Contains("arriving-", StringComparison.Ordinal))));
             // A series of the library after it: its buttons are back.
-            _demo = true; await ShowDetailsAsync(series); Wrong(!FavoriteButton.IsVisible || !WatchedButton.IsVisible || SeasonComing.IsVisible, "the next page lacks its buttons, or keeps the line of the one before");
+            (_demo, _images) = (true, images); await ShowDetailsAsync(series); Wrong(!FavoriteButton.IsVisible || !WatchedButton.IsVisible || SeasonComing.IsVisible, "the next page lacks its buttons, or keeps the line of the one before");
             if (wrong.Count > 0) throw new InvalidOperationException("Seasons on their way: " + string.Join(Environment.NewLine, wrong));
             return $"32-arriving: {drawn} views of Séries and a series' page";
         }
@@ -144,7 +160,7 @@ public partial class MainWindow
         finally
         {
             StopMissingTimer(); _arrivingTimer.Stop(); _arrivals.Clear(); _coming = []; (_arrivingClient, _arrivingAgent, _missingStatus, _missingFor, _adminOf, _downloaderOf) = (null, null, null, null, null, null);
-            _connectionLifetime.Dispose(); _connectionLifetime = lifetime; (_client, _demo) = (was, demo);
+            _connectionLifetime.Dispose(); _connectionLifetime = lifetime; (_client, _demo, _images) = (was, demo, images);
             DetailOverlay.Visibility = Visibility.Collapsed; _detail = null; Width = 1440; Height = 900;
         }
     }
