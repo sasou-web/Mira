@@ -38,6 +38,7 @@
 - **Hints in empty fields easier to read (Mac)**: what a field asks for was written too dark.
 - **The number of titles sorted stays whole (Windows, Mac)**: in Downloads, beside a search in a small window, “Sorted into your library” could show 1 instead of 15 in French. The title now gives way, never the number.
 - **A title you deleted leaves “Sorted into your library” (Windows, Mac, iPhone)**: a movie downloaded twice, then deleted, stayed there as “Already in the library”, and the iPhone went on listing any deleted title. The list now follows what is really in your library, and a title you restore from the Recycle Bin comes back to it. Mira on the Jellyfin PC needs this version.
+- **“Which episode?” readable again (Windows, Mac)**: choosing an episode of a season still downloading showed only a sliver of each number. The numbers are whole, each on its own tile, six to a row.
 
 ## 0.9.33 — 2026-12-23
 

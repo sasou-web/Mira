@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -20,6 +21,8 @@ namespace Mira.Mac.Views;
 public sealed partial class MainWindow
 {
     private Flyout? _episodeFlyout;
+    /// <summary>« Which episode? » as it stands, for the self-check; null once closed.</summary>
+    internal Control? EpisodePickerForCheck => _episodeFlyout?.Content as Control;
 
     /// <summary>« Play » on a download still coming: Mira on the PC of Jellyfin hands one over (said by the relay).</summary>
     internal bool CanPlayDownloads => Session is not null && LiveAgent is { Online: true, Live: true, Handover: true };
@@ -41,24 +44,26 @@ public sealed partial class MainWindow
         await WatchDownloadAsync(download, play, play.Episode);
     }
 
+    internal void CloseEpisodePicker() => _episodeFlyout?.Hide();
+
     /// <summary>A pack: its episodes as tiles (« Which episode? »), the one chosen plays.</summary>
     private void OpenEpisodePicker(Control anchor, RelayDownload download, DownloadPlay play)
     {
-        _episodeFlyout?.Hide();
-        var panel = new StackPanel { Width = 320, Margin = new Thickness(8) };
+        CloseEpisodePicker();
+        var panel = new StackPanel { Width = 294, Margin = new Thickness(8) };
         panel.Children.Add(new TextBlock { Text = DownloadPlays.ChooseEpisode, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Ui.Ink });
         panel.Children.Add(new TextBlock { Text = DownloadPlays.Whole(play), FontSize = 12, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 12) });
-        var tiles = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
+        // Six tiles of 44 a row; the 3 px around them and the 3 px of the grid leave the focus ring whole inside the scroll.
+        var tiles = new UniformGrid { Columns = 6, Margin = new Thickness(3) };
         var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft, ShowMode = FlyoutShowMode.Standard, Content = panel };
         foreach (var episode in play.Episodes)
         {
-            var tile = new Button { Width = 44, Height = 34, Content = episode.ToString(Lang.Culture), FontWeight = FontWeight.SemiBold, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
-            tile.Classes.Add("quiet");
+            var tile = new Button { Height = 38, Margin = new Thickness(3), Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch, Content = episode.ToString(Lang.Culture), FontWeight = FontWeight.SemiBold, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
             AutomationProperties.SetName(tile, DownloadPlays.PlayEpisode(episode));
             tile.Click += (_, _) => { flyout.Hide(); _ = WatchDownloadAsync(download, play, episode); };
             tiles.Children.Add(tile);
         }
-        panel.Children.Add(new ScrollViewer { Content = tiles, MaxHeight = 260, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto });
+        panel.Children.Add(new ScrollViewer { Content = tiles, Margin = new Thickness(-6), MaxHeight = 260, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         panel.KeyDown += (_, e) => { if (e.Key == Key.Escape) { flyout.Hide(); e.Handled = true; anchor.Focus(); } };
         flyout.Closed += (_, _) => { if (ReferenceEquals(_episodeFlyout, flyout)) _episodeFlyout = null; };
         _episodeFlyout = flyout;

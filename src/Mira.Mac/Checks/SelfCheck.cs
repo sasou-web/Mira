@@ -1370,6 +1370,7 @@ public static partial class SelfCheck
                     Check(await Until(() => downloads.AtRest, 5), "téléchargements : au repos, la file, les séries suivies et les titres rangés");
                     await Task.Delay(600); Capture(window, output, "07a-downloads-rest");
                     await CheckDownloadsAtRestAsync(window, downloads, mock, output, Check, Capture);
+                    await CheckEpisodePickerAsync(window, downloads.GetVisualDescendants().OfType<Button>().First(x => x.IsEffectivelyVisible && x.Bounds.Width > 0), output, Check);
                     // The track languages changed in Settings over the page: its words follow, and stay hidden under a full queue.
                     var (audio, subtitles) = (window.Settings.AudioLanguage, window.Settings.SubtitleLanguage);
                     var (orderBefore, hintBefore) = downloads.ResultsHint;
