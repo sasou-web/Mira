@@ -13,7 +13,7 @@ public sealed record DownloadPlay(string Title, int? Year, bool Series, int? Sea
 
 public static class DownloadPlays
 {
-    /// <summary>The most episodes a pack offers when its name doesn't say how many (a long season, a cour of anime).</summary>
+    /// <summary>The most episodes a pack offers when neither its files nor its name say how many (a long season, a cour of anime).</summary>
     public const int Guessed = 24;
 
     /// <summary>
@@ -34,9 +34,13 @@ public static class DownloadPlays
         if (!series) return new(release.Title, release.Year, false, null, null, [], false);
         if (release.Pack)
         {
+            var season = release.Season ?? (release.Absolute ? null : (int?)1);
+            // Its files, when Mira on the PC of Jellyfin lists them, say better than its name which episodes are in it.
+            var files = (download.Episodes ?? []).Where(x => (x.Season ?? season) == season).Select(x => x.Episode).Distinct().Order().ToList();
+            if (files.Count > 0) return new(release.Title, release.Year, true, season, null, files, anime);
             var first = release.Episode is { } from and > 0 ? from : 1;
             var last = release.LastEpisode is { } to && to >= first && to - first < 500 ? to : first + Guessed - 1;
-            return new(release.Title, release.Year, true, release.Season ?? (release.Absolute ? null : 1), null, Enumerable.Range(first, last - first + 1).ToList(), anime);
+            return new(release.Title, release.Year, true, season, null, Enumerable.Range(first, last - first + 1).ToList(), anime);
         }
         return new(release.Title, release.Year, true, release.Season ?? (release.Absolute ? null : 1), release.Episode, [], anime);
     }

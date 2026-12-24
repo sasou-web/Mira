@@ -110,6 +110,11 @@ internal static partial class WatchNowTests
                 Assert(DownloadPlays.Of(new RelayDownload("b", "Arcane.S02E04.1080p.WEB.x264", "queued", 0, 0, 0)) is { Series: true, Pack: false, Season: 2, Episode: 4 }, "One episode");
                 var pack = DownloadPlays.Of(new RelayDownload("c", "Arcane.S02.1080p.WEB.x264", "downloading", 3, 0, 0));
                 Assert(pack is { Pack: true, Season: 2 } && pack.Episodes[0] == 1 && pack.Episodes.Count == DownloadPlays.Guessed, "A season pack: which episode first");
+                var third = new RelayDownload("d", "Paper.Lanterns.S03.1080p.WEB.x264", "downloading", 37, 0, 0, Episodes: [.. Enumerable.Range(1, 12).Reverse().Select(x => new RelayEpisode(3, x, 0))]);
+                Assert(DownloadPlays.Of(third)!.Episodes.SequenceEqual(Enumerable.Range(1, 12)), "Its files say how many: 12, never 24");
+                Assert(DownloadPlays.Of(third with { Episodes = [new(null, 4, 0), new(null, 2, 10)] })!.Episodes.SequenceEqual([2, 4]), "Files without a season are of the pack's own");
+                Assert(DownloadPlays.Of(third with { Episodes = [new(3, 1, 0), new(3, 2, 0), new(0, 1, 0)] })!.Episodes.SequenceEqual([1, 2]), "A special isn't an episode of the season");
+                Assert(DownloadPlays.Of(third with { Episodes = [new(1, 1, 0)] })!.Episodes.Count == DownloadPlays.Guessed, "Files of another season say nothing of this one");
             }
             finally { Lang.Use("fr"); }
             return Task.CompletedTask;
