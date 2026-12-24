@@ -42,6 +42,8 @@ public partial class MainWindow
             // A release banner's own title (MIRA_GALLERY_PAGE, its name: tools/banner/plan.mjs's PAGES), else the film resumed.
             var film = Environment.GetEnvironmentVariable("MIRA_GALLERY_PAGE") is { Length: > 0 } page ? await GalleryTitleAsync(page)
                 : _catalog.Resume.FirstOrDefault(x => x.Type == "Movie") ?? throw new InvalidOperationException("No film in « Continuer à regarder ».");
+            // Its logo read first: on a slow runner it came after DetailLogoWait and the page kept its bare name (0.9.34's banner).
+            if (_images is { } pictures) await Task.WhenAll(pictures.GetAsync(film, true), pictures.LogoAsync(film));
             await ShowDetailsAsync(film); await Shot("windows-film");
             DetailOverlay.Visibility = Visibility.Collapsed;
             ResetFilters(); _catalog.View = "Series"; await NavigateLibraryAsync();

@@ -104,7 +104,8 @@ public static class LiveCommand
 
     private static string[] Encoder(string name) => name switch
     {
-        "h264_qsv" => ["-c:v", name, "-preset", "veryfast", "-profile:v", "high"],
+        // Without it, Intel's chip takes the forced pictures for ordinary ones: a keyframe every 12 s for segments of 6 (Dell, 2026-12-24).
+        "h264_qsv" => ["-c:v", name, "-preset", "veryfast", "-profile:v", "high", "-forced_idr", "1"],
         "h264_nvenc" => ["-c:v", name, "-preset", "p2", "-profile:v", "high", "-forced-idr", "1"],
         "h264_amf" => ["-c:v", name, "-quality", "speed", "-profile:v", "high"],
         "h264_videotoolbox" => ["-c:v", name, "-profile:v", "high"],
