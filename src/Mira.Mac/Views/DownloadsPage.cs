@@ -132,6 +132,9 @@ public sealed partial class DownloadsPage : Page
     /// <summary>For the self-check: the queue shown at rest, the series followed, the posters and how many rows they take, the head's words, the next search, a problem's line.</summary>
     internal (bool Queue, List<FollowCard> Follows, int Posters, int PosterRows, string Head, string Next, bool Line) RestLayout => (_queueSection.IsVisible, [.. _follows.Cards.Children.OfType<FollowCard>()],
         _placed.Children.Count, _placed.Children.Select(x => Math.Round(x.Bounds.Y)).Distinct().Count(), $"{_placeName.Text} {_placeState.Text}".Trim(), _followsNext.Text ?? "", _subtitle.IsVisible);
+    /// <summary>For the self-check: the words of each line of the queue at rest and how far its bar goes (0 to 1).</summary>
+    internal List<(string Words, double Bar)> QueueLinesForCheck => [.. _queue.Children.Select(view => _rows.Values.FirstOrDefault(x => ReferenceEquals(x.View, view))).OfType<QueueRow>()
+        .Select(x => (string.Join(" | ", x.Texts.Select(t => t.Text ?? "")), (x.Bar?.RenderTransform as ScaleTransform)?.ScaleX ?? -1))];
     /// <summary>The press on what is coming, over the results; the « Search name… » window of a series (the self-check).</summary>
     public void QueueBesideForCheck() => ShowQueueBeside();
     /// <summary>For the self-check: the longest title and <paramref name="count"/> on the closed line of what was sorted; whether the count is whole, left of the chevron, and how wide the line is.</summary>
@@ -756,7 +759,7 @@ public sealed partial class DownloadsPage : Page
         var columns = download is not null && waiting is null ? RemoteBoard.Columns(download) : (Amount: "", Rate: "", Left: "", Peers: "");
         string[] texts = waiting is not null ? [waiting] : [RemoteBoard.Percent(download!), columns.Amount, columns.Rate, columns.Left, columns.Peers];
         var shape = $"{LineShape(line, status)}|{waiting is null}|{PosterShape(line.PosterId)}|{_narrow}|{Shell.CanPlayDownloads}";
-        return new("w:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, texts, download?.Progress, () => MakeWideLine(line, waiting is not null, status));
+        return new("w:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, texts, download is null ? null : RemoteLines.Share(download), () => MakeWideLine(line, waiting is not null, status));
     }
 
     private QueueRow MakeWideLine(BoardLine line, bool waits, RelayStatus? status)
@@ -792,7 +795,7 @@ public sealed partial class DownloadsPage : Page
         else
         {
             var paused = line.Download!.Status != "downloading";
-            bar = new Border { Background = paused ? Ui.Faint : Accent, CornerRadius = new CornerRadius(2), RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative), RenderTransform = new ScaleTransform(Share(line.Download.Progress), 1) };
+            bar = new Border { Background = paused ? Ui.Faint : Accent, CornerRadius = new CornerRadius(2), RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative), RenderTransform = new ScaleTransform(Share(RemoteLines.Share(line.Download)), 1) };
             var track = new Border { Height = 4, Margin = new Thickness(18, 0, 0, 0), Background = Line, CornerRadius = new CornerRadius(2), ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center, Child = bar };
             Grid.SetColumn(track, 2); grid.Children.Add(track);
             var cells = new[] { Cell("", 16, Ui.Ink, right: true, FontWeight.Bold), Cell(""), Cell("", right: true), Cell("", right: true), Cell("", right: true) };
@@ -820,7 +823,7 @@ public sealed partial class DownloadsPage : Page
         var said = RemoteBoard.Waiting(line, now) ?? (download is not null && status?.Controls.FirstOrDefault(x => x.Target == download.Id) is { } pending ? RemoteLines.ActionLine(pending.Action) : null) ?? (thin ? RemoteLines.Brief(download!) : RemoteLines.Download(download!));
         var withBar = download is not null && download.Status is "downloading" or "queued" or "paused" or "stopped";
         var shape = $"{LineShape(line, status)}|{withBar}|{PosterShape(line.PosterId)}|{thin}|{Shell.CanPlayDownloads}";
-        return new("c:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, [said], withBar ? download!.Progress : null, () => MakeCompactLine(line, withBar, status, thin));
+        return new("c:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, [said], withBar ? RemoteLines.Share(download!) : null, () => MakeCompactLine(line, withBar, status, thin));
     }
 
     private QueueRow MakeCompactLine(BoardLine line, bool withBar, RelayStatus? status, bool thin)
@@ -832,7 +835,7 @@ public sealed partial class DownloadsPage : Page
         Border? bar = null;
         if (withBar)
         {
-            bar = new Border { Background = line.Download!.Status == "downloading" ? Accent : Ui.Faint, CornerRadius = new CornerRadius(2), RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative), RenderTransform = new ScaleTransform(Share(line.Download.Progress), 1) };
+            bar = new Border { Background = line.Download!.Status == "downloading" ? Accent : Ui.Faint, CornerRadius = new CornerRadius(2), RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative), RenderTransform = new ScaleTransform(Share(RemoteLines.Share(line.Download)), 1) };
             text.Children.Add(new Border { Height = 4, Margin = new Thickness(0, 8, 0, 6), Background = Line, CornerRadius = new CornerRadius(2), ClipToBounds = true, Child = bar });
         }
         var failed = line.Download?.Status == "failed" || line.Request?.State == "failed" || line.Pick?.State == "failed";

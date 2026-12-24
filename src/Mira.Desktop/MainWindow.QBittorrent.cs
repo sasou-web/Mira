@@ -30,6 +30,8 @@ public partial class MainWindow
     private readonly HashSet<string> _qbAwaitingDisk = [];
     /// <summary>What the downloads page last said of a qBittorrent that can't start: said once, not at every read of the list.</summary>
     private string? _qbSaid;
+    /// <summary>How far the downloads that came whole are in being checked, look after look.</summary>
+    private readonly PieceCheck _qbChecks = new();
 
     /// <summary>qBittorrent is installed on this PC (Mira's or the person's own).</summary>
     private static bool QBittorrentInstalled() => QBittorrentHost.Program() is not null;
@@ -125,9 +127,10 @@ public partial class MainWindow
             }
             if (DateTime.UtcNow - _qbPlacedAt > TimeSpan.FromSeconds(15)) { _qbPlacedAt = DateTime.UtcNow; _ = PlaceQBittorrentAsync(client, torrents.Where(x => !Coming(x)).ToList()); await TidyLinksAsync(client, ct); }
             // A finished one is in the library: listed there (placed), not as a download.
-            // What each episode of a season has, for the page of its series (ArrivingShows).
-            return await _qbEpisodes.AddAsync(client, [.. torrents.Where(x => !QBittorrentDownloads.Finished(x) || Coming(x)).Select(x => QBittorrentDownloads.Download(x, !reachable.GetValueOrDefault(x.SavePath, true)))],
-                hash => _liveAgent?.Held(hash) ?? [], ct);
+            var downloads = torrents.Where(x => !QBittorrentDownloads.Finished(x) || Coming(x)).Select(x => QBittorrentDownloads.Download(x, !reachable.GetValueOrDefault(x.SavePath, true))).ToList();
+            // What each episode of a season has, for the page of its series (ArrivingShows), then how far a check is.
+            downloads = await _qbEpisodes.AddAsync(client, downloads, hash => _liveAgent?.Held(hash) ?? [], ct);
+            return await _qbChecks.AddAsync(client, downloads, DateTimeOffset.UtcNow, ct);
         }
         catch (Exception ex) when (ex is HttpRequestException or QBittorrentException || ex is OperationCanceledException && !ct.IsCancellationRequested)
         {

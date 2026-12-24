@@ -63,13 +63,14 @@ public static class RemoteBoard
     }
 
     /// <summary>
-    /// « 2 downloading · 14.2 MB/s · 1 paused · 1 waiting »: what the queue does, its speed all together; empty when nothing is
-    /// under way.
+    /// « 2 downloading · 14.2 MB/s · 1 checking · 1 paused · 1 waiting »: what the queue does, its speed all together; empty
+    /// when nothing is under way.
     /// </summary>
     public static string Summary(IReadOnlyList<BoardLine> queue)
     {
         var downloads = queue.Select(x => x.Download).OfType<RelayDownload>().ToList();
-        var downloading = downloads.Count(x => x.Status == "downloading");
+        var verifying = downloads.Count(RemoteLines.Checking);
+        var downloading = downloads.Count(x => x.Status == "downloading") - verifying;
         var paused = downloads.Count(x => x.Status is "paused" or "stopped");
         var failed = downloads.Count(x => x.Status == "failed") + queue.Count(x => x.Request?.State == "failed" || x.Pick?.State == "failed");
         var waiting = downloads.Count(x => x.Status == "queued") + queue.Count(x => x.Request is { State: not "failed" } || x.Pick is { State: not "failed" });
@@ -77,18 +78,20 @@ public static class RemoteBoard
         return string.Join(" · ", new[]
         {
             downloading > 0 ? L($"{downloading} en cours", $"{downloading} downloading") : "", speed,
+            verifying > 0 ? L($"{verifying} en vérification", $"{verifying} checking") : "",
             paused > 0 ? L($"{paused} en pause", $"{paused} paused") : "",
             waiting > 0 ? L($"{waiting} en attente", $"{waiting} waiting") : "",
             failed > 0 ? L($"{failed} en échec", $"{failed} failed") : "",
         }.Where(x => x.Length > 0));
     }
 
-    /// <summary>« 62 % », « 18% »: the share TorLink has of a download.</summary>
-    public static string Percent(RelayDownload download) => L($"{Math.Clamp(download.Progress, 0, 100)} %", $"{Math.Clamp(download.Progress, 0, 100)}%");
+    /// <summary>« 62 % », « 18% »: the share TorLink has of a download, or checked of it (<see cref="RemoteLines.Share"/>).</summary>
+    public static string Percent(RelayDownload download) => L($"{RemoteLines.Share(download)} %", $"{RemoteLines.Share(download)}%");
 
     /// <summary>
     /// The columns of a download in the wide queue: what it has of its size, its speed (or its state when nothing comes:
-    /// « Paused », « Queued », « Looking for peers… »), the time left and its peers; empty where there is nothing to say.
+    /// « Paused », « Queued », « Looking for peers… », « Checking… » with the time the check still needs), the time left and its
+    /// peers; empty where there is nothing to say.
     /// </summary>
     public static (string Amount, string Rate, string Left, string Peers) Columns(RelayDownload download)
     {
@@ -98,10 +101,9 @@ public static class RemoteBoard
         {
             case "downloading":
                 var rate = RemoteLines.Speed(download.Speed);
-                if (RemoteLines.Checking(download)) return (amount, RemoteLines.CheckingText, "", "");
+                if (RemoteLines.Checking(download)) return (amount, RemoteLines.CheckingText, RemoteLines.Left(download), "");
                 if (rate.Length == 0) rate = peers == 0 ? L("Recherche de pairs…", "Looking for peers…") : L("En attente de données", "Waiting for data");
-                var left = RemoteLines.TimeLeft(download) is { } seconds ? L($"reste {RemoteLines.Remaining(seconds)}", $"{RemoteLines.Remaining(seconds)} left") : "";
-                return (amount, rate, left, peers switch { 0 => "", 1 => L("1 pair", "1 peer"), _ => L($"{peers} pairs", $"{peers} peers") });
+                return (amount, rate, RemoteLines.Left(download), peers switch { 0 => "", 1 => L("1 pair", "1 peer"), _ => L($"{peers} pairs", $"{peers} peers") });
             case "queued": return (amount, L("En file d’attente", "Queued"), "", "");
             case "paused": return (amount, L("En pause", "Paused"), "", "");
             case "stopped": return (amount, L("Arrêté", "Stopped"), "", "");
@@ -138,7 +140,8 @@ public static class RemoteBoard
             string? live = null;
             if (follow.Picks.FirstOrDefault(x => x.State != "failed") is { } pick) live = RemoteLines.Pick(pick, now);
             else if (follow.Taken.FirstOrDefault() is { } taken && status.Downloads.FirstOrDefault(x => string.Equals(x.Name.Trim(), taken.Name.Trim(), StringComparison.OrdinalIgnoreCase)) is { Status: "downloading" or "queued" or "paused" or "stopped" } download)
-                live = $"{taken.Episode} · " + (download.Status == "downloading" ? L($"téléchargement, {Math.Clamp(download.Progress, 0, 100)} %", $"downloading, {Math.Clamp(download.Progress, 0, 100)}%")
+                live = $"{taken.Episode} · " + (RemoteLines.Checking(download) ? L($"vérification, {RemoteLines.Share(download)} %", $"checking, {RemoteLines.Share(download)}%")
+                    : download.Status == "downloading" ? L($"téléchargement, {Math.Clamp(download.Progress, 0, 100)} %", $"downloading, {Math.Clamp(download.Progress, 0, 100)}%")
                     : download.Status == "queued" ? L("en file d’attente", "queued") : L($"en pause, {Math.Clamp(download.Progress, 0, 100)} %", $"paused, {Math.Clamp(download.Progress, 0, 100)}%"));
             var line = live;
             if (line is null)
@@ -172,6 +175,7 @@ public static class RemoteBoard
             var share = Percent(download);
             return download.Status switch
             {
+                "downloading" when RemoteLines.Checking(download) => new(L($"{coming.Episode} en vérification, {share}", $"{coming.Episode} being checked, {share}"), false, RemoteLines.Share(download), false, said),
                 "downloading" => new(L($"{coming.Episode} en téléchargement, {share}", $"{coming.Episode} downloading, {share}"), false, Math.Clamp(download.Progress, 0, 100), false, said),
                 "queued" => Say(L($"{coming.Episode} en file d’attente", $"{coming.Episode} queued")),
                 _ => new(L($"{coming.Episode} en pause, {share}", $"{coming.Episode} paused, {share}"), false, Math.Clamp(download.Progress, 0, 100), true, said)

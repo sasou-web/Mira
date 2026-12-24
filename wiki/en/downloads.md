@@ -21,6 +21,8 @@ The **Downloads** button on the left bar lists the downloaders:
 
 On Windows and Mac, **Downloads** on another PC than Jellyfin's shows what happens over there: what is downloading, the shows you follow with their next episode, the last titles sorted. Type a title, **Search**, then **Download** on the version you want. **+** takes a magnet link. {since 0.9.34}
 
+Once all of it has come, a big download is still checked piece by piece, which can take an hour on a slow disk: its line says **Checking…**, how much is checked and the time left. Let it finish: a pause or a restart may start part of it over. {since 0.9.35}
+
 ## Sorted by themselves
 
 Finished downloads go into the library without you touching anything:

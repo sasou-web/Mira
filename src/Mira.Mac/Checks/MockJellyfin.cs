@@ -547,7 +547,13 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         return new
         {
             agent = new { name = "SALON-PC", online = !closed, seen = closed ? now.AddHours(-3) : now, accepting = !closed, problem = (string?)null, seasons = true, free = 54 * (1L << 40) / 10, looks = true },
-            requests = Array.Empty<object>(), controls = Array.Empty<object>(), downloads = Array.Empty<object>(),
+            requests = Array.Empty<object>(), controls = Array.Empty<object>(),
+            // « checking »: two seasons that came whole, the server PC reading their pieces back; the second from an agent that doesn't say how far.
+            downloads = DownloadsState != "checking" ? Array.Empty<object>() :
+            [
+                new { id = "download-1", name = "Longue.Serie.S03.1080p.BluRay.MULTI.x265-GRP", status = "downloading", progress = 100, speed = 0L, peers = 14, size = 53L << 30, downloaded = 53L << 30, eta = 3900L, @checked = 30 },
+                new { id = "download-2", name = "Longue.Serie.S02.1080p.BluRay.MULTI.x265-GRP", status = "downloading", progress = 100, speed = 0L, peers = 9, size = 83L << 30, downloaded = 83L << 30 }
+            ],
             placed = Enumerable.Range(1, 16).Select(i => new { id = $"placed-{i}", title = i == 1 ? "Les heures bleues" : $"Film rangé {i}", status = "rangé dans Films", itemId = "b" + i.ToString("x31"), ok = true }),
             follows = Enumerable.Range(1, 5).Select(i => new
             {

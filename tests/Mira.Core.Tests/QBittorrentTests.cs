@@ -103,6 +103,39 @@ internal static class QBittorrentTests
             return Task.CompletedTask;
         });
 
+        await Test("qBittorrent : tout est reçu, les morceaux encore vérifiés : la part vérifiée et le temps restant, au rythme des dernières minutes", async () =>
+        {
+            // Two files share piece 4; the third isn't wanted: its pieces never come.
+            List<TorrentLayout> files = [new(0, "E01.mkv", 50, 0, 4, 1), new(1, "E02.mkv", 50, 4, 9, 1), new(2, "NCOP.mkv", 30, 10, 12, 0)];
+            Assert(PieceCheck.Count([2, 2, 1, 0, 2, 0, 0, 0, 0, 0, 2, 2, 2], files) == (3, 10), "The files wanted only, a shared piece once: " + PieceCheck.Count([2, 2, 1, 0, 2, 0, 0, 0, 0, 0, 2, 2, 2], files));
+            Assert(PieceCheck.Count([], files) == (0, 10), "No state before the first piece is done: none of them");
+            Assert(PieceCheck.Count([2, 1], [new(0, "x", 1, -1, -1, 1)]) == (1, 2) && PieceCheck.Count([], []) is null, "Files that don't say their pieces: all of them; nothing said at all: unknown");
+
+            var check = new PieceCheck(); var start = DateTimeOffset.Parse("2026-12-24T22:35:00Z");
+            Assert(check.Note("a", 300, 1000, start) == (30, null), "A first look: how far, not how long");
+            Assert(check.Note("a", 310, 1000, start.AddSeconds(20)) == (31, null), "Too soon to tell a pace");
+            Assert(check.Note("a", 330, 1000, start.AddSeconds(60)) == (33, 1340), "30 pieces a minute, 670 left: " + check.Note("a", 330, 1000, start.AddSeconds(60)));
+            // Twice as fast from there: the first looks leave the window, the time left follows.
+            (int Percent, long? Eta) said = default;
+            for (var minute = 2; minute <= 8; minute++) said = check.Note("a", 330 + (minute - 1) * 60, 1000, start.AddMinutes(minute));
+            Assert(said == (75, 250), "The pace of the last five minutes: " + said);
+            for (var minute = 9; minute <= 16; minute++) said = check.Note("a", 750, 1000, start.AddMinutes(minute));
+            Assert(said == (75, null), "Nothing checked for five minutes: no time left made up: " + said);
+            Assert(check.Note("a", 740, 1000, start.AddMinutes(17)) == (74, null) && check.Note("a", 1000, 1000, start.AddMinutes(20)) == (100, null), "A piece refused: the pace is taken again; all checked, nothing left");
+
+            var asked = new List<string>();
+            using var client = new QBittorrentClient(18411, "secret", new Pages(path =>
+            {
+                asked.Add(path);
+                return path.Contains("/torrents/pieceStates", StringComparison.Ordinal) ? path.EndsWith(new string('b', 40), StringComparison.Ordinal) ? null : "[2,2,1,0]"
+                    : path.Contains("/torrents/files", StringComparison.Ordinal) ? """[{"index":0,"name":"E01.mkv","size":4,"priority":1,"piece_range":[0,3]}]""" : "Ok.";
+            }));
+            RelayDownload Whole(char id) => new(new string(id, 40), "JJK", "downloading", 100, 0, 3, 4, 4);
+            var shown = await new PieceCheck().AddAsync(client, [Whole('a'), Whole('b'), Whole('c') with { Progress = 60, Speed = 9, Eta = 12 }], start, CancellationToken.None);
+            Assert(shown is [{ Checked: 50, Eta: null, Progress: 100 }, { Checked: null, Progress: 100 }, { Checked: null, Progress: 60, Eta: 12 }], "Checked: half; one qBittorrent fails to tell, and one still coming, as they were: " + string.Join(" | ", shown));
+            Assert(!asked.Any(x => x.Contains(new string('c', 40), StringComparison.Ordinal)), "Only what is being checked is asked for: " + string.Join(", ", asked));
+        });
+
         await Test("qBittorrent : disque débranché sous un téléchargement dit tel quel, revérifié et relancé à son retour, pas pour des fichiers supprimés", () =>
         {
             var root = Path.Combine(Path.GetTempPath(), "mira-qb-disk-" + Guid.NewGuid().ToString("N"));
@@ -264,6 +297,13 @@ internal static class QBittorrentTests
     }
 
     /// <summary>The same answer to every request.</summary>
+    /// <summary>Answers each address with its page; null: qBittorrent fails (500).</summary>
+    private sealed class Pages(Func<string, string?> page) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(page(request.RequestUri!.PathAndQuery) is { } text ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(text) } : new HttpResponseMessage(HttpStatusCode.InternalServerError));
+    }
+
     private sealed class Answer(HttpStatusCode status, string body) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

@@ -304,7 +304,7 @@ public static partial class MissingDownloads
             {
                 "completed" or "seeding" => new(MissingStage.Adding, 100, size, null, null),
                 "failed" => new(MissingStage.Failed, 0, size, null, RemoteLines.Failure(download.Error) is { Length: > 0 } why ? why : L("TorLink a abandonné ce téléchargement.", "TorLink gave up on this download.")),
-                _ => new(MissingStage.Downloading, Math.Clamp(download.Progress, 0, 100), size, RemoteLines.TimeLeft(download), null),
+                _ => new(MissingStage.Downloading, RemoteLines.Share(download), size, RemoteLines.TimeLeft(download), null),
             };
         }
         // Finished and gone from TorLink's list (to its history): Mira places it.

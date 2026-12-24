@@ -50,6 +50,13 @@ internal static class BoardTests
             var whole = queue[2].Download! with { Progress = 100, Speed = 0, Peers = 14 };
             Assert(RemoteBoard.Columns(whole) is { Rate: "Vérification…", Left: "", Peers: "" } && RemoteLines.Brief(whole).EndsWith("vérification…", StringComparison.Ordinal),
                 "Tout est arrivé, rien ne vient : le téléchargeur vérifie ses morceaux (pas « en attente de données ») : " + RemoteBoard.Columns(whole).Rate);
+            var part = whole with { Checked = 30, Eta = 3900 };
+            Assert(RemoteBoard.Percent(whole) == "100 %" && RemoteBoard.Percent(part) == "30 %" && RemoteLines.Share(part) == 30 && RemoteBoard.Columns(part) is { Rate: "Vérification…", Left: "reste 1 h 05", Peers: "" },
+                "Vérifiés à 30 % : la part, la barre et le temps restant le disent, pas un « 100 % » qui ne bouge plus : " + RemoteBoard.Columns(part));
+            Assert(RemoteLines.Brief(part) == "vérification à 30 % · reste 1 h 05" && RemoteLines.Share(part with { Checked = 100 }) == 99, "Colonne étroite ; jamais 100 % avant la fin : " + RemoteLines.Brief(part));
+            Assert(RemoteLines.Share(part with { Speed = 5 }) == 100 && RemoteLines.Share(part with { Progress = 41 }) == 41 && RemoteLines.Share(part with { Status = "paused" }) == 100, "Un morceau redemandé, un téléchargement en cours ou en pause : ce qui est arrivé.");
+            Assert(RemoteBoard.Summary([queue[2] with { Download = part }]) == "1 en vérification" && RemoteBoard.Summary([queue[2], queue[3] with { Download = part }]) == "1 en cours · 9,0 Mo/s · 1 en vérification",
+                "Résumé : ce qui est vérifié n’est plus « en cours » : " + RemoteBoard.Summary([queue[2] with { Download = part }]));
             Assert(RemoteBoard.Waiting(queue[2], now) is null && RemoteBoard.Waiting(queue[4], now) is { Length: > 0 }, "Un téléchargement en cours a ses colonnes ; un échec, sa phrase.");
             var pick = RemoteBoard.Waiting(queue[1], now)!;
             Assert(pick.StartsWith("En attente · 1,4 Go · part dans 8\u00a0min", StringComparison.Ordinal) && pick.EndsWith("série que tu suis", StringComparison.Ordinal), "Épisode choisi : " + pick);
@@ -82,6 +89,7 @@ internal static class BoardTests
             var bare = follow with { Picks = [], Note = null };
             FollowTile Tile(RelayFollow of, params RelayDownload[] downloads) => RemoteBoard.Tile(status with { Downloads = [.. downloads] }, of, now);
             RelayDownload Of(string state, int progress = 64) => new(new string('a', 40), taken, state, progress, 0, 0);
+            Assert(Tile(follow, Of("downloading") with { Progress = 100, Speed = 0, Checked = 30 }) is { Line: "S01E04 en vérification, 30 %", Progress: 30, Warning: false }, "L’épisode reçu en entier, encore vérifié.");
             Assert(Tile(follow, Of("downloading")) is { Line: "S01E04 en téléchargement, 64 %", Progress: 64, Paused: false, Warning: false }, "L’épisode qui arrive passe avant celui qui attend : " + Tile(follow, Of("downloading")).Line);
             Assert(Tile(bare, Of("paused")) is { Line: "S01E04 en pause, 64 %", Progress: 64, Paused: true } && Tile(bare, Of("queued")) is { Line: "S01E04 en file d’attente", Progress: null }, "En pause, en file.");
             Assert(Tile(follow).Line == RemoteLines.Pick(follow.Picks[0], now), "L’épisode choisi : " + Tile(follow).Line);

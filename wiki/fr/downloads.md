@@ -21,6 +21,8 @@ Le bouton **Téléchargements** de la barre de gauche liste les clients :
 
 Sous Windows et Mac, **Téléchargements** sur un autre PC que celui de Jellyfin montre ce qui se passe là-bas : ce qui se télécharge, les séries suivies avec leur prochain épisode, les derniers titres rangés. Tape un titre, **Chercher**, puis **Télécharger** sur la version voulue. **+** prend un lien magnet. {since 0.9.34}
 
+Une fois tout reçu, un gros téléchargement est encore vérifié morceau par morceau, ce qui peut prendre une heure sur un disque lent : sa ligne dit **Vérification…**, la part déjà vérifiée et le temps restant. Laisse-le finir : une pause ou un redémarrage peut en faire recommencer une partie. {since 0.9.35}
+
 ## Rangés tout seuls
 
 Les téléchargements finis vont dans la bibliothèque sans que tu touches à rien :

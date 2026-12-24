@@ -65,6 +65,8 @@ enum RemoteLines {
         var downloaded: Int64?
         var eta: Double?
         var error: String?
+        /// The percent of its pieces checked, once all of them came (after 0.9.34); `eta` is then what the check still needs.
+        var checked: Int?
     }
 
     struct Placed: Decodable, Sendable, Equatable, Identifiable {
@@ -300,9 +302,9 @@ enum RemoteLines {
     }
 
     /// Seconds a download still needs: TorLink's own guess, or what is left of its size at its speed; nil when nothing
-    /// comes or the size is unknown.
+    /// comes or the size is unknown. While its pieces are checked, what the check needs, nil when nobody says how far it is.
     static func timeLeft(_ download: Download) -> Double? {
-        guard download.status == "downloading" else { return nil }
+        guard download.status == "downloading", !checking(download) || download.checked != nil else { return nil }
         if let eta = download.eta, eta > 0 { return eta }
         let total = Double(download.size ?? 0), rate = download.speed ?? 0
         guard total > 0, rate > 0 else { return nil }
@@ -323,9 +325,21 @@ enum RemoteLines {
 
     static func percent(_ progress: Double?) -> Int { max(0, min(100, Int((progress ?? 0).rounded(.toNearestOrAwayFromZero)))) }
 
-    /// A download in TorLink: « 42% · 1.2 GB of 2.9 GB · 2.4 MB/s · 12 min left · 12 peers », « Paused · 42% »…
+    /// Everything came, but the server PC still checks its pieces before Mira adds it to the library (an hour on a slow disk).
+    static func checking(_ download: Download) -> Bool {
+        download.status == "downloading" && (download.progress ?? 0) >= 100 && (download.speed ?? 0) <= 0
+    }
+
+    /// The percent a download shows: what came of it, then the share checked while its pieces are, never 100 before the end.
+    static func share(_ download: Download) -> Int {
+        if checking(download), let checked = download.checked { return max(0, min(99, checked)) }
+        return percent(download.progress)
+    }
+
+    /// A download in TorLink: « 42% · 1.2 GB of 2.9 GB · 2.4 MB/s · 12 min left · 12 peers », « Paused · 42% »,
+    /// « 30% checked · 53 GB · 1h 05m left »…
     static func downloadLine(_ download: Download) -> String {
-        let value = percent(download.progress)
+        let value = share(download)
         // « 42% », « 42 % » in French: the system's way of writing a percentage.
         let progress = (Double(value) / 100).formatted(.percent.precision(.fractionLength(0)))
         let peers = max(0, download.peers ?? 0)
@@ -333,6 +347,11 @@ enum RemoteLines {
         switch download.status {
         case "downloading":
             let rate = speed(download.speed)
+            if checking(download) {
+                guard download.checked != nil else { return join([progress, amountLine(download), String(localized: "checking the pieces before adding it to your library…")]) }
+                let time = timeLeft(download).map { remaining($0) }
+                return join([String(localized: "\(progress) checked"), amountLine(download), time.map { String(localized: "\($0) left") } ?? ""])
+            }
             if rate.isEmpty {
                 return join([progress, amountLine(download), peers > 0 ? String(localized: "\(peers) peers, waiting for data") : String(localized: "looking for peers…")])
             }
