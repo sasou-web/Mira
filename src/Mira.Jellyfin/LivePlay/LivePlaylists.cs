@@ -45,13 +45,18 @@ public static class LivePlaylists
         return index + 1 < starts.Length ? starts[index + 1] : duration;
     }
 
-    /// <summary>The playlist of the video (<paramref name="subtitle"/> null), or of one of its subtitles; <paramref name="query"/> (« ?ApiKey=… ») follows each address.</summary>
-    public static string Media(double[] starts, double duration, int? subtitle, string query)
+    /// <summary>
+    /// The playlist of the video (<paramref name="subtitle"/> null), or of one of its subtitles; <paramref name="query"/> (« ?ApiKey=… »)
+    /// follows each address. <paramref name="from"/>: where the app is about to start, for the player not to ask the start of
+    /// the film first (ffmpeg would go there, then back).
+    /// </summary>
+    public static string Media(double[] starts, double duration, int? subtitle, string query, double from = 0)
     {
         ArgumentNullException.ThrowIfNull(starts);
         var longest = Enumerable.Range(0, starts.Length).Max(i => End(starts, duration, i) - starts[i]);
         var text = new StringBuilder("#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-PLAYLIST-TYPE:VOD\n");
         text.Append(CultureInfo.InvariantCulture, $"#EXT-X-TARGETDURATION:{Math.Max(1, (int)Math.Ceiling(longest))}\n#EXT-X-MEDIA-SEQUENCE:0\n");
+        if (from > 0 && from < duration) text.Append(CultureInfo.InvariantCulture, $"#EXT-X-START:TIME-OFFSET={from:0.000},PRECISE=YES\n");
         if (subtitle is null) text.Append(CultureInfo.InvariantCulture, $"#EXT-X-MAP:URI=\"init.mp4{query}\"\n");
         for (var i = 0; i < starts.Length; i++)
         {

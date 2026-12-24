@@ -56,7 +56,7 @@ public sealed class LiveStreamController(LiveStreams streams) : ControllerBase
             name = Path.GetFileNameWithoutExtension(TorLinkRelay.Shared.LiveFile(id, Account, Administrator)?.Path),
             container = media.Container.Split(',')[0],
             size = media.Size,
-            bitrate = plan.CopiesVideo ? media.Bitrate : plan.VideoBitrate,
+            bitrate = media.Bitrate,
             runTimeTicks = (long)(media.Duration * TimeSpan.TicksPerSecond),
             supportsDirectPlay = false,
             // As Jellyfin says « Direct Stream »: the picture as it is.
@@ -85,7 +85,7 @@ public sealed class LiveStreamController(LiveStreams streams) : ControllerBase
 
     [HttpGet(One + "/main.m3u8")]
     public IActionResult Main(string id, string stream) =>
-        Find(id, stream) is { } found ? Playlist(LivePlaylists.Media(found.Works.Starts, found.Works.Media.Duration, null, Key)) : NotFound();
+        Find(id, stream) is { } found ? Playlist(LivePlaylists.Media(found.Works.Starts, found.Works.Media.Duration, null, Key, found.From)) : NotFound();
 
     [HttpGet(One + "/sub{track:int:min(0)}.m3u8")]
     public IActionResult Subtitles(string id, string stream, int track) =>

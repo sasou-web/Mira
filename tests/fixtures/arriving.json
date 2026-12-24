@@ -1,0 +1,54 @@
+{
+ "about": "A title still downloading to the server PC, played while it comes: what its name plays, its card's words, the poster TMDB's answer gives and the words of the wait. Mira.Core DownloadPlays, DownloadPosters and WatchNow; iPhone Downloads/Arriving.swift. « episodes »: the first and the last offered of a pack.",
+ "downloads": [
+  {"name": "Jujutsu.Kaisen.0.2021.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1", "status": "downloading", "progress": 18, "playable": true,
+   "play": {"title": "Jujutsu Kaisen 0", "year": 2021, "series": false}, "pill": ["18%", "18 %"], "under": ["2021 · arriving", "2021 · arrive"], "whole": ["Jujutsu Kaisen 0", "Jujutsu Kaisen 0"]},
+  {"name": "Blade.Runner.2049.2017.2160p.UHD.BluRay.x265", "status": "queued", "progress": 0, "playable": true,
+   "play": {"title": "Blade Runner 2049", "year": 2017, "series": false}, "pill": ["0%", "0 %"], "under": ["2017 · waiting", "2017 · en attente"], "whole": ["Blade Runner 2049", "Blade Runner 2049"]},
+  {"name": "Dune.2021.2160p.WEB-DL.HEVC", "status": "paused", "progress": 63, "playable": true,
+   "play": {"title": "Dune", "year": 2021, "series": false}, "pill": ["Paused", "En pause"], "under": ["2021 · paused", "2021 · en pause"], "whole": ["Dune", "Dune"]},
+  {"name": "Dune.2021.2160p.WEB-DL.HEVC", "status": "downloading", "progress": 99, "playable": true,
+   "play": {"title": "Dune", "year": 2021, "series": false}, "pill": ["99%", "99 %"], "under": ["2021 · arriving", "2021 · arrive"], "whole": ["Dune", "Dune"]},
+  {"name": "Arcane.S02E04.1080p.WEB.x264", "status": "downloading", "progress": 5, "playable": true,
+   "play": {"title": "Arcane", "series": true, "season": 2, "episode": 4}, "pill": ["5%", "5 %"], "under": ["S2 · E4 · arriving", "S2 · E4 · arrive"], "whole": ["Arcane · Season 2", "Arcane · Saison 2"]},
+  {"name": "Arcane.S02.1080p.WEB.x264", "status": "downloading", "progress": 41, "playable": true,
+   "play": {"title": "Arcane", "series": true, "season": 2, "episodes": [1, 24]}, "pill": ["41%", "41 %"], "under": ["Season 2 · arriving", "Saison 2 · arrive"], "whole": ["Arcane · Season 2", "Arcane · Saison 2"]},
+  {"name": "[SubsPlease] Sousou no Frieren (01-28) (1080p) [Batch]", "status": "stopped", "progress": 41, "playable": true,
+   "play": {"title": "Sousou no Frieren", "series": true, "episodes": [1, 28], "anime": true}, "pill": ["Paused", "En pause"], "under": ["28 episodes · paused", "28 épisodes · en pause"], "whole": ["Sousou no Frieren", "Sousou no Frieren"]},
+  {"name": "[SubsPlease] Sousou no Frieren - 12 (1080p) [ABCD1234].mkv", "status": "downloading", "progress": 41, "playable": true,
+   "play": {"title": "Sousou no Frieren", "series": true, "episode": 12, "anime": true}, "pill": ["41%", "41 %"], "under": ["Episode 12 · arriving", "Épisode 12 · arrive"], "whole": ["Sousou no Frieren", "Sousou no Frieren"]},
+  {"name": "Dune.2021.2160p.WEB-DL.HEVC", "status": "downloading", "progress": 100, "playable": false},
+  {"name": "Dune.2021.2160p.WEB-DL.HEVC", "status": "seeding", "progress": 100, "playable": false},
+  {"name": "Dune.2021.2160p.WEB-DL.HEVC", "status": "failed", "progress": 12, "playable": false}
+ ],
+ "posters": [
+  {"download": "Dune.2021.2160p.WEB-DL", "answer": {"results": [{"poster_path": null, "release_date": "2021-09-15"}, {"id": 1, "title": "Dune", "poster_path": "/old.jpg", "release_date": "1984-12-14"}, {"id": 2, "title": "Dune", "poster_path": "/new.jpg", "release_date": "2021-09-15"}]}, "file": "/new.jpg"},
+  {"download": "Dune.1999.2160p.WEB-DL", "answer": {"results": [{"id": 1, "title": "Dune", "poster_path": "/old.jpg", "release_date": "1984-12-14"}, {"id": 2, "title": "Dune", "poster_path": "/new.jpg", "release_date": "2021-09-15"}]}, "file": "/old.jpg"},
+  {"download": "Arcane.S02E04.1080p.WEB", "answer": {"results": [{"id": 3, "name": "Arcane", "poster_path": "/arcane.jpg", "first_air_date": "2021-11-06"}]}, "file": "/arcane.jpg"},
+  {"download": "Dune.2021.2160p.WEB-DL", "answer": {"results": []}, "file": null},
+  {"download": "Dune.2021.2160p.WEB-DL", "answer": [], "file": null}
+ ],
+ "states": [
+  {"state": {"id": "a", "phase": 0}, "title": ["Waiting for your Jellyfin PC…", "En attente du PC de Jellyfin…"]},
+  {"state": {"id": "a", "phase": 1, "source": 1, "sources": 1}, "title": ["Connecting to the people sharing it…", "Connexion aux gens qui le partagent…"]},
+  {"state": {"id": "a", "phase": 2, "percent": 64, "eta": 5}, "title": ["Loading the start", "Le début arrive"]},
+  {"state": {"id": "a", "phase": 3, "percent": 64, "eta": 240, "speed": 1258291}, "title": ["Slower than the film", "Plus lent que le film"]},
+  {"state": {"id": "a", "phase": 4, "percent": 100}, "title": ["Ready", "Prêt"]},
+  {"state": {"id": "a", "phase": 5}, "title": ["The source has stopped sending", "La source n’envoie plus rien"]},
+  {"state": {"id": "a", "phase": 6, "percent": 100}, "title": ["All here", "Arrivé en entier"]},
+  {"state": {"id": "a", "phase": 7, "failure": 0}, "title": ["Nobody is sharing it right now", "Personne ne le partage en ce moment"]},
+  {"state": {"id": "a", "phase": 7, "failure": 1, "error": "x"}, "title": ["Not enough room on your Jellyfin PC", "Pas assez de place sur le PC de Jellyfin"]},
+  {"state": {"id": "a", "phase": 7, "failure": 3, "error": "x"}, "title": ["Couldn’t start it", "Impossible de le lancer"]},
+  {"state": {"id": "a", "phase": 7, "failure": 4}, "title": ["Your Jellyfin PC isn’t answering", "Le PC de Jellyfin ne répond pas"]},
+  {"state": {"id": "a", "phase": 7}, "title": ["Couldn’t start it", "Impossible de le lancer"]}
+ ],
+ "waits": [
+  [0, "about 5 s", "environ 5 s"],
+  [12, "about 15 s", "environ 15 s"],
+  [59, "about 60 s", "environ 60 s"],
+  [61, "about 2 min", "environ 2 min"],
+  [3599, "about 60 min", "environ 60 min"],
+  [3600, "about 1 hr", "environ 1 h"],
+  [4210, "about 1 hr 10 min", "environ 1 h 10 min"]
+ ]
+}

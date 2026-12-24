@@ -161,7 +161,7 @@ public sealed class LiveStreams(IMediaEncoder encoder, IServerConfigurationManag
         if (File(live) is not { } file) return null;
         try
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var stream = LiveRange.Open(path);
             var found = LiveKeyframes.Read(LiveBytes.Reader(stream, file.Pieces), file.Pieces.FileSize);
             if (found is null) log.LogInformation("Mira: the video still arriving has no index Mira reads: its picture is converted");
             return found?.ConvertAll(x => x with { Time = Math.Max(0, x.Time - start) });
@@ -199,7 +199,11 @@ public sealed class LiveStreams(IMediaEncoder encoder, IServerConfigurationManag
 
         var hardware = Option("HardwareAccelerationType")?.ToString()?.ToLowerInvariant() switch
         {
-            "qsv" => "h264_qsv", "nvenc" => "h264_nvenc", "amf" => "h264_amf", "videotoolbox" => "h264_videotoolbox", _ => null,
+            "qsv" => "h264_qsv",
+            "nvenc" => "h264_nvenc",
+            "amf" => "h264_amf",
+            "videotoolbox" => "h264_videotoolbox",
+            _ => null,
         };
         return hardware is not null && Option("EnableHardwareEncoding") is not false && encoder.SupportsEncoder(hardware) ? tools with { Encoder = hardware } : tools;
     }

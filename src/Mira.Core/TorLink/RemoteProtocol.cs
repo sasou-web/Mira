@@ -134,10 +134,11 @@ public sealed record MissingPlace(string SeriesId, int Season, IReadOnlyList<int
 // What Mira web (and Mira for Windows or Mac away from the PC of Jellyfin) reads (GET /Mira/torlink, GET /Mira/torlink/search/{id}).
 /// <summary>
 /// <paramref name="Follows"/>: the series followed; an extension of 0.8.4 or before leaves it out. <paramref name="Missing"/>: the
-/// downloads asked from a series' page, until placed (an extension of 0.9.7 or before leaves it out).
+/// downloads asked from a series' page, until placed (an extension of 0.9.7 or before leaves it out). <paramref name="Streams"/>:
+/// this extension makes a stream of a title still arriving that an iPhone plays (after 0.9.33).
 /// </summary>
 public sealed record RelayStatus(RelayAgent? Agent, List<RelayRequest> Requests, List<RelayControl> Controls, List<RelayDownload> Downloads, List<RelayPlaced> Placed, List<RelayFollow>? Follows = null,
-    List<RelayMissing>? Missing = null);
+    List<RelayMissing>? Missing = null, bool Streams = false);
 /// <summary>
 /// A download asked from a series' page: its series, season and episodes (empty: the whole season), the release, its info
 /// hash (to find it among TorLink's downloads and what was placed), and the request's state while the relay has it
