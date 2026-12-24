@@ -64,7 +64,8 @@ public partial class MainWindow
         AnimeListsState none = new([off, offMal], new(), [], []), one = new([anilist, offMal], new(), sent, []), two = new([anilist, mal], new(), sent, [new("k", "i", "Tidal Hearts", 2, 1)]);
 
         var stand = new AnimeStand { Page = page };
-        using var client = new JellyfinClient(new Connection("http://127.0.0.1:9/", "gallery", "Alex", "", "gallery"), stand);
+        // What the account may do asked each time, never kept from the part before: it comes late in the seasons' line (RightsLater).
+        using var client = new JellyfinClient(new Connection("http://127.0.0.1:9/", "gallery", "Alex", "", "gallery"), stand) { MeKept = TimeSpan.Zero };
         var (was, demo, lifetime) = (_client, _demo, _connectionLifetime); var drawn = 0;
         // What is not as it should be, said together at the end: every picture is drawn meanwhile.
         var wrong = new List<string>();
