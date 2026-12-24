@@ -247,6 +247,8 @@ public partial class MainWindow
             ServerSearchQueue_Click(this, new RoutedEventArgs()); UpdateLayout();
             if (!ServerQueueScroll.IsVisible || ServerSearchQueue.IsVisible) throw new InvalidOperationException("The queue does not come beside the results when asked.");
             ServerQueryBox.Clear(); ShowServerSearchSample();
+            // With « Play » on what is coming and « Watch now » on a result, as beside a server PC that plays: the most a line holds.
+            _playsForCheck = true; ShowServerDownloadsSample(); ShowServerSearchSample();
             // Two columns down to the smallest window (maquette C, 2026-11-14): the results keep most of the height, the
             // queue a thin column beside them. 1152 × 676 = a 1080p laptop's screen at 150 % less the taskbar.
             foreach (var size in new[] { sizes[0], (Width: 1152, Height: 676, Name: "small"), sizes[2], sizes[3] })
@@ -256,9 +258,16 @@ public partial class MainWindow
                 var page = ServerDownloadsPanel.ActualWidth;
                 if (Grid.GetColumn(ServerQueueScroll) != 2 || ServerResultsScroll.ActualHeight < 300 || !ServerAddButton.IsVisible || !ServerSearchButton.IsVisible || ServerQueueScroll.ActualWidth > (page < ServerWideFrom ? 296 : 428) + 1)
                     throw new InvalidOperationException($"The search at {size.Name} ({page:0} px of page): results {ServerResultsScroll.ActualHeight:0} px high, queue in column {Grid.GetColumn(ServerQueueScroll)}, {ServerQueueScroll.ActualWidth:0} px wide, « + » {(ServerAddButton.IsVisible ? "shown" : "hidden")}, « Search » {(ServerSearchButton.IsVisible ? "shown" : "hidden")}.");
+                foreach (var words in Descendants<TextBlock>(ServerResults).Where(x => x.IsVisible && x.FontSize == 14))
+                {
+                    var whole = new TextBlock { Text = words.Text, FontSize = 14, FontWeight = words.FontWeight, FontFamily = words.FontFamily }; whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    if (words.ActualWidth < whole.DesiredSize.Width - 1) throw new InvalidOperationException($"The search at {size.Name} ({page:0} px of page): « {words.Text} » is cut at {words.ActualWidth:0} of {whole.DesiredSize.Width:0} px.");
+                }
+                if (Descendants<Button>(ServerQueueCompact).FirstOrDefault(x => x.IsVisible && x.Content is FrameworkElement inside && inside.ActualWidth > x.ActualWidth) is { } cut)
+                    throw new InvalidOperationException($"The search at {size.Name}: the button « {System.Windows.Automation.AutomationProperties.GetName(cut)} » of the queue is cut.");
                 drawn.Add($"20b-downloads-search-{size.Name}: page {page:0} px, results {ServerResultsScroll.ActualHeight:0} × {ServerResultsScroll.ActualWidth:0} px, queue {ServerQueueScroll.ActualWidth:0} px wide");
             }
-            ServerQueryBox.Clear();
+            _playsForCheck = false; ServerQueryBox.Clear();
             HideServerDownloads(); ShowDownloaders(false);
             TorLinkOverlay.Visibility = Visibility.Collapsed;
             _demo = false; _catalog.Items = []; _catalog.Resume = []; _catalog.NextUp = []; _catalog.TotalCount = 0; _catalog.Loading = false; _catalog.View = "home"; RenderLibrary();
@@ -344,6 +353,21 @@ public partial class MainWindow
                 ShowServerDownloadsSample(queue: false); await Rest("20-downloads-rest", size, queue: false, searches: true);
                 ShowServerDownloadsSample(); await Rest("20-downloads-server", size, queue: true, searches: true);
             }
+            // The arrows never stop on a series' « ⋮ »: → the next series, ↓ and ↑ leave the row, from « ⋮ » too (Dell, 2026-12-24).
+            ShowServerDownloadsSample(queue: false); await at(sizes[1], "20-downloads-keys", null, null);
+            var row = ServerFollows.Children.OfType<FollowCard>().ToList();
+            void Press(Key key) => (Keyboard.FocusedElement as UIElement)?.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(this)!, 0, key) { RoutedEvent = PreviewKeyDownEvent });
+            Activate(); row[0].Card.Focus(); await Task.Delay(100);
+            if (row[0].Card.IsFocused)
+            {
+                Press(Key.Right); if (!row[1].Card.IsFocused) wrong.Add("→ from a series followed does not go to the next one.");
+                foreach (var from in new[] { row[1].Card, row[1].More })
+                {
+                    from.Focus(); Press(Key.Up);
+                    if (Keyboard.FocusedElement is not UIElement above || above.IsDescendantOf(ServerFollows)) wrong.Add($"↑ from {(from == row[1].Card ? "a series followed" : "its « ⋮ »")} stays in the row.");
+                }
+            }
+            else drawn.Add("INFO: no keyboard focus on this screen, the arrows of the series followed not tried");
             ShowServerDownloadsSample(queue: false, closed: true); await Rest("20-downloads-closed", sizes[1], queue: false, searches: false);
             ShowServerBoardForCheck(new RelayStatus(null, [], [], [], [], []), DateTimeOffset.UtcNow); await at(sizes[2], "20-downloads-never", null, ServerDownloadsPanel);
             if (!ServerResultsEmpty.IsVisible || ServerFollowsSection.IsVisible || ServerPlacedSection.IsVisible) wrong.Add("A page with nothing: its help is not the only thing under the field.");

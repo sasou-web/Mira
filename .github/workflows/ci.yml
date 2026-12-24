@@ -232,7 +232,8 @@ jobs:
           $output = Join-Path $PWD '.artifacts/interface'
           $profile = Join-Path $PWD '.artifacts/interface-profile'
           $run = Start-Process -FilePath $exe -ArgumentList @('--demo', '--data', "`"$profile`"", '--public-gallery', "`"$output`"") -PassThru
-          if (-not $run.WaitForExit(240000)) { $run.Kill(); throw 'The interface captures did not finish within 4 minutes.' }
+          # About three and a half minutes with Home's first screen at every size (2026-12-24).
+          if (-not $run.WaitForExit(330000)) { $run.Kill(); throw 'The interface captures did not finish within 5 min 30 s.' }
           $resultFile = Join-Path $output 'gallery-result.txt'
           if (-not (Test-Path -LiteralPath $resultFile)) {
             # Mira ended before its captures: what it logged, and what .NET told Windows of an exception nothing caught.

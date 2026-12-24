@@ -367,18 +367,20 @@ public partial class MainWindow
     }
     private string PosterShape(string? id) => id is not null && _serverPosters.GetValueOrDefault(id) is not null ? "img" : "tile";
 
-    private Button IconAction(string icon, string name, Func<Task> action)
+    private Button IconAction(string icon, string name, Func<Task> action) => IconAction(icon, name, _ => action());
+    private Button IconAction(string icon, string name, Func<Button, Task> action)
     {
         var button = new Button { Style = (Style)FindResource("IconButton"), Width = 34, Height = 34, ToolTip = name, Foreground = Palette.Get("TextSecondary"), Content = new Icon { Kind = icon, Width = 16, Height = 16 } };
         Motion.SetRadius(button, Palette.Control);
         AutomationProperties.SetName(button, name);
-        button.Click += async (_, _) => await action();
+        button.Click += async (_, _) => await action(button);
         return button;
     }
 
-    /// <summary>« Play » on a download still coming: a grey button (white is kept for what the page is for), « Play… » for a pack (which episode first).</summary>
-    private Button PlayAction(RelayDownload download, DownloadPlay play, string name)
+    /// <summary>« Play » on a download still coming: a grey button (white is kept for what the page is for), « Play… » for a pack (which episode first); its triangle alone in the thin queue beside a search.</summary>
+    private Button PlayAction(RelayDownload download, DownloadPlay play, string name, bool thin)
     {
+        if (thin) return IconAction("play", L($"Lire « {name} » pendant le téléchargement", $"Play “{name}” while it downloads"), button => PlayDownloadAsync(download, button));
         var label = new StackPanel { Orientation = Orientation.Horizontal };
         label.Children.Add(new Icon { Kind = "play", Width = 12, Height = 12, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
         label.Children.Add(new TextBlock { Text = play.Pack ? DownloadPlays.Play + "…" : DownloadPlays.Play, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
@@ -390,7 +392,7 @@ public partial class MainWindow
     }
 
     /// <summary>What a line can do from here: pause or resume, cancel (asked once more), remove a refused one.</summary>
-    private List<Button> LineActions(BoardLine line, RelayStatus? status)
+    private List<Button> LineActions(BoardLine line, RelayStatus? status, bool thin = false)
     {
         var name = line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title;
         var buttons = new List<Button>();
@@ -399,7 +401,7 @@ public partial class MainWindow
             var pending = status?.Controls.Any(x => x.Target == download.Id) == true;
             if (pending || !RemoteLines.Controllable(download)) return buttons;
             // Played while it comes (maquette D): one press, as its card in the library.
-            if (CanPlayDownloads && DownloadPlays.Playable(download) && DownloadPlays.Of(download) is { } play) buttons.Add(PlayAction(download, play, name));
+            if (CanPlayDownloads && DownloadPlays.Playable(download) && DownloadPlays.Of(download) is { } play) buttons.Add(PlayAction(download, play, name, thin));
             if (download.Status != "failed")
                 // Not the same triangle as « Play » beside it: it is the download that goes on.
                 buttons.Add(RemoteLines.Paused(download) ? IconAction("download", L($"Reprendre « {name} »", $"Resume “{name}”"), () => ControlServerAsync(download, "resume"))
@@ -532,7 +534,7 @@ public partial class MainWindow
         text.Children.Add(said);
         Grid.SetColumn(text, 1); grid.Children.Add(text);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var button in LineActions(line, status)) { if (thin) button.Width = 28; actions.Children.Add(button); }
+        foreach (var button in LineActions(line, status, thin)) { if (thin) button.Width = 28; actions.Children.Add(button); }
         Grid.SetColumn(actions, 2); grid.Children.Add(actions);
         var (frame, rule) = RowFrame(grid, 0, thin ? new Thickness(9, 9, 2, 9) : new Thickness(12, 11, 8, 11));
         return new("", frame, [said], bar, rule);
@@ -686,7 +688,7 @@ public partial class MainWindow
             if (adding || !title.Ok) poster.Opacity = 0.45;
             content.Children.Add(poster);
             content.Children.Add(new TextBlock { Text = name, FontSize = width > 110 ? 14 : 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, MaxHeight = 38, LineHeight = width > 110 ? 19 : 17, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 9, 0, 0) });
-            if (sub.Length > 0) content.Children.Add(new TextBlock { Text = sub, FontSize = 12, Foreground = Palette.Get(title.Ok ? "Muted" : "WarningText"), TextWrapping = TextWrapping.Wrap, MaxHeight = 32, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) });
+            if (sub.Length > 0) content.Children.Add(new TextBlock { Text = sub, FontSize = 12, Foreground = Palette.Get(title.Ok ? "Muted" : "WarningText"), TextWrapping = TextWrapping.Wrap, LineHeight = 16, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, MaxHeight = 32, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) });
             var button = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(0), BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, RemoteBoard.PosterGap, 16), Content = content, VerticalAlignment = VerticalAlignment.Top, Focusable = title.ItemId is not null && !_demo, IsHitTestVisible = title.ItemId is not null && !_demo };
             Motion.SetRadius(button, new CornerRadius(radius));
             AutomationProperties.SetName(button, string.Join(", ", new[] { title.Title, status }.Where(x => x.Length > 0)));

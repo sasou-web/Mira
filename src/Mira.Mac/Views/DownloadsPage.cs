@@ -662,7 +662,8 @@ public sealed partial class DownloadsPage : Page
     }
     private string PosterShape(string? id) => id is not null && _posters.GetValueOrDefault(id) is not null ? "img" : "tile";
 
-    private static Button IconAction(string icon, string name, Func<Task> action)
+    private static Button IconAction(string icon, string name, Func<Task> action) => IconAction(icon, name, _ => action());
+    private static Button IconAction(string icon, string name, Func<Button, Task> action)
     {
         var button = new Button
         {
@@ -671,13 +672,14 @@ public sealed partial class DownloadsPage : Page
         };
         ToolTip.SetTip(button, name);
         AutomationProperties.SetName(button, name);
-        button.Click += async (_, _) => await action();
+        button.Click += async (_, _) => await action(button);
         return button;
     }
 
-    /// <summary>« Play » on a download still coming: a grey button (white is kept for what the page is for), « Play… » for a pack (which episode first).</summary>
-    private Button PlayAction(RelayDownload download, DownloadPlay play, string name)
+    /// <summary>« Play » on a download still coming: a grey button (white is kept for what the page is for), « Play… » for a pack (which episode first); its triangle alone in the thin queue beside a search.</summary>
+    private Button PlayAction(RelayDownload download, DownloadPlay play, string name, bool thin)
     {
+        if (thin) return IconAction("play", L($"Lire « {name} » pendant le téléchargement", $"Play “{name}” while it downloads"), button => Shell.PlayDownloadAsync(download, button));
         var button = new Button
         {
             Classes = { "quiet" }, Height = 34, Padding = new Thickness(11, 0, 14, 0), Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
@@ -691,7 +693,7 @@ public sealed partial class DownloadsPage : Page
     }
 
     /// <summary>What a line can do from here: pause or resume, cancel (asked once more), remove a refused one.</summary>
-    private List<Button> LineActions(BoardLine line, RelayStatus? status)
+    private List<Button> LineActions(BoardLine line, RelayStatus? status, bool thin = false)
     {
         var name = line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title;
         var buttons = new List<Button>();
@@ -700,7 +702,7 @@ public sealed partial class DownloadsPage : Page
             var pending = status?.Controls.Any(x => x.Target == download.Id) == true;
             if (pending || !RemoteLines.Controllable(download)) return buttons;
             // Played while it comes (maquette D): one press, as its card in the library.
-            if (Shell.CanPlayDownloads && DownloadPlays.Playable(download) && DownloadPlays.Of(download) is { } play) buttons.Add(PlayAction(download, play, name));
+            if (Shell.CanPlayDownloads && DownloadPlays.Playable(download) && DownloadPlays.Of(download) is { } play) buttons.Add(PlayAction(download, play, name, thin));
             if (download.Status != "failed")
                 // Not the same triangle as « Play » beside it: it is the download that goes on.
                 buttons.Add(RemoteLines.Paused(download) ? IconAction("download", L($"Reprendre « {name} »", $"Resume “{name}”"), () => ControlAsync(download, "resume"))
@@ -824,7 +826,7 @@ public sealed partial class DownloadsPage : Page
         text.Children.Add(said);
         Grid.SetColumn(text, 1); grid.Children.Add(text);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var button in LineActions(line, status)) { if (thin) button.Width = 28; actions.Children.Add(button); }
+        foreach (var button in LineActions(line, status, thin)) { if (thin) button.Width = 28; actions.Children.Add(button); }
         Grid.SetColumn(actions, 2); grid.Children.Add(actions);
         var (frame, rule) = RowFrame(grid, 0, thin ? new Thickness(9, 9, 2, 9) : new Thickness(12, 11, 8, 11));
         return new("", frame, [said], bar, rule);
@@ -1252,20 +1254,22 @@ public sealed partial class DownloadsPage : Page
         var hit = entry.Hit;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), Margin = new Thickness(0, 5, 0, 0) };
         var text = new StackPanel { Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-        var quality = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        // « Best pick » goes under the quality rather than cutting it short (the smallest window, the queue beside the results).
+        var quality = new WrapPanel();
+        Squircle? pick = null;
         if (best)
         {
-            var pick = new Squircle
+            pick = new Squircle
             {
-                CornerRadius = new CornerRadius(5), Background = Accent, Padding = new Thickness(7, 1, 7, 2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                CornerRadius = new CornerRadius(5), Background = Accent, Padding = new Thickness(7, 1, 7, 2), VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock { Text = L("Meilleur choix", "Best pick"), FontSize = 11, FontWeight = FontWeight.Bold, Foreground = OnAccent }
             };
-            DockPanel.SetDock(pick, Dock.Right); quality.Children.Add(pick);
         }
-        var shown = new TextBlock { Text = ReleaseRanking.QualityLine(entry.Release) is { Length: > 0 } line ? line : L("Qualité non précisée", "Quality not given"), FontSize = 14, FontWeight = best ? FontWeight.Bold : FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var shown = new TextBlock { Margin = new Thickness(0, 0, 10, 0), Text = ReleaseRanking.QualityLine(entry.Release) is { Length: > 0 } line ? line : L("Qualité non précisée", "Quality not given"), FontSize = 14, FontWeight = best ? FontWeight.Bold : FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         // The page's ink for the best (a null brush would draw nothing), a softer one for the others.
         if (!best) shown.Foreground = Secondary;
         quality.Children.Add(shown);
+        if (pick is not null) quality.Children.Add(pick);
         text.Children.Add(quality);
         var facts = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
         var said = new TextBlock { Text = RemoteLines.Hit(hit), FontSize = 12, Foreground = Secondary, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -1286,7 +1290,12 @@ public sealed partial class DownloadsPage : Page
         ShowSendState(button, _sent.Contains(key));
         AutomationProperties.SetName(button, _upgrade is null ? L($"Télécharger {hit.Name}", $"Download {hit.Name}") : L($"Remplacer par {hit.Name}", $"Replace with {hit.Name}"));
         button.Click += async (_, _) => await SendHitAsync(searchId, hit, button);
-        if (watch is not null) { Grid.SetColumn(watch, 2); grid.Children.Add(watch); }
+        if (watch is not null)
+        {
+            Grid.SetColumn(watch, 2); grid.Children.Add(watch);
+            // Its triangle alone where the words would cut the quality short.
+            grid.SizeChanged += (_, e) => ShortenWatch(watch, e.NewSize.Width < 530);
+        }
         Grid.SetColumn(button, 3); grid.Children.Add(button);
         if (best) return grid;
         // The other versions, each under a hairline.
@@ -1310,6 +1319,13 @@ public sealed partial class DownloadsPage : Page
         AutomationProperties.SetName(button, $"{WatchNow.Button} : {group.Title} {group.Label}".Trim());
         button.Click += async (_, _) => await Shell.WatchGroupAsync(searchId, group);
         return button;
+    }
+
+    private static void ShortenWatch(Button button, bool thin)
+    {
+        if (button.Content is not Panel content || content.Children[^1].IsVisible != thin) return;
+        content.Children[^1].IsVisible = !thin; button.Padding = new Thickness(thin ? 0 : 14, 0); button.MinWidth = thin ? 36 : 118;
+        ToolTip.SetTip(button, thin ? WatchNow.Button : null);
     }
 
     private void ShowSendState(Button button, bool sent)

@@ -81,7 +81,8 @@ public partial class MainWindow
                 // The same title drawn again (Jellyfin back): its picture and logo, missing when they were first asked, come in.
                 if (HeroImage.Source is null && image is not null) { HeroImage.Source = image; Motion.Fade(HeroImage, 1, 650, 0, Motion.Soft); ShadeHero(strength, 650); }
                 if (HeroLogo.Source is null && logo is not null) Motion.Fade(HeroLogo, 1, Motion.Banner, 0, Motion.Soft);
-                UpdateHeroCopy(item, info, logo);
+                // Its facts may be longer than when its shade was measured (its series known since).
+                var line = _heroFactsWidth; UpdateHeroCopy(item, info, logo); if (_heroFactsWidth > line) MeasureHeroShade();
             }
             foreach (var candidate in _heroCandidates) _ = WarmHeroAsync(candidate);
         }

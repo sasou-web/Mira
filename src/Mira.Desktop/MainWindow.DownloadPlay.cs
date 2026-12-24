@@ -32,7 +32,9 @@ public partial class MainWindow
     private Popup? _episodePopup;
 
     /// <summary>« Play » on a download still coming: an agent on the PC of Jellyfin that hands one over (this PC's, or through the relay).</summary>
-    private bool CanPlayDownloads => !_demo && OwnClient is not null && (LiveAgentHere || _serverAgent is { Online: true, Live: true, Handover: true } || _arrivingAgent is { Online: true, Live: true, Handover: true });
+    /// <summary>For the captures: « Play » and « Watch now » shown in the demo, as beside a server PC that plays.</summary>
+    private bool _playsForCheck = false;
+    private bool CanPlayDownloads => _playsForCheck || !_demo && OwnClient is not null && (LiveAgentHere || _serverAgent is { Online: true, Live: true, Handover: true } || _arrivingAgent is { Online: true, Live: true, Handover: true });
 
     /// <summary>TorLink's downloads and qBittorrent's, one line each: a download handed over to qBittorrent is its line only.</summary>
     private async Task<List<RelayDownload>> AllDownloadsAsync(CancellationToken ct)

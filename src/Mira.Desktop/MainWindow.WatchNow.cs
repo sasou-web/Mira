@@ -227,7 +227,7 @@ public partial class MainWindow
     private int _liveSearches;
 
     /// <summary>« Watch now » can be offered: Mira with qBittorrent on the PC of Jellyfin takes it (this PC, or as the relay last said).</summary>
-    public bool WatchNowAvailable => !_demo && OwnClient is not null && (LiveAgentHere || _serverAgent is { Online: true, Live: true } || _missingStatus?.Agent is { Online: true, Live: true });
+    public bool WatchNowAvailable => _playsForCheck || !_demo && OwnClient is not null && (LiveAgentHere || _serverAgent is { Online: true, Live: true } || _missingStatus?.Agent is { Online: true, Live: true });
 
     /// <summary>The title playing is a « Watch now ».</summary>
     private LiveWatch? LivePlaying => _session.Item is { } item ? _lives.Find(x => x.Playing && x.Item?.Id == item.Id) : null;
