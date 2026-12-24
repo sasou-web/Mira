@@ -34,7 +34,7 @@ public static partial class SelfCheck
                 var at = $" ({width:0} × {height:0})"; List<string> wrong = [];
                 window.Go("home"); await Until(() => window.Current is HomePage, 5);
                 window.Width = width; window.Height = height; await Task.Delay(400);
-                mock.StartSeasonLine(); DetailPage.ForgetRightsForCheck(); window.Session!.Forget();
+                mock.StartSeasonLine(); DetailPage.ForgetRightsForCheck(); window.Session!.Forget(); window.Session.ForgetVirtualEpisodes();
                 // The list and the rights late: the counter stays where it is, « ⋮ » has its room from the start.
                 mock.SlowTitle = TimeSpan.FromSeconds(2.5); mock.SlowRights = TimeSpan.FromSeconds(3.5); mock.ListTitles["line-1"] = On(AnimeStatus.Watching, 5, 0, 12);
                 window.Open(new MediaItem { Id = "line-1", Name = "The Last Mage", Type = "Series" });
@@ -127,7 +127,7 @@ public static partial class SelfCheck
         }
         finally
         {
-            mock.SlowTitle = mock.SlowRights = default; mock.StartSeasonLine(over: true); mock.ListTitles.Clear(); window.Width = wide; window.Height = high;
+            mock.SlowTitle = mock.SlowRights = default; mock.StartSeasonLine(over: true); window.Session?.ForgetVirtualEpisodes(); mock.ListTitles.Clear(); window.Width = wide; window.Height = high;
             await Take(before); window.Go("home"); await Until(() => window.Current is HomePage, 5);
         }
 
