@@ -65,10 +65,12 @@ public sealed partial class PlayerPage
             return button;
         }
         var keep = Answer(JellyfinSubtitles.DeleteKeep, false, () => { _subtitleAsk = null; RefreshMenus(); });
-        // « Keep » takes the focus, not « Delete »: Enter twice in a row deletes nothing.
-        keep.AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() => keep.Focus());
         var buttons = new UniformGrid { Rows = 1, Children = { keep, Answer(JellyfinSubtitles.Delete, true, () => _ = DeleteSubtitleAsync(path)) } };
-        return new Squircle { Background = Ui.Raised, CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10, 12, 12), Child = Ui.Column(0, new TextBlock { Text = JellyfinSubtitles.DeleteAsk, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Ui.Ink }, details, buttons) };
+        var question = new Squircle { Background = Ui.Raised, CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10, 12, 12), Child = Ui.Column(0, new TextBlock { Text = JellyfinSubtitles.DeleteAsk, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Ui.Ink }, details, buttons) };
+        // « Keep » takes the focus, not « Delete »: Enter twice in a row deletes nothing. Then the whole question into view, not the
+        // button alone, in a long list.
+        question.AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() => { keep.Focus(); question.BringIntoView(); }, DispatcherPriority.Loaded);
+        return question;
     }
 
     private async Task DeleteSubtitleAsync(string path)

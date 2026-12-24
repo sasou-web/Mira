@@ -110,7 +110,7 @@ public static class SubtitleStyle
             ("sub-outline-size", outline is { } size ? Number(size) : null),
             ("sub-ass-override", "force"),
             // « force » leaves out bold: each style of the file made bold. Not chosen: a style the file has in bold stays so.
-            // mpv reads the track again when this one changes: the line on screen may be missing until the next one.
+            // mpv starts the track afresh when this one changes: MpvClient.StyleSubtitles chooses it again, or a sign on screen is gone.
             ("sub-ass-style-overrides", settings.SubtitleBold ? "Bold=1" : "")];
         // Another name of sub-back-color since mpv 0.39, which goes back to its default above: after it. Before 0.39,
         // sub-back-color would draw a box.
