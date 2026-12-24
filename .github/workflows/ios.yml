@@ -447,7 +447,9 @@ jobs:
           xcodebuild test -project src/Mira.iOS/Mira.xcodeproj -scheme Mira -destination "id=$UDID" -resultBundlePath .artifacts/recette.xcresult \
             -retry-tests-on-failure -test-iterations 2 -only-testing:MiraUITests/RecetteTests > .artifacts/recette.log 2>&1 || status=$?
           grep -E "error:|Test Case .* (passed|failed|skipped)|\*\* TEST|MIRA-RECETTE" .artifacts/recette.log | tail -120 || true
-          [ $status -eq 0 ] || { tail -60 .artifacts/recette.log; tools/ios/build-errors.sh .artifacts/recette.xcresult .artifacts/recette.log; }
+          # The steps of the tests that failed, each with its time: the end of the log is only the last test's.
+          [ $status -eq 0 ] || { awk '/^Test Case .* started/ { n = 0 } { step[n++] = $0 } /^Test Case .* failed/ { for (i = (n > 250 ? n - 250 : 0); i < n; i++) print step[i]; n = 0 }' .artifacts/recette.log
+            tail -20 .artifacts/recette.log; tools/ios/build-errors.sh .artifacts/recette.xcresult .artifacts/recette.log; }
           exit $status
       - name: Captures
         if: always()
