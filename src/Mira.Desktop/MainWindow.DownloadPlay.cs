@@ -144,24 +144,25 @@ public partial class MainWindow
     private void CloseEpisodePicker() { if (_episodePopup is { IsOpen: true } open) open.IsOpen = false; }
 
     /// <summary>A pack: its episodes as tiles (« Which episode? »), the one chosen plays.</summary>
-    private void OpenEpisodePicker(FrameworkElement anchor, RelayDownload download, DownloadPlay play)
+    private Squircle OpenEpisodePicker(FrameworkElement anchor, RelayDownload download, DownloadPlay play)
     {
         CloseEpisodePicker();
-        var body = new Squircle { Style = (Style)FindResource("PopoverWindow"), Width = 340 };
+        var body = new Squircle { Style = (Style)FindResource("PopoverWindow"), Width = 344 };
         TextElement.SetFontFamily(body, (FontFamily)FindResource("AppFont")); TextElement.SetForeground(body, Palette.Get("Text"));
         var panel = new StackPanel { Margin = new Thickness(16, 12, 16, 16) };
         panel.Children.Add(new TextBlock { Text = DownloadPlays.ChooseEpisode, FontSize = 14, FontWeight = FontWeights.Bold });
         panel.Children.Add(new TextBlock { Text = DownloadPlays.Whole(play), FontSize = 12, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 12) });
-        var tiles = new WrapPanel();
+        // Six tiles of 44 a row; the 3 px around them and the 3 px of the grid leave the focus ring whole inside the scroll.
+        var tiles = new UniformGrid { Columns = 6, Margin = new Thickness(3) };
         var popup = new Popup { PlacementTarget = anchor, Placement = PlacementMode.Custom, StaysOpen = false, AllowsTransparency = true, Child = body, PopupAnimation = PopupAnimation.None };
         foreach (var episode in play.Episodes)
         {
-            var tile = new Button { Style = (Style)FindResource("QuietButton"), Width = 44, Height = 34, Margin = new Thickness(0, 0, 8, 8), Content = episode.ToString(Lang.Culture), FontWeight = FontWeights.SemiBold };
+            var tile = new Button { Height = 38, Margin = new Thickness(3), Padding = new Thickness(0), Content = episode.ToString(Lang.Culture), FontWeight = FontWeights.SemiBold };
             System.Windows.Automation.AutomationProperties.SetName(tile, DownloadPlays.PlayEpisode(episode));
             tile.Click += async (_, _) => { popup.IsOpen = false; await WatchDownloadAsync(download, play, episode); };
             tiles.Children.Add(tile);
         }
-        panel.Children.Add(new ScrollViewer { Content = tiles, MaxHeight = 260, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        panel.Children.Add(new ScrollViewer { Content = tiles, Margin = new Thickness(-6), MaxHeight = 260, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         body.Child = panel;
         popup.CustomPopupPlacementCallback = (size, _, _) => [new CustomPopupPlacement(MissingMenuPlace(anchor, size), PopupPrimaryAxis.None)];
         body.KeyDown += (_, e) => { if (e.Key == Key.Escape) { popup.IsOpen = false; e.Handled = true; anchor.Focus(); } };
@@ -169,6 +170,7 @@ public partial class MainWindow
         _episodePopup = popup;
         popup.IsOpen = true;
         Dispatcher.BeginInvoke(() => tiles.Children.OfType<Button>().FirstOrDefault()?.Focus(), DispatcherPriority.Input);
+        return body;
     }
 
     /// <summary>

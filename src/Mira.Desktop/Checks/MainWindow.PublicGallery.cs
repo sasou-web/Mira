@@ -237,6 +237,8 @@ public partial class MainWindow
             ShowServerDownloadsSample();
             // « Coller un lien magnet »: the window under « + », each state, still inside the window.
             drawn.AddRange(await CheckLinkWindowAsync(output, sizes));
+            // « Which episode? » of a season still downloading: every number whole in its tile.
+            drawn.AddRange(await CheckEpisodePickerAsync(output, sizes[0]));
             // Nothing coming: the results over the whole page. What is sent meanwhile shows over them; a press brings the queue.
             ServerQueryBox.Clear(); ShowServerDownloadsSample(queue: false); ShowServerSearchSample();
             await At((1347, 851, "175"), "20b-downloads-search-alone", null, ServerDownloadsPanel);
