@@ -40,8 +40,7 @@ internal static class LiveBytes
         FileStream stream;
         try
         {
-            // qBittorrent still writes it: shared for writing and deleting (a « Stop and delete » never waits for a reader).
-            stream = new FileStream(found.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, Chunk, FileOptions.Asynchronous);
+            stream = LiveRange.Open(found.Path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

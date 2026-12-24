@@ -57,6 +57,8 @@ public sealed class LiveStream : IDisposable
     /// <summary>Nothing more comes of it: closed, or ffmpeg failed each time.</summary>
     public bool Over { get { lock (_gate) return _over || _failures >= MaxFailures; } }
     public bool Running { get { lock (_gate) return _run is { Ended: false }; } }
+    /// <summary>Where the app said it starts (<see cref="Prepare"/>).</summary>
+    public double From { get; private set; }
     /// <summary>How many times ffmpeg was started, for the tests.</summary>
     public int Runs { get { lock (_gate) return _runs; } }
 
@@ -65,6 +67,7 @@ public sealed class LiveStream : IDisposable
     {
         lock (_gate)
         {
+            From = from;
             if (_over || _run is not null) return;
             _wanted = LivePlaylists.At(_works.Starts, from);
             Begin(_wanted);

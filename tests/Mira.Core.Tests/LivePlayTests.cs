@@ -67,6 +67,8 @@ internal static class LivePlayTests
             var list = LivePlaylists.Media(starts, 30, null, "?ApiKey=k");
             Assert(list.Contains("#EXT-X-TARGETDURATION:14\n") && list.Contains("#EXT-X-MAP:URI=\"init.mp4?ApiKey=k\"") && list.Contains("#EXTINF:13.500000,\n1.m4s?ApiKey=k\n") && list.EndsWith("2.m4s?ApiKey=k\n#EXT-X-ENDLIST\n"), list);
             Assert(LivePlaylists.Media(starts, 30, 4, "").Contains("sub4_2.vtt\n") && !LivePlaylists.Media(starts, 30, 4, "").Contains("init"), "Subtitles");
+            // Where the app starts, said to Apple's player: it doesn't ask the start of the film first.
+            Assert(!list.Contains("EXT-X-START") && LivePlaylists.Media(starts, 30, null, "", 12.5).Contains("#EXT-X-START:TIME-OFFSET=12.500,PRECISE=YES\n") && !LivePlaylists.Media(starts, 30, null, "", 30).Contains("EXT-X-START"), "Where it starts");
             return Task.CompletedTask;
         });
 

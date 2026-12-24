@@ -25,6 +25,13 @@ public sealed record LiveRange(long From, long To, bool Partial)
         return new(from, Math.Min(to, size - 1), true);
     }
 
+    /// <summary>
+    /// A file still being written by qBittorrent, for reading what of it has arrived: shared for writing and deleting (a « Stop
+    /// and delete » never waits for a reader). Never buffered: a buffer reads ahead, so it kept the zeros of what had not arrived yet
+    /// and gave them once it had (a broken picture, a second lost, in Watch now until 0.9.33).
+    /// </summary>
+    public static FileStream Open(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 0, FileOptions.Asynchronous);
+
     public static string ContentType(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".mkv" => "video/x-matroska",

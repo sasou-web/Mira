@@ -127,6 +127,45 @@ internal static partial class WatchNowTests
             return Task.CompletedTask;
         });
 
+        await Test("Lire un téléchargement en cours : cas communs avec l'iPhone (tests/fixtures/arriving.json)", () =>
+        {
+            var repository = Repository() ?? throw new InvalidOperationException("Repository not found from " + AppContext.BaseDirectory);
+            using var fixture = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "arriving.json")));
+            var x = fixture.RootElement;
+            static int? Number(System.Text.Json.JsonElement from, string name) => from.TryGetProperty(name, out var value) ? value.GetInt32() : null;
+            try
+            {
+                foreach (var (language, at) in new[] { ("en", 0), ("fr", 1) })
+                {
+                    Lang.Use(language);
+                    foreach (var one in x.GetProperty("downloads").EnumerateArray())
+                    {
+                        var name = one.GetProperty("name").GetString()!;
+                        var download = new RelayDownload("a", name, one.GetProperty("status").GetString()!, (int)Math.Round(one.GetProperty("progress").GetDouble(), MidpointRounding.AwayFromZero), 0, 0);
+                        Assert(DownloadPlays.Playable(download) == one.GetProperty("playable").GetBoolean(), $"Playable: {name}, {download.Status}");
+                        if (!one.TryGetProperty("play", out var expected)) continue;
+                        var play = DownloadPlays.Of(download)!;
+                        var episodes = expected.TryGetProperty("episodes", out var range) ? Enumerable.Range(range[0].GetInt32(), range[1].GetInt32() - range[0].GetInt32() + 1).ToList() : [];
+                        Assert(play.Title == expected.GetProperty("title").GetString() && play.Year == Number(expected, "year") && play.Series == expected.GetProperty("series").GetBoolean()
+                            && play.Season == Number(expected, "season") && play.Episode == Number(expected, "episode") && play.Episodes.SequenceEqual(episodes)
+                            && play.Anime == expected.TryGetProperty("anime", out _), $"{name}: {play}");
+                        foreach (var (said, wanted) in new[] { (DownloadPlays.Pill(download), "pill"), (DownloadPlays.Under(download, play), "under"), (DownloadPlays.Whole(play), "whole") })
+                            Assert(said == one.GetProperty(wanted)[at].GetString(), $"{name}: {wanted}, {said}");
+                    }
+
+                    foreach (var one in x.GetProperty("states").EnumerateArray())
+                        Assert(WatchNow.Words(System.Text.Json.JsonSerializer.Deserialize<LiveState>(one.GetProperty("state"), RemoteProtocol.Json)!).Title == one.GetProperty("title")[at].GetString(), one.ToString());
+                    foreach (var one in x.GetProperty("waits").EnumerateArray())
+                        Assert(WatchNow.About(TimeSpan.FromSeconds(one[0].GetInt32())) == one[at + 1].GetString(), one.ToString());
+                }
+
+                foreach (var one in x.GetProperty("posters").EnumerateArray())
+                    Assert(DownloadPosters.Poster(one.GetProperty("answer"), DownloadPlays.Of(new RelayDownload("a", one.GetProperty("download").GetString()!, "downloading", 5, 0, 0))!) == one.GetProperty("file").GetString(), one.ToString());
+            }
+            finally { Lang.Use("fr"); }
+            return Task.CompletedTask;
+        });
+
         await Test("Regarder maintenant : les mots de chaque état", () =>
         {
             Lang.Use("en");
@@ -623,6 +662,32 @@ internal static partial class WatchNowTests
             Assert(LiveRange.Parse("bytes=100-", 100) is null && LiveRange.Parse("bytes=5-2", 100) is null && LiveRange.Parse("bytes=0-1,5-6", 100) is null && LiveRange.Parse("items=0-1", 100) is null, "Refused");
             Assert(LiveRange.ContentType("/x/a.MKV") == "video/x-matroska" && LiveRange.ContentType("a.mp4") == "video/mp4", "Types");
             return Task.CompletedTask;
+        });
+
+        await Test("Regarder maintenant : ce qui n’était pas encore arrivé est relu une fois là, jamais les zéros lus d’avance", async () =>
+        {
+            var path = Path.Combine(Directory.CreateTempSubdirectory("mira-arriving-").FullName, "film.mkv");
+            var film = new byte[300_000];
+            Random.Shared.NextBytes(film);
+            using var writing = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 1);
+            writing.SetLength(film.Length);
+            writing.Write(film, 0, 100_000);
+            writing.Flush(true);
+            var got = new byte[film.Length];
+            await using (var reading = LiveRange.Open(path))
+            {
+                // The start has arrived, and it alone is read; the rest comes, then is read from where the first read ended.
+                await reading.ReadExactlyAsync(got.AsMemory(0, 100_000));
+                writing.Write(film, 100_000, 200_000);
+                writing.Flush(true);
+                reading.Position = 100_000;
+                await reading.ReadExactlyAsync(got.AsMemory(100_000, 200_000));
+            }
+
+            var wrong = Enumerable.Range(0, film.Length).FirstOrDefault(i => film[i] != got[i], -1);
+            writing.Dispose();
+            Directory.Delete(Path.GetDirectoryName(path)!, true);
+            Assert(wrong < 0, $"The film read differs from byte {wrong} on");
         });
     }
 
