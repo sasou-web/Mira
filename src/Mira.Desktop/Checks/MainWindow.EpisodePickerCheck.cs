@@ -31,7 +31,7 @@ public partial class MainWindow
             await CaptureAsync(output, $"{name}-{size.Name}", popup: (body, place.TopLeft));
             var tiles = Descendants<Button>(body).Where(x => x.Content is string).ToList();
             var cut = tiles.Where(x => Descendants<TextBlock>(x).FirstOrDefault() is not { } text || LayoutInformation.GetLayoutClip(text) is not null).Select(x => (string)x.Content).ToList();
-            var row = tiles.Count(x => Math.Abs(x.TranslatePoint(new Point(), body).Y - tiles[0].TranslatePoint(new Point(), body).Y) < 1);
+            var row = tiles.GroupBy(x => Math.Round(x.TranslatePoint(new Point(), body).Y)).Select(x => x.Count()).DefaultIfEmpty().Max();
             CloseEpisodePicker();
             if (tiles.Count != count || cut.Count > 0 || row != 6) throw new InvalidOperationException($"« Which episode? » {name}: {tiles.Count} tiles of {count}, {row} a row, {cut.Count} numbers cut ({string.Join(", ", cut.Take(6))}).");
             if (place.Top < TitleHeight - 1 || place.Left < -1 || place.Right > root.ActualWidth + 1 || place.Bottom > root.ActualHeight + 1)
