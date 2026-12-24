@@ -77,6 +77,8 @@ public partial class MainWindow
         return (client, null);
     }
 
+    private readonly TorrentEpisodes _qbEpisodes = new();
+
     /// <summary>
     /// Its downloads in Mira's category, in the words of the downloads page; the finished ones are placed in the library
     /// at most every 15 seconds. Empty when Mira never used it, or when it doesn't answer.
@@ -123,7 +125,9 @@ public partial class MainWindow
             }
             if (DateTime.UtcNow - _qbPlacedAt > TimeSpan.FromSeconds(15)) { _qbPlacedAt = DateTime.UtcNow; _ = PlaceQBittorrentAsync(client, torrents.Where(x => !Coming(x)).ToList()); await TidyLinksAsync(client, ct); }
             // A finished one is in the library: listed there (placed), not as a download.
-            return torrents.Where(x => !QBittorrentDownloads.Finished(x) || Coming(x)).Select(x => QBittorrentDownloads.Download(x, !reachable.GetValueOrDefault(x.SavePath, true))).ToList();
+            // What each episode of a season has, for the page of its series (ArrivingShows).
+            return await _qbEpisodes.AddAsync(client, [.. torrents.Where(x => !QBittorrentDownloads.Finished(x) || Coming(x)).Select(x => QBittorrentDownloads.Download(x, !reachable.GetValueOrDefault(x.SavePath, true)))],
+                hash => _liveAgent?.Held(hash) ?? [], ct);
         }
         catch (Exception ex) when (ex is HttpRequestException or QBittorrentException || ex is OperationCanceledException && !ct.IsCancellationRequested)
         {

@@ -47,6 +47,9 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
     /// </summary>
     public bool Unfinished(string hash) { lock (_gate) return _sessions.Any(x => Coming(x) && x.Hash == hash) || _torrents.Any(x => x.Hash == hash && x.Coming); }
 
+    /// <summary>The files of a download set aside while one of its episodes is watched (<see cref="LiveTorrent.Held"/>), by index: still to come.</summary>
+    public IReadOnlyCollection<int> Held(string hash) { lock (_gate) return _torrents.FirstOrDefault(x => x.Hash == hash)?.Held.Keys.ToList() ?? []; }
+
     private static bool Coming(Session session) => session.Phase is not (LivePhase.Done or LivePhase.Failed);
 
     /// <summary>What each « Watch now » has now, as the next step reports it.</summary>

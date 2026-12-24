@@ -34,9 +34,20 @@ public sealed record AgentReport(string? Name, bool Accepting, string? Problem, 
 /// A download in TorLink: its info hash, TorLink's status (downloading, queued, paused, failed), percent, bytes per second,
 /// its size and what it has of it (0 when unknown), and the seconds TorLink still expects (null when it cannot tell).
 /// The last three came after 0.7.9: an older agent leaves them out. <paramref name="Error"/>: why TorLink gave up a failed one,
-/// in its words (after 0.8.2).
+/// in its words (after 0.8.2). <paramref name="Episodes"/>: what each of its episodes has, when it comes through qBittorrent
+/// (after 0.9.34; TorLink only says the whole's: null).
 /// </summary>
-public sealed record RelayDownload(string Id, string Name, string Status, int Progress, long Speed, int Peers, long Size = 0, long Downloaded = 0, long? Eta = null, string? Error = null);
+public sealed record RelayDownload(string Id, string Name, string Status, int Progress, long Speed, int Peers, long Size = 0, long Downloaded = 0, long? Eta = null, string? Error = null,
+    List<RelayEpisode>? Episodes = null);
+/// <summary>
+/// An episode of a download, by its file: the season its name says (null: numbered since the show's beginning, or the
+/// download's own), its number, and how much of it is there (100: whole, it plays at once).
+/// </summary>
+public sealed record RelayEpisode(int? Season, int Episode, int Progress)
+{
+    /// <summary>The most a download lists: more (a whole long series), and only its total is said, never a part of the list.</summary>
+    public const int Most = 300;
+}
 /// <summary>A finished download as Mira placed it, in Mira's words (TorLinkPlacement.StatusOf); its title in Jellyfin once indexed.</summary>
 public sealed record RelayPlaced(string Id, string Title, string Status, string? ItemId, bool Ok);
 /// <summary>
