@@ -229,14 +229,17 @@ final class RecetteTests: MiraUITestCase {
         let app = home()
         openSintel(app)
         let play = app.buttons["player.play"]
-        XCTAssertTrue(reveal(play, app) && waitForLabel(play, "Pause", timeout: 15), "Sintel does not play")
+        let shown = reveal(play, app)
+        XCTAssertTrue(shown && waitForLabel(play, "Pause", timeout: 15), "Sintel does not play: \(play.exists ? play.label : "no button"), at \(seconds(app).map { "\($0) s" } ?? "no time")")
         // Back to the start: the sound goes on in the background (the trailer lasts 52 s, resumed at 40 %), and it must
         // not reach its end while away.
         let back10 = app.buttons["player.back10"]
-        for _ in 0..<3 where reveal(back10, app) { back10.tap() }
+        // As many times as it takes: the film plays on between two touches, and a slow simulator leaves it far ahead.
+        for _ in 0..<6 where (seconds(app) ?? 60) >= 10 && reveal(back10, app) { back10.tap() }
         Thread.sleep(forTimeInterval: 2)
         let before = try XCTUnwrap(seconds(app), "The timeline says no time")
-        XCTAssertLessThan(before, 15, "Back 10 seconds three times did not bring Sintel near its start: \(before) s")
+        XCTAssertLessThan(before, 15, "Back 10 seconds did not bring Sintel near its start: \(before) s")
+        print("MIRA-RECETTE background: left at \(before) s")
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 15)
         app.activate()
@@ -374,9 +377,11 @@ final class RecetteTests: MiraUITestCase {
         tapCard(app, sintel)
         let start = app.buttons["title.play"]
         XCTAssertTrue(start.waitForExistence(timeout: 10), "Sintel's page has no Play")
+        // This time's start: the stand-in Jellyfin still has those of the tests before, and of a first try.
+        let before = reports("/Start", item: Self.sintel)
         start.tap()
         XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForReport("/Start", item: Self.sintel, timeout: 30), "Jellyfin never heard that Sintel started")
+        XCTAssertTrue(waitForReport("/Start", item: Self.sintel, timeout: 30, after: before), "Jellyfin never heard that Sintel started")
     }
 
     /// Pioneer One's page, then the Play of this episode, the player sideways.
