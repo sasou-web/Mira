@@ -509,16 +509,6 @@ final class RecetteTests: MiraUITestCase {
         Thread.sleep(forTimeInterval: 0.8)
     }
 
-    /// Where the player's timeline is, in seconds (its value, « 1:23 »).
-    @MainActor
-    func seconds(_ app: XCUIApplication) -> Double? {
-        let timeline = app.descendants(matching: .any)["player.timeline"]
-        guard timeline.exists, let value = timeline.value as? String else { return nil }
-        let parts = value.split(separator: ":").compactMap { Double($0) }
-        guard parts.count >= 2 else { return nil }
-        return parts.reduce(0) { $0 * 60 + $1 }
-    }
-
     /// Where the stand-in Jellyfin keeps this title left, in seconds.
     private func leftAt(_ item: String) -> Double? {
         var request = URLRequest(url: URL(string: "http://\(Self.server)/Items/\(item)")!, timeoutInterval: 5)

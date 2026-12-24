@@ -65,6 +65,11 @@ struct PrivacyView: View {
                            when: "Only if you installed it, at each library scan.",
                            sends: "Each series’ TheTVDB id, for its episodes in each order and the names and summaries of series, seasons and episodes. No picture from TheTVDB is kept.",
                            stop: "Uninstall it from Mira for Windows or Jellyfin’s dashboard.")
+                PrivacyRow(title: "Discover",
+                           to: "TMDB (api.themoviedb.org, image.tmdb.org), through Jellyfin’s Mira extension, with Mira’s key.",
+                           when: "When you open Discover or the page of a title you don’t have, and when Movies or Shows shows a title still downloading (its poster); the server keeps each answer 12 hours.",
+                           sends: "The TMDB ids of your films’ directors, actors and sagas, of two films and one show you watched or liked lately (“Because you watched”), the genres you watch most, the name and year of a title downloading to your server, your language, and the Jellyfin PC’s IP address. Neither your account nor your files; this device never contacts TMDB.",
+                           stop: "Don’t open Discover.")
                 PrivacyRow(title: "AniList and MyAnimeList (anime lists)",
                            to: "AniList (graphql.anilist.co, s4.anilist.co) and MyAnimeList (api.myanimelist.net, myanimelist.net, cdn.myanimelist.net), whichever you connect, through Jellyfin’s Mira extension; iOS also opens its site, once, to sign you in.",
                            when: "Only after “Connect” in Anime lists: when you finish an episode, open “My list” or an anime’s page, or change an entry.",

@@ -336,7 +336,7 @@ struct DownloadsView: View {
         }
     }
 
-    private static func asked(_ action: String) -> String {
+    static func asked(_ action: String) -> String {
         switch action {
         case "pause": String(localized: "Asking the server PC to pause…")
         case "resume": String(localized: "Asking the server PC to resume…")
@@ -368,10 +368,20 @@ struct DownloadsView: View {
             let name = Releases.readable(download.name)
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "arrow.down.circle").foregroundStyle(Palette.muted).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 6) {
-                    texts(name, pending ?? RemoteLines.downloadLine(download))
-                    ProgressView(value: Double(RemoteLines.percent(download.progress)), total: 100).tint(Palette.ink).accessibilityHidden(true)
+                // One that can play while it comes: its sheet, as from its card in Movies or Shows.
+                let opens = app.arriving.opens(download)
+                Button {
+                    app.arriving.shown = download
+                } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        texts(name, pending ?? RemoteLines.downloadLine(download))
+                        ProgressView(value: Double(RemoteLines.percent(download.progress)), total: 100).tint(Palette.ink).accessibilityHidden(true)
+                    }
+                    .contentShape(.rect)
                 }
+                .buttonStyle(.plain)
+                .allowsHitTesting(opens)
+                .accessibilityRemoveTraits(opens ? [] : .isButton)
                 if RemoteLines.controllable(download) {
                     let paused = download.status == "paused" || download.status == "stopped"
                     Menu {
@@ -422,6 +432,7 @@ struct DownloadsView: View {
         guard let client = app.client else { return }
         do {
             state = try await client.torLink()
+            app.arriving.took(state)
             failure = nil
             if let search, !searched, line.ready {
                 searched = true

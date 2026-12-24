@@ -7,6 +7,7 @@ struct LibraryView: View {
     enum Kind: String { case movies, shows }
     let kind: Kind
     @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var phase
     @State private var query: BrowseQuery
     @State private var items: [Item] = []
     /// The query whose titles the grid holds (nil: none yet, or they were for a query that failed since).
@@ -74,7 +75,7 @@ struct LibraryView: View {
                     .padding(.horizontal, 16)
                 }
                 filters
-                if let total, total > 0 {
+                if let total, total > 0 || !coming.isEmpty {
                     Text(verbatim: countText(total)).font(MiraFont.footnote).foregroundStyle(Palette.muted).padding(.horizontal, 16)
                 }
                 grid
@@ -152,6 +153,17 @@ struct LibraryView: View {
             if stale { stale = false; Task { await refresh() } }
         }
         .onDisappear { shown = false }
+        // What downloads to the server PC, while the page shows and Mira is in front. One that is gone is in the library, or
+        // about to be: the page read again.
+        .task(id: shown && phase == .active) {
+            guard shown, phase == .active else { return }
+            while !Task.isCancelled {
+                let before = Set(app.arriving.cards(series: kind == .shows).map(\.download.id))
+                await app.arriving.look()
+                if !before.isSubset(of: app.arriving.cards(series: kind == .shows).map(\.download.id)) { await refresh() }
+                try? await Task.sleep(for: ArrivingDownloads.every)
+            }
+        }
         .navigationDestination(for: TitleRoute.self) { route in
             TitleView(route: route).navigationTransition(.zoom(sourceID: route.source, in: zoom))
         }
@@ -284,10 +296,17 @@ struct LibraryView: View {
         return (count, (inner - CGFloat(count - 1) * 12) / CGFloat(count))
     }
 
+    /// The titles still downloading to the server PC, first on the whole page: no filter chosen, no library apart (which one
+    /// they go to is only known once they are there).
+    private var coming: [(download: RemoteLines.Download, play: DownloadPlay)] {
+        query.filtered || query.library != nil || total == nil ? [] : app.arriving.cards(series: kind == .shows)
+    }
+
     @ViewBuilder private var grid: some View {
-        let layout = columns
-        if let client = app.client, !items.isEmpty {
+        let layout = columns, coming = coming
+        if let client = app.client, !items.isEmpty || !coming.isEmpty {
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(layout.width), spacing: 12, alignment: .top), count: layout.count), alignment: .leading, spacing: 18) {
+                ForEach(coming, id: \.download.id) { card in ArrivingCard(download: card.download, play: card.play, client: client, width: layout.width) }
                 ForEach(items) { item in
                     Group {
                         if item.shelf != nil {
@@ -580,8 +599,9 @@ struct LibraryView: View {
     }
 
     private func countText(_ count: Int) -> String {
-        let cards = items.count(where: { $0.shelf != nil })
-        if cards > 0 { return CollectionShelf.gridCount(max(0, count - absorbed), cards, movies: kind == .movies) }
-        return kind == .movies ? String(localized: "\(count) movies") : String(localized: "\(count) shows")
+        let cards = items.count(where: { $0.shelf != nil }), coming = coming.count
+        let there = cards > 0 ? CollectionShelf.gridCount(max(0, count - absorbed), cards, movies: kind == .movies)
+            : kind == .movies ? String(localized: "\(count) movies") : String(localized: "\(count) shows")
+        return coming > 0 ? "\(there) · \(LivePlay.arrivingCount(coming))" : there
     }
 }

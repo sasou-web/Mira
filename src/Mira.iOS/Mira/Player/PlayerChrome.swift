@@ -444,7 +444,8 @@ private struct ScrubBar: View {
             let total = max(1, model.duration)
             let at = model.scrubbing ? model.scrubTime : model.time
             let played = min(1, max(0, at / total))
-            let loaded = min(1, max(played, model.buffered / total))
+            // Of a title still downloading, what has arrived.
+            let loaded = min(1, max(played, (model.arrived ?? model.buffered) / total))
             let thick: CGFloat = model.scrubbing ? 8 : 4
             let passages = model.barPassages
             ZStack(alignment: .leading) {
@@ -591,6 +592,18 @@ private struct Overlays: View {
                         .glassEffect(.regular, in: .capsule)
                         .accessibilityIdentifier("player.group")
                 }
+                if let note = model.note {
+                    Text(verbatim: note)
+                        .font(MiraFont.footnote)
+                        .monospacedDigit()
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .glassEffect(.regular, in: .capsule)
+                        .transition(.opacity)
+                        .accessibilityIdentifier("player.note")
+                }
                 Spacer()
             }
             .padding(.top, shown ? 66 : 14)
@@ -619,6 +632,7 @@ private struct Overlays: View {
         .animation(.easeOut(duration: 0.18), value: model.skipFlash != nil)
         .animation(.easeOut(duration: 0.2), value: model.boosted)
         .animation(.easeOut(duration: 0.2), value: model.groupLine)
+        .animation(.easeOut(duration: 0.2), value: model.note == nil)
         .animation(.easeOut(duration: 0.2), value: model.syncLine)
         .animation(.spring(duration: 0.3), value: model.passage)
         .animation(.easeOut(duration: 0.2), value: model.nextCountdown == nil)

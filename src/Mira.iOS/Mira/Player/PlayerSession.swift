@@ -131,9 +131,23 @@ final class PlayerSession: NSObject {
     private var keptRefused = false
     /// The title in several files playing (« cd1 », « cd2 »), its parts one after the other (MovieParts); nil otherwise.
     private var parts: MovieParts?
+    /// A title still downloading to the server PC, played from what has arrived (LivePlay): a stream made by Mira's
+    /// extension. Jellyfin has no such title yet: it is told nothing of it, and asked nothing.
+    private let live: LiveWatch?
+    /// Its stream, to end it, and the number the server PC had it under then (another one once it was asked again).
+    private var liveStream: (live: String, id: String)?
+    /// Its stream is being asked for.
+    private var liveOpening = false
+    /// The player is stopped at the end of what has arrived, since when, and since when what comes next is there.
+    private var atEdge = false
+    private var edgeSince: Date?
+    private var arrivedSince: Date?
+    /// Until when « Not here yet » stays after a jump past what has arrived.
+    private var notHereUntil: Date?
 
-    init(item: Item, client: JellyfinClient, app: AppModel, audioIndex: Int?, subtitleIndex: Int?) {
+    init(item: Item, client: JellyfinClient, app: AppModel, audioIndex: Int?, subtitleIndex: Int?, live: LiveWatch? = nil) {
         self.item = item
+        self.live = live
         self.client = client
         self.app = app
         self.audioIndex = audioIndex
@@ -165,8 +179,9 @@ final class PlayerSession: NSObject {
         describe()
     }
 
-    private var together: Together? { app?.together }
-    private var inGroup: Bool { app?.together.group != nil }
+    /// Never for a title still coming: the group's others have no such title.
+    private var together: Together? { live == nil ? app?.together : nil }
+    private var inGroup: Bool { together?.group != nil }
     /// The parts of the title playing, while `item` is one of them.
     private var playingParts: MovieParts? { parts?.holds(item.id) == true ? parts : nil }
     /// What plays as the library knows it: the title of a part.
@@ -204,6 +219,7 @@ final class PlayerSession: NSObject {
                 together.buffering(Double(ticks) / Double(ItemText.ticksPerSecond), playing: false)
             }
         }
+        if let live { ticks = Int64(live.left * Double(ItemText.ticksPerSecond)) }
         startedAt = Double(ticks) / Double(ItemText.ticksPerSecond)
         model.time = startedAt
         let chosen = groupStart == nil, first = ticks
@@ -254,6 +270,10 @@ final class PlayerSession: NSObject {
         // Opened again (another audio track, quality, connection): Jellyfin hears where it was, without the new stream
         // waiting for its answer (up to 10 s of black screen before, GPT-I05).
         if started { Task { await report(.progress) } }
+        if let live {
+            await openLive(live, at: Double(ticks) / Double(ItemText.ticksPerSecond))
+            return
+        }
         // Kept on this iPhone: played from there, whatever the connection.
         if !keptRefused, let copy = app?.keeper.playable(item.id) {
             openKept(copy, at: ticks)
@@ -368,6 +388,177 @@ final class PlayerSession: NSObject {
         attach(app?.keeper.videoURL(copy) ?? URL.temporaryDirectory, startSeconds: Double(ticks) / Double(ItemText.ticksPerSecond))
     }
 
+    /// The stream of a title still coming, from what has arrived. Which tracks it has is in the first answer: the ones to
+    /// start with are chosen then, and asked again when the stream made doesn't have them (another audio track, a picture
+    /// subtitle to draw into the video).
+    private func openLive(_ live: LiveWatch, at seconds: Double) async {
+        let attempt = opening
+        // Never past what has arrived; and told to the extension, which starts converting there.
+        let seconds = LivePlay.jump(seconds, live.state, duration: duration).to
+        liveOpening = true
+        defer { if attempt == opening { liveOpening = false } }
+        do {
+            if bitrate == nil {
+                askedUnder = app?.mobileCap
+                bitrate = await app?.bitrate(for: client, fileBitrate: source?.bitrate ?? LivePlay.bitrate(live.size, live.play)) ?? PlaybackPlan.fullBitrate
+            }
+            guard var opened = try await liveSource(live, attempt, at: seconds) else { return }
+            if !tracksChosen {
+                tracksChosen = true
+                if let preferences = app?.preferences {
+                    let chosen = TrackChoice.choose(opened.source, memory: preferences.tracks(for: nil), audioOrder: preferences.audioOrder, subtitleOrder: preferences.subtitleOrder)
+                    audioIndex = chosen.audio
+                    subtitleIndex = chosen.subtitle
+                }
+                let drawn = opened.source.subtitles.contains { $0.index == subtitleIndex && $0.isTextSubtitleStream != true }
+                if drawn || audioIndex.map({ $0 != opened.source.defaultAudioStreamIndex }) == true {
+                    guard let again = try await liveSource(live, attempt, at: seconds) else { return }
+                    opened = again
+                }
+            }
+            let next = opened.source
+            source = next
+            audioIndex = audioIndex ?? next.defaultAudioStreamIndex
+            subtitleIndex = subtitleIndex ?? -1
+            guard let path = next.transcodingUrl, let url = client.signed(LivePlay.address(path, next)) else { throw PlayerError.nothing }
+            let address = await Way.shared.map(url)
+            guard attempt == opening, !closed else { return }
+            player.allowsExternalPlayback = !WayPlan.isLoopback(address)
+            playMethod = next.supportsDirectStream == true ? "DirectStream" : "Transcode"
+            inband = !next.textSubtitles.isEmpty && !next.subtitles.contains { $0.index == subtitleIndex && $0.isTextSubtitleStream != true }
+            if passagesFor != item.id {
+                passagesFor = item.id
+                showChapters([], opened.chapters, total: next.runTimeTicks)
+            }
+            let how = next.supportsDirectStream == true ? "still downloading, repackaged by Mira's extension" : "still downloading, converted by Mira's extension (stage \(stage)) at \((bitrate ?? 0) / 1_000_000) Mb/s"
+            Diagnostics.record(item, source: next, server: client.server, how: how)
+            describeTracks()
+            attach(address, startSeconds: seconds)
+        } catch is CancellationError {
+        } catch JellyfinError.unauthorized {
+            guard attempt == opening, !closed else { return }
+            close()
+        } catch {
+            guard attempt == opening, !closed else { return }
+            Diagnostics.record(item, source: source, server: client.server, how: "still downloading, not opened", error: String(describing: type(of: error)))
+            switch error {
+            case PlayerError.nothing: fail(LivePlay.refused(422))
+            case JellyfinError.http(let status): fail(LivePlay.refused(status))
+            case JellyfinError.unreachable, JellyfinError.timeout, JellyfinError.tailscale: waitForServer(seconds)
+            default: fail(PlayerError.text(error))
+            }
+        }
+    }
+
+    /// One stream asked of the extension; waited for while the start of the film isn't there, or while the server PC is asked
+    /// for it again (LiveWatch). The one before is let go. Nil when this opening is no longer the one wanted.
+    private func liveSource(_ live: LiveWatch, _ attempt: Int, at seconds: Double) async throws -> LiveSource? {
+        while true {
+            guard attempt == opening, !closed else { return nil }
+            if let failure = live.failure {
+                fail(LivePlay.said(failure))
+                return nil
+            }
+            guard let id = live.id else { return nil }
+            do {
+                let made = try await client.liveStream(id, LiveRequest(device: device, bitrate: bitrate ?? PlaybackPlan.fullBitrate, stage: stage, audioIndex: audioIndex, subtitleIndex: subtitleIndex, from: seconds))
+                let before = liveStream
+                liveStream = made.source.id.map { (id, $0) }
+                if let before { Task { await client.liveStreamEnd(before.live, before.id) } }
+                guard attempt == opening, !closed else {
+                    // Closed meanwhile: `close` let go of the one before only.
+                    if closed { endLiveStream() }
+                    return nil
+                }
+                return made
+            } catch JellyfinError.http(let status) where status == 409 || status == 404 && live.state?.phase != .done {
+                try await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    private func endLiveStream() {
+        guard let stream = liveStream else { return }
+        liveStream = nil
+        let client = client
+        Task { await client.liveStreamEnd(stream.live, stream.id) }
+    }
+
+    /// Twice a second, for a title still coming: how far it plays, on the bar; a player stopped at the end of what has arrived
+    /// waits for the download, not for the server, and goes on by itself. True while it does.
+    private func watchArrival() -> Bool {
+        guard let live else { return false }
+        let edge = LivePlay.edge(live.state, duration: duration), at = resumeSeconds, now = Date()
+        model.set(\.arrived, edge)
+        let gone = player.currentItem == nil || player.currentItem?.status == .failed
+        let waits = !liveOpening && (gone || pendingStart != nil || player.timeControlStatus == .waitingToPlayAtSpecifiedRate)
+        // Once there, it is until it plays on: what comes meanwhile moves the end of what has arrived away from it.
+        atEdge = waits && (atEdge || edge.map { at >= $0 - LivePlay.near } == true)
+        guard atEdge else {
+            edgeSince = nil
+            arrivedSince = nil
+            if let until = notHereUntil, until > now { return false }
+            notHereUntil = nil
+            model.set(\.note, nil)
+            return false
+        }
+        if player.currentItem?.status == .failed { letGo(at) }
+        if let edge, at > edge - LivePlay.again {
+            look = StallWatch()
+            arrivedSince = nil
+            let since = edgeSince ?? now
+            edgeSince = since
+            if let failure = live.failure {
+                fail(LivePlay.said(failure))
+            } else if now.timeIntervalSince(since) > 1.5 {
+                model.set(\.note, LivePlay.holding(live.state, LivePlay.wait(until: at + LivePlay.again, live.state, duration: duration)))
+            }
+            return true
+        }
+        edgeSince = nil
+        model.set(\.note, nil)
+        // There now: Apple's player goes on by itself when it still waits for its segment, else its stream opens again. One
+        // not started yet has the time any stream has to start (StallWatch).
+        if !gone, pendingStart != nil { atEdge = false; return false }
+        let since = arrivedSince ?? now
+        arrivedSince = since
+        guard gone || now.timeIntervalSince(since) > LivePlay.patience else { return true }
+        atEdge = false
+        arrivedSince = nil
+        player.replaceCurrentItem(with: nil)
+        reopen(at)
+        return true
+    }
+
+    /// The stream ended or failed where what has arrived ends: opened again once more of it is there (watchArrival).
+    private func cutAtEdge() -> Bool {
+        guard let live, let edge = LivePlay.edge(live.state, duration: duration) else { return false }
+        let at = resumeSeconds
+        guard at >= edge - LivePlay.near else { return false }
+        letGo(at)
+        atEdge = true
+        return true
+    }
+
+    /// The stream let go, the place kept.
+    private func letGo(_ at: Double) {
+        pendingStart = nil
+        reopening = at
+        player.replaceCurrentItem(with: nil)
+    }
+
+    /// Where a jump goes: there, or as far as the title has come, which is then said over the picture.
+    private func reachable(_ seconds: Double) -> Double {
+        guard let live else { return seconds }
+        let jump = LivePlay.jump(seconds, live.state, duration: duration)
+        if jump.short {
+            notHereUntil = Date().addingTimeInterval(4)
+            model.set(\.note, LivePlay.notHere(jump.wait))
+            UIAccessibility.post(notification: .announcement, argument: LivePlay.notHere(jump.wait))
+        }
+        return jump.to
+    }
+
     /// Mira's extension on the server, unless already known for this title.
     nonisolated private static func extensionHere(_ client: JellyfinClient, known: Bool?) async -> Bool {
         if let known { return known }
@@ -431,9 +622,11 @@ final class PlayerSession: NSObject {
     /// Jellyfin at once), and every 10 s where it is.
     private func tick() {
         refresh()
-        guard !closed, !askingServer, !waitingForServer, let current = player.currentItem else { return }
+        guard !closed, !askingServer, !waitingForServer else { return }
+        let arriving = watchArrival()
+        guard !closed, let current = player.currentItem else { return }
         // A copy on this iPhone never waits for the network.
-        if kept == nil { watchStream() }
+        if kept == nil, !arriving { watchStream() }
         switch current.status {
         case .failed:
             streamFailed()
@@ -580,6 +773,8 @@ final class PlayerSession: NSObject {
 
     /// The subtitles chosen can be shifted: text ones, in the stream (Mira can read them whole), or kept here.
     private func updateShiftable() {
+        // Of a title still coming, only the subtitles in its stream: no track is whole before the file is.
+        if live != nil { return }
         if let kept {
             model.canShiftSubtitles = kept.subtitles.contains { $0.index == subtitleIndex }
             offerSync()
@@ -672,7 +867,7 @@ final class PlayerSession: NSObject {
         model.audioIndex = audioIndex
         model.subtitleIndex = subtitleIndex ?? -1
         updateShiftable()
-        loadSeasonSync()
+        if live == nil { loadSeasonSync() }
         if kept != nil {
             model.qualityNow = String(localized: "On this iPhone")
             return
@@ -710,13 +905,20 @@ final class PlayerSession: NSObject {
             reopen(at)
             return
         }
+        if cutAtEdge() { return }
         let error = current.error
-        let cut = Self.cut(error)
+        // A title still coming is asked again as it was first: its stream may only have waited too long.
+        let cut = Self.cut(error) || live != nil
         let refused = error.map { String(localized: "The player refused this video, even fully converted by Jellyfin. (\($0.localizedDescription))") }
             ?? String(localized: "The player refused this video, even fully converted by Jellyfin.")
         let at = resumeSeconds
         pendingStart = nil
         player.replaceCurrentItem(with: nil)
+        if let live, let stream = liveStream, stream.live != live.id {
+            // The server PC has it under another number since: its stream is of the one before.
+            reopen(at)
+            return
+        }
         let attempt = opening
         askingServer = true
         Task {
@@ -847,10 +1049,14 @@ final class PlayerSession: NSObject {
         let total = item.runTimeTicks ?? source?.runTimeTicks ?? position
         // Ended well before its end: the stream was cut, never watched nor followed by the next episode.
         if kept == nil, StallWatch.cut(position: position, total: total) {
-            stuck()
+            if !cutAtEdge() { stuck() }
             return
         }
         stopped = true
+        if live != nil {
+            close()
+            return
+        }
         let finished = state(position: max(total, position))
         // A title in several files: its next part at once, in the same player (« End of the episode » waits for its
         // last part, « Are you still watching? » never asks between two).
@@ -979,6 +1185,12 @@ final class PlayerSession: NSObject {
     /// `over`: another title plays, and goes to black before its stream is let go (its sound would go on under it).
     private func lowerLights(over: Bool) {
         guard !over || playingParts == nil || playingParts?.title.id == item.id else { return }
+        if let live {
+            // TMDB's picture, which the extension gives to an account only.
+            let authorization = client.authorization
+            model.lights.lower(client.tmdbImage(live.picture?.backdrop, width: "w1280"), over: over) { await ImagePipeline.shared.image($0, pixels: 1280, authorization: authorization) }
+            return
+        }
         let art = Artwork.waiting(playingTitle)
         guard model.lights.lower(art.map { client.imageURL($0, width: 1920, scale: 1) }, over: over), over, !inPictureInPicture, let last = player.currentItem else { return }
         Task { [weak self] in
@@ -1029,15 +1241,7 @@ final class PlayerSession: NSObject {
             let full = asked.flatMap { $0.id == id ? $0 : nil } ?? known
             let server = await segments
             guard item.id == id, !closed else { return }
-            passages = Timeline.passages(server, chapters: full.chapters, totalTicks: full.runTimeTicks ?? source?.runTimeTicks)
-            model.barPassages = Timeline.onBar(passages)
-            var chapters: [(start: Double, name: String?)] = []
-            for chapter in full.chapters ?? [] {
-                guard let ticks = chapter.startPositionTicks, ticks >= 0 else { continue }
-                let name = chapter.name?.trimmingCharacters(in: .whitespaces) ?? ""
-                chapters.append((start: Timeline.seconds(ticks), name: name.isEmpty ? nil : name))
-            }
-            model.chapters = chapters.sorted { $0.start < $1.start }
+            showChapters(server, full.chapters, total: full.runTimeTicks ?? source?.runTimeTicks)
             if let set = TrickplaySet.pick(id, full.trickplay, sourceId: source?.id ?? full.ownSource?.id) {
                 let tiles = TrickplayTiles(set: set, client: client)
                 tiles.loaded = { [weak self] in
@@ -1065,6 +1269,19 @@ final class PlayerSession: NSObject {
             if nextItem == nil { nextItem = next ?? app?.keeper.next(after: episode)?.item }
             model.hasNext = nextItem != nil
         }
+    }
+
+    /// What Mira can skip and the chapters, on the bar.
+    private func showChapters(_ server: [Passage], _ list: [Chapter]?, total: Int64?) {
+        passages = Timeline.passages(server, chapters: list, totalTicks: total)
+        model.barPassages = Timeline.onBar(passages)
+        var chapters: [(start: Double, name: String?)] = []
+        for chapter in list ?? [] {
+            guard let ticks = chapter.startPositionTicks, ticks >= 0 else { continue }
+            let name = chapter.name?.trimmingCharacters(in: .whitespaces) ?? ""
+            chapters.append((start: Timeline.seconds(ticks), name: name.isEmpty ? nil : name))
+        }
+        model.chapters = chapters.sorted { $0.start < $1.start }
     }
 
     /// The thumbnail of that moment; the last one stays while the next one's tile comes.
@@ -1099,10 +1316,10 @@ final class PlayerSession: NSObject {
         // In a group, skips are the person's: the group follows them (never by themselves).
         if !inGroup, Timeline.skipsItself(passage, autoSkip: app?.preferences.autoSkip == true, skipped: skipped), let passage {
             skipped.insert(passage)
-            land(passage.end)
+            land(reachable(passage.end))
             return
         }
-        guard end > 0, playingTitle.isEpisode else {
+        guard end > 0, playingTitle.isEpisode, live == nil else {
             showPassage(passage.flatMap { Timeline.skipLabel($0.type) })
             return
         }
@@ -1174,7 +1391,8 @@ final class PlayerSession: NSObject {
         if pip?.isPictureInPictureActive == true { pip?.stopPictureInPicture() }
         controller.giveBrightnessBack()
         let failure = failure
-        if failure != nil { app?.retryItem = item }
+        if failure != nil, live == nil { app?.retryItem = item }
+        endLiveStream()
         // The picture stays on the player while it fades away; emptied once it is gone (no black frame going).
         if controller.presentingViewController != nil && !controller.isBeingDismissed {
             controller.leave { [weak self] in
@@ -1190,6 +1408,7 @@ final class PlayerSession: NSObject {
         let client = client
         let left = app?.player === self
         app?.playerLeft(self)
+        if let live { app?.arriving.closed(live, at: Double(last.positionTicks) / Double(ItemText.ticksPerSecond), finished: stopped, failed: failure != nil) }
         Task {
             if report { await self.tell(.stop, last) }
             if let encoding { await client.stopEncoding(encoding) }
@@ -1409,6 +1628,7 @@ final class PlayerSession: NSObject {
     /// Told to Jellyfin, and to the copy kept here: played from it, where it was is kept at once and Jellyfin told
     /// without waiting (later, if it can't hear it now); played from Jellyfin, the copy follows what Jellyfin heard.
     private func tell(_ kind: JellyfinClient.Report, _ state: PlaybackState) async {
+        guard live == nil else { return }
         // Another profile of the home opened meanwhile (this player closing as it does): its copies never take this
         // account's position (GPT-I01); Jellyfin hears it with this player's own session.
         guard let keeper = app?.keeper, keeper.account == keptAccount else {
@@ -1462,6 +1682,15 @@ final class PlayerSession: NSObject {
             Task {
                 let image = await Task.detached(priority: .utility) { UIImage(contentsOfFile: file.path) }.value
                 guard item.id == id, let image, let current = player.currentItem else { return }
+                current.nowPlayingInfo = nowPlayingInfo(artwork: image)
+            }
+            return
+        }
+        if let live {
+            guard let url = client.tmdbImage(live.picture?.backdrop ?? live.picture?.poster, width: "w780") else { return }
+            let authorization = client.authorization
+            Task {
+                guard let image = await ImagePipeline.shared.image(url, pixels: 780, authorization: authorization), let current = player.currentItem else { return }
                 current.nowPlayingInfo = nowPlayingInfo(artwork: image)
             }
             return
@@ -1549,6 +1778,7 @@ extension PlayerSession: PlayerActions {
 
     func seek(to seconds: Double) {
         guard !closed, player.currentItem?.status == .readyToPlay else { return }
+        let seconds = reachable(seconds)
         model.time = seconds
         groupTarget = nil
         land(seconds)
@@ -1796,7 +2026,7 @@ extension PlayerSession: PlayerActions {
             skipped.insert(passage)
             showPassage(nil)
             groupTarget = nil
-            land(passage.end)
+            land(reachable(passage.end))
         }
     }
 
@@ -1930,7 +2160,8 @@ enum PlayerError: Error {
 }
 
 extension PlayerSession: GroupPlayer {
-    var groupItemId: String? { closed ? nil : item.id }
+    /// Nil for a title still coming: never the group's.
+    var groupItemId: String? { closed || live != nil ? nil : item.id }
 
     var groupPosition: Double {
         let seconds = pendingStart ?? playhead

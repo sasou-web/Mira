@@ -175,7 +175,7 @@ enum PlaybackPlan {
         return at == seconds ? position : Int64((at * Double(ItemText.ticksPerSecond)).rounded())
     }
 
-    private static func encode(_ text: String) -> String {
+    static func encode(_ text: String) -> String {
         text.addingPercentEncoding(withAllowedCharacters: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? text
     }
 }

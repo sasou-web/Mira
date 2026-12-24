@@ -66,6 +66,8 @@ final class AppModel {
     let friend = FriendInvite()
     /// « Anime lists »: the account's AniList and MyAnimeList, kept by Mira's extension.
     let lists = AnimeLists()
+    /// The titles still downloading to the server PC, and the one playing while it comes.
+    let arriving = ArrivingDownloads()
     /// Why Jellyfin refused to mark a title watched or a favorite.
     var actionMessage: String?
     /// What this account may do with collections (TitleCollections), read once from Users/Me for the account signed in.
@@ -129,6 +131,7 @@ final class AppModel {
         family.start()
         friend.app = self
         lists.app = self
+        arriving.app = self
         // A wait for a friend's « Let in » goes on; a friend's session has the node carry its Jellyfin.
         friend.start()
         JellyfinClient.refused = { [weak self] token in self?.refused(token) }
@@ -249,6 +252,7 @@ final class AppModel {
     /// comes back on leaving the party), its title and its group closed here.
     func becomingGuest() {
         player?.close()
+        arriving.leave()
         together.signedOut()
         choices.stop()
         newEpisodes.dismiss()
@@ -343,6 +347,7 @@ final class AppModel {
     /// choices), then the new session as a sign-in. Its Home kept for a quick start stays, for the next time.
     func switchSession(_ session: Session, typed: String?) {
         player?.close()
+        arriving.leave()
         together.signedOut()
         choices.stop()
         newEpisodes.dismiss()
@@ -363,6 +368,15 @@ final class AppModel {
         let session = PlayerSession(item: item, client: client, app: self, audioIndex: audioIndex, subtitleIndex: subtitleIndex)
         player = session
         session.start(fromStart: fromStart, groupStart: groupStart)
+    }
+
+    /// A title still downloading to the server PC, from what has arrived (ArrivingDownloads). Never in a group: the others
+    /// have no such title.
+    func play(_ live: LiveWatch) {
+        player?.close()
+        let session = PlayerSession(item: live.item, client: live.client, app: self, audioIndex: nil, subtitleIndex: nil, live: live)
+        player = session
+        session.start(fromStart: false)
     }
 
     /// Play, from any page: alone, or in the group this iPhone is in. The group's own title is joined where the group
@@ -535,6 +549,7 @@ final class AppModel {
     func signOut() {
         let client = client
         player?.close()
+        arriving.leave()
         together.signedOut()
         if let session {
             HomeCache.clear(userId: session.userId)
@@ -588,6 +603,7 @@ final class AppModel {
         }
         guard let session else { return }
         player?.close()
+        arriving.leave()
         together.signedOut()
         HomeCache.clear(userId: session.userId)
         RecentSearches.clear(session.userId)
