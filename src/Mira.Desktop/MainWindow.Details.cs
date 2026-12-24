@@ -700,7 +700,7 @@ public partial class MainWindow
         if (_overview != overview)
         {
             _overview = DetailAsideOverview.Text = overview; _overviewOpen = false;
-            if (!SeriesPage) DetailOverview.Text = overview;
+            if (!SeriesPage) ShowPlainSummary(overview);
             DetailOverview.MaxHeight = OverviewClamp; DetailAsideOverview.MaxHeight = AsideClamp; DetailOverviewMore.Content = DetailAsideMore.Content = ReadMore;
         }
         ShowOverviewMore();
@@ -738,8 +738,9 @@ public partial class MainWindow
     {
         if (_detail is not { } item) return;
         // A film: genres, length, rating and age; its year went into the line over its logo, its file into « Your copy ».
-        if (item.Type == "Movie") { RenderFilmFacts(item); return; }
         if (item.Type == "Series") { RenderSeriesFacts(item); return; }
+        DetailFilesBlock.Visibility = Visibility.Collapsed;
+        if (item.Type == "Movie") { RenderFilmFacts(item); return; }
         var resume = item.Resumable && _settings.RememberPosition;
         // The facts say the type and the year once, the year first (no kicker above the logo): « 2021 · S01 · E03 — Name »;
         // the cards keep item.Subtitle (« 2021 · Series »).
