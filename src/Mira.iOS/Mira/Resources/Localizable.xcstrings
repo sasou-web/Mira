@@ -4823,12 +4823,12 @@
         }
       }
     },
-    "Your Jellyfin, like at the cinema.": {
+    "More than a Jellyfin client.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ton Jellyfin, comme au cinéma."
+            "value": "Plus qu’un client Jellyfin."
           }
         }
       }
