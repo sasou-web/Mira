@@ -87,6 +87,28 @@ public partial class MainWindow
         require(!_miniPlayer && AtRest() && _mpv?.Flag("mute") == _muted, "chosen over the mini-player: the title plays in the player, nothing over it");
         await StopPlaybackAsync(); ReturnToLibrary(); await _engineReleased; await Task.Delay(300);
         require(AtRest() && LibraryShell.IsVisible && !PlayerShell.IsVisible, "stopped: the library is back");
-        await CloseDetailsAsync();
+        // Its file gone (a drive unplugged): « Can't play this » is over everything, its buttons under the pointer; from the
+        // title's page, tried again, then for the next title from the player.
+        bool Pressed(FrameworkElement button) => Root.InputHitTest(button.TransformToVisual(Root).Transform(new Point(button.ActualWidth / 2, button.ActualHeight / 2))) is DependencyObject under && button.IsAncestorOf(under);
+        async Task FailedAsync(string from)
+        {
+            await until(() => PlayerErrorShown && PlayerErrorAction.IsEnabled && !_playing); await Task.Delay(LiftMs + 300);
+            require(AtRest() && !_videoWaits && Shade is not { Over: true } && PlayerShell.IsVisible && Pressed(PlayerErrorAction) && Pressed(PlayerErrorBack), $"a title that cannot open, {from}: its error shows, both buttons can be pressed");
+        }
+        var media = _testMedia;
+        try
+        {
+            _testMedia = System.IO.Path.Combine(output, "gone.mkv");
+            await ShowDetailsAsync(film); EndTitle(); await Task.Delay(400);
+            await PlayAsync(film); await FailedAsync("from its page"); await CaptureAsync(output, "26-lights-failed");
+            PlayerErrorAction_Click(this, new()); await FailedAsync("tried again");
+            _testMedia = media; PlayerErrorAction_Click(this, new()); await until(() => _loaded && _started && !_videoWaits && Shade is not { Over: true });
+            require(!PlayerErrorShown && AtRest(), "its file back, « Try again » plays it");
+            _testMedia = System.IO.Path.Combine(output, "gone.mkv"); await PlayAsync(next); await FailedAsync("after another one");
+            PlayerErrorBack_Click(this, new()); await Task.Delay(300);
+            require(AtRest() && LibraryShell.IsVisible && !PlayerShell.IsVisible, "« Back » from the error: the library is back");
+        }
+        finally { _testMedia = media; }
+        await _engineReleased; await CloseDetailsAsync();
     }
 }
