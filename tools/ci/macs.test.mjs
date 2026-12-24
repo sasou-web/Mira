@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ATTEMPTS, PATHS, candidates, due, onlyLackedMac, tonight } from './macs.mjs';
+import { ATTEMPTS, PATHS, candidates, due, onlyLackedMac, wanted } from './macs.mjs';
 
 const NO_MAC = 'The job was not acquired by Runner of type hosted even after multiple attempts';
 const lost = { id: 1, conclusion: 'cancelled', runner_id: 0 };
@@ -51,12 +51,12 @@ test('a commit already checked is not checked again, unless no Mac came for it',
   is(/^yes/, [onMain('new', 'failure'), onMain('old', 'success')], { files: ['x'], lacked: true });
 });
 
-test('the night asks for main once, at the first occasion between 1:30 and 9:00 UTC', () => {
-  const at = (time, ...asked) => tonight(asked.map((created_at) => ({ created_at })), Date.parse(`2026-12-24T${time}Z`));
-  assert.equal(at('01:29:59'), false);
+test('main is asked for once a day, at the first occasion from 1:30 UTC', () => {
+  const at = (time, ...asked) => wanted(asked.map((created_at) => ({ created_at })), Date.parse(`2026-12-24T${time}Z`));
+  assert.equal(at('01:29:59', '2026-12-23T14:00:00Z'), false);
   assert.equal(at('01:30:00', '2026-12-23T22:56:08Z'), true);
-  assert.equal(at('08:59:00', '2026-12-23T01:41:00Z'), true);
-  assert.equal(at('09:00:00'), false);
+  assert.equal(at('01:29:59', '2026-12-23T01:00:00Z'), true);
+  assert.equal(at('17:00:00', '2026-12-24T01:29:00Z'), true);
   assert.equal(at('02:41:00', '2026-12-24T01:43:10Z', '2026-12-23T01:41:00Z'), false);
 });
 

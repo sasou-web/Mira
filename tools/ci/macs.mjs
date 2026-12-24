@@ -1,7 +1,7 @@
 // GitHub's Macs, few since November 2026 (docs/DECISIONS.md, 2026-12-23), for macs.yml:
 //   node tools/ci/macs.mjs retry     the runs of ios.yml and mac.yml that got no Mac are run again
-//   node tools/ci/macs.mjs nightly   main is checked on a Mac, once a night, when what that checks changed
-//   node tools/ci/macs.mjs nightly now   the same, whatever the hour and even if the night's check was asked for
+//   node tools/ci/macs.mjs nightly   main is checked on a Mac, once a day, when what that checks changed
+//   node tools/ci/macs.mjs nightly now   the same, even if the day's check was asked for
 // Both through gh (GH_TOKEN, GITHUB_REPOSITORY). Tests: node --test tools/ci/macs.test.mjs.
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -46,11 +46,13 @@ export function due(head, runs, changed, lacked) {
   return files.length ? `yes: ${files.length} files changed since ${last.head_sha.slice(0, 7)}` : `no: nothing it checks changed since ${last.head_sha.slice(0, 7)}`;
 }
 
-/** Is it night, and is the night's check of main still to be asked for? GitHub drops scheduled runs when it is busy (the
- *  first night, 2026-12-24, one came out of seven): whatever starts macs.yml first between 1:30 and 9:00 UTC asks for it. */
-export function tonight(runs, now) {
-  const start = new Date(now).setUTCHours(1, 30, 0, 0);
-  return now >= start && now < new Date(now).setUTCHours(9, 0, 0, 0) && !runs.some((one) => Date.parse(one.created_at) >= start);
+/** Is the day's check of main still to be asked for? A day starts at 1:30 UTC, when GitHub's Macs are the least asked
+ *  for, and whatever starts macs.yml first from then on asks for it: GitHub drops scheduled runs when it is busy (the
+ *  first night, 2026-12-24, one came out of seven). */
+export function wanted(runs, now) {
+  let start = new Date(now).setUTCHours(1, 30, 0, 0);
+  if (now < start) start -= 86400e3;
+  return !runs.some((one) => Date.parse(one.created_at) >= start);
 }
 
 const run = (command, args) => execFileSync(command, args, { encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -71,7 +73,7 @@ function main(what, when) {
         return run('git', ['diff', '--name-only', '--no-renames', from, head, '--', ...paths]).split('\n').filter(Boolean);
       };
       const runs = get(`actions/workflows/${workflow}/runs?branch=main&per_page=100`).workflow_runs.filter((one) => one.event !== 'pull_request');
-      const answer = when === 'now' || tonight(runs, Date.now()) ? due(head, runs, changed, lacked) : 'no: not at this hour, or already asked for tonight';
+      const answer = when === 'now' || wanted(runs, Date.now()) ? due(head, runs, changed, lacked) : 'no: already asked for today';
       console.log(`${workflow}: ${answer}`);
       if (answer.startsWith('yes')) run('gh', ['api', '-X', 'POST', `${root}/actions/workflows/${workflow}/dispatches`, '-f', 'ref=main']);
     }
