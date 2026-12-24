@@ -175,7 +175,7 @@ public partial class MainWindow
             }
             await RunPipChecksAsync(output, checks, Require, Until);
             // From the library, the keyboard alone: Esc never stops the film in the mini-player, X closes it and keeps the keyboard's place.
-            if (!_miniPlayer) SetMiniPlayer(true);
+            await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded && !_videoWaits); SetMiniPlayer(true);
             SearchNav.Focus(); var placed = SearchNav.IsKeyboardFocused;
             Press(Key.Escape); await Task.Delay(300); Require(_playing && _miniPlayer, "Esc in the library leaves the mini-player playing");
             Press(Key.X); await Until(() => !_playing && !_miniPlayer); await Task.Delay(500);
