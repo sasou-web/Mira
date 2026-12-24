@@ -71,7 +71,7 @@ struct LoginView: View {
             Text(verbatim: "Mira")
                 .font(MiraFont.extraBold(40, .largeTitle))
                 .foregroundStyle(Palette.ink)
-            Text(server.map { String(localized: "Sign in to \($0.name)") } ?? String(localized: "Your Jellyfin, like at the cinema."))
+            Text(server.map { String(localized: "Sign in to \($0.name)") } ?? String(localized: "More than a Jellyfin client."))
                 .font(MiraFont.callout)
                 .foregroundStyle(Palette.muted)
                 .multilineTextAlignment(.center)
