@@ -1,0 +1,66 @@
+using Mira.Core;
+using static TestSupport;
+
+/// <summary>What opens over Mira's window stays in it (MenuFit.Keep), shared by Windows and the Mac.</summary>
+internal static class MenuFitTests
+{
+    public static async Task RunAsync(TestRun run)
+    {
+        var Test = run.Test;
+        static MenuFit.Box Pointer(double x, double y) => new(x, y, 0, 0);
+
+        await Test("Menus : le clic droit s'ouvre au pointeur, au-dessus ou à gauche près des bords de la fenêtre", () =>
+        {
+            MenuFit.Place At(double x, double y, double width = 268, double height = 256) => MenuFit.Keep(1347, 851, new(x, y, width, height), Pointer(x, y));
+            Assert(At(400, 300) == new MenuFit.Place(400, 300, false), "Room: where it is asked: " + At(400, 300));
+            // ogsas's screenshot (2026-12-24): a card of « Continue watching » at the bottom of the Home page, the menu 155 px
+            // under the window, over Discord.
+            Assert(At(663, 746) == new MenuFit.Place(663, 746 - 256, true), "Above the pointer: " + At(663, 746));
+            Assert(At(1200, 300) == new MenuFit.Place(1200 - 268, 300, false), "Left of the pointer: " + At(1200, 300));
+            Assert(At(1300, 800) == new MenuFit.Place(1300 - 268, 800 - 256, true), "The corner: both: " + At(1300, 800));
+            // Neither side is high enough: along the edge, whole.
+            var tall = At(400, 420, height: 600);
+            Assert(tall.Y is >= 12 and <= 851 - 12 - 600, "Whole in the window: " + tall);
+            Assert(At(400, 700, height: 827).Y == 12, "As tall as the window allows: " + At(400, 700, height: 827));
+            // Too close to an edge for the margin.
+            Assert(At(3, 5) == new MenuFit.Place(12, 12, false), "Margin kept: " + At(3, 5));
+            return Task.CompletedTask;
+        });
+
+        await Test("Menus : ceux d'un bouton passent de l'autre côté du bouton, jamais dessus tant qu'il y a la place", () =>
+        {
+            // Under its button, its left edge on the button's.
+            var low = new MenuFit.Box(1200, 780, 120, 40);
+            var place = MenuFit.Keep(1347, 851, new(1200, 826, 268, 200), low);
+            Assert(place == new MenuFit.Place(1320 - 268, 780 - 6 - 200, true), "Above, the same 6 px away, right-aligned: " + place);
+            // Its right edge on the button's (a ⋯ at the end of a row), at the left of the window.
+            var left = new MenuFit.Box(20, 100, 40, 40);
+            place = MenuFit.Keep(1347, 851, new(60 - 268, 146, 268, 200), left);
+            Assert(place == new MenuFit.Place(20, 146, false), "Left-aligned: " + place);
+            // Beside a button of the rail, its top on the button's.
+            var rail = new MenuFit.Box(10, 700, 48, 48);
+            place = MenuFit.Keep(1347, 851, new(66, 700, 268, 200), rail);
+            Assert(place == new MenuFit.Place(66, 851 - 12 - 200, false), "Slid up beside it: " + place);
+            // Above its button (the player's), no room there: under it.
+            var high = new MenuFit.Box(300, 60, 120, 40);
+            place = MenuFit.Keep(1347, 851, new(300, 60 - 10 - 200, 268, 200), high);
+            Assert(place == new MenuFit.Place(300, 110, false), "Below: " + place);
+            return Task.CompletedTask;
+        });
+
+        await Test("Menus : quoi qu'on ouvre, où qu'on clique, rien ne sort de la fenêtre", () =>
+        {
+            foreach (var (w, h) in new[] { (960.0, 600.0), (1347.0, 851.0), (2560.0, 1440.0) })
+                foreach (var (width, height) in new[] { (232.0, 120.0), (268.0, 256.0), (560.0, 480.0), (320.0, MenuFit.Tallest(h)) })
+                    for (var x = 0.0; x <= w; x += w / 16)
+                        for (var y = 0.0; y <= h; y += h / 16)
+                            foreach (var anchor in new[] { Pointer(x, y), new MenuFit.Box(x, y, 160, 44) })
+                                foreach (var wanted in new[] { new MenuFit.Box(anchor.Left, anchor.Bottom, width, height), new MenuFit.Box(anchor.Right - width, anchor.Bottom + 6, width, height), new MenuFit.Box(anchor.Right + 8, anchor.Top, width, height), new MenuFit.Box(anchor.Left, anchor.Top - 10 - height, width, height) })
+                                {
+                                    var at = MenuFit.Keep(w, h, wanted, anchor);
+                                    Assert(at.X >= 12 && at.Y >= 12 && at.X + width <= w - 12 + 1e-6 && at.Y + height <= h - 12 + 1e-6, $"{wanted} from {anchor} in {w} × {h}: {at}");
+                                }
+            return Task.CompletedTask;
+        });
+    }
+}

@@ -28,7 +28,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        Views.ClearText.Register();
+        Views.ClearText.Register(); Views.WindowRoom.Register();
         // A mira:// link (« Ouvrir dans Mira » of Mira web, registered by WindowsIdentity): a web page wrote it, so nothing
         // else of that command line is read, and the link itself only ever offers to join a group or a home, the person
         // deciding (MainWindow.OpenLink; a home asks its password).

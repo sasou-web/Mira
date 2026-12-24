@@ -7,7 +7,8 @@ namespace Mira.Desktop.Views;
 /// <summary>
 /// A drop-down list kept inside Mira's window: under its box when there is room, above it otherwise, never taller than
 /// the room left (340 at most, the style's). WPF only keeps a popup on the screen: at the bottom of the window (the
-/// Subtitles filter, Settings → Quality) the list ran past the window's edge (--ui-audit, 2026-11-14).
+/// Subtitles filter, Settings → Quality) the list ran past the window's edge (--ui-audit, 2026-11-14). Wider than its box
+/// (a long name), it slides left rather than leave by the right edge. The menus and tooltips: <see cref="WindowRoom"/>.
 /// </summary>
 public static class DropDownRoom
 {
@@ -30,14 +31,31 @@ public static class DropDownRoom
     {
         if (sender is not ComboBox box || box.Template?.FindName("PART_Popup", box) is not Popup popup || popup.Child is not FrameworkElement frame) return;
         if (Window.GetWindow(box)?.Content is not FrameworkElement root || !root.IsAncestorOf(box)) return;
-        var top = box.TransformToAncestor(root).Transform(new Point(0, 0)).Y;
-        var below = root.ActualHeight - top - box.ActualHeight - Edge - Frame;
-        var above = top - Edge - Frame;
+        // The list is drawn at its box's size (the pages' zoom: couch mode, Windows' text size).
+        var (place, zoom) = Place(box, root);
+        var below = (root.ActualHeight - place.Bottom - Edge) / zoom - Frame;
+        var above = (place.Top - Edge) / zoom - Frame;
         var scroller = Find<ScrollViewer>(frame);
         var under = below >= Tallest || below >= above;
         popup.Placement = under ? PlacementMode.Bottom : PlacementMode.Top;
         frame.Margin = under ? new Thickness(0, 6, 0, 0) : new Thickness(0, 0, 0, 6);
         if (scroller is not null) scroller.MaxHeight = Math.Max(96, Math.Min(Tallest, under ? below : above));
+        frame.SizeChanged -= Sized; frame.SizeChanged += Sized;
+        Slide(box, popup, frame, root);
+    }
+    private static void Sized(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is FrameworkElement { TemplatedParent: ComboBox { IsDropDownOpen: true } box, Parent: Popup popup } frame && Window.GetWindow(box)?.Content is FrameworkElement root && root.IsAncestorOf(box)) Slide(box, popup, frame, root);
+    }
+    private static void Slide(ComboBox box, Popup popup, FrameworkElement frame, FrameworkElement root)
+    {
+        var (place, zoom) = Place(box, root);
+        popup.HorizontalOffset = Math.Min(0, Math.Max((Edge - place.Left) / zoom, (root.ActualWidth - Edge - place.Left) / zoom - frame.ActualWidth));
+    }
+    private static (Rect Place, double Zoom) Place(ComboBox box, FrameworkElement root)
+    {
+        var place = box.TransformToAncestor(root).TransformBounds(new Rect(box.RenderSize));
+        return (place, box.ActualHeight > 0 && place.Height > 0 ? place.Height / box.ActualHeight : 1);
     }
 
     private static T? Find<T>(DependencyObject node) where T : DependencyObject

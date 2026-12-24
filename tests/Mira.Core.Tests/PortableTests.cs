@@ -28,6 +28,7 @@ internal static class PortableTests
         await SearchSourceTests.RunAsync(run);
         await QBittorrentTests.RunAsync(run);
         await SeriesFollowingTests.RunAsync(run);
+        await MenuFitTests.RunAsync(run);
         await MissingDownloadTests.RunAsync(run);
         await MagnetLinkTests.RunAsync(run);
         await WatchNowTests.RunAsync(run);

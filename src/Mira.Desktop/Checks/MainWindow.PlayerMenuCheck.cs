@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Mira.Core;
@@ -9,7 +11,8 @@ using Drawing = System.Drawing;
 namespace Mira.Desktop;
 
 // Player fixture: the pause and play flash in the middle of the picture as a capture of the window shows it, and the
-// presses made while a menu is open, through Windows' own input: they close it and go no further.
+// presses made while a menu is open, through Windows' own input: they close it and go no further. Then every kind of menu
+// and a tooltip opened at the edges of a window smaller than the screen: none leaves it (WindowRoom).
 public partial class MainWindow
 {
     private async Task RunPlayerMenuChecksAsync(string output, List<string> checks, Action<bool, string> require)
@@ -44,7 +47,7 @@ public partial class MainWindow
         }
 
         // Real presses, as a mouse gives them, with the window on the screen: they move the pointer, so only on a CI runner.
-        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") await RealMenuPresses(window, checks, require, Keep);
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") { await RealMenuPresses(window, checks, require, Keep); await MenusInWindow(window, output, checks, require, Keep); }
         else checks.Add("INFO the menus with real presses: not tried here (they move the pointer: only on a CI runner)");
 
         // The icon alone: white where it is, the picture around it barely touched by its shadows (the disc it had before
@@ -153,16 +156,118 @@ public partial class MainWindow
             ShowPlayerControls(); _lastPlayerInteraction = DateTimeOffset.UtcNow.AddSeconds(30);
         }
     }
-    /// <summary>A left press at this spot of the screen, held as a finger does, then let go.</summary>
-    private static async Task Press((int X, int Y) spot)
+    /// <summary>
+    /// The window in the top left corner of the screen, smaller than it: what opens at its right and bottom edges has room on
+    /// the screen, where WPF would leave it (ogsas, 2026-12-24: the menu of a card at the bottom of Home, over Discord).
+    /// </summary>
+    private async Task MenusInWindow(IntPtr window, string output, List<string> checks, Action<bool, string> require, Func<Task> keep)
+    {
+        var placed = (Left, Top, Width, Height, MinWidth, MinHeight);
+        var work = FullscreenWindow.WorkArea(window); var dpi = VisualTreeHelper.GetDpi(this);
+        Rect OnScreen(FrameworkElement element) => new(element.PointToScreen(new Point()), element.PointToScreen(new Point(element.ActualWidth, element.ActualHeight)));
+        Rect Mine() => OnScreen((FrameworkElement)Content);
+        bool Inside(Rect shown) { var mine = Mine(); return shown.Width > 1 && shown.Left >= mine.Left - 1 && shown.Top >= mine.Top - 1 && shown.Right <= mine.Right + 1 && shown.Bottom <= mine.Bottom + 1; }
+        string Say(Rect shown) => $"{shown.Left:0},{shown.Top:0} to {shown.Right:0},{shown.Bottom:0} in {Mine().Left:0},{Mine().Top:0} to {Mine().Right:0},{Mine().Bottom:0}; screen {work.Right:0},{work.Bottom:0}";
+        static MenuItem Line(int i) => new() { Header = "Line " + i, Tag = "info" };
+        // Its lines come as it opens, as a card's do.
+        ContextMenu Made(UIElement target, PlacementMode mode, int lines)
+        {
+            var menu = new ContextMenu { PlacementTarget = target, Placement = mode, Items = { Line(0) } };
+            menu.Opened += (_, _) => { menu.Items.Clear(); for (var i = 0; i < lines; i++) menu.Items.Add(Line(i)); };
+            return menu;
+        }
+        async Task<Rect> Open(ContextMenu menu) { menu.IsOpen = true; await Task.Delay(350); return menu.IsOpen && PresentationSource.FromVisual(menu) is not null ? OnScreen(menu) : Rect.Empty; }
+        try
+        {
+            MinWidth = MinHeight = 0; Width = 640; Height = 420; Left = work.Left / dpi.DpiScaleX; Top = work.Top / dpi.DpiScaleY;
+            UpdateLayout(); await Task.Delay(500); await keep();
+            var mine = Mine();
+            require(work.Right - mine.Right > 260 * dpi.DpiScaleX && work.Bottom - mine.Bottom > 140 * dpi.DpiScaleY, $"menus in the window: room on the screen past its right and bottom edges ({Say(mine)})");
+
+            // A right click near the bottom right corner, twice from the same menu: the second one asks for its place at once.
+            var corner = Made(PlayerSurface, PlacementMode.MousePoint, 3);
+            foreach (var (dx, dy, turn) in new[] { (30, 24, "first"), (90, 60, "second") })
+            {
+                var spot = new Point(mine.Right - dx * dpi.DpiScaleX, mine.Bottom - dy * dpi.DpiScaleY);
+                SetCursorPos((int)spot.X, (int)spot.Y); await Task.Delay(120);
+                var shown = await Open(corner);
+                if (turn == "first") using (var picture = CaptureScreen(work)) picture.Save(Path.Combine(output, "player-menu-in-window.png"), Drawing.Imaging.ImageFormat.Png);
+                require(Inside(shown) && Math.Abs(shown.Right - spot.X) <= 2 && Math.Abs(shown.Bottom - spot.Y) <= 2,
+                    $"a right click's menu at the bottom right corner opens above the pointer, on its left ({turn} opening: {Say(shown)}; pointer {spot.X:0},{spot.Y:0})");
+                corner.IsOpen = false; await Task.Delay(250);
+            }
+            var middle = new Point(mine.Left + 60 * dpi.DpiScaleX, mine.Top + 60 * dpi.DpiScaleY);
+            SetCursorPos((int)middle.X, (int)middle.Y); await Task.Delay(120);
+            var free = await Open(corner);
+            require(Math.Abs(free.Left - middle.X) <= 2 && Math.Abs(free.Top - middle.Y) <= 2, $"with room around it, the menu opens at the pointer as before ({Say(free)}; pointer {middle.X:0},{middle.Y:0})");
+            corner.IsOpen = false; await Task.Delay(250);
+
+            // A button's menu at the bottom of the window: over its button, never on it.
+            await keep();
+            var under = Made(PlayerMoreButton, PlacementMode.Bottom, 3); var button = OnScreen(PlayerMoreButton);
+            var above = await Open(under);
+            require(Inside(above) && above.Bottom <= button.Top + 1, $"a button's menu at the bottom of the window opens above it ({Say(above)}; the button {button.Left:0},{button.Top:0})");
+            under.IsOpen = false; await Task.Delay(250);
+
+            // More lines than the window is high: it scrolls.
+            var longest = Made(PlayerSurface, PlacementMode.MousePoint, 24);
+            var whole = await Open(longest);
+            var scrolls = Descendants<ScrollViewer>(longest).FirstOrDefault() is { ScrollableHeight: > 0 };
+            require(Inside(whole) && scrolls, $"a menu taller than the window scrolls inside it ({Say(whole)}; scrolls {scrolls})");
+            longest.IsOpen = false; await Task.Delay(250);
+
+            // The right click on the picture, for real.
+            await keep();
+            var picked = PlayerShell.PointToScreen(new Point(PlayerShell.ActualWidth * .94, PlayerShell.ActualHeight * .55));
+            await Press(((int)picked.X, (int)picked.Y), right: true); await Task.Delay(500);
+            var real = PresentationSource.CurrentSources.OfType<HwndSource>().Select(x => x.RootVisual).OfType<FrameworkElement>().SelectMany(Descendants<ContextMenu>).FirstOrDefault(x => x.IsOpen);
+            require(real is not null && Inside(OnScreen(real)), $"a real right click on the picture, near the right edge: its menu in the window ({(real is null ? "none" : Say(OnScreen(real)))})");
+            if (real is not null) real.IsOpen = false;
+            await Task.Delay(250);
+
+            // A tooltip under the pointer, at the bottom right.
+            var low = new Point(mine.Right - 24 * dpi.DpiScaleX, mine.Bottom - 10 * dpi.DpiScaleY);
+            SetCursorPos((int)low.X, (int)low.Y); await Task.Delay(120);
+            var tip = new ToolTip { Content = "What a button does, in a few words", PlacementTarget = PlayerSurface, Placement = PlacementMode.Mouse };
+            tip.IsOpen = true; await Task.Delay(350);
+            var said = PresentationSource.FromVisual(tip) is null ? Rect.Empty : OnScreen(tip);
+            require(Inside(said) && said.Bottom <= low.Y, $"a tooltip at the bottom right corner stays in the window, over the pointer ({Say(said)}; pointer {low.X:0},{low.Y:0})");
+            tip.IsOpen = false; await Task.Delay(200);
+
+            // The player's own menus in the smallest window Mira can have.
+            Width = placed.MinWidth; Height = placed.MinHeight; UpdateLayout(); await Task.Delay(500);
+            foreach (var asked in new[] { PlayerTracksButton, PlayerMoreButton }.Where(x => x.IsVisible))
+            {
+                await keep(); TogglePlayerMenu(asked); await Task.Delay(400);
+                require(PlayerOptionsPopup.IsOpen && Inside(OnScreen(PlayerMenu)), $"the menu of {asked.Name} in the smallest window ({Say(OnScreen(PlayerMenu))})");
+                PlayerOptionsPopup.IsOpen = false; await Task.Delay(250);
+            }
+        }
+        finally
+        {
+            PlayerOptionsPopup.IsOpen = false;
+            (MinWidth, MinHeight) = (placed.MinWidth, placed.MinHeight); (Width, Height) = (placed.Width, placed.Height); (Left, Top) = (placed.Left, placed.Top);
+            UpdateLayout(); await Task.Delay(400);
+            ShowPlayerControls(); _lastPlayerInteraction = DateTimeOffset.UtcNow.AddSeconds(30);
+        }
+    }
+    private static Drawing.Bitmap CaptureScreen(Rect area)
+    {
+        var picture = new Drawing.Bitmap((int)area.Width, (int)area.Height);
+        using var graphics = Drawing.Graphics.FromImage(picture);
+        graphics.CopyFromScreen((int)area.X, (int)area.Y, 0, 0, picture.Size);
+        return picture;
+    }
+    /// <summary>A press at this spot of the screen, held as a finger does, then let go.</summary>
+    private static async Task Press((int X, int Y) spot, bool right = false)
     {
         SetCursorPos(spot.X, spot.Y); await Task.Delay(80);
-        // MOUSEEVENTF_LEFTDOWN, then MOUSEEVENTF_LEFTUP.
-        foreach (var flags in new uint[] { 0x0002, 0x0004 })
+        // MOUSEEVENTF_LEFTDOWN then MOUSEEVENTF_LEFTUP, or the right button's.
+        foreach (var flags in right ? new uint[] { 0x0008, 0x0010 } : [0x0002, 0x0004])
         {
             var input = new[] { new PointerInput { Type = 0, Mouse = new PointerEvent { Flags = flags } } };
             if (SendPointer(1, input, System.Runtime.InteropServices.Marshal.SizeOf<PointerInput>()) != 1) throw new InvalidOperationException("Windows refused the press.");
-            if (flags == 0x0002) await Task.Delay(90);
+            if (flags is 0x0002 or 0x0008) await Task.Delay(90);
         }
     }
 }
