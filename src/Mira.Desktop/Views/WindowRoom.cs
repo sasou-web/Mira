@@ -138,13 +138,15 @@ public static class WindowRoom
     }
     /// <summary>
     /// The window <paramref name="element"/> shows in, on the screen, in its pixels. From the player's controls (a child window)
-    /// or from a menu (a window of its own), it is the one above them. None: nothing to stay in.
+    /// or from a menu (a window of its own), it is the one above them. None for the picture-in-picture (a tooltip kept in so small
+    /// a window would cover its buttons) or where there is no window.
     /// </summary>
     private static Surroundings? Around(Visual element)
     {
         for (var handle = (PresentationSource.FromVisual(element) as HwndSource)?.Handle ?? IntPtr.Zero; handle != IntPtr.Zero; handle = GetParent(handle))
-            if (HwndSource.FromHwnd(handle)?.RootVisual is Window { Content: FrameworkElement content } && PresentationSource.FromVisual(content) is not null)
+            if (HwndSource.FromHwnd(handle)?.RootVisual is Window { Content: FrameworkElement content } window && PresentationSource.FromVisual(content) is not null)
             {
+                if (window is not MainWindow) return null;
                 var area = OnScreen(content);
                 if (area.Width < 1 || area.Height < 1) return null;
                 var screen = FullscreenWindow.ScreenBounds(handle);
