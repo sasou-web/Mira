@@ -305,6 +305,12 @@ public sealed partial class JellyfinClient : IDisposable
     /// <summary>Every series with its folder (Path), nothing else: which series a file is in now.</summary>
     public Task<ItemsResult> SeriesFoldersAsync(CancellationToken ct = default) =>
         GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&recursive=true&includeItemTypes=Series&fields=Path&enableImages=false&enableUserData=false", ct);
+    /// <summary>Every series, its names, year and ids: which one a download is of (<see cref="ArrivingReader"/>).</summary>
+    public Task<ItemsResult> SeriesNamesAsync(CancellationToken ct = default) =>
+        GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&recursive=true&includeItemTypes=Series&fields=ProviderIds,OriginalTitle&enableImages=false&enableUserData=false", ct);
+    /// <summary>These series as the grid shows them (their poster, their progress).</summary>
+    public Task<ItemsResult> SeriesCardsAsync(IReadOnlyList<string> ids, CancellationToken ct = default) =>
+        GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&ids={string.Join(',', ids.Select(Uri.EscapeDataString))}&fields=Overview,Genres,ChildCount,RecursiveItemCount&enableImages=true", ct);
     /// <summary>The episodes a series has, their numbers only.</summary>
     public Task<ItemsResult> OwnedEpisodesAsync(string seriesId, CancellationToken ct = default) =>
         GetAsync<ItemsResult>($"Shows/{Uri.EscapeDataString(seriesId)}/Episodes?userId={Connection.UserId}&isMissing=false&enableImages=false&enableUserData=false", ct);

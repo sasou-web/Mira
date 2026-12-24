@@ -36,7 +36,8 @@ internal static class ArrivingSeriesTests
             Assert(Of("Sousou.no.Frieren.S01.1080p.WEB.x264", 209867) == "frieren", "Another name, TMDB's id");
             Assert(Of("One.Piece.S01.1080p.WEB.x264") is null, "Two series of that name: not sure");
             Assert(Of("One.Piece.S01.1080p.WEB.x264", 111110) == "op2", "Two series of that name, TMDB says which");
-            Assert(Of("One.Piece.S01.1080p.WEB.x264", 37854, [live]) is null, "The library's is another show of that name");
+            // The only one of that name, whatever TMDB found first: Mira files the download in its folder.
+            Assert(Of("One.Piece.S01.1080p.WEB.x264", 37854, [live]) == "op2", "The only series of that name");
             Assert(Of("One.Piece.2023.S01.1080p.WEB.x264", null, [anime]) is null, "Another year");
             Assert(Of("Whatever.S01.1080p.WEB.x264", null, null, "jjk") == "jjk", "Asked from the series' page");
             Assert(Of("[SubsPlease] Jujutsu Kaisen III - 05 (1080p) [ABCD1234].mkv") == "jjk", "Its third season by its title's end");
@@ -273,6 +274,57 @@ internal static class ArrivingSeriesTests
             Assert(Kept([.. Enumerable.Range(1, 2000).Select(x => new RelayEpisode(1, x, 0))]) is null, "Too many: the whole's progress only, never part of the list");
             var json = System.Text.Json.JsonSerializer.Serialize(Pack(hash, "X.S01", 5, episodes: new RelayEpisode(1, 2, 3)), RemoteProtocol.Json);
             Assert(System.Text.Json.JsonSerializer.Deserialize<RelayDownload>(json, RemoteProtocol.Json)!.Episodes is [{ Season: 1, Episode: 2, Progress: 3 }], json);
+            return Task.CompletedTask;
+        });
+
+        await Test("Saisons en route : la liste lue du serveur, la série trouvée par son nom sans rien demander à TMDB, sinon par TMDB", async () =>
+        {
+            var asked = new List<string>();
+            using var client = new JellyfinClient(new Connection("http://127.0.0.1:9/", "u", "Alex", "", "d"), new Handler(request =>
+            {
+                var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery); asked.Add(path);
+                var body = path.Contains("/3/search/tv") ? """{"results":[{"id":209867,"name":"Frieren: Beyond Journey's End","poster_path":"/p.jpg"}]}"""
+                    : path.Contains("ids=") ? """{"Items":[{"Id":"jjk","Name":"Jujutsu Kaisen","Type":"Series","ImageTags":{"Primary":"t"}},{"Id":"frieren","Name":"Frieren: Beyond Journey's End","Type":"Series"}]}"""
+                    : """{"Items":[{"Id":"jjk","Name":"Jujutsu Kaisen","Type":"Series"},{"Id":"frieren","Name":"Frieren: Beyond Journey's End","Type":"Series","ProviderIds":{"Tmdb":"209867"}}],"TotalRecordCount":2}""";
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") });
+            }));
+            RelayDownload jjk = Pack("b", "Jujutsu.Kaisen.S02.1080p.x265", 11), frieren = Pack("f", "Sousou.no.Frieren.S01.Arriving.Reader.Test.1080p.x265", 5), film = Pack("m", "Dune.2021.2160p.WEB-DL", 5);
+            RelayStatus Status(params RelayDownload[] all) => new(null, [], [], [.. all], []);
+            var reader = new ArrivingReader();
+            await reader.ReadAsync(client, Status(film), CancellationToken.None);
+            Assert(asked.Count == 0 && reader.Shows.Count == 0 && reader.Downloads.Count == 1, "A film only: the series aren't read");
+            await reader.ReadAsync(client, Status(jjk, film), CancellationToken.None);
+            Assert(reader.Shows is [{ Series: { Id: "jjk", ImageTags.Count: 1 } }] && !await reader.NameAsync(client) && asked.Count == 2 && !asked.Any(x => x.Contains("/3/")), $"By its name, with its poster, TMDB not asked: {string.Join(" ; ", asked)}");
+            await reader.ReadAsync(client, Status(jjk with { Progress = 12 }), CancellationToken.None);
+            Assert(asked.Count == 2 && reader.Shows[0].Percent == 12, "The same downloads: the series aren't read again");
+            await reader.ReadAsync(client, Status(jjk, frieren), CancellationToken.None);
+            Assert(reader.Shows is [_, { Series: null }], "Another name: a card of its own first");
+            Assert(await reader.NameAsync(client) && reader.Shows is [_, { Series.Id: "frieren" }], "TMDB says which one it is");
+            Assert(!await reader.NameAsync(client) && asked.Count(x => x.Contains("/3/search/tv")) == 1, "Asked once");
+            Assert(reader.Of("jjk") is [{ Download.Id: "b" }] && reader.Of("x").Count == 0, "Its page's downloads");
+            await reader.ReadAsync(client, Status(jjk with { Status = "failed" }), CancellationToken.None);
+            Assert(reader.Shows.Count == 0 && reader.Of("jjk").Count == 1, "A failed one: only on its page");
+        });
+
+        await Test("Saisons en route : une série pas encore là, sa fiche et ce que « Regarder » lit", () =>
+        {
+            Lang.Use("en");
+            try
+            {
+                var files = Enumerable.Range(1, 28).Select(n => new RelayEpisode(1, n, n <= 3 ? 100 : 0)).ToArray();
+                var show = ArrivingShows.Group([Pack("f", "Sousou.no.Frieren.S01.1080p.x265", 12, Gb, eta: 1_860, episodes: files)], _ => null)[0];
+                var card = ArrivingShows.Card(show, new FoundTitle(209867, "Frieren: Beyond Journey's End", "/p.jpg", "/b.jpg", "An elf mage.", 8.76, 2023));
+                Assert(card is { Id: "arriving-f", Name: "Frieren: Beyond Journey's End", ProductionYear: 2023, Overview: "An elf mage.", CommunityRating: > 8.7f, Type: "Series" }, "TMDB's words");
+                Assert(ArrivingShows.Card(show) is { Name: "Sousou no Frieren", Overview: null }, ArrivingShows.Card(show).Name);
+                var seasons = ArrivingShows.Seasons(show.Parts, [], []);
+                Assert(seasons[1].Heading == "Season 1  ·  28" && seasons[1].WordsAlone == ("3 of 28 ready", "12%  ·  31 min left"), $"{seasons[1].Heading} / {seasons[1].WordsAlone}");
+                Assert(ArrivingShows.First(seasons) is { Number: 1 } first && ArrivingShows.WatchCode(1, first) == "S01 E01", "Its first episode");
+                Assert(ArrivingShows.First(ArrivingShows.Seasons(ArrivingShows.Parts([Pack("f", "X.S01.1080p.x265", 100, status: "failed")]), [], [])) is null, "Nothing to play of a failed one");
+                var pages = ArrivingShows.Pages([], [], [], seasons);
+                Assert(pages is [{ Season: 1, Absent: true, Label: "Season 1" }], "Its only season");
+                Assert(ArrivingShows.Outline(seasons) == ArrivingShows.Outline(ArrivingShows.Seasons(ArrivingShows.Parts([Pack("f", "Sousou.no.Frieren.S01.1080p.x265", 50, Gb, episodes: [.. files.Select(x => x with { Progress = 100 })])]), [], [])), "Further along: the page keeps its tiles");
+            }
+            finally { Lang.Use("fr"); }
             return Task.CompletedTask;
         });
     }
