@@ -70,7 +70,7 @@ export function notes(entry, language) {
 
 const texts = {
   'en-US': {
-    short: 'A cinema-style Jellyfin client for Windows, with mpv built in.',
+    short: 'More than a Jellyfin client: it plays your library with mpv and sets up Jellyfin on your PC.',
     description: 'Mira plays your Jellyfin library in a native Windows app with mpv: direct play of almost any file, '
       + 'skip intros, watch together with friends, subtitles kept on your server, and, on the PC that runs Jellyfin, '
       + 'its setup in a few clicks. Also for Mac and iPhone. Free and open source, no account but your Jellyfin.',
@@ -79,7 +79,7 @@ const texts = {
     privacy: 'https://wiki.miracinema.app/privacy/',
   },
   'fr-FR': {
-    short: 'Un client Jellyfin « cinéma » pour Windows, avec mpv intégré.',
+    short: 'Plus qu’un client Jellyfin : elle lit ta bibliothèque avec mpv et installe Jellyfin sur ton PC.',
     description: 'Mira lit ta bibliothèque Jellyfin dans une vraie app Windows avec mpv : lecture directe de presque '
       + 'tous les fichiers, intros passées, regarder ensemble avec des amis, sous-titres gardés sur ton serveur et, sur le '
       + 'PC de Jellyfin, son installation en quelques clics. Aussi pour Mac et iPhone. Libre et gratuit, aucun compte à '

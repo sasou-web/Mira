@@ -90,7 +90,7 @@ main { position: relative; z-index: 1; }
 .lead { display: flex; flex-direction: column; align-items: center; max-width: 74rem; margin: 0 auto; padding: clamp(2rem, 8svh, 6rem) var(--m) 0; text-align: center; }
 .lead h1 { font-size: clamp(2.6rem, 5vw, 6.2rem); line-height: 0.98; letter-spacing: -0.045em; }
 .lead h1 b { display: block; }
-.lead p { max-width: 34em; margin: 1.6rem 0 1.8rem; color: #d6d6d6; font-size: 1.15rem; }
+.lead p { max-width: 34em; margin: 1.6rem 0 1.8rem; color: #d6d6d6; font-size: 1.15rem; text-wrap: balance; }
 .lead .actions { justify-content: center; margin-bottom: 1.4rem; }
 .lead .btn.quiet { background: rgba(38, 38, 38, 0.92); }
 .lead .btn.quiet:hover { background: rgba(58, 58, 58, 0.95); }

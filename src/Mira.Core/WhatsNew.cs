@@ -137,7 +137,7 @@ public static class WhatsNew
     {
         var text = new StringBuilder();
         if (banner) text.Append("![Mira ").Append(release.Version).Append("](").Append(BannerUrl(release.Version)).Append(")\n\n");
-        text.Append("**Mira** is a cinema-style Jellyfin client: a Windows app with mpv built in, its Mac version, and a native iPhone and iPad app.\n\n");
+        text.Append("**Mira** is more than a Jellyfin client: a Windows app with mpv built in, its Mac version, and a native iPhone and iPad app.\n\n");
         text.Append(release.EnglishSummary).Append("\n\n");
         if (release.Changes is { Count: > 0 })
             text.AppendJoin('\n', release.Sections.Select(section => (section.EnglishTitle is { } title ? $"### {title}\n" : "")
