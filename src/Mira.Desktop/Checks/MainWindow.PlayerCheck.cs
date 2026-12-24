@@ -34,6 +34,8 @@ public partial class MainWindow
             ShowPlayerControls(); HidePlayerControls();
             Require(!_controlsVisible && PlayerSurface.IsHitTestVisible && PlayerSurface.Cursor == System.Windows.Input.Cursors.None && !PlayerControls.IsHitTestVisible, "hidden controls keep a mouse-sensitive video surface and hide the cursor");
             await Task.Delay(70); ShowPlayerControls(); await Task.Delay(260);
+            // The fade back lasts 160 ms, more on a slow runner (2026-11-19, 2026-12-24); a stale hide would leave them at 0.
+            for (var fade = Stopwatch.StartNew(); PlayerControls.Opacity <= .99 && fade.Elapsed.TotalSeconds < 3;) await Task.Delay(50);
             Require(_controlsVisible && PlayerControls.IsHitTestVisible && PlayerControls.Opacity > .99 && PlayerSurface.Cursor == System.Windows.Input.Cursors.Arrow, "mouse activity can interrupt the fade without a stale hide closing the controls");
             await RunPlayerV044ChecksAsync(output, checks, Require);
             await RunPlayerBarChecksAsync(output, checks, Require);
