@@ -463,6 +463,8 @@ public partial class MainWindow
     {
         EndPip(show: false);
         if (mini) { ReturnToLibrary(); SetNotice(message, onAction is null ? null : action, onAction is null ? null : () => _ = onAction(), sticky: true); return; }
+        // Its picture never came: the title's own, still waited under its dimmed lights, would cover this screen and its buttons.
+        _videoWaits = false; EndLights();
         PlayerErrorHeading.Text = heading; PlayerErrorIcon.Kind = icon;
         if (_fullscreen) ToggleFullscreen();
         ClosePlayerPopups(); _miniPlayer = false; ResetMiniPlacement(); ClosePreview();
