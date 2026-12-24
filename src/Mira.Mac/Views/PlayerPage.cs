@@ -1015,9 +1015,14 @@ public sealed partial class PlayerPage : UserControl
     private Control TwoFloors(StackPanel audio, StackPanel subtitles)
     {
         var load = PairButton("plus", L("Charger un fichier…", "Load a file…"), L("Charger un fichier de sous-titres", "Load a subtitle file"), () => _ = LoadSubtitleAsync());
-        var files = new UniformGrid { Rows = 1, Margin = new Thickness(0, 8, 0, 4) };
+        // Not halves: « Charger un fichier… » needs more.
+        var files = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 8, 0, 4) };
         files.Children.Add(load);
-        if (_canSearchSubtitles) files.Children.Add(PairButton("search", L("Chercher…", "Search…"), L("Chercher des sous-titres avec Jellyfin", "Search for subtitles with Jellyfin"), OpenSubtitleSearch));
+        if (_canSearchSubtitles)
+        {
+            var search = PairButton("search", L("Chercher…", "Search…"), L("Chercher des sous-titres avec Jellyfin", "Search for subtitles with Jellyfin"), OpenSubtitleSearch);
+            search.MinWidth = 97; Grid.SetColumn(search, 1); files.Children.Add(search);
+        }
         subtitles.Children.Add(files);
         var sound = new StackPanel { Spacing = 2, Width = 260 }; AddNightSound(sound); AddAudioDevices(sound);
         var timing = new StackPanel { Spacing = 2, Width = 260 }; timing.Children.Add(SubtitleDelayLine()); AddSubtitleSync(timing);
@@ -1029,7 +1034,7 @@ public sealed partial class PlayerPage : UserControl
     {
         var row = Ui.Row(8, new Icon(icon, 15) { Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = label, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
         row.HorizontalAlignment = HorizontalAlignment.Center;
-        var button = new Button { Content = row, Classes = { "menurow", "pair" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Padding = new Thickness(8, 0), Height = 34, MinHeight = 0, Margin = new Thickness(4, 0) };
+        var button = new Button { Content = row, Classes = { "menurow", "pair" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Padding = new Thickness(4, 0), Height = 34, MinHeight = 0, Margin = new Thickness(4, 0) };
         Avalonia.Automation.AutomationProperties.SetName(button, name);
         button.Click += (_, _) => act();
         return button;

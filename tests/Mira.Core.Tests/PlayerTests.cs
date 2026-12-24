@@ -535,6 +535,8 @@ internal static class PlayerTests
             var black = Of(s => { s.SubtitleBackground = s.SubtitleBlack = true; s.SubtitleOutline = SubtitleStyle.Shadow; });
             Assert(black["sub-back-color"] == "#FF000000" && black["sub-outline-size"] == "0" && black["sub-shadow-offset"] == SubtitleStyle.BoxMargin && !black.ContainsKey("sub-shadow-color"), "On a background: neither outline nor shadow");
             Assert(Of(s => s.SubtitleFont = "Typewriter")["sub-font"] == "Courier Prime" && Of(s => s.SubtitleFont = "Wingdings")["sub-font"] is null, "Font, an unknown one left out");
+            // mpv counts a size in the height of a line, not of the letters: as large in every font, it is told more (Dell, 2026-12-24).
+            Assert(plain["sub-font-size"] == "40" && Of(s => s.SubtitleFont = "Rounded")["sub-font-size"] == "49.3" && Of(s => { s.SubtitleFont = "Serif"; s.SubtitleSize = 52; })["sub-font-size"] == "61.7", "Letters as large in every font");
             return Task.CompletedTask;
         });
         await Test("Sous-titres, les looks : six en un clic, sans toucher à la taille ni à la hauteur, « Personnalisé » pour le reste", () =>
@@ -572,6 +574,16 @@ internal static class PlayerTests
             File.WriteAllText(Path.Combine(folder, "CourierPrime-Bold.ttf"), "x"); File.Delete(Path.Combine(folder, "PT_Serif-Web-Bold.ttf"));
             Assert(new SubtitleFonts(folder, Open).Ready() == folder && File.ReadAllText(Path.Combine(folder, "CourierPrime-Bold.ttf")) == "font CourierPrime-Bold.ttf" && File.Exists(Path.Combine(folder, "PT_Serif-Web-Bold.ttf")), "Cut short or gone: written again");
             Assert(new SubtitleFonts(Path.Combine(folder, "CourierPrime-Bold.ttf"), Open).Ready() is null, "Nowhere to write: no folder, mpv's own font");
+            // The height of a line kept in Core is the one in the files (OS/2: winAscent and winDescent, as mpv reads it).
+            var assets = Path.Combine(TestSupport.Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory), "src", "Mira.Desktop", "Assets", "Fonts");
+            foreach (var (font, file) in SubtitleFont.All.SelectMany(x => x.Files.Select(file => (x, file))))
+            {
+                var bytes = File.ReadAllBytes(Path.Combine(assets, file.StartsWith("Nunito", StringComparison.Ordinal) ? "" : "Subtitles", file));
+                int Short(int at) => bytes[at] << 8 | bytes[at + 1];
+                int Table(string name) { for (var at = 12; ; at += 16) if (System.Text.Encoding.ASCII.GetString(bytes, at, 4) == name) return Short(at + 8) << 16 | Short(at + 10); }
+                var line = (Short(Table("OS/2") + 74) + Short(Table("OS/2") + 76)) / (double)Short(Table("head") + 18);
+                Assert(Math.Abs(line - font.Line) < .002, $"{file}: a line of {line:0.###}, {font.Line} in Core");
+            }
             Assert(SubtitleFont.All.Select(x => x.Name).SequenceEqual(["Standard", "Rounded", "Condensed", "Serif", "Typewriter", "Comic"]) && SubtitleFont.Of("?").Name == "Standard", "Six fonts");
             return Task.CompletedTask;
         });

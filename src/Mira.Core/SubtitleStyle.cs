@@ -99,7 +99,7 @@ public static class SubtitleStyle
         var height = Height(settings.SubtitleHeight); var background = Background(settings); var (outline, shadow) = Edges(settings, settings.SubtitleSize);
         static string Number(double value) => value.ToString(CultureInfo.InvariantCulture);
         List<(string Name, string? Value)> options = [
-            ("sub-font-size", settings.SubtitleSize.ToString(CultureInfo.InvariantCulture)),
+            ("sub-font-size", Number(Math.Round(settings.SubtitleSize * SubtitleFont.Of(settings.SubtitleFont).Grown, 1))),
             ("sub-font", SubtitleFont.Of(settings.SubtitleFont).Family),
             ("sub-color", ColorName(settings) == White ? null : Color(settings.SubtitleColor)),
             ("sub-bold", settings.SubtitleBold ? "yes" : null),

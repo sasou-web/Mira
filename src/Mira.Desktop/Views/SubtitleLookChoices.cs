@@ -76,7 +76,7 @@ internal sealed class SubtitleLookChoices(string group, Func<PlayerSettings> set
     public Border Outlines()
     {
         var track = Track("outline", SubtitleStyle.Outlines, SubtitleStyle.Outline, (to, name) => to.SubtitleOutline = name);
-        _show.Add(() => { var drawn = SubtitleStyle.OutlineDrawn(settings()); track.IsEnabled = drawn; track.Opacity = drawn ? 1 : .4; });
+        _show.Add(() => { var drawn = SubtitleStyle.OutlineDrawn(settings()); track.IsEnabled = drawn; track.Opacity = drawn ? 1 : .6; });
         return track;
     }
     public Border Backgrounds() => Track("background", SubtitleStyle.Backgrounds, SubtitleStyle.Background, SubtitleStyle.SetBackground);

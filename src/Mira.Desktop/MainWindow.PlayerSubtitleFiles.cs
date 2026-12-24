@@ -69,8 +69,9 @@ public partial class MainWindow
         SubtitleTrackList.Children.Insert(SubtitleTrackList.Children.IndexOf(row) + 1, panel);
         _subtitleAsk = (path, panel, row);
         Motion.Reveal(panel, 160, 4);
-        // « Keep » takes the focus, not « Delete »: Enter twice in a row deletes nothing.
-        Dispatcher.BeginInvoke(() => { panel.BringIntoView(); keep.Focus(); Accessible.Say(details); }, System.Windows.Threading.DispatcherPriority.Input);
+        // « Keep » takes the focus, not « Delete »: Enter twice in a row deletes nothing. The whole question into view after
+        // it: the list only follows the last asked, and the focus asks for the button alone.
+        Dispatcher.BeginInvoke(() => { keep.Focus(); panel.BringIntoView(); Accessible.Say(details); }, System.Windows.Threading.DispatcherPriority.Input);
     }
     /// <summary>The question goes, its row focused again; false without one.</summary>
     private bool CloseSubtitleAsk()
