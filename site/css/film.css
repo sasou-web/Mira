@@ -174,7 +174,7 @@ footer p { max-width: 46em; color: var(--ink-3); font-size: max(12px, calc(15 * 
 .tall #who { font-size: 32px; }
 .tall .name { width: 30vw; font-size: 19px; }
 .tall .friend { font-size: 15px; }
-.tall #player { background: linear-gradient(rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.6) 74%, rgba(0, 0, 0, 0.8)); }
+.tall #player { background: linear-gradient(rgba(0, 0, 0, 0) calc(100% - 400px - var(--low)), rgba(0, 0, 0, 0.6) calc(100% - 250px - var(--low)), rgba(0, 0, 0, 0.8)); }
 .tall #player .top, .tall #player .bottom { display: none; }
 .tall #player .title, .tall #player .time { bottom: calc(200px + var(--low)); }
 .tall #player .title { left: 22px; font-size: 17px; }
