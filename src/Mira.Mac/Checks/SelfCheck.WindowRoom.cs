@@ -28,39 +28,45 @@ public static partial class SelfCheck
             var screen = window.Screens.ScreenFromWindow(window)?.WorkingArea;
             check(screen is { } area && area.Bottom - Frame(window).Bottom > 150, RoomCheck + "la fenêtre laisse de la place dessous, comme sur la capture", $"fenêtre {Frame(window)}, écran {screen}");
 
-            // The lowest and the highest points of the page with a card's right-click menu under them.
-            var spots = new List<Point>();
-            for (var y = 40.0; y < window.ClientSize.Height - 2; y += 6)
-                for (var x = 200.0; x < window.ClientSize.Width - 2; x += 40)
-                    if (MenuAt(window, new Point(x, y)) is not null) spots.Add(new Point(x, y));
-            check(spots.Count > 0, RoomCheck + "des affiches à l’Accueil", $"{spots.Count} endroits");
-            if (spots.Count == 0) return;
-            var low = spots.OrderByDescending(p => p.Y).ThenByDescending(p => p.X).First();
+            // The points of the page with a card's right-click menu under them, read before each click: a row that comes or
+            // goes moves the cards.
+            List<Point> Spots()
+            {
+                var spots = new List<Point>();
+                for (var y = 40.0; y < window.ClientSize.Height - 2; y += 6)
+                    for (var x = 200.0; x < window.ClientSize.Width - 2; x += 40)
+                        if (MenuAt(window, new Point(x, y)) is not null) spots.Add(new Point(x, y));
+                return spots;
+            }
+            Point? Low() => Spots().OrderByDescending(p => p.Y).ThenByDescending(p => p.X).Cast<Point?>().FirstOrDefault();
             for (var turn = 1; turn <= 2; turn++)
             {
-                Click(window, low, right: true); await Task.Delay(400);
-                var box = Opened(window);
+                home.ScrollToEnd(); await Task.Delay(300);
+                if (Low() is not { } low || low.Y < window.ClientSize.Height - 150) { check(false, RoomCheck + $"une affiche en bas de l’Accueil ({turn})", $"la plus basse : {Low()}"); continue; }
+                var box = await MenuFromAsync(window, low);
                 if (turn == 1) ScreenColour(Path.Combine(output, "02b2-menu-in-window.png"));
                 check(box is { } menu && Fits(window, menu) && menu.Height > 60 && Math.Abs(menu.Bottom - Math.Min(low.Y, window.ClientSize.Height - MenuFit.Margin)) <= 2,
                     RoomCheck + $"clic droit en bas de l’Accueil, le menu monte ({turn})", $"clic {low}, menu {box}, fenêtre {window.ClientSize}");
                 await CloseMenusAsync();
             }
-            if (spots.Where(p => p.Y < 260 && p.X < 600).OrderBy(p => p.Y).Cast<Point?>().FirstOrDefault() is { } high)
+            if (Spots().Where(p => p.Y < 260 && p.X < 600).OrderBy(p => p.Y).Cast<Point?>().FirstOrDefault() is { } high)
             {
-                Click(window, high, right: true); await Task.Delay(400);
-                var box = Opened(window);
+                var box = await MenuFromAsync(window, high);
                 check(box is { } menu && Fits(window, menu) && Math.Abs(menu.X - high.X) <= 2 && Math.Abs(menu.Y - high.Y) <= 2,
                     RoomCheck + "clic droit avec de la place, le menu reste sous le pointeur", $"clic {high}, menu {box}");
                 await CloseMenusAsync();
             }
+            else check(false, RoomCheck + "une affiche en haut de l’Accueil", "aucune");
 
             // A tooltip where the lowest card is.
-            if (window.InputHitTest(low) is Control under)
+            if (Low() is { } spot && window.InputHitTest(spot) is Control under)
             {
-                Click(window, low, right: true); await Task.Delay(100); await CloseMenusAsync();
-                ToolTip.SetTip(under, "Fin à 23 h 41, et une phrase assez longue pour passer le bord de la fenêtre"); ToolTip.SetIsOpen(under, true); await Task.Delay(300);
+                ToolTip.SetTip(under, "Fin à 23 h 41, et une phrase assez longue pour passer le bord de la fenêtre");
+                // The pointer brought there in the same breath: this machine's own may lie over the window.
+                under.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, under, new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true), window, spot, (ulong)Environment.TickCount64, new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other), KeyModifiers.None));
+                ToolTip.SetIsOpen(under, true); await Task.Delay(300);
                 var tip = Opened(window);
-                check(tip is { } shown && Fits(window, shown) && shown.Bottom <= low.Y, RoomCheck + "une infobulle en bas passe au-dessus du pointeur", $"pointeur {low}, infobulle {tip}");
+                check(tip is { } shown && Fits(window, shown) && shown.Height > 20 && shown.Bottom <= spot.Y, RoomCheck + "une infobulle en bas passe au-dessus du pointeur", $"pointeur {spot}, infobulle {tip}");
                 ToolTip.SetIsOpen(under, false); ToolTip.SetTip(under, null); await CloseMenusAsync();
             }
 
@@ -132,6 +138,13 @@ public static partial class SelfCheck
         window.Width = width; window.Height = height; await Task.Delay(500);
     }
 
+    /// <summary>A right click there, and where its menu is once it no longer moves.</summary>
+    private static async Task<Rect?> MenuFromAsync(MainWindow window, Point at)
+    {
+        Click(window, at, right: true);
+        await Until(() => OpenPopups.Count > 0, 3); await Task.Delay(300);
+        return Opened(window);
+    }
     private static async Task CloseMenusAsync() { OpenPopups.CloseAll(); await Task.Delay(150); }
     private static PixelRect Frame(Window window) => new(window.PointToScreen(default), window.PointToScreen(new Point(window.ClientSize.Width, window.ClientSize.Height)));
     private static bool Fits(Window window, Rect box) => new Rect(window.ClientSize).Deflate(MenuFit.Margin - 1.5).Contains(box);
