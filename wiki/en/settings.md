@@ -26,7 +26,8 @@ The search (<kbd>Ctrl</kbd> + <kbd>F</kbd>, <kbd>⌘</kbd> + <kbd>F</kbd>) finds
 | --- | --- |
 | **Your account** (your picture, at the top) | Your Jellyfin account and photo, **Your recap** (what you watched this month and this year, from Jellyfin), a new phone, sign out or switch account, and **Retry** while Jellyfin doesn't answer |
 | **General** | Mira's version and its updates (with **Restart and update** when a new version is ready), Mira's language, new episode notifications, **Open Mira when you sign in** (on the Jellyfin PC), couch mode, reduce animations (Windows) |
-| **Playback & subtitles** | Audio and subtitle languages, quality, resuming a little earlier, play episodes back to back, "still watching?", skip intros and recaps, trailer before the film; **Subtitle look** (size, color, height, with a preview); **Picture and sound** (the picture, hardware decoding, the audio output and the amplifier, and on Windows the video engine) |
+| **Playback & subtitles** | Audio and subtitle languages, quality, resuming a little earlier, play episodes back to back, "still watching?", skip intros and recaps, trailer before the film; **Subtitle look** (size, color, height, with a preview); **Picture and sound** (the picture, hardware decoding, the audio output and the amplifier, and on Windows the video engine) | {until 0.9.34}
+| **Playback & subtitles** | Audio and subtitle languages, quality, resuming a little earlier, play episodes back to back, "still watching?", skip intros and recaps, trailer before the film; **Subtitle look** (six looks, size, height, or your own font, color, outline and background); **Picture and sound** (the picture, hardware decoding, the audio output and the amplifier, and on Windows the video engine) | {since 0.9.34}
 | **Home & library** | Home rows, **Rotate the featured titles**, poster size (Windows), hide spoilers, show missing episodes, the titles kept to watch offline |
 | **Family & friends** | **Family**: the home password and link, the profiles of **Who's watching?** and their PINs, the devices in the home. **Friends**: invite a friend (an account of their own), your party link and its guests, allow a device with a code. **Away from home**: its state first, then the three ways in from elsewhere: you, on this PC or this Mac (Built-in Tailscale), your family and friends by a link (the home's Tailscale), a party's guests from the Internet (Tailscale Funnel) |
 | **Discord & anime** | **Discord**: what your Discord profile shows of what you watch. **Anime lists**: your AniList and MyAnimeList, ticking episodes when you finish them, what was sent lately ([guide](anime-lists.md)) |
@@ -56,7 +57,8 @@ Three things are set in iOS, not in Mira:
 
 - **Language**: iPhone Settings → **Apps → Mira → Language**, to use Mira in another language than your iPhone.
 - **Text size**: iPhone Settings → **Display & Brightness → Text Size**, or Control Center.
-- **Subtitle look**: iPhone Settings → **Accessibility → Subtitles & Captioning → Style**.
+- **Subtitle look**: iPhone Settings → **Accessibility → Subtitles & Captioning → Style**. {until 0.9.34}
+- **Subtitle look**: in the player’s audio and subtitles menu; to make a style of your own, iPhone Settings → **Accessibility → Subtitles & Captioning → Style**. {since 0.9.34}
 
 ## Language
 

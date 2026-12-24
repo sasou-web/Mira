@@ -24,6 +24,8 @@
     <ProjectReference Include="../Mira.Core/Mira.Core.csproj" />
     <!-- The Windows app's typeface and mark, shared rather than copied. -->
     <AvaloniaResource Include="../Mira.Desktop/Assets/Fonts/*.ttf" Link="Assets/Fonts/%(Filename)%(Extension)" />
+    <!-- The subtitles' own fonts, in a folder of theirs: a family is looked for in one folder. -->
+    <AvaloniaResource Include="../Mira.Desktop/Assets/Fonts/Subtitles/*.ttf" Link="Assets/Fonts/Subtitles/%(Filename)%(Extension)" />
     <AvaloniaResource Include="../Mira.Desktop/Assets/mira.png" Link="Assets/mira.png" />
     <AvaloniaResource Include="Assets/**" />
     <!-- The Jellyfin answered inside Mira by the smoothness check, the Windows app's (its pictures drawn by Skia here). -->

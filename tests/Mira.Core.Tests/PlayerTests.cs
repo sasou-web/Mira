@@ -514,10 +514,65 @@ internal static class PlayerTests
             Assert(SubtitleStyle.LargestPicture * .78 < 1, "The longest line of a real film, 78 % of its picture, never cut");
             Assert(SubtitleStyle.Limits(false, false) is null && SubtitleStyle.Limits(true, false)!.Contains("images") && SubtitleStyle.Limits(true, true)!.Contains("Jellyfin"), "What pictures cannot follow is said");
             Assert(SubtitleStyle.Height(150) == 100 && SubtitleStyle.Height(95) == 94 && SubtitleStyle.Height(0) == 82 && SubtitleStyle.Heights[0] == (100, "En bas"), "Heights");
-            Assert(SubtitleStyle.Color("White") == "#FFFFFF" && SubtitleStyle.Color("Rouge") == "#FFFFFF", "Colour");
+            Assert(SubtitleStyle.Color("White") == "#FFFFFF" && SubtitleStyle.Color("Rouge") == "#FFFFFF" && SubtitleStyle.Color("Cyan") == "#7FE3F2", "Colour");
             // « − » and « + » of the player's ⋮: a step each, never past the slider's ends, the value itself = the default.
             Assert(SubtitleStyle.Resized(40, 1) == 44 && SubtitleStyle.Resized(40, -1) == 36 && SubtitleStyle.Resized(68, 1) == 70 && SubtitleStyle.Resized(22, -1) == 20
                 && SubtitleStyle.Resized(56, 0) == 40 && SubtitleStyle.Resized(62, 1, 24, 64) == 64 && SubtitleStyle.Resized(26, -1, 24, 64) == 24, "Size steps");
+            return Task.CompletedTask;
+        });
+        await Test("Sous-titres : police, contour et fond donnés à mpv (Windows et Mac)", () =>
+        {
+            static Dictionary<string, string?> Of(Action<PlayerSettings> change) { var s = new PlayerSettings(); change(s); return SubtitleStyle.Options(s).ToDictionary(x => x.Name, x => x.Value); }
+            var plain = Of(_ => { });
+            Assert(plain["sub-font"] is null && plain["sub-outline-size"] is null && !plain.ContainsKey("sub-shadow-color"), "Nothing chosen: mpv's own font and outline, as before");
+            Assert(Of(s => s.SubtitleOutline = SubtitleStyle.Thick)["sub-outline-size"] == "3" && Of(s => s.SubtitleOutline = SubtitleStyle.None)["sub-outline-size"] == "0", "Outline");
+            Assert(Of(s => { s.SubtitleOutline = SubtitleStyle.Thick; s.SubtitleSize = 70; })["sub-outline-size"] == "5.25", "The thick outline grows with the text");
+            // mpv 0.38 and later: sub-shadow-color is another name of sub-back-color, which must be put back before it; older:
+            // sub-back-color would draw a box.
+            var options = SubtitleStyle.Options(new PlayerSettings { SubtitleOutline = SubtitleStyle.Shadow }); var shadow = options.ToDictionary(x => x.Name, x => x.Value);
+            Assert(shadow["sub-shadow-offset"] == "2.4" && shadow["sub-outline-size"] == "0.6" && shadow["sub-back-color"] is null && shadow["sub-border-style"] is null, "Shadow: " + string.Join(", ", options));
+            Assert(options.ToList().FindIndex(x => x.Name == "sub-shadow-color") > options.ToList().FindIndex(x => x.Name == "sub-back-color"), "The shadow's colour comes last");
+            var black = Of(s => { s.SubtitleBackground = s.SubtitleBlack = true; s.SubtitleOutline = SubtitleStyle.Shadow; });
+            Assert(black["sub-back-color"] == "#FF000000" && black["sub-outline-size"] == "0" && black["sub-shadow-offset"] == SubtitleStyle.BoxMargin && !black.ContainsKey("sub-shadow-color"), "On a background: neither outline nor shadow");
+            Assert(Of(s => s.SubtitleFont = "Typewriter")["sub-font"] == "Courier Prime" && Of(s => s.SubtitleFont = "Wingdings")["sub-font"] is null, "Font, an unknown one left out");
+            return Task.CompletedTask;
+        });
+        await Test("Sous-titres, les looks : six en un clic, sans toucher à la taille ni à la hauteur, « Personnalisé » pour le reste", () =>
+        {
+            Assert(SubtitleLook.All.Select(x => x.Name).SequenceEqual(["Classic", "Outline", "Shadow", "BlackBox", "Cinema", "Typewriter"]), "Six looks");
+            Assert(SubtitleLook.Of(new PlayerSettings())?.Name == "Classic" && SubtitleLook.State(new PlayerSettings()) == "Classique, 40", "What Mira always drew is the first");
+            foreach (var look in SubtitleLook.All)
+            {
+                var settings = new PlayerSettings { SubtitleSize = 52, SubtitleHeight = 88 };
+                foreach (var before in SubtitleLook.All) { before.Apply(settings); look.Apply(settings); Assert(SubtitleLook.Of(settings) == look, $"{look.Name} after {before.Name}"); }
+                Assert(settings is { SubtitleSize: 52, SubtitleHeight: 88 }, look.Name + ": the size and the height stay");
+                var kept = System.Text.Json.JsonSerializer.Deserialize<PlayerSettings>(System.Text.Json.JsonSerializer.Serialize(settings))!;
+                Assert(SubtitleLook.Of(kept) == look, look.Name + ": kept with the settings");
+                Assert(SubtitleStyle.Options(settings).ToList() is var options && options.Count > 0 && SubtitleLook.All.Count(x => { var s = new PlayerSettings { SubtitleSize = 52, SubtitleHeight = 88 }; x.Apply(s); return SubtitleStyle.Options(s).SequenceEqual(options); }) == 1, look.Name + ": drawn unlike the others");
+            }
+            var own = new PlayerSettings { SubtitleColor = SubtitleStyle.Green };
+            Assert(SubtitleLook.Of(own) is null && SubtitleLook.State(own) == "Personnalisé, 40", "Any other mix");
+            // Settings of 0.9.33 and before: a dark box, whose outline was never drawn, keeps its look.
+            var old = System.Text.Json.JsonSerializer.Deserialize<PlayerSettings>("{\"SubtitleBackground\":true,\"SubtitleColor\":\"Yellow\"}")!;
+            Assert(SubtitleStyle.Background(old) == SubtitleStyle.Dark && SubtitleStyle.Options(old).First(x => x.Name == "sub-back-color").Value == SubtitleStyle.Box, "An older file's dark box");
+            // On a background the outline is not drawn: it does not make another look.
+            var box = new PlayerSettings { SubtitleOutline = SubtitleStyle.Thick }; SubtitleStyle.SetBackground(box, SubtitleStyle.Black);
+            Assert(SubtitleLook.Of(box)?.Name == "BlackBox" && !SubtitleStyle.OutlineDrawn(box), "A black box, whatever outline was chosen before");
+            SubtitleStyle.SetBackground(box, SubtitleStyle.None);
+            Assert(SubtitleStyle.OutlineDrawn(box) && SubtitleStyle.Outline(box) == SubtitleStyle.Thick, "Without it, the outline chosen is back");
+            return Task.CompletedTask;
+        });
+        await Test("Sous-titres : les polices de Mira écrites sur le disque pour mpv, une fois, réparées si elles ont changé", () =>
+        {
+            var folder = Path.Combine(run.Root, "subtitle-fonts"); var opened = 0;
+            Stream Open(string file) { opened++; return new MemoryStream(System.Text.Encoding.UTF8.GetBytes("font " + file)); }
+            var fonts = new SubtitleFonts(folder, Open);
+            Assert(fonts.Ready() == folder && SubtitleFont.All.SelectMany(x => x.Files).All(x => File.ReadAllText(Path.Combine(folder, x)) == "font " + x), "Every file written");
+            var count = opened; Assert(fonts.Ready() == folder && opened == count, "Written once");
+            File.WriteAllText(Path.Combine(folder, "CourierPrime-Bold.ttf"), "x"); File.Delete(Path.Combine(folder, "PT_Serif-Web-Bold.ttf"));
+            Assert(new SubtitleFonts(folder, Open).Ready() == folder && File.ReadAllText(Path.Combine(folder, "CourierPrime-Bold.ttf")) == "font CourierPrime-Bold.ttf" && File.Exists(Path.Combine(folder, "PT_Serif-Web-Bold.ttf")), "Cut short or gone: written again");
+            Assert(new SubtitleFonts(Path.Combine(folder, "CourierPrime-Bold.ttf"), Open).Ready() is null, "Nowhere to write: no folder, mpv's own font");
+            Assert(SubtitleFont.All.Select(x => x.Name).SequenceEqual(["Standard", "Rounded", "Condensed", "Serif", "Typewriter", "Comic"]) && SubtitleFont.Of("?").Name == "Standard", "Six fonts");
             return Task.CompletedTask;
         });
         await Test("Image dans l’image : ouverte en bas à droite de l’écran de Mira ou là où elle était, à la forme de la vidéo, à l’échelle de son écran (Windows et Mac)", () =>

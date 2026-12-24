@@ -85,7 +85,7 @@ public sealed class MpvEngine : MpvClient
             Option("vo", use == Use.Video ? "gpu-next,gpu" : "null");
             if (use == Use.Headless) Option("ao", "null");
             Option("hwdec", use == Use.Video && settings.HardwareDecoding ? "auto" : "no");
-            PlayerOptions(settings);
+            PlayerOptions(settings, use == Use.Sound ? null : FontFolder());
             if (use == Use.Video) PictureOptions(picture);
             if (use == Use.Video && ShaderFolder() is { } shaders) TryOption("gpu-shader-cache-dir", shaders);
             // Extra mpv options for a diagnosis, MIRA_MPV_OPTIONS="name=value;name=value" (as on the Mac).
@@ -117,6 +117,9 @@ public sealed class MpvEngine : MpvClient
         try { return Directory.CreateDirectory(Path.Combine(Services.AppFiles.ProfileDirectory, "mpv-shaders")).FullName; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
+    /// <summary>Mira's subtitle fonts, taken out of the app into the profile for mpv, beside its shaders.</summary>
+    private static string? FontFolder() => (_fonts ??= new(Path.Combine(Services.AppFiles.ProfileDirectory, "subtitle-fonts"), Views.SubtitleSample.Open)).Ready();
+    private static SubtitleFonts? _fonts;
     /// <summary>The device of « Sortie audio » is unplugged: the sound goes to Windows' default.</summary>
     public bool AudioMissing { get; private set; }
     protected override string? AudioDriver => "wasapi";

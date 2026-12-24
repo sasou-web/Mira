@@ -165,6 +165,12 @@ final class RecetteTests: MiraUITestCase {
         XCTAssertEqual(delay.label, "Reset the subtitle delay (−0.3 s)", "The season's sync was not applied: Delay says \(delay.label)")
         Thread.sleep(forTimeInterval: 1)
         capture("I6-delay")
+        // iOS's own subtitle styles, a page further in the same menu.
+        let look = app.buttons.matching(NSPredicate(format: "identifier == 'player.captionStyle' OR label == 'Subtitle look'")).firstMatch
+        XCTAssertTrue(look.exists, "No Subtitle look in the menu with French subtitles")
+        look.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        capture("I6-look")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
         Thread.sleep(forTimeInterval: 1)
 

@@ -140,7 +140,7 @@ public sealed partial class PlayerPage : UserControl
         _more = Ui.IconButton("more", L("Qualité, sous-titres et minuterie", "Quality, subtitles and sleep timer"), () => { }, "player", 22);
         _tracks.Flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight, ShowMode = FlyoutShowMode.Standard };
         _more.Flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight, ShowMode = FlyoutShowMode.Standard };
-        ((Flyout)_tracks.Flyout).Opening += (_, _) => { _subtitleView = false; _lookView = false; _subtitleAsk = null; ((Flyout)_tracks.Flyout).Content = TracksMenu(); AboveBar((Flyout)_tracks.Flyout, _tracks); };
+        ((Flyout)_tracks.Flyout).Opening += (_, _) => { _subtitleView = false; _look = LookPage.None; _subtitleAsk = null; ((Flyout)_tracks.Flyout).Content = TracksMenu(); AboveBar((Flyout)_tracks.Flyout, _tracks); };
         ((Flyout)_more.Flyout).Opening += (_, _) => { ((Flyout)_more.Flyout).Content = FitAbove(MoreMenu()); AboveBar((Flyout)_more.Flyout, _more); };
         MarkWhileOpen(_tracks); MarkWhileOpen(_more);
         var play = new Button { Content = _pauseIcon, Classes = { "player" } }; play.Click += (_, _) => TogglePause();
@@ -536,7 +536,7 @@ public sealed partial class PlayerPage : UserControl
     /// The player's menus closed with it: on macOS each is a window of its own, floating above every app, that would
     /// otherwise stay alone on the desktop (« Search for subtitles » still waiting for Jellyfin when the player closed).
     /// </summary>
-    private void CloseMenus() { _subtitleView = false; _lookView = false; foreach (var button in new[] { _tracks, _more, _episodesButton, _chapterButton }) button.Flyout?.Hide(); }
+    private void CloseMenus() { _subtitleView = false; _look = LookPage.None; foreach (var button in new[] { _tracks, _more, _episodesButton, _chapterButton }) button.Flyout?.Hide(); }
     public async Task StopAsync(bool completed = false)
     {
         if (_stopped) return;
@@ -973,7 +973,7 @@ public sealed partial class PlayerPage : UserControl
     private Control TracksMenu()
     {
         if (_subtitleView) return SubtitleSearchMenu();
-        if (_lookView) return SubtitleLookMenu();
+        if (_look != LookPage.None) return SubtitleLookMenu();
         if (_converted is { } converted) return ConvertedTracksMenu(converted);
         var tracks = _mpv?.Tracks() ?? [];
         var current = (Audio: _mpv?.Get("aid"), Sub: _mpv?.Get("sid"));
@@ -993,14 +993,14 @@ public sealed partial class PlayerPage : UserControl
         list.Children.Add(MenuHeading(title));
         return list;
     }
-    /// <summary>The subtitles' column: its title, and « Size and color » on the right of it, a page of the menu (as on Windows).</summary>
+    /// <summary>The subtitles' column: its title, and « Look » on the right of it, a page of the menu (as on Windows).</summary>
     private StackPanel SubtitleColumn()
     {
         var list = new StackPanel { Spacing = 2, Width = 260 };
-        var words = Ui.Row(4, new TextBlock { Text = L("Taille et couleur", "Size and color"), FontSize = 12.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
+        var words = Ui.Row(4, new TextBlock { Text = L("Aspect", "Look"), FontSize = 12.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
             new Icon("next", 12) { VerticalAlignment = VerticalAlignment.Center });
         var look = new Button { Content = words, Classes = { "menulink" }, Padding = new Thickness(8, 4), MinHeight = 24, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 4, 8, 0) };
-        Avalonia.Automation.AutomationProperties.SetName(look, L("Taille et couleur des sous-titres", "Subtitle size and color"));
+        Avalonia.Automation.AutomationProperties.SetName(look, L("Aspect des sous-titres", "Subtitle look"));
         look.Click += (_, _) => OpenSubtitleLook();
         var heading = new DockPanel();
         DockPanel.SetDock(look, Dock.Right); heading.Children.Add(look); heading.Children.Add(MenuHeading(L("Sous-titres", "Subtitles")));
@@ -1033,45 +1033,6 @@ public sealed partial class PlayerPage : UserControl
         Avalonia.Automation.AutomationProperties.SetName(button, name);
         button.Click += (_, _) => act();
         return button;
-    }
-    /// <summary>« Size and color »: its page in the menu, as the subtitle search (also for the self-check).</summary>
-    public void OpenSubtitleLook() { _lookView = true; RefreshMenus(); }
-    private bool _lookView;
-    /// <summary>The page: back to the tracks, a line drawn as mpv will draw it, then the size and the colour.</summary>
-    private Control SubtitleLookMenu()
-    {
-        var menu = new StackPanel { Width = 300 };
-        var back = Ui.IconButton("back", L("Retour aux pistes", "Back to the tracks"), () => { _lookView = false; RefreshMenus(); }, "player", 15);
-        back.Width = back.Height = 32;
-        var title = new TextBlock { Text = L("Taille et couleur", "Size and color"), FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 32, 0) };
-        var header = new DockPanel { Margin = new Thickness(4, 4, 4, 8) };
-        DockPanel.SetDock(back, Dock.Left); header.Children.Add(back); header.Children.Add(title);
-        menu.Children.Add(header);
-        menu.Children.Add(SubtitleSample());
-        menu.Children.AddRange(SubtitleLookLines());
-        // Only for subtitles in pictures: what they cannot follow.
-        if (SubtitleStyle.Limits(_mpv?.PictureSubtitles == true, _converted?.Stream.Burned is not null) is { } limits)
-            menu.Children.Add(new TextBlock { Text = limits, FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 4, 12, 8) });
-        return menu;
-    }
-    /// <summary>A subtitle line at the chosen size and colour (bold, box as in Réglages), at the page's scale.</summary>
-    private Control SubtitleSample()
-    {
-        var settings = _shell.Settings; var size = settings.SubtitleSize * .4; var box = settings.SubtitleBackground;
-        // mpv's box around the words, at the sample's size.
-        double side = size * .3, top = size * .08, bottom = size * .12;
-        var text = new TextBlock
-        {
-            Text = L("Encore un épisode ?", "One more episode?"), FontSize = size, FontWeight = settings.SubtitleBold ? FontWeight.Bold : FontWeight.SemiBold,
-            Foreground = new SolidColorBrush(Color.Parse(SubtitleStyle.Color(settings.SubtitleColor))), TextTrimming = TextTrimming.CharacterEllipsis
-        };
-        if (!box) text.Effect = new DropShadowEffect { Color = Colors.Black, OffsetX = 0, OffsetY = 1, BlurRadius = 4, Opacity = 1 };
-        var line = new Border
-        {
-            Child = text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 12, 12),
-            Background = box ? new SolidColorBrush(Color.Parse(SubtitleStyle.Box)) : null, Padding = box ? new Thickness(side, top, side, bottom) : default
-        };
-        return new Squircle { Height = 92, Margin = new Thickness(4, 4, 4, 8), CornerRadius = new CornerRadius(10), Background = Ui.Raised, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), Child = line };
     }
     /// <summary>« Décalage » of the subtitles, 0.5 s at a time, for this title only (mpv's sub-delay).</summary>
     private DockPanel SubtitleDelayLine()
@@ -1180,36 +1141,6 @@ public sealed partial class PlayerPage : UserControl
         var line = new DockPanel { Margin = new Thickness(12, 5) };
         DockPanel.SetDock(toggle, Dock.Right); line.Children.Add(toggle); line.Children.Add(words);
         return line;
-    }
-    /// <summary>
-    /// « Taille » and « Couleur » of « Size and color », as on Windows: a step smaller or larger (the value itself: back to
-    /// the default), white or yellow; on the film at once, kept in Réglages.
-    /// </summary>
-    private Control[] SubtitleLookLines()
-    {
-        var settings = _shell.Settings;
-        void Changed() { StyleSubtitles(); _shell.Profile.SaveSettings(settings); }
-        Button? value = null;
-        value = Chip(settings.SubtitleSize.ToString(Lang.Culture), L("Taille des sous-titres par défaut", "Default subtitle size"), false, () => Resize(0));
-        void Resize(int steps) { settings.SubtitleSize = SubtitleStyle.Resized(settings.SubtitleSize, steps, 24, 64); value!.Content = settings.SubtitleSize.ToString(Lang.Culture); Changed(); }
-        var size = DelayLine(L("Taille", "Size"), value, x => Resize((int)x), 1, L("Sous-titres plus petits", "Smaller subtitles"), L("Sous-titres plus grands", "Larger subtitles"));
-        var yellow = settings.SubtitleColor == SubtitleStyle.Yellow;
-        Button Colour(string label, string colour, bool chosen)
-        {
-            var chip = Chip(label, label, chosen, () => { settings.SubtitleColor = colour; Changed(); });
-            chip.Classes.Add("step"); chip.Classes.Add("value"); chip.Width = 61;
-            if (!chosen) { chip.Foreground = Ui.Faint; chip.FontWeight = FontWeight.Normal; }
-            return chip;
-        }
-        var colours = new Squircle
-        {
-            Background = Ui.Inset, BorderBrush = Ui.Rule, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(2), VerticalAlignment = VerticalAlignment.Center,
-            Child = Ui.Row(0, Colour(L("Blanc", "White"), SubtitleStyle.White, !yellow), Colour(L("Jaune", "Yellow"), SubtitleStyle.Yellow, yellow))
-        };
-        var colour = new DockPanel { Margin = new Thickness(12, 5) };
-        DockPanel.SetDock(colours, Dock.Right); colour.Children.Add(colours);
-        colour.Children.Add(new TextBlock { Text = L("Couleur", "Color"), FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
-        return [size, colour];
     }
     /// <summary>A delay of ⋮: its name, then « − 0.0 s + » in a sunk capsule, the value in bold between the two steps.</summary>
     private DockPanel DelayLine(string name, Button value, Action<double> shift, double step, string earlier, string later)

@@ -176,7 +176,7 @@
   <Style x:Key="PlayerStepper" TargetType="Border"><Setter Property="Width" Value="128"/><Setter Property="Background" Value="{StaticResource Inset}"/><Setter Property="BorderBrush" Value="{StaticResource Rule}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="{StaticResource RadiusControl}"/><Setter Property="Padding" Value="2"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
   <Style x:Key="PlayerStep" TargetType="Button" BasedOn="{StaticResource PlayerMenuChip}"><Setter Property="Width" Value="36"/><Setter Property="Height" Value="36"/><Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="Normal"/><Setter Property="v:Motion.Radius" Value="8"/></Style>
   <Style x:Key="PlayerStepValue" TargetType="Button" BasedOn="{StaticResource PlayerStep}"><Setter Property="Width" Value="Auto"/><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="{StaticResource Text}"/></Style>
-  <!-- « Size and color » beside the Subtitles heading: its words and a chevron in the muted ink, lit under the pointer and when focused; no wash. -->
+  <!-- « Look » beside the Subtitles heading: its words and a chevron in the muted ink, lit under the pointer and when focused; no wash. -->
   <Style x:Key="PlayerMenuLink" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="v:Motion.Interactive" Value="False"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="8,4"/><Setter Property="MinHeight" Value="24"/><Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="v:Motion.Radius" Value="6"/>
     <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource Text}"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="{StaticResource Text}"/></Trigger></Style.Triggers>
   </Style>
@@ -222,6 +222,32 @@
       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
     </Border></ControlTemplate></Setter.Value></Setter>
   </Style>
+  <!-- « Look » of the subtitles, in the player and Réglages (Views/SubtitleLookChoices.cs). A look: its picture with an edge once chosen, its name under it (Tag). -->
+  <Style x:Key="SubtitleLookChoice" TargetType="RadioButton"><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton"><StackPanel Background="Transparent"><Border x:Name="Edge" BorderBrush="Transparent" BorderThickness="2" Padding="2" CornerRadius="{StaticResource RadiusMenu}"><ContentPresenter/></Border><TextBlock Text="{TemplateBinding Tag}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="2,2,2,6"/></StackPanel>
+    <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="{StaticResource LineStrong}"/><Setter Property="Foreground" Value="{StaticResource Text}"/></Trigger>
+      <Trigger Property="IsChecked" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="{StaticResource Text}"/><Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="FontWeight" Value="Bold"/></Trigger>
+    </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <!-- A font, written in itself: raised, with an edge once chosen. -->
+  <Style x:Key="SubtitleFontChoice" TargetType="RadioButton"><Setter Property="Foreground" Value="{StaticResource TextBody}"/><Setter Property="FontSize" Value="13"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/><Setter Property="Margin" Value="3"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton"><v:Squircle x:Name="Chrome" Height="34" Background="{StaticResource Raised}" BorderBrush="Transparent" BorderThickness="1.5" CornerRadius="{StaticResource RadiusControl}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></v:Squircle>
+    <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{StaticResource Raised2}"/></Trigger>
+      <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{StaticResource Raised2}"/><Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource Text}"/><Setter Property="Foreground" Value="{StaticResource Text}"/></Trigger>
+    </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <!-- A colour: its dot (Background), in a raised cell with an edge once chosen. -->
+  <Style x:Key="SubtitleColorChoice" TargetType="RadioButton"><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/><Setter Property="Margin" Value="2,0,0,0"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton"><v:Squircle x:Name="Chrome" Width="32" Height="32" Background="Transparent" BorderBrush="Transparent" BorderThickness="1.5" CornerRadius="{StaticResource RadiusControl}"><Ellipse Width="17" Height="17" Fill="{TemplateBinding Background}"/></v:Squircle>
+    <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{StaticResource Raised}"/></Trigger>
+      <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{StaticResource Raised2}"/><Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource Text}"/></Trigger>
+    </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <!-- The name of a line of a menu, before the control that sets it. -->
+  <Style x:Key="PlayerMenuLabel" TargetType="TextBlock"><Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{StaticResource TextBody}"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style>
   <!-- Titles of a menu's parts, in sentence case (« Audio », « Sleep timer »). -->
   <Style x:Key="PlayerMenuHeading" TargetType="TextBlock"><Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="Margin" Value="12,10,12,8"/></Style>
   <!-- A line between a menu's parts. -->

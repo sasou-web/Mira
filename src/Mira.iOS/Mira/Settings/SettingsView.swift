@@ -179,11 +179,11 @@ struct SettingsView: View {
                         languageTags(custom: subtitleChoice == nil)
                     }
                     .accessibilityIdentifier("settings.subtitles")
-                    // iOS draws the subtitles (Apple's player and Mira's): their look is set there, never here.
+                    // iOS's own styles draw the subtitles (Apple's player and Mira's): chosen in the player, made in iPhone Settings.
                     LabeledContent {
                         EmptyView()
                     } label: {
-                        row("Subtitle look", "In iPhone Settings, Accessibility")
+                        row("Subtitle look", "In the player, or iPhone Settings, Accessibility")
                     }
                 } header: {
                     Text("Playback & subtitles")

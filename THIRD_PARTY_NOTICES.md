@@ -11,6 +11,7 @@ Mira's original source code is licensed under MIT. This does not replace the lic
 | C#/WinRT runtime | Windows media-session interop | MIT, Microsoft Corporation; `licenses/CSWINRT-MIT.txt` |
 | Windows SDK .NET targeting pack 10.0.19041.57 | Windows API projections | Microsoft Corporation; [Windows SDK licence](https://aka.ms/WinSDKLicenseURL) |
 | Nunito Sans | Bundled typefaces (the Jellyfin plugin's pages and the site: Latin subsets in WOFF2) | SIL Open Font License 1.1; `licenses/NUNITO-SANS-OFL.txt`, upstream revision in `src/Mira.Desktop/Assets/Fonts/SOURCE.txt` |
+| Barlow Condensed, PT Serif, Courier Prime, Comic Neue | Fonts offered for the subtitles in Mira for Windows and Mac (`src/Mira.Desktop/Assets/Fonts/Subtitles`), unmodified, written into the profile for mpv | SIL Open Font License 1.1; `licenses/SUBTITLE-FONTS-OFL.txt`, with their copyright notices and upstream revision |
 | M PLUS Rounded 1c | Six characters of one Japanese subtitle on the site (`site/fonts/mplus-rounded-subtitle.woff2`), not in the apps | SIL Open Font License 1.1; `site/fonts/OFL.txt` |
 | Phosphor Icons | Archived SVG assets from an earlier interface; icon paths of the site (`tools/site/phosphor.js`) | MIT; `licenses/PHOSPHOR-MIT.txt`, revision in `src/Mira.Desktop/Assets/Phosphor/SOURCE.txt` |
 | Microsoft.Web.WebView2 1.0.4258.31 | WebView2 SDK for the embedded TorLink terminal (managed assemblies and `WebView2Loader.dll`) | Microsoft Corporation, BSD-style licence; `licenses/WEBVIEW2-BSD.txt` |

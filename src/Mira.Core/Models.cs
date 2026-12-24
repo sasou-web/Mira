@@ -445,9 +445,13 @@ public sealed class PlayerSettings
     /// <summary>Openings and recaps jumped over without a press, where Jellyfin's segments or the file's chapters mark them.</summary>
     public bool AutoSkip { get; set; }
     public int SubtitleSize { get; set; } = SubtitleStyle.DefaultSize;
-    /// <summary>« Taille et style des sous-titres » (<see cref="SubtitleStyle"/>): a dark box behind the text, its colour
-    /// (<see cref="SubtitleStyle.White"/> or <see cref="SubtitleStyle.Yellow"/>), bold, and mpv's sub-pos.</summary>
+    /// <summary>« Aspect des sous-titres » (<see cref="SubtitleStyle"/>, <see cref="SubtitleLook"/>): a background behind the text
+    /// (dark, or plain black with <see cref="SubtitleBlack"/>: 0.9.33 and before know only the first), its font, colour and
+    /// outline, bold, and mpv's sub-pos.</summary>
     public bool SubtitleBackground { get; set; }
+    public bool SubtitleBlack { get; set; }
+    public string SubtitleFont { get; set; } = Core.SubtitleFont.Standard;
+    public string SubtitleOutline { get; set; } = SubtitleStyle.Thin;
     public string SubtitleColor { get; set; } = SubtitleStyle.White;
     public bool SubtitleBold { get; set; }
     public int SubtitleHeight { get; set; } = 100;

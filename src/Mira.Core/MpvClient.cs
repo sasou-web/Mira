@@ -111,8 +111,10 @@ public abstract unsafe class MpvClient : IDisposable
         return _setOption(_handle, n, v) >= 0;
     }
     /// <summary>The options set from Réglages: volume, preferred languages, and the subtitles' size and style.</summary>
-    protected void PlayerOptions(PlayerSettings settings)
+    /// <param name="fonts">The folder of Mira's subtitle fonts (<see cref="SubtitleFonts.Ready"/>), read once as mpv starts: always given, a font may be chosen during the film.</param>
+    protected void PlayerOptions(PlayerSettings settings, string? fonts = null)
     {
+        if (fonts is not null) TryOption("sub-fonts-dir", fonts);
         _level = VolumeBoost.Clamp(settings.Volume);
         // Room for mpv's own volume above 100, used only by an mpv without the boost filter.
         Option("volume-max", Format(VolumeBoost.Maximum));

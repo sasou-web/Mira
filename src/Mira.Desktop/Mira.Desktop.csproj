@@ -48,7 +48,7 @@
     <Content Include="mira-input.conf" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets/Phosphor/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets/Phosphor/SOURCE.txt" CopyToOutputDirectory="PreserveNewest" />
-    <Resource Include="Assets/Fonts/*.ttf" />
+    <Resource Include="Assets/Fonts/**/*.ttf" />
     <Content Include="Assets/Fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets/Fonts/SOURCE.txt" CopyToOutputDirectory="PreserveNewest" />
     <Resource Include="Assets/mira.png" />

@@ -38,6 +38,7 @@ public partial class App : Application
             var tokens = OperatingSystem.IsMacOS() && !checks ? new KeychainVault(new Keychain(), data ?? Profile.DefaultDirectory()) : null;
             Views.Menus.Watch();
             var profile = new Profile(data, tokens);
+            Playback.MpvPlayer.Fonts = new Core.SubtitleFonts(Path.Combine(profile.DirectoryPath, "subtitle-fonts"), Views.SubtitleSample.Open);
             // What went wrong last time (a freeze, an end on an error), said once the start is done: taken before the
             // watchdog starts, which could otherwise say this start's own freeze as last time's. Never in the checks.
             var trouble = checks ? ErrorLog.Trouble.None : ErrorLog.TakeTrouble(profile.DirectoryPath);

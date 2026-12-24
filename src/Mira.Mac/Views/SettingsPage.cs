@@ -482,43 +482,43 @@ public sealed partial class SettingsPage : Page
     /// </summary>
     private SettingFold SubtitleLook(PlayerSettings settings)
     {
-        var text = new TextBlock { Text = L("Encore un épisode ?", "One more episode?"), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap };
-        var box = new Border { Child = text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
-        var outline = new DropShadowEffect { Color = Colors.Black, OffsetX = 0, OffsetY = 1, BlurRadius = 4, Opacity = 1 };
-        var scene = new Squircle
-        {
-            Height = 165, CornerRadius = new CornerRadius(4), ClipToBounds = true, Child = box,
-            Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new GradientStop(Color.Parse("#DCE3EA"), 0), new GradientStop(Color.Parse("#A9B4C0"), .62), new GradientStop(Color.Parse("#545B64"), 1) } },
-        };
+        var sample = new SubtitleSample { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
+        var scene = new Squircle { Height = 165, CornerRadius = new CornerRadius(4), ClipToBounds = true, Child = sample, Background = SubtitleLookChoices.Scene() };
+        var bold = SettingSwitch(settings.SubtitleBold, _ => { });
         void Preview()
         {
-            var size = settings.SubtitleSize * .55; var dark = settings.SubtitleBackground;
-            text.FontSize = size; text.Foreground = Ui.Brush(SubtitleStyle.Color(settings.SubtitleColor));
-            text.FontWeight = settings.SubtitleBold ? FontWeight.Bold : FontWeight.SemiBold;
-            text.Effect = dark ? null : outline;
-            box.Background = dark ? Ui.Brush(SubtitleStyle.Box) : null;
-            box.Padding = dark ? new Thickness(size * .3, size * .08, size * .3, size * .12) : default;
-            box.Margin = new Thickness(16, 0, 16, 22 + (100 - SubtitleStyle.Height(settings.SubtitleHeight)) / 100.0 * 165);
+            sample.Show(SubtitleStyle.Drawn(settings), SubtitleLookChoices.Sample, .72);
+            sample.Margin = new Thickness(16, 0, 16, 18 + (100 - SubtitleStyle.Height(settings.SubtitleHeight)) / 100.0 * 165);
         }
         // A film playing (the mini-player, the small window) shows the change at once, never only the next one.
         var fold = new SettingFold { Key = "subtitle-look" };
         void Changed() { Preview(); Now(); Shell.Player?.StyleSubtitles(); }
-        void Now() => fold.State = (settings.SubtitleColor == SubtitleStyle.Yellow ? L("Jaune", "Yellow") : L("Blanc", "White")) + ", " + settings.SubtitleSize.ToString(Lang.Culture);
+        void Now() => fold.State = Mira.Core.SubtitleLook.State(settings);
         var size = new Slider { Minimum = 24, Maximum = 64, Value = settings.SubtitleSize, TickFrequency = 2, IsSnapToTickEnabled = true, Width = 220, VerticalAlignment = VerticalAlignment.Center };
         var sizeLabel = new TextBlock { Text = $"{settings.SubtitleSize}", FontSize = 14, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center };
         size.ValueChanged += (_, e) => { settings.SubtitleSize = (int)e.NewValue; sizeLabel.Text = $"{settings.SubtitleSize}"; Save(); Changed(); };
         Avalonia.Automation.AutomationProperties.SetName(size, L("Taille des sous-titres", "Subtitle size"));
         Preview(); Now();
-        var color = Combo(L("Couleur des sous-titres", "Subtitle color"), [(L("Blanc", "White"), SubtitleStyle.White), (L("Jaune", "Yellow"), SubtitleStyle.Yellow)],
-            settings.SubtitleColor == SubtitleStyle.Yellow ? SubtitleStyle.Yellow : SubtitleStyle.White, v => { settings.SubtitleColor = v; Changed(); });
         var height = Combo(L("Hauteur des sous-titres à l’écran", "Subtitle height on screen"), [.. SubtitleStyle.Heights.Select(x => (x.Label, x.Position.ToString(CultureInfo.InvariantCulture)))],
             SubtitleStyle.Height(settings.SubtitleHeight).ToString(CultureInfo.InvariantCulture), v => { settings.SubtitleHeight = int.Parse(v, CultureInfo.InvariantCulture); Changed(); });
+        // The six looks, then « Customize » (maquette A, ogsas, 2026-12-24): a look also sets the font and the bold shown below it.
+        ComboBox? font = null; var showing = false;
+        var choices = new SubtitleLookChoices("settings", settings, () => { Shown(); Save(); Changed(); });
+        void Shown() { showing = true; bold.IsChecked = settings.SubtitleBold; font!.SelectedItem = font.Items.OfType<ComboBoxItem>().First(x => (string)x.Tag! == SubtitleFont.Of(settings.SubtitleFont).Name); showing = false; }
+        font = Combo(L("Police des sous-titres", "Subtitle font"), [.. SubtitleFont.All.Select(x => (x.Label, x.Name))], SubtitleFont.Of(settings.SubtitleFont).Name, v => { if (showing) return; settings.SubtitleFont = v; choices.Show(); Changed(); });
+        foreach (var item in font.Items.OfType<ComboBoxItem>()) item.FontFamily = SubtitleSample.Family(SubtitleFont.Of((string)item.Tag!));
+        bold.IsCheckedChanged += (_, _) => { if (showing) return; settings.SubtitleBold = bold.IsChecked == true; Save(); choices.Show(); Changed(); };
         var sizeLine = SettingOf("subtitle-size", Ui.Row(12, size, sizeLabel)); SettingGroup.SetJoined(sizeLine, true);
+        var looks = new Border { Padding = new Thickness(16, 8, 16, 4), Child = choices.Looks(6, 62) }; SettingGroup.SetJoined(looks, true);
         fold.Content = SettingInside(
             new Border { Padding = new Thickness(SettingGroup.Edge, 14, SettingGroup.Edge, 4), Child = scene },
-            sizeLine, SettingOf("subtitle-color", color), SettingOf("subtitle-height", height),
-            Toggle("subtitle-background", settings.SubtitleBackground, v => { settings.SubtitleBackground = v; Changed(); }),
-            Toggle("subtitle-bold", settings.SubtitleBold, v => { settings.SubtitleBold = v; Changed(); }),
+            looks, sizeLine, SettingOf("subtitle-height", height),
+            new SettingFold
+            {
+                Key = "subtitle-customize", State = L("Police, couleur, contour, fond", "Font, color, outline, background"),
+                Content = SettingInside(SettingOf("subtitle-font", font), SettingOf("subtitle-color", choices.Colors()), SettingOf("subtitle-outline", choices.Outlines()),
+                    SettingOf("subtitle-background", choices.Backgrounds()), SettingOf("subtitle-bold", bold))
+            },
             // Out of the player's menu since panel A (2026-12-10), as on Windows.
             Toggle("subtitle-keep", settings.KeepLoadedSubtitles, v => settings.KeepLoadedSubtitles = v));
         return fold;
