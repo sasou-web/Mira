@@ -168,7 +168,7 @@ public static partial class SelfCheck
             // MIRA_CHECK_ONLY=places: the keyboard's place and the reminders', alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "places")
             {
-                await PlacesAsync(window, mock, output, Check);
+                await PlacesAsync(window, mock, output, Check); await GroupPillAsync(window, mock, output, Check);
                 exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
                 Finish();
                 return;
@@ -1624,6 +1624,8 @@ public static partial class SelfCheck
             // A playback opening on the title's picture, its lights going down.
             await HouseLightsAsync(window, output, Check);
             // Its skip pill, small, in the mini-player and in picture in picture.
+            // After the film's page: it plays that film, whose place in it changes that page.
+            if (mock is not null) await GroupPillAsync(window, mock, output, Check);
             await SmallSkipAsync(window, output, Check);
             // —— Playback, OpenGL then software ——
             foreach (var software in new[] { false, true })
