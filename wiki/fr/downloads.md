@@ -33,6 +33,8 @@ Avec qBittorrent sur le PC de Jellyfin, **Regarder maintenant** à côté de **T
 
 Ferme le lecteur en route et le téléchargement continue vers ta bibliothèque. **Arrêter et supprimer** dans l’avis est la seule façon de l’effacer. Sur une série où il manque un seul épisode, **Regarder É4** fait pareil.
 
+Sur l’iPhone, un titre en cours de téléchargement vient en premier dans **Films** ou **Séries**, avec sa progression. Touche-le, puis **Lire** : il démarre dès que son début est là. Pour une saison, Mira demande quel épisode. {since 0.9.34}
+
 > [!PRIVACY]
 > Le PC de Jellyfin rejoint les pairs du torrent dès le clic, avant que le film démarre.
 
