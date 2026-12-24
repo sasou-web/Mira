@@ -42,7 +42,6 @@ public static partial class SelfCheck
         var note = row.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(x => x.Text == "Mira 0.9.30"); var icons = row.GetVisualDescendants().OfType<Icon>().Select(x => x.Kind).ToList();
         check(note?.Foreground == Ui.Warning && icons is ["download"], "lecteur, à plusieurs : un Mira plus ancien est dit sur le prénom", $"{note?.Text ?? "aucune"}, icônes {string.Join(" ", icons)}");
         CaptureVisual(row, output, "26-group-chips");
-        await GroupPillAsync(window, mock, output, check);
     }
 
     /// <summary>

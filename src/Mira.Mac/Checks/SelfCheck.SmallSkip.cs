@@ -42,18 +42,21 @@ public static partial class SelfCheck
         if (player.Pip is not { } pip) { check(false, what + "l’image dans l’image", window.NoticeText ?? ""); await window.StopPlaybackAsync(); return; }
         pill = pip.SkipPill; pip.HideControlsNow(); player.PassageForCheck(SkipKind.Intro, 60); await Task.Delay(500);
         check(pill.Shown && !player.MiniSkip.Shown, what + "« Passer l’intro » dans l’image dans l’image", $"« {pill.Text} »"); TakePip("pip-intro");
-        pip.ShowControls(); await Task.Delay(500); Clear("commandes montrées"); TakePip("pip-controls");
-        player.PassageForCheck(SkipKind.Outro, 40, next); await Task.Delay(500); pip.ShowControls(); await Task.Delay(500); Clear("compte à rebours"); TakePip("pip-next");
+        await Controls(); Clear("commandes montrées"); TakePip("pip-controls");
+        player.PassageForCheck(SkipKind.Outro, 40, next); await Task.Delay(500); await Controls(); Clear("compte à rebours"); TakePip("pip-next");
         pill.Press(stay: true); await Task.Delay(200);
         if (pip.Placement() is { } placed && PipWindow.ScreensOf(pip) is { Count: > 0 } screens && PictureInPicture.ScreenOf(placed, screens) is { } screen)
         {
             var narrowest = PictureInPicture.Widths(screen, pip.Aspect).Minimum;
             pip.Place(placed with { Width = narrowest, Height = Math.Round(narrowest / pip.Aspect) }, screen);
-            await Until(() => pip.Fit.Small, 3); player.PassageForCheck(SkipKind.Intro, 60); pip.ShowControls(); await Task.Delay(600);
+            await Until(() => pip.Fit.Small, 3); player.PassageForCheck(SkipKind.Intro, 60); await Controls();
             Clear("la plus petite fenêtre"); TakePip("pip-small");
         }
         await window.StopPlaybackAsync(); window.Go("Movie"); await Task.Delay(400);
 
+        // The controls in sight and settled. The pointer is not over the window here, so they leave 600 ms after they were last
+        // shown: measured 600 ms after, they were gone one time out of many, and the pill down in their place (2026-12-24).
+        async Task Controls() { for (var i = 0; i < 3; i++) { pip.ShowControls(); await Task.Delay(200); } }
         // The pill in the window, over no button of the controls that show.
         void Clear(string when)
         {
