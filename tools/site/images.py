@@ -1,77 +1,89 @@
-"""Images of the showcase site (site/img) from a folder of captures of Mira: WebP at the widths the page asks for, and
-the wall of posters behind the title (« Le vidéoclub »).
+"""Images of the showcase site (site/img), « One take », from a folder of originals: WebP at the sizes the page asks for.
 
-  python3 -I tools/site/images.py [captures]
+  python3 -I tools/site/images.py <originals>
 
-[captures] (by default docs/screenshots/readme) is searched in depth for each capture by name, PNG or JPEG
-(windows-home.png, iphone-home.jpg…), and for the posters of the demo library (poster-<title>.jpg, the artwork/ folder
-of a gallery run): each becomes site/img/p/<title>.webp, and the wall is written again between <!-- wall --> and
-<!-- /wall --> in site/index.html and site/fr/index.html. Without posters, the wall is left as it is.
-The share cards come after, from these images (tools/site/share.mjs).
+<originals> holds, flat: windows-movies-1.jpg to -3 (the Movies page of Mira for Windows, scrolled a window at a time,
+3600 × 2025), windows-film.jpg (the page of the film shown full screen), windows-player.png and windows-tracks.png (the
+player's controls and its audio and subtitles panel, on a transparent ground), iphone-home, -movies, -film and -series
+(1206 × 2622), still-<film>.jpg (the film's picture, 3840 × 2160), poster-<title>.jpg, profile-<name>.webp. Those of
+2026-12-24 are in /mnt/project-files/site-maquettes-2026-12-24/sources/originals/.
+Where each image goes on the page: site/js/film.js. The share cards come after, from the page (tools/site/share.mjs).
 """
-import re
+import shutil
 import sys
-from math import gcd
 from pathlib import Path
+import numpy
 from PIL import Image, ImageOps
 
-SOURCE = Path(sys.argv[1] if len(sys.argv) > 1 else "docs/screenshots/readme")
+SOURCE = Path(sys.argv[1])
 OUT = Path("site/img")
-# The window that comes out of the wall is as wide as a 4K screen at 175 % can show it (1840 points × 1.75 > 2880,
-# the capture's own width); the two windows side by side and the iPhones are smaller. The share cards take
-# windows-home-2000.
-SHOWN = {
-    "windows-home": (1280, 2000, 2880),
-    "windows-film": (640, 1280, 2400),
-    "windows-player": (640, 1280, 2400),
-}
-SHOWN |= {f"iphone-{n}": (390, 1080) for n in ("home", "movies", "series", "together")}
-# A poster of the wall is at most ~230 points wide on a large screen, under a dark veil.
-POSTER = (360, 540)
-# The wall: 14 columns on a computer, 7 on a phone (site.css); 84 posters fill both.
-WALL = 84
+# The Movies page is 1440 points wide in the capture's own units; the film never shows what is above its second row.
+MOVIES_TOP = 870
+# The posters of the first screen are up to ~640 pixels wide on a 4K screen; the others stay small.
+WIDE_POSTERS = {"akira", "in-the-mood-for-love", "paprika", "porco-rosso"}
 
 
 def find(name):
-    for ext in ("png", "jpg", "jpeg"):
-        found = sorted(SOURCE.rglob(f"{name}.{ext}"))
-        if found:
-            return found[0]
-    raise SystemExit(f"{name}: no capture in {SOURCE}")
+    for ext in ("png", "jpg", "webp"):
+        path = SOURCE / f"{name}.{ext}"
+        if path.exists():
+            return path
+    raise SystemExit(f"{name}: not in {SOURCE}")
 
 
-OUT.mkdir(parents=True, exist_ok=True)
-for name, widths in SHOWN.items():
-    image = Image.open(find(name)).convert("RGB")
+def save(image, name, width, quality):
+    if image.width != width:
+        image = image.resize((width, round(image.height * width / image.width)), Image.LANCZOS)
+    image.save(OUT / f"{name}.webp", "WEBP", quality=quality, method=6)
+
+
+def movies():
+    """The three windows of the Movies page, one under the other, without the part the film never shows."""
+    tiles = [Image.open(find(f"windows-movies-{n}")).convert("RGB") for n in (1, 2, 3)]
+    page = Image.new("RGB", (tiles[0].width, sum(t.height for t in tiles)))
+    y = 0
+    for tile in tiles:
+        page.paste(tile, (0, y))
+        y += tile.height
+    return page.crop((0, round(MOVIES_TOP * page.width / 1440), page.width, page.height))
+
+
+def controls():
+    """The player's controls without the title, the times, the progress and the group's pills: the page draws its own.
+    The veil behind them is a vertical gradient there: each row takes the value of an empty column."""
+    pixels = numpy.array(Image.open(find("windows-player")).convert("RGBA"))
+    for left, top, right, bottom, empty in ((2860, 92, 3560, 200, 2700), (40, 1690, 900, 1800, 1500),
+                                            (3200, 1690, 3560, 1800, 1500), (40, 1800, 3570, 1850, 20)):
+        pixels[top:bottom, left:right] = pixels[top:bottom, empty:empty + 1]
+    return Image.fromarray(pixels)
+
+
+for old in OUT.rglob("*.webp"):
+    old.unlink()
+(OUT / "p").mkdir(parents=True, exist_ok=True)
+page = movies()
+save(page, "movies-2880", 2880, 80)
+save(page, "movies-1920", 1920, 80)
+film = Image.open(find("windows-film")).convert("RGB")
+save(film, "film-3600", 3600, 82)
+save(film, "film-1920", 1920, 82)
+save(controls(), "player", 2880, 90)
+save(Image.open(find("windows-tracks")).convert("RGBA"), "tracks", 1365, 92)
+for still, widths in (("akira", (3840, 2560)), ("howl", (2560,))):
+    picture = Image.open(find(f"still-{still}")).convert("RGB")
     for width in widths:
-        copy = image.resize((width, round(image.height * width / image.width)), Image.LANCZOS)
-        copy.save(OUT / f"{name}-{width}.webp", "WEBP", quality=80, method=6)
-
-posters = sorted(SOURCE.rglob("poster-*.jpg"))
-if posters:
-    shelf = OUT / "p"
-    shelf.mkdir(exist_ok=True)
-    for old in shelf.glob("*.webp"):
-        old.unlink()
-    titles = []
-    for poster in posters:
-        title = poster.stem.removeprefix("poster-")
-        image = ImageOps.fit(Image.open(poster).convert("RGB"), POSTER, Image.LANCZOS)
-        image.save(shelf / f"{title}.webp", "WEBP", quality=72, method=6)
-        titles.append(title)
-    # An order where no two neighbours, side by side or one above the other (14 or 7 columns), are the same poster:
-    # a step prime with the number of posters, that neither 7 nor 14 steps bring back to the start.
-    count = len(titles)
-    step = next(s for s in range(5, count) if gcd(s, count) == 1 and (7 * s) % count and (14 * s) % count
-                and min((7 * s) % count, count - (7 * s) % count) > 3)
-    wall = [titles[(i * step + 7) % count] for i in range(WALL)]
-    for page, base in (("site/index.html", "img"), ("site/fr/index.html", "../img")):
-        path = Path(page)
-        text = path.read_text(encoding="utf-8")
-        images = "".join(f'<img src="{base}/p/{t}.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low">'
-                         for t in wall)
-        after, n = re.subn(r"<!-- wall -->.*?<!-- /wall -->", f"<!-- wall -->{images}<!-- /wall -->", text, flags=re.S)
-        if n != 1:
-            raise SystemExit(f"{page}: no <!-- wall --> … <!-- /wall -->")
-        path.write_text(after, encoding="utf-8")
-    print(f"{count} posters, wall of {WALL} written")
+        save(picture, f"still-{still}-{width}", width, 82)
+for screen in ("home", "movies", "film", "series"):
+    capture = Image.open(find(f"iphone-{screen}")).convert("RGB")
+    save(capture, f"iphone-{screen}-900", 900, 80)
+    if screen in ("movies", "film"):  # on a phone, these two fill the screen
+        save(capture, f"iphone-{screen}-1206", 1206, 82)
+for poster in sorted(SOURCE.glob("poster-*.jpg")):
+    title = poster.stem.removeprefix("poster-")
+    picture = Image.open(poster).convert("RGB")
+    width = 640 if title in WIDE_POSTERS else 480
+    save(ImageOps.fit(picture, (width, width * 3 // 2), Image.LANCZOS), f"p/{title}", width, 80)
+for profile in sorted(SOURCE.glob("profile-*.webp")):
+    shutil.copyfile(profile, OUT / profile.name)
+total = sum(f.stat().st_size for f in OUT.rglob("*.webp"))
+print(f"{len(list(OUT.rglob('*.webp')))} images, {total / 1e6:.1f} MB")

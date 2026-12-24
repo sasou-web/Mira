@@ -1,8 +1,6 @@
-/* miracinema.app, « Le vidéoclub » (2026-11-15, direction E chosen by ogsas): the first thing you see is a library. A wall
-   of posters leaning back, every colour of it, the title in the middle; under it, the window of Mira comes up out of the
-   wall. Then three facts (privacy said plainly), a film and the player, the iPhone, the download in three rows.
-   Pure black, neutral greys, Nunito 800/300 and flat buttons, like every Mira app and wiki.miracinema.app. Everything
-   comes from this site: nothing is loaded from anywhere else. The whole page grows with the screen (rem). */
+/* The site's small pages: 404, the old /en/ address, the invite and home links (join/, home/). The site itself has its own
+   sheet, film.css. Pure black, neutral greys, Nunito 800/300 and flat buttons, like every Mira app; nothing is loaded
+   from anywhere else. */
 
 @font-face {
   font-family: 'Nunito';
@@ -17,11 +15,8 @@
   --ink: #f4f4f4;
   --ink-2: #b0b0b0;
   --ink-3: #8a8a8a;
-  --line: #242424;
-  --hair: rgba(255, 255, 255, 0.1);
   --raise: #1c1c1c;
   --raise-hover: #2a2a2a;
-  --m: clamp(20px, 5.2vw, 116px);
   --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -37,167 +32,23 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
-@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body { position: relative; margin: 0; background: var(--bg); overflow-x: clip; }
-img, video, svg { display: block; max-width: 100%; }
-img { height: auto; }
+img { display: block; max-width: 100%; height: auto; }
 a { color: inherit; text-decoration: none; }
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-h1, h2, h3, p, figure { margin: 0; }
-h1, h2 { font-weight: 300; letter-spacing: -0.04em; text-wrap: balance; }
-h1 b, h2 b { font-weight: 800; }
-h3 { font-weight: 800; letter-spacing: -0.02em; }
+h1, p { margin: 0; }
+h1 { font-weight: 300; letter-spacing: -0.04em; text-wrap: balance; }
 p { text-wrap: pretty; }
-code { font: 600 0.8rem/1.5 ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace; color: var(--ink-2); overflow-wrap: anywhere; }
-.icon { width: 1.15rem; height: 1.15rem; flex: none; fill: currentColor; }
 .num { font-variant-numeric: tabular-nums; }
-.nowrap { white-space: nowrap; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
-
-.skip { position: fixed; z-index: 50; left: 16px; top: -64px; padding: 12px 18px; border-radius: 12px; background: var(--ink); color: var(--bg); font-weight: 800; }
-.skip:focus-visible { top: 16px; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 3.1rem; padding: 0 1.4rem; border-radius: 0.9rem; font-size: 1rem; font-weight: 800; white-space: nowrap; transition: background-color 160ms var(--ease), transform 160ms var(--ease); }
 .btn.primary { background: var(--ink); color: var(--bg); }
 .btn.primary:hover { background: #ffffff; }
 .btn.quiet { background: var(--raise); color: var(--ink); }
 .btn.quiet:hover { background: var(--raise-hover); }
-.btn.small { min-height: 2.6rem; padding: 0 1rem; border-radius: 0.75rem; font-size: 0.92rem; }
 .btn:active { transform: scale(0.98); }
 .actions { display: flex; flex-wrap: wrap; gap: 0.7rem; }
 
-/* The bar: the name, three links, the other language (the same bar as the wiki's). */
-.bar { position: relative; z-index: 2; display: flex; align-items: center; gap: 0.25rem; height: 4.4rem; padding: 0 var(--m); }
-.brand { display: inline-flex; align-items: center; gap: 0.6rem; margin-right: auto; font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; }
-.brand img { width: 1.75rem; height: 1.75rem; }
-.bar nav { display: flex; gap: 0.25rem; }
-.bar nav a, .lang { padding: 0.45rem 0.85rem; border-radius: 0.65rem; font-size: 0.95rem; font-weight: 700; color: var(--ink-2); transition: color 160ms var(--ease), background-color 160ms var(--ease); }
-.bar nav a:hover, .lang:hover { color: var(--ink); background: rgba(28, 28, 28, 0.9); }
-.lang { margin-left: 0.5rem; box-shadow: inset 0 0 0 1px var(--line); }
-@media (max-width: 700px) { .bar nav .wide { display: none; } }
-
-/* The wall: every poster of the demo library (tools/site/images.py writes them), leaning back in perspective, behind
-   the bar and the title; dark in the middle where the title is, black at the bottom where the window comes up. */
-.wall { position: absolute; z-index: 0; inset: 0 0 auto; height: min(100svh, 78rem); overflow: hidden; perspective: 1500px; pointer-events: none; }
-.wall .plane { position: absolute; left: 50%; top: 44%; display: grid; grid-template-columns: repeat(14, 1fr); gap: 1.1vw; width: 150vw; transform: translate(-50%, -50%) rotateX(32deg) rotateZ(-9deg); }
-.wall img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 0.7vw; background: #111111; }
-.wall::after { content: ''; position: absolute; inset: 0; background:
-  linear-gradient(to bottom, rgba(0, 0, 0, 0.94) 0, rgba(0, 0, 0, 0.7) 7%, rgba(0, 0, 0, 0) 20%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.88) 76%, #000000 90%),
-  radial-gradient(ellipse 46% 44% at 50% 43%, rgba(0, 0, 0, 0.93) 0, rgba(0, 0, 0, 0.86) 45%, rgba(0, 0, 0, 0.3) 82%, rgba(0, 0, 0, 0.12) 100%); }
-
-/* The title, what Mira is, the download. */
-main { position: relative; z-index: 1; }
-.lead { display: flex; flex-direction: column; align-items: center; max-width: 74rem; margin: 0 auto; padding: clamp(2rem, 8svh, 6rem) var(--m) 0; text-align: center; }
-.lead h1 { font-size: clamp(2.6rem, 5vw, 6.2rem); line-height: 0.98; letter-spacing: -0.045em; }
-.lead h1 b { display: block; }
-.lead p { max-width: 34em; margin: 1.6rem 0 1.8rem; color: #d6d6d6; font-size: 1.15rem; text-wrap: balance; }
-.lead .actions { justify-content: center; margin-bottom: 1.4rem; }
-.lead .btn.quiet { background: rgba(38, 38, 38, 0.92); }
-.lead .btn.quiet:hover { background: rgba(58, 58, 58, 0.95); }
-
-/* A real screen of Mira: square pixels, the app's own corner, a hairline so it holds on pure black. Each one opens big
-   (site.js; without it, a link to the capture). */
-.shot { position: relative; display: block; overflow: hidden; border-radius: 0.75rem; background: #0b0b0b; }
-.shot::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--hair); pointer-events: none; transition: box-shadow 200ms var(--ease); }
-.shot:hover::after { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32); }
-.shot img { width: 100%; height: 100%; object-fit: cover; object-position: left top; }
-.front { width: min(100% - 2 * var(--m), 92rem); aspect-ratio: 16 / 10; margin: clamp(2.4rem, 7svh, 5rem) auto 0; border-radius: 1rem; }
-
-section.facts, section.pair, section.pocket, section.download { padding: clamp(4.5rem, 8vw, 9rem) var(--m) 0; }
-.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem clamp(2rem, 4vw, 5.5rem); }
-.facts h2 { margin-bottom: 0.8rem; font-size: clamp(1.6rem, 2.3vw, 2.8rem); font-weight: 800; line-height: 1.05; }
-.facts p { max-width: 30em; color: var(--ink-2); font-size: 1.08rem; }
-
-.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.4rem clamp(1.2rem, 2vw, 2.4rem); }
-.pair .shot { aspect-ratio: 16 / 10; }
-.pair figcaption, .pocket h2 { font-weight: 300; letter-spacing: -0.02em; color: var(--ink-2); }
-.pair figcaption { margin-top: 1rem; font-size: 1.3rem; }
-.pair figcaption b, .pocket h2 b { font-weight: 800; color: var(--ink); }
-
-.pocket { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); gap: 2rem clamp(2rem, 5vw, 7rem); align-items: center; }
-.pocket h2 { font-size: clamp(1.7rem, 2.6vw, 3.1rem); line-height: 1.08; }
-.pocket h2 b { display: block; }
-.phones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(1rem, 2.2vw, 2.8rem); }
-/* The iPhone drawn around a capture: body, screen, island. Sizes in cqw, a hundredth of the phone's width. */
-.handset { display: block; container-type: inline-size; scroll-snap-align: start; }
-.handset .case { position: relative; display: block; aspect-ratio: 402 / 874; border-radius: 15.5cqw; padding: 2.4cqw; background: #151515; box-shadow: inset 0 0 0 1px #3c3c3c; transition: box-shadow 200ms var(--ease); }
-.handset:hover .case { box-shadow: inset 0 0 0 1px #6a6a6a; }
-.handset img { width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 13.2cqw; }
-.handset .case::after { content: ''; position: absolute; left: 50%; top: 5cqw; width: 29cqw; height: 8.6cqw; margin-left: -14.5cqw; border-radius: 5cqw; background: #000000; }
-
-/* The download: one row per device, this device's first. */
-section.download { padding-bottom: clamp(3rem, 5vw, 5rem); }
-.download > h2 { margin-bottom: 1.8rem; font-size: clamp(1.7rem, 2.6vw, 3.1rem); line-height: 1.05; }
-.rows { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
-.rows article { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 1.4fr) auto; align-items: center; gap: 0.5rem 1.5rem; padding: 1.15rem 0; border-bottom: 1px solid var(--line); }
-.rows article.yours { order: -1; }
-.rows h3 { font-size: 1.2rem; }
-.rows .needs { color: var(--ink-2); font-size: 0.95rem; }
-.rows .get { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.4rem 1.1rem; font-size: 0.92rem; font-weight: 700; color: var(--ink-2); }
-.rows .get a:not(.btn) { transition: color 160ms var(--ease); }
-.rows .get a:not(.btn):hover { color: var(--ink); }
-.note { margin-top: 1rem; color: var(--ink-3); font-size: 0.85rem; }
-.note a, .foot .credits a { text-decoration: underline; text-underline-offset: 0.2em; }
-
-.foot { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.6rem 1.5rem; padding: 2.2rem var(--m) 2.6rem; color: var(--ink-3); font-size: 0.85rem; }
-.foot .brand { margin: 0; font-size: 1.05rem; color: var(--ink); }
-.foot .brand img { width: 1.4rem; height: 1.4rem; }
-.foot nav { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; font-weight: 700; color: var(--ink-2); }
-.foot nav a:hover, .foot .credits a:hover { color: var(--ink); }
-.foot .credits { grid-column: 1 / -1; font-size: 0.78rem; }
-
-@media (max-width: 900px) {
-  .wall { height: 46rem; }
-  .wall .plane { grid-template-columns: repeat(7, 1fr); gap: 2.6vw; width: 210vw; top: 40%; }
-  .wall img { border-radius: 1.6vw; }
-  .wall::after { background:
-    linear-gradient(to bottom, rgba(0, 0, 0, 0.9) 0, rgba(0, 0, 0, 0.6) 8%, rgba(0, 0, 0, 0) 18%, rgba(0, 0, 0, 0) 62%, #000000 97%),
-    radial-gradient(ellipse 95% 40% at 50% 42%, rgba(0, 0, 0, 0.92) 0, rgba(0, 0, 0, 0.84) 50%, rgba(0, 0, 0, 0.2) 100%); }
-  .lead { padding-top: 4.2rem; }
-  .lead h1 { font-size: clamp(2.5rem, 12vw, 4rem); }
-  .lead p { font-size: 1.05rem; }
-  .lead .actions { align-self: stretch; }
-  .lead .actions .btn { flex: 1 1 100%; }
-  .front { margin-top: 2.6rem; border-radius: 0.6rem; }
-  .facts, .pair, .pocket { grid-template-columns: minmax(0, 1fr); }
-  section.facts, section.pair, section.pocket { padding-top: 4rem; }
-  .pocket, .phones { min-width: 0; }
-  .phones { grid-template-columns: repeat(4, 58vw); margin: 0 calc(-1 * var(--m)); padding: 0 var(--m); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--m); scrollbar-width: none; }
-  .phones::-webkit-scrollbar { display: none; }
-  .foot { grid-template-columns: 1fr; }
-}
-@media (max-width: 700px) {
-  .rows article { grid-template-columns: 1fr; gap: 0.35rem; }
-  .rows .get { justify-content: flex-start; margin-top: 0.4rem; }
-}
-
-/* The viewer: a screen big over the page. */
-.viewer { width: min(1400px, 100vw - 32px); max-width: none; max-height: calc(100dvh - 32px); padding: 0; border: 0; background: transparent; color: var(--ink); overflow: visible; }
-.viewer::backdrop { background: rgba(0, 0, 0, 0.92); }
-.viewer figure { display: grid; justify-items: center; gap: 16px; }
-.viewer .window { overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px #2a2a2a; }
-.viewer .window img { width: auto; max-height: calc(100dvh - 120px); }
-.viewer figcaption { color: var(--ink-2); font-size: 16px; text-align: center; }
-.viewer figcaption a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.viewer .close { position: fixed; top: 16px; right: 16px; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--raise); }
-.viewer .close:hover { background: var(--raise-hover); }
-.viewer .close .icon { width: 20px; height: 20px; }
-@media (prefers-reduced-motion: no-preference) {
-  .viewer[open] { animation: rise 260ms var(--ease); }
-  @keyframes rise { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
-}
-
-/* An iPhone 17 Pro around a full-screen capture of the iPhone app, in the viewer: a flat frame and the Dynamic Island
-   (the simulator's captures have their own status bar). Sizes in cqw, a hundredth of the phone's width. */
-.phone { position: relative; display: flow-root; width: min(380px, (100dvh - 140px) * 0.46); container-type: inline-size; border-radius: 15.6% / 7.38%; background: #050505; box-shadow: inset 0 0 0 1.5px #3b3b3e, inset 0 0 0 3px #0c0c0d, 0 0 0 1px rgba(0, 0, 0, 0.9); }
-.phone .screen { position: relative; margin: 2.6cqw; border-radius: 13cqw; overflow: hidden; background: #000000; }
-.phone .screen img { width: 100%; }
-.phone .screen::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; z-index: 1; aspect-ratio: 402 / 54; pointer-events: none;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 402 54'%3E%3Crect x='138.5' y='11' width='125' height='37' rx='18.5' fill='%23000'/%3E%3Ccircle cx='245' cy='29.5' r='5.5' fill='%230d0f17'/%3E%3Ccircle cx='245' cy='29.5' r='2.4' fill='%23151a2b'/%3E%3C/svg%3E") top / 100% auto no-repeat;
-}
-
-/* 404 and the old /en/ address. */
 .lost { min-height: 100svh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; }
 .lost .code { font-size: 15px; font-weight: 800; color: var(--ink-3); }
 .lost h1 { font-size: clamp(40px, 6vw, 72px); line-height: 1; }
@@ -205,3 +56,4 @@ section.download { padding-bottom: clamp(3rem, 5vw, 5rem); }
 .lost .actions { justify-content: center; margin-top: 12px; }
 .home-link [data-state]:not([hidden]):not(.actions) { display: grid; justify-items: center; gap: 18px; max-width: 34rem; }
 .home-link strong { color: var(--ink); }
+.note { margin-top: 1rem; color: var(--ink-3); font-size: 0.85rem; }

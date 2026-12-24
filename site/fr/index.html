@@ -17,7 +17,7 @@
   <meta property="og:title" content="Mira&nbsp;: plus qu’un client Jellyfin">
   <meta property="og:description" content="Elle installe Jellyfin sur ton PC, trouve les sous-titres qui manquent et fait venir tes amis avec un lien. Gratuite, pour Windows, Mac et iPhone.">
   <meta property="og:url" content="https://miracinema.app/fr/">
-  <meta property="og:image" content="https://miracinema.app/img/share.jpg?v=6eb4348c64">
+  <meta property="og:image" content="https://miracinema.app/img/share.jpg?v=4e3d8f5068">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="fr_FR">
@@ -26,85 +26,108 @@
   <link rel="icon" href="../img/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
   <link rel="preload" href="../fonts/nunito.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../css/site.css">
-  <script src="../js/site.js" defer></script>
+  <link rel="stylesheet" href="../css/film.css">
+  <script src="../js/film.js" defer></script>
 </head>
-<body data-close="Fermer">
-  <a class="skip" href="#main">Aller au contenu</a>
-  <div class="wall" aria-hidden="true"><div class="plane"><!-- wall --><img src="../img/p/castle-in-the-sky.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/drive.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/ghost-in-the-shell.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/isle-of-dogs.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/my-neighbor-totoro.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/perfect-blue.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/robot-dreams.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/spirited-away.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/the-wild-robot.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/5-centimeters-per-second.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/blade-runner.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/cyberpunk-edgerunners.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/frieren-beyond-journey-s-end.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/interstella-5555-the-5tory-of-the-5ecret-5tar-5ystem.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/klaus.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/once-upon-a-time-in-hollywood.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/pulp-fiction.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/spider-man-across-the-spider-verse.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/the-boy-and-the-heron.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/wolfwalkers.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/arrival.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/coco.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/dune.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/howl-s-moving-castle.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/kiki-s-delivery-service.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/nightcrawler.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/porco-rosso.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/samurai-champloo.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/suzume.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/true-detective.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/akira.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/blue-eye-samurai.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/django-unchained.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/ghost-in-the-shell-stand-alone-complex.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/invincible.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/love-death-robots.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/paprika.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/puss-in-boots-the-last-wish.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/spider-man-into-the-spider-verse.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/the-mitchells-vs-the-machines.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/your-name.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/blade-runner-2049.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/cowboy-bebop.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/flow.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/in-the-mood-for-love.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/kill-bill-vol-1.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/nimona.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/princess-mononoke.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/severance.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/teenage-mutant-ninja-turtles-mutant-mayhem.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/whisper-of-the-heart.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/arcane.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/castle-in-the-sky.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/drive.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/ghost-in-the-shell.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/isle-of-dogs.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/my-neighbor-totoro.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/perfect-blue.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/robot-dreams.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/spirited-away.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/the-wild-robot.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/5-centimeters-per-second.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/blade-runner.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/cyberpunk-edgerunners.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/frieren-beyond-journey-s-end.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/interstella-5555-the-5tory-of-the-5ecret-5tar-5ystem.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/klaus.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/once-upon-a-time-in-hollywood.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/pulp-fiction.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/spider-man-across-the-spider-verse.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/the-boy-and-the-heron.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/wolfwalkers.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/arrival.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/coco.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/dune.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/howl-s-moving-castle.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/kiki-s-delivery-service.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/nightcrawler.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/porco-rosso.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/samurai-champloo.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/suzume.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/true-detective.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/akira.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><img src="../img/p/blue-eye-samurai.webp" alt="" width="360" height="540" decoding="async" fetchpriority="low"><!-- /wall --></div></div>
+<body>
+  <a class="skip" href="#download">Aller au téléchargement</a>
 
-  <header class="bar">
-    <a class="brand" href="./" aria-label="Mira, accueil"><img src="../img/mark.svg" alt="" width="28" height="28">Mira</a>
+  <header id="bar">
+    <a class="brand" href="./" aria-label="Mira, revenir en haut"><img src="../img/mark.svg" alt="" width="34" height="34">Mira</a>
     <nav aria-label="Site">
-      <a href="#download">Télécharger</a>
       <a class="wide" href="https://wiki.miracinema.app/fr/">Wiki</a>
       <a class="wide" href="https://discord.miracinema.app">Discord</a>
       <a class="wide" href="https://github.com/sasou-web/Mira">GitHub</a>
+      <a class="lang" href="../" hreflang="en" lang="en">EN</a>
+      <a class="get" href="#download">Télécharger</a>
     </nav>
-    <a class="lang" href="../" hreflang="en" lang="en">EN</a>
   </header>
 
-  <main id="main">
-    <section class="lead" aria-labelledby="t-mira">
-      <h1 id="t-mira"><b>Plus qu’un</b> client Jellyfin.</h1>
-      <p>Mira installe Jellyfin sur ton PC, trouve les sous-titres qui manquent, te suit loin de chez toi et fait venir tes amis avec un lien. Gratuite, pour Windows, Mac et iPhone.</p>
-      <div class="actions">
-        <a class="btn primary" data-for="windows" href="https://github.com/sasou-web/Mira/releases/download/v__VERSION__/Mira-__VERSION__-win-x64-setup.exe"><svg class="icon" aria-hidden="true"><use href="../img/icons.svg#download"/></svg>Télécharger pour Windows</a>
-        <a class="btn primary" data-for="mac" href="https://github.com/sasou-web/Mira/releases/download/v__VERSION__/Mira-__VERSION__-mac-arm64.dmg" hidden><svg class="icon" aria-hidden="true"><use href="../img/icons.svg#download"/></svg>Télécharger pour Mac</a>
-        <a class="btn primary" data-for="phone" href="#download" hidden><svg class="icon" aria-hidden="true"><use href="../img/icons.svg#phone"/></svg>Sur ton iPhone</a>
-        <a class="btn quiet" data-for="windows mac" href="#download">Autres appareils</a>
+  <main>
+    <!-- « One take »: scrolling drives one shot, from the posters to the download (js/film.js). -->
+    <div id="track">
+      <div id="stage">
+        <div id="posters" aria-hidden="true"></div>
+        <div id="movies"><img id="movies-page" alt="La page Films de Mira sur Windows, les affiches en rangées" data-tall-alt="La page Films de Mira sur iPhone"><i id="hole"></i><div id="swapped" aria-hidden="true"><img alt=""><p><b></b><span></span></p></div></div>
+        <div id="floor" aria-hidden="true"></div>
+        <div id="monitor" aria-hidden="true"><i></i><b></b></div>
+        <div id="mac" aria-hidden="true"><div class="lid"><div><img alt=""></div></div><i></i></div>
+        <div id="screen">
+          <img id="still" alt=""><img id="poster" alt="">
+          <div id="player"><i class="top"></i><i class="bottom"></i><p class="title"></p><p class="time"></p><div class="progress"><i></i></div><img id="tracks" data-src="tracks.webp" alt="Le lecteur de Mira&nbsp;: l’audio à gauche, les sous-titres à droite"></div>
+        </div>
+        <div id="film"><img alt="Un film dans Mira sur Windows&nbsp;: le reprendre, le regarder ensemble, sa distribution" data-tall-alt="Un film dans Mira sur iPhone&nbsp;: le reprendre, le garder, sa distribution"><i></i></div>
+        <div id="phones">
+          <div class="phone"><img class="screen" data-src="iphone-home-900.webp" alt="L’Accueil sur iPhone"><img class="playing" alt=""><img class="face" data-src="profile-alex.webp" alt=""></div>
+          <p class="name">Alex</p>
+          <div class="phone"><img class="screen" data-src="iphone-movies-900.webp" alt="Les films sur iPhone, avec les filtres"><img class="face" data-src="profile-lina.webp" alt=""></div>
+          <p class="name">Lina</p>
+          <div class="phone"><img class="screen" data-src="iphone-film-900.webp" alt="Un film sur iPhone"><img class="face" data-src="profile-sam.webp" alt=""></div>
+          <p class="name">Sam</p>
+          <div class="phone"><img class="screen" data-src="iphone-series-900.webp" alt="Une série sur iPhone&nbsp;: saisons et épisodes"><img class="face" data-src="profile-noa.webp" alt=""></div>
+          <p class="name">Noa</p>
+        </div>
+        <p id="who">Qui regarde&nbsp;?</p>
+        <span class="friend"><b>S</b>Sam</span><span class="friend"><b>N</b>Noa</span>
+        <img id="mark" src="../img/mark.svg" alt="">
+        <div id="lines">
+          <p data-from="0.95" data-to="1.5">Tes films sont sur ton PC. <br>Mira y installe Jellyfin.</p>
+          <p data-from="1.66" data-to="2.5">Tout ce que tu as, <br>dans une seule bibliothèque.</p>
+          <p data-from="3.6" data-to="4.2">Reprends là où tu <br>t’étais arrêté<span class="wide">, sur n’importe quel appareil</span>.</p>
+          <p class="up" data-from="4.7" data-to="5.16">Tes fichiers sont lus tels quels.</p>
+          <p class="up" lang="ja" data-from="5.24" data-to="5.56">字幕がない？</p>
+          <p class="up" data-from="5.66" data-to="6.22">Pas de sous-titres&nbsp;? <br>Mira les trouve, bien calés.</p>
+          <p data-from="7.24" data-to="7.94">Envoie un lien. Tes amis <br>regardent avec toi, <br>sans compte.</p>
+          <p data-from="8.5" data-to="9.24">Loin de chez toi, <br>ta bibliothèque te suit.</p>
+          <p data-from="9.36" data-to="10.42">Garde un film sur ton iPhone <br>pour le train.</p>
+          <p data-from="11.2" data-to="11.84">À la maison, <br>chacun a son profil.</p>
+          <p data-from="12.72">Pas de compte. Pas de pub. <br>Pas de statistiques.</p>
+        </div>
+        <div id="hero">
+          <h1><b>Plus qu’un</b><br>client Jellyfin.</h1>
+          <div class="more">
+            <p>Mira installe Jellyfin sur ton PC, trouve les sous-titres qui manquent, te suit loin de chez toi et fait venir tes amis avec un lien. Gratuite, pour Windows, Mac et iPhone.</p>
+            <p class="actions">
+              <a class="btn" data-for="windows" href="https://github.com/sasou-web/Mira/releases/download/v__VERSION__/Mira-__VERSION__-win-x64-setup.exe">Télécharger pour Windows</a>
+              <a class="btn" data-for="mac" href="https://github.com/sasou-web/Mira/releases/download/v__VERSION__/Mira-__VERSION__-mac-arm64.dmg" hidden>Télécharger pour Mac</a>
+              <a class="btn" data-for="phone" href="#download" hidden>Sur ton iPhone</a>
+              <a class="quiet" data-for="windows mac" href="#download">Autres appareils</a>
+            </p>
+          </div>
+        </div>
       </div>
-    </section>
-
-    <a class="shot front" data-view="window" href="../img/windows-home-2880.webp"><img src="../img/windows-home-1280.webp" srcset="../img/windows-home-1280.webp 1280w, ../img/windows-home-2000.webp 2000w, ../img/windows-home-2880.webp 2880w" sizes="(min-width: 2040px) 1840px, 92vw" alt="Mira sur Windows : l’Accueil, Le Château ambulant à reprendre, puis ce que tu regardais" width="1280" height="800"></a>
-
-    <section class="facts" aria-label="Ce que fait Mira">
-      <article><h2>Chaque fichier, tel quel.</h2><p>Sur Windows et Mac, mpv joue dans Mira, avec le bon audio et les bons sous-titres dès le premier épisode. Ton serveur ne convertit que s’il le faut.</p></article>
-      <article><h2>Même film, même seconde.</h2><p>Envoie ton lien de party. Un ami donne un prénom et regarde avec toi, sans compte sur ton serveur.</p></article>
-      <article><h2>Rien ne quitte ton serveur.</h2><p>Pas de compte Mira, pas de statistiques, pas de publicité. Les Réglages listent chaque connexion de Mira, et comment couper chacune.</p></article>
-    </section>
-
-    <section class="pair" aria-label="Un film et le lecteur">
-      <figure><a class="shot" data-view="window" href="../img/windows-film-2400.webp"><img src="../img/windows-film-640.webp" srcset="../img/windows-film-640.webp 640w, ../img/windows-film-1280.webp 1280w, ../img/windows-film-2400.webp 2400w" sizes="(max-width: 900px) 92vw, 46vw" alt="Le Château ambulant dans Mira sur Windows" width="640" height="400" loading="lazy"></a><figcaption><b>Un film.</b> Le reprendre, le garder pour un voyage, le regarder ensemble.</figcaption></figure>
-      <figure><a class="shot" data-view="window" href="../img/windows-player-2400.webp"><img src="../img/windows-player-640.webp" srcset="../img/windows-player-640.webp 640w, ../img/windows-player-1280.webp 1280w, ../img/windows-player-2400.webp 2400w" sizes="(max-width: 900px) 92vw, 46vw" alt="Le lecteur sur Windows : Blade Runner 2049" width="640" height="400" loading="lazy"></a><figcaption><b>Le lecteur.</b> Chaque fichier tel quel, le bon audio et les bons sous-titres.</figcaption></figure>
-    </section>
-
-    <section class="pocket" aria-labelledby="t-pocket">
-      <h2 id="t-pocket"><b>Et dans ta poche.</b> La même bibliothèque sur iPhone, gardée pour la route.</h2>
-      <div class="phones">
-        <a class="handset" data-view="phone" href="../img/iphone-home-1080.webp"><span class="case"><img src="../img/iphone-home-390.webp" srcset="../img/iphone-home-390.webp 390w, ../img/iphone-home-1080.webp 1080w" sizes="(max-width: 900px) 58vw, 15vw" alt="L’Accueil sur iPhone" width="390" height="848" loading="lazy"></span></a>
-        <a class="handset" data-view="phone" href="../img/iphone-movies-1080.webp"><span class="case"><img src="../img/iphone-movies-390.webp" srcset="../img/iphone-movies-390.webp 390w, ../img/iphone-movies-1080.webp 1080w" sizes="(max-width: 900px) 58vw, 15vw" alt="Les films sur iPhone, avec les filtres" width="390" height="848" loading="lazy"></span></a>
-        <a class="handset" data-view="phone" href="../img/iphone-series-1080.webp"><span class="case"><img src="../img/iphone-series-390.webp" srcset="../img/iphone-series-390.webp 390w, ../img/iphone-series-1080.webp 1080w" sizes="(max-width: 900px) 58vw, 15vw" alt="Une série sur iPhone : saisons et épisodes" width="390" height="848" loading="lazy"></span></a>
-        <a class="handset" data-view="phone" href="../img/iphone-together-1080.webp"><span class="case"><img src="../img/iphone-together-390.webp" srcset="../img/iphone-together-390.webp 390w, ../img/iphone-together-1080.webp 1080w" sizes="(max-width: 900px) 58vw, 15vw" alt="Regarder ensemble sur iPhone : reprendre pour le groupe" width="390" height="848" loading="lazy"></span></a>
+    </div>
+    <noscript>
+      <div class="stills">
+        <img src="../img/film-1920.webp" alt="Un film dans Mira sur Windows&nbsp;: le reprendre, le regarder ensemble, sa distribution" width="1920" height="1080" loading="lazy">
+        <img src="../img/iphone-home-900.webp" alt="L’Accueil sur iPhone" width="900" height="1957" loading="lazy">
       </div>
-    </section>
+    </noscript>
 
-    <section class="download" id="download" aria-labelledby="t-download">
+    <section id="download" aria-labelledby="t-download">
       <h2 id="t-download"><b>Télécharger Mira <span class="num">__VERSION__</span>.</b> Libre et gratuit.</h2>
       <div class="rows">
         <article data-for="windows">
           <h3>Windows</h3>
-          <p class="needs">Windows 10 ou 11, x64</p>
-          <p class="get"><a href="https://github.com/sasou-web/Mira/releases/download/v__VERSION__/Mira-__VERSION__-win-x64-portable.exe">Portable</a><a href="https://github.com/sasou-web/Mira/releases/download/v__VERSION__/Mira-__VERSION__-win-x64.zip">Zip</a><a href="https://wiki.miracinema.app/fr/windows/">Guide</a><a class="btn primary small" href="https://github.com/sasou-web/Mira/releases/download/v__VERSION__/Mira-__VERSION__-win-x64-setup.exe"><svg class="icon" aria-hidden="true"><use href="../img/icons.svg#download"/></svg>Installateur</a></p>
+          <p>Windows 10 ou 11, x64. Pas encore de Jellyfin&nbsp;? Mira l’installe pour toi.<span class="others"><a href="https://github.com/sasou-web/Mira/releases/download/v__VERSION__/Mira-__VERSION__-win-x64-portable.exe">Portable</a><a href="https://github.com/sasou-web/Mira/releases/download/v__VERSION__/Mira-__VERSION__-win-x64.zip">Zip</a><a href="https://wiki.miracinema.app/fr/windows/">Guide</a></span></p>
+          <a class="btn" href="https://github.com/sasou-web/Mira/releases/download/v__VERSION__/Mira-__VERSION__-win-x64-setup.exe">Télécharger</a>
         </article>
         <article data-for="mac">
           <h3>Mac</h3>
-          <p class="needs">Apple silicon, macOS 15 ou plus récent</p>
-          <p class="get"><code>brew install --cask sasou-web/mira/mira</code><a href="https://wiki.miracinema.app/fr/mac/">Guide</a><a class="btn quiet small" href="https://github.com/sasou-web/Mira/releases/download/v__VERSION__/Mira-__VERSION__-mac-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="../img/icons.svg#download"/></svg>Image disque</a></p>
+          <p>Apple silicon, macOS 15 ou plus récent.<span class="others"><code>brew install --cask sasou-web/mira/mira</code><a href="https://wiki.miracinema.app/fr/mac/">Guide</a></span></p>
+          <a class="btn" href="https://github.com/sasou-web/Mira/releases/download/v__VERSION__/Mira-__VERSION__-mac-arm64.dmg">Télécharger</a>
         </article>
         <article data-for="phone">
           <h3>iPhone et iPad</h3>
-          <p class="needs">iOS 26 ou plus récent, avec AltStore</p>
-          <p class="get"><code>miracinema.app/altstore.json</code><a class="btn quiet small" href="https://wiki.miracinema.app/fr/iphone/"><svg class="icon" aria-hidden="true"><use href="../img/icons.svg#phone"/></svg>Installer avec AltStore</a></p>
+          <p>iOS 26 ou plus récent, avec AltStore.<span class="others"><code>miracinema.app/altstore.json</code></span></p>
+          <a class="btn" href="https://wiki.miracinema.app/fr/iphone/">Installer</a>
         </article>
       </div>
       <p class="note">Fichiers Windows pas encore signés&nbsp;: SmartScreen peut demander une confirmation. Empreintes <span class="nowrap">SHA-256</span> dans chaque <a href="https://github.com/sasou-web/Mira/releases/tag/v__VERSION__">release</a>.</p>
     </section>
   </main>
 
-  <footer class="foot">
-    <a class="brand" href="./"><img src="../img/mark.svg" alt="" width="24" height="24">Mira</a>
-    <span>Libre et gratuit. Sans lien avec Jellyfin. Aucun film fourni.</span>
+  <footer>
     <nav aria-label="Liens">
       <a href="https://github.com/sasou-web/Mira">Code source</a>
       <a href="https://wiki.miracinema.app/fr/">Wiki</a>
@@ -113,7 +136,7 @@
       <a href="https://github.com/sasou-web/Mira/blob/main/docs/SECURITY.fr.md">Sécurité</a>
       <a href="../" hreflang="en" lang="en">English</a>
     </nav>
-    <p class="credits">Une app de <a href="https://github.com/sasou-web">sasou-web</a>, écrite avec Claude. Bibliothèque de démonstration, vidéos factices&nbsp;; affiches, fonds et résumés de TMDb, © leurs ayants droit. Nunito (SIL Open Font License), icônes Phosphor (MIT).</p>
+    <p>Sans lien avec Jellyfin. Aucun film fourni. Une app de <a href="https://github.com/sasou-web">sasou-web</a>, écrite avec Claude. Bibliothèque de démonstration, vidéos factices&nbsp;; affiches, fonds et résumés de TMDb, © leurs ayants droit. Nunito et M PLUS Rounded (SIL Open Font License).</p>
   </footer>
 </body>
 </html>
