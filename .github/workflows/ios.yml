@@ -104,8 +104,9 @@ jobs:
           xcodebuild -exportLocalizations -project src/Mira.iOS/Mira.xcodeproj -localizationPath .artifacts/localizations -exportLanguage fr \
             -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO > .artifacts/localizations.log 2>&1 \
             || { tail -20 .artifacts/localizations.log
-                 # Swift's own errors, which the export only calls “See the build logs”: a plain build, read from its result.
-                 xcodebuild build -project src/Mira.iOS/Mira.xcodeproj -scheme Mira -destination 'generic/platform=iOS Simulator' \
+                 # Swift's own errors, which the export only calls “See the build logs”: a plain build, read from its result,
+                 # not stopped by its first error (Xcode's own setting; a Mac is too rare for one error a run).
+                 xcodebuild build -IDEBuildingContinueBuildingAfterErrors=YES -project src/Mira.iOS/Mira.xcodeproj -scheme Mira -destination 'generic/platform=iOS Simulator' \
                    -resultBundlePath .artifacts/build.xcresult CODE_SIGNING_ALLOWED=NO > .artifacts/build.log 2>&1 || true
                  tools/ios/build-errors.sh .artifacts/build.xcresult .artifacts/build.log; exit 1; }
           node tools/ios/strings.mjs .artifacts/localizations
