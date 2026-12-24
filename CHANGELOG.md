@@ -6,6 +6,8 @@
 
 - **The public party link stands on two locks (Windows, Jellyfin extension)**: what a link lets in from the Internet is now checked at two places in Jellyfin instead of one. Mira makes sure both are there before it gives a link, and on Jellyfin's PC it closes the link by itself if one is missing or if Tailscale is too old, and tells you what to do.
 - **A title's page opens from its poster (Windows, Mac)**: the poster you click grows into the page's picture while the library goes dark around it, instead of the page fading in over the library. Back takes it to its place in the same way, even halfway.
+- **A wiki that keeps up with Mira (wiki)**: a new page for Discover and “Surprise me”, and what was missing elsewhere: syncing a whole season's subtitles, one card for a saga, disk health, moving to another server, capturing the picture, keeping a film on the iPhone. It explains what to do when Windows 11's Smart App Control blocks Mira, uses the names you see in the app, and only tells of what is already released.
+- **The wiki reads like the manual in the box (wiki)**: its home is Mira's own window with a number on each part, and each number opens the page that explains it. The guides show the player, the library, a title's page, Discover, Settings and more the same way, for the device you choose: Windows, Mac or iPhone, remembered. On a phone, the search and the pages stay under your thumb.
 - **Mira's reminders wait their turn (Windows, Mac)**: a firewall rule to update, a new version ready or Jellyfin to restart could cover “Let's go” in “What's new”, then stay there. They now leave when a screen or a film opens, and come back once your library is in sight again.
 - **The keyboard and the controller keep their place on “Watch now” (Windows, Mac)**: while the film was on its way, the outline left its button every second. It now stays where you put it, and goes back where it was once the screen closes.
 - **The outline of a genre is whole (Windows, Mac)**: in Movies and Shows, the genre you reached with the keyboard was cut at the top and bottom, or half hidden at the edge of the window.
@@ -18,7 +20,6 @@
 - **A show's page no longer jumps when its episodes arrive (Windows, Mac)**: grey shapes hold their place from the start, at their size, instead of “Loading episodes…” and a page that moves.
 - **A show whose first season is missing opens at the right place (Windows, Mac)**: its page could open on the missing season instead of the one you are watching.
 - **Menus stay inside Mira (Windows, Mac)**: right-clicking a poster near the bottom of the window opened a menu that ran over the apps behind. Menus, lists and tooltips now open on the side with room, and a menu too long for the window scrolls.
-- **A wiki that keeps up with Mira (wiki)**: a new page for Discover and “Surprise me”, and what was missing elsewhere: syncing a whole season's subtitles, one card for a saga, disk health, moving to another server, capturing the picture, keeping a film on the iPhone. It explains what to do when Windows 11's Smart App Control blocks Mira, uses the names you see in the app, and only tells of what is already released.
 
 ## 0.9.33 — 2026-12-23
 

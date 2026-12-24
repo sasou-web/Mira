@@ -15,6 +15,14 @@ Pour ceux qui vivent avec toi.
 2. Ajoute chaque personne : chacune est un **profil**, un compte Jellyfin à elle (avec sa progression et ses favoris), avec un code à 4 chiffres si tu veux.
 3. Sur un nouvel appareil, Mira demande une fois le mot de passe du foyer, puis montre **Qui regarde ?** : chacun touche son profil. Ensuite, Mira s’ouvre directement sur le dernier profil utilisé sur cet appareil.
 
+```figure hall
+« Qui regarde ? » : les quatre profils du foyer, chacun avec sa photo.
+1. Un profil | Un clic, et un code PIN s’il en a mis un
+2. **J’ai mon propre compte** | Pour un invité qui en a un sur ton Jellyfin
+3. **Quitter ce foyer** | Cet appareil redemandera le mot de passe
+4. **Demander à chaque ouverture de Mira** | Pour un appareil que tout le monde partage
+```
+
 Pour faire entrer un appareil de n’importe où sans taper d’adresse, **Ajouter un appareil** fait un lien du foyer. Il marche une fois et expire après 48 heures.
 
 Les appareils du foyer sont listés au même endroit, chacun avec **Retirer**.

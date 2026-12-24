@@ -9,6 +9,15 @@ Each change applies and is saved at once: there is no Save button. A line with a
 
 ## Windows and Mac
 
+```figure settings
+Mira's settings: the list of pages on the left, the page Playback & subtitles on the right.
+1. **Settings** or **Help** | Two sides of the same window
+2. Search | Any setting, by its name or a common word
+3. The pages | An arrow means more pages under it
+4. The setting | Applied at once: there is no Save button
+5. Close | Or <kbd>Esc</kbd>
+```
+
 Settings open from the gear in the left rail (<kbd>⌘</kbd> + <kbd>,</kbd> on Mac). The left side is where you move, the right side is where you change things: seven entries, with your account above them. An entry with an arrow holds several pages and opens them right under it, in the list; what it holds depends on your account, and an entry with a single page opens that page.
 
 The search (<kbd>Ctrl</kbd> + <kbd>F</kbd>, <kbd>⌘</kbd> + <kbd>F</kbd>) finds any setting, by its name or a common word ("update", "blurry", "amplifier"): only the lines that match show, with the page each one is on. Click that page's name to go there.

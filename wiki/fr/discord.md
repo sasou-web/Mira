@@ -9,10 +9,17 @@ Pendant que tu regardes, ton profil Discord peut montrer ce qui passe, avec son 
 
 ## Choisir ce qu’il montre
 
+```figure discord
+Réglages, Discord : un interrupteur pour la carte, ce que tes amis voient, ce qui reste caché, et une pause.
+1. **Montrer ce que je regarde sur Discord** | Oui ou non
+2. **Ce que tes amis voient** | Titre, épisode, temps, affiche, boutons
+3. **Ce qui reste caché** | Les titres pour adultes, et ceux que tu choisis
+4. **Mettre en pause** | Jusqu’à ce que tu le remettes, ou que Mira se ferme
+```
+
 **Réglages → Discord & animes → Discord** :
 
-- À gauche, la carte que verraient tes amis.
-- Tu choisis ce qu’elle porte : titre, épisode, temps, affiche, boutons.
+- **Ce que tes amis voient** montre ta carte comme ils la verraient, et ce qu’elle porte.
 - **Masquer sur Discord**, dans le menu **…** d’un titre, garde ce titre hors de ton statut pour de bon.
 - Dans le lecteur, **⋮** cache ton statut pour le moment.
 

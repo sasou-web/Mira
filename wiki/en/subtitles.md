@@ -17,6 +17,17 @@ The same page sets the size and style of subtitles (dark background, white or ye
 
 ## In the player
 
+```figure tracks
+The player's audio and subtitles menu: two lists, and a few tools under them.
+1. **Audio** | The languages of the file
+2. **Subtitles** | The one shown is ticked
+3. **Size and color** | With a preview
+4. **Load a file…** | A subtitle file of your own
+5. **Night sound** | Softer explosions, clearer voices
+6. **Delay** | Too early or too late, by half a second
+7. **Sync automatically** | Puts them back on the voices for you
+```
+
 The **audio and subtitles** menu shows both lists side by side, the current track ticked: its language first, then its name, codec and channels. Below a line: **Night sound** under the audio, the subtitles' **Delay** and **Sync automatically** under the subtitles. **Size and color**, beside the Subtitles title, sets their size and color with a preview, kept for the next videos.
 
 - **Load a file…** plays a subtitle file of your own (`.srt`, `.ass`, `.vtt`). With **Keep loaded subtitles on Jellyfin** on (Settings → Playback & subtitles, the default), Mira sends it to Jellyfin as soon as you load it, so your other devices have it too; the player says when Jellyfin has it. Turn it off to keep a file for the playback only.

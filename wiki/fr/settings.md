@@ -9,6 +9,15 @@ Chaque changement s’applique et s’enregistre tout de suite : il n’y a pas 
 
 ## Windows et Mac
 
+```figure settings
+Les réglages de Mira : la liste des pages à gauche, la page Lecture et sous-titres à droite.
+1. **Réglages** ou **Aide** | Les deux côtés de la même fenêtre
+2. La recherche | N’importe quel réglage, par son nom ou un mot courant
+3. Les pages | Une flèche : d’autres pages en dessous
+4. Le réglage | Appliqué aussitôt : pas de bouton Enregistrer
+5. Fermer | Ou <kbd>Échap</kbd>
+```
+
 Les réglages s’ouvrent par la roue dentée de la barre de gauche (<kbd>⌘</kbd> + <kbd>,</kbd> sur Mac). À gauche on se déplace, à droite on règle : sept entrées, avec ton compte au-dessus. Une entrée avec une flèche contient plusieurs pages et les ouvre juste en dessous, dans la liste ; ce qu’elle contient dépend de ton compte, et une entrée qui n’a qu’une page ouvre cette page.
 
 La recherche (<kbd>Ctrl</kbd> + <kbd>F</kbd>, <kbd>⌘</kbd> + <kbd>F</kbd>) trouve n’importe quel réglage, par son nom ou un mot courant (« mise à jour », « flou », « ampli ») : seules les lignes trouvées s’affichent, avec la page de chacune. Clique sur le nom de cette page pour y aller.

@@ -9,10 +9,17 @@ While you watch, your Discord profile can show what plays, with its poster, as D
 
 ## Choose what it shows
 
+```figure discord
+Settings, Discord: a switch for the card, what friends see, what stays hidden, and a pause.
+1. **Show what I watch on Discord** | On or off
+2. **What friends see** | Title, episode, time, poster, buttons
+3. **What stays hidden** | Mature titles, and the ones you choose
+4. **Pause it for now** | Until you turn it back on, or Mira closes
+```
+
 **Settings → Discord & anime → Discord**:
 
-- The left side shows the card your friends would see.
-- You choose what it carries: title, episode, time, poster, buttons.
+- **What friends see** shows your card as they would see it, and what it carries.
 - **Hide on Discord**, in a title's **…** menu, keeps that title off your status for good.
 - In the player, **⋮** hides your status for now.
 

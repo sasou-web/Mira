@@ -11,6 +11,16 @@ It needs Mira's extension 0.9.20 or later on your Jellyfin: see [Get the server 
 
 ## What you find there
 
+```figure discover
+Discover: this week's pick in large, two ideas beside it, then a row of posters.
+1. [**Surprise me**](discover.md#surprise-me) | Mira chooses for you
+2. The tabs | Movies, shows, anime, or everything
+3. **This week's pick** | A new one each Monday
+4. **A saga to complete** | The films you are missing
+5. **Everyone is watching** | First this week, of what you don't have
+6. **Top 10 you don't have** | And more rows below
+```
+
 The tabs at the top sort everything: **All**, **Movies**, **Shows**, **Anime**, and **My list** once your [AniList or MyAnimeList](anime-lists.md) is connected. The rows depend on your library:
 
 - **This week's pick**: one title chosen for you, a new one each Monday.
@@ -30,6 +40,14 @@ Click a poster: its page says what it is about and who is in it.
 ## Surprise me
 
 Can't decide? **Surprise me** fills the screen with posters that go out one after the other until a single title is left, then says why that one. Press <kbd>Space</kbd> to skip the show.
+
+```figure surprise
+Surprise me has stopped on one title, over the whole screen, and says why that one.
+1. What to draw from | A kind of title, and **Under 2 hr**
+2. **Another one** | Draws again
+3. **Not my kind** | Never offered to you again
+4. **Earlier draws** | The ones you passed
+```
 
 - Choose what to draw from: **Anything**, **Movies**, **Shows** or **Anime**, and **Under 2 hr** for a short film.
 - **Another one** draws again. **Earlier draws** brings back the ones you passed.

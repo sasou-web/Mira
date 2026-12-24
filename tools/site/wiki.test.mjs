@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, cpSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { inline, render, slugify, frontMatter, published, buildWiki } from './wiki.mjs';
+import { inline, render, slugify, frontMatter, published, figure, figureStyles, buildWiki } from './wiki.mjs';
 
 test('inline: escapes HTML, keeps kbd, code is literal', () => {
   assert.equal(inline('<b> & **bold**'), '&lt;b&gt; &amp; <strong>bold</strong>');
@@ -72,6 +72,58 @@ test('published: a line or a section waits for its version', () => {
   assert.throws(() => published('Gone {until} now', '0.9.33'));
   assert.throws(() => published('Soon {since 0.10}', '0.9.33'));
   assert.throws(() => published('{since 0.10.0} at the start', '0.9.33'));
+});
+
+const figures = {
+  bar: {
+    windows: { from: 'bar', size: [1000, 500], points: [[10, 50], [90, 50]], cuts: [[0, 40, 20, 20], [80, 40, 20, 20]] },
+    iphone: { from: 'bar-phone', size: [400, 800], points: [null, [50, 90]] },
+  },
+  keys: { windows: { from: 'keys', size: [1000, 500], under: true, points: [[25, 80]] } },
+};
+const lines = ['The bar of a <window>.', '1. [Home](home.md) | Where it starts', '2. **Find** | Press <kbd>/</kbd>'];
+
+test('figure: a picture for each device, numbered without a gap, its words under it', () => {
+  const html = figure('bar', lines, { figures, link: () => '../home/' });
+  const [windows, iphone] = html.split('<!--/shot-->');
+  assert.match(windows, /class="shot s-bar-windows has-cuts first on-windows on-mac"/);
+  assert.match(windows, /alt="Windows: The bar of a &lt;window&gt;\."/);
+  assert.match(windows, /<a href="\.\.\/home\/" tabindex="-1" class="n p1" aria-hidden="true">1/);
+  assert.match(windows, /<strong><a href="\.\.\/home\/">Home<\/a><\/strong><span>Where it starts<\/span>/);
+  assert.match(windows, /<span class="only-mac">Shown on Windows\.<\/span>/);
+  // Each cut has its own number; the whole picture has them all.
+  assert.equal(windows.match(/class="n p1"/g).length, 2);
+  // What this device doesn't have takes no number.
+  assert.match(iphone, /on-iphone" data-again>/);
+  assert.match(iphone, /<li class="l1">.*Find/);
+  assert.doesNotMatch(iphone, /class="l2"/);
+  assert.match(figure('bar', lines, { figures, lang: 'fr' }), /Image de l’app en anglais\./);
+});
+
+test('figure refuses what would leave a number without words, or words without a number', () => {
+  assert.throws(() => figure('nowhere', lines, { figures }), /not in wiki\/figures\.json/);
+  assert.throws(() => figure('bar', lines.slice(0, 2), { figures }), /1 lines for 2 points/);
+  assert.throws(() => figure('bar', lines.slice(1), { figures }), /no description/);
+  assert.throws(() => figure('bar', [lines[0], '1. No text', lines[2]], { figures }), /Title \| text/);
+  const away = { bar: { windows: { ...figures.bar.windows, cuts: [[0, 40, 20, 20]] } } };
+  assert.throws(() => figure('bar', lines, { figures: away }), /none of its cuts/);
+});
+
+test('figureStyles: where each number goes, on the whole picture and on its cuts', () => {
+  const css = figureStyles(figures);
+  assert.match(css, /\.s-bar-windows \.whole \.p2 \{ left: 90%; top: 50%; \}/);
+  assert.match(css, /\.s-bar-windows \.c2 \.p2 \{ left: 50%; top: 50%; \}/);
+  assert.match(css, /\.s-bar-windows \.c2 img \{ width: 500%; left: -400%; top: -200%; \}/);
+  assert.match(css, /\.s-bar-iphone \.whole \.p1 \{ left: 50%; top: 90%; \}/);
+  // Under the picture: the line goes up to 80 % of a picture half as tall as it is wide.
+  assert.match(css, /\.s-keys-windows \.whole \.p1 \{ left: 25%; --line: 10cqw; \}/);
+});
+
+test('a table with a column for each device says whose column it is', () => {
+  const { html } = render('| Action | Windows | Mac |\n| --- | --- | --- |\n| Find | A | B |');
+  assert.match(html, /<th scope="col">Action<\/th><th scope="col" class="for-windows">/);
+  assert.match(html, /<td>Find<\/td><td class="for-windows">A<\/td><td class="for-mac">B<\/td>/);
+  assert.doesNotMatch(render('| Windows | Page |\n| --- | --- |\n| A | B |').html, /for-/);
 });
 
 test('front matter is required', () => {

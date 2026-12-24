@@ -9,6 +9,19 @@ Sous Windows et Mac, Mira lit avec **mpv**, dans sa propre fenêtre : presque to
 
 ## Les commandes
 
+```figure player
+Un film passe dans Mira, ses commandes en bas de l’image.
+1. Pause | <kbd>Espace</kbd>, ou un clic sur l’image
+2. Volume | Jusqu’à 200 % pour un film trop faible
+3. La barre | Plus fine là où Mira peut passer
+4. Raccourcis | Toutes les touches, dessinées sur un clavier
+5. **⋮** Plus | Qualité, minuterie, **Inviter**
+6. Audio et sous-titres | Les deux listes côte à côte
+7. Mini-lecteur | Continue pendant que tu cherches
+8. Image dans l’image | Au-dessus de tes autres fenêtres
+9. Plein écran | <kbd>F</kbd>, ou un double-clic
+```
+
 La barre montre le titre et l’épisode à gauche, le chapitre et le temps à droite. Dessous : lecture/pause, épisode suivant et volume à gauche ; **⋮** (qualité, minuterie, **Inviter**, informations), audio et sous-titres, mini-lecteur, image dans l’image et plein écran à droite. Les commandes se cachent après quelques secondes sans bouger la souris.
 
 - La barre de lecture est découpée en chapitres ; le survol montre le temps, le chapitre et, quand Jellyfin les a préparés, un aperçu de l’image.
@@ -88,6 +101,10 @@ Dans le menu **⋮** du lecteur : pause dans 15, 30, 60, 90 ou 120 minutes, ou �
 
 ## Loin de la maison : la qualité
 
-À la maison, Mira lit le fichier tel quel. Ailleurs, un film en 4K peut ne pas passer par ta connexion : **Qualité** (Réglages → Lecture & sous-titres et menu **⋮** du lecteur) fixe une limite, ou **Automatique** mesure la connexion jusqu’à Jellyfin. Sous la limite, Jellyfin convertit le fichier pendant que tu regardes. **Automatique** suit aussi la connexion pendant le film : si elle faiblit (le Wi-Fi d’un ami, un train) et que le film s’arrête sans cesse pour charger, Mira le rouvre là où il en est dans une qualité plus basse et le dit sur la vidéo (« Connexion plus lente : qualité baissée à 4 Mb/s »). La qualité ne remonte jamais pendant le même titre ; le suivant est mesuré à nouveau. Si la connexion tombe, ou que la vidéo n’arrive plus pendant 15 secondes, Mira attend Jellyfin, rouvre le flux une fois là où il en était, et seulement ensuite dit qu’il ne peut pas lire. Quand l’ordinateur se met en veille (capot d’un portable refermé), le film se met en pause, et au réveil Mira le rouvre là où il en était, toujours en pause.
+```figure more
+Le menu ⋮ du lecteur : Qualité sur Auto, la minuterie, Regarder ensemble avec Inviter, puis ce que Mira est en train de lire.
+```
+
+À la maison, Mira lit le fichier tel quel. Ailleurs, un film en 4K peut ne pas passer par ta connexion : **Qualité** (Réglages → Lecture & sous-titres et menu **⋮** du lecteur) fixe une limite, ou **Automatique** (**Auto** dans le lecteur) mesure la connexion jusqu’à Jellyfin. Sous la limite, Jellyfin convertit le fichier pendant que tu regardes. **Automatique** suit aussi la connexion pendant le film : si elle faiblit (le Wi-Fi d’un ami, un train) et que le film s’arrête sans cesse pour charger, Mira le rouvre là où il en est dans une qualité plus basse et le dit sur la vidéo (« Connexion plus lente : qualité baissée à 4 Mb/s »). La qualité ne remonte jamais pendant le même titre ; le suivant est mesuré à nouveau. Si la connexion tombe, ou que la vidéo n’arrive plus pendant 15 secondes, Mira attend Jellyfin, rouvre le flux une fois là où il en était, et seulement ensuite dit qu’il ne peut pas lire. Quand l’ordinateur se met en veille (capot d’un portable refermé), le film se met en pause, et au réveil Mira le rouvre là où il en était, toujours en pause.
 
 Convertir est lourd pour le serveur. Sur le PC de Jellyfin, Mira peut le confier à la carte graphique : **Réglages → Serveur → Jellyfin → Convertir avec la carte graphique**, essayé d’abord sur un de tes titres.

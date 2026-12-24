@@ -20,6 +20,15 @@ L’accueil s’ouvre sur un grand bandeau : les deux premiers titres que tu reg
 
 Les filtres s’additionnent : « 4K, pas vus, en VF » donne une seule liste. **Image** : 4K, HD (720p et 1080p) ou SD ; une série compte par ses épisodes. **Note** : la note du public (celle de TMDb, sur 10) au moins. **Langue audio** et les langues de **Sous-titres** demandent Jellyfin 12 ou plus (les versions d’avant ne savent pas filtrer par langue, Mira ne le propose donc pas) ; **Avec sous-titres** et **Sans sous-titres** marchent partout, fichiers à côté de la vidéo compris. Un fichier dont l’audio n’a pas d’étiquette de langue n’est trouvé par aucune langue.
 
+```figure movies
+La page Films : une rangée de boutons, les genres, puis les affiches.
+1. **Filtrer** | Genre, année, progression, image, langues
+2. **Trier par** | Ajout, titre, année, note, les plus courts d’abord
+3. Genres | Un clic pour les plus courants
+4. **Au hasard** | Ouvre un titre de la page, tiré pour toi
+5. **Favoris** | Seulement ceux qui ont un cœur
+```
+
 Si ton compte voit les Téléchargements, un titre encore en route vient en premier sur la page, avec son avancement (Windows, Mac). Clique dessus pour [le regarder pendant qu’il arrive](downloads.md#regarder-maintenant).
 
 Sur l’affiche d’une série, un nombre dit combien d’épisodes restent à voir : un nouvel épisode d’une série que tu suis se voit dans la bibliothèque.
@@ -27,7 +36,29 @@ Sur l’affiche d’une série, un nombre dit combien d’épisodes restent à v
 La fiche d’un titre montre l’image du fichier que tu lirais (« 4K · HDR10 », « 1080p ») et l’heure de fin si tu lançais maintenant. Sur une série, elle montre l’épisode suivant (« Reprendre · S01 E07 »), et ses épisodes en grille d’images, les saisons en pastilles au-dessus : l’épisode que lance **Lecture** est encadré de blanc avec **À SUIVRE**, un épisode vu a une coche sur son image, un épisode commencé sa barre de progression. Un clic sur l’image lance l’épisode ; sur son nom, il ouvre sa page. Dessous : la distribution et l’équipe (un clic montre leurs titres dans ta bibliothèque), les bonus (making-of, scènes coupées ; les bandes-annonces ont [leur bouton](library.md#bandes-annonces)), les titres similaires et la collection du titre : tous ses titres dans ton ordre, celui-ci marqué **CE TITRE**, le suivant à voir **À SUIVRE**, et « 4 sur 9 » après le nom de la collection, qui ouvre sa page. {until 0.9.34}
 La fiche d’un titre montre l’image du fichier que tu lirais (« 4K · HDR10 », « 1080p ») et l’heure de fin si tu lançais maintenant. Sur une série, elle montre l’épisode suivant (« Reprendre · S01 E07 »), et ses épisodes en grille d’images, les saisons en pastilles au-dessus (un ▶ marque celle à reprendre) : l’épisode que lance **Lecture** est encadré de blanc avec **À SUIVRE**, un épisode vu a une coche sur son image, un épisode commencé sa barre de progression. Un clic sur l’image lance l’épisode ; sur son nom, il ouvre sa page. Dessous : la distribution et l’équipe (un clic montre leurs titres dans ta bibliothèque), les bonus (making-of, scènes coupées ; les bandes-annonces ont [leur bouton](library.md#bandes-annonces)), les titres similaires et la collection du titre : tous ses titres dans ton ordre, celui-ci marqué **CE TITRE**, le suivant à voir **À SUIVRE**, et « 4 sur 9 » après le nom de la collection, qui ouvre sa page. {since 0.9.34}
 
+```figure title
+La page d’un film : son image et son résumé, puis **Reprendre** et une rangée de boutons ronds.
+1. **Reprendre** | Là où tu t’étais arrêté, avec le temps qui reste
+2. **Depuis le début** | Recommence le titre
+3. [**Regarder ensemble**](together.md) | Un groupe, et un lien à envoyer
+4. **Favori** | Un cœur, et une rangée sur l’accueil
+5. **Vu** | Pour marquer le titre toi-même
+6. [**Garder**](library.md#regarder-sans-connexion) | Sur ce PC, ce Mac ou cet iPhone, pour regarder sans connexion
+7. [**Bande-annonce**](library.md#bandes-annonces) | De ton serveur, ou dans ton navigateur
+8. **⋮** Plus | Tout le reste : collections, **Identifier…**
+9. **Ton fichier** | Son image et ses langues
+```
+
 Les boutons à côté de **Lecture** gardent leur forme et ne changent que d’état : **Favori**, **Vu**, et **Garder sur ce PC** (Windows) ou **Garder sur ce Mac**. Leur nom s’affiche au survol.
+
+```figure episodes
+Les épisodes d’une série, chacun avec son image, son nom et son résumé.
+1. **Saison 2** | Les autres saisons, côte à côte
+2. **2 vus sur 9** | Clique pour marquer toute la saison
+3. Une coche | Déjà vu
+4. **À SUIVRE** | Celui que **Lire** lance, et où tu en es
+5. Son nom | Ouvre la page de l’épisode
+```
 
 ## Bandes-annonces
 
@@ -72,6 +103,14 @@ Il faut le compte administrateur de Jellyfin, ou un compte que Jellyfin autorise
 ### Une seule carte pour toute une saga
 
 Les films d’une collection peuvent tenir en une seule place dans la bibliothèque : ouvre le menu de la collection et choisis **Regrouper dans la bibliothèque**. Sa carte ouvre une page avec tous les titres, dans l’ordre où les regarder. **Ne plus regrouper dans la bibliothèque** fait revenir les affiches séparées.
+
+```figure shelf
+La page d’une collection : son nom, ses boutons, puis ses films dans l’ordre.
+1. **Regarder** | Le prochain film de la saga, par son nom
+2. Le cœur | La collection dans **Tes favoris**
+3. **Ordre de visionnage** ou **Date de sortie** | Comment les films sont rangés
+4. **À SUIVRE** | Où tu en es dans la saga
+```
 
 **Changer l’ordre de visionnage…** te laisse ranger les titres dans ton ordre ; **Revenir à l’ordre de sortie** l’oublie.
 

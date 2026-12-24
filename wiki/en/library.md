@@ -20,6 +20,15 @@ Home opens on a large banner: the first two titles you are watching, then the la
 
 Filters add up: "4K, not watched, French audio" is one list. **Picture** is 4K, HD (720p and 1080p) or SD; a show counts by its episodes. **Rating** is the community rating (TMDb's, out of 10) at least. **Audio language** and the languages under **Subtitles** need Jellyfin 12 or later (older versions can't filter by language, so Mira doesn't offer it); **With subtitles** and **Without subtitles** work everywhere, files beside the video included. A file whose audio has no language tag isn't found by a language.
 
+```figure movies
+The Movies page: a row of buttons, the genres, then the posters.
+1. **Filter** | Genre, year, progress, picture, languages
+2. **Sort by** | Added, title, year, rating, shortest first
+3. Genres | One click for the most common ones
+4. **Random** | Opens a title of the page, drawn for you
+5. **Favorites** | Only the ones with a heart
+```
+
 If your account sees Downloads, a title still on its way comes first on the page, with how far it is (Windows, Mac). Press it to [watch it while it arrives](downloads.md#watch-now).
 
 On a series' poster, a number says how many episodes are left to watch: a new episode of a series you follow shows up in the library.
@@ -27,7 +36,29 @@ On a series' poster, a number says how many episodes are left to watch: a new ep
 A title's page shows the picture of the file you would play ("4K · HDR10", "1080p") and the time it would end if you started now. On a series, it shows the next episode ("Resume · S01 E07"), and its episodes as a grid of pictures, the seasons as pills above: the episode **Play** plays is framed in white with **UP NEXT**, a watched one has a check on its picture, one begun its progress bar. A click on a picture plays the episode; on its name, it opens the episode's page. Below: the cast and crew (a click shows their titles in your library), the extras (making-of, deleted scenes; trailers have [their own button](library.md#trailers)), similar titles and the title's collection: all its titles in your order, this one marked **THIS TITLE**, the next to watch **UP NEXT**, and "4 of 9" after the collection's name, which opens its page. {until 0.9.34}
 A title's page shows the picture of the file you would play ("4K · HDR10", "1080p") and the time it would end if you started now. On a series, it shows the next episode ("Resume · S01 E07"), and its episodes as a grid of pictures, the seasons as pills above (a ▶ marks the season to go on with): the episode **Play** plays is framed in white with **UP NEXT**, a watched one has a check on its picture, one begun its progress bar. A click on a picture plays the episode; on its name, it opens the episode's page. Below: the cast and crew (a click shows their titles in your library), the extras (making-of, deleted scenes; trailers have [their own button](library.md#trailers)), similar titles and the title's collection: all its titles in your order, this one marked **THIS TITLE**, the next to watch **UP NEXT**, and "4 of 9" after the collection's name, which opens its page. {since 0.9.34}
 
+```figure title
+A film's page: its picture and its summary, then **Resume** and a row of round buttons.
+1. **Resume** | From where you stopped, with the time left
+2. **From the beginning** | Starts the title over
+3. [**Watch together**](together.md) | A group, and a link to send
+4. **Favorite** | A heart, and a row on Home
+5. **Watched** | Marks the title yourself
+6. [**Keep**](library.md#watch-without-a-connection) | On this PC, Mac or iPhone, to watch without a connection
+7. [**Trailer**](library.md#trailers) | From your server, or in your browser
+8. **⋮** More | Everything else: collections, **Identify…**
+9. **Your copy** | The picture and the languages of your file
+```
+
 The buttons next to **Play** keep their shape and only change state: **Favorite**, **Watched**, and **Keep on this PC** (Windows) or **Keep on this Mac**. Their names show on hover.
+
+```figure episodes
+A series' episodes, each with its picture, its name and its summary.
+1. **Season 2** | The other seasons, side by side
+2. **2 of 9 watched** | Click it to mark the whole season
+3. A check | Watched
+4. **UP NEXT** | The one **Play** plays, and how far you are
+5. Its name | Opens the episode's own page
+```
 
 ## Trailers
 
@@ -72,6 +103,14 @@ You need Jellyfin's administrator account, or an account Jellyfin allows to mana
 ### One card for a whole saga
 
 The films of a collection can take a single place in the library: open the collection's menu and choose **Group in the library**. Its card opens a page with every title, in the order to watch them. **Stop grouping in the library** brings the separate posters back.
+
+```figure shelf
+A collection's own page: its name, its buttons, then its films in order.
+1. **Watch** | The next film of the saga, named
+2. The heart | The collection in **Your favorites**
+3. **Watch order** or **Release date** | How the films are arranged
+4. **UP NEXT** | Where you are in the saga
+```
 
 **Change the watch order…** lets you put the titles in your own order; **Back to release order** forgets it.
 

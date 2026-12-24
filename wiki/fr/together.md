@@ -15,6 +15,16 @@ Pour ceux qui ont déjà un compte sur ton Jellyfin (ta maison, un ami que tu as
 2. Les autres voient le groupe sur leur accueil, sur le bandeau (sous lui sur iPhone), et **Rejoindre**. Ou envoie-leur le lien que donne Mira : ouvert là où ils ont Mira, il les fait entrer dans le groupe. Sans l’extension de Mira sur ton Jellyfin, c’est un lien `mira://`, qui ne s’ouvre que sur un appareil qui a Mira ; avec elle, c’est le lien de ta party.
 3. **Lecture** devient **Lancer pour le groupe** : il démarre pour tout le monde, depuis ta progression. Choisis un autre titre pendant que tu es dans le groupe et Mira demande avant de remplacer celui du groupe.
 
+```figure join
+Un groupe, vu depuis le Mira de quelqu’un d’autre : sur l’accueil d’un ordinateur, sur la page du titre d’un iPhone.
+1. Qui regarde | Leurs prénoms, dès qu’un groupe commence
+2. **Rejoindre** | Le même film, à la même seconde
+3. **Reprendre pour le groupe** | Pour tout le monde, depuis ta progression
+4. **Inviter** | Le lien à envoyer
+5. **Quitter le groupe** | Les autres continuent
+6. **Groupe** | Qui y est, depuis n’importe quelle page
+```
+
 Dans un groupe, le lecteur dit ce que fait le groupe (« On attend quelqu’un du groupe… », « En pause pour le groupe »), et une icône montre combien vous êtes. **Quitter le groupe** quand c’est fini.
 
 ## Ton lien de party

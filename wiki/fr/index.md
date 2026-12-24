@@ -2,13 +2,24 @@
 title: Wiki de Mira
 short: Bienvenue
 description: Tout pour installer Mira, le relier à ton Jellyfin, regarder chez toi, ailleurs, et avec tes amis.
+headline: **Montre-le du doigt,** lis comment ça marche.
 ---
 
-Mira est plus qu’un client [Jellyfin](https://jellyfin.org). Jellyfin garde tes films et tes séries sur un ordinateur à toi ; Mira est l’app gratuite pour Windows, Mac et iPhone qui les lit, prépare le serveur pour toi, trouve ce qui manque à ta bibliothèque et fait venir tes amis pour regarder avec toi.
+```figure home
+L’accueil de Mira : la colonne des pages à gauche, un film à reprendre, ce que tu as commencé en dessous.
+1. [Accueil](library.md#l-accueil) | Ce que tu as commencé, ce qui vient après
+2. [Recherche](library.md#rechercher) | Titres, acteurs, épisodes
+3. [Films, Séries, Bibliothèque](library.md#films-et-series) | Filtres, collections, bandes-annonces
+4. [Découvrir](discover.md) | Des idées, tes listes d’animes, Surprends-moi
+5. [Téléchargements](downloads.md) | Un film ou une saison sur ton PC
+6. [Aide](jellyfin.md) | Préparer Jellyfin et ton iPhone
+7. [Réglages](settings.md) | Où est chaque réglage
+8. [Ton profil](family.md) | Ton foyer, ta famille, tes amis
+9. [Reprendre](player.md) | Le lecteur et ses raccourcis
+10. [Rejoindre](together.md) | Regarder avec un ami, chacun chez soi
+```
 
-Pas de compte Mira, pas de pub, pas de statistiques : rien sur toi ni sur ta bibliothèque n’est collecté. Voir [Vie privée](privacy.md).
-
-## Choisis ton appareil
+## Pas encore installé ?
 
 | Appareil | Ce qu’il faut | Guide |
 | --- | --- | --- |
@@ -17,12 +28,6 @@ Pas de compte Mira, pas de pub, pas de statistiques : rien sur toi ni sur ta bib
 | iPhone et iPad | iOS 26 ou plus récent, AltStore Classic, un identifiant Apple gratuit | [Installer sur iPhone](iphone.md) |
 
 Pas de Mira pour Android pour l’instant. Mira web, que Jellyfin servait aux téléphones dans le navigateur, s’est arrêté avec la 0.9.4.
-
-## Ce qu’il te faut
-
-- **Un serveur Jellyfin 10.9 ou plus récent**, sur un ordinateur qui reste allumé, et un compte dessus. Pas encore de serveur ? Mira pour Windows installe Jellyfin et le prépare pour toi : voir [Préparer Jellyfin](jellyfin.md).
-- **Tes films et tes séries** dans les dossiers de Jellyfin, nommés comme il les reconnaît.
-- **Pour regarder hors de chez toi** : Tailscale, gratuit. Mira l’a intégré, la plupart des appareils n’ont besoin de rien d’autre. Voir [Hors de chez toi](away.md).
 
 ## Tu veux faire quoi ?
 
@@ -36,6 +41,12 @@ Pas de Mira pour Android pour l’instant. Mira web, que Jellyfin servait aux t�
 | Savoir où est un réglage | [Où trouver quoi](settings.md) |
 | Comprendre un message de Mira | [Dépannage](troubleshooting.md) |
 
+## Ce qu’il te faut
+
+- **Un serveur Jellyfin 10.9 ou plus récent**, sur un ordinateur qui reste allumé, et un compte dessus. Pas encore de serveur ? Mira pour Windows installe Jellyfin et le prépare pour toi : voir [Préparer Jellyfin](jellyfin.md).
+- **Tes films et tes séries** dans les dossiers de Jellyfin, nommés comme il les reconnaît.
+- **Pour regarder hors de chez toi** : Tailscale, gratuit. Mira l’a intégré, la plupart des appareils n’ont besoin de rien d’autre. Voir [Hors de chez toi](away.md).
+
 ## En bref
 
 1. Sur l’ordinateur qui gardera tes vidéos, installe Mira pour Windows et choisis **Pas encore de serveur : Mira installe Jellyfin sur ce PC**.
@@ -43,6 +54,12 @@ Pas de Mira pour Android pour l’instant. Mira web, que Jellyfin servait aux t�
 3. Ouvre le guide (<kbd>F1</kbd>) et clique sur **Tout préparer** sur la carte **Mira sur ton iPhone**.
 4. Installe Mira sur tes autres appareils et connecte-toi avec le même compte.
 5. Envoie ton [lien de party](together.md) à un ami et regardez ensemble.
+
+## Mira, c’est quoi
+
+Mira est plus qu’un client [Jellyfin](https://jellyfin.org). Jellyfin garde tes films et tes séries sur un ordinateur à toi ; Mira est l’app gratuite pour Windows, Mac et iPhone qui les lit, prépare le serveur pour toi, trouve ce qui manque à ta bibliothèque et fait venir tes amis pour regarder avec toi.
+
+Pas de compte Mira, pas de pub, pas de statistiques : rien sur toi ni sur ta bibliothèque n’est collecté. Voir [Vie privée](privacy.md).
 
 ## Où trouver de l’aide
 
