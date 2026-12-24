@@ -570,6 +570,34 @@ await part('sous-titres', async () => {
     `avant ${before?.languages?.join() || 'aucune langue'} ; après ${now?.languages?.join()} ; remis ${restored.status} ; autre compte ${other.status}`);
 });
 
+// « Delete this file? » of the player (Jellyfin's own route, no extension): two files of the same language kept on a title,
+// one deleted by its number. What Mira counts on, on every version: administrators only, the file gone from the list as soon
+// as Jellyfin answers, and every track after it exactly one number lower, the video's own included.
+await part('sous-titres supprimés', async () => {
+  const film = (await items('includeItemTypes=Movie&fields=MediaStreams')).find((x) => (x.MediaStreams ?? []).some((s) => s.IsExternal && s.Type === 'Subtitle') && (x.MediaStreams ?? []).some((s) => s.Type === 'Audio'));
+  const streams = async () => (await call('GET', `Items/${film.Id}`, { token: host })).json?.MediaSources?.[0]?.MediaStreams ?? [];
+  const added = (list) => list.filter((s) => s.IsExternal && /\.ita\b/.test(s.Path ?? ''));
+  const keep = (text) => call('POST', `Videos/${film.Id}/Subtitles`, { token: host, body: { Language: 'ita', Format: 'srt', IsForced: false, IsHearingImpaired: false, Data: Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`).toString('base64') } });
+  const sent = [];
+  let before = [];
+  for (const text of ['Prova', 'Seconda']) {
+    sent.push((await keep(text)).status);
+    for (let i = 0; i < 20 && added(before = await streams()).length < sent.length; i++) await sleep(1500);
+  }
+  const [first, second] = added(before);
+  const refused = friend ? await call('DELETE', `Videos/${film.Id}/Subtitles/${first?.Index}`, { token: friend, device: 'check-friend' }) : { status: 403 };
+  const deleted = await call('DELETE', `Videos/${film.Id}/Subtitles/${first?.Index}`, { token: host });
+  const after = await streams();
+  const name = (s) => `${s.Index} ${s.Type} ${s.IsExternal ? s.Path?.split('/').at(-1) : s.Codec}`;
+  const expected = before.filter((s) => s !== first).map((s) => name({ ...s, Index: s.Index > first?.Index ? s.Index - 1 : s.Index }));
+  check('sous-titres supprimés : par un administrateur seulement, le fichier parti dès la réponse, les pistes d’après une place plus bas',
+    !!first && !!second && refused.status === 403 && deleted.status === 204 && after.map(name).join() === expected.join(),
+    `${film?.Name ?? 'aucun film avec un fichier à côté'} : envoyés ${sent.join()} ; autre compte ${refused.status} ; supprimé ${deleted.status} ; avant [${before.map(name).join(' | ')}] ; après [${after.map(name).join(' | ')}]`);
+  const last = added(after)[0];
+  if (last) await call('DELETE', `Videos/${film.Id}/Subtitles/${last.Index}`, { token: host });
+  check('sous-titres supprimés : le second aussi, le titre comme avant', added(await streams()).length === 0);
+});
+
 // « Sync automatically » of the player: any account that sees the title; its lines aligned on a stretch of the video
 // (the test media have no speech: an answer, never a change of a file's own track), nothing for a title it can't see.
 await part('synchro des sous-titres', async () => {

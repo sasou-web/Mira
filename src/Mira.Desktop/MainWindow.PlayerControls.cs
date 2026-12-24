@@ -687,17 +687,17 @@ public partial class MainWindow
     private void BuildTrackMenu()
     {
         if (_mpv is null) return;
-        AudioTrackList.Children.Clear(); SubtitleTrackList.Children.Clear(); BuildAudioDeviceChoices(); ShowNightSound(); ShowSubtitleLook(); _ = ShowSubtitleSyncAsync();
+        AudioTrackList.Children.Clear(); SubtitleTrackList.Children.Clear(); _subtitleBins.Clear(); _subtitleAsk = null; BuildAudioDeviceChoices(); ShowNightSound(); ShowSubtitleLook(); _ = ShowSubtitleSyncAsync();
         SubtitleDelayReset.Content = DelayLabel(_mpv.Number("sub-delay"));
-        if (_converted is { } converted) { BuildConvertedTrackMenu(converted); _ = ShowSubtitleSearchAsync(); return; }
+        if (_converted is { } converted) { BuildConvertedTrackMenu(converted); _ = ShowSubtitleSearchAsync(); _ = ShowSubtitleBinsAsync(); return; }
         var tracks = _mpv.Tracks(); var audio = _mpv.Get("aid") ?? ""; var subtitle = _mpv.Get("sid") ?? "no";
         foreach (var track in tracks.Where(t => t.Type == "audio"))
             AudioTrackList.Children.Add(MenuChoice("audio", track.Label, track.Details, track.Id == audio, () => ChooseTrack("aid", track.Id)));
         if (AudioTrackList.Children.Count == 0) AudioTrackList.Children.Add(new TextBlock { Text = L("Aucune piste audio", "No audio track"), Foreground = Palette.Get("Faint"), FontSize = 13, Margin = new Thickness(10, 8, 10, 8) });
         SubtitleTrackList.Children.Add(MenuChoice("subtitles", L("Désactivés", "Off"), "", subtitle is "no" or "" or "false", () => ChooseTrack("sid", "no")));
         foreach (var track in tracks.Where(t => t.Type == "sub"))
-            SubtitleTrackList.Children.Add(MenuChoice("subtitles", track.Label, track.Details, track.Id == subtitle, () => ChooseTrack("sid", track.Id)));
-        _ = ShowSubtitleSearchAsync();
+            SubtitleTrackList.Children.Add(SubtitleChoice(track, track.Details, track.Id == subtitle, _besideSubtitles.Of(track.Id), () => ChooseTrack("sid", track.Id)));
+        _ = ShowSubtitleSearchAsync(); _ = ShowSubtitleBinsAsync();
     }
     /// <summary>The menu stays open, so that the other kind of track can be picked too. The next episodes start with the same.</summary>
     private void ChooseTrack(string property, string id) { _mpv?.Set(property, id); ShowPlayerControls(); RememberTracks(); }
@@ -866,6 +866,7 @@ public partial class MainWindow
         // A page of the audio and subtitles menu (« Size and color », the search) goes back to the menu first.
         if (SubtitleLookMenu.Visibility == Visibility.Visible) { SubtitleLookBack_Click(sender, e); return; }
         if (SubtitleSearchMenu.Visibility == Visibility.Visible) { SubtitleSearchBack_Click(sender, e); return; }
+        if (CloseSubtitleAsk()) return;
         PlayerOptionsPopup.IsOpen = false;
         // Back on the button that opened the menu, so the keyboard carries on from there: opened by Tab and Enter, or by
         // its own key (E for the episodes), the ring then shows where it is. A menu opened by a click lets the bar go.

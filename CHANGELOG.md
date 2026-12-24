@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- **Delete a subtitle file you only tried (Windows, Mac)**: in the player’s audio and subtitles menu, a bin at the end of its line removes a file you loaded or found from Jellyfin, for everyone, instead of leaving a second track there for good. Mira asks before it does. Tracks inside the video have no bin, and only Jellyfin’s administrator sees it, as Jellyfin lets no one else delete a file.
 - **See who runs an older Mira (Windows, Mac, iPhone, Jellyfin extension)**: when you watch together, someone who hasn't updated may lag behind the group, and nothing said so. Their version now shows in amber beside their name in the player, and on their own screen “Your Mira is older”. The group's button lists who is there, with each one's version, and **Update Mira** when yours is the late one; on the iPhone, the same list is in the group's sheet. A friend who came by your party link shows too. Jellyfin's Mira extension needs this version.
 - **“Sam joined the group” stays readable (Windows, Mac)**: in a small window, the names at the top right of the player could cover the message in the middle. It now goes under them when there is no room, and a very long name is shortened.
 - **Menus and tooltips in Mira's own lettering (Mac)**: they were written in another font than the rest of the window.

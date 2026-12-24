@@ -170,34 +170,47 @@ public static class JellyfinSubtitles
     /// <summary>
     /// A file loaded during playback, kept on Jellyfin: read, sent (<see cref="JellyfinClient.KeepSubtitleAsync"/>), then
     /// looked for in what Jellyfin lists, so that « gardés » is only said of a file Jellyfin really has. The sentence to
-    /// say, and whether it is a failure; <paramref name="progress"/> hears each step. Jellyfin's errors are thrown.
+    /// say, whether it is a failure, and the file on the server (null until listed); <paramref name="progress"/> hears each step. Jellyfin's errors are thrown.
     /// </summary>
-    public static async Task<(string Text, bool Failed)> KeepLoadedAsync(JellyfinClient client, string itemId, string? sourceId, string file,
+    public static async Task<(string Text, bool Failed, string? Path)> KeepLoadedAsync(JellyfinClient client, string itemId, string? sourceId, string file,
         (string Format, string Language, bool Forced, bool HearingImpaired) guess, Action<string> progress, TimeSpan wait, CancellationToken ct = default)
     {
         SubtitleUpload? upload;
         try { upload = await ReadAsync(file, guess, ct); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (UnreadableText, true); }
-        if (upload is null) return (TooBigText, true);
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (UnreadableText, true, null); }
+        if (upload is null) return (TooBigText, true, null);
         progress(SendingText);
         var (kept, listed) = await KeepAsync(client, itemId, sourceId, upload, () => progress(ReadingText), wait, ct);
         var said = KeptText(kept, guess.Language);
-        if (!IsKept(kept)) return (said, true);
-        return listed ? (said, false) : (said + NotListedText, false);
+        if (!IsKept(kept)) return (said, true, null);
+        return listed is not null ? (said, false, listed.Path) : (said + NotListedText, false, null);
     }
     /// <summary>
     /// One subtitle file sent to Jellyfin, then looked for in what it lists for <paramref name="wait"/> at most: what
-    /// became of it, and whether Jellyfin lists it already. <paramref name="sent"/> hears that it was sent and kept.
+    /// became of it, and the track Jellyfin lists for it already. <paramref name="sent"/> hears that it was sent and kept.
     /// </summary>
-    public static async Task<(SubtitleKept Kept, bool Listed)> KeepAsync(JellyfinClient client, string itemId, string? sourceId, SubtitleUpload upload, Action? sent, TimeSpan wait, CancellationToken ct = default)
+    public static async Task<(SubtitleKept Kept, MediaStream? Listed)> KeepAsync(JellyfinClient client, string itemId, string? sourceId, SubtitleUpload upload, Action? sent, TimeSpan wait, CancellationToken ct = default)
     {
         var before = await client.StreamsAsync(itemId, sourceId, ct);
         var kept = await client.KeepSubtitleAsync(itemId, upload, ct);
-        if (!IsKept(kept)) return (kept, false);
+        if (!IsKept(kept)) return (kept, null);
         sent?.Invoke();
-        return (kept, await client.KeptSubtitleAsync(itemId, sourceId, before, wait, ct) is not null);
+        return (kept, await client.KeptSubtitleAsync(itemId, sourceId, before, wait, ct));
     }
     public static bool IsKept(SubtitleKept kept) => kept is SubtitleKept.Kept or SubtitleKept.KeptInJellyfinData;
+    /// <summary>Why a subtitle file could not be deleted from Jellyfin; null once it is gone (its row goes with it, nothing to say).</summary>
+    public static string? DeletedText(SubtitleDeleted result) => result switch
+    {
+        SubtitleDeleted.Refused => L("Seul un administrateur de ce Jellyfin peut supprimer un fichier de sous-titres.", "Only an administrator of this Jellyfin can delete a subtitle file."),
+        SubtitleDeleted.NotDeleted => L("Jellyfin n’a pas pu supprimer ce fichier : il n’a pas le droit de modifier le dossier de ce titre.", "Jellyfin couldn’t delete this file: it isn’t allowed to change this title’s folder."),
+        _ => null,
+    };
+    public static string DeleteName => L("Supprimer ce fichier de sous-titres", "Delete this subtitle file");
+    public static string DeleteAsk => L("Supprimer ce fichier ?", "Delete this file?");
+    public static string DeleteDetails => L("Il disparaît de ton serveur, pour tout le monde.", "It goes from your server, for everyone.");
+    public static string DeleteKeep => L("Garder", "Keep");
+    public static string Delete => L("Supprimer", "Delete");
+    public static string Deleting => L("Suppression…", "Deleting…");
     public static string TooBigText => L("Ce fichier est trop gros pour des sous-titres : Mira ne l’envoie pas à Jellyfin.", "This file is too big to be subtitles: Mira doesn’t send it to Jellyfin.");
     public static string UnreadableText => L("Mira n’a pas pu relire ce fichier de sous-titres : il a peut-être été déplacé.", "Mira couldn’t read this subtitle file again: it may have been moved.");
     /// <summary>A file loaded during playback, read to be sent (<see cref="Guess"/> for what it is); null when it is too big to be subtitles.</summary>

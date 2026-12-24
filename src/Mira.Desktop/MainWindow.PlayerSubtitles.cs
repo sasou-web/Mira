@@ -137,6 +137,7 @@ public partial class MainWindow
         // A request to Jellyfin: the window does not wait for it (MpvClient.CommandAsync).
         if (!await mpv.CommandAsync("sub-add", client.SubtitleUri(itemId, sourceId, subtitle).AbsoluteUri, "select", subtitle.AddedTitle, subtitle.Language ?? "")) return false;
         if (generation != _playGeneration || _mpv is null) return false;
+        _besideSubtitles.Added(mpv.Get("sid"), subtitle.Path);
         RememberTracks();
         return true;
     }
@@ -152,20 +153,23 @@ public partial class MainWindow
         if (_demo || !_settings.KeepLoadedSubtitles || _client is not { } client || _session.Item is not { } item) return;
         if (JellyfinSubtitles.Guess(Path.GetFileName(file), _settings.SubtitleLanguage) is not { } guess) return;
         var sent = (item.Id, Path.GetFullPath(file));
-        if (!_subtitlesSent.Add(sent)) return;
+        // The track just added, while this stream plays: its row gets its bin once Jellyfin lists the file.
+        var mpv = _mpv; var track = mpv?.Get("sid"); var load = mpv?.Loads;
+        void Listed(string? path) { if (mpv is not null && ReferenceEquals(mpv, _mpv) && mpv.Loads == load) _besideSubtitles.Added(track, path); }
+        if (!_subtitlesSent.TryAdd(sent, null)) { Listed(_subtitlesSent[sent]); return; }
         var generation = _playGeneration; var sourceId = _session.Source?.Id;
         try
         {
             if (await client.CanManageSubtitlesAsync(_connectionLifetime.Token) == false) { _subtitlesSent.Remove(sent); return; }
-            var (said, failed) = await JellyfinSubtitles.KeepLoadedAsync(client, item.Id, sourceId, file, guess,
+            var (said, failed, path) = await JellyfinSubtitles.KeepLoadedAsync(client, item.Id, sourceId, file, guess,
                 step => { if (generation == _playGeneration) SaySubtitle(step, 0); }, TimeSpan.FromSeconds(30), _connectionLifetime.Token);
-            if (failed) _subtitlesSent.Remove(sent);
+            if (failed) _subtitlesSent.Remove(sent); else { _subtitlesSent[sent] = path; Listed(path); }
             SaySubtitle(said, 8, failed, generation);
         }
         catch (Exception e) when (IsExpected(e)) { _subtitlesSent.Remove(sent); SaySubtitle(JellyfinSubtitles.NotKeptText + Friendly(e), 8, true, generation); }
     }
-    /// <summary>Files of this run already kept on Jellyfin, by title: loaded again, they are not sent twice.</summary>
-    private readonly HashSet<(string Item, string File)> _subtitlesSent = [];
+    /// <summary>Files of this run already kept on Jellyfin, by title, and where on the server (null until it lists them): loaded again, they are not sent twice.</summary>
+    private readonly Dictionary<(string Item, string File), string?> _subtitlesSent = [];
     /// <summary>
     /// What became of subtitles sent to Jellyfin: on the video while it plays full size (the window's notice is hidden
     /// behind mpv), else, or once that playback is over, as a notice.

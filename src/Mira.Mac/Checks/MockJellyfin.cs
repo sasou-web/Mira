@@ -62,6 +62,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     private readonly Dictionary<string, byte[]> _images = [];
     /// <summary>Every request, « GET Items/… ».</summary>
     public List<string> Calls { get; } = [];
+    /// <summary>The subtitle files beside every title, by their path on the server (« Delete this file? »).</summary>
+    public List<string> SubtitlesBeside { get; } = [];
     public List<(string Kind, JsonElement Body)> Reports { get; } = [];
     /// <summary>Each resume point put on Jellyfin, in the order it came: « Retirer de Continuer à regarder » and its « Annuler ».</summary>
     public List<(string Id, long Ticks)> Positions { get; } = [];
@@ -293,6 +295,12 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         if (path == "Libraries/AvailableOptions") return Json(new { SubtitleFetchers = new[] { new { Name = "Open Subtitles" } } });
         if (path.StartsWith("Items/") && path.Contains("/RemoteSearch/Subtitles/"))
             return Json(new object[] { new { Id = "sub-1", Name = "Les.heures.bleues.2025.1080p.WEB", ProviderName = "Open Subtitles", Format = "srt", ThreeLetterISOLanguageName = path.Split('/')[^1], DownloadCount = 1200, IsHashMatch = true }, new { Id = "sub-2", Name = "Les heures bleues (2025)", ProviderName = "Open Subtitles", Format = "srt", ThreeLetterISOLanguageName = path.Split('/')[^1], DownloadCount = 40 } });
+        // « Delete this file? »: by its number in what Items/{id} lists now, as Jellyfin; the folder of « read-only » files is one it may only read.
+        if (request.Method == HttpMethod.Delete && path.StartsWith("Videos/") && path.Contains("/Subtitles/") && int.TryParse(path.Split('/')[^1], out var number) && number < SubtitlesBeside.Count)
+        {
+            if (SubtitlesBeside[number].StartsWith("/read-only/", StringComparison.Ordinal)) return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+            SubtitlesBeside.RemoveAt(number); return new HttpResponseMessage(HttpStatusCode.NoContent);
+        }
         // « Identifier… »: what Jellyfin's metadata sources propose; « Ajouter à une collection »: a new one made.
         if (request.Method == HttpMethod.Post && path is "Items/RemoteSearch/Movie" or "Items/RemoteSearch/Series")
             return Json(new object[] { new { Name = "Les Heures bleues", ProductionYear = 2025, SearchProviderName = "TheMovieDb", Overview = "Une ville, une nuit, deux inconnus.", ProviderIds = new { Tmdb = "101" } }, new { Name = "Les Heures bleues", ProductionYear = 1998, SearchProviderName = "TheMovieDb", ProviderIds = new { Tmdb = "202" } } });
@@ -310,7 +318,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
             if (Type(item) is not ("Movie" or "Episode")) return Json(item);
             var node = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(item))!.AsObject();
             var file = Id(item).StartsWith("series") ? _short : _media;
-            node["MediaSources"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["Id"] = "source-" + Id(item), ["Container"] = Path.GetExtension(file).TrimStart('.'), ["Size"] = new FileInfo(file).Length, ["Protocol"] = "File", ["Path"] = file, ["MediaStreams"] = new System.Text.Json.Nodes.JsonArray() });
+            node["MediaSources"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["Id"] = "source-" + Id(item), ["Container"] = Path.GetExtension(file).TrimStart('.'), ["Size"] = new FileInfo(file).Length, ["Protocol"] = "File", ["Path"] = file, ["MediaStreams"] = new System.Text.Json.Nodes.JsonArray([.. SubtitlesBeside.Select((x, i) => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["Index"] = i, ["Type"] = "Subtitle", ["Codec"] = "subrip", ["Language"] = "fre", ["IsExternal"] = true, ["Path"] = x })]) });
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(node.ToJsonString(), Encoding.UTF8, "application/json") };
         }
         if (path.StartsWith("Items/") && path.EndsWith("/Download")) return await FileAsync(request, path.Split('/')[1].StartsWith("series") ? _short : _media, cancellationToken);

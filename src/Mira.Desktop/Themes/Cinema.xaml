@@ -182,10 +182,14 @@
   </Style>
   <!-- « Load a file… » and « Search… » side by side under the subtitles: raised, 34 high, the icon before the words. -->
   <Style x:Key="PlayerMenuPair" TargetType="Button" BasedOn="{StaticResource PlayerMenuItem}"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="Height" Value="34"/><Setter Property="MinHeight" Value="0"/><Setter Property="Padding" Value="8,0"/><Setter Property="Margin" Value="4,0"/><Setter Property="FontSize" Value="13"/><Setter Property="Foreground" Value="{StaticResource TextBody}"/><Setter Property="HorizontalContentAlignment" Value="Center"/></Style>
-  <!-- Track and episode choices, a pack of « Get season »: radio buttons (and check boxes), so that screen readers say which is chosen. -->
+  <!-- The bin at the end of a subtitle file's row: its glyph alone, lit under the pointer, without making the row taller. -->
+  <Style x:Key="PlayerMenuBin" TargetType="Button" BasedOn="{StaticResource PlayerMenuChip}"><Setter Property="Width" Value="30"/><Setter Property="Height" Value="30"/><Setter Property="Margin" Value="6,-4,-7,-4"/><Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+    <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource Text}"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="{StaticResource Text}"/></Trigger></Style.Triggers>
+  </Style>
+  <!-- Track and episode choices, a pack of « Get season »: radio buttons (and check boxes), so that screen readers say which is chosen. Tag: a button of the row's own, after its check. -->
   <Style x:Key="PlayerMenuChoice" TargetType="ToggleButton"><Setter Property="Foreground" Value="{StaticResource TextBody}"/><Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/><Setter Property="Padding" Value="12,8"/><Setter Property="MinHeight" Value="38"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToggleButton"><v:Squircle x:Name="Chrome" Background="Transparent" CornerRadius="{StaticResource RadiusControl}">
-      <DockPanel Margin="{TemplateBinding Padding}"><v:Icon x:Name="Check" DockPanel.Dock="Right" Kind="check" Width="16" Height="16" Margin="12,0,0,0" Foreground="{StaticResource Text}" Visibility="Hidden" VerticalAlignment="Center"/><ContentPresenter VerticalAlignment="Center"/></DockPanel>
+      <DockPanel Margin="{TemplateBinding Padding}"><ContentPresenter DockPanel.Dock="Right" Content="{TemplateBinding Tag}" VerticalAlignment="Center"/><v:Icon x:Name="Check" DockPanel.Dock="Right" Kind="check" Width="16" Height="16" Margin="12,0,0,0" Foreground="{StaticResource Text}" Visibility="Hidden" VerticalAlignment="Center"/><ContentPresenter VerticalAlignment="Center"/></DockPanel>
     </v:Squircle><ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{StaticResource Raised}"/></Trigger>
       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{StaticResource Raised2}"/></Trigger>

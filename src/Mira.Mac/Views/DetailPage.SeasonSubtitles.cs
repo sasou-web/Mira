@@ -102,7 +102,7 @@ public sealed partial class DetailPage
                     lead.Text = SeasonSubtitles.Sending(sent.Count + 1, send.Count);
                     var upload = new SubtitleUpload(JellyfinSubtitles.FormatOf(match.File.Data, match.Guess.Format, match.Guess.Language), match.Guess.Language, match.Guess.Forced, match.Guess.HearingImpaired, match.File.Data);
                     var (kept, listed) = await JellyfinSubtitles.KeepAsync(session.Client, match.Episode!.Id, null, upload, null, TimeSpan.FromSeconds(20), session.Lifetime);
-                    sent.Add((match, kept, listed)); bar.Value = sent.Count;
+                    sent.Add((match, kept, listed is not null)); bar.Value = sent.Count;
                     if (kept == SubtitleKept.Refused) break;
                 }
                 result.Text = SeasonSubtitles.Result(sent);
