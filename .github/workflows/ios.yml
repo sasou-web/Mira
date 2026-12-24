@@ -167,6 +167,9 @@ jobs:
           shasum -a 256 "$film"
           FFMPEG="$ffmpeg" sh tools/ios/trickplay.sh "$film" tools/ios/media/trickplay \
             || { rm -rf tools/ios/media/trickplay; echo "::warning::No trickplay pictures for the player's captures."; }
+          # The same film as Mira's extension hands one that is still downloading (testArriving).
+          FFMPEG="$ffmpeg" sh tools/ios/live.sh "$film" tools/ios/media/live.mp4 \
+            || { rm -f tools/ios/media/live.mp4; echo "::warning::No film for « Watch it while it downloads »."; }
       - if: steps.film.outputs.downloaded == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

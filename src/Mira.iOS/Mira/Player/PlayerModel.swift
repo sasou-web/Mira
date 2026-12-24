@@ -55,6 +55,10 @@ final class PlayerModel {
     var time: Double = 0
     var duration: Double = 0
     var buffered: Double = 0
+    /// How far a title still downloading has come, in seconds (nil: all of it, as any title of the library).
+    var arrived: Double?
+    /// Said over the picture while a title still downloading isn't there yet, or after a jump past what has come.
+    var note: String?
     /// Playing, or about to (the person has not paused it).
     var playing = false
     /// The picture waits for its data: a spinner where the play button is.
@@ -294,7 +298,8 @@ final class PlayerModel {
 
     /// Under the finger: the passage and where it ends (« Intro · until 2:35 »), else the chapter.
     func barText(at seconds: Double) -> String? {
-        Timeline.barText(barPassages, at: seconds, end: duration) ?? chapter(at: seconds)
+        if let arrived, seconds > arrived { return LivePlay.notHere(nil) }
+        return Timeline.barText(barPassages, at: seconds, end: duration) ?? chapter(at: seconds)
     }
 
     private static let controlsStay = ProcessInfo.processInfo.arguments.contains("-mira-controls-stay")

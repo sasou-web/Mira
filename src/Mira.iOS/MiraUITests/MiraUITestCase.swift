@@ -60,6 +60,16 @@ class MiraUITestCase: XCTestCase {
         return element.waitForExistence(timeout: 2)
     }
 
+    /// Where the player's timeline is, in seconds (its value, « 1:23 »).
+    @MainActor
+    func seconds(_ app: XCUIApplication) -> Double? {
+        let timeline = app.descendants(matching: .any)["player.timeline"]
+        guard timeline.exists, let value = timeline.value as? String else { return nil }
+        let parts = value.split(separator: ":").compactMap { Double($0) }
+        guard parts.count >= 2 else { return nil }
+        return parts.reduce(0) { $0 * 60 + $1 }
+    }
+
     /// A tap in the middle of the picture, with the controls hidden: they come back.
     @MainActor
     func tapPicture(_ app: XCUIApplication) {

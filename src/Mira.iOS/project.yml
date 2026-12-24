@@ -143,6 +143,8 @@ targets:
         buildPhase: resources
       - path: ../../tests/fixtures/torlink-lines.json
         buildPhase: resources
+      - path: ../../tests/fixtures/arriving.json
+        buildPhase: resources
       - path: ../../tests/fixtures/diagnostics.json
       - path: ../../tests/fixtures/connect.json
         buildPhase: resources

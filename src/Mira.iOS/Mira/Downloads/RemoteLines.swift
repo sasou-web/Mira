@@ -29,6 +29,9 @@ enum RemoteLines {
         var qBittorrent: Bool?
         /// It places what a series' page asks (« Télécharger les manquants »).
         var seasons: Bool?
+        /// It plays a title while it comes, and one already downloading (LiveAgent; after 0.9.30).
+        var live: Bool?
+        var handover: Bool?
     }
 
     struct Request: Decodable, Sendable, Equatable, Identifiable {
@@ -80,6 +83,11 @@ enum RemoteLines {
         var placed: [Placed]?
         /// What series' pages asked (MissingDownloads), until its episodes are placed.
         var missing: [Missing]?
+        /// This extension makes a stream of a title still arriving that Apple's player reads (after 0.9.33).
+        var streams: Bool?
+
+        /// « Play » on a download still coming works from this iPhone now.
+        var plays: Bool { streams == true && agent?.online == true && agent?.live == true && agent?.handover == true }
     }
 
     struct Search: Decodable, Sendable, Equatable {

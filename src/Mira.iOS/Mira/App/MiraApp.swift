@@ -149,6 +149,8 @@ struct MainView: View {
         .sheet(isPresented: $bar.groupShown) { GroupSheet() }
         // A season Mira could not tell the anime of, from a notice or Settings.
         .sheet(item: Binding(get: { app.lists.choosing }, set: { app.lists.choosing = $0 })) { ask in AnimeChooserSheet(ask: ask) }
+        // A title still downloading: its player opens once the sheet is gone (one is never presented over the other).
+        .sheet(item: Binding(get: { app.arriving.shown }, set: { app.arriving.shown = $0 }), onDismiss: { app.arriving.sheetGone() }) { download in ArrivingSheet(opened: download) }
         .sheet(isPresented: Binding(get: { app.family.switching }, set: { app.family.switching = $0 })) { SwitchProfileSheet() }
         .onChange(of: section) { _, now in
             bar.folded = false

@@ -31,6 +31,11 @@
 // /Mock/Lists alone AniList and MyAnimeList connected, « My list » about the titles here (Pioneer One followed, Sintel
 // planned, Spring finished, Cosmos Laundromat in doubt), with Discover on; an entry changed, a season linked, an « Undo »
 // hold until /Mock/Up; /Mock/ListsLog, what was asked to change. No site is asked anything.
+// « Watch it while it downloads » (/Mira/torlink and /Mira/live of the extension): /Mock/Arriving has a film and a season
+// under way on the server PC, Mira open there; « Play » is ready a moment later, 14 s of the film arrived; POST
+// /Mock/Arrived?seconds=… says how far it goes from then on (all of it past its end), and a segment not there yet is
+// answered only then, as the extension does; /Mock/ArrivingLog, what was asked. The film is media/live.mp4, made of the
+// player's film by tools/ios/live.sh; without it, no stream (422).
 // Elephants Dream is in two files, as Jellyfin puts « cd1 » and « cd2 » together: one title (PartCount) and its second
 // file, an item of its own hidden from the library (Videos/{id}/AdditionalParts); both play media/clip.mp4.
 //   node tools/ios/mock-jellyfin.mjs [port]   (18097 by default, on 127.0.0.1)
@@ -52,6 +57,32 @@ function mp4Seconds(data) {
   const length = v1 ? Number(data.readBigUInt64BE(at + 28)) : data.readUInt32BE(at + 20);
   return scale ? length / scale : 0;
 }
+/** The boxes of an MP4 between two offsets: [type, start, end]. */
+function* boxes(data, from = 0, to = data.length) {
+  for (let at = from; at + 8 <= to;) {
+    const size = data.readUInt32BE(at) || to - at;
+    yield [data.toString('latin1', at + 4, at + 8), at, at + size];
+    at += size;
+  }
+}
+/** media/live.mp4 as the extension cuts it: its header, then segments of 6 s or more, each from a keyframe. */
+function liveSegments(data) {
+  const parts = [], segments = [];
+  let scale = 0, start = 0;
+  for (const [type, from, to] of boxes(data)) {
+    if (type === 'ftyp' || type === 'moov') parts.push(data.subarray(from, to));
+    // The first track is the film's picture: its clock (mdhd, version 0), then each fragment's time on it (tfdt, version 1).
+    if (type === 'moov') scale = data.readUInt32BE(data.indexOf('mdhd', from) + 16);
+    if (type === 'moof') {
+      const time = Number(data.readBigUInt64BE(data.indexOf('tfdt', from) + 8)) / scale;
+      if (!segments.length || time - start >= 6) segments.push({ start: start = time, from, to });
+    }
+    if (segments.length && (type === 'moof' || type === 'mdat')) segments.at(-1).to = to;
+  }
+  return { init: Buffer.concat(parts), segments };
+}
+const liveUrl = new URL('media/live.mp4', import.meta.url), liveData = filmData && existsSync(liveUrl) ? readFileSync(liveUrl) : null;
+const liveFilm = liveData && { ...liveSegments(liveData), seconds: mp4Seconds(filmData) };
 const reports = [];
 /** PlaybackInfo's asks: the title, the file named, the tracks asked. */
 const asks = [];
@@ -67,6 +98,13 @@ const listsLog = [];
 // POST /Mock/Pages?size=2: a library's grid in pages of that size, the next page after the first answering 503 once
 // (the grid's « Try again »); size=0 or /Mock/Up go back to Jellyfin's pages.
 let pageSize = 0, pageFails = 0;
+// The downloads under way on the server PC after /Mock/Arriving; the one playing: how much of it has arrived, in seconds.
+let arriving = null, live = null;
+const arrivingLog = [];
+const downloadsUnderWay = () => [
+  { id: 'a1'.repeat(20), name: 'The.Daily.Dweebs.2017.2160p.WEB-DL.HEVC-MIRA.mkv', status: 'downloading', progress: 23, speed: 6_500_000, peers: 14, size: 4_800_000_000, downloaded: 1_104_000_000, eta: 568 },
+  { id: 'b2'.repeat(20), name: 'Caminandes.S01.1080p.WEB-DL.H.264-MIRA', status: 'paused', progress: 41, speed: 0, peers: 0, size: 2_100_000_000, downloaded: 861_000_000 },
+];
 // POST /Mock/LateSeasons?ms=3000: a series' seasons answered that late (after its page); /Mock/Up back to at once.
 let lateSeasons = 0;
 // « Le foyer »: off until /Mock/Home; its devices by home token.
@@ -314,6 +352,69 @@ function syncPlay(what, body, logged = what) {
   }
 }
 
+/** « Watch it while it downloads » as the extension answers it (TorLinkRelay, LiveStreamController). */
+async function answerArriving(method, path, q, body, res) {
+  if (method !== 'GET') arrivingLog.push({ what: `${method} ${path.replace('/Mira/', '')}`, body });
+  if (path === '/Mira/torlink') {
+    return send(res, 200, { agent: { name: 'MAISON-PC', online: true, accepting: true, seasons: true, live: true, handover: true }, streams: true, requests: [], controls: [], downloads: arriving, placed: [] });
+  }
+  if (path === '/Mira/torlink/control' && method === 'POST') {
+    const download = arriving.find((x) => x.id === body.id);
+    if (download) Object.assign(download, body.action === 'pause' ? { status: 'paused', speed: 0 } : { status: 'downloading', speed: 6_500_000 });
+    return send(res, download ? 202 : 404, undefined);
+  }
+  if (path === '/Mira/live' && method === 'POST') {
+    live = { id: 'live1', asked: Date.now(), seconds: 14 };
+    return send(res, 200, { id: live.id });
+  }
+  const [, id, rest = ''] = /^\/Mira\/live\/(\w+)(?:\/(.*))?$/.exec(path) ?? [];
+  if (!live || id !== live.id) return send(res, 404, undefined);
+  const length = liveFilm?.seconds ?? 52, here = Date.now() - live.asked > 4000, all = live.seconds >= length;
+  if (!rest) {
+    return send(res, 200, { id, phase: here ? all ? 6 : 4 : 2, percent: here ? 100 : Math.round((Date.now() - live.asked) / 40), eta: here ? null : 5, speed: 6_500_000, peers: 14,
+      size: 4_800_000_000, source: 1, sources: 1, edge: Math.round(4_800_000_000 * Math.min(1, live.seconds / length)), seconds: here ? Math.min(live.seconds, length) : null });
+  }
+  if (method === 'POST' && ['next', 'stop', 'keep'].includes(rest)) { if (rest !== 'next') live = null; return send(res, 204, undefined); }
+  if (rest === 'stream' && method === 'POST') {
+    if (!here) return send(res, 409, undefined);
+    if (!liveFilm) return send(res, 422, { error: 'No media/live.mp4' });
+    return send(res, 200, { id: 's1', name: 'The Daily Dweebs', container: 'matroska', size: 4_800_000_000, bitrate: 6_000_000, runTimeTicks: Math.round(length * tick), supportsDirectPlay: false,
+      supportsDirectStream: true, transcodingUrl: `/Mira/live/${id}/hls/s1/master.m3u8`, transcodingSubProtocol: 'hls', defaultAudioStreamIndex: 1,
+      mediaStreams: [{ index: 0, type: 'Video', codec: 'h264', width: 1280, height: 720 }, { index: 1, type: 'Audio', codec: 'aac', language: 'eng', channels: 2, isDefault: true },
+        { index: 2, type: 'Subtitle', codec: 'subrip', language: 'fre', isExternal: false, isTextSubtitleStream: true }],
+      chapters: [{ startPositionTicks: 0, name: 'Morning' }, { startPositionTicks: Math.round(length / 2 * tick), name: 'The street' }] });
+  }
+  const file = /^hls\/s1(?:\/(.+))?$/.exec(rest)?.[1];
+  if (method === 'DELETE' || !file || !liveFilm) return send(res, method === 'DELETE' ? 204 : 404, undefined);
+  const playlist = (text) => { res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' }); res.end(text); };
+  const end = (n) => liveFilm.segments[n + 1]?.start ?? length, key = `?ApiKey=${q.get('ApiKey') ?? TOKEN}`;
+  if (file === 'master.m3u8') {
+    // Mira's name for the subtitle track, by which the player finds it (« 2:French »).
+    const name = (q.get('MiraNames') ?? '').split('|').map((x) => x.split(':')).find((x) => x[0] === '2')?.[1] ?? 'Subtitles';
+    return playlist(`#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="${name}",DEFAULT=NO,AUTOSELECT=NO,FORCED=NO,LANGUAGE="fre",URI="sub2.m3u8${key}"\n`
+      + `#EXT-X-STREAM-INF:BANDWIDTH=6000000,CODECS="avc1.64001f,mp4a.40.2",VIDEO-RANGE=SDR,SUBTITLES="subs"\nmain.m3u8${key}\n`);
+  }
+  if (file === 'main.m3u8' || file === 'sub2.m3u8') {
+    const longest = Math.max(...liveFilm.segments.map((x, n) => end(n) - x.start)), sub = file[0] === 's';
+    return playlist(`#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-TARGETDURATION:${Math.ceil(longest)}\n#EXT-X-MEDIA-SEQUENCE:0\n${sub ? '' : `#EXT-X-MAP:URI="init.mp4${key}"\n`}`
+      + liveFilm.segments.map((x, n) => `#EXTINF:${(end(n) - x.start).toFixed(6)},\n${sub ? `sub2_${n}.vtt` : `${n}.m4s`}${key}\n`).join('') + '#EXT-X-ENDLIST\n');
+  }
+  if (file === 'init.mp4') { res.writeHead(200, { 'Content-Type': 'video/mp4' }); return res.end(liveFilm.init); }
+  const piece = /^(?:sub2_)?(\d+)\.(m4s|vtt)$/.exec(file), segment = piece && liveFilm.segments[piece[1]];
+  if (!segment) return send(res, 404, undefined);
+  const mine = live, until = end(Number(piece[1]));
+  for (let waited = 0; live === mine && mine.seconds < Math.min(until, length - 0.5); waited++) {
+    if (res.destroyed) return;
+    if (!waited) console.log('waits', file, 'up to', until.toFixed(1), 's, arrived', mine.seconds);
+    await new Promise((done) => setTimeout(done, 200));
+  }
+  if (live !== mine) return send(res, 404, undefined);
+  if (piece[2] === 'm4s') { res.writeHead(200, { 'Content-Type': 'video/iso.segment' }); return res.end(liveData.subarray(segment.from, segment.to)); }
+  const time = (x) => new Date(x * 1000).toISOString().slice(11, 23);
+  res.writeHead(200, { 'Content-Type': 'text/vtt' });
+  res.end(`WEBVTT\n\n${time(segment.start + 1)} --> ${time(segment.start + 4)}\nLigne ${Number(piece[1]) + 1}\n`);
+}
+
 /** « Anime lists » as the extension answers it (AnimeWire of Core), made anew by /Mock/Lists. */
 function animeLists(connected) {
   const minutesAgo = (n) => new Date(Date.now() - n * 60_000).toISOString();
@@ -405,7 +506,7 @@ const server = http.createServer(async (req, res) => {
     if (revoked) for (const socket of sockets) socket.destroy();
     if (down) for (const socket of sockets) socket.destroy();
     if (path === '/Mock/Up') {
-      administrator = extension = homeOn = discoverOn = seasonSync = false; homeTries = 5; lists = null; listsLog.length = 0;
+      administrator = extension = homeOn = discoverOn = seasonSync = false; homeTries = 5; arriving = live = null; arrivingLog.length = 0; lists = null; listsLog.length = 0;
       if (shortEpisodes) { shortEpisodes = false; for (const [n, x] of episodes.entries()) Object.assign(x, episodesAsMade[n]); } homeDevices.clear(); pageSize = pageFails = lateSeasons = 0;
       boxSets.splice(0, boxSets.length, ...firstBoxSets());
     }
@@ -426,6 +527,9 @@ const server = http.createServer(async (req, res) => {
   if (path === '/Mock/DiscoverLog') return send(res, 200, discoverLog);
   if (req.method === 'POST' && path === '/Mock/Lists') { lists = animeLists(q.get('state') !== 'none'); listsLog.length = 0; discoverOn = true; return send(res, 204, undefined); }
   if (path === '/Mock/ListsLog') return send(res, 200, listsLog);
+  if (req.method === 'POST' && path === '/Mock/Arriving') { arriving = downloadsUnderWay(); live = null; arrivingLog.length = 0; discoverOn = extension = true; return send(res, 204, undefined); }
+  if (req.method === 'POST' && path === '/Mock/Arrived') { if (live) live.seconds = Number(q.get('seconds') ?? 1e6); return send(res, 204, undefined); }
+  if (path === '/Mock/ArrivingLog') return send(res, 200, arrivingLog);
   if (req.method === 'POST' && path === '/Mock/Home') { homeOn = true; homeTries = 5; return send(res, 204, undefined); }
   if (path === '/Mock/HomeLog') return send(res, 200, homeLog);
   if (path === '/Mock/Mark' && req.method === 'POST') { marks.push({ name: q.get('name') ?? '', at: Date.now() }); return send(res, 204, undefined); }
@@ -468,6 +572,12 @@ const server = http.createServer(async (req, res) => {
     if (asked === '/3/trending/all/week') {
       return send(res, 200, { results: [9601, 9602, 9603, 9604, 9605, 9606].map((id) => ({ ...tmdbFilm(id, `Trend ${id - 9600}`, '2024-02-0' + (id - 9600)), media_type: 'movie' })) });
     }
+    // A download's name and year looked up for its poster (« Watch it while it downloads »).
+    if (asked === '/3/search/movie') return send(res, 200, { results: [tmdbFilm(9701, q.get('query') ?? '', '2017-11-15')] });
+    if (asked === '/3/search/tv') {
+      const { title, release_date, ...show } = tmdbFilm(9702, '', '2013-11-24');
+      return send(res, 200, { results: [{ ...show, name: q.get('query') ?? '', first_air_date: release_date }] });
+    }
     if (asked === '/3/movie/upcoming') return send(res, 200, { results: [tmdbFilm(9501, 'Gold', '2030-03-01'), tmdbFilm(9401, 'Coffee Run', '2020-05-29')] });
     const movie = /^\/3\/movie\/(\d+)$/.exec(asked);
     if (movie) {
@@ -476,6 +586,11 @@ const server = http.createServer(async (req, res) => {
         videos: { results: [{ site: 'YouTube', type: 'Trailer', key: 'mira-check-1', official: true }] }, release_dates: { results: [] } });
     }
     return send(res, 404, { status_code: 34 });
+  }
+  // The downloads under way, and the one playing while it comes (/Mock/Arriving). Without it, Jellyfin's own 404.
+  if (arriving && (url.pathname === '/Mira/torlink' || url.pathname.startsWith('/Mira/torlink/') || url.pathname.startsWith('/Mira/live'))) {
+    if (!`${req.headers.authorization ?? ''}${url.search}`.includes(TOKEN)) return send(res, 401, undefined);
+    return answerArriving(req.method, url.pathname, q, raw ? JSON.parse(raw) : {}, res);
   }
   if (url.pathname === '/Mira/lists' || url.pathname.startsWith('/Mira/lists/')) {
     if (!lists) return send(res, 404, undefined);

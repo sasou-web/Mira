@@ -10475,6 +10475,26 @@
         }
       }
     },
+    "Discover": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Découvrir"
+          }
+        }
+      }
+    },
+    "Don’t open Discover.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne pas ouvrir Découvrir."
+          }
+        }
+      }
+    },
     "See all": {
       "localizations": {
         "fr": {
@@ -10485,12 +10505,42 @@
         }
       }
     },
+    "The TMDB ids of your films’ directors, actors and sagas, of two films and one show you watched or liked lately (“Because you watched”), the genres you watch most, the name and year of a title downloading to your server, your language, and the Jellyfin PC’s IP address. Neither your account nor your files; this device never contacts TMDB.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les identifiants TMDB des réalisateurs, acteurs et sagas de tes films, de deux films et d’une série que tu as vus ou aimés dernièrement (« Parce que tu as regardé »), les genres que tu regardes le plus, le nom et l’année d’un titre en cours de téléchargement sur ton serveur, ta langue, et l’adresse IP du PC de Jellyfin. Ni ton compte, ni tes fichiers ; cet appareil ne contacte jamais TMDB."
+          }
+        }
+      }
+    },
     "This row is empty now.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Cette rangée est vide maintenant."
+          }
+        }
+      }
+    },
+    "TMDB (api.themoviedb.org, image.tmdb.org), through Jellyfin’s Mira extension, with Mira’s key.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TMDB (api.themoviedb.org, image.tmdb.org), par l’extension Mira de Jellyfin, avec la clé de Mira."
+          }
+        }
+      }
+    },
+    "When you open Discover or the page of a title you don’t have, and when Movies or Shows shows a title still downloading (its poster); the server keeps each answer 12 hours.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand tu ouvres Découvrir ou la page d’un titre que tu n’as pas, et quand Films ou Séries montre un titre en cours de téléchargement (son affiche) ; chaque réponse est gardée 12 heures par le serveur."
           }
         }
       }

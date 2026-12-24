@@ -410,6 +410,89 @@ final class MiraUITests: MiraUITestCase {
         capture("72-administration-extension")
     }
 
+    /// « Watch it while it downloads » (/Mock/Arriving): a film still coming first in Movies, its sheet, « Play », and
+    /// Apple's player over it: it stops where the film does, says so, goes on once the rest is there, and closed, says the
+    /// film still comes, with « Stop and delete ». In Shows, a season paused: its episodes in the sheet. The film is the
+    /// player's, cut as Mira's extension cuts one (tools/ios/live.sh), so this is also where Apple's player is seen to wait
+    /// for a segment that comes late.
+    @MainActor
+    func testArriving() throws {
+        mock("/Mock/Arriving")
+        let log = { (try? String(contentsOf: URL(string: "http://\(Self.server)/Mock/ArrivingLog")!, encoding: .utf8)) ?? "nothing" }
+        let app = launch(language: "en", locale: "en_US")
+        signIn(app, password: "mira")
+        XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Home never showed Continue watching")
+        dismissSavePassword(app)
+
+        openTab(app, "tab.shows")
+        let season = app.buttons["arriving." + String(repeating: "b2", count: 20)]
+        XCTAssertTrue(season.waitForExistence(timeout: 20), "Shows has no season still coming")
+        XCTAssertEqual(season.label, "Caminandes, Season 1 · paused")
+        season.tap()
+        let play = app.buttons["arriving.play"], pause = app.buttons["arriving.pause"]
+        XCTAssertTrue(play.waitForExistence(timeout: 5), "Its poster opened no sheet")
+        XCTAssertEqual(pause.label, "Resume")
+        pause.tap()
+        XCTAssertTrue(waitForLabel(pause, "Pause", timeout: 10), "« Resume » changed nothing: \(log())")
+        play.tap()
+        XCTAssertTrue(app.buttons["arriving.episode.3"].waitForExistence(timeout: 5), "A season asks for no episode")
+        settle()
+        capture("73-arriving-episodes")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        XCTAssertTrue(waitFor({ !app.buttons["arriving.episode.3"].exists }, timeout: 5), "A tap above the sheet did not close it")
+        XCTAssertFalse(log().contains("POST live"), "Nothing was played, and the server PC was asked: \(log())")
+
+        openTab(app, "tab.movies")
+        let film = app.buttons["arriving." + String(repeating: "a1", count: 20)]
+        XCTAssertTrue(film.waitForExistence(timeout: 20), "Movies has no film still coming")
+        XCTAssertEqual(film.label, "The Daily Dweebs, 2017 · arriving")
+        settle()
+        capture("74-arriving-movies")
+        film.tap()
+        XCTAssertTrue(play.waitForExistence(timeout: 5), "Its poster opened no sheet")
+        settle()
+        capture("75-arriving-sheet")
+        play.tap()
+        XCTAssertTrue(app.buttons["arriving.cancel"].waitForExistence(timeout: 4), "The sheet did not wait for its start: \(log())")
+        capture("76-arriving-wait")
+
+        // Its player, once the sheet is gone: up to the 14 s that have come, then it waits and says so.
+        let button = app.buttons["player.play"]
+        XCTAssertTrue(button.waitForExistence(timeout: 20), "Its player never opened: \(log())")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitFor({ (self.seconds(app) ?? 0) >= 2 }, timeout: 30), "It never played; at \(seconds(app) ?? -1) s, asked: \(log())")
+        let note = app.descendants(matching: .any)["player.note"]
+        XCTAssertTrue(note.waitForExistence(timeout: 30), "Nothing said the rest isn't here, at \(seconds(app) ?? -1) s")
+        XCTAssertTrue(note.label.hasPrefix("Not here yet"), note.label)
+        let edge = seconds(app) ?? 0
+        XCTAssertTrue(edge < 15, "It played past what had come: \(edge) s")
+        capture("77-arriving-not-here")
+        // Late as a slow download makes it: longer than Apple's player waits for the first byte of a segment.
+        Thread.sleep(forTimeInterval: 20)
+        mock("/Mock/Arrived?seconds=999")
+        XCTAssertTrue(waitFor({ (self.seconds(app) ?? 0) >= edge + 3 }, timeout: 45), "It did not go on once the rest was there, at \(seconds(app) ?? -1) s")
+        XCTAssertFalse(note.exists, "« Not here yet » stayed")
+
+        // Closed on the way, the film all there: nothing left to say or to stop.
+        closePlayer(app)
+        XCTAssertFalse(app.buttons["Stop and delete"].waitForExistence(timeout: 2), "« Stop and delete » offered for a film that is all there")
+
+        // Played again while it comes, closed: it goes on, and « Stop and delete » is asked of the server PC.
+        mock("/Mock/Arriving")
+        XCTAssertTrue(film.waitForExistence(timeout: 25), "Movies lost its film still coming")
+        film.tap()
+        XCTAssertTrue(play.waitForExistence(timeout: 5), "Its poster opened no sheet")
+        play.tap()
+        XCTAssertTrue(button.waitForExistence(timeout: 20), "Its player never opened again: \(log())")
+        XCTAssertTrue(waitFor({ (self.seconds(app) ?? 0) >= 1 }, timeout: 30), "It never played again")
+        closePlayer(app)
+        let stop = app.buttons["Stop and delete"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5), "Closed on the way, nothing says it still comes")
+        capture("78-arriving-closed")
+        stop.tap()
+        XCTAssertTrue(waitFor({ log().contains("live/live1/stop") }, timeout: 5), "« Stop and delete » asked nothing of the server PC: \(log())")
+    }
+
     /// « Discover » at the top of Movies, once the server's extension has it (/Mock/Discover): the film at its top named
     /// by its row, the rest of the saga Sintel and Spring are in, the genre's and what comes out; a film's page with its
     /// trailer; no « Get » for an account that may not download, and why. Pictures only with the account's token.
