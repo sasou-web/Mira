@@ -7,10 +7,11 @@ on:
     workflows: ["iPhone build", "Mac build"]
     types: [completed]
   schedule:
-    # The night's check of main, when GitHub's Macs are the least asked for.
-    - cron: "41 1 * * *"
     # The runs that lacked a Mac and that no event announced.
     - cron: "11 * * * *"
+    # More occasions for the night's check of main: GitHub drops scheduled runs when it is busy, so any run of this
+    # workflow at night asks for it, once (tonight, in tools/ci/macs.mjs).
+    - cron: "41 1-8 * * *"
   workflow_dispatch:
     inputs:
       nightly:
@@ -21,42 +22,30 @@ on:
 permissions:
   contents: read
 jobs:
-  retry:
-    if: ${{ github.event.schedule != '41 1 * * *' && !inputs.nightly && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure') }}
+  macs:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # One at a time: two at once would ask for the same run twice.
-    concurrency: macs-retry
+    concurrency: macs
     permissions:
       contents: read
       actions: write
       checks: read
       pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       # main's own copy, never a pull request's: this job may start runs.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          sparse-checkout: tools/ci
-          persist-credentials: false
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: node tools/ci/macs.mjs retry
-  nightly:
-    if: ${{ github.event.schedule == '41 1 * * *' || inputs.nightly }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: write
-      checks: read
-    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           filter: blob:none
           sparse-checkout: tools/ci
           persist-credentials: false
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: node tools/ci/macs.mjs nightly
+      - name: Run again what lacked a Mac
+        if: ${{ !inputs.nightly }}
+        run: node tools/ci/macs.mjs retry
+      - name: Check main, once a night
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.nightly) }}
+        run: node tools/ci/macs.mjs nightly ${{ inputs.nightly && 'now' || '' }}
