@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/screenshots/readme/header.jpg" alt="Mira: your Jellyfin library, played like at the movies. Free apps for Windows, Mac and iPhone." />
+  <img src="docs/screenshots/readme/header.jpg" alt="Mira: more than a Jellyfin client. Free apps for Windows, Mac and iPhone." />
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
   <a href="docs/README.fr.md">Français</a>
 </p>
 
-Mira plays the films and series of your [Jellyfin](https://jellyfin.org) server in apps for Windows, Mac and iPhone that play everything themselves. Free, with no account or subscription, and nothing leaves your server.
+Mira plays the films and series of your [Jellyfin](https://jellyfin.org) server on Windows, Mac and iPhone, and takes care of the rest: it sets up Jellyfin on your PC, finds missing subtitles, follows you away from home and brings friends in with a link. Free, with no Mira account and no subscription.
 
 ![Mira for Windows: the featured title, Continue Watching and recently added films](docs/screenshots/readme/windows-home.jpg)
 

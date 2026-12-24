@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshots/readme/header-fr.jpg" alt="Mira : ta bibliothèque Jellyfin, comme au cinéma. Des apps gratuites pour Windows, Mac et iPhone." />
+  <img src="screenshots/readme/header-fr.jpg" alt="Mira : plus qu’un client Jellyfin. Des apps gratuites pour Windows, Mac et iPhone." />
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
   <a href="../README.md">English</a>
 </p>
 
-Mira lit les films et les séries de ton serveur [Jellyfin](https://jellyfin.org) dans des apps pour Windows, Mac et iPhone qui lisent tout elles-mêmes. Gratuite, sans compte ni abonnement, et rien ne quitte ton serveur.
+Mira lit les films et les séries de ton serveur [Jellyfin](https://jellyfin.org) sur Windows, Mac et iPhone, et s’occupe du reste : elle installe Jellyfin sur ton PC, trouve les sous-titres qui manquent, te suit loin de chez toi et fait venir tes amis avec un lien. Gratuite, sans compte Mira ni abonnement.
 
 ![L’accueil de Mira pour Windows : le titre du moment, « Continuer à regarder » et les films ajoutés récemment](screenshots/readme/windows-home.jpg)
 

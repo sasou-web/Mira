@@ -56,7 +56,7 @@ for (const release of releases) {
 
 const source = {
   name: 'Mira',
-  subtitle: 'Your Jellyfin, like at the movies.',
+  subtitle: 'More than a Jellyfin client.',
   description: 'The source of Mira for iPhone and iPad: a free Jellyfin client, with no account and no statistics, that talks only to your server.',
   iconURL: `${site}/img/icon-512.png`,
   website: site,
@@ -65,7 +65,7 @@ const source = {
     name: 'Mira',
     bundleIdentifier: 'app.miracinema.Mira',
     developerName: 'sasou-web',
-    subtitle: 'Your Jellyfin, like at the movies.',
+    subtitle: 'More than a Jellyfin client.',
     localizedDescription: 'Mira for iPhone and iPad: your Jellyfin library in a native app, at home and away with Tailscale. Mira talks only to your Jellyfin server: no account with us, no statistics, no ads. Source code: https://github.com/sasou-web/Mira',
     iconURL: `${site}/img/icon-512.png`,
     tintColor: '#5E5E66',

@@ -11,8 +11,8 @@ import { tmpdir } from 'node:os';
 const { chromium } = await import(process.env.PLAYWRIGHT ?? 'playwright');
 const site = pathToFileURL(resolve('site')).href;
 const cards = {
-  'share.jpg': '<b>Ta bibliothèque Jellyfin,</b> comme au cinéma.',
-  'share-en.jpg': '<b>Your Jellyfin library,</b> like at the movies.',
+  'share.jpg': '<b>Plus qu’un</b> client Jellyfin.',
+  'share-en.jpg': '<b>More than</b> a Jellyfin client.',
   // A friend's invite or a home link (site/join, site/home): the same card for every link, the link itself never sent.
   'invite-en.jpg': '<b>You’re invited</b> to watch.',
 };

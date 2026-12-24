@@ -12,8 +12,8 @@ import { createRequire } from 'node:module';
 const [folder, out, language = 'en'] = process.argv.slice(2);
 if (!out || !['en', 'fr'].includes(language)) { console.error('usage: header.mjs <posters folder> <out.jpg> [en|fr]'); process.exit(2); }
 const words = language === 'fr'
-  ? { first: 'Ta bibliothèque Jellyfin,', then: 'comme au cinéma.', line: 'Des apps gratuites pour Windows, Mac et iPhone.' }
-  : { first: 'Your Jellyfin library,', then: 'played like at the movies.', line: 'Free apps for Windows, Mac and iPhone.' };
+  ? { first: 'Plus qu’un', then: 'client Jellyfin.', line: 'Des apps gratuites pour Windows, Mac et iPhone.' }
+  : { first: 'More than', then: 'a Jellyfin client.', line: 'Free apps for Windows, Mac and iPhone.' };
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 
