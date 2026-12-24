@@ -234,6 +234,20 @@ public partial class MainWindow
             require(Inside(said) && said.Bottom <= low.Y, $"a tooltip at the bottom right corner stays in the window, over the pointer ({Say(said)}; pointer {low.X:0},{low.Y:0})");
             tip.IsOpen = false; await Task.Delay(200);
 
+            // The window hanging off the bottom of the screen (Dell, 2026-12-24): a list has the part that shows, not the whole window.
+            Height = 560; Top = work.Bottom / dpi.DpiScaleY - 360; UpdateLayout(); await Task.Delay(500); await keep();
+            var field = new ComboBox { Width = 200, ItemsSource = Enumerable.Range(1, 30).Select(i => "Choice " + i).ToList(), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(60, 150, 0, 0) };
+            var page = (Grid)Content; Grid.SetRowSpan(field, 9); Grid.SetColumnSpan(field, 9); page.Children.Add(field); UpdateLayout();
+            try
+            {
+                field.IsDropDownOpen = true; await Task.Delay(400);
+                var list = field.Template.FindName("PART_Popup", field) is Popup { IsOpen: true, Child: FrameworkElement choices } ? OnScreen(choices) : Rect.Empty;
+                require(Inside(list) && list.Bottom <= work.Bottom + 1 && !Rect.Inflate(list, -2, -2).IntersectsWith(OnScreen(field)), $"the window hanging off the bottom of the screen, a list stays in the part that shows, beside its field ({Say(list)}; the field {OnScreen(field).Top:0} to {OnScreen(field).Bottom:0})");
+                field.IsDropDownOpen = false; await Task.Delay(250);
+            }
+            finally { page.Children.Remove(field); }
+            Left = work.Left / dpi.DpiScaleX; Top = work.Top / dpi.DpiScaleY;
+
             // The player's own menus in the smallest window Mira can have.
             Width = placed.MinWidth; Height = placed.MinHeight; UpdateLayout(); await Task.Delay(500);
             foreach (var asked in new[] { PlayerTracksButton, PlayerMoreButton }.Where(x => x.IsVisible))

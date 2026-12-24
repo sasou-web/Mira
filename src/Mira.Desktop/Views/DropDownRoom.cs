@@ -8,7 +8,8 @@ namespace Mira.Desktop.Views;
 /// A drop-down list kept inside Mira's window: under its box when there is room, above it otherwise, never taller than
 /// the room left (340 at most, the style's). WPF only keeps a popup on the screen: at the bottom of the window (the
 /// Subtitles filter, Settings → Quality) the list ran past the window's edge (--ui-audit, 2026-11-14). Wider than its box
-/// (a long name), it slides left rather than leave by the right edge. The menus and tooltips: <see cref="WindowRoom"/>.
+/// (a long name), it slides left rather than leave by the right edge. Only the part of the window on the screen counts: WPF
+/// puts a list that crosses the screen's bottom on the other side, at its full height, out by the window's top (Dell, 2026-12-24). The menus and tooltips: <see cref="WindowRoom"/>.
 /// </summary>
 public static class DropDownRoom
 {
@@ -33,8 +34,9 @@ public static class DropDownRoom
         if (Window.GetWindow(box)?.Content is not FrameworkElement root || !root.IsAncestorOf(box)) return;
         // The list is drawn at its box's size (the pages' zoom: couch mode, Windows' text size).
         var (place, zoom) = Place(box, root);
-        var below = (root.ActualHeight - place.Bottom - Edge) / zoom - Frame;
-        var above = (place.Top - Edge) / zoom - Frame;
+        var shown = WindowRoom.Shown(root, box);
+        var below = (shown.Bottom - place.Bottom - Edge) / zoom - Frame;
+        var above = (place.Top - shown.Top - Edge) / zoom - Frame;
         var scroller = Find<ScrollViewer>(frame);
         var under = below >= Tallest || below >= above;
         popup.Placement = under ? PlacementMode.Bottom : PlacementMode.Top;
@@ -49,8 +51,8 @@ public static class DropDownRoom
     }
     private static void Slide(ComboBox box, Popup popup, FrameworkElement frame, FrameworkElement root)
     {
-        var (place, zoom) = Place(box, root);
-        popup.HorizontalOffset = Math.Min(0, Math.Max((Edge - place.Left) / zoom, (root.ActualWidth - Edge - place.Left) / zoom - frame.ActualWidth));
+        var (place, zoom) = Place(box, root); var shown = WindowRoom.Shown(root, box);
+        popup.HorizontalOffset = Math.Min(0, Math.Max((shown.Left + Edge - place.Left) / zoom, (shown.Right - Edge - place.Left) / zoom - frame.ActualWidth));
     }
     private static (Rect Place, double Zoom) Place(ComboBox box, FrameworkElement root)
     {
