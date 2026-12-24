@@ -39,8 +39,9 @@ public sealed class PieceCheck
     {
         var left = Math.Max(0, wanted - done);
         if (!_seen.TryGetValue(id, out var looks)) _seen[id] = looks = [];
-        // Checked again from the start, or a piece refused and asked for again: the pace of before says nothing.
-        if (looks.Count > 0 && left > looks[^1].Left) looks.Clear();
+        // Checked again from the start, or a piece refused and asked for again: the pace of before says nothing. Nor do the
+        // hours the PC slept: counted as work, they made « 30 days left » of an hour and a half (looks come within a minute).
+        if (looks.Count > 0 && (left > looks[^1].Left || now - looks[^1].At >= Window)) looks.Clear();
         looks.Add((now, left));
         while (looks.Count > 2 && now - looks[1].At >= Window) looks.RemoveAt(0);
         var (since, before) = (now - looks[0].At, looks[0].Left - left);

@@ -63,6 +63,8 @@ enum MissingDownloads {
         var ids: [String]
         /// Placed a while ago and Jellyfin has still not listed it.
         var late = false
+        /// All of it came, its pieces are being checked: the percent is the share checked, and the words say so.
+        var checking = false
     }
 
     /// Placed this long ago and still not in the series: Jellyfin did not see it (its folder monitor takes about a minute).
@@ -295,15 +297,20 @@ enum MissingDownloads {
                             line: late ? L("Jellyfin ne l’a pas encore ajouté à la série.", "Jellyfin hasn’t added it to the series yet.") : L("Rangé. Jellyfin l’ajoute à la série…", "Filed. Jellyfin is adding it to the series…"),
                             ids: ids, late: late)
         }
-        // By size, what each has; what is not known yet counts as one equal share.
+        // By size, what each has; what is not known yet counts as one equal share. One being checked while another still comes
+        // counts as whole: the percent is what came, and never goes back under "Downloading".
+        let coming = active.filter { $0.part.stage != .adding }
+        let checking = !coming.isEmpty && coming.allSatisfy(\.part.checking)
         let counted = parts.filter { $0.part.stage != .failed }
         let total = counted.reduce(0.0) { $0 + Double(max(1, $1.part.size)) }
-        let done = counted.reduce(0.0) { $0 + Double(max(1, $1.part.size)) * Double($1.part.percent) / 100 }
+        func share(_ part: Part) -> Double { part.checking && !checking ? 1 : Double(part.percent) / 100 }
+        let done = counted.reduce(0.0) { $0 + Double(max(1, $1.part.size)) * share($1.part) }
         let percent = min(100, max(0, Int((done * 100 / max(1, total)).rounded(.toNearestOrAwayFromZero))))
         if active.contains(where: { $0.part.stage == .downloading }) {
-            let left = active.compactMap(\.part.left).max()
+            let left = coming.filter { checking || !$0.part.checking }.compactMap(\.part.left).max()
             let line = left.map { L("\(percent) % · encore \(RemoteLines.remaining($0))", "\(percent)% · about \(RemoteLines.remaining($0)) left") } ?? L("\(percent) %", "\(percent)%")
-            return Progress(stage: .downloading, percent: percent, title: L("Téléchargement sur le PC de Jellyfin", "Downloading on your Jellyfin PC"), line: line, ids: ids)
+            let title = checking ? L("Vérification sur le PC de Jellyfin", "Checking it on your Jellyfin PC") : L("Téléchargement sur le PC de Jellyfin", "Downloading on your Jellyfin PC")
+            return Progress(stage: .downloading, percent: percent, title: title, line: line, ids: ids, checking: checking)
         }
         if active.contains(where: { $0.part.stage == .waiting }) {
             let sending = active.contains { $0.ask.state == "claimed" || $0.ask.state == "sent" }
@@ -314,7 +321,7 @@ enum MissingDownloads {
                         line: L("Téléchargé. Mira le range sur le PC de Jellyfin…", "Downloaded. Mira is filing it on your Jellyfin PC…"), ids: ids)
     }
 
-    private struct Part { var stage: Stage; var percent: Int; var size: Int64; var left: Double?; var error: String? }
+    private struct Part { var stage: Stage; var percent: Int; var size: Int64; var left: Double?; var error: String?; var checking = false }
 
     private static func part(_ ask: RemoteLines.Missing, _ state: RemoteLines.State, french: Bool) -> Part {
         func L(_ fr: String, _ en: String) -> String { french ? fr : en }
@@ -333,7 +340,7 @@ enum MissingDownloads {
             case "failed":
                 let why = RemoteLines.failure(download.error)
                 return Part(stage: .failed, percent: 0, size: total, left: nil, error: why.isEmpty ? L("TorLink a abandonné ce téléchargement.", "TorLink gave up on this download.") : why)
-            default: return Part(stage: .downloading, percent: RemoteLines.share(download), size: total, left: RemoteLines.timeLeft(download), error: nil)
+            default: return Part(stage: .downloading, percent: RemoteLines.share(download), size: total, left: RemoteLines.timeLeft(download), error: nil, checking: RemoteLines.checking(download))
             }
         }
         // Finished and gone from TorLink's list (to its history): Mira places it.
@@ -393,9 +400,12 @@ enum MissingDownloads {
 
     static var privacy: String { french ? "Les sites de TorLink reçoivent le nom de la série, depuis le PC de Jellyfin." : "TorLink’s sites get the series’ name, from your Jellyfin PC." }
 
-    /// The short text of a season's pill while its episodes come: « 38 % ».
+    /// The short text of a season's pill while its episodes come: « 38 % », then « vérifié à 30 % ».
     static func pill(_ progress: Progress, french: Bool = MissingDownloads.french) -> String {
         switch progress.stage {
+        // A share known stops at 99: 100 = an older Mira on Jellyfin's PC, which doesn't say how far it is.
+        case .downloading where progress.checking && progress.percent >= 100: return french ? "vérification" : "checking"
+        case .downloading where progress.checking: return french ? "vérifié à \(progress.percent) %" : "\(progress.percent)% checked"
         case .downloading: return french ? "\(progress.percent) %" : "\(progress.percent)%"
         case .waiting: return french ? "en attente" : "waiting"
         case .adding: return french ? "rangement" : "adding"

@@ -48,9 +48,10 @@ public sealed record MissingPackChoice(MissingPackKind Kind, MissingOption Optio
 /// <summary>
 /// <paramref name="Percent"/>: of all of them, by size; <paramref name="Title"/> and <paramref name="Line"/>: what the tile says;
 /// <paramref name="Ids"/>: the requests, to cancel or ask again. <paramref name="Rescan"/>: placed a while ago and Jellyfin has
-/// still not listed it, the tile offers to scan the libraries.
+/// still not listed it, the tile offers to scan the libraries. <paramref name="Checking"/>: all of it came, its pieces are being
+/// checked (<see cref="RemoteLines.Checking"/>): the percent is the share checked, and the words say so.
 /// </summary>
-public sealed record MissingProgress(MissingStage Stage, int Percent, string Title, string Line, IReadOnlyList<string> Ids, bool Rescan = false);
+public sealed record MissingProgress(MissingStage Stage, int Percent, string Title, string Line, IReadOnlyList<string> Ids, bool Rescan = false, bool Checking = false);
 
 /// <summary>
 /// « Télécharger les épisodes manquants » from a series' page (the missing episodes at their place, the season absent): TorLink
@@ -250,16 +251,20 @@ public static partial class MissingDownloads
                 ? L("Jellyfin ne l’a pas encore ajouté à la série.", "Jellyfin hasn’t added it to the series yet.")
                 : L("Rangé. Jellyfin l’ajoute à la série…", "Filed. Jellyfin is adding it to the series…"), ids, Rescan: late);
         }
-        // By size, what each has; what is not known yet counts as one equal share.
+        // By size, what each has; what is not known yet counts as one equal share. One being checked while another still comes
+        // counts as whole: the percent is what came, and never goes back under « Downloading ».
+        var coming = active.Where(x => x.Part.Stage != MissingStage.Adding).ToList();
+        var checking = coming.Count > 0 && coming.All(x => x.Part.Checking);
         var counted = parts.Where(x => x.Part.Stage != MissingStage.Failed).ToList();
         var total = counted.Sum(x => Math.Max(1, x.Part.Size));
-        var done = counted.Sum(x => Math.Max(1, x.Part.Size) * x.Part.Percent / 100.0);
+        var done = counted.Sum(x => Math.Max(1, x.Part.Size) * (x.Part.Checking && !checking ? 100 : x.Part.Percent) / 100.0);
         var percent = (int)Math.Clamp(Math.Round(done * 100 / Math.Max(1, total)), 0, 100);
         if (active.Any(x => x.Part.Stage == MissingStage.Downloading))
         {
-            var left = active.Select(x => x.Part.Left).OfType<double>().DefaultIfEmpty(-1).Max();
+            var left = coming.Where(x => checking || !x.Part.Checking).Select(x => x.Part.Left).OfType<double>().DefaultIfEmpty(-1).Max();
             var line = left >= 0 ? L($"{percent} % · encore {RemoteLines.Remaining(left)}", $"{percent}% · about {RemoteLines.Remaining(left)} left") : L($"{percent} %", $"{percent}%");
-            return new(MissingStage.Downloading, percent, L("Téléchargement sur le PC de Jellyfin", "Downloading on your Jellyfin PC"), line, ids);
+            return new(MissingStage.Downloading, percent, checking ? L("Vérification sur le PC de Jellyfin", "Checking it on your Jellyfin PC") : L("Téléchargement sur le PC de Jellyfin", "Downloading on your Jellyfin PC"),
+                line, ids, Checking: checking);
         }
         if (active.Any(x => x.Part.Stage == MissingStage.Waiting))
         {
@@ -288,7 +293,7 @@ public static partial class MissingDownloads
         return now.Any(x => !known.Contains(x.Id));
     }
 
-    private readonly record struct Part(MissingStage Stage, int Percent, long Size, double? Left, string? Error);
+    private readonly record struct Part(MissingStage Stage, int Percent, long Size, double? Left, string? Error, bool Checking = false);
 
     private static Part PartOf(RelayMissing ask, RelayStatus status)
     {
@@ -304,7 +309,7 @@ public static partial class MissingDownloads
             {
                 "completed" or "seeding" => new(MissingStage.Adding, 100, size, null, null),
                 "failed" => new(MissingStage.Failed, 0, size, null, RemoteLines.Failure(download.Error) is { Length: > 0 } why ? why : L("TorLink a abandonné ce téléchargement.", "TorLink gave up on this download.")),
-                _ => new(MissingStage.Downloading, RemoteLines.Share(download), size, RemoteLines.TimeLeft(download), null),
+                _ => new(MissingStage.Downloading, RemoteLines.Share(download), size, RemoteLines.TimeLeft(download), null, RemoteLines.Checking(download)),
             };
         }
         // Finished and gone from TorLink's list (to its history): Mira places it.
@@ -389,9 +394,11 @@ public static partial class MissingDownloads
     /// <summary>What goes out: said once in the menu, as the Downloads page does.</summary>
     public static string Privacy => L("Les sites de TorLink reçoivent le nom de la série, depuis le PC de Jellyfin.", "TorLink’s sites get the series’ name, from your Jellyfin PC.");
 
-    /// <summary>The short text of a season's pill while its episodes come: « 38 % ».</summary>
+    /// <summary>The short text of a season's pill while its episodes come: « 38 % », then « vérifié à 30 % ».</summary>
     public static string Pill(MissingProgress progress) => progress.Stage switch
     {
+        // A share known stops at 99: 100 = an older Mira on Jellyfin's PC, which doesn't say how far it is.
+        MissingStage.Downloading when progress.Checking => progress.Percent >= 100 ? L("vérification", "checking") : L($"vérifié à {progress.Percent} %", $"{progress.Percent}% checked"),
         MissingStage.Downloading => L($"{progress.Percent} %", $"{progress.Percent}%"),
         MissingStage.Waiting => L("en attente", "waiting"),
         // Placed: the pill can't tell whether Jellyfin has listed it already; the tile says it while it is missing.

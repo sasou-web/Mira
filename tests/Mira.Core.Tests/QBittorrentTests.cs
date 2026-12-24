@@ -122,6 +122,13 @@ internal static class QBittorrentTests
             for (var minute = 9; minute <= 16; minute++) said = check.Note("a", 750, 1000, start.AddMinutes(minute));
             Assert(said == (75, null), "Nothing checked for five minutes: no time left made up: " + said);
             Assert(check.Note("a", 740, 1000, start.AddMinutes(17)) == (74, null) && check.Note("a", 1000, 1000, start.AddMinutes(20)) == (100, null), "A piece refused: the pace is taken again; all checked, nothing left");
+            // The PC slept eight hours in the middle of it: they are no pace (« 30 days left » for five minutes otherwise).
+            var slept = new PieceCheck();
+            for (var second = 0; second <= 300; second += 5) said = slept.Note("a", 400 + second / 5, 1000, start.AddSeconds(second));
+            Assert(said == (46, 2700), "Before it sleeps: " + said);
+            var woken = start.AddHours(8);
+            Assert(slept.Note("a", 460, 1000, woken) == (46, null) && slept.Note("a", 464, 1000, woken.AddSeconds(20)) == (46, null), "Awake again: the pace is taken again");
+            Assert(slept.Note("a", 472, 1000, woken.AddSeconds(60)) == (47, 2640), "Then the pace since it woke: " + slept.Note("a", 472, 1000, woken.AddSeconds(60)));
 
             var asked = new List<string>();
             using var client = new QBittorrentClient(18411, "secret", new Pages(path =>

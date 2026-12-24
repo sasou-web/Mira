@@ -110,6 +110,19 @@ struct MissingTests {
         let going = MissingDownloads.progress(state, seriesId: series, season: 2, episodes: [6, 7], french: false)
         #expect(going?.stage == .downloading && going?.percent == 40)
         #expect(going.map { MissingDownloads.pill($0, french: false) } == "40%")
+        // All of it came, its pieces being checked: said, never from 100 back to 3 under "Downloading".
+        func down(_ id: String, _ progress: Double, _ speed: Double, eta: Double?, checked: Int?) -> RemoteLines.Download {
+            RemoteLines.Download(id: id, name: "x", status: "downloading", progress: progress, speed: speed, peers: 1, size: 2_000_000_000, downloaded: 1, eta: eta, error: nil, checked: checked)
+        }
+        state.downloads = [down("aa", 100, 0, eta: 3900, checked: 30), down("bb", 100, 0, eta: 600, checked: 60)]
+        let checked = MissingDownloads.progress(state, seriesId: series, season: 2, episodes: [6, 7], french: false)
+        #expect(checked?.title == "Checking it on your Jellyfin PC" && checked?.line == "45% · about \(RemoteLines.remaining(3900)) left" && checked?.checking == true)
+        #expect(checked.map { MissingDownloads.pill($0, french: false) } == "45% checked")
+        state.downloads = [down("aa", 100, 0, eta: 3900, checked: 4), down("bb", 50, 1_000_000, eta: 600, checked: nil)]
+        let mixed = MissingDownloads.progress(state, seriesId: series, season: 2, episodes: [6, 7], french: false)
+        #expect(mixed?.title == "Downloading on your Jellyfin PC" && mixed?.line == "75% · about \(RemoteLines.remaining(600)) left")
+        state.downloads = [down("aa", 100, 0, eta: nil, checked: nil), down("bb", 100, 0, eta: nil, checked: nil)]
+        #expect(MissingDownloads.progress(state, seriesId: series, season: 2, episodes: nil, french: false).map { MissingDownloads.pill($0, french: false) } == "checking")
         state.downloads = []
         state.placed = [RemoteLines.Placed(id: "aa", title: "x", status: "ok", itemId: nil, ok: true), RemoteLines.Placed(id: "bb", title: "x", status: "ok", itemId: nil, ok: true)]
         #expect(MissingDownloads.progress(state, seriesId: series, season: 2, episodes: [6], french: false)?.title == "Adding to your library…")
