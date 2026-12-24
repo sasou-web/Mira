@@ -222,6 +222,26 @@ internal static class MissingDownloadTests
             return Task.CompletedTask;
         });
 
+        await Test("Télécharger les manquants : tout est reçu, les morceaux encore vérifiés : la fiche le dit, sans repartir de zéro sous « Téléchargement »", () =>
+        {
+            RelayMissing Asked(string id, int episode) => new(id, SeriesId, 2, [episode], "Arcane", 2L << 30, id, "sent", null, DateTimeOffset.UnixEpoch);
+            RelayDownload Down(string id, int progress, long speed, long? eta = null, int? share = null) => new(id, "Arcane", "downloading", progress, speed, 3, 2L << 30, 1L << 30, eta, Checked: share);
+            MissingProgress? Said(params RelayDownload[] downloads) =>
+                MissingDownloads.Progress(new RelayStatus(null, [], [], [.. downloads], [], Missing: [Asked("aa", 6), Asked("bb", 7)]), SeriesId, 2, null);
+
+            var both = Said(Down("aa", 100, 0, 3900, 30), Down("bb", 100, 0, 600, 60));
+            Assert(both is { Stage: MissingStage.Downloading, Percent: 45, Checking: true, Title: "Vérification sur le PC de Jellyfin" } && both.Line == "45 % · encore 1 h 05", $"Both being checked: {both}");
+            Assert(MissingDownloads.Pill(both!) == "vérifié à 45 %", "The pill says which percent: " + MissingDownloads.Pill(both!));
+            // One still coming: what came of both, the time of the one that comes.
+            var one = Said(Down("aa", 100, 0, 3900, 4), Down("bb", 50, 1 << 20, 600));
+            Assert(one is { Stage: MissingStage.Downloading, Percent: 75, Checking: false, Title: "Téléchargement sur le PC de Jellyfin" } && one.Line == "75 % · encore 10 min", $"One still coming: {one}");
+            Assert(MissingDownloads.Pill(one!) == "75 %", "The pill of a download: " + MissingDownloads.Pill(one!));
+            // An older Mira on Jellyfin's PC doesn't say how far.
+            var older = Said(Down("aa", 100, 0), Down("bb", 100, 0));
+            Assert(older is { Percent: 100, Checking: true, Title: "Vérification sur le PC de Jellyfin", Line: "100 %" } && MissingDownloads.Pill(older) == "vérification", $"Share unknown: {older}");
+            return Task.CompletedTask;
+        });
+
         await Test("Télécharger les manquants : un pack de saison rangé dans la série, chaque fichier sous son numéro", async () =>
         {
             var dir = Path.Combine(testRoot, "missing-downloads"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));
