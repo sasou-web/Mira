@@ -170,8 +170,8 @@ public static class TunnelCheck
     public static string Text(Result result, bool french) => result.State switch
     {
         State.Closed => french
-            ? "Adresse vérifiée : depuis Internet, seul Mira y répond."
-            : "Address checked: from the Internet, only Mira answers there.",
+            ? "Adresse vérifiée : depuis Internet, elle ouvre Mira et rien d’autre de Jellyfin."
+            : "Address checked: from the Internet, it opens Mira and nothing else of Jellyfin.",
         State.Open when result.Path == Private => french
             ? "La protection du lien public n’a pas démarré dans Jellyfin : aucun lien pour Internet tant qu’elle manque. Redémarre Jellyfin. Si le message revient, mets à jour Mira sur le PC de Jellyfin."
             : "The public link’s protection didn’t start in Jellyfin: no link for the Internet while it’s missing. Restart Jellyfin. If this message comes back, update Mira on Jellyfin’s PC.",
