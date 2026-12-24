@@ -4,13 +4,17 @@ short: Questions
 description: Des réponses courtes à ce qu’on demande le plus sur Mira.
 ---
 
-## Mira est gratuite ?
+## Mira est gratuit ?
 
 Oui, entièrement, sans compte, abonnement ni pub. Son code est ouvert, sous licence MIT.
 
 ## Mira fournit des films ?
 
-Non. Mira lit ce qui est sur ton propre serveur Jellyfin. Elle ne fournit ni film, ni source, ni contenu.
+Non. Mira lit ce qui est sur ton propre serveur Jellyfin. Il ne fournit ni film, ni source, ni contenu.
+
+## Qu’est-ce que Mira apporte en plus de l’app de Jellyfin ?
+
+Il lit presque tous les fichiers tels quels, prépare le serveur pour toi, laisse des amis te rejoindre par un lien même sans compte, recale les sous-titres et montre [ce qui manque à ta bibliothèque](discover.md). Il passe par le même serveur : tu peux garder les deux.
 
 ## Il me faut Jellyfin ?
 
@@ -30,7 +34,7 @@ Y publier demande un compte développeur Apple payant. AltStore Classic installe
 
 ## Pourquoi Windows ou macOS m’avertit ?
 
-Les fichiers de Mira ne sont pas encore signés par un certificat payant. Windows SmartScreen et Gatekeeper de macOS avertissent pour toute app non signée. Le SHA-256 de chaque fichier est publié à côté de lui, dans une version qui ne peut plus être modifiée. Voir [Vérifier ton téléchargement](verify.md), [Installer sur Windows](windows.md#passer-smartscreen) et [Installer sur Mac](mac.md#autoriser-mira-la-premiere-fois).
+Les fichiers de Mira ne sont pas encore signés par un certificat payant. Windows SmartScreen et Gatekeeper de macOS avertissent pour toute app non signée. Le SHA-256 de chaque fichier est publié à côté de lui, dans une version qui ne peut plus être modifiée. Certains PC sous Windows 11 vont plus loin et [bloquent carrément Mira](windows.md#si-le-controle-intelligent-des-applications-bloque-mira). Voir [Vérifier ton téléchargement](verify.md), [Installer sur Windows](windows.md#passer-smartscreen) et [Installer sur Mac](mac.md#autoriser-mira-la-premiere-fois).
 
 ## Mira convertit mes vidéos ?
 

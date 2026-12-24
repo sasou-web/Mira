@@ -75,7 +75,7 @@ Mira follows your trackpad settings (natural scrolling, swipe between pages).
 
 On a Mac, Mira shows an HDR film (HDR10, HDR10+, HLG, Dolby Vision) in SDR: mpv converts it (tone mapping) to the ordinary range before it reaches the screen. The colours stay right and nothing is converted by Jellyfin, but the extra brightness of HDR is lost, even on a MacBook Pro or a Pro Display XDR.
 
-This is a limit of how Mira draws the video on a Mac (an 8-bit OpenGL view, without the Mac's extended range), not of your file or your screen. In the player, **⋮ → Info**, the **Colours** line says it: "HDR10 → SDR (rendering limit)".
+This is a limit of how Mira draws the video on a Mac (an 8-bit OpenGL view, without the Mac's extended range), not of your file or your screen. In the player, **⋮ → Info**, the **Colors** line says it: "HDR10 → SDR (rendering limit)".
 
 > [!NOTE]
 > On Windows, Mira sends HDR to the screen as it is when Windows' HDR is on. On iPhone, Apple's player shows HDR and Dolby Vision.

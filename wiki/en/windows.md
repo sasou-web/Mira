@@ -27,6 +27,17 @@ Get-FileHash .\Mira-__VERSION__-win-x64-setup.exe -Algorithm SHA256
 
 The value must match the one in the `.sha256` file. More ways to check, and why Windows warns: [Verify your download](verify.md).
 
+## If Smart App Control blocks Mira
+
+Some Windows 11 PCs have a second protection, **Smart App Control**. It blocks apps that are not signed and that Microsoft doesn't know yet, and it has no **Run anyway** button: [Microsoft offers no way to let a single app through](https://support.microsoft.com/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003). It can block Mira the first time, or a later update of it.
+
+To see whether yours is on: **Windows Security → App & browser control → Smart App Control settings**. In **Evaluation**, it watches and blocks nothing.
+
+You then have two choices:
+
+- **Leave it on** and use Mira on another device: a Mac, an iPhone, or a PC without it.
+- **Turn it off.** This lowers the protection of the whole PC, for every app, not just for Mira, and older versions of Windows can't turn it back on without being reset. Only do it if you accept that.
+
 ## First start
 
 1. Open Mira. The first time, a welcome screen explains what Jellyfin and Mira each do.
@@ -39,15 +50,23 @@ Mira plays with mpv. Its engine (31 MB) is not inside Mira's files: Mira downloa
 
 - With the installer, leave **Download the mpv video engine** ticked.
 - Otherwise, Mira offers it at the first playback, or in **Settings → Playback & subtitles → Picture and sound → Video engine**.
-- Already have mpv.net or Jellyfin MPV Shim? Mira reuses their engine and downloads nothing. You can also pick another 64-bit `libmpv-2.dll` there.
+- Mira uses its own engine, even if mpv.net or Jellyfin MPV Shim is on the PC: theirs only serves until Mira's is there. You can also pick another 64-bit `libmpv-2.dll` in the same place.
 
 ## Updates
 
 Mira updates itself. A few seconds after it opens, then every 6 hours, it asks GitHub for a new version, downloads it in the background, checks that it is signed by Mira with the announced size and SHA-256, and installs it when you close Mira. **Restart** in the notice installs it right away.
 
-To stop the automatic check, turn off **Settings → General → Update automatically**. The **Search** button stays.
+To stop the automatic check, turn off **Settings → General → Update automatically**. The **Check for updates** button stays.
 
 Your settings and session live in the `data` folder and are never touched by an update.
+
+## Mira by the clock
+
+On the PC that runs Jellyfin, Mira also works for your other devices: it follows your series, downloads and keeps your library in order. When it has such work, closing its window puts it by the clock, near the time in the taskbar, instead of stopping it.
+
+- Click its icon to bring the window back. Right-click it for the playback controls and **Quit Mira**, which really closes it.
+- An update that is ready installs by itself after a few minutes by the clock, when nothing plays.
+- **Settings → General → Open Mira when you sign in** brings Mira back there after a restart, without a window.
 
 ## Uninstall
 

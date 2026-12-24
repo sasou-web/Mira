@@ -43,7 +43,8 @@ With two lists, **My list follows** (Settings, **Anime lists**) says which one i
 
 ## On an anime's page
 
-On a series, your list is beside the counter of the season shown ("Completed · ★ 9"); how far you are is added when your list and Mira do not count the same. On a film, it is a line of its own. Click it to change the status, the episodes watched or your score. **Add to my list** (**Add** on a film) puts an anime that is not on your list yet in Planning.
+A line says where you are ("Watching · 17 of 28 · ★ 9"). Click it to change the status, the episodes watched or your score. **Add** puts an anime that is not on your list yet in Planning. {until 0.9.34}
+On a series, your list is beside the counter of the season shown ("Completed · ★ 9"); how far you are is added when your list and Mira do not count the same. On a film, it is a line of its own. Click it to change the status, the episodes watched or your score. **Add to my list** (**Add** on a film) puts an anime that is not on your list yet in Planning. {since 0.9.34}
 
 ## When Mira links the wrong anime
 

@@ -70,10 +70,32 @@ Jellyfin then updates the extension with each version of Mira. With a Windows PC
 
 In Mira for Windows, on the Jellyfin PC: **Settings → Server → Jellyfin → Jellyfin on this PC** shows its version and last backup (Jellyfin 10.11 or later).
 
-- **Back up now** makes Jellyfin's built-in backup: accounts, everyone's progress, libraries, artwork and settings, not your videos. Mira can copy each backup to another drive and keeps the three most recent there. It reminds you after 30 days without one.
+- **Back up now** makes Jellyfin's built-in backup: accounts, everyone's progress, libraries, artwork and settings, not your videos. Mira can copy each backup to another drive (**Copy also to**) and keeps the three most recent there. It reminds you after 30 days without one.
 - When a newer Jellyfin comes out, Mira says so once. **Update Jellyfin** backs up first, downloads the official installer, checks it, then Windows asks for permission. It is refused while someone is watching.
 
 > [!WARNING]
 > A backup holds the sign-in tokens of your devices. Keep it in a folder of your own, never a shared one.
 
 To restore one: install Jellyfin (same version or later), copy `jellyfin-backup-<date>.zip` into `C:\ProgramData\Jellyfin\Server\data\backups`, open `http://127.0.0.1:8096` → **Dashboard → Backups**, and restore it.
+
+## Look after your files and disks
+
+On the Jellyfin PC, with the administrator account, Mira for Windows can watch over what holds your library.
+
+- **Settings → Server → Jellyfin → Disk health**: **Turn on**, and Mira asks each disk how it is doing, then warns you on Home before one gives up, while there is still time to copy it. It installs smartmontools, a free tool, from GitHub. Some USB enclosures say nothing about their disk.
+- **Settings → Server → Library care → Check files for damage** reads each video through, at night between 1:00 and 7:00, and again every three months. A damaged one waits in **Downloads → To replace**. Nothing is ever deleted without you.
+- **When a disk no longer answers**, Mira still has the list of what it held and asks: **It's only unplugged**, or **It's gone for good**. In the second case, **Bring them back** lists its titles so you can download them again.
+
+## Skip buttons on every episode
+
+**Settings → Server → Library care → Find intros and credits** (administrator) adds the Intro Skipper plugin to Jellyfin. It listens to the episodes of each season to find what repeats, and the player then offers [Skip intro and Skip credits](player.md#intros-credits-and-the-next-episode).
+
+## Move to another server
+
+New PC, or a NAS? **Settings → Server → Jellyfin → Move to another server** (Windows and Mac, administrator) carries over what everyone did: accounts, watched titles, progress, favorites and the collections you made.
+
+1. Install Jellyfin on the new machine and give it the same videos. Let its scan finish.
+2. In Mira, still signed in to the old server, click **Move…**, choose the new one and sign in as its administrator.
+3. Check what will be carried, then start.
+
+Libraries, Jellyfin's settings and passwords are not carried over. Nothing changes on the old server, so you can go back to it.

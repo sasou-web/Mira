@@ -4,6 +4,8 @@
 // The build refuses a page missing from one language, a link to a page or a heading that does not exist, and HTML
 // written in the Markdown (only <kbd> is let through). site.yml publishes the result to sasou-web/mira-wiki, whose
 // GitHub Pages serve it (one custom domain per repository: miracinema.app is this one's).
+// The wiki is published at every merge, the apps at every release: a line that ends with {since 0.9.34} waits for that
+// version, one that ends with {until 0.9.34} leaves with it (see published).
 // node tools/site/wiki.mjs <x.y.z> [out=dist/wiki]
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
@@ -165,6 +167,32 @@ export function render(markdown, { link, callouts = words.en.callouts, anchor = 
     html.push(`<p>${text(paragraph.join(' '))}</p>`);
   }
   return { html: html.join('\n'), headings };
+}
+
+const order = version => version.split('.').map(Number);
+const reached = (version, since) => {
+  const [have, need] = [order(version), order(since)];
+  const at = need.findIndex((part, i) => part !== have[i]);
+  return at < 0 || have[at] > need[at];
+};
+
+// What the published version has: a line ending with "{since x.y.z}" (a paragraph, a list item, a table row after its
+// last "|") is left out until version x.y.z, and so is a heading that ends with it, with its whole section. From that
+// version on, the marker alone goes: nothing to come back to at the release, which builds the wiki again. "{until x.y.z}"
+// is the other way round, for what that version changes: the line as it was, then the new one with {since x.y.z}.
+export function published(markdown, version) {
+  const kept = [];
+  let hidden = 0;
+  for (const line of markdown.replace(/\r\n/g, '\n').split('\n')) {
+    const heading = line.match(/^(#{2,3})\s/)?.[1].length ?? 0;
+    if (hidden && !(heading && heading <= hidden)) continue;
+    hidden = 0;
+    const marker = line.match(/\s*\{(since|until) (\d+\.\d+\.\d+)\}\s*$/);
+    if (!marker && /\{(since|until)/.test(line)) throw new Error(`{since x.y.z} or {until x.y.z} goes at the end of a line: ${line}`);
+    if (marker && reached(version, marker[2]) !== (marker[1] === 'since')) { hidden = heading; continue; }
+    kept.push(marker ? line.slice(0, marker.index) : line);
+  }
+  return kept.join('\n');
 }
 
 // "---\ntitle: …\ndescription: …\n---" at the top of each page.
@@ -350,7 +378,10 @@ export function buildWiki(out, version, source = 'wiki') {
   for (const lang of languages) {
     const pages = new Map(slugs.map(slug => {
       const file = join(source, lang, `${slug}.md`);
-      return [slug, { slug, file, ...frontMatter(readFileSync(file, 'utf8'), file) }];
+      const { fields, body } = frontMatter(readFileSync(file, 'utf8'), file);
+      try {
+        return [slug, { slug, file, fields, body: published(body, version) }];
+      } catch (error) { throw new Error(`${file}: ${error.message}`); }
     }));
     const labels = slug => pages.get(slug).fields.short ?? pages.get(slug).fields.title;
     const localNav = nav.map(group => ({ title: group.title, pages: group.pages.map(slug => ({ slug, label: labels(slug) })) }));

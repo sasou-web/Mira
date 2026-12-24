@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, cpSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { inline, render, slugify, frontMatter, buildWiki } from './wiki.mjs';
+import { inline, render, slugify, frontMatter, published, buildWiki } from './wiki.mjs';
 
 test('inline: escapes HTML, keeps kbd, code is literal', () => {
   assert.equal(inline('<b> & **bold**'), '&lt;b&gt; &amp; <strong>bold</strong>');
@@ -54,6 +54,24 @@ test('render: headings, nested lists with a tail, code, tables and callouts', ()
 test('render refuses an unknown callout and an unclosed code block', () => {
   assert.throws(() => render('> [!DANGER]\n> no'));
   assert.throws(() => render('```\nnever closed'));
+});
+
+test('published: a line or a section waits for its version', () => {
+  const page = [
+    '| Key | Does |', '| --- | --- |', '| X | closes | {since 0.10.0}', '| I | shrinks |', '',
+    '## New {since 0.10.0}', 'Text.', '### Part', 'More.', '', '## Old', 'Kept.',
+  ].join('\n');
+  assert.equal(published(page, '0.9.33'), '| Key | Does |\n| --- | --- |\n| I | shrinks |\n\n## Old\nKept.');
+  for (const version of ['0.10.0', '0.10.1', '1.0.0']) {
+    assert.equal(published(page, version), page.replaceAll(' {since 0.10.0}', ''));
+  }
+  assert.equal(published('### A {since 1.0.0}\nx\n### B\ny', '0.9.9'), '### B\ny');
+  const changed = 'The old button. {until 1.0.0}\nThe new menu. {since 1.0.0}';
+  assert.equal(published(changed, '0.9.33'), 'The old button.');
+  assert.equal(published(changed, '1.0.0'), 'The new menu.');
+  assert.throws(() => published('Gone {until} now', '0.9.33'));
+  assert.throws(() => published('Soon {since 0.10}', '0.9.33'));
+  assert.throws(() => published('{since 0.10.0} at the start', '0.9.33'));
 });
 
 test('front matter is required', () => {

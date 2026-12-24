@@ -38,10 +38,10 @@ Sur un appareil que plusieurs personnes utilisent, comme le PC du salon, active 
 
 **Réglages → Famille & amis → Amis** :
 
-- **Inviter un ami…** donne à un ami un compte à lui, qui ne voit que les bibliothèques que tu choisis.
-- **Inviter un ami avec un lien** fait un lien court (`miracinema.app/join#…`). Ton ami l’ouvre sur un appareil qui a Mira : ni adresse, ni mot de passe, ni compte Tailscale. Son appareil attend ensuite que tu le **Laisser entrer** (ou **Refuser**) dans Mira. Le lien marche une fois et expire après 48 heures.
+- **Inviter un ami…** donne à un ami un compte à lui, qui ne voit que les bibliothèques que tu choisis, puis, une fois **Loin de chez toi** réglé, fait un lien court à lui envoyer (`miracinema.app/join#…`).
+- Ton ami l’ouvre sur un appareil qui a Mira : ni adresse, ni mot de passe, ni compte Tailscale. Son appareil attend ensuite que tu le **Laisser entrer** (ou **Refuser**) dans Mira. Le lien marche une fois et expire après 48 heures.
 
-Hors de chez toi, amis et appareils du foyer passent par Tailscale : règle **Loin de chez toi** une fois avec son guide (voir [Loin de chez toi](away.md)).
+Hors de chez toi, amis et appareils du foyer passent par Tailscale : règle **Loin de chez toi** une fois avec son guide (voir [Hors de chez toi](away.md)).
 
 ## Les invités d’une party
 

@@ -4,7 +4,9 @@ short: Bienvenue
 description: Tout pour installer Mira, le relier à ton Jellyfin, regarder chez toi, ailleurs, et avec tes amis.
 ---
 
-Mira est un client [Jellyfin](https://jellyfin.org) gratuit pour Windows, Mac et iPhone. Jellyfin garde tes films et tes séries sur un ordinateur à toi et les sert ; Mira est la façon agréable de les regarder. Pas de compte Mira, pas de pub, et rien ne quitte ton serveur.
+Mira est plus qu’un client [Jellyfin](https://jellyfin.org). Jellyfin garde tes films et tes séries sur un ordinateur à toi ; Mira est l’app gratuite pour Windows, Mac et iPhone qui les lit, prépare le serveur pour toi, trouve ce qui manque à ta bibliothèque et fait venir tes amis pour regarder avec toi.
+
+Pas de compte Mira, pas de pub, pas de statistiques : rien sur toi ni sur ta bibliothèque n’est collecté. Voir [Vie privée](privacy.md).
 
 ## Choisis ton appareil
 
@@ -14,13 +16,25 @@ Mira est un client [Jellyfin](https://jellyfin.org) gratuit pour Windows, Mac et
 | Mac | Puce Apple (M1 ou plus récent), macOS 15 ou plus récent | [Installer sur Mac](mac.md) |
 | iPhone et iPad | iOS 26 ou plus récent, AltStore Classic, un identifiant Apple gratuit | [Installer sur iPhone](iphone.md) |
 
-Pas de Mira pour Android pour l’instant. Mira web, que Jellyfin servait aux téléphones dans le navigateur, s’est arrêtée avec la 0.9.4.
+Pas de Mira pour Android pour l’instant. Mira web, que Jellyfin servait aux téléphones dans le navigateur, s’est arrêté avec la 0.9.4.
 
 ## Ce qu’il te faut
 
 - **Un serveur Jellyfin 10.9 ou plus récent**, sur un ordinateur qui reste allumé, et un compte dessus. Pas encore de serveur ? Mira pour Windows installe Jellyfin et le prépare pour toi : voir [Préparer Jellyfin](jellyfin.md).
 - **Tes films et tes séries** dans les dossiers de Jellyfin, nommés comme il les reconnaît.
 - **Pour regarder hors de chez toi** : Tailscale, gratuit. Mira l’a intégré, la plupart des appareils n’ont besoin de rien d’autre. Voir [Hors de chez toi](away.md).
+
+## Tu veux faire quoi ?
+
+| Tu veux… | Lis |
+| --- | --- |
+| Regarder dans le train, à l’hôtel ou chez un ami | [Hors de chez toi](away.md) |
+| Donner un profil à chacun à la maison | [Famille, profils et amis](family.md) |
+| Regarder le même film qu’un ami, en même temps | [Regarder ensemble](together.md) |
+| Trouver quelque chose de nouveau à regarder | [Découvrir](discover.md) |
+| Corriger des sous-titres en avance ou en retard | [Audio et sous-titres](subtitles.md#dans-le-lecteur) |
+| Savoir où est un réglage | [Où trouver quoi](settings.md) |
+| Comprendre un message de Mira | [Dépannage](troubleshooting.md) |
 
 ## En bref
 
@@ -37,4 +51,4 @@ Pas de Mira pour Android pour l’instant. Mira web, que Jellyfin servait aux t�
 - Demande sur [Discord](https://discord.miracinema.app), ou [signale un bug sur GitHub](https://github.com/sasou-web/Mira/issues/new/choose).
 
 > [!NOTE]
-> Mira est une préversion : elle sert tous les jours, mais certaines choses n’ont pas encore été essayées partout (HDR, son multicanal, plusieurs écrans). Mira est un projet indépendant, sans lien avec Jellyfin, et ne fournit aucun film.
+> Mira est une préversion : il sert tous les jours, mais certaines choses n’ont pas encore été essayées partout (HDR, son multicanal, plusieurs écrans). Mira est un projet indépendant, sans lien avec Jellyfin, et ne fournit aucun film.

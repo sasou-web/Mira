@@ -12,6 +12,10 @@ Yes, entirely, with no account, subscription or ads. Its code is open, under the
 
 No. Mira plays what is on your own Jellyfin server. It provides no films, no sources and no content.
 
+## What does Mira add to Jellyfin's own app?
+
+It plays almost every file as it is, sets up the server for you, lets friends join you with a link even without an account, syncs subtitles, and shows [what your library is missing](discover.md). It uses the same server: you can keep both.
+
 ## Do I need Jellyfin?
 
 Yes: Jellyfin is the server that keeps your videos and serves them. If you don't have it, Mira for Windows installs it on your PC and sets it up for you. See [Set up Jellyfin](jellyfin.md).
@@ -30,7 +34,7 @@ Publishing there needs a paid Apple developer account. AltStore Classic installs
 
 ## Why does Windows or macOS warn me?
 
-Mira's files are not signed by a paid certificate yet. Windows SmartScreen and macOS Gatekeeper warn about any unsigned app. Each file's SHA-256 is published next to it, in a release that can no longer be changed. See [Verify your download](verify.md), [Install on Windows](windows.md#get-past-smartscreen) and [Install on Mac](mac.md#allow-mira-the-first-time).
+Mira's files are not signed by a paid certificate yet. Windows SmartScreen and macOS Gatekeeper warn about any unsigned app. Each file's SHA-256 is published next to it, in a release that can no longer be changed. Some Windows 11 PCs go further and [block Mira altogether](windows.md#if-smart-app-control-blocks-mira). See [Verify your download](verify.md), [Install on Windows](windows.md#get-past-smartscreen) and [Install on Mac](mac.md#allow-mira-the-first-time).
 
 ## Does Mira convert my videos?
 

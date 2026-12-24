@@ -38,8 +38,8 @@ On a device several people use, such as the living-room PC, turn on **Ask every 
 
 **Settings → Family & friends → Friends**:
 
-- **Invite a friend…** gives a friend an account of their own that sees only the libraries you choose.
-- **Invite a friend with a link** makes a short link (`miracinema.app/join#…`). Your friend opens it on a device with Mira: no address, no password, no Tailscale account. Their device then waits until you **Let in** (or **Refuse**) it in Mira. The link works once and ends after 48 hours.
+- **Invite a friend…** gives a friend an account of their own that sees only the libraries you choose, then, once **Away from home** is set up, makes a short link to send them (`miracinema.app/join#…`).
+- Your friend opens it on a device with Mira: no address, no password, no Tailscale account. Their device then waits until you **Let in** (or **Refuse**) it in Mira. The link works once and ends after 48 hours.
 
 From outside your home, friends and home devices go through Tailscale: set up **Away from home** once with its guide (see [Away from home](away.md)).
 

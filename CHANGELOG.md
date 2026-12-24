@@ -18,6 +18,7 @@
 - **A show's page no longer jumps when its episodes arrive (Windows, Mac)**: grey shapes hold their place from the start, at their size, instead of “Loading episodes…” and a page that moves.
 - **A show whose first season is missing opens at the right place (Windows, Mac)**: its page could open on the missing season instead of the one you are watching.
 - **Menus stay inside Mira (Windows, Mac)**: right-clicking a poster near the bottom of the window opened a menu that ran over the apps behind. Menus, lists and tooltips now open on the side with room, and a menu too long for the window scrolls.
+- **A wiki that keeps up with Mira (wiki)**: a new page for Discover and “Surprise me”, and what was missing elsewhere: syncing a whole season's subtitles, one card for a saga, disk health, moving to another server, capturing the picture, keeping a film on the iPhone. It explains what to do when Windows 11's Smart App Control blocks Mira, uses the names you see in the app, and only tells of what is already released.
 
 ## 0.9.33 — 2026-12-23
 

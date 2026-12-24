@@ -20,9 +20,28 @@ The same page sets the size and style of subtitles (dark background, white or ye
 The **audio and subtitles** menu shows both lists side by side, the current track ticked: its language first, then its name, codec and channels. Below a line: **Night sound** under the audio, the subtitles' **Delay** and **Sync automatically** under the subtitles. **Size and color**, beside the Subtitles title, sets their size and color with a preview, kept for the next videos.
 
 - **Load a file…** plays a subtitle file of your own (`.srt`, `.ass`, `.vtt`). With **Keep loaded subtitles on Jellyfin** on (Settings → Playback & subtitles, the default), Mira sends it to Jellyfin as soon as you load it, so your other devices have it too; the player says when Jellyfin has it. Turn it off to keep a file for the playback only.
-- **A whole season at once**: on a series' page, **⋮** at the end of the line of its seasons, then **Add subtitles to Season 2…**, takes a `.zip` or several files. Mira puts each file on its episode from its name (`S02E05`, `E05`, `- 05`, or a number counted from the start of the series) and shows it before sending; pick the episode of a file it couldn't place, then **Keep on Jellyfin**.
+- **A whole season at once**: on a series' page, the subtitles button beside “x of y watched” takes a `.zip` or several files. Mira puts each file on its episode from its name (`S02E05`, `E05`, `- 05`, or a number counted from the start of the series) and shows it before sending; pick the episode of a file it couldn't place, then **Keep on Jellyfin**. {until 0.9.34}
+- **A whole season at once**: on a series' page, **⋮** at the end of the line of its seasons, then **Add subtitles to Season 2…**, takes a `.zip` or several files. Mira puts each file on its episode from its name (`S02E05`, `E05`, `- 05`, or a number counted from the start of the series) and shows it before sending; pick the episode of a file it couldn't place, then **Keep on Jellyfin**. {since 0.9.34}
 - **Search…**, beside it, appears when Jellyfin has a subtitle plugin, like Open Subtitles or Mira's own automatic subtitles. Mira says first what will be sent to the service.
 - **Delay**, under the subtitles, shifts them by 0.5 s if they come too early or too late, for this video only. On iPhone, it is in the subtitles menu too.
+- **Sync automatically** does it for you: it lines the subtitles up with another text track of the file, or with the voices, in a minute or two at most. It needs Mira's extension on Jellyfin. If it isn't sure, it changes nothing and says so.
+
+## Sync a whole season
+
+When every episode of a season is off, open the series' page on Windows or Mac and click the wave button beside the subtitles one: **Sync Season 1**. Mira does one episode after the other and keeps going while you do something else: a small circle in the left rail shows how far it is. {until 0.9.34}
+When every episode of a season is off, open the series' page on Windows or Mac and open **⋮** at the end of the line of its seasons, then **Sync Season 1**. Mira does one episode after the other and keeps going while you do something else: a small circle in the left rail shows how far it is. {since 0.9.34}
+
+At the end, it says what became of each episode:
+
+| Result | What it means |
+| --- | --- |
+| **Synced** | They were off, they now fit |
+| **Already right** | Nothing to change |
+| **Couldn't match** | Mira wasn't sure enough and left them alone |
+| **Jellyfin busy** | Try again later: what is done is skipped |
+| **No text subtitles** | Picture subtitles, or none: nothing to sync |
+
+The synced subtitles are kept on Jellyfin, for all your devices, and your files are not touched. You need the administrator account, or an account Jellyfin allows to manage subtitles.
 
 ## Automatic subtitles
 

@@ -4,7 +4,9 @@ short: Welcome
 description: Everything to install Mira, connect it to your Jellyfin, watch at home and away, and with friends.
 ---
 
-Mira is a free [Jellyfin](https://jellyfin.org) client for Windows, Mac and iPhone. Jellyfin keeps your films and series on a computer of yours and serves them; Mira is the pleasant way to watch them. No Mira account, no ads, and nothing leaves your server.
+Mira is more than a [Jellyfin](https://jellyfin.org) client. Jellyfin keeps your films and series on a computer of yours; Mira is the free app for Windows, Mac and iPhone that plays them, sets the server up for you, finds what your library is missing and brings your friends in to watch with you.
+
+No Mira account, no ads, no statistics: nothing about you or your library is collected. See [Privacy](privacy.md).
 
 ## Pick your device
 
@@ -21,6 +23,18 @@ There is no Mira for Android for now. Mira web, which Jellyfin used to serve to 
 - **A Jellyfin server, 10.9 or later**, on a computer that stays on, and an account on it. No server yet? Mira for Windows installs Jellyfin and sets it up for you: see [Set up Jellyfin](jellyfin.md).
 - **Your films and series** in Jellyfin's folders, named the way it recognises them.
 - **To watch away from home**: Tailscale, free. Mira has it built in, so most devices need nothing more. See [Away from home](away.md).
+
+## What do you want to do?
+
+| You want to… | Read |
+| --- | --- |
+| Watch from a train, a hotel or a friend's place | [Away from home](away.md) |
+| Give your family a profile each | [Family, profiles and friends](family.md) |
+| Watch the same film as a friend, at the same time | [Watch together](together.md) |
+| Find something new to watch | [Discover](discover.md) |
+| Fix subtitles that come too early or too late | [Audio and subtitles](subtitles.md#in-the-player) |
+| Know where a setting is | [Where to find what](settings.md) |
+| Understand a message Mira shows | [Troubleshooting](troubleshooting.md) |
 
 ## The short version
 

@@ -23,7 +23,7 @@ Les téléchargements finis vont dans la bibliothèque sans que tu touches à ri
 
 - les films en `Titre (Année)\Titre (Année).mkv` ;
 - les épisodes dans leur série et leur saison ;
-- les animés dans `Anime`.
+- les animes dans `Anime`.
 
 Jellyfin est prévenu, et un avis dit quand le titre est dans la bibliothèque. Le partage s’arrête dès qu’un torrent public est fini, et après 72 heures pour un privé.
 
@@ -44,6 +44,18 @@ Ferme le lecteur en route et le téléchargement continue vers ta bibliothèque.
 
 Depuis un autre appareil (Mac, iPhone, un autre PC), un administrateur ou un profil qui **Peut télécharger** (voir [Famille & amis](family.md#peut-telecharger)) les lance sur le PC de Jellyfin par l’extension de Mira.
 
+## Derrière un VPN
+
+Si tu utilises un VPN sur le PC de Jellyfin, qBittorrent ne passe plus que par lui dès que Mira l’a vu. Quand le VPN est coupé, les téléchargements attendent au lieu de sortir sans lui. **Télécharger sans le VPN** lève cette règle, **Passer par le VPN** la remet.
+
+## Ce qui a besoin de toi
+
+La page Téléchargements rassemble aussi ce que Mira ne peut pas régler seul :
+
+- **À remplacer** : les fichiers que [la vérification](jellyfin.md#surveiller-tes-fichiers-et-tes-disques) a trouvés abîmés. Choisis **Chercher une autre version**, ou **Ça va, le garder**.
+- **À faire revenir** : les titres qui étaient sur un disque mort, à télécharger de nouveau.
+
 ## Les sous-titres de toute une saison
 
-Sur la fiche d’une série, **⋮** au bout de la ligne des saisons, puis **Ajouter des sous-titres à la saison 2…**, prend un `.zip` ou plusieurs fichiers et met chacun sur son épisode. Voir [Sous-titres](subtitles.md).
+Sur la fiche d’une série, le bouton des sous-titres à côté de « x vus sur y » prend un `.zip` ou plusieurs fichiers et met chacun sur son épisode. Voir [Sous-titres](subtitles.md). {until 0.9.34}
+Sur la fiche d’une série, **⋮** au bout de la ligne des saisons, puis **Ajouter des sous-titres à la saison 2…**, prend un `.zip` ou plusieurs fichiers et met chacun sur son épisode. Voir [Sous-titres](subtitles.md). {since 0.9.34}

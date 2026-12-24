@@ -27,6 +27,17 @@ Get-FileHash .\Mira-__VERSION__-win-x64-setup.exe -Algorithm SHA256
 
 La valeur doit être celle du fichier `.sha256`. D’autres façons de vérifier, et pourquoi Windows prévient : [Vérifier ton téléchargement](verify.md).
 
+## Si le Contrôle intelligent des applications bloque Mira
+
+Certains PC sous Windows 11 ont une deuxième protection, le **Contrôle intelligent des applications** (Smart App Control). Il bloque les apps qui ne sont pas signées et que Microsoft ne connaît pas encore, sans bouton **Exécuter quand même** : [Microsoft ne propose aucun moyen de laisser passer une seule app](https://support.microsoft.com/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003). Il peut bloquer Mira la première fois, ou une de ses mises à jour plus tard.
+
+Pour savoir s’il est allumé chez toi : **Sécurité Windows → Contrôle des applications et du navigateur → Paramètres du Contrôle intelligent des applications**. En mode **Évaluation**, il observe et ne bloque rien.
+
+Tu as alors deux choix :
+
+- **Le laisser allumé** et utiliser Mira sur un autre appareil : un Mac, un iPhone ou un PC qui ne l’a pas.
+- **L’éteindre.** Ça baisse la protection de tout le PC, pour toutes les apps, pas seulement pour Mira, et les versions plus anciennes de Windows ne savent pas le rallumer sans réinitialiser le PC. Ne le fais que si tu l’acceptes.
+
 ## Premier lancement
 
 1. Ouvre Mira. La première fois, un écran de bienvenue explique ce que font Jellyfin et Mira.
@@ -39,7 +50,7 @@ Mira lit avec mpv. Son moteur (31 Mo) n’est pas dans les fichiers de Mira : Mi
 
 - Avec l’installateur, laisse cochée **Télécharger le moteur vidéo mpv**.
 - Sinon, Mira le propose à la première lecture, ou dans **Réglages → Lecture & sous-titres → Image et son → Moteur vidéo**.
-- Tu as déjà mpv.net ou Jellyfin MPV Shim ? Mira réutilise leur moteur et ne télécharge rien. Tu peux aussi choisir une autre `libmpv-2.dll` 64 bits au même endroit.
+- Mira se sert de son propre moteur, même si mpv.net ou Jellyfin MPV Shim est sur le PC : le leur ne sert qu’en attendant celui de Mira. Tu peux aussi choisir une autre `libmpv-2.dll` 64 bits au même endroit.
 
 ## Mises à jour
 
@@ -48,6 +59,14 @@ Mira se met à jour seul. Quelques secondes après son ouverture, puis toutes le
 Pour arrêter la recherche automatique, désactive **Réglages → Général → Mettre à jour automatiquement**. Le bouton **Rechercher** reste là.
 
 Tes réglages et ta session sont dans le dossier `data`, qu’une mise à jour ne touche jamais.
+
+## Mira près de l’horloge
+
+Sur le PC où tourne Jellyfin, Mira travaille aussi pour tes autres appareils : il suit tes séries, télécharge et range ta bibliothèque. Quand il a ce travail à faire, fermer sa fenêtre le range près de l’horloge, dans la barre des tâches, au lieu de l’arrêter.
+
+- Clique sur son icône pour retrouver la fenêtre. Un clic droit donne les commandes de lecture et **Quitter Mira**, qui le ferme vraiment.
+- Une mise à jour prête s’installe toute seule après quelques minutes près de l’horloge, quand rien ne joue.
+- **Réglages → Général → Ouvrir Mira au démarrage du PC** l’y ramène après un redémarrage, sans fenêtre.
 
 ## Désinstaller
 

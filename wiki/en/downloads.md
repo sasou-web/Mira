@@ -44,6 +44,18 @@ Close the player halfway and the download goes on into your library. **Stop and 
 
 From another device (Mac, iPhone, another PC), an administrator or a profile that **Can download** (see [Family & friends](family.md#can-download)) starts these on Jellyfin's PC through Mira's extension.
 
+## Behind a VPN
+
+If you use a VPN on the Jellyfin PC, qBittorrent goes only through it once Mira has seen it. When the VPN is off, downloads wait instead of going out without it. **Download without the VPN** lifts this, **Use the VPN** puts it back.
+
+## What needs you
+
+The Downloads page also gathers what Mira can't settle alone:
+
+- **To replace**: files that [the check for damage](jellyfin.md#look-after-your-files-and-disks) found damaged. Choose **Find another version**, or **It's fine, keep it**.
+- **To bring back**: the titles that were on a disk that died, to download again.
+
 ## Subtitles for a whole season
 
-On a series' page, **⋮** at the end of the line of its seasons, then **Add subtitles to Season 2…**, takes a `.zip` or several files and puts each one on its episode. See [Subtitles](subtitles.md).
+On a series' page, the subtitles button beside "x of y watched" takes a `.zip` or several files and puts each one on its episode. See [Subtitles](subtitles.md). {until 0.9.34}
+On a series' page, **⋮** at the end of the line of its seasons, then **Add subtitles to Season 2…**, takes a `.zip` or several files and puts each one on its episode. See [Subtitles](subtitles.md). {since 0.9.34}

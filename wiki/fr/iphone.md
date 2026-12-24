@@ -14,7 +14,7 @@ Mira pour iPhone et iPad est une vraie app, avec ta bibliothèque, la recherche,
 - AltServer tourne sous **Windows** et sur **macOS 11 ou plus récent**. Chaque étape ci-dessous dit ce qui change entre les deux.
 
 > [!PRIVACY]
-> Tu tapes ton identifiant Apple et son mot de passe dans AltServer, qui les envoie seulement à Apple, pour créer le certificat gratuit. AltStore télécharge la source de Mira sur `miracinema.app` et l’app sur GitHub. Mira elle-même ne parle qu’à ton Jellyfin, et à Tailscale seulement si tu actives Tailscale intégré.
+> Tu tapes ton identifiant Apple et son mot de passe dans AltServer, qui les envoie seulement à Apple, pour créer le certificat gratuit. AltStore télécharge la source de Mira sur `miracinema.app` et l’app sur GitHub. Mira lui-même ne parle qu’à ton Jellyfin, et à Tailscale seulement si tu actives Tailscale intégré.
 
 ## 1. Préparer l’ordinateur (une fois)
 
