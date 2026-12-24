@@ -62,5 +62,27 @@ internal static class MenuFitTests
                                 }
             return Task.CompletedTask;
         });
+
+        await Test("Menus : sous Windows, chaque fenêtre volante faite à la main suit une règle de la fenêtre", () =>
+        {
+            // The right-click menus and the tooltips are kept in the window for every page at once (WindowRoom.Register); a
+            // Popup made by hand has to ask, or it runs over the apps behind.
+            var root = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            var seen = 0;
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "src", "Mira.Desktop"), "*.cs", SearchOption.AllDirectories).Where(x => !x.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)))
+            {
+                var text = File.ReadAllText(file); var from = -1;
+                while ((from = text.IndexOf("new Popup ", from + 1, StringComparison.Ordinal)) >= 0)
+                {
+                    seen++;
+                    var after = text[from..Math.Min(text.Length, from + 2000)];
+                    var callback = after.IndexOf("CustomPopupPlacementCallback", StringComparison.Ordinal);
+                    var line = callback < 0 ? "" : after[callback..].Split('\n')[0];
+                    Assert(line.Contains("MissingMenuPlace(") || line.Contains("WindowRoom.At("), $"{Path.GetFileName(file)}: a Popup placed without MissingMenuPlace nor WindowRoom.At");
+                }
+            }
+            Assert(seen > 0, "No Popup found: the test reads nothing");
+            return Task.CompletedTask;
+        });
     }
 }

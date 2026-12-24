@@ -16,6 +16,7 @@
 - **A season you haven't started says how long it is (Windows, Mac)**: “24 episodes” instead of “0 of 24 watched”.
 - **A show's page no longer jumps when its episodes arrive (Windows, Mac)**: grey shapes hold their place from the start, at their size, instead of “Loading episodes…” and a page that moves.
 - **A show whose first season is missing opens at the right place (Windows, Mac)**: its page could open on the missing season instead of the one you are watching.
+- **Menus stay inside Mira (Windows, Mac)**: right-clicking a poster near the bottom of the window opened a menu that ran over the apps behind. Menus, lists and tooltips now open on the side with room, and a menu too long for the window scrolls.
 
 ## 0.9.33 — 2026-12-23
 
