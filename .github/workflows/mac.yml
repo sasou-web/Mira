@@ -237,12 +237,13 @@ jobs:
           pid=$!
           # Its window held for 15 s (InterfaceWatchdog): what holds it, read once while it still does.
           held=""
-          for i in $(seq 1 660); do
+          # 12 min on GitHub’s Macs by 2026-12-24 (one second a turn, a little more with the check): room for a slow one.
+          for i in $(seq 1 900); do
             kill -0 $pid 2>/dev/null || break
             if [ -z "$held" ] && grep -q "still not answering" .artifacts/profile/errors.log 2>/dev/null; then held=1; tools/mac/held.sh $pid; fi
             sleep 1
           done
-          if kill -0 $pid 2>/dev/null; then echo "self-check still running after 11 minutes"; tools/mac/still-running.sh $pid .artifacts/profile; kill $pid; status=1; else wait $pid || status=$?; fi
+          if kill -0 $pid 2>/dev/null; then echo "self-check still running after 15 minutes"; tools/mac/still-running.sh $pid .artifacts/profile; kill $pid; status=1; else wait $pid || status=$?; fi
           cat .artifacts/check/results.txt 2>/dev/null || tail -40 .artifacts/check.log
           # What the window did not answer to (InterfaceWatchdog), even when every check passes.
           grep -h "Freeze" .artifacts/profile/errors.log 2>/dev/null || true
