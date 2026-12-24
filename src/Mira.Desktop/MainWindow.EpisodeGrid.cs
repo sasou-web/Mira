@@ -117,6 +117,7 @@ public partial class MainWindow
         switch (line.Kind)
         {
             case ShelfKind.Episode: tiles.Add(EpisodeTile(line.First, kept)); break;
+            case ShelfKind.Arriving: tiles.Add(ArrivingEpisodeTile(line.First, line.First.ParentIndexNumber ?? 1, today)); break;
             case ShelfKind.Coming: tiles.Add(HollowTile(line.First, today)); break;
             default:
                 tiles.Add(GapTile(line, today));
@@ -455,7 +456,7 @@ public partial class MainWindow
     /// </summary>
     private void FillSeasonPills(IReadOnlyList<EpisodePage> pages, bool extras = false)
     {
-        SeasonPills.Children.Clear(); _missingViews.RemoveAll(x => x.Pill);
+        SeasonPills.Children.Clear(); _missingViews.RemoveAll(x => x.Pill); _comingPills.Clear();
         SeasonStrip.Visibility = pages.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         SeasonStrip.Reset();
         SeasonPills.Compact = false;
@@ -474,6 +475,7 @@ public partial class MainWindow
             label.Children.Add(new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeights.SemiBold });
             if (note is not null) label.Children.Add(new TextBlock { Text = note, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.62 });
             if (coming is not null) label.Children.Add(coming);
+            label.Children.Add(ComingPillNote(page, pill, !pages.Any(x => x.Season == page.Season && x.Skip > page.Skip)));
             pill.Content = label;
             pill.Click += (_, _) => SeasonSelector.SelectedItem = SeasonSelector.Items.OfType<ComboBoxItem>().FirstOrDefault(x => ReferenceEquals(x.Tag, page)) ?? SeasonSelector.SelectedItem;
             SeasonPills.Children.Add(pill);

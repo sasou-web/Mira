@@ -123,7 +123,8 @@ public sealed class MediaCard : Button
         _image.RenderTransformOrigin = new Point(.5, .5); _image.RenderTransform = _zoom;
         RenderOptions.SetBitmapScalingMode(_image, BitmapScalingMode.HighQuality); _visual.Children.Add(_image);
         // Watched and begun again: its time left and bar say where it is, not a check beside them (the Dell, 2026-11-14).
-        if (item.UserData.Played && !item.Resumable)
+        // A series with seasons on their way (Coming): how far they are has that corner.
+        if (item.UserData.Played && !item.Resumable && item.Coming is null)
         {
             // Watched: the light pill of the episode count with a check in it, as on the web and the Mac.
             _visual.Children.Add(new Border
@@ -134,7 +135,7 @@ public sealed class MediaCard : Button
             });
         }
         // A series under way: how many episodes are left, so that new ones show from the library.
-        else if (item.EpisodesToWatchBadge is { } count)
+        else if (item.EpisodesToWatchBadge is { } count && item.Coming is null)
         {
             _visual.Children.Add(new Border
             {
@@ -214,10 +215,33 @@ public sealed class MediaCard : Button
             _share = Math.Clamp(arriving.Progress, 1, 99) / 100.0;
             System.Windows.Automation.AutomationProperties.SetName(this, L($"Lire {item.DisplayTitle}, en cours de téléchargement, {arriving.Progress} %", $"Play {item.DisplayTitle}, still downloading, {arriving.Progress}%"));
         }
+        // A series with seasons still downloading (« Dans les pastilles », 2026-12-24): its own poster, what comes in a pill and
+        // on its bar; one the library doesn't have yet, its name in large type until TMDB's poster. A press opens its page.
+        if (item.Coming is { } show)
+        {
+            if (show.Series is null)
+            {
+                placeholder.Visibility = Visibility.Collapsed; ImageRequested = true;
+                var type = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 12, 28) };
+                type.Children.Add(new TextBlock { Text = item.DisplayTitle, FontSize = 18, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("Text"), TextWrapping = TextWrapping.Wrap, LineHeight = 23, MaxHeight = 92, TextTrimming = TextTrimming.CharacterEllipsis });
+                if (item.ProductionYear is { } year) type.Children.Add(new TextBlock { Text = year.ToString(Lang.Culture), FontSize = 12, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 4, 0, 0) });
+                _arrivingFace = new Grid { Children = { type } }; _visual.Children.Add(_arrivingFace);
+            }
+            var pill = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            pill.Children.Add(new Icon { Kind = "download", Width = 12, Height = 12, Foreground = Palette.Get("OnAccent"), Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
+            pill.Children.Add(new TextBlock { Text = show.Pill, FontSize = 11, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("OnAccent"), VerticalAlignment = VerticalAlignment.Center });
+            _visual.Children.Insert(_visual.Children.IndexOf(_hover), new Border
+            {
+                Background = Palette.Get("Text"), CornerRadius = new CornerRadius(11), Height = 22, Padding = new Thickness(7, 0, 8, 0), Effect = BadgeShadow, IsHitTestVisible = false,
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8), Child = pill
+            });
+            System.Windows.Automation.AutomationProperties.SetName(this, L($"Ouvrir {item.DisplayTitle}, {show.Line}, {show.Pill}", $"Open {item.DisplayTitle}, {show.Line}, {show.Pill}"));
+        }
         // A collection's card, and a series in a collection's titles: how far it is, from its titles or episodes.
         var share = item.Shelf is { } shelf ? CollectionShelf.Share(shelf.ToList()) : number is not null && item.Type == "Series" && !item.UserData.Played ? CollectionShelf.Progress(item) : 0;
         if (share is > 0 and < 1) _share = share;
         if (item.Arriving is { } coming) _share = Math.Clamp(coming.Progress, 1, 99) / 100.0;
+        if (item.Coming is { } seasons) _share = Math.Clamp(seasons.Percent, 1, 99) / 100.0;
         // Always, since « Progression sur les affiches » left the settings (2026-11-14).
         if (item.Resumable || _share is not null)
         {
@@ -358,7 +382,7 @@ public sealed class MediaCard : Button
     {
         _shelved++;
         // A title still coming keeps its poster: it is no Jellyfin picture to ask for again.
-        if (!ImageRequested || Item.Arriving is not null) return false;
+        if (!ImageRequested || Item.Arriving is not null || Item.Coming is { Series: null }) return false;
         _image.BeginAnimation(OpacityProperty, null); _image.ClearValue(OpacityProperty); _image.Source = null;
         ImageRequested = false; ImageMissed = false; ImageReady = Task.CompletedTask;
         return true;
@@ -395,5 +419,5 @@ public sealed class MediaCard : Button
     /// by its hash, not its text: the key of every title is made at each page the grid adds (a summary of 2 KB each made
     /// a thousand-title library throw away megabytes as it scrolled).
     /// </summary>
-    public static string Key(MediaItem item, PlayerSettings settings) => string.Join('|', item.Id, item.Name, item.Overview?.GetHashCode(StringComparison.Ordinal), item.ProductionYear, item.Subtitle, item.UserData.Played, item.EpisodesToWatch, item.UserData.IsFavorite, item.UserData.PlaybackPositionTicks, string.Join(',', item.ImageTags.Values), string.Join(',', item.BackdropImageTags), item.SeasonThumbImageTag, settings.ShowProgress, settings.HideSpoilers, item.Shelf?.Count, item.UserData.PlayedPercentage, item.Arriving?.Status, item.Arriving?.Progress, item.Arriving?.Speed > 0, item.Arriving?.Eta);
+    public static string Key(MediaItem item, PlayerSettings settings) => string.Join('|', item.Id, item.Name, item.Overview?.GetHashCode(StringComparison.Ordinal), item.ProductionYear, item.Subtitle, item.UserData.Played, item.EpisodesToWatch, item.UserData.IsFavorite, item.UserData.PlaybackPositionTicks, string.Join(',', item.ImageTags.Values), string.Join(',', item.BackdropImageTags), item.SeasonThumbImageTag, settings.ShowProgress, settings.HideSpoilers, item.Shelf?.Count, item.UserData.PlayedPercentage, item.Arriving?.Status, item.Arriving?.Progress, item.Arriving?.Speed > 0, item.Arriving?.Eta, item.Coming?.Pill, item.Coming?.Line, item.Coming?.Percent);
 }

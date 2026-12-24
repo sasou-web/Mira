@@ -162,6 +162,7 @@ public partial class MainWindow
     private void RenderSeriesFacts(MediaItem item)
     {
         DetailMeta.Text = SeriesFront.Facts(item);
+        if (Unseen(item)) DetailMeta.Text += (DetailMeta.Text.Length > 0 ? "  ·  " : "") + L("En route sur ton PC Jellyfin", "Arriving on your Jellyfin PC");
         var picture = _detailFile is { } known && known.Id == _detailNext?.Id ? MediaQuality.Label(known.Source) : null;
         var copy = SeriesFront.Copy(item, picture, TitleStorage.Text(_detailSize));
         DetailFiles.Text = copy ?? ""; DetailFilesBlock.Visibility = copy is null ? Visibility.Collapsed : Visibility.Visible;
@@ -183,7 +184,7 @@ public partial class MainWindow
     // ——— Its « ⋮ » ———
 
     /// <summary>What a series' « ⋮ » holds before its files: following it, the season shown kept on this PC, its trailer.</summary>
-    private bool HasSeriesActions(MediaItem item) => item.Type == "Series" && !_demo && (_mayFollow || OfflineTargets().Count > 0 || Trailers.Source(item) != TrailerSource.None);
+    private bool HasSeriesActions(MediaItem item) => item.Type == "Series" && !_demo && !Unseen(item) && (_mayFollow || OfflineTargets().Count > 0 || Trailers.Source(item) != TrailerSource.None);
     /// <summary>
     /// They had a button each. On, an entry has a tick, and a click opens under the same « ⋮ » what can be done of it
     /// (search now, stop following; remove from this PC).

@@ -149,7 +149,7 @@ public partial class MainWindow
         // Drawn again for the same series (after « Vu »), it stays while Mira asks again.
         if (_followShownFor != item.Id) { _mayFollow = false; _detailFollow = null; _followShownFor = item.Id; }
         void Say(bool may, RelayFollow? follow) { if (_detail?.Id == item.Id) { _mayFollow = may; _detailFollow = follow; ShowTitleMore(item); } }
-        if (_demo || item.Type != "Series" || _client is not { } client) { Say(false, null); return; }
+        if (_demo || item.Type != "Series" || Unseen(item) || _client is not { } client) { Say(false, null); return; }
         var ct = _connectionLifetime.Token;
         List<RelayFollow> follows;
         try

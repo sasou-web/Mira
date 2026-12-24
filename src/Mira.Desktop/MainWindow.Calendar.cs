@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Mira.Core;
+using Mira.Core.TorLink;
 using Mira.Desktop.Views;
 
 namespace Mira.Desktop;
@@ -52,9 +53,10 @@ public partial class MainWindow
     private void FillSeasons()
     {
         var previous = (SeasonSelector.SelectedItem as ComboBoxItem)?.Tag as EpisodePage; var extras = ExtrasShown;
-        _seasonBusy = true; SeasonSelector.Items.Clear();
+        _seasonBusy = true; SeasonSelector.Items.Clear(); ReadComing();
         var own = EpisodePages.From(_episodes);
-        var pages = EpisodeShelf.Pages(own, _episodes, ShelfVirtuals, EpisodeCalendar.Today(), _settings.ShowMissingEpisodes);
+        // Those still downloading at their place too (MainWindow.ArrivingSeasons.cs).
+        var pages = ArrivingShows.Pages(EpisodeShelf.Pages(own, _episodes, ShelfVirtuals, EpisodeCalendar.Today(), _settings.ShowMissingEpisodes), _episodes, ShelfVirtuals, _coming);
         foreach (var page in pages) SeasonSelector.Items.Add(new ComboBoxItem { Content = page.Label, Tag = page });
         if (SeriesExtrasPill) SeasonSelector.Items.Add(new ComboBoxItem { Content = SeriesExtras.Name, Tag = ExtrasPage });
         // Two pages or more: pills; one: the title « Episodes · 12 » in their place. The list itself is never shown: it only
@@ -64,7 +66,9 @@ public partial class MainWindow
         EpisodeHeading.Visibility = SeasonStrip.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         // Among the pages shown, not `own`: with a season missing they are made again (EpisodeShelf.Pages), and a series
         // whose first season is missing opened on that one.
-        var resume = (previous is null ? null : pages.FirstOrDefault(x => x.Season == previous.Season && x.Skip == previous.Skip && x.Absent == previous.Absent))
+        var resume = (previous is null ? null : pages.FirstOrDefault(x => x.Season == previous.Season && x.Skip == previous.Skip && x.Absent == previous.Absent)
+            // The season shown came into the library meanwhile: it stays.
+            ?? (previous.Absent ? pages.FirstOrDefault(x => x.Season == previous.Season) : null))
             ?? EpisodePages.Holding(pages, _episodes, _episodes.FirstOrDefault(x => x.Id == _detailEpisode?.Id))
             ?? EpisodePages.Holding(pages, _episodes, _detailNext ?? EpisodePages.Start(_episodes));
         var shown = extras && SeriesExtrasPill ? ExtrasPage : resume;

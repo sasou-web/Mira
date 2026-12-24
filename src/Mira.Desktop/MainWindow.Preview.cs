@@ -31,7 +31,7 @@ public partial class MainWindow
             _pointerAt = e.GetPosition(this); TrackHoverPointer(e.GetPosition(LibraryShell));
         };
         LibraryShell.MouseLeave += (_, _) => { if (_hoverCard is { } card && !(_keyboardNavigation && card.IsKeyboardFocusWithin)) SetHoverCard(null); };
-        _hoverWarm.Tick += (_, _) => { _hoverWarm.Stop(); if (_hoverCard is { Item.Arriving: null } card) _ = WarmItemAsync(card.Item, opensPage: !card.Wide && card.Item.Type is "Movie" or "Series"); };
+        _hoverWarm.Tick += (_, _) => { _hoverWarm.Stop(); if (_hoverCard is { Item: { Arriving: null, Coming: null or { Series: not null } } } card) _ = WarmItemAsync(card.Item, opensPage: !card.Wide && card.Item.Type is "Movie" or "Series"); };
         _scrollRest.Tick += (_, _) =>
         {
             if (Environment.TickCount64 - _scrolledAt < ScrollRestMs) return;

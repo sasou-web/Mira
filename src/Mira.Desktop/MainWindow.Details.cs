@@ -26,7 +26,7 @@ public partial class MainWindow
     private (string Id, MediaSource? Source)? _detailFile;
     private List<MediaItem> _similar = [];
     private async void DetailPlay_Click(object sender, RoutedEventArgs e)
-    { if (DetailTarget() is { } target) await PlayAsync(target, chosen: true); }
+    { if (Unseen(_detail)) await PlayUnseenAsync(); else if (DetailTarget() is { } target) await PlayAsync(target, chosen: true); }
     /// <summary>« Depuis le début », beside « Reprendre »: the same title, from its first second (as on Mac and in Mira web).</summary>
     private async void DetailRestart_Click(object sender, RoutedEventArgs e)
     { if (DetailTarget() is { } target) await PlayAsync(target, fromStart: true, chosen: true); }
@@ -93,6 +93,7 @@ public partial class MainWindow
         SetDetailBackdrop(heroArt ?? _detailSoft ?? previewArt, animate: false);
         if (_demo) SetDetailBackdrop(DemoLibrary.Artwork(Math.Max(0, _catalog.Items.FindIndex(x => x.Id == item.Id)), true), animate: false);
         RenderDetailText(item); EpisodesPanel.Children.Clear(); _seriesVirtuals = []; _shelfOpen.Clear(); _episodesRead = false;
+        _coming = []; ShowComingLine();
         _seasonBusy = true; SeasonSelector.Items.Clear(); _seasonBusy = false; _ = ShowAnimeLineAsync();
         // The previous series' seasons go with it (its pills stayed under a film's buttons); this one's come with its episodes (FillSeasons).
         _tiles.Clear(); ForgetEpisodeTiles(); FillSeasonPills([]);
@@ -109,8 +110,10 @@ public partial class MainWindow
         // Not when the episode a search found already took it (HoldFoundEpisode): « Resume » would scroll the page back to its top.
         _ = Dispatcher.BeginInvoke(() => { if (version == _detailVersion && _detailFocusTaken != version) DetailPlay.Focus(); }, System.Windows.Threading.DispatcherPriority.Input);
         var tasks = new List<Task>();
-        if (_images is not null) { tasks.Add(LoadDetailBackdropAsync(item, version)); tasks.Add(LoadDetailLogoAsync(item, version)); }
-        if (_metadata is not null)
+        var unseen = Unseen(item);
+        if (_images is not null && !unseen) { tasks.Add(LoadDetailBackdropAsync(item, version)); tasks.Add(LoadDetailLogoAsync(item, version)); }
+        if (unseen) tasks.Add(ShowUnseenAsync(item, version));
+        else if (_metadata is not null)
         {
             tasks.Add(LoadDetailMetadataAsync(item, version));
             if (item.Type == "Series") { tasks.Add(LoadDetailEpisodesAsync(item, version)); tasks.Add(LoadCalendarAsync(item, version)); }
@@ -141,7 +144,7 @@ public partial class MainWindow
     /// <summary>Reloads progress and watched marks of the open page (after playback) without moving it.</summary>
     private async Task RefreshDetailAsync()
     {
-        if (_detail is not { } item || DetailOverlay.Visibility != Visibility.Visible) return;
+        if (_detail is not { } item || DetailOverlay.Visibility != Visibility.Visible || Unseen(item)) return;
         var version = ++_detailVersion; _metadata?.Clear();
         if (_metadata is null) { RenderDetailText(item); if (_episodes.Count > 0) RenderEpisodes(); return; }
         var tasks = new List<Task> { LoadDetailMetadataAsync(item, version) };
@@ -594,6 +597,7 @@ public partial class MainWindow
     private void UpdateDetailPlayLabel()
     {
         if (_detail?.Type != "Series") return;
+        if (Unseen(_detail)) { ShowUnseenPlay(); return; }
         // A series watched again: the episode after the one watched last (EpisodePages.Again), as Lecture plays it.
         var target = _detailNext ?? EpisodePages.Unfinished(_episodes) ?? EpisodePages.Again(_episodes);
         KeepPlayWidth();
@@ -715,6 +719,8 @@ public partial class MainWindow
         DetailStudiosBlock.Visibility = studios.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowDetailPlayLabel(item);
         DetailRestart.Content ??= ActionLabel("refresh", L("Depuis le début", "From the beginning"));
+        // Nothing to mark of a series the library doesn't have yet.
+        FavoriteButton.Visibility = WatchedButton.Visibility = Unseen(item) ? Visibility.Collapsed : Visibility.Visible; DetailPlay.IsEnabled = true;
         ShowFavorite(item.UserData.IsFavorite); ShowWatched(item, item.UserData.Played);
         ShowTogetherButton(); ShowOfflineButton(); ShowTrailerButton(item); _ = ShowFilesButtonAsync(item); _ = ShowFollowAsync(item); _ = ShowMissingDownloadsAsync(item);
     }
@@ -811,18 +817,20 @@ public partial class MainWindow
         if (ExtrasShown) { ForgetEpisodeTiles(); EpisodesPanel.Children.Clear(); UpdateSeasonPills(ExtrasPage); RenderExtras(); return; }
         var page = (SeasonSelector.SelectedItem as ComboBoxItem)?.Tag as EpisodePage;
         UpdateSeasonPills(page); _ = ShowAnimeLineAsync(again: false);
-        if (page is { Absent: true }) { ForgetEpisodeTiles(); EpisodesPanel.Children.Clear(); RenderAbsentSeason(page); return; }
+        if (page is { Absent: true } && ComingOnPage is null) { ShowComingLine(); ForgetEpisodeTiles(); EpisodesPanel.Children.Clear(); RenderAbsentSeason(page); return; }
         var episodes = page is null ? [] : EpisodePages.Episodes(_episodes, page);
         // The title of a single season (the pills have the place otherwise), with its count.
         var (seen, total) = page is null ? (0, 0) : EpisodePages.SeasonCount(_episodes, page.Season);
         EpisodeHeading.Text = EpisodeTiles.Heading(seen, total);
-        ShowSeasonMark(page); _ = ShowSeasonToolsAsync(page);
-        if (episodes.Count == 0) { ForgetEpisodeTiles(); EpisodesPanel.Children.Clear(); EpisodesPanel.Children.Add(new TextBlock { Text = L("Aucun épisode disponible dans cette bibliothèque.", "No episodes available in this library."), Foreground = Palette.Get("Muted") }); return; }
+        ShowSeasonMark(page); _ = ShowSeasonToolsAsync(page); ShowComingLine();
+        if (episodes.Count == 0 && ComingOnPage is null) { ForgetEpisodeTiles(); EpisodesPanel.Children.Clear(); EpisodesPanel.Children.Add(new TextBlock { Text = Unseen(_detail) ? L("Ce téléchargement n’est plus en cours.", "This download is no longer under way.") : L("Aucun épisode disponible dans cette bibliothèque.", "No episodes available in this library."), Foreground = Palette.Get("Muted") }); return; }
         // A grid of stills (EpisodeTiles); those the library lacks at their place (TheTVDB's, EpisodeShelf), hollow.
         var today = EpisodeCalendar.Today();
         var last = page!.Skip + page.Take >= _episodes.Count(x => EpisodePages.Season(x) == page.Season);
         var tiles = new List<FrameworkElement>();
-        foreach (var line in EpisodeShelf.Lines(episodes, ShelfVirtuals, page.Season, page.Skip == 0, last, today, _settings.ShowMissingEpisodes, _episodes))
+        var lines = _coming.GetValueOrDefault(page.Season) is { } arriving ? Core.TorLink.ArrivingShows.Lines(arriving, episodes, ShelfVirtuals, page.Season, today, _settings.ShowMissingEpisodes, page.Skip == 0, last, _episodes)
+            : EpisodeShelf.Lines(episodes, ShelfVirtuals, page.Season, page.Skip == 0, last, today, _settings.ShowMissingEpisodes, _episodes);
+        foreach (var line in lines)
             AddTiles(tiles, line, today, kept);
         PlaceEpisodeGrid(tiles);
         LayoutTiles(); ScheduleStills();

@@ -87,6 +87,20 @@ public sealed record ArrivingSeason(int Season, ArrivingStage Stage, int Percent
     /// <summary><see cref="Words"/> of a season without a pill (the only one of its page): its percent with them.</summary>
     public (string Main, string More) WordsAlone => Stage == ArrivingStage.Downloading && Words is var (main, more) && main != Pill ? (main, more.Length > 0 ? $"{Pill}  ·  {more}" : Pill) : Words;
 
+    /// <summary>At the head of its « ⋮ »: « Season 3 · 53.2 GB ».</summary>
+    public string Facts => L($"Saison {Season}", $"Season {Season}") + (TitleStorage.Text(Downloads.Sum(x => x.Size)) is { } size ? $"  ·  {size}" : "");
+
+    /// <summary>What can be done of it (its « ⋮ », the button on its line): the action the server PC is asked, its words and its icon; null while it is placed.</summary>
+    public (string Action, string Label, string Icon)? Control => Stage switch
+    {
+        ArrivingStage.Paused => ("resume", L("Reprendre", "Resume"), "play"),
+        ArrivingStage.Failed => ("resume", L("Réessayer", "Try again"), "refresh"),
+        ArrivingStage.Adding => null,
+        _ => ("pause", L("Mettre en pause", "Pause"), "pause"),
+    };
+    /// <summary>The downloads <see cref="Control"/> is about.</summary>
+    public IEnumerable<RelayDownload> Controlled => Downloads.Where(x => Stage is ArrivingStage.Downloading or ArrivingStage.Waiting ? ArrivingShows.StageOf(x) is ArrivingStage.Downloading or ArrivingStage.Waiting : ArrivingShows.StageOf(x) == Stage);
+
     /// <summary>Beside its name on the pill: « 37% », « waiting », « paused », « failed », « adding ».</summary>
     public string Pill => Stage switch
     {
@@ -216,12 +230,15 @@ public static class ArrivingShows
             if (download.Status == "failed") continue;
             var series = seriesOf(download);
             if (Parts([download], series) is not [var part]) continue;
-            var key = series is not null ? "id:" + series.Id : "name:" + ReleaseRanking.TitleKey(part.Play.Title) + part.Play.Year;
+            var key = series is not null ? "id:" + series.Id : Unseen(part);
             if (!groups.TryGetValue(key, out var group)) { groups[key] = group = (series, []); order.Add(key); }
             group.Parts.Add(part);
         }
         return [.. order.Select(x => groups[x]).Select(x => new ArrivingShow(x.Series, x.Series?.Name ?? x.Parts[0].Play.Title, x.Series?.ProductionYear ?? x.Parts[0].Play.Year, x.Parts))];
     }
+
+    /// <summary>What holds together the downloads of a series the library doesn't have: its name and year.</summary>
+    internal static string Unseen(ArrivingPart part) => "name:" + ReleaseRanking.TitleKey(part.Play.Title) + part.Play.Year;
 
     /// <summary>The card of a series still coming: the library's title, or one of its own (« arriving-… ») when it doesn't have it.</summary>
     /// <param name="found">What TMDB said of one the library doesn't have: its name, its year, its summary and its rating.</param>
@@ -506,7 +523,7 @@ public sealed class TorrentEpisodes
 /// </summary>
 public sealed class ArrivingReader
 {
-    private static readonly TimeSpan Again = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan Again = TimeSpan.FromMinutes(5), Soon = TimeSpan.FromSeconds(10);
     private readonly ArrivingMemory _memory = new();
     private JellyfinClient? _client;
     private RelayStatus? _status;
@@ -526,18 +543,49 @@ public sealed class ArrivingReader
     /// <summary>What comes for this series of the library, on its page: a failed download too.</summary>
     public List<ArrivingPart> Of(string series) => _library.FirstOrDefault(x => x.Id == series) is { } known ? ArrivingShows.Parts(Downloads.Where(x => SeriesOf(x)?.Id == series), known) : [];
 
-    /// <summary>The series now holding this download, once Jellyfin lists it: the page of one that wasn't there becomes its.</summary>
-    public MediaItem? Now(string download) => Downloads.FirstOrDefault(x => x.Id == download) is { } known ? SeriesOf(known) is { } series ? _cards.GetValueOrDefault(series.Id, series) : null : null;
+    /// <summary>What comes for the series of a page: the library's, or one of its own (<see cref="ArrivingShows.Card"/>).</summary>
+    public List<ArrivingPart> Of(MediaItem page)
+    {
+        if (page.Coming is not { Series: null } show) return Of(page.Id);
+        var names = show.Parts.Select(ArrivingShows.Unseen).ToHashSet();
+        return [.. ArrivingShows.Parts(Downloads.Where(x => SeriesOf(x) is null)).Where(x => names.Contains(ArrivingShows.Unseen(x)))];
+    }
+
+    /// <summary>The library's series a page of its own was about, once Jellyfin lists it: the page becomes its.</summary>
+    public MediaItem? Now(MediaItem page) => page.Coming is { Series: null } show && show.Parts.Select(x => SeriesOf(x.Download)).FirstOrDefault(x => x is not null) is { } series ? _cards.GetValueOrDefault(series.Id, series) : null;
+
+    /// <summary>What was just asked of a download, until the server PC says it did it: Mira on it looks every few seconds.</summary>
+    private readonly Dictionary<string, (string Status, DateTime At)> _expected = new(StringComparer.Ordinal);
+    private static readonly TimeSpan Believed = TimeSpan.FromSeconds(20);
+    private static bool Same(string said, string expected) => expected == "paused" ? said is "paused" or "stopped" : said is "downloading" or "queued" or "completed" or "seeding" or ArrivingShows.Adding;
+
+    /// <summary>« Pause », « Resume » or « Try again » was pressed and taken: <paramref name="status"/> (« paused », « downloading ») is said at once.</summary>
+    public void Expect(string download, string status)
+    {
+        _expected[download] = (status, DateTime.UtcNow);
+        Downloads = Believe(Downloads);
+        Shows = Grouped();
+    }
+
+    private List<RelayDownload> Believe(IReadOnlyList<RelayDownload> downloads)
+    {
+        foreach (var (id, (_, at)) in _expected.ToList())
+            if (DateTime.UtcNow - at > Believed) _expected.Remove(id);
+        return [.. downloads.Select(x => _expected.TryGetValue(x.Id, out var asked) && !Same(x.Status, asked.Status) ? x with { Status = asked.Status, Speed = 0, Eta = null, Error = null } : x)];
+    }
 
     /// <summary>The relay's answer, and what Jellyfin has to say of it.</summary>
     public async Task ReadAsync(JellyfinClient client, RelayStatus status, CancellationToken ct)
     {
         if (!ReferenceEquals(client, _client)) { _client = client; Clear(); }
         _status = status;
-        Downloads = _memory.Read(status, DateTimeOffset.UtcNow);
+        var said = _memory.Read(status, DateTimeOffset.UtcNow);
+        foreach (var download in said) if (_expected.TryGetValue(download.Id, out var asked) && Same(download.Status, asked.Status)) _expected.Remove(download.Id);
+        Downloads = Believe(said);
         var series = Downloads.Where(x => DownloadPlays.Of(x) is { Series: true }).ToList();
         var ids = string.Join(',', series.Select(x => $"{x.Id}{(x.Status == ArrivingShows.Adding ? "+" : "")}"));
-        if (series.Count > 0 && (ids != _read || series.Any(x => SeriesOf(x) is null) && DateTime.UtcNow - _readAt > Again))
+        // The last one placed: read once more too, for the page of a series that just came into the library.
+        if (ids != _read || series.Any(x => SeriesOf(x) is null && DateTime.UtcNow - _readAt > (x.Status == ArrivingShows.Adding ? Soon : Again)))
         {
             _library = (await client.SeriesNamesAsync(ct).ConfigureAwait(true)).Items;
             (_read, _readAt) = (ids, DateTime.UtcNow); _cards = [];
@@ -549,8 +597,9 @@ public sealed class ArrivingReader
     {
         var missing = Downloads.Select(SeriesOf).OfType<MediaItem>().Select(x => x.Id).Distinct().Where(x => !_cards.ContainsKey(x)).ToList();
         if (missing.Count > 0) foreach (var card in (await client.SeriesCardsAsync(missing, ct).ConfigureAwait(true)).Items) _cards[card.Id] = card;
-        Shows = ArrivingShows.Group(Downloads, x => SeriesOf(x) is { } series ? _cards.GetValueOrDefault(series.Id, series) : null);
+        Shows = Grouped();
     }
+    private List<ArrivingShow> Grouped() => ArrivingShows.Group(Downloads, x => SeriesOf(x) is { } series ? _cards.GetValueOrDefault(series.Id, series) : null);
 
     /// <summary>TMDB asked which series the others are, once each; true when one is now the library's (<see cref="Shows"/> changed).</summary>
     public async Task<bool> NameAsync(JellyfinClient client, CancellationToken ct = default)
@@ -564,5 +613,5 @@ public sealed class ArrivingReader
     }
 
     /// <summary>Another account or server, or one that no longer sees the downloads.</summary>
-    public void Clear() { _memory.Clear(); _status = null; _library = []; _cards = []; _read = ""; Downloads = []; Shows = []; }
+    public void Clear() { _memory.Clear(); _expected.Clear(); _status = null; _library = []; _cards = []; _read = ""; Downloads = []; Shows = []; }
 }

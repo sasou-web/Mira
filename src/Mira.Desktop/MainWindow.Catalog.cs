@@ -571,7 +571,7 @@ public partial class MainWindow
         // Films and Séries: the titles still downloading to the server PC first (MainWindow.DownloadPlay.cs).
         var titles = WithArriving(_catalog.Items);
         AddCards(ResumeCards, row, true); PlaceHomeFront(); ShowGridItems(titles, false, recall);
-        if (titles.Count > _catalog.Items.Count) ItemCount.Text += ArrivingCount(titles.Count - _catalog.Items.Count);
+        ItemCount.Text += ArrivingCount(titles.Count - _catalog.Items.Count);
         WatchArriving();
         ResizePosters();
         var empty = grid && !found && !_catalog.Loading && _catalog.Items.Count == 0;
@@ -704,9 +704,10 @@ public partial class MainWindow
     private MediaCard CardFor(MediaItem item, string key, bool wide, bool found, int index, ref int made)
     {
         if (_cardShelf.Take(key, wide, found) is { } kept) return kept;
-        var arriving = item.Arriving is { } coming && Core.TorLink.DownloadPlays.Of(coming) is { } play ? Core.TorLink.DownloadPlays.Under(coming, play) : null;
+        var arriving = item.Arriving is { } coming && Core.TorLink.DownloadPlays.Of(coming) is { } play ? Core.TorLink.DownloadPlays.Under(coming, play) : item.Coming?.Line;
         var card = new MediaCard(item, wide, index, _settings, _demo, line: arriving) { Found = found }; ++made;
         if (item.Arriving is { } download && Core.TorLink.DownloadPlays.Of(download) is { } wanted) _ = ArrivingPosterAsync(card, wanted);
+        if (item.Coming is { Series: null } unseen) _ = ArrivingPosterAsync(card, unseen.Parts[0].Play);
         card.Click += async (_, _) =>
         {
             ClosePreview();
@@ -774,6 +775,7 @@ public partial class MainWindow
         {
             var item = card.Item; menu.Items.Clear(); ClosePreview();
             if (item.Arriving is not null) { FillArrivingMenu(menu, card); return; }
+            if (item.Coming is { Series: null }) { menu.Items.Add(MenuAction(L("Voir la fiche", "View details"), "info", () => ShowDetailsAsync(item, from: card))); menu.Items.Add(ShowInDownloads()); return; }
             // A collection (a saga or one made by hand) plays nothing by itself: its titles do, from their page.
             if (item.Type == "BoxSet")
             {
@@ -793,6 +795,7 @@ public partial class MainWindow
             if (wide) menu.Items.Add(MenuAction(L("Retirer de Continuer à regarder", "Remove from Continue watching"), "close", async () => await HideFromResumeAsync(item)));
             AddCollectionEntries(menu, item);
             if (OfflineMenuItem(item) is { } offline) { menu.Items.Add(new Separator()); menu.Items.Add(offline); }
+            if (item.Coming is not null) { menu.Items.Add(new Separator()); menu.Items.Add(ShowInDownloads()); }
         };
         menu.Items.Add(new MenuItem { Header = "…" }); // replaced when opened
         return menu;

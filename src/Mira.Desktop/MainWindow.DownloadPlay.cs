@@ -18,12 +18,16 @@ namespace Mira.Desktop;
 /// ogsas on 2026-12-19): its card first in Films or Séries, a « Play » on its row in Downloads. One press plays it as
 /// « Watch now » does (the curtain, then the player with what has arrived on its bar): the PC of Jellyfin hands it from
 /// TorLink to qBittorrent in order (<see cref="LiveAgent"/>, <see cref="LiveWork.Download"/>). Only the accounts that see
-/// Downloads see these cards: before Jellyfin has the title its age rating is unknown.
+/// Downloads see these cards: before Jellyfin has the title its age rating is unknown. Seasons and episodes go into their
+/// series, one card each, which opens its page (« Dans les pastilles », ogsas, 2026-12-24: <see cref="ArrivingShows"/>,
+/// MainWindow.ArrivingSeasons.cs).
 /// </summary>
 public partial class MainWindow
 {
     /// <summary>The server PC's downloads as the relay last said, for the library's cards; when it said it.</summary>
     private List<RelayDownload> _arriving = [];
+    /// <summary>The series they are of, for Séries and for each one's page.</summary>
+    private readonly ArrivingReader _arrivals = new();
     private RelayAgent? _arrivingAgent;
     private DateTime _arrivingRead = DateTime.MinValue;
     private bool _arrivingReading;
@@ -51,16 +55,17 @@ public partial class MainWindow
     private bool ShowsArriving => _catalog.View is "Movie" or "Series" && _catalog.Person is null && _catalog.Studio is null && _catalog.Saga is null
         && SearchBox.Text.Trim().Length == 0 && !_catalog.Favorites && _catalog.FilterCount(CurrentQuery()) == 0;
 
-    /// <summary>The grid's titles with those still coming first (Films: films, Séries: episodes and packs), newest first.</summary>
+    /// <summary>The grid's titles with those still coming: the films first, newest first; the series, each once, with what comes for it.</summary>
     private List<MediaItem> WithArriving(List<MediaItem> items)
     {
-        if (!ShowsArriving || !CanPlayDownloads || _arriving.Count == 0) return items;
-        var series = _catalog.View == "Series";
+        if (!ShowsArriving) return items;
+        if (_catalog.View == "Series") return _arrivals.Shows.Count == 0 ? items : ArrivingShows.Place(items, _arrivals.Shows, CurrentQuery().Sort is "" or "recent");
+        if (!CanPlayDownloads || _arriving.Count == 0) return items;
         var coming = new List<MediaItem>();
         foreach (var download in _arriving)
         {
-            if (!DownloadPlays.Playable(download) || DownloadPlays.Of(download) is not { } play || play.Series != series) continue;
-            coming.Add(new MediaItem { Id = "arriving-" + download.Id, Name = play.Title, Type = series ? "Series" : "Movie", ProductionYear = play.Year, Arriving = download });
+            if (!DownloadPlays.Playable(download) || DownloadPlays.Of(download) is not { Series: false } play) continue;
+            coming.Add(new MediaItem { Id = "arriving-" + download.Id, Name = play.Title, Type = "Movie", ProductionYear = play.Year, Arriving = download });
         }
         return coming.Count == 0 ? items : [.. coming, .. items];
     }
@@ -77,8 +82,9 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex)) { }
     }
 
-    /// <summary>« 42 titles · 1 arriving »: the count line says the cards that aren't Jellyfin's.</summary>
-    private string ArrivingCount(int shown) => shown == 0 ? "" : L($" · {shown} en route", $" · {shown} arriving");
+    /// <summary>« 42 titles · 1 arriving », « 21 titles · 2 seasons arriving »: the count line says what isn't Jellyfin's yet.</summary>
+    private string ArrivingCount(int shown) => ShowsArriving && _catalog.View == "Series" ? ArrivingShows.CountLine(_arrivals.Shows)
+        : shown == 0 ? "" : L($" · {shown} en route", $" · {shown} arriving");
 
     /// <summary>The downloads read again when Films or Séries shows (at most every 20 s), then every 20 s while it does.</summary>
     private void WatchArriving()
@@ -104,20 +110,32 @@ public partial class MainWindow
         _arrivingReading = true;
         try
         {
-            if (!ReferenceEquals(client, _arrivingClient)) { _arrivingClient = client; _arriving = []; _arrivingAgent = null; }
-            if (!await MayDownloadAsync(client)) { _arriving = []; return; }
+            if (!ReferenceEquals(client, _arrivingClient)) { _arrivingClient = client; _arriving = []; _arrivingAgent = null; _arrivals.Clear(); }
+            if (!await MayDownloadAsync(client)) { _arriving = []; _arrivals.Clear(); return; }
             var status = await client.TorLinkStatusAsync(_connectionLifetime.Token);
             if (!ReferenceEquals(client, _client)) return;
             _arrivingRead = DateTime.UtcNow;
-            var before = Shape(_arriving, _arrivingAgent);
+            var before = Shape();
             (_arriving, _arrivingAgent) = (status.Downloads.Where(DownloadPlays.Playable).ToList(), status.Agent);
-            // Only when what the cards show changed: never a grid drawn again for nothing every 20 s.
-            if (Shape(_arriving, _arrivingAgent) != before && ShowsArriving && !_catalog.Loading) ShowGridItems(WithArriving(_catalog.Items), false);
+            if (_catalog.View == "Series") await _arrivals.ReadAsync(client, status, _connectionLifetime.Token);
+            if (!ReferenceEquals(client, _client)) return;
+            Redraw();
+            // A name no title of the library has: TMDB says which series it is, or that it is a new one.
+            before = Shape();
+            if (_catalog.View == "Series" && await _arrivals.NameAsync(client, _connectionLifetime.Token) && ReferenceEquals(client, _client)) Redraw();
+
+            void Redraw()
+            {
+                // Only when what the cards show changed: never a grid drawn again for nothing every 20 s.
+                if (Shape() == before || !ShowsArriving || _catalog.Loading) return;
+                var titles = WithArriving(_catalog.Items);
+                ItemCount.Text = FiltersSummary.Text = _catalog.CountLine + ArrivingCount(titles.Count - _catalog.Items.Count);
+                ShowGridItems(titles, false);
+            }
         }
         catch (Exception ex) when (IsExpected(ex)) { }
         finally { _arrivingReading = false; }
-        static string Shape(List<RelayDownload> downloads, RelayAgent? agent) =>
-            $"{agent is { Online: true, Live: true, Handover: true }}|" + string.Join(',', downloads.Select(x => $"{x.Id}:{x.Status}:{x.Progress}:{x.Speed > 0}"));
+        string Shape() => $"{_arrivingAgent is { Online: true, Live: true, Handover: true }}|{string.Join(',', _arriving.Select(x => $"{x.Id}:{x.Status}:{x.Progress}:{x.Speed > 0}"))}|{string.Join(',', _arrivals.Shows.Select(x => $"{x.Series?.Id}:{x.Name}:{x.Pill}:{x.Percent}:{x.Line}"))}";
     }
 
     /// <summary>A card still coming, pressed: it plays (an episode of a pack: chosen first, beside the card).</summary>
@@ -128,8 +146,10 @@ public partial class MainWindow
     {
         if (card.Item.Arriving is not { } download) return;
         menu.Items.Add(MenuAction(DownloadPlays.Play, "play", () => PlayDownloadAsync(download, card)));
-        menu.Items.Add(MenuAction(L("Voir dans Téléchargements", "Show in Downloads"), "download", async () => { EndUpgrade(); await ShowTorLinkAsync(); }));
+        menu.Items.Add(ShowInDownloads());
     }
+    /// <summary>« Show in Downloads », in the menu of what still comes.</summary>
+    private MenuItem ShowInDownloads() => MenuAction(L("Voir dans Téléchargements", "Show in Downloads"), "download", async () => { EndUpgrade(); await ShowTorLinkAsync(); });
 
     // ───────── « Play »
 

@@ -54,7 +54,8 @@ public partial class MainWindow
         _missingLookedAt = DateTime.UtcNow;
         if (offered != _missingOffered) { _missingOffered = offered; if (_episodesRead) { FillSeasons(); RenderEpisodes(); } }
         else UpdateMissingViews();
-        WatchMissing();
+        await ShowComingAsync(client, item, status);
+        if (_detail?.Id == item.Id) WatchMissing();
     }
 
     private bool IsPlaced(RelayMissing x) =>
@@ -70,16 +71,18 @@ public partial class MainWindow
     private bool MissingAwaitsJellyfin() => _missingFor is { } id
         && _missingViews.Any(v => !v.Pill && MissingDownloads.Progress(_missingStatus, id, v.Season, v.Episodes) is { Stage: MissingStage.Adding or MissingStage.Placed });
 
+    private bool AwaitsJellyfin() => _missingOffered && MissingAwaitsJellyfin() || _coming.Values.Any(x => x.Stage == ArrivingStage.Adding);
+
     /// <summary>
     /// Looks at the relay every 3 s while something asked from this page downloads, and every 10 s while a tile waits for
     /// Jellyfin (the series' episodes read again now and then: <see cref="MissingDownloads.LookAgain"/>), until the episodes take
-    /// their place.
+    /// their place. A season coming that was asked elsewhere is followed the same way.
     /// </summary>
     private void WatchMissing()
     {
-        var underWay = MissingUnderWay(); var awaits = MissingAwaitsJellyfin();
+        var underWay = _missingOffered && MissingUnderWay() || _coming.Values.Any(x => x.Stage == ArrivingStage.Downloading); var awaits = AwaitsJellyfin();
         if (!awaits) _missingWaitingSince = null;
-        if (!_missingOffered || !underWay && !awaits) { StopMissingTimer(); return; }
+        if (!underWay && !awaits && _coming.Count == 0) { StopMissingTimer(); return; }
         var every = TimeSpan.FromSeconds(underWay ? 3 : 10);
         if (_missingTimer is not null) { if (_missingTimer.Interval != every) _missingTimer.Interval = every; return; }
         _missingTimer = new DispatcherTimer(every, DispatcherPriority.Background, async (_, _) => await LookAtMissingAsync(), Dispatcher);
@@ -103,7 +106,9 @@ public partial class MainWindow
             // placed file about a minute later, after its folder monitor's delay).
             var placed = (_missingStatus.Missing ?? []).Where(x => !_missingPlaced.Contains(x.Id) && IsPlaced(x)).ToList();
             foreach (var x in placed) _missingPlaced.Add(x.Id);
-            if (MissingAwaitsJellyfin())
+            await ShowComingAsync(client, series, _missingStatus);
+            if (_detail?.Id != series.Id) return;
+            if (AwaitsJellyfin())
             {
                 var now = DateTimeOffset.UtcNow;
                 var since = _missingWaitingSince ??= now;
@@ -117,6 +122,7 @@ public partial class MainWindow
     /// <summary>The series' episodes read again; when Jellyfin lists new ones, the page shows them in place of the hollow tiles.</summary>
     private async Task LookForPlacedEpisodesAsync(JellyfinClient client, MediaItem series)
     {
+        if (Unseen(series)) return;
         _missingLookedAt = DateTime.UtcNow;
         ItemsResult now;
         try { now = await client.EpisodesAsync(series.Id, _connectionLifetime.Token); }
@@ -212,7 +218,8 @@ public partial class MainWindow
         var note = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.62 };
         void Show(MissingProgress? progress)
         {
-            var text = progress is null ? "" : MissingDownloads.Pill(progress);
+            // Its download itself says it better once it began (MainWindow.ArrivingSeasons.cs).
+            var text = progress is null || _coming.ContainsKey(page.Season) ? "" : MissingDownloads.Pill(progress);
             note.Text = text; note.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         _missingViews.Add((page.Season, null, true, Show));
