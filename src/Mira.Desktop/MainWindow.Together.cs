@@ -174,9 +174,12 @@ public partial class MainWindow
         var text = said ?? paused;
         if (text is not null && GroupPillText.Text != text) GroupPillText.Text = text;
         var show = text is not null;
-        if (show == _groupPillShown) return;
-        _groupPillShown = show;
-        if (show) Motion.Reveal(GroupPill, Motion.Normal, 6); else _ = Motion.HideAsync(GroupPill, Motion.Quick);
+        if (show != _groupPillShown)
+        {
+            _groupPillShown = show;
+            if (show) Motion.Reveal(GroupPill, Motion.Normal, 6); else _ = Motion.HideAsync(GroupPill, Motion.Quick);
+        }
+        PlaceGroupPill();
     }
     /// <summary>Opened again after a break: Jellyfin may have let the session go, with its place in the group.</summary>
     private void RejoinGroup(JellyfinClient client) => RecoverGroup(client);

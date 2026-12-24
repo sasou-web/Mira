@@ -1531,6 +1531,7 @@ public sealed partial class PlayerPage : UserControl
         var text = said ?? paused;
         if (text is not null) { _groupText.Text = text; _groupPill.IsVisible = true; }
         _groupPill.Opacity = !_mini && text is not null ? 1 : 0;
+        PlaceGroupPill();
     }
     /// <summary>
     /// « Annuler »: this episode stays on, and in a group the whole group stays, since every device counts down and the

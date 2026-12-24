@@ -5,6 +5,7 @@
 ## Unreleased
 
 - **See who runs an older Mira (Windows, Mac, iPhone, Jellyfin extension)**: when you watch together, someone who hasn't updated may lag behind the group, and nothing said so. Their version now shows in amber beside their name in the player, and on their own screen “Your Mira is older”. The group's button lists who is there, with each one's version, and **Update Mira** when yours is the late one; on the iPhone, the same list is in the group's sheet. A friend who came by your party link shows too. Jellyfin's Mira extension needs this version.
+- **“Sam joined the group” stays readable (Windows, Mac)**: in a small window, the names at the top right of the player could cover the message in the middle. It now goes under them when there is no room, and a very long name is shortened.
 - **Menus and tooltips in Mira's own lettering (Mac)**: they were written in another font than the rest of the window.
 - **The public party link stands on two locks (Windows, Jellyfin extension)**: what a link lets in from the Internet is now checked at two places in Jellyfin instead of one. Mira makes sure both are there before it gives a link, and on Jellyfin's PC it closes the link by itself if one is missing or if Tailscale is too old, and tells you what to do.
 - **A title's page opens from its poster (Windows, Mac)**: the poster you click grows into the page's picture while the library goes dark around it, instead of the page fading in over the library. Back takes it to its place in the same way, even halfway.
