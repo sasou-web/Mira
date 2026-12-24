@@ -97,10 +97,11 @@ public static class HomeFront
     public static double LeftVeil(double x, double width) => width < Narrow ? .86 * (1 - FilmFront.Smooth(0, .84, x)) : .82 * (1 - FilmFront.Smooth(0, .68, x));
     /// <summary>
     /// The black veil from the top and the bottom, at <paramref name="y"/> from the banner's top: it starts 300 over the
-    /// row, and the picture is wholly black before the banner's end, so that no line shows where the page goes on.
+    /// row, and the picture is wholly black before the banner's end, so that no line shows where the page goes on. The top
+    /// is dark enough for the window's own buttons over a white picture.
     /// </summary>
     public static double VerticalVeil(double y, double height, double rowTop) =>
-        Math.Max(.3 * (1 - FilmFront.Smooth(0, .14, y / height)), FilmFront.Smooth(rowTop - 300, Math.Min(rowTop + 150, height - 6), y));
+        Math.Max(.42 * (1 - FilmFront.Smooth(0, .2, y / height)), FilmFront.Smooth(rowTop - 300, Math.Min(rowTop + 150, height - 6), y));
     /// <summary>The veils and the grain as one picture (<see cref="FilmFront.Veils(int, int)"/>), <paramref name="scale"/> pixels a unit; no grain where the picture is black.</summary>
     public static byte[] Veils(int width, int height, double scale, double rowTop)
     {

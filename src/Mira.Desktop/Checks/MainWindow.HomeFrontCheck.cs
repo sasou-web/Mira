@@ -32,13 +32,34 @@ public partial class MainWindow
                 foreach (var below in Within<T>(child)) yield return below;
             }
         }
-        async Task Settled() { await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); UpdateLayout(); await Task.Delay(500); UpdateLayout(); }
+        // An animation's value only changes when WPF draws: on a busy machine nothing may be drawn for more than 100 ms, and what
+        // is still on its way looks still (CI, 2026-12-24: the shade asked at .6 read at .3, the buttons 5 units too low).
+        static async Task Drawn(int frames)
+        {
+            var drawn = new TaskCompletionSource(); var last = TimeSpan.MinValue; var seen = 0;
+            void Frame(object? sender, EventArgs e) { if (e is RenderingEventArgs { RenderingTime: var at } && at != last) { last = at; if (++seen >= frames) drawn.TrySetResult(); } }
+            CompositionTarget.Rendering += Frame;
+            try { await Task.WhenAny(drawn.Task, Task.Delay(3000)); } finally { CompositionTarget.Rendering -= Frame; }
+        }
+        // Until nothing moves or fades any more: a new title's texts rise, its picture and its shade come in, longer than usual on a busy machine.
+        async Task Settled()
+        {
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); UpdateLayout(); await Task.Delay(150); await Drawn(2);
+            for (int still = 0, turn = 0; still < 2 && turn < 40; turn++)
+            {
+                UpdateLayout(); var before = Look(); await Task.Delay(60); await Drawn(2); UpdateLayout(); var now = Look();
+                still = (now.Place - before.Place).Length < .1 && Math.Abs(now.Light - before.Light) < .002 ? still + 1 : 0;
+            }
+        }
+        (Point Place, double Light) Look() => (At(HeroPlay).TopLeft, HeroCopy.Opacity + HeroImage.Opacity + (_heroShade?.Opacity ?? 0));
         async Task Home(string name, int width, int height)
         {
             when = name; Width = width; Height = height;
             SettingsOverlay.Visibility = DetailOverlay.Visibility = LoginOverlay.Visibility = Visibility.Collapsed;
             ResetFilters(); _catalog.View = "home"; _catalog.Favorites = false; ShowFavoritesFilter(); RenderDemo(); SmoothScroll.Jump(LibraryScroll);
-            await _heroReady; await Settled();
+            // A page drawn again while its banner loads draws it once more: until the last of them.
+            Task ready; do { ready = _heroReady; await ready; } while (!ReferenceEquals(ready, _heroReady));
+            await Settled();
         }
         async Task Capture(string name) { await CaptureAsync(output, name); drawn.Add(name); }
         // The texts, the buttons and the bars, whatever lies under the banner.
@@ -76,9 +97,9 @@ public partial class MainWindow
         // The least contrast (all but one point in a hundred) of the facts' grey over what is drawn under them, the words taken away.
         double Contrast()
         {
-            var under = At(HeroFacts); HeroCopy.Opacity = 0; UpdateLayout();
+            var under = At(HeroFacts); HeroCopy.Visibility = Visibility.Hidden; UpdateLayout();
             var bitmap = new RenderTargetBitmap((int)Math.Ceiling(Hero.ActualWidth), (int)Math.Ceiling(Hero.ActualHeight), 96, 96, PixelFormats.Pbgra32); bitmap.Render(Hero);
-            HeroCopy.Opacity = 1;
+            HeroCopy.Visibility = Visibility.Visible; UpdateLayout();
             int across = (int)Math.Min(HeroFacts.DesiredSize.Width, HeroCopy.Width), down = (int)under.Height; var pixels = new byte[across * down * 4]; bitmap.CopyPixels(new Int32Rect((int)under.X, (int)under.Y, across, down), pixels, across * 4, 0);
             static double Light(double r, double g, double b) { static double Line(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4); return .2126 * Line(r) + .7152 * Line(g) + .0722 * Line(b); }
             var lights = Enumerable.Range(0, across * down).Select(i => Light(pixels[4 * i + 2] / 255d, pixels[4 * i + 1] / 255d, pixels[4 * i] / 255d)).Order().ToList(); var grey = ((SolidColorBrush)HeroFacts.Foreground).Color;
@@ -103,7 +124,8 @@ public partial class MainWindow
             }
             foreach (var (width, height) in new[] { (960, 600), (1347, 851) })
             {
-                _demoItems = Items(8);
+                // The demo fills no row of its own: its favourites are given here.
+                _demoItems = Items(8); _catalog.Shelves[HomeLayout.Favorites] = [.. _demoItems.Where(x => x.UserData.IsFavorite)];
                 _settings.HomeRows = "favorites,continue"; await Home("with « Continue watching » second", width, height); Placed(false);
                 if (width == 1347)
                 {
@@ -111,6 +133,7 @@ public partial class MainWindow
                     var shelves = _shelves.Values.Select(x => x.Cards.Children.OfType<MediaCard>().FirstOrDefault()).Append(Within<MediaCard>(PosterCards).FirstOrDefault()).OfType<MediaCard>().Where(x => x.IsVisible).Select(x => x.ActualWidth).ToList();
                     Wrong(shelves.Count > 1 && shelves.Max() - shelves.Min() > .6, "the posters of two rows are not as wide: " + string.Join(", ", shelves.Select(x => $"{x:0.#}")));
                 }
+                _catalog.Shelves.Remove(HomeLayout.Favorites);
                 _settings.HomeRows = "-continue"; await Home("with « Continue watching » put away", width, height); Placed(false);
                 _settings.HomeRows = ""; await Home("with a disk in trouble", width, height); HomeDisk.Visibility = Visibility.Visible; PlaceHomeFront(); await Settled(); Placed(false);
                 HomeDisk.Visibility = Visibility.Collapsed; PlaceHomeFront(); await Settled(); Placed(true);
@@ -123,7 +146,7 @@ public partial class MainWindow
                 // The worst picture there is: white everywhere.
                 var white = new WriteableBitmap(1920, 1080, 96, 96, PixelFormats.Bgra32, null); var paper = new byte[1920 * 1080 * 4]; Array.Fill(paper, (byte)255); white.WritePixels(new Int32Rect(0, 0, 1920, 1080), paper, 1920 * 4, 0); white.Freeze();
                 HeroPreviousImage.Source = null; HeroImage.BeginAnimation(OpacityProperty, null); HeroImage.Opacity = 1; HeroImage.Source = white; ShadeHero(await HeroStrengthAsync(white, _heroFactsWidth), 0); await Settled();
-                var contrast = Contrast(); Wrong(contrast < 4.5, $"over a white picture, the facts have a contrast of {contrast:0.00}");
+                var contrast = Contrast(); Wrong(contrast < 4.5, $"over a white picture, the facts have a contrast of {contrast:0.00} (a line {_heroFactsWidth:0} wide, drawn {HeroFacts.DesiredSize.Width:0}, shade {_heroShade?.Tag} drawn {_heroShade?.Opacity:0.000})");
                 if (width == 1347) await Capture("01b-home-white");
                 HeroImage.Source = null;
             }
@@ -135,6 +158,9 @@ public partial class MainWindow
                 HeroPlay.MoveFocus(new TraversalRequest(FocusNavigationDirection.Down)); await Settled();
                 Wrong(Keyboard.FocusedElement is not MediaCard card || !card.IsDescendantOf(ResumeCards), $"↓ from Watch goes to {(Keyboard.FocusedElement as FrameworkElement)?.Name} {Keyboard.FocusedElement?.GetType().Name}");
                 Wrong(LibraryScroll.VerticalOffset > .5, $"the page scrolled by {LibraryScroll.VerticalOffset:0.#}");
+                // ↑ from that card: back to the texts over the row, though the row keeps ↑ and ↓ for itself.
+                (Keyboard.FocusedElement as UIElement)?.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(this)!, 0, Key.Up) { RoutedEvent = PreviewKeyDownEvent });
+                Wrong(Keyboard.FocusedElement is not UIElement above || !above.IsDescendantOf(Hero), $"↑ from the first card goes to {(Keyboard.FocusedElement as FrameworkElement)?.Name} {Keyboard.FocusedElement?.GetType().Name}");
                 // Tab: the buttons, the bars, then the row.
                 HeroPlay.Focus(); var order = new List<int>();
                 for (var i = 0; i < 20 && Keyboard.FocusedElement is UIElement at; i++)

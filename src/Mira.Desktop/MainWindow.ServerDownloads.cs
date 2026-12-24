@@ -583,13 +583,15 @@ public partial class MainWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var text = new StackPanel { Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-        var quality = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        // « Best pick » goes under the quality rather than cutting it short (the smallest window, the queue beside the results).
+        var quality = new WrapPanel();
+        Border? pick = null;
         if (best)
         {
-            var pick = new Border { CornerRadius = Palette.Small, Background = Palette.Get("Accent"), Padding = new Thickness(7, 1, 7, 2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = L("Meilleur choix", "Best pick"), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Palette.Get("OnAccent") } };
-            DockPanel.SetDock(pick, Dock.Right); quality.Children.Add(pick);
+            pick = new Border { CornerRadius = Palette.Small, Background = Palette.Get("Accent"), Padding = new Thickness(7, 1, 7, 2), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = L("Meilleur choix", "Best pick"), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Palette.Get("OnAccent") } };
         }
-        quality.Children.Add(new TextBlock { Text = ReleaseRanking.QualityLine(entry.Release) is { Length: > 0 } line ? line : L("Qualité non précisée", "Quality not given"), FontSize = 14, FontWeight = best ? FontWeights.Bold : FontWeights.SemiBold, Foreground = Palette.Get(best ? "Text" : "TextBody"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        quality.Children.Add(new TextBlock { Margin = new Thickness(0, 0, 10, 0), Text = ReleaseRanking.QualityLine(entry.Release) is { Length: > 0 } line ? line : L("Qualité non précisée", "Quality not given"), FontSize = 14, FontWeight = best ? FontWeights.Bold : FontWeights.SemiBold, Foreground = Palette.Get(best ? "Text" : "TextBody"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        if (pick is not null) quality.Children.Add(pick);
         text.Children.Add(quality);
         var facts = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
         var said = new TextBlock { Text = RemoteLines.Hit(hit), FontSize = 12, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -606,7 +608,12 @@ public partial class MainWindow
         ShowSendState(button, _serverSent.Contains(key), best);
         AutomationProperties.SetName(button, _upgrade is null ? L($"Télécharger {hit.Name}", $"Download {hit.Name}") : L($"Remplacer par {hit.Name}", $"Replace with {hit.Name}"));
         button.Click += async (_, _) => await SendServerHitAsync(searchId, hit, button, best);
-        if (watch is not null) { Grid.SetColumn(watch, 2); grid.Children.Add(watch); }
+        if (watch is not null)
+        {
+            Grid.SetColumn(watch, 2); grid.Children.Add(watch);
+            // Its triangle alone where the words would cut the quality short.
+            grid.SizeChanged += (_, e) => ShortenWatch(watch, e.NewSize.Width < 530);
+        }
         Grid.SetColumn(button, 3); grid.Children.Add(button);
         if (best) return grid;
         // The other versions, each under a hairline.
@@ -628,6 +635,13 @@ public partial class MainWindow
         AutomationProperties.SetName(button, $"{WatchNow.Button} : {group.Title} {group.Label}".Trim());
         button.Click += async (_, _) => await WatchGroupAsync(searchId, group);
         return button;
+    }
+
+    private static void ShortenWatch(Button button, bool thin)
+    {
+        if (button.Content is not StackPanel content || content.Children[0] is not Icon icon || content.Children[1] is not TextBlock words || words.Visibility == Visibility.Collapsed == thin) return;
+        words.Visibility = thin ? Visibility.Collapsed : Visibility.Visible; icon.Margin = new Thickness(0, 0, thin ? 0 : 7, 0);
+        button.Padding = new Thickness(thin ? 0 : 14, 0, thin ? 0 : 14, 0); button.MinWidth = thin ? 36 : 118; button.ToolTip = thin ? WatchNow.Button : null;
     }
 
     private void ShowSendState(Button button, bool sent, bool best)

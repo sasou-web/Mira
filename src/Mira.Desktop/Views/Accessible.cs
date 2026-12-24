@@ -137,7 +137,8 @@ public static class Accessible
 
     /// <summary>
     /// Arrow keys move between the cards of this panel (a grid of posters, a row of « Continuer à regarder »), as on a
-    /// TV; at an edge the key does what it did before (scroll, or leave the panel). See <see cref="CardGrid"/>.
+    /// TV; at an edge the key does what it did before (scroll, or leave the panel), and ↑ ↓ leave a row that only slides
+    /// sideways. See <see cref="CardGrid"/>.
     /// </summary>
     public static readonly DependencyProperty ArrowKeysProperty = DependencyProperty.RegisterAttached("ArrowKeys", typeof(bool), typeof(Accessible), new PropertyMetadata(false, ArrowKeysChanged));
     public static bool GetArrowKeys(DependencyObject element) => (bool)element.GetValue(ArrowKeysProperty);
@@ -154,14 +155,34 @@ public static class Accessible
         if (direction is not { } way || e.OriginalSource is not DependencyObject source) return;
         var cards = Cards(panel).Where(x => x.IsVisible && x.Focusable && x.IsEnabled).ToList();
         // The card holding the focus (the key may come from something inside it).
-        var current = cards.FindIndex(card => ReferenceEquals(card, source) || source is Visual visual && visual.IsDescendantOf(card));
+        // (the « ⋮ » beside a tile's card counts as its card).
+        var current = cards.FindIndex(card => ReferenceEquals(card, source) || source is Visual visual && (visual.IsDescendantOf(card) || VisualTreeHelper.GetParent(card) is Visual and IHoldsCard && visual.IsDescendantOf(VisualTreeHelper.GetParent(card))));
         if (current < 0) return;
         var boxes = cards.Select(card => card.TransformToAncestor(panel).TransformBounds(new Rect(card.RenderSize))).Select(x => new CardGrid.Box(x.Left, x.Top, x.Width, x.Height)).ToList();
         // The focused card far out of sight (the wheel moved the list away from it): from the first card shown instead.
         if (Shown(panel) is { } view && CardGrid.FirstShown(boxes, current, new(view.Left, view.Top, view.Width, view.Height)) is { } shown)
         { cards[shown].Focus(); cards[shown].BringIntoView(); e.Handled = true; return; }
-        if (CardGrid.Neighbour(boxes, current, way) is not { } next) return;
-        cards[next].Focus(); cards[next].BringIntoView(); e.Handled = true;
+        if (CardGrid.Neighbour(boxes, current, way) is { } next) { cards[next].Focus(); cards[next].BringIntoView(); e.Handled = true; return; }
+        if (way is CardGrid.Direction.Up or CardGrid.Direction.Down && SlidesSideways(panel) && Beyond(panel, cards[current], way == CardGrid.Direction.Up ? FocusNavigationDirection.Up : FocusNavigationDirection.Down) is { } beyond)
+        { beyond.Focus(); (beyond as FrameworkElement)?.BringIntoView(); e.Handled = true; }
+    }
+    /// <summary>In a list that only slides sideways: its ScrollViewer keeps ↑ and ↓ for itself, and does nothing with them.</summary>
+    private static bool SlidesSideways(Panel panel)
+    {
+        for (var node = VisualTreeHelper.GetParent(panel); node is not null; node = VisualTreeHelper.GetParent(node))
+            if (node is ScrollViewer viewer) return viewer.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled;
+        return false;
+    }
+    /// <summary>The nearest control above or below <paramref name="from"/> that is not in <paramref name="panel"/> (a tile's « ⋮ » is passed over).</summary>
+    private static UIElement? Beyond(Panel panel, UIElement from, FocusNavigationDirection way)
+    {
+        for (var step = 0; step < 4; step++)
+        {
+            if (from.PredictFocus(way) is not UIElement found) return null;
+            if (!found.IsDescendantOf(panel)) return found;
+            from = found;
+        }
+        return null;
     }
     /// <summary>A panel inside it that asks for the arrows too is part of the same list (the pages of a group, in Réglages).</summary>
     private static IEnumerable<FrameworkElement> Cards(Panel panel) =>
