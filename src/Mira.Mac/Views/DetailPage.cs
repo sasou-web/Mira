@@ -175,15 +175,16 @@ public sealed partial class DetailPage : Page
 
     public override async Task LoadAsync()
     {
-        // The card's item already names its pictures (a bare series opened from an episode does not: then after its details).
-        var named = _item.ImageTags.Count > 0 || _item.BackdropImageTags.Length > 0;
+        // The card's item already names its pictures (a bare series opened from an episode does not: then after its details);
+        // one the library doesn't have yet has none of Jellyfin's.
+        var named = Unseen || _item.ImageTags.Count > 0 || _item.BackdropImageTags.Length > 0;
         if (BlurHash.Of(_item, Artwork.Backdrop(_item, ownPage: true)) is { } hash) _blur.Source = Cards.Blur(hash, 16 / 9d);
         // A bare item (a series whose details could not be read before its page opened) names no picture yet: its name
         // waits for them too, rather than showing in text and giving way to its logo (audit 2026-11-19, M5).
         _logoPending = Shell.Session is not null && (!named || _item.ImageTags.ContainsKey("Logo"));
         _nameShown = !_logoPending;
         RenderTop();
-        if (named && Shell.Session is { } session) _ = LoadArtAsync(session);
+        if (named && !Unseen && Shell.Session is { } session) _ = LoadArtAsync(session);
         else if (_logoPending) _ = ShowTitleLaterAsync();
         // As on Windows, the keyboard on Lecture: Return plays, Tab goes on from it (M9); its ring only after keys.
         Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (IsShowing && Shell.Current == this && Shell.Player is not { IsMini: false } && !IsKeyboardFocusWithin && _play is { IsEffectivelyVisible: true } play) play.Focus(Shell.KeysLast ? Avalonia.Input.NavigationMethod.Tab : Avalonia.Input.NavigationMethod.Unspecified); }, Avalonia.Threading.DispatcherPriority.Loaded);
@@ -207,6 +208,7 @@ public sealed partial class DetailPage : Page
     private async Task ReadAsync(bool opening)
     {
         if (Shell.Session is not { } session) return;
+        if (Unseen) { await ReadUnseenAsync(session); return; }
         if (!opening) session.Forget();
         var started = DateTimeOffset.UtcNow;
         var series = _item.Type == "Series";
@@ -615,7 +617,8 @@ public sealed partial class DetailPage : Page
         _play.Click += (_, _) =>
         {
             _settled = false;
-            if (_item.Type == "Series" && SeriesTarget is { } episode) _ = Shell.PlayAsync(episode); else _ = Shell.PlayAsync(_item);
+            if (Unseen) _ = PlayUnseenAsync();
+            else if (_item.Type == "Series" && SeriesTarget is { } episode) _ = Shell.PlayAsync(episode); else _ = Shell.PlayAsync(_item);
         };
         _play.PointerEntered += (_, _) => ShowPlayTip(); _play.GotFocus += (_, _) => ShowPlayTip();
         line.Children.Add(_play);
@@ -654,7 +657,7 @@ public sealed partial class DetailPage : Page
             var target = SeriesTarget;
             var code = target is null ? "" : $"S{target.ParentIndexNumber ?? 1:00} E{target.IndexNumber ?? 1:00}";
             var resume = target is not null && Resumes(target);
-            var label = target is null ? L("Regarder", "Watch") : GroupPlayLabel(target, code) ?? L($"{(resume ? "Reprendre" : "Regarder")} · {code}", $"{(resume ? "Resume" : "Watch")} · {code}");
+            var label = Unseen ? UnseenPlayLabel : target is null ? L("Regarder", "Watch") : GroupPlayLabel(target, code) ?? L($"{(resume ? "Reprendre" : "Regarder")} · {code}", $"{(resume ? "Resume" : "Watch")} · {code}");
             var detail = resume && !inGroup ? MediaQuality.Left(target) : null;
             var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
             if (detail is not null) text.Inlines!.Add(new Avalonia.Controls.Documents.Run("  ·  " + detail) { FontWeight = FontWeight.Normal, FontSize = 12 });
@@ -664,6 +667,7 @@ public sealed partial class DetailPage : Page
             play.Height = ActionLine.Round; play.Padding = new Thickness(25, 0); play.MinWidth = floor;
             Avalonia.Automation.AutomationProperties.SetName(play, detail is null ? label : $"{label}, {detail}"); ShowPlayTip();
             if (resume) restart = target;
+            play.IsEnabled = !Unseen || Shell.CanPlayDownloads && ArrivingShows.First(_coming) is not null;
         }
         else
         {
@@ -698,6 +702,8 @@ public sealed partial class DetailPage : Page
         Avalonia.Automation.AutomationProperties.SetName(together, group is null ? togetherLabel : togetherTip);
         Avalonia.Automation.AutomationProperties.SetHelpText(together, group is null ? togetherTip : null);
         ShowFavorite(_favoriteWant ?? _item.UserData.IsFavorite); ShowWatched(_watchedWant ?? _item.UserData.Played);
+        // Nothing to mark of a series the library doesn't have yet, nor to watch in a group.
+        _favorite!.IsVisible = _watched!.IsVisible = together.IsVisible = !Unseen;
         ShowOffline();
         var trailer = _trailer!;
         trailer.IsVisible = !Series && Trailers.Source(_item) != TrailerSource.None;
@@ -708,6 +714,7 @@ public sealed partial class DetailPage : Page
     private void ShowMore()
     {
         if (_fix is not { } more) return;
+        if (Unseen) { more.IsVisible = true; ToolTip.SetTip(more, L("Plus d’actions", "More")); return; }
         more.IsVisible = _admin && _item.Type is "Movie" or "Series" || OffersBetter || Shell.DiscordHideable(_item) || HasSeriesActions;
         if (Series) ToolTip.SetTip(more, L("Suivre la série, garder une saison sur ce Mac, sa bande-annonce", "Follow the show, keep a season on this Mac, its trailer"));
     }
@@ -908,6 +915,7 @@ public sealed partial class DetailPage : Page
     {
         if (Shell.Session is not { } session) return null;
         var menu = new ContextMenu();
+        if (Unseen) { menu.Items.Add(Shell.ShowInDownloads()); return menu; }
         if (HasSeriesActions) AddSeriesActions(menu);
         async Task IdentifyAsync()
         {
@@ -1119,7 +1127,9 @@ public sealed partial class DetailPage : Page
         var previous = (_seasons.SelectedItem as ComboBoxItem)?.Tag as EpisodePage; var extras = ExtrasShown;
         var own = EpisodePages.From(_allEpisodes);
         // Before the episodes, no season: TheTVDB's alone would show pills over the episodes' shapes.
-        IReadOnlyList<EpisodePage> pages = _episodesRead ? EpisodeShelf.Pages(own, _allEpisodes, ShelfVirtuals, EpisodeCalendar.Today(), Shell.Settings.ShowMissingEpisodes) : [];
+        // Those still downloading at their place too (DetailPage.Arriving.cs).
+        ReadComing();
+        IReadOnlyList<EpisodePage> pages = _episodesRead ? ArrivingShows.Pages(EpisodeShelf.Pages(own, _allEpisodes, ShelfVirtuals, EpisodeCalendar.Today(), Shell.Settings.ShowMissingEpisodes), _allEpisodes, ShelfVirtuals, _coming) : [];
         _filling = true;
         _seasons.Items.Clear();
         foreach (var page in pages) _seasons.Items.Add(new ComboBoxItem { Content = page.Label, Tag = page });
@@ -1130,7 +1140,9 @@ public sealed partial class DetailPage : Page
         _episodeHeading.IsVisible = !Strip.IsVisible && (_episodesRead || _episodesError is not null);
         // Among the pages shown, not `own`: with a season missing they are made again (EpisodeShelf.Pages), and a series
         // whose first season is missing opened on that one.
-        var resume = (previous is null ? null : pages.FirstOrDefault(x => x.Season == previous.Season && x.Skip == previous.Skip && x.Absent == previous.Absent))
+        var resume = (previous is null ? null : pages.FirstOrDefault(x => x.Season == previous.Season && x.Skip == previous.Skip && x.Absent == previous.Absent)
+            // The season shown came into the library meanwhile: it stays.
+            ?? (previous.Absent ? pages.FirstOrDefault(x => x.Season == previous.Season) : null))
             ?? EpisodePages.Holding(pages, _allEpisodes, _allEpisodes.FirstOrDefault(x => x.Id == _found?.Id))
             ?? EpisodePages.Holding(pages, _allEpisodes, SeriesTarget);
         var shown = extras && _seriesExtras.Count > 0 ? ExtrasPage : resume;
@@ -1141,20 +1153,21 @@ public sealed partial class DetailPage : Page
     private void RenderEpisodes() => Menus.WhenClosed(DrawEpisodes);
     private void DrawEpisodes()
     {
-        _episodes.Children.Clear(); _tiles.Clear(); _tileGrid = null; _episodeMeta.Clear();
+        _episodes.Children.Clear(); _tiles.Clear(); _tileGrid = null; _episodeMeta.Clear(); _comingTiles.Clear();
         _missingViews.RemoveAll(x => !x.Pill);
         if (Shell.Session is not { } session) return;
         _episodesDrawn = EpisodesSignature();
         if (!_episodesRead) { DrawEpisodesComing(); return; }
         // « MY LIST » says the season shown; the bonus are none.
         _ = ShowAnimeLineAsync(again: false);
-        if (ExtrasShown) { UpdatePills(ExtrasPage); DrawExtras(session); return; }
+        if (ExtrasShown) { ShowComingLine(); UpdatePills(ExtrasPage); DrawExtras(session); return; }
         var page = (_seasons.SelectedItem as ComboBoxItem)?.Tag as EpisodePage;
         UpdatePills(page);
         var today = EpisodeCalendar.Today(); var showMissing = Shell.Settings.ShowMissingEpisodes;
         var grid = TileGrid();
-        if (page is { Absent: true })
+        if (page is { Absent: true } && ComingOnPage is null)
         {
+            ShowComingLine();
             // A season the library has none of: a calm card for its aired episodes (their tiles on demand), then those coming.
             _episodeHeading.Text = EpisodeTiles.Heading(0, 0); HideSeasonTools();
             foreach (var line in EpisodeShelf.Lines([], ShelfVirtuals, page.Season, true, true, today, showMissing))
@@ -1172,11 +1185,12 @@ public sealed partial class DetailPage : Page
         // The title of a single season (the pills have the place otherwise), with its count.
         var (seen, total) = page is null ? (0, 0) : EpisodePages.SeasonCount(_allEpisodes, page.Season);
         _episodeHeading.Text = EpisodeTiles.Heading(seen, total);
-        ShowSeasonMark(page); _ = ShowSeasonToolsAsync(page);
-        if (episodes.Count == 0) { _episodes.Children.Add(new TextBlock { Text = L("Aucun épisode disponible dans cette bibliothèque.", "No episodes available in this library."), Foreground = Ui.Muted }); return; }
+        ShowSeasonMark(page); _ = ShowSeasonToolsAsync(page); ShowComingLine();
+        if (episodes.Count == 0 && ComingOnPage is null) { _episodes.Children.Add(new TextBlock { Text = Unseen ? L("Ce téléchargement n’est plus en cours.", "This download is no longer under way.") : L("Aucun épisode disponible dans cette bibliothèque.", "No episodes available in this library."), Foreground = Ui.Muted }); return; }
         // A grid of stills (EpisodeTiles); those the library lacks at their place (TheTVDB's, EpisodeShelf), hollow.
         var last = page!.Skip + page.Take >= _allEpisodes.Count(x => EpisodePages.Season(x) == page.Season);
-        foreach (var line in EpisodeShelf.Lines(episodes, ShelfVirtuals, page.Season, page.Skip == 0, last, today, showMissing, _allEpisodes))
+        foreach (var line in _coming.GetValueOrDefault(page.Season) is { } arriving ? ArrivingShows.Lines(arriving, episodes, ShelfVirtuals, page.Season, today, showMissing, page.Skip == 0, last, _allEpisodes)
+            : EpisodeShelf.Lines(episodes, ShelfVirtuals, page.Season, page.Skip == 0, last, today, showMissing, _allEpisodes))
             AddTiles(session, grid, line, today);
         _episodes.Children.Add(grid);
         LayoutTiles();
@@ -1235,6 +1249,7 @@ public sealed partial class DetailPage : Page
         switch (line.Kind)
         {
             case ShelfKind.Episode: grid.Children.Add(EpisodeTile(session, line.First)); break;
+            case ShelfKind.Arriving: grid.Children.Add(ArrivingEpisodeTile(line.First, line.First.ParentIndexNumber ?? 1, today)); break;
             case ShelfKind.Coming: grid.Children.Add(HollowTile(line.First, today)); break;
             default:
                 grid.Children.Add(GapTile(line, today));
@@ -1334,7 +1349,7 @@ public sealed partial class DetailPage : Page
     {
         _pills.Children.Clear(); _pills.IsVisible = Strip.IsVisible = pages.Count > 0;
         Strip.Reset();
-        _missingViews.RemoveAll(x => x.Pill);
+        _missingViews.RemoveAll(x => x.Pill); _comingPills.Clear();
         _pills.Compact = false;
         foreach (var page in pages)
         {
@@ -1344,6 +1359,7 @@ public sealed partial class DetailPage : Page
             if (MissingPillNote(page) is { } coming) label.Children.Add(coming);
             // « chip season »: no body of its own, the row draws it and the white pill of the one shown (SeasonRow).
             var pill = new Button { Content = label, Classes = { "chip", "season" }, Padding = new Thickness(16, 8), CornerRadius = new CornerRadius(18), Tag = page };
+            label.Children.Add(ComingPillNote(page, pill, !pages.Any(x => x.Season == page.Season && x.Skip > page.Skip)));
             Avalonia.Automation.AutomationProperties.SetName(pill, page.Label);
             pill.Click += (_, _) => _seasons.SelectedItem = _seasons.Items.OfType<ComboBoxItem>().FirstOrDefault(x => ReferenceEquals(x.Tag, page)) ?? _seasons.SelectedItem;
             _pills.Children.Add(pill);

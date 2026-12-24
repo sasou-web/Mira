@@ -46,7 +46,8 @@ public partial class MainWindow
         void Wrong(bool bad, string what) { if (bad) wrong.Add(what + "."); }
         async Task Draw(string name) { await CaptureAsync(output, "32-arriving-" + name); drawn++; }
         static string Said(TextBlock text) => new System.Windows.Documents.TextRange(text.ContentStart, text.ContentEnd).Text;
-        string Words(DependencyObject root) => string.Join(" | ", Descendants<TextBlock>(root).Where(x => x.IsVisible).Select(Said));
+        // Descendants walks the last child first: turned round, the words come in the order they are read.
+        string Words(DependencyObject root) => string.Join(" | ", Descendants<TextBlock>(root).Where(x => x.IsVisible).Select(Said).Reverse());
         var series = _demoItems!.First(x => x.Type == "Series"); var release = series.Name.Replace(' ', '.').Replace(",", "", StringComparison.Ordinal);
         List<RelayEpisode> Files(int season, int count, int ready, int going) => [.. Enumerable.Range(1, count).Select(x => new RelayEpisode(season, x, x <= ready ? 100 : x == ready + 1 ? going : 0))];
         RelayDownload Second(string status, int progress) => new(S2, $"{release}.S02.1080p.BluRay.x265-MIRA", status, progress, status == "downloading" ? 7_000_000 : 0, 12, 82_700_000_000, 0, status == "downloading" ? 10_200 : null, status == "failed" ? "no one is sharing it" : null, Files(2, 23, 3, 40));

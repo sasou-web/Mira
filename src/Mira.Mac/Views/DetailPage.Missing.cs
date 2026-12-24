@@ -76,7 +76,8 @@ public sealed partial class DetailPage
         var offered = status.Agent is { Seasons: true };
         if (offered != _missingOffered) { _missingOffered = offered; if (_allEpisodes.Count > 0 || _virtuals.Count > 0) { FillSeasons(); RenderEpisodes(); } }
         else UpdateMissingViews();
-        WatchMissing();
+        await ShowComingAsync(session, status);
+        if (ReferenceEquals(session, Shell.Session)) WatchMissing();
     }
 
     // While a tile says « Adding to your library »: when the series' episodes were last read, since when it waits for Jellyfin.
@@ -97,16 +98,18 @@ public sealed partial class DetailPage
     private bool MissingAwaitsJellyfin() =>
         _missingViews.Any(v => !v.Pill && MissingDownloads.Progress(_missingStatus, _item.Id, v.Season, v.Episodes) is { Stage: MissingStage.Adding or MissingStage.Placed });
 
+    private bool AwaitsJellyfin() => _missingOffered && MissingAwaitsJellyfin() || _coming.Values.Any(x => x.Stage == ArrivingStage.Adding);
+
     /// <summary>
     /// Looks at the relay every 3 s while something asked from this page downloads, and every 10 s while a tile waits for
     /// Jellyfin (the series' episodes read again now and then: <see cref="MissingDownloads.LookAgain"/>), until the episodes take
-    /// their place. As on Windows.
+    /// their place. A season coming that was asked elsewhere is followed the same way. As on Windows.
     /// </summary>
     private void WatchMissing()
     {
-        var underWay = MissingUnderWay(); var awaits = MissingAwaitsJellyfin();
+        var underWay = _missingOffered && MissingUnderWay() || _coming.Values.Any(x => x.Stage == ArrivingStage.Downloading); var awaits = AwaitsJellyfin();
         if (!awaits) _missingWaitingSince = null;
-        if (!underWay && !awaits || !_missingOffered || !IsShowing) { StopMissingTimer(); return; }
+        if (!underWay && !awaits && _coming.Count == 0 || !IsShowing) { StopMissingTimer(); return; }
         var every = TimeSpan.FromSeconds(underWay ? 3 : 10);
         if (_missingTimer is not null) { if (_missingTimer.Interval != every) _missingTimer.Interval = every; return; }
         _missingTimer = new DispatcherTimer(every, DispatcherPriority.Background, async (_, _) => await LookAtMissingAsync());
@@ -128,7 +131,9 @@ public sealed partial class DetailPage
             // placed file about a minute later, after its folder monitor's delay).
             var placed = (_missingStatus.Missing ?? []).Where(x => !_missingPlaced.Contains(x.Id) && Placed(_missingStatus, x)).ToList();
             foreach (var x in placed) _missingPlaced.Add(x.Id);
-            if (MissingAwaitsJellyfin())
+            await ShowComingAsync(session, _missingStatus);
+            if (!ReferenceEquals(session, Shell.Session)) return;
+            if (AwaitsJellyfin())
             {
                 var now = DateTimeOffset.UtcNow;
                 var since = _missingWaitingSince ??= now;
@@ -142,6 +147,7 @@ public sealed partial class DetailPage
     /// <summary>The series' episodes read again; when Jellyfin lists new ones, the page shows them in place of the hollow tiles.</summary>
     private async Task LookForPlacedEpisodesAsync(Session session)
     {
+        if (Unseen) return;
         _missingLookedAt = DateTime.UtcNow;
         ItemsResult now;
         try { now = await session.Client.EpisodesAsync(_item.Id, session.Lifetime); }
@@ -240,7 +246,8 @@ public sealed partial class DetailPage
         var note = new TextBlock { FontSize = 12, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.62 };
         void Show(MissingProgress? progress)
         {
-            var text = progress is null ? "" : MissingDownloads.Pill(progress);
+            // Its download itself says it better once it began (DetailPage.Arriving.cs).
+            var text = progress is null || _coming.ContainsKey(page.Season) ? "" : MissingDownloads.Pill(progress);
             note.Text = text; note.IsVisible = text.Length > 0;
         }
         _missingViews.Add((page.Season, null, true, Show));

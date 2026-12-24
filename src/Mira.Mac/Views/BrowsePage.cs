@@ -631,7 +631,7 @@ public sealed partial class BrowsePage : Page
         var ct = _request.Token; var version = ++_version;
         // A new list (a filter, a search, a refresh): the grid may go on again.
         ShowMoreFailed(false);
-        _loading = true;
+        _loading = true; var shown = false;
         // Nothing shown yet: the cards' shapes, as on Windows, until the titles come.
         if (_items.Count == 0) _grid.Skeleton(2);
         try
@@ -671,7 +671,7 @@ public sealed partial class BrowsePage : Page
             if (_items.Count == 0 && _found.Count + _foundStudios.Count + _foundEpisodes.Count + _foundSagas.Count == 0)
                 ShowEmpty(search);
             else _empty.Hide();
-            WatchArriving();
+            shown = true;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (UnauthorizedAccessException ex) { if (version == _version) Shell.Say(ex); }
@@ -683,7 +683,8 @@ public sealed partial class BrowsePage : Page
             if (!Shell.Unreached(ex)) Shell.Notice(Errors.Friendly(ex), L("Réessayer", "Try again"), () => _ = ReloadAsync());
             else if (_items.Count == 0) await ShowKeptAsync(session, version);
         }
-        finally { if (version == _version) { _loading = false; _grid.Skeleton(0); } }
+        // Once it is loaded: what comes, answered at once, is not left out of it.
+        finally { if (version == _version) { _loading = false; _grid.Skeleton(0); if (shown) WatchArriving(); } }
     }
     /// <summary>Where the list is kept on this Mac: none for a search, which changes with each letter.</summary>
     private string? KeptKey(string search) => search.Length > 0 || _kind == BrowseKind.Search ? null
@@ -720,7 +721,7 @@ public sealed partial class BrowsePage : Page
             // A page whose titles all went into cards already shown adds none, and is not the end.
             _shelving.Receive(result, true, search, Query);
             var known = _items.Select(x => x.Id).ToHashSet();
-            var fresh = _shelving.Items.Where(x => known.Add(x.Id)).ToList();
+            var fresh = WithComing(_shelving.Items.Where(x => known.Add(x.Id)).ToList());
             _items.AddRange(fresh);
             _total = result.Items.Count == 0 ? _shelving.Fetched : result.TotalRecordCount;
             if (result.Items.Count == 0) _shelving.TotalCount = _shelving.Fetched;
@@ -769,7 +770,7 @@ public sealed partial class BrowsePage : Page
         if (cards.Count > GridBound) throw new InvalidOperationException($"{where}: {cards.Count} cards in the grid, {GridBound} at most.");
     }
     /// <summary>A poster of the grid for <paramref name="session"/>'s titles.</summary>
-    private Func<MediaItem, Control> Poster(Session session) => item => item.Arriving is { } download ? ArrivingCard(item, download) : Cards.Poster(item, session.Images, OpenFound, Shell.Menu, CardGrid.Pixels);
+    private Func<MediaItem, Control> Poster(Session session) => item => item.Arriving is { } download ? ArrivingCard(item, download) : item.Coming is { Series: null } unseen ? UnseenCard(item, unseen) : Cards.Poster(item, session.Images, OpenFound, Shell.Menu, CardGrid.Pixels);
     /// <summary>The grid's cards, by the size of their picture (a pinch past 105 % fetches larger ones).</summary>
     private static string GridKind => "grid" + CardGrid.Pixels;
     /// <summary>The cards' shapes shown while titles come: for the self-check.</summary>

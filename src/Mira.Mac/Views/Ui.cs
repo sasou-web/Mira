@@ -501,14 +501,18 @@ public static class Cards
         var image = new Image { Stretch = Stretch.UniformToFill };
         var frame = new Grid { ClipToBounds = true };
         // A title still downloading (maquette D, 2026-12-19): no poster yet, its name and quality as type, its share on the bar.
-        var placeholder = item.Arriving is { } coming ? ArrivingFace(item, coming) : Placeholder(item, false);
+        // A series the library doesn't have yet, its seasons on their way: its name in large type until TMDB's poster.
+        var placeholder = item.Arriving is { } coming ? ArrivingFace(item, coming) : item.Coming is { Series: null } ? ArrivingFace(item, null) : Placeholder(item, false);
         frame.Children.Add(placeholder);
         frame.Children.Add(image);
         if (item.Arriving is { } arriving) { frame.Children.Add(Progress(Math.Clamp(arriving.Progress, 0, 99) / 100.0, 8)); frame.Children.Add(ArrivingPill(arriving)); frame.Children.Add(ArrivingDisc()); }
+        // A series with seasons still downloading (« Dans les pastilles », 2026-12-24): what comes in a pill and on its bar.
+        else if (item.Coming is { } seasons) { frame.Children.Add(Progress(Math.Clamp(seasons.Percent, 1, 99) / 100.0, 8)); frame.Children.Add(ComingPill(seasons)); }
         else if (share is > 0 and < 1) frame.Children.Add(Progress(share.Value, 8));
         else if (share is null && item.Resumable) frame.Children.Add(Progress(item.Progress, 8));
         // Watched and begun again: the bar says where it is, not a check beside it (as on Windows).
-        if (item.UserData.Played && !item.Resumable) frame.Children.Add(Watched());
+        if (item.Coming is not null) { }
+        else if (item.UserData.Played && !item.Resumable) frame.Children.Add(Watched());
         else if (item.EpisodesToWatchBadge is { } count && number is null) frame.Children.Add(ToWatch(count));
         if (upNext) { frame.Children.Add(UpNextLabel()); frame.Children.Add(PlayDisc()); }
         if (isThis) frame.Children.Add(ThisLabel());
@@ -519,6 +523,7 @@ public static class Cards
         // A collection grouped in the library: its poster on two edges of the ones behind it, a pile.
         Control picture = aspect;
         if (item.Shelf is not null) picture = new Grid { Children = { PileEdge(2), PileEdge(1), aspect } };
+        line ??= item.Coming?.Line;
         var caption = Ui.Column(2,
             // Two lines at most, the year and kind right under them; the box keeps two lines' room, so the cards of a grid
             // stay in line without leaving a one-line title's details a line below (as on Windows, 2026-11-14).
@@ -539,10 +544,11 @@ public static class Cards
         }
         Hover(button, ring, [placeholder, image]);
         var face = Remember(new(button, art, image, placeholder, item));
-        if (images is not null && item.Type is "Movie" or "Series") WarmOnRest(button, () => Task.WhenAll(images.WarmPageAsync(item), images.WarmDetails?.Invoke(item) ?? Task.CompletedTask));
+        if (images is not null && item.Type is "Movie" or "Series" && item.Coming is not { Series: null }) WarmOnRest(button, () => Task.WhenAll(images.WarmPageAsync(item), images.WarmDetails?.Invoke(item) ?? Task.CompletedTask));
         button.Click += (_, _) => { Chosen = face; open(item); Chosen = null; };
         Menu(button, face, menu);
         Avalonia.Automation.AutomationProperties.SetName(button, string.Join(", ", new[] { number, item.DisplayTitle, line ?? (item.Shelf is { } said ? CollectionShelf.CardLine(said.Count) : Caption(item)), upNext ? L("à suivre", "up next") : null, number is null ? item.EpisodesToWatchText : null }.Where(x => !string.IsNullOrEmpty(x))));
+        if (item.Coming is { } its) Avalonia.Automation.AutomationProperties.SetName(button, L($"Ouvrir {item.DisplayTitle}, {its.Line}, {its.Pill}", $"Open {item.DisplayTitle}, {its.Line}, {its.Pill}"));
         if (images is not null) Ui.LoadWhenVisible(button, image, () => images.PosterAsync(item, pixels));
         else if (artwork is not null) Ui.LoadWhenVisible(button, image, artwork);
         return button;
@@ -567,12 +573,12 @@ public static class Cards
         HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
         Child = new TextBlock { Text = CollectionRow.This, FontSize = 11, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink }
     };
-    /// <summary>The face of a card still downloading, as on Windows (MediaCard): its quality at the top, its title and year at the bottom.</summary>
-    private static Control ArrivingFace(MediaItem item, Mira.Core.TorLink.RelayDownload coming)
+    /// <summary>The face of a card still downloading, as on Windows (MediaCard): its quality at the top, its title and year at the bottom; a series' (<paramref name="coming"/> null), its name and year alone.</summary>
+    private static Control ArrivingFace(MediaItem item, Mira.Core.TorLink.RelayDownload? coming)
     {
         var face = new Grid { Margin = new Thickness(12), IsHitTestVisible = false };
-        face.Children.Add(new TextBlock { Text = Mira.Core.TorLink.ReleaseRanking.QualityLine(Mira.Core.TorLink.ReleaseRanking.Parse(coming.Name)), FontSize = 11, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 64, 0) });
-        var bottom = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 48, 8) };
+        if (coming is not null) face.Children.Add(new TextBlock { Text = Mira.Core.TorLink.ReleaseRanking.QualityLine(Mira.Core.TorLink.ReleaseRanking.Parse(coming.Name)), FontSize = 11, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 64, 0) });
+        var bottom = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = coming is null ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 48, 8) };
         bottom.Children.Add(new TextBlock { Text = item.DisplayTitle, FontSize = 18, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap, LineHeight = 22, MaxLines = 4, TextTrimming = TextTrimming.CharacterEllipsis });
         if (item.ProductionYear is { } year) bottom.Children.Add(new TextBlock { Text = year.ToString(Lang.Culture), FontSize = 12, Foreground = Ui.TextSecondary, Margin = new Thickness(0, 4, 0, 0) });
         face.Children.Add(bottom);
@@ -584,6 +590,13 @@ public static class Cards
         Background = Ui.Accent, CornerRadius = new CornerRadius(11), Height = 22, Padding = new Thickness(8, 0), BoxShadow = BadgeShadow, Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
         Child = new TextBlock { Text = Mira.Core.TorLink.DownloadPlays.Pill(coming), FontSize = 11, FontWeight = FontWeight.ExtraBold, Foreground = Ui.OnAccent, VerticalAlignment = VerticalAlignment.Center }
+    };
+    /// <summary>What comes for a series, in the same place: a download's icon, for its poster is one of the library, and how far it is.</summary>
+    private static Control ComingPill(Mira.Core.TorLink.ArrivingShow show) => new Border
+    {
+        Background = Ui.Accent, CornerRadius = new CornerRadius(11), Height = 22, Padding = new Thickness(7, 0, 8, 0), BoxShadow = BadgeShadow, Margin = new Thickness(8),
+        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
+        Child = Ui.Row(4, new Icon("download", 12) { Foreground = Ui.OnAccent, VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = show.Pill, FontSize = 11, FontWeight = FontWeight.ExtraBold, Foreground = Ui.OnAccent, VerticalAlignment = VerticalAlignment.Center })
     };
     /// <summary>One press plays it: the play disc in its lower corner.</summary>
     private static Control ArrivingDisc() => new Border
@@ -655,7 +668,7 @@ public static class Cards
     public static string Key(MediaItem item) => string.Join('|', item.Id, item.Type, item.Name, item.SeriesName, item.ProductionYear, item.ParentIndexNumber, item.IndexNumber, item.RunTimeTicks,
         item.ExtraType, item.UserData.Played, item.UserData.IsFavorite, item.UserData.PlaybackPositionTicks, item.EpisodesToWatchBadge, item.Shelf?.Count, item.UserData.PlayedPercentage, string.Join(',', item.ImageTags.Select(x => x.Key + ":" + x.Value)),
         item.SeriesPrimaryImageTag, item.SeasonThumbImageTag, string.Join(',', item.BackdropImageTags), item.ParentLogoImageTag, Spoilers.On,
-        item.Arriving is { } coming ? $"{coming.Status}:{coming.Progress}:{coming.Speed > 0}:{coming.Eta}" : null);
+        item.Arriving is { } coming ? $"{coming.Status}:{coming.Progress}:{coming.Speed > 0}:{coming.Eta}" : null, item.Coming is { } seasons ? $"{seasons.Pill}:{seasons.Line}:{seasons.Percent}" : null);
     /// <summary>
     /// The cards of <paramref name="panel"/> for <paramref name="items"/>, made by <paramref name="make"/> under
     /// <paramref name="kind"/> (its size, its picture's): a card that would show the same (<see cref="Key"/>) stays as it is,

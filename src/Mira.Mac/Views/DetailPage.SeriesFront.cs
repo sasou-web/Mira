@@ -69,7 +69,9 @@ public sealed partial class DetailPage
             ? new TextBlock { Text = said, FontSize = 18, LineHeight = 25, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.WordEllipsis, MaxWidth = SeriesFront.TextWidth, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(1, 12, 0, 0) }
             : null;
         if (_tagline is not null) add(_tagline);
-        _factsLine = new TextBlock { Text = SeriesFront.Facts(_item), FontSize = 14, LineHeight = SeriesFront.FactsLine, Foreground = Ui.TextSecondary, Margin = new Thickness(1, 16, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        var facts = SeriesFront.Facts(_item);
+        if (Unseen) facts += (facts.Length > 0 ? "  ·  " : "") + L("En route sur ton PC Jellyfin", "Arriving on your Jellyfin PC");
+        _factsLine = new TextBlock { Text = facts, FontSize = 14, LineHeight = SeriesFront.FactsLine, Foreground = Ui.TextSecondary, Margin = new Thickness(1, 16, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         add(_factsLine);
         // « Aucun résumé » only once its details said so: a bare item has none yet (M5); two lines kept, unseen, meanwhile.
         var none = string.IsNullOrWhiteSpace(_item.Overview);
@@ -214,7 +216,7 @@ public sealed partial class DetailPage
 
     // —— Its « ⋮ » ——
     /// <summary>What a series' « ⋮ » holds before the rest: following it, the season shown kept on this Mac, its trailer.</summary>
-    private bool HasSeriesActions => Series && (_followKnown || OfflineState() is not null || Trailers.Source(_item) != TrailerSource.None);
+    private bool HasSeriesActions => Series && !Unseen && (_followKnown || OfflineState() is not null || Trailers.Source(_item) != TrailerSource.None);
     /// <summary>They had a button each. On, an entry has a tick, and a click opens under the same « ⋮ » what can be done of it.</summary>
     private void AddSeriesActions(ContextMenu menu)
     {
