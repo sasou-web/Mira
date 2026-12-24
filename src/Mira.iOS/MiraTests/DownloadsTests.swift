@@ -119,7 +119,10 @@ struct DownloadsTests {
             let wanted: RemoteLines.Failure = text.contains("plus de place") ? .diskFull : text.contains("ne peut pas écrire") ? .cannotWrite
                 : download.status == "failed" && text.contains("Invalid") ? .other("Invalid torrent identifier") : .none
             if download.status == "failed" { #expect(RemoteLines.failureKind(download.error) == wanted, "\(text)") }
-            if download.status != "completed" { #expect(text.contains("\(RemoteLines.percent(download.progress)) %"), "\(text)") }
+            if download.status != "completed" { #expect(text.contains("\(RemoteLines.share(download)) %"), "\(text)") }
+            // Checked before it is added to the library: its time left only when the server PC says how far it is.
+            #expect(RemoteLines.checking(download) == text.contains("vérification"), "\(text)")
+            if RemoteLines.checking(download) { #expect((RemoteLines.timeLeft(download) != nil) == text.contains("reste"), "\(text)") }
         }
         for row in rows(lines, "placed") { #expect(RemoteLines.placedLine(row[0] as? String ?? "", french: true) == row[1] as? String) }
         #expect(RemoteLines.controllable(.init(id: "a", name: "x", status: "paused")))

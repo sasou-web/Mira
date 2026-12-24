@@ -674,12 +674,13 @@ public partial class MainWindow
                 "paused" or "stopped" => L($"En pause à {download.Progress} %", $"Paused at {download.Progress}%"),
                 "failed" => download.Error ?? L("En échec", "Failed"),
                 "queued" => L("En attente", "Waiting"),
+                _ when RemoteLines.Checking(download) => L($"Vérification, {RemoteLines.Share(download)} %", $"Checking, {RemoteLines.Share(download)}%"),
                 _ => L($"{download.Progress} %", $"{download.Progress}%"),
             };
             words.Children.Add(new TextBlock { Text = state + size, FontSize = 12, Foreground = Palette.Get("Muted"), Margin = new Thickness(22, 3, 0, 10), TextWrapping = TextWrapping.Wrap });
             var track = new Grid { Height = 4, Margin = new Thickness(0, 0, 0, 0) };
-            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Clamp(download.Progress, 0, 100), GridUnitType.Star) });
-            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100 - Math.Clamp(download.Progress, 0, 100), GridUnitType.Star) });
+            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(RemoteLines.Share(download), GridUnitType.Star) });
+            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100 - RemoteLines.Share(download), GridUnitType.Star) });
             var rail = new Border { CornerRadius = new CornerRadius(2), Background = Palette.Get("Raised2") };
             Grid.SetColumnSpan(rail, 2); track.Children.Add(rail);
             track.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = Palette.Get("TextSecondary") });

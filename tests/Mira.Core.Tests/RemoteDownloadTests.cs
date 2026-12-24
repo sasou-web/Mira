@@ -204,6 +204,9 @@ internal static class RemoteDownloadTests
             Assert(relay.Status() is { Requests: [], Downloads: [{ Id: Hash }] }, "Sent, then listed by TorLink: no longer a request");
             relay.Exchange("pc-1", Report(downloads: [new(Hash, "Dune", "failed", 1, 0, 0, Error: "ENOSPC\u0007 " + new string('x', 400)), new(new string('b', 40), "Autre", "downloading", 1, 0, 0, Error: "stale")]));
             Assert(relay.Status().Downloads is [{ Error: { Length: <= 301 } error }, { Error: null }] && error.StartsWith("ENOSPC x", StringComparison.Ordinal), "Why it failed, cleaned; nothing for one under way");
+            relay.Exchange("pc-1", Report(downloads: [new(Hash, "Dune", "downloading", 100, 0, 0, Eta: 3900, Checked: 30), new(new string('b', 40), "Autre", "downloading", 100, 0, 0, Checked: 400)]));
+            Assert(relay.Status().Downloads is [{ Progress: 100, Checked: 30, Eta: 3900 }, { Checked: 100 }], "How far the check is reaches the other devices, within 0 to 100");
+            Assert(JsonSerializer.Deserialize<RelayDownload>($$"""{"id":"{{Hash}}","name":"Dune","status":"downloading","progress":100}""", RemoteProtocol.Json) is { Checked: null }, "An older agent says nothing of it");
             relay.Exchange("pc-1", Report(downloads: [new(Hash, "Dune", "downloading", 1, 0, 0)]));
 
             // A search: cleaned and checked, handed out three at a time, its results checked against their magnet links.

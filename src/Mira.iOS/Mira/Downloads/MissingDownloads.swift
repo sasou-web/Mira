@@ -333,7 +333,7 @@ enum MissingDownloads {
             case "failed":
                 let why = RemoteLines.failure(download.error)
                 return Part(stage: .failed, percent: 0, size: total, left: nil, error: why.isEmpty ? L("TorLink a abandonné ce téléchargement.", "TorLink gave up on this download.") : why)
-            default: return Part(stage: .downloading, percent: RemoteLines.percent(download.progress), size: total, left: RemoteLines.timeLeft(download), error: nil)
+            default: return Part(stage: .downloading, percent: RemoteLines.share(download), size: total, left: RemoteLines.timeLeft(download), error: nil)
             }
         }
         // Finished and gone from TorLink's list (to its history): Mira places it.

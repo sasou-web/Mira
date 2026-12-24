@@ -35,10 +35,12 @@ public sealed record AgentReport(string? Name, bool Accepting, string? Problem, 
 /// its size and what it has of it (0 when unknown), and the seconds TorLink still expects (null when it cannot tell).
 /// The last three came after 0.7.9: an older agent leaves them out. <paramref name="Error"/>: why TorLink gave up a failed one,
 /// in its words (after 0.8.2). <paramref name="Episodes"/>: what each of its episodes has, when it comes through qBittorrent
-/// (after 0.9.34; TorLink only says the whole's: null).
+/// (after 0.9.34; TorLink only says the whole's: null). <paramref name="Checked"/>: the percent of its pieces the downloader
+/// has checked, once all of them came (after 0.9.34; null before, and when it cannot tell); <paramref name="Eta"/> is then
+/// what the check still needs.
 /// </summary>
 public sealed record RelayDownload(string Id, string Name, string Status, int Progress, long Speed, int Peers, long Size = 0, long Downloaded = 0, long? Eta = null, string? Error = null,
-    List<RelayEpisode>? Episodes = null);
+    List<RelayEpisode>? Episodes = null, int? Checked = null);
 /// <summary>
 /// An episode of a download, by its file: the season its name says (null: numbered since the show's beginning, or the
 /// download's own), its number, and how much of it is there (100: whole, it plays at once).

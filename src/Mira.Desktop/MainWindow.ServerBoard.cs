@@ -441,7 +441,7 @@ public partial class MainWindow
         var columns = download is not null && waiting is null ? RemoteBoard.Columns(download) : (Amount: "", Rate: "", Left: "", Peers: "");
         string[] texts = waiting is not null ? [waiting] : [RemoteBoard.Percent(download!), columns.Amount, columns.Rate, columns.Left, columns.Peers];
         var shape = $"{LineShape(line, status)}|{waiting is null}|{PosterShape(line.PosterId)}|{_serverNarrow}|{CanPlayDownloads}";
-        return new("w:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, texts, download?.Progress, () => MakeWideLine(line, waiting is not null, status));
+        return new("w:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, texts, download is null ? null : RemoteLines.Share(download), () => MakeWideLine(line, waiting is not null, status));
     }
 
     private ServerRow MakeWideLine(BoardLine line, bool waits, RelayStatus? status)
@@ -474,7 +474,7 @@ public partial class MainWindow
         else
         {
             var paused = line.Download is { } download && download.Status != "downloading";
-            bar = new ScaleTransform(Math.Clamp(line.Download!.Progress, 0, 100) / 100.0, 1);
+            bar = new ScaleTransform(RemoteLines.Share(line.Download!) / 100.0, 1);
             var track = new Border
             {
                 Height = 4, Margin = new Thickness(18, 0, 0, 0), Background = Palette.Get("Line"), CornerRadius = new CornerRadius(2), ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center,
@@ -507,7 +507,7 @@ public partial class MainWindow
         var said = RemoteBoard.Waiting(line, now) ?? (download is not null && status?.Controls.FirstOrDefault(x => x.Target == download.Id) is { } pending ? RemoteLines.ActionLine(pending.Action) : null) ?? (thin ? RemoteLines.Brief(download!) : RemoteLines.Download(download!));
         var bar = download is not null && download.Status is "downloading" or "queued" or "paused" or "stopped";
         var shape = $"{LineShape(line, status)}|{bar}|{PosterShape(line.PosterId)}|{thin}|{CanPlayDownloads}";
-        return new("c:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, [said], bar ? download!.Progress : null, () => MakeCompactLine(line, bar, status, thin));
+        return new("c:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, [said], bar ? RemoteLines.Share(download!) : null, () => MakeCompactLine(line, bar, status, thin));
     }
 
     private ServerRow MakeCompactLine(BoardLine line, bool withBar, RelayStatus? status, bool thin)
@@ -522,11 +522,11 @@ public partial class MainWindow
         ScaleTransform? bar = null;
         if (withBar)
         {
-            bar = new ScaleTransform(Math.Clamp(line.Download!.Progress, 0, 100) / 100.0, 1);
+            bar = new ScaleTransform(RemoteLines.Share(line.Download!) / 100.0, 1);
             text.Children.Add(new Border
             {
                 Height = 4, Margin = new Thickness(0, 8, 0, 6), Background = Palette.Get("Line"), CornerRadius = new CornerRadius(2), ClipToBounds = true,
-                Child = new Border { Background = Palette.Get(line.Download.Status == "downloading" ? "Accent" : "Faint"), CornerRadius = new CornerRadius(2), RenderTransformOrigin = new Point(0, 0.5), RenderTransform = bar }
+                Child = new Border { Background = Palette.Get(line.Download!.Status == "downloading" ? "Accent" : "Faint"), CornerRadius = new CornerRadius(2), RenderTransformOrigin = new Point(0, 0.5), RenderTransform = bar }
             });
         }
         var failed = line.Download?.Status == "failed" || line.Request?.State == "failed" || line.Pick?.State == "failed";

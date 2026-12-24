@@ -10584,6 +10584,26 @@
           }
         }
       }
+    },
+    "%@ checked": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vérification à %@"
+          }
+        }
+      }
+    },
+    "checking the pieces before adding it to your library…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vérification des morceaux avant le rangement…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

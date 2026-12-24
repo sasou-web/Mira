@@ -615,10 +615,11 @@ public sealed partial class DownloadsPage
                 "paused" or "stopped" => L($"En pause à {download.Progress} %", $"Paused at {download.Progress}%"),
                 "failed" => download.Error ?? L("En échec", "Failed"),
                 "queued" => L("En attente", "Waiting"),
+                _ when RemoteLines.Checking(download) => L($"Vérification, {RemoteLines.Share(download)} %", $"Checking, {RemoteLines.Share(download)}%"),
                 _ => L($"{download.Progress} %", $"{download.Progress}%"),
             };
             words.Children.Add(new TextBlock { Text = state + size, FontSize = 12, Foreground = Ui.Muted, Margin = new Thickness(22, 3, 0, 10), TextWrapping = TextWrapping.Wrap });
-            var progress = Math.Clamp(download.Progress, 0, 100);
+            var progress = RemoteLines.Share(download);
             var track = new Grid { Height = 4, ColumnDefinitions = new ColumnDefinitions($"{progress}*,{100 - progress}*") };
             var rail = new Border { CornerRadius = new CornerRadius(2), Background = Ui.Raised2 };
             Grid.SetColumnSpan(rail, 2); track.Children.Add(rail);

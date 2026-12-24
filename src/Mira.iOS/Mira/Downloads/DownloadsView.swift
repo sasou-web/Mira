@@ -375,7 +375,7 @@ struct DownloadsView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         texts(name, pending ?? RemoteLines.downloadLine(download))
-                        ProgressView(value: Double(RemoteLines.percent(download.progress)), total: 100).tint(Palette.ink).accessibilityHidden(true)
+                        ProgressView(value: Double(RemoteLines.share(download)), total: 100).tint(Palette.ink).accessibilityHidden(true)
                     }
                     .contentShape(.rect)
                 }

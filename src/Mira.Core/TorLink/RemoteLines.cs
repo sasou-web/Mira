@@ -139,11 +139,12 @@ public static class RemoteLines
 
     /// <summary>
     /// Seconds a download still needs: TorLink's own guess, or what is left of its size at its speed (an agent of 0.7.9
-    /// sends neither); null when nothing comes or the size is unknown.
+    /// sends neither); null when nothing comes or the size is unknown. While its pieces are checked, what the check needs,
+    /// null when the agent does not say how far it is (its <c>Eta</c> is then a guess of the download's).
     /// </summary>
     public static double? TimeLeft(RelayDownload download)
     {
-        if (download.Status != "downloading") return null;
+        if (download.Status != "downloading" || Checking(download) && download.Checked is null) return null;
         if (download.Eta is { } eta && eta > 0) return eta;
         if (download.Size <= 0 || download.Speed <= 0) return null;
         return Math.Max(0, download.Size - Math.Max(0, download.Downloaded)) / (double)download.Speed;
@@ -159,6 +160,13 @@ public static class RemoteLines
     /// <summary>« Vérification… », what <see cref="Checking"/> says.</summary>
     public static string CheckingText => L("Vérification…", "Checking…");
 
+    /// <summary>
+    /// The percent a download shows, on its bar and in words: what came of it, then, while its pieces are checked, the share
+    /// checked (a still « 100 % » for an hour read as stuck: ogsas, 2026-12-24), never 100 before it is done.
+    /// </summary>
+    public static int Share(RelayDownload download) =>
+        Checking(download) && download.Checked is { } share ? Math.Clamp(share, 0, 99) : Math.Clamp(download.Progress, 0, 100);
+
     /// <summary>« 1,2 Go sur 2,9 Go », or « 2,9 Go » before anything came; empty when TorLink does not know the size yet.</summary>
     public static string Amount(RelayDownload download)
     {
@@ -169,19 +177,20 @@ public static class RemoteLines
 
     /// <summary>
     /// A download in TorLink: « 42 % · 1,2 Go sur 2,9 Go · 2,4 Mo/s · reste 12 min · 12 pairs », « En pause · 42 % »,
-    /// « Arrêté · 42 % ».
+    /// « Arrêté · 42 % », « vérification à 30 % · 53 Go · reste 1 h 05 ».
     /// </summary>
     public static string Download(RelayDownload download)
     {
-        var progress = L($"{Math.Clamp(download.Progress, 0, 100)} %", $"{Math.Clamp(download.Progress, 0, 100)}%");
+        var progress = RemoteBoard.Percent(download);
         var peers = Math.Max(0, download.Peers);
         switch (download.Status)
         {
             case "downloading":
                 var rate = Speed(download.Speed);
-                if (Checking(download)) return Join(progress, Amount(download), L("vérification des morceaux avant le rangement…", "checking the pieces before adding it to your library…"));
+                if (Checking(download)) return download.Checked is null ? Join(progress, Amount(download), L("vérification des morceaux avant le rangement…", "checking the pieces before adding it to your library…"))
+                    : Join(Checked(download), Amount(download), Left(download));
                 if (rate.Length == 0) return Join(progress, Amount(download), peers switch { 0 => L("recherche de pairs…", "looking for peers…"), 1 => L("1 pair, en attente de données", "1 peer, waiting for data"), _ => L($"{peers} pairs, en attente de données", $"{peers} peers, waiting for data") });
-                return Join(progress, Amount(download), rate, TimeLeft(download) is { } left ? L($"reste {Remaining(left)}", $"{Remaining(left)} left") : "", peers switch { 0 => "", 1 => L("1 pair", "1 peer"), _ => L($"{peers} pairs", $"{peers} peers") });
+                return Join(progress, Amount(download), rate, Left(download), peers switch { 0 => "", 1 => L("1 pair", "1 peer"), _ => L($"{peers} pairs", $"{peers} peers") });
             case "queued": return Join(L("En file d’attente · ", "Queued · ") + progress, Amount(download));
             case "paused": return Join(L("En pause · ", "Paused · ") + progress, Amount(download));
             case "stopped": return L($"Arrêté · {progress} · reprend quand TorLink rouvre sur le PC serveur", $"Stopped · {progress} · resumes when TorLink opens again on the server PC");
@@ -197,20 +206,26 @@ public static class RemoteLines
     /// </summary>
     public static string Brief(RelayDownload download)
     {
-        var progress = L($"{Math.Clamp(download.Progress, 0, 100)} %", $"{Math.Clamp(download.Progress, 0, 100)}%");
+        var progress = RemoteBoard.Percent(download);
         switch (download.Status)
         {
             case "downloading":
                 var rate = Speed(download.Speed);
-                if (Checking(download)) return Join(progress, L("vérification…", "checking…"));
+                if (Checking(download)) return download.Checked is null ? Join(progress, L("vérification…", "checking…")) : Join(Checked(download), Left(download));
                 if (rate.Length == 0) return Join(progress, Math.Max(0, download.Peers) == 0 ? L("recherche de pairs…", "looking for peers…") : L("en attente de données", "waiting for data"));
-                return Join(progress, rate, TimeLeft(download) is { } left ? L($"reste {Remaining(left)}", $"{Remaining(left)} left") : "");
+                return Join(progress, rate, Left(download));
             case "queued": return L("En file d’attente · ", "Queued · ") + progress;
             case "paused": return L("En pause · ", "Paused · ") + progress;
             case "stopped": return L("Arrêté · ", "Stopped · ") + progress;
             default: return Download(download);
         }
     }
+
+    /// <summary>« reste 12 min », « 12 min left »; empty when nobody can tell.</summary>
+    public static string Left(RelayDownload download) => TimeLeft(download) is { } left ? L($"reste {Remaining(left)}", $"{Remaining(left)} left") : "";
+
+    /// <summary>« vérification à 30 % », « 30% checked »: how far the check of a download that came whole is.</summary>
+    private static string Checked(RelayDownload download) => L($"vérification à {Share(download)} %", $"{Share(download)}% checked");
 
     /// <summary>
     /// Why TorLink gave up, as Mira web says it (torlink.js: failure): a full disk or a folder it cannot write to in words,
