@@ -199,6 +199,7 @@ public partial class MainWindow
         try
         {
             var port = Uri.TryCreate(client.Connection.Server, UriKind.Absolute, out var server) && server.Scheme == Uri.UriSchemeHttp ? server.Port : 8096;
+            if (GuestLinks.FunnelBlocked((await client.GuestLinksAsync(_connectionLifetime.Token)).Guarded, await Task.Run(TailscaleCli.Status)) is { } blocked) { GuestFunnelStatus.Text = blocked; return; }
             var (serves, address) = await Task.Run(TailscaleCli.Funnel);
             string? page = null;
             if (!serves) (serves, address, page) = await Task.Run(() => TailscaleCli.OpenFunnel(port));
@@ -219,6 +220,8 @@ public partial class MainWindow
                     ? L("Tailscale n’a pas ouvert Funnel. Lance la commande ci-dessous dans PowerShell pour voir ce qu’il répond.", "Tailscale didn’t open Funnel. Run the command below in PowerShell to see what it says.")
                     : L("Tailscale ne répond pas sur ce PC : ouvre-le et connecte-toi, puis réessaie.", "Tailscale isn’t answering on this PC: open it and sign in, then try again.");
         }
+        catch (OperationCanceledException) when (_connectionLifetime.IsCancellationRequested) { GuestFunnelStatus.Text = ""; }
+        catch (Exception ex) when (IsExpected(ex)) { GuestFunnelStatus.Text = ServerError(ex); }
         finally { _guestBusy = false; GuestFunnelButton.IsEnabled = true; }
     }
     private void GuestEnable_Click(object sender, RoutedEventArgs e) { if (_funnelPage is { } page) OpenWebPage(page); }
@@ -239,11 +242,15 @@ public partial class MainWindow
 
     /// <summary>Tailscale's page to allow Funnel on the tailnet, offered once per session when it asks for it.</summary>
     private bool _funnelAsked;
+    /// <summary>Why the public link was closed or left closed, said once per session.</summary>
+    private bool _funnelBlockedSaid;
     /// <summary>
     /// Party links that work everywhere, with nothing to set up: on the PC of Jellyfin, an administrator's account,
     /// Funnel opened for /Mira by itself (at sign-in and when a party is shared) and its address given to the
     /// extension. When Tailscale first wants Funnel allowed on the tailnet (its admin's one-time consent, which no
     /// program may give), its page is offered once, then Funnel opens as soon as it is allowed. True once it serves Mira.
+    /// Never without what keeps the rest at home (<see cref="GuestLinks.FunnelBlocked"/>): found open then, it is closed,
+    /// its address taken back from the extension, and the reason said.
     /// </summary>
     private async Task<bool> KeepFunnelOpenAsync(JellyfinClient client, CancellationToken ct)
     {
@@ -253,6 +260,13 @@ public partial class MainWindow
             var list = await client.GuestLinksAsync(ct);
             var port = Uri.TryCreate(client.Connection.Server, UriKind.Absolute, out var server) && server.Scheme == Uri.UriSchemeHttp ? server.Port : 8096;
             var (serves, address) = await Task.Run(TailscaleCli.Funnel, ct);
+            if (GuestLinks.FunnelBlocked(list.Guarded, await Task.Run(TailscaleCli.Status, ct)) is { } blocked)
+            {
+                if (serves) await Task.Run(TailscaleCli.CloseFunnel, ct);
+                if (address is not null && string.Equals(list.Address?.TrimEnd('/'), address, StringComparison.OrdinalIgnoreCase)) await client.SetGuestAddressAsync(null, ct);
+                if (ReferenceEquals(client, _client) && !_funnelBlockedSaid) { _funnelBlockedSaid = true; SetError(blocked); }
+                return false;
+            }
             string? page = null;
             // Read away from the window: `tailscale status` may take its 10 s, twice, when Tailscale is stuck (this runs at every start).
             if (!serves && await Task.Run(() => TailscaleCli.Read().Readable, ct)) (serves, address, page) = await Task.Run(() => TailscaleCli.OpenFunnel(port), ct);

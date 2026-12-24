@@ -237,6 +237,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 ## Watch together 👥
 - [ ] Your party by the link (Funnel): Sam joins from Windows without an account
 - [ ] Same thing from an iPhone, then from the Mac
+- [ ] On Jellyfin’s PC after the update (Windows): Mira opens without a word about the public link, and the party’s link still opens from a phone off Wi-Fi
 - [ ] Pause, seek and next episode followed by everyone
 - [ ] “Cancel” on the next-episode countdown pressed by one member (Windows, then Mac): the card goes on every device, “The group stays on this episode” in the pill, and nobody starts the next one at the end (iPhone included); “Next episode” stays shown on both PCs without moving the mouse
 - [ ] Already playing, create the group then invite: the guest arrives at the same minute, without restarting

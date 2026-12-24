@@ -51,7 +51,7 @@ public sealed class InvitesController : ControllerBase
         var roots = Roots().ToList();
         var address = Invites.Address;
         _ = Task.Run(() => TunnelAsync(roots, address, TunnelFresh, TunnelRetry, CancellationToken.None), CancellationToken.None);
-        return Answer(Listing());
+        return Answer(Listing(await GuardedAsync(client, roots, cancellationToken).ConfigureAwait(false)));
     }
 
     /// <summary>A link taken back: it stops at once, and its account is deleted from Jellyfin, with its sessions.</summary>
@@ -81,13 +81,17 @@ public sealed class InvitesController : ControllerBase
             return Refuse(StatusCodes.Status400BadRequest, "L’adresse doit commencer par https:// et finir par le nom de l’ordinateur.");
         }
 
-        await TunnelAsync(Roots().ToList(), Invites.Address, TimeSpan.Zero, TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
-        return Answer(Listing());
+        var roots = Roots().ToList();
+        await TunnelAsync(roots, Invites.Address, TimeSpan.Zero, TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
+        using var client = _clients.CreateClient();
+        return Answer(Listing(await GuardedAsync(client, roots, cancellationToken).ConfigureAwait(false)));
     }
 
-    private object Listing() => new
+    // guarded: whether the public link's guard holds, known before any address is: Mira for Windows opens nothing without it.
+    private object Listing(bool? guarded) => new
     {
         address = Invites.Address,
+        guarded,
         invites = Invites.All().Select(View),
         tunnel = TunnelCheck.Last(Invites.Address) is { } tunnel
             ? new { state = tunnel.State.ToString().ToLowerInvariant(), at = tunnel.At, text = TunnelCheck.Text(tunnel, French) }
@@ -99,6 +103,16 @@ public sealed class InvitesController : ControllerBase
         id = invite.Id, name = invite.Name, created = invite.Created, used = invite.Used, ends = invite.Used + GuestInvites.Unused,
         opened = invite.Device is not null, device = invite.DeviceName, party = invite.Party is not null,
     };
+
+    /// <summary>
+    /// Whether the guard of the party link holds in this Jellyfin (<see cref="TunnelCheck.Guarded"/>): what stays at home
+    /// asked on the loopback address, marked as Tailscale marks what comes from the Internet.
+    /// </summary>
+    private static async Task<bool?> GuardedAsync(HttpClient client, IReadOnlyList<string> roots, CancellationToken cancellationToken)
+    {
+        var (status, _) = await JellyfinLoopback.CallAsync(client, roots, HttpMethod.Get, TunnelCheck.Private[1..], [(GuestRoutes.FunnelHeader, "?1")], null, cancellationToken).ConfigureAwait(false);
+        return TunnelCheck.Guarded(status, TunnelLock.Needed);
+    }
 
     /// <summary>
     /// The address of the links tried as a visitor from the Internet would (<see cref="TunnelCheck"/>), unless its last
@@ -130,7 +144,14 @@ public sealed class InvitesController : ControllerBase
                 return last;
             }
 
-            var result = await TunnelCheck.RunAsync(client, address, id, DateTimeOffset.UtcNow, cancellationToken).ConfigureAwait(false);
+            if (await GuardedAsync(client, roots, cancellationToken).ConfigureAwait(false) is not { } guarded)
+            {
+                return last;
+            }
+
+            var result = guarded
+                ? await TunnelCheck.RunAsync(client, address, id, DateTimeOffset.UtcNow, cancellationToken).ConfigureAwait(false)
+                : new TunnelCheck.Result(address, TunnelCheck.State.Open, DateTimeOffset.UtcNow, TunnelCheck.Private);
             TunnelCheck.Keep(result);
             return result;
         }

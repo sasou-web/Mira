@@ -10,8 +10,10 @@ namespace Mira.Jellyfin;
 /// « Inviter par lien »: the address of the links (Tailscale Funnel's) tried from this server, as a visitor from the
 /// Internet would. This Jellyfin's Mira must answer at the gateway, and Jellyfin nowhere else: not at its own paths,
 /// nor at those that would slip out of /Mira, sent as written (« /Mira/%2e%2e/… », which Jellyfin's server reads as
-/// « /System/… »). Where it answers outside Mira, no link is made (<see cref="InvitesController"/>). Free of ASP.NET,
-/// for the tests.
+/// « /System/… »). Where it answers outside Mira, no link is made (<see cref="InvitesController"/>). What stays at home
+/// inside /Mira is tried apart, on this server's loopback (<see cref="Guarded"/>): this PC reaches its own Funnel
+/// address by its tailnet, not by the Internet, so Tailscale does not mark the request and « /Mira/home » rightly
+/// answers it. Free of ASP.NET, for the tests.
 /// </summary>
 public static class TunnelCheck
 {
@@ -19,7 +21,7 @@ public static class TunnelCheck
     {
         /// <summary>Only Mira answers there.</summary>
         Closed,
-        /// <summary>Jellyfin answers outside Mira, at <see cref="Result.Path"/>.</summary>
+        /// <summary>Jellyfin answers outside Mira, at <see cref="Result.Path"/>, or the guard does not hold (<see cref="Private"/>).</summary>
         Open,
         /// <summary>This Jellyfin's Mira does not answer there, or not yet (Funnel off, its certificate on its way, another address).</summary>
         Unreachable,
@@ -41,6 +43,24 @@ public static class TunnelCheck
         "/Mira/guest/%2e%2e/%2e%2e/System/Info/Public",
         "/Mira/v/%2e%2e/%2e%2e/System/Info/Public",
     ];
+
+    /// <summary>
+    /// The home's public card, which this server gives at home and never to a request marked as Funnel's: asked on the
+    /// loopback address with that mark, it shows whether the guard holds (<see cref="Guarded"/>).
+    /// </summary>
+    public const string Private = "/Mira/home";
+
+    /// <summary>
+    /// Whether the guard of the party link holds, from the <paramref name="status"/> of <see cref="Private"/> asked with
+    /// Funnel's mark: refused (404), and by the guard itself, not by its second lock (<paramref name="second"/>). Null
+    /// when this server gave no answer to judge by.
+    /// </summary>
+    public static bool? Guarded(int status, bool second) => status switch
+    {
+        404 => !second,
+        >= 200 and < 300 => false,
+        _ => null,
+    };
 
     /// <summary>How long each answer may take: a few hundred milliseconds when the address answers at all.</summary>
     public static readonly TimeSpan Within = TimeSpan.FromSeconds(5);
@@ -152,6 +172,9 @@ public static class TunnelCheck
         State.Closed => french
             ? "Adresse vérifiée : depuis Internet, seul Mira y répond."
             : "Address checked: from the Internet, only Mira answers there.",
+        State.Open when result.Path == Private => french
+            ? "La protection du lien public n’a pas démarré dans Jellyfin : aucun lien pour Internet tant qu’elle manque. Redémarre Jellyfin. Si le message revient, mets à jour Mira sur le PC de Jellyfin."
+            : "The public link’s protection didn’t start in Jellyfin: no link for the Internet while it’s missing. Restart Jellyfin. If this message comes back, update Mira on Jellyfin’s PC.",
         State.Open => french
             ? $"Le tunnel laisse passer plus que Mira : Jellyfin répond à {result.Address}{result.Path}. Aucun lien n’est fait tant que Funnel n’est pas ouvert pour /Mira seulement (tailscale funnel status pour voir ce qu’il ouvre)."
             : $"The tunnel lets more than Mira through: Jellyfin answers at {result.Address}{result.Path}. No link is made until Funnel is open for /Mira only (tailscale funnel status shows what it opens).",

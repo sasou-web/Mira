@@ -29,6 +29,26 @@ internal static class GuestLinkTests
             Assert(GuestLinks.EnablePage("Available on the internet:\nhttps://pc.ts.net/Mira") is null, "pas de page");
             return Task.CompletedTask;
         });
+        await Test("Inviter par lien : rien n’est ouvert à Internet sans ce qui le protège", () =>
+        {
+            static string Status(string version) => $$$"""{"Version":"{{{version}}}","BackendState":"Running","Self":{"DNSName":"maison-pc.tail1234.ts.net."}}""";
+            // The guard said missing: never, whatever Tailscale is. Said to hold, or not said (an older extension): Tailscale decides.
+            Assert(GuestLinks.FunnelBlocked(false, Status("1.104.5-t0123abc-g4567def"))!.Contains("Redémarre Jellyfin", StringComparison.Ordinal) && GuestLinks.FunnelBlocked(false, null) is not null, "protection absente");
+            foreach (var guarded in new bool?[] { true, null })
+            {
+                foreach (var fine in new[] { "1.72.0", "1.72.1-tabc-gdef", "1.104.5-t0123abc-g4567def", "1.106.7", "2.0.1", "1.720.0" })
+                    Assert(GuestLinks.FunnelBlocked(guarded, Status(fine)) is null, $"Tailscale {fine}");
+                foreach (var old in new[] { "1.71.9", "1.70.0-tabc-gdef", "1.7.2", "0.98.0" })
+                    Assert(GuestLinks.FunnelBlocked(guarded, Status(old))!.Contains("Mets Tailscale à jour", StringComparison.Ordinal), $"Tailscale {old}");
+                foreach (var unread in new[] { null, "", "{", "[]", "{}", """{"Version":3}""", Status("date.20261220"), Status("") })
+                    Assert(GuestLinks.FunnelBlocked(guarded, unread) is null, $"illisible : {unread}");
+            }
+            // Closed for /Mira alone: what else this PC opens stays.
+            Assert(GuestLinks.FunnelOffArguments.Contains("--set-path=/Mira ", StringComparison.Ordinal) && GuestLinks.FunnelOffArguments.EndsWith(" off", StringComparison.Ordinal) && !GuestLinks.FunnelOffArguments.Contains("reset", StringComparison.Ordinal), "fermé");
+            GuestLinkList Listed(string guarded) => System.Text.Json.JsonSerializer.Deserialize<GuestLinkList>($$"""{"address":null{{guarded}},"invites":[],"tunnel":null}""")!;
+            Assert(Listed(",\"guarded\":false").Guarded == false && Listed(",\"guarded\":true").Guarded == true && Listed(",\"guarded\":null").Guarded is null && Listed("").Guarded is null, "dit par l’extension");
+            return Task.CompletedTask;
+        });
         await Test("Inviter par lien : la ligne d’un lien et les refus de l’extension", () =>
         {
             var now = new DateTimeOffset(2026, 10, 23, 12, 0, 0, TimeSpan.Zero);

@@ -62,6 +62,9 @@ internal static class TailscaleCli
         return (serves, address, serves ? null : GuestLinks.EnablePage(said));
     }
 
+    /// <summary>« Inviter par lien » closed: /Mira taken off the Internet, the rest of this PC's Funnel left as it is; true once it no longer serves Mira.</summary>
+    public static bool CloseFunnel() => Program() is { } program && Run(program, GuestLinks.FunnelOffArguments) is not null && !Funnel().Serves;
+
     /// <summary>What it wrote, both outputs, whether it ended well or not, stopped after <paramref name="limit"/>.</summary>
     private static string RunAll(string program, string arguments, TimeSpan limit)
     {

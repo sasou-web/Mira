@@ -19,6 +19,44 @@ public static class GuestLinks
     /// <summary>The same, to type in PowerShell or a terminal on the PC of Jellyfin.</summary>
     public static string FunnelCommand(int port = 8096) => $"tailscale funnel --bg --set-path=/Mira http://127.0.0.1:{port}/Mira";
 
+    /// <summary>/Mira taken off the Internet, and it alone: what else this PC opens with Funnel or Serve stays as it is.</summary>
+    public const string FunnelOffArguments = "funnel --yes --https=443 --set-path=/Mira off";
+
+    /// <summary>The first Tailscale that marks what Funnel brings in: how the extension tells the Internet from home (Mira.Jellyfin TunnelGuard).</summary>
+    private static readonly Version FunnelMarks = new(1, 72);
+
+    /// <summary>
+    /// Why Mira must not be open to the Internet from this PC, in words for its owner; null when nothing stands in the
+    /// way. <paramref name="guarded"/>: whether the extension says its guard holds (<see cref="GuestLinkList.Guarded"/>;
+    /// null from an extension before it could say). <paramref name="status"/>: <c>tailscale status --json</c>, whose
+    /// Version must mark Funnel's requests; one that can't be read stops nothing.
+    /// </summary>
+    public static string? FunnelBlocked(bool? guarded, string? status)
+    {
+        if (guarded == false)
+            return L("Le lien public reste fermé : sa protection n’a pas démarré dans Jellyfin. Redémarre Jellyfin, puis Mira.",
+                "The public link stays closed: its protection didn’t start in Jellyfin. Restart Jellyfin, then Mira.");
+        return TailscaleVersion(status) is { } version && version < FunnelMarks
+            ? L("Le lien public reste fermé : Tailscale est trop ancien sur ce PC pour le protéger. Mets Tailscale à jour, puis redémarre Mira.",
+                "The public link stays closed: Tailscale on this PC is too old to protect it. Update Tailscale, then restart Mira.")
+            : null;
+    }
+
+    /// <summary>Tailscale's version in <c>tailscale status --json</c> (« 1.104.5-t0123abc-g4567def »), its two first numbers; null when it can't be read.</summary>
+    private static Version? TailscaleVersion(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status)) return null;
+        try
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(status);
+            if (json.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object || !json.RootElement.TryGetProperty("Version", out var version)
+                || version.ValueKind != System.Text.Json.JsonValueKind.String) return null;
+            var numbers = System.Text.RegularExpressions.Regex.Match(version.GetString()!, @"^(\d{1,4})\.(\d{1,4})(?!\d)");
+            return numbers.Success ? new Version(int.Parse(numbers.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), int.Parse(numbers.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture)) : null;
+        }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
     /// <summary>What a link does, said where one is made.</summary>
     public static string Rules => L("Le lien ouvre Mira chez ton invité, sans compte ni Tailscale, et le fait entrer dans ton groupe. Il ne sert qu’à un seul appareil, celui qui l’ouvre en premier. Tu peux le retirer à tout moment ; il s’efface seul après 7 jours sans servir.",
         "The link opens Mira for your guest, with no account and no Tailscale, and brings them into your group. It works on one device only, the first one to open it. You can take it back at any time; it deletes itself after 7 days unused.");
@@ -127,12 +165,14 @@ public sealed record GuestLink(
 
 /// <summary>
 /// The links made, the address they start with (null until one is given), and what the extension found trying that
-/// address as from the Internet (null before any try, or from an extension older than 0.8.6).
+/// address as from the Internet (null before any try, or from an extension older than 0.8.6). <c>Guarded</c>: whether
+/// what must stay at home is refused to the Internet there; null from an extension that does not say, or could not tell.
 /// </summary>
 public sealed record GuestLinkList(
     [property: JsonPropertyName("address")] string? Address,
     [property: JsonPropertyName("invites")] List<GuestLink>? Invites,
-    [property: JsonPropertyName("tunnel")] GuestTunnel? Tunnel = null);
+    [property: JsonPropertyName("tunnel")] GuestTunnel? Tunnel = null,
+    [property: JsonPropertyName("guarded")] bool? Guarded = null);
 
 /// <summary>
 /// The address of the links tried from the PC of Jellyfin as a visitor from the Internet would: « closed » (only Mira
