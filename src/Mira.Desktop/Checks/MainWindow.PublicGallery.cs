@@ -319,7 +319,8 @@ public partial class MainWindow
     /// </summary>
     private async Task<List<string>> CheckDownloadsAtRestAsync(string output, Func<(int Width, int Height, string Name), string, FrameworkElement?, FrameworkElement?, Task> at)
     {
-        List<string> drawn = [];
+        // Every state looked at, then all that is wrong said at once.
+        List<string> drawn = [], wrong = [];
         (int, int, string)[] sizes = [(1920, 1032, "1080p-100"), (1347, 851, "175"), (960, 600, "minimum")];
         async Task Rest(string name, (int, int, string) size, bool queue, bool searches)
         {
@@ -330,31 +331,35 @@ public partial class MainWindow
             double Top(FrameworkElement x) => x.TransformToAncestor(ServerPlaced).Transform(default).Y;
             var (columns, _) = RemoteBoard.FollowRow(page);
             if (cards.Count != 3 || Right(cards[Math.Min(columns, 3) - 1]) > page + 1 || posters.Count == 0 || posters.Any(x => Right(x) > page + 1 || Math.Abs(Top(x) - Top(posters[0])) > 1))
-                throw new InvalidOperationException($"{name} at {size.Item3} ({page:0} px of page): {cards.Count} series, {posters.Count} posters on {posters.Select(Top).Distinct().Count()} row(s), the last ending at {posters.Select(Right).DefaultIfEmpty().Max():0}.");
+                wrong.Add($"{name} at {size.Item3} ({page:0} px of page): {cards.Count} series, {posters.Count} posters on {posters.Select(Top).Distinct().Count()} row(s), the last ending at {posters.Select(Right).DefaultIfEmpty().Max():0}.");
             if (ServerQueueSection.IsVisible != queue || ServerSearchButton.IsVisible || !ServerAddButton.IsVisible || TorLinkStatusPill.IsVisible || !ServerPlaceState.IsVisible || TorLinkSubtitle.IsVisible || ServerFollowsNext.Text.Length > 0 != searches)
-                throw new InvalidOperationException($"{name} at {size.Item3}: queue {ServerQueueSection.IsVisible}, « Search » {ServerSearchButton.IsVisible}, « + » {ServerAddButton.IsVisible}, pill {TorLinkStatusPill.IsVisible}, head « {ServerPlaceState.Text} », line under the title {TorLinkSubtitle.IsVisible}, next search « {ServerFollowsNext.Text} ».");
-            drawn.Add($"{name}-{size.Item3}: page {page:0} px, {columns} columns of {cards[0].ActualWidth:0}, posters {posters.Count} of {posters[0].ActualWidth:0}, rest {ServerRestScroll.ExtentHeight:0}/{ServerRestScroll.ViewportHeight:0} px high; « {cards[0].Line} »");
+                wrong.Add($"{name} at {size.Item3}: queue {ServerQueueSection.IsVisible}, « Search » {ServerSearchButton.IsVisible}, « + » {ServerAddButton.IsVisible}, pill {TorLinkStatusPill.IsVisible}, head « {ServerPlaceState.Text} », line under the title {TorLinkSubtitle.IsVisible}, next search « {ServerFollowsNext.Text} ».");
+            if (cards.Count > 0 && posters.Count > 0) drawn.Add($"{name}-{size.Item3}: page {page:0} px, {columns} columns of {cards[0].ActualWidth:0}, posters {posters.Count} of {posters[0].ActualWidth:0}, rest {ServerRestScroll.ExtentHeight:0}/{ServerRestScroll.ViewportHeight:0} px high; « {cards[0].Line} »");
         }
-        foreach (var size in sizes)
+        await AtAnySizeAsync(async () =>
         {
-            ShowServerDownloadsSample(queue: false); await Rest("20-downloads-rest", size, queue: false, searches: true);
-            ShowServerDownloadsSample(); await Rest("20-downloads-server", size, queue: true, searches: true);
-        }
-        ShowServerDownloadsSample(queue: false, closed: true); await Rest("20-downloads-closed", sizes[1], queue: false, searches: false);
-        ShowServerBoardForCheck(new RelayStatus(null, [], [], [], [], []), DateTimeOffset.UtcNow); await at(sizes[2], "20-downloads-never", null, ServerDownloadsPanel);
-        if (!ServerResultsEmpty.IsVisible || ServerFollowsSection.IsVisible || ServerPlacedSection.IsVisible) throw new InvalidOperationException("A page with nothing: its help is not the only thing under the field.");
-        // « Search name… », its small window under the series, inside Mira's.
-        ShowServerDownloadsSample(queue: false); Width = sizes[2].Item1; Height = sizes[2].Item2;
-        await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); UpdateLayout();
-        var card = ServerFollows.Children.OfType<FollowCard>().Last(); card.MenuOpen = true;
-        var popup = EditFollowQuery(card.Card, card.Follow); var body = (FrameworkElement)popup.Child;
-        await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); UpdateLayout();
-        var root = (FrameworkElement)Content; var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(root);
-        var corner = card.Card.TransformToAncestor(root).Transform(default); var offset = MissingMenuPlace(card.Card, new Size(body.ActualWidth * dpi.DpiScaleX, body.ActualHeight * dpi.DpiScaleY));
-        var place = new Rect(corner.X + offset.X / dpi.DpiScaleX, corner.Y + offset.Y / dpi.DpiScaleY, body.ActualWidth, body.ActualHeight);
-        await CaptureAsync(output, "20c-downloads-name-minimum", popup: (body, place.TopLeft));
-        if (place.Left < -1 || place.Top < TitleHeight - 1 || place.Right > root.ActualWidth + 1 || place.Bottom > root.ActualHeight + 1) throw new InvalidOperationException($"« Search name… » leaves Mira's window: {place} in {root.ActualWidth:0} × {root.ActualHeight:0}.");
-        popup.IsOpen = false; card.MenuOpen = false;
+            foreach (var size in sizes)
+            {
+                ShowServerDownloadsSample(queue: false); await Rest("20-downloads-rest", size, queue: false, searches: true);
+                ShowServerDownloadsSample(); await Rest("20-downloads-server", size, queue: true, searches: true);
+            }
+            ShowServerDownloadsSample(queue: false, closed: true); await Rest("20-downloads-closed", sizes[1], queue: false, searches: false);
+            ShowServerBoardForCheck(new RelayStatus(null, [], [], [], [], []), DateTimeOffset.UtcNow); await at(sizes[2], "20-downloads-never", null, ServerDownloadsPanel);
+            if (!ServerResultsEmpty.IsVisible || ServerFollowsSection.IsVisible || ServerPlacedSection.IsVisible) wrong.Add("A page with nothing: its help is not the only thing under the field.");
+            // « Search name… », its small window under the series, inside Mira's.
+            ShowServerDownloadsSample(queue: false); Width = sizes[2].Item1; Height = sizes[2].Item2;
+            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); UpdateLayout();
+            var card = ServerFollows.Children.OfType<FollowCard>().Last(); card.MenuOpen = true;
+            var popup = EditFollowQuery(card.Card, card.Follow); var body = (FrameworkElement)popup.Child;
+            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); UpdateLayout();
+            var root = (FrameworkElement)Content; var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(root);
+            var corner = card.Card.TransformToAncestor(root).Transform(default); var offset = MissingMenuPlace(card.Card, new Size(body.ActualWidth * dpi.DpiScaleX, body.ActualHeight * dpi.DpiScaleY));
+            var place = new Rect(corner.X + offset.X / dpi.DpiScaleX, corner.Y + offset.Y / dpi.DpiScaleY, body.ActualWidth, body.ActualHeight);
+            await CaptureAsync(output, "20c-downloads-name-minimum", popup: (body, place.TopLeft));
+            if (place.Left < -1 || place.Top < TitleHeight - 1 || place.Right > root.ActualWidth + 1 || place.Bottom > root.ActualHeight + 1) wrong.Add($"« Search name… » leaves Mira's window: {place} in {root.ActualWidth:0} × {root.ActualHeight:0}.");
+            popup.IsOpen = false; card.MenuOpen = false;
+        });
+        if (wrong.Count > 0) throw new InvalidOperationException(string.Join(Environment.NewLine, wrong));
         return drawn;
     }
 

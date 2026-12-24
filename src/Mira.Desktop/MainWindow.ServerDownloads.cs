@@ -309,7 +309,7 @@ public partial class MainWindow
         ServerQueryPlaceholder.Text = head.Placeholder; ServerQueryPlaceholder.Foreground = Palette.Get(head.Searches ? "Faint" : "Muted");
         AutomationProperties.SetHelpText(ServerQueryBox, head.Placeholder);
         if (head.Searches) ServerQueryBox.ClearValue(BackgroundProperty); else ServerQueryBox.Background = Brushes.Transparent;
-        TorLinkSubtitle.Text = head.Problem ?? "";
+        TorLinkSubtitle.Text = head.Problem ?? ""; ShowTorLinkSubtitle();
         // Said when where it stands changes, not at each read of the space left.
         if (_serverHeadSaid == head.Said) return;
         AutomationProperties.SetName(ServerPlaceState, head.Said);
