@@ -176,7 +176,7 @@ public partial class MainWindow
     {
         var text = TorLinkSubtitle.Text;
         var usual = text.Length == 0 || text == TorLinkPageLine;
-        TorLinkSubtitle.Visibility = usual && (_headIcons == true || !SubtitleFits(text)) ? Visibility.Collapsed : Visibility.Visible;
+        TorLinkSubtitle.Visibility = text.Length == 0 || usual && (_headIcons == true || !SubtitleFits(text)) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>Whether the line under the title holds on one line beside the head's buttons.</summary>
@@ -687,7 +687,7 @@ public partial class MainWindow
             content.Children.Add(poster);
             content.Children.Add(new TextBlock { Text = name, FontSize = width > 110 ? 14 : 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, MaxHeight = 38, LineHeight = width > 110 ? 19 : 17, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 9, 0, 0) });
             if (sub.Length > 0) content.Children.Add(new TextBlock { Text = sub, FontSize = 12, Foreground = Palette.Get(title.Ok ? "Muted" : "WarningText"), TextWrapping = TextWrapping.Wrap, MaxHeight = 32, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) });
-            var button = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(0), Margin = new Thickness(0, 0, RemoteBoard.PosterGap, 16), Content = content, VerticalAlignment = VerticalAlignment.Top, Focusable = title.ItemId is not null && !_demo, IsHitTestVisible = title.ItemId is not null && !_demo };
+            var button = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(0), BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, RemoteBoard.PosterGap, 16), Content = content, VerticalAlignment = VerticalAlignment.Top, Focusable = title.ItemId is not null && !_demo, IsHitTestVisible = title.ItemId is not null && !_demo };
             Motion.SetRadius(button, new CornerRadius(radius));
             AutomationProperties.SetName(button, string.Join(", ", new[] { title.Title, status }.Where(x => x.Length > 0)));
             if (title.ItemId is { } id) button.Click += async (_, _) => await OpenTorLinkItemAsync(id);

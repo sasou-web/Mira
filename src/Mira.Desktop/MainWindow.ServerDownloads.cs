@@ -299,7 +299,8 @@ public partial class MainWindow
     /// <summary>One line at the right of « Downloads » (<see cref="RemoteLines.Head"/>): the PC that downloads and where it stands, or what is left on its media disks (sent by its Mira, never elsewhere).</summary>
     private void ShowServerHead(ServerHead head)
     {
-        ServerPlace.Visibility = Visibility.Visible;
+        // On the PC of Jellyfin, its buttons follow it; elsewhere it ends where the page does.
+        ServerPlace.Visibility = Visibility.Visible; ServerPlace.Margin = new Thickness(0, 6, _serverLocal ? 12 : 0, 0);
         ServerPlaceDot.Fill = Palette.Get(head.Tone switch { ServerTone.Ready => "Success", ServerTone.Problem => "Warning", _ => "Dim" });
         ServerPlaceName.Text = head.Name; ServerPlaceName.ToolTip = head.Name.Length > 0 ? head.Name : null;
         ServerPlaceName.Visibility = head.Name.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
