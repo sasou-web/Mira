@@ -1,0 +1,161 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using Mira.Core;
+using Mira.Desktop.Playback;
+
+namespace Mira.Desktop.Views;
+
+/// <summary>
+/// Every right-click menu, every button's menu (<see cref="ContextMenu"/>) and every tooltip kept inside the window it
+/// belongs to, those written tomorrow included: once at Mira's start (<see cref="Register"/>), never page by page. WPF only
+/// keeps a popup on the screen: on a card at the bottom of a window that is not maximized, the menu ran over the apps
+/// behind (ogsas, 2026-12-24). The place is <see cref="MenuFit.Keep"/>'s; a menu taller than the window scrolls. The lists
+/// (<see cref="DropDownRoom"/>) and the windows of a page's button (MainWindow.MissingMenuPlace) have their own rule; any
+/// other <see cref="Popup"/> made by hand goes through <see cref="At"/>.
+/// </summary>
+public static class WindowRoom
+{
+    private static readonly DependencyProperty RoomProperty = DependencyProperty.RegisterAttached("Room", typeof(Room), typeof(WindowRoom));
+
+    public static void Register()
+    {
+        EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.OpenedEvent, new RoutedEventHandler(MenuOpened));
+        EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.ClosedEvent, new RoutedEventHandler((sender, _) => (((ContextMenu)sender).GetValue(RoomProperty) as Room)?.Closed()));
+        EventManager.RegisterClassHandler(typeof(ToolTip), ToolTip.OpenedEvent, new RoutedEventHandler(TipOpened));
+        EventManager.RegisterClassHandler(typeof(ToolTip), ToolTip.ClosedEvent, new RoutedEventHandler(TipClosed));
+    }
+
+    /// <summary>
+    /// Before the menu is drawn for the first time (its window is there, still empty). From then on WPF asks Mira for its place,
+    /// each time its size changes too: a card's menu gets its lines as it opens.
+    /// </summary>
+    private static void MenuOpened(object sender, RoutedEventArgs e)
+    {
+        var menu = (ContextMenu)sender;
+        if (menu.Parent is not Popup popup || menu.PlacementTarget is not { } target || Around(target) is not { } around) return;
+        menu.MaxHeight = MenuFit.Tallest(around.Area.Height / around.Dpi.DpiScaleY);
+        if (menu.GetValue(RoomProperty) is Room) return;
+        var room = new Room(menu, popup);
+        menu.SetValue(RoomProperty, room);
+        popup.CustomPopupPlacementCallback = room.Place; popup.Placement = PlacementMode.Custom;
+    }
+
+    /// <summary>Where the menu wants to be, as WPF reads it (its Placement and offsets, read each time), then kept in the window.</summary>
+    private sealed class Room(ContextMenu menu, Popup popup)
+    {
+        // Where the pointer was when the menu opened: it moves on over the lines.
+        private Point? _pointer;
+        public void Closed() => _pointer = null;
+
+        public CustomPopupPlacement[] Place(Size size, Size target, Point offset)
+        {
+            if (menu.PlacementTarget is not { } element || PresentationSource.FromVisual(element) is null) return [new(new Point(0, target.Height), PopupPrimaryAxis.None)];
+            if (popup.IsOpen) _pointer ??= Pointer();
+            var anchor = OnScreen(element); var origin = element.PointToScreen(offset); var by = origin - anchor.TopLeft;
+            var mode = menu.Placement;
+            if (mode is PlacementMode.Mouse or PlacementMode.MousePoint) anchor = new Rect((_pointer ?? Pointer()) + by, default(Size));
+            else if (mode is PlacementMode.Relative or PlacementMode.RelativePoint) anchor = new Rect(origin, default(Size));
+            // The side Windows drops its menus on: the left for a right-handed person on a touch screen (Tablet PC Settings).
+            var left = SystemParameters.MenuDropAlignment ? anchor.Right - size.Width : anchor.Left;
+            Rect wanted;
+            switch (mode)
+            {
+                case PlacementMode.Bottom: wanted = new(new Point(left + by.X, anchor.Bottom + by.Y), size); break;
+                case PlacementMode.Top: wanted = new(new Point(left + by.X, anchor.Top - size.Height + by.Y), size); break;
+                case PlacementMode.Right: wanted = new(new Point(anchor.Right + by.X, anchor.Top + by.Y), size); break;
+                case PlacementMode.Left: wanted = new(new Point(anchor.Left - size.Width + by.X, anchor.Top + by.Y), size); break;
+                // Shift+F10 and the menu key.
+                case PlacementMode.Center: wanted = anchor = new(new Point(anchor.Left + (anchor.Width - size.Width) / 2 + by.X, anchor.Top + (anchor.Height - size.Height) / 2 + by.Y), size); break;
+                case PlacementMode.Custom when menu.CustomPopupPlacementCallback?.Invoke(size, target, offset) is { Length: > 0 } places:
+                    var inside = Around(element)?.Area ?? Rect.Empty;
+                    var asked = places.Select(x => new Rect(origin + (Vector)x.Point, size)).ToList();
+                    wanted = anchor = asked.FindIndex(inside.Contains) is var fits and >= 0 ? asked[fits] : asked[0];
+                    break;
+                default: wanted = new(new Point(left, anchor.Top), size); break;
+            }
+            return [new(Keep(element, wanted, anchor) - (Vector)origin, PopupPrimaryAxis.None)];
+        }
+    }
+
+    /// <summary>
+    /// A tooltip is only moved when WPF's place leaves the window: over the pointer then, or over its control when the keyboard
+    /// brought it.
+    /// </summary>
+    private static void TipOpened(object sender, RoutedEventArgs e)
+    {
+        var tip = (ToolTip)sender;
+        if (tip.Parent is not Popup popup || tip.PlacementTarget is not { } target || Around(target) is not { } around || PresentationSource.FromVisual(tip) is null) return;
+        var wanted = OnScreen(tip);
+        if (around.Area.Contains(wanted)) return;
+        Rect anchor;
+        if (target.IsKeyboardFocused && !target.IsMouseOver) anchor = OnScreen(target);
+        // From a little over the pointer down to the tooltip: over it, it stays off the pointer.
+        else { var from = Pointer() - new Vector(0, 6 * around.Dpi.DpiScaleY); anchor = new Rect(from, new Size(0, Math.Max(0, wanted.Top - from.Y))); }
+        var at = Keep(target, wanted, anchor);
+        popup.SetCurrentValue(Popup.CustomPopupPlacementCallbackProperty, new CustomPopupPlacementCallback((_, _, offset) => [new(at - (Vector)target.PointToScreen(offset), PopupPrimaryAxis.None)]));
+        popup.SetCurrentValue(Popup.PlacementProperty, PlacementMode.Custom);
+    }
+    /// <summary>Shown again elsewhere, a tooltip starts from its own place.</summary>
+    private static void TipClosed(object sender, RoutedEventArgs e)
+    {
+        if (((ToolTip)sender).Parent is not Popup popup) return;
+        BindingOperations.GetBindingExpression(popup, Popup.PlacementProperty)?.UpdateTarget();
+        BindingOperations.GetBindingExpression(popup, Popup.CustomPopupPlacementCallbackProperty)?.UpdateTarget();
+    }
+
+    /// <summary>
+    /// For the <see cref="Popup.CustomPopupPlacementCallback"/> of a popup made by hand: <paramref name="wanted"/> from the top
+    /// left corner of <paramref name="target"/>, in the pixels WPF gives, slid inside the window when it leaves it.
+    /// </summary>
+    public static CustomPopupPlacement[] At(UIElement target, Size size, Point wanted, Point offset = default)
+    {
+        if (PresentationSource.FromVisual(target) is null) return [new(wanted, PopupPrimaryAxis.None)];
+        var origin = target.PointToScreen(offset); var asked = new Rect(origin + (Vector)wanted, size);
+        return [new(Keep(target, asked, asked) - (Vector)origin, PopupPrimaryAxis.None)];
+    }
+
+    /// <summary><see cref="MenuFit.Keep"/> on the screen, in its pixels.</summary>
+    private static Point Keep(UIElement target, Rect wanted, Rect anchor)
+    {
+        if (Around(target) is not { } around) return wanted.TopLeft;
+        var (area, dpi) = around;
+        // The part of the window that hangs off its screen is no place for a menu; opened on another screen, WPF's own rule does.
+        if (area.IntersectsWith(around.Screen) && around.Screen.Contains(anchor.TopLeft)) area.Intersect(around.Screen);
+        MenuFit.Box Box(Rect rect) => new((rect.X - area.X) / dpi.DpiScaleX, (rect.Y - area.Y) / dpi.DpiScaleY, rect.Width / dpi.DpiScaleX, rect.Height / dpi.DpiScaleY);
+        var at = MenuFit.Keep(area.Width / dpi.DpiScaleX, area.Height / dpi.DpiScaleY, Box(wanted), Box(anchor));
+        return new Point(area.X + at.X * dpi.DpiScaleX, area.Y + at.Y * dpi.DpiScaleY);
+    }
+
+    private readonly record struct Surroundings(Rect Area, DpiScale Dpi, Rect Screen)
+    {
+        public void Deconstruct(out Rect area, out DpiScale dpi) { area = Area; dpi = Dpi; }
+    }
+    /// <summary>
+    /// The window <paramref name="element"/> shows in, on the screen, in its pixels. From the player's controls (a child window)
+    /// or from a menu (a window of its own), it is the one above them. None: nothing to stay in.
+    /// </summary>
+    private static Surroundings? Around(Visual element)
+    {
+        for (var handle = (PresentationSource.FromVisual(element) as HwndSource)?.Handle ?? IntPtr.Zero; handle != IntPtr.Zero; handle = GetParent(handle))
+            if (HwndSource.FromHwnd(handle)?.RootVisual is Window { Content: FrameworkElement content } && PresentationSource.FromVisual(content) is not null)
+            {
+                var area = OnScreen(content);
+                if (area.Width < 1 || area.Height < 1) return null;
+                var screen = FullscreenWindow.ScreenBounds(handle);
+                return new(area, VisualTreeHelper.GetDpi(content), area.Contains(screen) ? screen : FullscreenWindow.WorkArea(handle));
+            }
+        return null;
+    }
+    private static Rect OnScreen(UIElement element) => new(element.PointToScreen(new Point()), element.PointToScreen(new Point(element.RenderSize.Width, element.RenderSize.Height)));
+    private static Point Pointer() => GetCursorPos(out var spot) ? new Point(spot.X, spot.Y) : default;
+
+    [StructLayout(LayoutKind.Sequential)] private struct Spot { public int X, Y; }
+    [DllImport("user32")] private static extern bool GetCursorPos(out Spot spot);
+    [DllImport("user32")] private static extern IntPtr GetParent(IntPtr hwnd);
+}

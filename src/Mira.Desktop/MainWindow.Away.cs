@@ -216,9 +216,13 @@ public partial class MainWindow
         }
         else list.Children.Add(MenuRow(MenuLine("exit", L("Se déconnecter…", "Sign out…")), L("Se déconnecter…", "Sign out…"), () => { CloseFamilyMenu(); Account_Click(this, new()); }));
 
-        body.Child = list;
+        // A home with many profiles, in a short window: the menu scrolls rather than leave it.
+        // Three pixels more on each side, taken from the menu's own padding: the rows' focus ring is not cut.
+        list.Margin = new Thickness(3);
+        body.Child = new ScrollViewer { Content = list, Margin = new Thickness(-3), Focusable = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        if (Content is FrameworkElement { ActualHeight: > 0 } room) body.MaxHeight = MenuFit.Tallest(room.ActualHeight);
         var popup = _familyMenu = new Popup { PlacementTarget = AccountButton, Placement = PlacementMode.Custom, StaysOpen = false, AllowsTransparency = true, Child = body, PopupAnimation = PopupAnimation.None };
-        popup.CustomPopupPlacementCallback = (size, target, _) => [new CustomPopupPlacement(new Point(target.Width + 10, target.Height - size.Height), PopupPrimaryAxis.None)];
+        popup.CustomPopupPlacementCallback = (size, target, offset) => WindowRoom.At(AccountButton, size, new Point(target.Width + 10, target.Height - size.Height), offset);
         body.KeyDown += (_, e) => { if (e.Key == Key.Escape) { CloseFamilyMenu(); AccountButton.Focus(); e.Handled = true; } };
         popup.Closed += (_, _) => { if (ReferenceEquals(_familyMenu, popup)) _familyMenu = null; };
         popup.IsOpen = true;

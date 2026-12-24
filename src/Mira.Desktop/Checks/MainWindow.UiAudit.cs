@@ -344,11 +344,7 @@ public partial class MainWindow
             var drawn = new Rect(place.X + ink.X, place.Y + ink.Y, ink.Width, ink.Height);
             popups.Add((popup, place, picture));
             if (drawn.Left < window.Left - 2 || drawn.Top < window.Top - 2 || drawn.Right > window.Right + 2 || drawn.Bottom > window.Bottom + 2)
-            {
-                var standard = Descendants<ContextMenu>(popup).Any() || popup is ContextMenu;
-                findings.Add(new("menu-hors-fenetre", standard ? "à juger" : "défaut", screen, Describe(popup), drawn,
-                    $"Sort de {Outside(drawn, window)}" + (standard ? " (menu contextuel standard : Windows le garde à l'écran, pas dans la fenêtre)" : "")));
-            }
+                findings.Add(new("menu-hors-fenetre", "défaut", screen, Describe(popup), drawn, $"Sort de {Outside(drawn, window)}"));
             foreach (var inner in UiInspector.Inspect(popup, screen))
                 findings.Add(inner with { Bounds = new Rect(inner.Bounds.X + place.X, inner.Bounds.Y + place.Y, inner.Bounds.Width, inner.Bounds.Height) });
         }
