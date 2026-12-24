@@ -208,7 +208,7 @@ public partial class MainWindow
                 // A Viewbox (« Who's watching? », the sign-in, the confirmations) holds its content in a bare ContainerVisual.
                 if (visual is not FrameworkElement child) { Walk(visual); continue; }
                 if (!child.IsVisible) continue;
-                if (child.Focusable && child.IsEnabled && KeyboardNavigation.GetIsTabStop(child) && child is not (ScrollViewer or ItemsControl and not ComboBox) && child.ActualWidth >= 1 && child.ActualHeight >= 1)
+                if (child.Focusable && child.IsEnabled && (KeyboardNavigation.GetIsTabStop(child) || child.IsKeyboardFocused) && child is not (ScrollViewer or ItemsControl and not ComboBox) && child.ActualWidth >= 1 && child.ActualHeight >= 1)
                 {
                     var rect = child.TransformToAncestor(root).TransformBounds(new Rect(child.RenderSize));
                     found.Add((child, new CardGrid.Box(rect.X, rect.Y, rect.Width, rect.Height)));
@@ -234,6 +234,9 @@ public partial class MainWindow
         var from = focused is null ? -1 : targets.FindIndex(x => ReferenceEquals(x.Control, focused) || focused is Visual visual && visual.IsDescendantOf(x.Control));
         // Settings' list: → opens a group and ← closes it there too, before going on to the page beside.
         if (across && focused is Button { Tag: string } row && row.IsDescendantOf(SettingsNavigation) && GroupArrow(row, way == CardGrid.Direction.Right)) return true;
+        // A series' seasons are one stop, the one shown, for who comes from elsewhere (as for Tab): ← and → go along them, then out by either end.
+        if (across && focused is Button pill && SeasonPills.Children.Contains(pill) && SeasonPills.Children.OfType<Button>().ToList() is var pills
+            && pills.ElementAtOrDefault(pills.IndexOf(pill) + (way == CardGrid.Direction.Right ? 1 : -1)) is { IsVisible: true } beside) { Give(beside); return true; }
         // The focus somewhere else (on the window, under an overlay now closed, in the video): it starts again on this screen.
         if (from < 0) return FocusLast(targets) || FocusFirst(targets);
         if (Couch.Step([.. targets.Select(x => new Couch.Target(x.Box, x.Control.IsDescendantOf(NavigationRail) || x.Control.IsDescendantOf(SettingsSide) || x.Control.IsDescendantOf(GuideSide), x.Control is TextBoxBase or System.Windows.Controls.PasswordBox))], from, way) is not { } next) return true;

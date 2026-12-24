@@ -23,11 +23,13 @@ public sealed class SeasonStrip : Grid
     /// <summary>Width of the fade at an edge where more names wait.</summary>
     public const double Fade = 110;
     private const double Arrow = 32;
+    /// <summary>Room inside the line, which cuts what it scrolls, for the outline of the pill the keyboard is on (3 px outside it).</summary>
+    public const double Ring = 4;
 
     private readonly ScrollViewer _scroll = new()
     {
         HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-        Focusable = false, CanContentScroll = false
+        Focusable = false, CanContentScroll = false, Margin = new Thickness(-Ring)
     };
     private readonly Button _back, _next;
     private SeasonRow? _row;
@@ -38,7 +40,7 @@ public sealed class SeasonStrip : Grid
         HorizontalAlignment = HorizontalAlignment.Left;
         _scroll.SetResourceReference(StyleProperty, typeof(ScrollViewer));
         SmoothScroll.SetAcross(_scroll, true);
-        EdgeFade.SetLength(_scroll, Fade); EdgeFade.SetAcross(_scroll, true);
+        EdgeFade.SetLength(_scroll, Fade); EdgeFade.SetAcross(_scroll, true); EdgeFade.SetClear(_scroll, Fade);
         Children.Add(_scroll);
         _back = ArrowButton("back", L("Saisons précédentes", "Previous seasons"), HorizontalAlignment.Left, -1);
         _next = ArrowButton("next", L("Saisons suivantes", "Next seasons"), HorizontalAlignment.Right, 1);
@@ -50,10 +52,10 @@ public sealed class SeasonStrip : Grid
     }
 
     /// <summary>The pills, in the line that scrolls.</summary>
-    public SeasonRow? Pills { get => _row; set { _row = value; _scroll.Content = value; } }
+    public SeasonRow? Pills { get => _row; set { _row = value; if (value is not null) value.Margin = new Thickness(Ring); _scroll.Content = value; } }
 
     /// <summary>The width that shows every name, whatever the line has.</summary>
-    public double Whole { get { if (_row is null) return 0; _row.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); return _row.DesiredSize.Width; } }
+    public double Whole { get { if (_row is null) return 0; _row.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); return Math.Max(0, _row.DesiredSize.Width - 2 * Ring); } }
 
     /// <summary>For the checks: how far the line has moved, how far it can, and whether an arrow shows.</summary>
     public double Offset => _scroll.HorizontalOffset;
@@ -97,7 +99,7 @@ public sealed class SeasonStrip : Grid
         {
             if (_row is null || index < 0 || index >= _row.Children.Count) return;
             var slot = LayoutInformation.GetLayoutSlot((FrameworkElement)_row.Children[index]);
-            var to = PillRow.Reveal(slot.Left, slot.Right, _scroll.HorizontalOffset, _scroll.ViewportWidth, _scroll.ScrollableWidth, Fade);
+            var to = PillRow.Reveal(slot.Left + Ring, slot.Right + Ring, _scroll.HorizontalOffset, _scroll.ViewportWidth, _scroll.ScrollableWidth, Fade);
             if (Math.Abs(to - _scroll.HorizontalOffset) < .5) return;
             if (animate && !Motion.Reduced) SmoothScroll.By(_scroll, to - _scroll.HorizontalOffset, horizontal: true);
             else { SmoothScroll.Cancel(_scroll); _scroll.ScrollToHorizontalOffset(to); }
