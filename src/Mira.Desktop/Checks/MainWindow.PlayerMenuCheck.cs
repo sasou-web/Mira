@@ -208,6 +208,24 @@ public partial class MainWindow
             var above = await Open(under);
             require(Inside(above) && above.Bottom <= button.Top + 1, $"a button's menu at the bottom of the window opens above it ({Say(above)}; the button {button.Left:0},{button.Top:0})");
             under.IsOpen = false; await Task.Delay(250);
+            // One that says its own place (a season's « ⋮ »), with all its lines before it opens: over its button too, from its
+            // first opening (Dell, 2026-12-24: 13 px under the window).
+            var own = new ContextMenu { PlacementTarget = PlayerMoreButton, Placement = PlacementMode.Custom, CustomPopupPlacementCallback = (size, target, _) => [new(new Point(target.Width - size.Width, target.Height), PopupPrimaryAxis.Horizontal)] };
+            for (var i = 0; i < 3; i++) own.Items.Add(Line(i));
+            var over = await Open(own);
+            require(Inside(over) && over.Bottom <= button.Top + 1, $"a menu with its own place, at the bottom of the window, opens above its button ({Say(over)}; the button {button.Left:0},{button.Top:0})");
+            own.IsOpen = false; await Task.Delay(250);
+            // Too long for either side of its button: beside it, not on it.
+            var half = new Button { Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(300, 190, 0, 0) };
+            var home = (Grid)Content; Grid.SetRowSpan(half, 9); Grid.SetColumnSpan(half, 9); home.Children.Add(half); UpdateLayout();
+            try
+            {
+                var tall = Made(half, PlacementMode.Bottom, 6); (tall.Width, tall.Height) = (220, 300);
+                var beside = await Open(tall);
+                require(Inside(beside) && !Rect.Inflate(beside, -2, -2).IntersectsWith(OnScreen(half)), $"a menu too long for either side of its button opens beside it ({Say(beside)}; the button {OnScreen(half).Left:0},{OnScreen(half).Top:0})");
+                tall.IsOpen = false; await Task.Delay(250);
+            }
+            finally { home.Children.Remove(half); }
 
             // More lines than the window is high: it scrolls.
             var longest = Made(PlayerSurface, PlacementMode.MousePoint, 24);
@@ -256,6 +274,20 @@ public partial class MainWindow
                 require(PlayerOptionsPopup.IsOpen && Inside(OnScreen(PlayerMenu)), $"the menu of {asked.Name} in the smallest window ({Say(OnScreen(PlayerMenu))})");
                 PlayerOptionsPopup.IsOpen = false; await Task.Delay(250);
             }
+
+            // Full screen: room under the button on the screen, not above the taskbar, where WPF holds a menu by itself: over
+            // its button, not pushed back on it (Dell, 2026-12-24).
+            _windowFrame!.SetFullscreen(true); _fullscreenWindow!.Enter(null); UpdateLayout(); await Task.Delay(400); await keep();
+            var foot = new Button { Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(300, Mine().Height / dpi.DpiScaleY - 12 - 200 - 2 - 44, 0, 0) };
+            Grid.SetRowSpan(foot, 9); Grid.SetColumnSpan(foot, 9); page.Children.Add(foot); UpdateLayout();
+            try
+            {
+                var menu = Made(foot, PlacementMode.Bottom, 4); (menu.Width, menu.Height) = (220, 200);
+                var held = await Open(menu);
+                require(held.Bottom <= work.Bottom + 1 && Inside(held) && !Rect.Inflate(held, -2, -2).IntersectsWith(OnScreen(foot)), $"in full screen, a menu stays off its button and above the hidden taskbar ({Say(held)}; the button {OnScreen(foot).Top:0} to {OnScreen(foot).Bottom:0}; work area to {work.Bottom:0})");
+                menu.IsOpen = false; await Task.Delay(250);
+            }
+            finally { page.Children.Remove(foot); _fullscreenWindow.Exit(); _windowFrame.SetFullscreen(false); UpdateLayout(); await Task.Delay(400); }
         }
         finally
         {

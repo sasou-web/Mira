@@ -20,7 +20,7 @@
 - **A season you haven't started says how long it is (Windows, Mac)**: “24 episodes” instead of “0 of 24 watched”.
 - **A show's page no longer jumps when its episodes arrive (Windows, Mac)**: grey shapes hold their place from the start, at their size, instead of “Loading episodes…” and a page that moves.
 - **A show whose first season is missing opens at the right place (Windows, Mac)**: its page could open on the missing season instead of the one you are watching.
-- **Menus stay inside Mira (Windows, Mac)**: right-clicking a poster near the bottom of the window opened a menu that ran over the apps behind. Menus, lists and tooltips now open on the side with room, and a menu too long for the window scrolls.
+- **Menus stay inside Mira (Windows, Mac)**: right-clicking a poster near the bottom of the window opened a menu that ran over the apps behind. Menus, lists and tooltips now open on the side with room, beside their button when there is none above or below it, and a menu too long for the window scrolls.
 - **No more error while a group is open (Windows)**: with someone watching together, going from Home to another page, or opening an actor's page, could show “Something didn’t go through”.
 - **A film starts on its own picture (Windows, Mac, iPhone)**: instead of a black screen, the title's picture stays and its lights go down, as in a cinema, then the film rises from black. For an episode it is the show's picture, so nothing is given away.
 - **“Skip intro” and “Next episode” in the small players (Windows, Mac)**: the mini player and picture in picture now show the button for a few seconds, and the countdown to the next episode with a cross to stay on this one.

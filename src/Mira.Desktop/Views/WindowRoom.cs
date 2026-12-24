@@ -38,12 +38,16 @@ public static class WindowRoom
     private static void MenuOpened(object sender, RoutedEventArgs e)
     {
         var menu = (ContextMenu)sender;
-        if (menu.Parent is not Popup popup || menu.PlacementTarget is not { } target || Around(target) is not { } around) return;
+        if (menu.Parent is not Popup popup || menu.PlacementTarget is not { } target || Around(target, menu: true) is not { } around) return;
         menu.MaxHeight = MenuFit.Tallest(Seen(around, menu.Placement is PlacementMode.Mouse or PlacementMode.MousePoint ? Pointer() : OnScreen(target).TopLeft).Height / around.Dpi.DpiScaleY);
         if (menu.GetValue(RoomProperty) is Room) return;
         var room = new Room(menu, popup);
         menu.SetValue(RoomProperty, room);
-        popup.CustomPopupPlacementCallback = room.Place; popup.Placement = PlacementMode.Custom;
+        popup.CustomPopupPlacementCallback = room.Place;
+        // Only a change of Placement makes WPF ask: a menu that already says its own place (Custom: a season's « ⋮ ») kept the
+        // one it had, 13 px under the smallest window (Dell, 2026-12-24).
+        if (popup.Placement == PlacementMode.Custom) popup.Placement = PlacementMode.Bottom;
+        popup.Placement = PlacementMode.Custom;
     }
 
     /// <summary>Where the menu wants to be, as WPF reads it (its Placement and offsets, read each time), then kept in the window.</summary>
@@ -73,13 +77,13 @@ public static class WindowRoom
                 // Shift+F10 and the menu key.
                 case PlacementMode.Center: wanted = anchor = new(new Point(anchor.Left + (anchor.Width - size.Width) / 2 + by.X, anchor.Top + (anchor.Height - size.Height) / 2 + by.Y), size); break;
                 case PlacementMode.Custom when menu.CustomPopupPlacementCallback?.Invoke(size, target, offset) is { Length: > 0 } places:
-                    var inside = Around(element)?.Area ?? Rect.Empty;
+                    var inside = Around(element, menu: true)?.Area ?? Rect.Empty;
                     var asked = places.Select(x => new Rect(origin + (Vector)x.Point, size)).ToList();
-                    wanted = anchor = asked.FindIndex(inside.Contains) is var fits and >= 0 ? asked[fits] : asked[0];
+                    wanted = asked.FindIndex(inside.Contains) is var fits and >= 0 ? asked[fits] : asked[0];
                     break;
                 default: wanted = new(new Point(left, anchor.Top), size); break;
             }
-            return [new(Keep(element, wanted, anchor) - (Vector)origin, PopupPrimaryAxis.None)];
+            return [new(Keep(element, wanted, anchor, menu: true) - (Vector)origin, PopupPrimaryAxis.None)];
         }
     }
 
@@ -90,14 +94,14 @@ public static class WindowRoom
     private static void TipOpened(object sender, RoutedEventArgs e)
     {
         var tip = (ToolTip)sender;
-        if (tip.Parent is not Popup popup || tip.PlacementTarget is not { } target || Around(target) is not { } around || PresentationSource.FromVisual(tip) is null) return;
+        if (tip.Parent is not Popup popup || tip.PlacementTarget is not { } target || Around(target, menu: true) is not { } around || PresentationSource.FromVisual(tip) is null) return;
         var wanted = OnScreen(tip);
         if (around.Area.Contains(wanted)) return;
         Rect anchor;
         if (target.IsKeyboardFocused && !target.IsMouseOver) anchor = OnScreen(target);
         // From a little over the pointer down to the tooltip: over it, it stays off the pointer.
         else { var from = Pointer() - new Vector(0, 6 * around.Dpi.DpiScaleY); anchor = new Rect(from, new Size(0, Math.Max(0, wanted.Top - from.Y))); }
-        var at = Keep(target, wanted, anchor);
+        var at = Keep(target, wanted, anchor, menu: true);
         popup.SetCurrentValue(Popup.CustomPopupPlacementCallbackProperty, new CustomPopupPlacementCallback((_, _, offset) => [new(at - (Vector)target.PointToScreen(offset), PopupPrimaryAxis.None)]));
         popup.SetCurrentValue(Popup.PlacementProperty, PlacementMode.Custom);
     }
@@ -121,9 +125,9 @@ public static class WindowRoom
     }
 
     /// <summary><see cref="MenuFit.Keep"/> on the screen, in its pixels.</summary>
-    private static Point Keep(UIElement target, Rect wanted, Rect anchor)
+    private static Point Keep(UIElement target, Rect wanted, Rect anchor, bool menu = false)
     {
-        if (Around(target) is not { } around) return wanted.TopLeft;
+        if (Around(target, menu) is not { } around) return wanted.TopLeft;
         var area = Seen(around, anchor.TopLeft); var dpi = around.Dpi;
         MenuFit.Box Box(Rect rect) => new((rect.X - area.X) / dpi.DpiScaleX, (rect.Y - area.Y) / dpi.DpiScaleY, rect.Width / dpi.DpiScaleX, rect.Height / dpi.DpiScaleY);
         var at = MenuFit.Keep(area.Width / dpi.DpiScaleX, area.Height / dpi.DpiScaleY, Box(wanted), Box(anchor));
@@ -147,9 +151,11 @@ public static class WindowRoom
     /// <summary>
     /// The window <paramref name="element"/> shows in, on the screen, in its pixels. From the player's controls (a child window)
     /// or from a menu (a window of its own), it is the one above them. None for the picture-in-picture (a tooltip kept in so small
-    /// a window would cover its buttons) or where there is no window.
+    /// a window would cover its buttons) or where there is no window. In full screen, a <paramref name="menu"/> (or a tooltip) has
+    /// what is above the taskbar, though it is hidden: WPF holds it there by itself, once what it opens from begins there
+    /// (Popup.GetScreenBounds), and pushed it back over its button (Dell, 2026-12-24).
     /// </summary>
-    private static Surroundings? Around(Visual element)
+    private static Surroundings? Around(UIElement element, bool menu = false)
     {
         for (var handle = (PresentationSource.FromVisual(element) as HwndSource)?.Handle ?? IntPtr.Zero; handle != IntPtr.Zero; handle = GetParent(handle))
             if (HwndSource.FromHwnd(handle)?.RootVisual is Window { Content: FrameworkElement content } window && PresentationSource.FromVisual(content) is not null)
@@ -157,8 +163,10 @@ public static class WindowRoom
                 if (window is not MainWindow) return null;
                 var area = OnScreen(content);
                 if (area.Width < 1 || area.Height < 1) return null;
-                var screen = FullscreenWindow.ScreenBounds(handle);
-                return new(area, VisualTreeHelper.GetDpi(content), area.Contains(screen) ? screen : FullscreenWindow.WorkArea(handle));
+                Rect screen = FullscreenWindow.ScreenBounds(handle), work = FullscreenWindow.WorkArea(handle);
+                var full = area.Contains(screen);
+                if (full && menu && work.Contains(OnScreen(element).TopLeft)) { area.Intersect(work); full = false; }
+                return new(area, VisualTreeHelper.GetDpi(content), full ? screen : work);
             }
         return null;
     }
