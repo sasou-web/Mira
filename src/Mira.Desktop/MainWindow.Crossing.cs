@@ -125,9 +125,10 @@ public partial class MainWindow
             // A row still empty (its titles come with Jellyfin's answer) rises with the others: only a row above the screen is left.
             if (bounds.Bottom <= 0 && bounds.Height > 0) continue;
             if (bounds.Top >= height) break;
-            rank = Math.Min(rank + 1, PageCrossing.Rows);
             var local = row.ReadLocalValue(RenderTransformProperty);
             if (local is Transform own && (own.HasAnimatedProperties || !own.Value.IsIdentity)) continue;
+            // Ranked once it is known to rise: a row left alone would leave the next one without its rank's movement.
+            rank = Math.Min(rank + 1, PageCrossing.Rows);
             if (moves.Count < rank) moves.Add((rank, new TranslateTransform(0, PageCrossing.Distance(rank))));
             _crossingRows.Add((row, local));
             row.RenderTransform = moves[rank - 1].Move;

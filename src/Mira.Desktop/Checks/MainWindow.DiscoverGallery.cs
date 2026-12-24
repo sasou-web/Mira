@@ -142,6 +142,13 @@ public partial class MainWindow
         try
         {
             _client = stand; Motion.Chosen = false;
+            // A first row that moves on its own (the empty page's reveal) is left alone, and the next ones rise from the first rank.
+            StopCrossing();
+            var rows = Enumerable.Range(0, 3).Select(_ => new Border { Height = 40 }).ToList(); var stack = new StackPanel(); foreach (var row in rows) stack.Children.Add(row);
+            stack.Measure(new Size(200, 400)); stack.Arrange(new Rect(0, 0, 200, 400));
+            var own = new TranslateTransform(0, 12); rows[0].RenderTransform = own;
+            var ranks = LowerRows(rows, stack, 400).Select(x => x.Rank).ToList(); var alone = ReferenceEquals(rows[0].RenderTransform, own); PutRowsBack();
+            if (!ranks.SequenceEqual([1, 2]) || !alone || !ReferenceEquals(rows[0].RenderTransform, own)) throw new InvalidOperationException($"A row that moves on its own: the others ranked {string.Join(", ", ranks)}, left alone {alone}.");
             void Home() { foreach (var page in FullPages) Motion.Hide(page); _demo = true; _catalog.View = "home"; RenderLibrary(); UpdateLayout(); }
             Home(); await Task.Delay(200);
             if (await Seen("old-fade", () => { Motion.Reveal(DiscoverOverlay, Motion.Slow, 10); return Task.CompletedTask; }) == 0) throw new InvalidOperationException($"A page faded in over Home is not seen ({frames} frames): the check sees nothing.");

@@ -10,6 +10,7 @@
 - **The outline of a genre is whole (Windows, Mac)**: in Movies and Shows, the genre you reached with the keyboard was cut at the top and bottom, or half hidden at the edge of the window.
 - **Back where you were after an invitation (Windows, Mac)**: closing “Invite someone…” or “Identify…” from anywhere but a title's page lost the keyboard's place.
 - **X closes the mini player (Windows, Mac)**: its buttons only showed under the mouse, so the keyboard could bring it back to full size but never close it. X now does, and leaves you where you were in the library.
+- **Opening an actor's page no longer stops on an error (Windows)**: now and then, a person chosen in the Cast opened with “Something didn’t go through”.
 
 ## 0.9.33 — 2026-12-23
 
