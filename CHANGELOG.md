@@ -14,12 +14,12 @@
 - **Parts Mira builds on brought up to date (Windows, Mac, iPhone)**: the network library of the built-in Tailscale and one of TorLink's libraries move to their latest fixed versions. Nothing changes on screen; Mira gets TorLink's by itself in the background.
 - **Back where you were after an invitation (Windows, Mac)**: closing “Invite someone…” or “Identify…” from anywhere but a title's page lost the keyboard's place.
 - **X closes the mini player (Windows, Mac)**: its buttons only showed under the mouse, so the keyboard could bring it back to full size but never close it. X now does, and leaves you where you were in the library.
-- **Opening an actor's page no longer stops on an error (Windows)**: now and then, a person chosen in the Cast opened with “Something didn’t go through”.
 - **A show's page goes straight to its episodes (Windows, Mac)**: one line over them says it all, instead of four. On the left the seasons, with a ▶ on the one to go on with; on the right your AniList or MyAnimeList status for that season, how many episodes you watched, and “⋮” with what you use less: the season's size, its sync, its subtitles. The list no longer lands in the middle of the page, and pressing something moves nothing else.
 - **A season you haven't started says how long it is (Windows, Mac)**: “24 episodes” instead of “0 of 24 watched”.
 - **A show's page no longer jumps when its episodes arrive (Windows, Mac)**: grey shapes hold their place from the start, at their size, instead of “Loading episodes…” and a page that moves.
 - **A show whose first season is missing opens at the right place (Windows, Mac)**: its page could open on the missing season instead of the one you are watching.
 - **Menus stay inside Mira (Windows, Mac)**: right-clicking a poster near the bottom of the window opened a menu that ran over the apps behind. Menus, lists and tooltips now open on the side with room, and a menu too long for the window scrolls.
+- **No more error while a group is open (Windows)**: with someone watching together, going from Home to another page, or opening an actor's page, could show “Something didn’t go through”.
 - **A film starts on its own picture (Windows, Mac, iPhone)**: instead of a black screen, the title's picture stays and its lights go down, as in a cinema, then the film rises from black. For an episode it is the show's picture, so nothing is given away.
 
 ## 0.9.33 — 2026-12-23
