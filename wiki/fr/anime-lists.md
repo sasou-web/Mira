@@ -27,9 +27,26 @@ Quand tu finis un épisode, dans Mira ou toute autre app Jellyfin, ton serveur l
 - **Envoyé récemment** montre ce que Mira a écrit ces 30 derniers jours. **Annuler** remet ta liste comme elle était.
 - Si un site est en panne, les épisodes attendent sur ton serveur et sont cochés à son retour.
 
+```figure lists
+Réglages, Listes d’animes : AniList et MyAnimeList connectées, puis ce que Mira fait pendant que tu regardes.
+1. Tes listes | **Ouvrir** la tienne, ou la **Déconnecter**
+2. **Cocher les épisodes que je termine** | L’interrupteur de tout le reste
+3. **Garder privé sur AniList ce que Mira ajoute** | Toi seul vois ces animes
+4. **Montrer ma liste dans Découvrir** | L’onglet **Ma liste**
+5. **Ma liste suit** | Celle que Découvrir montre
+6. **Envoyé récemment** | Ce que Mira a écrit, avec **Annuler**
+```
+
 Coupe **Cocher les épisodes que je termine** pour que ta liste ne tienne qu’à toi.
 
 ## Ma liste dans Découvrir
+
+```figure mylist
+Découvrir sur l’onglet Ma liste : l’épisode suivant du dernier anime regardé.
+1. **Ma liste** | Le cinquième onglet
+2. **Lire l’épisode 5** | La suite, prête à lire
+3. **4 sur 28** | Ta liste, à changer d’ici
+```
 
 **Découvrir** a un cinquième choix, **Ma liste**, rangé par ce que tu peux faire de chaque anime :
 

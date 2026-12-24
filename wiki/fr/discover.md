@@ -11,6 +11,16 @@ Il faut l’extension de Mira 0.9.20 ou plus récente sur ton Jellyfin : voir [P
 
 ## Ce que tu y trouves
 
+```figure discover
+Découvrir : le choix de la semaine en grand, deux idées à côté, puis une rangée d’affiches.
+1. [**Surprends-moi**](discover.md#surprends-moi) | Mira choisit pour toi
+2. Les onglets | Films, séries, animes, ou tout
+3. **Le choix de la semaine** | Un nouveau chaque lundi
+4. **Une saga à compléter** | Les films qui te manquent
+5. **Tout le monde le regarde** | Le premier de la semaine, parmi ce que tu n’as pas
+6. **Le top 10 que tu n’as pas** | Et d’autres rangées en dessous
+```
+
 Les onglets du haut trient le tout : **Tout**, **Films**, **Séries**, **Anime**, et **Ma liste** une fois ton [AniList ou ton MyAnimeList](anime-lists.md) connecté. Les rangées dépendent de ta bibliothèque :
 
 - **Le choix de la semaine** : un titre choisi pour toi, un nouveau chaque lundi.
@@ -30,6 +40,14 @@ Clique sur une affiche : sa fiche dit de quoi il parle et qui joue dedans.
 ## Surprends-moi
 
 Tu n’arrives pas à choisir ? **Surprends-moi** remplit l’écran d’affiches qui s’éteignent une à une jusqu’à ce qu’il n’en reste qu’une, puis dit pourquoi celle-là. Appuie sur <kbd>Espace</kbd> pour passer l’animation.
+
+```figure surprise
+Surprends-moi s’est arrêté sur un titre, en plein écran, et dit pourquoi celui-là.
+1. Parmi quoi tirer | Un genre de titre, et **Moins de 2 h**
+2. **Un autre** | Tire encore
+3. **Pas mon genre** | Ne te sera plus proposé
+4. **Tirés avant** | Ceux que tu as passés
+```
 
 - Choisis dans quoi tirer : **Tout**, **Films**, **Séries** ou **Anime**, et **Moins de 2 h** pour un film court.
 - **Un autre** tire à nouveau. **Tirés avant** fait revenir ceux que tu as passés.

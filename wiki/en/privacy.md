@@ -5,6 +5,13 @@ description: What Mira sends, to whom and when. No account, no analytics, no tel
 platforms: Windows, Mac, iPhone
 ---
 
+```figure privacy
+Settings, Privacy: every connection Mira makes, with where it goes and a switch when it has one.
+1. Where it goes | Your server, your own network, or a site by its name
+2. The arrow | What is sent, and when
+3. A switch | On every connection you can turn off
+```
+
 Mira has no account, no ads, no analytics and no telemetry. It talks to your Jellyfin server, and to a few services only when a feature needs them, each listed below. The code is open: [see for yourself](https://github.com/sasou-web/Mira).
 
 > [!TIP]

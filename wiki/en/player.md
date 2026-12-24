@@ -9,6 +9,19 @@ On Windows and Mac, Mira plays with **mpv**, in its own window: almost every fil
 
 ## The controls
 
+```figure player
+A film plays in Mira, its controls at the bottom of the picture.
+1. Pause | <kbd>Space</kbd>, or a click on the picture
+2. Volume | Up to 200 % for a film too quiet
+3. The bar | Thinner where Mira can skip
+4. Shortcuts | Every key, drawn on a keyboard
+5. **⋮** More | Quality, sleep timer, **Invite**
+6. Audio and subtitles | Both lists side by side
+7. Mini player | Keeps playing while you browse
+8. Picture in picture | Above your other windows
+9. Full screen | <kbd>F</kbd>, or a double click
+```
+
 The bar shows the title and episode on the left, the chapter and time on the right. Below: play/pause, next episode and volume on the left; **⋮** (quality, sleep timer, **Invite**, information), audio and subtitles, mini player, picture in picture and full screen on the right. Controls hide after a few seconds without moving the mouse.
 
 - The seek bar is cut into chapters; hovering shows the time, the chapter and, when Jellyfin has prepared them, a preview of the picture.
@@ -88,6 +101,10 @@ In the player's **⋮** menu: pause in 15, 30, 60, 90 or 120 minutes, or at the 
 
 ## Away from home: quality
 
-At home, Mira plays the file as it is. Away, a 4K film may not fit your connection: **Quality** (Settings → Playback & subtitles and the player's **⋮** menu) sets a limit, or **Automatic** measures the connection to Jellyfin. Under the limit, Jellyfin converts the file while you watch. **Automatic** also follows the connection during the film: if it weakens (a friend's Wi-Fi, a train) and the film keeps stopping to load, Mira reopens it where it is at a lower quality and says so over the video ("Connection slower: quality lowered to 4 Mb/s"). It never goes back up during the same title; the next one is measured again. If the connection drops, or the video stops coming for 15 seconds, Mira waits for Jellyfin, reopens the stream once where it was, and only then says it cannot play. When the computer sleeps (a laptop's lid closed), the film pauses, and on waking Mira reopens it where it was, still paused.
+```figure more
+The player's ⋮ menu: Quality on Auto, the sleep timer, Watch together with Invite, then what Mira is playing.
+```
+
+At home, Mira plays the file as it is. Away, a 4K film may not fit your connection: **Quality** (Settings → Playback & subtitles and the player's **⋮** menu) sets a limit, or **Automatic** (**Auto** in the player) measures the connection to Jellyfin. Under the limit, Jellyfin converts the file while you watch. **Automatic** also follows the connection during the film: if it weakens (a friend's Wi-Fi, a train) and the film keeps stopping to load, Mira reopens it where it is at a lower quality and says so over the video ("Connection slower: quality lowered to 4 Mb/s"). It never goes back up during the same title; the next one is measured again. If the connection drops, or the video stops coming for 15 seconds, Mira waits for Jellyfin, reopens the stream once where it was, and only then says it cannot play. When the computer sleeps (a laptop's lid closed), the film pauses, and on waking Mira reopens it where it was, still paused.
 
 Converting is heavy for the server. On the Jellyfin PC, Mira can have the graphics card do it: **Settings → Server → Jellyfin → Convert with the graphics card**, tried first on one of your titles.

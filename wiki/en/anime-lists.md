@@ -27,9 +27,26 @@ When you finish an episode, in Mira or any other Jellyfin app, your server ticks
 - **Sent lately** lists what Mira wrote during the last 30 days. **Undo** puts your list back as it was.
 - If a site is down, the episodes wait on your server and are ticked when it is back.
 
+```figure lists
+Settings, Anime lists: AniList and MyAnimeList connected, then what Mira does while you watch.
+1. Your lists | **Open** yours, or **Disconnect** it
+2. **Tick episodes when I finish them** | The switch for all of it
+3. **Keep what Mira adds private on AniList** | Only you see those anime
+4. **Show my list in Discover** | The **My list** tab
+5. **My list follows** | Which one Discover shows
+6. **Sent lately** | What Mira wrote, with **Undo**
+```
+
 Turn **Tick episodes when I finish them** off to keep your list yours alone.
 
 ## My list in Discover
+
+```figure mylist
+Discover on the My list tab: the next episode of the anime you watched last.
+1. **My list** | The fifth tab
+2. **Play episode 5** | What comes next, ready to play
+3. **4 of 28** | Your list, to change it here
+```
 
 **Discover** gets a fifth choice, **My list**, arranged by what you can do with each anime:
 

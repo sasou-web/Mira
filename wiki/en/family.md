@@ -15,6 +15,14 @@ For the people who live with you.
 2. Add each person: each one is a **profile**, a Jellyfin account of its own (with its own progress and favourites), with an optional 4-digit PIN.
 3. On a new device, Mira asks for the home's password once, then shows **Who’s watching?**: each person taps their profile. After that, Mira opens straight on the last profile used on that device.
 
+```figure hall
+“Who's watching?”: the home's four profiles, each with its picture.
+1. A profile | One click, a PIN if they set one
+2. **I have my own account** | For a guest who has one on your Jellyfin
+3. **Leave this home** | This device asks for the password again
+4. **Ask every time Mira opens** | For a device everyone shares
+```
+
 To bring a device in from anywhere without typing an address, **Add a device** makes a home link. It works once and ends after 48 hours.
 
 The home's devices are listed in the same place, each with **Remove**.

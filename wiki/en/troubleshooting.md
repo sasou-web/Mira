@@ -50,7 +50,7 @@ Mira says what is wrong in its own words, with a button that helps when there is
 | --- | --- |
 | Library shows, nothing plays (Windows) | **Settings → Playback & subtitles → Picture and sound → Video engine**: install it, or pick a 64-bit libmpv DLL. |
 | "The video engine couldn't be installed" (or "couldn't be saved in Mira's folder") | Check the Internet connection and the free space, then try again from **Settings → Playback & subtitles → Picture and sound → Video engine**. It comes from `downloads.sourceforge.net`. |
-| Stutters away from home | Lower **Quality** in the player's **⋮** menu, or choose **Automatic**. |
+| Stutters away from home | Lower **Quality** in the player's **⋮** menu, or choose **Auto**. |
 | Picture stutters or stays black (Windows) | Turn off **Hardware decoding** in **Settings → Playback & subtitles → Picture and sound**. |
 | Gray or black picture (Mac) | In the player, **⋮ → Gray or black picture?**, then **Repair**. Each repair goes one step further; Mira keeps the one that works. |
 | "Can't play this" | Mira reopened the stream and Jellyfin still could not serve the file. Jellyfin's administrator finds the reason in **Settings → Server → Library care → Reported playback failures**. |

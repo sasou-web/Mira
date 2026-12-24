@@ -5,6 +5,13 @@ description: Ce que Mira envoie, à qui et quand. Pas de compte, pas de statisti
 platforms: Windows, Mac, iPhone
 ---
 
+```figure privacy
+Réglages, Vie privée : chaque connexion de Mira, où elle va, et un interrupteur quand elle en a un.
+1. Où ça va | Ton serveur, ton réseau, ou un site par son nom
+2. La flèche | Ce qui part, et quand
+3. Un interrupteur | Sur chaque connexion que tu peux couper
+```
+
 Mira n’a ni compte, ni pub, ni statistiques, ni télémétrie. Il parle à ton serveur Jellyfin, et à quelques services seulement quand une fonction en a besoin, chacun listé ci-dessous. Le code est ouvert : [vois par toi-même](https://github.com/sasou-web/Mira).
 
 > [!TIP]

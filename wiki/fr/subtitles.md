@@ -17,6 +17,17 @@ La même page règle la taille et le style des sous-titres (fond sombre, blanc o
 
 ## Dans le lecteur
 
+```figure tracks
+Le menu audio et sous-titres du lecteur : deux listes, et quelques outils dessous.
+1. **Audio** | Les langues du fichier
+2. **Sous-titres** | Celui qui s’affiche est coché
+3. **Taille et couleur** | Avec un aperçu
+4. **Charger un fichier…** | Un fichier de sous-titres à toi
+5. **Son de nuit** | Explosions adoucies, voix plus claires
+6. **Décalage** | En avance ou en retard, par demi-seconde
+7. **Synchroniser automatiquement** | Les remet sur les voix pour toi
+```
+
 Le menu **audio et sous-titres** montre les deux listes côte à côte, la piste en cours cochée : sa langue d’abord, puis son nom, son codec et ses canaux. Sous un trait : **Son de nuit** sous l’audio, le **Décalage** des sous-titres et **Synchroniser automatiquement** sous les sous-titres. **Taille et couleur**, à côté du titre Sous-titres, règle leur taille et leur couleur avec un aperçu, gardées pour les vidéos suivantes.
 
 - **Charger un fichier…** lit un fichier de sous-titres à toi (`.srt`, `.ass`, `.vtt`). Avec **Garder sur Jellyfin les sous-titres chargés** allumé (Réglages → Lecture & sous-titres, c’est le réglage par défaut), Mira l’envoie à Jellyfin dès que tu le charges, pour que tes autres appareils l’aient aussi ; le lecteur dit quand Jellyfin l’a. Éteins-le pour garder un fichier pour la lecture seulement.
