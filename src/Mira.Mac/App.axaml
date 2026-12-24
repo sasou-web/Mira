@@ -235,6 +235,8 @@
       <Setter Property="Padding" Value="14,12"/>
       <Setter Property="FontSize" Value="14"/>
     </Style>
+    <!-- What an empty field says, in Windows' ink (Faint): Fluent's fades while typed in, down to 2 : 1 over black. -->
+    <Style Selector="TextBox:empty /template/ TextBlock#PART_Watermark"><Setter Property="Foreground" Value="{StaticResource Faint}"/><Setter Property="Opacity" Value="1"/></Style>
     <!-- Under the pointer: its edge a step lighter; being typed in: flat, one step lighter, a quiet grey edge (FieldFocus). -->
     <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{StaticResource Field}"/><Setter Property="BorderBrush" Value="{StaticResource Faint}"/></Style>
     <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="BorderBrush" Value="{StaticResource FieldFocus}"/></Style>

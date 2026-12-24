@@ -115,7 +115,7 @@ public sealed partial class DownloadsPage
     private void ShowLinkWindow(string magnet, string hash)
     {
         if (_session is not { } session) return;
-        var anchor = MagnetReturn();
+        var anchor = _add;
         var body = new Border { Width = DetailPage.MissingMenuWidth };
         var flyout = new Flyout { Placement = PlacementMode.Custom, ShowMode = FlyoutShowMode.Standard, Content = body };
         flyout.CustomPopupPlacementCallback = placement => DetailPage.PlaceMissingMenu(anchor, placement);

@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Mira.Core;
 using Mira.Core.TorLink;
 using Mira.Mac.Services;
@@ -23,60 +24,64 @@ namespace Mira.Mac.Views;
 /// progress and time left (<see cref="RemoteLines"/>), read every 3 s while the page shows, and only then.
 /// « Chercher une meilleure version » of a film or an episode opens it for that title: its search made, its results
 /// only those better than its file (<see cref="TitleUpgrade"/>), each one asked as its replacement.
+/// Laid out as on Windows (« En images », maquette B, 2026-12-24): at rest the queue when it has a line, the series followed
+/// as wide pictures (<see cref="FollowCard"/>), one row of the latest titles placed; a search takes the page, the queue
+/// beside its results only when something was coming as it started.
 /// </summary>
 public sealed partial class DownloadsPage : Page
 {
     public override string Rail => "downloads";
     public override void ShowAgain() { Glide.ToTop(_restScroll); Glide.ToTop(_resultsScroll); Glide.ToTop(_queueScroll); }
     private static readonly TimeSpan SearchWait = TimeSpan.FromSeconds(90);
-    private static string PageLine => L("Chaque téléchargement terminé rejoint ta bibliothèque.", "Each finished download joins your library.");
-    /// <summary>Below this width of the page, one column (« Régie » keeps both side by side above it).</summary>
+    /// <summary>Below this width of the page, the queue's columns fewer and the queue beside a search thinner.</summary>
     private const double WideFrom = 1150;
-    /// <summary>Below this width of the page, the queue beside a search thinner still, the server PC's name out of the head.</summary>
+    /// <summary>Below this width of the page, the queue beside a search thinner still.</summary>
     private const double ThinFrom = 900;
     /// <summary>The width of the queue beside a search: 428, 296 or 264 (maquette C of the small window, 2026-11-14).</summary>
     private double _side = 428;
-    private bool _thin;
+    /// <summary>The queue beside the results: decided as a search starts, then only by the person (<see cref="ShowQueueBeside"/>).</summary>
+    private bool _sideShown = true;
     // The Windows app's states and secondary ink (Themes/Cinema.xaml).
     private static readonly IBrush Success = Ui.Success, Warning = Ui.Warning, WarningText = Ui.WarningText, Danger = Ui.Danger,
         Secondary = Ui.TextSecondary, Line = Ui.Line, Surface = Ui.Field, Accent = Ui.Ink, OnAccent = Ui.OnAccent,
         Body = Ui.TextBody, Rule = Ui.Raised;
     private readonly Session? _session;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(3) };
-    private readonly TextBlock _subtitle = new() { Text = L("Lecture du PC serveur…", "Reading the server PC…"), FontSize = 14, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
-    private readonly TextBlock _pillText = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Ellipse _pillDot = new() { Width = 8, Height = 8, Fill = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
-    // Beside the pill: the PC that downloads, and what is left on its media disks (sent by its Mira, never elsewhere).
-    private readonly StackPanel _place;
-    private readonly TextBlock _placeName = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Border _freeRule = new() { Width = 1, Height = 14, Background = Line, Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _freeText = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
+    /// <summary>Under the title, a problem's sentence only: the head's right says the rest.</summary>
+    private readonly TextBlock _subtitle = new() { FontSize = 14, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), IsVisible = false };
+    // One line at the right of « Downloads »: the PC that downloads and where it stands, or what is left on its media disks (sent by its Mira, never elsewhere).
+    private readonly Ellipse _placeDot = new() { Width = 8, Height = 8, Fill = Ui.Faint, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+    private readonly TextBlock _placeName = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 200, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 10, 0) };
+    private readonly TextBlock _placeState = new() { FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBox _query = new() { Watermark = L("Un film, une série, un anime…", "A movie, a show, an anime…"), MaxLength = 200 };
-    // Its width kept while it says « Searching… »: the field beside it never narrows.
-    private readonly Button _search = new() { Content = L("Chercher", "Search"), Classes = { "primary" }, Padding = new Thickness(20, 12), MinWidth = 136, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), IsEnabled = false };
-    private readonly Button _magnetButton;
-    /// <summary>In a small window, the magnet link behind a « + » beside « Search ».</summary>
+    // Shown with something to search only, never greyed without a word (Mira closed there: a press says so). Its width kept while it says « Searching… »: the field beside it never narrows.
+    private readonly Button _search = new() { Content = L("Chercher", "Search"), Classes = { "primary" }, Padding = new Thickness(20, 12), MinWidth = 136, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), IsVisible = false };
+    /// <summary>A magnet link, behind a « + » at the end of the row.</summary>
     private readonly Button _add;
     private readonly Squircle _magnetPanel;
     private readonly TextBox _magnet = new() { Watermark = "magnet:?xt=urn:btih:…", FontSize = 14, Padding = new Thickness(12, 9) };
     private readonly Button _magnetSend = new() { Content = L("Voir le contenu", "See what’s inside"), Classes = { "primary" }, Padding = new Thickness(18, 9), Margin = new Thickness(10, 0, 0, 0) };
     private readonly TextBlock _magnetError = new() { FontSize = 12, Foreground = WarningText, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), IsVisible = false };
-    private readonly TextBlock _searchStatus = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 14) };
+    private readonly TextBlock _searchStatus = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _results = new() { Margin = new Thickness(0, 0, 0, 40) };
     private readonly ScrollViewer _resultsScroll;
+    /// <summary>Over the results when they have the whole page: what is coming since, in a few words; a press brings the queue beside them.</summary>
+    private readonly Button _searchQueue;
+    private readonly TextBlock _searchQueueText = new() { FontSize = 13, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center };
     // —— At rest: the queue in columns, the series followed, the titles placed ——
     private readonly ScrollViewer _restScroll;
     private readonly EmptyState _resultsEmpty = new(centered: false) { VerticalAlignment = VerticalAlignment.Top };
     private string? _resultsOrder;
     private readonly TextBlock _summary = new() { FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 0, 2) };
-    private readonly StackPanel _queue = new(), _follows = new();
-    private readonly Control _queueEmpty;
-    private readonly Grid _columns = new() { ColumnDefinitions = new ColumnDefinitions("*,40,404"), RowDefinitions = new RowDefinitions("Auto,Auto"), Margin = new Thickness(0, 32, 0, 0) };
-    private readonly StackPanel _followsSection = new() { IsVisible = false }, _placedSection = new() { IsVisible = false };
-    private readonly TextBlock _followsCount = Count18(), _placedCount = Count18();
-    private readonly WrapPanel _placed = new() { Margin = new Thickness(0, 14, -16, 0) };
-    private readonly Button _placedAll = new() { Classes = { "quiet" }, Padding = new Thickness(9, 5), FontSize = 13, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center };
-    // —— During a search: the queue tight on the right, the series and the titles folded under it ——
+    private readonly StackPanel _queue = new();
+    /// <summary>What the PC says, shown together once it answered.</summary>
+    private readonly StackPanel _rest = new() { IsVisible = false };
+    private readonly StackPanel _queueSection = new() { IsVisible = false, Margin = new Thickness(0, 32, 0, 0) }, _placedSection = new() { IsVisible = false, Margin = new Thickness(0, 22, 0, 0) };
+    private readonly CardRow _follows;
+    private readonly TextBlock _followsNext = new() { FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) };
+    private readonly WrapPanel _placed = new() { Margin = new Thickness(0, 13, -16, 0) };
+    private readonly Button _placedAll = new() { Classes = { "quiet" }, Padding = new Thickness(9, 5), Margin = new Thickness(0, 0, -9, 0), FontSize = 13, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center };
+    // —— During a search: its results, and the queue tight on the right with the series and the titles folded under it ——
     private readonly Grid _searchView = new() { ColumnDefinitions = new ColumnDefinitions("*,36,428"), RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(0, 22, 0, 0), IsVisible = false };
     private readonly DockPanel _resultsColumn = new();
     private readonly ScrollViewer _queueScroll;
@@ -89,8 +94,7 @@ public sealed partial class DownloadsPage : Page
     private readonly Icon _followsChevron = Chevron(), _placedChevron = Chevron();
     private readonly Border _followsCompactCard;
     private readonly WrapPanel _placedCompact = new() { Margin = new Thickness(0, 12, -16, 0), IsVisible = false };
-    private readonly Grid _searchRow = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto") };
-    private readonly Border _searchRule = new() { Width = 1, Height = 24, Background = Ui.Raised2, Margin = new Thickness(14, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Grid _searchRow = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
     private readonly Grid _problem = new() { Background = Ui.Black, IsVisible = false };
     private readonly Icon _problemIcon = new("server", 40) { Foreground = Ui.Faint, Margin = new Thickness(0, 0, 0, 16) };
     private readonly TextBlock _problemTitle = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
@@ -120,11 +124,18 @@ public sealed partial class DownloadsPage : Page
     /// <summary>What the PC has under way and sent from here, as shown, and the titles it placed (the self-check).</summary>
     public int QueueCount => (_searchShown ? _queueCompact : _queue).Children.Count + (_status is { } shown ? RemoteBoard.Present(shown.Placed, _gone).Count : 0);
     public int ResultGroups => _results.Children.Count;
-    /// <summary>For the self-check: the queue still beside the results (whatever the width), how wide, how tall the results are, the « + » shown.</summary>
-    public (bool Beside, double Side, double Results, bool Add) SearchLayout => (_searchView.IsVisible && Grid.GetColumn(_queueScroll) == 2 && _queueScroll.Bounds.Width > 0, _queueScroll.Bounds.Width, _resultsScroll.Bounds.Height, _add.IsVisible);
+    /// <summary>For the self-check: the queue beside the results, how wide, the results' width and height, « Search » and « + » shown, what is said over the results of what is coming.</summary>
+    public (bool Beside, double Side, double Across, double Results, bool Search, bool Add, string Queue) SearchLayout => (_searchView.IsVisible && _queueScroll is { IsVisible: true, Bounds.Width: > 0 }, _queueScroll.Bounds.Width, _resultsScroll.Bounds.Width, _resultsScroll.Bounds.Height, _search.IsVisible, _add.IsVisible, _searchQueue.IsVisible ? _searchQueueText.Text ?? "" : "");
     public bool Ready => _ready;
-    /// <summary>The page at rest shows its series followed and its titles placed side by side (the self-check).</summary>
-    public bool AtRest => !_searchShown && _followsSection.IsVisible && _placedSection.IsVisible;
+    /// <summary>The page at rest shows its series followed and its titles placed (the self-check).</summary>
+    public bool AtRest => !_searchShown && _rest.IsVisible && _follows.IsVisible && _placedSection.IsVisible;
+    /// <summary>For the self-check: the queue shown at rest, the series followed, the posters and how many rows they take, the head's words, the next search, a problem's line.</summary>
+    internal (bool Queue, List<FollowCard> Follows, int Posters, int PosterRows, string Head, string Next, bool Line) RestLayout => (_queueSection.IsVisible, [.. _follows.Cards.Children.OfType<FollowCard>()],
+        _placed.Children.Count, _placed.Children.Select(x => Math.Round(x.Bounds.Y)).Distinct().Count(), $"{_placeName.Text} {_placeState.Text}".Trim(), _followsNext.Text ?? "", _subtitle.IsVisible);
+    /// <summary>The press on what is coming, over the results; the « Search name… » window of a series (the self-check).</summary>
+    public void QueueBesideForCheck() => ShowQueueBeside();
+    public void ClearForCheck() => _query.Text = "";
+    internal void SearchNameForCheck(FollowCard card) => EditQuery(card.Card, card.Follow);
     /// <summary>What the page at rest says of the order of its results, and whether it is on screen (the self-check).</summary>
     public (string? Order, bool Shown) ResultsHint => (_resultsOrder, _resultsEmpty.IsVisible);
     /// <summary>Types a search and runs it, as the field and Entrée do (the self-check).</summary>
@@ -142,12 +153,10 @@ public sealed partial class DownloadsPage : Page
     private readonly TextBlock _upgradeTitle = new() { FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _upgradeLine = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
 
-    private static TextBlock Count18() => new() { FontSize = 18, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(12, 0, 0, 0) };
     private static TextBlock FoldCount() => new() { FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(10, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
     private static TextBlock FoldLine() => new() { FontSize = 13, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
     private static Icon Chevron() => new("next", 14) { Foreground = Ui.Faint, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private static TextBlock Title18(string text) => new() { Text = text, FontSize = 18, FontWeight = FontWeight.SemiBold };
-    private static TextBlock Caption(string text) => new() { Text = text, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
     private static Border Card(Control child, double padding = 5) => new() { Background = Surface, CornerRadius = Ui.RadiusPopover, Padding = new Thickness(padding), Child = child };
 
     /// <summary>A search made at once (« Get » on Discover: the film's original title and year).</summary>
@@ -156,19 +165,12 @@ public sealed partial class DownloadsPage : Page
     {
         _session = shell.Session;
         _upgradeOf = upgrade; _searchFor = search;
-        // —— Header: the page, where the PC stands; the PC, its free space and its pill ——
-        var pill = new Squircle
-        {
-            Background = Ui.Raised, CornerRadius = Ui.RadiusMenu, Padding = new Thickness(12, 6), VerticalAlignment = VerticalAlignment.Center,
-            Child = Ui.Row(8, _pillDot, _pillText)
-        };
-        _place = Ui.Row(0, new Icon("server", 16) { Foreground = Ui.Faint, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center }, _placeName, _freeRule, _freeText);
-        _place.Margin = new Thickness(0, 0, 12, 0); _place.VerticalAlignment = VerticalAlignment.Center; _place.IsVisible = false;
-        var right = _headRight = Ui.Row(0, _place, pill);
-        right.VerticalAlignment = VerticalAlignment.Top; right.Margin = new Thickness(24, 10, 0, 0);
-        var header = _head = new DockPanel { Margin = new Thickness(0, 0, 0, 26) };
-        header.SizeChanged += (_, _) => ShowSubtitle();
-        DockPanel.SetDock(right, Dock.Right); header.Children.Add(right);
+        // —— Header: the page, and where the PC stands ——
+        AutomationProperties.SetLiveSetting(_placeState, AutomationLiveSetting.Polite);
+        var place = Ui.Row(0, _placeDot, _placeName, _placeState);
+        place.VerticalAlignment = VerticalAlignment.Top; place.Margin = new Thickness(24, 17, 0, 0);
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 26) };
+        DockPanel.SetDock(place, Dock.Right); header.Children.Add(place);
         header.Children.Add(Ui.Column(0, Ui.Heading(L("Téléchargements", "Downloads"), 32, 1, FontWeight.SemiBold), _subtitle));
 
         // —— The search, a magnet link ——
@@ -179,7 +181,7 @@ public sealed partial class DownloadsPage : Page
         _query.InnerRightContent = clear;
         _query.TextChanged += (_, _) =>
         {
-            clear.IsVisible = !string.IsNullOrEmpty(_query.Text);
+            _search.IsVisible = clear.IsVisible = !string.IsNullOrEmpty(_query.Text);
             // The search emptied: back to the page at rest (the queue in full, the series and the titles).
             if (string.IsNullOrEmpty(_query.Text)) LeaveSearch();
         };
@@ -193,28 +195,22 @@ public sealed partial class DownloadsPage : Page
         };
         _search.Click += (_, _) => _ = SearchAsync();
         WatchPastes();
-        _magnetButton = SmallButton(L("Coller un lien magnet", "Paste a magnet link"), "link", () => _ = PasteLinkAsync());
-        _magnetButton.VerticalAlignment = VerticalAlignment.Center;
         _searchRow.Children.Add(_query);
         Grid.SetColumn(_search, 1); _searchRow.Children.Add(_search);
-        Grid.SetColumn(_searchRule, 2); _searchRow.Children.Add(_searchRule);
-        Grid.SetColumn(_magnetButton, 3); _searchRow.Children.Add(_magnetButton);
         _add = Ui.IconButton("plus", L("Coller un lien magnet", "Paste a magnet link"), () => _ = PasteLinkAsync(), "icon", 19);
-        _add.Width = _add.Height = 48; _add.Background = Ui.Raised; _add.CornerRadius = Ui.RadiusCard; _add.Margin = new Thickness(10, 0, 0, 0); _add.IsVisible = false;
-        Grid.SetColumn(_add, 3); _searchRow.Children.Add(_add);
-        // On one line (a small window), the line under the title shows only when it says something new.
-        _subtitle.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty) ShowSubtitle(); };
+        _add.Width = _add.Height = 48; _add.Background = Ui.Raised; _add.CornerRadius = Ui.RadiusCard; _add.Margin = new Thickness(12, 0, 0, 0);
+        Grid.SetColumn(_add, 2); _searchRow.Children.Add(_add);
 
         AutomationProperties.SetName(_magnet, L("Lien magnet", "Magnet link"));
         _magnet.TextChanged += (_, _) => _magnetError.IsVisible = false;
         _magnet.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter) { e.Handled = true; _ = SendMagnetAsync(); }
-            else if (e.Key == Key.Escape) { e.Handled = true; CloseMagnet(); MagnetReturn().Focus(); }
+            else if (e.Key == Key.Escape) { e.Handled = true; CloseMagnet(); _add.Focus(); }
         };
         _magnetSend.Click += (_, _) => _ = SendMagnetAsync();
         var close = new Button { Content = L("Fermer", "Close"), Classes = { "quiet" }, Padding = new Thickness(14, 9), Margin = new Thickness(6, 0, 0, 0) };
-        close.Click += (_, _) => { CloseMagnet(); MagnetReturn().Focus(); };
+        close.Click += (_, _) => { CloseMagnet(); _add.Focus(); };
         var magnetRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0, 12, 0, 0) };
         magnetRow.Children.Add(_magnet);
         Grid.SetColumn(_magnetSend, 1); magnetRow.Children.Add(_magnetSend);
@@ -236,39 +232,32 @@ public sealed partial class DownloadsPage : Page
         _upgradeBanner = new Squircle { Background = Surface, CornerRadius = Ui.RadiusControl, Padding = new Thickness(16, 14, 10, 14), Margin = new Thickness(0, 0, 0, 14), IsVisible = false, Child = upgradeHead };
         var top = Ui.Column(0, _upgradeBanner, _searchRow, _magnetPanel);
 
-        // —— At rest: the queue, then the series followed and the titles placed side by side ——
-        var queueHead = Ui.Row(0, Title18(L("Sur le PC serveur", "On the server PC")), _summary);
-        queueHead.Margin = new Thickness(0, 32, 0, 0);
-        _queueEmpty = Empty("download", L("Rien en cours", "Nothing in progress"), L("Ce que tu envoies apparaît ici avec sa progression et le temps restant, puis rejoint ta bibliothèque.", "What you send shows up here with its progress and time left, then joins your library."), null);
-        _queueEmpty.Margin = new Thickness(12, 4, 12, 16);
-        var queueCard = Card(new Panel { Children = { _queue, _queueEmpty } }, 0);
-        queueCard.Padding = new Thickness(8, 4); queueCard.Margin = new Thickness(0, 14, 0, 0);
-
-        var followsHead = new Grid { ColumnDefinitions = new ColumnDefinitions("50,*,146,104,74"), Height = 30, Margin = new Thickness(12, 0) };
-        void Head(int column, string text) { var caption = Caption(text); Grid.SetColumn(caption, column); followsHead.Children.Add(caption); }
-        Head(1, L("SÉRIE", "SERIES")); Head(2, L("PROCHAIN ÉPISODE", "NEXT EPISODE")); Head(3, L("RECHERCHE", "NEXT SEARCH"));
-        var followsTitle = Ui.Row(0, Title18(L("Séries suivies", "Followed series")), _followsCount);
-        followsTitle.Height = 26;
-        var followsCard = Card(Ui.Column(0, followsHead, _follows), 0);
-        followsCard.Padding = new Thickness(8, 8, 8, 4); followsCard.Margin = new Thickness(0, 14, 0, 0);
-        _followsSection.Children.Add(followsTitle); _followsSection.Children.Add(followsCard);
+        // —— At rest: the queue when it has a line, then the series followed, then one row of the latest titles placed ——
+        var queueHead = new DockPanel();
+        DockPanel.SetDock(_summary, Dock.Right); queueHead.Children.Add(_summary); queueHead.Children.Add(Title18(L("Sur le PC serveur", "On the server PC")));
+        var queueCard = Card(_queue, 0);
+        queueCard.Padding = new Thickness(8, 4); queueCard.Margin = new Thickness(0, 12, 0, 0);
+        _queueSection.Children.Add(queueHead); _queueSection.Children.Add(queueCard);
+        _follows = new CardRow(Title18(L("Séries suivies", "Followed series")), RemoteBoard.FollowGap, _followsNext) { Spacing = 9, Margin = new Thickness(0, 32, 0, 0), IsVisible = false };
 
         _placedAll.Click += (_, _) => { _placedAllShown = !_placedAllShown; if (_status is { } status) RenderPlaced(status); };
         var placedHead = new DockPanel { Height = 26 };
         DockPanel.SetDock(_placedAll, Dock.Right); placedHead.Children.Add(_placedAll);
-        placedHead.Children.Add(Ui.Row(0, Title18(L("Rangés dans ta bibliothèque", "Sorted into your library")), _placedCount));
+        placedHead.Children.Add(Title18(L("Rangés dans ta bibliothèque", "Sorted into your library")));
         _placedSection.Children.Add(placedHead); _placedSection.Children.Add(_placed);
-        _columns.Children.Add(_followsSection);
-        Grid.SetColumn(_placedSection, 2); _columns.Children.Add(_placedSection);
         DescribeResults();
         _resultsEmpty.Margin = new Thickness(2, 36, 0, 0); _resultsEmpty.MaxWidth = 540; _resultsEmpty.HorizontalAlignment = HorizontalAlignment.Left;
-        var rest = Ui.Column(0, queueHead, queueCard, _columns, _resultsEmpty);
-        rest.Margin = new Thickness(0, 0, 0, 40);
-        _restScroll = new ScrollViewer { Content = rest };
+        foreach (var part in new Control[] { _queueSection, _follows, _placedSection, _resultsEmpty }) _rest.Children.Add(part);
+        _rest.Margin = new Thickness(0, 0, 0, 40);
+        _restScroll = new ScrollViewer { Content = _rest };
 
-        // —— During a search: the results on the left, the queue tight on the right ——
+        // —— During a search: the results over the whole page, or on the left when something was coming, the queue tight on the right ——
+        _searchQueue = new Button { Classes = { "quiet" }, Padding = new Thickness(9, 5), Margin = new Thickness(12, -6, -9, -6), VerticalAlignment = VerticalAlignment.Top, IsVisible = false, Content = Ui.Row(7, _searchQueueText, new Icon("next", 12) { Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center }) };
+        _searchQueue.Click += (_, _) => ShowQueueBeside();
+        var resultsHead = new DockPanel { Margin = new Thickness(2, 0, 0, 14) };
+        DockPanel.SetDock(_searchQueue, Dock.Right); resultsHead.Children.Add(_searchQueue); resultsHead.Children.Add(_searchStatus);
         _resultsScroll = new ScrollViewer { Content = _results };
-        DockPanel.SetDock(_searchStatus, Dock.Top); _resultsColumn.Children.Add(_searchStatus); _resultsColumn.Children.Add(_resultsScroll);
+        DockPanel.SetDock(resultsHead, Dock.Top); _resultsColumn.Children.Add(resultsHead); _resultsColumn.Children.Add(_resultsScroll);
         Grid.SetRowSpan(_resultsColumn, 2); _searchView.Children.Add(_resultsColumn);
         // The summary beside the title, cut short (a StackPanel would not cut it); under it in the thinner column.
         var sideHead = new DockPanel();
@@ -335,70 +324,65 @@ public sealed partial class DownloadsPage : Page
     }
 
     /// <summary>
-    /// Below <see cref="WideFrom"/> the page at rest lays its sections one under the other, and a search keeps the large
-    /// window's two columns with a thinner queue (maquette C, 2026-11-14): 296 px, 264 below <see cref="ThinFrom"/>; the head
-    /// on one line, the magnet link behind a « + ».
+    /// The series followed and the titles placed sized for the page (<see cref="RemoteBoard.FollowRow"/>); a search with the
+    /// queue beside it keeps its two columns with a thinner queue (maquette C, 2026-11-14): 296 px, 264 below <see cref="ThinFrom"/>.
     /// </summary>
     private void Fit(double width)
     {
-        var narrow = width < WideFrom;
+        var narrow = width < WideFrom; var first = _width == 0; _width = width;
         var side = narrow ? width < ThinFrom ? 264 : 296 : 428;
-        if (narrow == _narrow && side == _side && _columns.Tag is not null) { if (_status is { } same && !_placedAllShown) RenderPlaced(same); return; }
-        _narrow = narrow; _side = side; _thin = width < ThinFrom; _columns.Tag = true;
-        _columns.ColumnDefinitions = new ColumnDefinitions(narrow ? "*,0,0" : "*,40,404");
-        Grid.SetColumn(_placedSection, narrow ? 0 : 2); Grid.SetRow(_placedSection, narrow ? 1 : 0);
-        // During a search, the results on the left and the queue on the right whatever the width: only the queue thins.
-        _searchView.ColumnDefinitions = new ColumnDefinitions($"*,{(side switch { 264 => 22, 296 => 28, _ => 36 })},{side}");
+        if (narrow == _narrow && side == _side && !first)
+        {
+            if (_searchShown || _status is not { } same) return;
+            var card = RemoteBoard.FollowRow(width).Width;
+            foreach (var follow in _follows.Cards.Children.OfType<FollowCard>()) follow.Resize(card);
+            RenderPlaced(same);
+            return;
+        }
+        _narrow = narrow; _side = side;
+        LaySide();
+        // The summary beside the title, cut short; under it in the thinner column.
         DockPanel.SetDock(_sideTitle, narrow ? Dock.Top : Dock.Left);
-        _sideTitle.FontSize = narrow ? 18 : 18;
         _sideSummary.Margin = new Thickness(narrow ? 0 : 12, narrow ? 1 : 0, 0, narrow ? 0 : 2);
         foreach (var (fold, line) in new[] { (_followsFold, _followsFoldLine), (_placedFold, _placedFoldLine) })
         {
             fold.Height = narrow ? 44 : 52; fold.Padding = new Thickness(narrow ? 14 : 18, 0, narrow ? 12 : 16, 0); fold.Margin = new Thickness(0, narrow ? 8 : 10, 0, 0);
             line.IsVisible = !narrow;
         }
-        _searchRule.IsVisible = !narrow;
-        _magnetButton.IsVisible = !narrow && !_magnetPanel.IsVisible;
-        _add.IsVisible = narrow;
-        _place.IsVisible = !_thin && !string.IsNullOrEmpty(_agent?.Name);
-        ShowSubtitle();
         // The queue's columns change: its rows are made again.
         foreach (var key in _rows.Keys.Where(x => x.StartsWith("w:", StringComparison.Ordinal)).ToList()) _rows.Remove(key);
         Redraw();
     }
+    /// <summary>The width of the page, 0 before it was laid out.</summary>
+    private double _width;
 
-    /// <summary>Where the keyboard goes back once the magnet link's row closes: its button, or the « + » that opened it.</summary>
-    private Button MagnetReturn() => _narrow ? _add : _magnetButton;
-
-    /// <summary>
-    /// The line under the title, hidden on one line when it only says its usual words: this page's line, or the server PC
-    /// ready (its pill says it). A problem, a PC closed or never opened always shows.
-    /// </summary>
-    private void ShowSubtitle()
+    /// <summary>The results' column and the queue's: 428, 296 or 264 wide, or none.</summary>
+    private void LaySide()
     {
-        var text = _subtitle.Text ?? "";
-        var usual = text.Length == 0 || text == PageLine || (_agent is { Online: true } agent && string.IsNullOrEmpty(agent.Problem));
-        _subtitle.IsVisible = !(usual && (_narrow || !SubtitleFits(text)));
+        _queueScroll.IsVisible = _sideShown;
+        _searchView.ColumnDefinitions = new ColumnDefinitions(_sideShown ? $"*,{(_side switch { 264 => 22, 296 => 28, _ => 36 })},{_side}" : "*,0,0");
+        ShowSearchQueue();
     }
-
-    private DockPanel? _head;
-    private Control? _headRight;
-
-    /// <summary>Whether the line under the title holds on one line beside the PC's name and its pill (two lines squeeze it).</summary>
-    private bool SubtitleFits(string text)
+    private void ShowSearchQueue()
     {
-        if (_head is not { Bounds.Width: > 0 } head || _headRight is not { } right) return true;
-        right.Measure(Size.Infinity);
-        var room = head.Bounds.Width - right.DesiredSize.Width - right.Margin.Left - right.Margin.Right;
-        using var layout = new Avalonia.Media.TextFormatting.TextLayout(text, new Typeface(_subtitle.FontFamily, _subtitle.FontStyle, _subtitle.FontWeight), _subtitle.FontSize, null);
-        return layout.WidthIncludingTrailingWhitespace <= room;
+        var summary = _sideShown ? "" : _sideSummary.Text ?? "";
+        _searchQueueText.Text = summary; _searchQueue.IsVisible = summary.Length > 0;
+        AutomationProperties.SetName(_searchQueue, L($"Voir la file : {summary}", $"Show the queue: {summary}"));
+    }
+    private void ShowQueueBeside()
+    {
+        var keys = _searchQueue.IsKeyboardFocusWithin;
+        _sideShown = true; LaySide(); UpdateLayout();
+        if (keys) _queueScroll.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => x.IsEffectivelyVisible && x.Focusable)?.Focus(NavigationMethod.Tab);
     }
 
     private void Redraw() { if (_status is { } status) Menus.WhenClosed(() => Render(status, DateTimeOffset.UtcNow)); }
 
-    /// <summary>A search shown (its results on the left, the queue tight on the right), or the page at rest.</summary>
-    private void ShowSearch(bool on)
+    /// <summary>A search shown (its results, the queue beside them when something is coming), or the page at rest.</summary>
+    /// <param name="launch">A search starts: the page's layout is decided again, then stays (the first « Download » would else move the buttons under the pointer).</param>
+    private void ShowSearch(bool on, bool launch = false)
     {
+        if (on && (launch || !_searchShown)) { _sideShown = _status is { } known && RemoteBoard.Queue(known).Count > 0; LaySide(); }
         if (_searchShown == on && (on ? _searchView.IsVisible : _restScroll.IsVisible)) return;
         _searchShown = on;
         _restScroll.IsVisible = !on; _searchView.IsVisible = on;
@@ -409,7 +393,7 @@ public sealed partial class DownloadsPage : Page
     private void LeaveSearch()
     {
         if (!_searchShown) return;
-        if (_searching) { _searchVersion++; _searching = false; _search.Content = L("Chercher", "Search"); _search.IsEnabled = _ready; }
+        if (_searching) { _searchVersion++; _searching = false; _search.Content = L("Chercher", "Search"); _search.IsEnabled = true; }
         _results.Children.Clear(); _results.Opacity = 1; _searchStatus.Text = ""; _firstBest = null;
         ShowSearch(false);
     }
@@ -469,13 +453,6 @@ public sealed partial class DownloadsPage : Page
         _resultsEmpty.IsVisible = shown;
     }
 
-    private static EmptyState Empty(string icon, string title, string text, string? note)
-    {
-        var empty = new EmptyState(centered: false) { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(2, 18, 0, 0) };
-        empty.Show(icon, title, text, note: note);
-        return empty;
-    }
-
     /// <summary>A small quiet button of a row or a tool: its icon, its label, and the name VoiceOver reads.</summary>
     private static Button SmallButton(string label, string icon, Action click, string? name = null)
     {
@@ -508,7 +485,7 @@ public sealed partial class DownloadsPage : Page
             if (ex is RelayRefusedException { StatusCode: HttpStatusCode.Forbidden }) ShowProblem("users", L("Réservé aux administrateurs de Jellyfin", "For Jellyfin administrators only"), ex.Message);
             else if (ex is RelayRefusedException { StatusCode: HttpStatusCode.NotFound }) ShowProblem("refresh", L("L’extension Mira est à mettre à jour", "The Mira extension needs an update"), ex.Message);
             // A page already filled keeps what it shows (a hiccup on Tailscale); an empty one says why.
-            else if (_filled) _subtitle.Text = Errors.Friendly(ex);
+            else if (_filled) { _subtitle.Text = Errors.Friendly(ex); _subtitle.IsVisible = true; }
             else ShowProblem("server", L("Le PC serveur ne répond pas", "The server PC isn’t answering"), Errors.Friendly(ex));
         }
         finally
@@ -521,28 +498,29 @@ public sealed partial class DownloadsPage : Page
     private void ShowProblem(string icon, string title, string hint)
     {
         _problemIcon.Kind = icon; _problemTitle.Text = title; _problemHint.Text = hint;
-        _pillText.Text = L("PC serveur · Indisponible", "Server PC · Unavailable"); _pillDot.Fill = Warning;
-        _subtitle.Text = PageLine;
+        ShowHead(RemoteLines.HeadUnread);
         _problem.IsVisible = true;
     }
 
-    /// <summary>The header: where the PC stands, in Mira web's words, its name and free space, and its pill.</summary>
+    /// <summary>The head's right, the search field's words and a problem's sentence, from where the PC stands.</summary>
     private void DescribeAgent(DateTimeOffset now)
     {
-        var (text, ready) = _filled ? RemoteLines.Agent(_agent, now) : (L("Lecture du PC serveur…", "Reading the server PC…"), false);
-        _ready = ready;
-        _subtitle.Text = text;
-        var (status, dot) = !_filled ? (L("Lecture…", "Reading…"), Ui.Faint) : _agent is null ? (L("Jamais ouvert", "Never opened"), Ui.Faint) : !_agent.Online ? (L("Mira fermé", "Mira closed"), Ui.Faint)
-            : !string.IsNullOrEmpty(_agent.Problem) ? (L("Occupé", "Busy"), Warning) : (L("Prêt", "Ready"), Success);
-        _pillText.Text = L("PC serveur · ", "Server PC · ") + status; _pillDot.Fill = dot;
-        _search.IsEnabled = ready && !_searching;
-        // Out of the head in the smallest windows: the title and its pill first.
-        _place.IsVisible = !_thin && !string.IsNullOrEmpty(_agent?.Name);
-        _placeName.Text = _agent?.Name ?? "";
-        // The PC ready or not changes whether the line under the title says anything new (its pill says it).
-        ShowSubtitle();
-        _freeText.Text = _agent?.Free is { } bytes ? RemoteBoard.Free(bytes) : "";
-        _freeRule.IsVisible = _freeText.IsVisible = _agent?.Free is not null;
+        _ready = _filled && RemoteLines.Agent(_agent, now).Ready;
+        ShowHead(RemoteLines.Head(_agent, now, _filled));
+    }
+    /// <summary>What VoiceOver was last told of the PC.</summary>
+    private string? _headSaid;
+    private void ShowHead(ServerHead head)
+    {
+        _placeDot.Fill = head.Tone switch { ServerTone.Ready => Success, ServerTone.Problem => Warning, _ => Ui.Faint };
+        _placeName.Text = head.Name; _placeName.IsVisible = head.Name.Length > 0; ToolTip.SetTip(_placeName, head.Name.Length > 0 ? head.Name : null);
+        _placeState.Text = head.Text;
+        // The outline alone while nothing can be searched, and what to do about it in the field itself.
+        _query.Watermark = head.Placeholder; AutomationProperties.SetHelpText(_query, head.Placeholder);
+        if (head.Searches) _query.ClearValue(BackgroundProperty); else _query.Background = Brushes.Transparent;
+        _subtitle.Text = head.Problem ?? ""; _subtitle.IsVisible = head.Problem is not null;
+        // Said when where it stands changes, not at each read of the space left.
+        if (_headSaid != head.Said) AutomationProperties.SetName(_placeState, _headSaid = head.Said);
     }
 
     // —— The whole page from what the PC says ——
@@ -551,10 +529,13 @@ public sealed partial class DownloadsPage : Page
     {
         _filled = true; _agent = status.Agent; _status = status; Shell.LiveAgent = status.Agent;
         DescribeAgent(now);
+        // What it says comes in together once the PC answered; nothing under the search field before.
+        if (!_rest.IsVisible) { _rest.IsVisible = true; Motion.Reveal(_rest, Motion.Normal, 0); }
         var queue = RemoteBoard.Queue(status);
         var follows = RemoteBoard.Follows(status, now);
         var placed = RemoteBoard.Present(status.Placed, _gone);
         _summary.Text = _sideSummary.Text = RemoteBoard.Summary(queue);
+        ShowSearchQueue();
         // The rows of the view shown are kept up to date; those of the other are made when it shows.
         if (_searchShown)
         {
@@ -564,26 +545,20 @@ public sealed partial class DownloadsPage : Page
             _followsFoldCount.Text = follows.Count.ToString(Culture); _followsFoldLine.Text = _followsOpen ? "" : RemoteBoard.Coming(status.Follows, now);
             _followsChevron.Kind = _followsOpen ? "down" : "next";
             _followsCompactCard.IsVisible = _followsOpen && follows.Count > 0;
-            UpdateRows(_followsCompact, _followsOpen ? [.. follows.Select(x => FollowLine(x, compact: true))] : []);
+            UpdateRows(_followsCompact, _followsOpen ? [.. follows.Select(FollowLine)] : []);
             _placedFold.IsVisible = placed.Count > 0;
             _placedFoldCount.Text = placed.Count.ToString(Culture); _placedFoldLine.Text = _placedOpen ? "" : RemoteBoard.Latest(placed);
             _placedChevron.Kind = _placedOpen ? "down" : "next";
             _placedCompact.IsVisible = _placedOpen && placed.Count > 0;
-            if (_placedOpen) FillPosters(_placedCompact, placed, placed.Count);
+            if (_placedOpen) FillPosters(_placedCompact, placed, placed.Count, 89);
         }
         else
         {
             UpdateRows(_queue, [.. queue.Select(x => WideLine(x, now))]);
-            _queueEmpty.IsVisible = queue.Count == 0;
-            _followsSection.IsVisible = follows.Count > 0;
-            _followsCount.Text = follows.Count.ToString(Culture);
-            UpdateRows(_follows, [.. follows.Select(x => FollowLine(x, compact: false))]);
+            _queueSection.IsVisible = queue.Count > 0;
+            RenderFollows(status, now);
             RenderPlaced(status);
-            // One under the other: a gap between them only when both show.
-            _placedSection.Margin = new Thickness(0, _narrow && follows.Count > 0 ? 32 : 0, 0, 0);
-            var any = follows.Count > 0 || placed.Count > 0;
-            _columns.IsVisible = any;
-            _resultsEmpty.IsVisible = !any;
+            _resultsEmpty.IsVisible = queue.Count == 0 && follows.Count == 0 && placed.Count == 0;
         }
         // Rows no longer shown are let go (those of the view hidden too: made again when it shows).
         foreach (var key in _rows.Keys.Except(_shownKeys).ToList()) _rows.Remove(key);
@@ -595,14 +570,12 @@ public sealed partial class DownloadsPage : Page
     {
         var placed = RemoteBoard.Present(status.Placed, _gone);
         _placedSection.IsVisible = placed.Count > 0;
-        _placedCount.Text = placed.Count.ToString(Culture);
-        // As many as one row holds; « View all » the rest.
-        var width = _narrow ? Math.Max(0, _restScroll.Bounds.Width - 8) : 404;
-        var fit = Math.Max(1, (int)((width + 16) / 105));
+        // One row, twice as many as the series followed above; « View all » the rest.
+        var (fit, width) = RemoteBoard.PosterRow(_width);
         _placedAll.IsVisible = RemoteBoard.Shelf(placed).Count > fit;
         _placedAll.Content = _placedAllShown ? L("Moins", "Show less") : L("Tout voir", "View all");
         AutomationProperties.SetName(_placedAll, _placedAllShown ? L("Montrer moins de titres rangés", "Show fewer titles sorted") : L("Voir tous les titres rangés", "View all the titles sorted"));
-        FillPosters(_placed, placed, _placedAllShown ? placed.Count : fit);
+        FillPosters(_placed, placed, _placedAllShown ? placed.Count : fit, width);
     }
 
     private static string Sentence(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
@@ -656,8 +629,8 @@ public sealed partial class DownloadsPage : Page
         TextAlignment = right ? TextAlignment.Right : TextAlignment.Left, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(18, 0, 0, 0), IsVisible = text.Length > 0
     };
 
-    /// <summary>« Suzume (2022) », « Blue Eye Samurai · S01E04 », and « Followed » after it.</summary>
-    private static Control LineName(BoardLine line, double size)
+    /// <summary>« Suzume (2022) », « Blue Eye Samurai · S01E04 ».</summary>
+    private static SlidingText LineName(BoardLine line, double size)
     {
         var name = new TextBlock { FontSize = size, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         ToolTip.SetTip(name, line.Full ?? line.Title);
@@ -665,17 +638,8 @@ public sealed partial class DownloadsPage : Page
         if (line.Year is { } year) name.Inlines.Add(new Run($" ({year})") { Foreground = Ui.Muted, FontWeight = FontWeight.SemiBold });
         if (line.Episode.Length > 0) { name.Inlines.Add(new Run(" · ") { Foreground = Ui.Faint }); name.Inlines.Add(new Run(line.Episode)); }
         // Cut short, it slides to show its end under the pointer.
-        if (!line.Followed) return SlidingText.Wrap(name);
-        var row = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
-        var tag = FollowedTag(L("Suivie", "Followed"));
-        DockPanel.SetDock(tag, Dock.Right); row.Children.Add(tag); row.Children.Add(SlidingText.Wrap(name));
-        return row;
+        return SlidingText.Wrap(name);
     }
-    private static Border FollowedTag(string text) => new()
-    {
-        CornerRadius = Ui.RadiusSmall, Background = Ui.Raised, Padding = new Thickness(7, 2), Margin = new Thickness(9, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-        Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.TextSecondary }
-    };
 
     /// <summary>A picture Jellyfin has (a poster), else a plain tile with the kind's icon.</summary>
     private Control Thumb(string? id, bool episodic, double width, double height, double radius = 6)
@@ -711,15 +675,15 @@ public sealed partial class DownloadsPage : Page
         return button;
     }
 
-    /// <summary>« Play » on a download still coming: a light pill before its buttons, « Play… » for a pack (which episode first).</summary>
+    /// <summary>« Play » on a download still coming: a grey button (white is kept for what the page is for), « Play… » for a pack (which episode first).</summary>
     private Button PlayAction(RelayDownload download, DownloadPlay play, string name)
     {
         var button = new Button
         {
-            Height = 30, Padding = new Thickness(12, 0, 16, 0), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
-            Background = Ui.Accent, Foreground = Ui.OnAccent, CornerRadius = new CornerRadius(15),
-            Content = Ui.Row(6, new Icon("play", 12) { Foreground = Ui.OnAccent, VerticalAlignment = VerticalAlignment.Center },
-                new TextBlock { Text = play.Pack ? DownloadPlays.Play + "…" : DownloadPlays.Play, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.OnAccent, VerticalAlignment = VerticalAlignment.Center }),
+            Classes = { "quiet" }, Height = 34, Padding = new Thickness(11, 0, 14, 0), Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+            Background = Ui.Raised2, CornerRadius = Ui.RadiusControl,
+            Content = Ui.Row(8, new Icon("play", 12) { VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = play.Pack ? DownloadPlays.Play + "…" : DownloadPlays.Play, FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }),
         };
         AutomationProperties.SetName(button, L($"Lire « {name} » pendant le téléchargement", $"Play “{name}” while it downloads"));
         button.Click += (_, _) => _ = Shell.PlayDownloadAsync(download, button);
@@ -738,7 +702,8 @@ public sealed partial class DownloadsPage : Page
             // Played while it comes (maquette D): one press, as its card in the library.
             if (Shell.CanPlayDownloads && DownloadPlays.Playable(download) && DownloadPlays.Of(download) is { } play) buttons.Add(PlayAction(download, play, name));
             if (download.Status != "failed")
-                buttons.Add(RemoteLines.Paused(download) ? IconAction("play", L($"Reprendre « {name} »", $"Resume “{name}”"), () => ControlAsync(download, "resume"))
+                // Not the same triangle as « Play » beside it: it is the download that goes on.
+                buttons.Add(RemoteLines.Paused(download) ? IconAction("download", L($"Reprendre « {name} »", $"Resume “{name}”"), () => ControlAsync(download, "resume"))
                     : IconAction("pause", L($"Mettre en pause « {name} »", $"Pause “{name}”"), () => ControlAsync(download, "pause")));
             buttons.Add(IconAction("close", L($"Annuler « {name} »", $"Cancel “{name}”"), () => ConfirmCancelAsync(download, name)));
         }
@@ -867,19 +832,43 @@ public sealed partial class DownloadsPage : Page
 
     // —— The series followed ——
 
-    private RowData FollowLine(BoardFollow row, bool compact)
+    /// <summary>At rest, one wide picture each, in a row that slides when there are more than the page holds.</summary>
+    private void RenderFollows(RelayStatus status, DateTimeOffset now)
     {
-        var follow = row.Follow;
-        string[] texts = compact ? [row.Line, string.Join(" · ", new[] { row.NextEpisode, row.Airs, L($"prochaine recherche {row.NextSearch}", $"next search {row.NextSearch}") }.Where(x => x.Length > 0))]
-            : [row.Line, row.NextEpisode, row.Airs, row.NextSearch];
-        var shape = $"{follow.Query}|{row.Live}|{row.Warning}|{PosterShape(follow.SeriesId)}|{compact}";
-        return new((compact ? "c:f:" : "f:") + follow.Id, shape, follow.Name, texts, null, () => MakeFollowLine(row, compact));
+        var follows = status.Follows ?? [];
+        _follows.IsVisible = follows.Count > 0;
+        _followsNext.Text = RemoteBoard.NextSearch(follows, _ready, now);
+        var width = RemoteBoard.FollowRow(_width).Width;
+        // Kept between reads (a button under the pointer stays put), by follow; the order is the relay's.
+        var kept = _follows.Cards.Children.OfType<FollowCard>().ToDictionary(x => x.Follow.Id);
+        List<FollowCard> cards = [.. follows.Select(x => kept.GetValueOrDefault(x.Id) ?? MakeFollowCard(x))];
+        if (!cards.SequenceEqual(_follows.Cards.Children.OfType<FollowCard>())) { _follows.Cards.Children.Clear(); _follows.Cards.Children.AddRange(cards); }
+        for (var i = 0; i < cards.Count; i++) { cards[i].Resize(width); cards[i].Show(follows[i], RemoteBoard.Tile(status, follows[i], now), _posters.GetValueOrDefault(follows[i].SeriesId), _session?.Images); }
     }
 
-    private QueueRow MakeFollowLine(BoardFollow row, bool compact)
+    private FollowCard MakeFollowCard(RelayFollow follow)
+    {
+        var card = new FollowCard(follow);
+        card.Card.Click += (_, _) => _ = OpenAsync(card.Follow.SeriesId);
+        card.More.Click += (_, _) => { var menu = FollowMenu(card.Follow, card.Card); card.MenuOpen = true; menu.Closed += (_, _) => card.MenuOpen = false; Ui.OpenUnder(menu, card.More, fromEnd: true); };
+        // Right-click: the same menu, made for the series as it is then.
+        Ui.MenuOn(card.Card, () => FollowMenu(card.Follow, card.Card));
+        return card;
+    }
+
+    /// <summary>The tight row of a series followed, folded under the queue beside a search.</summary>
+    private RowData FollowLine(BoardFollow row)
     {
         var follow = row.Follow;
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(compact ? "45,*,74" : "50,*,146,104,74") };
+        string[] texts = [row.Line, string.Join(" · ", new[] { row.NextEpisode, row.Airs, L($"prochaine recherche {row.NextSearch}", $"next search {row.NextSearch}") }.Where(x => x.Length > 0))];
+        var shape = $"{follow.Query}|{row.Live}|{row.Warning}|{PosterShape(follow.SeriesId)}";
+        return new("c:f:" + follow.Id, shape, follow.Name, texts, null, () => MakeFollowLine(row));
+    }
+
+    private QueueRow MakeFollowLine(BoardFollow row)
+    {
+        var follow = row.Follow;
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("45,*,74") };
         var thumb = Thumb(follow.SeriesId, true, 32, 48); thumb.HorizontalAlignment = HorizontalAlignment.Left;
         grid.Children.Add(thumb);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
@@ -889,50 +878,32 @@ public sealed partial class DownloadsPage : Page
         ToolTip.SetTip(name, follow.Name);
         text.Children.Add(SlidingText.Wrap(name));
         var line = new TextBlock { FontSize = 12, Foreground = row.Warning ? WarningText : row.Live ? Body : Ui.Muted, FontWeight = row.Live ? FontWeight.SemiBold : FontWeight.Normal, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0), Tag = "keep" };
-        text.Children.Add(line);
-        TextBlock[] texts;
-        if (compact)
-        {
-            var next = new TextBlock { FontSize = 12, Foreground = Ui.Faint, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0), Tag = "keep" };
-            text.Children.Add(next);
-            texts = [line, next];
-        }
-        else
-        {
-            var number = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Body };
-            var airs = new TextBlock { FontSize = 12, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, Tag = "keep" };
-            var episode = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { number, airs } };
-            Grid.SetColumn(episode, 2); grid.Children.Add(episode);
-            var search = new TextBlock { FontSize = 13, Foreground = Body, VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
-            Grid.SetColumn(search, 3); grid.Children.Add(search);
-            texts = [line, number, airs, search];
-        }
+        var next = new TextBlock { FontSize = 12, Foreground = Ui.Faint, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0), Tag = "keep" };
+        text.Children.Add(line); text.Children.Add(next);
         Grid.SetColumn(text, 1); grid.Children.Add(text);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         actions.Children.Add(IconAction("refresh", L($"Chercher maintenant les nouveaux épisodes de « {follow.Name} »", $"Search now for new episodes of “{follow.Name}”"), () => CheckNowAsync(follow)));
-        var edit = new StackPanel { IsVisible = false, Margin = new Thickness(12, 0, 12, 12) };
         Button? more = null;
-        more = IconAction("more", L($"Plus d’actions pour « {follow.Name} »", $"More for “{follow.Name}”"), () => { FollowMenu(more!, follow, edit); return Task.CompletedTask; });
+        more = IconAction("more", L($"Plus d’actions pour « {follow.Name} »", $"More for “{follow.Name}”"), () => { Ui.OpenUnder(FollowMenu(follow, more!), more!, fromEnd: true); return Task.CompletedTask; });
         actions.Children.Add(more);
-        Grid.SetColumn(actions, compact ? 2 : 4); grid.Children.Add(actions);
-        var outer = new StackPanel { Children = { grid, edit } };
-        var (frame, rule) = RowFrame(outer, compact ? 0 : 60, compact ? new Thickness(12, 10, 8, 10) : new Thickness(12, 6, 8, 6));
-        return new("", frame, texts, null, rule);
+        Grid.SetColumn(actions, 2); grid.Children.Add(actions);
+        var (frame, rule) = RowFrame(grid, 0, new Thickness(12, 10, 8, 10));
+        return new("", frame, [line, next], null, rule);
     }
 
     private Task CheckNowAsync(RelayFollow follow) => FollowActionAsync(c => c.TorLinkCheckFollowAsync(follow.Id, _session!.Lifetime),
         L($"Le PC serveur cherche les nouveaux épisodes de « {follow.Name} ».", $"The server PC is looking for new episodes of “{follow.Name}”."));
 
-    /// <summary>The ⋯ of a series followed, in the « Écrin » menu: search now, the name searched, its page, stop following.</summary>
-    private void FollowMenu(Button anchor, RelayFollow follow, StackPanel edit)
+    /// <summary>What a series followed can do: search now, the name searched (a small window under <paramref name="anchor"/>), its page, stop following.</summary>
+    private ContextMenu FollowMenu(RelayFollow follow, Control anchor)
     {
         var menu = new ContextMenu();
         menu.Items.Add(Ui.Entry(L("Chercher maintenant", "Search now"), "refresh", () => _ = CheckNowAsync(follow)));
-        menu.Items.Add(Ui.Entry(L("Nom cherché…", "Search name…"), "pencil", () => EditQuery(edit, follow)));
+        menu.Items.Add(Ui.Entry(L("Nom cherché…", "Search name…"), "pencil", () => EditQuery(anchor, follow)));
         menu.Items.Add(Ui.Entry(L("Ouvrir la série", "Open the series"), "tv", () => _ = OpenAsync(follow.SeriesId)));
         menu.Items.Add(new Separator());
         menu.Items.Add(Ui.Entry(L("Ne plus suivre…", "Stop following…"), "close", () => _ = UnfollowAsync(follow)));
-        Ui.OpenUnder(menu, anchor, fromEnd: true);
+        return menu;
     }
 
     private async Task UnfollowAsync(RelayFollow follow)
@@ -943,42 +914,43 @@ public sealed partial class DownloadsPage : Page
             await FollowActionAsync(c => c.TorLinkUnfollowAsync(follow.Id, _session!.Lifetime), null);
     }
 
-    /// <summary>The name TorLink searches, changed under the row: empty for the series' own.</summary>
-    private void EditQuery(StackPanel edit, RelayFollow follow)
+    /// <summary>The name TorLink searches, changed in a small window under the series: empty for the series' own. Enter keeps it, Escape leaves it.</summary>
+    private void EditQuery(Control anchor, RelayFollow follow)
     {
-        edit.Children.Clear();
-        var box = new TextBox { Text = follow.Query ?? follow.Name, Margin = new Thickness(0, 8, 0, 0), MaxLength = RemoteDownloads.MaxQuery };
+        var box = new TextBox { Text = follow.Query ?? follow.Name, Margin = new Thickness(0, 12, 0, 0), MaxLength = RemoteDownloads.MaxQuery };
         AutomationProperties.SetName(box, L("Nom cherché", "Search name"));
-        edit.Children.Add(new TextBlock { Text = L("Le nom sous lequel ses épisodes sortent, par exemple son nom japonais. Vide : son nom dans Jellyfin.", "The name its episodes come out under, its Japanese name for example. Empty: its name in Jellyfin."), FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
-        edit.Children.Add(box);
+        var buttons = new WrapPanel { Margin = new Thickness(-10, 10, 0, 0) };
+        var content = Ui.Column(0, new TextBlock { Text = L("Nom cherché", "Search name"), FontSize = 16, FontWeight = FontWeight.SemiBold },
+            new TextBlock { Text = L("Le nom sous lequel ses épisodes sortent, par exemple son nom japonais. Vide : son nom dans Jellyfin.", "The name its episodes come out under, its Japanese name for example. Empty: its name in Jellyfin."), FontSize = 12, LineHeight = 17, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) },
+            box, buttons);
+        void Close() { AnimeMenu.Close(); if (anchor.IsEffectivelyVisible) anchor.Focus(); }
         void Save()
         {
-            edit.IsVisible = false;
             var query = SeriesFollowing.ChosenQuery(box.Text, follow.Name);
+            Close();
             _ = FollowActionAsync(c => c.TorLinkFollowAsync(follow.SeriesId, follow.Name, query, _session!.Lifetime), L("Nom cherché changé : le PC serveur cherche de nouveau.", "Search name changed: the server PC is searching again."));
         }
-        box.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Enter) { e.Handled = true; Save(); }
-            else if (e.Key == Key.Escape) { e.Handled = true; edit.IsVisible = false; }
-        };
-        var buttons = new WrapPanel { Margin = new Thickness(-10, 6, 0, 0) };
+        box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Save(); } };
         buttons.Children.Add(SmallButton(L("Enregistrer", "Save"), "check", Save, L("Enregistrer le nom cherché", "Save the search name")));
-        buttons.Children.Add(SmallButton(L("Annuler", "Cancel"), "close", () => edit.IsVisible = false, L("Garder le nom cherché", "Keep the search name")));
-        edit.Children.Add(buttons);
-        edit.IsVisible = true;
-        Dispatcher.UIThread.Post(() => { box.Focus(); box.SelectAll(); }, DispatcherPriority.Input);
+        buttons.Children.Add(SmallButton(L("Annuler", "Cancel"), "close", Close, L("Garder le nom cherché", "Keep the search name")));
+        // Once the menu it comes from has closed: it would take the focus back.
+        Dispatcher.UIThread.Post(() =>
+        {
+            AnimeMenu.Show(anchor, 340, content, null);
+            Dispatcher.UIThread.Post(() => { box.Focus(); box.SelectAll(); }, DispatcherPriority.Input);
+        }, DispatcherPriority.Background);
     }
 
     // —— The titles placed ——
 
     /// <summary>The latest titles placed as posters: a click opens the title Jellyfin has; the one Jellyfin is still adding faded.</summary>
-    private void FillPosters(WrapPanel panel, IReadOnlyList<RelayPlaced> titles, int count)
+    private void FillPosters(WrapPanel panel, IReadOnlyList<RelayPlaced> titles, int count, double width)
     {
         // The episodes of one series in one poster.
         var placed = RemoteBoard.Shelf(titles);
         // Drawn again only when something changed: every 3 s would flicker the pictures and lose the pointer.
-        var drawn = string.Join("\n", placed.Take(count).Select(x => $"{x.Id}|{x.Title}|{x.Status}|{x.ItemId}|{x.Ok}|{PosterShape(x.ItemId)}"));
+        var (height, radius) = (Math.Round(width * 1.48), width > 100 ? 12 : 9);
+        var drawn = width + "\n" + string.Join("\n", placed.Take(count).Select(x => $"{x.Id}|{x.Title}|{x.Status}|{x.ItemId}|{x.Ok}|{PosterShape(x.ItemId)}"));
         if (panel.Tag is string before && before == drawn && panel.Children.Count > 0) return;
         panel.Tag = drawn;
         panel.Children.Clear();
@@ -988,16 +960,16 @@ public sealed partial class DownloadsPage : Page
             var status = RemoteLines.Placed(title.Status);
             var adding = title.ItemId is null && title.Ok;
             if (!title.Ok || adding) sub = Sentence(status);
-            var content = new StackPanel { Width = 89 };
-            var poster = Thumb(title.ItemId, sub.Length > 0 && title.Ok && !adding, 89, 133, 9);
+            var content = new StackPanel { Width = width };
+            var poster = Thumb(title.ItemId, sub.Length > 0 && title.Ok && !adding, width, height, radius);
             if (adding || !title.Ok) poster.Opacity = 0.45;
             content.Children.Add(poster);
-            content.Children.Add(new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 9, 0, 0) });
+            content.Children.Add(new TextBlock { Text = name, FontSize = width > 110 ? 14 : 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 9, 0, 0) });
             if (sub.Length > 0) content.Children.Add(new TextBlock { Text = sub, FontSize = 12, Foreground = title.Ok ? Ui.Muted : WarningText, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) });
             var button = new Button
             {
-                Classes = { "quiet" }, Padding = new Thickness(0), Margin = new Thickness(0, 0, 16, 16), Content = content, VerticalAlignment = VerticalAlignment.Top,
-                CornerRadius = new CornerRadius(9), Background = Brushes.Transparent, Focusable = title.ItemId is not null, IsHitTestVisible = title.ItemId is not null
+                Classes = { "quiet" }, Padding = new Thickness(0), Margin = new Thickness(0, 0, RemoteBoard.PosterGap, 16), Content = content, VerticalAlignment = VerticalAlignment.Top,
+                CornerRadius = new CornerRadius(radius), Background = Brushes.Transparent, Focusable = title.ItemId is not null, IsHitTestVisible = title.ItemId is not null
             };
             AutomationProperties.SetName(button, string.Join(", ", new[] { title.Title, status }.Where(x => x.Length > 0)));
             if (title.ItemId is { } id) button.Click += async (_, _) => await OpenAsync(id);
@@ -1104,7 +1076,8 @@ public sealed partial class DownloadsPage : Page
         // A magnet link typed or pasted in the search: its window, as « Paste a magnet link ».
         if ((_query.Text ?? "").Trim() is var typed && typed.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase) && RemoteDownloads.InfoHash(typed) is not null) { _query.Text = ""; OpenLinkWindow(typed); return; }
         if (RemoteDownloads.CleanQuery(_query.Text) is not { } query) { _query.Focus(); return; }
-        ShowSearch(true);
+        ShowSearch(true, launch: true);
+        if (!_filled) { _searchStatus.Text = L("Lecture du PC serveur…", "Reading the server PC…"); return; }
         if (!_ready) { _searchStatus.Text = RemoteLines.Agent(_agent, DateTimeOffset.UtcNow).Text; return; }
         var mine = ++_searchVersion; var ct = session.Lifetime;
         _searching = true; _search.IsEnabled = false; _search.Content = L("Recherche…", "Searching…");
@@ -1135,7 +1108,7 @@ public sealed partial class DownloadsPage : Page
         catch (Exception ex) when (Errors.Expected(ex)) { if (mine == _searchVersion) End(Errors.Friendly(ex)); }
         finally
         {
-            if (mine == _searchVersion) { _searching = false; _search.Content = L("Chercher", "Search"); _search.IsEnabled = _ready; _results.Opacity = 1; }
+            if (mine == _searchVersion) { _searching = false; _search.Content = L("Chercher", "Search"); _search.IsEnabled = true; _results.Opacity = 1; }
         }
     }
 
@@ -1352,7 +1325,7 @@ public sealed partial class DownloadsPage : Page
         if (_session is not { } session) return;
         var replace = _upgrade?.Id;
         // One better version at a time: the second would only replace the first. A Mira of 0.8.5 on the PC would keep both.
-        if (replace is not null && _upgradeSent) { Shell.Notice(L("Une meilleure version de ce titre est déjà demandée : elle s’affiche à droite.", "A better version of this title is already requested: it shows on the right.")); return; }
+        if (replace is not null && _upgradeSent) { Shell.Notice(L("Une meilleure version de ce titre est déjà demandée : elle est dans la file.", "A better version of this title is already requested: it’s in the queue.")); return; }
         if (replace is not null && _agent is { Replaces: false }) { Shell.Notice(L("Mira sur le PC serveur ne sait pas encore remplacer un titre : mets-le à jour.", "Mira on the server PC can’t replace a title yet: update it.")); return; }
         button.IsEnabled = false;
         try
@@ -1366,8 +1339,9 @@ public sealed partial class DownloadsPage : Page
     }
 
     /// <summary>
-    /// Its row, with its progress, is at the top of the right column, where the list goes back to: that says it is on its
-    /// way. A notice only for what the row cannot show: a better version replacing the old one, a request kept until Mira
+    /// Its row, with its progress, is at the top of the queue beside the results, where the list goes back to; over the whole
+    /// page (nothing was coming as the search started), its button says « Sent » and the queue's summary shows over the
+    /// results. A notice only for what neither shows: a better version replacing the old one, a request kept until Mira
     /// opens on the server PC.
     /// </summary>
     private async Task SentAsync(bool replacing = false)
@@ -1382,12 +1356,12 @@ public sealed partial class DownloadsPage : Page
 
     private void OpenMagnet()
     {
-        _magnetPanel.IsVisible = true; _magnetButton.IsVisible = _magnetError.IsVisible = false;
+        _magnetPanel.IsVisible = true; _magnetError.IsVisible = false;
         Dispatcher.UIThread.Post(() => _magnet.Focus(), DispatcherPriority.Input);
     }
     private void CloseMagnet()
     {
-        _magnetPanel.IsVisible = _magnetError.IsVisible = false; _magnetButton.IsVisible = !_narrow;
+        _magnetPanel.IsVisible = _magnetError.IsVisible = false;
         _magnet.Text = ""; _magnetSend.IsEnabled = true;
     }
 

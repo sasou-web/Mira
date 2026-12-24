@@ -1,0 +1,72 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Mira.Core;
+using Mira.Core.TorLink;
+using Mira.Mac.Views;
+
+namespace Mira.Mac.Checks;
+
+public static partial class SelfCheck
+{
+    /// <summary>
+    /// The Downloads page at rest (« En images », 2026-12-24), each state at three sizes: the queue only with a line, whole
+    /// wide pictures and one row of posters, « Search » only with words, where the server PC stands on one line; then the
+    /// window of « Search name… » and the arrows of couch mode from a series to its « ⋮ ».
+    /// </summary>
+    private static async Task CheckDownloadsAtRestAsync(MainWindow window, DownloadsPage downloads, MockJellyfin mock, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        var (wide, high) = (window.Width, window.Height);
+        async Task State(string server) { mock.DownloadsState = server; await downloads.RefreshAsync(); await Until(() => downloads.RestLayout.Follows.All(x => x.Pictured), 4); await Task.Delay(300); }
+        foreach (var (width, height, name) in new[] { (1347d, 851d, "07a-downloads-quiet"), (960d, 600d, "07a-downloads-quiet-small"), (1900d, 1000d, "07a-downloads-quiet-large") })
+        {
+            window.Width = width; window.Height = height; await Task.Delay(300);
+            await State("rest");
+            var rest = downloads.RestLayout; var page = rest.Follows.Count > 0 ? rest.Follows[0].FindAncestorOfType<CardRow>()!.Bounds.Width : 0;
+            var (columns, card) = RemoteBoard.FollowRow(page);
+            var last = columns * (card + RemoteBoard.FollowGap) - RemoteBoard.FollowGap;
+            check(!rest.Queue && rest.Follows.Count == 5 && rest.Follows.All(x => x.Pictured && Math.Abs(x.Bounds.Width - card) < 1) && last <= page + 1 && last > page - columns && rest.Posters == 2 * columns && rest.PosterRows == 1 && !rest.Line && rest.Next.Length > 0,
+                $"téléchargements : rien en cours, des images entières et une rangée d’affiches ({width:0})", $"page {page:0} px, {columns} images de {card:0} jusqu’à {last:0}, {rest.Posters} affiches sur {rest.PosterRows} rangée(s), « {rest.Head} », « {rest.Next} », {rest.Follows.Count(x => x.Pictured)} images reçues");
+            var bare = downloads.SearchLayout;
+            check(!bare.Search && bare.Add, $"téléchargements : « Chercher » seulement avec du texte, « + » toujours là ({width:0})", "");
+            capture(window, output, name);
+        }
+        window.Width = 1347; window.Height = 851; await Task.Delay(300);
+        await State("closed");
+        var closed = downloads.RestLayout;
+        check(!downloads.Ready && closed.Head.StartsWith("SALON-PC ", StringComparison.Ordinal) && closed.Next.Length == 0 && !closed.Line && !closed.Queue, "téléchargements : Mira fermé là-bas, dit en une ligne", closed.Head);
+        capture(window, output, "07a-downloads-closed");
+        await State("never");
+        var never = downloads.RestLayout;
+        check(!downloads.Ready && never.Posters == 0 && !never.Queue && downloads.ResultsHint.Shown, "téléchargements : Mira jamais ouvert là-bas, la page dit quoi faire", never.Head);
+        capture(window, output, "07a-downloads-never");
+        // « Search name… », a small window under the series; Escape gives the keyboard back.
+        await State("rest");
+        if (downloads.RestLayout.Follows is [var one, ..])
+        {
+            downloads.SearchNameForCheck(one);
+            var opened = await Until(() => AnimeMenu.IsOpen && AnimeMenu.ContentForCheck?.GetVisualDescendants().OfType<TextBox>().Any(x => x.IsFocused) == true, 4);
+            check(opened, "téléchargements : « Nom cherché… » s’ouvre sous la série, prêt à écrire", "");
+            await Task.Delay(400); ScreenColour(Path.Combine(output, "07a-downloads-name-screen.png"));
+            AnimeMenu.Close(); await Task.Delay(300);
+            // Couch mode's arrows: ↓ from a series to its « ⋮ », ← back, → the next series.
+            one.Card.Focus(Avalonia.Input.NavigationMethod.Directional); await Task.Delay(100);
+            window.Move(Core.CardGrid.Direction.Down); var more = one.More.IsFocused && one.More.Opacity == 1;
+            window.Move(Core.CardGrid.Direction.Left); var back = one.Card.IsFocused;
+            window.Move(Core.CardGrid.Direction.Right); var next = downloads.RestLayout.Follows[1].Card.IsFocused;
+            check(more && back && next, "téléchargements : aux flèches, d’une série à son « ⋮ », retour, puis la suivante", $"⋮ {more}, retour {back}, suivante {next}");
+        }
+        // Nothing coming as a search starts: the results over the whole page; what comes since is said over them.
+        mock.DownloadsState = "rest"; await downloads.RefreshAsync(); await downloads.SearchAsync("Brume basse"); await Task.Delay(300);
+        var alone = downloads.SearchLayout; capture(window, output, "07-downloads-alone");
+        mock.DownloadsState = ""; await downloads.RefreshAsync(); await Task.Delay(300);
+        var since = downloads.SearchLayout; capture(window, output, "07-downloads-since");
+        downloads.QueueBesideForCheck(); await Task.Delay(300);
+        var asked = downloads.SearchLayout;
+        check(alone is { Beside: false, Queue: "", Search: true } && since is { Beside: false, Queue.Length: > 0 } && Math.Abs(since.Across - alone.Across) < 1 && asked is { Beside: true, Queue: "" } && asked.Across < alone.Across - 200,
+            "téléchargements : une recherche sans rien en cours prend toute la page, la file vient à la demande", $"{alone.Across:0} px, puis « {since.Queue} » {since.Across:0} px, puis {asked.Across:0} px et la file");
+        downloads.ClearForCheck();
+        window.Width = wide; window.Height = high; await State("");
+        await Until(() => downloads.RestLayout.Queue, 5); await Task.Delay(300);
+    }
+}

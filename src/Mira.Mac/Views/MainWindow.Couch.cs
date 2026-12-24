@@ -217,7 +217,7 @@ public sealed partial class MainWindow
         // The focus somewhere else (on the window, under a sheet now closed, on a page gone): it starts again on this screen.
         var from = focused is null ? -1 : targets.FindIndex(x => x.Control == focused || x.Control.IsVisualAncestorOf(focused));
         if (from < 0) return FocusLast(targets) || FocusFirst(targets);
-        if (Couch.Step([.. targets.Select(x => new Couch.Target(x.Box, _rail.IsVisualAncestorOf(x.Control) || settings?.Beside(x.Control) == true, x.Control is TextBox))], from, way) is not { } next) return true;
+        if (Couch.Step([.. targets.Select(x => new Couch.Target(x.Box, _rail.IsVisualAncestorOf(x.Control) || settings?.Beside(x.Control) == true, x.Control is TextBox || x.Control.Parent is FollowCard followed && followed.Card == x.Control))], from, way) is not { } next) return true;
         var control = targets[next].Control;
         // From a page of Settings back to its list: the row of that page, not the nearest one.
         if (across && settings is not null && settings.Beside(control) && !settings.Beside(targets[from].Control) && settings.LitNav is { } lit) control = lit;

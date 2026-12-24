@@ -17,6 +17,13 @@ public sealed record BoardLine(string Key, string Title, int? Year, string Episo
 public sealed record BoardFollow(RelayFollow Follow, string Line, bool Live, bool Warning, string NextEpisode, string Airs, string NextSearch);
 
 /// <summary>
+/// The one line under a series followed on its wide picture (« En images », 2026-12-24): <paramref name="Progress"/> of the
+/// episode coming, on the picture's bar (<paramref name="Paused"/>: dimmed); <paramref name="Warning"/> when something is
+/// wrong; <paramref name="Said"/> what a screen reader hears after it (the last check, the name searched), off the screen.
+/// </summary>
+public sealed record FollowTile(string Line, bool Warning, int? Progress, bool Paused, string Said);
+
+/// <summary>
 /// The Downloads page of Mira for Windows and Mac read from what the relay (or this PC's TorLink) says: the queue in one list,
 /// the series followed in a table, the titles placed; the words of each in <see cref="RemoteLines"/>.
 /// </summary>
@@ -147,6 +154,67 @@ public static class RemoteBoard
         }
         return rows;
     }
+
+    /// <summary>
+    /// What a series followed says under its picture, one thing only: its episode downloading (then paused or queued), the
+    /// release chosen for it, a search under way, what is wrong, else its next episode.
+    /// </summary>
+    public static FollowTile Tile(RelayStatus status, RelayFollow follow, DateTimeOffset now)
+    {
+        var said = string.Join(" ", new[] { Sentence(RemoteLines.FollowNote(follow.Note)), follow.Taken.FirstOrDefault() is { } last ? L($"{last.Episode} pris {Ago(now - last.At)}.", $"{last.Episode} taken {Ago(now - last.At)}.") : "",
+            follow.Query is { Length: > 0 } query ? L($"Cherchée sous « {query} ».", $"Searched as “{query}”.") : "" }.Where(x => x.Length > 0));
+        FollowTile Say(string line, bool warning = false) => new(line, warning, null, false, said);
+        // The episodes it took that TorLink still has: the one coming first.
+        var coming = follow.Taken.Select(taken => (taken.Episode, Download: status.Downloads.FirstOrDefault(x => string.Equals(x.Name.Trim(), taken.Name.Trim(), StringComparison.OrdinalIgnoreCase))))
+            .Where(x => x.Download is { Status: "downloading" or "queued" or "paused" or "stopped" }).OrderBy(x => x.Download!.Status == "downloading" ? 0 : 1).FirstOrDefault();
+        if (coming.Download is { } download)
+        {
+            var share = Percent(download);
+            return download.Status switch
+            {
+                "downloading" => new(L($"{coming.Episode} en téléchargement, {share}", $"{coming.Episode} downloading, {share}"), false, Math.Clamp(download.Progress, 0, 100), false, said),
+                "queued" => Say(L($"{coming.Episode} en file d’attente", $"{coming.Episode} queued")),
+                _ => new(L($"{coming.Episode} en pause, {share}", $"{coming.Episode} paused, {share}"), false, Math.Clamp(download.Progress, 0, 100), true, said)
+            };
+        }
+        if (follow.Picks.FirstOrDefault(x => x.State != "failed") is { } pick) return Say(RemoteLines.Pick(pick, now));
+        if (follow.Checking) return Say(L("Recherche en cours sur le PC serveur…", "Searching on the server PC…"));
+        if (follow.Note is { Kind: "held" or "failed" or "missing" or "unknown" } note) return Say(RemoteLines.FollowNote(note), warning: note.Kind != "held");
+        if (follow.Airs is not { } airs) return Say(L("Pas encore de date pour le prochain épisode", "No date for the next episode yet"));
+        var late = DateOnly.FromDateTime(airs.Day.UtcDateTime) < EpisodeCalendar.Today(now.LocalDateTime);
+        return Say($"{airs.Episode} · {AirsDay(airs, now)}" + (late ? L(", toujours cherché", ", still looking") : ""));
+    }
+    private static string Sentence(string text) => text.Length == 0 || text[^1] is '.' or '…' ? text : text + ".";
+
+    /// <summary>
+    /// Right of « Followed series »: « Next search in 10 hr », the nearest of them all, « Searching… » while one is; nothing
+    /// when the PC that searches is closed.
+    /// </summary>
+    public static string NextSearch(IReadOnlyList<RelayFollow>? follows, bool searches, DateTimeOffset now)
+    {
+        if (!searches || follows is not { Count: > 0 }) return "";
+        if (follows.Any(x => x.Checking)) return L("Recherche…", "Searching…");
+        if (follows.Min(x => x.Next) is not { } at) return "";
+        return at > now ? L($"Prochaine recherche dans {In(at - now)}", $"Next search in {In(at - now)}") : L("Prochaine recherche bientôt", "Next search soon");
+    }
+
+    /// <summary>
+    /// The wide pictures of the series followed on a page <paramref name="width"/> wide: 3 at the smallest window, 4 at 1347,
+    /// 6 at 2194, <see cref="FollowGap"/> apart, a whole number of pixels each.
+    /// </summary>
+    public static (int Columns, double Width) FollowRow(double width)
+    {
+        var columns = Math.Clamp((int)Math.Floor((width + FollowGap) / 260), 2, 6);
+        return (columns, Math.Max(1, Math.Floor((width - FollowGap * (columns - 1)) / columns)));
+    }
+    public const double FollowGap = 20;
+    /// <summary>The posters placed under them, one row: twice as many, <see cref="PosterGap"/> apart.</summary>
+    public static (int Columns, double Width) PosterRow(double width)
+    {
+        var columns = 2 * FollowRow(width).Columns;
+        return (columns, Math.Max(1, Math.Floor((width - PosterGap * (columns - 1)) / columns)));
+    }
+    public const double PosterGap = 16;
 
     /// <summary>« airs tomorrow », « aired yesterday », « airs Friday ».</summary>
     private static string AirsDay(RelayAiring airs, DateTimeOffset now)

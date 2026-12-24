@@ -17,6 +17,10 @@ Le bouton **Téléchargements** de la barre de gauche liste les clients :
 - **TorLink**, activé en un clic : Mira installe Node.js et TorLink, vérifiés, dans son propre dossier. Son interface tourne dans Mira.
 - **qBittorrent**, pour les trackers privés, qui n’acceptent que des clients connus. **Installer qBittorrent** utilise l’installeur officiel, vérifié ; Mira le lance avec un profil à lui et lui passe les liens magnet et les fichiers `.torrent` que tu colles.
 
+## Suivre depuis un autre appareil
+
+Sous Windows et Mac, **Téléchargements** sur un autre PC que celui de Jellyfin montre ce qui se passe là-bas : ce qui se télécharge, les séries suivies avec leur prochain épisode, les derniers titres rangés. Tape un titre, **Chercher**, puis **Télécharger** sur la version voulue. **+** prend un lien magnet. {since 0.9.34}
+
 ## Rangés tout seuls
 
 Les téléchargements finis vont dans la bibliothèque sans que tu touches à rien :

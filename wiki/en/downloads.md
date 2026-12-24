@@ -17,6 +17,10 @@ The **Downloads** button on the left bar lists the downloaders:
 - **TorLink**, turned on in one click: Mira installs Node.js and TorLink, checked, in its own folder. Its interface runs inside Mira.
 - **qBittorrent**, for private trackers, which only accept known clients. **Install qBittorrent** uses the official installer, checked; Mira runs it with a profile of its own and hands it the magnet links and `.torrent` files you paste.
 
+## Follow it from another device
+
+On Windows and Mac, **Downloads** on another PC than Jellyfin's shows what happens over there: what is downloading, the shows you follow with their next episode, the last titles sorted. Type a title, **Search**, then **Download** on the version you want. **+** takes a magnet link. {since 0.9.34}
+
 ## Sorted by themselves
 
 Finished downloads go into the library without you touching anything:

@@ -31,6 +31,8 @@
 - **Watch now, a broken picture (Windows, Mac)**: a film played while it downloads could show a damaged picture or skip a second, when Mira read a part just before it arrived.
 - **Esc while the next episode opens (Windows)**: with a Jellyfin slow to answer, the episode opened all the same a moment later. Esc now gives it up and brings your library back.
 - **Two fingers sideways move the rows (Windows)**: on a trackpad, or with a wheel that tilts, sliding sideways over a row of titles, a cast or a line of seasons did nothing. It now moves the row under the pointer.
+- **Downloads, lighter and in pictures (Windows, Mac)**: the shows you follow are now wide pictures, with one line that says what comes next: “S01E07 · airs tomorrow”, or how far its download is. When nothing downloads, there is no empty box any more, and the last titles sorted fill the whole width. The state of your Jellyfin PC fits beside the title, and a search takes the whole page. When you send a version, nothing moves under the mouse.
+- **Hints in empty fields easier to read (Mac)**: what a field asks for was written too dark.
 
 ## 0.9.33 — 2026-12-23
 

@@ -81,6 +81,33 @@ public static class RemoteLines
         return (L($"{agent.Name} est prêt : TorLink y télécharge, puis Mira range le titre dans ta bibliothèque.", $"{agent.Name} is ready: TorLink downloads there, then Mira puts the title in your library."), true);
     }
 
+    /// <summary>
+    /// The one line that says where the PC of Jellyfin stands, at the right of « Downloads » (« En images », 2026-12-24), and
+    /// what the search field says for it; <paramref name="read"/> false before the first answer. Its whole sentence stays
+    /// <see cref="Agent"/>'s, under the title for a problem only.
+    /// </summary>
+    public static ServerHead Head(RelayAgent? agent, DateTimeOffset now, bool read = true)
+    {
+        var ask = L("Un film, une série, un anime…", "A movie, a show, an anime…");
+        if (!read) return new(ServerTone.Unread, "", L("Lecture…", "Checking…"), ask, true, null);
+        if (agent is null) return new(ServerTone.Away, L("PC serveur", "Server PC"), L("jamais ouvert", "never opened"),
+            L("Ouvre d’abord Mira sur le PC serveur, avec un compte administrateur.", "Open Mira on the server PC first, with an administrator account."), false, null);
+        if (!agent.Online)
+        {
+            var ago = agent.Seen == default ? "" : Ago(Math.Max(0, (now - agent.Seen).TotalSeconds));
+            return new(ServerTone.Away, agent.Name, L("Mira fermé là-bas", "Mira closed there") + (ago.Length == 0 ? "" : L($", vu {ago}", $", seen {ago}")),
+                L($"Ouvre Mira sur {agent.Name} pour chercher. Un lien magnet l’attend.", $"Open Mira on {agent.Name} to search. A magnet link waits for it."), false, null);
+        }
+        return !string.IsNullOrEmpty(agent.Problem) ? new(ServerTone.Problem, agent.Name, BusyWord, ask, true, agent.Problem)
+            : new(ServerTone.Ready, agent.Name, agent.Free is { } free ? RemoteBoard.Free(free) : L("prêt", "ready"), ask, true, null);
+    }
+    /// <summary>The same on the PC of Jellyfin, with this PC's TorLink: <paramref name="problem"/> why it can't download now.</summary>
+    public static ServerHead HeadHere(string name, long? free, string? problem) => string.IsNullOrEmpty(problem)
+        ? Head(new RelayAgent(name, true, default, true, null, Free: free), default) : Head(new RelayAgent(name, true, default, false, problem), default);
+    /// <summary>The page could not be read at all (Jellyfin does not answer, an account that may not, an extension too old).</summary>
+    public static ServerHead HeadUnread => Head(null, default, read: false) with { Tone = ServerTone.Problem, Name = L("PC serveur", "Server PC"), Text = L("indisponible", "unavailable") };
+    private static string BusyWord => L("Occupé", "Busy");
+
     /// <summary>A search result: « 1,4 Go · 120 sources · YTS »; nothing of sources for a site that does not count them (SubsPlease).</summary>
     public static string Hit(RelayHit hit)
     {
@@ -269,6 +296,25 @@ public static class RemoteLines
 
     private static int Round(double value) => (int)Math.Round(value, MidpointRounding.AwayFromZero);
     private static string Join(params string?[] parts) => string.Join(" · ", parts.Where(x => !string.IsNullOrEmpty(x)));
+}
+
+/// <summary>The colour of the dot before the PC's name: not read yet, green, grey (Mira closed or never opened there), orange.</summary>
+public enum ServerTone { Unread, Ready, Away, Problem }
+
+/// <summary>
+/// The Downloads page's head (<see cref="RemoteLines.Head"/>): the PC's name, a few words after it (« 4.4 TB free », « Mira
+/// closed there, seen 1 hr ago »), what the empty search field says, whether that PC searches now, and the whole sentence of
+/// a problem.
+/// </summary>
+public sealed record ServerHead(ServerTone Tone, string Name, string Text, string Placeholder, bool Searches, string? Problem)
+{
+    /// <summary>What a screen reader is told when it changes: where the PC stands, not the space left nor the time since (a problem's sentence is said under the title).</summary>
+    public string Said => Tone switch
+    {
+        ServerTone.Ready => L($"{Name}, prêt", $"{Name}, ready"),
+        ServerTone.Away => Placeholder,
+        _ => Name.Length == 0 ? Text : $"{Name}, {Text}"
+    };
 }
 
 /// <summary>What the relay of the extension refused, in Mira's words: not an administrator, an extension without it, a request it turned down.</summary>

@@ -133,6 +133,15 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=downloads: the Downloads page at rest and a search with nothing coming, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "downloads")
+            {
+                await Until(() => window.Offers("downloads"), 5); window.Go("downloads");
+                if (await Until(() => window.Current is DownloadsPage { Ready: true }, 10)) await CheckDownloadsAtRestAsync(window, (DownloadsPage)window.Current!, mock, output, Check, Capture);
+                exit = results.Count > 0 && results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=menus: what opens over Mira stays in its window, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "menus")
             {
@@ -1349,9 +1358,10 @@ public static partial class SelfCheck
                 Check(await Until(() => window.Current is DownloadsPage { Ready: true, QueueCount: > 1 }, 10), "téléchargements : le PC serveur et sa file", $"{(window.Current as DownloadsPage)?.QueueCount} lignes");
                 if (window.Current is DownloadsPage downloads)
                 {
-                    // « Régie »: at rest, the queue in full, the series followed and the titles placed side by side.
+                    // « En images »: at rest, the queue in full, the series followed as wide pictures, one row of the titles placed.
                     Check(await Until(() => downloads.AtRest, 5), "téléchargements : au repos, la file, les séries suivies et les titres rangés");
                     await Task.Delay(600); Capture(window, output, "07a-downloads-rest");
+                    await CheckDownloadsAtRestAsync(window, downloads, mock, output, Check, Capture);
                     // The track languages changed in Settings over the page: its words follow, and stay hidden under a full queue.
                     var (audio, subtitles) = (window.Settings.AudioLanguage, window.Settings.SubtitleLanguage);
                     var (orderBefore, hintBefore) = downloads.ResultsHint;
@@ -1388,7 +1398,7 @@ public static partial class SelfCheck
                     await Task.Delay(900);
                     var small = downloads.SearchLayout;
                     var narrow = downloads.Bounds.Width < 1150;
-                    Check(small.Beside && small.Side <= (narrow ? 296 : 428) + 1 && small.Results >= 300 && small.Add == narrow, "téléchargements : petite fenêtre, la file à droite des résultats, plus mince",
+                    Check(small.Beside && small.Side <= (narrow ? 296 : 428) + 1 && small.Results >= 300 && small is { Add: true, Search: true }, "téléchargements : petite fenêtre, la file à droite des résultats, plus mince",
                         $"page {downloads.Bounds.Width:0} px, file {small.Side:0} px, résultats {small.Results:0} px de haut, « + » {(small.Add ? "montré" : "caché")}");
                     Capture(window, output, "07b-downloads-small");
                     window.Width = wide; window.Height = high;

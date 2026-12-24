@@ -976,6 +976,17 @@ public sealed class CardRow : StackPanel
                 page.Offset = new Vector(page.Offset.X, Math.Clamp(page.Offset.Y - e.Delta.Y * 50, 0, Math.Max(0, page.Extent.Height - page.Viewport.Height)));
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
+    /// <summary>A row of a page's own (the series followed, Downloads): its name as that page writes them, <paramref name="aside"/> before the arrows, its cards put in <see cref="Cards"/>.</summary>
+    public CardRow(TextBlock heading, double gap, Control aside) : this(heading.Text ?? "", [], sidePadding: 0)
+    {
+        _items.Spacing = gap;
+        Avalonia.Automation.AutomationProperties.SetHeadingLevel(heading, 2); heading.VerticalAlignment = VerticalAlignment.Center;
+        var header = (DockPanel)Children[0]; header.Height = 26; _arrows.Margin = new Thickness(0, -7);
+        DockPanel.SetDock(aside, Dock.Right); header.Children.Insert(header.Children.IndexOf(_arrows) + 1, aside);
+        header.Children[^1] = heading;
+    }
+    /// <summary>The row's cards.</summary>
+    public StackPanel Cards => _items;
     private double Maximum => Math.Max(0, _scroll.Extent.Width - _scroll.Viewport.Width);
     /// <summary>For the self-check: whether the arrows show, and how far the row has moved.</summary>
     public bool ArrowsShown => _arrows.IsVisible;

@@ -64,6 +64,10 @@ internal static class CouchTests
             var login = new Couch.Target[] { new(new(100, 100, 300, 42), Field: true), new(new(100, 170, 300, 42), Field: true), new(new(361, 173, 36, 36)), new(new(100, 240, 300, 42)) };
             Assert(Couch.Step(login, 0, CardGrid.Direction.Down) == 1 && Couch.Step(login, 1, CardGrid.Direction.Down) == 2 && Couch.Step(login, 2, CardGrid.Direction.Down) == 3, "Down through the eye");
             Assert(Couch.Step(login, 2, CardGrid.Direction.Left) == 1 && Couch.Step(login, 3, CardGrid.Direction.Up) == 1 && Couch.Step(login, 1, CardGrid.Direction.Up) == 0, "Back from the eye");
+            // Two series followed (Downloads), each with its « ⋮ » drawn on it, over a poster.
+            var tiles = new Couch.Target[] { new(new(100, 100, 280, 220), Field: true), new(new(348, 272, 32, 32)), new(new(400, 100, 280, 220), Field: true), new(new(648, 272, 32, 32)), new(new(100, 380, 135, 240)) };
+            Assert(Couch.Step(tiles, 0, CardGrid.Direction.Right) == 2 && Couch.Step(tiles, 0, CardGrid.Direction.Down) == 1 && Couch.Step(tiles, 1, CardGrid.Direction.Left) == 0 && Couch.Step(tiles, 1, CardGrid.Direction.Right) == 2 && Couch.Step(tiles, 1, CardGrid.Direction.Down) == 4,
+                $"A series and its ⋮: {Couch.Step(tiles, 0, CardGrid.Direction.Right)}, {Couch.Step(tiles, 0, CardGrid.Direction.Down)}, {Couch.Step(tiles, 1, CardGrid.Direction.Left)}, {Couch.Step(tiles, 1, CardGrid.Direction.Right)}, {Couch.Step(tiles, 1, CardGrid.Direction.Down)}");
             return Task.CompletedTask;
         });
         await test("Mode canapé : la page revient tout en haut, un long texte se lit aux flèches", () =>

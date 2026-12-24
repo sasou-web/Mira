@@ -30,6 +30,8 @@ public static class Artwork
         }
         return Backdrop(item);
     }
+    /// <summary>The same, <see cref="None"/> when it has no wide picture: never a poster stretched (a series followed, Downloads).</summary>
+    public static ImageRef Wide(MediaItem item) => Landscape(item) is { Type: not "Primary" } image ? image : None;
     /// <summary>A poster: an episode shows its series' poster, anything else its own.</summary>
     public static ImageRef Poster(MediaItem item) => item.Type == "Episode" && item.SeriesId is not null
         ? new(item.SeriesId, "Primary", item.SeriesPrimaryImageTag ?? "")
