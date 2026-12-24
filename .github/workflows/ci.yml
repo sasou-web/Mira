@@ -474,7 +474,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Output "::warning::dotnet-stack not installed: a stuck Mira will show no stacks." }
           Join-Path $HOME '.dotnet\tools' >> $env:GITHUB_PATH
       # The evening together (20 minutes) only when watching together may have changed: a pull request or a push to main
-      # touching its files, or a run asked by hand (its own minutes).
+      # touching its files (not the pages that tell about it: wiki/en/together.md), or a run asked by hand (its own minutes).
       - name: Is watching together touched
         id: together
         shell: pwsh
@@ -491,7 +491,7 @@ jobs:
           else {
             $files = if ($env:EVENT -eq 'pull_request') { gh api "repos/$env:GITHUB_REPOSITORY/pulls/$env:PR/files?per_page=100" --jq '.[].filename' }
                      else { gh api "repos/$env:GITHUB_REPOSITORY/compare/$env:BEFORE...$env:AFTER" --jq '.files[].filename' }
-            if ($LASTEXITCODE -ne 0 -or @($files | Where-Object { $_ -match '(?i)together|watchgroup|groupcatchup|syncplay|server-check' }).Count -gt 0) { $minutes = 20 }
+            if ($LASTEXITCODE -ne 0 -or @($files | Where-Object { $_ -notmatch '^(wiki|site|docs)/' -and $_ -match '(?i)together|watchgroup|groupcatchup|syncplay|server-check' }).Count -gt 0) { $minutes = 20 }
           }
           Write-Output "Evening together: $minutes minutes"
           "minutes=$minutes" >> $env:GITHUB_OUTPUT
