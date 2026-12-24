@@ -59,6 +59,26 @@ public partial class MainWindow
         // Left while its picture is waited for: the page is back, no sheet over it.
         await PlayAsync(film); await LeavePlayerAsync(); await Task.Delay(LiftMs + 300);
         require(!_playing && AtRest() && LibraryShell.IsVisible && !PlayerShell.IsVisible && Shade is not { Over: true }, "left while the title opens: the page is back, nothing over it");
+        // Échap while Jellyfin prepares the next title, the one before still playing unseen: it stops, and the page is back.
+        async Task GiveUpAsync(MediaItem title, bool atOnce = false)
+        {
+            var (alone, _) = DimLights(title, null); if (atOnce) await Task.Delay(40); else await alone;
+            using var asked = new CancellationTokenSource(); _playOpening = asked; _playOpeningCommitted = false;
+            require(GoBack() && asked.IsCancellationRequested, "Esc while the next title opens gives it up"); _playOpening = null;
+        }
+        await _engineReleased; await PlayAsync(film); await until(() => _loaded && _started && !_videoWaits && Shade is not { Over: true });
+        await GiveUpAsync(next); await until(() => !_playing && LibraryShell.IsVisible && Shade is not { Over: true });
+        require(!_miniPlayer && AtRest() && !PlayerShell.IsVisible && !PlayerOverlayLayer.IsOpen, "given up from the player: the title before stopped, the page is back, nothing over it");
+        // Right after « Next », the player still going to black: that black stays until the page is there.
+        await _engineReleased; await PlayAsync(film); await until(() => _loaded && _started && !_videoWaits && Shade is not { Over: true });
+        await GiveUpAsync(next, atOnce: true); var uncovered = false;
+        for (var i = 0; i < 1000 && (_playing || !LibraryShell.IsVisible || Shade is { Over: true }); i++) { uncovered |= PlayerShell.IsVisible && Shade is not { Over: true }; await Task.Delay(5); }
+        require(!uncovered && !_playing && AtRest() && LibraryShell.IsVisible && Shade is not { Over: true }, "given up right after « Next »: the title before never shows again");
+        // Chosen over the mini-player, then given up: it goes on as it was.
+        await _engineReleased; await PlayAsync(film); SetMiniPlayerSmoothly(true); await until(() => _loaded && _started && !_videoWaits && _miniPlayer && !_morphing); await Task.Delay(LiftMs + 200);
+        await GiveUpAsync(next); await until(() => _lights is null);
+        require(_playing && _miniPlayer && AtRest() && LibraryShell.IsVisible && _mpv?.Flag("mute") == _muted, "given up over the mini-player: it goes on, its sound as it was");
+        await StopPlaybackAsync(); ReturnToLibrary();
         // Reduced meanwhile: the page, and the video in the mini-player.
         await _engineReleased; await PlayAsync(film); SetMiniPlayerSmoothly(true); await until(() => _loaded && !_videoWaits); await Task.Delay(LiftMs + 200);
         require(_miniPlayer && AtRest() && LibraryShell.IsVisible && Shade is not { Over: true }, "reduced while the title opens: the page is back, nothing over it");

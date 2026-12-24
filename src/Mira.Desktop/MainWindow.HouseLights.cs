@@ -70,11 +70,13 @@ public partial class MainWindow
     private async Task FromPlayerAsync(HouseLights lights, Task alone)
     {
         var shade = Shade!;
+        // Given up at once (Échap), or the player closed: the black is theirs from then on, lifted by them alone.
+        bool Taken() => _lights != lights || _lightsLeaving || _leavingPlayer || _closing;
         await shade.DarkenAsync(HouseLights.Out);
-        if (_lights != lights) return;
+        if (Taken()) return;
         QuietLastVideo(); RunLights(lights);
-        await RenderedAsync(2);
-        if (_lights != lights) return;
+        await ShownAsync();
+        if (Taken()) return;
         _ = shade.LiftAsync(1);
         await AloneAsync(alone);
     }
@@ -179,6 +181,8 @@ public partial class MainWindow
     private async void LeaveLitPlayer()
     {
         var lights = _lights; _lightsLeaving = true;
+        // « Next » pressed: the title before still plays, unseen. The player closes as it always does.
+        if (_playing) { await LeavePlayerAsync(); return; }
         if (Shade is { } shade) await shade.DarkenAsync(DarkenMs);
         // Another title opens already: it goes on from the black.
         if (_lights is not null && _lights != lights) return;
