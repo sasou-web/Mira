@@ -9,6 +9,7 @@
 - **Mira's reminders wait their turn (Windows, Mac)**: a firewall rule to update, a new version ready or Jellyfin to restart could cover “Let's go” in “What's new”, then stay there. They now leave when a screen or a film opens, and come back once your library is in sight again.
 - **The keyboard and the controller keep their place on “Watch now” (Windows, Mac)**: while the film was on its way, the outline left its button every second. It now stays where you put it, and goes back where it was once the screen closes.
 - **The outline of a genre is whole (Windows, Mac)**: in Movies and Shows, the genre you reached with the keyboard was cut at the top and bottom, or half hidden at the edge of the window.
+- **Parts Mira builds on brought up to date (Windows, Mac, iPhone)**: the network library of the built-in Tailscale and one of TorLink's libraries move to their latest fixed versions. Nothing changes on screen; Mira gets TorLink's by itself in the background.
 - **Back where you were after an invitation (Windows, Mac)**: closing “Invite someone…” or “Identify…” from anywhere but a title's page lost the keyboard's place.
 - **X closes the mini player (Windows, Mac)**: its buttons only showed under the mouse, so the keyboard could bring it back to full size but never close it. X now does, and leaves you where you were in the library.
 - **Opening an actor's page no longer stops on an error (Windows)**: now and then, a person chosen in the Cast opened with “Something didn’t go through”.
