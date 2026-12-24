@@ -67,7 +67,9 @@ private struct Scrims: View {
 private struct DrawnSubtitles: View {
     @Bindable var model: PlayerModel
     let shown: Bool
-    @State private var look = CaptionLook.current
+    // Read once there are subtitles to draw, never here: a view's default value is made again each time its parent is,
+    // and this one asks iOS nine things on the main thread.
+    @State private var look = CaptionLook()
 
     var body: some View {
         if let cues = model.drawnSubtitles {
@@ -144,30 +146,35 @@ private struct ToolCapsule: View {
 
 /// iOS's subtitle styles, the one in use ticked: chosen here, seen on the film at once, and used by every app.
 private struct CaptionStyleMenu: View {
-    @State private var active = CaptionStyles.active
+    let styles: [CaptionStyles.Style]
+    @Binding var active: String
 
     var body: some View {
-        let styles = CaptionStyles.all
-        if styles.count > 1 {
-            Menu {
-                Section("For every app on this iPhone") {
-                    ForEach(styles) { style in
-                        Toggle(isOn: Binding(get: { active == style.id }, set: { if $0 { CaptionStyles.choose(style.id); active = CaptionStyles.active } })) {
-                            Text(verbatim: style.name)
-                        }
+        Menu {
+            Section("For every app on this iPhone") {
+                ForEach(styles) { style in
+                    Toggle(isOn: Binding(get: { active == style.id }, set: { if $0 { CaptionStyles.choose(style.id); active = CaptionStyles.active } })) {
+                        Text(verbatim: style.name)
                     }
                 }
-            } label: {
-                Label("Subtitle look", systemImage: "textformat")
             }
-            .accessibilityIdentifier("player.captionStyle")
-            .onAppear { active = CaptionStyles.active }
+        } label: {
+            Label("Subtitle look", systemImage: "textformat")
         }
+        .accessibilityIdentifier("player.captionStyle")
     }
 }
 
 private struct TracksMenu: View {
     @Bindable var model: PlayerModel
+    /// Asked of iOS when the button comes and when they change, not each time the menu is made again.
+    @State private var styles: [CaptionStyles.Style] = []
+    @State private var activeStyle = ""
+
+    private func readStyles() {
+        styles = CaptionStyles.all
+        activeStyle = CaptionStyles.active
+    }
 
     var body: some View {
         Menu {
@@ -195,8 +202,8 @@ private struct TracksMenu: View {
                     }
                 }
             }
-            if model.subtitleIndex >= 0 {
-                CaptionStyleMenu()
+            if model.subtitleIndex >= 0 && styles.count > 1 {
+                CaptionStyleMenu(styles: styles, active: $activeStyle)
             }
             // Half a second at a time, as on Windows and Mac; the menu stays open between taps.
             if model.canShiftSubtitles && model.subtitleIndex >= 0 {
@@ -240,6 +247,8 @@ private struct TracksMenu: View {
             ToolIcon(symbol: model.subtitleIndex >= 0 ? "captions.bubble.fill" : "captions.bubble")
         }
         .menuOrder(.fixed)
+        .onAppear(perform: readStyles)
+        .onReceive(NotificationCenter.default.publisher(for: CaptionLook.changed).receive(on: DispatchQueue.main)) { _ in readStyles() }
         .accessibilityLabel(Text("Audio and subtitles"))
         .accessibilityIdentifier("player.tracks")
     }
