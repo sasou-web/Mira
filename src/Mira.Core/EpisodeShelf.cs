@@ -11,6 +11,8 @@ public enum ShelfKind
     Coming,
     /// <summary>The episodes announced after it: one thin line.</summary>
     Later,
+    /// <summary>An episode still downloading to the server PC, a line of its own (<see cref="TorLink.ArrivingShows.Lines"/>).</summary>
+    Arriving,
 }
 
 /// <summary>A line of a season's list; <see cref="Episodes"/> holds one episode, or the run of a thin line.</summary>

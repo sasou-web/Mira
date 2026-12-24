@@ -67,27 +67,40 @@ public static class DownloadPlays
     public static string InOrder => L("Passe dans l’ordre", "Now arriving in order");
 }
 
+/// <summary>What TMDB says of a title still coming: its number there, its name, its pictures (files of TMDB), its summary, its rating and its year.</summary>
+public sealed record FoundTitle(int? Id, string? Name, string Poster, string? Backdrop, string? Overview, double? Rating, int? Year);
+
 /// <summary>
 /// The poster of a download still coming, before Jellyfin has the title (ogsas said yes on 2026-12-20): its name and year
 /// searched on TMDB by Mira's extension (<see cref="Discover.TmdbPaths"/>, « /3/search/movie|tv »), never by this device;
-/// the first result with a poster, the one of its year first. Kept for this run (a miss for ten minutes, then asked again).
+/// the first result with a poster, the one of its year first. The same answer says which series of the library it is
+/// (<see cref="ArrivingShows.SeriesOf"/>) and what the page of a series not there yet shows: nothing more is asked.
+/// Kept for this run (a miss for ten minutes, then asked again).
 /// </summary>
 public static class DownloadPosters
 {
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime At, Task<string?> File)> Found = new(StringComparer.Ordinal);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime At, Task<FoundTitle?> Title)> Found = new(StringComparer.Ordinal);
     private static readonly TimeSpan Retry = TimeSpan.FromMinutes(10);
 
+    private static string Key(DownloadPlay play) => $"{(play.Series ? "tv" : "movie")}|{play.Title.ToLowerInvariant()}|{play.Year}|{Discover.Discovery.Language}";
+
     /// <summary>The poster's file on TMDB (« /abc.jpg », for <see cref="Discover.TmdbPaths.Picture"/>), null when none is found.</summary>
-    public static Task<string?> FileAsync(JellyfinClient client, DownloadPlay play)
+    public static async Task<string?> FileAsync(JellyfinClient client, DownloadPlay play) => (await TitleAsync(client, play).ConfigureAwait(false))?.Poster;
+
+    /// <summary>The title on TMDB, null when none is found.</summary>
+    public static Task<FoundTitle?> TitleAsync(JellyfinClient client, DownloadPlay play)
     {
-        var key = $"{(play.Series ? "tv" : "movie")}|{play.Title.ToLowerInvariant()}|{play.Year}|{Discover.Discovery.Language}";
-        if (Found.TryGetValue(key, out var known) && (!known.File.IsCompleted || known.File.Result is not null || DateTime.UtcNow - known.At < Retry)) return known.File;
-        var file = FindAsync(client, play);
-        Found[key] = (DateTime.UtcNow, file);
-        return file;
+        var key = Key(play);
+        if (Found.TryGetValue(key, out var known) && (!known.Title.IsCompleted || known.Title.Result is not null || DateTime.UtcNow - known.At < Retry)) return known.Title;
+        var title = FindAsync(client, play);
+        Found[key] = (DateTime.UtcNow, title);
+        return title;
     }
 
-    private static async Task<string?> FindAsync(JellyfinClient client, DownloadPlay play)
+    /// <summary>What TMDB said of it already, without asking: null while it is asked, or found nothing.</summary>
+    public static FoundTitle? Known(DownloadPlay play) => Found.TryGetValue(Key(play), out var known) && known.Title.IsCompletedSuccessfully ? known.Title.Result : null;
+
+    private static async Task<FoundTitle?> FindAsync(JellyfinClient client, DownloadPlay play)
     {
         var title = play.Title.Trim();
         if (title.Length == 0) return null;
@@ -98,24 +111,34 @@ public static class DownloadPosters
         {
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             var answer = await client.TmdbAsync(play.Series ? "/3/search/tv" : "/3/search/movie", query, limit.Token).ConfigureAwait(false);
-            return answer is { } json ? Poster(json, play) : null;
+            return answer is { } json ? Find(json, play) : null;
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or IOException or OperationCanceledException or UnauthorizedAccessException) { return null; }
     }
 
-    /// <summary>The poster TMDB's answer gives for this title: of its year first, else the first one with a poster.</summary>
-    public static string? Poster(System.Text.Json.JsonElement answer, DownloadPlay play)
+    /// <summary>The poster TMDB's answer gives for this title.</summary>
+    public static string? Poster(System.Text.Json.JsonElement answer, DownloadPlay play) => Find(answer, play)?.Poster;
+
+    /// <summary>The title TMDB's answer gives: of its year first, else the first one with a poster.</summary>
+    public static FoundTitle? Find(System.Text.Json.JsonElement answer, DownloadPlay play)
     {
         if (answer.ValueKind != System.Text.Json.JsonValueKind.Object || !answer.TryGetProperty("results", out var results) || results.ValueKind != System.Text.Json.JsonValueKind.Array) return null;
-        string? first = null;
+        FoundTitle? first = null;
         foreach (var result in results.EnumerateArray())
         {
-            if (result.ValueKind != System.Text.Json.JsonValueKind.Object || !result.TryGetProperty("poster_path", out var poster) || poster.ValueKind != System.Text.Json.JsonValueKind.String || poster.GetString() is not { Length: > 1 } file || file[0] != '/') continue;
-            first ??= file;
-            if (play.Year is not { } year) return file;
-            var date = result.TryGetProperty(play.Series ? "first_air_date" : "release_date", out var day) && day.ValueKind == System.Text.Json.JsonValueKind.String ? day.GetString() : null;
-            if (date is { Length: >= 4 } && date[..4] == year.ToString(System.Globalization.CultureInfo.InvariantCulture)) return file;
+            if (result.ValueKind != System.Text.Json.JsonValueKind.Object || Picture(result, "poster_path") is not { } poster) continue;
+            var found = new FoundTitle(result.TryGetProperty("id", out var id) && id.ValueKind == System.Text.Json.JsonValueKind.Number && id.TryGetInt32(out var number) ? number : null,
+                Text(result, play.Series ? "name" : "title"), poster, Picture(result, "backdrop_path"), Text(result, "overview"),
+                result.TryGetProperty("vote_average", out var vote) && vote.ValueKind == System.Text.Json.JsonValueKind.Number && vote.GetDouble() is > 0 and var rating ? rating : null,
+                Text(result, play.Series ? "first_air_date" : "release_date") is { Length: >= 4 } date && int.TryParse(date[..4], System.Globalization.CultureInfo.InvariantCulture, out var year) ? year : null);
+            first ??= found;
+            if (play.Year is not { } wanted || found.Year == wanted) return found;
         }
         return first;
     }
+
+    private static string? Text(System.Text.Json.JsonElement result, string name) =>
+        result.TryGetProperty(name, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String && value.GetString() is { } text && !string.IsNullOrWhiteSpace(text) ? text : null;
+
+    private static string? Picture(System.Text.Json.JsonElement result, string name) => Text(result, name) is { Length: > 1 } file && file[0] == '/' ? file : null;
 }

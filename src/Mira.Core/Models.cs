@@ -74,6 +74,12 @@ public sealed record MediaItem
     /// comes, <see cref="TorLink.DownloadPlays"/>): its download, and no Jellyfin title behind <see cref="Id"/>.
     /// </summary>
     [JsonIgnore] public TorLink.RelayDownload? Arriving { get; init; }
+    /// <summary>
+    /// A series with seasons or episodes still downloading, on its card in the grid (<see cref="TorLink.ArrivingShows"/>):
+    /// one poster for all of them, which opens the series; without a Jellyfin title behind <see cref="Id"/> when the
+    /// library doesn't have the series yet (<see cref="TorLink.ArrivingShow.Series"/> null).
+    /// </summary>
+    [JsonIgnore] public TorLink.ArrivingShow? Coming { get; init; }
     public string? OfficialRating { get; init; }
     /// <summary>Its file (a film) or folder (a series) as Jellyfin sees it, returned by the single-item request (<see cref="TitleFiles"/>).</summary>
     public string? Path { get; init; }

@@ -1,0 +1,279 @@
+using System.Net.Http;
+using Mira.Core;
+using Mira.Core.TorLink;
+using static TestSupport;
+
+/// <summary>
+/// Seasons still downloading shown in their series (maquette A « Dans les pastilles », ogsas, 2026-12-24): which series a
+/// download is of, its card in the grid, the pills, the season's line and the tiles of its page.
+/// </summary>
+internal static class ArrivingSeriesTests
+{
+    private const long Gb = 1L << 30;
+    private static RelayDownload Pack(string id, string name, int progress, long size = 0, string status = "downloading", long? eta = null, params RelayEpisode[] episodes) =>
+        new(id, name, status, progress, status == "downloading" ? 5_000_000 : 0, 3, size, size * progress / 100, eta, null, episodes.Length > 0 ? [.. episodes] : null);
+    private static MediaItem Series(string id, string name, int? year = null, string? tmdb = null, string? original = null) =>
+        new() { Id = id, Name = name, Type = "Series", ProductionYear = year, OriginalTitle = original, ProviderIds = tmdb is null ? null : new() { ["Tmdb"] = tmdb } };
+    private static MediaItem Episode(int season, int number, string name = "", bool held = false, string? day = "2023-07-06") => new()
+    {
+        Id = $"{(held ? "h" : "v")}{season}-{number}", Name = name, Type = "Episode", SeriesId = "jjk", ParentIndexNumber = season, IndexNumber = number, LocationType = held ? "FileSystem" : "Virtual",
+        PremiereDate = day is null ? null : DateTimeOffset.Parse(day + "T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture),
+    };
+    private static readonly DateOnly Today = new(2026, 12, 24);
+
+    public static async Task RunAsync(TestRun run)
+    {
+        var Test = (Func<string, Func<Task>, Task>)run.Test;
+
+        await Test("Saisons en route : la série d'un téléchargement, par sa demande, son nom ou TMDB, jamais au hasard", () =>
+        {
+            MediaItem jjk = Series("jjk", "Jujutsu Kaisen", 2020, "95479"), anime = Series("op", "One Piece", 1999, "37854"), live = Series("op2", "ONE PIECE (2023)", 2023, "111110");
+            List<MediaItem> library = [jjk, anime, live, Series("frieren", "Frieren: Beyond Journey's End", 2023, "209867", "葬送のフリーレン")];
+            string? Of(string name, int? tmdb = null, IReadOnlyList<MediaItem>? of = null, string? asked = null) => ArrivingShows.SeriesOf(Pack("a", name, 5), of ?? library, tmdb, asked)?.Id;
+            Assert(Of("Jujutsu.Kaisen.S03.1080p.WEB.x264") == "jjk", "By its name");
+            Assert(Of("Jujutsu.Kaisen.S03.1080p.WEB.x264", 95479) == "jjk", "Its name and TMDB's id");
+            Assert(Of("Sousou.no.Frieren.S01.1080p.WEB.x264") is null, "Another name, TMDB silent");
+            Assert(Of("Sousou.no.Frieren.S01.1080p.WEB.x264", 209867) == "frieren", "Another name, TMDB's id");
+            Assert(Of("One.Piece.S01.1080p.WEB.x264") is null, "Two series of that name: not sure");
+            Assert(Of("One.Piece.S01.1080p.WEB.x264", 111110) == "op2", "Two series of that name, TMDB says which");
+            Assert(Of("One.Piece.S01.1080p.WEB.x264", 37854, [live]) is null, "The library's is another show of that name");
+            Assert(Of("One.Piece.2023.S01.1080p.WEB.x264", null, [anime]) is null, "Another year");
+            Assert(Of("Whatever.S01.1080p.WEB.x264", null, null, "jjk") == "jjk", "Asked from the series' page");
+            Assert(Of("[SubsPlease] Jujutsu Kaisen III - 05 (1080p) [ABCD1234].mkv") == "jjk", "Its third season by its title's end");
+            Assert(Of("Dune.2021.2160p.WEB-DL") is null, "A film");
+            return Task.CompletedTask;
+        });
+
+        await Test("Saisons en route : une carte par série, son pourcentage pesé par la taille et sa ligne", () =>
+        {
+            Lang.Use("en");
+            try
+            {
+                var jjk = Series("jjk", "Jujutsu Kaisen", 2020, "95479");
+                RelayDownload two = Pack("b", "Jujutsu.Kaisen.S02.1080p.BluRay.x265", 11, 83 * Gb, eta: 10_200), three = Pack("c", "Jujutsu.Kaisen.S03.1080p.BluRay.x265", 37, 53 * Gb, eta: 900);
+                List<ArrivingShow> Shows(params RelayDownload[] all) => ArrivingShows.Group(all, x => ArrivingShows.SeriesOf(x, [jjk], null, null));
+                var one = Shows(two, three);
+                Assert(one is [{ Series.Id: "jjk", Name: "Jujutsu Kaisen", Parts.Count: 2 }], $"One card: {one.Count}");
+                Assert(one[0].Percent == 21 && one[0].Pill == "21%", $"By size: {one[0].Percent}");
+                Assert(one[0].Line == "2 seasons arriving", one[0].Line);
+                Assert(Shows(three)[0].Line == "Season 3 · 15 min left", Shows(three)[0].Line);
+                Assert(Shows(Pack("d", "Jujutsu.Kaisen.S02E09.1080p.WEB.x264", 64, Gb, eta: 180))[0].Line == "S2 E9 · 3 min left", Shows(Pack("d", "Jujutsu.Kaisen.S02E09.1080p.WEB.x264", 64, Gb, eta: 180))[0].Line);
+                var paused = Shows(two with { Status = "paused" }, three with { Status = "stopped" })[0];
+                Assert(paused.Line == "2 seasons · paused" && paused.Pill == "Paused", paused.Line + " / " + paused.Pill);
+                Assert(Shows(two with { Status = "queued", Progress = 0 })[0].Line == "Season 2 · waiting", "Waiting");
+                Assert(Shows(two with { Progress = 0, Size = 0 }, three with { Progress = 50, Size = 0 })[0].Percent == 25, "Sizes unknown: one share each");
+                Assert(Shows(two with { Status = "failed" }).Count == 0 && Shows(Pack("f", "Dune.2021.2160p.WEB-DL", 5)).Count == 0, "Neither a failed one nor a film");
+                // Not in the library: one card for its two seasons all the same.
+                var unknown = ArrivingShows.Group([Pack("g", "Arcane.S01.1080p.WEB.x264", 10, Gb), Pack("h", "Arcane.S02.1080p.WEB.x264", 30, Gb)], _ => null);
+                Assert(unknown is [{ Series: null, Name: "Arcane", Parts.Count: 2, Percent: 20 }], "Not in the library: one card");
+                Assert(ArrivingShows.CountLine([.. one, .. unknown]) == " · 4 seasons arriving", ArrivingShows.CountLine([.. one, .. unknown]));
+                Assert(ArrivingShows.CountLine(Shows(Pack("d", "Jujutsu.Kaisen.S02E09.1080p.WEB.x264", 64))) == " · 1 episode arriving", "One episode");
+                Assert(ArrivingShows.CountLine([]) == "", "None");
+                Lang.Use("fr");
+                Assert(Shows(two, three)[0].Line == "2 saisons en route" && Shows(three)[0].Line == "Saison 3 · reste 15 min" && ArrivingShows.CountLine(one) == " · 2 saisons en route", Shows(three)[0].Line);
+            }
+            finally { Lang.Use("fr"); }
+            return Task.CompletedTask;
+        });
+
+        await Test("Saisons en route : la grille, devant dans « Recently added », à sa place dans les autres tris", () =>
+        {
+            var jjk = Series("jjk", "Jujutsu Kaisen"); MediaItem a = Series("a", "Akira Show"), z = Series("z", "Zeta");
+            var shows = ArrivingShows.Group([Pack("b", "Jujutsu.Kaisen.S02.1080p.x265", 11), Pack("g", "Arcane.S01.1080p.x264", 10)], x => ArrivingShows.SeriesOf(x, [jjk], null, null));
+            string Ids(IEnumerable<MediaItem> items) => string.Join(' ', items.Select(x => x.Id + (x.Coming is null ? "" : "+")));
+            var recent = ArrivingShows.Place([a, jjk, z], shows, recent: true);
+            Assert(Ids(recent) == "jjk+ arriving-g+ a z", Ids(recent));
+            var sorted = ArrivingShows.Place([a, jjk, z], shows, recent: false);
+            Assert(Ids(sorted) == "arriving-g+ a jjk+ z", Ids(sorted));
+            Assert(Ids(ArrivingShows.Place([a, z], shows, recent: true)) == "jjk+ arriving-g+ a z", "Its page not read yet: in front all the same");
+            Assert(Ids(ArrivingShows.Place([a, z], shows, recent: false)) == "arriving-g+ a z", "Another order: when its page comes");
+            Assert(ReferenceEquals(ArrivingShows.Place([a, z], [], recent: true)[0], a), "Nothing coming: the titles as they are");
+            Assert(jjk.Coming is null, "Jellyfin's own title untouched");
+            return Task.CompletedTask;
+        });
+
+        await Test("Saisons en route : les fichiers de qBittorrent, épisode par épisode, sans génériques ni bonus", () =>
+        {
+            static TorrentLayout File(int index, string path, double progress, int priority = 1) => new(index, path, Gb, -1, -1, priority, progress);
+            List<TorrentLayout> files =
+            [
+                File(0, "Jujutsu.Kaisen.S03/Jujutsu.Kaisen.S03E01.1080p.mkv", 1), File(1, "Jujutsu.Kaisen.S03/Jujutsu.Kaisen.S03E02.1080p.mkv", .999),
+                File(2, "Jujutsu.Kaisen.S03/Jujutsu.Kaisen.S03E03-E04.1080p.mkv", .27), File(3, "Jujutsu.Kaisen.S03/NCOP/Jujutsu.Kaisen.S03.NCOP1.mkv", 1), File(4, "Jujutsu.Kaisen.S03/Jujutsu.Kaisen.S03.NCED01.mkv", 1),
+                File(5, "Jujutsu.Kaisen.S03/Jujutsu.Kaisen.S03E05.1080p.mkv", 0, priority: 0), File(6, "Jujutsu.Kaisen.S03/Jujutsu.Kaisen.S03E06.1080p.mkv", 0, priority: 0), File(7, "Jujutsu.Kaisen.S03/Jujutsu.Kaisen.S03E01.fr.srt", 1),
+            ];
+            string Text(List<RelayEpisode> episodes) => string.Join(' ', episodes.Select(x => $"{x.Season}x{x.Episode}={x.Progress}"));
+            var read = ArrivingShows.Files(files, held: [6]);
+            Assert(Text(read) == "3x1=100 3x2=99 3x3=27 3x4=27 3x6=0", Text(read));
+            var absolute = ArrivingShows.Files([File(0, "[SubsPlease] Jujutsu Kaisen - 38 (1080p) [AAAA].mkv", .5)], held: []);
+            Assert(Text(absolute) == "x38=50", Text(absolute));
+            return Task.CompletedTask;
+        });
+
+        await Test("Saisons en route : la saison d'une fiche, ses épisodes prêts, celui qui arrive et ceux qui attendent", () =>
+        {
+            Lang.Use("en");
+            try
+            {
+                var held = Enumerable.Range(1, 24).Select(n => Episode(1, n, "Held", held: true)).ToList();
+                var virtuals = Enumerable.Range(1, 23).Select(n => Episode(2, n, $"Two {n}")).Concat(Enumerable.Range(1, 12).Select(n => Episode(3, n, $"Three {n}", day: "2026-01-09"))).ToList();
+                var files = Enumerable.Range(1, 12).Select(n => new RelayEpisode(3, n, n <= 4 ? 100 : n == 5 ? 27 : 0)).ToArray();
+                var parts = ArrivingShows.Parts([Pack("b", "Jujutsu.Kaisen.S02.1080p.x265", 11, 83 * Gb, eta: 10_200), Pack("c", "Jujutsu.Kaisen.S03.1080p.x265", 37, 53 * Gb, eta: 900, episodes: files)]);
+                var seasons = ArrivingShows.Seasons(parts, held, virtuals);
+                Assert(string.Join(',', seasons.Keys) == "2,3", string.Join(',', seasons.Keys));
+                var three = seasons[3];
+                Assert(three.Stage == ArrivingStage.Downloading && three.Percent == 37 && three.Ready == 4 && three.Total == 12, $"{three.Stage} {three.Percent} {three.Ready}/{three.Total}");
+                Assert(three.Words == ("4 of 12 ready", "15 min left") && three.Pill == "37%", three.Words.ToString());
+                Assert(three.Episodes[4].Ready && !three.Episodes[5].Ready && three.Episodes[5].Percent == 27 && three.Episodes[5].Under == "Arriving" && three.Episodes[4].Under == "Ready" && three.Episodes[6].Under == "", "Each episode");
+                // TorLink only gives the season's total: its episodes from TheTVDB, none said ready.
+                var two = seasons[2];
+                Assert(two.Total is null && two.Episodes.Count == 23 && two.Episodes[1].Percent is null && two.Words == ("2 hr 50 min left", ""), two.Words.ToString());
+                // Its lines on the page: each of its episodes a tile of its own, at its place, with TheTVDB's name.
+                var lines = ArrivingShows.Lines(three, [], virtuals, 3, Today, showMissing: false);
+                Assert(lines.Count == 12 && lines.All(x => x.Kind == ShelfKind.Arriving) && lines[4].First.Name == "Three 5", $"{lines.Count} tiles");
+                return Task.CompletedTask;
+            }
+            finally { Lang.Use("fr"); }
+        });
+
+        await Test("Saisons en route : un épisode seul prend sa place entre ceux de la bibliothèque, les autres manquants restent", () =>
+        {
+            var held = Enumerable.Range(1, 8).Select(n => Episode(2, n, "Held", held: true)).ToList();
+            var virtuals = Enumerable.Range(9, 4).Select(n => Episode(2, n, $"Two {n}")).ToList();
+            var season = ArrivingShows.Seasons(ArrivingShows.Parts([Pack("d", "Jujutsu.Kaisen.S02E10.1080p.WEB.x264", 64, Gb)]), held, virtuals)[2];
+            Assert(season.Episodes.Keys.SequenceEqual([10]) && season.Episodes[10].Percent == 64, "An episode alone: the download's own share");
+            var lines = ArrivingShows.Lines(season, held, virtuals, 2, Today, showMissing: true);
+            Assert(string.Join(' ', lines.Skip(8).Select(x => $"{x.Kind}:{EpisodeShelf.Code(x.Episodes)[1..]}")) == "Missing:9 Arriving:10 Missing:11–12", string.Join(' ', lines.Skip(8).Select(x => $"{x.Kind}:{EpisodeShelf.Code(x.Episodes)}")));
+            Assert(ArrivingShows.Lines(season, held, virtuals, 2, Today, showMissing: false).Count == 9, "Missing ones hidden, the arriving one shown");
+            // Held already (a better version of it): nothing arrives on the page.
+            Assert(ArrivingShows.Seasons(ArrivingShows.Parts([Pack("d", "Jujutsu.Kaisen.S02E08.2160p.WEB.x264", 64, Gb)]), held, virtuals).Count == 0, "An episode the library has");
+            return Task.CompletedTask;
+        });
+
+        await Test("Saisons en route : numérotés depuis le début de la série, ou inconnus de TheTVDB", () =>
+        {
+            Lang.Use("en");
+            try
+            {
+                var held = Enumerable.Range(1, 24).Select(n => Episode(1, n, "Held", held: true)).ToList();
+                var virtuals = Enumerable.Range(1, 23).Select(n => Episode(2, n, $"Two {n}")).ToList();
+                var season = ArrivingShows.Seasons(ArrivingShows.Parts([Pack("e", "[SubsPlease] Jujutsu Kaisen - 38 (1080p) [ABCD1234].mkv", 40)]), held, virtuals);
+                Assert(season.Keys.SequenceEqual([2]) && season[2].Episodes[14] is { File: 38, Percent: 40 }, "Episode 38 is S02E14, asked by its file's number");
+                // A season TheTVDB says nothing of: its episodes by their number.
+                var files = Enumerable.Range(1, 3).Select(n => new RelayEpisode(4, n, 0)).ToArray();
+                var four = ArrivingShows.Seasons(ArrivingShows.Parts([Pack("f", "Jujutsu.Kaisen.S04.1080p.x265", 0, episodes: files)]), held, virtuals)[4];
+                var lines = ArrivingShows.Lines(four, [], virtuals, 4, Today, showMissing: true);
+                Assert(lines.Count == 3 && EpisodeShelf.Name(lines[1].First) == "Episode 2" && lines[1].First.IndexNumber == 2, "Named by their number");
+                // Several seasons in one download, each at its own place.
+                var both = ArrivingShows.Seasons(ArrivingShows.Parts([Pack("g", "Jujutsu.Kaisen.S02-S03.1080p.x265", 50, episodes: [new(2, 1, 100), new(3, 1, 0)])]), held, virtuals);
+                Assert(both.Keys.SequenceEqual([2, 3]) && both[2].Episodes[1].Ready, "Two seasons in one download");
+            }
+            finally { Lang.Use("fr"); }
+            return Task.CompletedTask;
+        });
+
+        await Test("Saisons en route : attente, pause, échec et rangement d'une saison, en mots", () =>
+        {
+            Lang.Use("en");
+            try
+            {
+                ArrivingSeason Season(params RelayDownload[] all) => ArrivingShows.Seasons(ArrivingShows.Parts(all), [], [Episode(2, 1), Episode(2, 2)])[2];
+                var pack = Pack("b", "Jujutsu.Kaisen.S02.1080p.x265", 11, 83 * Gb);
+                var waiting = Season(pack with { Status = "queued", Progress = 0 });
+                Assert(waiting.Stage == ArrivingStage.Waiting && waiting.Words == ("Waiting for its turn", "") && waiting.Pill == "waiting", waiting.Words.ToString());
+                var paused = Season(pack with { Status = "paused" });
+                Assert(paused.Stage == ArrivingStage.Paused && paused.Words == ("Paused", "at 11%") && paused.Pill == "paused", paused.Words.ToString());
+                var failed = Season(pack with { Status = "failed", Error = "ENOSPC" });
+                Assert(failed.Stage == ArrivingStage.Failed && failed.Words == ("The download failed", "the server PC’s disk is full") && failed.Pill == "failed", failed.Words.ToString());
+                Assert(Season(pack with { Status = "failed" }, pack with { Id = "z" }).Stage == ArrivingStage.Downloading, "Another download of it goes on: not failed");
+                var adding = Season(pack with { Status = ArrivingShows.Adding, Progress = 100 });
+                Assert(adding.Stage == ArrivingStage.Adding && adding.Words == ("Adding to your library…", "") && adding.Pill == "adding", adding.Words.ToString());
+                Assert(Season(pack with { Speed = 0 }).Words == ("11%", "waiting for data") && Season(pack with { Speed = 0, Peers = 0 }).Words == ("11%", "looking for peers…"), Season(pack with { Speed = 0 }).Words.ToString());
+            }
+            finally { Lang.Use("fr"); }
+            return Task.CompletedTask;
+        });
+
+        await Test("Saisons en route : fini, il se range (vu auparavant) ; annulé, il part", () =>
+        {
+            var at = new DateTimeOffset(2026, 12, 24, 22, 0, 0, TimeSpan.Zero);
+            var pack = Pack("b", "Jujutsu.Kaisen.S02.1080p.x265", 98, 83 * Gb);
+            RelayStatus Status(List<RelayPlaced>? placed, params RelayDownload[] all) => new(null, [], [], [.. all], placed ?? []);
+            var memory = new ArrivingMemory();
+            Assert(memory.Read(Status(null, pack), at) is [{ Status: "downloading" }], "Under way");
+            Assert(memory.Read(Status(null), at.AddSeconds(20)) is [{ Status: ArrivingShows.Adding, Progress: 100 }], "Gone at its end: being placed");
+            Assert(memory.Read(Status([new("b", "Jujutsu Kaisen", "", null, true)]), at.AddMinutes(4)) is [{ Status: ArrivingShows.Adding }], "Placed: until Jellyfin lists it");
+            Assert(memory.Read(Status([new("b", "Jujutsu Kaisen", "", null, true)]), at.AddMinutes(20)).Count == 0, "Never for ever");
+            var other = new ArrivingMemory();
+            other.Read(Status(null, pack with { Progress = 40 }), at);
+            Assert(other.Read(Status(null), at.AddSeconds(20)).Count == 0, "Gone halfway: cancelled");
+            Assert(other.Read(Status([new("b", "Jujutsu Kaisen", "", null, true)]), at.AddSeconds(40)) is [{ Status: ArrivingShows.Adding }], "Placed after all: a fast one");
+            Assert(new ArrivingMemory().Read(Status([new("b", "x", "", null, true)], Pack("c", "Old.S01.1080p", 100, status: "seeding")), at).Count == 0, "Finished before Mira looked: in the library");
+            return Task.CompletedTask;
+        });
+
+        await Test("Saisons en route : les pastilles, celles de la bibliothèque puis celles en route à leur place", () =>
+        {
+            Lang.Use("en");
+            try
+            {
+                var held = Enumerable.Range(1, 2).Select(n => Episode(1, n, "Held", held: true)).ToList();
+                List<MediaItem> virtuals = [Episode(2, 1)];
+                var seasons = ArrivingShows.Seasons(ArrivingShows.Parts([Pack("b", "X.S02.1080p.x265", 11), Pack("c", "X.S04.1080p.x265", 5)]), held, virtuals);
+                var pages = ArrivingShows.Pages(EpisodeShelf.Pages(EpisodePages.From(held), held, virtuals, Today, showMissing: true), held, virtuals, seasons);
+                Assert(string.Join('|', pages.Select(x => $"{x.Label}{(x.Absent ? "*" : "")}")) == "Season 1|Season 2*|Season 4*", string.Join('|', pages.Select(x => x.Label)));
+                var hidden = ArrivingShows.Pages(EpisodeShelf.Pages(EpisodePages.From(held), held, virtuals, Today, showMissing: false), held, virtuals, seasons);
+                Assert(hidden.Count == 3, "Missing episodes hidden: those arriving show");
+            }
+            finally { Lang.Use("fr"); }
+            return Task.CompletedTask;
+        });
+
+        await Test("Saisons en route : le titre que TMDB donne d'une série pas encore là", () =>
+        {
+            var show = DownloadPlays.Of(Pack("b", "Frieren.S01.1080p.WEB.x264", 5))!;
+            var answer = System.Text.Json.JsonDocument.Parse("""{"results":[{"id":1,"poster_path":null},{"id":209867,"name":"Frieren: Beyond Journey's End","poster_path":"/p.jpg","backdrop_path":"/b.jpg","overview":"An elf mage.","vote_average":8.76,"first_air_date":"2023-09-29"}]}""").RootElement;
+            Assert(DownloadPosters.Find(answer, show) is { Id: 209867, Name: "Frieren: Beyond Journey's End", Poster: "/p.jpg", Backdrop: "/b.jpg", Overview: "An elf mage.", Year: 2023 } found && Math.Abs(found.Rating!.Value - 8.76) < .001, "Its page");
+            Assert(DownloadPosters.Find(System.Text.Json.JsonDocument.Parse("""{"results":[{"poster_path":"/p.jpg"}]}""").RootElement, show) is { Id: null, Poster: "/p.jpg", Backdrop: null }, "Its poster only");
+            return Task.CompletedTask;
+        });
+
+        await Test("Saisons en route : l'agent lit les fichiers d'une saison dans qBittorrent, seulement quand elle a avancé", async () =>
+        {
+            var asked = new List<string>();
+            using var qb = new QBittorrentClient(18411, "secret", new Handler(request =>
+            {
+                asked.Add(request.RequestUri!.PathAndQuery);
+                var body = request.RequestUri.AbsolutePath.EndsWith("/files", StringComparison.Ordinal)
+                    ? """[{"index":0,"name":"S/Jujutsu.Kaisen.S03E01.mkv","size":1000,"priority":1,"progress":1},{"index":1,"name":"S/Jujutsu.Kaisen.S03E02.mkv","size":1000,"priority":0,"progress":0}]""" : "Ok.";
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) });
+            }));
+            var reader = new TorrentEpisodes();
+            var (hash, other) = (new string('a', 40), new string('b', 40));
+            var season = Pack(hash, "Jujutsu.Kaisen.S03.1080p.x265", 50, 2000);
+            int Files() => asked.Count(x => x.Contains("torrents/files"));
+            var read = await reader.AddAsync(qb, [season, Pack(other, "Dune.2021.2160p.WEB-DL", 5, 2000)], x => x == hash ? [1] : [], CancellationToken.None);
+            Assert(read[0].Episodes is [{ Season: 3, Episode: 1, Progress: 100 }, { Episode: 2, Progress: 0 }] && read[1].Episodes is null && Files() == 1, $"The season only: {Files()}");
+            await reader.AddAsync(qb, [season], _ => [1], CancellationToken.None);
+            Assert(Files() == 1, "Nothing more came: not asked again");
+            var after = await reader.AddAsync(qb, [season with { Downloaded = 1500 }], _ => [], CancellationToken.None);
+            Assert(Files() == 2 && after[0].Episodes is [{ Episode: 1 }], "It came further, its second episode left out for good");
+        });
+
+        await Test("Saisons en route : le relais borne ce que l'agent dit de chaque épisode", () =>
+        {
+            var relay = new Mira.Jellyfin.TorLinkRelay(() => new DateTimeOffset(2026, 12, 24, 22, 0, 0, TimeSpan.Zero));
+            var hash = new string('a', 40);
+            List<RelayEpisode>? Kept(List<RelayEpisode>? episodes)
+            {
+                relay.Exchange("pc-1", new AgentReport("PC-SALON", true, null, [Pack(hash, "Jujutsu.Kaisen.S03", 50) with { Episodes = episodes }], null, null, null, null));
+                return relay.Status().Downloads[0].Episodes;
+            }
+            Assert(Kept([new(3, 1, 250), new(-4, 2, -1), new(3, 0, 5), new(3, 200_000, 5)]) is [{ Season: 3, Episode: 1, Progress: 100 }, { Season: null, Episode: 2, Progress: 0 }], "Clamped, impossible numbers left out");
+            Assert(Kept(null) is null && Kept([]) is null, "An older agent, or TorLink: nothing");
+            Assert(Kept([.. Enumerable.Range(1, 2000).Select(x => new RelayEpisode(1, x, 0))]) is null, "Too many: the whole's progress only, never part of the list");
+            var json = System.Text.Json.JsonSerializer.Serialize(Pack(hash, "X.S01", 5, episodes: new RelayEpisode(1, 2, 3)), RemoteProtocol.Json);
+            Assert(System.Text.Json.JsonSerializer.Deserialize<RelayDownload>(json, RemoteProtocol.Json)!.Episodes is [{ Season: 1, Episode: 2, Progress: 3 }], json);
+            return Task.CompletedTask;
+        });
+    }
+}
