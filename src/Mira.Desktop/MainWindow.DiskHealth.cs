@@ -54,7 +54,7 @@ public partial class MainWindow
     {
         var worst = JudgedDisks().Where(x => x.State is DiskState.Wearing or DiskState.Failing).OrderByDescending(x => x.State).FirstOrDefault();
         var shown = worst.Disk is not null && Administers && JellyfinHere && !(_settings.DiskLaterUntil > DateTimeOffset.Now && _settings.DiskLaterFor == worst.Disk.Serial + worst.State);
-        HomeDisk.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        if (HomeDisk.Visibility == Visibility.Visible != shown) { HomeDisk.Visibility = shown ? Visibility.Visible : Visibility.Collapsed; PlaceHomeFront(); }
         if (!shown) return;
         var (title, text) = DiskHealth.Banner(worst.Disk!, worst.State, TitlesOn(worst.Disk!));
         HomeDiskTitle.Text = title; HomeDiskText.Text = text;

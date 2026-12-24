@@ -30,15 +30,18 @@ public partial class MainWindow
     /// <summary>The shade under a film's right column and under a series' text, as strong as the picture shown needs (<see cref="FilmFront.Strength"/>, <see cref="SeriesFront.Strength"/>).</summary>
     private Border? _filmShade, _seriesShade;
     /// <summary>The soft slopes and the grain over a page's picture: one picture, the size it was drawn for, and when.</summary>
-    private sealed class VeilLayer(Func<int, int, double, byte[]> draw)
+    /// <param name="place">What else than its size it is drawn for (Home: where its first row starts).</param>
+    private sealed class VeilLayer(Func<int, int, double, byte[]> draw, Func<double>? place = null)
     {
         public Border Layer { get; } = new();
         public Func<int, int, double, byte[]> Draw => draw;
-        public (int Width, int Height, double Scale)? Size;
+        public double Place => place?.Invoke() ?? 0;
+        public (int Width, int Height, double Scale, double Place)? Size;
         public long At;
+        /// <summary>Its last drawing asked during a resize, made once the window rests.</summary>
+        public DispatcherTimer? Later;
     }
     private VeilLayer? _filmVeils, _seriesVeils;
-    private DispatcherTimer? _veilsLater;
 
     /// <summary>The page's shared elements shaped for a film (wide or narrow, tall or short), for a series, or as they are for an episode.</summary>
     private void ShapeDetailFront()
@@ -182,23 +185,23 @@ public partial class MainWindow
     private void BuildSoftVeils()
     {
         if (_filmVeils is not null) return;
-        _filmShade = Shade(Corner(FilmFront.ShadeVeil, FilmFront.ShadeWidth / 4, FilmFront.ShadeHeight / 4), FilmFront.ShadeWidth, FilmFront.ShadeHeight, FilmFront.DefaultStrength);
+        _filmShade = ShadeLayer(Corner(FilmFront.ShadeVeil, FilmFront.ShadeWidth / 4, FilmFront.ShadeHeight / 4), FilmFront.ShadeWidth, FilmFront.ShadeHeight, FilmFront.DefaultStrength);
         _filmShade.HorizontalAlignment = HorizontalAlignment.Right; _filmShade.VerticalAlignment = VerticalAlignment.Bottom;
-        _seriesShade = Shade(Oval(SeriesFront.ShadeVeil, SeriesFront.ShadeAcross / 2, SeriesFront.ShadeDown / 2), 2 * SeriesFront.ShadeAcross, 2 * SeriesFront.ShadeDown, SeriesFront.ShadeLeast);
+        _seriesShade = ShadeLayer(Oval(SeriesFront.ShadeVeil, SeriesFront.ShadeAcross / 2, SeriesFront.ShadeDown / 2), 2 * SeriesFront.ShadeAcross, 2 * SeriesFront.ShadeDown, SeriesFront.ShadeLeast);
         _seriesShade.HorizontalAlignment = HorizontalAlignment.Left; _seriesShade.VerticalAlignment = VerticalAlignment.Top;
         _filmVeils = new((width, height, _) => FilmFront.Veils(width, height));
         _seriesVeils = new((width, height, scale) => SeriesFront.Veils(width, height, width / scale));
         foreach (var veils in new[] { _filmVeils, _seriesVeils }) { RenderOptions.SetBitmapScalingMode(veils.Layer, BitmapScalingMode.NearestNeighbor); SoftVeils.Children.Add(veils.Layer); }
         SoftVeils.SizeChanged += (_, _) => PaintVeils();
         DpiChanged += (_, _) => PaintVeils();
-
-        Border Shade(BitmapSource picture, double width, double height, double strength)
-        {
-            var ink = new ImageBrush(picture) { Stretch = Stretch.Fill }; ink.Freeze();
-            var shade = new Border { Background = ink, Width = width, Height = height, Opacity = strength, Tag = strength };
-            RenderOptions.SetBitmapScalingMode(shade, BitmapScalingMode.Linear);
-            SoftVeils.Children.Add(shade); return shade;
-        }
+        SoftVeils.Children.Insert(0, _filmShade); SoftVeils.Children.Insert(1, _seriesShade);
+    }
+    private static Border ShadeLayer(BitmapSource picture, double width, double height, double strength)
+    {
+        var ink = new ImageBrush(picture) { Stretch = Stretch.Fill }; ink.Freeze();
+        var shade = new Border { Background = ink, Width = width, Height = height, Opacity = strength, Tag = strength, IsHitTestVisible = false };
+        RenderOptions.SetBitmapScalingMode(shade, BitmapScalingMode.Linear);
+        return shade;
     }
     /// <summary>
     /// The veils' picture at the page's size in pixels of the screen, made again when that size changes: during a resize,
@@ -211,17 +214,22 @@ public partial class MainWindow
         var veils = SeriesPage ? _seriesVeils : _filmVeils;
         _filmVeils.Layer.Visibility = SeriesPage ? Visibility.Collapsed : Visibility.Visible;
         _seriesVeils.Layer.Visibility = _seriesShade!.Visibility = SeriesPage ? Visibility.Visible : Visibility.Collapsed;
-        if (SoftVeils.ActualWidth < 1 || SoftVeils.ActualHeight < 1) return;
+        Paint(veils, SoftVeils);
+    }
+    /// <summary>One page's veils at the size of <paramref name="room"/>, the picture they lie on.</summary>
+    private void Paint(VeilLayer veils, FrameworkElement room)
+    {
+        if (room.ActualWidth < 1 || room.ActualHeight < 1) return;
         var dpi = VisualTreeHelper.GetDpi(this);
-        var size = ((int)Math.Round(SoftVeils.ActualWidth * dpi.DpiScaleX), (int)Math.Round(SoftVeils.ActualHeight * dpi.DpiScaleY), dpi.DpiScaleX);
+        var size = ((int)Math.Round(room.ActualWidth * dpi.DpiScaleX), (int)Math.Round(room.ActualHeight * dpi.DpiScaleY), dpi.DpiScaleX, veils.Place);
         if (veils.Size == size) return;
         if (veils.Size is not null && Environment.TickCount64 - veils.At < 150)
         {
-            _veilsLater ??= new DispatcherTimer(TimeSpan.FromMilliseconds(150), DispatcherPriority.Background, (_, _) => { _veilsLater!.Stop(); PaintVeils(); }, Dispatcher);
-            _veilsLater.Stop(); _veilsLater.Start(); return;
+            veils.Later ??= new DispatcherTimer(TimeSpan.FromMilliseconds(150), DispatcherPriority.Background, (_, _) => { veils.Later!.Stop(); Paint(veils, room); }, Dispatcher);
+            veils.Later.Stop(); veils.Later.Start(); return;
         }
-        _veilsLater?.Stop(); veils.At = Environment.TickCount64; veils.Size = size;
-        var (width, height, scale) = size;
+        veils.Later?.Stop(); veils.At = Environment.TickCount64; veils.Size = size;
+        var (width, height, scale, _) = size;
         var picture = BitmapSource.Create(width, height, 96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32, null, veils.Draw(width, height, scale), width * 4);
         picture.Freeze();
         var brush = new ImageBrush(picture) { Stretch = Stretch.Fill };
@@ -276,6 +284,15 @@ public partial class MainWindow
 
     private sealed record FilmPixels(byte[] Bgra, int Width, int Height);
     private static readonly ConditionalWeakTable<BitmapSource, FilmPixels> MeasuredPictures = new();
+    /// <summary>The small copy of a picture its shade is measured on, once per picture.</summary>
+    private static FilmPixels Pixels(BitmapSource picture) => MeasuredPictures.GetValue(picture, image =>
+    {
+        var scale = Math.Min(1, FilmFront.MeasureWidth / (double)image.PixelWidth);
+        BitmapSource small = scale < 1 ? new TransformedBitmap(image, new ScaleTransform(scale, scale)) : image;
+        var formatted = new FormatConvertedBitmap(small, PixelFormats.Bgra32, null, 0);
+        var bytes = new byte[formatted.PixelWidth * formatted.PixelHeight * 4]; formatted.CopyPixels(bytes, formatted.PixelWidth * 4, 0);
+        return new FilmPixels(bytes, formatted.PixelWidth, formatted.PixelHeight);
+    });
     private bool _shadeWaiting;
     /// <summary>The shade's strength measured again (a new picture, a new size of the page, of a film's column or of a series' text), once the layout settles.</summary>
     private void MeasureShade(bool fade = false)
@@ -301,14 +318,7 @@ public partial class MainWindow
         {
             try
             {
-                var pixels = MeasuredPictures.GetValue(picture, image =>
-                {
-                    var scale = Math.Min(1, FilmFront.MeasureWidth / (double)image.PixelWidth);
-                    BitmapSource small = scale < 1 ? new TransformedBitmap(image, new ScaleTransform(scale, scale)) : image;
-                    var formatted = new FormatConvertedBitmap(small, PixelFormats.Bgra32, null, 0);
-                    var bytes = new byte[formatted.PixelWidth * formatted.PixelHeight * 4]; formatted.CopyPixels(bytes, formatted.PixelWidth * 4, 0);
-                    return new FilmPixels(bytes, formatted.PixelWidth, formatted.PixelHeight);
-                });
+                var pixels = Pixels(picture);
                 // A series' picture keeps its top left corner in its place: WPF centres none of it.
                 if (place is not null) return SeriesFront.Strength(pixels.Bgra, pixels.Width, pixels.Height, width, DetailHero.ActualHeight, left, words.Top, words.Bottom, place.Buttons, words.Open, middle: false);
                 return FilmFront.Strength(pixels.Bgra, pixels.Width, pixels.Height, width, height, right - FilmFront.AsideWidth, bottom - aside, right, bottom);

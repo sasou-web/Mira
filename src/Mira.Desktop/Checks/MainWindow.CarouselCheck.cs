@@ -17,7 +17,7 @@ public partial class MainWindow
     {
         string State() => $"candidates {_heroCandidates.Count}, shown {_hero?.DisplayTitle ?? "none"}, busy {_heroLoads.Busy}, clock {_heroClockAttached}, progress {_carouselTime.Progress:0.00}, "
             + $"active {IsActive}, view {_catalog.View}, library shown {LibraryShell.IsVisible}, reduced {Motion.Reduced}, auto {_settings.HeroAutoPlay}, playing {_playing}, "
-            + $"over copy {HeroCopy.IsMouseOver} synopsis {HeroSynopsis.IsMouseOver} bars {HeroDots.IsMouseOver}, keyboard {_keyboardNavigation && Hero.IsKeyboardFocusWithin}, "
+            + $"over copy {HeroCopy.IsMouseOver} row {ResumeSection.IsMouseOver} bars {HeroDots.IsMouseOver}, keyboard {_keyboardNavigation && Hero.IsKeyboardFocusWithin}, "
             + $"scrolled {LibraryScroll.VerticalOffset:0}, overlays {string.Join(" ", new FrameworkElement[] { DetailOverlay, SettingsOverlay, TorLinkOverlay, LoginOverlay, PartyOverlay, GuideOverlay, WelcomeOverlay, WhatsNewOverlay }.Where(x => x.Visibility == Visibility.Visible).Select(x => x.Name))}";
         if (_heroCandidates.Count < 2) { checks.Add("INFO the banner has a single title: " + State()); return; }
         var placed = (Left, Top);

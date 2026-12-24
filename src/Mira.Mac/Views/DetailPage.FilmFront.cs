@@ -56,7 +56,7 @@ public sealed partial class DetailPage
         AddGrain();
     }
     /// <summary>A slope as black of more or less, by its place along the gradient.</summary>
-    private static GradientStops Stops(Func<double, double> veil)
+    internal static GradientStops Stops(Func<double, double> veil)
     {
         var stops = new GradientStops();
         foreach (var (offset, alpha) in FilmFront.Stops(veil)) stops.Add(new GradientStop(Color.FromArgb((byte)Math.Round(alpha * 255), 0, 0, 0), offset));
@@ -72,14 +72,16 @@ public sealed partial class DetailPage
     /// <summary>The grain's tile at the screen's own pixels: one grain pixel to one pixel of the screen.</summary>
     private void PaintGrain()
     {
-        if (_grain is null) return;
-        var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 2;
+        if (_grain is not null) _grain.Fill = GrainTile(TopLevel.GetTopLevel(this)?.RenderScaling ?? 2);
+    }
+    internal static ImageBrush GrainTile(double scale)
+    {
         const int size = 256;
         var pixels = FilmFront.Grain(size);
         var tile = new WriteableBitmap(new PixelSize(size, size), new Vector(96 * scale, 96 * scale), PixelFormat.Bgra8888, AlphaFormat.Premul);
         using (var frame = tile.Lock())
             for (var row = 0; row < size; row++) System.Runtime.InteropServices.Marshal.Copy(pixels, row * size * 4, frame.Address + row * frame.RowBytes, size * 4);
-        _grain.Fill = new ImageBrush(tile) { TileMode = TileMode.Tile, Stretch = Stretch.None, DestinationRect = new RelativeRect(0, 0, size / scale, size / scale, RelativeUnit.Absolute) };
+        return new ImageBrush(tile) { TileMode = TileMode.Tile, Stretch = Stretch.None, DestinationRect = new RelativeRect(0, 0, size / scale, size / scale, RelativeUnit.Absolute) };
     }
 
     /// <summary>The page's layout for its size, drawn again when a film crosses a threshold (its column comes or goes, a short window).</summary>
@@ -230,6 +232,19 @@ public sealed partial class DetailPage
         await Shell.TitleLandedAsync(this);
         Avalonia.Threading.Dispatcher.UIThread.Post(ApplyShade, Avalonia.Threading.DispatcherPriority.Background);
     }
+    /// <summary>A small copy of a picture, 4 bytes a pixel (BGRA), for its shade to be measured on.</summary>
+    internal static (byte[] Bgra, int Width, int Height) SmallPixels(Bitmap picture)
+    {
+        var scale = Math.Min(1, FilmFront.MeasureWidth / (double)picture.PixelSize.Width);
+        var width = Math.Max(1, (int)(picture.PixelSize.Width * scale)); var height = Math.Max(1, (int)(picture.PixelSize.Height * scale));
+        using var small = picture.CreateScaledBitmap(new PixelSize(width, height), BitmapInterpolationMode.MediumQuality);
+        var stride = width * 4; var pixels = new byte[stride * height];
+        unsafe { fixed (byte* start = pixels) small.CopyPixels(new PixelRect(0, 0, width, height), (nint)start, pixels.Length, stride); }
+        // FilmFront reads BGRA: swap red and blue of an RGBA picture.
+        if (small.Format is { } format && format == PixelFormat.Rgba8888)
+            for (var i = 0; i + 3 < pixels.Length; i += 4) (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
+        return (pixels, width, height);
+    }
     private Bitmap? _measured;
     private (byte[] Bgra, int Width, int Height)? _measuredPixels;
     private void ApplyShade()
@@ -240,15 +255,7 @@ public sealed partial class DetailPage
         {
             if (!ReferenceEquals(picture, _measured) || _measuredPixels is null)
             {
-                var scale = Math.Min(1, FilmFront.MeasureWidth / (double)picture.PixelSize.Width);
-                var width = Math.Max(1, (int)(picture.PixelSize.Width * scale)); var height = Math.Max(1, (int)(picture.PixelSize.Height * scale));
-                using var small = picture.CreateScaledBitmap(new PixelSize(width, height), BitmapInterpolationMode.MediumQuality);
-                var stride = width * 4; var pixels = new byte[stride * height];
-                unsafe { fixed (byte* start = pixels) small.CopyPixels(new PixelRect(0, 0, width, height), (nint)start, pixels.Length, stride); }
-                // FilmFront reads BGRA: swap red and blue of an RGBA picture.
-                if (small.Format is { } format && format == PixelFormat.Rgba8888)
-                    for (var i = 0; i + 3 < pixels.Length; i += 4) (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
-                _measured = picture; _measuredPixels = (pixels, width, height);
+                _measuredPixels = SmallPixels(picture); _measured = picture;
             }
             var (bgra, w, h) = _measuredPixels.Value;
             double heroWidth = _header.Bounds.Width, heroHeight = _header.Bounds.Height;

@@ -50,7 +50,10 @@ public partial class MainWindow
                 image = imageTask.Result; logo = logoTask.Result; info = infoTask.Result;
             }
             // The accent sampling decodes a thumbnail: do it off the UI thread so the crossfade starts on time.
+            var shade = HeroStrengthAsync(image, HeroFactsLine(item, info).Width);
             var accent = image is Freezable { IsFrozen: false } ? ArtworkAccent.From(image) : await Task.Run(() => ArtworkAccent.From(image));
+            // As the accent, known before the crossfade: the texts are readable from the picture's first frame.
+            var strength = await shade;
             if (!_heroLoads.Current(version)) return;
             _hero = item; _heroSelectedId = item.Id;
             _heroAccent.BeginAnimation(SolidColorBrush.ColorProperty, new System.Windows.Media.Animation.ColorAnimation(accent, TimeSpan.FromMilliseconds(Motion.Reduced ? 0 : 650)));
@@ -62,21 +65,21 @@ public partial class MainWindow
                 if (image is not null) Motion.Fade(HeroImage, 1, 650, HeroPreviousImage.Source is null ? .2 : 0, Motion.Soft);
                 // No artwork for this title: let the previous one fade away rather than sit under the new name.
                 else Motion.Fade(HeroPreviousImage, 0, 500);
+                _heroShadeTurn++; ShadeHero(strength, first ? 0 : 650);
                 _carouselTime.Reset(); BuildHeroDots();
                 // Text leaves briefly, then the new title rises in: no hard cut between two titles.
                 if (HeroCopy.Opacity > .01 && !Motion.Reduced && !first)
                 {
-                    Motion.Fade(HeroCopy, 0, Motion.Quick); Motion.Fade(HeroSynopsis, 0, Motion.Quick);
+                    Motion.Fade(HeroCopy, 0, Motion.Quick);
                     await Task.Delay(140); if (!_heroLoads.Current(version)) return;
                 }
-                UpdateHeroCopy(item, info, logo); Motion.Reveal(HeroCopy, Motion.Slow, 9); Motion.Reveal(HeroSynopsis, Motion.Banner, 6);
+                UpdateHeroCopy(item, info, logo); Motion.Reveal(HeroCopy, Motion.Slow, 9);
                 if (logo is not null) Motion.Fade(HeroLogo, 1, Motion.Banner, 0, Motion.Soft);
-                HeroSynopsis.Visibility = LayoutWidth >= 1380 ? Visibility.Visible : Visibility.Collapsed;
             }
             else
             {
                 // The same title drawn again (Jellyfin back): its picture and logo, missing when they were first asked, come in.
-                if (HeroImage.Source is null && image is not null) { HeroImage.Source = image; Motion.Fade(HeroImage, 1, 650, 0, Motion.Soft); }
+                if (HeroImage.Source is null && image is not null) { HeroImage.Source = image; Motion.Fade(HeroImage, 1, 650, 0, Motion.Soft); ShadeHero(strength, 650); }
                 if (HeroLogo.Source is null && logo is not null) Motion.Fade(HeroLogo, 1, Motion.Banner, 0, Motion.Soft);
                 UpdateHeroCopy(item, info, logo);
             }
@@ -97,16 +100,8 @@ public partial class MainWindow
     {
         HeroTitle.Text = item.DisplayTitle; HeroTitle.Visibility = logo is null ? Visibility.Visible : Visibility.Collapsed;
         HeroLogo.Source = logo; HeroLogo.Visibility = logo is null ? Visibility.Collapsed : Visibility.Visible;
-        var overview = OverviewText.Plain(string.IsNullOrWhiteSpace(item.Overview) || Spoilers.Hides(item, _settings.HideSpoilers) ? series?.Overview : item.Overview, flat: true);
-        FittedText.Set(HeroOverview, overview); FittedText.Set(HeroSmallOverview, overview);
         HeroPlayText.Text = item.Resumable && _settings.RememberPosition ? L("Reprendre", "Resume") : L("Regarder", "Watch");
-        HeroMetaPills.Children.Clear();
-        if (item.ProductionYear is { } year) AddPill(HeroMetaPills, year.ToString());
-        AddPill(HeroMetaPills, item.Type switch { "Series" => L("Série", "Series"), "Episode" => $"S{item.ParentIndexNumber ?? 1:00} · E{item.IndexNumber ?? 1:00}", _ => L("Film", "Movie") });
-        if (item.DurationLabel.Length > 0) AddPill(HeroMetaPills, item.DurationLabel);
-        if (item.Type != "Episode" && item.CommunityRating is { } rating and > 0) AddPill(HeroMetaPills, $"★  {Number(rating, "0.0")}", "Success");
-        HeroGenrePills.Children.Clear(); foreach (var genre in (series ?? item).Genres.Take(3)) AddPill(HeroGenrePills, genre);
-        foreach (var pill in HeroMetaPills.Children.OfType<Squircle>().Concat(HeroGenrePills.Children.OfType<Squircle>())) if (pill.Child is TextBlock label) label.Foreground = _heroAccent;
+        ShowHeroFacts(item, series);
         var favorite = (series ?? item).UserData.IsFavorite;
         // A full heart, not only a tint close to white, says the title is a favourite.
         HeroFavorite.Foreground = favorite ? _heroAccent : Brushes.White; HeroFavoriteIcon.Kind = favorite ? "heart-fill" : "heart";
@@ -149,13 +144,19 @@ public partial class MainWindow
         if (enabled) { _heroLastFrame = Stopwatch.GetTimestamp(); _heroClock.Start(); }
         else _heroClock.Stop();
     }
-    /// <summary>The banner holds still while it is read or used, and while the page is scrolled past it.</summary>
-    private bool HeroPaused => _heroLoads.Busy || HeroCopy.IsMouseOver || HeroSynopsis.IsMouseOver || HeroDots.IsMouseOver || (_keyboardNavigation && Hero.IsKeyboardFocusWithin) || LibraryScroll.VerticalOffset > Hero.ActualHeight * .65;
+    /// <summary>
+    /// The banner holds still while it is read or used, the row lying on its picture included (a picture that changes
+    /// behind the card one aims at gets in the way), and while the page is scrolled past it.
+    /// </summary>
+    private bool HeroPaused => _heroLoads.Busy || HeroCopy.IsMouseOver || HeroDots.IsMouseOver || (_homePlace.Row && ResumeSection.IsMouseOver)
+        || (_keyboardNavigation && (Hero.IsKeyboardFocusWithin || (_homePlace.Row && ResumeSection.IsKeyboardFocusWithin)))
+        || LibraryScroll.VerticalOffset > HomeFront.StillAfter(HomeHeight, HeroLeast, HeroMost);
     private void InitializeHeroClock()
     {
         _heroClock.Tick += HeroFrame;
-        foreach (var part in new UIElement[] { HeroCopy, HeroSynopsis, HeroDots }) { part.MouseEnter += (_, _) => UpdateHeroClock(); part.MouseLeave += (_, _) => UpdateHeroClock(); }
-        Hero.IsKeyboardFocusWithinChanged += (_, _) => UpdateHeroClock();
+        foreach (var part in new UIElement[] { HeroCopy, HeroDots, ResumeSection }) { part.MouseEnter += (_, _) => UpdateHeroClock(); part.MouseLeave += (_, _) => UpdateHeroClock(); }
+        Hero.IsKeyboardFocusWithinChanged += (_, _) => UpdateHeroClock(); ResumeSection.IsKeyboardFocusWithinChanged += (_, _) => UpdateHeroClock();
+        BuildHeroVeils();
     }
     private async void HeroFrame(object? sender, EventArgs e)
     {

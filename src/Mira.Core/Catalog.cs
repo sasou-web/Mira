@@ -239,22 +239,26 @@ public sealed class Catalog
     }
     /// <summary>The titles of the banner on Windows (<see cref="Banner"/>): the row given, then the latest titles of the grid.</summary>
     public List<MediaItem> HeroCandidates(IEnumerable<MediaItem> row) => Banner(row, Items);
-    /// <summary>The titles of the banner, at most.</summary>
+    /// <summary>The titles of the banner, at most, and how many of them come from Continue watching while there are enough others.</summary>
     public const int BannerSize = 5, BannerLead = 2;
     /// <summary>
-    /// « The mix » (2026-12-02, point 13 of the library analysis, choice B, the same on the three apps): the first
-    /// <see cref="BannerLead"/> titles of Continue watching in the row's order (a title taken out of the row does not come
-    /// back), then the latest titles, one per series and never one already shown, then the rest of the row while there is
-    /// room; <see cref="BannerSize"/> at most. <paramref name="shows"/>: a latest title the banner can show (the Mac
-    /// leaves out one without a backdrop). iPhone: HomeContent.banner, the same order.
+    /// The banner's titles: a latest addition first, then in turn a title of Continue watching and an addition, two of
+    /// the row in all (ogsas, 2026-12-24: « the recent addition first is better »). The row lies on the banner's picture:
+    /// opened on its first title, Home showed the same film twice. An addition already in the row is left to it, one per
+    /// series; when either runs out, the other goes on, <see cref="BannerSize"/> at most. <paramref name="shows"/>: a
+    /// latest title the banner can show (the Mac leaves out one without a backdrop). The iPhone keeps its own order, the
+    /// row first (HomeContent.banner): its row is not on the picture.
     /// </summary>
     public static List<MediaItem> Banner(IEnumerable<MediaItem> row, IEnumerable<MediaItem> latest, Func<MediaItem, bool>? shows = null)
     {
-        var shown = new List<MediaItem>(); var seen = new HashSet<string>(); var rest = new List<MediaItem>();
-        void Add(MediaItem x) { if (shown.Count < BannerSize && seen.Add(ContinueWatching.Group(x))) shown.Add(x); }
-        foreach (var x in row) { if (shown.Count < BannerLead) Add(x); else rest.Add(x); }
-        foreach (var x in latest.Where(x => shows?.Invoke(x) ?? true)) Add(x);
-        foreach (var x in rest) Add(x);
+        var seen = new HashSet<string>();
+        List<MediaItem> resumed = [.. row.Where(x => seen.Add(ContinueWatching.Group(x)))], added = [.. latest.Where(x => (shows?.Invoke(x) ?? true) && seen.Add(ContinueWatching.Group(x)))];
+        var shown = new List<MediaItem>(); int next = 0, taken = 0;
+        while (shown.Count < BannerSize && (next < added.Count || taken < resumed.Count))
+        {
+            var addition = next < added.Count && (shown.Count % 2 == 0 || taken >= Math.Min(BannerLead, resumed.Count));
+            shown.Add(addition ? added[next++] : taken < resumed.Count ? resumed[taken++] : added[next++]);
+        }
         return shown;
     }
     /// <summary>The title playing, put first in the recent list and in « Continuer à regarder » while it has a position.</summary>

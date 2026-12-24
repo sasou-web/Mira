@@ -69,6 +69,9 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public List<(string Id, long Ticks)> Positions { get; } = [];
     /// <summary>A Jellyfin far away (Built-in Tailscale, a phone's connection): « Continuer à regarder » comes this late.</summary>
     public TimeSpan SlowResume { get; set; }
+    /// <summary>How many films are under way, eight at most: « Continue watching » longer than the window (HomeFrontAsync).</summary>
+    public int? ResumeTitles { get; set; }
+    private readonly object[] _underWay;
     /// <summary>What « Téléchargements » sent to the PC of Jellyfin: the names of its requests.</summary>
     public List<string> Requests { get; } = [];
     /// <summary>When Jellyfin added a new episode of « Petite série », a favourite: none until the check says so.</summary>
@@ -109,6 +112,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
             Movie("movie-2", "Brume basse", 2024, 0, "Un phare, une tempête, et le gardien qui n’avait jamais quitté son rocher."),
             Movie("movie-3", "Ciel ouvert", 2023, 0, "Trois amis traversent le pays en planeur, d’un aérodrome à l’autre.")
         ];
+        _underWay = [.. Enumerable.Range(1, 8).Select(i => Movie($"way-{i}", $"Le voyage {i}", 2010 + i, .1 * i, ""))];
         object Series(string id, string name, int seasons) => new
         {
             Id = id, Name = name, Type = "Series", ProductionYear = 2022, ChildCount = seasons,
@@ -261,7 +265,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         });
         if (path.Contains("/Images/") || path == "Items") await Task.Delay(Slow, cancellationToken);
         if (path.Contains("/Images/")) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(await ImageAsync(path)) };
-        if (path == "UserItems/Resume") { await Task.Delay(SlowResume, cancellationToken); return Items(_movies.Where(x => Id(x) == "movie-1")); }
+        if (path == "UserItems/Resume") { await Task.Delay(SlowResume, cancellationToken); return Items(ResumeTitles is { } many ? _underWay.Take(many) : _movies.Where(x => Id(x) == "movie-1")); }
         if ((path.StartsWith("Items/") && path.Split('/').Length == 2) || path == "Shows/NextUp" || (path.StartsWith("Shows/") && path.EndsWith("/Episodes"))) await Task.Delay(SlowDetails, cancellationToken);
         if (path == "Shows/NextUp") return Items(query["seriesId"] is { } series ? _episodes.GetValueOrDefault(series)?.Take(1) ?? [] : _episodes["series-1"].Take(1));
         if (path is "Items/Filters2" or "Years") await Task.Delay(SlowChoices, cancellationToken);
