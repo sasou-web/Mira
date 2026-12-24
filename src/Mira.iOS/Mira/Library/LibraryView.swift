@@ -155,15 +155,7 @@ struct LibraryView: View {
         .onDisappear { shown = false }
         // What downloads to the server PC, while the page shows and Mira is in front. One that is gone is in the library, or
         // about to be: the page read again.
-        .task(id: shown && phase == .active) {
-            guard shown, phase == .active else { return }
-            while !Task.isCancelled {
-                let before = Set(app.arriving.cards(series: kind == .shows).map(\.download.id))
-                await app.arriving.look()
-                if !before.isSubset(of: app.arriving.cards(series: kind == .shows).map(\.download.id)) { await refresh() }
-                try? await Task.sleep(for: ArrivingDownloads.every)
-            }
-        }
+        .task(id: inFront) { await followArrivals() }
         .navigationDestination(for: TitleRoute.self) { route in
             TitleView(route: route).navigationTransition(.zoom(sourceID: route.source, in: zoom))
         }
@@ -294,6 +286,18 @@ struct LibraryView: View {
         let inner = width - 32
         let count = max(3, Int((inner + 12) / (140 + 12)))
         return (count, (inner - CGFloat(count - 1) * 12) / CGFloat(count))
+    }
+
+    private var inFront: Bool { shown && phase == .active }
+
+    private func followArrivals() async {
+        guard inFront else { return }
+        while !Task.isCancelled {
+            let before = Set(app.arriving.cards(series: kind == .shows).map(\.download.id))
+            await app.arriving.look()
+            if !before.isSubset(of: app.arriving.cards(series: kind == .shows).map(\.download.id)) { await refresh() }
+            try? await Task.sleep(for: ArrivingDownloads.every)
+        }
     }
 
     /// The titles still downloading to the server PC, first on the whole page: no filter chosen, no library apart (which one
