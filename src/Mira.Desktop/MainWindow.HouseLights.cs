@@ -17,6 +17,7 @@ public partial class MainWindow
     private HouseLights? _lights;
     private TaskCompletionSource? _lightsAlone;
     private TimeSpan? _lightsLast;
+    private Point? _lightsAt;
     private bool _lightsTicking, _lightsPointer, _lightsLeaving;
     /// <summary>How long the last video of this session took to come, in ms: a quick one shows no name.</summary>
     private double? _lightsCame;
@@ -37,15 +38,18 @@ public partial class MainWindow
     private (Task Alone, HouseLights Lights) DimLights(MediaItem title, string? line)
     {
         EndLights(); EndTitle();
+        if (!_playing) FrameProbe.Begin("playback opening", 4000);
         var player = PlayerShell.Visibility == Visibility.Visible && !_miniPlayer;
         var place = !player && DetailOverlay.Visibility == Visibility.Visible && _detail is { } shown && HouseLights.Owns(shown, title) && DetailBackdrop.Source is not null && DetailHero.ActualWidth > 0
             ? DetailPictures.TransformToVisual(Root).TransformBounds(new Rect(0, 0, DetailPictures.ActualWidth, Math.Max(1, DetailPictures.ActualHeight - DetailBackdrop.Margin.Bottom))) : default;
         var page = place.Bottom > 160;
+        // The mini-player's video is a window of its own, over everything.
+        if (!player) { if (_playing) QuietLastVideo(); ReadyPlayerSurface(); }
         var picture = page ? DetailBackdrop.Source : null; Task<BitmapSource?>? asked = null;
         if (!page && _demo) picture = DemoLibrary.Artwork(Math.Max(0, _catalog.Items.FindIndex(x => x.Id == title.Id)), true);
         else if (!page && _images is { } images) { asked = images.WaitingAsync(title); if (asked.IsCompletedSuccessfully) picture = asked.Result; }
         var lights = _lights = new HouseLights(player ? HouseLights.From.Player : page ? HouseLights.From.Page : HouseLights.From.Library, picture is not null, _lightsCame < HouseLights.Quick);
-        _lightsAlone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); _lightsPointer = false;
+        _lightsAlone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); _lightsPointer = false; _lightsAt = null;
         LightsPicture.Source = picture; _litPlace = place;
         LightsTitle.Text = title.DisplayTitle; LightsSubtitle.Text = line ?? PlayerText.Short(title); LightsSubtitle.Visibility = LightsSubtitle.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         // No wide picture at all: its name alone, in the middle of the black.
@@ -57,8 +61,6 @@ public partial class MainWindow
         if (page) LendPage();
         if (asked is { IsCompletedSuccessfully: false }) _ = LightPictureAsync(lights, asked);
         if (player) return (FromPlayerAsync(lights, _lightsAlone.Task), lights);
-        // The mini-player's video is a window of its own, over everything.
-        if (_playing) QuietLastVideo();
         RunLights(lights);
         return (AloneAsync(_lightsAlone.Task), lights);
     }
@@ -79,7 +81,7 @@ public partial class MainWindow
     /// <summary>The title before no longer shows nor sounds; its engine, kept for the next one, gets its sound back with it (PrepareEngine).</summary>
     private void QuietLastVideo()
     {
-        ClosePlayerPopups(); SetPlayerLoading(false); _videoHost?.Conceal(true);
+        ClosePlayerPopups(keep: !_miniPlayer); _lightsPointer = false; SetPlayerLoading(false); _videoHost?.Conceal(true);
         if (_loaded && _mpv is { Opening: false } mpv) mpv.Set("mute", "yes");
     }
     private async Task LightPictureAsync(HouseLights lights, Task<BitmapSource?> asked)
@@ -90,6 +92,16 @@ public partial class MainWindow
         LightsPicture.Source = picture; lights.PictureCame();
     }
 
+    /// <summary>The pointer really moves over the title's picture, the player up: the way back shows (SetPlayerPanels), its window made then.</summary>
+    private void Lights_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_videoWaits || _lights is not { } lights || _lightsPointer) return;
+        var point = e.GetPosition(Root);
+        // WPF also says so when what is under a still pointer changes. Not before the picture is at rest: making the window freezes it.
+        if (_lightsAt is not { } at || lights.Elapsed < HouseLights.Down) { _lightsAt = point; return; }
+        if ((point - at).LengthSquared < 1) return;
+        _lightsPointer = true; ShowPlayerControls();
+    }
     private void RunLights(HouseLights lights)
     {
         _lightsLast = null; LightsOverlay.Visibility = Visibility.Visible;
@@ -138,7 +150,10 @@ public partial class MainWindow
     /// <summary>The page over the lights, its picture and background gone: what stays of it is its words and their veils, which leave.</summary>
     private void LendPage()
     {
-        _litWords = [.. TitleLines().Select(x => x.Line)]; if (TitleRing is { } ring) _litWords.Add(ring);
+        _litWords = [.. TitleLines().Select(x => x.Line)];
+        // One still fading in by itself (« My list ») would hold its own opacity.
+        foreach (var word in _litWords) word.BeginAnimation(OpacityProperty, null);
+        if (TitleRing is { } ring) _litWords.Add(ring);
         _litMargin = DetailBackdrop.Margin.Bottom; DetailHero.ClipToBounds = false; DetailVeils.RenderTransform = _titleVeils;
         _litBackground = DetailOverlay.Background; DetailOverlay.Background = null; DetailPictures.Visibility = Visibility.Hidden;
         Panel.SetZIndex(DetailOverlay, Panel.GetZIndex(LightsOverlay) + 1); Panel.SetZIndex(NavigationRail, Panel.GetZIndex(LightsOverlay) + 2);
@@ -188,6 +203,8 @@ public partial class MainWindow
         LightsOverlay.Visibility = Visibility.Collapsed; LightsPicture.Source = null; ReleaseLitPage();
         NavigationRail.ClearValue(OpacityProperty); TitleBar.ClearValue(OpacityProperty);
         if (!_videoWaits) _videoHost?.Conceal(false);
+        // Given up before the player came: the controls' windows made for it go.
+        if (!_playing) PlayerOverlayLayer.IsOpen = TransportLayer.IsOpen = false;
         // Only the way back showed: the whole bar comes with the video.
         if (_lightsPointer) { _lightsPointer = false; _controlsVisible = false; }
     }

@@ -44,14 +44,17 @@ public partial class MainWindow
 
         // For real, from the page.
         await ShowDetailsAsync(film); EndTitle(); await Task.Delay(400);
-        var clock = Stopwatch.StartNew(); await PlayAsync(film); var (up, waited) = (clock.ElapsedMilliseconds, _lights is not null);
+        HeldThread held; var clock = Stopwatch.StartNew(); long up; bool waited;
+        using (held = new HeldThread(Dispatcher)) { await PlayAsync(film); (up, waited) = (clock.ElapsedMilliseconds, _lights is not null); await RenderedAsync(3); }
         require(waited && LightsOverlay.IsVisible && PlayerShell.IsVisible && PlayerLoading.Visibility != Visibility.Visible, "the title's picture shows over the player until the video's first picture, and no spinner");
         await until(() => _loaded && !_videoWaits && Shade is not { Over: true });
+        checks.Add($"INFO the lights go down: longest hold {held}");
         checks.Add($"INFO the lights go down: the player up in {up} ms, the video there after {_lightsCame:0} ms, whole in {clock.ElapsedMilliseconds} ms");
         require(AtRest() && _controlsVisible && PlayerTransport.Opacity > 0, "the video there: nothing of the title's picture stays, the bar comes with the video");
         // The next title, from the player.
         var opening = PlayAsync(next); require(_lights is { Start: HouseLights.From.Player }, "the next title: the lights are down from the player");
-        await opening; await until(() => _loaded && _started && !_videoWaits && Shade is not { Over: true } && _session.Item?.Id == next.Id);
+        await opening; checks.Add("INFO the lights go down from the page, step by step: " + FrameProbe.LastSteps);
+        await until(() => _loaded && _started && !_videoWaits && Shade is not { Over: true } && _session.Item?.Id == next.Id);
         require(AtRest() && _mpv?.Flag("mute") == _muted, "the next title is there, its sound as it was");
         // Left while its picture is waited for: the page is back, no sheet over it.
         await PlayAsync(film); await LeavePlayerAsync(); await Task.Delay(LiftMs + 300);

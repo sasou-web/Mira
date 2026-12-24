@@ -278,6 +278,10 @@ public partial class MainWindow
             if (_lights != lights) { if (_lights is null && !_morphing) _ = shade.LiftAsync(LiftMs); return; }
             if (_morphing) return;
             EndLights();
+            // The controls' windows show now (ShowPlayerControls, below), in the black, the picture's last frame behind: nothing left
+            // for WPF's drawing thread to finish first. Never long: the frames stop with the window reduced.
+            await Task.WhenAny(RenderedAsync(2), Task.Delay(100));
+            if (_lights is not null || _morphing) return;
         }
         else await shade.CoverAsync();
         _videoHost?.Conceal(false);

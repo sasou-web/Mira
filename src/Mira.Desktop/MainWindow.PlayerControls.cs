@@ -150,13 +150,20 @@ public partial class MainWindow
         // Called on every mouse move: layout changes position the overlay themselves, so only a new window needs it.
         if (!PlayerOverlayLayer.IsOpen)
         {
-            PositionPlayerControls(); PlayerOverlayLayer.IsOpen = true; TransportLayer.IsOpen = true;
+            // Showing the controls' windows waits for WPF's drawing thread, busy with the title's picture: that froze it, 0.15 to
+            // 0.26 s on the Dell (2026-12-24). Nothing to control yet: made ahead (ReadyPlayerSurface), they show in the black that
+            // brings the video (RevealVideo), or once the pointer moves. The tick of the title before, still counting while
+            // Jellyfin answers for the next one, asks for them too.
+            if (_lights is not null && !_lightsPointer) return false;
+            using (FrameProbe.Time("controls' windows shown")) { PositionPlayerControls(); PlayerOverlayLayer.IsOpen = true; TransportLayer.IsOpen = true; }
             // The keyboard was on the controls when they closed (the next title): the player's keys answer again at once.
             var had = PlayerOverlayLayer.TakeFocusBack() | TransportLayer.TakeFocusBack();
             if (had && IsActive && !_miniPlayer) Dispatcher.BeginInvoke(() => { if (PlayerOverlayLayer.IsOpen && IsActive && !PlayerSurface.IsKeyboardFocusWithin && !PlayerTransport.IsKeyboardFocusWithin) PlayerSurface.Focus(); }, DispatcherPriority.Input);
         }
         return true;
     }
+    /// <summary>The controls' windows made before the title's picture moves, unseen: only shown later (<see cref="OpenPlayerSurface"/>).</summary>
+    private void ReadyPlayerSurface() { using (FrameProbe.Time("controls' windows made")) { PlayerOverlayLayer.Prepare(); TransportLayer.Prepare(); } }
     /// <summary>
     /// Mira in front, playing full size, and its thread with no keyboard at all: the player's controls take it, so K, Space
     /// and the arrows answer without a click. Each tick (100 ms), a single GetFocus when nothing is lost.
@@ -225,12 +232,14 @@ public partial class MainWindow
         _barEngine = mpv; _barLift = null;
         _barMargin = mpv.Number("sub-margin-y", 22) is var margin and >= 0 and <= 600 ? (int)margin : 22;
     }
-    private void ClosePlayerPopups()
+    /// <param name="keep">The next title takes the player over: the controls' windows are hidden, not destroyed.</param>
+    private void ClosePlayerPopups(bool keep = false)
     {
         _surfaceClick.Stop(); _lastSurfacePoint = null;
         // Opened again later, the surface starts as nothing shows it now: controls hidden.
         if (_controlsVisible) { _controlsVisible = false; SetPlayerPanels(false, 0); }
-        PlayerOverlayLayer.IsOpen = TransportLayer.IsOpen = PlayerOptionsPopup.IsOpen = false; HidePlayState();
+        if (keep) { PlayerOverlayLayer.Rest(); TransportLayer.Rest(); } else PlayerOverlayLayer.IsOpen = TransportLayer.IsOpen = false;
+        PlayerOptionsPopup.IsOpen = false; HidePlayState();
         if (_keysHelp is not null) _keysHelp.Visibility = Visibility.Collapsed;
         _volumeHide.Stop(); SetVolumeReveal(false);
         PlayerSurface.Cursor = Cursors.Arrow;
@@ -255,7 +264,7 @@ public partial class MainWindow
     {
         var point = e.GetPosition(PlayerSurface);
         if (_lastSurfacePoint is { } previous && (point - previous).LengthSquared < 1) return;
-        // The surface opened under a pointer that did not move.
+        // The surface opened under the pointer (Lights_MouseMove): only its next move counts.
         if (_lights is not null && _lastSurfacePoint is null) { _lastSurfacePoint = point; return; }
         _lastSurfacePoint = point; ++_surfaceMotionCount; if (_lights is not null) _lightsPointer = true;
         if (_miniPlayer && _miniPress is { } press && e.LeftButton == MouseButtonState.Pressed && !_miniDragging && (Mouse.GetPosition(Root) - press).Length > 5) { BeginMiniDrag(); return; }
@@ -572,9 +581,11 @@ public partial class MainWindow
         NextButton.Visibility = PreviousButton.Visibility = PlayerEpisodesButton.Visibility = !mini && !_demo && _session.Item?.Type == "Episode" ? Visibility.Visible : Visibility.Collapsed;
         PauseButton.Width = PauseButton.Height = mini ? 34 : 40; Motion.SetRadius(PauseButton, new CornerRadius(mini ? 17 : 20));
         PauseIcon.Width = PauseIcon.Height = mini ? 19 : 24;
-        _changingPlayerLayout = false; PositionPlayerControls(); ShowPlayerControls(); UpdateSkip();
+        _changingPlayerLayout = false; PositionPlayerControls();
         // Under the video that shrinks, the page is simply there: a fade would show the library, or black, behind it first.
         if (mini) { if (!_morphing) Motion.Reveal(LibraryScroll, 220, 5); if (!wasMini) RestoreDetailPage(refresh: false, at: _morphing); UpdateNavigation(); }
+        // Last: their windows made first left the library showing 0.3 to 0.45 s before the title's page (Dell, 2026-12-24).
+        ShowPlayerControls(); UpdateSkip();
         ShowReminder();
         if (mini && !wasMini && _loaded) _ = RefreshMiniResumeAsync();
         // Reduced while the title still opens under the black sheet (Back at once): the sheet goes, the page shows, and the

@@ -193,7 +193,18 @@ public abstract unsafe class MpvClient : IDisposable
     /// </summary>
     public static string? NativeCall => s_callKind is { } kind ? kind + (s_callName is { } name ? " " + name : "") : null;
     private static volatile string? s_callKind, s_callName;
-    private static void Calling(string? kind, string? name = null) { s_callName = name; s_callKind = kind; }
+    /// <summary>For the checks: each call into mpv, on the thread that made it, with how long it took (ms).</summary>
+    public static Action<string, double>? Called { get; set; }
+    [ThreadStatic] private static long t_callAt;
+    private static void Calling(string? kind, string? name = null)
+    {
+        if (Called is { } called)
+        {
+            if (kind is not null) t_callAt = System.Diagnostics.Stopwatch.GetTimestamp();
+            else if (NativeCall is { } done) called(done, System.Diagnostics.Stopwatch.GetElapsedTime(t_callAt).TotalMilliseconds);
+        }
+        s_callName = name; s_callKind = kind;
+    }
     protected void Initialize(string failure)
     {
         Calling("initialize");

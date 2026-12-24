@@ -24,7 +24,9 @@ public partial class MainWindow
             FrameProbe.Forced = _args.Contains("--perf-probe");
             if (!_demo || _testMedia is null) throw new InvalidOperationException("Player checks require --demo and --test-media, with an isolated --data profile.");
             _settings.Volume = 0; _settings.AutoNext = false; _settings.AutoSkip = false; VolumeSlider.Value = 0;
-            await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded);
+            await PlayAsync(DemoLibrary.Items()[0]);
+            Require(_lights is null || PlayerControls.Opacity == 0 && PlayerTransport.Opacity == 0 && PlayerHeader.Opacity == 0, "the first playback of all: no bar over the title's name");
+            await Until(() => _loaded);
             Require(_mpv is not null && _videoHandle != IntPtr.Zero, "native video host loads the synthetic clip");
             await Until(() => !_videoWaits && _lights is null);
             checks.Add($"INFO black sheet over the window: {(Shade is null ? "not available here" : "available")}");
@@ -33,10 +35,9 @@ public partial class MainWindow
             Require(PlayerLoading.Visibility == Visibility.Collapsed && System.Windows.Input.Mouse.OverrideCursor is null, "loading indicator and busy cursor clear once the first frame is ready");
             ShowPlayerControls(); HidePlayerControls();
             Require(!_controlsVisible && PlayerSurface.IsHitTestVisible && PlayerSurface.Cursor == System.Windows.Input.Cursors.None && !PlayerControls.IsHitTestVisible, "hidden controls keep a mouse-sensitive video surface and hide the cursor");
-            await Task.Delay(70); ShowPlayerControls(); await Task.Delay(260);
-            // The fade back lasts 160 ms, more on a slow runner (2026-11-19, 2026-12-24); a stale hide would leave them at 0.
-            for (var fade = Stopwatch.StartNew(); PlayerControls.Opacity <= .99 && fade.Elapsed.TotalSeconds < 3;) await Task.Delay(50);
-            Require(_controlsVisible && PlayerControls.IsHitTestVisible && PlayerControls.Opacity > .99 && PlayerSurface.Cursor == System.Windows.Input.Cursors.Arrow, "mouse activity can interrupt the fade without a stale hide closing the controls");
+            // Shown again once drawn, however long this machine takes for it; then past the end of the hide it interrupted (240 ms).
+            await Task.Delay(70); ShowPlayerControls(); await Until(() => PlayerControls.Opacity > .99); await Task.Delay(260);
+            Require(_controlsVisible && PlayerControls.IsHitTestVisible && PlayerControls.Opacity > .99 && PlayerSurface.Cursor == System.Windows.Input.Cursors.Arrow, "mouse activity can interrupt the fade without a stale hide closing the controls (visible " + $"{_controlsVisible}, opacity {PlayerControls.Opacity:0.00}, cursor {PlayerSurface.Cursor})");
             await RunPlayerV044ChecksAsync(output, checks, Require);
             await RunPlayerBarChecksAsync(output, checks, Require);
             await RunPlayerCaptureChecksAsync(output, checks, Require);
