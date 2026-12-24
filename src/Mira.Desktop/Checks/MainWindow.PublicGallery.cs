@@ -295,6 +295,7 @@ public partial class MainWindow
             drawn.Add(await CheckDiscoverGalleryAsync(output));
             // « Anime lists »: Réglages, « My list », a title's line and its menus, from fictional lists.
             drawn.Add(await CheckAnimeGalleryAsync(output));
+            drawn.Add(await CheckArrivingGalleryAsync(output));
             // A click on Favori or Vu moves nothing on the title page, during the change and after it.
             drawn.AddRange(await CheckTitleRowStillAsync(output));
             // The keyboard's place (genres, « Watch now », an invitation) and the reminders', outside couch mode.

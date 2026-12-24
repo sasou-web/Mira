@@ -304,6 +304,13 @@ internal static class ArrivingSeriesTests
             Assert(reader.Of("jjk") is [{ Download.Id: "b" }] && reader.Of("x").Count == 0, "Its page's downloads");
             await reader.ReadAsync(client, Status(jjk with { Status = "failed" }), CancellationToken.None);
             Assert(reader.Shows.Count == 0 && reader.Of("jjk").Count == 1, "A failed one: only on its page");
+            reader.Expect("b", "downloading");
+            Assert(reader.Of("jjk") is [{ Download.Status: "downloading" }] && reader.Shows.Count == 1, "« Try again » pressed: said at once");
+            await reader.ReadAsync(client, Status(jjk with { Status = "failed" }), CancellationToken.None);
+            Assert(reader.Shows.Count == 1, "The server PC hasn't seen it yet: still said");
+            await reader.ReadAsync(client, Status(jjk with { Status = "queued" }), CancellationToken.None);
+            await reader.ReadAsync(client, Status(jjk with { Status = "paused" }), CancellationToken.None);
+            Assert(reader.Shows is [{ Paused: true }], "It has: what it says from then on");
         });
 
         await Test("Saisons en route : une série pas encore là, sa fiche et ce que « Regarder » lit", () =>
@@ -323,6 +330,42 @@ internal static class ArrivingSeriesTests
                 var pages = ArrivingShows.Pages([], [], [], seasons);
                 Assert(pages is [{ Season: 1, Absent: true, Label: "Season 1" }], "Its only season");
                 Assert(ArrivingShows.Outline(seasons) == ArrivingShows.Outline(ArrivingShows.Seasons(ArrivingShows.Parts([Pack("f", "Sousou.no.Frieren.S01.1080p.x265", 50, Gb, episodes: [.. files.Select(x => x with { Progress = 100 })])]), [], [])), "Further along: the page keeps its tiles");
+            }
+            finally { Lang.Use("fr"); }
+            return Task.CompletedTask;
+        });
+
+        await Test("Saisons en route : la fiche d'une série pas encore là devient la vraie dès que Jellyfin l'a", async () =>
+        {
+            var there = false;
+            using var client = new JellyfinClient(new Connection("http://127.0.0.1:9/", "u", "Alex", "", "d"), new Handler(request =>
+            {
+                var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
+                var body = path.Contains("/3/") ? """{"results":[]}""" : there ? """{"Items":[{"Id":"dan","Name":"Dan Da Dan","Type":"Series"}],"TotalRecordCount":1}""" : """{"Items":[],"TotalRecordCount":0}""";
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") });
+            }));
+            var first = Pack("d1", "Dan.Da.Dan.S01.1080p.x265", 95); var second = Pack("d2", "Dan.Da.Dan.S02.1080p.x265", 3);
+            var reader = new ArrivingReader();
+            await reader.ReadAsync(client, new(null, [], [], [first], []), CancellationToken.None);
+            var card = ArrivingShows.Card(reader.Shows[0]);
+            Assert(card.Id == "arriving-d1" && reader.Of(card) is [{ Download.Id: "d1" }] && reader.Now(card) is null, "Not there yet: what comes for it");
+            await reader.ReadAsync(client, new(null, [], [], [first with { Status = "failed" }, second], []), CancellationToken.None);
+            Assert(reader.Of(card).Count == 2, "Another season of it, and one that failed");
+            there = true;
+            await reader.ReadAsync(client, new(null, [], [], [second], [new("d1", first.Name, "ready", "e1", true)]), CancellationToken.None);
+            Assert(reader.Now(card) is { Id: "dan" } && reader.Of("dan") is [{ Download.Id: "d2" }], "Jellyfin has it: its page, the other season still coming");
+        });
+
+        await Test("Saisons en route : ce que « ⋮ » propose selon l'état, et ce qu'il touche", () =>
+        {
+            Lang.Use("en");
+            try
+            {
+                ArrivingSeason Of(params string[] status) => ArrivingShows.Seasons(ArrivingShows.Parts(status.Select((x, i) => Pack("a" + i, $"Show.S02E0{i + 1}.1080p", 40, status: x))), [], [])[2];
+                Assert(Of("downloading").Control is ("pause", "Pause", "pause") && Of("queued").Control is ("pause", _, _), "Going, or waiting: pause");
+                Assert(Of("paused").Control is ("resume", "Resume", "play") && Of("failed").Control is ("resume", "Try again", "refresh"), "Paused, failed");
+                Assert(Of("adding").Control is null, "Being placed: nothing to stop");
+                Assert(Of("downloading", "paused").Controlled.Select(x => x.Id).SequenceEqual(["a0"]), "Only those its action is about");
             }
             finally { Lang.Use("fr"); }
             return Task.CompletedTask;

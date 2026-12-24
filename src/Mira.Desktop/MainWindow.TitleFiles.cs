@@ -30,6 +30,7 @@ public partial class MainWindow
     /// </summary>
     private async Task ShowFilesButtonAsync(MediaItem item)
     {
+        if (Unseen(item)) { _titleMore = (item.Id, false, false, false); _titleMoreKnown = item.Id; ShowTitleMore(item); return; }
         // Drawn again for the same title (after « Vu »), « … » stays while Mira asks again: the row does not jump.
         if (_titleMore.Id != item.Id) { _titleMoreKnown = null; _titleMore = (item.Id, false, false, false); ShowTitleMore(item); }
         if (_demo || _client is not { } client) { FilesButton.Visibility = Visibility.Collapsed; _titleMoreKnown = item.Id; ShowSeasonMore(); return; }
@@ -49,6 +50,7 @@ public partial class MainWindow
     private void ShowTitleMore(MediaItem item)
     {
         if (_detail?.Id != item.Id) return;
+        if (Unseen(item)) { FilesButton.Visibility = Visibility.Visible; FilesButton.ToolTip = L("Plus d’actions", "More"); return; }
         var more = _titleMore.Id == item.Id ? _titleMore : default;
         FilesButton.Visibility = !_demo && (more.Files || more.Admin || more.Download || DiscordHideable(item) || HasSeriesActions(item)) ? Visibility.Visible : Visibility.Collapsed;
         FilesButton.ToolTip = item.Type == "Series" ? L("Suivre la série, garder une saison sur ce PC, sa bande-annonce, ses fichiers", "Follow the show, keep a season on this PC, its trailer, its files")
@@ -60,6 +62,7 @@ public partial class MainWindow
     {
         if (_detail is not { } item) return null;
         var menu = new ContextMenu { PlacementTarget = FilesButton, Placement = PlacementMode.Bottom };
+        if (Unseen(item)) { menu.Items.Add(ShowInDownloads()); return menu; }
         var more = _titleMore.Id == item.Id ? _titleMore : default;
         if (HasSeriesActions(item)) AddSeriesActions(menu, item);
         var known = menu.Items.Count;
@@ -107,9 +110,10 @@ public partial class MainWindow
     /// </summary>
     private void ShowSeasonMore()
     {
+        if (ComingOnPage is not null) { SeasonMoreButton.Visibility = Visibility.Visible; ShowSeasonSyncProgress(); return; }
         var page = SeasonOnPage;
         var tools = page is not null && _seasonTools.Season == page.Season ? _seasonTools : default;
-        SeasonMoreButton.Visibility = page is null ? Visibility.Collapsed : SeasonFiles || tools.Subtitles || tools.Sync ? Visibility.Visible
+        SeasonMoreButton.Visibility = page is null ? Visibility.Collapsed : SeasonFiles || tools.Subtitles || tools.Sync || _coming.ContainsKey(page.Season) ? Visibility.Visible
             : tools.Known && _titleMoreKnown == _detail?.Id ? Visibility.Collapsed : Visibility.Hidden;
         if (SeasonMarkButton.Visibility == Visibility.Visible)
             SeasonMarkButton.ToolTip = AutomationProperties.GetName(SeasonMarkButton) + (page is not null && SeasonMoreButton.Visibility == Visibility.Collapsed && EpisodeTiles.SeasonSize(_episodes, page, _episodeSizes) is { } size ? "  ·  " + size : "");
@@ -124,7 +128,7 @@ public partial class MainWindow
     }
     private ContextMenu? SeasonMenu()
     {
-        if (SeasonOnPage is not { } page || _detail is not { Type: "Series" } series) return null;
+        if (_detail is not { Type: "Series" } series || (SeasonSelector.SelectedItem as ComboBoxItem)?.Tag is not EpisodePage page || ComingOnPage is null && SeasonOnPage is null) return null;
         var menu = new ContextMenu { PlacementTarget = SeasonMoreButton, Placement = PlacementMode.Custom };
         // Its right edge on the button's, which is the page's: under it, else over it.
         menu.CustomPopupPlacementCallback = (size, target, _) =>
@@ -132,6 +136,7 @@ public partial class MainWindow
             var gap = 8 * VisualTreeHelper.GetDpi(SeasonMoreButton).DpiScaleY;
             return [new(new Point(target.Width - size.Width, target.Height + gap), PopupPrimaryAxis.Horizontal), new(new Point(target.Width - size.Width, -size.Height - gap), PopupPrimaryAxis.Horizontal)];
         };
+        if (ComingOnPage is { } coming) { menu.Items.Add(MenuHeading(coming.Facts)); AddComingActions(menu, coming); return menu; }
         menu.Items.Add(MenuHeading(EpisodeTiles.SeasonFacts(_episodes, page, _episodeSizes)));
         if (_seasonTools is { Sync: true } && _seasonTools.Season == page.Season) menu.Items.Add(MenuAction(SeasonSubtitleSync.Heading(page.Season), "wave", () => AfterMenuAsync(menu, OpenSeasonSyncAsync)));
         if (_seasonTools is { Subtitles: true } && _seasonTools.Season == page.Season) menu.Items.Add(MenuAction(SeasonSubtitles.ButtonName(page.Season), "subtitles", () => AfterMenuAsync(menu, AddSeasonSubtitlesAsync)));
@@ -141,6 +146,8 @@ public partial class MainWindow
             menu.Items.Add(MenuAction(L("Afficher dans l’explorateur", "Show in File Explorer"), "folder", () => ShowSeasonInExplorerAsync(series, page.Season)));
             menu.Items.Add(MenuAction(L($"Mettre {SeasonName(page.Season, true)} à la Corbeille…", $"Move {SeasonName(page.Season, false)} to the Recycle Bin…"), "trash", () => AskToRecycleSeasonAsync(series, page.Season)));
         }
+        // Some of its episodes are still coming.
+        if (_coming.GetValueOrDefault(page.Season) is { } others) { if (menu.Items.Count > 1) menu.Items.Add(new Separator()); AddComingActions(menu, others); }
         return menu.Items.Count < 2 ? null : menu;
     }
     /// <summary>What a menu is about, at its head: quieter, neither pressed nor reached by the arrows (a separator with words, to WPF).</summary>

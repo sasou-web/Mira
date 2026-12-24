@@ -477,7 +477,7 @@ public partial class MainWindow
     /// <summary>The title page's button: « Regarder ensemble », or the group this PC is in.</summary>
     private void ShowTogetherButton()
     {
-        TogetherButton.Visibility = _demo ? Visibility.Collapsed : Visibility.Visible;
+        TogetherButton.Visibility = _demo || Unseen(_detail) ? Visibility.Collapsed : Visibility.Visible;
         if (_group is not { } group)
         {
             SetActionLabel(TogetherButton, "users", L("Regarder ensemble", "Watch together"));
