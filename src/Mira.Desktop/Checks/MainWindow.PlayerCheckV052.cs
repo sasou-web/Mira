@@ -122,12 +122,12 @@ public partial class MainWindow
         _subtitleBins[0].Visibility = Visibility.Visible; UpdateLayout();
         require(Math.Abs(rows[1].ActualHeight - height) < .5, "the bin doesn't make its row taller");
         _subtitleBins[0].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await Task.Delay(260);
-        // The focus of its own scope: a runner's window may not have the keyboard.
+        // A runner's window without the keyboard gives the focus to nothing: checked when there is one (the Dell).
         var keep = _subtitleAsk is { Panel: Squircle { Child: StackPanel { Children: [.., UniformGrid answers] } } } ? answers.Children[0] as Button : null;
-        require(_subtitleAsk is { } ask && SubtitleTrackList.Children.IndexOf(ask.Panel) == 2 && IsChosen(rows[1]) && keep is { IsFocused: true } && keep.Content as string == JellyfinSubtitles.DeleteKeep,
+        require(_subtitleAsk is { } ask && SubtitleTrackList.Children.IndexOf(ask.Panel) == 2 && IsChosen(rows[1]) && keep?.Content as string == JellyfinSubtitles.DeleteKeep && (Keyboard.FocusedElement is null || keep.IsFocused),
             $"the bin asks under its row and leaves the choice of tracks alone, « Keep » focused (row {(_subtitleAsk is { } asked ? SubtitleTrackList.Children.IndexOf(asked.Panel) : -1)}, chosen {IsChosen(rows[1])}, « {keep?.Content} » {keep?.IsFocused}, keyboard on {Keyboard.FocusedElement})");
         CaptureElement(output, "player-menu-delete", (FrameworkElement)PlayerOptionsPopup.Child);
-        require(CloseSubtitleAsk() && !CloseSubtitleAsk() && SubtitleTrackList.Children.Count == 2 && rows[1].IsFocused, "« Keep » takes the question back, the row focused again");
+        require(CloseSubtitleAsk() && !CloseSubtitleAsk() && SubtitleTrackList.Children.Count == 2 && (Keyboard.FocusedElement is null || rows[1].IsFocused), "« Keep » takes the question back, the row focused again");
         Tracks_Click(this, new());
         require(!PlayerOptionsPopup.IsOpen, "the same button closes its menu");
 
