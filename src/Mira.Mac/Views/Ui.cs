@@ -330,6 +330,8 @@ public sealed class CardGrid : Panel
     public static int Pixels => Zoom > 1.05 ? 540 : 360;
     public double Gap { get; set; } = 22;
     public double RowGap { get; set; } = 30;
+    /// <summary>A poster's width in a grid <paramref name="width"/> wide at its own size (no pinch), for a row to have the same.</summary>
+    public static double ItemWidth(double width, double least, double gap = 22) => Math.Max(1, Math.Floor((width + gap) / (least + gap))) is var columns ? Math.Max(1, (width - gap * (columns - 1)) / columns) : least;
     private int Columns(double width, double? zoom = null) => Math.Max(1, (int)Math.Floor((width + Gap) / (MinItemWidth * (zoom ?? Zoom) + Gap)));
     /// <summary>The posters on a line at its width with <paramref name="zoom"/>: their size changes only with it.</summary>
     public int ColumnsAt(double zoom) => Columns(Bounds.Width > 0 ? Bounds.Width : 1200 - 140, zoom);
@@ -622,6 +624,12 @@ public static class Cards
         if (images is not null) Ui.LoadWhenVisible(button, image, () => images.LandscapeAsync(item, (int)(width * 2)));
         return button;
     }
+    /// <summary>A <see cref="Wide"/> card at another width.</summary>
+    public static void Resize(Control card, double width)
+    {
+        if (card is not Button { Content: StackPanel body } || Math.Abs(body.Width - width) < .1) return;
+        body.Width = width; if (FaceOf(card)?.Art is Squircle { Child: Grid frame }) frame.Height = width * 9 / 16;
+    }
     /// <summary>
     /// The card's right-click menu, made as it opens: what it offers (rights read after the card was drawn, a copy on this
     /// Mac, the collection shown) is as it is then, even on a card kept from an earlier refresh (<see cref="Update"/>).
@@ -899,6 +907,8 @@ public sealed class CardRow : StackPanel
 {
     /// <summary>How far an arrow goes: Windows' step, kept short of the row's width on a small window.</summary>
     public const double Step = 624;
+    /// <summary>The same for a row whose cards fill it exactly (Home's first one): every card shown but one.</summary>
+    public double Reach { get; set; } = Step;
     private readonly StackPanel _items = new() { Orientation = Orientation.Horizontal, Spacing = 18 };
     private readonly ScrollViewer _scroll;
     private readonly StackPanel _arrows;
@@ -1006,7 +1016,7 @@ public sealed class CardRow : StackPanel
     public void Glide(int direction)
     {
         if (!_running) _motion.Reset(_scroll.Offset.X);
-        _motion.Add(direction * Math.Min(Step, Math.Max(200, _scroll.Viewport.Width - 160)), Maximum);
+        _motion.Add(direction * Math.Min(Reach, Math.Max(200, _scroll.Viewport.Width - 160)), Maximum);
         if (_running || !_motion.Moving || TopLevel.GetTopLevel(this) is not { } top) return;
         _running = true; _last = null;
         top.RequestAnimationFrame(Frame);

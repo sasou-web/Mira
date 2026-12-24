@@ -143,7 +143,7 @@ internal static class LibraryTests
             var playing = Film("d", position: 300);
             catalog.Remember(playing);
             Assert(catalog.Resume[0] == playing && catalog.RecentPlayback[0] == playing && catalog.ContinueRow().Any(x => x.Id == "d"), "Lecture : en tête de « Continuer à regarder ».");
-            Assert(catalog.HeroCandidates(catalog.ContinueRow())[0].Id == "d", "Bandeau : la rangée d’abord.");
+            Assert(catalog.HeroCandidates(catalog.ContinueRow()) is [var added, var playingNow, ..] && added.Id != "d" && playingNow.Id == "d", "Bandeau : un ajout, puis le titre en lecture.");
             var hour = TimeSpan.FromHours(1).Ticks;
             var episode = new MediaItem { Id = "e", Name = "Le retour", Type = "Episode", SeriesId = "s", ParentIndexNumber = 2, IndexNumber = 4, RunTimeTicks = hour, UserData = new() { PlaybackPositionTicks = hour / 2 } };
             var film = new MediaItem { Id = "f", Name = "Film", Type = "Movie", ProductionYear = 2023, RunTimeTicks = 2 * hour + hour / 3, UserData = new() { PlaybackPositionTicks = hour - hour / 4 } };
@@ -224,16 +224,18 @@ internal static class LibraryTests
             Assert(requested[0] == "/jellyfin/Items?userId=user-1&recursive=true&includeItemTypes=Episode&searchTerm=Courte%20%26%20co&limit=12&fields=Overview,Genres,ChildCount,RecursiveItemCount&enableImages=true&isMissing=false"
                 && requested[1].Contains("includeItemTypes=BoxSet&searchTerm=Harry&limit=12") && !requested[1].Contains("isMissing"), "Requêtes : " + string.Join(" ; ", requested));
         });
-        await Test("Bandeau en mélange : deux de Continuer à regarder, puis les ajouts (un par série), puis la suite de la rangée", () =>
+        await Test("Bandeau : un ajout récent d’abord, puis tour à tour une reprise et un ajout, jamais deux fois le même", () =>
         {
             MediaItem Movie(string id, bool backdrop = true) => new() { Id = id, Type = "Movie", BackdropImageTags = backdrop ? ["b"] : [] };
             List<MediaItem> row = [new() { Id = "e1", Type = "Episode", SeriesId = "s" }, Movie("r1"), Movie("r2"), Movie("r3")];
             string Ids(IEnumerable<MediaItem> x) => string.Join(",", x.Select(i => i.Id));
             var many = Enumerable.Range(0, 8).Select(i => Movie("f" + i)).ToList();
-            Assert(Ids(Catalog.Banner(row, many)) == "e1,r1,f0,f1,f2", "Deux puis trois ajouts : " + Ids(Catalog.Banner(row, many)));
-            Assert(Ids(Catalog.Banner(row, [Movie("f0")])) == "e1,r1,f0,r2,r3", "Peu d’ajouts : la suite de la rangée.");
-            Assert(Ids(Catalog.Banner(row, [new() { Id = "s", Type = "Series" }, Movie("r2"), Movie("f0")])) == "e1,r1,r2,f0,r3", "Un par série, jamais deux fois : " + Ids(Catalog.Banner(row, [new() { Id = "s", Type = "Series" }, Movie("r2"), Movie("f0")])));
-            Assert(Ids(Catalog.Banner(row, [Movie("f0", backdrop: false), Movie("f1")], x => x.BackdropImageTags.Length > 0)) == "e1,r1,f1,r2,r3", "Mac : un ajout sans image de fond écarté.");
+            Assert(Ids(Catalog.Banner(row, many)) == "f0,e1,f1,r1,f2", "Un ajout d’abord, puis tour à tour : " + Ids(Catalog.Banner(row, many)));
+            Assert(Ids(Catalog.Banner(row, [Movie("f0")])) == "f0,e1,r1,r2,r3" && Ids(Catalog.Banner(row, [Movie("f0"), Movie("f1")])) == "f0,e1,f1,r1,r2", "Peu d’ajouts : la suite de la rangée.");
+            Assert(Ids(Catalog.Banner(row.Take(1), many)) == "f0,e1,f1,f2,f3", "Une seule reprise : la suite des ajouts.");
+            Assert(Ids(Catalog.Banner(row, [new() { Id = "s", Type = "Series" }, Movie("r2"), Movie("f0")])) == "f0,e1,r1,r2,r3", "Un ajout déjà dans la rangée lui est laissé : " + Ids(Catalog.Banner(row, [new() { Id = "s", Type = "Series" }, Movie("r2"), Movie("f0")])));
+            Assert(Ids(Catalog.Banner(row, [Movie("f0", backdrop: false), Movie("f1")], x => x.BackdropImageTags.Length > 0)) == "f1,e1,r1,r2,r3", "Mac : un ajout sans image de fond écarté.");
+            Assert(Ids(Catalog.Banner(row, [])) == "e1,r1,r2,r3", "Sans ajout : la rangée.");
             Assert(Ids(Catalog.Banner([], many)) == "f0,f1,f2,f3,f4" && Catalog.Banner([], []).Count == 0, "Sans rangée : les ajouts.");
             return Task.CompletedTask;
         });

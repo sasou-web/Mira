@@ -7,7 +7,9 @@ platforms: Windows, Mac, iPhone
 
 ## Home
 
-Home opens on a large banner: the first two titles you are watching, then the latest additions (one per show). Then comes **Continue watching**: the films and series you started, the most recent first, one card per series, with the time left. Below come the next episodes, recently added titles and the rows you chose.
+Home opens on a large banner: the first two titles you are watching, then the latest additions (one per show). Then comes **Continue watching**: the films and series you started, the most recent first, one card per series, with the time left. Below come the next episodes, recently added titles and the rows you chose. {until 0.9.34}
+
+Home opens on a large picture: a recent addition first, then by turns a title you are watching and another addition (on iPhone, your first two titles, then the additions). On Windows and Mac, it fills the window and **Continue watching** lies on it, whole: the films and series you started, the most recent first, one card per series, with the time left. Below come recently added titles and the rows you chose. {since 0.9.34}
 
 - **Home rows** (Settings → Home & library) lets you reorder rows or hide them, including a "New in…" row per library. The layout is kept per device.
 - Right-click a card in Continue watching (long press on iPhone) and choose **Remove from Continue watching** to forget it until you play it again. **Undo** puts it back.

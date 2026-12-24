@@ -18,7 +18,7 @@ namespace Mira.Mac.Views;
 /// latest titles of a library, in the order chosen in the settings (« Accueil à ta main », <see cref="HomeLayout"/>).
 /// A « Regarder ensemble » group open on Jellyfin is a line under the banner, to join it, while this Mac is in none.
 /// </summary>
-public sealed class HomePage : Page
+public sealed partial class HomePage : Page
 {
     public override string Rail => "home";
     private readonly StackPanel _rows = new() { Spacing = 38, Margin = new Thickness(0, 0, 0, 56) };
@@ -31,9 +31,8 @@ public sealed class HomePage : Page
     /// <summary>Nothing to show yet (a first start, an emptied cache) while Jellyfin answers: a turning arc on the banner, as Windows' library loading.</summary>
     private readonly Playback.LoadingArc _loading = new() { IsVisible = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(MainWindow.RailWidth, 0, 0, 0), IsHitTestVisible = false };
     private readonly Image _heroImage = new() { Stretch = Stretch.UniformToFill, VerticalAlignment = VerticalAlignment.Top };
-    private readonly StackPanel _heroText = new() { Spacing = 18, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(56 + MainWindow.RailWidth, 0, 40, 66), MaxWidth = 720 };
-    private readonly StackPanel _heroSide = new() { Spacing = 14, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 56, 70), Width = 420 };
-    private readonly StackPanel _dots = new() { Orientation = Orientation.Horizontal, Spacing = 0, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(MainWindow.RailWidth, 0, 0, 20) };
+    private readonly StackPanel _heroText = new() { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly StackPanel _dots = new() { Orientation = Orientation.Horizontal, Spacing = 0, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
     private readonly DispatcherTimer _rotate = new();
     /// <summary>As on Windows: 6.5 s a title, counted only while the banner turns, the bar of the title shown filling under it.</summary>
     private readonly CarouselTimeline _heroTime = new(6.5);
@@ -69,11 +68,9 @@ public sealed class HomePage : Page
         _heroImage.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Banner) }];
         _hero.Children.Add(new Border { Background = Ui.Brush("#0F0F0F") });
         _hero.Children.Add(_heroImage);
-        _hero.Children.Add(new Border { Background = Gradient(0, 0.5, 1, 0.5, ("#F0000000", 0), ("#9A000000", 0.42), ("#00000000", 0.75)) });
-        _hero.Children.Add(new Border { Background = Gradient(0.5, 0, 0.5, 1, ("#00000000", 0.45), ("#C0000000", 0.82), ("#FF000000", 1)) });
-        _hero.Children.Add(_heroText); _hero.Children.Add(_heroSide); _hero.Children.Add(_dots); _hero.Children.Add(_loading);
+        _hero.Children.Add(_heroVeils); _hero.Children.Add(_heroText); _hero.Children.Add(_dots); _hero.Children.Add(_loading);
         // Held still while it is read or used, as on Windows: the pointer on its words or its bars, the keyboard in it, the page scrolled past it.
-        foreach (var part in new Control[] { _heroText, _heroSide, _dots }) { part.PointerEntered += (_, _) => UpdateClock(); part.PointerExited += (_, _) => UpdateClock(); }
+        foreach (var part in new Control[] { _heroText, _dots }) { part.PointerEntered += (_, _) => UpdateClock(); part.PointerExited += (_, _) => UpdateClock(); }
         _hero.GotFocus += (_, _) => UpdateClock(); _hero.LostFocus += (_, _) => Dispatcher.UIThread.Post(() => UpdateClock());
         // Its time up: the next title, from the start of its own time.
         _filling.Tick += (_, _) => { if (_heroFill is { } fill && _heroRun.IsRunning) { fill.RenderTransform = Fill(HeroElapsed / _heroTime.Duration); HeroFillSteps++; } else _filling.Stop(); };
@@ -89,7 +86,7 @@ public sealed class HomePage : Page
         };
         _groupFor = Shell.Group.Active ? Shell.Group.Group?.GroupId : null;
         // The banner runs under the rail; the rest of the page starts beside it.
-        foreach (var part in new Control[] { _empty, _rows }) part.Margin += new Thickness(MainWindow.RailWidth, 0, 0, 0);
+        _empty.Margin += new Thickness(MainWindow.RailWidth, 0, 0, 0);
         var page = new StackPanel { Spacing = 8 };
         page.Children.Add(_hero); page.Children.Add(_empty); page.Children.Add(_rows);
         _scroll = new ScrollViewer { Content = page };
@@ -99,7 +96,7 @@ public sealed class HomePage : Page
         AddHandler(KeyDownEvent, (_, e) => { if (_groupKeys.Ignores(e.Key is Key.Enter or Key.Space, Environment.TickCount64)) e.Handled = true; }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, e) => { if (e.Key is Key.Enter or Key.Space && _groupKeys.Ignores(true, Environment.TickCount64)) e.Handled = true; }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         PlaceGroupChip();
-        SizeChanged += (_, e) => _hero.Height = Math.Clamp(e.NewSize.Height * 0.7, 440, 760);
+        BuildFront();
         // The banner turns only while Accueil shows (kept hidden behind another page, it waits).
         Showing += _ => UpdateClock();
         _scroll.ScrollChanged += (_, _) => { if (_heroRun.IsRunning != Runs) UpdateClock(); CheckLatest(); };
@@ -132,8 +129,10 @@ public sealed class HomePage : Page
     /// for nobody. Off macOS (the self-check under Xvfb, without a window manager) no window is ever active: taken as in front.
     /// </summary>
     private bool InFront => Shell.IsActive || !OperatingSystem.IsMacOS();
-    private bool Held => _heroText.IsPointerOver || _heroSide.IsPointerOver || _dots.IsPointerOver || _scroll.Offset.Y > _hero.Bounds.Height * .65
-        || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused && _hero.IsVisualAncestorOf(focused) && focused.Classes.Contains(":focus-visible");
+    /// <summary>The row lying on the picture: a picture that changes behind the card one aims at gets in the way.</summary>
+    private CardRow? RowHeld => _place.Row ? _firstRow : null;
+    private bool Held => _heroText.IsPointerOver || _dots.IsPointerOver || RowHeld is { IsPointerOver: true } || _scroll.Offset.Y > HomeFront.StillAfter(FrontHeight, HeroLeast, HeroMost)
+        || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused && (_hero.IsVisualAncestorOf(focused) || RowHeld?.IsVisualAncestorOf(focused) == true) && focused.Classes.Contains(":focus-visible");
     /// <summary>
     /// The banner's clock started or held, as Windows' <c>UpdateHeroClock</c>: the time already counted kept (a pointer that
     /// passes does not give the title its 6.5 s again), the bar moving on to its end, or held where it is.
@@ -163,12 +162,6 @@ public sealed class HomePage : Page
         if (!run) return;
         _filling.Interval = TimeSpan.FromSeconds(_heroTime.Duration / (BarWidth * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1)));
         _filling.Start();
-    }
-    private static LinearGradientBrush Gradient(double x1, double y1, double x2, double y2, params (string Color, double Offset)[] stops)
-    {
-        var brush = new LinearGradientBrush { StartPoint = new RelativePoint(x1, y1, RelativeUnit.Relative), EndPoint = new RelativePoint(x2, y2, RelativeUnit.Relative) };
-        foreach (var (color, offset) in stops) brush.GradientStops.Add(new GradientStop(Color.Parse(color), offset));
-        return brush;
     }
 
     public override Task LoadAsync() => RefreshAsync();
@@ -252,7 +245,7 @@ public sealed class HomePage : Page
     private void Render(Session session, List<MediaItem> resume, List<MediaItem> latest, List<MediaItem> favorites, List<LibrarySection> libraries, Dictionary<string, List<MediaItem>> shelves)
     {
         Continue = resume; Latest = latest; _loading.IsVisible = false;
-        var rows = new List<Control>(); var drawn = new Dictionary<string, Control>();
+        var rows = new List<Control>(); var drawn = new Dictionary<string, Control>(); _continueRow = null;
         Control Poster(MediaItem x) => Sized(Cards.Poster(x, session.Images, Shell.Open, Shell.Menu));
         void Add(string key, Func<Control> make)
         {
@@ -275,7 +268,8 @@ public sealed class HomePage : Page
             // « See all » where the row does not show everything (HomeLayout.SeeAll), as on Windows.
             var all = HomeLayout.SeeAll(row.Key, received.Count, RowShown) ? SeeAll(row) : null;
             Add(row.Key + "|" + row.Title + "|" + (all is null ? "" : "all") + "|" + string.Join('\n', items.Select(Cards.Key)),
-                () => new CardRow(row.Title, row.Key == HomeLayout.Continue ? items.Select(x => (Control)Cards.Wide(x, session.Images, Resume, 320, x => Shell.Menu(x, resume: true))) : items.Select(Poster), all: all, allTip: L("Tout voir", "See all")));
+                () => MakeRow(new CardRow(row.Title, row.Key == HomeLayout.Continue ? items.Select(x => (Control)Cards.Wide(x, session.Images, Resume, WideCard, x => Shell.Menu(x, resume: true))) : items.Select(Poster), all: all, allTip: L("Tout voir", "See all")), row.Key == HomeLayout.Continue));
+            if (row.Key == HomeLayout.Continue) _continueRow = rows[^1] as CardRow;
         }
         // « Ajoutés récemment » made once per account, its titles given again at each refresh: only the cards that changed
         // are made again (CardGrid.Show), not the whole grid for a title watched or a favorite (M1-1).
@@ -291,11 +285,11 @@ public sealed class HomePage : Page
             _empty.Show("folder", L("Ta bibliothèque est vide", "Your library is empty"), L("Range tes films et séries dans les dossiers de Jellyfin : ils apparaîtront ici.", "Put your movies and shows in Jellyfin’s folders: they’ll show up here."),
                 L("Actualiser", "Refresh"), () => _ = Shell.RefreshPagesAsync());
         else _empty.Hide();
-        // The banner, as on Windows and the iPhone (Catalog.Banner): two titles being watched, the latest with a
-        // backdrop, then the rest of the row.
+        // The banner, as on Windows (Catalog.Banner): the latest addition with a backdrop first, then by turns a title
+        // being watched and an addition.
         var heroes = Catalog.Banner(resume, latest, x => x.BackdropImageTags.Length > 0);
-        if (heroes.Select(x => x.Id).SequenceEqual(_heroItems.Select(x => x.Id)) && heroes.Count > 0) { _heroItems = heroes; ShowHero(_heroIndex, animate: false); Shell.HomeDrawn(); return; }
-        _heroItems = heroes; ShowHero(0);
+        if (heroes.Select(x => x.Id).SequenceEqual(_heroItems.Select(x => x.Id)) && heroes.Count > 0) { _heroItems = heroes; ShowHero(_heroIndex, animate: false); PlaceFront(); Shell.HomeDrawn(); return; }
+        _heroItems = heroes; ShowHero(0); PlaceFront();
         Shell.HomeDrawn();
     }
     /// <summary>
@@ -307,7 +301,7 @@ public sealed class HomePage : Page
     private Control LatestGrid(Session session)
     {
         // As Films and Séries: as tall as every title, the cards near the screen only (CardGrid.Show, GridWindow).
-        var grid = new CardGrid { MinItemWidth = 180 };
+        var grid = new CardGrid { MinItemWidth = LatestMinWidth };
         var title = new DockPanel { Margin = new Thickness(0, 0, 6, 22) };
         var count = new TextBlock { FontSize = 12, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
         int Shown() => _latestItems.Count;
@@ -455,7 +449,21 @@ public sealed class HomePage : Page
         }
         finally { _groupBusy = false; }
     }
-    private static Control Sized(Control card) { card.Width = 176; return card; }
+    private const double LatestMinWidth = 180;
+    private Control Sized(Control card) { card.Width = PosterWidth; return card; }
+    /// <summary>A row of Home: its cards as far apart as the grid's; « Continue watching » holds the banner still while it lies on it.</summary>
+    private CardRow MakeRow(CardRow row, bool first)
+    {
+        row.Cards.Spacing = HomeFront.Gap;
+        if (!first) return row;
+        // Seen by the pointer between its cards too.
+        row.Background = Brushes.Transparent;
+        row.PointerEntered += (_, _) => UpdateClock(); row.PointerExited += (_, _) => UpdateClock();
+        row.GotFocus += (_, _) => UpdateClock(); row.LostFocus += (_, _) => Dispatcher.UIThread.Post(() => UpdateClock());
+        // Its text grows or shrinks (the font once loaded, a name): the texts over it follow.
+        row.SizeChanged += (_, e) => { if (Math.Abs(e.NewSize.Height - e.PreviousSize.Height) > .5 && ReferenceEquals(row, _continueRow)) PlaceFront(); };
+        return row;
+    }
 
     /// <summary>The banner's button that has the keyboard, by its role (« play », « info », « heart », « dot 2 »): none when the keyboard is elsewhere.</summary>
     private string? HeroFocus()
@@ -482,7 +490,7 @@ public sealed class HomePage : Page
     {
         if (Shell.Session is not { } session) return;
         if (HeroFocus() is { } focused) FocusHero(focused);
-        _heroText.Children.Clear(); _heroSide.Children.Clear(); _dots.Children.Clear();
+        _heroText.Children.Clear(); _dots.Children.Clear();
         _hero.IsVisible = _heroItems.Count > 0; PlaceGroupChip();
         if (_heroItems.Count == 0) { _heroImage.Source = null; return; }
         _heroIndex = (index % _heroItems.Count + _heroItems.Count) % _heroItems.Count;
@@ -494,16 +502,9 @@ public sealed class HomePage : Page
         _ = LoadHeroArtAsync(session, item, version);
 
         // Its own line height: a tighter one cuts the letters that go below the line (« g », « p »).
-        var title = new TextBlock { Text = item.DisplayTitle, FontSize = 53, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, Margin = new Thickness(0, -6, 0, -6) };
-        _heroText.Children.Add(title);
-        var tags = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
-        if (item.Type == "Episode") tags.Children.Add(Ui.Tag(Cards.EpisodeCode(item)));
-        if (item.ProductionYear is { } year) tags.Children.Add(Ui.Tag(year.ToString()));
-        tags.Children.Add(Ui.Tag(Ui.Kind(item)));
-        if (item.Type != "Series" && item.DurationLabel.Length > 0) tags.Children.Add(Ui.Tag(item.Resumable ? Ui.Remaining(item) : item.DurationLabel));
-        if (item.CommunityRating is { } rating) tags.Children.Add(Ui.Tag("★ " + Number(rating, "0.0")));
-        foreach (var tag in tags.Children.OfType<Decorator>()) if (tag.Child is TextBlock text) text.Foreground = _heroTint;
-        _heroText.Children.Add(tags);
+        _heroLogo = null; _heroName = new TextBlock { Text = item.DisplayTitle, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Effect = Ui.ShadowText, Margin = new Thickness(0, -6, 0, HomeFront.UnderName - 6) };
+        _heroFacts = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold, LineHeight = HomeFront.FactsLine, Height = HomeFront.FactsLine, Foreground = Ui.TextBody, Effect = Ui.ShadowText, Margin = new Thickness(0, 0, 0, HomeFront.UnderFacts) };
+        SizeHeroName(); _heroText.Children.Add(_heroName); _heroText.Children.Add(_heroFacts);
         var resume = item.Resumable;
         // An episode (Continuer à regarder) stands for its series: its heart is the series', as on Windows (HeroFavorite_Click).
         var series = ContinueWatching.FavoriteGoesToSeries(item) ? session.ItemAsync(item.SeriesId!) : null;
@@ -522,26 +523,12 @@ public sealed class HomePage : Page
         }), TaskScheduler.Default);
         var play = Ui.Action(resume ? L("Reprendre", "Resume") : L("Lecture", "Play"), "play", "primary", () => _ = Shell.PlayAsync(item));
         var info = Ui.Action(L("Plus d’infos", "More info"), "info", "", () => Shell.Open(item));
-        play.Tag = "hero play"; info.Tag = "hero info";
+        play.Tag = "hero play"; info.Tag = "hero info"; play.Height = info.Height = HomeFront.Buttons;
+        info.Background = Ui.Brush("#9E3B3B3B");
         _heroText.Children.Add(Ui.Row(12, play, info, heart));
-        // An episode without a summary of its own, or one hidden (Spoilers), says its series', with the series' genres,
-        // as on Windows (UpdateHeroCopy): read again when Jellyfin sends the series.
-        void Synopsis()
-        {
-            var show = series is { IsCompletedSuccessfully: true } ? series.Result : null;
-            _heroSide.Children.Clear();
-            var overview = string.IsNullOrWhiteSpace(item.Overview) || Spoilers.Hides(item) ? show?.Overview : item.Overview;
-            if (!string.IsNullOrWhiteSpace(overview))
-                _heroSide.Children.Add(new TextBlock { Text = OverviewText.Plain(overview, flat: true), FontSize = 14, LineHeight = 21, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.WordEllipsis });
-            if ((show ?? item).Genres is { Length: > 0 } names)
-            {
-                var genres = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
-                foreach (var genre in names.Take(3)) { var tag = Ui.Tag(genre); if (tag.Child is TextBlock text) text.Foreground = _heroTint; genres.Children.Add(tag); }
-                _heroSide.Children.Add(genres);
-            }
-        }
-        Synopsis();
-        if (series is { IsCompleted: false }) _ = series.ContinueWith(_ => Dispatcher.UIThread.Post(() => { if (version == _heroVersion) Synopsis(); }), TaskScheduler.Default);
+        // An episode's genres are its series': read again when Jellyfin sends the series.
+        SetHeroFacts(item, series is { IsCompletedSuccessfully: true } ? series.Result : null);
+        if (series is { IsCompleted: false }) _ = series.ContinueWith(x => Dispatcher.UIThread.Post(() => { if (version == _heroVersion && x.IsCompletedSuccessfully) SetHeroFacts(item, x.Result); }), TaskScheduler.Default);
         for (var i = 0; i < _heroItems.Count && _heroItems.Count > 1; i++)
         {
             var target = i;
@@ -565,12 +552,13 @@ public sealed class HomePage : Page
         var art = await session.Images.BackdropAsync(item, 1920);
         if (version != _heroVersion) return;
         _heroImage.Source = art; _heroImage.Opacity = art is null ? 0 : 1;
+        _ = ShadeHeroAsync(art);
         var tint = ArtworkTint.From(art);
         if (version != _heroVersion) return;
         _heroTint.Color = tint;
         var logo = await session.Images.LogoAsync(item);
         if (version != _heroVersion || logo is null || _heroText.Children.FirstOrDefault() is not TextBlock title) return;
-        _heroText.Children[0] = new Image { Source = logo, MaxHeight = 130, MaxWidth = 480, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform };
+        _heroText.Children[0] = _heroLogo = new Image { Source = logo, MaxHeight = _place.Logo, MaxWidth = HomeFront.LogoWidth, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 0, HomeFront.UnderName) };
         Avalonia.Automation.AutomationProperties.SetName(_heroText.Children[0], title.Text ?? "");
     }
 }

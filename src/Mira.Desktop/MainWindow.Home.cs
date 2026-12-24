@@ -62,7 +62,7 @@ public partial class MainWindow
             shelf.SeeAll.Visibility = HomeLayout.SeeAll(row.Key, received.Count, ShelfShown) ? Visibility.Visible : Visibility.Collapsed;
             System.Windows.Automation.AutomationProperties.SetName(shelf.SeeAll, L($"Tout voir : {row.Title}", $"See all: {row.Title}"));
             AddCards(shelf.Cards, items, false);
-            var width = _settings.PosterDensity == "Compact" ? 161 : 192;
+            var width = PosterLayout(HomeWidth - HomeFront.Sides + HomeFront.Gap).Width;
             foreach (var card in shelf.Cards.Children.OfType<MediaCard>()) card.Resize(width);
             order.Add(shelf.Section);
         }
@@ -81,7 +81,8 @@ public partial class MainWindow
     /// <summary>A row of posters as Continuer à regarder is drawn: its title, « See all » when it does not show everything, its arrows when it goes past the window.</summary>
     private (StackPanel Section, TextBlock Title, ScrollViewer Scroll, StackPanel Cards, FrameworkElement Arrows, Button SeeAll) Shelf()
     {
-        var cards = new StackPanel { Orientation = Orientation.Horizontal };
+        // The last card's own margin is not something to scroll to: the arrows would light for it alone.
+        var cards = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, -HomeFront.Gap, 0) };
         Accessible.SetArrowKeys(cards, true);
         var scroll = new ScrollViewer { Style = (Style)FindResource(typeof(ScrollViewer)), HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = cards };
         var title = new TextBlock { FontSize = 24, FontWeight = FontWeights.Normal, Foreground = Palette.Get("TextTertiary"), VerticalAlignment = VerticalAlignment.Center };
@@ -92,7 +93,8 @@ public partial class MainWindow
         DockPanel.SetDock(tools, Dock.Right);
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
         header.Children.Add(tools); header.Children.Add(title);
-        var section = new StackPanel { Margin = new Thickness(0, 0, 0, 30) };
+        // 54 to the next row's title, as after « Continue watching »: a poster's card already keeps 30 under it.
+        var section = new StackPanel { Margin = new Thickness(0, 0, 0, 5) };
         section.Children.Add(header); section.Children.Add(scroll);
         return (section, title, scroll, cards, arrows, seeAll);
     }

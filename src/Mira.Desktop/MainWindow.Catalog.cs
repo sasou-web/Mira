@@ -570,7 +570,7 @@ public partial class MainWindow
         }
         // Films and Séries: the titles still downloading to the server PC first (MainWindow.DownloadPlay.cs).
         var titles = WithArriving(_catalog.Items);
-        AddCards(ResumeCards, row, true); ShowGridItems(titles, false, recall);
+        AddCards(ResumeCards, row, true); PlaceHomeFront(); ShowGridItems(titles, false, recall);
         if (titles.Count > _catalog.Items.Count) ItemCount.Text += ArrivingCount(titles.Count - _catalog.Items.Count);
         WatchArriving();
         ResizePosters();
@@ -689,7 +689,7 @@ public partial class MainWindow
             else if (panel.Children.IndexOf(card) != i) { panel.Children.Remove(card); panel.Children.Insert(i, card); }
             // A row's images come at once, also those of a row of Accueil coming back (put away meanwhile: RenderShelves);
             // the grid's wait until they come near the visible part of the page (LoadVisibleArtwork).
-            if (!card.ImageRequested) _ = card.LoadImageAsync(_images, wide);
+            if (!card.ImageRequested) { if (panel == ResumeCards) card.Resize(HomeFront.Cards(HomeWidth - HomeFront.Sides).Width); _ = card.LoadImageAsync(_images, wide); }
         }
         while (panel.Children.Count > items.Count)
         {
@@ -869,27 +869,21 @@ public partial class MainWindow
         entry.Click += async (_, _) => await action();
         return entry;
     }
-    /// <summary>A fact over the banner (year, episode, length, genre): the buttons' own shape beside them, a squircle at their radius.</summary>
-    private static void AddPill(Panel panel, string text, string color = "TextBody") => panel.Children.Add(new Squircle
-    { CornerRadius = Palette.Control, Background = Brush("#3D555555"), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 7, 4), Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get(color) } });
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e) { UpdateZoom(); FitPages(); }
     /// <summary>The banner and the posters, sized for the page as it lays out (smaller than the window once zoomed).</summary>
     private void FitPages()
     {
         if (Hero is null) return;
         ClosePreview();
-        var (width, height) = (LayoutWidth, LayoutHeight);
-        Hero.Height = Math.Clamp(height * .70, 490, 800);
-        var roomy = width >= 1380;
-        HeroSynopsis.Visibility = roomy ? Visibility.Visible : Visibility.Collapsed;
-        HeroSmallOverview.Visibility = roomy ? Visibility.Collapsed : Visibility.Visible;
-        HeroCopy.Width = Math.Clamp(width * .47, 490, 710);
-        HeroTitle.FontSize = width > 1700 ? 62 : width > 1200 ? 53 : 44;
+        PlaceHomeFront();
         ResizePosters();
         if (_miniPlayer) Dispatcher.BeginInvoke(KeepMiniInPlace, System.Windows.Threading.DispatcherPriority.Loaded);
     }
     private void ResizePosters()
     {
+        // The rows' posters as wide as the grid's, whether it shows or not.
+        var (_, shelf) = PosterLayout(HomeWidth - HomeFront.Sides + HomeFront.Gap);
+        foreach (var card in _shelves.Values.SelectMany(x => x.Cards.Children.OfType<MediaCard>())) card.Resize(shelf);
         var available = PosterCards.ActualWidth; if (available < 200) return;
         var (_, width) = PosterLayout(available);
         foreach (var card in PosterCards.Children.OfType<MediaCard>()) card.Resize(width);
@@ -952,8 +946,8 @@ public partial class MainWindow
         if (ShelfOverlay.Visibility == Visibility.Visible) _ = RefreshShelfAsync();
         if (DetailOverlay.Visibility == Visibility.Visible && _detail is { } detail) { RenderDetailText(detail); if (_episodes.Count > 0) RenderEpisodes(); if (_similar.Count > 0 || _saga is not null) RenderSimilar(); }
     }
-    private void ResumePrevious_Click(object sender, RoutedEventArgs e) => SmoothScroll.By(ResumeScroll, -624, true);
-    private void ResumeNext_Click(object sender, RoutedEventArgs e) => SmoothScroll.By(ResumeScroll, 624, true);
+    private void ResumePrevious_Click(object sender, RoutedEventArgs e) => SmoothScroll.By(ResumeScroll, -_resumeStep, true);
+    private void ResumeNext_Click(object sender, RoutedEventArgs e) => SmoothScroll.By(ResumeScroll, _resumeStep, true);
     private async void HeroPlay_Click(object sender, RoutedEventArgs e) { if (_hero is not null) await PlayAsync(_hero, chosen: true); }
     private async void HeroDetails_Click(object sender, RoutedEventArgs e)
     {

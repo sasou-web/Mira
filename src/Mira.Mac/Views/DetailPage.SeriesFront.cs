@@ -59,7 +59,7 @@ public sealed partial class DetailPage
         AddGrain(); _grain!.OpacityMask = Slope(0, 1, SeriesFront.GrainLeft);
     }
     /// <summary>A veil's slope from the page's top left corner to (<paramref name="x"/>, <paramref name="y"/>), in shares of the picture.</summary>
-    private static LinearGradientBrush Slope(double x, double y, Func<double, double> veil) =>
+    internal static LinearGradientBrush Slope(double x, double y, Func<double, double> veil) =>
         new() { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(x, y, RelativeUnit.Relative), GradientStops = Stops(veil) };
 
     /// <summary>A series' tagline, facts and summary.</summary>

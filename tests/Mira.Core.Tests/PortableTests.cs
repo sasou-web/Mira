@@ -68,6 +68,7 @@ internal static class PortableTests
         await CouchTests.RunAsync(run.Test);
         await FilmFrontTests.RunAsync(run.Test);
         await SeriesFrontTests.RunAsync(run.Test);
+        await HomeFrontTests.RunAsync(run.Test);
         await PageCrossingTests.RunAsync(run.Test);
         await TitleOpeningTests.RunAsync(run.Test);
         await HouseLightsTests.RunAsync(run.Test);

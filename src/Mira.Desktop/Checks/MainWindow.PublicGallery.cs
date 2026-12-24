@@ -30,6 +30,7 @@ public partial class MainWindow
                 await _heroReady; await CaptureAsync(output, name);
             }
             await Page("home", "01-home");
+            var home = await CheckHomeFrontAsync(output);
             await Page("library", "02-library");
             // « Filtrer » unfolds the genre, year, progress and library choices; a filter chosen is counted on it.
             // They open over the grid: nothing below them moves.
@@ -192,7 +193,7 @@ public partial class MainWindow
             // Help for someone new, at the sizes of a 1080p screen (100, 125 and 150 % scaling) and of Mira's smallest
             // window: the welcome, sign-in, Jellyfin setup and "what's new" must fit whole, with nothing to scroll to.
             var sizes = new (int Width, int Height, string Name)[] { (1920, 1032, "1080p-100"), (1536, 826, "1080p-125"), (1280, 688, "1080p-150"), (960, 600, "minimum") };
-            var drawn = new List<string>();
+            var drawn = new List<string>(home);
             async Task At((int Width, int Height, string Name) size, string name, FrameworkElement? fit, FrameworkElement? across = null)
             {
                 Width = size.Width; Height = size.Height; await CaptureAsync(output, $"{name}-{size.Name}");

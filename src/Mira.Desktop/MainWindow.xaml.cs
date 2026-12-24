@@ -102,7 +102,7 @@ public partial class MainWindow : Window
         {
             _keyboardNavigation = false; Accessible.UseController(false);
             // The banner paused for keyboard focus resumes once the mouse is used again.
-            if (Hero.IsKeyboardFocusWithin) UpdateHeroClock();
+            if (Hero.IsKeyboardFocusWithin || ResumeSection.IsKeyboardFocusWithin) UpdateHeroClock();
             // The mouse's "back" side button steps back like Escape.
             if (e.ChangedButton == MouseButton.XButton1 && GoBack()) e.Handled = true;
             else FoldFiltersOnPress(e);

@@ -7,7 +7,9 @@ platforms: Windows, Mac, iPhone
 
 ## L’accueil
 
-L’accueil s’ouvre sur un grand bandeau : les deux premiers titres que tu regardes, puis les derniers ajouts (un par série). Vient ensuite **Continuer à regarder** : les films et les séries commencés, le plus récent d’abord, une carte par série, avec le temps qui reste. Dessous viennent les épisodes suivants, les titres ajoutés récemment et les rangées que tu as choisies.
+L’accueil s’ouvre sur un grand bandeau : les deux premiers titres que tu regardes, puis les derniers ajouts (un par série). Vient ensuite **Continuer à regarder** : les films et les séries commencés, le plus récent d’abord, une carte par série, avec le temps qui reste. Dessous viennent les épisodes suivants, les titres ajoutés récemment et les rangées que tu as choisies. {until 0.9.34}
+
+L’accueil s’ouvre sur une grande image : un ajout récent d’abord, puis tour à tour un titre que tu regardes et un autre ajout (sur iPhone, tes deux premiers titres, puis les ajouts). Sur Windows et Mac, elle remplit la fenêtre et **Continuer à regarder** est posé dessus, en entier : les films et les séries commencés, le plus récent d’abord, une carte par série, avec le temps qui reste. Dessous viennent les titres ajoutés récemment et les rangées que tu as choisies. {since 0.9.34}
 
 - **Rangées de l’accueil** (Réglages → Accueil & bibliothèque) permet de les remettre dans un autre ordre ou de les masquer, dont une rangée « Nouveau dans… » par bibliothèque. La disposition est gardée par appareil.
 - Clic droit sur une carte de Continuer à regarder (appui long sur iPhone), puis **Retirer de Continuer à regarder** pour l’oublier jusqu’à la prochaine lecture. **Annuler** la remet.

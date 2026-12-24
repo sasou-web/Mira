@@ -115,22 +115,22 @@ public static class FilmFront
     /// The least strength (0 to 1) of a shade for light grey text to keep <paramref name="aimed"/>:1 over the lightest point
     /// of <paramref name="area"/>, under veils that keep <paramref name="kept"/> of the light at a point of the page;
     /// <paramref name="shade"/> is that shade's own opacity there, at full strength. <paramref name="align"/>: where a
-    /// picture larger than its place is held, 0 its top left corner, .5 its middle. Null without a picture.
+    /// picture larger than its place is held, 0 its top left corner, .5 its middle; <paramref name="down"/>: the same from top to bottom, when it is not held alike both ways. Null without a picture.
     /// </summary>
     internal static double? Dose(ReadOnlySpan<byte> bgra, int width, int height, double heroWidth, double heroHeight, (double Left, double Top, double Right, double Bottom) area, double align,
-        Func<double, double, double> kept, Func<double, double, double> shade, double aimed)
+        Func<double, double, double> kept, Func<double, double, double> shade, double aimed, double? down = null)
     {
         var (left, top, right, bottom) = area;
         if (width < 1 || height < 1 || bgra.Length < width * height * 4 || !(heroWidth > 0) || !(heroHeight > 0) || !(right > left) || !(bottom > top)) return null;
         // Uniform to Fill: the picture's scale that covers the hero, the overflow split as it is held.
         var scale = Math.Max(heroWidth / width, heroHeight / height);
-        double offsetX = (heroWidth - width * scale) * align, offsetY = (heroHeight - height * scale) * align;
+        double offsetX = (heroWidth - width * scale) * align, offsetY = (heroHeight - height * scale) * (down ?? align);
         var samples = new List<(double R, double G, double B, double Veil, double Shade)>();
-        const int across = 64, down = 64;
-        for (var j = 0; j < down; j++)
-            for (var i = 0; i < across; i++)
+        const int columns = 64, rows = 64;
+        for (var j = 0; j < rows; j++)
+            for (var i = 0; i < columns; i++)
             {
-                double x = left + (right - left) * (i + .5) / across, y = top + (bottom - top) * (j + .5) / down;
+                double x = left + (right - left) * (i + .5) / columns, y = top + (bottom - top) * (j + .5) / rows;
                 var px = Math.Clamp((int)((x - offsetX) / scale), 0, width - 1); var py = Math.Clamp((int)((y - offsetY) / scale), 0, height - 1);
                 var at = (py * width + px) * 4;
                 samples.Add((bgra[at + 2] / 255d, bgra[at + 1] / 255d, bgra[at] / 255d, kept(x, y), shade(x, y)));
