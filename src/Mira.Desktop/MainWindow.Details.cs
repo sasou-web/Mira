@@ -641,8 +641,9 @@ public partial class MainWindow
         DescribeSeriesPlay(target);
         if (target is null) { DetailPlay.Content = SeriesPlayLabel(_episodes.Count > 0 ? L("Revoir", "Watch again") : L("Regarder", "Watch"), null); ShowRestart(false); return; }
         var resume = target.Resumable && _settings.RememberPosition;
-        var code = $"S{target.ParentIndexNumber ?? 1:00} E{target.IndexNumber ?? 1:00}";
-        DetailPlay.Content = SeriesPlayLabel(GroupPlayLabel(target, code) ?? L($"{(resume ? "Reprendre" : "Regarder")} · {code}", $"{(resume ? "Resume" : "Watch")} · {code}"),
+        // An episode without a number (an OVA): « Regarder » alone, its name in the bubble.
+        var code = target.EpisodeCode; var verb = resume ? L("Reprendre", "Resume") : L("Regarder", "Watch");
+        DetailPlay.Content = SeriesPlayLabel(GroupPlayLabel(target, code) ?? (code.Length > 0 ? $"{verb} · {code}" : verb),
             resume && !InGroup ? MediaQuality.Left(target) : null);
         ShowRestart(resume);
         _detailNext ??= target;

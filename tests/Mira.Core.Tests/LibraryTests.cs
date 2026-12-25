@@ -977,6 +977,33 @@ internal static class LibraryTests
             }
             return Task.CompletedTask;
         });
+        await Test("Série : Lecture ouvre S01E01, jamais l’OVA ou le générique sans numéro que Jellyfin met devant (tests/fixtures/series-start.json, « unnumbered »)", async () =>
+        {
+            var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "series-start.json")));
+            var cases = fixture.RootElement.GetProperty("unnumbered").EnumerateArray().ToList();
+            Assert(cases.Count > 5, "Cases read");
+            foreach (var row in cases)
+            {
+                var name = row[0].GetString();
+                var episodes = row[1].EnumerateArray().Select(x => new MediaItem
+                {
+                    Id = x[0].GetString()!, Type = "Episode", ParentIndexNumber = x[1].GetInt32(), IndexNumber = x[2].ValueKind == JsonValueKind.Null ? null : x[2].GetInt32(), RunTimeTicks = 100,
+                    UserData = new() { Played = x[3].GetBoolean(), PlaybackPositionTicks = x[4].GetInt64() }
+                }).ToList();
+                var asked = new List<string>();
+                using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request =>
+                {
+                    asked.Add(request.RequestUri!.AbsolutePath);
+                    return Task.FromResult(JsonResponse(new { Items = request.RequestUri.AbsolutePath == "/Shows/NextUp" ? episodes.Where(x => x.Id == row[2].GetString()) : episodes, TotalRecordCount = 1 }));
+                }));
+                var next = await client.NextEpisodeAsync("series-1") ?? EpisodePages.Start(episodes);
+                Assert(next?.Id == row[3].GetString(), $"{name}: {next?.Id}");
+                // The episodes asked for only when what Jellyfin says has no number.
+                Assert(asked.Count == (row[2].GetString() is { } said && episodes.First(x => x.Id == said) is { IndexNumber: null, Resumable: false } ? 2 : 1), $"{name}: asked {string.Join(", ", asked)}");
+            }
+            Assert(new MediaItem { Type = "Episode", ParentIndexNumber = 2, IndexNumber = 4 }.EpisodeCode == "S02 E04" && new MediaItem { Type = "Episode", IndexNumber = 4 }.EpisodeCode == "S01 E04" && new MediaItem { Type = "Episode", ParentIndexNumber = 1 }.EpisodeCode == "", "No number made up for an episode without one");
+        });
         await Test("Résumé : le HTML de Jellyfin (« <br> » d’AniList) lu en texte, comme Mira web et l’iPhone (tests/fixtures/overview.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);

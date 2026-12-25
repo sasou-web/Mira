@@ -337,7 +337,7 @@ public partial class MainWindow
         var playing = episode ?? (title.Type == "Movie" ? title : null);
         var resume = playing is not null && playing.Resumable && _settings.RememberPosition;
         var verb = up is null ? L("Revoir", "Watch again") : resume ? L("Reprendre", "Resume") : L("Regarder", "Watch");
-        var code = episode is not null ? $"  ·  S{episode.ParentIndexNumber ?? 1:00} E{episode.IndexNumber ?? 1:00}" : "";
+        var code = episode is { EpisodeCode: { Length: > 0 } number } ? "  ·  " + number : "";
         ShelfPlay.Content = ActionLabel("play", $"{verb}  ·  {title.DisplayTitle}{code}", resume ? MediaQuality.Left(playing!) : null);
         AutomationProperties.SetName(ShelfPlay, $"{verb} {title.DisplayTitle}");
     }

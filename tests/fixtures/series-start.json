@@ -1,5 +1,5 @@
 {
-  "about": "The episode Lecture opens on a series when Jellyfin's next up says none (Shows/NextUp answers nothing for a series watched to its end, and leaves the specials out): one left halfway, else the first not watched, else the first, to watch it again; the numbered seasons before the specials (season 0), which Jellyfin lists first. Read by tests/Mira.Core.Tests (EpisodePages.Unfinished, Start) and the iPhone (SeriesStart): both must agree. A series watched again: the one after the episode watched last (EpisodePages.Again, SeriesStart.again), unless that one is a special or the last, or shares its date. cases: [name, episodes [id, season (null: none, read as 1), watched, position in % of its length, last played in minutes from any moment (absent or null: never)], unfinished (null: none), start (null: none)]",
+  "about": "The episode Lecture opens on a series when Jellyfin's next up says none (Shows/NextUp answers nothing for a series watched to its end, and leaves the specials out): one left halfway, else the first not watched, else the first, to watch it again; the numbered seasons before the specials (season 0), which Jellyfin lists first. Read by tests/Mira.Core.Tests (EpisodePages.Unfinished, Start) and the iPhone (SeriesStart): both must agree. A series watched again: the one after the episode watched last (EpisodePages.Again, SeriesStart.again), unless that one is a special or the last, or shares its date. cases: [name, episodes [id, season (null: none, read as 1), watched, position in % of its length, last played in minutes from any moment (absent or null: never)], unfinished (null: none), start (null: none)]. unnumbered: a season's folder that holds an OVA or a creditless opening too: they have no number, and Jellyfin lists them before S01E01, its next up included. They come after every numbered episode (EpisodePages.Next, Start): [name, episodes [id, season, number (null: none), watched, position in %], what Jellyfin's next up says, the episode Lecture opens]",
   "cases": [
     ["watched to its end: again from S01E01, not from the special Jellyfin lists first", [["s0e1", 0, true, 0], ["s1e1", 1, true, 0], ["s1e2", 1, true, 0], ["s2e1", 2, true, 0]], null, "s1e1"],
     ["only a special left to watch: offered", [["s0e1", 0, false, 0], ["s1e1", 1, true, 0], ["s1e2", 1, true, 0]], "s0e1", "s0e1"],
@@ -20,5 +20,17 @@
     ["a special watched last: from S01E01", [["s0e1", 0, true, 0, 20], ["s1e1", 1, true, 0, 10], ["s1e2", 1, true, 0, 11]], null, "s1e1"],
     ["watched again and left halfway: resumed there, whatever was watched after", [["s1e1", 1, true, 40, 5], ["s1e2", 1, true, 0, 10], ["s1e3", 1, true, 0, 2]], "s1e1", "s1e1"],
     ["not all watched: the first not watched, whatever was watched last", [["s1e1", 1, true, 0, 10], ["s1e2", 1, false, 0, null], ["s1e3", 1, true, 0, 2]], "s1e2", "s1e2"]
+  ],
+  "unnumbered": [
+    ["never begun: S01E01, not the opening", [["ncop", 1, null, false, 0], ["s1e1", 1, 1, false, 0], ["s1e2", 1, 2, false, 0]], "ncop", "s1e1"],
+    ["begun: the episode Jellyfin says", [["ncop", 1, null, false, 0], ["s1e1", 1, 1, true, 0], ["s1e2", 1, 2, false, 0]], "s1e2", "s1e2"],
+    ["the opening said while an episode is left: that episode", [["ncop", 1, null, false, 0], ["s1e1", 1, 1, true, 0], ["s1e2", 1, 2, false, 0]], "ncop", "s1e2"],
+    ["an episode left halfway in the next season: that one", [["ova", 1, null, false, 0], ["s1e1", 1, 1, true, 0], ["s2e1", 2, 1, false, 40]], "ova", "s2e1"],
+    ["the OVA left halfway: resumed", [["ova", 1, null, false, 40], ["s1e1", 1, 1, true, 0], ["s1e2", 1, 2, false, 0]], "ova", "ova"],
+    ["every numbered one watched: the OVA", [["ova", 1, null, false, 0], ["s1e1", 1, 1, true, 0], ["s1e2", 1, 2, true, 0]], "ova", "ova"],
+    ["no number anywhere (a documentary in named parts): the first", [["one", 1, null, false, 0], ["two", 1, null, false, 0]], "one", "one"],
+    ["a special with a number is no numbered episode left", [["s0e1", 0, 1, false, 0], ["ova", 1, null, false, 0], ["s1e1", 1, 1, true, 0]], "ova", "ova"],
+    ["watched to its end, Jellyfin says none: again from S01E01", [["ova", 1, null, true, 0], ["s1e1", 1, 1, true, 0], ["s1e2", 1, 2, true, 0]], null, "s1e1"],
+    ["Jellyfin says none, the OVA alone left: the OVA", [["ova", 1, null, false, 0], ["s1e1", 1, 1, true, 0]], null, "ova"]
   ]
 }

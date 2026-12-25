@@ -194,10 +194,20 @@ public static class EpisodePages
     }
 
     /// <summary>
+    /// The episode Lecture opens on a series, from the one Jellyfin's next up says: an OVA or a creditless opening in the
+    /// season's folder has no number and Jellyfin lists it first, so « Watch » on a series never begun played it. Unless it
+    /// was left halfway, it waits for the numbered episodes. Cases « unnumbered » of tests/fixtures/series-start.json.
+    /// </summary>
+    public static MediaItem Next(MediaItem next, IReadOnlyList<MediaItem> episodes) =>
+        Unnumbered(next) && episodes.Any(x => Season(x) != 0 && x.IndexNumber is not null && !x.UserData.Played) ? Unfinished(episodes) ?? next : next;
+    /// <summary>Whether <see cref="Next"/> needs the series' episodes to say: the one Jellyfin gives has no number and was not begun.</summary>
+    public static bool Unnumbered(MediaItem next) => next.IndexNumber is null && !next.Resumable;
+
+    /// <summary>
     /// The episode Lecture opens on a series when Jellyfin's next up says none (a series watched to its end, or watched
     /// out of order; Shows/NextUp also leaves the specials out): <see cref="Unfinished"/>, else <see cref="Again"/>, else
-    /// the first, to watch it again. The numbered seasons come before the specials, which Jellyfin lists first (season 0):
-    /// « Revoir » starts at S01E01, not at a making-of (checked on 12.1). The iPhone's SeriesStart, cases of
+    /// the first, to watch it again. The numbered seasons come before the specials, which Jellyfin lists first (season 0),
+    /// and their episodes before those without a number: « Revoir » starts at S01E01, not at a making-of (checked on 12.1). The iPhone's SeriesStart, cases of
     /// tests/fixtures/series-start.json.
     /// </summary>
     public static MediaItem? Start(IReadOnlyList<MediaItem> episodes) => Unfinished(episodes) ?? Again(episodes) ?? Numbered(episodes).FirstOrDefault();
@@ -224,8 +234,9 @@ public static class EpisodePages
         return ordered.FirstOrDefault(x => x.Resumable) ?? ordered.FirstOrDefault(x => !x.UserData.Played);
     }
 
-    /// <summary>The episodes of the numbered seasons, then the specials, each in Jellyfin's order.</summary>
-    private static List<MediaItem> Numbered(IReadOnlyList<MediaItem> episodes) => [.. episodes.Where(x => Season(x) != 0), .. episodes.Where(x => Season(x) == 0)];
+    /// <summary>The episodes of the numbered seasons, those without a number after the others, then the specials, each in Jellyfin's order.</summary>
+    private static List<MediaItem> Numbered(IReadOnlyList<MediaItem> episodes) =>
+        [.. episodes.Where(x => Season(x) != 0 && x.IndexNumber is not null), .. episodes.Where(x => Season(x) != 0 && x.IndexNumber is null), .. episodes.Where(x => Season(x) == 0)];
 
     /// <summary>The season of an episode; one without a number is in the first.</summary>
     public static int Season(MediaItem episode) => episode.ParentIndexNumber ?? 1;
