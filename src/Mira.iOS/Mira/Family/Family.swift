@@ -366,7 +366,7 @@ final class Family {
             // A short link names no server: its own name, read from it.
             let named = card.serverId == nil ? info?.serverName.flatMap { $0.isEmpty ? nil : $0 } : nil
             save(HomeMembership(server: card.server, serverId: id ?? card.serverId, name: named ?? card.name, token: joined.token, deviceId: joined.deviceId,
-                                throughTailnet: through, profiles: joined.profiles, current: nil))
+                                throughTailnet: through, profiles: joined.profiles, current: nil).withChoices(of: membership))
             showHall()
         } catch let refused as HomeRefused {
             said = refused.message

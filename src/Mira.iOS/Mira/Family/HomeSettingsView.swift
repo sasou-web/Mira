@@ -69,7 +69,7 @@ struct HomeSettingsView: View {
         .confirmationDialog(String(localized: "Change the home password?"), isPresented: $askChange, titleVisibility: .visible) {
             Button("Change") { Task { await setPassword(password) } }
         } message: {
-            Text("Every device in the home will need to type the new one.")
+            Text("The home’s other devices will need to type the new one.")
         }
         .confirmationDialog(String(localized: "Turn off the home?"), isPresented: $askOff, titleVisibility: .visible) {
             Button("Turn off", role: .destructive) { Task { await setPassword(nil) } }
