@@ -246,15 +246,17 @@ public partial class MainWindow
 
             // « Regarder ensemble » with another device of the account: its requests made here, as Mira web makes them.
             await Until("Jellyfin's WebSocket open again", () => _listening, 90);
-            // Jellyfin answers its ping a moment before it signs anyone in (503 « Jellyfin démarre »): asked again until it does.
             // « Sur ce PC », made of the copies' own details: where the film was left on another device (B1-6).
             step = "« Sur ce PC » at another device's place";
+            // Once this PC's own stop, made without Jellyfin, has reached it: sent after, it would be the later of the two.
+            await Until("the place reached without Jellyfin delivered", () => _offlineSince is null && _store?.Peek() is null, 90);
             var further = Math.Round(dawn.RunTimeTicks!.Value / 1e7 * .5);
-            await client.SetUserDataAsync(dawn.Id, Elsewhere(further));
+            await UntilServer("the other device's place kept by Jellyfin", async () => { await client.SetUserDataAsync(dawn.Id, Elsewhere(further)); return client; }, 60);
             _catalog.View = "offline"; await RefreshAsync();
             var keptAt = _catalog.Items.FirstOrDefault(x => x.Id == dawn.Id)?.UserData.PlaybackPositionTicks / 1e7;
-            Require(keptAt is { } known && Math.Abs(known - further) < 1, $"« Sur ce PC » shows where the film was left on another device ({keptAt:0} s, {further:0} s there)");
+            Require(keptAt is { } known && Math.Abs(known - further) < 1, $"« Sur ce PC » shows where the film was left on another device ({keptAt:0} s, {further:0} s there, {(await client.ItemAsync(dawn.Id)).UserData.PlaybackPositionTicks / 1e7:0} s on Jellyfin, waiting {_store?.Peek()?.Kind ?? "nothing"}, offline {_offlineSince is not null})");
             _catalog.View = "home"; await NavigateLibraryAsync();
+            // Jellyfin answers its ping a moment before it signs anyone in (503 « Jellyfin démarre »): asked again until it does.
             friend = await UntilServer("the second device signs in", async () => await Friend.StartAsync(client.Connection.Server, user, password), 60);
             await Until("the second device listens", () => friend.Listening, 30);
             // A title already playing here when the group is made: it becomes the group's, from where it is, so that the

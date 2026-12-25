@@ -41,7 +41,7 @@ public sealed class OfflinePage : Page
     private async Task AskPlacesAsync()
     {
         if (Shell.Session is not { } session || _items.Count == 0) return;
-        if (await Shell.PlacesAgainAsync(session, _items.Select(x => x with { UserData = x.UserData with { } }).ToList(), kept: true) && ReferenceEquals(session, Shell.Session)) Render();
+        if (await Shell.PlacesAgainAsync(session, _items.Select(x => x with { UserData = x.UserData with { } }).ToList(), kept: true, LastPlace.PagePatience) && ReferenceEquals(session, Shell.Session)) Render();
     }
     private void Render()
     {

@@ -295,8 +295,11 @@ public sealed partial class MockJellyfin : HttpMessageHandler
             var id = path.Split('/')[1];
             var file = Short(id) ? _short : _media;
             // Over the network (StreamServer): no file of this Mac, the address of Jellyfin's stream instead.
-            if (StreamOverHttp) return Json(new { PlaySessionId = $"session-{id}-{++_sessions}", MediaSources = new[] { new { Id = "source-" + id, Protocol = "Http", Path = "",
-                MediaStreams = StreamSubtitles.Select((x, i) => (object)new { Index = i, Type = "Subtitle", Codec = "subrip", x.Language, IsExternal = true, IsTextSubtitleStream = true, DeliveryMethod = "External", DeliveryUrl = $"/Videos/{id}/source-{id}/Subtitles/{i}/0/Stream.srt", Path = x.File }).ToArray() } } });
+            if (StreamOverHttp) return Json(new
+            {
+                PlaySessionId = $"session-{id}-{++_sessions}", MediaSources = new[] { new { Id = "source-" + id, Protocol = "Http", Path = "",
+                MediaStreams = StreamSubtitles.Select((x, i) => (object)new { Index = i, Type = "Subtitle", Codec = "subrip", x.Language, IsExternal = true, IsTextSubtitleStream = true, DeliveryMethod = "External", DeliveryUrl = $"/Videos/{id}/source-{id}/Subtitles/{i}/0/Stream.srt", Path = x.File }).ToArray() } }
+            });
             return Json(new { PlaySessionId = "session-" + id, MediaSources = new[] { new { Id = "source-" + id, Protocol = "File", Path = file, MediaStreams = Array.Empty<object>() } } });
         }
         if (path.StartsWith("MediaSegments/")) return Json(new { Items = Array.Empty<object>() });

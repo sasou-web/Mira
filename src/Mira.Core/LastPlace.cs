@@ -11,6 +11,8 @@ public static class LastPlace
 {
     /// <summary>How long a start waits for the answer; past it, the place already known serves.</summary>
     public static readonly TimeSpan Patience = TimeSpan.FromSeconds(1.5);
+    /// <summary>How long a page already drawn from this device's places waits for it: nobody waits behind it, and a Jellyfin just started answers its first question late.</summary>
+    public static readonly TimeSpan PagePatience = TimeSpan.FromSeconds(15);
 
     /// <summary>
     /// Puts Jellyfin's place on these titles, or this device's when it is the more recent
