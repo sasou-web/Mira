@@ -204,9 +204,11 @@ public sealed partial class JellyfinClient
             catch (JsonException) { answer = null; }
         if (response.IsSuccessStatusCode) return answer;
         // No extension, or one older than the home: Jellyfin's own 404, not a JSON one.
-        if (!json && response.StatusCode == HttpStatusCode.NotFound) throw new HomeRefusedException(HomeText.NoExtension, response.StatusCode, HomeRefusal.NoHome);
+        if (!json && response.StatusCode == HttpStatusCode.NotFound) throw new HomeRefusedException(HomeText.NoExtension, response.StatusCode, HomeRefusal.NoHome) { At = Connection.Server };
         if (!json) await CheckAsync(response);
-        throw Refusal(path, response.StatusCode, answer, pinSent);
+        var refusal = Refusal(path, response.StatusCode, answer, pinSent);
+        refusal.At = Connection.Server;
+        throw refusal;
     }
 
     /// <summary>What a refusal of the family's side means, by its route and status (HomeController of the extension).</summary>

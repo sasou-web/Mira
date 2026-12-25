@@ -215,7 +215,7 @@ public sealed partial class MainWindow
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.OutOfHome)
         {
             if (opened?.Expired(DateTimeOffset.UtcNow) == false) AskHomePassword(opened with { Name = home.Name });
-            else await OutOfHomeAsync(home, ex.Message);
+            else await OutOfHomeAsync(home, ex);
         }
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.NoHome) { HallSays(ex.Message, retry: false); }
         catch (Exception ex) when (Errors.Expected(ex)) { HallSays(HomeText.Unreachable(home.Name), retry: true); }
@@ -403,7 +403,7 @@ public sealed partial class MainWindow
                 case HomeRefusal.PinAsked: AskPin(profile); break;
                 case HomeRefusal.PinWrong: AskPin(profile, HomeText.PinLeft(ex.Left ?? 0)); break;
                 case HomeRefusal.PinWait: AskPin(profile, HomeText.PinWait(ex.Wait ?? 300)); break;
-                case HomeRefusal.OutOfHome: await OutOfHomeAsync(home, ex.Message); break;
+                case HomeRefusal.OutOfHome: await OutOfHomeAsync(home, ex); break;
                 default: FamilyFailed(ex.Message); await RefreshHallAsync(); break;
             }
         }
@@ -498,9 +498,11 @@ public sealed partial class MainWindow
     }
 
     /// <summary>The home no longer knows this Mac: turned off, it is forgotten here; otherwise its card asks for the password again.</summary>
-    private async Task OutOfHomeAsync(HomeMembership home, string said)
+    private async Task OutOfHomeAsync(HomeMembership home, HomeRefusedException refusal)
     {
-        if (!await HomeTurnedOffAsync(home) && (_home is not { } now || now.SameHome(home))) AskHomePasswordAgain(_home ?? home, said);
+        // Where it was just heard: away from home, its own address is silent, and the new password was asked for there.
+        var at = refusal.At is { } heard && !HomeStart.SameServer(heard, home.Server) ? heard : home.Server;
+        if (!await HomeTurnedOffAsync(home, at) && (_home is not { } now || now.SameHome(home))) AskHomePasswordAgain(_home ?? home, refusal.Message, at);
     }
 
     /// <summary>
@@ -508,28 +510,28 @@ public sealed partial class MainWindow
     /// token as after a new password: its card asked for the password of a home that no longer exists, at each start):
     /// forgotten on this Mac, whose way in is an account of its own. False when it does not say so. As on Windows.
     /// </summary>
-    private async Task<bool> HomeTurnedOffAsync(HomeMembership home)
+    private async Task<bool> HomeTurnedOffAsync(HomeMembership home, string at)
     {
-        bool? on;
-        try { using var client = HomeClient(await HomeAtAsync(home)); on = await client.HomeOnAsync(); }
-        catch (Exception ex) when (Errors.Expected(ex)) { return false; }
-        if (on != false) return false;
+        using (var client = HomeClient(at)) if (!await HomeMove.TurnedOffAsync(home, client)) return false;
         // Left, or joined again, meanwhile: nothing to say of the one before.
         if (_home is not { } known || !known.SameHome(home)) return true;
         await ForgetHomeAsync(known);
         if (Session is not null) { _rail.IsVisible = Login is null && !InParty; Notice(HomeText.TurnedOff(known.Name), tone: NoticeTone.Info); return true; }
         ShowLogin(HomeText.TurnedOffSignIn(known.Name));
-        if (Login is { } login) { login.Server = known.Server; login.User = known.Profiles.FirstOrDefault(x => x.Id == known.Current)?.Name ?? ""; login.FocusPassword(); }
+        if (Login is not { } login) return true;
+        // Joined from a link: that address was only reached through the home's node, just gone.
+        login.Server = known.ThroughTailnet ? "" : at; login.User = known.Profiles.FirstOrDefault(x => x.Id == known.Current)?.Name ?? "";
+        if (known.ThroughTailnet) login.FocusServer(); else login.FocusPassword();
         return true;
     }
 
     /// <summary>Out of the home (removed, its password changed): the password again, where it was.</summary>
-    private void AskHomePasswordAgain(HomeMembership home, string said)
+    private void AskHomePasswordAgain(HomeMembership home, string said, string at)
     {
         // Asked twice (at Mira's start, by the hall and by the profile's session that ended): what is being typed stays.
-        if (_homeLink is null && _homeFound?.Server == home.Server && _family is { Shown: FamilyView.Stage.Join, Parent: not null }) return;
+        if (_homeLink is null && _homeFound is { } asked && (asked.Server == at || asked.Server == home.Server) && _family is { Shown: FamilyView.Stage.Join, Parent: not null }) return;
         _homeLink = null;
-        _homeFound = (home.Server, home.Name, home.ServerId);
+        _homeFound = (at, home.Name, home.ServerId);
         RevealFamily().ShowJoin(HomeText.Join(home.Name), home.ThroughTailnet ? "link" : "wifi", HomeText.HomeOf(home.Name), home.ThroughTailnet ? HomeText.FromLinkNote : HomeText.FoundHere, said, HomeText.OwnAccount, canJoin: true);
     }
 
@@ -555,7 +557,7 @@ public sealed partial class MainWindow
             // A short home link has no name: the server's own.
             var learned = serverId is { Length: > 0 } ? null : await client.ServerNameAsync();
             var joined = await client.HomeJoinAsync(password, Profile.DeviceId, HomeText.DeviceName("Mira", MacName()));
-            Home = (trial with { Server = client.Connection.Server, ServerId = id ?? serverId, Name = learned ?? name, Token = joined.Token, DeviceId = joined.DeviceId, Profiles = joined.Profiles, Current = null }).WithChoicesOf(_home);
+            Home = HomeMove.Rejoined(trial with { Server = client.Connection.Server, ServerId = id ?? serverId, Name = learned ?? name, Token = joined.Token, DeviceId = joined.DeviceId, Profiles = joined.Profiles, Current = null }, _home).WithChoicesOf(_home);
             _homeLink = null; _homeFound = null;
             await SaveHomeAsync();
             ShowHall();

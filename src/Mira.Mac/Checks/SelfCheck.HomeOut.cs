@@ -32,12 +32,22 @@ public static partial class SelfCheck
         var lifted = await Until(() => window.OfflineBadgeText is null, 8);
         check(offline && held && lifted && !window.Unanswered, "Jellyfin qui redémarre : « Offline » reste tant qu’il répond 503, puis part tout seul en quelques secondes", $"hors connexion {offline}, gardé pendant 4 s {held}, parti {(lifted ? $"{clock.Elapsed.TotalSeconds:0.0} s après" : "jamais")}");
 
+        // Refused for now (a child's allowed hours), its session kept: said over the page, never a Jellyfin account to sign in to.
+        mock.Refusing = true;
+        await window.RefreshPagesAsync();
+        var refused = await Until(() => window.NoticeText is not null, 5);
+        check(refused && window.NoticeText == Mira.Core.JellyfinClient.AccountRefused && window.Session is not null && window.Family is null && window.Login is null, "profil hors de ses heures (403) : la page reste, ce qui se passe est dit, sans demander un compte Jellyfin", $"{State()}, « {window.NoticeText} »");
+        mock.Refusing = false;
+        await window.RefreshPagesAsync(fromServer: true);
+
         // Still in the home (signed out from Jellyfin's dashboard), seen by Mira's own refresh: the hall, with why, and a
-        // profile opens again; the same found out as Mira opens.
+        // profile opens again; the same found out as Mira opens. A question open over the page goes with the session.
+        var question = window.ConfirmAsync("Contrôle ?", "Une carte ouverte.", "Oui", "Non");
         mock.Expired = true;
         await window.RefreshPagesAsync(fromServer: true);
         var hall = await Until(() => window.Family is { Shown: FamilyView.Stage.Hall, Tiles.Count: 2 } family && family.HallStatus == HomeText.ProfileEnded && window.Session is null, 10);
         await Task.Delay(700); capture(window, output, "21h-home-session-over");
+        check(hall && window.CurrentSheet is null && question.IsCompletedSuccessfully && !question.Result, what + "la carte ouverte sur la page se ferme avec elle", $"carte {window.CurrentSheet is not null}, réponse {question.Status}");
         check(hall && window.Family?.HallStatus == HomeText.ProfileEnded && window.Login is null && window.Current is null && window.Profile.LoadConnection() is null, what + "« Qui regarde ? » le dit, jamais le formulaire de Jellyfin", State());
         mock.Expired = false;
         check(await Sam(), what + "un profil se rouvre d’un clic", State());

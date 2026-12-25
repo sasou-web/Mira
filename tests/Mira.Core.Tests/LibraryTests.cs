@@ -2522,10 +2522,11 @@ internal static class LibraryTests
             var root = Path.Combine(testRoot, "offline"); var other = Path.Combine(testRoot, "offline-usb");
             var connection = new Connection("http://nas:8096/", "user-1", "Alice", "token", "device-1");
             var video = Enumerable.Range(0, 300_000).Select(x => (byte)(x % 251)).ToArray();
-            var ranges = new List<string>(); var cut = true; var ignoreRange = false; var refuse = false; var slowSubtitle = false; var served = video; var downFromStart = false;
+            var ranges = new List<string>(); var cut = true; var ignoreRange = false; var refuse = false; var account = HttpStatusCode.OK; var slowSubtitle = false; var served = video; var downFromStart = false;
             using var client = new JellyfinClient(connection, new Handler(request =>
             {
                 var path = request.RequestUri!.PathAndQuery;
+                if (path == "/Users/Me" && refuse) return Task.FromResult(new HttpResponseMessage(account) { Content = new StringContent("{}", Encoding.UTF8, "application/json") });
                 if (path == "/Items/film/Download")
                 {
                     if (refuse) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
@@ -2609,6 +2610,14 @@ internal static class LibraryTests
             var refused = OfflineCopies.Plan(other, connection, film, source, DateTimeOffset.UnixEpoch);
             try { await OfflineCopies.FetchAsync(client, refused, null, CancellationToken.None); Assert(false, "Refused"); }
             catch (OfflineRefusedException ex) { Assert(ex.Message.Contains("autorise le téléchargement"), ex.Message); }
+            // Refused because Jellyfin does not let the account in at all: its allowed hours, its session over, or Jellyfin
+            // starting. Not its right to download: the copies waiting are not given up (they were deleted from the disk).
+            foreach (var (status, said) in new[] { (HttpStatusCode.Forbidden, "JellyfinRefusedException"), (HttpStatusCode.Unauthorized, "JellyfinRefusedException"), (HttpStatusCode.ServiceUnavailable, "HttpRequestException") })
+            {
+                account = status;
+                try { await OfflineCopies.FetchAsync(client, refused, null, CancellationToken.None); Assert(false, "Refused, " + status); }
+                catch (Exception ex) when (ex is JellyfinRefusedException or HttpRequestException) { Assert(ex.GetType().Name == said && (ex as JellyfinRefusedException)?.Status is null or HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized && ExpectedErrors.Are(ex), status + ": " + ex.GetType().Name); }
+            }
 
             // Another account sees none of them; a folder that is not one of a copy is left out.
             var bob = connection with { UserId = "user-2" };

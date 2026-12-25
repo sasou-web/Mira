@@ -450,7 +450,7 @@ public partial class MainWindow : Window
             // Jellyfin answers again (its socket open): « Offline » goes now, not at the next refresh that reaches it, which
             // could be 5 min away (Dell, 2026-12-09, after Jellyfin restarted). The page follows with the refresh above, or
             // with its own when none was read yet (Mira opened while Jellyfin starts).
-            if (open && _offlineSince is not null) { _offlineSince = null; SyncChanged(); if (!reopened) Changed(); }
+            if (open && _offlineSince is not null) { if (!reopened) Changed(); _ = LiftOfflineAsync(client, ct); }
             // A party's guest: the host may have taken the link back, which ends its session.
             if (!open && InParty) _ = CheckPartyAsync(client);
         });
@@ -458,6 +458,25 @@ public partial class MainWindow : Window
         void Steered(RemoteCommand command) => Dispatcher.BeginInvoke(() => { if (!ct.IsCancellationRequested) Remote(client, command); });
         try { await client.ListenAsync(() => Dispatcher.BeginInvoke(Changed), ct, Listening, SyncPlay, steered ? Steered : null); }
         catch (OperationCanceledException) { }
+    }
+    private bool _liftingOffline;
+    /// <summary>
+    /// « Offline » gone once Jellyfin serves its pages: its socket opens up to 9 s before (<see cref="JellyfinClient.ReadyAsync"/>),
+    /// and « Offline », gone with it, came back at the next page, said a second time. As on the Mac.
+    /// </summary>
+    private async Task LiftOfflineAsync(JellyfinClient client, CancellationToken ct)
+    {
+        if (_liftingOffline) return;
+        _liftingOffline = true;
+        try
+        {
+            for (var i = 0; i < Cadence.StartingTries && !await client.ReadyAsync(ct); i++) await Task.Delay(Cadence.StartingRetry, ct);
+            if (ct.IsCancellationRequested || !ReferenceEquals(client, _client) || _offlineSince is null) return;
+            _offlineSince = null; SyncChanged();
+        }
+        // Silent again, or another account: the page's own refreshes say it.
+        catch (Exception ex) when (IsExpected(ex) || ex is ObjectDisposedException) { }
+        finally { _liftingOffline = false; }
     }
     /// <summary>What Jellyfin said changed while the window was out of sight, refreshed once when it shows again.</summary>
     private readonly HiddenRefresh _hiddenRefresh = new();
@@ -538,7 +557,10 @@ public partial class MainWindow : Window
                 scanned = await client.ScanAndWaitAsync(progress, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(20), ct);
                 RefreshLabel.Text = L("Chargement…", "Loading…");
             }
-            await RefreshAsync(quiet: true); await shown;
+            // Refused (the account's hours, its session over): said by the refresh, again since it was asked for, and nothing was reloaded.
+            _refreshErrorSaid = null;
+            var failed = await RefreshAsync(quiet: true); await shown;
+            if (failed || ct.IsCancellationRequested) return;
             // Counted only on the list it started from: another view has another total.
             var added = view == (_catalog.View, _catalog.Favorites, _catalog.ParentId, SearchBox.Text) ? _catalog.TotalCount - before : 0;
             SetNotice(_demo ? L("Démo à jour.", "Demo up to date.") : Catalog.Scanned(scanned, added));
@@ -719,7 +741,7 @@ public partial class MainWindow : Window
                 // connexion » nor « ne répond pas », as on Mac (MainWindow.Unanswered.cs). Said once, not at each try.
                 if (!Unanswered(ex))
                 {
-                    var said = ofHome ? JellyfinClient.AccountRefused : Friendly(ex);
+                    var said = Friendly(ex);
                     if (!quiet || said != _refreshErrorSaid) SetError(said);
                     _refreshErrorSaid = said;
                     _catalog.Loading = false; RenderLibrary();

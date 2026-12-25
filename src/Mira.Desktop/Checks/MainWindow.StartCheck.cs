@@ -193,17 +193,27 @@ public partial class MainWindow
         // Refused for now (the account's hours), its session kept: said over the page, the rail and its profiles in reach.
         jellyfin.Refusing = true;
         await RefreshAsync(quiet: true);
-        Expect(Library() && !_catalog.Loading, "an account refused for now (403), Mira shows " + Shown() + ", not the library.");
+        Expect(Library() && !_catalog.Loading && NoticeText.Text == JellyfinClient.AccountRefused, $"an account refused for now (403), Mira shows {Shown()}, « {NoticeText.Text} », not the library with why.");
+        // « Refresh » clicked then: the same, never « List reloaded ».
+        Refresh_Click(this, new());
+        await until(() => !_scanning);
+        Expect(NoticeText.Text == JellyfinClient.AccountRefused, $"« Refresh » clicked by an account refused for now says « {NoticeText.Text} ».");
+        // The profile opened again meanwhile: said at once, not a page that goes on loading.
+        ShowHall(); SetNotice("-");
+        if (_home is { Profiles: [var child, ..] }) { _profile.ClearConnection(); await ChooseProfileAsync(child); FamilyPinBox.Text = StandInJellyfin.HomePin; }
+        Expect(await until(() => Library() && !_familyBusy && !_catalog.Loading && NoticeText.Text == JellyfinClient.AccountRefused), $"a profile opened while refused (403), Mira shows {Shown()}, « {NoticeText.Text} », {(_catalog.Loading ? "still loading" : "loaded")}.");
         jellyfin.Refusing = false;
         await RefreshAsync(quiet: true);
         // Its account page opened then closed: what it says must not be found again on the sign-in form below.
         Account_Click(this, new()); LoginOverlay.Visibility = Visibility.Collapsed;
 
-        // Still in the home (signed out from Jellyfin's dashboard).
+        // Still in the home (signed out from Jellyfin's dashboard). A question open over the page goes with the session.
+        var question = ConfirmAsync("?", "", "Yes", "No");
         jellyfin.SessionOver = true;
         await RefreshAsync(quiet: true);
         var hall = await until(() => _client is null && FamilyOverlay.Visibility == Visibility.Visible && FamilyHall.Visibility == Visibility.Visible && FamilyHallStatus.Text == HomeText.ProfileEnded);
         Expect(hall && LoginOverlay.Visibility != Visibility.Visible && _profile.LoadConnection() is null, "still in the home, Mira shows " + Shown() + ", not « Who's watching? » with why.");
+        Expect(question.IsCompletedSuccessfully && !question.Result && await until(() => ConfirmOverlay.Visibility != Visibility.Visible), "the question open over the page stayed over « Who's watching? ».");
         FamilyOwnAccount_Click(this, new());
         Expect(LoginOverlay.Visibility == Visibility.Visible && LoginHeading.Text == L("Se connecter", "Sign in") && LoginSignedIn.Visibility != Visibility.Visible && BackToLibrary.Visibility != Visibility.Visible,
             $"« I have my own account » from there, the form says « {LoginHeading.Text} », « {LoginSignedIn.Text} ».");
