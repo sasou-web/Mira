@@ -143,6 +143,14 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=subtitles-back: the subtitles of a film over the network once the Mac wakes, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "subtitles-back")
+            {
+                await SubtitlesBackAsync(window, mock, await window.Session!.Client.ItemAsync("movie-1"), Check);
+                exit = results.Count > 0 && results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=home: Home's first screen, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "home")
             {
@@ -2016,6 +2024,7 @@ public static partial class SelfCheck
                     mock.StreamOverHttp = false;
                     await window.StopPlaybackAsync();
                 }
+                await SubtitlesBackAsync(window, mock, movie, Check);
             }
 
             // —— « Bande-annonce »: on the page when the title has one, and « Bande-annonce avant le film » ——

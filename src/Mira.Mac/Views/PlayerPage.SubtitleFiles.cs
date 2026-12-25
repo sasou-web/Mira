@@ -22,6 +22,13 @@ public sealed partial class PlayerPage
     /// <summary>The file « Delete this file? » is about, and why the last try failed; null without a question.</summary>
     private (string Path, string? Failed)? _subtitleAsk;
     /// <summary>For the self-check: a track taken for a file of Jellyfin this account may delete, then its question.</summary>
+    /// <summary>For the self-check: the file on the server of the subtitles showing, or of a track.</summary>
+    public string? SubtitleFileForCheck => SubtitleFileOfForCheck(_mpv?.Get("sid"));
+    public string? SubtitleFileOfForCheck(string? track) => _besideSubtitles.Of(track);
+    public void ChooseSubtitlesForCheck(string track) => ChooseTrack("sid", track);
+    public void ToggleSubtitlesForCheck() => ToggleSubtitles();
+    /// <summary>For the self-check: a stream opened again whose tracks are not chosen again yet.</summary>
+    public bool TracksDueForCheck => _tracksDue;
     public void AskDeleteForCheck(string? track, string path) { _canDeleteSubtitles = true; _besideSubtitles.Added(track, path); _subtitleAsk = (path, null); RefreshMenus(); }
 
     /// <summary>At each title: whether this account may delete a subtitle file, asked once per account (again after a failure).</summary>
