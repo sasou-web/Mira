@@ -40,6 +40,8 @@ public sealed partial class PlayerPage
         var retries = retry && act is null && item is not null;
         if (retries) { action = L("Réessayer", "Try again"); act = () => _ = RetryAsync(item!); }
         await ShowScreenAsync(L("Lecture impossible", "Can’t play this"), "warning", message, item, action, act, message, NoticeTone.Error);
+        // mpv does not say that Jellyfin refused it: the session, perhaps over, is looked into.
+        if (_shell.Session is { } session && !_shell.InParty) _ = _shell.SessionOverAsync(session);
     }
     /// <summary>
     /// The player's own screen once the playback has stopped: « Lecture impossible », or « Tu regardes toujours ? »

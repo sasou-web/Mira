@@ -21,10 +21,26 @@ public sealed partial class JellyfinClient : IDisposable
         Connection = connection with { Server = server };
         _handler = handler;
         // Mira's own network unless the tests give theirs: straight, or through Mira's Tailscale node for a device of the tailnet.
-        _http = handler is null ? new HttpClient(TailnetNetwork.Default.Handler, disposeHandler: false) : new HttpClient(handler);
+        _http = new HttpClient(new Refusals(this, handler ?? TailnetNetwork.Default.Handler), disposeHandler: handler is not null);
         _http.BaseAddress = new Uri(server);
         _http.Timeout = TimeSpan.FromSeconds(12);
         SetAuthorization();
+    }
+    /// <summary>
+    /// Jellyfin no longer knows the session of a home's profile (its 401), whatever was asked: the app looks at once
+    /// whether it is over (<see cref="SessionValidAsync"/>). Only the page's own refresh found it out: a title clicked said
+    /// so in passing, « Play » said it could not, and « Who's watching? » came a minute later (Dell, 2026-12-25). On any thread.
+    /// </summary>
+    public event Action? ProfileRefused;
+    /// <summary>Hears every answer, those whose refusal means « not allowed » to who asked included.</summary>
+    private sealed class Refusals(JellyfinClient client, HttpMessageHandler network) : DelegatingHandler(network)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var response = await base.SendAsync(request, ct).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.Unauthorized && Family.HomeStart.IsProfileSession(client.Connection)) client.ProfileRefused?.Invoke();
+            return response;
+        }
     }
     /// <summary>Version of the running application, read once from the entry assembly.</summary>
     public static string AppVersion { get; } = (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "0.0.0");

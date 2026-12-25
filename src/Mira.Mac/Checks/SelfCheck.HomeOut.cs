@@ -59,6 +59,22 @@ public static partial class SelfCheck
         mock.Expired = false;
         await Sam();
 
+        // Found out by what is clicked, not a minute later by Mira's own refresh: a title opened, then « Play ».
+        foreach (var press in new[] { false, true })
+        {
+            var clicked = await window.Session!.Client.ItemAsync("movie-1");
+            window.HideNotice();
+            mock.Expired = true;
+            var since = System.Diagnostics.Stopwatch.StartNew();
+            if (press) _ = window.PlayAsync(clicked, fromStart: true); else window.Open(clicked);
+            var there = await Until(() => window.Session is null && window.Family is { Shown: FamilyView.Stage.Hall } family && family.HallStatus == HomeText.ProfileEnded, 10);
+            var after = since.Elapsed.TotalSeconds;
+            await Task.Delay(700);
+            check(there && window.Player is null && window.Login is null && window.NoticeText != HomeText.ProfileEnded, what + (press ? "« Lecture » mène tout de suite à « Qui regarde ? », jamais à « Lecture impossible »" : "un titre ouvert mène tout de suite à « Qui regarde ? »"), $"{(there ? $"{after:0.0} s" : "jamais")}, {State()}, lecteur {window.Player?.FailureText ?? (window.Player is null ? "fermé" : "ouvert")}, « {window.NoticeText} »");
+            mock.Expired = false;
+            if (window.Session is null) await Sam(); else if (window.Player is not null) await window.StopPlaybackAsync();
+        }
+
         // Found out by a copy still to come while a film plays: the film goes on, what follows shows once it is closed.
         var client = window.Session!.Client;
         var film = await client.ItemAsync("movie-1"); var copy = await client.ItemAsync("movie-2");
