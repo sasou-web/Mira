@@ -29,7 +29,10 @@ public sealed partial class MainWindow
     private Session? _awayRead, _awayReading;
     private int _awayDraw;
 
-    internal AwayState AwayNow => AwayFromHome.For(AwayHome, AwayKnown, Settings.Tailnet);
+    /// <summary>As on Windows, this Mac reaches Jellyfin from anywhere by itself with built-in Tailscale signed in, or the Tailscale app here.</summary>
+    internal AwayState AwayNow => AwayFromHome.For(AwayHome, AwayKnown, Settings.Tailnet || Tailnet.AppHere);
+    /// <summary>The Tailscale app came or went on this Mac: « Loin de chez toi » says so at once, as on Windows.</summary>
+    internal void TellAppHere() => AwayChanged?.Invoke();
 
     /// <summary>The home and its Tailscale read for this account (an administrator's); <paramref name="again"/>: even when already read.</summary>
     internal async Task ReadAwayAsync(bool again = false)

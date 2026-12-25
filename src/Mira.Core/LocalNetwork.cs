@@ -69,9 +69,14 @@ public static partial class LocalNetwork
     public static readonly IReadOnlyList<string> JellyfinDefaultSubnets = ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7", "fe80::/10"];
     public static bool IsTailnet(string address) =>
         IPAddress.TryParse(address, out var ip) && ip.AddressFamily == AddressFamily.InterNetwork && ip.GetAddressBytes() is [100, var second, _, _] && second is >= 64 and < 128;
-    /// <summary>This PC's Tailscale address among its adapters: a 100.64.0.0/10 address on an adapter named Tailscale.</summary>
-    public static string? TailnetIPv4(IEnumerable<(string Address, string Adapter)> addresses) =>
-        addresses.Where(x => IsTailnet(x.Address) && x.Adapter.Contains("tailscale", StringComparison.OrdinalIgnoreCase)).Select(x => x.Address).FirstOrDefault();
+    /// <summary>
+    /// This PC's Tailscale address among its adapters: a 100.64.0.0/10 address on an adapter named Tailscale, or on a Mac
+    /// (<paramref name="mac"/>, this computer when not said) on a tunnel: macOS names them all utunN, and Tailscale itself
+    /// knows its own by that address. Mira's own node has no adapter: never taken for the app.
+    /// </summary>
+    public static string? TailnetIPv4(IEnumerable<(string Address, string Adapter)> addresses, bool? mac = null) => addresses
+        .Where(x => IsTailnet(x.Address) && (x.Adapter.Contains("tailscale", StringComparison.OrdinalIgnoreCase) || (mac ?? OperatingSystem.IsMacOS()) && x.Adapter.StartsWith("utun", StringComparison.Ordinal)))
+        .Select(x => x.Address).FirstOrDefault();
     /// <summary>This PC's address on Tailscale, when Tailscale is installed and connected; null otherwise.</summary>
     public static string? ThisPcOnTailnet()
     {

@@ -148,8 +148,8 @@ public sealed class LoginPage : UserControl
         {
             var (app, devices) = await Task.Run(() => (LocalNetwork.ThisPcOnTailnet() is not null, ServerSearch.TailnetDevices(TailscaleCli.Status())));
             _shell.Tailnet.AppHere = app;
-            // Without the app, those « Tailscale intégré » sees, once it is in.
-            if (!app && _shell.Tailnet.Current?.Node is { Helper: TailnetHelper.Running } node) devices = ServerSearch.NodeDevices(node.Status);
+            // Without the app, or when it says none (another VPN's address passed for its own), those « Tailscale intégré » sees, once it is in.
+            if ((!app || devices.Count == 0) && _shell.Tailnet.Current?.Node is { Helper: TailnetHelper.Running } node) devices = ServerSearch.NodeDevices(node.Status);
             found = await ServerSearch.FindAsync(devices);
         }
         catch (Exception ex) when (Errors.Expected(ex) || ex is System.Net.Sockets.SocketException or System.Net.NetworkInformation.NetworkInformationException) { }

@@ -539,7 +539,10 @@ internal static class ConnectionTests
         {
             Assert(new[] { "100.64.0.1", "100.101.102.103", "100.127.255.254" }.All(LocalNetwork.IsTailnet) && !new[] { "100.63.255.255", "100.128.0.1", "192.168.1.20", "fd7a:115c:a1e0::1", "x" }.Any(LocalNetwork.IsTailnet), "Tailscale's range");
             Assert(LocalNetwork.TailnetIPv4([("100.70.0.9", "Ethernet Realtek PCIe"), ("192.168.1.20", "Tailscale Tailscale Tunnel"), ("100.101.102.103", "Tailscale Tailscale Tunnel")]) == "100.101.102.103", "Only an address of the Tailscale adapter counts");
-            Assert(LocalNetwork.TailnetIPv4([("100.70.0.9", "Ethernet Realtek PCIe")]) is null, "A 100.64 address from the Internet provider is not Tailscale");
+            Assert(LocalNetwork.TailnetIPv4([("100.70.0.9", "Ethernet Realtek PCIe")], mac: false) is null, "A 100.64 address from the Internet provider is not Tailscale");
+            // macOS names every tunnel utunN, Tailscale's app too, and .NET says no more of it (« utun4 utun4 »).
+            Assert(LocalNetwork.TailnetIPv4([("192.168.1.10", "en0 en0"), ("100.70.0.9", "en7 en7"), ("fe80::1", "utun0 utun0"), ("10.8.0.2", "utun3 utun3"), ("100.88.12.34", "utun4 utun4")], mac: true) == "100.88.12.34", "Tailscale's app not seen on a Mac");
+            Assert(LocalNetwork.TailnetIPv4([("100.70.0.9", "en0 en0"), ("10.8.0.2", "utun3 utun3")], mac: true) is null && LocalNetwork.TailnetIPv4([("100.88.12.34", "utun4 utun4")], mac: false) is null, "Another address, or another system's, taken for Tailscale's app");
             Assert(LocalNetwork.ForOtherDevices("http://127.0.0.1:8096", "100.101.102.103") == "http://100.101.102.103:8096", "Address on Tailscale");
             Assert(LocalNetwork.WithTailnet([]).SequenceEqual(LocalNetwork.JellyfinDefaultSubnets.Append(LocalNetwork.TailnetRange)), "Jellyfin's defaults kept, Tailscale added");
             Assert(LocalNetwork.WithTailnet(["192.168.1.0/24"]).SequenceEqual(["192.168.1.0/24", LocalNetwork.TailnetRange]) && LocalNetwork.WithTailnet(["100.64.0.0/10"]).Count == 1, "A chosen list is kept; no duplicate");
