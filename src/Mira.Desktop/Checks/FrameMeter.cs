@@ -110,9 +110,9 @@ internal sealed class FrameMeter : IDisposable
         var c = CultureInfo.InvariantCulture;
         for (var i = 0; i < _traces.Count; i++)
         {
-            var text = new StringBuilder("# ").Append(_traces[i].Name).Append('\n').Append("ms,gap_ms,work_ms,offset,present_gap_ms,hover,images,pictures,gc\n");
+            var text = new StringBuilder("# ").Append(_traces[i].Name).Append('\n').Append("ms,gap_ms,work_ms,offset,present_gap_ms,hover,images,pictures,gc,cards,pages\n");
             foreach (var f in _traces[i].Frames)
-                text.Append(string.Create(c, $"{f.At:0.00},{f.Gap:0.00},{f.Work:0.00},{f.Offset:0.###},{f.Present:0.00},{f.Hover},{f.Images},{f.Pictures},{f.Gc}\n"));
+                text.Append(string.Create(c, $"{f.At:0.00},{f.Gap:0.00},{f.Work:0.00},{f.Offset:0.###},{f.Present:0.00},{f.Hover},{f.Images},{f.Pictures},{f.Gc},{f.Cards},{f.Pages}\n"));
             File.WriteAllText(Path.Combine(folder, string.Create(c, $"frames-{i + 1:00}.csv")), text.ToString());
         }
     }
@@ -175,6 +175,8 @@ internal sealed class FrameMeter : IDisposable
             var found = false;
             void Note(bool when, string what) { if (!when) return; causes[what] = causes.GetValueOrDefault(what) + 1; found = true; }
             Note(f.Hover + before.Hover > 0, "survol");
+            Note(f.Cards + before.Cards > 0, "cartes");
+            Note(f.Pages + before.Pages > 0, "page dessinée");
             Note(f.Images + before.Images > 0, "images");
             Note(f.Pictures + before.Pictures > 0, "images figées");
             Note(before.Work > period, "fil de l’interface");
@@ -211,6 +213,7 @@ internal sealed class FrameMeter : IDisposable
             if (p.Viewer is { } viewer && p.Frames.Count > 0) p.Frames[^1].Offset = viewer.VerticalOffset;
             var (hover, images, pictures) = FrameEvents.Take();
             var frame = new Frame { At = (args.RenderingTime - p.FirstRendering).TotalMilliseconds, Hover = hover, Images = images, Pictures = pictures, Gc = collected };
+            (frame.Cards, frame.Pages) = FrameEvents.TakeWork();
             p.Frames.Add(frame);
             if (collected > 0) LookAtCollections(p, frame.At);
             if (previous != TimeSpan.MinValue) { frame.Gap = (args.RenderingTime - previous).TotalMilliseconds; p.Gaps.Add(frame.Gap); }
@@ -289,7 +292,7 @@ internal sealed class FrameMeter : IDisposable
     private sealed class Frame
     {
         public double At, Gap = double.NaN, Work = double.NaN, Offset = double.NaN, Present = double.NaN;
-        public int Hover, Images, Pictures, Gc;
+        public int Hover, Images, Pictures, Gc, Cards, Pages;
     }
 
     private sealed class Recording(string name)

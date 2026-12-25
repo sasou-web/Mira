@@ -634,10 +634,10 @@ public partial class MainWindow : Window
             // Behind the page (every 45 s, back from the player, Jellyfin's « library changed »): drawn once the page rests,
             // never a few frames into a scroll, where drawing every card again is a jolt (smoothness lot 6). A list the
             // reader asks for, or its next page, comes at once.
-            if (quiet && !more && PageScrolling)
+            if (quiet && !more && (PageScrolling || Trial.LateRefresh && Environment.TickCount64 < MediaCard.QuietUntil))
             {
                 RefreshesHeld++;
-                try { while (PageScrolling) await Task.Delay(50, ct); }
+                try { while (PageScrolling || Trial.LateRefresh && Environment.TickCount64 < MediaCard.QuietUntil) await Task.Delay(50, ct); }
                 finally { RefreshesHeld--; }
                 if (version != _viewVersion) return false;
             }

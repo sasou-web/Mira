@@ -88,6 +88,11 @@ public partial class MainWindow
             await ActivateConnectionAsync(new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, _profile.DeviceId));
             await Until("Accueil loaded", () => !_catalog.Loading && PosterCards.Children.Count > 0 && ResumeCards.Children.Count > 0, 40);
             await ArtworkAsync(); await Shot("accueil");
+            if (_args.Contains("--smooth-navigation"))
+            {
+                await MeasureNavigationAsync((name, action, viewer) => Measure(name, action, viewer), text => note += text);
+                return;
+            }
 
             await Measure("Accueil : au repos", () => Task.Delay(1500));
             await Measure("Accueil : molette vers le bas", () => Wheel(LibraryScroll, 10, 75, down: true), LibraryScroll);
@@ -289,7 +294,7 @@ public partial class MainWindow
             var header = new List<string>
             {
                 $"Mira {JellyfinClient.AppVersion}, {Environment.OSVersion.VersionString}, {Environment.ProcessorCount} processeurs logiques, rendu de niveau {RenderCapability.Tier >> 16}",
-                where,
+                where, "Essai : " + Services.Trial.Names,
                 string.Create(c, $"Taux de l’écran lu par WPF : {(meter.Phases.Count > 0 ? meter.Phases.Max(x => x.RefreshHz) : meter.RefreshRate):0} Hz ; {meter.Sources}"),
                 string.Create(c, $"Processeur de tout le PC pendant la mesure : {(busy < 0 ? "?" : busy.ToString("P0", c))} ; Mira : {processor:0.00} cœur"),
                 $"Jellyfin de mesure : {standIn.Requests} requêtes (Users/Me ×{standIn.Me}, UserViews ×{standIn.Views}), {standIn.Pictures} images" + (standIn.Unknown.IsEmpty ? "" : " ; inconnues : " + string.Join(", ", standIn.Unknown.Select(x => $"{x.Key} ×{x.Value}")))

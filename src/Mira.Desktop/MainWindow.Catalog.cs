@@ -486,9 +486,9 @@ public partial class MainWindow
         RenderLibrary(recall: recalled?.Offset);
         if (recalled is not null) ScrollBack(recalled.Offset); else SmoothScroll.Jump(LibraryScroll);
         if (over is not null) Motion.Hide(over);
-        if (crossing) CrossLibrary(); else RevealLibrary();
+        if (crossing && !Trial.NoRise) CrossLibrary(); else RevealLibrary();
         // Back to a page left: every title already loaded is asked again, without the spinner, and it stays where it was.
-        UpdateHeroClock(); await RefreshAsync(quiet: recalled is not null);
+        UpdateHeroClock(); if (!Trial.NoRefresh || recalled is null) await RefreshAsync(quiet: recalled is not null);
         await closing; UpdateNavigation(); UpdateHeroClock();
     }
     private Button? _railActive;
@@ -531,9 +531,11 @@ public partial class MainWindow
         move.X = at.X; move.Y = at.Y; RailIndicator.Opacity = 1;
     }
     /// <param name="recall">A page found again, scrolled to this place: the grid's cards for the rows near it (<see cref="ShowGridItems"/>).</param>
+    /// <summary>The library drawn since Mira started (--smooth-check reads it).</summary>
+    internal static int LibraryDraws;
     private void RenderLibrary(double? recall = null)
     {
-        using var timed = FrameProbe.Time("RenderLibrary");
+        using var timed = FrameProbe.Time("RenderLibrary"); FrameEvents.Pages++; LibraryDraws++;
         var search = SearchBox.Text.Trim(); var home = _catalog.IsHome(search);
         UpdateNavigation();
         PageTitle.Text = _catalog.PageTitle;
@@ -735,7 +737,7 @@ public partial class MainWindow
     /// </summary>
     private void LoadVisibleArtwork()
     {
-        if (_images is null || !PosterCards.IsVisible || LibraryScroll.ActualHeight <= 0 || !PosterCards.IsDescendantOf(LibraryScroll)) return;
+        if (Trial.NoArt || _images is null || !PosterCards.IsVisible || LibraryScroll.ActualHeight <= 0 || !PosterCards.IsDescendantOf(LibraryScroll)) return;
         var margin = LibraryScroll.ActualHeight; var started = System.Diagnostics.Stopwatch.GetTimestamp();
         // The grid's place found once: the posters far above, which let go of their image, are each looked at again, and
         // a transform of each to the list cost more than the few milliseconds a turn may take.

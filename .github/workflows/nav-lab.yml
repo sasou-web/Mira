@@ -1,0 +1,62 @@
+name: Navigation lab (temporary)
+on:
+  push:
+    branches: [claude/project-thread-k1pdf6]
+permissions:
+  contents: read
+concurrency:
+  group: nav-lab
+  cancel-in-progress: true
+jobs:
+  lab:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [trials-a, trials-b, trace]
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build Mira for Windows
+        run: |
+          dotnet restore src/Mira.Desktop/Mira.Desktop.csproj --configfile NuGet.Config
+          dotnet build src/Mira.Desktop/Mira.Desktop.csproj -c Release --no-restore
+      - name: Trials
+        if: matrix.part != 'trace'
+        shell: pwsh
+        run: |
+          $trials = if ('${{ matrix.part }}' -eq 'trials-a') { '', 'norefresh', 'laterefresh', 'spread', '' } else { '', 'nocache', 'noshadow', 'linear', 'noart', '' }
+          $i = 0
+          foreach ($trial in $trials) {
+            $i++; Write-Output "=================== $i [$trial]"
+            try { ./tools/smooth-check.ps1 -Output ".artifacts/nav/$i-$trial" -Navigation -Trial $trial } catch { Write-Output "FAILED: $_" }
+          }
+      - name: Trace
+        if: matrix.part == 'trace'
+        shell: pwsh
+        run: |
+          dotnet tool install dotnet-trace --tool-path .artifacts/tools --version 9.0.661903
+          $out = [IO.Path]::GetFullPath('.artifacts/nav/trace'); New-Item -ItemType Directory -Force "$out/profile" | Out-Null
+          $exe = [IO.Path]::GetFullPath('src/Mira.Desktop/bin/Release/net10.0-windows10.0.19041.0/Mira.exe')
+          $run = Start-Process $exe -ArgumentList '--data', "$out/profile", '--smooth-check', $out, '--smooth-placement', 'edge', '--smooth-navigation' -PassThru
+          Start-Sleep 3
+          ./.artifacts/tools/dotnet-trace collect --process-id $run.Id --output "$out/mira.nettrace" --format Speedscope --duration 00:00:01:30 | Select-Object -Last 5
+          $run.WaitForExit(30000) | Out-Null
+          Get-Content "$out/report.txt" -Encoding UTF8
+          Get-ChildItem $out | Format-Table Name, Length
+          node --max-old-space-size=8000 tools/lab/hot.mjs "$out/mira.speedscope.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: nav-${{ matrix.part }}
+          path: |
+            .artifacts/nav/*/report.*
+            .artifacts/nav/*/frames-*.csv
+          retention-days: 7
