@@ -105,6 +105,14 @@ public static partial class ReleaseName
     private static partial Regex AbsoluteEpisode();
     [GeneratedRegex(@"(?<![a-z])(?:Episode|Épisode|Ep\.?)\s*(?<e>\d{1,4})\b(?![.,]\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex EpisodeWord();
+    // « Crash.Landing.on.You.E01 », « Show.E03-E04 »: a broadcast's episode without its season, as Korean ones are named; never
+    // the number a file starts with (LeadingNumber) nor a single digit.
+    [GeneratedRegex(@"(?<=[\w)!?.'’]\s)E(?<e>\d{2,4})(?:\s*-?\s*E(?<e2>\d{2,4}))?(?:v\d{1,2})?(?=\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BroadcastEpisode();
+    // « Planet.Earth.2006.01of11 »: an episode among all of them, four or more; two or three may be the files of one film
+    // (« Old.Film.1of2 »), as « Part 1 of 4 » and « CD1 of 4 » are.
+    [GeneratedRegex(@"(?<=[\w)!?.'’]\s)(?<!(?<![a-z])(?:cd|dvd|disc|disk|part|partie|pt|vol|volume)[\s-]*)(?<e>\d{1,3})\s?of\s?(?<n>\d{1,3})(?=\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CountedEpisode();
     // « Show - 07.5 », « Show S3 - Episode 12.5 »: an episode between two (a recap, a special), numbered as none of them.
     [GeneratedRegex(@"(?:(?:^|\s)[-–]\s*(?:Ep\.?\s*|Episode\s*|Épisode\s*|E|#)?|(?<![a-z])(?:Episode|Épisode|Ep\.?)\s*)(?<e>\d{1,4})[.,]5(?:v\d{1,2})?(?=\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex HalfNumber();
@@ -204,13 +212,13 @@ public static partial class ReleaseName
     {
         var text = Readable(name, out _);
         var cut = text.Length;
-        foreach (var marker in new[] { SeasonEpisode(), CrossEpisode(), WordsEpisode(), AbsoluteEpisode(), HalfNumber(), SeasonMarker(), SeasonWord(), OrdinalSeason(), SeasonRange(), EpisodeWord() })
+        foreach (var marker in new[] { SeasonEpisode(), CrossEpisode(), WordsEpisode(), AbsoluteEpisode(), HalfNumber(), SeasonMarker(), SeasonWord(), OrdinalSeason(), SeasonRange(), EpisodeWord(), BroadcastEpisode() })
         {
             var m = marker.Match(text);
             if (m.Success && m.Index < cut) cut = m.Index;
         }
         if (PackMarker(text) is { } pack && pack.Index < cut) cut = pack.Index;
-        foreach (var m in new[] { BookSeason().Match(text), SpecialsWord().Match(text), EpisodeSpan(text) })
+        foreach (var m in new[] { BookSeason().Match(text), SpecialsWord().Match(text), EpisodeSpan(text), Counted(text) })
             if (m is { Success: true } && m.Index > 0 && m.Index < cut) cut = m.Index;
         // « Hunter x Hunter (2011) - Complete »: the year before a dash is the show's.
         var head = CutAtTags(text[..cut], followed: cut < text.Length).TrimEnd(' ', '-', '–', '—', ':');
@@ -234,6 +242,7 @@ public static partial class ReleaseName
         if (!allowAbsolute && group is null) return null;
         m = AbsoluteEpisode().Match(text);
         if (!m.Success) m = EpisodeWord().Match(text);
+        if (!m.Success) m = Unseasoned(text) ?? m;
         if (!m.Success) return null;
         var episode = Number(m, "e");
         // "Show - 2014" is a year, not episode 2014.
@@ -241,6 +250,15 @@ public static partial class ReleaseName
         var season = Season(text[..m.Index]);
         return new(season ?? 1, episode, OptionalNumber(m, "e2"), season is null);
     }
+
+    /// <summary>
+    /// The name says an episode without its season, in a way no film does: « Show.E05 », « Show.01of11 ». Read by
+    /// <see cref="Episode"/> as « Show - 05 » is, a number without a season.
+    /// </summary>
+    public static bool SaysEpisode(string name) => Unseasoned(Readable(name, out _)) is not null;
+    private static Match? Unseasoned(string text) => BroadcastEpisode().Match(text) is { Success: true } m ? m : Counted(text);
+    private static Match? Counted(string text) =>
+        CountedEpisode().Match(text) is { Success: true } m && Number(m, "n") >= 4 && Number(m, "e") is >= 1 and var e && e <= Number(m, "n") ? m : null;
 
     /// <summary>
     /// An episode between two (« Show - 07.5 », « Show S3 - Episode 12.5 »: a recap or a special), numbered as none of the
@@ -410,17 +428,20 @@ public static partial class ReleaseName
     /// <summary>Sample clip: "sample" in the file name or one of its folders (the torrent's own top folder is not considered).</summary>
     public static bool IsSample(string relativePath)
     {
-        var parts = relativePath.Split('\\', '/', StringSplitOptions.RemoveEmptyEntries);
+        var parts = Parts(relativePath);
         return (parts.Length > 1 ? parts[1..] : parts).Any(x => SampleMarker().IsMatch(x));
     }
     public static int? StackPart(string fileName) { var m = StackMarker().Match(Readable(fileName, out _)); return m.Success ? Number(m, "n") : null; }
+
+    /// <summary>The folders of a path and its file, whoever wrote it: « \ » on Windows, « / » in a torrent's list.</summary>
+    internal static string[] Parts(string relativePath) => relativePath.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>Folder of bonus material inside the torrent (Extras, Featurettes, NC…), below its top folder.</summary>
     public static bool InExtrasFolder(string relativePath) => Folders(relativePath).Any(ExtraFolders.Contains);
     public static bool InSpecialsFolder(string relativePath) => Folders(relativePath).Any(SpecialFolders.Contains);
     private static IEnumerable<string> Folders(string relativePath)
     {
-        var parts = relativePath.Split('\\', '/', StringSplitOptions.RemoveEmptyEntries);
+        var parts = Parts(relativePath);
         return parts.Length <= 2 ? [] : parts[1..^1].Select(x => x.Trim());
     }
 
