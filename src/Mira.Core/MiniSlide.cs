@@ -4,8 +4,8 @@ namespace Mira.Core;
 /// The mini-player on its way out of the window's edge or back against it (<see cref="MiniDock"/>), on Windows and on the
 /// Mac: a spring, a little past its place, back once and still (ogsas, 2026-12-25: « un truc bouncy […] pas un truc sec »).
 /// Sent back on the way, it goes on from where it is and as fast as it moves: it turns round, it never stops dead.
-/// When the window's thread was held up on the way (a pointer that crossed Home: 0.1 s on the Dell, 2026-12-25), it moves on
-/// from where it stopped instead of jumping to where it would have been. Places in the window's units, times in seconds.
+/// When the window's thread was held up on the way (0.1 s and more on the Dell, 2026-12-25), it moves on from where it stopped
+/// instead of jumping to where it would have been. Places in the window's units, times in seconds.
 /// </summary>
 public sealed class MiniSlide
 {
