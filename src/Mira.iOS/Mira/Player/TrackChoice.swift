@@ -4,7 +4,7 @@ import Foundation
 /// language orders of Settings, then Jellyfin's own choice. Subtitles by the rule of Mira for Windows and Mac
 /// (StartSubtitles of Core, cases shared in tests/fixtures/subtitle-start.json): in the audio's language, forced ones
 /// only; audio in the first language of the order (one's own), nothing else; otherwise the first language of the order
-/// with full subtitles.
+/// with full subtitles, those named for their signs and songs only where no language of it has any.
 enum TrackChoice {
     /// The languages Mira knows by their codes: one key per language, whatever its code (« fre », « fra », « fr »).
     private static let codes: [String: String] = {
@@ -55,18 +55,30 @@ enum TrackChoice {
 
     /// The track of a series' last choice in this file (Best of SeriesTracks in Core): the same language (or, without
     /// one, the same name); among them the same name first (« Full » rather than « Signs & Songs », both English), then
-    /// forced or not alike, then the order given.
-    private static func remembered(_ streams: [MediaStream], language: String?, title: String?, forced: Bool?) -> MediaStream? {
+    /// signs only or not alike, then the order given.
+    private static func remembered(_ streams: [MediaStream], language: String?, title: String?, signs: Bool?) -> MediaStream? {
         let wanted = key(language)
         let alike = streams.filter { wanted != nil ? key($0.language) == wanted : title != nil && key($0.language) == nil && sameTitle($0.title, title) }
         return alike.enumerated().min { a, b in
             let ta = sameTitle(a.element.title, title), tb = sameTitle(b.element.title, title)
             if ta != tb { return ta }
-            let fa = forced.map { (a.element.isForced == true) == $0 } ?? true, fb = forced.map { (b.element.isForced == true) == $0 } ?? true
-            if fa != fb { return fa }
+            let sa = signs.map { Self.signs(a.element) == $0 } ?? true, sb = signs.map { Self.signs(b.element) == $0 } ?? true
+            if sa != sb { return sa }
             return a.offset < b.offset
         }?.element
     }
+
+    /// A track named for its signs and songs only (« Signs & Songs », « Forced », « Panneaux »), which most files of an anime
+    /// do not mark as forced: no full subtitles (SubtitleAlign.SignsOnly of Core).
+    static func signsOnly(_ title: String?) -> Bool {
+        guard let title else { return false }
+        func says(_ words: String) -> Bool { title.range(of: "\\b(\(words))\\b", options: [.regularExpression, .caseInsensitive]) != nil }
+        return says(#"signs?|songs?|forced|karaok[eé]|s\s*&\s*s|lyrics|panneaux|chansons?|forc(és?|ées?|es)"#)
+            && !says("full|dialogues?|complete|complets?|int[eé]grale?s?")
+    }
+
+    /// Signs and songs only: marked as forced, or named so.
+    private static func signs(_ stream: MediaStream) -> Bool { stream.isForced == true || signsOnly(stream.title) }
 
     /// Jellyfin's indexes of the audio and subtitles to start with (-1: no subtitles). `memory` is the series' last
     /// choice (AccountChoices.track): its tracks found again by language and name, as on Windows and the Mac (audit
@@ -75,7 +87,7 @@ enum TrackChoice {
         let audios = source?.audio ?? [], subtitles = source?.subtitles ?? []
         let fallback = audios.first { $0.index == source?.defaultAudioStreamIndex } ?? audios.first
         let remembered = memory?.object
-        let audio = remembered.flatMap { Self.remembered(audios, language: $0["audio"]?.string, title: $0["audioTitle"]?.string, forced: nil) }
+        let audio = remembered.flatMap { Self.remembered(audios, language: $0["audio"]?.string, title: $0["audioTitle"]?.string, signs: nil) }
             ?? best(audios, audioOrder) ?? fallback
         // Text before pictures: pictures need a conversion that draws them into the video.
         let readable = subtitles.enumerated().sorted { a, b in
@@ -90,10 +102,10 @@ enum TrackChoice {
                 subtitle = -1
             } else {
                 let title = remembered["subtitleTitle"]?.string
-                let wantForced = remembered["forced"]?.bool == true
-                let found = Self.remembered(readable, language: remembered["subtitle"]?.string, title: title, forced: wantForced)
+                let wantSigns = remembered["forced"]?.bool == true || signsOnly(title)
+                let found = Self.remembered(readable, language: remembered["subtitle"]?.string, title: title, signs: wantSigns)
                 // Signs only (forced) chosen: an episode without them shows none, never its full subtitles in their place.
-                if wantForced, let found, found.isForced != true, !sameTitle(found.title, title) {
+                if wantSigns, let found, !signs(found), !sameTitle(found.title, title) {
                     subtitle = -1
                 } else {
                     subtitle = found?.index
@@ -105,11 +117,13 @@ enum TrackChoice {
         if subtitle == nil, let first = subtitleOrder.split(separator: ",").compactMap({ key(String($0)) }).first {
             let spoken = key(audio?.language)
             let spokenForced = forced(in: spoken)
+            let others = readable.filter { $0.isForced != true && key($0.language) != spoken }
             if spoken == first {
                 // A film in one's own language: no subtitles but its forced ones, whatever other languages it has.
                 subtitle = spokenForced?.index ?? -1
-            } else if let full = best(readable.filter { $0.isForced != true && key($0.language) != spoken }, subtitleOrder) {
-                subtitle = full.index
+            } else if let found = best(others.filter { !signsOnly($0.title) }, subtitleOrder) ?? best(others, subtitleOrder) {
+                // « Signs & Songs » alone, in a file that does not mark it: better than nothing.
+                subtitle = found.index
             } else if let spokenForced {
                 subtitle = spokenForced.index
             } else if let spoken, rank(spoken, subtitleOrder) != nil {
