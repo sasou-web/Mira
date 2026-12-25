@@ -27,6 +27,8 @@ struct Session: Codable, Sendable, Hashable {
 @MainActor @Observable
 final class AppModel {
     private(set) var session: Session?
+    /// Sessions opened since Mira started: the tabs start afresh with each, the same account's included.
+    private(set) var openings = 0
     /// Said once on the sign-in screen when Jellyfin ended the session (401).
     var notice: String?
     /// A QR code of « Mira on your iPhone » (Windows, Mac) opened while signed out: the sign-in screen fills it in.
@@ -348,6 +350,7 @@ final class AppModel {
         if let typed { UserDefaults.standard.set(typed, forKey: Keys.lastServer) }
         notice = nil
         self.session = session
+        openings += 1
         // Another profile of the same Jellyfin keeps the way taken: its proof key is asked for now, the way won't say it again.
         if way != nil { learnProof() }
         preferences.use(account: session.userId)

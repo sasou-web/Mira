@@ -52,9 +52,10 @@ struct RootView: View {
                 if app.party.shown {
                     PartyView().transition(.opacity)
                 } else if app.session != nil {
-                    // Made anew for each account: another profile of the home never sees the Home, grids and pages of
-                    // the one before, even while Jellyfin has not answered yet (audit I1-4).
-                    MainView().id(app.session?.userId).transition(.opacity)
+                    // Made anew for each session opened: another profile of the home never sees the Home, grids and pages of
+                    // the one before, even while Jellyfin has not answered yet (audit I1-4), and the same one, picked again
+                    // once its session ended, starts on Home, not on the page that found it ended.
+                    MainView().id(app.openings).transition(.opacity)
                 } else {
                     LoginView().transition(.opacity)
                 }

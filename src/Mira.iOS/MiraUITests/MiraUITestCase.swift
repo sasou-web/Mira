@@ -333,14 +333,27 @@ class MiraUITestCase: XCTestCase {
         settings.tap()
         guard !app.navigationBars["Settings"].waitForExistence(timeout: 10) else { return }
         capture("70-settings-missed")
+        XCTFail("Settings did not open. \(shown(app))")
+    }
+
+    /// What is on screen, for a failure: Mira's elements of these kinds, then what iOS shows over it.
+    @MainActor
+    func shown(_ app: XCUIApplication, _ kinds: [String] = ["Alert", "Sheet", "NavigationBar", "Button", "Keyboard"]) -> String {
         let lines = { (tree: String, kinds: [String]) in
             tree.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { line in kinds.contains { line.hasPrefix($0) } }
                 .prefix(80).joined(separator: " | ")
         }
-        let mira = lines(app.debugDescription, ["Alert", "Sheet", "NavigationBar", "Button", "Keyboard"])
+        let mira = lines(app.debugDescription, kinds)
         let springboard = lines(XCUIApplication(bundleIdentifier: "com.apple.springboard").debugDescription, ["Alert", "Sheet", "Button"])
-        XCTFail("Settings did not open. Mira: \(mira) ### SpringBoard: \(springboard)")
+        return "Mira: \(mira) ### SpringBoard: \(springboard)"
+    }
+
+    /// The last requests the stand-in Jellyfin received, for a failure.
+    func lastAsked() -> String {
+        guard let data = try? Data(contentsOf: URL(string: "http://\(Self.server)/Mock/Asked")!),
+              let asked = try? JSONSerialization.jsonObject(with: data) as? [String] else { return "" }
+        return asked.joined(separator: " | ")
     }
 
     @MainActor
