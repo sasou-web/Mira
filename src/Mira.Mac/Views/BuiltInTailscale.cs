@@ -158,7 +158,7 @@ public sealed class BuiltInTailscale
         var here = await Task.Run(() => LocalNetwork.ThisPcOnTailnet() is not null);
         if (here == AppHere) return;
         AppHere = here;
-        Changed?.Invoke();
+        Changed?.Invoke(); _shell.TellAppHere();
     }
 
     /// <summary>On the UI thread, as the node changes: what follows from it, said once (BuiltInTailnet.Update), then shown.</summary>

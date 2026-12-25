@@ -242,6 +242,14 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=elsewhere: Jellyfin silent at home, looked for elsewhere, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "elsewhere")
+            {
+                await ElsewhereAsync(window, mock, Check);
+                exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=places: the keyboard's place and the reminders', alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "places")
             {
@@ -2214,6 +2222,7 @@ public static partial class SelfCheck
                 mock.Expired = false;
                 await window.ActivateAsync(new Connection(MockJellyfin.Server, MockJellyfin.UserId, "Contrôle", "check-token", window.Profile.DeviceId), mock);
                 await Until(() => window.Current is HomePage, 10);
+                await ElsewhereAsync(window, mock, Check);
             }
 
             // —— Two accounts, as a home's profiles: each with its languages and « Skip intros » ——

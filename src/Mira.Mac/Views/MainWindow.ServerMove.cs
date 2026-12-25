@@ -80,7 +80,8 @@ public sealed partial class MainWindow
         try
         {
             var (app, devices) = await Task.Run(() => (LocalNetwork.ThisPcOnTailnet() is not null, ServerSearch.TailnetDevices(TailscaleCli.Status())));
-            if (!app && Tailnet.Current?.Node is { Helper: TailnetHelper.Running } node) devices = ServerSearch.NodeDevices(node.Status);
+            // The app's say, else the node's: another VPN's address may pass for the app's (LocalNetwork.TailnetIPv4), whose command line then says none.
+            if ((!app || devices.Count == 0) && Tailnet.Current?.Node is { Helper: TailnetHelper.Running } node) devices = ServerSearch.NodeDevices(node.Status);
             return devices;
         }
         catch (Exception ex) when (Errors.Expected(ex) || ex is System.Net.Sockets.SocketException or System.Net.NetworkInformation.NetworkInformationException) { return []; }
