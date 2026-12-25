@@ -51,7 +51,6 @@ public sealed partial class DetailPage : Page
     private readonly TextBlock _episodeHeading = new() { FontSize = 24, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     /// <summary>Its logo from Jellyfin once loaded: it takes the place of its name.</summary>
     private Avalonia.Media.Imaging.Bitmap? _logo;
-    private bool _overviewOpen;
     /// <summary>The summary's lines before « Lire la suite ».</summary>
     private const int OverviewLines = 3;
     /// <summary>Whether « Lire la suite » shows, for the summary on screen: measured again when the page's width changes (the window, couch mode's zoom).</summary>
@@ -131,8 +130,9 @@ public sealed partial class DetailPage : Page
         // The picture runs under the rail, as on Windows; the text keeps clear of it.
         _body.Margin += new Thickness(MainWindow.RailWidth, 0, 0, 0);
         page.Children.Add(_header); page.Children.Add(_body);
-        Content = new ScrollViewer { Content = page };
-        SizeChanged += (_, e) => { _page = e.NewSize; _viewport = e.NewSize.Height; SizeHero(); FitFilmFront(e.NewSize); };
+        Scroll.Content = page; _stage.Children.Add(Scroll); Content = _stage;
+        SizeChanged += (_, e) => { _page = e.NewSize; _viewport = e.NewSize.Height; SizeHero(); FitFilmFront(e.NewSize); LaySummary(); };
+        FollowSummaryCard();
         _aside.SizeChanged += (_, e) => { if (e.HeightChanged) MeasureShade(); };
         FollowFilmClock(); FollowAnimeLists();
         _top.SizeChanged += (_, e) => { if (e.HeightChanged) SizeHero(); if (e.WidthChanged) _measureOverview?.Invoke(); };
@@ -160,8 +160,7 @@ public sealed partial class DetailPage : Page
     }
     /// <summary>
     /// The picture as tall as the window but 68 px for a film, what its first row of episodes leaves for a series
-    /// (<see cref="LaySeries"/>), the whole window for an episode; never shorter than what sits on it (a summary opened, a
-    /// small window).
+    /// (<see cref="LaySeries"/>), the whole window for an episode; never shorter than what sits on it (a small window).
     /// </summary>
     private void SizeHero()
     {
@@ -446,7 +445,7 @@ public sealed partial class DetailPage : Page
         // After « Identifier… » the former logo stays until this one is known (M10): never the name in between.
         if (logo is null && _logo is null) { _title.Opacity = 1; return; }
         _logo = logo;
-        if (_titleShown is not null) { _titleShown.Children.Clear(); _titleShown.Children.Add(MakeTitle()); if (Series) SizeTitle(); }
+        if (_titleShown is not null) { _titleShown.Children.Clear(); _titleShown.Children.Add(MakeTitle()); if (Series) SizeTitle(); LaySummary(); }
     }
     private async Task ShowTitleLaterAsync()
     {
@@ -526,7 +525,7 @@ public sealed partial class DetailPage : Page
         if (Series) ShowSeriesCopy();
         if (Film) _top.Margin = FilmTopMargin();
         PlaceAnimeLine();
-        SizeHero();
+        SizeHero(); LaySummary();
         if (_opening is { } opening) ShowWords(opening);
     }
     /// <summary>An episode's tagline and facts: year, length, rating, age, size, its file and when it ends.</summary>
@@ -554,16 +553,14 @@ public sealed partial class DetailPage : Page
         // « Aucun résumé » only once its details said so: a bare item has none yet (M5); its line kept, unseen, meanwhile.
         var none = string.IsNullOrWhiteSpace(_item.Overview);
         var summary = OverviewText.Plain(none ? L("Aucun résumé disponible pour ce titre.", "No summary available for this title.") : _item.Overview);
-        RenderAside(summary, none);
+        _summaryText = summary; RenderAside(summary, none);
         if (Film && _column) { _measureOverview = null; return; }
         var lines = Film ? 2 : OverviewLines;
-        var overview = new TextBlock { Text = summary, FontSize = 16, LineHeight = 26, Foreground = none && !_detailsRead ? Brushes.Transparent : Ui.TextSecondary, TextWrapping = TextWrapping.Wrap, MaxWidth = 660, HorizontalAlignment = HorizontalAlignment.Left, MaxLines = _overviewOpen ? 0 : lines, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(1, 16, 0, 0) };
-        add(overview);
+        var overview = new TextBlock { Text = summary, FontSize = 16, LineHeight = 26, Foreground = none && !_detailsRead ? Brushes.Transparent : Ui.TextSecondary, TextWrapping = TextWrapping.Wrap, MaxWidth = 660, HorizontalAlignment = HorizontalAlignment.Left, MaxLines = lines, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(1, 16, 0, 0) };
+        add(overview); OpensSummary(overview);
         // « Lire la suite » only when the three lines cut it, measured at the width it has (as the iPhone's ClampedText):
         // a short summary in two paragraphs was cut without one, a long one that fit got one that changed nothing.
-        string MoreText() => _overviewOpen ? L("Réduire", "Show less") : L("Lire la suite", "Read more");
-        var more = new Button { Classes = { "quiet" }, Content = MoreText(), Padding = new Thickness(0, 4), Margin = new Thickness(1, 4, 0, 0), FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Left, IsVisible = _overviewOpen };
-        more.Click += (_, _) => { _overviewOpen = !_overviewOpen; overview.MaxLines = _overviewOpen ? 0 : lines; more.Content = MoreText(); };
+        var more = MoreButton(new Thickness(1, 4, 0, 0));
         void Measure()
         {
             if (overview.Parent is not Control host || host.Bounds.Width < 1) return;
@@ -571,7 +568,7 @@ public sealed partial class DetailPage : Page
             var whole = new TextBlock { Text = overview.Text, TextWrapping = overview.TextWrapping, FontFamily = overview.FontFamily, FontSize = overview.FontSize, FontWeight = overview.FontWeight, FontStyle = overview.FontStyle, LineHeight = overview.LineHeight };
             var clamped = new TextBlock { Text = overview.Text, TextWrapping = overview.TextWrapping, FontFamily = overview.FontFamily, FontSize = overview.FontSize, FontWeight = overview.FontWeight, FontStyle = overview.FontStyle, LineHeight = overview.LineHeight, MaxLines = lines };
             whole.Measure(new Size(width, double.PositiveInfinity)); clamped.Measure(new Size(width, double.PositiveInfinity));
-            more.IsVisible = _overviewOpen || whole.DesiredSize.Height > clamped.DesiredSize.Height + 1;
+            more.IsVisible = whole.DesiredSize.Height > clamped.DesiredSize.Height + 1; MarkSummary(overview);
         }
         add(more);
         // Measured once laid out, then each time the page gets wider or narrower (_top's SizeChanged).
@@ -1217,7 +1214,7 @@ public sealed partial class DetailPage : Page
         catch (Exception ex) when (Errors.Expected(ex)) { if (!Shell.Unreached(ex)) Shell.Say(ex); }
     }
     /// <summary>For the self-check: the page's scroll, and the cards of the rows under the cast (saga, studio, similar).</summary>
-    public ScrollViewer Scroll => (ScrollViewer)Content!;
+    public ScrollViewer Scroll { get; } = new();
     public IReadOnlyList<Button> RowCards => _rows.SelectMany(x => x.GetVisualDescendants()).OfType<Button>().Where(x => x.Classes.Contains("card")).ToList();
     public int RowsShown => _rows.Count(x => x.Parent == _body);
     /// <summary>For the self-check: « Réessayer » in place of the episodes Jellyfin refused.</summary>
@@ -1518,7 +1515,7 @@ public sealed partial class DetailPage : Page
         void Try(object? sender, EventArgs e)
         {
             if (_foundShown) { tile.LayoutUpdated -= Try; return; }
-            if (Content is not ScrollViewer { Content: Visual body } scroll || scroll.Viewport.Height < 1 || tile.Bounds.Height < 1 || tile.TranslatePoint(default, body) is not { } at) return;
+            if (Scroll is not { Content: Visual body } scroll || scroll.Viewport.Height < 1 || tile.Bounds.Height < 1 || tile.TranslatePoint(default, body) is not { } at) return;
             tile.LayoutUpdated -= Try;
             _foundShown = true;
             var most = Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);

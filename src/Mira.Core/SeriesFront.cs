@@ -41,14 +41,13 @@ public static class SeriesFront
     /// <param name="grid">The tiles' width.</param>
     /// <param name="height">The page's.</param>
     /// <param name="words">The text from under the logo to the buttons' bottom.</param>
-    /// <param name="open">What an opened summary adds to it: all under it goes down by as much.</param>
     /// <param name="inset">What the window's own bar takes at the top (the Mac's).</param>
-    public static Place Lay(double grid, double height, double words, double open = 0, double inset = 0)
+    public static Place Lay(double grid, double height, double words, double inset = 0)
     {
         var still = Still(grid); var low = height < FilmFront.ShortHeight; double under = low ? 22 : 32, down = low ? 54 : 58;
         var wanted = Wanted(height, still); var top = Top + inset;
         var logo = Math.Clamp(wanted - top - words, LogoLeast, LogoUsual + (LogoMost - LogoUsual) * Math.Clamp((height - 900) / 200, 0, 1));
-        var buttons = Math.Max(wanted, top + logo + words) + open; var line = buttons + under; var tiles = line + down;
+        var buttons = Math.Max(wanted, top + logo + words); var line = buttons + under; var tiles = line + down;
         return new(still, logo, buttons, line, tiles, tiles - 20);
     }
     /// <summary>A tagline shows only where the row still fits whole with it, the logo at its least.</summary>
@@ -60,9 +59,9 @@ public static class SeriesFront
     /// The largest size at which the title's name fits the logo's room (<paramref name="room"/>) on two lines, from what
     /// <paramref name="measured"/> says it takes at a size (its lines, its height); the least one when none does: it is then cut.
     /// </summary>
-    public static double NameSize(double room, Func<double, (int Lines, double Height)> measured)
+    public static double NameSize(double room, Func<double, (int Lines, double Height)> measured, double most = NameMost)
     {
-        for (var size = NameMost; size > NameLeast; size -= 2)
+        for (var size = most; size > NameLeast; size -= 2)
             if (measured(size) is { Lines: <= 2, Height: var height } && height <= room + .5) return size;
         return NameLeast;
     }
@@ -115,8 +114,8 @@ public static class SeriesFront
     public static double GrainLeft(double y) => 1 - FilmFront.Smooth(.66, .94, y);
     /// <summary>The oval: its half width and height, its centre from the text's left edge and over the buttons' bottom.</summary>
     public const double ShadeAcross = 560, ShadeDown = 250, ShadeRight = 350, ShadeOver = 96;
-    /// <summary>The oval's top, from the page's, and its height: an opened summary (<paramref name="open"/>) makes it as much taller.</summary>
-    public static (double Top, double Height) ShadeBox(double buttons, double open) => (buttons - ShadeOver - ShadeDown - open, 2 * ShadeDown + open);
+    /// <summary>The oval's top, from the page's.</summary>
+    public static double ShadeTop(double buttons) => buttons - ShadeOver - ShadeDown;
     /// <summary>The oval's strength before the picture is measured, and its least.</summary>
     public const double ShadeLeast = .42;
     /// <summary>The contrast given to the light grey text over the lightest point under it: 4.5:1 at least, with room.</summary>
@@ -130,13 +129,12 @@ public static class SeriesFront
     /// <see cref="FilmFront.Strength"/> for a film's column; never under <see cref="ShadeLeast"/>.
     /// </summary>
     /// <param name="left">The text's left edge; <paramref name="top"/> and <paramref name="bottom"/>: its facts' top, its summary's bottom, in the page's units.</param>
-    /// <param name="open">What an opened summary adds to the text: the oval is as much taller.</param>
     /// <param name="middle">The picture is centred (the Mac); else it keeps its top left corner (Windows).</param>
-    public static double Strength(ReadOnlySpan<byte> bgra, int width, int height, double heroWidth, double heroHeight, double left, double top, double bottom, double buttons, double open, bool middle)
+    public static double Strength(ReadOnlySpan<byte> bgra, int width, int height, double heroWidth, double heroHeight, double left, double top, double bottom, double buttons, bool middle)
     {
-        double centreX = left + ShadeRight, down = ShadeDown + open / 2, centreY = buttons - ShadeOver - open / 2;
+        double centreX = left + ShadeRight, centreY = buttons - ShadeOver;
         return Math.Max(ShadeLeast, FilmFront.Dose(bgra, width, height, heroWidth, heroHeight, (left, top, left + TextWidth, bottom), middle ? .5 : 0,
             (x, y) => (1 - LeftVeil(x / heroWidth, heroWidth)) * (1 - VerticalVeil(y / heroHeight)),
-            (x, y) => { double dx = (x - centreX) / ShadeAcross, dy = (y - centreY) / down; return ShadeVeil(Math.Sqrt(dx * dx + dy * dy)); }, AimedContrast) ?? ShadeLeast);
+            (x, y) => { double dx = (x - centreX) / ShadeAcross, dy = (y - centreY) / ShadeDown; return ShadeVeil(Math.Sqrt(dx * dx + dy * dy)); }, AimedContrast) ?? ShadeLeast);
     }
 }

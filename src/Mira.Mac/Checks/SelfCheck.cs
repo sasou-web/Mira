@@ -2595,12 +2595,12 @@ public static partial class SelfCheck
     }
 
     /// <summary>A click as macOS sends it, the left button's unless told: pressed and released on what Avalonia hits at <paramref name="at"/> (window coordinates).</summary>
-    private static void Click(MainWindow window, Point at, bool right = false)
+    private static void Click(MainWindow window, Point at, bool right = false, int clicks = 1)
     {
         if (window.InputHitTest(at) is not Avalonia.Interactivity.Interactive target) return;
         var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         var time = (ulong)Environment.TickCount64;
-        target.RaiseEvent(new PointerPressedEventArgs(target, pointer, window, at, time, new PointerPointProperties(right ? RawInputModifiers.RightMouseButton : RawInputModifiers.LeftMouseButton, right ? PointerUpdateKind.RightButtonPressed : PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
+        target.RaiseEvent(new PointerPressedEventArgs(target, pointer, window, at, time, new PointerPointProperties(right ? RawInputModifiers.RightMouseButton : RawInputModifiers.LeftMouseButton, right ? PointerUpdateKind.RightButtonPressed : PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, clicks));
         target.RaiseEvent(new PointerReleasedEventArgs(target, pointer, window, at, time + 80, new PointerPointProperties(RawInputModifiers.None, right ? PointerUpdateKind.RightButtonReleased : PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, right ? MouseButton.Right : MouseButton.Left));
     }
 

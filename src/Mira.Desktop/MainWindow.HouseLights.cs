@@ -39,7 +39,7 @@ public partial class MainWindow
     /// <param name="line">What its line says instead of the episode (its trailer, its part).</param>
     private (Task Alone, HouseLights Lights) DimLights(MediaItem title, string? line)
     {
-        EndLights(); EndTitle();
+        EndLights(); EndTitle(); EndSummary();
         if (!_playing) FrameProbe.Begin("playback opening", 4000);
         var player = PlayerShell.Visibility == Visibility.Visible && !_miniPlayer;
         var place = !player && DetailOverlay.Visibility == Visibility.Visible && _detail is { } shown && HouseLights.Owns(shown, title) && DetailBackdrop.Source is not null && DetailHero.ActualWidth > 0

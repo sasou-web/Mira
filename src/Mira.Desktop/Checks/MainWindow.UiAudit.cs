@@ -121,6 +121,7 @@ public partial class MainWindow
                 await AuditShotAsync(run, "menu " + UiInspector.Describe(button));
                 CloseAuditPopups();
             }
+            OpenSummary(); await AuditShotAsync(run, "résumé entier d'un film"); CloseSummary(); await AuditSettleAsync();
             await BackFromDetailsAsync();
         }
         await AuditSeriesAsync(run, every);
@@ -580,6 +581,8 @@ public partial class MainWindow
         if (movie is not null)
         {
             steps.Add(("Ouvrir la fiche d'un titre", () => ShowDetailsAsync(movie), null));
+            steps.Add(("Lire le résumé entier", () => { OpenSummary(); return Task.CompletedTask; }, null));
+            steps.Add(("Fermer le résumé", () => { CloseSummary(); return Task.CompletedTask; }, null));
             steps.Add(("Revenir de la fiche", BackFromDetailsAsync, null));
         }
         if (_torlinkEnabled && _downloadsOffered)

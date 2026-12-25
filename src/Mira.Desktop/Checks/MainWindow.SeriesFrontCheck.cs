@@ -17,7 +17,7 @@ public partial class MainWindow
     /// <summary>
     /// A series' first screen (« Droit aux épisodes », 2026-12-24) at ogsas's window, at Mira's smallest and at a usual one: its
     /// first row of episodes whole, to its date, as the page opens; everything where SeriesFront puts it; nothing moves as its
-    /// logo, its list, its rights and its files come late; its summary on two lines, opened and folded again by the keyboard;
+    /// logo, its list, its rights and its files come late; its summary on two lines, whole on its card (<see cref="CheckSummaryCardAsync"/>);
     /// its facts and its summary readable over a white picture; a long name without a logo; what its « ⋮ » holds.
     /// </summary>
     private async Task CheckSeriesFrontAsync(AnimeStand stand, MediaItem like, AnimeOnTitle linked, List<string> wrong, Func<string, Task> draw)
@@ -93,14 +93,7 @@ public partial class MainWindow
             foreach (var (line, now) in Places()) if (before.TryGetValue(line, out var was)) Wrong(Math.Abs(now - was) > .6, $"{line} went from {was:0.#} to {now:0.#} as the logo came");
             Placed("with a logo"); await Task.Delay(500); await draw("title-front-" + name);
 
-            // « Read more » by the keyboard: the episodes go down by what it adds, all over them stays; « Show less » puts everything back.
-            before = Places(); var top = At(DetailHeroText).Top; More()!.Focus(); More()!.DoClick(); await Settled();
-            var added = DetailOverview.ActualHeight - 52; var opened = Places();
-            Wrong(added < 20 || !Said().StartsWith(summary, StringComparison.Ordinal), $"« Read more » adds {added:0.#} and shows « {Said()} »");
-            Wrong(!ReferenceEquals(Keyboard.FocusedElement, More()) && !ReferenceEquals(FocusManager.GetFocusedElement(this), More()), $"after « Read more » the keyboard is on {FocusManager.GetFocusedElement(this)}");
-            Wrong(Math.Abs(At(DetailHeroText).Top - top) > .6 || Math.Abs(opened["the episodes"] - before["the episodes"] - added) > 1 || Math.Abs(opened["Watch"] - before["Watch"] - added) > 1, $"« Read more » adds {added:0.#}: the text starts at {At(DetailHeroText).Top:0.#} for {top:0.#}, the episodes went down by {opened["the episodes"] - before["the episodes"]:0.#}");
-            if (name == "his") await draw("title-front-open");
-            More()!.DoClick(); await Settled(); Still(before, "the summary folded back");
+            if (name != "usual") await CheckSummaryCardAsync("a series", false, wrong, draw, "title-card-" + name);
 
             // A white picture: the shade is dosed for it, and what is drawn under the facts and the summary keeps 4.5:1 with their grey.
             var white = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[] { 255, 255, 255, 255 }, 4); var page = new WriteableBitmap(new FormatConvertedBitmap(new TransformedBitmap(white, new ScaleTransform(640, 360)), PixelFormats.Bgra32, null, 0)); page.Freeze();
@@ -108,6 +101,7 @@ public partial class MainWindow
             SetDetailBackdrop(page, animate: false); await Settled(); var ratio = Contrast();
             for (var i = 0; i < 60 && ratio < 4.5; i++) { await Task.Delay(50); ratio = Contrast(); }
             Wrong(ratio < 4.5, $"over a white picture the text has {ratio:0.0}:1, its shade at {_seriesShade!.Opacity:0.00}"); if (name != "usual") await draw("title-front-white-" + name);
+            if (name == "his") await CheckSummaryCardAsync("a series on a white picture", false, wrong, draw, "title-card-white");
             Keyboard.ClearFocus();
         }
 
@@ -120,13 +114,12 @@ public partial class MainWindow
             await draw("title-front-name-" + name);
         }
 
-        // A very long summary opened brings « Show less » into view, never past its own beginning; folded, the page is back where it was.
-        foreach (var (width, height) in new[] { (1347d, 851d), (960d, 600d) })
+        // A very long summary, in paragraphs, on its card; without a logo, a long name over it.
+        var paragraphs = string.Join("\n\n", Enumerable.Repeat(summary, 6));
+        foreach (var (width, height, name) in new[] { (1347d, 851d, "his"), (960d, 600d, "small") })
         {
-            Width = width; Height = height; UpdateLayout(); await Open(series with { Overview = string.Join(' ', Enumerable.Repeat(summary, 6)) });
-            var before = Places(); More()!.Focus(); More()!.DoClick(); await Settled();
-            Wrong(DetailScroll.VerticalOffset < 1 || At(DetailOverview).Top < 0, $"a summary {DetailOverview.ActualHeight:0} high opened, the page is at {DetailScroll.VerticalOffset:0} and the summary starts at {At(DetailOverview).Top:0}");
-            More()!.DoClick(); await Settled(); Wrong(DetailScroll.VerticalOffset > .5, $"a long summary folded back leaves the page at {DetailScroll.VerticalOffset:0}"); Still(before, "a long summary folded back");
+            Width = width; Height = height; UpdateLayout(); await Open(series with { Name = "The Last Mage and the Seven Lanterns of the Northern Road", Overview = paragraphs });
+            await CheckSummaryCardAsync("a series that has much to say", true, wrong, draw, name == "his" ? null : "title-card-long");
         }
 
         // A film opened between two visits: it takes nothing from the series, and the series finds its own summary again.
@@ -137,6 +130,12 @@ public partial class MainWindow
         await Settled();
         Wrong(DetailFilesBlock.Visibility == Visibility.Visible, $"a film opened after it keeps its copy, « {DetailFiles.Text} »");
         Wrong(DetailAsideOverview.Text != film.Overview || Said() != film.Overview || AutomationProperties.GetName(DetailOverview) == summary, $"a film opened after it says « {Said()} »");
+        Wrong(SummaryCut || DetailAsideOverview.Cursor is not null, "a film's summary shown whole looks clickable");
+        // The same card on a film, beside its right column and without it, and on an episode.
+        async Task Plain(MediaItem item) { _demo = true; await ShowDetailsAsync(item); _demo = false; for (var i = 0; i < 150 && _titleOpening is not null; i++) await Task.Delay(20); await Settled(); }
+        await Plain(film with { Overview = summary + "\n\n" + summary }); await CheckSummaryCardAsync("a film", false, wrong, draw, "title-card-film");
+        Width = 960; Height = 600; UpdateLayout(); await Settled(); await CheckSummaryCardAsync("a film", false, wrong, draw, null);
+        Width = 1347; Height = 851; UpdateLayout(); await Plain(episodes[0] with { Overview = summary }); await CheckSummaryCardAsync("an episode", false, wrong, draw, null);
         await Open(series); Placed("opened again after a film");
         Wrong(More() is null || !Said().StartsWith(summary[..40], StringComparison.Ordinal) || AutomationProperties.GetName(DetailOverview) != summary, $"opened again after a film, its summary reads « {Said()} »");
 

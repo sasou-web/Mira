@@ -20,7 +20,7 @@ namespace Mira.Mac.Views;
 public sealed partial class DetailPage
 {
     /// <summary>This page is a film's, laid out as « La une ».</summary>
-    private bool Film => _item.Type == "Movie";
+    internal bool Film => _item.Type == "Movie";
     /// <summary>Wide enough for the right column (<see cref="FilmFront.ColumnWidth"/>), as laid out last.</summary>
     private bool _column;
     /// <summary>Lower than <see cref="FilmFront.ShortHeight"/>: a smaller logo, title and tagline.</summary>
@@ -129,15 +129,13 @@ public sealed partial class DetailPage
         if (Film && _shade is not null) _shade.IsVisible = _aside.IsVisible;
         if (!_aside.IsVisible) return;
         const int lines = 4;
-        var overview = new TextBlock { Text = summary, Opacity = none && !_detailsRead ? 0 : 1, FontSize = 16, LineHeight = 26, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = _overviewOpen ? 0 : lines, TextTrimming = TextTrimming.WordEllipsis };
-        _aside.Children.Add(overview);
-        string MoreText() => _overviewOpen ? L("Réduire", "Show less") : L("Lire la suite", "Read more");
-        var more = new Button { Classes = { "quiet" }, Content = MoreText(), Padding = new Thickness(0, 4), Margin = new Thickness(0, 4, 0, 0), FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Left, IsVisible = _overviewOpen };
-        more.Click += (_, _) => { _overviewOpen = !_overviewOpen; overview.MaxLines = _overviewOpen ? 0 : lines; more.Content = MoreText(); };
+        var overview = new TextBlock { Text = summary, Opacity = none && !_detailsRead ? 0 : 1, FontSize = 16, LineHeight = 26, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = lines, TextTrimming = TextTrimming.WordEllipsis };
+        _aside.Children.Add(overview); OpensSummary(overview);
+        var more = MoreButton(new Thickness(0, 4, 0, 0));
         var whole = new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, FontSize = 16, LineHeight = 26 };
         var clamped = new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, FontSize = 16, LineHeight = 26, MaxLines = lines };
         whole.Measure(new Size(FilmFront.AsideWidth, double.PositiveInfinity)); clamped.Measure(new Size(FilmFront.AsideWidth, double.PositiveInfinity));
-        more.IsVisible = _overviewOpen || whole.DesiredSize.Height > clamped.DesiredSize.Height + 1;
+        more.IsVisible = whole.DesiredSize.Height > clamped.DesiredSize.Height + 1; MarkSummary(overview);
         _aside.Children.Add(more);
         var cast = _item.CastPeople.Take(3).ToList();
         if (cast.Count > 0)
@@ -257,7 +255,7 @@ public sealed partial class DetailPage
             var aside = _aside.Bounds.Height > 0 ? _aside.Bounds.Height : 320;
             double right = heroWidth - FilmFront.AsideMargin, bottom = heroHeight - FilmFront.AsideMargin;
             strength = Series && _place is { } place
-                ? SeriesFront.Strength(bgra, w, h, heroWidth, heroHeight, _top.Margin.Left, _words.Top, _words.Bottom, place.Buttons, _words.Open, middle: true)
+                ? SeriesFront.Strength(bgra, w, h, heroWidth, heroHeight, _top.Margin.Left, _words.Top, _words.Bottom, place.Buttons, middle: true)
                 : FilmFront.Strength(bgra, w, h, heroWidth, heroHeight, right - FilmFront.AsideWidth, bottom - aside, right, bottom);
         }
         catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException) { }

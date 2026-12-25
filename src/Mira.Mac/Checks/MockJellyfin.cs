@@ -60,6 +60,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public const long FilmSeconds = 120;
     private readonly string _media, _short;
     private readonly List<object> _movies, _series;
+    private readonly object _cardFilm;
     private readonly Dictionary<string, List<object>> _episodes = [];
     private readonly Dictionary<string, byte[]> _images = [];
     /// <summary>Every request, « GET Items/… ».</summary>
@@ -114,6 +115,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
             Movie("movie-2", "Brume basse", 2024, 0, "Un phare, une tempête, et le gardien qui n’avait jamais quitté son rocher."),
             Movie("movie-3", "Ciel ouvert", 2023, 0, "Trois amis traversent le pays en planeur, d’un aérodrome à l’autre.")
         ];
+        // Two paragraphs, longer than its page shows (« Read more »).
+        _cardFilm = Movie("card-film", "The Lanterns of the Northern Road", 2024, 0, "Decades after her party brought peace to the land, the last mage of the old kingdom sets out again on the road they once took together. On the way she meets the people her friends left behind, and learns what the years she never counted meant to them.\n\nA quiet journey to the north, one village at a time, with a student who has everything to learn and a promise made long ago to keep. Winter closes the passes behind them, and the lanterns that should have guided them home have not been lit for eighty years.");
         _underWay = [.. Enumerable.Range(1, 8).Select(i => Movie($"way-{i}", $"Le voyage {i}", 2010 + i, .1 * i, ""))];
         object Series(string id, string name, int seasons) => new
         {
@@ -159,7 +162,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     }
 
     private IEnumerable<object> All => _movies.Concat(_series);
-    private object? Find(string id) => All.Concat(_episodes.Values.SelectMany(x => x)).Append(PartsTitle()).Append(PartTwo()).FirstOrDefault(x => Id(x) == id);
+    private object? Find(string id) => All.Concat(_episodes.Values.SelectMany(x => x)).Append(PartsTitle()).Append(PartTwo()).Append(_cardFilm).FirstOrDefault(x => Id(x) == id);
 
     /// <summary>
     /// « Deux bobines », a film in two files (« cd1 », « cd2 ») as Jellyfin 12.1 gives it, out of the lists: the title

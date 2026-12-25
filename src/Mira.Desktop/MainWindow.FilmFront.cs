@@ -79,7 +79,7 @@ public partial class MainWindow
         DetailOverview.Margin = plain.Overview; DetailOverview.MaxWidth = plain.OverviewWidth; DetailOverview.TextTrimming = TextTrimming.WordEllipsis;
         // The summary under the facts: an episode's as it was, a narrow film's on two lines, none beside a film's column.
         DetailOverview.Visibility = column ? Visibility.Collapsed : Visibility.Visible;
-        DetailOverview.MaxHeight = _overviewOpen ? double.PositiveInfinity : OverviewClamp;
+        DetailOverview.MaxHeight = OverviewClamp;
         if (column) DetailOverviewMore.Visibility = Visibility.Collapsed;
         PlaceAnimeLine();
         ShowOverviewMore();
@@ -320,7 +320,7 @@ public partial class MainWindow
             {
                 var pixels = Pixels(picture);
                 // A series' picture keeps its top left corner in its place: WPF centres none of it.
-                if (place is not null) return SeriesFront.Strength(pixels.Bgra, pixels.Width, pixels.Height, width, DetailHero.ActualHeight, left, words.Top, words.Bottom, place.Buttons, words.Open, middle: false);
+                if (place is not null) return SeriesFront.Strength(pixels.Bgra, pixels.Width, pixels.Height, width, DetailHero.ActualHeight, left, words.Top, words.Bottom, place.Buttons, middle: false);
                 return FilmFront.Strength(pixels.Bgra, pixels.Width, pixels.Height, width, height, right - FilmFront.AsideWidth, bottom - aside, right, bottom);
             }
             catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException or System.IO.IOException) { return place is not null ? SeriesFront.ShadeLeast : FilmFront.DefaultStrength; }

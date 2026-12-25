@@ -19,13 +19,13 @@ public partial class MainWindow
 {
     /// <summary>The open page is a series'.</summary>
     private bool SeriesPage => _detail?.Type == "Series";
-    /// <summary>Where a series' page has its lines (<see cref="LaySeries"/>); its facts' top, its summary's bottom and what opening it added, for the shade under them.</summary>
+    /// <summary>Where a series' page has its lines (<see cref="LaySeries"/>); its facts' top and its summary's bottom, for the shade under them.</summary>
     private SeriesFront.Place? _seriesPlace;
-    private (double Top, double Bottom, double Open) _seriesWords;
+    private (double Top, double Bottom) _seriesWords;
     /// <summary>The margins of the text over the picture, as MainWindow.xaml gives them.</summary>
     private Thickness _seriesText;
-    /// <summary>The summary as it was drawn last, and how tall it is folded and as it shows.</summary>
-    private (string Text, double Width, bool Open, double Folded, double Shown)? _seriesSummary;
+    /// <summary>The summary as it was drawn last, and how tall it is.</summary>
+    private (string Text, double Width, double Height)? _seriesSummary;
 
     /// <summary>The page's shared elements as a series wears them, then everything at its place.</summary>
     private void ShapeSeriesFront(Thickness text)
@@ -50,8 +50,7 @@ public partial class MainWindow
         var room = new Size(Math.Max(1, width - _seriesText.Left - _seriesText.Right), double.PositiveInfinity);
         DrawSeriesSummary(Math.Min(SeriesFront.TextWidth, room.Width));
         double Tall(FrameworkElement line) { line.Measure(room); return line.DesiredSize.Height; }
-        var (folded, shown) = _seriesSummary is { } summary ? (summary.Folded, summary.Shown) : (0, 0);
-        double facts = Tall(DetailMeta), buttons = Tall(DetailActions), words = facts + DetailOverview.Margin.Top + folded + buttons;
+        double facts = Tall(DetailMeta), buttons = Tall(DetailActions), summary = _seriesSummary?.Height ?? 0, words = facts + DetailOverview.Margin.Top + summary + buttons;
         // The tagline only where the row stays whole with it.
         var tagline = 0d;
         if (DetailTagline.Text.Length > 0)
@@ -59,41 +58,38 @@ public partial class MainWindow
             DetailTagline.Visibility = Visibility.Visible; tagline = Tall(DetailTagline);
             if (!SeriesFront.Fits(grid, height, words + tagline)) { DetailTagline.Visibility = Visibility.Collapsed; tagline = 0; }
         }
-        var place = SeriesFront.Lay(grid, height, words + tagline, shown - folded);
+        var place = SeriesFront.Lay(grid, height, words + tagline);
         DetailLogo.MaxHeight = place.Logo; SizeSeriesName(place.Logo, room.Width);
         DetailHeroText.Margin = new Thickness(_seriesText.Left, 0, _seriesText.Right, place.UnderButtons);
         DetailHero.Height = place.Hero;
         DetailBody.Margin = new Thickness(DetailBody.Margin.Left, -place.Rise, DetailBody.Margin.Right, DetailBody.Margin.Bottom);
         EpisodesHead.Margin = new Thickness(0, 0, 0, place.UnderLine);
-        var bottom = place.Buttons - buttons; var lines = (Top: bottom - shown - DetailOverview.Margin.Top - facts - tagline + DetailMeta.Margin.Top, Bottom: bottom, Open: shown - folded);
-        if (_seriesShade is { } shade)
-        {
-            var (top, tall) = SeriesFront.ShadeBox(place.Buttons, lines.Open);
-            shade.Height = tall; shade.Margin = new Thickness(_seriesText.Left + SeriesFront.ShadeRight - SeriesFront.ShadeAcross, top, 0, 0);
-        }
+        var bottom = place.Buttons - buttons; var lines = (Top: bottom - summary - DetailOverview.Margin.Top - facts - tagline + DetailMeta.Margin.Top, Bottom: bottom);
+        if (_seriesShade is { } shade) shade.Margin = new Thickness(_seriesText.Left + SeriesFront.ShadeRight - SeriesFront.ShadeAcross, SeriesFront.ShadeTop(place.Buttons), 0, 0);
         if (_seriesPlace == place && _seriesWords == lines) return;
         (_seriesPlace, _seriesWords) = (place, lines); MeasureShade();
     }
     /// <summary>The name of a series without a logo: as large as its logo's room lets it be, on two lines at most.</summary>
-    private void SizeSeriesName(double room, double width)
+    private void SizeSeriesName(double room, double width) => SizeName(DetailTitle, room, Math.Min(DetailTitle.MaxWidth, width), SeriesFront.NameMost);
+    private static void SizeName(TextBlock name, double room, double width, double most)
     {
-        var copy = Copy(DetailTitle, DetailTitle.Text); copy.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        var copy = Copy(name, name.Text); copy.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
         var size = SeriesFront.NameSize(room, size =>
         {
             copy.FontSize = size; copy.LineHeight = SeriesFront.NameLine(size);
-            copy.Measure(new Size(Math.Min(DetailTitle.MaxWidth, width), double.PositiveInfinity));
+            copy.Measure(new Size(width, double.PositiveInfinity));
             return ((int)Math.Round(copy.DesiredSize.Height / copy.LineHeight), copy.DesiredSize.Height);
-        });
-        DetailTitle.FontSize = size; DetailTitle.LineHeight = SeriesFront.NameLine(size); DetailTitle.MaxHeight = 2 * DetailTitle.LineHeight + 1;
+        }, most);
+        name.FontSize = size; name.LineHeight = SeriesFront.NameLine(size); name.MaxHeight = 2 * name.LineHeight + 1;
     }
     /// <summary>
-    /// The summary on two lines, its end « … Read more » when it is longer (the page's own row went to the episodes); opened,
-    /// all of it, then « Show less ». The Narrator reads it whole either way.
+    /// The summary on two lines, its end « … Read more » when it is longer (the page's own row went to the episodes): the card
+    /// has all of it (<see cref="OpenSummary"/>), and the Narrator reads it whole from here.
     /// </summary>
     private void DrawSeriesSummary(double width)
     {
-        if (_seriesSummary is { } drawn && drawn.Text == _overview && drawn.Width == width && drawn.Open == _overviewOpen && DetailOverview.Inlines.Count > 0) return;
-        // Folded, its paragraphs follow each other.
+        if (_seriesSummary is { } drawn && drawn.Text == _overview && drawn.Width == width && DetailOverview.Inlines.Count > 0) return;
+        // On two lines, its paragraphs follow each other.
         var flat = string.Join(' ', _overview.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); var two = SeriesFront.SummaryLines * DetailOverview.LineHeight + 1;
         double Tall(string text, string? link)
         {
@@ -101,18 +97,12 @@ public partial class MainWindow
             if (link is not null) copy.Inlines.Add(SummaryLink(link));
             copy.Measure(new Size(Math.Max(1, width), double.PositiveInfinity)); return copy.DesiredSize.Height;
         }
-        var whole = Tall(flat, null); string? link = null; var text = flat; double folded = whole, shown = whole;
-        if (whole > two)
-        {
-            var cut = SeriesFront.Cut(flat, start => Tall(start + "… ", ReadMore) <= two) + "… ";
-            folded = Math.Min(two - 1, Tall(cut, ReadMore));
-            (text, link) = _overviewOpen ? (_overview.Trim() + "  ", ReadLess) : (cut, ReadMore);
-            shown = _overviewOpen ? Tall(text, link) : folded;
-        }
+        var text = flat; var tall = Tall(flat, null); var cut = tall > two;
+        if (cut) { text = SeriesFront.Cut(flat, start => Tall(start + "… ", ReadMore) <= two) + "… "; tall = Math.Min(two - 1, Tall(text, ReadMore)); }
         DetailOverview.Inlines.Clear(); DetailOverview.Inlines.Add(new Run(text));
-        if (link is not null) { var more = SummaryLink(link); more.Click += SeriesSummary_Click; DetailOverview.Inlines.Add(more); }
-        AutomationProperties.SetName(DetailOverview, _overview);
-        _seriesSummary = (_overview, width, _overviewOpen, folded, shown);
+        if (cut) { var more = SummaryLink(ReadMore); more.Click += DetailOverviewMore_Click; DetailOverview.Inlines.Add(more); }
+        AutomationProperties.SetName(DetailOverview, _overview); MarkSummary();
+        _seriesSummary = (_overview, width, tall);
     }
     /// <summary>
     /// A film's or an episode's summary where a series' stood: what was drawn there is forgotten, or the series opened again
@@ -128,24 +118,6 @@ public partial class MainWindow
         var link = PageLink(words.Replace(' ', '\u00A0'), Palette.Get("Text")); link.FontSize = 14; link.FontWeight = FontWeights.SemiBold;
         AutomationProperties.SetName(link, words); return link;
     }
-    /// <summary>Opened where it is: the logo stays, the episodes go down by as much; the keyboard on the new link.</summary>
-    private void SeriesSummary_Click(object sender, RoutedEventArgs e)
-    {
-        // A long one takes the page down to its « Show less », which has the keyboard; folded, the page is back where it was.
-        if (!_overviewOpen) _summaryFrom = DetailScroll.VerticalOffset;
-        _overviewOpen = !_overviewOpen; LaySeries();
-        if (!_overviewOpen && DetailScroll.VerticalOffset > _summaryFrom) SmoothScroll.Jump(DetailScroll, _summaryFrom);
-        if (DetailOverview.Inlines.OfType<Hyperlink>().FirstOrDefault() is not { } link) return;
-        _ = Dispatcher.BeginInvoke(() =>
-        {
-            link.Focus(); if (!_overviewOpen) return;
-            // Longer than the window, it shows its beginning rather than its end.
-            UpdateLayout(); var most = Math.Max(_summaryFrom, DetailOverview.TranslatePoint(new Point(), (UIElement)DetailScroll.Content).Y - 24);
-            if (DetailScroll.VerticalOffset > most) SmoothScroll.Jump(DetailScroll, most);
-        }, DispatcherPriority.Input);
-    }
-    /// <summary>Where the page was as the summary was opened.</summary>
-    private double _summaryFrom;
     /// <summary>A text block as <paramref name="like"/>, to measure words before they show.</summary>
     private static TextBlock Copy(TextBlock like, string? text)
     {

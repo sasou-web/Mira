@@ -162,11 +162,12 @@ public sealed partial class MainWindow
         if (Move(way)) e.Handled = true;
     }
 
-    /// <summary>Where the arrows go: the sheet shown, else a screen over the pages (sign-in, a party), else the page and the rail.</summary>
+    /// <summary>Where the arrows go: the sheet shown, else a screen over the pages (sign-in, a party), else a title's whole summary, else the page and the rail.</summary>
     private List<Control> CouchScope()
     {
         if (CurrentSheet is { } sheet) return [sheet];
         if (_overlay.Children.OfType<Control>().LastOrDefault(x => x.IsVisible && x is not PlayerPage) is { } over) return [over];
+        if (Current is DetailPage { SummaryOpen: true, SummaryLayer: { } summary }) return [summary];
         var scope = new List<Control>();
         if (Current is { IsVisible: true } page) scope.Add(page);
         // Réglages and Aide's window covers the rail.

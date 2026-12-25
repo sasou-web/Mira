@@ -116,6 +116,39 @@ public partial class MainWindow
         if (Focused()?.IsDescendantOf(DetailOverlay) != true) Fail("↑ from the title's buttons leaves its page: " + Focused()?.GetType().Name);
         Do(Couch.Action.Back); await Gone();
         if (DetailOverlay.Visibility == Visibility.Visible) Fail("B does not close the title.");
+        // « Read more » by the controller: A opens the whole summary, ↓ reads it, B closes it alone, the focus back where it was;
+        // on a film, whose « Read more » is a button, and on a series, whose is the end of its text.
+        async Task Till(Func<bool> there) { for (var i = 0; i < 100 && !there(); i++) await Task.Delay(20); await Task.Delay(40); }
+        foreach (var type in new[] { "Movie", "Series" })
+        {
+            var told = string.Join("\n\n", Enumerable.Repeat("The last keeper of the lanterns walks down to the sea, one village at a time, with everything still to learn and a promise made long ago to keep.", 24));
+            await ShowDetailsAsync(_demoItems!.First(x => x.Type == type) with { Overview = told }); await Task.Delay(450); await Till(() => _titleOpening is null);
+            FrameworkElement more = type == "Series" ? DetailOverview : DetailAsideMore.IsVisible ? DetailAsideMore : DetailOverviewMore;
+            if (!CouchTargets(CouchScope()).Any(x => x.Control == more)) Fail($"the arrows never reach « Read more » ({type}).");
+            Give(more); await Lit($"on « Read more » ({type})");
+            Do(Couch.Action.Select); await Till(() => SummaryLayer.Opacity >= 1);
+            if (!SummaryOpen || Focused() != SummaryBack) Fail($"A on « Read more » does not open the summary ({type}): {Focused()?.GetType().Name}");
+            await Lit($"on the whole summary's « Back » ({type})"); if (RingOffset(SummaryBack) is > 1 and var astray) Fail($"the ring is {astray:0.0} px off « Back » on the whole summary ({type}).");
+            Do(Couch.Action.Down); await Till(() => SummaryScroll.VerticalOffset >= 50);
+            if (SummaryScroll.VerticalOffset < 50 || Focused() != SummaryBack) Fail($"↓ does not read the summary ({type}): {SummaryScroll.VerticalOffset:0} px, {Focused()?.GetType().Name}");
+            if (type == "Movie") await CaptureAsync(output, "25c-couch-summary");
+            Do(Couch.Action.Back); await Till(() => SummaryLayer.Visibility != Visibility.Visible);
+            if (SummaryLayer.Visibility == Visibility.Visible || !Shown(DetailOverlay) || Focused() != more) Fail($"B does not close the summary alone ({type}): {Focused()?.GetType().Name}");
+            // The keys outside couch mode.
+            _settings.CouchMode = false;
+            try
+            {
+                OpenSummary(); await Till(() => SummaryLayer.Opacity >= 1);
+                await Key(System.Windows.Input.Key.End); await Till(() => SummaryScroll.VerticalOffset >= SummaryScroll.ScrollableHeight - 2);
+                if (SummaryScroll.VerticalOffset < SummaryScroll.ScrollableHeight - 2 || Focused() != SummaryBack) Fail($"End does not reach the summary's end ({type}): {SummaryScroll.VerticalOffset:0} of {SummaryScroll.ScrollableHeight:0}, {Focused()?.GetType().Name}");
+                await Key(System.Windows.Input.Key.Escape); await Till(() => SummaryLayer.Visibility != Visibility.Visible);
+                if (SummaryLayer.Visibility == Visibility.Visible || !Shown(DetailOverlay)) Fail($"Escape does not close the summary alone ({type}).");
+            }
+            finally { _settings.CouchMode = true; }
+        }
+        // The series was opened over the film: B goes back through both.
+        for (var i = 0; i < 3 && DetailOverlay.Visibility == Visibility.Visible; i++) { var from = _detail; Do(Couch.Action.Back); await Till(() => DetailOverlay.Visibility != Visibility.Visible || _detail != from); await Task.Delay(400); }
+        await Gone(); card.Focus(); await Task.Delay(300);
         // Backspace steps back too.
         Do(Couch.Action.Select); await Task.Delay(1200);
         await Key(System.Windows.Input.Key.Back); await Gone();

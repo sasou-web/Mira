@@ -30,11 +30,11 @@ public partial class MainWindow
         var source = (HwndSource)PresentationSource.FromVisual(this)!; source.AddHook(Free);
         try { await check(); } finally { source.RemoveHook(Free); }
     }
-    /// <summary>Everything drawn, and the season's episodes no longer rising (<see cref="Season_Changed"/>): their places can be read.</summary>
+    /// <summary>Everything drawn, and neither the season's episodes (<see cref="Season_Changed"/>) nor a page opened from another (<see cref="ShowDetailsAsync"/>) still rising: their places can be read.</summary>
     private async Task AtRestAsync()
     {
         await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); UpdateLayout();
-        for (var i = 0; i < 100 && EpisodesPanel.RenderTransform is TranslateTransform { Y: > .05 or < -.05 }; i++) await Task.Delay(20);
+        for (var i = 0; i < 100 && new[] { EpisodesPanel, (FrameworkElement)DetailScroll }.Any(x => x.RenderTransform is TranslateTransform { Y: > .05 or < -.05 }); i++) await Task.Delay(20);
     }
 
     /// <summary>
