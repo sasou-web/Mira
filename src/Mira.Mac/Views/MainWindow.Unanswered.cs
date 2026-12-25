@@ -86,7 +86,7 @@ public sealed partial class MainWindow
     {
         _lastRefresh = started; _unanswered = false;
         if (Session is not { } session) return;
-        _offlineSince = null; _moveFruitless = 0;
+        _offlineSince = null; _moveFruitless = 0; Silence.Answered();
         if (session.Sync.PendingCount > 0) session.Sync.Wake();
         // Copies a cut left waiting go on (GPT-L06), as on Windows: nothing else wakes them.
         PumpOffline();
@@ -156,7 +156,8 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// « Réessayer », and the fallback refresh while offline: Jellyfin asked whether it answers, whatever page shows (the
-    /// titles kept on this Mac, a page that does not ask Jellyfin), then the page shown asked again.
+    /// titles kept on this Mac, a page that does not ask Jellyfin), then the page shown asked again. Still silent: looked for
+    /// elsewhere before it is said, as after a page (at once for « Réessayer », at its own pace for Mira's tries).
     /// </summary>
     private async Task RetryJellyfinAsync(bool saysStill)
     {
@@ -170,7 +171,11 @@ public sealed partial class MainWindow
             catch (OperationCanceledException) { answers = false; }
             if (!ReferenceEquals(session, Session)) return;
             if (answers) { Reached(started); await RefreshPagesAsync(fromServer: !saysStill); }
-            else _offlineSince = DateTimeOffset.Now;
+            else
+            {
+                _offlineSince = DateTimeOffset.Now;
+                if (await FindMovedServerAsync(session, now: saysStill)) return;
+            }
         }
         finally { _offlineRetry.IsEnabled = true; }
         if (saysStill && ReferenceEquals(session, Session) && SyncStatus.Offline(session.Sync.LastSynced, _offlineSince))
@@ -215,4 +220,6 @@ public sealed partial class MainWindow
     internal string? OfflineBadgeText => _offlineShown ? _offlineText.Text : null;
     /// <summary>For the self-check: « Réessayer » pressed.</summary>
     internal Task RetryForCheck() => RetryJellyfinAsync(saysStill: true);
+    /// <summary>For the self-check: Mira's own try while offline (<see cref="FallbackRefreshAsync"/>), whenever it is due.</summary>
+    internal Task OwnTryForCheck() => RetryJellyfinAsync(saysStill: false);
 }

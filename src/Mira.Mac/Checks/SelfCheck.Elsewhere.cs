@@ -6,9 +6,44 @@ namespace Mira.Mac.Checks;
 
 public static partial class SelfCheck
 {
-    /// <summary>« Loin de chez toi » with the Tailscale app connected on this Mac.</summary>
+    /// <summary>
+    /// The Mac opened away from home: the change of network asks Jellyfin at once, however good Home looks. « Hors
+    /// connexion » there, « Réessayer », Mira's own tries (at their own pace) and another change of network look for Jellyfin
+    /// elsewhere before anything says it still does not answer. Then « Loin de chez toi » with the Tailscale app connected
+    /// here. The window is left on Home, on the account it had.
+    /// </summary>
     private static async Task ElsewhereAsync(MainWindow window, MockJellyfin mock, Action<bool, string, string> check)
     {
+        var before = window.Session!.Connection;
+        var home = new Connection("http://192.168.1.42:8096/", MockJellyfin.UserId, "Contrôle", "check-token", window.Profile.DeviceId) { ServerId = "check-server" };
+        var searched = 0; Connection? found = null;
+        try
+        {
+            await window.ActivateAsync(home, mock); await Until(() => window.Current is HomePage { Latest.Count: > 0 }, 20);
+            // What answers elsewhere is the same Jellyfin: the stand-in answers again once it is found.
+            window.MoveForCheck = _ => { searched++; mock.Unreachable = found is null; return Task.FromResult(found); };
+            window.Silence = new JellyfinSilence(TimeSpan.FromSeconds(1)); window.HideNotice();
+            await window.NetworkChangedAsync(); var quiet = searched == 0 && window.OfflineBadgeText is null && window.NoticeText is null;
+            mock.Unreachable = true;
+            await window.NetworkChangedAsync(); var opened = await Until(() => window.OfflineBadgeText is not null && searched > 0, 5);
+            check(quiet && opened, "autre réseau : Jellyfin redemandé tout de suite, cherché ailleurs s’il se tait, rien de dit s’il répond", $"répond : rien {quiet}, se tait : cherché {searched} fois, pastille {window.OfflineBadgeText is not null}");
+            var first = searched; window.HideNotice();
+            await window.RetryForCheck(); var asked = searched - first; var said = window.NoticeText ?? ""; window.HideNotice();
+            await window.OwnTryForCheck(); await window.OwnTryForCheck(); var paced = searched - first - asked;
+            await window.NetworkChangedAsync(); var network = searched - first - asked - paced;
+            check(first == 1 && asked == 1 && paced == 0 && network == 1 && said.StartsWith(Lang.L("Jellyfin ne répond toujours pas", "Jellyfin still isn’t answering"), StringComparison.Ordinal),
+                "Jellyfin injoignable : « Réessayer » et un autre réseau le cherchent ailleurs, les essais de Mira à leur rythme", $"page {first}, Réessayer {asked} (« {said} »), essais {paced}, réseau {network}");
+            found = ServerMove.Away(home, "http://100.88.12.34:8096");
+            await window.RetryForCheck(); var there = await Until(() => window.Session?.Connection.Server == found.Server && window.OfflineBadgeText is null, 10);
+            check(there && window.NoticeText == ServerMove.SaidAway && window.Profile.LoadConnection()?.Home == home.Server, "Jellyfin injoignable : « Réessayer » le retrouve par Tailscale, sans dire qu’il ne répond pas",
+                $"{window.Session?.Connection.Server}, « {window.NoticeText} »");
+        }
+        finally
+        {
+            window.MoveForCheck = null; window.Silence = new(); mock.Unreachable = false; window.HideNotice();
+            await Task.Run(window.Profile.ClearConnection);
+            await window.ActivateAsync(before, mock); await Until(() => window.Current is HomePage { Latest.Count: > 0 }, 20);
+        }
         // —— The Tailscale app connected on this Mac, never signed in to Mira's own ——
         // Without a home on its Jellyfin, whose own Tailscale would decide.
         var extension = mock.NoExtension; mock.NoExtension = true; await window.ReadAwayAsync(again: true);
