@@ -425,6 +425,56 @@ internal static class ConnectionTests
             // Searched again less and less often, never through Tailscale for a party's guest.
             Assert(!ServerMove.Searchable(new Connection("http://192.168.1.42:8096/Mira/guest/", ProofUser, "Alex", "t", "d") { ServerId = id }) && !ServerMove.Searchable(connection with { ServerId = null }), "Guest or no id");
         });
+        await Test("Jellyfin lent ou absent : un rafraîchissement discret qui expire ne dit « Hors connexion » qu’après un changement de réseau sans réponse, ou s’il l’était déjà", async () =>
+        {
+            // Jellyfin's PC: whether it is reached at all, and whether its library answers in time (a scan under way).
+            var (reached, slow) = (true, false); var pings = 0; var refusals = 0;
+            using var client = new JellyfinClient(new("http://192.168.1.42:8096/", ProofUser, "Alex", "t", "d"), new Handler(async request =>
+            {
+                var ping = request.RequestUri!.AbsolutePath == "/System/Ping";
+                if (ping) pings++;
+                if (ping && refusals-- > 0) throw new HttpRequestException("The network is unreachable.");
+                if (reached && ping) return new HttpResponseMessage(HttpStatusCode.OK);
+                // Neither a refusal nor an answer: HttpClient gives up after its 12 s, sooner here.
+                if (!reached && ping) await Task.Delay(TimeSpan.FromSeconds(30));
+                if (!reached || slow) throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.", new TimeoutException());
+                return JsonResponse(new { Items = Array.Empty<object>(), TotalRecordCount = 0 });
+            }));
+            var silence = new JellyfinSilence(TimeSpan.FromSeconds(1.5));
+            var offline = false;
+            // What RefreshAsync of Windows does of a background refresh, and the network's change before it (AskOnNewNetworkAsync).
+            async Task<string> Refresh()
+            {
+                try { await client.BrowseAsync(); silence.Answered(); offline = false; return "answered"; }
+                catch (OperationCanceledException) when (!silence.Counts(offline)) { return "kept"; }
+                catch (OperationCanceledException) { offline = true; return "searched"; }
+            }
+            async Task<string> NewNetwork() => offline || await silence.NetworkChangedAsync(client.PingAsync) ? await Refresh() : "nothing";
+            // Slow at home, on the same network or as its Wi-Fi comes back: the page stays, nothing is said.
+            slow = true;
+            var home = new[] { await Refresh(), await Refresh(), await NewNetwork(), await Refresh() };
+            Assert(home.SequenceEqual(["kept", "kept", "nothing", "kept"]), "Slow at home: " + string.Join(", ", home));
+            // The laptop wakes at home, its Wi-Fi a moment later: refused at once, then answered.
+            (refusals, slow) = (2, false); var woken = await NewNetwork();
+            Assert(woken == "nothing" && !silence.Counts(false) && pings == 4, $"Waking at home: {woken}, {pings} pings");
+            // The laptop opened elsewhere: no answer to the ping, then none to the page; looked for at once, and again at each refresh while offline.
+            (reached, slow) = (false, false);
+            var away = new[] { await NewNetwork(), await Refresh(), await NewNetwork() };
+            Assert(away.SequenceEqual(["searched", "searched", "searched"]), "Away: " + string.Join(", ", away));
+            Assert(pings == 5, $"{pings - 4} pings for two changes of network: one, none more once offline");
+            // Back: answered, then only slow again.
+            reached = true; var back = await Refresh(); slow = true;
+            Assert(back == "answered" && await Refresh() == "kept", "Back, then slow: " + back);
+            // The ping missed while a film plays, say: the page's next refresh counts, and an answer meanwhile forgets it.
+            reached = false; var missed = await silence.NetworkChangedAsync(client.PingAsync); var counted = silence.Counts(false);
+            silence.Answered(); Assert(missed && counted && !silence.Counts(false), $"Missed {missed}, counted {counted}, then forgotten {!silence.Counts(false)}");
+            // Two networks in a row, or Jellyfin heard during the ping: the older ping says nothing. The account closed: nor does it.
+            var first = silence.NetworkChangedAsync(client.PingAsync); reached = true; var second = await silence.NetworkChangedAsync(client.PingAsync);
+            Assert(!second && !await first && !silence.Counts(false), "The older network's ping counted");
+            reached = false; first = silence.NetworkChangedAsync(client.PingAsync); silence.Answered();
+            using var closed = new CancellationTokenSource(); var leaving = new JellyfinSilence().NetworkChangedAsync(client.PingAsync, closed.Token); closed.Cancel();
+            Assert(!await first && !silence.Counts(false) && !await leaving, "A ping that no longer matters counted");
+        });
         await Test("Certificat HTTPS refusé : pas de repli en http:// pour un nom d’Internet, et la raison est dite", async () =>
         {
             HttpResponseMessage Info() => JsonResponse(new { ServerName = "Salon", Version = "10.10.3", ProductName = "Jellyfin Server", Id = "server-1" });
