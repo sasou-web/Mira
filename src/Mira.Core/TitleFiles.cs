@@ -13,6 +13,18 @@ public static partial class TitleFiles
     /// <summary>Jellyfin's folders of bonus videos: those beside a film are its own, not other films.</summary>
     private static readonly HashSet<string> ExtrasFolders = new(StringComparer.OrdinalIgnoreCase)
     { "extras", "featurettes", "behind the scenes", "deleted scenes", "interviews", "scenes", "samples", "shorts", "clips", "trailers", "other", "theme-music", "backdrops" };
+    /// <summary>
+    /// What Jellyfin lists as a video (Jellyfin.Naming, VideoFileExtensions), old formats and discs included (.iso, a DVD's .vob):
+    /// wider than what Mira sorts (<see cref="ReleaseName.VideoExtensions"/>), so that another title is never taken for a file
+    /// of this one.
+    /// </summary>
+    private static readonly HashSet<string> VideoExtensions = new(ReleaseName.VideoExtensions, StringComparer.OrdinalIgnoreCase)
+    {
+        ".001", ".3g2", ".3gp", ".amv", ".asf", ".asx", ".bin", ".bivx", ".divx", ".dvr-ms", ".f4v", ".fli", ".ifo", ".img", ".iso", ".m2t", ".m2v", ".mk3d", ".mpe", ".mxf", ".nrg", ".nsv", ".nuv",
+        ".ogg", ".ogm", ".pva", ".qt", ".rec", ".rm", ".rmvb", ".strm", ".svq3", ".tp", ".ty", ".viv", ".vob", ".vp3", ".wtv", ".xvid"
+    };
+    /// <summary>« theme.ogg » is the title's music, not a video.</summary>
+    private static bool IsVideo(string path) => VideoExtensions.Contains(Path.GetExtension(path)) && !(Path.GetFileNameWithoutExtension(path).Equals("theme", StringComparison.OrdinalIgnoreCase) && !ReleaseName.IsVideo(path));
     private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".png", ".webp", ".tbn" };
     /// <summary>What a subtitle's name may say besides its language (« Film.en.forced.srt », « Film.fr.sdh.srt »).</summary>
     private static readonly HashSet<string> SubtitleFlags = new(StringComparer.OrdinalIgnoreCase) { "forced", "sdh", "cc", "hi", "default", "full", "signs", "songs" };
@@ -31,7 +43,7 @@ public static partial class TitleFiles
     /// <paramref name="others"/> the rest. A file left behind is listed again by Jellyfin as the film a minute later
     /// (checked on 12.1, for both). An episode the same way, in its series' folder (<paramref name="seriesFolder"/>): its
     /// files and theirs; the last episode of a season folder takes that folder. Null when that is not strictly inside one
-    /// of <paramref name="libraries"/>, or no longer on this computer.
+    /// of <paramref name="libraries"/>, is one of them (a library inside another), or is no longer on this computer.
     /// </summary>
     public static IReadOnlyList<string>? ToRemove(MediaItem item, IEnumerable<string> libraries, IEnumerable<string>? others = null, string? seriesFolder = null)
     {
@@ -53,15 +65,31 @@ public static partial class TitleFiles
             }
         }
         // A series, or a film kept as a disc's folder (VIDEO_TS, BDMV): Jellyfin gives the folder itself.
-        if (Directory.Exists(full)) return item.Type == "Episode" ? null : own;
+        if (Directory.Exists(full)) return item.Type == "Episode" || !Within(roots, full) ? null : own;
         if (item.Type == "Series") return null;
         if (!File.Exists(full)) return null;
         var folder = Path.GetDirectoryName(full)!;
-        if (item.Type == "Movie") return Inside(roots, folder) && !OtherVideos(folder, own) ? [folder] : WithCompanions(own);
-        // An episode: its season's folder when nothing else is left in it, never the series' folder.
-        if (SeasonFolder(roots, folder, seriesFolder) && !OtherVideos(folder, own)) return [folder, .. SeasonImages(seriesFolder!, item.ParentIndexNumber ?? 1)];
+        if (item.Type == "Movie")
+        {
+            // Its versions may be in several folders (grouped in Jellyfin): each folder with nothing else in it, the files alone
+            // in the others.
+            var goes = new List<string>();
+            foreach (var path in own)
+            {
+                if (goes.Any(x => path.StartsWith(x + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))) continue;
+                goes.AddRange(File.Exists(path) && Path.GetDirectoryName(path) is { } its && Within(roots, its) && !OtherVideos(its, own) ? [its] : WithCompanions([path]).Except(goes, StringComparer.OrdinalIgnoreCase));
+            }
+            return goes;
+        }
+        // An episode: its season's folder when nothing else is left in it, never the series' folder; or a folder of its own.
+        if (SeasonFolder(roots, folder, seriesFolder) && own.All(x => x.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) && !OtherVideos(folder, own))
+            return IsEpisodeFolder(folder, seriesFolder!) ? [folder] : [folder, .. SeasonImages(seriesFolder!, item.ParentIndexNumber ?? 1)];
         return WithCompanions(own);
     }
+
+    /// <summary>An episode's own folder (« Season 01/Show.S01E01-GRP »), not its season's: what is the season's stays.</summary>
+    public static bool IsEpisodeFolder(string folder, string seriesFolder) =>
+        !string.Equals(Path.GetDirectoryName(Trim(folder)), Trim(seriesFolder), StringComparison.OrdinalIgnoreCase) || ReleaseName.Episode(Path.GetFileName(Trim(folder)), allowAbsolute: false) is not null;
 
     /// <summary>
     /// What goes with a season: its folder (<paramref name="seasonFolder"/>, as Jellyfin gave it, else the one holding all
@@ -104,7 +132,7 @@ public static partial class TitleFiles
         {
             var entries = Directory.EnumerateFileSystemEntries(folder, "*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 }).ToList();
             // « Film.Returns.nfo » is « Film.Returns.mkv »'s, not « Film.mkv »'s: the longest video name it starts with owns it.
-            var longer = entries.Where(x => File.Exists(x) && ReleaseName.IsVideo(x)).Select(Path.GetFileNameWithoutExtension).OfType<string>()
+            var longer = entries.Where(x => File.Exists(x) && IsVideo(x)).Select(Path.GetFileNameWithoutExtension).OfType<string>()
                 .Where(x => x.Length > stem.Length && x.StartsWith(stem, StringComparison.OrdinalIgnoreCase)).ToList();
             foreach (var entry in entries)
             {
@@ -113,7 +141,7 @@ public static partial class TitleFiles
                 if (longer.Any(x => name.Length > x.Length && name.StartsWith(x, StringComparison.OrdinalIgnoreCase) && name[x.Length] is '.' or '-')) continue;
                 var rest = name[stem.Length..];
                 if (Directory.Exists(entry)) { if (rest.Equals(".trickplay", StringComparison.OrdinalIgnoreCase)) found.Add(Trim(entry)); continue; }
-                if (ReleaseName.IsVideo(name)) continue;
+                if (IsVideo(name)) continue;
                 if (Companion().IsMatch(rest) && (ReleaseName.IsSubtitle(name) || ImageExtensions.Contains(Path.GetExtension(name)) || rest.Equals(".nfo", StringComparison.OrdinalIgnoreCase)))
                     found.Add(Trim(entry));
             }
@@ -143,7 +171,7 @@ public static partial class TitleFiles
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
                 size += length;
                 var name = Path.GetFileName(file);
-                if (ReleaseName.IsVideo(name)) { videos++; videoSize += length; }
+                if (IsVideo(name)) { videos++; videoSize += length; }
                 else if (ReleaseName.IsSubtitle(name)) { subtitles++; if (SubtitleLanguage(name) is { } language && !languages.Contains(language)) languages.Add(language); }
                 else { others++; var kind = Kind(name); if (!kinds.Contains(kind, StringComparer.OrdinalIgnoreCase)) kinds.Add(kind); }
             }
@@ -198,7 +226,7 @@ public static partial class TitleFiles
 
     /// <summary>A folder of its own inside the series' folder: never the series' folder itself, never outside it.</summary>
     private static bool SeasonFolder(List<string> roots, string folder, string? seriesFolder) =>
-        seriesFolder is { Length: > 0 } && Path.IsPathFullyQualified(seriesFolder) && Inside(roots, folder)
+        seriesFolder is { Length: > 0 } && Path.IsPathFullyQualified(seriesFolder) && Within(roots, folder)
         && folder.StartsWith(Trim(seriesFolder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     private static string? CommonFolder(List<string> paths)
@@ -213,7 +241,7 @@ public static partial class TitleFiles
         try
         {
             return Directory.EnumerateFiles(folder, "*", Everything)
-                .Where(ReleaseName.IsVideo).Where(x => !own.Contains(Trim(x), StringComparer.OrdinalIgnoreCase))
+                .Where(IsVideo).Where(x => !own.Contains(Trim(x), StringComparer.OrdinalIgnoreCase))
                 .Any(x => !Path.GetRelativePath(folder, Path.GetDirectoryName(x)!).Split(Path.DirectorySeparatorChar).Any(ExtrasFolders.Contains));
         }
         // Unreadable: the files alone, never more than what is known.
@@ -233,6 +261,8 @@ public static partial class TitleFiles
 
     private static List<string> Roots(IEnumerable<string> libraries) => [.. libraries.Where(x => x.Length > 0 && Path.IsPathFullyQualified(x)).Select(Trim)];
     private static bool Inside(List<string> roots, string path) => roots.Any(root => path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+    /// <summary>A folder inside a library, neither one of them nor around one (« D:\Films\Kids », a library inside « D:\Films »).</summary>
+    private static bool Within(List<string> roots, string folder) => Inside(roots, folder) && !roots.Any(root => (root + Path.DirectorySeparatorChar).StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
     private static string Trim(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 
     // After a video's name: « .en.srt », « .fr.forced.ass », « .nfo », « .jpg », « -thumb.jpg », « -poster.png »; never

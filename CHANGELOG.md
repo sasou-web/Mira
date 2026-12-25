@@ -10,6 +10,9 @@
 - **“Checking…” says how far it is (Windows, Mac, iPhone, Jellyfin extension)**: on a slow disk, a big download could stay at “100% · Checking…” for an hour as if it were stuck. Downloads now shows how much of it is checked and the time left before it joins your library, and so do the poster and the page of its show. The time left of any download now shows in a small window too.
 - **Smoother tabs and scrolling on large, fast screens (Windows)**: on a 4K screen, going from Home to Movies and back shows the posters you already saw at once, instead of filling them in again each time. And at 240 Hz, the small catches when you flick the wheel are half as long.
 - **“Stop and delete” really deletes (Windows, Mac, iPhone, Jellyfin extension)**: on a film or an episode you opened twice while it downloaded, the button did nothing and the download went on. And **Cancel**, when you opened it again, could delete the film you were in the middle of: it now only closes, and the download goes on into your library.
+- **Every film of a collection is sorted (Windows)**: in a pack where sizes differ a lot, the smaller films were left in the downloads as “extras”, or a two-film pack became a single film. Each one now has its place in Movies, and a pasted link offers them all.
+- **Shows no longer land in Movies (Windows)**: Korean dramas whose files only say “E01”, documentaries numbered “01of11” and miniseries in “Part 1”, “Part 2” became one film in several versions. They are sorted as shows. A pack with one folder per title is sorted title by title too.
+- **The Recycle Bin only takes the title you chose (Windows)**: a film sharing its folder with others kept as .iso, .ogm, .divx or DVD took them along. They now stay. A film whose versions are in two folders goes whole, instead of coming back.
 
 ## 0.9.34 — 2026-12-25
 
