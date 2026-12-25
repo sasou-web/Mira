@@ -35,7 +35,7 @@ public partial class MainWindow
         var output = Path.GetFullPath(_args[Array.IndexOf(_args, "--smooth-check") + 1]); Directory.CreateDirectory(output);
         var placement = _args.SkipWhile(x => x != "--smooth-placement").Skip(1).FirstOrDefault() ?? "offscreen";
         var lines = new List<string>(); var step = "start";
-        var standIn = new StandInJellyfin();
+        var standIn = new StandInJellyfin { Discover = true };
         using var meter = new FrameMeter(Dispatcher);
         var system = SystemTimes(); var cpu = Process.GetCurrentProcess().TotalProcessorTime; var clock = Stopwatch.StartNew();
         string where = "";
@@ -140,6 +140,8 @@ public partial class MainWindow
             await Measure("Réglages : molette", async () => { await Wheel(SettingsScroll, 10, 70, down: true); note += $" ; section {longest}"; }, SettingsScroll);
             await Measure("Réglages : fermeture", async () => { await CloseSettingsAnimatedAsync(); await Task.Delay(500); });
             await Measure("Accueil : retour", async () => { await GoToPageAsync("home"); await Task.Delay(1000); });
+
+            await MeasureDiscoverAsync(Measure, text => note += text);
 
             // The whole of Films, every page of it, then back to its top: the posters two windows behind let go of their
             // image (CardReach.Releases), those that come back near the screen have theirs again (LoadVisibleArtwork).

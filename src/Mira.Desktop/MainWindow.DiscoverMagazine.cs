@@ -50,9 +50,12 @@ public partial class MainWindow
         ShowMyListChoice();
     }
 
+    /// <summary>How many times the page was built, since Mira started (--smooth-check reads it).</summary>
+    internal static int DiscoverPagesBuilt;
     /// <summary>The page for the tab chosen: each block only when it has enough to stand.</summary>
     private void RenderMagazine(DiscoverPage page)
     {
+        using var timed = Services.FrameProbe.Time("RenderMagazine"); DiscoverPagesBuilt++;
         var issue = Magazine.Issue(page, _discoverKind, DiscoverToday);
         DiscoverRows.Children.Clear();
         if (issue.Empty)

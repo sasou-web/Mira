@@ -21,6 +21,10 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
     /// <summary>Each picture drawn kept for the next time it is asked (its own allocations caused the GCs measured); not for a
     /// library of thousands, whose pictures would count as Mira's memory.</summary>
     public bool KeepPictures { get; init; } = true;
+    /// <summary>With Mira's extension's Discover (/Mira/discover): TMDB's lists and pictures, made up here too.</summary>
+    public bool Discover { get; init; }
+    /// <summary>TMDB's answers, which the server keeps 12 hours: a little longer to come than one of its own lists.</summary>
+    public TimeSpan DiscoverDelay { get; init; } = TimeSpan.FromMilliseconds(60);
     /// <summary>With Mira's extension and a home (/Mira/home): one profile, behind a PIN.</summary>
     public bool Home { get; init; }
     public const string HomePassword = "stand-in-home", HomePin = "1234";
@@ -152,6 +156,7 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
                 : await Task.Run(() => Picture(pictured, type, width)).ConfigureAwait(false);
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) { Headers = { ContentType = new(type == "Logo" ? "image/png" : "image/jpeg") } } };
         }
+        if (Discover && parts is ["Mira", "discover", ..] or ["Persons", _]) return await AnswerDiscoverAsync(parts, query, cancellationToken).ConfigureAwait(false);
         if (Home && parts is ["Mira", "home", ..]) return await AnswerHomeAsync(request, parts, cancellationToken).ConfigureAwait(false);
         if (request.Method != HttpMethod.Get)
         {
@@ -160,6 +165,47 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
         }
         await Task.Delay(ListDelay, cancellationToken).ConfigureAwait(false);
         return await Task.Run(() => Answer(path, parts, query), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Discover as the extension answers it: each of TMDB's lists twenty titles of its own (the path and its parameters
+    /// choose them, the same at each run), each picture drawn at the width asked. A person of the library has their TMDB id.
+    /// </summary>
+    private async Task<HttpResponseMessage> AnswerDiscoverAsync(string[] parts, System.Collections.Specialized.NameValueCollection query, CancellationToken cancellationToken)
+    {
+        if (parts is ["Persons", var name])
+        {
+            await Task.Delay(ListDelay, cancellationToken).ConfigureAwait(false);
+            name = Uri.UnescapeDataString(name);
+            return _people.FindIndex(x => x.Name == name) is >= 0 and var found ? Json(_people[found] with { ProviderIds = new() { ["Tmdb"] = Number(1 + found) } }) : new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+        if (parts is [_, _, "image"] && query["path"]?.Split('/') is [_, _, _, ['w', .. var size], var file] && int.TryParse(size, out var width))
+        {
+            Interlocked.Increment(ref _pictures);
+            await Task.Delay(ImageDelay, cancellationToken).ConfigureAwait(false);
+            var bytes = await _images.GetOrAdd($"tmdb{file}|{width}", _ => Task.Run(() => Picture(file, file[0] == 'p' ? "Primary" : "Backdrop", width))).ConfigureAwait(false);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) { Headers = { ContentType = new("image/jpeg") } } };
+        }
+        if (parts is [_, _]) return Json(new { });
+        if (parts is not [_, _, "api"] || query["path"]?.Split('/', StringSplitOptions.RemoveEmptyEntries) is not [_, var kind, .. var rest]) return new HttpResponseMessage(HttpStatusCode.NotFound);
+        await Task.Delay(DiscoverDelay, cancellationToken).ConfigureAwait(false);
+        // A title alone: its id says it. A list: twenty ids that its path and its parameters give.
+        if (kind is "movie" or "tv" && rest is [var one] && int.TryParse(one, out var id)) return Json(Title(id, kind == "tv"));
+        var seed = 0; foreach (var letter in string.Join('&', query.AllKeys.Where(x => x != "language").Select(x => $"{x}={query[x]}"))) seed = (seed * 31 + letter) % 90_000;
+        var titles = Enumerable.Range(0, 20).Select(i => Title(100_000 + seed * 20 + i, kind == "tv" || rest is ["tv"], kind == "movie" && rest is ["upcoming"] ? 3 + i * 4 : 0)).ToArray();
+        return kind == "person" ? Json(new { crew = titles, cast = titles }) : Json(new { results = titles });
+
+        static string Number(int n) => n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        object Title(int id, bool show, int days = 0)
+        {
+            var name = _movies[id % _movies.Count].Name + " " + Number(1 + id % 7);
+            var date = days > 0 ? DateTime.Now.AddDays(days).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : Number(1980 + id % 45) + "-06-01";
+            return new
+            {
+                id, title = name, name, media_type = show ? "tv" : "movie", release_date = date, first_air_date = date, overview = _movies[id % _movies.Count].Overview, job = "Director", order = 1,
+                poster_path = $"/p{Number(id)}.jpg", backdrop_path = $"/b{Number(id)}.jpg", vote_average = 6.5 + id % 25 / 10d, vote_count = 900 + id % 700, popularity = 100 - id % 60, genre_ids = new[] { 18 }, original_language = "en"
+            };
+        }
     }
 
     /// <summary>The home as the extension answers a device that joins it and opens its profile.</summary>
