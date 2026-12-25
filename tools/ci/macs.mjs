@@ -26,12 +26,14 @@ export function onlyLackedMac(jobs, annotations) {
     && annotations(job.id).some((text) => text.includes(NO_MAC)));
 }
 
-/** The runs worth looking at: ended red, not tried too often, the latest of their branch, of this repository. A
- *  release's are tools/release.ps1's, which runs them again itself. */
+/** The runs worth looking at: ended red, not tried too often, the latest of their branch, of this repository (a fork's
+ *  branch may bear the same name: its runs count for nothing here). A release's are tools/release.ps1's, which runs
+ *  them again itself. */
 export function candidates(runs, repository) {
-  return runs.filter((run) => run.status === 'completed' && !PASSED.includes(run.conclusion) && run.run_attempt < ATTEMPTS
-    && !run.head_branch.startsWith('release/') && run.head_repository?.full_name.toLowerCase() === repository.toLowerCase()
-    && !runs.some((other) => other.id > run.id && other.event === run.event && other.head_branch === run.head_branch));
+  const ours = runs.filter((run) => run.head_repository?.full_name.toLowerCase() === repository.toLowerCase());
+  return ours.filter((run) => run.status === 'completed' && !PASSED.includes(run.conclusion) && run.run_attempt < ATTEMPTS
+    && !run.head_branch.startsWith('release/')
+    && !ours.some((other) => other.id > run.id && other.event === run.event && other.head_branch === run.head_branch));
 }
 
 /** Is main to be checked? `runs`: the workflow's runs on main, newest first; `changed(from)`: the files it checks
