@@ -27,18 +27,18 @@ public sealed partial class JellyfinClient : IDisposable
         SetAuthorization();
     }
     /// <summary>
-    /// Jellyfin no longer knows the session of a home's profile (its 401), whatever was asked: the app looks at once
-    /// whether it is over (<see cref="SessionValidAsync"/>). Only the page's own refresh found it out: a title clicked said
-    /// so in passing, « Play » said it could not, and « Who's watching? » came a minute later (Dell, 2026-12-25). On any thread.
+    /// Jellyfin may no longer know the session (its 401), whatever was asked: the app looks at once whether it is over
+    /// (<see cref="SessionValidAsync"/>). Only the page's own refresh found it out: a title clicked said so in passing,
+    /// « Play » said it could not, and « Who's watching? » came a minute later (Dell, 2026-12-25). On any thread.
     /// </summary>
-    public event Action? ProfileRefused;
+    public event Action? SessionRefused;
     /// <summary>Hears every answer, those whose refusal means « not allowed » to who asked included.</summary>
     private sealed class Refusals(JellyfinClient client, HttpMessageHandler network) : DelegatingHandler(network)
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var response = await base.SendAsync(request, ct).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.Unauthorized && Family.HomeStart.IsProfileSession(client.Connection)) client.ProfileRefused?.Invoke();
+            if (response.StatusCode == HttpStatusCode.Unauthorized) client.SessionRefused?.Invoke();
             return response;
         }
     }

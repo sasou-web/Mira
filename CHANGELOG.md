@@ -53,6 +53,7 @@
 - **“Ask every time Mira opens” stays on (Windows, Mac)**: it turned itself off when a device came back into its home.
 - **“Offline” leaves as soon as Jellyfin is back (Windows, Mac)**: after Jellyfin restarted, it could stay at the top of the window for up to five minutes.
 - **Signed out, and it says so (Windows)**: the sign-in page still said “Signed in as…” after signing out, with the good news written as an error.
+- **Signed out by Jellyfin, sign in at once (Windows)**: once your password had changed or your session was closed, a title clicked only asked you to sign in again, and the page to do it came up to a minute later, sometimes under “Can't play this”.
 - **Every film of a collection is sorted (Windows)**: in a pack where sizes differ a lot, the smaller films were left in the downloads as “extras”, or a two-film pack became a single film. Each one now has its place in Movies, and a pasted link offers them all.
 - **Shows no longer land in Movies (Windows)**: Korean dramas whose files only say “E01”, documentaries numbered “01of11” and miniseries in “Part 1”, “Part 2” became one film in several versions. They are sorted as shows. A pack with one folder per title is sorted title by title too.
 - **The Recycle Bin only takes the title you chose (Windows)**: a film sharing its folder with others kept as .iso, .ogm, .divx or DVD took them along. They now stay. A film whose versions are in two folders goes whole, instead of coming back.
