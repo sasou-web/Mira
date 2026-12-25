@@ -114,8 +114,8 @@ public sealed partial class MainWindow
     private async Task UnansweredAsync(Session session, Exception error, bool wasOffline)
     {
         var turn = ++_unansweredTurn;
-        // A later failure already said why: this older one, slower to look for Jellyfin elsewhere, says nothing over it.
-        if (await FindMovedServerAsync(session) || InParty || !ReferenceEquals(session, Session) || turn < _unansweredSaidTurn) return;
+        // A later failure already said why, or Jellyfin answered meanwhile: this older one, slower to look for Jellyfin elsewhere, says nothing over it.
+        if (await FindMovedServerAsync(session) || _offlineSince is null || InParty || !ReferenceEquals(session, Session) || turn < _unansweredSaidTurn) return;
         // A friend's server, or the home's through its node: said for them (MainWindow.Friend.cs).
         var family = FamilySays(session.Connection, error);
         // Through « Tailscale intégré »: why, with what helps (its PC off, the node signed out).

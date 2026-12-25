@@ -33,7 +33,21 @@ public static partial class SelfCheck
             await window.NetworkChangedAsync(); var network = searched - first - asked - paced;
             check(first == 1 && asked == 1 && paced == 0 && network == 1 && said.StartsWith(Lang.L("Jellyfin ne répond toujours pas", "Jellyfin still isn’t answering"), StringComparison.Ordinal),
                 "Jellyfin injoignable : « Réessayer » et un autre réseau le cherchent ailleurs, les essais de Mira à leur rythme", $"page {first}, Réessayer {asked} (« {said} »), essais {paced}, réseau {network}");
-            found = ServerMove.Away(home, "http://100.88.12.34:8096");
+            // Back at its own address while it is looked for elsewhere (a laptop waking at home, its Wi-Fi a moment later):
+            // whatever the search ends with, the account stays there and nothing says that Jellyfin does not answer.
+            var (looks, away) = (window.MoveForCheck, ServerMove.Away(home, "http://100.88.12.34:8096")); var stays = new List<string>();
+            foreach (var end in new[] { null, away })
+            {
+                var held = new TaskCompletionSource<Connection?>(); window.MoveForCheck = _ => held.Task;
+                mock.Unreachable = false; await window.RetryForCheck(); await Until(() => window.OfflineBadgeText is null, 5);
+                mock.Unreachable = true; await window.NetworkChangedAsync(); await Until(() => window.OfflineBadgeText is not null, 5);
+                mock.Unreachable = false; await window.RetryForCheck(); await Until(() => window.OfflineBadgeText is null, 5);
+                held.SetResult(end); await Task.Delay(500);
+                if (window.Session?.Connection.Server != home.Server || window.NoticeText != Lang.L("Jellyfin répond de nouveau.", "Jellyfin is answering again.")) stays.Add($"{window.Session?.Connection.Server} « {window.NoticeText} »");
+            }
+            check(stays.Count == 0, "Jellyfin revenu pendant qu’il est cherché ailleurs : le compte reste chez lui, rien ne dit qu’il ne répond pas", string.Join(" ; ", stays));
+            mock.Unreachable = true; window.MoveForCheck = looks; await window.NetworkChangedAsync(); await Until(() => window.OfflineBadgeText is not null, 5); window.HideNotice();
+            found = away;
             await window.RetryForCheck(); var there = await Until(() => window.Session?.Connection.Server == found.Server && window.OfflineBadgeText is null, 10);
             check(there && window.NoticeText == ServerMove.SaidAway && window.Profile.LoadConnection()?.Home == home.Server, "Jellyfin injoignable : « Réessayer » le retrouve par Tailscale, sans dire qu’il ne répond pas",
                 $"{window.Session?.Connection.Server}, « {window.NoticeText} »");

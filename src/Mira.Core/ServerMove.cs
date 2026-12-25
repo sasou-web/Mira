@@ -152,6 +152,8 @@ public static class ServerMove
         // Jellyfin gone, and an account at home stays there rather than go through Tailscale.
         var still = connection.Home is null && tailnet is { Count: > 0 } ? AnswersAsync(http, connection.Server, connection, ct, proofNeeded: false, ServerSearch.TailnetWait) : Task.FromResult<string?>(null);
         var found = await ServerSearch.FindAsync(tailnet ?? [], handler, home, ct, ServerSearch.TailnetWait).ConfigureAwait(false);
+        // Refused at once rather than silent: this computer may have had no network yet.
+        var refused = still.IsCompleted;
         if (await still.ConfigureAwait(false) is not null) return null;
         if (Movable(connection))
         {
@@ -160,9 +162,11 @@ public static class ServerMove
             if (await NeighbourAsync(http, connection, own, ct).ConfigureAwait(false) is { } neighbour) return neighbour;
         }
         // Away from home: through Tailscale, as the iPhone goes (Way). Never back to the same address.
-        if (ThroughTailnet(connection, found) is { } device && await AnswersAsync(http, device, connection, ct, proofNeeded: false, ServerSearch.TailnetWait).ConfigureAwait(false) is { } reached)
-            return Away(connection, reached);
-        return null;
+        if (ThroughTailnet(connection, found) is not { } device || await AnswersAsync(http, device, connection, ct, proofNeeded: false, ServerSearch.TailnetWait).ConfigureAwait(false) is not { } reached) return null;
+        // A laptop wakes at home before its Wi-Fi, whose return lets Tailscale answer too (its adapter is always there): its
+        // own address a last time, now that there is a network.
+        if (refused && connection.Home is null && await AnswersAsync(http, connection.Server, connection, ct, proofNeeded: false).ConfigureAwait(false) is not null) return null;
+        return Away(connection, reached);
     }
     /// <summary>
     /// Through Tailscale for now (<see cref="Connection.Home"/>): the account at its home address again when it answers
