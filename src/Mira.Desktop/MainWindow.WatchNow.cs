@@ -207,7 +207,10 @@ public partial class MainWindow
         public (string Title, string Detail)? Failure { get; set; }
         public MediaItem? Item { get; set; }
         public bool Playing { get; set; }
-        /// <summary>Opened again by Mira (another source, a cut): not a close.</summary>
+        /// <summary>
+        /// The player stops this very title only to open it again: another source, a cut, or closed a moment ago, the session
+        /// still naming it. Not a close; over once the player has it (<see cref="LiveOpened"/>).
+        /// </summary>
         public bool Reopening { get; set; }
         public bool Switching { get; set; }
         public double ResumeAt { get; set; }
@@ -455,13 +458,24 @@ public partial class MainWindow
             IndexNumber = target.Series ? target.Episode : null,
             ProductionYear = target.Year,
         };
-        if (live.Playing) { live.Reopening = true; live.ResumeAt = _session.Position; }
+        if (live.Playing) live.ResumeAt = _session.Position;
+        live.Reopening = _session.Item?.Id == live.Item.Id;
         live.Switching = false;
         HideCurtain();
         live.Playing = true;
         try { await PlayAsync(live.Item, fromStart: live.ResumeAt <= 0); }
         finally { live.Reopening = false; }
         ShowLiveBar(live);
+    }
+
+    /// <summary>
+    /// The player has this title now, by itself or by « Retry »: from here a stop is a close, with « Stop and delete ». Opened
+    /// again within the minute, it was taken for closed by the stop before it: no notice at its real close (Dell, 2026-12-25).
+    /// </summary>
+    private void LiveOpened(MediaItem item)
+    {
+        if (_lives.Find(x => x.Item?.Id == item.Id) is not { } live) return;
+        (live.Reopening, live.Playing, live.Ended) = (false, true, false);
     }
 
     /// <summary>« Switch and continue »: the next release, picked up at the same minute once its start is here.</summary>
