@@ -379,7 +379,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The token that writes is given to the push alone, as in banner.yml.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: gallery-*
@@ -399,11 +402,12 @@ jobs:
       - name: Commit
         env:
           BRANCH: ${{ github.ref_name }}
+          TOKEN: ${{ github.token }}
         run: |
           git add docs/screenshots/readme
           if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Refresh the README's captures"
-          git push origin "HEAD:$BRANCH"
+          git push "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:$BRANCH"
 
   # The interface audit (audit), for a review away from the runner: JPEG copies of its captures, its report and its
   # findings, committed to the branch it ran on (never main) under .ui-audit/, to be taken by git and dropped before the
@@ -416,7 +420,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The token that writes is given to the push alone, as in banner.yml.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ui-audit
@@ -438,7 +445,8 @@ jobs:
       - name: Commit
         env:
           BRANCH: ${{ github.ref_name }}
+          TOKEN: ${{ github.token }}
         run: |
           git add -f .ui-audit
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Interface audit (drop before merging)"
-          git push origin "HEAD:$BRANCH"
+          git push "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:$BRANCH"
