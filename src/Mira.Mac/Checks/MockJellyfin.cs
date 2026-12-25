@@ -32,6 +32,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public bool HomeForgot { get; set; }
     /// <summary>Where the router put Jellyfin's PC on the home network (192.168.1.57): silent everywhere else; null, answering at every address.</summary>
     public string? RouterGave { get; set; }
+    /// <summary>Another Jellyfin, with Mira's extension and no word of this home, at the address this one had; null: nobody there.</summary>
+    public string? AnotherAt { get; set; }
     /// <summary>The account of Sam's profile: a real id for the checks of its proof (<see cref="Mira.Core.ServerProof"/>), signed with <see cref="ProofSecret"/>.</summary>
     public string HomeUser { get; set; } = UserId;
     public static readonly byte[] ProofSecret = [.. Enumerable.Range(1, 32).Select(x => (byte)x)];
@@ -200,6 +202,9 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         // Jellyfin's PC off, or the network gone: no answer at all. Its pictures still come, from where they were kept:
         // the captures after this check show the posters.
         if (Unreachable && !path.Contains("/Images/")) throw new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused (check-server:8096)");
+        if (AnotherAt == request.RequestUri.Host)
+            return path == "System/Info/Public" ? Json(new { ServerName = "Un autre", Version = "12.4.0", ProductName = "Jellyfin Server", Id = "another-server" })
+                : Json(new { error = "This device is no longer in the home: enter its password again." }, HttpStatusCode.Unauthorized);
         if (RouterGave is { } host && request.RequestUri.Host != host) throw new HttpRequestException(HttpRequestError.ConnectionError, "No route to host");
         lock (Calls) Calls.Add($"{request.Method} {path}");
         if (path == "Mira/proof") return Json(new { proof = Mira.Core.ServerProof.Prove(Mira.Core.ServerProof.Key(ProofSecret, query["user"]!), query["nonce"]!, request.RequestUri.Authority) });

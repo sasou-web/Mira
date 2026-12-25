@@ -256,7 +256,7 @@ public sealed partial class MainWindow
     private async Task<string> HomeAtAsync(HomeMembership home) => HomeMove.Address(home, Session?.Connection ?? await Task.Run(Profile.KeptSession));
 
     /// <summary>The session of this Mac found Jellyfin at another address: the home goes there too (<see cref="HomeMove.Follow"/>).</summary>
-    private async Task FollowHomeAsync(Connection session) { if (_home is { } home) await MoveHomeAsync(HomeMove.Follow(home, session)); }
+    private async Task FollowHomeAsync(Connection session, Connection? before = null) { if (_home is { } home) await MoveHomeAsync(HomeMove.Follow(home, session, before)); }
     /// <summary>The home at its Jellyfin's address now, kept; the one it leaves goes on naming its profiles' data on this Mac.</summary>
     private async Task MoveHomeAsync(HomeMembership moved)
     {
@@ -268,19 +268,26 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// The home's Jellyfin asked something, where this Mac reaches it; silent there, and with <paramref name="search"/>,
-    /// asked again where it is found (<see cref="FindHomeAsync"/>) before its silence is said. With the answer, the home
-    /// as it is then.
+    /// asked again where it is found (<see cref="FindHomeAsync"/>) before its silence is said; always, when another Jellyfin
+    /// has taken its address. With the answer, the home as it is then.
     /// </summary>
     private async Task<(T Answer, HomeMembership Home)> AskHomeAsync<T>(HomeMembership home, Func<JellyfinClient, Task<T>> ask, bool search = true)
     {
         var at = await HomeAtAsync(home);
-        try { using var client = HomeClient(at); return (await ask(client), home); }
-        catch (Exception ex) when (search && NoAnswer(ex))
+        Exception silence;
+        using (var client = HomeClient(at))
         {
-            if (await FindHomeAsync(home, at) is not { } found) throw;
-            using var client = HomeClient(found.At);
-            return (await ask(client), found.Home);
+            try { return (await ask(client), home); }
+            catch (Exception ex) when (search && NoAnswer(ex)) { silence = ex; }
+            catch (HomeRefusedException ex)
+            {
+                if (!await HomeMove.RefusedElsewhereAsync(home, ex, client)) throw;
+                silence = new HttpRequestException(ex.Message);
+            }
         }
+        if (await FindHomeAsync(home, at) is not { } found) throw silence;
+        using var there = HomeClient(found.At);
+        return (await ask(there), found.Home);
     }
 
     /// <summary>
@@ -559,7 +566,8 @@ public sealed partial class MainWindow
             // In turn with the saves (SaveHomeAsync): one still writing the home would put it back on disk after it was
             // erased, and Mira would open on the home it left (seen in the Mac's self-check, 5 times from 2026-11-20).
             await _homeSaving.WaitAsync();
-            try { await Task.Run(Profile.ClearHome); }
+            // Joined again once Jellyfin has another address, each profile finds its data on this Mac.
+            try { await Task.Run(() => { Profile.RememberProfiles(home); Profile.ClearHome(); }); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             finally { _homeSaving.Release(); }
             if (_family is { } view) _overlay.Children.Remove(view);

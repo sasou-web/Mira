@@ -108,6 +108,19 @@ internal static class FamilyTests
             return Task.CompletedTask;
         });
 
+        await Test("Foyer : le compte à soi déplacé une deuxième fois emmène encore le foyer", () =>
+        {
+            var home = new HomeMembership { Server = "http://192.168.1.57:8096/", ServerId = Id, Name = "Maison", Token = "t", DeviceId = "mira-home-0011" };
+            var before = new Connection(home.Server, "alex", "Alex", "token", "own-device") { ServerId = Id, Origin = "http://192.168.1.42:8096/" };
+            var moved = ServerMove.Moved(before, "http://192.168.1.60:8096/");
+            Assert(HomeMove.Follow(home, moved, before).Server == moved.Server, "The home left at " + HomeMove.Follow(home, moved, before).Server);
+            // Through Tailscale for now: the home's address stays; an account that was elsewhere takes the home nowhere.
+            Assert(ReferenceEquals(HomeMove.Follow(home, ServerMove.Away(before, "http://100.88.12.34:8096/"), before), home), "The home taken to Tailscale");
+            var elsewhere = before with { Server = "http://192.168.1.50:8096/" };
+            Assert(ReferenceEquals(HomeMove.Follow(home, ServerMove.Moved(elsewhere, "http://192.168.1.60:8096/"), elsewhere), home), "The home taken from an address that was not its own");
+            return Task.CompletedTask;
+        });
+
         await Test("Foyer : « Qui regarde ? » cherche Jellyfin ailleurs avant de dire que la maison ne répond pas, par la même preuve", async () =>
         {
             const string user = "5f0c8e0e2b6f4c7a9d1e3b2a4c6d8e0f", other = "7a0c8e0e2b6f4c7a9d1e3b2a4c6d8e0f";
@@ -142,6 +155,18 @@ internal static class FamilyTests
             asked.Clear();
             Assert(await Find(home, home.Server, [null, sam with { ServerProof = null }], Answers(new() { ["192.168.1.57"] = Id })) is null && !asked.Any(x => x.StartsWith("192.168.", StringComparison.Ordinal)), "The home network asked without a proof key: " + string.Join(", ", asked));
             Assert(await Find(home, home.Server, [sam with { Server = "http://192.168.1.50:8096/", ServerId = "nas" }], Answers(new() { ["192.168.1.57"] = Id })) is null, "Proved by an account of another Jellyfin");
+            // Another Jellyfin took the address the home's had, an account open on it: it neither proves for the home nor goes there.
+            var elsewhere = sam with { UserId = other, Token = "token-of-the-other", DeviceId = "own-device", ServerId = "nas", ServerProof = Convert.ToBase64String(new byte[32]) };
+            Assert(await Find(home, home.Server, [elsewhere, .. KnownAccounts.With([], sam)], Answers(new() { ["192.168.1.57"] = Id })) == moved, "The home not found for an account of another Jellyfin at its old address");
+            Assert(HomeMove.Moved(home, elsewhere, moved!.Address) == elsewhere, "The session of another Jellyfin sent to the home's: " + HomeMove.Moved(home, elsewhere, moved.Address));
+            // It refused for the home's: silence, not « no longer in the home ». The home's own word, or a PIN's, stays what it says.
+            async Task<bool> Elsewhere(HomeRefusal kind, string there, HomeMembership? of = null)
+            {
+                using var client = new JellyfinClient(new(home.Server, "", "", "", "own-device"), new Handler(_ => Task.FromResult(JsonResponse(new { ServerName = "NAS", Id = there }))));
+                return await HomeMove.RefusedElsewhereAsync(of ?? home, new HomeRefusedException("Non", HttpStatusCode.Unauthorized, kind), client);
+            }
+            Assert(await Elsewhere(HomeRefusal.OutOfHome, "nas") && await Elsewhere(HomeRefusal.NoHome, "nas"), "Another Jellyfin's refusal taken for the home's");
+            Assert(!await Elsewhere(HomeRefusal.OutOfHome, Id.ToUpperInvariant()) && !await Elsewhere(HomeRefusal.PinWrong, "nas") && !await Elsewhere(HomeRefusal.OutOfHome, "nas", home with { ServerId = null }), "The home's own refusal not believed");
             // Away from home, on the person's Tailscale: for now only. Back home while the session still went through it: home first.
             var away = await Find(home, home.Server, [sam], Answers(new() { ["100.88.12.34"] = Id }), ["100.88.12.34"]);
             Assert(away == new HomeMove.Found("http://100.88.12.34:8096/", true), "Through Tailscale: " + away);
@@ -169,7 +194,7 @@ internal static class FamilyTests
             Assert(samNow is { Server: "http://192.168.1.57:8096/", Home: null, ServerProof: null } && AccountData.LibraryProfile(samNow) == samData, "Sam's data: " + samNow);
             known = KnownAccounts.With(known, moved);
             var alexNow = KnownAccounts.Continue(Open(there, there.Server, "alex"), [samNow, .. known]);
-            Assert(alexNow is { Server: "http://192.168.1.57:8096/", ServerProof: "key" } && AccountData.LibraryProfile(alexNow) == alexData, "Alex's data: " + alexNow);
+            Assert(alexNow.Server == "http://192.168.1.57:8096/" && AccountData.LibraryProfile(alexNow) == alexData, "Alex's data: " + alexNow);
             // Opened through Tailscale, away from home: the home address to go back to, never Tailscale's to name the data.
             var away = KnownAccounts.Continue(Open(there, "http://100.88.12.34:8096/", "sam"), [alexNow, .. known]);
             Assert(away is { Server: "http://100.88.12.34:8096/", Home: "http://192.168.1.57:8096/" } && AccountData.LibraryProfile(away) == samData, "Sam away: " + away);

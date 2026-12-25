@@ -27,7 +27,9 @@ public static class KnownAccounts
     /// The session just opened, going on with what the last one of the same account left (the first of
     /// <paramref name="before"/> that is this account on this Jellyfin): the address that names its data, the server's
     /// proof key, and its home address when Jellyfin is reached through Tailscale again. Another account or another
-    /// server: nothing taken.
+    /// server: nothing taken. At an address of the home network the key is learned again as soon as Jellyfin answers
+    /// (LearnServerIdAsync of each app, only without one): the one of before, kept, would stay for good once the
+    /// extension was installed anew, and Jellyfin never be found again.
     /// </summary>
     public static Connection Continue(Connection opened, IEnumerable<Connection?> before)
     {
@@ -35,7 +37,7 @@ public static class KnownAccounts
         return opened with
         {
             ServerId = opened.ServerId ?? last.ServerId,
-            ServerProof = opened.ServerProof ?? last.ServerProof,
+            ServerProof = opened.ServerProof ?? (ServerMove.HomeAddress(opened.Server) is null ? last.ServerProof : null),
             Origin = last.Account == opened.Server ? null : last.Account,
             Home = opened.Home ?? (last.Home is { } home && !HomeStart.SameServer(home, opened.Server) && ThroughTailscale(opened, last) ? home : null),
         };

@@ -319,7 +319,7 @@ public partial class MainWindow
     private string HomeAt(HomeMembership home) => HomeMove.Address(home, _client?.Connection ?? _profile.LoadConnection());
 
     /// <summary>The session of this PC found Jellyfin at another address: the home goes there too (<see cref="HomeMove.Follow"/>).</summary>
-    private void FollowHome(Connection session) { if (_home is { } home) MoveHome(HomeMove.Follow(home, session)); }
+    private void FollowHome(Connection session, Connection? before = null) { if (_home is { } home) MoveHome(HomeMove.Follow(home, session, before)); }
     /// <summary>The home at its Jellyfin's address now, kept; the one it leaves goes on naming its profiles' data on this PC.</summary>
     private void MoveHome(HomeMembership moved)
     {
@@ -331,19 +331,26 @@ public partial class MainWindow
 
     /// <summary>
     /// The home's Jellyfin asked something, where this PC reaches it; silent there, and with <paramref name="search"/>,
-    /// asked again where it is found (<see cref="FindHomeAsync"/>) before its silence is said. With the answer, the home
-    /// as it is then.
+    /// asked again where it is found (<see cref="FindHomeAsync"/>) before its silence is said; always, when another Jellyfin
+    /// has taken its address. With the answer, the home as it is then.
     /// </summary>
     private async Task<(T Answer, HomeMembership Home)> AskHomeAsync<T>(HomeMembership home, Func<JellyfinClient, Task<T>> ask, bool search = true)
     {
         var at = HomeAt(home);
-        try { using var client = HomeClient(at); return (await ask(client), home); }
-        catch (Exception ex) when (search && Unanswered(ex))
+        Exception silence;
+        using (var client = HomeClient(at))
         {
-            if (await FindHomeAsync(home, at) is not { } found) throw;
-            using var client = HomeClient(found.At);
-            return (await ask(client), found.Home);
+            try { return (await ask(client), home); }
+            catch (Exception ex) when (search && Unanswered(ex)) { silence = ex; }
+            catch (HomeRefusedException ex)
+            {
+                if (!await HomeMove.RefusedElsewhereAsync(home, ex, client)) throw;
+                silence = new HttpRequestException(ex.Message);
+            }
         }
+        if (await FindHomeAsync(home, at) is not { } found) throw silence;
+        using var there = HomeClient(found.At);
+        return (await ask(there), found.Home);
     }
 
     /// <summary>
@@ -664,6 +671,8 @@ public partial class MainWindow
                 using (var client = HomeClient(HomeAt(home))) told = await client.HomeLeaveAsync(home.Token);
             if (home.ThroughTailnet) await FamilyNode.LeaveAsync();
             _home = null; _familyFaces.Clear();
+            // Joined again once Jellyfin has another address, each profile finds its data on this PC.
+            _profile.RememberProfiles(home);
             try { _profile.ClearHome(); } catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
             // The profile's session was the home's: it ended with the device on the server.
             if (_profile.LoadConnection() is { } saved && saved.DeviceId.StartsWith(FamilyNodePrefix, StringComparison.Ordinal))

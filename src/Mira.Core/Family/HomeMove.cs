@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 
 namespace Mira.Core.Family;
 
@@ -13,13 +14,13 @@ namespace Mira.Core.Family;
 public static class HomeMove
 {
     /// <summary>
-    /// Whether a session is on the home's Jellyfin, wherever each of the two reaches it: at the same address, by the
-    /// server's id, or, when one of them does not say it, signed in at the home's address before it moved or going back
-    /// to it from Tailscale.
+    /// Whether a session is on the home's Jellyfin, wherever each of the two reaches it: by the server's id (another
+    /// Jellyfin may have taken the address the home's had) or, when one of them does not say it, at the same address,
+    /// signed in there before it moved or going back to it from Tailscale.
     /// </summary>
-    public static bool SameJellyfin(HomeMembership home, Connection session) => HomeStart.SameServer(session.Server, home.Server)
-        || (session.ServerId is { Length: > 0 } && home.ServerId is { Length: > 0 } ? ServerMove.SameId(session.ServerId, home.ServerId)
-            : HomeStart.SameServer(session.Home ?? "", home.Server) || HomeStart.SameServer(session.Origin ?? "", home.Server));
+    public static bool SameJellyfin(HomeMembership home, Connection session) => session.ServerId is { Length: > 0 } && home.ServerId is { Length: > 0 }
+        ? ServerMove.SameId(session.ServerId, home.ServerId)
+        : HomeStart.SameServer(session.Server, home.Server) || HomeStart.SameServer(session.Home ?? "", home.Server) || HomeStart.SameServer(session.Origin ?? "", home.Server);
 
     /// <summary>Where to ask the home's Jellyfin first: its Tailscale address while the session goes through it, otherwise the home's own.</summary>
     public static string Address(HomeMembership home, Connection? session) =>
@@ -29,14 +30,22 @@ public static class HomeMove
     /// The home at the address its Jellyfin has now, when the session kept on this device knows a newer one: a profile's
     /// session that followed it there, or an account of one's own signed in at the home's address before it moved. The same
     /// home otherwise, and always for one joined from a link (its address on the tailnet does not change).
+    /// <paramref name="before"/>: the session as it was when it just moved, an account of one's own then going from the
+    /// home's address whichever it first signed in at.
     /// </summary>
-    public static HomeMembership Follow(HomeMembership home, Connection session)
+    public static HomeMembership Follow(HomeMembership home, Connection session, Connection? before = null)
     {
         var now = session.Home ?? session.Server;
-        if (home.ThroughTailnet || !SameJellyfin(home, session) || HomeStart.SameServer(now, home.Server) || OnTailscale(now)) return home;
-        if (!HomeStart.IsProfileSession(session) && !HomeStart.SameServer(session.Origin ?? "", home.Server)) return home;
+        if (home.ThroughTailnet || !SameJellyfin(home, session) || HomeStart.SameServer(now, home.Server) || !AtHome(now)) return home;
+        if (!HomeStart.IsProfileSession(session) && !HomeStart.SameServer(session.Origin ?? "", home.Server) && !HomeStart.SameServer(before?.Home ?? before?.Server ?? "", home.Server)) return home;
         return home with { Server = now, ServerId = home.ServerId ?? session.ServerId };
     }
+    /// <summary>
+    /// Where a router's change of address can lead (<see cref="ServerMove"/>): the home network, or this computer. An
+    /// account known here from the home's address may sign in again at a public address or a Tailscale name
+    /// (<see cref="KnownAccounts"/>): the home stays where it is.
+    /// </summary>
+    private static bool AtHome(string server) => ServerMove.HomeAddress(server) is not null || Uri.TryCreate(server, UriKind.Absolute, out var uri) && uri.IsLoopback;
 
     /// <summary>An address of Tailscale's network (100.64.0.0/10): one device's, never moved by a router.</summary>
     internal static bool OnTailscale(string server) => Uri.TryCreate(server, UriKind.Absolute, out var uri) && LocalNetwork.IsTailnet(uri.Host);
@@ -57,6 +66,17 @@ public static class HomeMove
         if (!SameJellyfin(home, session) || !HomeStart.SameServer(session.Home ?? session.Server, home.Server)) return session;
         address = JellyfinClient.NormalizeServer(address);
         return session with { Server = address, Home = null, Origin = session.Account == address ? null : session.Account };
+    }
+
+    /// <summary>
+    /// Whether it is another Jellyfin that refused, the router having given it the address the home's had: its id says so.
+    /// « No longer in the home » or « no home here » is then not the home's word, only its silence.
+    /// </summary>
+    public static async Task<bool> RefusedElsewhereAsync(HomeMembership home, HomeRefusedException refusal, JellyfinClient asked, CancellationToken ct = default)
+    {
+        if (refusal.Kind is not (HomeRefusal.OutOfHome or HomeRefusal.NoHome) || home.ServerId is not { Length: > 0 }) return false;
+        try { return await asked.LearnServerIdAsync(ct).ConfigureAwait(false) is { } there && !ServerMove.SameId(there, home.ServerId); }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException or JsonException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>Whether the home's Jellyfin may be looked for elsewhere: at an address of the home network, not joined from a link.</summary>
