@@ -471,6 +471,11 @@ final class AppModel {
         playback += 1
     }
 
+    /// True once, when the sleep timer's minutes are over. The player asks twice a second: the timer is written only then,
+    /// since a write, even of the same value, draws again whatever shows it (SleepTimer.due did so at each question: the
+    /// « … » menu of a title's page, open while a film played reduced, was made again under the finger and lost the touch).
+    func sleepOver(_ now: Date) -> Bool { sleep.isOver(now) && sleep.due(now) }
+
     /// A player closing: gone at once from the screen and the bar over the tabs, before Jellyfin hears where it stopped
     /// (audit I2-7: with Jellyfin not answering, the reduced bar stayed 10 to 15 s, its buttons dead).
     func playerLeft(_ session: PlayerSession) {
