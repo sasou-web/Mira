@@ -390,6 +390,9 @@ public partial class MainWindow
             await TitleLandedAsync(); if (version != _detailVersion) return;
             _episodesRead = true; FillSeasons();
             RenderEpisodes(); UpdateDetailPlayLabel(); RenderDetailMeta(); ShowOfflineButton();
+            // The relay most often answered before the episodes were there to say what comes (ShowMissingDownloadsAsync): what
+            // they show now is followed from here, or its percent stayed the one of the page's opening (Dell, 2026-12-25).
+            WatchMissing();
             _ = LoadEpisodeSizesAsync(item, version);
             if (_detailNext is { } target && _detailFile?.Id != target.Id) await LoadDetailFileAsync(target, version);
         }

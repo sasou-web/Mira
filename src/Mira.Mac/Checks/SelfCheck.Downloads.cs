@@ -46,6 +46,11 @@ public static partial class SelfCheck
         check(lines is [{ Bar: > .299 and < .301 } first, { Bar: > .999 } second] && first.Words == Lang.L("30 % | 53 Go | Vérification… | reste 1 h 05 | ", "30% | 53 GB | Checking… | 1 hr 5 min left | ") && second.Words == Lang.L("100 % | 83 Go | Vérification… |  | ", "100% | 83 GB | Checking… |  | "),
             "téléchargements : tout est reçu, la ligne dit où en est la vérification et le temps restant", string.Join(" ; ", lines.Select(x => $"« {x.Words} » barre {x.Bar:0.00}")));
         capture(window, output, "07a-downloads-checking");
+        window.Width = 960; window.Height = 600; await Task.Delay(400);
+        var seen = downloads.QueueSeenForCheck;
+        check(seen.Count == 2 && seen[0].Contains(Lang.L("30 % | Vérification… | reste 1 h 05", "30% | Checking… | 1 hr 5 min left"), StringComparison.Ordinal), "téléchargements : le temps restant se lit dans une petite fenêtre aussi", string.Join(" ; ", seen));
+        capture(window, output, "07a-downloads-checking-small");
+        window.Width = 1347; window.Height = 851; await Task.Delay(300);
         // « Search name… », a small window under the series; Escape gives the keyboard back.
         await State("rest");
         if (downloads.RestLayout.Follows is [var one, ..])

@@ -293,6 +293,16 @@ public static class QBittorrentDownloads
 
     public static bool Finished(QBittorrentTorrent torrent) => Status(torrent.State) == "seeding" && torrent.Progress >= 1;
 
+    /// <summary>How long a finished download is said to be waiting for its place, at most: Mira looks at them every 15 seconds.</summary>
+    private static readonly TimeSpan Soon = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// The downloads that finished a moment ago, by their info hashes: no longer among those under way, and Mira hasn't begun
+    /// to place them (<see cref="TorLinkRemote.Sorting"/>). Never for long: one Mira can't place is not « being added » for ever.
+    /// </summary>
+    public static List<string> JustFinished(IEnumerable<QBittorrentTorrent> torrents, DateTimeOffset now) =>
+        [.. torrents.Where(x => Finished(x) && x.CompletedOn > 0 && now - DateTimeOffset.FromUnixTimeSeconds(x.CompletedOn) < Soon).Select(x => x.Hash)];
+
     /// <summary>
     /// A finished download Mira stops now: a public one still sharing. A private one, or one qBittorrent doesn't say
     /// (no metadata, qBittorrent 4), goes on until <see cref="QBittorrentSettings.PrivateSharing"/>.

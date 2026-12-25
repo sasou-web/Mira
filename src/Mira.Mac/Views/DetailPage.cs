@@ -1239,7 +1239,7 @@ public sealed partial class DetailPage : Page
         // The same as those drawn (kept a minute by the session, or unchanged on Jellyfin): the episodes stay as they are.
         if (VirtualsSaid(found) == VirtualsSaid(_virtuals)) return;
         _virtuals = found;
-        FillSeasons(); RenderEpisodes();
+        FillSeasons(); RenderEpisodes(); WatchMissing();
     }
     private static readonly IBrush ShelfBorder = Ui.Brush("#2B2B2B");
     // The tiles' panel: as wide as the page plus one gap, each tile followed by its gap.

@@ -537,6 +537,8 @@ public sealed class ArrivingMemory
             if (!_cancelled.ContainsKey(download.Id)) _seen[download.Id] = (download, null);
             all.Add(away && download.Status != "failed" ? download with { Status = ArrivingShows.Away, Progress = RemoteLines.Share(download), Speed = 0, Eta = null } : download);
         }
+        // Gone as it was asked: the same one, asked for again, is a download like any other.
+        foreach (var id in _cancelled.Keys.Where(x => !listed.Contains(x)).ToList()) _cancelled.Remove(id);
         foreach (var (id, (last, gone)) in _seen.Where(x => !listed.Contains(x.Key)).ToList())
         {
             // Being placed: from one disk to another, a big season takes longer than any patience.

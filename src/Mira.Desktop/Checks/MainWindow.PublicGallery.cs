@@ -353,6 +353,9 @@ public partial class MainWindow
                 wrong.Add($"{name} at {size.Item3} ({page:0} px of page): {cards.Count} series, {posters.Count} posters on {posters.Select(Top).Distinct().Count()} row(s), the last ending at {posters.Select(Right).DefaultIfEmpty().Max():0}.");
             if (ServerQueueSection.IsVisible != queue || ServerSearchButton.IsVisible || !ServerAddButton.IsVisible || TorLinkStatusPill.IsVisible || !ServerPlaceState.IsVisible || TorLinkSubtitle.IsVisible || ServerFollowsNext.Text.Length > 0 != searches)
                 wrong.Add($"{name} at {size.Item3}: queue {ServerQueueSection.IsVisible}, « Search » {ServerSearchButton.IsVisible}, « + » {ServerAddButton.IsVisible}, pill {TorLinkStatusPill.IsVisible}, head « {ServerPlaceState.Text} », line under the title {TorLinkSubtitle.IsVisible}, next search « {ServerFollowsNext.Text} ».");
+            // Each download under way says how long is left, at every width (Dell, 2026-12-25: never on its small screen).
+            if (queue && _serverStatus!.Downloads.Where(x => x.Status == "downloading").Select(RemoteLines.Left).Where(x => !Descendants<TextBlock>(ServerQueueSection).Any(t => t.IsVisible && t.Text == x)).ToList() is { Count: > 0 } unsaid)
+                wrong.Add($"{name} at {size.Item3}: the queue doesn't say « {string.Join(" », « ", unsaid)} ».");
             if (cards.Count > 0 && posters.Count > 0) drawn.Add($"{name}-{size.Item3}: page {page:0} px, {columns} columns of {cards[0].ActualWidth:0}, posters {posters.Count} of {posters[0].ActualWidth:0}, rest {ServerRestScroll.ExtentHeight:0}/{ServerRestScroll.ViewportHeight:0} px high; « {cards[0].Line} »");
         }
         await AtAnySizeAsync(async () =>

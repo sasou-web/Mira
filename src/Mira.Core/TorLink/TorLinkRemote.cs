@@ -220,10 +220,17 @@ public static class TorLinkRemote
 
     /// <summary>
     /// The finished downloads Mira is placing, or waits for the files of: not placed yet, neither placed nor failed (a series'
-    /// page shows « Adding to your library » for them, not the button again).
+    /// page shows « Adding to your library » for them, not the button again). <paramref name="finished"/>: those that finished
+    /// a moment ago (<see cref="QBittorrentDownloads.JustFinished"/>), Mira looking at them only every few seconds: gone from the
+    /// downloads and said by nobody meanwhile, a fast one was taken for cancelled and its season left the page.
     /// </summary>
-    public static List<string> Sorting(IEnumerable<TorLinkImportEntry> entries) => entries
-        .Where(x => x.State is (TorLinkImportState.Waiting or TorLinkImportState.Importing) && RemoteDownloads.IsInfoHash(x.Id)).Select(x => x.Id).Take(60).ToList();
+    public static List<string> Sorting(IEnumerable<TorLinkImportEntry> entries, IEnumerable<string>? finished = null)
+    {
+        var known = entries.ToList();
+        var ids = known.Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return known.Where(x => x.State is TorLinkImportState.Waiting or TorLinkImportState.Importing).Select(x => x.Id)
+            .Concat((finished ?? []).Where(x => !ids.Contains(x))).Where(RemoteDownloads.IsInfoHash).Take(60).ToList();
+    }
 
     /// <summary>
     /// What the agent says when it cannot take downloads now (Mira web shows it); null when it can.

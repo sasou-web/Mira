@@ -450,7 +450,7 @@ public partial class MainWindow
         void Column(GridLength width) => grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         Column(new GridLength(36)); Column(new GridLength(1, GridUnitType.Star)); grid.ColumnDefinitions[1].MaxWidth = 290 + 18;
         var narrow = _serverNarrow;
-        // Bar, share, size, speed, time left, peers; the size, time left and peers left out when narrow.
+        // Bar, share, size, speed, time left, peers; when narrow, the time left under the speed, the size and the peers left out.
         foreach (var width in narrow ? new double[] { -1, 64, 0, 120, 0, 0 } : [-1, 64, 168, 128, 102, 86]) Column(width < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width));
         // Its buttons; « Play » before them when the server PC plays downloads while they come (every row as wide, the columns aligned).
         Column(new GridLength(CanPlayDownloads ? 182 : 90));
@@ -484,11 +484,21 @@ public partial class MainWindow
             var cells = new[] { Cell("", 16, "Text", right: true, FontWeights.Bold), Cell(""), Cell("", right: true), Cell("", right: true), Cell("", right: true) };
             cells[0].Tag = "keep";
             var at = new[] { 3, 4, 5, 6, 7 };
-            for (var i = 0; i < cells.Length; i++) { Grid.SetColumn(cells[i], at[i]); grid.Children.Add(cells[i]); }
-            // Narrow: the size, the time left and the peers have no column (their words are in its name for a reader).
-            if (narrow) cells[1].Visibility = cells[3].Visibility = cells[4].Visibility = Visibility.Collapsed;
             if (paused) cells[2].Foreground = Palette.Get("Muted");
-            texts = narrow ? [cells[0], new TextBlock(), cells[2], new TextBlock(), new TextBlock()] : cells;
+            if (narrow)
+            {
+                // The size and the peers have no column (their words are in its name for a reader); the time left is under the
+                // speed: a small screen never said it, not even of a check that lasts an hour (Dell, 2026-12-25).
+                cells[3].FontSize = 12; cells[3].Foreground = Palette.Get("Muted"); cells[3].Margin = new Thickness(18, 2, 0, 0);
+                var going = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { cells[2], cells[3] } };
+                Grid.SetColumn(cells[0], at[0]); grid.Children.Add(cells[0]); Grid.SetColumn(going, at[2]); grid.Children.Add(going);
+                texts = [cells[0], new TextBlock(), cells[2], cells[3], new TextBlock()];
+            }
+            else
+            {
+                for (var i = 0; i < cells.Length; i++) { Grid.SetColumn(cells[i], at[i]); grid.Children.Add(cells[i]); }
+                texts = cells;
+            }
         }
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         foreach (var button in LineActions(line, status)) actions.Children.Add(button);
