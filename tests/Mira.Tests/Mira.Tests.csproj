@@ -48,5 +48,5 @@
     <Compile Include="../../src/Mira.Jellyfin/Subtitles/SubtitleWindows.cs" Link="Plugin/SubtitleWindows.cs" />
   </ItemGroup>
   <!-- Nor the Mac app's profile, where its session goes: the keychain is replaced there by a stand-in. -->
-  <ItemGroup><Compile Include="../../src/Mira.Mac/Services/Profile.cs" Link="Mac/Profile.cs" /><Compile Include="../../src/Mira.Mac/Services/KeychainVault.cs" Link="Mac/KeychainVault.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../src/Mira.Mac/Services/Profile.cs" Link="Mac/Profile.cs" /><Compile Include="../../src/Mira.Mac/Services/KeychainVault.cs" Link="Mac/KeychainVault.cs" /><Compile Include="../../src/Mira.Mac/Services/TailscaleCli.cs" Link="Mac/TailscaleCli.cs" /></ItemGroup>
 </Project>

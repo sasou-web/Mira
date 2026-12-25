@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Text;
 
 namespace Mira.Mac.Services;
@@ -13,13 +14,15 @@ internal static class TailscaleCli
     private static readonly string[] Programs = ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/usr/local/bin/tailscale", "/opt/homebrew/bin/tailscale"];
 
     /// <summary><c>tailscale status --json</c> when it ends well within 5 s; null otherwise (not installed, not connected).</summary>
-    public static string? Status()
+    public static string? Status() => Programs.FirstOrDefault(File.Exists) is { } program ? Status(program) : null;
+    internal static string? Status(string program)
     {
-        if (Programs.FirstOrDefault(File.Exists) is not { } program) return null;
         try
         {
             var start = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
             start.ArgumentList.Add("status"); start.ArgumentList.Add("--json");
+            // The app's program is both: without what a terminal sets, which a Mira opened from the Dock does not have, it opens the app instead.
+            start.Environment["TAILSCALE_BE_CLI"] = "1";
             using var process = Process.Start(start);
             if (process is null) return null;
             // Read to the end so that a full pipe never blocks it.
