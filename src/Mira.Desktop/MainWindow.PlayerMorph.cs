@@ -264,6 +264,9 @@ public partial class MainWindow
         if (_playOpening is not { } opening || _playOpeningCommitted || opening.IsCancellationRequested) return;
         FrameProbe.Note("opening given up");
         _playerLeft++; opening.Cancel(); Mouse.OverrideCursor = null; SetPlayerLoading(false);
+        // The group's title given up before it plays here: the others no longer wait for this PC, which told Jellyfin
+        // « Buffering » as the title came (A5-4: 30 s at each jump on Jellyfin 12, for good on 10.x).
+        if (InGroup && !(_playing && _session.Item?.Id == _groupQueue?.ItemId)) SetGroupAway(true);
         if (_lights is not null)
         {
             // Chosen over the mini-player: it goes on, with its sound.
