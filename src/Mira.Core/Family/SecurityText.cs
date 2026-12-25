@@ -13,8 +13,8 @@ public static class SecurityText
     public static string Reading => L("Lecture des comptes et des appareils…", "Reading the accounts and devices…");
     public static string SignOutNote => L("Déconnecter un appareil ne supprime rien : il redemande simplement le mot de passe, ou celui du foyer, sur cet appareil.",
         "Signing a device out deletes nothing: it just asks for the password, or the home password, again on that device.");
-    public static string Unknown => L("L’extension Mira de ce Jellyfin est trop ancienne pour dire quels comptes n’ont pas de mot de passe : mets-la à jour dans Serveur → Jellyfin.",
-        "This Jellyfin’s Mira extension is too old to tell which accounts have no password: update it in Server → Jellyfin.");
+    public static string Unknown => L("L’extension Mira de ce Jellyfin manque ou est trop ancienne pour dire quels comptes n’ont pas de mot de passe. Une fois installée, elle se met à jour avec Mira, dès que personne ne regarde.",
+        "This Jellyfin’s Mira extension is missing or too old to tell which accounts have no password. Once installed, it updates with Mira, as soon as nobody is watching.");
     public static string NotAdmin => L("Seul un administrateur de Jellyfin voit les comptes et les appareils.", "Only a Jellyfin administrator sees the accounts and devices.");
 
     // ---- The summary ----

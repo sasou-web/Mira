@@ -537,7 +537,7 @@ public sealed class PlayerSettings
     /// <summary>The last version whose welcome or "what's new" screen this profile went past; empty before 0.5.5.</summary>
     public string SeenVersion { get; set; } = "";
     /// <summary>The version of Mira and the Jellyfin server for which Jellyfin's repository of Mira web was last found
-    /// or moved where it should be at startup (« 0.7.5 http://192.168.1.20:8096/ »); empty before 0.7.5.</summary>
+    /// or moved where it should be (<see cref="ExtensionUpkeep"/>: « 0.7.5 http://192.168.1.20:8096/ »); empty before 0.7.5.</summary>
     public string MiraWebUpdated { get; set; } = "";
     /// <summary>The same, once Jellyfin serves that version of Mira web or a newer one (after its restart); empty before 0.7.9.</summary>
     public string MiraWebServed { get; set; } = "";

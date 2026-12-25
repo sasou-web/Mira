@@ -212,6 +212,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         if (RouterGave is { } host && request.RequestUri.Host != host) throw new HttpRequestException(HttpRequestError.ConnectionError, "No route to host");
         lock (Calls) Calls.Add($"{request.Method} {path}");
         if (path == "Mira/proof") return Json(new { proof = Mira.Core.ServerProof.Prove(Mira.Core.ServerProof.Key(ProofSecret, query["user"]!), query["nonce"]!, request.RequestUri.Authority) });
+        if (await ExtensionAsync(request, path, cancellationToken) is { } extension) return extension;
         if (request.Method == HttpMethod.Post && path.StartsWith("Sessions/Playing"))
         {
             var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)).RootElement.Clone();

@@ -70,7 +70,7 @@ public sealed class ExtensionSection
         {
             Say(L("Vérification de l’extension Mira…", "Checking Mira’s extension…"));
             string repository;
-            try { repository = await (Verified ?? VerifyAsync)(); }
+            try { repository = await VerifiedAsync(); }
             catch (UpdateException ex) { Say(ex.Message); return; }
             Say(L("Jellyfin télécharge l’extension Mira…", "Jellyfin is downloading Mira’s extension…"));
             if (await session.Client.AddWebAppAsync(repository, ct) is { } refused) { Say(MiraWeb.Problem(refused)); return; }
@@ -102,8 +102,9 @@ public sealed class ExtensionSection
     }
 
     /// <summary>This version's release, checked on GitHub as an update would be: the repository Jellyfin may use.</summary>
-    private static async Task<string> VerifyAsync()
+    public static async Task<string> VerifiedAsync()
     {
+        if (Verified is { } stand) return await stand();
         using var github = new UpdateClient(Updates.Current, UpdateKeys.Trusted);
         return await MiraWebRelease.VerifyAsync(github, Updates.Current);
     }

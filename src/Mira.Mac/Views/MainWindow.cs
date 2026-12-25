@@ -439,6 +439,7 @@ public sealed partial class MainWindow : Window
         CollectionRights = TitleCollections.Rights.None;
         _ = LoadCollectionRightsAsync(Session);
         _ = LoadOfflineAsync(Session);
+        _ = KeepExtensionCurrentAsync(Session);
         _ = WatchExtensionAsync(Session);
         _ = ReadAnimeListsAsync();
         _history.Clear(); _forward.Clear(); _kept.Clear();

@@ -1993,14 +1993,15 @@ public sealed partial class JellyfinClient : IDisposable
         return null;
     }
     /// <summary>
-    /// At startup, after Mira updated itself: Jellyfin's repository of Mira web moves forward to <paramref name="version"/>,
-    /// the repository <paramref name="verified"/> gives once it has checked that release. Nothing is installed or
-    /// restarted here: Jellyfin's own update task then installs the new version as it does any update, so a plugin
-    /// the administrator uninstalled, disabled or keeps from updating stays so. Never backwards: nothing changes while
-    /// Mira's repository already offers this version or a newer one, or while Jellyfin has this version or a newer one
-    /// (another PC's Mira, more recent, is in charge). Only where Mira's repository is registered and enabled (by the
-    /// guide, or by hand), and for an administrator. True once Jellyfin is where it should be; false when Mira has
-    /// nothing to do on this server for now (no such repository, or not allowed), to look again at the next start.
+    /// After Mira updated itself (<see cref="ExtensionUpkeep"/>): Jellyfin's repository of Mira web moves forward to
+    /// <paramref name="version"/>, the repository <paramref name="verified"/> gives once it has checked that release.
+    /// Nothing is installed or restarted here: Jellyfin's own update task then installs the new version as it does any
+    /// update, so a plugin the administrator uninstalled, disabled or keeps from updating stays so. Never backwards:
+    /// nothing changes while Mira's repository already offers this version or a newer one, or while Jellyfin has this
+    /// version or a newer one (another PC's Mira, more recent, is in charge). Only where Mira's repository is registered
+    /// and enabled (by the guide, a Mac or by hand), and for an administrator. True once Jellyfin is where it should be;
+    /// false when Mira has nothing to do on this server for now (no such repository, or not allowed), to look again at
+    /// the next opening.
     /// </summary>
     public async Task<bool> KeepWebAppCurrentAsync(Version version, Func<Task<string>> verified, CancellationToken ct = default)
     {
