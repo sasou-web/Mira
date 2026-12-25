@@ -95,10 +95,13 @@ public static class SubtitleAlign
         return lines.Where(l => l.End - l.Start >= ShortestLine && l.Text.Any(char.IsLetterOrDigit)).ToList();
     }
 
-    /// <summary>A track named for its signs and songs only (« Signs &amp; Songs », « Songs », « Forced », « Karaoke »): no dialogue to align on.</summary>
+    /// <summary>
+    /// A track named for its signs and songs only (« Signs &amp; Songs », « Songs », « Forced », « Karaoke », « Panneaux »,
+    /// « Forcés »): no dialogue to align on, nor to start a title with (<see cref="StartSubtitles"/>).
+    /// </summary>
     public static bool SignsOnly(string? title) =>
-        title is not null && System.Text.RegularExpressions.Regex.IsMatch(title, @"\b(signs?|songs?|forced|karaok[eé]|s\s*&\s*s|lyrics)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
-        && !System.Text.RegularExpressions.Regex.IsMatch(title, @"\b(full|dialogue|complete)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        title is not null && System.Text.RegularExpressions.Regex.IsMatch(title, @"\b(signs?|songs?|forced|karaok[eé]|s\s*&\s*s|lyrics|panneaux|chansons?|forc(és?|ées?|es))\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+        && !System.Text.RegularExpressions.Regex.IsMatch(title, @"\b(full|dialogues?|complete|complets?|int[eé]grale?s?)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     /// <summary>An ASS vector drawing left as text once its tags are gone (« m 0 0 l 100 0 100 50 »): no words in it.</summary>
     private static bool Drawing(string text)

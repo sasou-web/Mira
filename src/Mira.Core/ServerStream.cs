@@ -177,7 +177,7 @@ public static partial class ServerStreams
     {
         var spoken = source.MediaStreams.FirstOrDefault(s => s.Type == "Audio" && s.Index == audio)?.Language;
         var text = source.MediaStreams.Where(s => s.Type == "Subtitle" && !Picture(s))
-            .Select(s => new StartSubtitles.Track(s.Index.ToString(CultureInfo.InvariantCulture), s.Language, s.IsForced, s.IsDefault)).ToList();
+            .Select(s => new StartSubtitles.Track(s.Index.ToString(CultureInfo.InvariantCulture), s.Language, s.IsForced, s.IsDefault, s.Title)).ToList();
         return StartSubtitles.Choose(text, spoken, languages).Id is { } id ? int.Parse(id, CultureInfo.InvariantCulture) : null;
     }
     private static IEnumerable<string> Languages(string list) => list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

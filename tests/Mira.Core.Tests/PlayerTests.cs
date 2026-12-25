@@ -1611,6 +1611,16 @@ internal static class PlayerTests
             // Signs only, then an episode without them: no subtitles, not the full ones.
             const string noSigns = """[{"id":1,"type":"audio","lang":"jpn"},{"id":1,"type":"sub","lang":"fre","title":"Complet"}]""";
             Assert(SeriesTracks.Choose(noSigns, signs) == ("1", "no") && SeriesTracks.Choose(noSigns, full!) == ("1", "1"), "Forced remembered, none in the next episode: " + SeriesTracks.Choose(noSigns, signs));
+            // « Signs & Songs » that the file does not mark as forced (2026-12-25): the full ones of the memory stay the full
+            // ones where the names change, the signs stay the signs, and an episode without them shows none.
+            const string unmarked = """[{"id":1,"type":"audio","lang":"jpn"},{"id":1,"type":"sub","lang":"eng","title":"Signs & Songs"},{"id":2,"type":"sub","lang":"eng","title":"Full"}]""";
+            const string next = """[{"id":1,"type":"audio","lang":"jpn"},{"id":1,"type":"sub","lang":"eng","title":"S&S [Group]"},{"id":2,"type":"sub","lang":"eng","title":"Dialogue"}]""";
+            const string only = """[{"id":1,"type":"audio","lang":"jpn"},{"id":1,"type":"sub","lang":"eng","title":"Dialogue"}]""";
+            var (whole, songs) = (SeriesTracks.Remember(unmarked, "1", "2")!, SeriesTracks.Remember(unmarked, "1", "1")!);
+            Assert(SeriesTracks.Choose(next, whole) == ("1", "2") && SeriesTracks.Choose(next, songs) == ("1", "1"), "Unmarked signs, renamed: " + SeriesTracks.Choose(next, whole) + SeriesTracks.Choose(next, songs));
+            Assert(SeriesTracks.Choose(only, songs) == ("1", "no"), "Unmarked signs, none in the next episode: " + SeriesTracks.Choose(only, songs));
+            const string marked = """[{"id":1,"type":"audio","lang":"jpn"},{"id":1,"type":"sub","lang":"fre","title":"Forcés"},{"id":2,"type":"sub","lang":"fre","title":"Dialogues"}]""";
+            Assert(SeriesTracks.Choose(marked, signs) == ("1", "1"), "Forced remembered, the next file names them without marking them: " + SeriesTracks.Choose(marked, signs));
             // Nothing alike: mpv keeps its own choice (the languages of the settings).
             const string english = """[{"id":1,"type":"audio","lang":"eng"},{"id":1,"type":"sub","lang":"eng"}]""";
             Assert(SeriesTracks.Choose(english, full!) == (null, null) && SeriesTracks.Choose(null, full!) == (null, null), "A track chosen without its language");

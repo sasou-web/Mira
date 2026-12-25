@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Mira.Core.Subtitles;
 
 namespace Mira.Core;
 
@@ -14,7 +15,11 @@ public sealed record TrackMemory(string? Audio, string? AudioTitle, bool Subtitl
 /// <summary>A choice of tracks in mpv's track-list, kept for a series and found again in its other episodes.</summary>
 public static class SeriesTracks
 {
-    private sealed record Track(string Id, string Type, string? Language, string? Title, bool Forced);
+    private sealed record Track(string Id, string Type, string? Language, string? Title, bool Forced)
+    {
+        /// <summary>Signs and songs only: marked as forced, or named so (« Signs &amp; Songs », which most files of an anime do not mark).</summary>
+        public bool Signs => Forced || SubtitleAlign.SignsOnly(Title);
+    }
 
     /// <summary>What the tracks playing (mpv's aid and sid) leave for the next episodes; null without a known audio track.</summary>
     public static TrackMemory? Remember(string? trackList, string? audioId, string? subtitleId)
@@ -33,18 +38,19 @@ public static class SeriesTracks
     {
         var tracks = Read(trackList);
         var audio = Best(tracks.Where(t => t.Type == "audio"), memory.Audio, memory.AudioTitle, null);
-        var subtitle = memory.Subtitles ? Best(tracks.Where(t => t.Type == "sub"), memory.Subtitle, memory.SubtitleTitle, memory.Forced) : null;
+        var signs = memory.Forced || SubtitleAlign.SignsOnly(memory.SubtitleTitle);
+        var subtitle = memory.Subtitles ? Best(tracks.Where(t => t.Type == "sub"), memory.Subtitle, memory.SubtitleTitle, signs) : null;
         // Signs only (forced) chosen: an episode without them shows none, never its full subtitles in their place.
-        if (memory.Forced && subtitle is { Forced: false } && !SameTitle(subtitle.Title, memory.SubtitleTitle)) return (audio?.Id, "no");
+        if (signs && subtitle is { Signs: false } && !SameTitle(subtitle.Title, memory.SubtitleTitle)) return (audio?.Id, "no");
         return (audio?.Id, memory.Subtitles ? subtitle?.Id : "no");
     }
 
-    /// <summary>The same language (or, without one, the same name); among them the same name, then forced or not alike, then the file's order.</summary>
-    private static Track? Best(IEnumerable<Track> tracks, string? language, string? title, bool? forced)
+    /// <summary>The same language (or, without one, the same name); among them the same name, then signs only or not alike, then the file's order.</summary>
+    private static Track? Best(IEnumerable<Track> tracks, string? language, string? title, bool? signs)
     {
         var key = LanguageKey(language);
         return tracks.Where(t => key is not null ? LanguageKey(t.Language) == key : title is not null && LanguageKey(t.Language) is null && SameTitle(t.Title, title))
-            .OrderByDescending(t => SameTitle(t.Title, title)).ThenByDescending(t => forced is not { } value || t.Forced == value).FirstOrDefault();
+            .OrderByDescending(t => SameTitle(t.Title, title)).ThenByDescending(t => signs is not { } value || t.Signs == value).FirstOrDefault();
     }
     private static bool SameTitle(string? a, string? b) =>
         !string.IsNullOrWhiteSpace(a) && !string.IsNullOrWhiteSpace(b) && string.Equals(a.Trim(), b.Trim(), StringComparison.CurrentCultureIgnoreCase);
