@@ -30,6 +30,11 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public bool HomeDown { get; set; }
     /// <summary>The home knows this device no more (its password changed, or removed) until it joins again.</summary>
     public bool HomeForgot { get; set; }
+    /// <summary>Where the router put Jellyfin's PC on the home network (192.168.1.57): silent everywhere else; null, answering at every address.</summary>
+    public string? RouterGave { get; set; }
+    /// <summary>The account of Sam's profile: a real id for the checks of its proof (<see cref="Mira.Core.ServerProof"/>), signed with <see cref="ProofSecret"/>.</summary>
+    public string HomeUser { get; set; } = UserId;
+    public static readonly byte[] ProofSecret = [.. Enumerable.Range(1, 32).Select(x => (byte)x)];
     /// <summary>What the administrator's side of the home was asked: « PUT Mira/home/password »…</summary>
     public List<string> HomeAdmin { get; } = [];
     private int _pinLeft = 5;
@@ -195,7 +200,9 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         // Jellyfin's PC off, or the network gone: no answer at all. Its pictures still come, from where they were kept:
         // the captures after this check show the posters.
         if (Unreachable && !path.Contains("/Images/")) throw new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused (check-server:8096)");
+        if (RouterGave is { } host && request.RequestUri.Host != host) throw new HttpRequestException(HttpRequestError.ConnectionError, "No route to host");
         lock (Calls) Calls.Add($"{request.Method} {path}");
+        if (path == "Mira/proof") return Json(new { proof = Mira.Core.ServerProof.Prove(Mira.Core.ServerProof.Key(ProofSecret, query["user"]!), query["nonce"]!, request.RequestUri.Authority) });
         if (request.Method == HttpMethod.Post && path.StartsWith("Sessions/Playing"))
         {
             var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)).RootElement.Clone();
@@ -606,7 +613,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     {
         // Sam's profile is the stand-in's own account (UserId), as a profile's id is its Jellyfin account's: Mira opened
         // again resumes it (HomeStart.Resumes compares the two).
-        object[] Profiles() => [new { id = UserId, name = "Sam", imageTag = (string?)null, pin = false }, new { id = "user-alex", name = "Alex", imageTag = (string?)null, pin = true }];
+        object[] Profiles() => [new { id = HomeUser, name = "Sam", imageTag = (string?)null, pin = false }, new { id = "user-alex", name = "Alex", imageTag = (string?)null, pin = true }];
         var body = request.Content is null ? default : JsonDocument.Parse(await request.Content.ReadAsStringAsync(ct) is { Length: > 0 } text ? text : "{}").RootElement.Clone();
         string? Field(string name) => body.ValueKind == JsonValueKind.Object && body.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
         var token = request.Headers.TryGetValues(Mira.Core.JellyfinClient.HomeHeader, out var tokens) ? tokens.FirstOrDefault() : null;
@@ -632,9 +639,9 @@ public sealed partial class MockJellyfin : HttpMessageHandler
                 if (pin != AlexPin) { _pinLeft--; return Json(new { error = "Wrong PIN.", pin = true, left = _pinLeft }, HttpStatusCode.Forbidden); }
                 _pinLeft = 5;
             }
-            else if (profile != UserId) return Json(new { error = "This profile is no longer in the home." }, HttpStatusCode.NotFound);
+            else if (profile != HomeUser) return Json(new { error = "This profile is no longer in the home." }, HttpStatusCode.NotFound);
             _homeCurrent = profile;
-            return Json(new { accessToken = "check-token", userId = UserId, userName = profile == "user-alex" ? "Alex" : "Sam", deviceId = "mira-home-check", serverId = "check-server" });
+            return Json(new { accessToken = "check-token", userId = profile == "user-alex" ? UserId : HomeUser, userName = profile == "user-alex" ? "Alex" : "Sam", deviceId = "mira-home-check", serverId = "check-server" });
         }
         if (request.Method == HttpMethod.Post && path is "Mira/home/close" or "Mira/home/leave") { lock (Calls) Calls.Add("POST " + path); return new HttpResponseMessage(HttpStatusCode.NoContent); }
         // The administrator's side.

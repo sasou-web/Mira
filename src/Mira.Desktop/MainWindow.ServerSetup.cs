@@ -122,7 +122,7 @@ public partial class MainWindow
             await JellyfinSetup.ConfigureAsync(server, user, password, folders);
             SetupStatus.Text = L("Connexion…", "Signing in…");
             Connection connection;
-            using (var client = new JellyfinClient(new(server.AbsoluteUri, "", user, "", _profile.DeviceId))) connection = await client.LoginAsync(user, password);
+            using (var client = new JellyfinClient(new(server.AbsoluteUri, "", user, "", _profile.DeviceId))) connection = _profile.Continue(await client.LoginAsync(user, password));
             _profile.SaveConnection(connection); SetupPasswordBox.Clear();
             _serverSetupBusy = false; ShowSignInForm();
             await ActivateConnectionAsync(connection);

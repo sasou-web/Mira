@@ -83,6 +83,8 @@ public sealed class Profile
     /// <summary>The token in the keychain when it takes it; otherwise in the file with the rest, as before. Not on the UI thread.</summary>
     public void SaveConnection(Connection connection)
     {
+        // Another account takes its place: what names its data on this Mac is remembered.
+        if (KeptSession() is { } left && !KnownAccounts.Same(left, connection)) Remember(known => KnownAccounts.With(known, left));
         var stored = _tokens?.Store(DirectoryPath, connection.Token) == true;
         Write("session.json", JsonSerializer.SerializeToUtf8Bytes(stored ? connection with { Token = "" } : connection, Json.Options));
         DeleteMarker(Forget);
@@ -94,10 +96,36 @@ public sealed class Profile
     /// </summary>
     public void ClearConnection()
     {
+        if (KeptSession() is { } left) Remember(known => KnownAccounts.With(known, left));
         if (_tokens is not null && !_tokens.Delete(DirectoryPath)) WriteMarker(Forget, "");
         DeleteMarker(Trusted);
         var path = Path.Combine(DirectoryPath, "session.json"); if (File.Exists(path)) File.Delete(path);
     }
+    /// <summary>The session's file as it is, its token left in the keychain (nothing asked of the person); null without one.</summary>
+    public Connection? KeptSession()
+    {
+        try { return JsonSerializer.Deserialize<Connection>(File.ReadAllBytes(Path.Combine(DirectoryPath, "session.json")), Json.Options); }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return null; }
+    }
+    /// <summary>The accounts open on this Mac before (<see cref="KnownAccounts"/>, no token in it), in accounts.json of this macOS account only; none when it cannot be read.</summary>
+    public IReadOnlyList<Connection> LoadAccounts()
+    {
+        try { return KnownAccounts.Read(File.ReadAllBytes(Path.Combine(DirectoryPath, "accounts.json"))); }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return []; }
+    }
+    private readonly object _accounts = new();
+    private void Remember(Func<IReadOnlyList<Connection>, IReadOnlyList<Connection>> change)
+    {
+        // The session comes first: it is saved, or closed, all the same.
+        try { lock (_accounts) Write("accounts.json", KnownAccounts.Write(change(LoadAccounts()))); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+    /// <summary>A session just opened, going on with what its account had on this Mac (<see cref="KnownAccounts.Continue"/>), before it is saved.</summary>
+    public Connection Continue(Connection opened) => KnownAccounts.Continue(opened, [KeptSession(), .. LoadAccounts()]);
+    /// <summary>The home leaves this address: it names its profiles' data on this Mac.</summary>
+    public void RememberProfiles(Mira.Core.Family.HomeMembership home) => Remember(known => KnownAccounts.With(known, home));
+    /// <summary>The account's data was erased from this Mac.</summary>
+    public void ForgetAccount(Connection erased) => Remember(known => KnownAccounts.Without(known, erased));
     /// <summary>
     /// Just before the new version replaces this one: the keychain's entries go to it without macOS asking for the Mac's
     /// password (<see cref="KeychainVault.HandOver"/>). False when there is nothing to give, or no keychain.

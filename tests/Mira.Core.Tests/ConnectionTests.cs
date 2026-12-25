@@ -808,6 +808,64 @@ internal static class ConnectionTests
             Assert(profile.LoadConnection() is null && !keychain.Tokens.ContainsKey(folder), "Token left in the keychain after signing out");
             return Task.CompletedTask;
         });
+        await Test("Reconnexion au même Jellyfin à une autre adresse : « Sur ce PC », progression en attente et recherches gardées ; rien d’un autre compte ni d’un autre serveur", async () =>
+        {
+            const string id = "0d07f480c3c54c588da1d5ba7c7a1662";
+            var folder = Path.Combine(testRoot, "sign-in-again"); var copies = Path.Combine(folder, "copies");
+            var profile = new Mira.Mac.Services.Profile(folder, new TokenStandIn());
+            // As the sign-in form does: a session of its own, then what this computer knows of the account.
+            async Task<Connection> SignIn(string address, string user = ProofUser, string server = id)
+            {
+                using var client = new JellyfinClient(new(address, "", "", "", profile.DeviceId), new Handler(_ => Task.FromResult(JsonResponse(new { AccessToken = "token", User = new { Id = user, Name = "Alex" }, ServerId = server }))));
+                return profile.Continue(await client.LoginAsync("Alex", "password-test"));
+            }
+            int Copies(Connection x) => OfflineCopies.List([copies], x).Count;
+            int Waiting(Connection x) => new LibraryStore(folder, AccountData.LibraryProfile(x)).PendingCount;
+
+            var before = await SignIn("http://192.168.1.42:8096");
+            profile.SaveConnection(before);
+            Assert(before is { Server: "http://192.168.1.42:8096/", Origin: null, Home: null }, "First sign-in: " + before);
+            OfflineCopies.Plan(copies, before, new MediaItem { Id = "film", Name = "Dune", Type = "Movie" }, new MediaSource { Id = "film", Container = "mkv" }, DateTimeOffset.Now);
+            new LibraryStore(folder, AccountData.LibraryProfile(before)).Enqueue("progress", new PlaybackReport { ItemId = "film", PositionTicks = 10 });
+            Assert(Copies(before) == 1 && Waiting(before) == 1, "Nothing kept to lose");
+
+            // The router moved Jellyfin, Mira followed it, then the session ended: closed on this Mac before the form shows.
+            var moved = ServerMove.Moved(before with { ServerProof = ProofKey }, "http://192.168.1.57:8096/");
+            profile.SaveConnection(moved);
+            var expired = await SignIn("http://192.168.1.57:8096");
+            Assert(expired.Origin == before.Server && expired.ServerProof == ProofKey && Copies(expired) == 1 && Waiting(expired) == 1, "Over the session of before: " + expired);
+            profile.ClearConnection();
+            var again = await SignIn("http://192.168.1.57:8096");
+            Assert(profile.LoadConnection() is null && again == expired && again.Token == "token" && Copies(again) == 1 && Waiting(again) == 1, $"After it was closed: {again}, {Copies(again)} kept, {Waiting(again)} waiting");
+            Assert(!File.ReadAllText(Path.Combine(folder, "accounts.json")).Contains("token", StringComparison.OrdinalIgnoreCase) || KnownAccounts.Read(File.ReadAllBytes(Path.Combine(folder, "accounts.json"))).All(x => x.Token.Length == 0 && x.UserName.Length == 0), "A token or a name remembered");
+            if (!OperatingSystem.IsWindows()) Assert((File.GetUnixFileMode(Path.Combine(folder, "accounts.json")) & (UnixFileMode.GroupRead | UnixFileMode.OtherRead)) == 0, "accounts.json readable by others");
+
+            // Another person on this computer meanwhile: nothing of Alex's; Alex back: his own again.
+            profile.SaveConnection(again);
+            var sam = await SignIn("http://192.168.1.57:8096", user: "6e0c8e0e2b6f4c7a9d1e3b2a4c6d8e0f");
+            Assert(sam is { Origin: null, Home: null, ServerProof: null } && Copies(sam) == 0, "Another account: " + sam);
+            profile.SaveConnection(sam);
+            Assert(await SignIn("http://192.168.1.57:8096") == again, "Alex after Sam");
+            // Another Jellyfin at the same address (its id), whatever it calls its accounts: nothing either.
+            Assert(await SignIn("http://192.168.1.57:8096", server: "autre") is { Origin: null, ServerProof: null }, "Another server");
+
+            // Through Tailscale when it ended: the home address to go back to, unless signed in at home again or by a name.
+            profile.SaveConnection(ServerMove.Away(again, "http://100.88.12.34:8096/")); profile.ClearConnection();
+            var away = await SignIn("http://100.88.12.34:8096");
+            Assert(away.Home == "http://192.168.1.57:8096/" && away.Origin == before.Server && Copies(away) == 1, "Away: " + away);
+            Assert((await SignIn("http://100.90.1.3:8096")).Home == away.Home, "Another address of Tailscale's");
+            var here = await SignIn("http://192.168.1.42:8096"); var named = await SignIn("https://jellyfin.example.com");
+            Assert(here is { Home: null, Origin: null } && Copies(here) == 1 && named.Home is null && Copies(named) == 1, $"At home: {here}; by a name: {named}");
+
+            // Erased with its data: forgotten; a damaged file, or one of a newer Mira: as without one.
+            profile.ForgetAccount(again);
+            Assert(await SignIn("http://192.168.1.57:8096") is { Origin: null, ServerProof: null } && profile.LoadAccounts().All(x => x.UserId != ProofUser), "Remembered after its data was erased");
+            File.WriteAllText(Path.Combine(folder, "accounts.json"), "[{\"new\":1},null,{\"UserId\":\"" + ProofUser + "\"}]");
+            Assert(profile.LoadAccounts().Count == 0 && await SignIn("http://192.168.1.57:8096") is { Origin: null }, "Entries without a server");
+            File.WriteAllText(Path.Combine(folder, "accounts.json"), "{");
+            profile.SaveConnection(moved); profile.ClearConnection();
+            Assert((await SignIn("http://192.168.1.57:8096")).Origin == before.Server, "Damaged file not replaced");
+        });
         await Test("Mac : clé de Tailscale intégré dans le trousseau, dans un fichier privé s’il la refuse, jamais remplacée quand elle est illisible", () =>
         {
             var folder = Path.Combine(testRoot, "mac-tailnet"); var keychain = new TokenStandIn();

@@ -29,10 +29,11 @@ public static class HomeStart
 
     /// <summary>
     /// Whether <paramref name="profile"/> goes on with the session saved on this device (no new session, no PIN): it is
-    /// the profile the home says this device has open, and the saved session is that account's, on the home's Jellyfin.
+    /// the profile the home says this device has open, and the saved session is that account's, on the home's Jellyfin,
+    /// also when it followed it to another address or goes through Tailscale for now (<see cref="HomeMove.SameJellyfin"/>).
     /// </summary>
     public static bool Resumes(HomeMembership home, Connection? saved, string profile) =>
-        saved is not null && profile == home.Current && saved.UserId == profile && SameServer(saved.Server, home.Server);
+        saved is not null && profile == home.Current && saved.UserId == profile && HomeMove.SameJellyfin(home, saved);
 
     public static HomeOpening At(HomeMembership home, Connection? saved)
     {

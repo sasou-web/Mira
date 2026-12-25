@@ -31,9 +31,36 @@ public sealed class LocalProfile
         // Unreadable (damaged, another Windows account's, locked): signing in again replaces it.
         catch (Exception ex) when (ex is CryptographicException or JsonException or IOException or UnauthorizedAccessException) { return null; }
     }
-    public void SaveConnection(Connection connection) => AtomicWrite("session.protected",
-        ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(connection, Json.Options), null, DataProtectionScope.CurrentUser));
-    public void ClearConnection() { var path = Path.Combine(DirectoryPath, "session.protected"); if (File.Exists(path)) File.Delete(path); }
+    public void SaveConnection(Connection connection)
+    {
+        // Another account takes its place: what names its data on this PC is remembered.
+        if (LoadConnection() is { } left && !KnownAccounts.Same(left, connection)) Remember(known => KnownAccounts.With(known, left));
+        AtomicWrite("session.protected", ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(connection, Json.Options), null, DataProtectionScope.CurrentUser));
+    }
+    public void ClearConnection()
+    {
+        if (LoadConnection() is { } left) Remember(known => KnownAccounts.With(known, left));
+        var path = Path.Combine(DirectoryPath, "session.protected"); if (File.Exists(path)) File.Delete(path);
+    }
+    /// <summary>The accounts open on this PC before (<see cref="KnownAccounts"/>, no token in it), with DPAPI as the session; none when they cannot be read.</summary>
+    public IReadOnlyList<Connection> LoadAccounts()
+    {
+        try { return KnownAccounts.Read(ProtectedData.Unprotect(File.ReadAllBytes(Path.Combine(DirectoryPath, "accounts.protected")), AccountsEntropy, DataProtectionScope.CurrentUser)); }
+        catch (Exception ex) when (ex is CryptographicException or JsonException or IOException or UnauthorizedAccessException) { return []; }
+    }
+    private void Remember(Func<IReadOnlyList<Connection>, IReadOnlyList<Connection>> change)
+    {
+        try { AtomicWrite("accounts.protected", ProtectedData.Protect(KnownAccounts.Write(change(LoadAccounts())), AccountsEntropy, DataProtectionScope.CurrentUser)); }
+        // The session comes first: it is saved, or closed, all the same.
+        catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException) { }
+    }
+    /// <summary>A session just opened, going on with what its account had on this PC (<see cref="KnownAccounts.Continue"/>), before it is saved.</summary>
+    public Connection Continue(Connection opened) => KnownAccounts.Continue(opened, [LoadConnection(), .. LoadAccounts()]);
+    /// <summary>The home leaves this address: it names its profiles' data on this PC.</summary>
+    public void RememberProfiles(Mira.Core.Family.HomeMembership home) => Remember(known => KnownAccounts.With(known, home));
+    /// <summary>The account's data was erased from this PC.</summary>
+    public void ForgetAccount(Connection erased) => Remember(known => KnownAccounts.Without(known, erased));
+    private static readonly byte[] AccountsEntropy = Encoding.UTF8.GetBytes("Mira known accounts v1");
     /// <summary>The folder of « Tailscale intégré »: its node's state, encrypted with <see cref="TailnetKey"/>.</summary>
     public string TailnetDirectory => Path.Combine(DirectoryPath, "tailscale");
     /// <summary>

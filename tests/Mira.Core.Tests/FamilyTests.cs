@@ -82,6 +82,106 @@ internal static class FamilyTests
             return Task.CompletedTask;
         });
 
+        await Test("Foyer : Jellyfin à une autre adresse, c’est toujours le même foyer, et son adresse suit la session (tests/fixtures/home-start.json)", () =>
+        {
+            var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "home-start.json")));
+            string? Text(JsonElement x, string name) => x.TryGetProperty(name, out var value) ? value.GetString() : null;
+            var wrong = new List<string>();
+            foreach (var row in fixture.RootElement.GetProperty("moved").EnumerateArray())
+            {
+                var (why, h, s) = (row.GetProperty("why").GetString(), row.GetProperty("home"), row.GetProperty("saved"));
+                var home = new HomeMembership
+                {
+                    Server = Text(h, "server")!, ServerId = Text(h, "id"), Name = "Maison", Token = "t", DeviceId = "mira-home-0011", ThroughTailnet = h.TryGetProperty("link", out _),
+                    Current = "sam", Profiles = [new("sam", "Sam", null, false), new("lina", "Lina", null, false)],
+                };
+                var saved = new Connection(Text(s, "server")!, Text(s, "user")!, "x", "token", Text(s, "device") ?? "mira-home-0011") { ServerId = Text(s, "id"), Origin = Text(s, "origin"), Home = Text(s, "home") };
+                string Opens(HomeMembership x) => HomeStart.At(x, saved) switch { HomeOpening.LastProfile => "last-profile", HomeOpening.OwnAccount => "own-account", _ => "hall" };
+                var followed = HomeMove.Follow(home, saved);
+                if (Opens(home) != Text(row, "opens") || Opens(followed) != Text(row, "opens")) wrong.Add($"{why}: opens {Opens(home)}, then {Opens(followed)}");
+                if (followed.Server != Text(row, "follows")) wrong.Add($"{why}: the home at {followed.Server}");
+                // Unchanged: the very same membership, so nothing is written for nothing. Moved: nothing else of it changes.
+                if (followed.Server == home.Server ? !ReferenceEquals(followed, home) : !followed.SameHome(home with { ServerId = followed.ServerId }) || !ReferenceEquals(HomeMove.Follow(followed, saved), followed)) wrong.Add($"{why}: another home");
+            }
+            Assert(wrong.Count == 0, string.Join("\n", wrong));
+            return Task.CompletedTask;
+        });
+
+        await Test("Foyer : « Qui regarde ? » cherche Jellyfin ailleurs avant de dire que la maison ne répond pas, par la même preuve", async () =>
+        {
+            const string user = "5f0c8e0e2b6f4c7a9d1e3b2a4c6d8e0f", other = "7a0c8e0e2b6f4c7a9d1e3b2a4c6d8e0f";
+            byte[] secret = [.. Enumerable.Range(0, 32).Select(x => (byte)x)];
+            string Key(string of) => Convert.ToBase64String(ServerProof.Key(secret, of));
+            var home = new HomeMembership { Server = "http://192.168.1.42:8096/", ServerId = Id, Name = "Maison", Token = "home-token", DeviceId = "mira-home-0011", Current = user, Profiles = [new(user, "Sam", null, false), new(other, "Alex", null, true)] };
+            var sam = new Connection(home.Server, user, "Sam", "token-of-sam", home.DeviceId) { ServerId = Id, ServerProof = Key(user) };
+            var own = new List<(IPAddress, int)> { (IPAddress.Parse("192.168.1.10"), 24) };
+            var asked = new System.Collections.Concurrent.ConcurrentBag<string>();
+            Handler Answers(Dictionary<string, string> servers, string? impostor = null) => new(request =>
+            {
+                var uri = request.RequestUri!; asked.Add(uri.Host);
+                Assert(!request.Headers.Contains("Authorization") && !request.Headers.Contains(JellyfinClient.HomeHeader), "A token sent while Jellyfin is looked for: " + uri);
+                if (uri.AbsolutePath == "/Mira/proof")
+                {
+                    var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+                    return Task.FromResult(JsonResponse(new { proof = uri.Host == impostor ? Convert.ToBase64String(new byte[32]) : ServerProof.Prove(ServerProof.Key(secret, query["user"]!), query["nonce"]!, uri.Authority) }));
+                }
+                return servers.TryGetValue(uri.Host, out var server) ? Task.FromResult(JsonResponse(new { ServerName = "MAISON-PC", Version = "12.1.0", ProductName = "Jellyfin Server", Id = server })) : throw new HttpRequestException("refusé");
+            });
+            Task<IReadOnlyList<ServerSearch.Found>> Nobody(CancellationToken _) => Task.FromResult<IReadOnlyList<ServerSearch.Found>>([]);
+            Task<HomeMove.Found?> Find(HomeMembership at, string from, Connection?[] known, Handler handler, string[]? tailnet = null) => HomeMove.FindAsync(at, from, known, handler, Nobody, own, tailnet);
+
+            // The profile open last time proves it (its session kept), or any other opened from this device, closed since.
+            var moved = await Find(home, home.Server, [null, sam], Answers(new() { ["192.168.1.57"] = Id, ["192.168.1.20"] = "nas" }));
+            Assert(moved == new HomeMove.Found("http://192.168.1.57:8096/", false), "By the session kept: " + moved);
+            var closed = KnownAccounts.With([], sam with { UserId = other, ServerProof = Key(other) });
+            Assert(closed.Single() is { Token: "", UserName: "" } && await Find(home, home.Server, [null, .. closed], Answers(new() { ["192.168.1.57"] = Id })) == moved, "By an account closed since");
+            // An impostor with the public id, another Jellyfin of the house, or no proof key on this device: never taken.
+            Assert(await Find(home, home.Server, [sam], Answers(new() { ["192.168.1.57"] = Id }, impostor: "192.168.1.57")) is null, "An impostor taken");
+            Assert(await Find(home, home.Server, [sam], Answers(new() { ["192.168.1.20"] = "nas" })) is null, "Another Jellyfin taken");
+            asked.Clear();
+            Assert(await Find(home, home.Server, [null, sam with { ServerProof = null }], Answers(new() { ["192.168.1.57"] = Id })) is null && !asked.Any(x => x.StartsWith("192.168.", StringComparison.Ordinal)), "The home network asked without a proof key: " + string.Join(", ", asked));
+            Assert(await Find(home, home.Server, [sam with { Server = "http://192.168.1.50:8096/", ServerId = "nas" }], Answers(new() { ["192.168.1.57"] = Id })) is null, "Proved by an account of another Jellyfin");
+            // Away from home, on the person's Tailscale: for now only. Back home while the session still went through it: home first.
+            var away = await Find(home, home.Server, [sam], Answers(new() { ["100.88.12.34"] = Id }), ["100.88.12.34"]);
+            Assert(away == new HomeMove.Found("http://100.88.12.34:8096/", true), "Through Tailscale: " + away);
+            var gone = ServerMove.Away(sam, away!.Address);
+            Assert(HomeMove.Address(home, gone) == away.Address && HomeMove.Address(home, sam) == home.Server && HomeMove.Address(home, null) == home.Server
+                && HomeMove.Address(home, gone with { ServerId = "nas", Origin = null, Home = "http://192.168.1.50:8096/" }) == home.Server, "Asked first at: " + HomeMove.Address(home, gone));
+            Assert(await Find(home, away.Address, [gone], Answers(new() { ["192.168.1.42"] = Id })) == new HomeMove.Found(home.Server, false), "Home again");
+            Assert(await Find(home, away.Address, [gone], Answers(new() { ["192.168.1.57"] = Id })) == moved, "Home again, at another address");
+            // A home joined from a link: its own node's business.
+            Assert(await Find(home with { Server = "http://100.88.12.34:8096/", ThroughTailnet = true }, "http://100.88.12.34:8096/", [sam], Answers(new() { ["192.168.1.57"] = Id })) is null, "A link's home looked for");
+        });
+
+        await Test("Foyer : après un changement d’adresse, chaque profil retrouve ses données sur cet appareil", () =>
+        {
+            var home = new HomeMembership { Server = "http://192.168.1.42:8096/", ServerId = Id, Name = "Maison", Token = "t", DeviceId = "mira-home-0011", Current = "alex", Profiles = [new("alex", "Alex", null, false), new("sam", "Sam", null, false)] };
+            Connection Open(HomeMembership at, string server, string user) => HomeMove.Opened(at, new Connection(server, user, user, "token", at.DeviceId) { ServerId = Id });
+            var alex = Open(home, home.Server, "alex"); var sam = Open(home, home.Server, "sam");
+            var (alexData, samData) = (AccountData.LibraryProfile(alex), AccountData.LibraryProfile(sam));
+            // Alex's session finds Jellyfin at its new address: the home follows, its profiles known by the address it leaves.
+            var moved = ServerMove.Moved(alex with { ServerProof = "key" }, "http://192.168.1.57:8096/");
+            var there = HomeMove.Follow(home, moved);
+            var known = KnownAccounts.With([], home);
+            // Sam opens for the first time since, then Alex again.
+            var samNow = KnownAccounts.Continue(Open(there, there.Server, "sam"), [moved, .. known]);
+            Assert(samNow is { Server: "http://192.168.1.57:8096/", Home: null, ServerProof: null } && AccountData.LibraryProfile(samNow) == samData, "Sam's data: " + samNow);
+            known = KnownAccounts.With(known, moved);
+            var alexNow = KnownAccounts.Continue(Open(there, there.Server, "alex"), [samNow, .. known]);
+            Assert(alexNow is { Server: "http://192.168.1.57:8096/", ServerProof: "key" } && AccountData.LibraryProfile(alexNow) == alexData, "Alex's data: " + alexNow);
+            // Opened through Tailscale, away from home: the home address to go back to, never Tailscale's to name the data.
+            var away = KnownAccounts.Continue(Open(there, "http://100.88.12.34:8096/", "sam"), [alexNow, .. known]);
+            Assert(away is { Server: "http://100.88.12.34:8096/", Home: "http://192.168.1.57:8096/" } && AccountData.LibraryProfile(away) == samData, "Sam away: " + away);
+            var first = KnownAccounts.Continue(Open(home, "http://100.88.12.34:8096/", "lina"), []);
+            Assert(ServerMove.Back(first, home.Server) is { Home: null, Origin: null } back && back.Account == first.Account && first.Account == home.Server, "A profile first opened away: " + first);
+            // The session kept goes with the home when « Who's watching? » found it, from Tailscale too; another server's stays.
+            Assert(HomeMove.Moved(home, alex, "http://192.168.1.57:8096") == moved with { ServerProof = null } && HomeMove.Moved(home, ServerMove.Away(alex, "http://100.88.12.34:8096/"), "http://192.168.1.57:8096/") == moved with { ServerProof = null }, "The session kept: " + HomeMove.Moved(home, alex, "http://192.168.1.57:8096"));
+            var public_ = new Connection("https://jellyfin.example.com/", "alex", "Alex", "t", "d") { ServerId = Id };
+            Assert(HomeMove.Moved(home, public_, "http://192.168.1.57:8096/") == public_, "An account signed in elsewhere moved");
+            return Task.CompletedTask;
+        });
+
         await Test("Foyer : rien d’autre n’est pris pour un lien du foyer", () =>
         {
             Assert(HomeLink.Read(Made(address: "http://192.168.1.42:8096")) is null, "An address outside Tailscale's: the home's node reaches only the tailnet");
@@ -341,6 +441,8 @@ internal static class FamilyTests
             var home = new HomeMembership { Server = "http://192.168.1.42:8096", Name = "Maison", Token = "t1", DeviceId = "d1" };
             var read = home with { Profiles = [new Mira.Core.Family.HomeProfile("u1", "Alex", null, false)], Current = "u1", DeviceId = "d2" };
             Assert(read.SameHome(home) && home.SameHome(read with { AskEveryOpening = true }), "Read again, still the same home");
+            // Found at another address meanwhile: still this home; another Jellyfin's, not.
+            Assert((home with { ServerId = "a1" }).SameHome(home with { ServerId = "A1", Server = "http://192.168.1.57:8096" }) && !(home with { ServerId = "a1" }).SameHome(home with { ServerId = "b2", Server = "http://192.168.1.57:8096" }), "Moved to another address");
             Assert(!home.SameHome(null) && !home.SameHome(home with { Token = "t2" }) && !home.SameHome(home with { Server = "http://100.88.12.34:8096" }), "Left, joined again or another home: not the same");
             return Task.CompletedTask;
         });

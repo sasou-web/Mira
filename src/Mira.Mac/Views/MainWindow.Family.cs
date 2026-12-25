@@ -83,6 +83,8 @@ public sealed partial class MainWindow
         if (home is null) return false;
         Home = home;
         var saved = await Task.Run(Profile.LoadConnection);
+        // Jellyfin moved while only the session followed it (Mira before 0.9.35): the home is put right by itself.
+        if (saved is not null) { await FollowHomeAsync(saved); home = _home ?? home; }
         switch (HomeStart.At(home, saved))
         {
             case HomeOpening.OwnAccount:
@@ -178,7 +180,7 @@ public sealed partial class MainWindow
         async Task LoadAsync()
         {
             byte[]? bytes;
-            using (var client = HomeClient(home.Server)) bytes = await client.ProfilePictureAsync(profile.Id, tag, 320);
+            using (var client = HomeClient(await HomeAtAsync(home))) bytes = await client.ProfilePictureAsync(profile.Id, tag, 320);
             Bitmap? picture = null;
             if (bytes is { Length: > 0 })
                 try { using var stream = new MemoryStream(bytes); picture = new Bitmap(stream); }
@@ -200,19 +202,19 @@ public sealed partial class MainWindow
         if (_home is not { } home) return;
         _family?.HallSays(_family.HallStatus, retry: false);
         if (!await ReachHomeAsync(home, null, opened: opened)) return;
-        using var client = HomeClient(home.Server);
         try
         {
-            var now = await client.HomeProfilesAsync(home.Token);
-            if (!ReferenceEquals(_home, home)) return;
-            Home = home with { Profiles = now.Profiles, Current = now.Current, DeviceId = now.DeviceId };
+            // Behind a library, its session looks for a Jellyfin that moved (FindMovedServerAsync), and the home follows it.
+            var (now, there) = await AskHomeAsync(home, client => client.HomeProfilesAsync(home.Token), search: _family is { Shown: FamilyView.Stage.Hall, Parent: not null });
+            if (!ReferenceEquals(_home, there)) return;
+            Home = there with { Profiles = now.Profiles, Current = now.Current, DeviceId = now.DeviceId };
             await SaveHomeAsync();
             if (_family is { Shown: FamilyView.Stage.Hall, Parent: not null }) ShowHall();
         }
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.OutOfHome)
         {
             if (opened?.Expired(DateTimeOffset.UtcNow) == false) AskHomePassword(opened with { Name = home.Name });
-            else AskHomePasswordAgain(home, ex.Message);
+            else AskHomePasswordAgain(_home ?? home, ex.Message);
         }
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.NoHome) { HallSays(ex.Message, retry: false); }
         catch (Exception ex) when (Errors.Expected(ex)) { HallSays(HomeText.Unreachable(home.Name), retry: true); }
@@ -247,6 +249,68 @@ public sealed partial class MainWindow
         else Notice(said, tone: NoticeTone.Error);
         return false;
     }
+
+    // —— The home's Jellyfin at another address (HomeMove), as on Windows ——
+
+    /// <summary>Where this Mac reaches the home's Jellyfin: its address, or Tailscale's while the session goes through it.</summary>
+    private async Task<string> HomeAtAsync(HomeMembership home) => HomeMove.Address(home, Session?.Connection ?? await Task.Run(Profile.KeptSession));
+
+    /// <summary>The session of this Mac found Jellyfin at another address: the home goes there too (<see cref="HomeMove.Follow"/>).</summary>
+    private async Task FollowHomeAsync(Connection session) { if (_home is { } home) await MoveHomeAsync(HomeMove.Follow(home, session)); }
+    /// <summary>The home at its Jellyfin's address now, kept; the one it leaves goes on naming its profiles' data on this Mac.</summary>
+    private async Task MoveHomeAsync(HomeMembership moved)
+    {
+        if (_home is not { } home || moved.Server == home.Server) return;
+        Home = moved;
+        await Task.Run(() => Profile.RememberProfiles(home with { ServerId = moved.ServerId }));
+        await SaveHomeAsync();
+    }
+
+    /// <summary>
+    /// The home's Jellyfin asked something, where this Mac reaches it; silent there, and with <paramref name="search"/>,
+    /// asked again where it is found (<see cref="FindHomeAsync"/>) before its silence is said. With the answer, the home
+    /// as it is then.
+    /// </summary>
+    private async Task<(T Answer, HomeMembership Home)> AskHomeAsync<T>(HomeMembership home, Func<JellyfinClient, Task<T>> ask, bool search = true)
+    {
+        var at = await HomeAtAsync(home);
+        try { using var client = HomeClient(at); return (await ask(client), home); }
+        catch (Exception ex) when (search && NoAnswer(ex))
+        {
+            if (await FindHomeAsync(home, at) is not { } found) throw;
+            using var client = HomeClient(found.At);
+            return (await ask(client), found.Home);
+        }
+    }
+
+    /// <summary>
+    /// The home's Jellyfin looked for elsewhere, as an open session's is (<see cref="HomeMove.FindAsync"/>): at another
+    /// address of the home network, the session kept and the home go there; through Tailscale, for now only. Null when it
+    /// is nowhere, or this Mac left the home meanwhile. Not during the checks (their Jellyfin is a stand-in), but for the
+    /// one that is about it.
+    /// </summary>
+    private async Task<(HomeMembership Home, string At)?> FindHomeAsync(HomeMembership home, string asked)
+    {
+        if (InParty || !HomeMove.Searchable(home) || (IsCheckRun || _handler is not null) && HomeNetworkForCheck is null) return null;
+        // Found meanwhile, by the open session or by another question of the hall.
+        if (_home is { } known && known.SameHome(home) && known.Server != home.Server) return (known, known.Server);
+        var accounts = await Task.Run(() => (Saved: Profile.KeptSession(), Known: Profile.LoadAccounts()));
+        var found = await HomeMove.FindAsync(home, asked, [Session?.Connection, accounts.Saved, .. accounts.Known], _handler,
+            HomeNetworkForCheck is null ? null : _ => Task.FromResult<IReadOnlyList<ServerSearch.Found>>([]), HomeNetworkForCheck, HomeNetworkForCheck is null ? await TailnetDevicesAsync() : null);
+        if (found is null || _home is not { } now || !now.SameHome(home)) return null;
+        if (found.ThroughTailnet) return (now, found.Address);
+        // The session first: read again before the home, it knows the way (FollowHomeAsync at the start).
+        await Task.Run(() =>
+        {
+            try { if (Profile.LoadConnection() is { } saved && HomeMove.Moved(now, saved, found.Address) is var moved && moved != saved) Profile.SaveConnection(moved); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        });
+        if (_home is not { } last || !last.SameHome(home)) return null;
+        await MoveHomeAsync(last with { Server = found.Address });
+        return _home is { } moved && moved.SameHome(home) ? (moved, found.Address) : null;
+    }
+    /// <summary>The self-check's home network, asked address by address through its stand-in Jellyfin; null otherwise.</summary>
+    internal IReadOnlyList<(System.Net.IPAddress Address, int Prefix)>? HomeNetworkForCheck { get; set; }
 
     /// <summary>
     /// One save of the home at a time, each writing the home as it is when its turn comes: two saves side by side on the
@@ -294,8 +358,9 @@ public sealed partial class MainWindow
         try
         {
             if (!await ReachHomeAsync(home, null)) { if (Family is null) { ShowHall(); await RefreshHallAsync(); } return; }
-            Connection connection;
-            using (var client = HomeClient(home.Server)) connection = await client.HomeOpenAsync(home.Token, profile.Id, pin);
+            var (opened, _) = await AskHomeAsync(home, client => client.HomeOpenAsync(home.Token, profile.Id, pin));
+            // Its data on this Mac under the name it has, wherever Jellyfin is since.
+            var connection = await Task.Run(() => Profile.Continue(HomeMove.Opened(_home ?? home, opened)));
             // The hall may have read the profiles again meanwhile (a new membership, the same home): the profile is open, keep it.
             if (_home is not { } now || !now.SameHome(home)) return;
             Home = now with { Current = profile.Id, DeviceId = connection.DeviceId };
@@ -316,7 +381,7 @@ public sealed partial class MainWindow
                 case HomeRefusal.PinAsked: AskPin(profile); break;
                 case HomeRefusal.PinWrong: AskPin(profile, HomeText.PinLeft(ex.Left ?? 0)); break;
                 case HomeRefusal.PinWait: AskPin(profile, HomeText.PinWait(ex.Wait ?? 300)); break;
-                case HomeRefusal.OutOfHome: AskHomePasswordAgain(home, ex.Message); break;
+                case HomeRefusal.OutOfHome: AskHomePasswordAgain(_home ?? home, ex.Message); break;
                 default: FamilyFailed(ex.Message); await RefreshHallAsync(); break;
             }
         }
@@ -488,7 +553,7 @@ public sealed partial class MainWindow
             var told = false;
             var reach = ReachHomeAsync(home, null);
             if (await Task.WhenAny(reach, Task.Delay(TimeSpan.FromSeconds(20))) == reach && reach.Result)
-                using (var client = HomeClient(home.Server)) told = await client.HomeLeaveAsync(home.Token);
+                using (var client = HomeClient(await HomeAtAsync(home))) told = await client.HomeLeaveAsync(home.Token);
             if (home.ThroughTailnet) await FamilyNode.LeaveAsync();
             Home = null; _familyFaces.Clear();
             // In turn with the saves (SaveHomeAsync): one still writing the home would put it back on disk after it was
