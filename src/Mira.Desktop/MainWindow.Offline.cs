@@ -133,8 +133,10 @@ public partial class MainWindow
                     await Task.Run(() => { foreach (var copy2 in refused) OfflineCopies.Delete(copy2); });
                     return;
                 }
-                // Jellyfin out of reach, or the connection cut: it goes on once Jellyfin answers again (RefreshAsync).
-                catch (Exception ex) when (ex is HttpIOException or OperationCanceledException or HttpRequestException { StatusCode: null }) { return; }
+                // Jellyfin out of reach, the connection cut, or Jellyfin still starting: it goes on once Jellyfin answers again (RefreshAsync).
+                catch (Exception ex) when (ex is HttpIOException or OperationCanceledException or HttpRequestException { StatusCode: null or System.Net.HttpStatusCode.ServiceUnavailable }) { return; }
+                // The account's session over, or refused for now (its hours): the copies wait for it; a home's profile is told so.
+                catch (JellyfinRefusedException) { _ = ProfileSessionEndedAsync(client); return; }
                 // An answer that will not change by itself (an error of Jellyfin, a full disk): said, and this copy waits for a click.
                 catch (Exception ex) when (IsExpected(ex))
                 {
@@ -150,6 +152,7 @@ public partial class MainWindow
     {
         OfflineRefusedException => ex.Message,
         IOException when FromMira(ex) => ex.Message,
+        JellyfinRefusedException => ex.Message,
         IOException or UnauthorizedAccessException => L($"Mira n’a pas pu écrire {(copy is null ? "le fichier" : $"« {copy.Item.DisplayTitle} »")} sur ce PC : disque plein, débranché ou dossier en lecture seule. Vérifie le dossier dans Réglages → Accueil & bibliothèque.", $"Mira couldn’t write {(copy is null ? "the file" : $"“{copy.Item.DisplayTitle}”")} to this PC: the disk is full or unplugged, or the folder is read-only. Check the folder in Settings → Home & library."),
         HttpRequestException { StatusCode: { } } http => L($"{(copy is null ? "" : $"« {copy.Item.DisplayTitle} » n’a pas pu venir sur ce PC. ")}{Friendly(http)}", $"{(copy is null ? "" : $"“{copy.Item.DisplayTitle}” couldn’t be copied to this PC. ")}{Friendly(http)}"),
         _ => Friendly(ex)

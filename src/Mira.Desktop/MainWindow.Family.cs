@@ -257,7 +257,7 @@ public partial class MainWindow
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.OutOfHome)
         {
             if (opened?.Expired(DateTimeOffset.UtcNow) == false) AskHomePassword(opened with { Name = home.Name });
-            else await OutOfHomeAsync(home, ex.Message);
+            else await OutOfHomeAsync(home, ex);
         }
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.NoHome) { HallSays(ex.Message, retry: false); }
         catch (Exception ex) when (IsExpected(ex)) { HallSays(HomeText.Unreachable(home.Name), retry: true); }
@@ -272,6 +272,8 @@ public partial class MainWindow
     private async void FamilyRetry_Click(object sender, RoutedEventArgs e) => await RefreshHallAsync();
 
     private bool _profileEnding;
+    /// <summary>The session of the profile being opened (<see cref="OpenProfileAsync"/>), its token.</summary>
+    private string? _familyOpened;
     /// <summary>
     /// Jellyfin refuses <paramref name="client"/>: once it says that the session is over (its 401; a 403 may be the
     /// account's hours), and it is the one of a home's profile (the home's password changed, this PC or the profile taken
@@ -283,17 +285,20 @@ public partial class MainWindow
     private async Task<bool> ProfileSessionEndedAsync(JellyfinClient client)
     {
         if (_home is null || !HomeStart.IsProfileSession(client.Connection)) return false;
-        // Another profile opening on this PC ends the session of the one before: nothing to say of it.
-        if (_familyBusy || _profileEnding) return true;
+        // Another profile opening on this PC ends the session of the one before: nothing to say of it. The one being
+        // opened is heard: outside its allowed hours, its page went on loading without a word.
+        bool Replaced() => _familyBusy && client.Connection.Token != _familyOpened;
+        if (Replaced() || _profileEnding) return true;
         _profileEnding = true;
         try
         {
             try { if (await client.SessionValidAsync(_connectionLifetime.Token)) return false; }
             catch (Exception ex) when (IsExpected(ex) || ex is ObjectDisposedException) { return !ReferenceEquals(client, _client); }
-            if (!ReferenceEquals(client, _client) || _familyBusy) return true;
+            if (!ReferenceEquals(client, _client) || Replaced()) return true;
             CloseSheets();
             try { _profile.ClearConnection(); } catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
             await DisconnectServicesAsync();
+            await CloseCardsAsync();
             // « Can't play this » stays over everything: closed with nothing to go back to under it.
             if (PlayerErrorShown) { _returnToDetail = null; _returnToShelf = _returnToSettings = false; HidePlayerError(); ReturnToLibrary(reveal: false); }
             // Its card already asks for the home's password (read at Mira's start, beside the library), a friend's page, or
@@ -305,6 +310,16 @@ public partial class MainWindow
             return true;
         }
         finally { _profileEnding = false; }
+    }
+
+    /// <summary>The cards over the page (a question, « Watch together », « Identify… », a collection), of the account that was open: closed with it, over « Who's watching? » otherwise. « What's new » is nobody's.</summary>
+    private async Task CloseCardsAsync()
+    {
+        bool Open(UIElement card) => card.Visibility == Visibility.Visible && card.IsHitTestVisible;
+        if (Open(ConfirmOverlay)) Answer(false);
+        if (Open(InviteOverlay)) await CloseInviteAsync();
+        if (Open(IdentifyOverlay)) await CloseIdentifyAsync();
+        if (Open(CollectionOverlay)) await CloseCollectionsAsync();
     }
 
     /// <summary>« Ask every time Mira opens », of this PC: kept with the home, read at the next start (<see cref="HomeStart"/>).</summary>
@@ -467,6 +482,7 @@ public partial class MainWindow
             var previous = _profile.LoadConnection();
             _profile.SaveConnection(connection);
             await HideFamilyAsync();
+            _familyOpened = connection.Token;
             await ActivateConnectionAsync(connection);
             // Signed in with an account of its own before: that session ends on its Jellyfin, nothing here could revoke it later.
             if (previous is not null && !previous.DeviceId.StartsWith(FamilyNodePrefix, StringComparison.Ordinal) && (previous.Server != connection.Server || previous.UserId != connection.UserId)) _ = EndReplacedSessionAsync(previous);
@@ -478,12 +494,12 @@ public partial class MainWindow
                 case HomeRefusal.PinAsked: AskPin(profile); break;
                 case HomeRefusal.PinWrong: AskPin(profile, HomeText.PinLeft(ex.Left ?? 0)); break;
                 case HomeRefusal.PinWait: AskPin(profile, HomeText.PinWait(ex.Wait ?? 300)); break;
-                case HomeRefusal.OutOfHome: await OutOfHomeAsync(home, ex.Message); break;
+                case HomeRefusal.OutOfHome: await OutOfHomeAsync(home, ex); break;
                 default: FamilyFailed(ex.Message); await RefreshHallAsync(); break;
             }
         }
         catch (Exception ex) when (IsExpected(ex)) { FamilyFailed(HomeText.Unreachable(home.Name)); }
-        finally { _familyBusy = false; Busy(null); }
+        finally { _familyBusy = false; _familyOpened = null; Busy(null); }
     }
 
     /// <summary>A failure said where the person is: on the PIN page, the hall, or as a notice from the rail's menu.</summary>
@@ -627,9 +643,11 @@ public partial class MainWindow
     }
 
     /// <summary>The home no longer knows this PC: turned off, it is forgotten here; otherwise its card asks for the password again.</summary>
-    private async Task OutOfHomeAsync(HomeMembership home, string said)
+    private async Task OutOfHomeAsync(HomeMembership home, HomeRefusedException refusal)
     {
-        if (!await HomeTurnedOffAsync(home) && (_home is not { } now || now.SameHome(home))) AskHomePasswordAgain(_home ?? home, said);
+        // Where it was just heard: away from home, its own address is silent, and the new password was asked for there.
+        var at = refusal.At is { } heard && !HomeStart.SameServer(heard, home.Server) ? heard : home.Server;
+        if (!await HomeTurnedOffAsync(home, at) && (_home is not { } now || now.SameHome(home))) AskHomePasswordAgain(_home ?? home, refusal.Message, at);
     }
 
     /// <summary>
@@ -637,12 +655,9 @@ public partial class MainWindow
     /// token as after a new password: its card asked for the password of a home that no longer exists, at each start):
     /// forgotten on this PC, whose way in is an account of its own. False when it does not say so.
     /// </summary>
-    private async Task<bool> HomeTurnedOffAsync(HomeMembership home)
+    private async Task<bool> HomeTurnedOffAsync(HomeMembership home, string at)
     {
-        bool? on;
-        try { using var client = HomeClient(HomeAt(home)); on = await client.HomeOnAsync(); }
-        catch (Exception ex) when (IsExpected(ex)) { return false; }
-        if (on != false) return false;
+        using (var client = HomeClient(at)) if (!await HomeMove.TurnedOffAsync(home, client)) return false;
         // Left, or joined again, meanwhile: nothing to say of the one before.
         if (_home is not { } known || !known.SameHome(home)) return true;
         await ForgetHomeAsync(known);
@@ -650,19 +665,20 @@ public partial class MainWindow
         if (_client is not null) { SetNotice(HomeText.TurnedOff(known.Name)); return true; }
         if (LoginOverlay.Visibility != Visibility.Visible) Motion.Reveal(LoginOverlay);
         ShowSignedOutForm();
-        ServerBox.Text = known.Server; UsernameBox.Text = known.Profiles.FirstOrDefault(x => x.Id == known.Current)?.Name ?? "";
+        // Joined from a link: that address was only reached through the home's node, just gone.
+        ServerBox.Text = known.ThroughTailnet ? "" : at; UsernameBox.Text = known.Profiles.FirstOrDefault(x => x.Id == known.Current)?.Name ?? "";
         LoginSignedIn.Text = HomeText.TurnedOffSignIn(known.Name); LoginSignedIn.Visibility = Visibility.Visible;
         FocusLogin();
         return true;
     }
 
     /// <summary>Out of the home (removed, its password changed): the password again, where it was.</summary>
-    private void AskHomePasswordAgain(HomeMembership home, string said)
+    private void AskHomePasswordAgain(HomeMembership home, string said, string at)
     {
         // Asked twice (at Mira's start, by the hall and by the profile's session that ended): what is being typed stays.
-        if (_homeLink is null && _homeFound?.Server == home.Server && FamilyOverlay.Visibility == Visibility.Visible && FamilyJoin.Visibility == Visibility.Visible) return;
+        if (_homeLink is null && _homeFound is { } asked && (asked.Server == at || asked.Server == home.Server) && FamilyOverlay.Visibility == Visibility.Visible && FamilyJoin.Visibility == Visibility.Visible) return;
         _homeLink = null;
-        _homeFound = (home.Server, home.Name, home.ServerId);
+        _homeFound = (at, home.Name, home.ServerId);
         ShowJoin(HomeText.Join(home.Name), home.ThroughTailnet ? "link" : "wifi", HomeText.HomeOf(home.Name), home.ThroughTailnet ? HomeText.FromLinkNote : HomeText.FoundHere, said);
     }
 
@@ -695,7 +711,7 @@ public partial class MainWindow
             // A short home link has no name: the server's own.
             var learned = serverId is { Length: > 0 } ? null : await client.ServerNameAsync();
             var joined = await client.HomeJoinAsync(password, _profile.DeviceId, HomeText.DeviceName("Mira", Environment.MachineName));
-            _home = (trial with { Server = client.Connection.Server, ServerId = id ?? serverId, Name = learned ?? name, Token = joined.Token, DeviceId = joined.DeviceId, Profiles = joined.Profiles, Current = null }).WithChoicesOf(_home);
+            _home = HomeMove.Rejoined(trial with { Server = client.Connection.Server, ServerId = id ?? serverId, Name = learned ?? name, Token = joined.Token, DeviceId = joined.DeviceId, Profiles = joined.Profiles, Current = null }, _home).WithChoicesOf(_home);
             _homeLink = null; _homeFound = null;
             SaveHome();
             if (LoginOverlay.Visibility == Visibility.Visible) LoginOverlay.Visibility = Visibility.Collapsed;

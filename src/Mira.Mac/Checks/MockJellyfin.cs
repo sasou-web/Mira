@@ -54,6 +54,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public (string User, Task Until)? SlowPreferences { get; set; }
     /// <summary>The account's session ended on Jellyfin: every request of it answered 401.</summary>
     public bool Expired { get; set; }
+    /// <summary>The account refused for now, its session kept (403): a child's allowed hours.</summary>
+    public bool Refusing { get; set; }
     /// <summary>Jellyfin back from a restart: its ping and its public page answer, 503 to the rest until it has started.</summary>
     public bool Starting { get; set; }
     /// <summary>Genres besides the library's own three, for their row to be longer than the window.</summary>
@@ -229,6 +231,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         // Jellyfin forgot this session's token (signed out from its dashboard): every request of the account refused.
         // The home's own answers take no session: the home token alone.
         if (Expired && path is not ("Sessions/Logout" or "Mira/home" or "Mira/home/join" or "Mira/home/profiles" or "Mira/home/open" or "Mira/home/close" or "Mira/home/leave")) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        if (Refusing && !path.StartsWith("Mira/home", StringComparison.Ordinal)) return new HttpResponseMessage(HttpStatusCode.Forbidden);
         if (await SeasonLineAsync(request, path, query, cancellationToken) is { } line) return line;
         if (await ArrivingAsync(request, path, query, cancellationToken) is { } arriving) return arriving;
         if (path == "Playback/BitrateTest") return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[Math.Clamp(int.TryParse(query["size"], out var size) ? size : 0, 0, 10_000_000)]) };

@@ -22,6 +22,8 @@ public sealed partial class MainWindow
     private readonly Panel _sheets = new();
     /// <summary>The sheet shown, if any: it has the keys, Escape closes it.</summary>
     public Sheet? CurrentSheet => _sheets.Children.OfType<Sheet>().LastOrDefault(x => !x.Leaving);
+    /// <summary>« Nouveautés », nobody's: it stays when an account's session ends (SessionEndedAsync).</summary>
+    private Sheet? _whatsNew;
     /// <summary>« Nouveautés » shown at this opening: the update's own notice then says nothing more.</summary>
     public bool WhatsNewShown { get; private set; }
 
@@ -114,7 +116,7 @@ public sealed partial class MainWindow
         for (var i = 0; i < releases.Count; i++) list.Children.Add(ReleaseBlock(releases[i], latest: i == 0, last: i == releases.Count - 1, today));
         var text = new ScrollViewer { MaxHeight = 540, Content = list };
         content.Children.Add(text);
-        sheet = new Sheet(content, 720) { FirstFocus = done, Text = text };
+        sheet = _whatsNew = new Sheet(content, 720) { FirstFocus = done, Text = text };
         WhatsNewShown = true;
         ShowSheet(sheet);
     }

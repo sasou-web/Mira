@@ -620,8 +620,14 @@ public sealed partial class JellyfinClient : IDisposable
         using var request = new HttpRequestMessage(HttpMethod.Get, $"Items/{Uri.EscapeDataString(itemId)}/Download");
         if (from > 0) request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(from, null);
         var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-        // 403 with a valid session: this account's policy forbids downloads (a session gone answers 401).
-        if (response.StatusCode == HttpStatusCode.Forbidden) { response.Dispose(); throw new OfflineRefusedException(); }
+        // 403: this account's policy forbids downloads, once Users/Me is served; refused too, Jellyfin does not let the
+        // account in for now (a child's allowed hours), or its session is over: the copies wait, none is given up.
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            response.Dispose();
+            var me = await MeAsync(ct, exact: true);
+            throw Failure(me.Status, me.Refused) ?? new OfflineRefusedException();
+        }
         if (from > 0 && response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable) return response;
         try { await CheckAsync(response); } catch { response.Dispose(); throw; }
         return response;
@@ -2667,9 +2673,12 @@ public sealed partial class JellyfinClient : IDisposable
         return Task.CompletedTask;
     }
     /// <summary>What <see cref="CheckAsync"/> throws for an answer: null when Jellyfin did what was asked.</summary>
-    private static Exception? Failure(HttpStatusCode status, bool refusesDevice) =>
-        status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
-            ? new UnauthorizedAccessException(L("Connexion refusée ou session expirée. Reconnecte ton compte Jellyfin ; si Jellyfin refuse encore, son administrateur a peut-être limité ce compte (horaires, compte désactivé).", "Sign-in refused or session expired. Sign in to your Jellyfin account again; if Jellyfin still refuses, its administrator may have limited this account (allowed hours, account disabled)."))
+    private Exception? Failure(HttpStatusCode status, bool refusesDevice) =>
+        // A profile of the home: never a Jellyfin account to sign in to again, which the family does not have.
+        status is (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) && Family.HomeStart.IsProfileSession(Connection)
+            ? new JellyfinRefusedException(status == HttpStatusCode.Forbidden ? AccountRefused : Family.HomeText.ProfileEnded, status)
+            : status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+            ? new JellyfinRefusedException(L("Connexion refusée ou session expirée. Reconnecte ton compte Jellyfin ; si Jellyfin refuse encore, son administrateur a peut-être limité ce compte (horaires, compte désactivé).", "Sign-in refused or session expired. Sign in to your Jellyfin account again; if Jellyfin still refuses, its administrator may have limited this account (allowed hours, account disabled)."), status)
             : (int)status is < 200 or > 299 ? new HttpRequestException(refusesDevice ? DeviceRefused : StatusMessage(status), null, status) : null;
     /// <summary>The right password, an account Jellyfin won't let in at this time: allowed hours, disabled, too many sessions.</summary>
     public static string AccountRefused => L("Jellyfin refuse ce compte pour l’instant (heures permises, compte désactivé ou trop de sessions ouvertes) : vois avec l’administrateur du serveur.",

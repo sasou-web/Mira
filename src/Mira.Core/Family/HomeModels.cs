@@ -48,6 +48,8 @@ public sealed class HomeRefusedException(string message, HttpStatusCode status, 
     public int? Left { get; } = left;
     /// <summary>The seconds to wait before another PIN.</summary>
     public int? Wait { get; } = wait;
+    /// <summary>The address that refused: the home's own, or the one it was found at (<see cref="HomeMove"/>), where to ask what follows.</summary>
+    public string? At { get; internal set; }
 }
 
 /// <summary>

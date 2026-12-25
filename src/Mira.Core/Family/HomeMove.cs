@@ -79,6 +79,24 @@ public static class HomeMove
         catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException or JsonException or UnauthorizedAccessException) { return false; }
     }
 
+    /// <summary>
+    /// Whether the home was turned off: its Jellyfin, asked where it just refused this device, says it has none. Only
+    /// when it is the home's by its id: another Jellyfin at that address has no home either, and never makes this one forgotten.
+    /// </summary>
+    public static async Task<bool> TurnedOffAsync(HomeMembership home, JellyfinClient asked, CancellationToken ct = default)
+    {
+        try { return await asked.HomeOnAsync(ct).ConfigureAwait(false) == false && (home.ServerId is not { Length: > 0 } || ServerMove.SameId(await asked.LearnServerIdAsync(ct).ConfigureAwait(false), home.ServerId)); }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException or JsonException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>
+    /// The home joined again (<paramref name="before"/>: as this device knew it), at Tailscale's address of its Jellyfin
+    /// while away: it keeps its own, where it is found again at home.
+    /// </summary>
+    public static HomeMembership Rejoined(HomeMembership joined, HomeMembership? before) =>
+        before is { ThroughTailnet: false } && !joined.ThroughTailnet && OnTailscale(joined.Server) && !OnTailscale(before.Server) && ServerMove.SameId(joined.ServerId, before.ServerId)
+            ? joined with { Server = before.Server } : joined;
+
     /// <summary>Whether the home's Jellyfin may be looked for elsewhere: at an address of the home network, not joined from a link.</summary>
     public static bool Searchable(HomeMembership home) => !home.ThroughTailnet && ServerMove.HomeAddress(home.Server) is not null;
 

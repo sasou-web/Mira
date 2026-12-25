@@ -160,6 +160,8 @@ public sealed partial class MainWindow
                 }
                 // Jellyfin out of reach, the connection cut, or Jellyfin still starting: it goes on once Jellyfin answers again (Reached).
                 catch (Exception ex) when (ex is HttpIOException or OperationCanceledException or HttpRequestException { StatusCode: null or System.Net.HttpStatusCode.ServiceUnavailable }) { return; }
+                // The account's session over (what follows shown), or refused for now (its hours): the copies wait for it.
+                catch (JellyfinRefusedException) { _ = SessionOverAsync(session); return; }
                 // An answer that will not change by itself (an error of Jellyfin, a full disk): said, and this copy waits for a click.
                 catch (Exception ex) when (Errors.Expected(ex))
                 {
@@ -176,6 +178,7 @@ public sealed partial class MainWindow
         OfflineRefusedException => ex.Message,
         // Mira's own words (« Pas assez de place… », « Jellyfin ne donne aucun fichier… »).
         IOException when ex.TargetSite?.DeclaringType?.Assembly is { } assembly && (assembly == typeof(JellyfinClient).Assembly || assembly == typeof(MainWindow).Assembly) => ex.Message,
+        JellyfinRefusedException => ex.Message,
         IOException or UnauthorizedAccessException => L($"Mira n’a pas pu écrire {(copy is null ? "le fichier" : $"« {copy.Item.DisplayTitle} »")} sur ce Mac : disque plein, débranché ou dossier en lecture seule. Vérifie le dossier dans Réglages → Accueil & bibliothèque.", $"Mira couldn’t write {(copy is null ? "the file" : $"“{copy.Item.DisplayTitle}”")} to this Mac: the disk is full or unplugged, or the folder is read-only. Check the folder in Settings → Home & library."),
         HttpRequestException { StatusCode: { } } http => L($"{(copy is null ? "" : $"« {copy.Item.DisplayTitle} » n’a pas pu venir sur ce Mac. ")}{Errors.Friendly(http)}", $"{(copy is null ? "" : $"“{copy.Item.DisplayTitle}” couldn’t be copied to this Mac. ")}{Errors.Friendly(http)}"),
         _ => Errors.Friendly(ex)

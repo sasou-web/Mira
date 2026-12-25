@@ -1098,6 +1098,8 @@ public sealed partial class MainWindow : Window
             await StopPlaybackAsync();
             await Task.Run(Profile.ClearConnection);
             await CloseSessionAsync(); SetPhoto(null);
+            // A card over the page (« Identify… », a collection, a question) was this account's: it stayed over what comes, and kept the keys.
+            if (CurrentSheet is { } card && card != _whatsNew) CloseSheet(card);
             if (profile) { await ProfileEndedAsync(); return; }
             ShowLogin(L("Jellyfin a mis fin à la session de ce compte (déconnecté depuis son tableau de bord, ou mot de passe changé). Reconnecte-toi.",
                 "Jellyfin ended this account’s session (signed out from its dashboard, or the password changed). Sign in again."));

@@ -167,6 +167,27 @@ internal static class FamilyTests
             }
             Assert(await Elsewhere(HomeRefusal.OutOfHome, "nas") && await Elsewhere(HomeRefusal.NoHome, "nas"), "Another Jellyfin's refusal taken for the home's");
             Assert(!await Elsewhere(HomeRefusal.OutOfHome, Id.ToUpperInvariant()) && !await Elsewhere(HomeRefusal.PinWrong, "nas") && !await Elsewhere(HomeRefusal.OutOfHome, "nas", home with { ServerId = null }), "The home's own refusal not believed");
+            // Turned off, or its password changed: asked where it refused, and only the home's own Jellyfin is believed.
+            async Task<bool> TurnedOff(bool on, string there, HomeMembership? of = null)
+            {
+                using var client = new JellyfinClient(new("http://100.88.12.34:8096/", "", "", "", "own-device"), new Handler(request => Task.FromResult(request.RequestUri!.AbsolutePath == "/Mira/home" ? JsonResponse(new { home = on }) : JsonResponse(new { ServerName = "MAISON-PC", Id = there }))));
+                return await HomeMove.TurnedOffAsync(of ?? home, client);
+            }
+            Assert(await TurnedOff(false, Id) && !await TurnedOff(true, Id) && !await TurnedOff(false, "nas") && await TurnedOff(false, "nas", home with { ServerId = null }), "Turned off, or another Jellyfin");
+            using (var refusing = new JellyfinClient(new("http://100.88.12.34:8096/", "", "", "", "own-device"), new Handler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json") }))))
+                try { await refusing.HomeProfilesAsync("t"); Assert(false, "Refused"); }
+                catch (HomeRefusedException ex) { Assert(ex is { Kind: HomeRefusal.OutOfHome, At: "http://100.88.12.34:8096/" }, "Refused at " + ex.At); }
+            // Joined again there: the home keeps its own address, but for another one, or the first time.
+            var again = home with { Server = "http://100.88.12.34:8096/", Token = "new" };
+            Assert(HomeMove.Rejoined(again, home) == again with { Server = home.Server } && HomeMove.Rejoined(again, null) == again && HomeMove.Rejoined(again with { ServerId = "nas" }, home).Server == again.Server
+                && HomeMove.Rejoined(again with { Server = "http://192.168.1.57:8096/" }, home).Server == "http://192.168.1.57:8096/" && HomeMove.Rejoined(again with { ThroughTailnet = true }, home).Server == again.Server, "Joined again: " + HomeMove.Rejoined(again, home).Server);
+            // A profile of the home refused: never « Sign in to your Jellyfin account again ».
+            foreach (var (status, profile, said) in new[] { (HttpStatusCode.Forbidden, true, JellyfinClient.AccountRefused), (HttpStatusCode.Unauthorized, true, HomeText.ProfileEnded), (HttpStatusCode.Forbidden, false, null) })
+            {
+                using var refused = new JellyfinClient(sam with { DeviceId = profile ? "mira-home-0011" : "own-device" }, new Handler(_ => Task.FromResult(new HttpResponseMessage(status))));
+                try { await refused.PhotoAsync(64); Assert(false, "Refused"); }
+                catch (JellyfinRefusedException ex) { Assert(ex.Status == status && (said is null ? ex.Message.Contains("Reconnecte ton compte", StringComparison.Ordinal) : ex.Message == said), status + ": " + ex.Message); }
+            }
             // Away from home, on the person's Tailscale: for now only. Back home while the session still went through it: home first.
             var away = await Find(home, home.Server, [sam], Answers(new() { ["100.88.12.34"] = Id }), ["100.88.12.34"]);
             Assert(away == new HomeMove.Found("http://100.88.12.34:8096/", true), "Through Tailscale: " + away);
