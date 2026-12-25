@@ -56,6 +56,8 @@ public partial class MainWindow
         }
         catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException)
         {
+            // This administrator's profile put out by the change just made (the home turned off, an extension before 0.9.35).
+            if (ex is UnauthorizedAccessException && await ProfileSessionEndedAsync(client)) return;
             if (draw != _familyDraw) return;
             FamilySettings.Children.Clear();
             FamilySettings.Children.Add(FamilyNote(ex is RelayRefusedException ? ex.Message : Friendly(ex), problem: true));
@@ -116,7 +118,7 @@ public partial class MainWindow
 
     // ---- The password ----
 
-    /// <summary>The home turned on with its password, or the password changed: every device then types the new one.</summary>
+    /// <summary>The home turned on with its password, or the password changed: who then types the new one is said (<see cref="HomeText.TypeAgain"/>).</summary>
     private async Task AskHomePasswordAsync(JellyfinClient client, HomeSettings settings)
     {
         var password = new PasswordBox();
@@ -124,7 +126,7 @@ public partial class MainWindow
         var status = FamilyNote("");
         var body = new StackPanel { Children = { FieldLabel((settings.Home ? L("Nouveau mot de passe", "New password") : L("Mot de passe", "Password")) + " · " + L($"au moins {settings.MinPassword} caractères", $"at least {settings.MinPassword} characters")), password, status } };
         var done = await CardAsync(settings.Home ? L("Changer le mot de passe du foyer ?", "Change the home password?") : L("Un mot de passe pour toute la famille", "One password for the whole family"),
-            settings.Home ? L("Chaque appareil du foyer devra taper le nouveau.", "Every device in the home will need to type the new one.")
+            settings.Home ? HomeText.TypeAgain(settings.Stays)
                 : L("Sur un appareil, il ouvre « Qui regarde ? » avec les profils que tu choisis. Un administrateur n’en fait partie qu’avec un code.", "On a device, it opens “Who’s watching?” with the profiles you pick. An administrator is one of them only with a PIN."),
             body, [(L("Annuler", "Cancel"), "Quiet", 0), (settings.Home ? L("Changer", "Change") : L("Activer le foyer", "Turn on the home"), "Primary", 1)], async pressed =>
             {

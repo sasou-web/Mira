@@ -5,7 +5,7 @@ using static TestSupport;
 /// <summary>
 /// « Le foyer » (HomeFamily, on a clock of its own): the home's password kept by its PBKDF2 only, joining it (wrong
 /// password, too many tries, the same device again), the profiles offered and their PIN (five wrong in a row, then a
-/// wait), a device removed, a new password putting every device out, all of it read back after a restart of Jellyfin.
+/// wait), a device removed, a new password putting every device out but the one that asks, all of it read back after a restart of Jellyfin.
 /// </summary>
 internal static class HomeTests
 {
@@ -70,7 +70,14 @@ internal static class HomeTests
             Assert(read.Remove(id)?.Id == id && read.ByToken(again.Token) is null && read.Remove(id) is null, "Removed");
             Assert(read.SetPassword("famille-neuf") is [{ Name: "Téléphone" }] && read.ByToken(phone.Token) is null && read.Devices().Count == 0, "A new password: every device out");
             Assert(read.Join("famille-ok", "device-b2", "Téléphone", "1.2.3.5").Result == HomeFamily.Joining.Wrong && read.Join("famille-neuf", "device-b2", "Téléphone", "1.2.3.5").Result == HomeFamily.Joining.Joined, "Only the new one");
-            Assert(read.SetPassword(null) is [_] && !read.On && read.Profiles().Count == 1, "Home off: devices out, profiles kept");
+            // Changed from a device of the home, by the administrator's profile open there: that one stays, the others go.
+            var (tv, sofa) = (read.Join("famille-neuf", "device-c3", "Télé", "1.2.3.6"), read.Join("famille-neuf", "device-d4", "Canapé", "1.2.3.7"));
+            Assert(read.Opened(tv.Device!.Id, Sam) && read.SetPassword("famille-change", tv.Device.Id) is { Count: 2 } others && others.All(x => x.Id != tv.Device.Id), "The device that asks stays in the home");
+            Assert(read.ByToken(tv.Token) is { Profile: Sam } && read.ByToken(sofa.Token) is null && read.Devices().Count == 1, "Its token and its profile kept; the others out");
+            Assert(new HomeFamily(file, () => now, iterations: 1000).ByToken(tv.Token) is { Profile: Sam }, "Also after a restart of Jellyfin");
+            Assert(read.SetPassword("famille-encore", "inconnu") is [{ Name: "Télé" }] && read.Devices().Count == 0, "A device the home does not know keeps nobody in");
+            tv = read.Join("famille-encore", "device-c3", "Télé", "1.2.3.6");
+            Assert(read.SetPassword(null, tv.Device!.Id) is [_] && !read.On && read.Devices().Count == 0 && read.Profiles().Count == 1, "Home off: every device out, that one too, profiles kept");
 
             // A damaged file: put aside, the home off (never left open).
             File.WriteAllText(file, "{ pas du json");

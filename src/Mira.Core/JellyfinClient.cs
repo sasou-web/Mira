@@ -1861,6 +1861,11 @@ public sealed partial class JellyfinClient : IDisposable
     /// </summary>
     public async Task<bool> SessionValidAsync(CancellationToken ct = default) => (await MeAsync(ct, exact: true)).Status != HttpStatusCode.Unauthorized;
     /// <summary>
+    /// Whether Jellyfin serves its pages: false while it starts (its 503 to all but its ping, 9 s after its WebSocket opens
+    /// on 10.10 and 10.11). A refusal is an answer. Always asked now.
+    /// </summary>
+    public async Task<bool> ReadyAsync(CancellationToken ct = default) => (await MeAsync(ct, exact: true)).Status != HttpStatusCode.ServiceUnavailable;
+    /// <summary>
     /// Whether this account administers Jellyfin (its policy): only an administrator installs Mira web or lets
     /// Tailscale in. Null when Jellyfin does not say.
     /// </summary>

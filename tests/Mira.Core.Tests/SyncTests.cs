@@ -322,6 +322,9 @@ internal static class SyncTests
             Assert(Cadence.RefreshDue(false, now.AddSeconds(-45), now) && Cadence.RefreshDue(false, now.AddSeconds(-42), now) && !Cadence.RefreshDue(false, now.AddSeconds(-30), now), "Without the WebSocket");
             Assert(!Cadence.RefreshDue(true, now.AddSeconds(-45), now) && !Cadence.RefreshDue(true, now.AddMinutes(-4), now) && Cadence.RefreshDue(true, now.AddMinutes(-5), now), "With the WebSocket");
             Assert(Cadence.RefreshDue(true, DateTimeOffset.MinValue, now), "Never refreshed");
+            // Offline, the WebSocket open (Jellyfin back from a restart opens it before it answers the pages): not 5 min of « Offline ».
+            Assert(Cadence.RefreshDue(true, now.AddSeconds(-45), now, offline: true) && !Cadence.RefreshDue(true, now.AddSeconds(-30), now, offline: true) && Cadence.RefreshDue(false, now.AddSeconds(-45), now, offline: true), "Offline, WebSocket open");
+            Assert(Cadence.StartingRetry < TimeSpan.FromSeconds(5) && Cadence.StartingRetry * Cadence.StartingTries >= Cadence.RefreshUnheard, "Jellyfin starting: asked again until the usual pace takes over");
             Assert(Cadence.ProgressDue(false, false, now.AddSeconds(-10), now) && !Cadence.ProgressDue(false, false, now.AddSeconds(-9), now), "Every 10 s while it plays");
             Assert(!Cadence.ProgressDue(false, true, now.AddMinutes(-10), now), "Reported while it stays paused");
             Assert(Cadence.ProgressDue(true, true, now, now) && Cadence.ProgressDue(true, false, now, now), "Pause and resume not reported at once");

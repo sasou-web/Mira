@@ -101,7 +101,7 @@ public sealed partial class JellyfinClient
         return await response.Content.ReadFromJsonAsync<HomeSettings>(HomeJson, ct) ?? throw new IOException(L("Réponse Jellyfin vide.", "Empty answer from Jellyfin."));
     }
 
-    /// <summary>The home's password set or changed (every device out), or null to turn the home off.</summary>
+    /// <summary>The home's password set or changed (every device out, but the one of the home that asks: <see cref="HomeSettings.Stays"/>), or null to turn the home off.</summary>
     public Task HomeSetPasswordAsync(string? password, CancellationToken ct = default) =>
         HomeAdminAsync(HttpMethod.Put, "Mira/home/password", new JsonObject { ["password"] = password }, ct);
 

@@ -74,6 +74,15 @@ public sealed record HomeMembership
     /// settings were read again since: a profile opened while the hall reads the profiles again, or finds the home at another
     /// address (<see cref="HomeMove"/>), belongs to the membership that reading left.</summary>
     public bool SameHome(HomeMembership? other) => other is not null && other.Token == Token && (other.Server == Server || ServerMove.SameId(other.ServerId, ServerId));
+
+    /// <summary>
+    /// This device back in a home it was in (its password changed, removed then let in again, a new link): what was chosen
+    /// on it stays, « Ask every time Mira opens » (it turned itself off, 2026-12-25). The same Jellyfin by its id, at
+    /// whatever address; by its address when an id is not known. Another home starts with its own.
+    /// </summary>
+    public HomeMembership WithChoicesOf(HomeMembership? before) =>
+        before is not null && (before.ServerId is { Length: > 0 } && ServerId is { Length: > 0 } ? ServerMove.SameId(before.ServerId, ServerId) : HomeStart.SameServer(before.Server, Server))
+            ? this with { AskEveryOpening = before.AskEveryOpening } : this;
 }
 
 // ---- The administrator's side ----
@@ -88,8 +97,11 @@ public sealed record HomeAccount(string Id, string Name, string? ImageTag, bool 
 /// </summary>
 public sealed record HomeDeviceInfo(string Id, string Name, DateTimeOffset Joined, DateTimeOffset Seen, string? Profile, string? ProfileName, bool Waiting = false);
 
-/// <summary>The home as its administrator sees it (GET Mira/home/settings).</summary>
-public sealed record HomeSettings(bool Home, DateTimeOffset? Changed, int MinPassword, IReadOnlyList<HomeAccount> Profiles, IReadOnlyList<HomeDeviceInfo> Devices);
+/// <summary>
+/// The home as its administrator sees it (GET Mira/home/settings). <paramref name="Stays"/>: asked by a profile open on a
+/// device of the home, which stays in it when the password is changed from there; an older extension never says it.
+/// </summary>
+public sealed record HomeSettings(bool Home, DateTimeOffset? Changed, int MinPassword, IReadOnlyList<HomeAccount> Profiles, IReadOnlyList<HomeDeviceInfo> Devices, bool Stays = false);
 
 /// <summary>What the administrator writes once in their tailnet's policy, and the OAuth client's scopes.</summary>
 public sealed record HomeTailnetSetup(string Tag, string TagOwners, string Grant, IReadOnlyList<string> Scopes);

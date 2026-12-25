@@ -74,7 +74,10 @@ public sealed partial class FamilySection
         HomeSettings? settings; HomeTailnetState? tailnet = null;
         try
         {
-            if (await session.Client.IsAdministratorAsync(session.Lifetime) != true) { if (draw == _draw) _body.IsVisible = _away.IsVisible = false; return; }
+            var admin = await session.Client.IsAdministratorAsync(session.Lifetime);
+            // Jellyfin does not say: the session may just have ended (this administrator's profile, the home turned off).
+            if (admin is null && await _shell.SessionOverAsync(session)) return;
+            if (admin != true) { if (draw == _draw) _body.IsVisible = _away.IsVisible = false; return; }
             settings = await session.Client.HomeSettingsAsync(session.Lifetime);
             if (settings is not null)
                 try { tailnet = await session.Client.HomeTailnetAsync(session.Lifetime); }
@@ -82,6 +85,8 @@ public sealed partial class FamilySection
         }
         catch (Exception ex) when (Expected(ex))
         {
+            // This administrator's profile put out by the change just made (the home turned off, an extension before 0.9.35).
+            if (ex is UnauthorizedAccessException && await _shell.SessionOverAsync(session)) return;
             // Shown already (a change that failed to read back): said there, with « Try again »; never shown for it otherwise.
             if (draw != _draw || !_body.IsVisible) return;
             _body.Children.Clear();
@@ -134,7 +139,7 @@ public sealed partial class FamilySection
 
     // —— The password ——
 
-    /// <summary>The home turned on with its password, or the password changed: every device then types the new one.</summary>
+    /// <summary>The home turned on with its password, or the password changed: who then types the new one is said (<see cref="HomeText.TypeAgain"/>).</summary>
     private async Task AskPasswordAsync(JellyfinClient client, HomeSettings settings)
     {
         var password = new TextBox { PasswordChar = '•' };
@@ -142,7 +147,7 @@ public sealed partial class FamilySection
         var status = Note("");
         var body = new StackPanel { Children = { FieldLabel((settings.Home ? L("Nouveau mot de passe", "New password") : L("Mot de passe", "Password")) + " · " + L($"au moins {settings.MinPassword} caractères", $"at least {settings.MinPassword} characters")), password, status } };
         var done = await _shell.CardAsync(settings.Home ? L("Changer le mot de passe du foyer ?", "Change the home password?") : L("Un mot de passe pour toute la famille", "One password for the whole family"),
-            settings.Home ? L("Chaque appareil du foyer devra taper le nouveau.", "Every device in the home will need to type the new one.")
+            settings.Home ? HomeText.TypeAgain(settings.Stays)
                 : L("Sur un appareil, il ouvre « Qui regarde ? » avec les profils que tu choisis. Un administrateur n’en fait partie qu’avec un code.", "On a device, it opens “Who’s watching?” with the profiles you pick. An administrator is one of them only with a PIN."),
             body, [(L("Annuler", "Cancel"), null, "quiet", 0), (settings.Home ? L("Changer", "Change") : L("Activer le foyer", "Turn on the home"), null, "primary", 1)], async pressed =>
             {
