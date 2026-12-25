@@ -7875,6 +7875,16 @@
         }
       }
     },
+    "%@’s home has been turned off. Sign in with your own Jellyfin account.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le foyer %@ a été désactivé. Connecte-toi avec ton propre compte Jellyfin."
+          }
+        }
+      }
+    },
     "%@’s home isn’t answering right now. Try again in a moment.": {
       "localizations": {
         "fr": {
@@ -8125,12 +8135,12 @@
         }
       }
     },
-    "The home’s other devices will need to type the new one.": {
+    "Every device in the home will need to type the new one.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les autres appareils du foyer devront taper le nouveau."
+            "value": "Chaque appareil du foyer devra taper le nouveau."
           }
         }
       }
@@ -8675,6 +8685,16 @@
         }
       }
     },
+    "The home’s other devices will need to type the new one.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les autres appareils du foyer devront taper le nouveau."
+          }
+        }
+      }
+    },
     "The home password is set.": {
       "localizations": {
         "fr": {
@@ -8921,6 +8941,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avec un code"
+          }
+        }
+      }
+    },
+    "Your family types it once per device, then picks their profile. Changing it signs the other devices out.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta famille le tape une fois par appareil, puis choisit son profil. Le changer déconnecte les autres appareils."
           }
         }
       }

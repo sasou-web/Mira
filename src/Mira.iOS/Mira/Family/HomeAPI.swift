@@ -112,10 +112,14 @@ struct HomeAPI: Sendable {
     let device: DeviceIdentity
     /// The way to the Jellyfin signed in to, the home's: its requests take it as everything else does.
     var way = Way.shared
+    /// How a request goes out (a stand-in in the tests).
+    var load: Load = { try await HomeAPI.session.data(for: $0) }
+
+    typealias Load = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
     static let header = "X-Mira-Home"
 
-    private static let session: URLSession = {
+    static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 15
         configuration.waitsForConnectivity = false
@@ -231,7 +235,7 @@ struct HomeAPI: Sendable {
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             }
             let (data, response): (Data, URLResponse)
-            do { (data, response) = try await Self.session.data(for: request) } catch {
+            do { (data, response) = try await load(request) } catch {
                 let failure = JellyfinClient.failure(error)
                 if JellyfinClient.cut(failure), await way.lost(sent), again {
                     again = false
@@ -313,6 +317,8 @@ struct HomeSettings: Decodable, Sendable, Hashable {
     var home: Bool
     var changed: Date?
     var minPassword: Int?
+    /// This device, a profile of the home open on it, stays in when the password changes (nil: an extension before it).
+    var stays: Bool?
     var profiles: [HomeAccount]
     var devices: [HomeDeviceInfo]
 }

@@ -52,6 +52,8 @@ final class Family {
 
     @ObservationIgnored weak var app: AppModel?
     let node = HomeNode()
+    /// How the home's requests go out (a stand-in in the tests).
+    @ObservationIgnored var load: HomeAPI.Load = { try await HomeAPI.session.data(for: $0) }
 
     init() {
         membership = HomeStore.load()
@@ -79,9 +81,9 @@ final class Family {
         guard let device = app?.device else { return nil }
         if home.throughTailnet {
             guard let base = node.base(home.server) else { return nil }
-            return HomeAPI(base: base, device: device)
+            return HomeAPI(base: base, device: device, load: load)
         }
-        return HomeAPI(base: home.server, device: device)
+        return HomeAPI(base: home.server, device: device, load: load)
     }
 
     /// A profile's picture for the hall and the switch sheet.
@@ -155,7 +157,7 @@ final class Family {
             save(read)
             if stage == .hall { showHall() }
         } catch let refused as HomeRefused where refused.kind == .outOfHome {
-            if let opened, !opened.expired() { askPassword(opened, name: home.name) } else { askPasswordAgain(home, refused.message) }
+            await outOfHome(home, api, refused.message, opened: opened)
         } catch let refused as HomeRefused where refused.kind == .noHome {
             hallSays(refused.message, retry: false)
         } catch {
@@ -243,7 +245,7 @@ final class Family {
             case .pinAsked: askPin(profile)
             case .pinWrong: askPin(profile, HomeText.pinLeft(refused.left ?? 0))
             case .pinWait: askPin(profile, HomeText.pinWait(refused.wait ?? 300))
-            case .outOfHome: askPasswordAgain(home, refused.message)
+            case .outOfHome: await outOfHome(home, api, refused.message)
             default:
                 failed(refused.message)
                 await refresh()
@@ -329,6 +331,35 @@ final class Family {
         return true
     }
 
+    /// The home no longer knows this iPhone (401): turned off, which only its extension says, there is no password left to
+    /// type; otherwise (removed, its password changed, or no answer) the password again, on the card of the link `opened`.
+    private func outOfHome(_ home: HomeMembership, _ api: HomeAPI, _ text: String, opened: HomeLink? = nil) async {
+        let off = await api.on() == false
+        guard membership == home else { return }
+        if off {
+            await turnedOff(home)
+        } else if let opened, !opened.expired() {
+            askPassword(opened, name: home.name)
+        } else {
+            askPasswordAgain(home, text)
+        }
+    }
+
+    /// The home turned off: forgotten here, then the usual sign-in, which says why. An account of one's own stays open.
+    private func turnedOff(_ home: HomeMembership) async {
+        await forget(home)
+        guard let app else { return }
+        // The profile's session ended with the home, on the server.
+        if let session = app.session, session.deviceId?.hasPrefix(Self.devicePrefix) == true { app.refused(session.token) }
+        let text = HomeText.turnedOffSignIn(home.name)
+        if app.session == nil {
+            app.notice = text
+            app.followServer()
+        } else {
+            app.together.notice = text
+        }
+    }
+
     /// Out of the home (removed, its password changed): the password again, where it was.
     private func askPasswordAgain(_ home: HomeMembership, _ text: String) {
         said = text
@@ -396,12 +427,7 @@ final class Family {
         busy = String(localized: "Leaving the home…")
         var told = false
         if await reach(home, key: nil), let api = api(home) { told = await api.leave(token: home.token) }
-        if home.throughTailnet { await node.leave() } else { node.route(nil) }
-        membership = nil
-        HomeStore.delete()
-        busy = nil
-        said = nil
-        stage = .none
+        await forget(home)
         let text = told ? HomeText.left(home.name) : HomeText.leftHere(home.name)
         // The profile's session was the home's: it ended with the device on the server.
         if let session = app.session, session.deviceId?.hasPrefix(Self.devicePrefix) == true {
@@ -411,6 +437,16 @@ final class Family {
             app.together.notice = text
             app.followServer()
         }
+    }
+
+    /// No home on this iPhone any more: its node off the tailnet and its state gone, its pages closed.
+    private func forget(_ home: HomeMembership) async {
+        if home.throughTailnet { await node.leave() } else { node.route(nil) }
+        membership = nil
+        HomeStore.delete()
+        busy = nil
+        said = nil
+        stage = .none
     }
 
     /// The profile's session ended (signed out here, or Jellyfin refused its token): the hall again.
