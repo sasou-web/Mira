@@ -22,7 +22,7 @@ public partial class MainWindow
     private bool _fileOpen;
     private int _skipEnds;
     private string? _playLocation, _playAuthorization;
-    private (string? Audio, string? Subtitle)? _reloadTracks;
+    private (string? Audio, ShownSubtitles Subtitles, ShownSubtitles BeforeOff)? _reloadTracks;
     /// <summary>The player's 100 ms tick stopped this long: the PC slept, even if Windows did not say so.</summary>
     private static readonly TimeSpan SleepGap = TimeSpan.FromSeconds(15);
     /// <summary>How long Jellyfin is waited for after waking (the network comes back a few seconds after the PC).</summary>
@@ -149,12 +149,17 @@ public partial class MainWindow
     }
     private static bool IsStream(string? location) =>
         Uri.TryCreate(location, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
-    /// <summary>The audio and subtitles chosen before sleeping, on the reopened stream (external subtitles are added in the same order).</summary>
+    /// <summary>
+    /// The audio and subtitles of before sleeping (or the cut), on the same file opened again: the subtitle files have
+    /// other numbers in mpv each time (<see cref="BesideSubtitles.Again"/>), those « C » turns back on too.
+    /// </summary>
     private void RestoreTracks()
     {
-        if (_mpv is null || _reloadTracks is not var (audio, subtitle)) return;
+        if (_mpv is null || _reloadTracks is not var (audio, subtitles, beforeOff)) return;
         _reloadTracks = null;
+        var tracks = _mpv.Get("track-list");
         if (!string.IsNullOrEmpty(audio)) _mpv.Set("aid", audio);
-        if (!string.IsNullOrEmpty(subtitle)) _mpv.Set("sid", subtitle);
+        if (_besideSubtitles.Again(tracks, subtitles, _reopenTracks) is { } subtitle) _mpv.Set("sid", subtitle);
+        _subtitlesBeforeOff = _besideSubtitles.Again(tracks, beforeOff, null);
     }
 }

@@ -8,6 +8,9 @@ namespace Mira.Core;
 /// </summary>
 public enum SubtitleDeleted { Deleted, Gone, Refused, NotDeleted }
 
+/// <summary>The subtitles showing: mpv's number (« no » for none), and their file on the server; null for a track of the video, or a file only this device has.</summary>
+public sealed record ShownSubtitles(string? Id, string? Path);
+
 /// <summary>
 /// The subtitle files Jellyfin keeps for the title playing, by the player's track that shows each (« Delete this file? »
 /// of the audio and subtitles menu, Windows and Mac). By their path on the server, never by Jellyfin's index: it numbers
@@ -37,6 +40,32 @@ public sealed class BesideSubtitles
     public void Added(string? track, string? path) { if (track is { Length: > 0 } && path is { Length: > 0 }) _paths[track] = path; }
     /// <summary>The file on the server a track shows; null for a track of the video, or a file only this device has.</summary>
     public string? Of(string? track) => track is not null && _paths.TryGetValue(track, out var path) ? path : null;
+    /// <summary>The subtitles a track shows, for <see cref="Again"/> once the stream is opened again.</summary>
+    public ShownSubtitles Shown(string? track) => new(track, Of(track));
+    /// <summary>
+    /// mpv's number, on the same file opened again (after sleep, the connection back), of the subtitles that showed: a file
+    /// of the server by its path, a track of the video by its number. Never a file by its number: they are asked for all at
+    /// once, and mpv numbers them as they come, in another order each time (the wrong language 12 times out of 18,
+    /// 2026-12-25). Neither found, the same language and name (<paramref name="memory"/>); null: the player's own choice.
+    /// Called once <see cref="Opened"/> has read <paramref name="trackList"/>.
+    /// </summary>
+    public string? Again(string? trackList, ShownSubtitles shown, TrackMemory? memory)
+    {
+        if (shown.Id is not { Length: > 0 } id) return null;
+        if (ConvertedTracks.Off(id)) return "no";
+        if (shown.Path is { } path) { if (_paths.FirstOrDefault(x => x.Value == path).Key is { } track) return track; }
+        else if (OfVideo(trackList, id)) return id;
+        return memory is null ? null : SeriesTracks.Choose(trackList, memory).Subtitle;
+    }
+    private static bool OfVideo(string? trackList, string id)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(trackList ?? "[]");
+            return doc.RootElement.EnumerateArray().Any(t => t.GetProperty("type").GetString() == "sub" && t.GetProperty("id").ToString() == id && !(t.TryGetProperty("external", out var beside) && beside.ValueKind == JsonValueKind.True));
+        }
+        catch (JsonException) { return false; }
+    }
     /// <summary>A file deleted: the tracks that showed it, for the player to remove.</summary>
     public IReadOnlyList<string> Forget(string path)
     {

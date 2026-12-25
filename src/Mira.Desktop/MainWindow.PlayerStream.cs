@@ -27,6 +27,8 @@ public partial class MainWindow
     /// conversion chosen in the menu (-1: none), and whether the person chose them (then kept for the series).
     /// </summary>
     private TrackMemory? _reopenTracks; private int? _reopenText; private bool _reopenChosen;
+    /// <summary>The stream opened again, its tracks not chosen again yet (<see cref="ChooseStartTracks"/>).</summary>
+    private bool _tracksDue;
     /// <summary>The tracks playing, kept while the file plays: mpv forgets them with a file that stops.</summary>
     private (string? Audio, string? Subtitle) _trackIds; private TrackMemory? _playingTracks;
     /// <summary>The series' tracks read when this playback was asked for (PlayAsync): its conversion, mpv's audio order, its start tracks.</summary>
@@ -52,7 +54,7 @@ public partial class MainWindow
     private void UseStream(ServerStream? stream)
     {
         _stream = stream; _converted = stream is { Converted: true } ? new(stream) : null;
-        _recovery.Reset(); _reopenTracks = null; _reopenText = null; _reopenChosen = false; _recoveryLoad = false; ResetQualityCeiling();
+        _recovery.Reset(); _reopenTracks = null; _reopenText = null; _reopenChosen = false; _tracksDue = false; _recoveryLoad = false; ResetQualityCeiling();
         _trackIds = default; _playingTracks = null; _startTracks = null;
         // « C » turns back on this title's subtitles, never those of the one before.
         _subtitlesBeforeOff = null; _convertedBeforeOff = null;
@@ -79,7 +81,10 @@ public partial class MainWindow
     {
         if (_client is not { } client || _mpv is null || _session.Item is not { } item || _stream is not { } before) return false;
         var generation = _playGeneration; var request = ++_reopenRequest;
-        var memory = _loaded ? CurrentTracks() : _playingTracks; var ids = _loaded ? (_mpv.Get("aid"), _mpv.Get("sid")) : _trackIds;
+        // Opened again before the tracks of the last time were chosen again (cut twice): those, not what mpv took meanwhile.
+        var (aid, sid) = _loaded ? (_mpv.Get("aid"), _mpv.Get("sid")) : _trackIds;
+        var memory = _tracksDue ? _reopenTracks : _loaded ? CurrentTracks() : _playingTracks;
+        var tracks = _tracksDue ? _reloadTracks : (aid, _besideSubtitles.Shown(sid), _besideSubtitles.Shown(_subtitlesBeforeOff));
         SetPlayerLoading(true);
         var stream = await ServerStreams.OpenAsync(client, _speed, _settings.Quality, item, new StreamWish(_session.Position, audio, burn, memory, _qualityCeiling), _settings.AudioLanguage, ReachableFileAsync);
         // A newer choice asked meanwhile (two qualities in a row on a slow connection): the last one wins, whichever answers
@@ -92,9 +97,10 @@ public partial class MainWindow
         if (Uri.TryCreate(stream.Location, UriKind.Absolute, out var url)) _mpv.Network.ForPlayer(url);
         // Where it is now: it played on while Jellyfin answered.
         var position = _loaded ? ReportedPosition(_mpv.Number("time-pos", _session.Position)) : _session.Position;
-        // The tracks by their number on the same file; by language and name on another stream (FileLoaded).
-        _reloadTracks = !stream.Converted && stream.Location == before.Location ? ids : null;
-        _reopenTracks = memory; _reopenText = text; _reopenChosen = chosen;
+        // The tracks themselves on the same file; by language and name on another stream (FileLoaded).
+        _reloadTracks = !stream.Converted && stream.Location == before.Location ? tracks : null;
+        if (_reloadTracks is null) _subtitlesBeforeOff = null;
+        _reopenTracks = memory; _reopenText = text; _reopenChosen = chosen; _tracksDue = true;
         if (before.Converted && before.PlaySessionId != stream.PlaySessionId) _ = StopEncodingAsync(client, before.PlaySessionId);
         _stream = stream; _converted = stream.Converted ? new(stream) : null;
         _session.Reopened(stream.Source, stream.PlaySessionId, stream.PlayMethod); _session.Position = position;
