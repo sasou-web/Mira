@@ -5,8 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nav-lab
-  cancel-in-progress: true
+  group: nav-lab-${{ github.sha }}
 jobs:
   lab:
     runs-on: windows-latest
@@ -14,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [trials-a, trials-b, trace]
+        part: [pace]
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
@@ -32,7 +31,7 @@ jobs:
         if: matrix.part != 'trace'
         shell: pwsh
         run: |
-          $trials = if ('${{ matrix.part }}' -eq 'trials-a') { '', 'norefresh', 'laterefresh', 'spread', '' } else { '', 'nocache', 'noshadow', 'linear', 'noart', '' }
+          $trials = if ('${{ matrix.part }}' -eq 'pace') { '', 'pace', '', 'pace' } elseif ('${{ matrix.part }}' -eq 'trials-a') { '', 'norefresh', 'laterefresh', 'spread', '' } else { '', 'nocache', 'noshadow', 'linear', 'noart', '' }
           $i = 0
           foreach ($trial in $trials) {
             $i++; Write-Output "=================== $i [$trial]"

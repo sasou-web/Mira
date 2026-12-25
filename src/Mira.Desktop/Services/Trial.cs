@@ -22,6 +22,8 @@ internal static class Trial
     public static readonly bool NoArt = On.Contains("noart");
     /// <summary>At most two cards put in the grid per frame of a scroll.</summary>
     public static readonly bool Spread = On.Contains("spread");
+    /// <summary>WPF's wait for the next vsync ended on time (<see cref="FramePace"/>).</summary>
+    public static readonly bool Pace = On.Contains("pace");
     /// <summary>The rows do not rise.</summary>
     public static readonly bool NoRise = On.Contains("norise");
 }

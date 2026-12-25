@@ -35,6 +35,7 @@ internal sealed class FrameMeter : IDisposable
 
     private readonly Dispatcher _dispatcher;
     private readonly object? _context;
+    private readonly Services.FramePace? _pace;
     private readonly Stack<(DispatcherOperation Operation, long At)> _running = new();
     private DispatcherOperation? _frameOperation;
     private TimeSpan _lastRendering = TimeSpan.MinValue;
@@ -45,6 +46,8 @@ internal sealed class FrameMeter : IDisposable
     private static readonly (GCKind Kind, string Name)[] Kinds = [(GCKind.Ephemeral, "éphémère"), (GCKind.FullBlocking, "complet bloquant"), (GCKind.Background, "en fond")];
     private readonly long[] _seen = [.. Kinds.Select(x => GC.GetGCMemoryInfo(x.Kind).Index)];
     public List<Phase> Phases { get; } = [];
+    /// <summary>WPF's waits for a vsync in the last phase (<see cref="Services.FramePace"/>).</summary>
+    public (int Waits, double LateMs) LastWaits { get; private set; }
     /// <summary>What reflection found of WPF's private state (presentations unread without it).</summary>
     public string Sources => $"MediaContext {(_context is null ? "missing" : "found")}, presentation time {(PresentedAt is null ? "missing" : "found")}, result {(Result is null ? "missing" : "found")}, refresh rate {(Refresh is null ? "missing" : "found")}, pace {(Pace is null ? "missing" : "found")}";
     /// <summary>The screen's refresh rate as WPF knows it (0 before its first presentation).</summary>
@@ -62,6 +65,7 @@ internal sealed class FrameMeter : IDisposable
     {
         _dispatcher = dispatcher;
         try { _context = From?.Invoke(null, [dispatcher]); } catch (TargetInvocationException) { }
+        _pace = Services.FramePace.Of(dispatcher); if (Services.Trial.Pace) _pace?.Hurry();
         Services.FocusMoves.Watch();
         CompositionTarget.Rendering += Rendering;
         dispatcher.Hooks.OperationStarted += Started; dispatcher.Hooks.OperationCompleted += Completed; dispatcher.Hooks.OperationAborted += Aborted;
@@ -99,7 +103,7 @@ internal sealed class FrameMeter : IDisposable
             GC.CollectionCount(0) - p.Gen0, GC.CollectionCount(1) - p.Gen1, GC.CollectionCount(2) - p.Gen2, Math.Round((GC.GetTotalPauseDuration() - p.Pause).TotalMilliseconds, 2),
             [.. p.Slow.OrderByDescending(x => x.Ms).Take(6).Select(x => string.Create(CultureInfo.InvariantCulture, $"{x.Name} {x.Ms:0.0} ms at {x.At:0} ms"))],
             motion.Repeated, motion.PresentGaps, motion.Jerks, motion.JerkMax, motion.TailMs, motion.Moved, motion.LateCauses, [.. p.Collections]);
-        Phases.Add(phase); _traces.Add((p.Name, p.Frames));
+        Phases.Add(phase); _traces.Add((p.Name, p.Frames)); LastWaits = (p.Frames.Sum(x => x.Waits), p.Frames.Sum(x => x.WaitLate));
         return phase;
     }
 
@@ -110,9 +114,9 @@ internal sealed class FrameMeter : IDisposable
         var c = CultureInfo.InvariantCulture;
         for (var i = 0; i < _traces.Count; i++)
         {
-            var text = new StringBuilder("# ").Append(_traces[i].Name).Append('\n').Append("ms,gap_ms,work_ms,offset,present_gap_ms,hover,images,pictures,gc,cards,pages\n");
+            var text = new StringBuilder("# ").Append(_traces[i].Name).Append('\n').Append("ms,gap_ms,work_ms,offset,present_gap_ms,hover,images,pictures,gc,cards,pages,vsync_waits,vsync_late_ms\n");
             foreach (var f in _traces[i].Frames)
-                text.Append(string.Create(c, $"{f.At:0.00},{f.Gap:0.00},{f.Work:0.00},{f.Offset:0.###},{f.Present:0.00},{f.Hover},{f.Images},{f.Pictures},{f.Gc},{f.Cards},{f.Pages}\n"));
+                text.Append(string.Create(c, $"{f.At:0.00},{f.Gap:0.00},{f.Work:0.00},{f.Offset:0.###},{f.Present:0.00},{f.Hover},{f.Images},{f.Pictures},{f.Gc},{f.Cards},{f.Pages},{f.Waits},{f.WaitLate:0.00}\n"));
             File.WriteAllText(Path.Combine(folder, string.Create(c, $"frames-{i + 1:00}.csv")), text.ToString());
         }
     }
@@ -181,6 +185,7 @@ internal sealed class FrameMeter : IDisposable
             Note(f.Pictures + before.Pictures > 0, "images figées");
             Note(before.Work > period, "fil de l’interface");
             Note(f.Gc > 0, "GC");
+            Note(f.Waits > 0, "attente vsync de WPF");
             if (!found) causes["?"] = causes.GetValueOrDefault("?") + 1;
         }
         var why = string.Join(", ", causes.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}"));
@@ -213,7 +218,7 @@ internal sealed class FrameMeter : IDisposable
             if (p.Viewer is { } viewer && p.Frames.Count > 0) p.Frames[^1].Offset = viewer.VerticalOffset;
             var (hover, images, pictures) = FrameEvents.Take();
             var frame = new Frame { At = (args.RenderingTime - p.FirstRendering).TotalMilliseconds, Hover = hover, Images = images, Pictures = pictures, Gc = collected };
-            (frame.Cards, frame.Pages) = FrameEvents.TakeWork();
+            (frame.Cards, frame.Pages) = FrameEvents.TakeWork(); if (_pace is not null) (frame.Waits, frame.WaitLate) = _pace.Take();
             p.Frames.Add(frame);
             if (collected > 0) LookAtCollections(p, frame.At);
             if (previous != TimeSpan.MinValue) { frame.Gap = (args.RenderingTime - previous).TotalMilliseconds; p.Gaps.Add(frame.Gap); }
@@ -292,7 +297,7 @@ internal sealed class FrameMeter : IDisposable
     private sealed class Frame
     {
         public double At, Gap = double.NaN, Work = double.NaN, Offset = double.NaN, Present = double.NaN;
-        public int Hover, Images, Pictures, Gc, Cards, Pages;
+        public int Hover, Images, Pictures, Gc, Cards, Pages, Waits; public double WaitLate;
     }
 
     private sealed class Recording(string name)
