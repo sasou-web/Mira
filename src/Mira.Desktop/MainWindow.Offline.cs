@@ -135,8 +135,9 @@ public partial class MainWindow
                 }
                 // Jellyfin out of reach, the connection cut, or Jellyfin still starting: it goes on once Jellyfin answers again (RefreshAsync).
                 catch (Exception ex) when (ex is HttpIOException or OperationCanceledException or HttpRequestException { StatusCode: null or System.Net.HttpStatusCode.ServiceUnavailable }) { return; }
-                // The account's session over, or refused for now (its hours): the copies wait for it; a home's profile is told so.
-                catch (JellyfinRefusedException) { _ = ProfileSessionEndedAsync(client); return; }
+                // The account's session over, or refused for now (its hours): the copies wait for it; a home's profile is told so,
+                // once the film is over when one plays (from this PC, perhaps): the page's refresh finds it then.
+                catch (JellyfinRefusedException) { if (!_playing) _ = ProfileSessionEndedAsync(client); return; }
                 // An answer that will not change by itself (an error of Jellyfin, a full disk): said, and this copy waits for a click.
                 catch (Exception ex) when (IsExpected(ex))
                 {

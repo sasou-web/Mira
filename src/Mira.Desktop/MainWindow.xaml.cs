@@ -472,7 +472,9 @@ public partial class MainWindow : Window
         {
             for (var i = 0; i < Cadence.StartingTries && !await client.ReadyAsync(ct); i++) await Task.Delay(Cadence.StartingRetry, ct);
             if (ct.IsCancellationRequested || !ReferenceEquals(client, _client) || _offlineSince is null) return;
-            _offlineSince = null; SyncChanged();
+            // The page asked again with it, as on the Mac: its own next try goes with « Offline », and what waited for Jellyfin
+            // (an empty list, the copies, the posters missed) stayed so for up to 5 min.
+            _offlineSince = null; SyncChanged(); _externalRefresh.Stop(); _externalRefresh.Start();
         }
         // Silent again, or another account: the page's own refreshes say it.
         catch (Exception ex) when (IsExpected(ex) || ex is ObjectDisposedException) { }

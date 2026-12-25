@@ -253,6 +253,16 @@ public partial class MainWindow
         var lifted = await until(() => _offlineSince is null);
         Expect(lifted, "« Offline » still there 10 s after Jellyfin answers again.");
         var after = clock.Elapsed;
+        // The same found by its socket, open before its pages answer: the page is asked again too, not only « Offline » taken away.
+        jellyfin.Starting = true;
+        await RefreshAsync(quiet: true);
+        var before = _lastRefresh;
+        _startingRefresh.Stop(); _externalRefresh.Stop();
+        var lifting = LiftOfflineAsync(_client!, _connectionLifetime.Token);
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        _startingRefresh.Stop(); jellyfin.Starting = false;
+        await lifting;
+        Expect(_offlineSince is null && await until(() => _lastRefresh > before), "« Offline » gone by Jellyfin's socket, the page is not asked again.");
 
         // An account of one's own, opened from the rail then signed out: the form names nobody any more.
         var own = new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, _profile.DeviceId);

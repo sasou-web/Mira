@@ -50,6 +50,16 @@ internal static class SyncTests
             Assert(watch.Elapsed < TimeSpan.FromSeconds(1), "Saving progress waited for network"); Assert(store.PendingCount == 3, "Reports not durable before response");
             gate.SetResult(); await WaitUntil(() => sync.Error is not null); Assert(store.PendingCount == 3, "Failed report was deleted");
         });
+        await Test("Envois refusés : à un profil du foyer, jamais « Reconnecte ton compte »", async () =>
+        {
+            foreach (var (status, device, said) in new[] { (HttpStatusCode.Forbidden, "mira-home-0011", "Jellyfin refuse ce profil pour l’instant"), (HttpStatusCode.Unauthorized, "mira-home-0011", "La session de ce profil a pris fin"), (HttpStatusCode.Forbidden, "device", "Reconnecte ton compte") })
+            {
+                using var client = new JellyfinClient(new("http://localhost/", "u", "Alice", "token", device), new Handler(_ => Task.FromResult(new HttpResponseMessage(status))));
+                var store = Store("refused-" + (int)status + device); await using var sync = new SyncService(client, store);
+                await sync.RecordAsync("stop", Report(55)); await sync.FlushAsync(); await WaitUntil(() => sync.Error is not null);
+                Assert(sync.Error == said && store.PendingCount == 1, $"{status}, {device}: {sync.Error}, {store.PendingCount} waiting");
+            }
+        });
         await Test("Coupure puis reconnexion : livraison ordonnée sans perte", async () =>
         {
             var online = false; var received = new List<string>();
