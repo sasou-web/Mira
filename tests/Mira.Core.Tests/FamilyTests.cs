@@ -281,6 +281,44 @@ internal static class FamilyTests
             }
         });
 
+        await Test("Foyer : un appareil retiré, son premier lien déjà utilisé, le dit ; le lien suivant le ramène sans rouvrir Mira", async () =>
+        {
+            HomeNode Node(string state, string folder)
+            {
+                var (executable, arguments) = FakeTailnet.Command("--state", state);
+                return new(new()
+                {
+                    Locate = () => (executable, null), Arguments = arguments, Directory = folder, StateKey = () => new byte[32], AppVersion = "test", Network = new TailnetNetwork(() => [], computer: null),
+                    Forget = () => { }, JoinWait = TimeSpan.FromSeconds(3),
+                });
+            }
+            var folder = Path.Combine(Path.GetTempPath(), "mira-home-node-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                await using (var node = Node(TailnetStates.NeedsLogin, folder))
+                {
+                    Assert(await node.StartAsync("100.64.0.2", null) == TailnetCodes.NeedsLogin, "Taken off the home's network");
+                    // Tailscale refuses the key and never says so: the node keeps « starting » (tried with 1.106.7).
+                    var code = await node.StartAsync("100.64.0.2", "tskey-auth-refused");
+                    Assert(code == TailnetCodes.NeedsLogin && HomeText.Node(code, "Maison") == HomeText.LinkUsed("Maison"), $"A link already used: said, not « isn't answering » ({code})");
+                    Assert(await node.StartAsync("100.64.0.2", null) == TailnetCodes.NeedsLogin, "The next link opened: its card, asked for at once");
+                    Assert(await node.StartAsync("100.64.0.2", "tskey-auth-good") is null, $"Its key brings the device back ({node.State})");
+                }
+                // The password typed while the node is still starting without a key (Mira opened by the link), or its helper is: the key is used all the same.
+                foreach (var after in new[] { 1000, 0 })
+                {
+                    await using var node = Node(TailnetStates.Starting, folder);
+                    var opening = node.StartAsync("100.64.0.2", null);
+                    await Task.Delay(after);
+                    Assert(await node.StartAsync("100.64.0.2", "tskey-auth-good") is null, $"The key used, not waited for in a node without it ({node.State})");
+                    Assert(await opening == TailnetCodes.Stopped, "The start it takes the place of ends");
+                    var there = node.Node;
+                    Assert(await node.StartAsync("100.64.0.2", "tskey-auth-other") is null && ReferenceEquals(there, node.Node), "On the tailnet: no other key used");
+                }
+            }
+            finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+        });
+
         await Test("Foyer : ce que la liste des appareils dit de chacun, le nouveau mot de passe attendu compris", () =>
         {
             HomeSettings Read(string device) => JsonSerializer.Deserialize<HomeSettings>("{\"home\":true,\"changed\":null,\"minPassword\":8,\"profiles\":[],\"devices\":[{\"id\":\"d1\",\"name\":\"Mira on MAISON-PC\",\"joined\":\"2026-12-01T20:00:00Z\",\"seen\":\"2026-12-02T20:00:00Z\"," + device + "}]}", Json.Options)!;

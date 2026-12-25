@@ -51,21 +51,25 @@ public sealed class HomeNode : IAsyncDisposable
     /// (<see cref="TailnetCodes"/>: <see cref="TailnetCodes.NeedsLogin"/> for a key spent, taken back or expired, or the
     /// device removed from the tailnet). Already running for this host: its state at once.
     /// </summary>
-    public async Task<string?> StartAsync(string host, string? key, CancellationToken ct = default)
+    public Task<string?> StartAsync(string host, string? key, CancellationToken ct = default) => StartAsync(host, key, _options.JoinWait, afresh: false, ct);
+
+    private async Task<string?> StartAsync(string host, string? key, TimeSpan wait, bool afresh, CancellationToken ct)
     {
         TailnetProcess? node; bool stopped;
         // Two pages asking at once (the hall at Mira's start, a profile chosen): one node, never two helpers.
         await _making.WaitAsync(ct);
-        try { (node, stopped) = await MakeAsync(host, key, ct); }
+        try { (node, stopped) = await MakeAsync(host, key, afresh, ct); }
         finally { _making.Release(); }
         if (stopped) return TailnetCodes.Stopped;
         if (node is null) return TailnetCodes.Helper;
         try { await node.StartAsync(ct); }
         catch (TailnetException ex) { return ex.Code; }
         catch (ObjectDisposedException) { return TailnetCodes.Stopped; }
+        // Stopped, or replaced by one with a link's key, while its helper was being started.
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return TailnetCodes.Stopped; }
         // On the tailnet, or why not: a node that has no login with a key may say « needs login » a moment before it uses it.
         var waited = Stopwatch.StartNew();
-        while (waited.Elapsed < _options.JoinWait)
+        while (waited.Elapsed < wait)
         {
             if (!ReferenceEquals(node, Node)) return TailnetCodes.Stopped;
             if (node.Helper is TailnetHelper.Failed) return node.Failure?.Code ?? TailnetCodes.Helper;
@@ -76,8 +80,16 @@ public sealed class HomeNode : IAsyncDisposable
             if (SignedOut(state) && (key is null || waited.Elapsed > TimeSpan.FromSeconds(12))) return state == TailnetStates.Expired ? TailnetCodes.Expired : TailnetCodes.NeedsLogin;
             await Task.Delay(200, ct);
         }
-        return node.Status?.State is { } last ? TailnetRoute.Failure(last, null) : TailnetCodes.Unreachable;
+        var last = node.Status?.State;
+        // A device taken off the tailnet, its new link's key refused too (used, taken back): Tailscale says nothing of it, the
+        // node keeps « starting » for good. Its saved state, without that key, says whether it is signed out (the link was
+        // used) or there is no network; the next link then finds a node its own key can log in.
+        if (key is not null && last == TailnetStates.Starting && ReferenceEquals(node, Node)) return await StartAsync(host, null, AfterRefusal, afresh: true, ct);
+        return last is not null ? TailnetRoute.Failure(last, null) : TailnetCodes.Unreachable;
     }
+
+    /// <summary>How long the saved state may take to say where it stands, after a key that did nothing: under a second when Tailscale answers.</summary>
+    private static readonly TimeSpan AfterRefusal = TimeSpan.FromSeconds(10);
 
     /// <summary>Only a key brings it back on the tailnet: never logged in, removed from it, or its own key expired (the same login).</summary>
     private static bool SignedOut(string? state) => state is TailnetStates.NeedsLogin or TailnetStates.Expired;
@@ -85,16 +97,21 @@ public sealed class HomeNode : IAsyncDisposable
     private readonly SemaphoreSlim _making = new(1, 1);
     /// <summary>Counts the stops: a node being made when one came (the device left the home meanwhile) is never started.</summary>
     private int _stops;
+    /// <summary>The key <see cref="Node"/> was started with, if any.</summary>
+    private string? _key;
 
     /// <summary>
-    /// The node for this host: the one already there, or a new one (with the link's key) in its place; null without the helper.
+    /// The node for this host: the one already there, or a new one (with the link's key) in its place, always when
+    /// <paramref name="afresh"/> unless it is on the tailnet; null without the helper.
     /// Stopped: <see cref="StopAsync"/> came while it was being made (leaving the home), nothing started, nothing published.
     /// </summary>
-    private async Task<(TailnetProcess? Node, bool Stopped)> MakeAsync(string host, string? key, CancellationToken ct)
+    private async Task<(TailnetProcess? Node, bool Stopped)> MakeAsync(string host, string? key, bool afresh, CancellationToken ct)
     {
-        // A new link's key for a node signed out (the device removed, then a new link): a new node, the key used.
+        // Whether to wait for the node there. Not with a new link's key for a node signed out (the device removed, then a new
+        // link), or still starting without that key: a new node, the key used.
+        bool Goes(string? state) => state is TailnetStates.Running or TailnetStates.MachineAuth || !afresh && (string.IsNullOrEmpty(key) || key == _key && !SignedOut(state));
         if (Node is { Helper: TailnetHelper.Running or TailnetHelper.Starting } running && _options.Network.HomeHost == TailnetRoute.Clean(host)
-            && !(key is not null && SignedOut(running.Status?.State))) return (running, false);
+            && Goes(running.Status?.State)) return (running, false);
         await StopAsync();
         var stops = Volatile.Read(ref _stops);
         var (path, _) = await Task.Run(() =>
@@ -115,7 +132,7 @@ public sealed class HomeNode : IAsyncDisposable
         });
         node.HelperChanged += () => Changed?.Invoke();
         node.StatusChanged += _ => Changed?.Invoke();
-        Node = node;
+        Node = node; _key = key;
         _options.Network.UseHome(node, host);
         Changed?.Invoke();
         return (node, false);
