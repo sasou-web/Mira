@@ -260,7 +260,13 @@ public sealed partial class MainWindow
     private void LiveClosed(LiveWatch live, PlayerPage page)
     {
         if (!ReferenceEquals(live.Player, page) || ReferenceEquals(Player, page)) return;
-        live.Player = null; live.Ended = true; live.Switching = false;
+        live.Player = null;
+        LiveLeft(live);
+    }
+
+    private void LiveLeft(LiveWatch live)
+    {
+        live.Ended = true; live.Switching = false;
         var close = ++live.Closes;
         if (live.StalledNotice is { } said) { WithdrawNotice(said); live.StalledNotice = null; }
         if (live.State?.Phase == LivePhase.Done || live.Failure is not null || live.Id is not { } id) { ForgetLive(live); return; }
@@ -268,7 +274,9 @@ public sealed partial class MainWindow
         Notice($"{WatchNow.KeepsDownloading(live.Name)}. {WatchNow.IntoLibrary}", WatchNow.StopAndDelete, () =>
         {
             stopped = true;
-            _ = live.Session.Client.LiveOrderAsync(id, "stop", CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
+            _ = live.Session.Client.LiveDeleteAsync(id, CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
+            // Asked once more, it starts anew; asked again already, its curtain hears it was stopped.
+            if (live.Ended) ForgetLive(live);
         }, sticky: false);
         DispatcherTimer.RunOnce(() =>
         {
@@ -437,7 +445,15 @@ public sealed partial class MainWindow
 
     private async Task CancelLiveAsync(LiveWatch live)
     {
-        HideCurtain(); ForgetLive(live);
+        HideCurtain();
+        // Played already, closed then asked again: it downloads on, as when its player closes. Only « Stop and delete » deletes.
+        if (WatchNow.HasPlayed(live.Closes, live.State))
+        {
+            LiveLeft(live);
+            if (_lives.Aside is not null) _lives.Forget(live);
+            return;
+        }
+        ForgetLive(live);
         if (live.Id is not { } id) return;
         try { await live.Session.Client.LiveOrderAsync(id, "stop", CancellationToken.None); }
         catch (Exception ex) when (Errors.Expected(ex)) { Notice(Errors.Friendly(ex), tone: NoticeTone.Error); }

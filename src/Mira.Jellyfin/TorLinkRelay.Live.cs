@@ -24,6 +24,8 @@ public sealed partial class TorLinkRelay
     private string? _liveDevice;
     /// <summary>The agent plays a download already under way (<see cref="LiveWork.Download"/>), as it last said.</summary>
     private bool _liveHandover;
+    /// <summary>The agent knows the order « delete », as it last said; otherwise it is told « stop ».</summary>
+    private bool _liveDeletes;
 
     /// <summary>Whether a « Watch now » can be asked now: an agent that reads them came lately.</summary>
     public bool LiveReady
@@ -148,18 +150,24 @@ public sealed partial class TorLinkRelay
         }
     }
 
-    /// <summary>next (the following release), stop (removed with its files), keep (closed on the way: it downloads on into the library).</summary>
+    /// <summary>
+    /// next (the following release), stop (given up before it played), keep (closed on the way: it downloads on into the
+    /// library), delete (« Stop and delete »: removed with its files, whoever added it).
+    /// </summary>
     public bool? LiveOrder(string id, string? user, bool administrator, string? action)
     {
-        if (action is not ("next" or "stop" or "keep")) return false;
+        if (action is not ("next" or "stop" or "keep" or "delete")) return false;
         lock (_gate)
         {
             if (Find(id, user, administrator) is not { } live) return null;
-            if (live.Phase is LivePhase.Failed || live.Phase is LivePhase.Done && action != "stop") return false;
-            live.Orders.Add(action);
+            if (live.Phase is LivePhase.Failed || live.Phase is LivePhase.Done && action is not ("stop" or "delete")) return false;
+            var stops = action is "stop" or "delete";
+            live.Orders.Add(stops && !_liveDeletes ? "stop" : action);
             // Let go: a plain download from now on, no longer a « Watch now » (asked again, it is a new one).
             if (action == "keep") live.Kept = true;
-            if (action == "stop" && live.State is null) { live.Phase = LivePhase.Failed; live.State = Cancelled(live); }
+            // Stopping: asked again before its agent said so, it is a new one too (the old one closed the curtain a second later).
+            if (stops) live.Stopped = true;
+            if (stops && live.State is null) { live.Phase = LivePhase.Failed; live.State = Cancelled(live); }
             return true;
         }
     }
@@ -187,7 +195,7 @@ public sealed partial class TorLinkRelay
         {
             var now = _now();
             if (_liveDevice is { } other && other != device && now - _liveSeen < LiveOnline) return new([], [], [], Busy);
-            (_liveDevice, _liveSeen, _liveHandover) = (device, now, report.Handover);
+            (_liveDevice, _liveSeen, _liveHandover, _liveDeletes) = (device, now, report.Handover, report.Deletes);
             foreach (var r in report.Reports ?? [])
             {
                 if (r?.State is not { } state || _live.FirstOrDefault(x => x.Id == state.Id) is not { } live) continue;
@@ -228,13 +236,13 @@ public sealed partial class TorLinkRelay
             // Let go and told to its agent: nothing more to keep of it.
             _live.RemoveAll(x => x.Kept && (x.Device == device || x.Device is null));
             var read = _live.Where(x => x.Device == device && now - x.Read < WatchNow.Forgotten).Select(x => x.Id).ToList();
-            var busy = _live.Any(x => x.Device == device && Active(x));
+            var busy = _live.Any(x => x.Device == device && (Active(x) || x.Stopped && x.Phase != LivePhase.Failed));
             return new(starts.Select(x => x.Work).ToList(), orders, read, busy ? 1 : Hurry);
         }
     }
 
-    /// <summary>Still a « Watch now »: neither finished, failed, nor let go.</summary>
-    private static bool Active(Live live) => live.Phase is not (LivePhase.Failed or LivePhase.Done) && !live.Kept;
+    /// <summary>Still a « Watch now »: neither finished, failed, let go nor stopping.</summary>
+    private static bool Active(Live live) => live.Phase is not (LivePhase.Failed or LivePhase.Done) && !live.Kept && !live.Stopped;
 
     private Live? Find(string id, string? user, bool administrator) =>
         _live.FirstOrDefault(x => x.Id == id && (x.User == user || administrator));
@@ -251,6 +259,8 @@ public sealed partial class TorLinkRelay
         public bool Handed { get; set; }
         /// <summary>Closed on the way (« keep »): a plain download once its agent has the order.</summary>
         public bool Kept { get; set; }
+        /// <summary>« stop » or « delete » asked: over, until its agent says so.</summary>
+        public bool Stopped { get; set; }
         public DateTimeOffset Reported { get; set; }
         public DateTimeOffset Read { get; set; } = created;
         public List<string> Orders { get; } = [];

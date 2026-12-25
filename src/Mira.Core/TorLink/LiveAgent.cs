@@ -64,7 +64,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         lock (_gate) left = _torrents.Where(x => x.Pending && !_sessions.Any(s => s.Torrent == x)).ToList();
         if (left.Count > 0) await SettleAsync(left.Any(x => x.Left || x.Coming) ? await ClientAsync(ct) : null, ct);
         LiveAgentWork? work;
-        try { work = await exchange(new LiveAgentReport([.. Reports], handover is not null), ct); }
+        try { work = await exchange(new LiveAgentReport([.. Reports], handover is not null, Deletes: true), ct); }
         catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException && !ct.IsCancellationRequested) { return 5; }
         if (work is null) { lock (_gate) return _torrents.Any(x => x.Pending) ? 5 : 30; }
 
@@ -192,14 +192,16 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
     /// up: removed with its files when « Watch now » added it, back to a plain download when it was there before (paused again
     /// when it was paused and never played). Never while someone else watches it: the last one to leave puts everything back.
     /// A download TorLink had, left before it ever played: TorLink takes it up again, qBittorrent's copy goes, even kept.
-    /// <paramref name="gone"/>: qBittorrent doesn't have it.
+    /// <paramref name="gone"/>: qBittorrent doesn't have it. <paramref name="delete"/>: « Stop and delete », removed with its
+    /// files whoever added it, in TorLink too; only its episode when the rest of the download was finished before it.
     /// </summary>
-    private async Task LeaveAsync(QBittorrentClient qb, Session session, bool keep, CancellationToken ct, bool gone = false)
+    private async Task LeaveAsync(QBittorrentClient qb, Session session, bool keep, CancellationToken ct, bool gone = false, bool delete = false)
     {
         if (session.Torrent is not { } torrent) return;
         bool shared, same;
         lock (_gate) (shared, same) = (_sessions.Any(x => x != session && x.Torrent == torrent), _sessions.Any(x => x != session && x.Torrent == torrent && x.File?.Index == session.File?.Index));
         var back = torrent.Waiting && torrent.Fate is null;
+        if (delete && !gone && !shared && !torrent.Ours) torrent.Ours = !await FinishedWithoutAsync(qb, torrent, session.File, ct);
         // Wanted in the library now, with what it left aside: whatever the others do.
         if (keep && !back) (torrent.Ours, torrent.Whole) = (false, true);
         // An episode left out of the download until someone asked for it, given up: left out again.
@@ -218,9 +220,14 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         }
         if (gone || torrent.Ours) torrent.Forget();
         torrent.Resumed = false;
-        if (back) torrent.Fate = false;
+        if (back) torrent.Fate = delete;
         session.Torrent = null;
     }
+
+    /// <summary>An episode asked of a download that had left it out, and was finished: its others are in the library, or still shared.</summary>
+    private static async Task<bool> FinishedWithoutAsync(QBittorrentClient qb, LiveTorrent torrent, TorrentLayout? file, CancellationToken ct) =>
+        file is not null && torrent.Raised.Contains(file.Index) && torrent.Held.Count == 0
+        && (await qb.LayoutAsync(torrent.Hash, ct)).All(x => x.Index == file.Index || x.Priority == 0 || x.Progress >= 1);
 
     /// <summary>
     /// A download's files while episodes of it are watched: theirs download, the other videos wait for them (all of it was
@@ -262,8 +269,12 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
                 break;
             case "stop" when session.Phase is not LivePhase.Failed:
                 // Cancelled just as it became ready, before the app could know: TorLink's copy is gone already, so the download
-                // it asked for goes on in qBittorrent. Later, « Stop and delete » means it.
+                // it asked for goes on in qBittorrent. Later, « Stop and delete » means it (a Mira up to 0.9.34 says « stop » for both).
                 await LeaveAsync(qb, session, keep: session.Torrent?.Whole == true && now - session.ReadyAt < TimeSpan.FromSeconds(5), ct);
+                session.Fail(LiveFailure.Cancelled, null);
+                break;
+            case "delete" when session.Phase is not LivePhase.Failed:
+                await LeaveAsync(qb, session, keep: false, ct, delete: true);
                 session.Fail(LiveFailure.Cancelled, null);
                 break;
             case "keep":

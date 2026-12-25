@@ -69,15 +69,19 @@ export class Arriving {
       state: { id: this.id, phase: this.whole ? PHASE.done : PHASE.ready, percent: 100, eta: null, speed: Math.round(this.rate), peers: 3, size: this.bytes.length, arrived: this.pieces.filter(Boolean).length * this.piece, name: this.name, quality: null, source: 1, sources: 1, error: null },
       path: `${this.seen}/${this.name}`, pieceSize: this.piece, fileOffset: 0, bits: bits.toString('base64'),
     }] : [];
-    return this.call('POST', 'Mira/live/agent', { token: this.token, device: this.device, body: { reports, handover: true } });
+    return this.call('POST', 'Mira/live/agent', { token: this.token, device: this.device, body: { reports, handover: true, deletes: true } });
   }
 
+  /** Over, once: what the relay answered to « Stop and delete », and what it then tells the PC to do. */
   async stop() {
+    if (this.over) return this.over;
     clearInterval(this.timer);
     clearInterval(this.reports);
-    if (this.id) await this.call('POST', `Mira/live/${this.id}/stop`, { token: this.token });
-    await this.report().catch(() => {});
+    const asked = this.id ? await this.call('POST', `Mira/live/${this.id}/delete`, { token: this.token }) : null;
+    const told = await this.report().catch(() => null);
+    this.over = { status: asked?.status, orders: (told?.json?.controls ?? []).filter((c) => c.id === this.id).map((c) => c.action) };
     fs.closeSync(this.file);
     fs.rmSync(this.target, { force: true });
+    return this.over;
   }
 }
