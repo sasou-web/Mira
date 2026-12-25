@@ -59,16 +59,25 @@ public static partial class SelfCheck
             await Until(() => window.Family is { Shown: FamilyView.Stage.Pin }, 5); window.Family?.TypePin(MockJellyfin.AlexPin);
             check(await Until(() => window.Session?.Connection is { UserName: "Alex", Server: after } && window.Family is null, 15), what + "le profil d’Alex ouvert", window.Session?.Connection.Server ?? window.Family?.HallStatus ?? "rien");
 
+            // The address the home's had given to another Jellyfin: what it says of a home it does not know is not the home's word.
+            profile.SaveHome(home with { AskEveryOpening = true }); profile.SaveConnection(sam); mock.AnotherAt = "192.168.1.42";
+            await window.OpenAccountAtStartForCheckAsync();
+            check(await Until(() => window.Family is { Shown: FamilyView.Stage.Hall, RetryShown: false } && window.Home?.Server == after && Read(after), 20),
+                what + "un autre Jellyfin à l’ancienne adresse n’est pas pris pour celui du foyer", $"{window.Family?.Shown}, {Kept()}, {window.Family?.HallStatus}");
+            mock.AnotherAt = null;
+
             // A home whose accounts have no proof here: never moved on the word of a public id.
             profile.SaveConnection(sam with { ServerProof = null }); foreach (var known in profile.LoadAccounts()) profile.ForgetAccount(known);
             profile.SaveHome(home with { AskEveryOpening = true });
             await window.OpenAccountAtStartForCheckAsync();
             check(await Until(() => window.Family is { Shown: FamilyView.Stage.Hall, RetryShown: true, HallStatus.Length: > 0 }, 20) && window.Home?.Server == before, what + "sans preuve, rien n’est suivi : la maison ne répond pas", $"{Kept()}, {window.Family?.HallStatus}");
         }
-        finally { mock.RouterGave = null; mock.HomeUser = MockJellyfin.UserId; window.HomeNetworkForCheck = null; }
+        finally { mock.RouterGave = mock.AnotherAt = null; mock.HomeUser = MockJellyfin.UserId; window.HomeNetworkForCheck = null; }
         if (window.Home is null) return;
         if (window.Family is not { Shown: FamilyView.Stage.Hall }) window.HallForCheck();
         await Until(() => window.Family is { Shown: FamilyView.Stage.Hall }, 5); window.Family?.PressForCheck("leave");
         check(await Until(() => window.Asking, 3) && window.AnswerConfirm(true) && await Until(() => window.Home is null && window.Login is not null, 25), what + "quitté", "");
+        // Joined again with Jellyfin elsewhere, each profile finds its data here: the address it had is remembered.
+        check(profile.LoadAccounts().Any(x => x is { UserId: "user-alex", Server: before, Token: "" }), what + "quitté, l’adresse qui nomme les données de ses profils est retenue", string.Join(", ", profile.LoadAccounts().Select(x => x.UserId + " " + x.Server)));
     }
 }

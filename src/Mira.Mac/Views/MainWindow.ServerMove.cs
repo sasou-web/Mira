@@ -62,7 +62,7 @@ public sealed partial class MainWindow
         _moveFruitless = 0;
         await Task.Run(() => Profile.SaveConnection(moved));
         // A profile of the home: the home is at that address too, for its hall and its other profiles.
-        await FollowHomeAsync(moved);
+        await FollowHomeAsync(moved, before);
         await ActivateAsync(moved);
         // Through Tailscale: the quality may be lower. Back home: nothing to say, it simply works as before.
         if (moved.Home is not null && before.Home is null) AddNotice(ServerMove.SaidAway);

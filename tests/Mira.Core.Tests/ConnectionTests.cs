@@ -833,7 +833,11 @@ internal static class ConnectionTests
             var moved = ServerMove.Moved(before with { ServerProof = ProofKey }, "http://192.168.1.57:8096/");
             profile.SaveConnection(moved);
             var expired = await SignIn("http://192.168.1.57:8096");
-            Assert(expired.Origin == before.Server && expired.ServerProof == ProofKey && Copies(expired) == 1 && Waiting(expired) == 1, "Over the session of before: " + expired);
+            Assert(expired.Origin == before.Server && Copies(expired) == 1 && Waiting(expired) == 1, "Over the session of before: " + expired);
+            // The extension installed anew since gives another proof key: signed in again, it is the one learned.
+            var anew = Convert.ToBase64String([.. Enumerable.Repeat((byte)7, 32)]);
+            using (var client = new JellyfinClient(expired, new Handler(_ => Task.FromResult(JsonResponse(new { key = anew })))))
+                Assert(await client.LearnServerProofAsync() == anew, "The proof key of an extension that is gone kept: " + client.Connection.ServerProof);
             profile.ClearConnection();
             var again = await SignIn("http://192.168.1.57:8096");
             Assert(profile.LoadConnection() is null && again == expired && again.Token == "token" && Copies(again) == 1 && Waiting(again) == 1, $"After it was closed: {again}, {Copies(again)} kept, {Waiting(again)} waiting");
@@ -853,6 +857,9 @@ internal static class ConnectionTests
             profile.SaveConnection(ServerMove.Away(again, "http://100.88.12.34:8096/")); profile.ClearConnection();
             var away = await SignIn("http://100.88.12.34:8096");
             Assert(away.Home == "http://192.168.1.57:8096/" && away.Origin == before.Server && Copies(away) == 1, "Away: " + away);
+            // Its proof key is learned at home only: away, the one it had goes on.
+            profile.SaveConnection(ServerMove.Away(again with { ServerProof = ProofKey }, "http://100.88.12.34:8096/")); profile.ClearConnection();
+            Assert((await SignIn("http://100.88.12.34:8096")).ServerProof == ProofKey, "Away, its proof key lost");
             Assert((await SignIn("http://100.90.1.3:8096")).Home == away.Home, "Another address of Tailscale's");
             var here = await SignIn("http://192.168.1.42:8096"); var named = await SignIn("https://jellyfin.example.com");
             Assert(here is { Home: null, Origin: null } && Copies(here) == 1 && named.Home is null && Copies(named) == 1, $"At home: {here}; by a name: {named}");

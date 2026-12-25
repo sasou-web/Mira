@@ -33,7 +33,7 @@ public static class HomeStart
     /// also when it followed it to another address or goes through Tailscale for now (<see cref="HomeMove.SameJellyfin"/>).
     /// </summary>
     public static bool Resumes(HomeMembership home, Connection? saved, string profile) =>
-        saved is not null && profile == home.Current && saved.UserId == profile && HomeMove.SameJellyfin(home, saved);
+        saved is not null && profile == home.Current && saved.UserId == profile && (SameServer(saved.Server, home.Server) || HomeMove.SameJellyfin(home, saved));
 
     public static HomeOpening At(HomeMembership home, Connection? saved)
     {
