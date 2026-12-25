@@ -45,7 +45,8 @@ public partial class MainWindow
             if (!await MayDownloadAsync(client)) return;
             status = await client.TorLinkStatusAsync(_connectionLifetime.Token);
         }
-        catch (Exception ex) when (IsExpected(ex)) { return; }
+        // What was already known of it goes on being followed: the next look may have an answer.
+        catch (Exception ex) when (IsExpected(ex)) { if (_detail?.Id == item.Id) WatchMissing(); return; }
         if (_detail?.Id != item.Id || !ReferenceEquals(client, _client)) return;
         var offered = status.Agent is { Seasons: true };
         _missingStatus = status;

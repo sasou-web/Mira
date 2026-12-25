@@ -135,6 +135,8 @@ public sealed partial class DownloadsPage : Page
     /// <summary>For the self-check: the words of each line of the queue at rest and how far its bar goes (0 to 1).</summary>
     internal List<(string Words, double Bar)> QueueLinesForCheck => [.. _queue.Children.Select(view => _rows.Values.FirstOrDefault(x => ReferenceEquals(x.View, view))).OfType<QueueRow>()
         .Select(x => (string.Join(" | ", x.Texts.Select(t => t.Text ?? "")), (x.Bar?.RenderTransform as ScaleTransform)?.ScaleX ?? -1))];
+    /// <summary>For the self-check: only the words of the queue that are on the screen, line by line.</summary>
+    internal List<string> QueueSeenForCheck => [.. _queue.Children.Select(view => string.Join(" | ", view.GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible && x.Text?.Length > 0).Select(x => x.Text)))];
     /// <summary>The press on what is coming, over the results; the « Search name… » window of a series (the self-check).</summary>
     public void QueueBesideForCheck() => ShowQueueBeside();
     /// <summary>For the self-check: the longest title and <paramref name="count"/> on the closed line of what was sorted; whether the count is whole, left of the chevron, and how wide the line is.</summary>
@@ -768,7 +770,7 @@ public sealed partial class DownloadsPage : Page
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition(36, GridUnitType.Pixel));
         grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star) { MaxWidth = 290 + 18 });
-        // Bar, share, size, speed, time left, peers; the size, time left and peers left out when narrow.
+        // Bar, share, size, speed, time left, peers; when narrow, the time left under the speed, the size and the peers left out.
         foreach (var width in narrow ? new double[] { -1, 64, 0, 120, 0, 0 } : [-1, 64, 168, 128, 102, 86])
             grid.ColumnDefinitions.Add(width < 0 ? new ColumnDefinition(1, GridUnitType.Star) : new ColumnDefinition(width, GridUnitType.Pixel));
         // Its buttons; « Play » before them when the server PC plays downloads while they come (every row as wide, the columns aligned).
@@ -800,11 +802,21 @@ public sealed partial class DownloadsPage : Page
             Grid.SetColumn(track, 2); grid.Children.Add(track);
             var cells = new[] { Cell("", 16, Ui.Ink, right: true, FontWeight.Bold), Cell(""), Cell("", right: true), Cell("", right: true), Cell("", right: true) };
             cells[0].Tag = "keep";
-            for (var i = 0; i < cells.Length; i++) { Grid.SetColumn(cells[i], 3 + i); grid.Children.Add(cells[i]); }
             if (paused) cells[2].Foreground = Ui.Muted;
-            // Narrow: the size, the time left and the peers have no column (their words are in its name for VoiceOver).
-            texts = narrow ? [cells[0], new TextBlock(), cells[2], new TextBlock(), new TextBlock()] : cells;
-            if (narrow) cells[1].IsVisible = cells[3].IsVisible = cells[4].IsVisible = false;
+            if (narrow)
+            {
+                // The size and the peers have no column (their words are in its name for VoiceOver); the time left is under the
+                // speed: a small window never said it, not even of a check that lasts an hour. As on Windows.
+                cells[3].FontSize = 12; cells[3].Foreground = Ui.Muted; cells[3].Margin = new Thickness(18, 2, 0, 0);
+                var going = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { cells[2], cells[3] } };
+                Grid.SetColumn(cells[0], 3); grid.Children.Add(cells[0]); Grid.SetColumn(going, 5); grid.Children.Add(going);
+                texts = [cells[0], new TextBlock(), cells[2], cells[3], new TextBlock()];
+            }
+            else
+            {
+                for (var i = 0; i < cells.Length; i++) { Grid.SetColumn(cells[i], 3 + i); grid.Children.Add(cells[i]); }
+                texts = cells;
+            }
         }
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         foreach (var button in LineActions(line, status)) actions.Children.Add(button);

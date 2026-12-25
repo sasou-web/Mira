@@ -80,6 +80,8 @@ public partial class MainWindow
     }
 
     private readonly TorrentEpisodes _qbEpisodes = new();
+    /// <summary>Those that finished a moment ago, gone from the downloads and not placed yet: said with those being placed.</summary>
+    private List<string> _qbFinished = [];
 
     /// <summary>
     /// Its downloads in Mira's category, in the words of the downloads page; the finished ones are placed in the library
@@ -93,7 +95,7 @@ public partial class MainWindow
         {
             // Nothing in its column says why it's empty: said once on the page (a port taken, a start refused…).
             if (problem is not null && problem != _qbSaid && _serverScreen && _serverLocal) SetNotice(problem);
-            _qbSaid = problem;
+            _qbSaid = problem; _qbFinished = [];
             return [];
         }
         _qbSaid = null;
@@ -126,6 +128,7 @@ public partial class MainWindow
                 catch (HttpRequestException) { }
             }
             if (DateTime.UtcNow - _qbPlacedAt > TimeSpan.FromSeconds(15)) { _qbPlacedAt = DateTime.UtcNow; _ = PlaceQBittorrentAsync(client, torrents.Where(x => !Coming(x)).ToList()); await TidyLinksAsync(client, ct); }
+            _qbFinished = QBittorrentDownloads.JustFinished(torrents.Where(x => !Coming(x)), DateTimeOffset.UtcNow);
             // A finished one is in the library: listed there (placed), not as a download.
             var downloads = torrents.Where(x => !QBittorrentDownloads.Finished(x) || Coming(x)).Select(x => QBittorrentDownloads.Download(x, !reachable.GetValueOrDefault(x.SavePath, true))).ToList();
             // What each episode of a season has, for the page of its series (ArrivingShows), then how far a check is.
@@ -135,7 +138,7 @@ public partial class MainWindow
         catch (Exception ex) when (ex is HttpRequestException or QBittorrentException || ex is OperationCanceledException && !ct.IsCancellationRequested)
         {
             // Quit by the person, or restarted: started again at the next look.
-            QbHost.Lost();
+            QbHost.Lost(); _qbFinished = [];
             return [];
         }
     }

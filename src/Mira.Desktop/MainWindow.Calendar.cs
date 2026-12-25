@@ -42,7 +42,7 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex)) { return; }
         if (version != _detailVersion || found.Count == 0 && _seriesVirtuals.Count == 0) return;
         _seriesVirtuals = found;
-        if (_episodesRead) { FillSeasons(); RenderEpisodes(); }
+        if (_episodesRead) { FillSeasons(); RenderEpisodes(); WatchMissing(); }
     }
 
     /// <summary>

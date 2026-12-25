@@ -7,7 +7,7 @@
 - **Seasons still downloading are in their show (Windows, Mac)**: a show has one poster in Shows, however many of its seasons are on their way, with how far they are. Open it: each season is at its place among the others, with its progress; choose one to see its episodes, those ready to play now, the one arriving and the time left. Press any of them to watch it, pause or cancel the download from “⋮”. A show you don't have yet has its page too, and becomes the real one once Jellyfin has it. Episode by episode progress needs Mira and its Jellyfin extension up to date on Jellyfin's PC.
 - **“Which episode?” offers the episodes there really are (Windows, Mac)**: a season still downloading always showed 24, even when it has 12.
 - **A download of several episodes or seasons says so (Windows, Mac)**: “S02E01-E12” was taken for its first episode, and a complete series for season 1. And when each season has its own folder, playing season 2 while it downloads no longer opens season 1's episode.
-- **“Checking…” says how far it is (Windows, Mac, iPhone, Jellyfin extension)**: on a slow disk, a big download could stay at “100% · Checking…” for an hour as if it were stuck. Downloads now shows how much of it is checked and the time left before it joins your library, and so do the poster and the page of its show.
+- **“Checking…” says how far it is (Windows, Mac, iPhone, Jellyfin extension)**: on a slow disk, a big download could stay at “100% · Checking…” for an hour as if it were stuck. Downloads now shows how much of it is checked and the time left before it joins your library, and so do the poster and the page of its show. The time left of any download now shows in a small window too.
 
 ## 0.9.34 — 2026-12-25
 

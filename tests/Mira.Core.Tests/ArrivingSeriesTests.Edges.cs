@@ -144,12 +144,31 @@ internal static partial class ArrivingSeriesTests
             Assert(memory.Read(Status(pack with { Progress = 100 }) with { Controls = [new("c", hash, "delete", "waiting")] }, at.AddSeconds(3)).Count == 1 && memory.Read(Status(), at.AddSeconds(20)).Count == 0, "Cancelled from another device while it was checked");
             memory = new(); memory.Read(Status(pack with { Progress = 100 }), at); memory.Forget(hash, at);
             Assert(memory.Read(Status(pack with { Progress = 100 }), at.AddSeconds(3)).Count == 1 && memory.Read(Status(), at.AddSeconds(6)).Count == 0, "Cancelled here, the server PC doing it a moment later");
+            Assert(memory.Read(Status(pack with { Progress = 81 }), at.AddSeconds(40)).Count == 1 && memory.Read(Status() with { Sorting = [hash] }, at.AddSeconds(50)) is [{ Status: ArrivingShows.Adding }], "Cancelled, asked for again at once, finished: being added");
             memory = new(); memory.Read(Status(pack), at);
             Assert(memory.Read(Status() with { Sorting = [hash] }, at.AddSeconds(20)) is [{ Status: ArrivingShows.Adding }] && memory.Read(Status() with { Sorting = [hash] }, at.AddMinutes(40)) is [{ Status: ArrivingShows.Adding }], "The server PC places it, however long the copy");
             Assert(memory.Read(Status(), at.AddMinutes(41)) is [{ Status: ArrivingShows.Adding }] && memory.Read(Status(), at.AddMinutes(57)).Count == 0, "Placed: a while for Jellyfin to list it, never for ever");
             // Another version of it comes: its episodes play, whatever the one being placed says.
             var both = SeasonsOf([], [], pack with { Status = ArrivingShows.Adding, Progress = 100, Episodes = [.. Files(2, 1, 3, 100)] }, Pack("z", "Show.S02.2160p", 2, episodes: Files(2, 1, 3)))[2];
             Assert(both.Episodes.Values.All(x => x.Playable), "The one that can be played");
+        });
+
+        await English("Saisons en route : finie d'un coup, la saison reste là en attendant d'être rangée", () =>
+        {
+            var at = new DateTimeOffset(2026, 12, 25, 7, 0, 0, TimeSpan.Zero);
+            var hash = new string('c', 40);
+            QBittorrentTorrent Torrent(string state, double progress, TimeSpan ago) => new(hash, "Show.S02.1080p", state, progress, 0, 0, 83 * Gb, 0, 0, "D:\\Mira", null, "Mira", (at - ago).ToUnixTimeSeconds(), 0);
+            // What the server PC says of it 6 s after its end: not a download any more, and Mira hasn't looked at it yet.
+            var finished = QBittorrentDownloads.JustFinished([Torrent("stoppedUP", 1, TimeSpan.FromSeconds(6))], at);
+            RelayStatus Status(params RelayDownload[] all) => new(null, [], [], [.. all], []);
+            var memory = new ArrivingMemory(); memory.Read(Status(Pack(hash, "Show.S02.1080p", 62, 83 * Gb)), at.AddSeconds(-9));
+            Assert(memory.Read(Status() with { Sorting = TorLinkRemote.Sorting([], finished) }, at) is [{ Status: ArrivingShows.Adding, Progress: 100 }], "Last seen at 62%, then finished: being added, never gone");
+            // Its place taken in Mira's list: said once, then as that list says it.
+            TorLinkImportEntry Entry(TorLinkImportState state) => new() { Id = hash, Name = "Show.S02.1080p", State = state };
+            Assert(TorLinkRemote.Sorting([Entry(TorLinkImportState.Importing)], finished) is [var one] && one == hash, "Said once");
+            Assert(TorLinkRemote.Sorting([Entry(TorLinkImportState.Imported)], finished).Count == 0 && TorLinkRemote.Sorting([Entry(TorLinkImportState.Failed)], finished).Count == 0, "Placed or failed: no longer being added");
+            Assert(QBittorrentDownloads.JustFinished([Torrent("stoppedUP", 1, TimeSpan.FromMinutes(3))], at).Count == 0, "One Mira can't place: never for ever");
+            Assert(QBittorrentDownloads.JustFinished([Torrent("downloading", 1, TimeSpan.FromSeconds(6)), Torrent("stoppedDL", 0.4, TimeSpan.FromSeconds(6)), Torrent("stoppedUP", 1, TimeSpan.Zero) with { CompletedOn = -1 }], at).Count == 0, "Being checked, paused, or without a time");
         });
 
         await English("Saisons en route : Mira fermée sur le PC serveur, rien n'avance et la fiche le dit", () =>
