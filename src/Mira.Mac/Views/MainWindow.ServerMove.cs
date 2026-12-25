@@ -15,6 +15,10 @@ public sealed partial class MainWindow
     private bool _moveSearching;
     /// <summary>Searches in a row that found nothing (<see cref="ServerMove.After"/>); none once Jellyfin answers.</summary>
     private int _moveFruitless;
+    /// <summary>For the self-check, whose Jellyfin is a stand-in: what the search finds, instead of asking the network.</summary>
+    internal Func<Connection, Task<Connection?>>? MoveForCheck { get; set; }
+    /// <summary>Jellyfin asked as the network changes (<see cref="JellyfinSilence"/>); the self-check gives it less time.</summary>
+    internal JellyfinSilence Silence { get; set; } = new();
     /// <summary>The session whose server id was asked (once each).</summary>
     private Session? _idAsked;
 
@@ -22,15 +26,16 @@ public sealed partial class MainWindow
     /// True when Jellyfin was found at another address and this account opened there (what failed is then not said).
     /// Not while something plays (a title kept on this Mac), nor during the checks (their Jellyfin is a stand-in).
     /// </summary>
-    private async Task<bool> FindMovedServerAsync(Session session)
+    /// <param name="now">« Réessayer »: without the wait between two searches (<see cref="ServerMove.After"/>), never two at once.</param>
+    private async Task<bool> FindMovedServerAsync(Session session, bool now = false)
     {
-        if (InParty || Player is not null || IsCheckRun || _handler is not null || _moveSearching || !ServerMove.Searchable(session.Connection)
-            || DateTimeOffset.UtcNow - _moveSearched < ServerMove.After(_moveFruitless)) return false;
+        if (InParty || Player is not null || MoveForCheck is null && (IsCheckRun || _handler is not null) || _moveSearching || !ServerMove.Searchable(session.Connection)
+            || !now && DateTimeOffset.UtcNow - _moveSearched < ServerMove.After(_moveFruitless)) return false;
         _moveSearching = true; _moveSearched = DateTimeOffset.UtcNow;
         try
         {
-            var tailnet = await TailnetDevicesAsync();
-            var moved = await ServerMove.FindAsync(session.Connection, tailnet: tailnet, ct: session.Lifetime);
+            var moved = MoveForCheck is { } check ? await check(session.Connection)
+                : await ServerMove.FindAsync(session.Connection, tailnet: await TailnetDevicesAsync(), ct: session.Lifetime);
             if (moved is null) _moveFruitless++;
             if (moved is null || !ReferenceEquals(session, Session) || Player is not null || InParty) return false;
             await OpenMovedAsync(session.Connection, moved);
@@ -63,16 +68,25 @@ public sealed partial class MainWindow
         await Task.Run(() => Profile.SaveConnection(moved));
         // A profile of the home: the home is at that address too, for its hall and its other profiles.
         await FollowHomeAsync(moved, before);
-        await ActivateAsync(moved);
+        await ActivateAsync(moved, _handler);
         // Through Tailscale: the quality may be lower. Back home: nothing to say, it simply works as before.
         if (moved.Home is not null && before.Home is null) AddNotice(ServerMove.SaidAway);
         else if (moved.Home is null && before.Home is null) AddNotice(ServerMove.Said(before.Server, moved.Server));
     }
-    /// <summary>The network changed (BuiltInTailscale hears it): searched again at once, and home again when it answers.</summary>
-    internal void NetworkChanged()
+    /// <summary>
+    /// The network changed (BuiltInTailscale hears it): home again when it answers. Jellyfin still silent is asked again at
+    /// once, then looked for elsewhere, rather than at Mira's next try; so is the page when Jellyfin now leaves a ping without
+    /// an answer, as on Windows. Never while something plays.
+    /// </summary>
+    internal async Task NetworkChangedAsync()
     {
         _moveSearched = DateTimeOffset.MinValue; _moveFruitless = 0;
-        if (Session?.Connection.Home is not null) _ = ComeHomeAsync();
+        if (Session is not { } session) return;
+        if (session.Connection.Home is not null) await ComeHomeAsync();
+        bool Same() => ReferenceEquals(session, Session) && Player is null && !InParty;
+        if (!Same()) return;
+        if (_offlineShown) await RetryJellyfinAsync(saysStill: false);
+        else if (await Silence.NetworkChangedAsync(session.Client.PingAsync, session.Lifetime) && Same()) await RefreshPagesAsync(fromServer: true);
     }
     /// <summary>The devices of the tailnet that may run Jellyfin: the Tailscale app's when it is connected here, otherwise « Tailscale intégré »'s.</summary>
     private async Task<IReadOnlyList<string>> TailnetDevicesAsync()
