@@ -65,6 +65,17 @@ internal static class ExtensionUpkeepTests
                 var start = source.IndexOf(opening, StringComparison.Ordinal);
                 Assert(start >= 0 && source[start..source.IndexOf("\n    }\n", start, StringComparison.Ordinal)].Contains(asks, StringComparison.Ordinal), $"{file}: an account opens without looking after the extension");
             }
+            // And the one way it closes: « Restart now » and « Jellyfin is restarting… » were its administrator's, not the next profile's.
+            foreach (var (file, closing, forgets) in new[]
+            {
+                ("src/Mira.Desktop/MainWindow.xaml.cs", "    private async Task DisconnectServicesAsync(", "ForgetMiraWebNotices()"),
+                ("src/Mira.Mac/Views/MainWindow.cs", "    private async Task CloseSessionAsync(", "ForgetExtensionNotices()"),
+            })
+            {
+                var source = File.ReadAllText(Path.Combine(repository, file)).ReplaceLineEndings("\n");
+                var start = source.IndexOf(closing, StringComparison.Ordinal);
+                Assert(start >= 0 && source[start..source.IndexOf("\n    }\n", start, StringComparison.Ordinal)].Contains(forgets, StringComparison.Ordinal), $"{file}: an account closes and leaves the extension's messages to the next");
+            }
             return Task.CompletedTask;
         });
         await Test("Extension Mira : l’administrateur ouvert après un profil d’enfant la met à la version de Mira, une seule fois par version et par serveur", async () =>

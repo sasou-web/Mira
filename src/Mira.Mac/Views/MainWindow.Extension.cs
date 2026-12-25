@@ -33,6 +33,13 @@ public partial class MainWindow
         return _extensionUpkeep.FollowAsync(session.Client, Updates.Current, () => RestartForExtensionAsync(session), session.Lifetime);
     }
 
+    /// <summary>The account closes (another profile, signed out): « Restart now » was its administrator's, and nobody waits for Jellyfin any more to say it is back.</summary>
+    private void ForgetExtensionNotices()
+    {
+        if (_extensionOffer is { } offer) { WithdrawNotice(offer); _extensionOffer = null; }
+        foreach (var asked in new[] { false, true }) WithdrawNotice(MiraWeb.Restarting(asked));
+    }
+
     private async Task WatchExtensionAsync(Session session)
     {
         while (ReferenceEquals(session, Session) && !session.Lifetime.IsCancellationRequested)

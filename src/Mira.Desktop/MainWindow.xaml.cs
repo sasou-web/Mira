@@ -489,7 +489,7 @@ public partial class MainWindow : Window
         _metadata = null; _sizes = null; ClosePreview(); ++_detailVersion; _heroLoads.Leave(); _hero = null;
         _connectionLifetime.Cancel(); _browseCancellation?.Cancel(); StopEpisodeNotices(); _choicesSoon.Stop(); GroupGone(); StopSeasonSyncs(); ForgetOfflineState();
         if (_sync is not null) { _sync.Changed -= SyncChanged; await _sync.DisposeAsync(); _sync = null; }
-        _client?.Dispose(); _client = null; _downloadsKnownFor = null; ShowDownloadsEntry(_torlinkEnabled); ForgetDiscover(); ShowDiscoverEntry(); ForgetAnimeLists(); SetPhoto(null); _images = null; _store = null; _listening = false;
+        _client?.Dispose(); _client = null; _downloadsKnownFor = null; ShowDownloadsEntry(_torlinkEnabled); ForgetDiscover(); ShowDiscoverEntry(); ForgetAnimeLists(); ForgetMiraWebNotices(); SetPhoto(null); _images = null; _store = null; _listening = false;
         _catalog.RecentPlayback = []; _catalog.HiddenResume = []; _catalog.Shelves = []; _catalog.Shown = null; _homeLibraries = []; _pages.Clear(); _hiddenRefresh.Forget();
         // Another account, the demo or none: this one's offline state is not theirs.
         _offlineShown = false; OfflineBadge.Visibility = Visibility.Collapsed;

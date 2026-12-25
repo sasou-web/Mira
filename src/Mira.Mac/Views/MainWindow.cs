@@ -689,7 +689,7 @@ public sealed partial class MainWindow : Window
         // Then Jellyfin, a few seconds at most: an unreachable server never holds the sign-out.
         var closed = session is not null && await session.SignOutAsync();
         var roots = OfflineRoots;
-        ForgetOfflineState(); ForgetAnimeLists();
+        ForgetOfflineState(); ForgetAnimeLists(); ForgetExtensionNotices();
         var erased = erase && session is not null ? await AccountData.EraseAsync(Profile.DirectoryPath, session.Connection) : (bool?)null;
         // The titles kept on this Mac go with the rest of the account's data.
         if (erased is not null && session is not null)
@@ -713,7 +713,7 @@ public sealed partial class MainWindow : Window
     {
         ++_sessionTurn;
         Group.Gone(); _listening = false; StopEpisodeNotices();
-        ForgetOfflineState(); ForgetUnanswered(); ForgetAnimeLists();
+        ForgetOfflineState(); ForgetUnanswered(); ForgetAnimeLists(); ForgetExtensionNotices();
         if (Session is { } session) { Session = null; await KeepChoicesAsync(session); await session.DisposeAsync(); }
     }
 

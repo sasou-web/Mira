@@ -34,6 +34,13 @@ public partial class MainWindow
         return _extensionUpkeep.FollowAsync(client, version, () => _closing ? Task.CompletedTask : RestartForMiraWebAsync(client), _connectionLifetime.Token);
     }
 
+    /// <summary>The account closes (another profile, signed out): « Restart now » was its administrator's, and nobody waits for Jellyfin any more to say it is back.</summary>
+    private void ForgetMiraWebNotices()
+    {
+        if (_miraWebOffer is { } offer) { WithdrawNotice(offer); _miraWebOffer = null; }
+        foreach (var asked in new[] { false, true }) WithdrawNotice(MiraWeb.Restarting(asked));
+    }
+
     /// <summary>
     /// Every five minutes while Mira runs, for whichever account is open: Mira's extension that Jellyfin installed but
     /// doesn't serve yet, whoever installed it (this Mira, another PC's, Jellyfin's own daily « Update Plugins » task),
@@ -48,8 +55,8 @@ public partial class MainWindow
             await Task.Delay(MiraWebWatch);
             if (_demo || _closing || OwnClient is not { } client) continue;
             try { await RestartForMiraWebAsync(client); }
-            // Jellyfin not answering: the next look.
-            catch (Exception ex) when (IsExpected(ex)) { }
+            // Jellyfin not answering, or the account closed meanwhile and its client with it: the next look.
+            catch (Exception ex) when (IsExpected(ex) || ex is ObjectDisposedException && !ReferenceEquals(client, OwnClient)) { }
         }
     }
     internal static readonly TimeSpan MiraWebWatch = TimeSpan.FromMinutes(5);
@@ -99,8 +106,10 @@ public partial class MainWindow
                 SetNotice(MiraWeb.Restarting(asked), null, null, sticky: true); said = true;
                 serving = await client.RestartToLoadWebAppAsync(waiting);
             }
-            catch (Exception ex) when (IsExpected(ex))
+            catch (Exception ex) when (IsExpected(ex) || ex is ObjectDisposedException && !ReferenceEquals(client, OwnClient))
             {
+                // The account closed meanwhile, and its client with it: what was said left too (ForgetMiraWebNotices).
+                if (!ReferenceEquals(client, OwnClient)) return;
                 if (asked) SetError(Friendly(ex)); else if (said) WithdrawNotice(MiraWeb.Restarting(asked));
                 return;
             }
