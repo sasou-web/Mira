@@ -1522,7 +1522,10 @@ public sealed partial class JellyfinClient : IDisposable
         await CheckRelayAsync(response, ct);
         return await response.Content.ReadFromJsonAsync<LiveState>(RemoteProtocol.Json, ct);
     }
-    /// <summary>next (the following release), stop (removed with its files) or keep (it downloads on into the library); false when it can't any more.</summary>
+    /// <summary>
+    /// next (the following release), stop (given up before it played), keep (it downloads on into the library) or delete
+    /// (<see cref="LiveDeleteAsync"/>); false when it can't any more, or when the extension doesn't know that order.
+    /// </summary>
     public async Task<bool> LiveOrderAsync(string id, string action, CancellationToken ct = default)
     {
         using var response = await _http.PostAsync($"Mira/live/{Uri.EscapeDataString(id)}/{action}", null, ct);
@@ -1530,6 +1533,8 @@ public sealed partial class JellyfinClient : IDisposable
         await CheckRelayAsync(response, ct);
         return true;
     }
+    /// <summary>« Stop and delete »: removed with its files, whoever added it. An extension up to 0.9.34 only knows « stop ».</summary>
+    public async Task<bool> LiveDeleteAsync(string id, CancellationToken ct = default) => await LiveOrderAsync(id, "delete", ct) || await LiveOrderAsync(id, "stop", ct);
     /// <summary>The address mpv reads a « Watch now » from (with <see cref="AuthorizationHeader"/>): only what has arrived.</summary>
     public Uri LiveFileUri(string id) => new(_http.BaseAddress!, $"Mira/live/{Uri.EscapeDataString(id)}/file");
     /// <summary>Mira for Windows on the PC of Jellyfin: its « Watch now » report out, the work back; null when the relay refuses (an older extension, not an administrator).</summary>

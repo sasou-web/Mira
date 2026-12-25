@@ -91,6 +91,16 @@ public static partial class SelfCheck
             var failed = await Until(() => Named(cancelText) is null && Focused() is Button { Content: string text } && text == back, 5);
             Escape(); var returned = await Until(() => Focused() == origin, 3);
             check(failed && returned, "« Watch now » perdu : le focus sur « Retour », puis là où il était", $"« Retour » {failed}, ensuite {On()}");
+
+            // Played, closed, then asked again while its source is silent: « Cancel » lets it download on, only « Stop and delete » deletes.
+            mock.LiveOrders.Clear(); mock.Live = State(100) with { Phase = LivePhase.Stalled };
+            _ = window.WatchNowAsync(new WatchNowTarget("Brume basse", 2024, false));
+            await Until(() => Shows(WatchNow.Words(mock.Live).Title), 10); await Until(() => Named(cancelText) is not null, 3); Escape();
+            var goesOn = await Until(() => window.NoticeAction == WatchNow.StopAndDelete, 3) && Named(cancelText) is null; await Task.Delay(300);
+            var untouched = mock.LiveOrders.IsEmpty; CaptureWindow(window, output, "26-watch-now-goes-on");
+            Named(WatchNow.StopAndDelete)?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var deleted = await Until(() => !mock.LiveOrders.IsEmpty, 3);
+            check(goesOn && untouched && deleted && mock.LiveOrders.SequenceEqual(["delete"]), "« Watch now » déjà lu : « Annuler » le laisse se télécharger, « Arrêter et supprimer » le supprime", $"continue {goesOn}, rien demandé {untouched}, ensuite {string.Join(", ", mock.LiveOrders)}");
             bool Shows(string text) => window.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == text && x.IsEffectivelyVisible);
 
             await GroupVersionsAsync(window, mock, output, check);

@@ -45,6 +45,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public int MoreGenres { get; set; }
     /// <summary>Where the « Watch now » under way stands (the PC of Jellyfin's Mira says it); null: the relay forgot it.</summary>
     public Mira.Core.TorLink.LiveState? Live { get; set; }
+    /// <summary>What was ordered of it (« stop », « keep », « delete »).</summary>
+    public System.Collections.Concurrent.ConcurrentQueue<string> LiveOrders { get; } = new();
     /// <summary>Someone plays something on this Jellyfin (« En ce moment sur Jellyfin »): a friend's iPhone.</summary>
     public bool Watching { get; set; } = true;
     /// <summary>« Extension Mira sur Jellyfin »: Jellyfin was asked to install the plugin from Mira's checked repository.</summary>
@@ -231,7 +233,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         // « Watch now »: taken, then where it stands, as the check says it.
         if (path == "Mira/live") return Json(new { id = "live-1" });
         if (path == "Mira/live/live-1" && Live is { } live) return new(HttpStatusCode.OK) { Content = System.Net.Http.Json.JsonContent.Create(live, options: Mira.Core.TorLink.RemoteProtocol.Json) };
-        if (path.StartsWith("Mira/live/live-1/")) return Json(new { });
+        if (path.StartsWith("Mira/live/live-1/")) { LiveOrders.Enqueue(path["Mira/live/live-1/".Length..]); return Json(new { }); }
         if (path.StartsWith("Mira/discover")) return await DiscoverAsync(path, query);
         if (path.StartsWith("Mira/lists")) return await ListsAsync(request, path, cancellationToken);
         // « Regarder ensemble »: each one's app and version, to the members of the group.

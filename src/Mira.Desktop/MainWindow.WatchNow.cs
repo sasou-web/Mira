@@ -512,7 +512,9 @@ public partial class MainWindow
         SetNotice($"{WatchNow.KeepsDownloading(live.Name)}. {WatchNow.IntoLibrary}", WatchNow.StopAndDelete, () =>
         {
             stopped = true;
-            _ = live.Client.LiveOrderAsync(id, "stop", CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
+            _ = live.Client.LiveDeleteAsync(id, CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
+            // Asked once more, it starts anew; asked again already, its curtain hears it was stopped.
+            if (live.Ended) ForgetLive(live);
         }, sticky: false);
         _ = Task.Delay(TimeSpan.FromMinutes(1)).ContinueWith(_ => Dispatcher.BeginInvoke(() =>
         {
@@ -655,7 +657,15 @@ public partial class MainWindow
 
     private async Task CancelLiveAsync(LiveWatch live)
     {
-        HideCurtain(); ForgetLive(live);
+        HideCurtain();
+        // Played already, closed then asked again: it downloads on, as when its player closes. Only « Stop and delete » deletes.
+        if (WatchNow.HasPlayed(live.Closes, live.State))
+        {
+            LiveClosed(live, completed: false);
+            if (_lives.Aside is not null) _lives.Forget(live);
+            return;
+        }
+        ForgetLive(live);
         if (live.Id is not { } id) return;
         try { await live.Client.LiveOrderAsync(id, "stop", CancellationToken.None); }
         catch (Exception ex) when (IsExpected(ex)) { SetNotice(ServerError(ex)); }

@@ -46,7 +46,7 @@ public sealed class LiveController(LiveStreams streams) : ControllerBase
     public IActionResult State(string id) => Relay.LiveStateOf(id, Account, Administrator) is { } state
         ? Answer(state with { Error = RelayText.For(state.Error, French), Seconds = streams.Arrived(id) }) : NotFound();
 
-    [HttpPost("{id:regex(^[[0-9a-f]]{{32}}$)}/{order:regex(^(next|stop|keep)$)}")]
+    [HttpPost("{id:regex(^[[0-9a-f]]{{32}}$)}/{order:regex(^(next|stop|keep|delete)$)}")]
     public IActionResult Order(string id, string order) => Relay.LiveOrder(id, Account, Administrator, order) switch
     {
         true => NoContent(),
