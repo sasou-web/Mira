@@ -175,6 +175,14 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=notices: what Mira says at the window's top, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "notices")
+            {
+                await NoticesAsync(window, mock, output, Check);
+                exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=mini: the mini-player sliding out of the window's edge and back, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "mini")
             {
@@ -191,14 +199,6 @@ public static partial class SelfCheck
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "title")
             {
                 await TitleOpeningAsync(window, output, Check); await EpisodeShapesAsync(window, mock, output, Check);
-                exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
-                Finish();
-                return;
-            }
-            // MIRA_CHECK_ONLY=notices: what Mira says at the window's top, alone.
-            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "notices")
-            {
-                await NoticesAsync(window, mock, output, Check);
                 exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
                 Finish();
                 return;
