@@ -228,7 +228,6 @@ public partial class MainWindow : Window
         ShowStartupScreen();
         _ = NoticeStaleRuleAsync();
         _ = NoticeTailscaleExpiryAsync();
-        _ = KeepMiraWebCurrentAsync();
         _ = WatchMiraWebAsync();
         // Once, after the first refresh, which would otherwise hide it at once, and beside what the start already said
         // (a cache recreated, an update that failed, Jellyfin offline) rather than in its place.
@@ -423,6 +422,8 @@ public partial class MainWindow : Window
         catch (Exception ex) when (IsExpected(ex) || (!ReferenceEquals(_client, client) && ex is ObjectDisposedException or OperationCanceledException)) { if (ReferenceEquals(_client, client)) SetError(Friendly(ex)); }
         if (!ReferenceEquals(_client, client)) return;
         SyncChanged();
+        // Whichever account opens, not only the one Mira starts with (MainWindow.MiraWeb.cs).
+        _ = KeepMiraWebCurrentAsync();
         // Jellyfin answered: Movies and Shows grouped before their first visit (MainWindow.Shelf.cs). Not in the checks that
         // measure the pages or draw them for pictures.
         if (_lastRefresh != DateTimeOffset.MinValue && !_args.Contains("--visual-check") && !_args.Contains("--smooth-check") && !_args.Contains("--ui-audit")) _ = PrefetchGroupingAsync(client);

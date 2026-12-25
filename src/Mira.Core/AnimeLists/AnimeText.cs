@@ -34,8 +34,8 @@ public static class AnimeText
             "films and shows that are not anime, file names, your Jellyfin address or account. Both sites show your list on your public profile unless you hide it there."));
     public static string ForWhom(string name) => L($"Pour {name} seulement. Chaque personne du foyer connecte la sienne.", $"For {name} only. Each person of your home connects their own.");
     public static string NotOfficial => L("Mira n’est pas une app officielle d’AniList ni de MyAnimeList.", "Mira is not an official AniList or MyAnimeList app.");
-    public static string OldExtension => L("L’extension Mira de ton Jellyfin est trop ancienne pour les listes d’anime. Elle se met à jour toute seule ; un administrateur peut aussi redémarrer Jellyfin.",
-        "Your Jellyfin’s Mira extension is too old for anime lists. It updates by itself; an administrator can also restart Jellyfin.");
+    public static string OldExtension => L("L’extension Mira de ton Jellyfin est trop ancienne pour les listes d’anime. Elle se met à jour quand un administrateur ouvre la dernière version de Mira sur un PC ou un Mac, dès que personne ne regarde.",
+        "Your Jellyfin’s Mira extension is too old for anime lists. It updates when an administrator opens the latest Mira on a PC or a Mac, as soon as nobody is watching.");
     public static string NoServer => L("Connecte-toi d’abord à ton Jellyfin : c’est lui qui garde la connexion à tes listes.", "Sign in to your Jellyfin first: it keeps the connection to your lists.");
 
     public static string WhileYouWatch => L("Pendant que tu regardes", "While you watch");

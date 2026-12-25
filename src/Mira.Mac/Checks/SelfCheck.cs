@@ -206,6 +206,14 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=extension: Mira's extension on Jellyfin follows this Mira, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "extension")
+            {
+                await ExtensionFollowsAsync(window, mock, Check);
+                exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=pill: « Skip intro » in the mini-player and in picture in picture, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "pill")
             {
@@ -2227,6 +2235,9 @@ public static partial class SelfCheck
 
             // —— Two accounts, as a home's profiles: each with its languages and « Skip intros » ——
             if (mock is not null) await ChoicesAsync(window, mock, Check);
+
+            // —— Mira's extension on Jellyfin follows this Mira ——
+            if (mock is not null) await ExtensionFollowsAsync(window, mock, Check);
 
             // —— « Lire sur… » from another device while the window is in the Dock: back as from the Dock icon ——
             if (mock is not null)

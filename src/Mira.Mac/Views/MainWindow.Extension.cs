@@ -4,7 +4,8 @@ using Mira.Mac.Services;
 namespace Mira.Mac.Views;
 
 /// <summary>
-/// Mira's extension that Jellyfin installed but doesn't serve yet, as on Windows (MainWindow.MiraWeb.cs): every five
+/// Mira's extension on Jellyfin, as on Windows (MainWindow.MiraWeb.cs): it follows this Mira's version, looked at each time
+/// an account opens (<see cref="ExtensionUpkeep"/>); and where Jellyfin installed it but doesn't serve it yet, every five
 /// minutes while an account is open, an administrator's Mira restarts Jellyfin once nobody watches anything on it, this
 /// Mac included; while someone does, it says so once, with « Restart now ». Whoever installed it (Mira, another
 /// computer's Mira, Jellyfin's own daily « Update Plugins » task), Jellyfin loads it only once it restarts, and says so
@@ -17,6 +18,20 @@ public partial class MainWindow
     private bool _extensionRestarting;
     /// <summary>The version and server whose « Restart now » was offered (once each), and that message, withdrawn once it no longer holds.</summary>
     private string? _extensionOffered, _extensionOffer;
+
+    private ExtensionUpkeep? _extensionUpkeep;
+    /// <summary>
+    /// The account just opened (at Mira's start, from « Who's watching? », the sign-in form): where it manages Jellyfin's
+    /// plugins, the extension installed from this Mac (<see cref="ExtensionSection"/>), from Windows or by hand moves to this
+    /// version, once per version and server; Jellyfin restarts only as <see cref="RestartForExtensionAsync"/> allows.
+    /// </summary>
+    private Task KeepExtensionCurrentAsync(Session session)
+    {
+        // The measures and the pictures draw their own account: no question more, and nothing asked of GitHub.
+        if (Args.Any(x => x.EndsWith("-check", StringComparison.Ordinal) && x != "--self-check" || x == "--gallery")) return Task.CompletedTask;
+        _extensionUpkeep ??= new(Settings, () => Profile.SaveSettings(Settings), ExtensionSection.VerifiedAsync);
+        return _extensionUpkeep.FollowAsync(session.Client, Updates.Current, () => RestartForExtensionAsync(session), session.Lifetime);
+    }
 
     private async Task WatchExtensionAsync(Session session)
     {
