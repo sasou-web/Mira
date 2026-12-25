@@ -41,6 +41,8 @@ Ferme le lecteur en route et le téléchargement continue vers ta bibliothèque.
 
 Sur l’iPhone, un titre en cours de téléchargement vient en premier dans **Films** ou **Séries**, avec sa progression. Touche-le, puis **Lire** : il démarre dès que son début est là. Pour une saison, Mira demande quel épisode. {since 0.9.34}
 
+Sur Windows et Mac, une saison qui se télécharge est dans sa série, avec son avancement. Choisis-la pour voir ses épisodes : appuie sur un épisode prêt pour le regarder, ou mets le téléchargement en pause ou annule-le depuis **⋮**. {since 0.9.35}
+
 > [!PRIVACY]
 > Le PC de Jellyfin rejoint les pairs du torrent dès le clic, avant que le film démarre.
 
