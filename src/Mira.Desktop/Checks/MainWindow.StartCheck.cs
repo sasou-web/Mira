@@ -288,6 +288,23 @@ public partial class MainWindow
         _profile.SaveConnection(own); await ActivateConnectionAsync(own);
         Account_Click(this, new());
         Expect(LoginSignedIn.Visibility == Visibility.Visible && LoginSignedIn.Text.Contains(StandInJellyfin.UserName, StringComparison.Ordinal), "the account page does not say who is signed in.");
+        // Its session over: the sign-in form at once, after a title opened as from « Can't play this », which leaves.
+        LoginOverlay.Visibility = Visibility.Collapsed;
+        await RefreshAsync(quiet: true);
+        foreach (var failed in new[] { false, true })
+        {
+            if (_catalog.Items.FirstOrDefault(x => x.Type == "Movie") is not { } title) { Expect(false, "no film to click for an account of one's own."); break; }
+            jellyfin.SessionOver = true;
+            var since = Stopwatch.StartNew();
+            if (failed) PlaybackFailed("?", title, false, RetryText, () => Task.CompletedTask); else _ = ShowDetailsAsync(title);
+            var form = await until(() => LoginOverlay.Visibility == Visibility.Visible);
+            clicks.Add(string.Create(CultureInfo.InvariantCulture, $"{(failed ? "« Can't play this »" : "a title opened")} with an account of one's own {(form ? $"{since.Elapsed.TotalSeconds:0.0} s" : "never")}"));
+            Expect(form && since.Elapsed < TimeSpan.FromSeconds(5) && !PlayerErrorShown && PlayerShell.Visibility != Visibility.Visible && UsernameBox.Text == StandInJellyfin.UserName && FamilyOverlay.Visibility != Visibility.Visible,
+                $"an account of one's own over, {(failed ? "« Can't play this » shown" : "a title opened")}, Mira shows {Shown()}{(PlayerErrorShown ? " under « Can't play this »" : "")}.");
+            jellyfin.SessionOver = false;
+            _profile.SaveConnection(own); await ActivateConnectionAsync(own); LoginOverlay.Visibility = Visibility.Collapsed;
+        }
+        Account_Click(this, new());
         Logout_Click(LogoutButton, new());
         var signedOut = await until(() => !_signingOut);
         var done = AccountData.SignedOut(L("ce PC", "this PC"), true, null);

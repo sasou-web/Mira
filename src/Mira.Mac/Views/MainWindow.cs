@@ -411,13 +411,12 @@ public sealed partial class MainWindow : Window
         // Its own languages and intros, before any page shows or anything is compared with its Jellyfin: the ones here may
         // be another profile's (AccountChoices.Open).
         if (AccountChoices.Open(Settings, connection.UserId, made.KeptChoices)) Attempt(() => Profile.SaveSettings(Settings));
-        // Whatever was asked was refused to the session of a home's profile: looked into at once, once for the requests of
-        // one click. Not while a film plays, or opens: it goes on, and what follows it finds the session over.
-        made.Client.ProfileRefused += () => Dispatcher.UIThread.Post(() =>
+        // Whatever was asked was refused to the session: looked into at once, once for the requests of one click. Not while a film plays, or opens: it goes on, and what follows it finds the session over.
+        made.Client.SessionRefused += () => Dispatcher.UIThread.Post(() =>
         {
-            if (_profileRefused || !ReferenceEquals(made, Session)) return;
-            _profileRefused = true;
-            DispatcherTimer.RunOnce(() => { _profileRefused = false; if (Player is null && ReferenceEquals(made, Session)) _ = SessionOverAsync(made); }, TimeSpan.FromMilliseconds(300));
+            if (_sessionRefused || !ReferenceEquals(made, Session)) return;
+            _sessionRefused = true;
+            DispatcherTimer.RunOnce(() => { _sessionRefused = false; if (Player is null && ReferenceEquals(made, Session)) _ = SessionOverAsync(made); }, TimeSpan.FromMilliseconds(300));
         });
         if (handler is null)
         {
@@ -1086,7 +1085,7 @@ public sealed partial class MainWindow : Window
         await SessionEndedAsync(session);
         return true;
     }
-    private bool _endingSession, _profileRefused;
+    private bool _endingSession, _sessionRefused;
     /// <summary>
     /// Jellyfin no longer knows this account's token (signed out from its dashboard, password changed, device removed):
     /// the sign-in form, server and name filled in, as on Windows, rather than a notice on every page. The session of a

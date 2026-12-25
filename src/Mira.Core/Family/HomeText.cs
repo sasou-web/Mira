@@ -16,6 +16,7 @@ public static class HomeText
     public static string Next => L("Ensuite : choisis ton profil. Cet appareil reste dans le foyer tant qu’on ne l’en retire pas.", "Next: pick your profile. This device stays in the home until it’s removed.");
     public static string OwnAccount => L("J’ai mon propre compte", "I have my own account");
     public static string Leave => L("Quitter ce foyer", "Leave this home");
+    public static string LeaveAsked => L("Quitter ce foyer ?", "Leave this home?");
     public static string PinOf(string name) => L($"Code de {name}", $"{name}’s PIN");
     public static string PinNote => L("Vérifié par l’extension Mira de Jellyfin, pas par cet appareil. 5 erreurs bloquent le profil 5 minutes, une heure pour un administrateur.", "Checked by Jellyfin’s Mira plugin, not by this device. 5 wrong tries lock the profile for 5 minutes, an hour for an administrator.");
     public static string PinLeft(int left) => left <= 0 ? L("Ce n’est pas le bon code.", "That’s not the right PIN.")

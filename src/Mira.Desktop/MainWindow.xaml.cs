@@ -148,7 +148,7 @@ public partial class MainWindow : Window
             if (!_demo && !_playing && OwnClient is not null && _offlineSince is not null && !OutOfSight) await RefreshAsync(quiet: true);
         };
         // Not while a film plays, or opens: it goes on, and what follows it finds the session over (RefreshAsync, PlayAsync).
-        _profileRefused.Tick += (_, _) => { _profileRefused.Stop(); if (_client is { } client && !_playing && !_playBusy) _ = ProfileSessionEndedAsync(client); };
+        _sessionRefused.Tick += (_, _) => { _sessionRefused.Stop(); if (_client is { } client && !_playing && !_playBusy) _ = SessionRefusedAsync(client); };
         _playerTimer.Tick += PlayerTick;
         InitializeEpisodeNotices(); InitializeTogether(); InitializeChoices(); WatchSettingChanges();
         VolumeSlider.Value = VolumeBoost.Clamp(_settings.Volume); ShowVolumeLevel();
@@ -358,7 +358,7 @@ public partial class MainWindow : Window
         await DisconnectServicesAsync();
         _demo = false; DemoBadge.Visibility = Visibility.Collapsed;
         var client = _client = new JellyfinClient(connection, ServerHandler);
-        client.ProfileRefused += () => Dispatcher.BeginInvoke(() => { if (ReferenceEquals(client, _client)) { _profileRefused.Stop(); _profileRefused.Start(); } });
+        client.SessionRefused += () => Dispatcher.BeginInvoke(() => { if (ReferenceEquals(client, _client) && !_sessionLooked) { _sessionRefused.Stop(); _sessionRefused.Start(); } });
         // Another server, or the same from elsewhere: its connection is measured again (« Automatique »).
         _speed.Forget();
         LibraryStore store; SyncService sync; KeptHome? kept; JsonObject? choices;
@@ -725,6 +725,8 @@ public partial class MainWindow : Window
             {
                 ServerBox.Text = client.Connection.Server; UsernameBox.Text = client.Connection.UserName; LoginError.Text = Friendly(ex);
                 LogoutButton.Visibility = Visibility.Visible; BackToLibrary.Visibility = Visibility.Collapsed; ShowSignInForm();
+                // « Can't play this » is over the form, and was still there once signed in again (Dell, 2026-12-25).
+                LeavePlayerError(); WithdrawNotice(LoginError.Text);
                 SignInHeading(); if (LoginOverlay.Visibility != Visibility.Visible) Motion.Reveal(LoginOverlay);
                 FocusLogin();
             }

@@ -218,12 +218,12 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex) || ex is TimeoutException)
         {
             await StopPlaybackAsync();
-            // The session of a home's profile over: « Who's watching? » says it, not « Can't play this » (Dell, 2026-12-25).
+            // The session over: « Who's watching? » says it, or the sign-in form, not « Can't play this » (Dell, 2026-12-25).
             // Not waited for: the page's lights, or the sheet over it, must lift from it.
-            if (ex is UnauthorizedAccessException && _client is { } refusing && await ProfileSessionOverAsync(refusing))
+            if (ex is UnauthorizedAccessException && !InParty && _client is { } refusing && await SessionOverAsync(refusing))
             {
-                _returnToDetail = null; _returnToShelf = _returnToSettings = false; HidePlayerError(); ReturnToLibrary(reveal: false);
-                _ = ProfileSessionEndedAsync(refusing);
+                LeavePlayer();
+                _ = SessionRefusedAsync(refusing);
                 return;
             }
             var reason = ex is IOException && FromMira(ex) ? ex.Message : ex is TimeoutException ? L("Le lecteur vidéo n’a pas pu s’ouvrir à temps.", "The video player couldn’t open in time.") : Friendly(ex);
@@ -470,8 +470,8 @@ public partial class MainWindow
     private void PlaybackFailed(string message, MediaItem? item, bool mini, string action, Func<Task>? onAction)
     {
         ShowPlayerScreen(L("Lecture impossible", "Can’t play this"), "warning", message, item, mini, action, onAction);
-        // mpv does not say that Jellyfin refused it: a home's profile, whose session may be over, is looked into.
-        if (_client is { } client) _ = ProfileSessionEndedAsync(client);
+        // mpv does not say that Jellyfin refused it: the session, perhaps over, is looked into.
+        if (_client is { } client) _ = SessionRefusedAsync(client);
     }
     /// <summary>
     /// The player's own screen once the video has stopped: a title that could not play, or « Tu regardes toujours ? »
@@ -511,6 +511,13 @@ public partial class MainWindow
     {
         if (!PlayerErrorShown) return;
         PlayerError.Visibility = Visibility.Collapsed; VideoContainer.Visibility = Visibility.Visible; _playerErrorAction = null;
+    }
+    /// <summary>The session over, with nothing to go back to under the player's screen: closed with it.</summary>
+    private void LeavePlayerError() { if (PlayerErrorShown) LeavePlayer(); }
+    private void LeavePlayer()
+    {
+        _returnToDetail = null; _returnToShelf = _returnToSettings = false;
+        HidePlayerError(); ReturnToLibrary(reveal: false);
     }
     private async void PlayerErrorBack_Click(object sender, RoutedEventArgs e)
     {

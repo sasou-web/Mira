@@ -273,10 +273,29 @@ public partial class MainWindow
 
     private bool _profileEnding;
     /// <summary>
-    /// The session of the profile open refused, by whatever was asked (<see cref="JellyfinClient.ProfileRefused"/>): looked
-    /// into a moment later (<see cref="ProfileSessionEndedAsync"/>), once for the requests of one click, the page's own refresh first.
+    /// The session refused, by whatever was asked (<see cref="JellyfinClient.SessionRefused"/>): looked into a moment later
+    /// (<see cref="SessionRefusedAsync"/>), once for the requests of one click, the page's own refresh first.
     /// </summary>
-    private readonly System.Windows.Threading.DispatcherTimer _profileRefused = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    private readonly System.Windows.Threading.DispatcherTimer _sessionRefused = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    /// <summary>It is being looked into: what that asks is refused too, and must not have it looked into again.</summary>
+    private bool _sessionLooked;
+    /// <summary>
+    /// Whether the session of <paramref name="client"/> is over, and what then follows at once: « Who's watching? » for a
+    /// home's profile; for an account of one's own, the page's refresh, which shows the sign-in form. That form came up to a
+    /// minute after a click whose message asked to sign in again (Dell, 2026-12-25).
+    /// </summary>
+    private async Task SessionRefusedAsync(JellyfinClient client)
+    {
+        if (_sessionLooked) return;
+        _sessionLooked = true;
+        try
+        {
+            if (_home is not null && HomeStart.IsProfileSession(client.Connection)) { await ProfileSessionEndedAsync(client); return; }
+            if (LoginOverlay.Visibility == Visibility.Visible || InParty || !await SessionOverAsync(client)) return;
+            if (ReferenceEquals(client, _client) && !_playing && !_playBusy && LoginOverlay.Visibility != Visibility.Visible) await RefreshAsync(quiet: true);
+        }
+        finally { _sessionLooked = false; }
+    }
     /// <summary>The session of the profile being opened (<see cref="OpenProfileAsync"/>), its token.</summary>
     private string? _familyOpened;
     /// <summary>
@@ -297,7 +316,7 @@ public partial class MainWindow
         _profileEnding = true;
         try
         {
-            var over = await ProfileSessionOverAsync(client);
+            var over = await SessionOverAsync(client);
             if (!ReferenceEquals(client, _client) || over && Replaced()) return true;
             if (!over) return false;
             CloseSheets();
@@ -305,7 +324,7 @@ public partial class MainWindow
             await DisconnectServicesAsync();
             await CloseCardsAsync();
             // « Can't play this » stays over everything: closed with nothing to go back to under it.
-            if (PlayerErrorShown) { _returnToDetail = null; _returnToShelf = _returnToSettings = false; HidePlayerError(); ReturnToLibrary(reveal: false); }
+            LeavePlayerError();
             // Its card already asks for the home's password (read at Mira's start, beside the library), a friend's page, or
             // another profile's PIN being typed: left as it is.
             if (FamilyOverlay.Visibility == Visibility.Visible && (FamilyJoin.Visibility == Visibility.Visible || FamilyFriend.Visibility == Visibility.Visible
@@ -319,10 +338,9 @@ public partial class MainWindow
         finally { _profileEnding = false; }
     }
 
-    /// <summary>Whether <paramref name="client"/> is the session of a home's profile, and Jellyfin says that it is over. Asked now; false when it does not answer.</summary>
-    private async Task<bool> ProfileSessionOverAsync(JellyfinClient client)
+    /// <summary>Whether Jellyfin says that the session of <paramref name="client"/> is over. Asked now; false when it does not answer.</summary>
+    private async Task<bool> SessionOverAsync(JellyfinClient client)
     {
-        if (_home is null || !HomeStart.IsProfileSession(client.Connection)) return false;
         try { return !await client.SessionValidAsync(_connectionLifetime.Token); }
         catch (Exception ex) when (IsExpected(ex) || ex is ObjectDisposedException) { return false; }
     }
@@ -761,7 +779,7 @@ public partial class MainWindow
     {
         if (_home is not { } home || _familyBusy) return;
         CloseFamilyMenu();
-        if (!await ConfirmAsync(HomeText.Leave + " ?", home.ThroughTailnet
+        if (!await ConfirmAsync(HomeText.LeaveAsked, home.ThroughTailnet
                 ? L($"Pour revenir, il faudra le mot de passe du foyer et un nouveau lien de {home.Name}.", $"To come back, you’ll need the home’s password and a new link from {home.Name}.")
                 : L("Pour revenir, il faudra le mot de passe du foyer.", "To come back, you’ll need the home’s password."), HomeText.Leave, L("Annuler", "Cancel"))) return;
         _familyBusy = true;
