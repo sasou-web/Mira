@@ -21,6 +21,10 @@ struct HomeLink: Sendable, Hashable {
     /// Whether its key can still bring a new device in: 48 h after it was made.
     func expired(_ now: Date = Date()) -> Bool { now >= until }
 
+    /// Whether it brings back an iPhone of its home whose node cannot log in by itself (`code`, HomeNode.start): taken off
+    /// the home's network, or its own key expired. The link's key logs it in again.
+    func bringsBack(_ code: String) -> Bool { (code == "needs-login" || code == "expired") && !expired() }
+
     /// Whether a server's own id (System/Info/Public) is the link's: Jellyfin writes it with or without dashes.
     func `is`(_ serverId: String?) -> Bool {
         guard let serverId, !serverId.isEmpty else { return false }

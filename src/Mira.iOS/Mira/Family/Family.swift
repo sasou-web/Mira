@@ -140,10 +140,11 @@ final class Family {
     }
 
     /// The home's profiles as it says now; the hall says why not when it cannot (the home's node, the network, out of the home).
-    func refresh() async {
+    /// `opened`: the new link of this home just opened, which brings this iPhone back when it is no longer in it.
+    func refresh(opened: HomeLink? = nil) async {
         guard let home = membership else { return }
         if case .hall = stage, said == HomeText.unreachable(home.name) { said = nil; retry = false }
-        guard await reach(home, key: nil), let api = api(home) else { return }
+        guard await reach(home, key: nil, opened: opened), let api = api(home) else { return }
         do {
             let now = try await api.profiles(token: home.token)
             guard membership == home else { return }
@@ -154,7 +155,7 @@ final class Family {
             save(read)
             if stage == .hall { showHall() }
         } catch let refused as HomeRefused where refused.kind == .outOfHome {
-            askPasswordAgain(home, refused.message)
+            if let opened, !opened.expired() { askPassword(opened, name: home.name) } else { askPasswordAgain(home, refused.message) }
         } catch let refused as HomeRefused where refused.kind == .noHome {
             hallSays(refused.message, retry: false)
         } catch {
@@ -170,16 +171,22 @@ final class Family {
 
     /// The home's Jellyfin reachable: through the home's node when it was joined from a link (the link's key the first
     /// time, then its saved state). False, said on the page shown, when the node cannot take this iPhone there; with
-    /// `hallOnFailure` (the last profile opened at Mira's start), said on the hall, shown for it.
-    private func reach(_ home: HomeMembership, key: String?, hallOnFailure: Bool = false) async -> Bool {
+    /// `hallOnFailure` (the last profile opened at Mira's start), said on the hall, shown for it. Signed out while `opened`,
+    /// a new link of this home, was opened: that link's card instead, its key to use.
+    private func reach(_ home: HomeMembership, key: String?, hallOnFailure: Bool = false, opened: HomeLink? = nil) async -> Bool {
         guard home.throughTailnet || key != nil else { return true }
         if node.relay == nil { busy = HomeText.reaching(home.name) }
         let code = await node.start(key: key)
         busy = nil
         guard let code else { return true }
+        if let opened, opened.bringsBack(code), stage == .hall {
+            askPassword(opened, name: home.name)
+            return false
+        }
         let text = HomeText.node(code, name: home.name, withKey: key != nil)
         switch stage {
-        case .join: said = text
+        // The card of a link opened meanwhile (Mira started by it) keeps its own words.
+        case let .join(card): if card.link?.key == key { said = text }
         case .none where !hallOnFailure: app?.together.notice = text
         default: showHall(text, retry: code != "needs-login")
         }
@@ -287,22 +294,27 @@ final class Family {
             if shown { said = HomeText.linkBroken } else if app?.session != nil { app?.together.notice = HomeText.linkBroken } else { app?.notice = HomeText.linkBroken }
             return
         }
-        // Already in this home: its hall.
+        // Already in this home: its hall, and this link's card once it says this iPhone is no longer in it.
         if let membership, link.is(membership.serverId) {
             showHall()
-            Task { await refresh() }
+            Task { await refresh(opened: link) }
             return
         }
-        let expired = link.expired()
         // One node of the kind per iPhone: the home joined by a link holds it, this one's key would not move it and the
         // card would only say « isn't answering » (audit of 2026-12-22, H-1). Said as a friend's invite says it.
-        if !expired, let membership, membership.throughTailnet, !WayPlan.same(link.address, membership.server) {
+        if !link.expired(), let membership, membership.throughTailnet, !WayPlan.same(link.address, membership.server) {
             app?.friend.refuse(HomeText.join(link.name), HomeText.inHomeAlready)
             return
         }
-        said = expired ? HomeText.linkExpired(link.name) : nil
-        stage = .join(JoinCard(title: HomeText.join(link.name), fromLink: true, heading: HomeText.fromLink(link.name), note: HomeText.fromLinkNote,
-                               ownLabel: HomeText.ownAccount, canJoin: !expired, server: link.address, name: link.name, serverId: link.serverId.isEmpty ? nil : link.serverId, link: link))
+        askPassword(link, name: link.name)
+    }
+
+    /// A home link's card: the home's password, then its key brings this iPhone in.
+    private func askPassword(_ link: HomeLink, name: String) {
+        let expired = link.expired()
+        said = expired ? HomeText.linkExpired(name) : nil
+        stage = .join(JoinCard(title: HomeText.join(name), fromLink: true, heading: HomeText.fromLink(name), note: HomeText.fromLinkNote,
+                               ownLabel: HomeText.ownAccount, canJoin: !expired, server: link.address, name: name, serverId: link.serverId.isEmpty ? nil : link.serverId, link: link))
     }
 
     /// The sign-in found a server at the address typed, and it has a home: its password, no account to type (« Use my
