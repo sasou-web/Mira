@@ -226,7 +226,7 @@ public partial class MainWindow
         RenderLibrary();
         // Then where they were left elsewhere since (the iPhone): drawn again only when a card says something else (B1-6).
         if (_client is null || _demo || _offlineSince is not null) return;
-        var changed = await LastPlace.AskAsync(_client, _store, items, kept: true, ct: _connectionLifetime.Token);
+        var changed = await LastPlace.AskAsync(_client, _store, items, kept: true, LastPlace.PagePatience, _connectionLifetime.Token);
         // Kept with the copies until Mira closes: the page's next drawing starts from there, not from this PC's place again.
         foreach (var item in items) if (CopyOf(item.Id) is { } copy) copy.Item.UserData = item.UserData with { };
         if (changed && _catalog.View == "offline" && ReferenceEquals(_catalog.Items, items)) RenderLibrary();

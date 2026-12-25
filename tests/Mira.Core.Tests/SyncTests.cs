@@ -189,11 +189,14 @@ internal static class SyncTests
             using var client = new JellyfinClient(new("http://localhost/", "u", "Alice", "token", "device"), new Handler(request =>
             {
                 asked.Add(request.RequestUri!.PathAndQuery);
-                return Task.FromResult(JsonResponse(new { Items = new object[]
+                return Task.FromResult(JsonResponse(new
+                {
+                    Items = new object[]
                 {
                     new { Id = "film", UserData = new { PlaybackPositionTicks = 70 * minute, LastPlayedDate = now.AddHours(-10) } },
                     new { Id = "seen", UserData = new { Played = true, PlaybackPositionTicks = 0L, LastPlayedDate = now.AddHours(-9) } }
-                } }));
+                }
+                }));
             }));
             MediaItem Copy(string id) => new() { Id = id, RunTimeTicks = runtime, UserData = new() { PlaybackPositionTicks = 20 * minute, LastPlayedDate = now.AddDays(-2) } };
             var film = Copy("film"); var seen = Copy("seen"); var gone = Copy("gone");
@@ -212,11 +215,14 @@ internal static class SyncTests
             store.Enqueue("stop", Report(50 * minute) with { ItemId = "just" }, now.AddSeconds(-10));
             while (store.Peek() is { } entry) store.Acknowledge(entry.Id);
             store.Enqueue("stop", Report(15 * minute) with { ItemId = "waiting" }, now.AddHours(-3));
-            using var client = new JellyfinClient(new("http://localhost/", "u", "Alice", "token", "device"), new Handler(_ => Task.FromResult(JsonResponse(new { Items = new object[]
+            using var client = new JellyfinClient(new("http://localhost/", "u", "Alice", "token", "device"), new Handler(_ => Task.FromResult(JsonResponse(new
+            {
+                Items = new object[]
             {
                 new { Id = "just", UserData = new { PlaybackPositionTicks = 40 * minute, LastPlayedDate = now.AddMinutes(-20) } },
                 new { Id = "waiting", UserData = new { PlaybackPositionTicks = 5 * minute, LastPlayedDate = now.AddDays(-1) } }
-            } }))));
+            }
+            }))));
             var just = new MediaItem { Id = "just", RunTimeTicks = runtime }; var waiting = new MediaItem { Id = "waiting", RunTimeTicks = runtime };
             await LastPlace.AskAsync(client, store, [just, waiting], kept: false);
             Assert(just.UserData.PlaybackPositionTicks == 50 * minute && waiting.UserData.PlaybackPositionTicks == 15 * minute, $"This device's: {just.UserData.PlaybackPositionTicks / minute} and {waiting.UserData.PlaybackPositionTicks / minute} min");

@@ -47,9 +47,9 @@ public sealed partial class MainWindow
     /// Where titles about to start, or shown from their copies, were left: from Jellyfin, or from this Mac where it does
     /// not answer (<see cref="LastPlace"/>). True when what they show changed.
     /// </summary>
-    internal async Task<bool> PlacesAgainAsync(Session session, IReadOnlyList<MediaItem> items, bool kept)
+    internal async Task<bool> PlacesAgainAsync(Session session, IReadOnlyList<MediaItem> items, bool kept, TimeSpan? patience = null)
     {
-        var changed = await LastPlace.AskAsync(_offlineSince is null ? session.Client : null, session.Store, items, kept);
+        var changed = await LastPlace.AskAsync(_offlineSince is null ? session.Client : null, session.Store, items, kept, patience);
         // With the copies until Mira closes: « Sur ce Mac » is drawn from there next time, not from this Mac's place again.
         if (ReferenceEquals(session, Session)) foreach (var item in items) if (CopyOf(item.Id) is { } copy && !ReferenceEquals(copy.Item, item)) copy.Item.UserData = item.UserData with { };
         return changed;
