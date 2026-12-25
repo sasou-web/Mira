@@ -326,10 +326,15 @@ final class RecetteTests: MiraUITestCase {
     /// Settings still read, nothing cut (Apple's audit « text clipped »).
     @MainActor
     func testI14LargestText() throws {
-        let app = launch(language: "fr", locale: "fr_FR", extra: ["-mira-banner-still", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let largest = ["-mira-banner-still", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        var app = launch(language: "fr", locale: "fr_FR", extra: largest)
         signIn(app, password: "mira")
         XCTAssertTrue(app.staticTexts["Continuer à regarder"].waitForExistence(timeout: 20), "L'Accueil n'a pas montré Continuer à regarder")
         dismissSavePassword(app)
+        // Opened again, still signed in: in the Mira that has just signed in, about one audit in four reports a text
+        // cut in an element that is not on the screen (docs/PIEGES.md, « iPhone »).
+        app = launch(language: "fr", locale: "fr_FR", extra: largest, reset: false)
+        XCTAssertTrue(app.staticTexts["Continuer à regarder"].waitForExistence(timeout: 20), "Rouverte, Mira n'a pas montré l'Accueil")
         settle()
         var found: [String] = []
         audit(app, [.textClipped], at: "Accueil", into: &found)
@@ -561,7 +566,7 @@ final class RecetteTests: MiraUITestCase {
             try app.performAccessibilityAudit(for: kinds) { issue in
                 // The banner's overview: two lines at any size, on purpose (the title's page has it whole).
                 if issue.auditType == .textClipped, issue.element?.identifier == "banner.overview" { return true }
-                let element = issue.element.map { "\($0.elementType.rawValue) « \($0.label) » \($0.identifier)" } ?? "no element"
+                let element = issue.element.map { "\($0.elementType.rawValue) « \($0.label) » \($0.identifier)" } ?? "no element: \(issue.detailedDescription)"
                 issues.append("\(screen): \(issue.compactDescription) — \(element)")
                 return true
             }

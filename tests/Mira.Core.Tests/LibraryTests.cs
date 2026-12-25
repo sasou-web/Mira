@@ -2765,7 +2765,7 @@ internal static class LibraryTests
                 foreach (var file in test.GetProperty("files").EnumerateArray().Select(x => Full(x.GetString()!)))
                 { Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllText(file, "x"); }
                 string? Optional(string name) => test.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? Full(value.GetString()!) : null;
-                var libraries = new[] { Full("Films"), Full("Séries") };
+                var libraries = test.TryGetProperty("libraries", out var given) ? given.EnumerateArray().Select(x => Full(x.GetString()!)).ToArray() : [Full("Films"), Full("Séries")];
                 var series = Optional("series");
                 IReadOnlyList<string>? found;
                 if (test.TryGetProperty("item", out var item))
@@ -2795,6 +2795,10 @@ internal static class LibraryTests
             var contents = TitleFiles.Describe([Path.Combine(described, "Show S01E01.mkv"), Path.Combine(described, "Show S01E01.en.srt"), Path.Combine(described, "Show S01E01.fr.forced.ass"), Path.Combine(described, "Show S01E01.nfo"), Path.Combine(described, "Show S01E01-thumb.jpg")]);
             Assert(contents is { Videos: 1, Subtitles: 2, Others: 2, Size: 5, Folders: 0 } && contents.Languages.SequenceEqual(["Anglais", "Français"]) && contents.OtherKinds.SequenceEqual([".nfo", "-thumb.jpg"]),
                 $"Counted: {contents.Videos} video, {contents.Subtitles} subtitles ({string.Join(", ", contents.Languages)}), {string.Join(", ", contents.OtherKinds)}");
+            // A film kept as an .iso, a DVD: videos on the card, not « info files and images ».
+            var old = Path.Combine(testRoot, "recycle-old", "Old"); Directory.CreateDirectory(old);
+            foreach (var name in new[] { "Ronin.iso", "Heat.ogm", "Heat.nfo" }) File.WriteAllText(Path.Combine(old, name), "x");
+            Assert(TitleFiles.Describe([old]) is { Videos: 2, Others: 1 } counted && counted.OtherKinds.SequenceEqual([".nfo"]), "Old formats counted as images: " + string.Join(", ", TitleFiles.Describe([old]).OtherKinds));
             Assert(TitleFiles.SubtitleLanguage("Film.srt") is null && TitleFiles.SubtitleLanguage("Film.eng.sdh.srt") == "Anglais" && TitleFiles.SubtitleLanguage("Film.x.srt") is null, "A subtitle's language from its name, its flags aside");
             return Task.CompletedTask;
         });

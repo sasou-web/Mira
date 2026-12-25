@@ -29,6 +29,8 @@ public partial class MainWindow
     private readonly MatrixTransform _lightsMove = new();
     private readonly RectangleGeometry _lightsCut = new();
     private readonly TranslateTransform _lightsName = new(), _lightsRun = new();
+    /// <summary>The page's veils on its picture while it grows.</summary>
+    private readonly MatrixTransform _lightsVeils = new();
 
     /// <summary>Something to dim, seen by the person: not in the background, nor over « Can’t play this », nor with the video in its own window.</summary>
     private bool CanDimLights => Shade is not null && _pip is null && !PlayerErrorShown && !_morphing && !(_demo && _testMedia is null) && IsVisible && WindowState != WindowState.Minimized;
@@ -144,7 +146,7 @@ public partial class MainWindow
             move.ScaleAt(lights.Zoom, lights.Zoom, width / 2, height / 2);
             _lightsMove.Matrix = move; _lightsCut.Rect = place; LightsStage.Clip = _lightsCut;
             // The veils stay on the picture as it grows, 2 px past it: below them it would show as a bright line.
-            if (_litWords is not null) _titleVeils.Matrix = new Matrix((place.Width + 4) / DetailVeils.ActualWidth, 0, 0, (place.Height + _litMargin + 4) / DetailVeils.ActualHeight, place.X - _litPlace.X - 2, place.Y - _litPlace.Y - 2);
+            if (_litWords is not null) _lightsVeils.Matrix = new Matrix((place.Width + 4) / DetailVeils.ActualWidth, 0, 0, (place.Height + _litMargin + 4) / DetailVeils.ActualHeight, place.X - _litPlace.X - 2, place.Y - _litPlace.Y - 2);
         }
         LightsWords.Opacity = lights.Told; _lightsName.Y = lights.Lowered; LightsLine.Opacity = lights.Line; _lightsRun.X = lights.Runs;
     }
@@ -156,7 +158,7 @@ public partial class MainWindow
         // One still fading in by itself (« My list ») would hold its own opacity.
         foreach (var word in _litWords) word.BeginAnimation(OpacityProperty, null);
         if (TitleRing is { } ring) _litWords.Add(ring);
-        _litMargin = DetailBackdrop.Margin.Bottom; DetailHero.ClipToBounds = false; DetailVeils.RenderTransform = _titleVeils;
+        _litMargin = DetailBackdrop.Margin.Bottom; DetailHero.ClipToBounds = false; DetailVeils.RenderTransform = _lightsVeils;
         _litBackground = DetailOverlay.Background; DetailOverlay.Background = null; DetailPictures.Visibility = Visibility.Hidden;
         Panel.SetZIndex(DetailOverlay, Panel.GetZIndex(LightsOverlay) + 1); Panel.SetZIndex(NavigationRail, Panel.GetZIndex(LightsOverlay) + 2);
     }

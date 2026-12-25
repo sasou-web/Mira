@@ -60,6 +60,10 @@ A value kept different on purpose goes in `exceptions` with its reason (none tod
   unless it says otherwise (a sheet's card 16, a title's page 14).
 - **Two curves.** `Enter` (exponential out: answers at once, settles softly), `Exit` (cubic in: leaves quickly).
   Pointer feedback uses `Soft`/`EaseOut`.
+- **One bounce.** What slides from one place to another by itself may go a little past it and come back once: the pill of
+  a switch (`JellyPill`) and the mini player against the edge (`MiniSlide`, 2.8 Hz, damping 0.72, 14 units past at most,
+  still in 0.45 s). Always a spring of Core's `Spring`, moved and never sized, turned round at its speed. Nothing else
+  bounces: a page, a menu, a sheet and a button do not.
 - **A page of the rail replaced by another** (Windows and Mac; `PageCrossing` in Core holds every value). The new
   page replaces the old one at once, opaque, never through black; its rows below the top leave together from 15, 22
   and 29 units lower and land in 290, 340 and 390 ms (`EaseOut`; past the third, as the third), from the first frame
@@ -67,12 +71,10 @@ A value kept different on purpose goes in `exceptions` with its reason (none tod
   top of the page never moves. No crossfade with the old page: its still cost too much on Windows (decision of
   2026-12-10). Windows' full pages (Discover, Downloads) follow it too: never faded in over the library, which would show
   through. Reduce motion: the page changes at once. The iPhone's tabs stay iOS's.
-- **A title's page opens from its poster** (Windows and Mac; Core's `TitleOpening` holds every value). One rectangle
-  goes from the card to the page's picture in 480 ms, back in 400, the library going to black around it. Inside it the
-  poster and the picture never cross sharp: the poster goes out of focus, its colours turn into the picture's, the
-  picture comes into focus (pictures softened beforehand, `SoftPicture`, never a live blur). Words from 290 ms, 30 ms
-  apart, 12 px lower; they leave in 90 ms without moving. It can be turned back at any moment. Without a card on
-  screen: the page at once. The iPhone keeps iOS's zoom from the poster.
+- **A title's page opens at once** (Windows and Mac; Core's `TitleOpening` holds every value). The whole page is there
+  from its first frame, opaque, on its picture; only its words come, a line every 30 ms, each in 240 ms, from 10 px
+  lower. Back: gone at once. Nothing travels from the card to the page (two such movements refused, decision of
+  2026-12-25). The iPhone keeps iOS's zoom from the poster.
 - **A playback opens on the title's picture** (Core's `HouseLights` holds every value; the iPhone's `HouseLights.swift`
   ports the picture). The lights go down as in a cinema: the words leave, the picture fills the window at 42 % of its
   light, the title's name on it while the video is waited for. The picture goes to black (150 ms), then the video rises

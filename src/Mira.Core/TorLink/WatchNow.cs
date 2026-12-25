@@ -147,7 +147,11 @@ public sealed record LiveAsk(List<string> Hits, int? Season = null, int? Episode
 public sealed record LiveWork(string Id, List<LiveRelease> Releases, int? Season, int? Episode, long? Runtime, string? SeriesId, string? Kind = null, string? Download = null);
 public sealed record LiveRelease(string Magnet, string Name, long Size, int Seeders, string Source);
 
-/// <summary>An order from the apps to the agent: switch to the next release, stop and delete, or let it download on (closed on the way).</summary>
+/// <summary>
+/// An order from the apps to the agent: switch to the next release (next), give up what never played (stop: what « Watch now »
+/// added goes, what was there before stays), let it download on (keep, closed on the way), or « Stop and delete » (delete:
+/// always removed with its files, unless someone else watches it).
+/// </summary>
 public sealed record LiveControl(string Id, string Action);
 
 /// <summary>
@@ -158,9 +162,10 @@ public sealed record LiveReport(LiveState State, string? Path, long PieceSize, l
 
 /// <summary>
 /// The agent's « Watch now » report (POST /Mira/live/agent). <paramref name="Handover"/>: it can watch a download already
-/// under way (<see cref="LiveWork.Download"/>; after 0.9.30, an older agent leaves it out).
+/// under way (<see cref="LiveWork.Download"/>; after 0.9.30, an older agent leaves it out). <paramref name="Deletes"/>: it
+/// knows the order « delete » (after 0.9.34, an older agent is told « stop »).
 /// </summary>
-public sealed record LiveAgentReport(List<LiveReport>? Reports, bool Handover = false);
+public sealed record LiveAgentReport(List<LiveReport>? Reports, bool Handover = false, bool Deletes = false);
 
 /// <summary>
 /// What the PC's other downloader did with a download handed over to qBittorrent: <paramref name="Paused"/> when it had it
@@ -417,6 +422,13 @@ public static class WatchNow
     /// <summary>A jump past what has arrived: the play head stays at the edge, and this is said.</summary>
     public static (string Title, string Detail) NotHereYet(TimeSpan? wait) => (L("Pas encore arrivé", "Not here yet"),
         wait is { } w ? L($"{About(w)} · ça arrive dans l’ordre", $"{About(w)} · it arrives in order") : L("Ça arrive dans l’ordre", "It arrives in order"));
+
+    /// <summary>
+    /// The curtain cancelled on a title that has played already: closed once (<paramref name="closes"/>) then asked again, or
+    /// its source silent since it started (<see cref="LivePhase.Stalled"/> only comes then, even when another device of the
+    /// account watched it). It downloads on, as when its player closes: only « Stop and delete » deletes it.
+    /// </summary>
+    public static bool HasPlayed(int closes, LiveState? state) => closes > 0 || state?.Phase is LivePhase.Stalled or LivePhase.Done;
 
     /// <summary>Closed on the way: the notice, with « Stop and delete ».</summary>
     public static string KeepsDownloading(string title) => L($"{title} continue de se télécharger", $"{title} keeps downloading");

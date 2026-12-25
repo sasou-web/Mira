@@ -4,7 +4,7 @@ namespace Mira.Core;
 /// The mini-player of Mira for Windows and Mac, at rest against the window's right edge: tucked away by itself, a sliver of
 /// the video showing, it slides out while the pointer rests on it and back once the pointer has left. Where it rests across
 /// and down (in device-independent pixels of the window), and when it comes out or goes back: one instance per mini-player,
-/// told what the pointer does at each tick.
+/// told what the pointer does at each tick. How it gets there: <see cref="MiniSlide"/>.
 /// </summary>
 public sealed class MiniDock
 {
@@ -31,24 +31,6 @@ public sealed class MiniDock
     public static readonly TimeSpan Dwell = TimeSpan.FromSeconds(.04);
     /// <summary>How often the pointer is looked at while it is in use: once a frame of a 60 Hz screen.</summary>
     public static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(15);
-    /// <summary>The slide out and the slide back, in milliseconds.</summary>
-    public const int OutMs = 240, BackMs = 260;
-    /// <summary>
-    /// The slide's curves, as CSS's cubic-bezier(x1, y1, x2, y2). Out: half the way in the first fifth, then it lands softly
-    /// (the curve of the player's shrinking, slow for its first frames, felt late under the pointer); back: a little softer.
-    /// </summary>
-    public static readonly (double X1, double Y1, double X2, double Y2) OutCurve = (.2, 0, 0, 1), BackCurve = (.3, 0, .1, 1);
-
-    /// <summary>Where a cubic-bezier curve is at <paramref name="t"/> (0 to 1) of its time, from 0 to 1.</summary>
-    public static double Ease((double X1, double Y1, double X2, double Y2) curve, double t)
-    {
-        if (!(t > 0)) return 0;
-        if (t >= 1) return 1;
-        static double Bezier(double a, double b, double s) => 3 * (1 - s) * (1 - s) * s * a + 3 * (1 - s) * s * s * b + s * s * s;
-        double low = 0, high = 1;
-        for (var i = 0; i < 20; i++) { var s = (low + high) / 2; if (Bezier(curve.X1, curve.X2, s) < t) low = s; else high = s; }
-        return Bezier(curve.Y1, curve.Y2, (low + high) / 2);
-    }
 
     private TimeSpan? _overSince, _backAt;
 

@@ -291,6 +291,14 @@ public static class QBittorrentDownloads
         _ => "queued",
     };
 
+    /// <summary>
+    /// One of them still has something to do, so the PC stays awake: downloading, even with nobody to give it right now,
+    /// waiting its turn, being checked or moved. Not one paused, failed or finished, nor a link whose content isn't known yet:
+    /// a dead one would hold the PC for good.
+    /// </summary>
+    public static bool Working(IEnumerable<QBittorrentTorrent> torrents) =>
+        torrents.Any(x => Status(x.State) is "downloading" or "queued" && x.State is not ("metaDL" or "forcedMetaDL" or "unknown"));
+
     public static bool Finished(QBittorrentTorrent torrent) => Status(torrent.State) == "seeding" && torrent.Progress >= 1;
 
     /// <summary>How long a finished download is said to be waiting for its place, at most: Mira looks at them every 15 seconds.</summary>

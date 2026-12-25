@@ -75,7 +75,7 @@ public partial class MainWindow
         // from the first frame, not halfway through its lifting (MainWindow.Opening.cs). A page shown again (it takes the
         // pointer again) covers again; one that goes, never: hidden again at its fade's first frame, still at 0.998, the
         // library was drawn again in the next one (interface audit, 2026-11-14).
-        foreach (var cover in _libraryCovers) if (cover != _leavingCover && cover != _openingCover && cover.IsVisible && cover.Opacity >= .995 && (cover != StartupVeil || StartupVeil.IsHitTestVisible)) { covered = true; break; }
+        foreach (var cover in _libraryCovers) if (cover != _leavingCover && cover.IsVisible && cover.Opacity >= .995 && (cover != StartupVeil || StartupVeil.IsHitTestVisible)) { covered = true; break; }
         if (covered == _libraryCovered) return;
         _libraryCovered = covered; LibraryShell.Opacity = covered ? 0 : 1; LibraryShell.Covered = covered;
     }

@@ -145,6 +145,9 @@ internal static class TorLinkTests
             const string Rip = "Some.Movie.2010.DVDRip.XviD-GRP";
             var cds = MediaPlanner.Plan(Rip, "tpb", [File($"{Rip}/{Rip}.CD1.avi", 700_000_000), File($"{Rip}/{Rip}.CD2.avi", 300_000_000)], libraries);
             Assert(Targets(cds) == "Some Movie (2010)/Some Movie (2010) - part1.avi | Some Movie (2010)/Some Movie (2010) - part2.avi", "CD1, CD2: " + Targets(cds));
+            // Their subtitles follow each part (B7-O1): under the film's own name, Jellyfin gave them to neither.
+            var subbed = MediaPlanner.Plan(Rip, "tpb", [File($"{Rip}/{Rip}.CD1.avi", 700_000_000), File($"{Rip}/{Rip}.CD2.avi", 690_000_000), File($"{Rip}/{Rip}.CD1.en.srt", 50_000), File($"{Rip}/{Rip}.CD2.en.srt", 50_000)], libraries);
+            Assert(Targets(subbed).EndsWith(" | Some Movie (2010)/Some Movie (2010) - part1.en.srt | Some Movie (2010)/Some Movie (2010) - part2.en.srt", StringComparison.Ordinal), "Subtitles of CD1, CD2: " + Targets(subbed));
             var bare = MediaPlanner.Plan("Old.Film.DVDRip", null, [File("Old.Film.DVDRip/Old.Film.DVDRip.part2.avi", 690_000_000), File("Old.Film.DVDRip/Old.Film.DVDRip.part1.avi", 700_000_000)], libraries);
             Assert(Targets(bare) == "Old Film/Old Film - part1.avi | Old Film/Old Film - part2.avi", "Without a year: " + Targets(bare));
             var spaced = MediaPlanner.Plan("Film (2019) [1080p]", null, [File("Film (2019) [1080p]/Film (2019) - cd1.mkv", 4_000_000_000), File("Film (2019) [1080p]/Film (2019) - cd2.mkv", 3_000_000_000)], libraries);
@@ -252,6 +255,123 @@ internal static class TorLinkTests
             var office = MediaPlanner.Plan("The.Office.US.Complete", "x1337-tv", [File("The.Office.US.Complete/The.Office.US.S01.1080p/The Office - 01.mkv", 700_000_000),
                 File("The.Office.US.Complete/The.Office.US.S02.1080p/The Office - 01.mkv", 700_000_000)], libraries);
             Assert(office.Operations.All(x => x.Destination.Contains("The Office US")) && office.OtherRoots is null, "Season pack: " + string.Join(" | ", office.Operations.Select(Target)));
+            return Task.CompletedTask;
+        });
+        await Test("TorLink : un pack de franchise aux chemins de Windows (« \\ ») rangé titre par titre, les bonus d'un titre jamais pris pour un épisode ni un film", () =>
+        {
+            // Hunt of 2026-12-24 (B7-2): the pack was cut into its folders at « / » only, and Windows writes « \ »: there, never a
+            // franchise, one film « Monogatari Series » in three versions, the episodes its extras.
+            var dir = Path.Combine(testRoot, "torlink-franchise-windows");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            foreach (var separator in new[] { '/', '\\' })
+            {
+                SourceFile File(string path, long size) => new(Path.Combine(dir, "downloads", path), path.Replace('/', separator), size);
+                string Targets(ImportPlan plan) => string.Join(" | ", plan.Operations.Select(x => Path.GetRelativePath(dir, x.Destination).Replace('\\', '/')).Order(StringComparer.Ordinal));
+                var pack = MediaPlanner.Plan("Monogatari Series", null, [
+                    File("Monogatari Series/01. Bakemonogatari/Bakemonogatari 01 - Hitagi Crab, Part 1.mkv", 1_500_000_000),
+                    File("Monogatari Series/01. Bakemonogatari/Bakemonogatari 02 - Hitagi Crab, Part 2.mkv", 1_500_000_000),
+                    File("Monogatari Series/01. Bakemonogatari/Extras/Bakemonogatari 03 - Commentary.mkv", 300_000_000),
+                    File("Monogatari Series/02. Nisemonogatari/Nisemonogatari 01 - Karen Bee, Part 1.mkv", 1_400_000_000),
+                    File("Monogatari Series/07. Kizumonogatari/Kizumonogatari I - Tekketsu-hen.mkv", 6_400_000_000),
+                    File("Monogatari Series/07. Kizumonogatari/Kizumonogatari II - Nekketsu-hen.mkv", 7_300_000_000),
+                    File("Monogatari Series/07. Kizumonogatari/Extras/Making of.mkv", 6_000_000_000)], libraries);
+                Assert(Targets(pack) == "ANIME/Bakemonogatari/Extras/Bakemonogatari 03 - Commentary.mkv | ANIME/Bakemonogatari/Season 01/Bakemonogatari - S01E01.mkv | ANIME/Bakemonogatari/Season 01/Bakemonogatari - S01E02.mkv"
+                    + " | ANIME/Nisemonogatari/Season 01/Nisemonogatari - S01E01.mkv | FILMS/Kizumonogatari I - Tekketsu-hen/Kizumonogatari I - Tekketsu-hen.mkv | FILMS/Kizumonogatari II - Nekketsu-hen/Kizumonogatari II - Nekketsu-hen.mkv",
+                    $"« {separator} »: {Targets(pack)}");
+                Assert(pack.Operations.All(x => x.RelativePath.StartsWith("Monogatari Series" + separator, StringComparison.Ordinal)), "Each file named as the torrent names it");
+                // Two shows numbered SxxEyy, a folder each: one show, the second's episodes left out as duplicates of the first's.
+                var shows = MediaPlanner.Plan("Star Wars Collection", null, [
+                    File("Star Wars Collection/01. The Mandalorian/The.Mandalorian.S01E01.1080p.mkv", 3_000_000_000), File("Star Wars Collection/02. Andor/Andor.S01E01.1080p.mkv", 3_000_000_000)], libraries);
+                Assert(Targets(shows) == "SERIES/Andor/Season 01/Andor - S01E01.mkv | SERIES/The Mandalorian/Season 01/The Mandalorian - S01E01.mkv", $"« {separator} »: {Targets(shows)}");
+            }
+            // The same folders whoever writes the path: the window of a pasted link reads « / » (B7-3).
+            foreach (var separator in new[] { "/", "\\" })
+                Assert(ReleaseName.InExtrasFolder(string.Join(separator, "Show S02", "Featurettes", "03 - Costumes.mkv")) && ReleaseName.InSpecialsFolder(string.Join(separator, "Show", "Specials", "01.mkv"))
+                    && !ReleaseName.InExtrasFolder(string.Join(separator, "Extras", "01.mkv")) && ReleaseName.IsSample(string.Join(separator, "Film", "Sample", "film.mkv")) && !ReleaseName.IsSample(string.Join(separator, "Sample This 2012", "film.mkv")), $"Folders cut at « {separator} »");
+            var link = MagnetLinks.Read("Show S02 1080p", [new(0, "Show S02 1080p/Show S02E02.mkv", 2_000_000_000), new(1, "Show S02 1080p/Featurettes/03 - Costumes.mkv", 200_000_000)]);
+            Assert(link.Episodes.Count == 1 && link.Episodes[0].Key == (2, 2), "A featurette offered as an episode: " + string.Join(", ", link.Episodes.Select(x => x.Key)));
+            return Task.CompletedTask;
+        });
+        await Test("TorLink : une collection de films aux tailles inégales, chacun rangé en film, jamais annoncé comme un bonus", () =>
+        {
+            // Hunt of 2026-12-24 (B7-6): a film under half the size of the largest was « 1 bonus non attribué »; with a single
+            // large one, « Kill Bill Collection » became one film, its second volume among its extras.
+            var dir = Path.Combine(testRoot, "torlink-uneven"); var films = Path.Combine(dir, "FILMS");
+            var libraries = new MediaLibraries(films, Path.Combine(dir, "SERIES"), null);
+            SourceFile File(string path, double gb) => new(Path.Combine(dir, "downloads", path), path, (long)(gb * 1_000_000_000));
+            string Targets(ImportPlan plan) => plan.Kind + ": " + string.Join(" | ", plan.Operations.Select(x => Path.GetRelativePath(plan.LibraryRoot!, x.Destination).Replace('\\', '/')).Order(StringComparer.Ordinal));
+            string Alone(params string[] titles) => "Movie: " + string.Join(" | ", titles.Select(t => $"{t}/{t}.mkv").Order(StringComparer.Ordinal));
+            (string, double)[] alien = [("Alien.1979.1080p.BluRay.mkv", 12), ("Aliens.1986.1080p.BluRay.mkv", 14), ("Alien.3.1992.1080p.BluRay.mkv", 6), ("Alien.Resurrection.1997.1080p.BluRay.mkv", 5.5)];
+            string[] four = ["Alien (1979)", "Aliens (1986)", "Alien 3 (1992)", "Alien Resurrection (1997)"];
+            foreach (var hint in new MediaKind?[] { null, MediaKind.Movie })
+            {
+                var quadrilogy = MediaPlanner.Plan("Alien Quadrilogy 1080p", null, [.. alien.Select(x => File("Alien Quadrilogy 1080p/" + x.Item1, x.Item2)), File("Alien Quadrilogy 1080p/Making of Alien (2003).mkv", 1),
+                    File("Alien Quadrilogy 1080p/Extras/Alien Legacy (1999).mkv", 1), File("Alien Quadrilogy 1080p/Alien.3.1992.Assembly.Cut.Featurette.mkv", .5)], libraries, hint: hint);
+                Assert(Targets(quadrilogy) == Alone(four) && quadrilogy.Notes.Contains("3 bonus non attribués laissés dans TorLink"), $"{hint}: {Targets(quadrilogy)} {string.Join(", ", quadrilogy.Notes)}");
+                var bill = MediaPlanner.Plan("Kill Bill Collection 1080p", null, [File("Kill Bill Collection 1080p/Kill.Bill.Vol.1.2003.mkv", 20), File("Kill Bill Collection 1080p/Kill.Bill.Vol.2.2004.mkv", 8)], libraries, hint: hint);
+                Assert(Targets(bill) == Alone("Kill Bill Vol 1 (2003)", "Kill Bill Vol 2 (2004)"), $"{hint}: {Targets(bill)}");
+                var complete = MediaPlanner.Plan("Kill Bill Complete Collection 1080p", null, [File("KB/Kill.Bill.Vol.1.2003.mkv", 20), File("KB/Kill.Bill.Vol.2.2004.mkv", 8)], libraries, hint: hint);
+                Assert(Targets(complete) == Alone("Kill Bill Vol 1 (2003)", "Kill Bill Vol 2 (2004)"), $"Complete, {hint}: {Targets(complete)}");
+            }
+            // Each film in its own folder, as Windows writes the path too.
+            foreach (var separator in new[] { '/', '\\' })
+            {
+                var folders = MediaPlanner.Plan("Alien Quadrilogy 1080p", null, alien.Select(x => File($"Alien Quadrilogy 1080p/{x.Item1[..^4]}/{x.Item1}", x.Item2)).Select(f => f with { RelativePath = f.RelativePath.Replace('/', separator) }).ToList(), libraries);
+                Assert(Targets(folders) == Alone(four), $"A folder each, « {separator} »: {Targets(folders)}");
+            }
+            // The window of a pasted link announces, and downloads, the four of them.
+            var link = MagnetLinks.Read("Alien Quadrilogy 1080p", [.. alien.Select((x, i) => new LinkFile(i, "Alien Quadrilogy 1080p/" + x.Item1, (long)(x.Item2 * 1_000_000_000)))]);
+            Assert(link.FilmCount == 4 && link.Films.SequenceEqual([0, 1, 2, 3]), $"Pasted link: {link.FilmCount} films, files {string.Join(",", link.Films)}");
+            // One film and its bonus, even with a year of its own: still one film.
+            var one = MediaPlanner.Plan("Inception.2010.1080p.BluRay", null, [File("Inception.2010.1080p.BluRay/Inception.2010.1080p.BluRay.mkv", 12), File("Inception.2010.1080p.BluRay/Dreams Cinema of the Subconscious (2010).mkv", 1)], libraries);
+            Assert(Targets(one) == "Movie: Inception (2010)/Extras/Dreams Cinema of the Subconscious (2010).mkv | Inception (2010)/Inception (2010).mkv", "One film: " + Targets(one));
+            return Task.CompletedTask;
+        });
+        await Test("TorLink : une série aux épisodes « E01 » sans saison, « 01of11 » ou « Part 1 » rangée en série, jamais en un film à versions", () =>
+        {
+            // Hunt of 2026-12-24 (B7-4): Korean broadcasts, older documentaries and miniseries, found among shows, went to Films:
+            // « Crash Landing on You (2019) », « - version 2 », « - version 3 ».
+            var dir = Path.Combine(testRoot, "torlink-unseasoned");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            string Targets(ImportPlan plan) => string.Join(" | ", plan.Operations.Select(x => Path.GetRelativePath(dir, x.Destination).Replace('\\', '/')));
+            ImportPlan Plan(string name, MediaKind? hint, params string[] files) => MediaPlanner.Plan(name, null, files.Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, x.EndsWith(".srt") ? 50_000 : 1_500_000_000)).ToList(), libraries, hint: hint);
+            string Show(string title, params string[] episodes) => string.Join(" | ", episodes.Select(e => $"SERIES/{title}/Season {e[1..3]}/{title} - {e}"));
+            const string Crash = "Crash.Landing.on.You.2019.1080p.WEB-DL.AAC.H264";
+            foreach (var hint in new MediaKind?[] { null, MediaKind.Series })
+            {
+                var crash = Plan(Crash, hint, $"{Crash}/Crash.Landing.on.You.E01.1080p.WEB-DL.mkv", $"{Crash}/Crash.Landing.on.You.E02.1080p.WEB-DL.mkv", $"{Crash}/Crash.Landing.on.You.E03-E04.1080p.WEB-DL.mkv", $"{Crash}/Crash.Landing.on.You.E02.1080p.WEB-DL.ko.srt");
+                Assert(Targets(crash) == Show("Crash Landing on You (2019)", "S01E01.mkv", "S01E02.mkv", "S01E03-E04.mkv", "S01E02.ko.srt"), $"E01, {hint}: {Targets(crash)}");
+                var tears = Plan("Queen.of.Tears.E05.240323.1080p-NEXT.mkv", hint, "Queen.of.Tears.E05.240323.1080p-NEXT.mkv");
+                Assert(Targets(tears) == Show("Queen of Tears", "S01E05.mkv"), $"Alone, {hint}: {Targets(tears)}");
+                var earth = Plan("Planet.Earth.2006.1080p.BluRay", hint, "Planet.Earth.2006/Planet.Earth.2006.01of11.From.Pole.to.Pole.1080p.mkv", "Planet.Earth.2006/Planet.Earth.2006.02of11.Mountains.1080p.mkv");
+                Assert(Targets(earth) == Show("Planet Earth (2006)", "S01E01.mkv", "S01E02.mkv"), $"01of11, {hint}: {Targets(earth)}");
+            }
+            // « Part 1 »: an episode only when the search says a show, or the pack its season; never two films, nor one in two files.
+            string[] manager = ["The.Night.Manager.2016/The.Night.Manager.2016.Part.1.720p.mkv", "The.Night.Manager.2016/The.Night.Manager.2016.Part.2.720p.mkv", "The.Night.Manager.2016/The.Night.Manager.2016.Part.2.720p.en.srt"];
+            Assert(Targets(Plan("The.Night.Manager.2016.720p", MediaKind.Series, manager)) == Show("The Night Manager (2016)", "S01E01.mkv", "S01E02.mkv", "S01E02.en.srt"), "Part 1: " + Targets(Plan("The.Night.Manager.2016.720p", MediaKind.Series, manager)));
+            Assert(Targets(Plan("The.Night.Manager.2016.Part.1.720p.mkv", MediaKind.Series, "The.Night.Manager.2016.Part.1.720p.mkv")) == Show("The Night Manager (2016)", "S01E01.mkv"), "Part 1 alone: " + Targets(Plan("The.Night.Manager.2016.Part.1.720p.mkv", MediaKind.Series, "The.Night.Manager.2016.Part.1.720p.mkv")));
+            Assert(Targets(Plan("The.Night.Manager.S01.720p", null, manager)) == Show("The Night Manager", "S01E01.mkv", "S01E02.mkv", "S01E02.en.srt"), "Part 1 of a season: " + Targets(Plan("The.Night.Manager.S01.720p", null, manager)));
+            Assert(Plan("The.Night.Manager.2016.720p", null, manager).Kind == MediaKind.Movie && Plan("The.Night.Manager.2016.720p", MediaKind.Movie, manager).Kind == MediaKind.Movie, "Parts, nothing said: a film as before");
+            foreach (var hint in new MediaKind?[] { null, MediaKind.Series, MediaKind.Movie })
+            {
+                var hallows = Plan("Harry Potter Deathly Hallows 1080p", hint, "HP/Harry.Potter.and.the.Deathly.Hallows.Part.1.2010.mkv", "HP/Harry.Potter.and.the.Deathly.Hallows.Part.2.2011.mkv");
+                Assert(hallows.Kind == MediaKind.Movie && hallows.Title == "2 films", $"Two films in parts, {hint}: {Targets(hallows)}");
+                var dune = Plan("Dune.Part.2.2024.1080p.mkv", hint, "Dune.Part.2.2024.1080p.mkv");
+                Assert(dune.Kind == MediaKind.Movie, $"One film, its part in its title, {hint}: {Targets(dune)}");
+                var half = Plan("Show S04 Part 2 1080p.mkv", hint, "Show S04 Part 2 1080p.mkv");
+                Assert(!Targets(half).Contains("S04E02"), $"Half a season, {hint}: {Targets(half)}");
+                var movie = Plan("Show The Movie - Infinity Castle Part 1 1080p.mkv", hint, "Show The Movie - Infinity Castle Part 1 1080p.mkv");
+                Assert(movie.Kind == MediaKind.Movie, $"One film without a year, {hint}: {Targets(movie)}");
+                var disc = Plan("Old.Film.1950.DVDRip", hint, "Old.Film.1950.DVDRip/Old.Film.1950.CD1.avi", "Old.Film.1950.DVDRip/Old.Film.1950.CD2.avi");
+                Assert(disc.Kind == MediaKind.Movie, $"CD1, CD2, {hint}: {Targets(disc)}");
+            }
+            // An old rip in two files, not found among shows: a film.
+            Assert(Plan("Old.Film.1950.DVDRip", null, "Old.Film.1950.DVDRip/Old.Film.1950.1of2.avi", "Old.Film.1950.DVDRip/Old.Film.1950.2of2.avi").Kind == MediaKind.Movie, "1of2");
+            // Several files found among shows, numbered as nothing Mira reads: in Shows, where they are looked for; an anime film and its bonus stay a film.
+            Assert(Plan("Some.Documentary.DVDRip", MediaKind.Series, "Some.Documentary.DVDRip/The Beginning.avi", "Some.Documentary.DVDRip/The End.avi").Kind == MediaKind.Series, "Unnumbered, among shows");
+            Assert(Plan("[Group] Some Film (BD 1080p)", MediaKind.Anime, "[Group] Some Film (BD 1080p)/[Group] Some Film.mkv", "[Group] Some Film (BD 1080p)/[Group] Some Film Menu.mkv").Kind == MediaKind.Movie, "Unnumbered, among anime");
+            Assert(ReleaseName.Episode("WALL-E 2008 1080p", true) is null && ReleaseName.Episode("Area E51 2019 1080p", false) is null && ReleaseName.Episode("Film Part 1 of 4 1080p", true) is null
+                && ReleaseName.Show("Show.E05.1080p") == ("Show", null) && ReleaseName.Episode("Show.S02E05.1080p", true) is { Season: 2, Episode: 5 }, "Names read as before");
             return Task.CompletedTask;
         });
         await Test("TorLink : un pack qui numérote une seule série d'un dossier à l'autre (ordre des romans de Monogatari) rangé en une série à saisons", () =>

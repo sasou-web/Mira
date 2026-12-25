@@ -81,7 +81,7 @@ public sealed class JellyPill
     /// <summary>Close enough and slow enough to be still, in units and units per second.</summary>
     private const double Near = .2, Slow = 4;
 
-    private Edge _left, _right;
+    private Spring _left, _right;
     /// <summary>The resting widths of where the pill comes from and where it goes.</summary>
     private double _restFrom, _restTo;
 
@@ -92,7 +92,7 @@ public sealed class JellyPill
     /// <summary>The pill put at once (no motion, first layout, a new width).</summary>
     public void Put(double left, double right)
     {
-        _left = Edge.Still(left); _right = Edge.Still(right);
+        _left = Spring.Still(left); _right = Spring.Still(right);
         _restFrom = _restTo = Math.Max(0, right - left);
     }
 
@@ -104,12 +104,12 @@ public sealed class JellyPill
         // Going right: the right edge leads. Going left: the left one.
         var rightwards = left + right > l + r;
         _restFrom = _restTo; _restTo = Math.Max(0, right - left);
-        _left = new Edge(left, l, lv, now, rightwards ? TrailHz : LeadHz, rightwards ? TrailDamping : LeadDamping);
-        _right = new Edge(right, r, rv, now, rightwards ? LeadHz : TrailHz, rightwards ? LeadDamping : TrailDamping);
+        _left = new Spring(left, l, lv, now, rightwards ? TrailHz : LeadHz, rightwards ? TrailDamping : LeadDamping);
+        _right = new Spring(right, r, rv, now, rightwards ? LeadHz : TrailHz, rightwards ? LeadDamping : TrailDamping);
     }
 
     /// <summary>Whether the pill still moves at <paramref name="now"/>.</summary>
-    public bool Moving(double now) => !_left.Settled(now) || !_right.Settled(now);
+    public bool Moving(double now) => !_left.Settled(now, Near, Slow) || !_right.Settled(now, Near, Slow);
 
     /// <summary>The pill at <paramref name="now"/>: its edges, and its height as a share of its resting height.</summary>
     public (double Left, double Right, double Height) At(double now)
@@ -127,28 +127,5 @@ public sealed class JellyPill
         if (width > longest && width > 0) height = Math.Pow(longest / width, Squash);
         else if (width < shortest && width > 0) height = Math.Min(MaxSwell, Math.Pow(shortest / width, Squash));
         return (l, r, height);
-    }
-
-    /// <summary>One edge: a damped spring towards <see cref="Target"/>, solved exactly from (<see cref="Start"/>, its speed then) at <see cref="Since"/>.</summary>
-    private readonly record struct Edge(double Target, double Start, double Speed, double Since, double Hz, double Damping)
-    {
-        public static Edge Still(double at) => new(at, at, 0, 0, LeadHz, LeadDamping);
-
-        public (double At, double Speed) At(double now)
-        {
-            var y0 = Start - Target;
-            if (y0 == 0 && Speed == 0) return (Target, 0);
-            var t = Math.Max(0, now - Since);
-            var w = 2 * Math.PI * Hz; var a = Damping * w; var wd = w * Math.Sqrt(1 - Damping * Damping);
-            var b = (Speed + a * y0) / wd;
-            var e = Math.Exp(-a * t); var c = Math.Cos(wd * t); var s = Math.Sin(wd * t);
-            return (Target + e * (y0 * c + b * s), e * ((wd * b - a * y0) * c + (-a * b - wd * y0) * s));
-        }
-
-        public bool Settled(double now)
-        {
-            var (at, speed) = At(now);
-            return Math.Abs(at - Target) < Near && Math.Abs(speed) < Slow;
-        }
     }
 }

@@ -175,6 +175,18 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=mini: the mini-player sliding out of the window's edge and back, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "mini")
+            {
+                window.Go("Movie"); await Until(() => window.Current is BrowsePage { IsShowing: true, Items.Count: > 2 }, 15);
+                await window.PlayAsync(((BrowsePage)window.Current!).Items.First(x => x.Id == "movie-1"), fromStart: true);
+                await Until(() => window.Player is { IsFileLoaded: true, LightsShown: null, RisesFromBlack: false }, 20);
+                window.Player!.SetMini(true); await Task.Delay(400);
+                await MiniSlideAsync(window, window.Player, window.Player.Engine, output, Check);
+                exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=title: a title's page opened from its card, then a series' page before its episodes, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "title")
             {
@@ -1878,17 +1890,7 @@ public static partial class SelfCheck
                     Check(player.IsMini && window.Player == player && player.Bounds.Width < 400 && window.Current is BrowsePage, "mini-lecteur : la bibliothèque autour", $"{player.Bounds.Width:0} × {player.Bounds.Height:0}, page {window.Current?.GetType().Name}");
                     Check(asleep && !window.UnderPlayer && window.Current is { IsShowing: true }, "lecteur sur toute la fenêtre : la page dessous dort, le mini-lecteur la réveille",
                         $"endormie {asleep}, réveillée {window.Current?.IsShowing}");
-                    // Left alone, it tucks itself away against the right edge, a sliver showing; the pointer on it brings it out.
-                    var pointerOn = false; player.DockForCheck(() => pointerOn);
-                    double Shown() => (player.Parent as Visual)?.Bounds.Width - player.TranslatePoint(new Point(0, 0), (Visual)player.Parent!)?.X ?? 0;
-                    var tucked = await Until(() => player.IsMiniTucked && Math.Abs(Shown() - MiniDock.Peek) < 1, 4);
-                    ScreenColour(Path.Combine(output, "08f-mini-tucked.png"));
-                    Check(tucked && player.IsMini && ReferenceEquals(player.Engine, engine), "mini-lecteur : rangé tout seul contre le bord droit, un bout de la vidéo qui dépasse", $"{Shown():0.#} visibles");
-                    pointerOn = true;
-                    Check(await Until(() => !player.IsMiniTucked && Math.Abs(Shown() - MiniDock.Width - MiniDock.Gap) < 1, 3), "mini-lecteur : sorti au survol", $"{Shown():0.#} visibles");
-                    pointerOn = false;
-                    Check(await Until(() => player.IsMiniTucked && Math.Abs(Shown() - MiniDock.Peek) < 1, 3), "mini-lecteur : rangé de nouveau quand le pointeur part", $"{Shown():0.#} visibles");
-                    player.DockForCheck(null);
+                    await MiniSlideAsync(window, player, engine, output, Check);
                     Key(window, Avalonia.Input.Key.I);
                     Check(await Until(() => !player.IsMini && player.Bounds.Width > 800, 3), "mini-lecteur : agrandi par I", $"{player.Bounds.Width:0}");
                 }
