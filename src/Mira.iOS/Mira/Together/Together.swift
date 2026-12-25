@@ -535,10 +535,10 @@ final class Together {
     /// empty, and whoever joins gets nothing until the title is started again (Jellyfin sends a newcomer the group's
     /// title only). Jellyfin answers with a PlayQueue of this title, which waits here a moment for the group, then goes on.
     private func share() {
-        guard player == nil, let session = app?.player, session.groupItemId != nil else { return }
-        player = session
-        guard made, queue == nil, let itemId = session.groupItemId else { return }
-        let ticks = Int64(session.groupPosition * 10_000_000), paused = session.groupPaused
+        // The player of the group before this one stays bound: left, or ended by Jellyfin then made again (recover).
+        if player == nil, let session = app?.player, session.groupItemId != nil { player = session }
+        guard let player, let itemId = SyncRules.putsOn(made: made, queue: queue, playing: player.groupItemId) else { return }
+        let ticks = Int64(player.groupPosition * 10_000_000), paused = player.groupPaused
         Task {
             await start(itemId, startTicks: ticks)
             // Jellyfin plays a new title for the group once everyone is ready: asked to wait paused instead.

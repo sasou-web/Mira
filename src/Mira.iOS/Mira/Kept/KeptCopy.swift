@@ -322,10 +322,33 @@ enum KeptRules {
         return watch.finished ? .played : .position(watch.ticks)
     }
 
+    /// Where a copy goes on from once Jellyfin has said where the account left the title: there, another device having
+    /// played it since maybe, or marked it. This iPhone's own place, played then sent, would replace that one everywhere.
+    /// The copy's only while Jellyfin says nothing, or has not heard yet what was watched here since (progressStep).
+    static func known(_ copy: KeptCopy, server: UserData?) -> UserData? {
+        guard let server else { return copy.item.userData }
+        if let watch = copy.watched, progressStep(watch, serverLastPlayed: server.lastPlayedDate.flatMap(HomeContent.parseDate)) != .drop {
+            return copy.item.userData
+        }
+        return server
+    }
+
     /// The film of a copy whose every piece came, already in its place (the part moved there, Mira closed before its
     /// subtitles): a video of the very length fetched. Nothing to fetch nor move again, only the subtitles.
     static func videoInPlace(_ copy: KeptCopy, videoSize: Int64?) -> Bool {
         copy.kind != nil && copy.total > 0 && copy.pieces >= copy.total && copy.bytes > 0 && videoSize == copy.bytes
+    }
+
+    /// Whether a text subtitle that did not come, asked `tries` times in a row, is left out of its copy: Jellyfin's own
+    /// answer, which can't give this track. The connection gone, iOS's time over: the copy isn't finished, asked again
+    /// later (it said « kept » without its subtitles, found out on the plane). Too long: Jellyfin still reads the whole
+    /// file for it (minutes for a large film on a hard disk), asked again, three times at most.
+    static func leavesOut(_ error: Error, tries: Int) -> Bool {
+        switch error as? JellyfinError {
+        case .http, .forbidden, .refused, .notJellyfin: !Hiccup.isSilence(error)
+        case .timeout: tries >= 3
+        default: false
+        }
     }
 
     /// Where a title was left here, as Jellyfin keeps it (UserItems/{id}/UserData). Its watched mark is left as Jellyfin

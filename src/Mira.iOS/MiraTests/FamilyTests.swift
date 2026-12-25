@@ -102,6 +102,21 @@ struct FamilyTests {
         #expect(refused.message == "That’s not the right PIN." && refused.left == 3, "In the extension's words, with the tries left")
     }
 
+    @Test("La box a changé l’adresse de Jellyfin : le foyer est demandé là où Jellyfin est maintenant, pas à l’adresse d’avant")
+    func movedJellyfin() async {
+        let suite = "mira.tests.family.\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let id = "b6c2f1a0d4e94c0a9f3e2d1c0b9a8f7e", joined = URL(string: "http://192.168.1.42:8096")!, now = URL(string: "http://192.168.1.57:8096")!
+        let way = Way(ask: { base, _ in base == now ? PublicInfo(id: id, productName: "Jellyfin Server") : nil }, suite: suite)
+        await way.teach([now], id: id)
+        await way.use(joined, id: id)
+        let device = DeviceIdentity(id: "d", name: "iPhone", version: "1.0.0")
+        #expect(await HomeAPI(base: joined, device: device, way: way).address("Mira/home/profiles").absoluteString == "http://192.168.1.57:8096/Mira/home/profiles")
+        // Away from home, a home joined by its link goes through its own node: left as it is.
+        let relay = URL(string: "http://127.0.0.1:48097/relay-secret-0123456789/http/100.88.12.34:8096")!
+        #expect(await HomeAPI(base: relay, device: device, way: way).address("Mira/home").absoluteString == relay.absoluteString + "/Mira/home")
+    }
+
     @Test("Les réponses du foyer se lisent")
     func answers() throws {
         let joined = #"{"token":"t0k3n","profiles":[{"id":"a1","name":"Sam","imageTag":null,"pin":false},{"id":"b2","name":"Lina","imageTag":"x9","pin":true}],"current":null,"deviceId":"mira-home-0011"}"#

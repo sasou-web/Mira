@@ -43,8 +43,8 @@ final class AppModel {
     var replacing: GroupReplace?
     /// A collection's page to open in the tab shown (« View collection » after Add to a collection…): MainView takes it.
     var shownCollection: ShelfRoute?
-    /// The title that could not play, for « Try again » (Jellyfin back, Tailscale awake): where it was left.
-    var retryItem: Item?
+    /// The title that could not play, for « Try again » (Jellyfin back, Tailscale awake): from where it failed.
+    var retry: PlaybackRetry?
     /// « Watch together »: the group this iPhone is in, Jellyfin's SyncPlay.
     let together = Together()
     /// « Ta party » of another Jellyfin, joined as its guest: while it lasts, `client` is the guest's.
@@ -143,7 +143,7 @@ final class AppModel {
         #if DEBUG
         if arguments.contains("-mira-way-builtin") { only = [.builtIn] }
         #endif
-        Way.select(session?.server, id: session?.serverId, proof: session?.wayProof)
+        followServer()
         Task { [weak self, only] in
             await Way.shared.setup(readTailnet: { await TailscaleLibrary.snapshot() }, onChange: { route, hint in
                 Task { @MainActor in self?.wayChanged(route, hint) }
@@ -164,6 +164,17 @@ final class AppModel {
             return player == nil ? nil : "playing"
         }
         FreezeWatch.shared.start()
+    }
+
+    /// The way leads to the Jellyfin signed in to; at « Who's watching? » with no profile open, to the home's, at its
+    /// addresses known (the box may have given its PC another one since this iPhone joined).
+    func followServer() {
+        if let session {
+            Way.select(session.server, id: session.serverId, proof: session.wayProof)
+        } else {
+            let home = family.waiting
+            Way.select(home?.server, id: home?.serverId)
+        }
     }
 
     private func wayChanged(_ route: WayPlan.Route?, _ hint: WayPlan.Hint?) {
@@ -337,6 +348,8 @@ final class AppModel {
         if let typed { UserDefaults.standard.set(typed, forKey: Keys.lastServer) }
         notice = nil
         self.session = session
+        // Another profile of the same Jellyfin keeps the way taken: its proof key is asked for now, the way won't say it again.
+        if way != nil { learnProof() }
         preferences.use(account: session.userId)
         // Another account's copies leave this iPhone (but those of the home's other profiles); this one's go on.
         keeper.use(session, alsoKeeping: homeAccounts(session))
@@ -362,12 +375,13 @@ final class AppModel {
 
     /// Plays a film or an episode in Mira's player, where it was left unless `fromStart`; a title already playing
     /// (reduced, or in Picture in Picture) stops first.
-    func play(_ item: Item, fromStart: Bool = false, audioIndex: Int? = nil, subtitleIndex: Int? = nil, groupStart: Int64? = nil) {
+    /// `at`: from exactly there (« Try again »).
+    func play(_ item: Item, fromStart: Bool = false, at: Int64? = nil, audioIndex: Int? = nil, subtitleIndex: Int? = nil, groupStart: Int64? = nil) {
         guard let client else { return }
         player?.close()
         let session = PlayerSession(item: item, client: client, app: self, audioIndex: audioIndex, subtitleIndex: subtitleIndex)
         player = session
-        session.start(fromStart: fromStart, groupStart: groupStart)
+        session.start(fromStart: fromStart, at: at, groupStart: groupStart)
     }
 
     /// A title still downloading to the server PC, from what has arrived (ArrivingDownloads). Never in a group: the others
@@ -381,7 +395,7 @@ final class AppModel {
 
     /// Play, from any page: alone, or in the group this iPhone is in. The group's own title is joined where the group
     /// is; another one is asked first (replacing), unless it is the rest of the group's series (SyncRules.continues).
-    func start(_ item: Item, fromStart: Bool = false, audioIndex: Int? = nil, subtitleIndex: Int? = nil) {
+    func start(_ item: Item, fromStart: Bool = false, at: Int64? = nil, audioIndex: Int? = nil, subtitleIndex: Int? = nil) {
         if together.group != nil, let queue = together.queue, queue.itemId == item.id {
             joinGroupTitle()
             return
@@ -391,15 +405,15 @@ final class AppModel {
                 let current = try? await client?.item(queue.itemId)
                 // The next episode of the group's (Cancel at the end of one, then Play on the next): put on at once.
                 if SyncRules.continues(current, item) {
-                    play(item, fromStart: fromStart, audioIndex: audioIndex, subtitleIndex: subtitleIndex)
+                    play(item, fromStart: fromStart, at: at, audioIndex: audioIndex, subtitleIndex: subtitleIndex)
                     return
                 }
-                replacing = GroupReplace(item: item, fromStart: fromStart, audioIndex: audioIndex, subtitleIndex: subtitleIndex,
+                replacing = GroupReplace(item: item, fromStart: fromStart, at: at, audioIndex: audioIndex, subtitleIndex: subtitleIndex,
                                          current: current.map(SyncRules.titleName) ?? "")
             }
             return
         }
-        play(item, fromStart: fromStart, audioIndex: audioIndex, subtitleIndex: subtitleIndex)
+        play(item, fromStart: fromStart, at: at, audioIndex: audioIndex, subtitleIndex: subtitleIndex)
     }
 
     /// The group's title, where the group is: Jellyfin holds the others until this iPhone is ready.
@@ -577,7 +591,7 @@ final class AppModel {
             await client?.signOut()
             if let serverId, !homeSession { await Way.shared.forget(serverId) }
             // Another profile opened while Jellyfin was told: its way stays (audit I1-11).
-            if self.session == nil { Way.select(nil, id: nil) }
+            if self.session == nil { self.followServer() }
         }
     }
 
@@ -628,7 +642,7 @@ final class AppModel {
             notice = nil
             family.sessionClosed(String(localized: "This profile’s session has ended. Pick a profile again."))
         }
-        Way.select(nil, id: nil)
+        followServer()
     }
 
     private enum Keys {
@@ -666,10 +680,17 @@ enum SessionStore {
     }
 }
 
+/// A title that could not play (or not any more), and where it was (ticks).
+struct PlaybackRetry {
+    let item: Item
+    let at: Int64
+}
+
 /// A title asked to play while the group watches another: what Play would do once answered.
 struct GroupReplace {
     let item: Item
     let fromStart: Bool
+    let at: Int64?
     let audioIndex: Int?
     let subtitleIndex: Int?
     /// The group's title, as the question names it (empty when unknown).

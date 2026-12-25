@@ -185,6 +185,20 @@ enum LivePlay {
         return Int(Double(size) * 8 / (minutes * 60))
     }
 
+    /// A download no longer under way because all of it came: put in its place in the library, or about to be. Not one
+    /// cancelled, or that Mira could not put away.
+    static func landed(_ download: String, in state: RemoteLines.State) -> Bool {
+        guard state.downloads?.contains(where: { $0.id == download }) != true else { return false }
+        return state.placed?.contains { $0.id == download && $0.ok != false } == true || state.sorting?.contains(download) == true
+    }
+
+    /// The episode a download played, in its series. No season in the download's name: only one that no other season has.
+    static func episode(_ play: DownloadPlay, _ number: Int?, in episodes: [Item]) -> Item? {
+        guard let number else { return nil }
+        let found = episodes.filter { $0.indexNumber == number && (play.season == nil || $0.parentIndexNumber == play.season) }
+        return play.season != nil || found.count == 1 ? found.first : nil
+    }
+
     // MARK: Words (English first, French beside, as in every Mira)
 
     typealias Words = (title: String, detail: String)
@@ -226,6 +240,11 @@ enum LivePlay {
     static func couldNot(french f: Bool = RemoteLines.french) -> String { pick("Impossible de le lancer", "Couldn’t start it", f) }
     static func lost(french f: Bool = RemoteLines.french) -> Words {
         (pick("Le PC de Jellyfin a oublié cette séance", "Your Jellyfin PC forgot this one", f), pick("Jellyfin a sans doute redémarré. Relance la lecture.", "Jellyfin probably restarted. Press Play again.", f))
+    }
+
+    /// Ended while its player was paused for long, and Jellyfin doesn't show it yet.
+    static func downloaded(french f: Bool = RemoteLines.french) -> Words {
+        (pick("Il est téléchargé", "It’s downloaded", f), pick("Il sera dans ta bibliothèque dans un instant.", "It will be in your library in a moment.", f))
     }
 
     /// Why the extension made no stream of it, by the status it answered.
@@ -324,8 +343,15 @@ extension JellyfinClient {
 
     func liveState(_ id: String) async throws -> LiveState { try await get("Mira/live/\(id)") }
 
-    /// stop (deleted, or given back to TorLink before it played), keep (it goes on into the library).
+    /// stop (given up before it played: given back to TorLink, or deleted when Mira had added it), keep (it goes on into the
+    /// library).
     func liveOrder(_ id: String, _ order: String) async throws { try await send("POST", "Mira/live/\(id)/\(order)") }
+
+    /// « Stop and delete »: deleted whatever Mira had added, unless someone else watches it. An extension of 0.9.34 or before
+    /// doesn't know that order (404): its « stop », which deletes only what Mira added.
+    func liveDelete(_ id: String) async throws {
+        do { try await liveOrder(id, "delete") } catch JellyfinError.http(404) { try await liveOrder(id, "stop") }
+    }
 
     /// A stream of what has arrived, for Apple's player.
     func liveStream(_ id: String, _ request: LiveRequest) async throws -> LiveSource {

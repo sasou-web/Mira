@@ -36,6 +36,15 @@ struct HiccupTests {
         #expect([1, 2, 3, 9].map(Hiccup.wait(after:)) == [3, 10, 30, 30])
     }
 
+    @Test("Jellyfin muet ou qui redémarre : on l’attend ; une réponse, même mauvaise, n’est pas un silence (C5-2)")
+    func silence() {
+        for error in [JellyfinError.unreachable, .timeout, .tailscale("offline"), .http(502), .http(503), .http(504)] { #expect(Hiccup.isSilence(error), "\(error)") }
+        for error in [JellyfinError.unauthorized, .forbidden, .http(404), .http(500), .notJellyfin, .certificate] { #expect(!Hiccup.isSilence(error), "\(error)") }
+        #expect(!Hiccup.isSilence(PlayerErrorOfTests()))
+    }
+
+    private struct PlayerErrorOfTests: Error {}
+
     @Test("Un épisode en route : une lecture ratée ne fige plus la tuile, un refus arrête le suivi (I-2)")
     func missingWatch() async throws {
         func underWay(_ percent: Int) throws -> RemoteLines.State {

@@ -142,6 +142,50 @@ struct TrackChoiceTests {
         let english = AccountChoices.track(.object(["audio": .string("jpn"), "subtitles": .bool(true), "subtitle": .string("eng")]))
         #expect(TrackChoice.choose(episode, memory: english, audioOrder: "", subtitleOrder: "").subtitle == 3)
     }
+
+    private func episode(_ subtitles: MediaStream...) -> MediaSource {
+        MediaSource(defaultAudioStreamIndex: 1, mediaStreams: [MediaStream(index: 1, type: "Audio", codec: "aac", language: "jpn", channels: 2)] + subtitles)
+    }
+
+    private func words(_ index: Int, _ language: String, forced: Bool = false) -> MediaStream {
+        MediaStream(index: index, type: "Subtitle", codec: "subrip", language: language, isForced: forced, isTextSubtitleStream: true)
+    }
+
+    @Test("Épisode suivant : un épisode sans ta langue n'éteint pas les sous-titres des suivants (C5-4)")
+    func following() {
+        let french = episode(words(2, "fre")), english = episode(words(2, "eng"))
+        func next(_ file: MediaSource, after playing: MediaSource, subtitle: Int?, memory: JSONValue? = nil) -> (audio: Int?, subtitle: Int?) {
+            TrackChoice.following(file, goesOn: false, playing: playing, audio: 1, subtitle: subtitle, memory: memory, audioOrder: "jpn,ja", subtitleOrder: "fre,fra,fr,eng,en")
+        }
+        // French, English only, French again: the languages of Settings each time, as from each episode's page.
+        let second = next(english, after: french, subtitle: 2)
+        #expect(second.audio == 1 && second.subtitle == 2)
+        #expect(next(french, after: english, subtitle: second.subtitle).subtitle == 2)
+        #expect(next(french, after: episode(), subtitle: -1).subtitle == 2)
+        // The choice made by hand for the series, not what an episode without it played.
+        let off = AccountChoices.track(.object(["audio": .string("jpn"), "subtitles": .bool(false)]))
+        #expect(next(french, after: french, subtitle: -1, memory: off).subtitle == -1)
+        let signs = TrackChoice.memory(episode(words(2, "fre", forced: true)), audio: 1, subtitle: 2)
+        #expect(next(french, after: episode(words(2, "fre", forced: true)), subtitle: 2, memory: signs).subtitle == -1)
+        #expect(next(episode(words(2, "fre"), words(3, "fre", forced: true)), after: french, subtitle: -1, memory: signs).subtitle == 3)
+    }
+
+    @Test("La partie suivante d'un même film garde les pistes en cours")
+    func nextPart() {
+        let first = episode(words(2, "fre"), words(3, "eng")), second = episode(words(5, "eng"), words(6, "fre"))
+        func next(_ subtitle: Int) -> Int? {
+            TrackChoice.following(second, goesOn: true, playing: first, audio: 1, subtitle: subtitle, memory: nil, audioOrder: "jpn,ja", subtitleOrder: "fre,fra,fr").subtitle
+        }
+        #expect(next(3) == 5)
+        #expect(next(2) == 6)
+        #expect(next(-1) == -1)
+    }
+
+    @Test("Un titre dont le fichier n'est pas encore lu : ses pistes se choisissent à son ouverture")
+    func notRead() {
+        let found = TrackChoice.following(MediaSource(), goesOn: false, playing: episode(words(2, "fre")), audio: 1, subtitle: 2, memory: nil, audioOrder: "", subtitleOrder: "fre")
+        #expect(found.audio == nil && found.subtitle == nil)
+    }
 }
 
 /// The subtitles a title starts with by the settings' order: tests/fixtures/subtitle-start.json, shared with Mira for

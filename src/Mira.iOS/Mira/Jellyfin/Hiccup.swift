@@ -12,6 +12,14 @@ enum Hiccup {
         }
     }
 
+    /// Jellyfin isn't there for now: out of reach, too long to answer, or restarting (502 to 504, as its own ping says).
+    static func isSilence(_ error: Error) -> Bool {
+        switch error as? JellyfinError {
+        case .unreachable, .timeout, .tailscale, .http(502), .http(503), .http(504): true
+        default: false
+        }
+    }
+
     /// How long to wait after so many readings failed in a row: 3 s, 10 s, then every 30 s.
     static func wait(after misses: Int) -> TimeInterval {
         switch misses {

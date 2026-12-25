@@ -239,6 +239,14 @@ struct JellyfinClient: Sendable {
         return try await get("Items", cards.merging(["ids": ids.joined(separator: ","), "enableTotalRecordCount": "false"]) { $1 }, as: ItemList.self).items ?? []
     }
 
+    /// Where the account is in these titles, and nothing else of them.
+    func places(_ ids: [String]) async throws -> [String: UserData] {
+        guard !ids.isEmpty else { return [:] }
+        let titles = try await get("Items", ["userId": userId, "ids": ids.joined(separator: ","), "enableUserData": "true", "enableImages": "false",
+                                             "enableTotalRecordCount": "false"], as: ItemList.self).items ?? []
+        return Dictionary(titles.compactMap { title in title.userData.map { (title.id, $0) } }) { first, _ in first }
+    }
+
     /// The pictures Jellyfin keeps for a title, each with its size in pixels.
     func images(_ id: String) async throws -> [ImageInfo] {
         try await get("Items/\(id)/Images", [:], as: [ImageInfo].self)

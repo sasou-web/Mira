@@ -258,16 +258,15 @@ class MiraUITestCase: XCTestCase {
 
     /// Waits for the stand-in Jellyfin to have received this request of « Watch together » (SyncPlay/<what>).
     func waitForSync(_ what: String, timeout: TimeInterval) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        let url = URL(string: "http://\(Self.server)/Mock/SyncPlay")!
-        while Date() < deadline {
-            if let data = try? Data(contentsOf: url), let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let requests = answer["requests"] as? [[String: Any]], requests.contains(where: { $0["what"] as? String == what }) {
-                return true
-            }
-            Thread.sleep(forTimeInterval: 0.5)
-        }
-        return false
+        waitFor({ !syncs(what).isEmpty }, timeout: timeout)
+    }
+
+    /// What the stand-in Jellyfin was asked for the group under this name, in order, by every test so far.
+    func syncs(_ what: String) -> [[String: Any]] {
+        guard let data = try? Data(contentsOf: URL(string: "http://\(Self.server)/Mock/SyncPlay")!),
+              let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let requests = answer["requests"] as? [[String: Any]] else { return [] }
+        return requests.filter { $0["what"] as? String == what }.map { $0["body"] as? [String: Any] ?? [:] }
     }
 
     /// Pictures fade in from the server: a moment before a capture.

@@ -94,11 +94,13 @@ struct HomeAnswer: Decodable, Sendable {
 }
 
 /// « Le foyer », the family's side of /Mira/home: no Jellyfin session, the home token in X-Mira-Home. `base` is where the
-/// home's Jellyfin is reached now: its address at home, or its address through the home node's relay away from it.
-/// The extension says its refusals in Mira's language (Accept-Language).
+/// home's Jellyfin is reached: its address as this iPhone joined, or that address through the home node's relay away
+/// from home. The extension says its refusals in Mira's language (Accept-Language).
 struct HomeAPI: Sendable {
     let base: URL
     let device: DeviceIdentity
+    /// The way to the Jellyfin signed in to, the home's: its requests take it as everything else does.
+    var way = Way.shared
 
     static let header = "X-Mira-Home"
 
@@ -168,6 +170,10 @@ struct HomeAPI: Sendable {
 
     // MARK: Requests
 
+    /// Where a request leaves for: the home's Jellyfin where the way finds it now, not only where this iPhone joined
+    /// (the box gave its PC another address: the profile open went on there, and no other one opened any more).
+    func address(_ path: String) async -> URL { await way.map(base.appending(path: path)) }
+
     /// A request of the family's side: its answer, or its refusal as a HomeRefused.
     private func family(_ method: String, _ path: String, token: String?, body: [String: Any]?, pinSent: Bool = false, timeout: TimeInterval = 15) async throws -> HomeAnswer? {
         let (status, data, json) = try await send(method, path, token: token, body: body, timeout: timeout)
@@ -198,23 +204,41 @@ struct HomeAPI: Sendable {
         return HomeRefused(message: message, status: status, kind: kind, left: answer?.left, wait: answer?.wait)
     }
 
+    /// Found cut on its way, another one is looked for, and a reading asked once more there (JellyfinClient.send).
     func send(_ method: String, _ path: String, token: String?, body: [String: Any]?, timeout: TimeInterval) async throws -> (Int, Data, Bool) {
-        var request = URLRequest(url: base.appending(path: path), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
-        request.httpMethod = method
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue(Bundle.main.preferredLocalizations.first ?? "en", forHTTPHeaderField: "Accept-Language")
-        request.setValue(JellyfinClient(server: base, device: device).authorization, forHTTPHeaderField: "Authorization")
-        if let token { request.setValue(token, forHTTPHeaderField: Self.header) }
-        if let body {
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        var again = method == "GET"
+        while true {
+            let sent = await address(path)
+            var request = URLRequest(url: sent, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+            request.httpMethod = method
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.setValue(Bundle.main.preferredLocalizations.first ?? "en", forHTTPHeaderField: "Accept-Language")
+            request.setValue(JellyfinClient(server: base, device: device).authorization, forHTTPHeaderField: "Authorization")
+            if let token { request.setValue(token, forHTTPHeaderField: Self.header) }
+            if let body {
+                request.httpBody = try JSONSerialization.data(withJSONObject: body)
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            }
+            let (data, response): (Data, URLResponse)
+            do { (data, response) = try await Self.session.data(for: request) } catch {
+                let failure = JellyfinClient.failure(error)
+                if JellyfinClient.cut(failure), await way.lost(sent), again {
+                    again = false
+                    continue
+                }
+                throw failure
+            }
+            guard let http = response as? HTTPURLResponse else { throw JellyfinError.notJellyfin }
+            if let code = JellyfinClient.relayFailure(http) {
+                if await way.lost(sent), again {
+                    again = false
+                    continue
+                }
+                throw JellyfinError.tailscale(code)
+            }
+            let json = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased().hasPrefix("application/json")
+            return (http.statusCode, data, json)
         }
-        let (data, response): (Data, URLResponse)
-        do { (data, response) = try await Self.session.data(for: request) } catch { throw JellyfinClient.failure(error) }
-        guard let http = response as? HTTPURLResponse else { throw JellyfinError.notJellyfin }
-        if let code = JellyfinClient.relayFailure(http) { throw JellyfinError.tailscale(code) }
-        let json = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased().hasPrefix("application/json")
-        return (http.statusCode, data, json)
     }
 
     static var decoder: JSONDecoder {

@@ -137,8 +137,10 @@ struct HomeView: View {
         .onChange(of: app.preferences.homeRows) { stale = true }
         .onAppear {
             shown = true
-            // Back on Home: read again when a title played meanwhile, Home failed, or it is a minute old.
-            if stale || failed || model.loadedAt != nil && model.isStale {
+            // Back on Home: read again when a title played meanwhile, Home failed, it is a minute old, or its first reading
+            // never ended (its task stops with the page: another tab opened meanwhile, Home stayed grey). The first time,
+            // the task above reads it.
+            if stale || failed || started && model.isStale {
                 stale = false
                 Task { await load() }
             }
