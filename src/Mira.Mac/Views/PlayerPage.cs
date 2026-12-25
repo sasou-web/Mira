@@ -322,6 +322,13 @@ public sealed partial class PlayerPage : UserControl
         {
             if (Live is { } live) return await StartLiveAsync(item, live, generation);
             if (item.Type == "Series") item = await EpisodeOfAsync(session, item);
+            // Where it was left, asked again: the page it starts from may be hours old, and the title further on since, on
+            // the iPhone (LastPlace). An episode just asked for comes with its own.
+            else if (!fromStart && groupStart is null && _shell.Settings.RememberPosition)
+            {
+                await _shell.PlacesAgainAsync(session, [item], kept: _shell.KeptCopy(item.Id) is not null);
+                if (generation != _generation) return true;
+            }
             // A title in several files: its parts one after the other, each under its own id; « Lecture » resumes in the
             // part left halfway (MovieParts). Not for a group, whose queue Jellyfin keeps.
             var nextPart = _parts is { } playing && playing.Holds(item.Id) && item.Id != playing.Title.Id;

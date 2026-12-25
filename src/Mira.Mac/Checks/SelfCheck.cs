@@ -151,6 +151,14 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=last-place: the place a film starts from, whichever page and profile, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "last-place")
+            {
+                await LastPlaceAsync(window, mock, Check);
+                exit = results.Count > 0 && results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=home: Home's first screen, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "home")
             {
@@ -2033,6 +2041,7 @@ public static partial class SelfCheck
                     await window.StopPlaybackAsync();
                 }
                 await SubtitlesBackAsync(window, mock, movie, Check);
+                await LastPlaceAsync(window, mock, Check);
             }
 
             // —— « Bande-annonce »: on the page when the title has one, and « Bande-annonce avant le film » ——

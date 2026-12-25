@@ -43,6 +43,17 @@ public sealed partial class MainWindow
         if (Session is { } session) await Task.Run(() => Errors.TryCache(() => session.Store.ApplyLocalProgress(parts, kept: true)));
         return new MovieParts(title, parts);
     }
+    /// <summary>
+    /// Where titles about to start, or shown from their copies, were left: from Jellyfin, or from this Mac where it does
+    /// not answer (<see cref="LastPlace"/>). True when what they show changed.
+    /// </summary>
+    internal async Task<bool> PlacesAgainAsync(Session session, IReadOnlyList<MediaItem> items, bool kept)
+    {
+        var changed = await LastPlace.AskAsync(_offlineSince is null ? session.Client : null, session.Store, items, kept);
+        // With the copies until Mira closes: « Sur ce Mac » is drawn from there next time, not from this Mac's place again.
+        if (ReferenceEquals(session, Session)) foreach (var item in items) if (CopyOf(item.Id) is { } copy && !ReferenceEquals(copy.Item, item)) copy.Item.UserData = item.UserData with { };
+        return changed;
+    }
     public static bool CanKeep(MediaItem item) => item.Type is "Movie" or "Episode" && item.ExtraType is null;
 
     /// <summary>The copies of the account just opened; those not finished go on.</summary>

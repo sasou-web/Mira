@@ -459,7 +459,7 @@ public partial class MainWindow : Window
         await RefreshChangedAsync();
     }
     /// <summary>Jellyfin said the library or a progress changed: the page asked again, its details and hero no longer as known.</summary>
-    private async Task RefreshChangedAsync() { _metadata?.Clear(); _heroSeries.Clear(); await RefreshAsync(quiet: true); }
+    private async Task RefreshChangedAsync() { _metadata?.Clear(); _heroSeries.Clear(); await Task.WhenAll(RefreshAsync(quiet: true), RefreshOpenPageAsync()); }
     /// <summary>The least scale artwork is decoded for: 2 for the README's captures, drawn at twice the window's size.</summary>
     private double _artworkScale = 1;
     /// <summary>
